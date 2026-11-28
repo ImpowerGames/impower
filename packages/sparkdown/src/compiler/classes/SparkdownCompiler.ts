@@ -155,9 +155,21 @@ function usingLineIssues(
 const UNSEEN_HIDE_WITH =
   "This `with` is not seen: the picture is hidden at once. Give the hide a length (`over 1s`), a delay (`after 1s`) or a transition (`using fade`).";
 
+function spokenVariantAt(tree: { resolveInner(pos: number, side?: -1 | 0 | 1): SyntaxNode }, read: (from: number, to: number) => string, pos: number): string | undefined {
+  for (let node: SyntaxNode | null = tree.resolveInner(pos, 1); node; node = node.parent) {
+    if (!node.name.endsWith("Dialogue")) continue;
+    const position = getDescendent("DialogueCharacterPosition", node);
+    if (!position) return undefined;
+    const bracket = read(position.from, position.to);
+    return cueVariant(bracket.slice(bracket.indexOf("[") + 1, bracket.lastIndexOf("]")));
+  }
+  return undefined;
+}
+
 function unseenHideWithIssues(
   directive: SourceDirective,
   context: SparkProgram["context"],
+  variant: string | undefined,
 ): { at: { from: number; to: number }; severity: DiagnosticSeverity; message: string }[] {
   if (directive.kind !== "image" || directive.control?.text !== "hide") return [];
   const owners = directiveOwners(directive.kind, directive.clauses);
@@ -167,18 +179,24 @@ function unseenHideWithIssues(
   const hide = getContextEntry(context, "animation", "hide");
   if (!hide || !zero(hide.timing?.duration) || !zero(hide.timing?.delay)) return [];
   const typewriter =
-    getContextEntry(context, "typewriter", directive.target?.text ?? "") ?? getContextEntry(context, "typewriter", "$default");
+    (variant ? getContextEntry(context, "typewriter", variant) : undefined) ??
+    getContextEntry(context, "typewriter", directive.target?.text ?? "") ??
+    getContextEntry(context, "typewriter", "$default");
   if (!zero(typewriter?.fade_duration)) return [];
   const leavingAnimation = (name: string) => {
     const transition = getContextEntry(context, "transition", name);
     const armed = transition?.on_hide;
     return getContextEntry(context, "animation", transition ? (typeof armed === "string" ? armed : armed?.$name) ?? "hide" : name);
   };
-  const hideTarget = hide.target?.$name ?? "self";
+  const ownClass = directive.names.length > 0 ? "instance" : directive.target?.text;
+  const element = (target: { $name?: string } | undefined) => {
+    const name = target?.$name ?? "self";
+    return name === ownClass ? "self" : name;
+  };
   const setsOpacity = (name: string | undefined) => {
     const animation = name === undefined ? undefined : leavingAnimation(name);
     return (
-      (animation?.target?.$name ?? "self") === hideTarget &&
+      element(animation?.target) === element(hide.target) &&
       (animation?.keyframes ?? []).some((keyframe: any) => keyframe?.opacity != null)
     );
   };
@@ -5049,7 +5067,11 @@ export class SparkdownCompiler {
           ...usingLineIssues(directive, (name) => getContextEntry(program.context, "transition", name) !== undefined).map(
             (issue) => ({ ...issue, keyword: issue.at }),
           ),
-          ...unseenHideWithIssues(directive, program.context).map((issue) => ({
+          ...unseenHideWithIssues(
+            directive,
+            program.context,
+            scriptTree ? spokenVariantAt(scriptTree, (from, to) => doc.read(from, to), directive.from) : undefined,
+          ).map((issue) => ({
             ...issue,
             keyword: issue.at,
           })),

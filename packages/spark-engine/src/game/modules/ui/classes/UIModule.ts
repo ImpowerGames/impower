@@ -7783,6 +7783,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         sequence: ImageInstruction[],
         instant: boolean,
         view: PictureView = { picture: false },
+        target?: string,
       ): WriteImageInstruction[] {
         const instructions: WriteImageInstruction[] = [];
         for (const e of sequence) {
@@ -7798,7 +7799,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               timing: $.getTravelTiming(e, instant),
             };
           }
-          const plays = pictureLineAnimations($.context as AnimationContext, e, instant);
+          const plays = pictureLineAnimations($.context as AnimationContext, e, instant, target);
           const targetAnimations: LineAnimation[] = plays.targetAnimations;
           const assets = e.assets;
           if (assets && assets.length > 0) {
@@ -7980,7 +7981,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const request = $.onLine(
           WriteImageMessage.type.request({
             target,
-            instructions: sequence ? this.resolve(sequence, instant, view) : [],
+            instructions: sequence ? this.resolve(sequence, instant, view, target) : [],
             instant,
             ...(time != null ? { time } : {}),
             ...(leaving.length > 0 || $.namesWriteElements(target, writing)
@@ -8034,7 +8035,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         void $.emitSettled(
           WriteImageMessage.type.request({
             target,
-            instructions: sequence ? this.resolve(sequence, true, view) : [],
+            instructions: sequence ? this.resolve(sequence, true, view, target) : [],
             instant: true,
             elements: [targetEl.id],
           }),

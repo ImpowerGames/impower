@@ -19,7 +19,7 @@ function warningsOn(line: string, prelude = ""): string[] {
   documents.set({ textDocument: { uri: URI, text: source, version: 1, languageId: "sparkdown" } });
   const doc = documents.get(URI)!;
   return (result.program.diagnostics?.[URI] ?? [])
-    .filter((d: any) => d.severity === 2 && d.range.start.line === lineNumber)
+    .filter((d: any) => d.severity === 2 && d.range.start.line >= lineNumber)
     .map((d: any) => {
       const message = typeof d.message === "string" ? d.message : d.message.value;
       const from = doc.offsetAt(d.range.start);
@@ -80,6 +80,22 @@ describe("a `with` on a `hide` line that cannot be seen is warned about (I-2884)
   test("a `with` that fades a part of the picture does not show the hidden picture, so it is still warned about", () => {
     const childFade = 'animation childfade {\n  target = layer.instance\n  keyframes {\n    {\n      opacity = "0"\n    }\n  }\n  timing {\n    duration = "1s"\n  }\n}\n\n';
     expect(unseen("[[hide portrait with childfade]]", childFade)).toEqual([`with childfade: ${UNSEEN}`]);
+  });
+
+  test("a `with` that fades the picture's element under its own name is seen over the instant hide, so no warning", () => {
+    const fadeOf = (target: string) =>
+      `animation localfade {\n  target = layer.${target}\n  keyframes {\n    {\n      opacity = "0"\n    }\n  }\n  timing {\n    duration = "1s"\n  }\n}\n\n`;
+    expect(unseen("[[hide portrait with localfade]]", fadeOf("portrait"))).toEqual([]);
+    expect(unseen("[[hide portrait bunny with localfade]]", fadeOf("instance"))).toEqual([]);
+    expect(unseen("[[hide portrait with localfade]]", fadeOf("instance"))).toEqual([`with localfade: ${UNSEEN}`]);
+  });
+
+  test("on a spoken line the speaker's variant typewriter decides whether the hide is instant, as it does in playback", () => {
+    const typewriters = (portrait: number, soft: number) =>
+      `define portrait as typewriter with\n  fade_duration = ${portrait}\nend\n\ndefine soft as typewriter with\n  fade_duration = ${soft}\nend\n\n`;
+    const spoken = "BUNNY [soft]:\n    [[hide portrait with spin over 1s once]] Hello.";
+    expect(unseen(spoken, typewriters(0, 1))).toEqual([]);
+    expect(unseen(spoken, typewriters(1, 0))).toEqual([`with spin: ${UNSEEN}`]);
   });
 
   test("no warning when the layer's typewriter fades, since its fade length times the hide", () => {

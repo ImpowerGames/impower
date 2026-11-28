@@ -167,7 +167,8 @@ seen: the picture is hidden at once. Give the hide a length (`over 1s`), a
 delay (`after 1s`) or a transition (`using fade`)." The warning is given on a
 `hide` line that has a `with`, no `using`, and no `over` or `after` of its
 own, while the project's `hide` animation declares a duration and a delay of 0
-and the layer's typewriter has no `fade_duration`. It is not given on a line
+and the line's typewriter has no `fade_duration`: on a spoken line, the
+speaker's variant typewriter when the cue names one, and otherwise the layer's. It is not given on a line
 where a `with` sets the picture's `opacity`, such as `pulse`: the hide holds
 until that animation ends, so the picture and every `with` on it are seen.
 `[[hide portrait over 1s with spin once]]` fades the portrait out while it

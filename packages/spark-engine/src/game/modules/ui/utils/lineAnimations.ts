@@ -222,10 +222,13 @@ const stretchedOver = (context: AnimationContext | undefined, entry: WithInstruc
   return longest > 0 ? (animationDuration(context, name) * entry.over) / longest : entry.over;
 };
 
+const PICTURE_CLASS = "instance";
+
 export const pictureLineAnimations = (
   context: AnimationContext | undefined,
   e: ImageInstruction,
   instant: boolean,
+  layer?: string,
 ): PictureLineAnimations => {
   const result: PictureLineAnimations = {
     targetAnimations: [],
@@ -285,8 +288,12 @@ export const pictureLineAnimations = (
       const start = Object.fromEntries(Object.entries(hiddenLook).filter(([property]) => property in end));
       return Object.keys(start).length > 0 ? { ...animation, keyframes: [start, end] } : animation;
     });
-  const leavingOwnMotion = (): Animation[] => {
+  const leavingOwnMotion = (ownClass: string | undefined): Animation[] => {
     const withs = definitions(withEvents("on_hide"));
+    const element = (animation: Animation) => {
+      const name = animation.target?.$name ?? "self";
+      return name === ownClass ? "self" : name;
+    };
     return definitions(ownMotion("on_hide")).map((animation) => {
       if (animationsEnd([animation]) > 0) {
         return animation;
@@ -294,14 +301,14 @@ export const pictureLineAnimations = (
       const properties = new Set(animation.keyframes.flatMap((keyframe) => Object.keys(keyframe ?? {})));
       const overlapping = withs.filter(
         (other) =>
-          other.target?.$name === animation.target?.$name &&
+          element(other) === element(animation) &&
           other.keyframes.some((keyframe) => Object.keys(keyframe ?? {}).some((p) => properties.has(p))),
       );
       const end = animationsEnd(overlapping);
       return end > 0 ? { ...animation, timing: { ...animation.timing, delay: `${end}s` } } : animation;
     });
   };
-  const leaving = (): Animation[] => [...leavingOwnMotion(), ...definitions(withEvents("on_hide"))];
+  const leaving = (): Animation[] => [...leavingOwnMotion(PICTURE_CLASS), ...definitions(withEvents("on_hide"))];
   if (pictured) {
     if (e.control === "show") {
       result.enterAnimations = [
@@ -322,7 +329,7 @@ export const pictureLineAnimations = (
   } else if (e.control === "hide" || e.control === "show") {
     const arm = e.control === "show" ? "on_show" : "on_hide";
     result.targetAnimations.push(
-      ...(arm === "on_hide" ? leavingOwnMotion() : definitions(ownMotion(arm))),
+      ...(arm === "on_hide" ? leavingOwnMotion(layer) : definitions(ownMotion(arm))),
       ...usingArms,
       ...inWrittenOrder((entry) => armEvent(context, entry, arm)),
     );

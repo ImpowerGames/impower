@@ -10,7 +10,19 @@ const ASSETS: File[] = [
   { uri: "inmemory:///hero.png", type: "image", name: "hero", ext: "png", src: "/file:/proj/hero.png?v=1" },
 ];
 
-const STORY = `animation childfade {
+const STORY = `animation localfade {
+  target = layer.portrait
+  keyframes {
+    {
+      opacity = "0"
+    }
+  }
+  timing {
+    duration = "1s"
+  }
+}
+
+animation childfade {
   target = layer.instance
   keyframes {
     {
@@ -148,6 +160,10 @@ describe("a picture line's own show or hide plays beside every `with` (I-2884)",
     ]);
     const child = (await played("hide portrait with childfade")).instruction;
     expect(names(child.targetAnimations)[0]).toEqual({ name: "hide", delay: "0s", duration: 0 });
+    const ownName = (await played("hide portrait with localfade")).instruction;
+    expect(names(ownName.targetAnimations)[0]).toEqual({ name: "hide", delay: "1s", duration: 0 });
+    const picture = (await played("hide portrait bunny with childfade")).instruction;
+    expect(names(picture.content.exitAnimations)[0]).toEqual({ name: "hide", delay: "1s", duration: 0 });
     const shaken = (await played("show portrait hero with shake")).instruction;
     expect(names(shaken.content.previousHideAnimations)[0]).toEqual({ name: "hide", delay: "0s", duration: 0 });
     const timed = (await played("hide portrait over 1s with fade over 2s")).instruction;

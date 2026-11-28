@@ -9,6 +9,18 @@ end
 define Q as image with
   src = "https://example.com/q.png"
 end
+animation localfade {
+  target = layer.portrait
+  keyframes {
+    {
+      opacity = "0"
+    }
+  }
+  timing {
+    duration = "1s"
+    easing = "linear"
+  }
+}
 animation childfade {
   target = layer.instance
   keyframes {
@@ -141,6 +153,16 @@ describe("a fading `with` on a hide starts from the layer's look before the line
     seek(100);
     expect(opacity(layer)).toBe(0);
     seek(600);
+    expect(opacity(layer)).toBe(0);
+  });
+
+  test("a fading `with` that names the layer by its own class holds the instant hide like `self`", async () => {
+    const h = await setup();
+    const layer = h.overlay.querySelector<HTMLElement>(".portrait")!;
+    await write(h, "[[hide portrait with localfade]]");
+    seek(600);
+    expect(opacity(layer)).toBeCloseTo(0.5);
+    seek(1200);
     expect(opacity(layer)).toBe(0);
   });
 
