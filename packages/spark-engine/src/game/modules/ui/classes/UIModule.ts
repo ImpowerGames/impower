@@ -9,6 +9,7 @@ import {
   isLayoutVerb,
 } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { resolveImageAttributes } from "@impower/sparkdown/src/compiler/utils/filterImage";
+import { PICTURE_ELEMENT_NAME } from "@impower/sparkdown/src/compiler/utils/elementMatch";
 import type { ImageLayer } from "@impower/sparkdown/src/compiler/utils/resolveImageLayers";
 import { resolveImageReference } from "@impower/sparkdown/src/compiler/utils/resolveImageReference";
 import { sortFilteredName } from "@impower/sparkdown/src/compiler/utils/sortFilteredName";
@@ -2214,7 +2215,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       src: imageAssets.flatMap((a) => this.getImageSrcsFromValue(a))[0],
     }));
     const el = this.createElement(parent, {
-      name: "instance",
+      name: PICTURE_ELEMENT_NAME,
       type: "span",
       ...state,
       style: { ...(state?.style || {}), [property]: background },
@@ -7783,6 +7784,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         sequence: ImageInstruction[],
         instant: boolean,
         view: PictureView = { picture: false },
+        elementName?: string,
       ): WriteImageInstruction[] {
         const instructions: WriteImageInstruction[] = [];
         for (const e of sequence) {
@@ -7798,7 +7800,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               timing: $.getTravelTiming(e, instant),
             };
           }
-          const plays = pictureLineAnimations($.context as AnimationContext, e, instant);
+          const plays = pictureLineAnimations($.context as AnimationContext, e, instant, { layerElementName: elementName });
           const targetAnimations: LineAnimation[] = plays.targetAnimations;
           const assets = e.assets;
           if (assets && assets.length > 0) {
@@ -7980,7 +7982,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const request = $.onLine(
           WriteImageMessage.type.request({
             target,
-            instructions: sequence ? this.resolve(sequence, instant, view) : [],
+            instructions: sequence ? this.resolve(sequence, instant, view, targetEls[0]?.name) : [],
             instant,
             ...(time != null ? { time } : {}),
             ...(leaving.length > 0 || $.namesWriteElements(target, writing)
@@ -8034,7 +8036,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         void $.emitSettled(
           WriteImageMessage.type.request({
             target,
-            instructions: sequence ? this.resolve(sequence, true, view) : [],
+            instructions: sequence ? this.resolve(sequence, true, view, targetEl.name) : [],
             instant: true,
             elements: [targetEl.id],
           }),

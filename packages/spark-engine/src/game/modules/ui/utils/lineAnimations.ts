@@ -1,4 +1,5 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { PICTURE_ELEMENT_NAME, sameTargetElement } from "@impower/sparkdown/src/compiler/utils/elementMatch";
 import type { ImageInstruction, WithInstruction } from "../../../core/types/Instruction";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
 import { presenceStyleBlocks } from "../../../core/utils/presenceStyleBlocks";
@@ -226,6 +227,7 @@ export const pictureLineAnimations = (
   context: AnimationContext | undefined,
   e: ImageInstruction,
   instant: boolean,
+  { layerElementName, holdOnePass = false }: { layerElementName?: string; holdOnePass?: boolean } = {},
 ): PictureLineAnimations => {
   const result: PictureLineAnimations = {
     targetAnimations: [],
@@ -257,9 +259,8 @@ export const pictureLineAnimations = (
   });
   const using: WithInstruction | undefined = e.using ? lineEvent(e.using) : undefined;
   const ownMotion = (arm: "on_show" | "on_hide"): AnimationEvent[] =>
-    using ? [armEvent(context, using, arm)] : entries.length ? [] : [lineEvent(arm === "on_show" ? "show" : "hide")];
-  const showEvents = [...ownMotion("on_show"), ...entries.map((entry) => armEvent(context, entry, "on_show"))];
-  const hideEvents = [...ownMotion("on_hide"), ...entries.map((entry) => armEvent(context, entry, "on_hide"))];
+    using ? [armEvent(context, using, arm)] : [lineEvent(arm === "on_show" ? "show" : "hide")];
+  const withEvents = (arm: "on_show" | "on_hide"): AnimationEvent[] => entries.map((entry) => armEvent(context, entry, arm));
   const definitions = (events: AnimationEvent[]) => events.flatMap((event) => animationDefinition(context, event, instant) ?? []);
   const armsOf = (entry: WithInstruction): LineAnimation[] =>
     Object.entries(context?.transition?.[entry.name] ?? {}).flatMap(([k, v]: [string, any]) => {
@@ -276,29 +277,54 @@ export const pictureLineAnimations = (
   const inWrittenOrder = (eventOf: (entry: WithInstruction) => AnimationEvent) =>
     entries.flatMap((entry) => [...definitions([eventOf(entry)]), ...armsOf(entry)]);
   const usingArms = using ? armsOf(using) : [];
+  const hiddenLook = context?.animation?.["hide"]?.keyframes?.at(-1);
+  const arrival = (): Animation[] =>
+    definitions(ownMotion("on_show")).map((animation) => {
+      const [end] = animation.keyframes;
+      if (using || !hiddenLook || !end || animation.keyframes.length !== 1) {
+        return animation;
+      }
+      const start = Object.fromEntries(Object.entries(hiddenLook).filter(([property]) => property in end));
+      return Object.keys(start).length > 0 ? { ...animation, keyframes: [start, end] } : animation;
+    });
+  const leavingOwnMotion = (elementName: string): Animation[] => {
+    const withs = definitions(withEvents("on_hide"));
+    return definitions(ownMotion("on_hide")).map((animation) => {
+      if (animationsEnd([animation]) > 0) {
+        return animation;
+      }
+      const properties = new Set(animation.keyframes.flatMap((keyframe) => Object.keys(keyframe ?? {})));
+      const overlapping = withs.filter(
+        (other) =>
+          sameTargetElement(elementName, other.target?.$name, animation.target?.$name) &&
+          other.keyframes.some((keyframe) => Object.keys(keyframe ?? {}).some((p) => properties.has(p))),
+      );
+      const end = Math.max(0, ...overlapping.map((other) => (holdOnePass ? animationsEnd([other]) : activeEnd(other))));
+      return end > 0 ? { ...animation, timing: { ...animation.timing, delay: `${end}s` } } : animation;
+    });
+  };
+  const leaving = (): Animation[] => [...leavingOwnMotion(PICTURE_ELEMENT_NAME), ...definitions(withEvents("on_hide"))];
   if (pictured) {
     if (e.control === "show") {
-      result.enterAnimations = definitions([
-        ...showEvents,
-        ...kept.map((entry) => armEvent(context, entry, "on_show")),
-      ]);
-      result.previousHideAnimations = definitions(hideEvents);
+      result.enterAnimations = [
+        ...arrival(),
+        ...definitions([...withEvents("on_show"), ...kept.map((entry) => armEvent(context, entry, "on_show"))]),
+      ];
+      result.previousHideAnimations = leaving();
     } else if (e.control === "hide") {
-      result.exitAnimations = definitions(hideEvents);
-    } else if (e.control === "animate" && entries.length > 1) {
-      result.enterAnimations = definitions(ownMotion("on_show"));
-      result.targetAnimations.push(...inWrittenOrder((entry) => armEvent(context, entry, "on_show")));
+      result.exitAnimations = leaving();
     } else if (e.control === "animate") {
-      result.enterAnimations = definitions(showEvents);
+      result.enterAnimations = arrival();
+      result.targetAnimations.push(...inWrittenOrder((entry) => armEvent(context, entry, "on_show")));
     }
     result.targetAnimations.push(...usingArms);
-    if (e.control !== "animate" || entries.length <= 1) {
+    if (e.control !== "animate") {
       result.targetAnimations.push(...entries.flatMap(armsOf));
     }
   } else if (e.control === "hide" || e.control === "show") {
     const arm = e.control === "show" ? "on_show" : "on_hide";
     result.targetAnimations.push(
-      ...definitions(ownMotion(arm)),
+      ...(arm === "on_hide" ? leavingOwnMotion(layerElementName ?? "") : definitions(ownMotion(arm))),
       ...usingArms,
       ...inWrittenOrder((entry) => armEvent(context, entry, arm)),
     );
@@ -351,7 +377,7 @@ export const layoutArrivesByStyle = (
 ): boolean => !clauses?.some((c) => c.with) && presenceStyleBlocks(context?.style)[direction === "enter" ? "show" : "hide"];
 
 export const pictureLineEnd = (context: AnimationContext | undefined, e: ImageInstruction): number => {
-  const plays = pictureLineAnimations(context, e, false);
+  const plays = pictureLineAnimations(context, e, false, { holdOnePass: true });
   return animationsEnd([
     ...plays.targetAnimations,
     ...plays.enterAnimations,
@@ -378,6 +404,12 @@ export const screenLineEnd = (
       layoutArrivesByStyle(context, direction, clauses) ? [] : layoutAnimations(context, direction, clauses, false),
     ),
   );
+};
+
+const activeEnd = (animation: Animation): number => {
+  const iterations = Number(animation.timing?.iterations ?? 1);
+  const passes = Number.isFinite(iterations) && iterations > 0 ? iterations : 1;
+  return (getTimeValue(animation.timing?.delay) ?? 0) + (getTimeValue(animation.timing?.duration) ?? 0) * passes;
 };
 
 export const animationsEnd = (animations: readonly Animation[]): number =>
