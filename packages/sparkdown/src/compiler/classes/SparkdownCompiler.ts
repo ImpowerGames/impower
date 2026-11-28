@@ -168,10 +168,11 @@ function spokenVariantAt(tree: { resolveInner(pos: number, side?: -1 | 0 | 1): S
 
 function unseenHideWithIssues(
   directive: SourceDirective,
-  context: SparkProgram["context"],
+  program: SparkProgram,
   variant: string | undefined,
 ): { at: { from: number; to: number }; severity: DiagnosticSeverity; message: string }[] {
   if (directive.kind !== "image" || directive.control?.text !== "hide") return [];
+  const context = program.context;
   const owners = directiveOwners(directive.kind, directive.clauses);
   if (owners.withs.length === 0 || owners.using) return [];
   if (owners.line.some((clause) => clause.word.text === "over" || clause.word.text === "after")) return [];
@@ -188,15 +189,12 @@ function unseenHideWithIssues(
     const armed = transition?.on_hide;
     return getContextEntry(context, "animation", transition ? (typeof armed === "string" ? armed : armed?.$name) ?? "hide" : name);
   };
-  const ownClass = directive.names.length > 0 ? "instance" : directive.target?.text;
-  const element = (target: { $name?: string } | undefined) => {
-    const name = target?.$name ?? "self";
-    return name === ownClass ? "self" : name;
-  };
+  const layer = directive.target?.text ?? "";
+  const elementName = directive.names.length > 0 ? PICTURE_ELEMENT_NAME : (layoutElementName(program, layer) ?? layer);
   const setsOpacity = (name: string | undefined) => {
     const animation = name === undefined ? undefined : leavingAnimation(name);
     return (
-      element(animation?.target) === element(hide.target) &&
+      sameTargetElement(elementName, animation?.target?.$name, hide.target?.$name) &&
       (animation?.keyframes ?? []).some((keyframe: any) => keyframe?.opacity != null)
     );
   };
@@ -282,6 +280,7 @@ import { layoutElementNames, layoutNames, showingNames } from "../utils/layoutEl
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
 import { selectorRefusalAt } from "../utils/selectorRefusal";
 import { cueVariant } from "../utils/readCue";
+import { layoutElementName, PICTURE_ELEMENT_NAME, sameTargetElement } from "../utils/elementMatch";
 import { missingAssetData, type MissingAssetData } from "../utils/missingAsset";
 import { resolveSelector } from "../utils/resolveSelector";
 import {
@@ -5069,7 +5068,7 @@ export class SparkdownCompiler {
           ),
           ...unseenHideWithIssues(
             directive,
-            program.context,
+            program,
             scriptTree ? spokenVariantAt(scriptTree, (from, to) => doc.read(from, to), directive.from) : undefined,
           ).map((issue) => ({
             ...issue,

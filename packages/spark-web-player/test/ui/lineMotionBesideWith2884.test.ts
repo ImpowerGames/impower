@@ -33,9 +33,21 @@ animation childfade {
     easing = "linear"
   }
 }
+animation framefade {
+  target = layer.framed
+  keyframes {
+    {
+      opacity = "0"
+    }
+  }
+  timing {
+    duration = "1s"
+    easing = "linear"
+  }
+}
 layout main {
   stage {
-    portrait { image }
+    portrait.framed { image }
   }
 }
 scene start
@@ -160,6 +172,17 @@ describe("a fading `with` on a hide starts from the layer's look before the line
     const h = await setup();
     const layer = h.overlay.querySelector<HTMLElement>(".portrait")!;
     await write(h, "[[hide portrait with localfade]]");
+    seek(600);
+    expect(opacity(layer)).toBeCloseTo(0.5);
+    seek(1200);
+    expect(opacity(layer)).toBe(0);
+  });
+
+  test("a fading `with` that names the layer by an extra class of its element holds the instant hide like `self`", async () => {
+    const h = await setup();
+    const layer = h.overlay.querySelector<HTMLElement>(".portrait")!;
+    expect(layer.classList.contains("framed")).toBe(true);
+    await write(h, "[[hide portrait with framefade]]");
     seek(600);
     expect(opacity(layer)).toBeCloseTo(0.5);
     seek(1200);

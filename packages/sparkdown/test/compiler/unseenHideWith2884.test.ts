@@ -90,6 +90,13 @@ describe("a `with` on a `hide` line that cannot be seen is warned about (I-2884)
     expect(unseen("[[hide portrait with localfade]]", fadeOf("instance"))).toEqual([`with localfade: ${UNSEEN}`]);
   });
 
+  test("a `with` that fades the layer under an extra class of its element is seen, as the renderers resolve that class to the layer", () => {
+    const framed =
+      'layout main {\n  stage {\n    portrait.framed { image }\n  }\n}\n\nanimation framefade {\n  target = layer.framed\n  keyframes {\n    {\n      opacity = "0"\n    }\n  }\n  timing {\n    duration = "1s"\n  }\n}\n\n';
+    expect(unseen("[[hide portrait with framefade]]", framed)).toEqual([]);
+    expect(unseen("[[hide backdrop with framefade]]", framed)).toEqual([`with framefade: ${UNSEEN}`]);
+  });
+
   test("on a spoken line the speaker's variant typewriter decides whether the hide is instant, as it does in playback", () => {
     const typewriters = (portrait: number, soft: number) =>
       `define portrait as typewriter with\n  fade_duration = ${portrait}\nend\n\ndefine soft as typewriter with\n  fade_duration = ${soft}\nend\n\n`;
