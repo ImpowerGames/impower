@@ -32,6 +32,7 @@ interface Tree {
   name: string;
   source: string;
   states?: boolean;
+  undecided?: boolean;
 }
 
 const TREES: Tree[] = [
@@ -561,6 +562,37 @@ layout phone {
     states: true,
   },
   {
+    name: "a condition on a component's parameter around its slot",
+    source: `store alt = false
+
+component frame(open) {
+  if open then
+    box { slot }
+  else
+    decoration
+  end
+}
+
+layout phone {
+  frame(alt) {
+    dialogue #variant=receive { text }
+  }
+}`,
+    states: true,
+    undecided: true,
+  },
+  {
+    name: "the element in a for loop over the story's state",
+    source: `store alt = false
+
+layout phone {
+  for row in (alt and { 1 } or {}) do
+    dialogue #variant=receive { text }
+  end
+}`,
+    states: true,
+  },
+  {
     name: "a component with a slot in an if, inside a stream template",
     source: `store alt = false
 
@@ -683,15 +715,18 @@ describe("the walker holds a line exactly when the mounted layout shows it (I-27
     }
     const report = LINES.map((line, index) => ({
       line: line.script,
-      held: runs[0]!.held[index],
-      claimed: runs[0]!.claimed[index],
+      held: runs.map((run) => run.held[index]),
+      claimed: runs.map((run) => run.claimed[index]),
       shown: runs.map((run) => run.shown[index]),
     }));
     for (const row of report) {
-      expect(row.held, JSON.stringify(row)).toBe(row.shown.every(Boolean));
-      if (row.claimed) {
-        expect(row.held, JSON.stringify(row)).toBe(true);
-      }
+      const expected = tree.undecided ? row.shown.map(() => row.shown.every(Boolean)) : row.shown;
+      expect(row.held, JSON.stringify(row)).toEqual(expected);
+      row.claimed.forEach((claimed, run) => {
+        if (claimed) {
+          expect(row.shown[run], JSON.stringify(row)).toBe(true);
+        }
+      });
     }
   });
 });

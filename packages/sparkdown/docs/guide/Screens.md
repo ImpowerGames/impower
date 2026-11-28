@@ -33,7 +33,7 @@ Three rules decide where a line shows:
 
 A beat that only runs directives and moves on at once, such as a line holding only `[[open hud]]`, leaves the box where it is.
 
-A layout holds a kind only where the element is sure to be on screen when the line comes. An element given to a component counts where the component's `slot` puts it, and not at all when the component has no slot for it. An element inside an `if`, `match` or `for` counts only when every branch holds one, `else` included; otherwise the line also opens the layout named after its kind, so it is never left with nowhere to show. An element limited with `#speaker` holds only that character's lines, and one whose `#variant` or `#speaker` is computed holds none.
+A layout holds a kind only where the element is sure to be on screen when the line comes. An element given to a component counts where the component's `slot` puts it, and not at all when the component has no slot for it. An element inside an `if`, `match` or `for` counts when the branch the story's current state picks holds it. When the condition reads a component's parameter or a loop's variable, the element counts only when every branch holds one, `else` included; otherwise the line also opens the layout named after its kind, so it is never left with nowhere to show. An element limited with `#speaker` holds only that character's lines, and one whose `#variant` or `#speaker` is computed holds none.
 
 ```sparkdown
 screen textbox {

@@ -1,7 +1,7 @@
 import type { SparkProgram } from "../types/SparkProgram";
 import type { ElementNode } from "../types/SparkleNode";
 import type { SparkRange } from "../types/SparkRange";
-import { foldLayoutTree, walkLayoutTree, type LayoutTreeElement } from "./layoutTree";
+import { foldLayoutTree, walkLayoutTree, type LayoutTreeBranch, type LayoutTreeElement } from "./layoutTree";
 import { chooseTemplate, isTemplated } from "./layoutStreams";
 import { propSpan } from "./propSpan";
 
@@ -67,7 +67,8 @@ export const holdsLine = (
   layoutName: string,
   kind: string,
   line: LineLabels,
-): boolean => foldLayoutTree(sparkle, layoutName, (element) => showsLine(element, kind, line), "every");
+  branch?: LayoutTreeBranch,
+): boolean => foldLayoutTree(sparkle, layoutName, (element) => showsLine(element, kind, line), "every", branch);
 
 export const holdsElement = (
   sparkle: Sparkle | undefined,

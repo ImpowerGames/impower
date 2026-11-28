@@ -1,5 +1,5 @@
 import type { SparkProgram } from "../types/SparkProgram";
-import type { BodyNode, ElementNode, StreamNode } from "../types/SparkleNode";
+import type { BodyNode, ElementNode, ForNode, IfNode, MatchNode, StreamNode } from "../types/SparkleNode";
 import { isCast, isTemplated } from "./layoutStreams";
 
 type Sparkle = SparkProgram["sparkle"];
@@ -19,6 +19,8 @@ export interface LayoutTreeElement {
 }
 
 export type LayoutTreeRegions = "some" | "every";
+
+export type LayoutTreeBranch = (node: IfNode | MatchNode | ForNode) => number | undefined;
 
 interface Caller {
   fills: ReadonlyMap<string, BodyNode[]>;
@@ -55,6 +57,7 @@ export function foldLayoutTree(
   layoutName: string,
   test: (element: LayoutTreeElement) => boolean,
   regions: LayoutTreeRegions,
+  branch?: LayoutTreeBranch,
 ): boolean {
   const layout = sparkle?.layouts?.[layoutName];
   if (!sparkle || !layout) {
@@ -71,20 +74,29 @@ export function foldLayoutTree(
     });
   const list = (nodes: readonly BodyNode[] | undefined, where: Where): boolean =>
     (nodes ?? []).some((node) => body(node, where));
-  const alternatives = (lists: (readonly BodyNode[] | undefined)[], where: Where): boolean =>
-    regions === "every"
+  const alternatives = (
+    node: IfNode | MatchNode | ForNode,
+    lists: (readonly BodyNode[] | undefined)[],
+    where: Where,
+  ): boolean => {
+    if (regions === "some") {
+      return lists.some((nodes) => list(nodes, where));
+    }
+    const chosen = branch?.(node);
+    return chosen === undefined
       ? lists.every((nodes) => list(nodes, where))
-      : lists.some((nodes) => list(nodes, where));
+      : list(lists[chosen < 0 ? lists.length - 1 : chosen], where);
+  };
   const body = (node: BodyNode, where: Where): boolean => {
     switch (node.kind) {
       case "element":
         return element(node, where);
       case "if":
-        return alternatives([...node.branches.map((branch) => branch.children), node.else], where);
+        return alternatives(node, [...node.branches.map((b) => b.children), node.else], where);
       case "match":
-        return alternatives([...node.cases.map((c) => c.children), node.else], where);
+        return alternatives(node, [...node.cases.map((c) => c.children), node.else], where);
       case "for":
-        return alternatives([node.children, node.else], where);
+        return alternatives(node, [node.children, node.else], where);
       case "slot":
         return slot(node.name ?? "", where);
       default:

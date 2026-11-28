@@ -6065,8 +6065,25 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   layoutHoldsLine(layoutName: string, element: string, line: LineLabels): boolean {
     const sparkle = this._game.program?.sparkle;
     return sparkle?.layouts
-      ? holdsLine(sparkle, layoutName, element, line)
+      ? holdsLine(sparkle, layoutName, element, line, (node) => this.currentBranch(node))
       : this.layoutHolds(layoutName, [element], true);
+  }
+
+  protected currentBranch(node: IfNode | MatchNode | ForNode): number | undefined {
+    const bindings =
+      node.kind === "if"
+        ? node.branches.map((branch) => branch.condition)
+        : node.kind === "match"
+          ? [node.expr, ...node.cases.map((c) => c.value)]
+          : [node.each, node.numeric?.from, node.numeric?.to, node.numeric?.step];
+    if (bindings.some((binding) => (binding?.params?.length ?? 0) > 0)) {
+      return undefined;
+    }
+    return node.kind === "for"
+      ? this.forEntries(node, {}).length > 0
+        ? 0
+        : -1
+      : this.selectBranch(node, {});
   }
 
   layoutHolds(
