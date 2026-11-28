@@ -187,7 +187,7 @@ import type { SparkSelector } from "../types/SparkSelector";
 import { cloneBuiltinStructs } from "../utils/cloneBuiltinStructs";
 import { collectLayerNames } from "../utils/collectLayerNames";
 import { layoutStreams } from "../utils/layoutStreams";
-import { variantClaimKey, variantLayoutClaims, variantSource, writtenVariantLimits } from "../utils/variantLayouts";
+import { variantLayoutClaims, variantLimitSpan } from "../utils/variantLayouts";
 import { LayoutVerb } from "../../../language/sparkdown.layout-verbs";
 import { layoutDirectiveTargetNames } from "../utils/layoutDirectiveTargets";
 import { scopeDefineInstances } from "../utils/scopeDefineInstances";
@@ -345,11 +345,6 @@ const BINARY_TABLE_RESEED_MIN_SLACK = 512;
 const LANGUAGE_NAME = GRAMMAR_DEFINITION.name.toLowerCase();
 const BUILTINS_PRELUDE_URI = "file:///__builtins__.sd";
 
-const VARIANT_SOURCE_BODIES: ReadonlyMap<string, "layout" | "screen" | "component"> = new Map([
-  ["LuauLayout", "layout"],
-  ["LuauScreen", "screen"],
-  ["LuauComponent", "component"],
-]);
 
 let _cachedPrelude: {
   context: Record<string, any>;
@@ -5485,42 +5480,31 @@ export class SparkdownCompiler {
   validateVariantLayouts(program: SparkProgram) {
     const uri = program.uri;
     profile("start", this._profilerId, "validateVariantLayouts", uri);
-    const claims = variantLayoutClaims(program.sparkle);
-    if (claims.size > 0) {
-      for (const scriptUri of Object.keys(program.scripts)) {
-        if (scriptUri === BUILTINS_PRELUDE_URI) continue;
-        const doc = this.documents.get(scriptUri);
-        const tree = doc ? this.documents.tree(scriptUri) : undefined;
-        if (!doc || !tree) continue;
-        const read = (node: { from: number; to: number }) => doc.read(node.from, node.to);
-        tree.iterate({
-          enter: (node) => {
-            const body = VARIANT_SOURCE_BODIES.get(node.name);
-            if (!body) {
-              return undefined;
-            }
-            const nameNode = getDescendent("LuauDefineName", node.node);
-            const source = variantSource(body, nameNode ? read(nameNode).trim() : "");
-            for (const limit of writtenVariantLimits(node.node, read)) {
-              const kind = limit.names.find((name) => claims.get(variantClaimKey(name, limit.variant))?.sources.has(source));
-              if (!kind) continue;
-              const { layouts } = claims.get(variantClaimKey(kind, limit.variant))!;
-              const listed = layouts.map((name) => `\`${name}\``);
-              ((program.diagnostics ??= {})[scriptUri] ??= []).push({
-                range: doc.range(limit.from, limit.to),
-                code: "variant-layouts",
-                severity: DiagnosticSeverity.Warning,
-                message: {
-                  kind: "markdown",
-                  value: `\`${limit.variant}\` ${kind} lines could open ${listed.slice(0, -1).join(", ")} or ${listed.at(-1)}. Limit only one layout's elements to a variant.`,
-                },
-                source: LANGUAGE_NAME,
-              });
-            }
-            return false;
-          },
+    const warnings: { uri: string; from: number; to: number; value: string }[] = [];
+    for (const claim of variantLayoutClaims(program.sparkle).values()) {
+      const listed = claim.layouts.map((name) => `\`${name}\``);
+      for (const limit of claim.limits) {
+        const span = variantLimitSpan(limit);
+        if (!span?.file || span.file === BUILTINS_PRELUDE_URI) continue;
+        warnings.push({
+          uri: span.file,
+          from: span.from,
+          to: span.to,
+          value: `\`${limit.variant}\` ${limit.kind} lines could open ${listed.slice(0, -1).join(", ")} or ${listed.at(-1)}. Limit only one layout's elements to a variant.`,
         });
       }
+    }
+    warnings.sort((a, b) => a.uri.localeCompare(b.uri) || a.from - b.from);
+    for (const warning of warnings) {
+      const doc = this.documents.get(warning.uri);
+      if (!doc) continue;
+      ((program.diagnostics ??= {})[warning.uri] ??= []).push({
+        range: doc.range(warning.from, warning.to),
+        code: "variant-layouts",
+        severity: DiagnosticSeverity.Warning,
+        message: { kind: "markdown", value: warning.value },
+        source: LANGUAGE_NAME,
+      });
     }
     profile("end", this._profilerId, "validateVariantLayouts", uri);
   }

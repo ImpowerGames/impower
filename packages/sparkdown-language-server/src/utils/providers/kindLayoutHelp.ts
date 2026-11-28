@@ -1,8 +1,7 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { walkLayoutTree } from "@impower/sparkdown/src/compiler/utils/layoutTree";
-import { elementNames } from "@impower/sparkdown/src/compiler/utils/variantLayouts";
+import { holdsElement } from "@impower/sparkdown/src/compiler/utils/variantLayouts";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import { MarkupKind, type Hover, type Position } from "vscode-languageserver";
@@ -29,7 +28,7 @@ const namedAfterKind = (program: SparkProgram | undefined, name: string): boolea
   if (!program || !layout || name === "main") {
     return false;
   }
-  return walkLayoutTree(program.sparkle, name, ({ node }) => elementNames(node).includes(name));
+  return holdsElement(program.sparkle, name, new Set([name]));
 };
 
 export const kindLayoutDocumentation = (name: string): string => {

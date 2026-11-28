@@ -63,7 +63,7 @@ end
 
 The four labelled lines are one exchange. It closes at the first line that belongs in a different layout, here the action line, and the plain dialogue line after it opens the ordinary dialogue box. A pair after the action line would start a fresh exchange. If no layout holds the variant, the line opens the layout named after its kind, and `@variant(name)` is true there, so `BUNNY [shout]:` stays in the ordinary box and only changes its style. Only variants pick a layout; speakers do not.
 
-If a layout you opened already holds the line's kind, the labelled line goes there and nothing opens. A layout holds a labelled line when it has an element of the line's kind with no `#variant` or with the line's own.
+If a layout you opened already holds the line's kind, the labelled line goes there and nothing opens. A layout holds a labelled line when it has an element of the line's kind with no `#variant` or with the line's own, counted only where it is sure to be on screen ([A layout for each kind of text](./Screens.md#a-layout-for-each-kind-of-text)).
 
 The built-in exchange looks plain: the lines sit on two sides, older lines are dimmed, each name is on its own side, and nothing moves. It is written like any layout, so writing your own `layout simultaneous` replaces it:
 

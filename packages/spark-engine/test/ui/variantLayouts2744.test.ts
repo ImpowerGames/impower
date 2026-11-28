@@ -360,6 +360,54 @@ end
     expect(last("data-variant")).toBe("receive");
     expect(last("data-speaker")).toBe("bunny");
   });
+
+  test("creates the root an if in the component replaces after the entry is built with the line's variant and speaker", async () => {
+    const h = createHarness(
+      `${DEFS}
+store alt = false
+
+component incoming {
+  if alt then
+    dialogue.bubble.changed { text }
+  else
+    dialogue.bubble.original { text }
+  end
+}
+
+layout phone {
+  stream {
+    incoming.dialogue #variant=receive
+  }
+}
+
+scene start
+  BUNNY [receive]: hello
+end
+`,
+      0,
+      { autoOpenAll: false, reactive: true },
+    );
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.game.context.system.previewing = undefined;
+    h.game.start();
+    for (let i = 0; i < 10 && !shown(h); i += 1) {
+      await tick(h, 0);
+    }
+    await settle(h);
+    expect(shown(h)).toBe("hello");
+    expect(created(h, "dialogue bubble original").at(-1)?.attributes).toMatchObject({
+      "data-variant": "receive",
+      "data-speaker": "bunny",
+    });
+    expect(created(h, "dialogue bubble changed")).toEqual([]);
+    (h.game.story as any).variablesState.$("alt", true);
+    ui(h).refreshLayouts();
+    await settle(h);
+    const changed = created(h, "dialogue bubble changed");
+    expect(changed).toHaveLength(1);
+    expect(changed[0].attributes).toMatchObject({ "data-variant": "receive", "data-speaker": "bunny" });
+  });
 });
 
 describe("a limited element without #clear keeps its content through narration (I-2744)", () => {

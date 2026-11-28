@@ -14,6 +14,8 @@ const NOTE_CASES: [string, string, boolean][] = [
   ["a stream template in the layout's screen body", "screen paper {\n  stream {\n    note { text }\n  }\n  slot\n}\n\nlayout note in paper {\n  margin\n}", false],
   ["a cast template in the layout", "layout note {\n  cast {\n    actor {\n      note { text }\n    }\n  }\n}", true],
   ["an element matched by its class, not its tag", "layout note {\n  memo.note { text }\n}", true],
+  ["an element given to a component with no slot", "component memo {\n  margin\n}\n\nlayout note {\n  memo {\n    note { text }\n  }\n}", false],
+  ["an element placed by a component's slot", "component memo {\n  margin { slot }\n}\n\nlayout note {\n  memo {\n    note { text }\n  }\n}", true],
 ];
 
 describe("the hover for a layout named after a kind holds what the engine holds (I-2744)", { timeout: 60000 }, () => {

@@ -1,6 +1,7 @@
 import type { SparkProgram } from "../types/SparkProgram";
 import type { ElementNode, StreamNode } from "../types/SparkleNode";
 import { walkLayoutTree } from "./layoutTree";
+import { elementNames, elementVariant, limitsVariant } from "./variantLayouts";
 
 export const TEMPLATED_TAGS: ReadonlySet<string> = new Set(["stream", "cast"]);
 
@@ -12,6 +13,20 @@ export const isStream = (node: ElementNode): node is StreamNode =>
 
 export const isCast = (node: ElementNode): node is StreamNode =>
   isTemplated(node) && node.tag === "cast";
+
+export function chooseTemplate(
+  node: StreamNode,
+  kinds: readonly string[],
+  variant: string | undefined,
+): number {
+  const named = node.templates.flatMap((child, index) =>
+    elementNames(child).some((name) => kinds.includes(name)) ? [{ child, index }] : [],
+  );
+  const limited = variant
+    ? named.find(({ child }) => elementVariant(child) === variant)
+    : undefined;
+  return (limited ?? named.find(({ child }) => !limitsVariant(child)))?.index ?? -1;
+}
 
 export function layoutStreams(
   sparkle: SparkProgram["sparkle"] | undefined,
@@ -34,7 +49,7 @@ function layoutTemplated(
 ): StreamNode[] {
   const found: StreamNode[] = [];
   walkLayoutTree(sparkle, layoutName, ({ node, template, screen }) => {
-    if (!template && !screen && isTemplated(node) && wanted(node)) {
+    if (!template && !screen && isTemplated(node) && wanted(node) && !found.includes(node)) {
       found.push(node);
     }
   });

@@ -190,6 +190,7 @@ interface TextKind {
   element: string;
   layout: string;
   variant?: string;
+  speaker?: string;
   byVariant?: true;
 }
 
@@ -208,10 +209,12 @@ function lineKind(game: Game, instructions: Instructions): TextKind | undefined 
   const labelled = variant
     ? variantLayouts(game.program?.sparkle, name, variant)[0]
     : undefined;
+  const speaker = instructions.speaker?.character;
   return {
     element: name,
     layout: labelled ?? name,
     ...(variant ? { variant } : {}),
+    ...(speaker ? { speaker } : {}),
     ...(labelled ? { byVariant: true as const } : {}),
   };
 }
@@ -309,7 +312,7 @@ export function routeLine(
         ? [TEXTSTREAM_LAYOUT]
         : open.filter(
             (name) =>
-              ui.layoutHoldsLine(name, kind.element, kind.variant) &&
+              ui.layoutHoldsLine(name, kind.element, kind) &&
               (!kind.byVariant || !autos.includes(name) || name === kind.layout),
           );
     const holders = new Set(kinds.flatMap(holdersOf));

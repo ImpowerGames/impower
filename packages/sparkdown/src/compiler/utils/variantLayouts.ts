@@ -1,11 +1,18 @@
-import type { SyntaxNode } from "@lezer/common";
 import type { SparkProgram } from "../types/SparkProgram";
 import type { ElementNode } from "../types/SparkleNode";
-import { layoutTreeSource, takesLines, walkLayoutTree } from "./layoutTree";
+import type { SparkRange } from "../types/SparkRange";
+import { foldLayoutTree, walkLayoutTree, type LayoutTreeElement } from "./layoutTree";
+import { chooseTemplate, isTemplated } from "./layoutStreams";
+import { propSpan } from "./propSpan";
 
 type Sparkle = SparkProgram["sparkle"];
 
 const OWN_LAYOUTS: ReadonlySet<string> = new Set(["main", "textstream"]);
+
+export interface LineLabels {
+  variant?: string;
+  speaker?: string;
+}
 
 export const limitsVariant = (node: ElementNode): boolean =>
   Object.hasOwn(node.props ?? {}, "variant");
@@ -15,35 +22,93 @@ export function elementVariant(node: ElementNode): string | undefined {
   return prop?.kind === "literal" && prop.value !== "" ? String(prop.value) : undefined;
 }
 
-const admitsLabel = (node: ElementNode, key: "variant" | "speaker", value: string | undefined) => {
+const writtenLabel = (node: ElementNode, key: keyof LineLabels): string | null | undefined => {
   const prop = Object.hasOwn(node.props ?? {}, key) ? node.props[key] : undefined;
-  if (!prop || prop.kind !== "literal" || prop.value === "") {
-    return true;
+  if (!prop || (prop.kind === "literal" && prop.value === "")) {
+    return undefined;
   }
-  return String(prop.value) === value;
+  return prop.kind === "literal" ? String(prop.value) : null;
 };
-
-export const admitsVariant = (node: ElementNode, variant: string | undefined): boolean =>
-  admitsLabel(node, "variant", variant);
 
 export const limitsLine = (node: ElementNode): boolean =>
   limitsVariant(node) || Object.hasOwn(node.props ?? {}, "speaker");
-
-export const admitsLine = (
-  node: ElementNode,
-  line: { variant?: string; speaker?: string },
-): boolean => admitsLabel(node, "variant", line.variant) && admitsLabel(node, "speaker", line.speaker);
 
 export const elementNames = (node: ElementNode): string[] =>
   [node.tag, node.name, ...(node.classes ?? [])].filter(
     (name): name is string => typeof name === "string" && name !== "",
   );
 
+export interface ShowsLineOptions {
+  boundShows?: boolean;
+  anySpeaker?: boolean;
+}
+
+export function showsLine(
+  element: LayoutTreeElement,
+  kind: string,
+  line: LineLabels,
+  { boundShows = false, anySpeaker = false }: ShowsLineOptions = {},
+): boolean {
+  if (element.call || element.cast || isTemplated(element.node) || !elementNames(element.node).includes(kind)) {
+    return false;
+  }
+  if (element.template) {
+    return chooseTemplate(element.template.owner, [kind], line.variant) === element.template.index;
+  }
+  const shows = (key: keyof LineLabels) => {
+    const label = writtenLabel(element.node, key);
+    return label === undefined || (label === null ? boundShows : label === line[key]);
+  };
+  return shows("variant") && (anySpeaker || shows("speaker"));
+}
+
+export const holdsLine = (
+  sparkle: Sparkle | undefined,
+  layoutName: string,
+  kind: string,
+  line: LineLabels,
+): boolean => foldLayoutTree(sparkle, layoutName, (element) => showsLine(element, kind, line), "every");
+
+export const holdsElement = (
+  sparkle: Sparkle | undefined,
+  layoutName: string,
+  names: ReadonlySet<string>,
+  outsideCasts = false,
+): boolean =>
+  foldLayoutTree(
+    sparkle,
+    layoutName,
+    (element) =>
+      !element.call &&
+      (!outsideCasts || !element.cast) &&
+      elementNames(element.node).some((name) => names.has(name)),
+    "some",
+  );
+
+const variantCarrier = (element: LayoutTreeElement): ElementNode =>
+  element.template ? element.template.choice : element.node;
+
+const claimsLine = (element: LayoutTreeElement, kind: string, variant: string): boolean =>
+  elementVariant(variantCarrier(element)) === variant && showsLine(element, kind, { variant }, { anySpeaker: true });
+
 export interface VariantLimit {
   node: ElementNode;
+  kind: string;
   variant: string;
-  source: string;
 }
+
+const NOT_LINE_KINDS: ReadonlySet<string> = new Set([
+  "character_name",
+  "character_parenthetical",
+  "choice",
+  "choices",
+  "text",
+  "image",
+  "stroke",
+  "mask",
+  "stream",
+  "cast",
+]);
 
 const limitsBySparkle = new WeakMap<object, Map<string, VariantLimit[]>>();
 
@@ -63,57 +128,62 @@ export function layoutVariantLimits(sparkle: Sparkle | undefined, layoutName: st
   }
   const found: VariantLimit[] = [];
   walkLayoutTree(sparkle, layoutName, (element) => {
-    const variant = takesLines(element) ? elementVariant(element.node) : undefined;
-    if (variant) {
-      found.push({ node: element.node, variant, source: element.source });
+    const node = variantCarrier(element);
+    const variant = elementVariant(node);
+    if (!variant) {
+      return;
+    }
+    for (const kind of elementNames(element.node)) {
+      if (
+        !NOT_LINE_KINDS.has(kind) &&
+        claimsLine(element, kind, variant) &&
+        !found.some((limit) => limit.node === node && limit.kind === kind)
+      ) {
+        found.push({ node, kind, variant });
+      }
     }
   });
-  cached.set(layoutName, found);
-  return found;
+  const claimed = new Map<string, boolean>();
+  const limits = found.filter(({ kind, variant }) => {
+    const key = variantClaimKey(kind, variant);
+    let held = claimed.get(key);
+    if (held === undefined) {
+      held = foldLayoutTree(sparkle, layoutName, (element) => claimsLine(element, kind, variant), "every");
+      claimed.set(key, held);
+    }
+    return held;
+  });
+  cached.set(layoutName, limits);
+  return limits;
 }
-
-export const variantSource = layoutTreeSource;
-
-const NOT_LINE_KINDS: ReadonlySet<string> = new Set([
-  "character_name",
-  "character_parenthetical",
-  "choice",
-  "choices",
-  "text",
-  "image",
-  "stroke",
-  "mask",
-  "stream",
-  "cast",
-]);
 
 export const variantClaimKey = (kind: string, variant: string) => `${kind}\n${variant}`;
 
 export interface VariantClaim {
   layouts: string[];
-  sources: Set<string>;
+  limits: VariantLimit[];
 }
 
 export function variantLayoutClaims(sparkle: Sparkle | undefined): Map<string, VariantClaim> {
   const claims = new Map<string, VariantClaim>();
   for (const layout of Object.keys(sparkle?.layouts ?? {})) {
     for (const limit of layoutVariantLimits(sparkle, layout)) {
-      for (const kind of elementNames(limit.node)) {
-        if (NOT_LINE_KINDS.has(kind)) {
-          continue;
-        }
-        const key = variantClaimKey(kind, limit.variant);
-        const claim = claims.get(key) ?? { layouts: [], sources: new Set<string>() };
-        if (!claim.layouts.includes(layout)) {
-          claim.layouts.push(layout);
-        }
-        claim.sources.add(limit.source);
-        claims.set(key, claim);
+      const key = variantClaimKey(limit.kind, limit.variant);
+      const claim = claims.get(key) ?? { layouts: [], limits: [] };
+      if (!claim.layouts.includes(layout)) {
+        claim.layouts.push(layout);
       }
+      if (!claim.limits.some((known) => known.node === limit.node)) {
+        claim.limits.push(limit);
+      }
+      claims.set(key, claim);
     }
   }
   return new Map([...claims].filter(([, claim]) => claim.layouts.length > 1));
 }
+
+export const variantLimitSpan = (limit: VariantLimit): SparkRange | undefined =>
+  propSpan(limit.node.props["variant"]);
 
 export function variantLayoutKinds(
   sparkle: Sparkle | undefined,
@@ -122,63 +192,8 @@ export function variantLayoutKinds(
 ): string[] {
   const kinds = layoutVariantLimits(sparkle, layout)
     .filter((limit) => limit.variant === variant)
-    .flatMap((limit) => elementNames(limit.node))
-    .filter((kind) => !NOT_LINE_KINDS.has(kind));
+    .map((limit) => limit.kind);
   return [...new Set(kinds)].filter((kind) => variantLayouts(sparkle, kind, variant)[0] === layout);
-}
-
-export interface WrittenVariantLimit {
-  names: string[];
-  variant: string;
-  from: number;
-  to: number;
-}
-
-const VARIANT_PROP = /^#variant=(["']?)([\p{L}\p{N}_]+)\1$/u;
-
-const descendants = (node: SyntaxNode, name: string, found: SyntaxNode[] = []): SyntaxNode[] => {
-  for (let child = node.firstChild; child; child = child.nextSibling) {
-    if (child.name === name) {
-      found.push(child);
-    } else {
-      descendants(child, name, found);
-    }
-  }
-  return found;
-};
-
-export function writtenVariantLimits(
-  layout: SyntaxNode,
-  read: (node: { from: number; to: number }) => string,
-): WrittenVariantLimit[] {
-  const found: WrittenVariantLimit[] = [];
-  const visit = (node: SyntaxNode): void => {
-    for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (child.name !== "LuauSparkleElement") {
-        visit(child);
-        continue;
-      }
-      const begin = child.getChild("LuauSparkleElement_begin");
-      const tag = begin ? descendants(begin, "LuauSparkleElementName")[0] : undefined;
-      const name = tag ? read(tag).trim() : "";
-      if (name === "cast") {
-        continue;
-      }
-      const parts = child.getChild("LuauSparkleElement_content")?.getChild("LuauSparkleElementParts");
-      if (parts) {
-        const names = [name, ...descendants(parts, "LuauSparkleClassName").map((n) => read(n).trim())].filter(Boolean);
-        for (const prop of descendants(parts, "LuauSparklePropAttribute")) {
-          const variant = VARIANT_PROP.exec(read(prop).trim())?.[2];
-          if (variant) {
-            found.push({ names, variant, from: prop.from, to: prop.to });
-          }
-        }
-      }
-      visit(child);
-    }
-  };
-  visit(layout);
-  return found;
 }
 
 export function variantLayouts(
@@ -188,7 +203,7 @@ export function variantLayouts(
 ): string[] {
   return Object.keys(sparkle?.layouts ?? {}).filter((layout) =>
     layoutVariantLimits(sparkle, layout).some(
-      (limit) => limit.variant === variant && elementNames(limit.node).includes(kind),
+      (limit) => limit.variant === variant && limit.kind === kind,
     ),
   );
 }

@@ -73,12 +73,12 @@ import {
   layoutStreams,
 } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
 import {
-  admitsLine,
-  admitsVariant,
-  elementNames,
+  holdsElement,
+  holdsLine,
   limitsLine,
+  showsLine,
 } from "@impower/sparkdown/src/compiler/utils/variantLayouts";
-import { takesLines, walkLayoutTree } from "@impower/sparkdown/src/compiler/utils/layoutTree";
+import { foldLayoutTree } from "@impower/sparkdown/src/compiler/utils/layoutTree";
 import {
   AbstractValue,
   BoolValue,
@@ -591,6 +591,7 @@ interface ForRegion {
   elseContent?: ReactiveGroup;
   slots?: SlotMap;
   base?: string;
+  labels?: EntryLabels;
   owner?: ReactiveRegion;
 }
 
@@ -660,7 +661,15 @@ interface ReactiveScope {
   casts: MountedCast[];
   slots?: SlotMap;
   base?: string;
+  labels?: EntryLabels;
 }
+
+interface EntryLabels {
+  parent: Element;
+  entry: StreamEntry;
+}
+
+type ScopeContext = Pick<ReactiveScope, "slots" | "base" | "labels">;
 
 interface StreamEntryView {
   group: ReactiveGroup;
@@ -1666,13 +1675,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (target.includes(" ") || !this._game.program?.sparkle?.layouts) {
       return true;
     }
+    const sparkle = this._game.program.sparkle;
     return layouts.some((name) =>
-      this.layoutHolds(
+      foldLayoutTree(
+        sparkle,
         name,
-        [target],
-        true,
-        (node) => limitsLine(node) && !(unmarked && marksClear(node)) && admitsLine(node, line),
-        true,
+        (element) =>
+          limitsLine(element.node) &&
+          !(unmarked && marksClear(element.node)) &&
+          showsLine(element, target, line, { boundShows: true }),
+        "some",
       ),
     );
   }
@@ -2378,8 +2390,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected _entryUpdates = new Map<string, { style: Set<string>; attributes: Set<string> }>();
-
-  protected _entryLabels?: { parent: Element; entry: StreamEntry };
 
   protected noteEntryUpdate(element: Element, state: ElementState | undefined): void {
     const style = state?.style ? Object.keys(state.style) : [];
@@ -4054,7 +4064,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         flex_direction: "column",
       },
     });
-    const scope = this.makeScope({}, undefined, this._roots.get(`screen:${screen.name}`));
+    const scope = this.makeScope({}, { base: this._roots.get(`screen:${screen.name}`) });
     const frame: ScreenFrame = { element, scope, hosts: new WeakSet() };
     scope.slots = new Map([
       [
@@ -4245,7 +4255,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       slot ? this.anchorFor(slot) : null,
     );
     slot?.content.push({ el: uiEl });
-    const scope = this.makeScope({}, undefined, this._roots.get(`layout:${layout.name}`));
+    const scope = this.makeScope({}, { base: this._roots.get(`layout:${layout.name}`) });
     this._mountedLayouts.set(layout.name, {
       element: uiEl,
       scope,
@@ -4259,7 +4269,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return uiEl;
   }
 
-  protected makeScope(env: ReactiveEnv, slots: SlotMap | undefined, base: string | undefined): ReactiveScope {
+  protected makeScope(env: ReactiveEnv, from: ScopeContext = {}): ReactiveScope {
     return {
       env,
       texts: [],
@@ -4269,8 +4279,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       sliderFills: [],
       streams: [],
       casts: [],
-      ...(slots ? { slots } : {}),
-      ...(base !== undefined ? { base } : {}),
+      ...(from.slots ? { slots: from.slots } : {}),
+      ...(from.base !== undefined ? { base: from.base } : {}),
+      ...(from.labels ? { labels: from.labels } : {}),
     };
   }
 
@@ -4489,7 +4500,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
     }
-    const entry = this._entryLabels?.parent === parent ? this._entryLabels.entry : undefined;
+    const entry = scope.labels?.parent === parent ? scope.labels.entry : undefined;
     if (entry) {
       for (const [prop, value] of [["variant", entry.variant], ["speaker", entry.speaker]] as const) {
         if (value) {
@@ -5084,7 +5095,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       parent,
       node,
       active: -2,
-      scope: this.makeScope(scope.env, scope.slots, scope.base),
+      scope: this.makeScope(scope.env, scope),
       deps: { globals: new Set(), tables: new Set() },
       siblings: [],
       content: [],
@@ -5154,6 +5165,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       siblings: [],
       slots: scope.slots,
       ...(scope.base !== undefined ? { base: scope.base } : {}),
+      ...(scope.labels ? { labels: scope.labels } : {}),
     };
     scope.regions.push(region);
     this.populateFor(region, scope.env, before);
@@ -5186,7 +5198,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!elseChildren || elseChildren.length === 0) {
       return;
     }
-    region.elseScope = this.makeScope(parentEnv, region.slots, region.base);
+    region.elseScope = this.makeScope(parentEnv, region);
     region.elseContent = this.mountChildren(
       region.parent,
       elseChildren,
@@ -5205,7 +5217,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   ): ForIteration {
     const env: ReactiveEnv = { ...parentEnv };
     this.bindLoopVars(region.node.bindings, env, entryKey, value);
-    const scope = this.makeScope(env, region.slots, region.base);
+    const scope = this.makeScope(env, region);
     const content = this.mountChildren(
       region.parent,
       region.node.children,
@@ -5235,12 +5247,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const env: ReactiveEnv = {};
     this.applyComponentParams(comp, node, callerScope.env, env);
     const call = this._nodePaths.get(node);
-    const scope = this.makeScope(
-      env,
-      undefined,
-      callerScope.base !== undefined && call !== undefined ? callBase(callerScope.base, call, comp.name) : undefined,
-    );
-    scope.slots = this.buildSlotMap(node, callerScope);
+    const scope = this.makeScope(env, {
+      slots: this.buildSlotMap(node, callerScope),
+      base: callerScope.base !== undefined && call !== undefined ? callBase(callerScope.base, call, comp.name) : undefined,
+      labels: callerScope.labels,
+    });
     const region: ComponentRegion = {
       kind: "component",
       parent,
@@ -5646,7 +5657,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       region.deps = vs.endReactiveRead();
       if (next !== region.active) {
         this.removeGroup(region.content);
-        region.scope = this.makeScope(region.scope.env, region.scope.slots, region.scope.base);
+        region.scope = this.makeScope(region.scope.env, region.scope);
         region.active = next;
         region.content = this.mountChildren(
           region.parent,
@@ -6051,29 +6062,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return visit(children);
   }
 
-  layoutHoldsLine(layoutName: string, element: string, variant: string | undefined): boolean {
-    return this.layoutHolds(layoutName, [element], true, (node) => admitsVariant(node, variant), true);
+  layoutHoldsLine(layoutName: string, element: string, line: LineLabels): boolean {
+    const sparkle = this._game.program?.sparkle;
+    return sparkle?.layouts
+      ? holdsLine(sparkle, layoutName, element, line)
+      : this.layoutHolds(layoutName, [element], true);
   }
 
   layoutHolds(
     layoutName: string,
     elements: readonly string[],
     outsideCasts = false,
-    admits?: (node: ElementNode) => boolean,
-    lines = false,
   ): boolean {
     const wanted = new Set(elements);
     const sparkle = this._game.program?.sparkle;
     if (sparkle?.layouts) {
-      return walkLayoutTree(
-        sparkle,
-        layoutName,
-        (element) =>
-          (!outsideCasts || !element.cast) &&
-          (!lines || takesLines(element)) &&
-          elementNames(element.node).some((name) => wanted.has(name)) &&
-          (!admits || admits(element.node)),
-      );
+      return holdsElement(sparkle, layoutName, wanted, outsideCasts);
     }
     const layout = this.context.layout?.[layoutName];
     if (!layout) {
@@ -6973,7 +6977,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (this._root && name) {
       const elements = this.writeTargets(
         this.searchForAll(this._root, name, found).filter(
-          (el) => !writes || !(this.insideStream(el) || this.insideCast(el)),
+          (el) =>
+            !writes ||
+            !(
+              this._streamElements.has(el) ||
+              this._castElements.has(el) ||
+              this.insideStream(el) ||
+              this.insideCast(el)
+            ),
         ),
         name,
         writes,
@@ -9359,17 +9370,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected build(mount: MountedStream, entry: StreamEntry): StreamEntryView {
-        const scope = $.makeScope(mount.scope.env, mount.scope.slots, mount.scope.base);
+        const scope = $.makeScope(mount.scope.env, {
+          slots: mount.scope.slots,
+          base: mount.scope.base,
+          labels: { parent: mount.element, entry },
+        });
         const template = mount.node.templates[entry.template];
-        $._entryLabels = { parent: mount.element, entry };
-        try {
-          const group = template
-            ? $.mountChildren(mount.element, [lineLabelled(template, entry)], scope, null)
-            : [];
-          return { group, scope };
-        } finally {
-          $._entryLabels = undefined;
-        }
+        const group = template
+          ? $.mountChildren(mount.element, [lineLabelled(template, entry)], scope, null)
+          : [];
+        return { group, scope };
       }
 
       protected write(
@@ -9984,7 +9994,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected build(mount: MountedCast): CastEntryView {
-        const scope = $.makeScope(mount.scope.env, mount.scope.slots, mount.scope.base);
+        const scope = $.makeScope(mount.scope.env, { slots: mount.scope.slots, base: mount.scope.base });
         const group = $.mountChildren(mount.element, mount.node.templates, scope, null);
         return { group, scope, written: new Map(), marks: "" };
       }

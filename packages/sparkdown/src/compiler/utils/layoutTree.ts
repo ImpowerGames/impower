@@ -4,85 +4,156 @@ import { isCast, isTemplated } from "./layoutStreams";
 
 type Sparkle = SparkProgram["sparkle"];
 
-export interface LayoutTreeElement {
-  node: ElementNode;
-  source: string;
-  screen: boolean;
-  cast: boolean;
-  template?: { owner: StreamNode; root: boolean };
+export interface LayoutTreeTemplate {
+  owner: StreamNode;
+  index: number;
+  choice: ElementNode;
 }
 
-export const layoutTreeSource = (kind: "layout" | "screen" | "component", name: string) =>
-  `${kind} ${name}`;
+export interface LayoutTreeElement {
+  node: ElementNode;
+  screen: boolean;
+  cast: boolean;
+  template?: LayoutTreeTemplate;
+  call?: true;
+}
 
-export const takesLines = (element: LayoutTreeElement): boolean =>
-  !element.cast && !isTemplated(element.node) && (!element.template || element.template.root);
+export type LayoutTreeRegions = "some" | "every";
 
-export function walkLayoutTree(
+interface Caller {
+  fills: ReadonlyMap<string, BodyNode[]>;
+  slots: Caller | undefined;
+  stack: readonly string[];
+}
+
+interface Where {
+  screen: boolean;
+  cast: boolean;
+  template: LayoutTreeTemplate | undefined;
+  slots: Caller | undefined;
+  stack: readonly string[];
+}
+
+function fillsOf(call: ElementNode): Map<string, BodyNode[]> {
+  const fills = new Map<string, BodyNode[]>();
+  const unnamed: BodyNode[] = [];
+  for (const child of call.children) {
+    if (child.kind === "fill") {
+      fills.set(child.name ?? "", child.children);
+    } else {
+      unnamed.push(child);
+    }
+  }
+  if (unnamed.length > 0) {
+    fills.set("", unnamed);
+  }
+  return fills;
+}
+
+export function foldLayoutTree(
   sparkle: Sparkle | undefined,
   layoutName: string,
-  visit: (element: LayoutTreeElement) => boolean | void,
+  test: (element: LayoutTreeElement) => boolean,
+  regions: LayoutTreeRegions,
 ): boolean {
   const layout = sparkle?.layouts?.[layoutName];
   if (!sparkle || !layout) {
     return false;
   }
   const components = sparkle.components ?? {};
-  const expanded = new Set<string>();
-  type Where = Omit<LayoutTreeElement, "node">;
-  const nodes = (list: readonly BodyNode[] | undefined, where: Where): boolean =>
-    (list ?? []).some((node) => body(node, where));
+  const seen = (node: ElementNode, where: Where, call?: true): boolean =>
+    test({
+      node,
+      screen: where.screen,
+      cast: where.cast,
+      ...(where.template ? { template: where.template } : {}),
+      ...(call ? { call } : {}),
+    });
+  const list = (nodes: readonly BodyNode[] | undefined, where: Where): boolean =>
+    (nodes ?? []).some((node) => body(node, where));
+  const alternatives = (lists: (readonly BodyNode[] | undefined)[], where: Where): boolean =>
+    regions === "every"
+      ? lists.every((nodes) => list(nodes, where))
+      : lists.some((nodes) => list(nodes, where));
   const body = (node: BodyNode, where: Where): boolean => {
     switch (node.kind) {
       case "element":
         return element(node, where);
       case "if":
-        return node.branches.some((branch) => nodes(branch.children, where)) || nodes(node.else, where);
+        return alternatives([...node.branches.map((branch) => branch.children), node.else], where);
       case "match":
-        return node.cases.some((c) => nodes(c.children, where)) || nodes(node.else, where);
+        return alternatives([...node.cases.map((c) => c.children), node.else], where);
       case "for":
-        return nodes(node.children, where) || nodes(node.else, where);
-      case "fill":
-        return nodes(node.children, where);
+        return alternatives([node.children, node.else], where);
+      case "slot":
+        return slot(node.name ?? "", where);
       default:
         return false;
     }
   };
+  const slot = (name: string, where: Where): boolean => {
+    const caller = where.slots;
+    const placed = caller?.fills.get(name);
+    if (!caller || !placed) {
+      return false;
+    }
+    return list(placed, { ...where, slots: caller.slots, stack: caller.stack });
+  };
   const element = (node: ElementNode, where: Where): boolean => {
     if (isTemplated(node)) {
-      if (where.screen) {
+      if (seen(node, where)) {
+        return true;
+      }
+      if (where.screen || where.template) {
         return false;
       }
-      if (visit({ node, ...where }) === true) {
-        return true;
-      }
-      const cast = where.cast || isCast(node);
-      return node.templates.some((template) =>
-        element(template, { ...where, cast, template: { owner: node, root: !where.template } }),
+      const cast = isCast(node);
+      return node.templates.some((template, index) =>
+        element(template, { ...where, cast, template: { owner: node, index, choice: template } }),
       );
     }
-    if (visit({ node, ...where }) === true) {
+    const component = Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;
+    if (!component) {
+      return seen(node, where) || list(node.children, where);
+    }
+    if (where.template?.choice === node && seen(node, where, true)) {
       return true;
     }
-    const inner: Where = where.template ? { ...where, template: { ...where.template, root: false } } : where;
-    const component = components[node.tag];
-    const role = `${node.tag}\n${inner.screen}\n${inner.cast}\n${inner.template ? "template" : ""}`;
-    if (component && !expanded.has(role)) {
-      expanded.add(role);
-      if (nodes(component.children, { ...inner, source: layoutTreeSource("component", node.tag) })) {
-        return true;
-      }
+    if (where.stack.includes(node.tag)) {
+      return false;
     }
-    return nodes(node.children, inner);
+    return list(component.children, {
+      ...where,
+      slots: { fills: fillsOf(node), slots: where.slots, stack: where.stack },
+      stack: [...where.stack, node.tag],
+    });
   };
-  const top: Where = { source: layoutTreeSource("layout", layoutName), screen: false, cast: false };
-  if (nodes(layout.children, top)) {
+  const top = (screen: boolean): Where => ({
+    screen,
+    cast: false,
+    template: undefined,
+    slots: undefined,
+    stack: [],
+  });
+  if (list(layout.children, top(false))) {
     return true;
   }
   const screen = layout.screen ? sparkle.screens?.[layout.screen] : undefined;
-  return nodes(screen?.children, {
-    source: layoutTreeSource("screen", layout.screen ?? ""),
-    screen: true,
-    cast: false,
-  });
+  return list(screen?.children, top(true));
+}
+
+export function walkLayoutTree(
+  sparkle: Sparkle | undefined,
+  layoutName: string,
+  visit: (element: LayoutTreeElement) => void,
+): void {
+  foldLayoutTree(
+    sparkle,
+    layoutName,
+    (element) => {
+      visit(element);
+      return false;
+    },
+    "some",
+  );
 }

@@ -1,0 +1,697 @@
+import { describe, expect, test } from "vitest";
+import { variantLayouts } from "@impower/sparkdown/src/compiler/utils/variantLayouts";
+import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
+import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+
+const DEFS = `define bunny as character with
+  name = "BUNNY"
+end
+
+define raffles as character with
+  name = "RAFFLES"
+end
+`;
+
+interface Line {
+  text: string;
+  script: string;
+  kind: string;
+  variant?: string;
+  speaker?: string;
+}
+
+const LINES: Line[] = [
+  { text: "one", script: "BUNNY [receive]: one", kind: "dialogue", variant: "receive", speaker: "bunny" },
+  { text: "two", script: "BUNNY [send]: two", kind: "dialogue", variant: "send", speaker: "bunny" },
+  { text: "three", script: "BUNNY: three", kind: "dialogue", speaker: "bunny" },
+  { text: "four", script: "RAFFLES [receive]: four", kind: "dialogue", variant: "receive", speaker: "raffles" },
+  { text: "A bell rings.", script: "A bell rings.", kind: "action" },
+];
+
+interface Tree {
+  name: string;
+  source: string;
+  states?: boolean;
+}
+
+const TREES: Tree[] = [
+  {
+    name: "an element in the layout",
+    source: `layout phone {
+  dialogue #variant=receive { text }
+}`,
+  },
+  {
+    name: "an unlimited element and an action in the layout",
+    source: `layout phone {
+  dialogue { text }
+  action { text }
+}`,
+  },
+  {
+    name: "an element limited to a speaker",
+    source: `layout phone {
+  dialogue #speaker=bunny { text }
+}`,
+  },
+  {
+    name: "an element matched by its class",
+    source: `layout phone {
+  bubble.dialogue #variant=receive { text }
+}`,
+  },
+  {
+    name: "an element in the layout's screen body",
+    source: `screen inbox {
+  dialogue #variant=receive { text }
+  slot
+}
+
+layout phone in inbox {
+  decoration
+}`,
+  },
+  {
+    name: "a stream template",
+    source: `layout phone {
+  stream {
+    dialogue #variant=receive { text }
+  }
+}`,
+  },
+  {
+    name: "limited and unlimited stream templates",
+    source: `layout phone {
+  stream {
+    dialogue.bubble.incoming #variant=receive { text }
+    dialogue.bubble { text }
+  }
+}`,
+  },
+  {
+    name: "a stream template in the layout's screen body",
+    source: `screen inbox {
+  stream {
+    dialogue #variant=receive { text }
+  }
+  slot
+}
+
+layout phone in inbox {
+  decoration
+}`,
+  },
+  {
+    name: "an element nested inside a stream template",
+    source: `layout phone {
+  stream {
+    bubble {
+      dialogue #variant=receive { text }
+    }
+  }
+}`,
+  },
+  {
+    name: "a stream nested inside a stream template",
+    source: `layout phone {
+  stream {
+    bubble {
+      stream {
+        dialogue #variant=receive { text }
+      }
+    }
+  }
+}`,
+  },
+  {
+    name: "a stream that carries the kind as a class",
+    source: `layout phone {
+  stream.dialogue #variant=receive {
+    action { text }
+  }
+}`,
+  },
+  {
+    name: "a cast template",
+    source: `layout phone {
+  cast {
+    actor {
+      dialogue #variant=receive { text }
+    }
+  }
+}`,
+  },
+  {
+    name: "a component with one slot",
+    source: `component frame {
+  box { slot }
+}
+
+layout phone {
+  frame {
+    dialogue #variant=receive { text }
+  }
+}`,
+  },
+  {
+    name: "a component with no slot given children",
+    source: `component frame {
+  decoration
+}
+
+layout phone {
+  frame {
+    dialogue #variant=receive { text }
+  }
+}`,
+  },
+  {
+    name: "a component whose slot is in a stream template",
+    source: `component frame {
+  stream {
+    bubble { slot }
+  }
+}
+
+layout phone {
+  frame {
+    dialogue #variant=receive { text }
+  }
+}`,
+  },
+  {
+    name: "a component whose slot is in a cast template",
+    source: `component frame {
+  cast {
+    actor { slot }
+  }
+}
+
+layout phone {
+  frame {
+    dialogue #variant=receive { text }
+  }
+}`,
+  },
+  {
+    name: "a component call carrying the kind as a class",
+    source: `component frame {
+  decoration
+}
+
+layout phone {
+  frame.dialogue #variant=receive
+}`,
+  },
+  {
+    name: "a component with several slots",
+    source: `component frame {
+  top { slot.head }
+  bottom { slot }
+}
+
+layout phone {
+  frame {
+    fill.head {
+      dialogue #variant=receive { text }
+    }
+    action { text }
+  }
+}`,
+  },
+  {
+    name: "a component with an unused named fill",
+    source: `component frame {
+  bottom { slot }
+}
+
+layout phone {
+  frame {
+    fill.head {
+      dialogue #variant=receive { text }
+    }
+  }
+}`,
+  },
+  {
+    name: "a component used twice",
+    source: `component incoming {
+  dialogue #variant=receive { text }
+}
+
+layout phone {
+  incoming
+  incoming
+}
+
+layout radio {
+  incoming
+}`,
+  },
+  {
+    name: "a component used twice, once given the element",
+    source: `component frame {
+  box { slot }
+}
+
+layout phone {
+  frame
+  frame {
+    action { text }
+  }
+}`,
+  },
+  {
+    name: "a component inside its own slot",
+    source: `component frame {
+  box { slot }
+}
+
+layout phone {
+  frame {
+    frame {
+      dialogue #variant=receive { text }
+    }
+  }
+}`,
+  },
+  {
+    name: "a slot passed on to another component",
+    source: `component inner {
+  box { slot }
+}
+
+component outer {
+  inner { slot }
+}
+
+layout phone {
+  outer {
+    dialogue #variant=receive { text }
+  }
+}`,
+  },
+  {
+    name: "a slot passed on to a component without a slot",
+    source: `component inner {
+  decoration
+}
+
+component outer {
+  inner { slot }
+}
+
+layout phone {
+  outer {
+    dialogue #variant=receive { text }
+  }
+}`,
+  },
+  {
+    name: "a slot passed on into a stream template",
+    source: `component inner {
+  stream {
+    dialogue #variant=receive { slot }
+  }
+}
+
+component outer {
+  inner { slot }
+}
+
+layout phone {
+  outer { text }
+}`,
+  },
+  {
+    name: "a component as a stream template",
+    source: `component incoming {
+  dialogue #variant=receive { text }
+}
+
+layout phone {
+  stream {
+    incoming
+  }
+}`,
+  },
+  {
+    name: "a component template carrying the kind",
+    source: `component incoming {
+  dialogue.bubble { text }
+}
+
+layout phone {
+  stream {
+    incoming.dialogue #variant=receive
+  }
+}`,
+  },
+  {
+    name: "a component template carrying the kind with no element of it",
+    source: `component incoming {
+  bubble { text }
+}
+
+layout phone {
+  stream {
+    incoming.dialogue #variant=receive
+  }
+}`,
+  },
+  {
+    name: "a component template that takes children",
+    source: `component incoming {
+  dialogue.bubble { slot }
+}
+
+layout phone {
+  stream {
+    incoming.dialogue #variant=receive { text }
+  }
+}`,
+  },
+  {
+    name: "a component holding a stream inside a slot of another",
+    source: `component frame {
+  box { slot }
+}
+
+component thread {
+  stream {
+    dialogue #variant=receive { text }
+  }
+}
+
+layout phone {
+  frame {
+    thread
+  }
+}`,
+  },
+  {
+    name: "a component holding a stream, used twice",
+    source: `component thread {
+  stream {
+    dialogue #variant=receive { text }
+  }
+}
+
+layout phone {
+  thread
+  thread
+}`,
+  },
+  {
+    name: "a component used as a template that holds a stream",
+    source: `component box {
+  stream {
+    dialogue #variant=receive { text }
+  }
+}
+
+layout phone {
+  stream {
+    box
+  }
+}`,
+  },
+  {
+    name: "a stream in a component slot nested three deep",
+    source: `component frame {
+  stream {
+    bubble.dialogue #variant=receive { slot }
+  }
+}
+
+component wrap {
+  box { frame { slot } }
+}
+
+layout phone {
+  wrap { text }
+}`,
+  },
+  {
+    name: "the element in both branches of an if",
+    source: `store alt = false
+
+layout phone {
+  if alt then
+    dialogue.alt #variant=receive { text }
+  else
+    dialogue #variant=receive { text }
+  end
+}`,
+    states: true,
+  },
+  {
+    name: "the element in one branch of an if",
+    source: `store alt = false
+
+layout phone {
+  if alt then
+    dialogue #variant=receive { text }
+  end
+}`,
+    states: true,
+  },
+  {
+    name: "a slot inside an if in a component",
+    source: `store alt = false
+
+component frame {
+  if alt then
+    box { slot }
+  else
+    decoration
+  end
+}
+
+layout phone {
+  frame {
+    dialogue #variant=receive { text }
+  }
+}`,
+    states: true,
+  },
+  {
+    name: "a slot in both branches of an if in a component",
+    source: `store alt = false
+
+component frame {
+  if alt then
+    box { slot }
+  else
+    panel { slot }
+  end
+}
+
+layout phone {
+  frame {
+    dialogue #variant=receive { text }
+  }
+}`,
+    states: true,
+  },
+  {
+    name: "a stream inside an if",
+    source: `store alt = false
+
+layout phone {
+  if alt then
+    stream {
+      dialogue #variant=receive { text }
+    }
+  end
+}`,
+    states: true,
+  },
+  {
+    name: "an if inside a component template",
+    source: `store alt = false
+
+component incoming {
+  if alt then
+    dialogue.bubble.changed { text }
+  else
+    dialogue.bubble.original { text }
+  end
+}
+
+layout phone {
+  stream {
+    incoming.dialogue #variant=receive
+  }
+}`,
+    states: true,
+  },
+  {
+    name: "the element in every case of a match",
+    source: `store alt = false
+
+layout phone {
+  match alt do
+    case true
+      dialogue.alt #variant=receive { text }
+    else
+      dialogue #variant=receive { text }
+  end
+}`,
+    states: true,
+  },
+  {
+    name: "a slot in one case of a match in a component",
+    source: `store alt = false
+
+component frame {
+  match alt do
+    case true
+      box { slot }
+    else
+      decoration
+  end
+}
+
+layout phone {
+  frame {
+    dialogue #variant=receive { text }
+  }
+}`,
+    states: true,
+  },
+  {
+    name: "a component with a slot in an if, inside a stream template",
+    source: `store alt = false
+
+component frame {
+  if alt then
+    box { slot }
+  end
+}
+
+layout phone {
+  stream {
+    dialogue #variant=receive {
+      frame { text }
+    }
+  }
+}`,
+    states: true,
+  },
+];
+
+type Harness = ReturnType<typeof createHarness>;
+const ui = (h: Harness): any => h.game.module.ui;
+const coordinator = (h: Harness): any => (h.game as any)._coordinator;
+
+const wire = (messages: any[]): any[] =>
+  messages.flatMap((m) => (Array.isArray(m?.params?.messages) ? wire(m.params.messages) : [m]));
+
+const current = (h: Harness): string =>
+  Object.values(coordinator(h)?._instructions?.text ?? {})
+    .flatMap((events: any) => events)
+    .map((event: any) => event.text ?? "")
+    .join("");
+
+async function tick(h: Harness) {
+  for (let i = 0; i < 12; i += 1) {
+    coordinator(h)?.onUpdate({ deltaMS: 100 });
+    await flushMicrotasks(10);
+  }
+}
+
+async function advanceTo(h: Harness, text: string) {
+  for (let i = 0; i < 12 && !current(h).includes(text); i += 1) {
+    await tick(h);
+    coordinator(h)?.onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
+    await tick(h);
+  }
+  expect(current(h)).toContain(text);
+}
+
+const descendants = (el: any): any[] => (el ? [el, ...el.children.flatMap(descendants)] : []);
+
+function phoneElements(h: Harness): Set<string> {
+  const layout = ui(h)._mountedLayouts.get("phone");
+  const screen = h.game.program?.sparkle?.layouts?.["phone"]?.screen;
+  const frame = screen ? ui(h)._mountedScreens.get(screen)?.element : undefined;
+  return new Set(
+    [...descendants(layout?.element), ...descendants(frame)]
+      .filter((el) => !ui(h).insideCast(el))
+      .map((el) => el.id),
+  );
+}
+
+function writtenTo(h: Harness, text: string): string[] {
+  const live = descendants(ui(h)._root);
+  const ids = new Set(live.map((el) => el.id));
+  const found = new Set<string>();
+  for (const m of wire(h.messages)) {
+    if (m?.method !== "ui/write-text") continue;
+    if ((m.params?.instructions ?? []).map((i: any) => i.text ?? "").join("") !== text) continue;
+    const targets: string[] =
+      m.params.elements ?? live.filter((el) => el.isMatch(m.params.target)).map((el) => el.id);
+    for (const id of targets) {
+      if (ids.has(id)) found.add(id);
+    }
+  }
+  return [...found];
+}
+
+interface Observed {
+  shown: boolean[];
+  held: boolean[];
+  claimed: boolean[];
+}
+
+async function observe(tree: Tree, alt: boolean): Promise<Observed> {
+  const source = alt ? tree.source.replace("store alt = false", "store alt = true") : tree.source;
+  const h = createHarness(
+    `${DEFS}\n${source}\n\nscene start\n  [[close textbox]]\n  [[open phone]]\n${LINES.map((line) => `  ${line.script}\n`).join("")}end\n`,
+    0,
+    { autoOpenAll: false, reactive: true },
+  );
+  await h.ready;
+  expect(h.errors).toEqual([]);
+  h.game.context.system.previewing = undefined;
+  h.game.start();
+  await tick(h);
+  const shown: boolean[] = [];
+  for (const line of LINES) {
+    await advanceTo(h, line.text);
+    const phone = phoneElements(h);
+    shown.push(writtenTo(h, line.text).some((id) => phone.has(id)));
+  }
+  const sparkle = h.game.program?.sparkle;
+  return {
+    shown,
+    held: LINES.map((line) =>
+      ui(h).layoutHoldsLine("phone", line.kind, { variant: line.variant, speaker: line.speaker }),
+    ),
+    claimed: LINES.map((line) =>
+      line.variant ? variantLayouts(sparkle, line.kind, line.variant).includes("phone") : false,
+    ),
+  };
+}
+
+describe("the walker holds a line exactly when the mounted layout shows it (I-2744)", () => {
+  test.each(TREES)("$name", async (tree) => {
+    const runs: Observed[] = [];
+    for (const alt of tree.states ? [false, true] : [false]) {
+      runs.push(await observe(tree, alt));
+    }
+    const report = LINES.map((line, index) => ({
+      line: line.script,
+      held: runs[0]!.held[index],
+      claimed: runs[0]!.claimed[index],
+      shown: runs.map((run) => run.shown[index]),
+    }));
+    for (const row of report) {
+      expect(row.held, JSON.stringify(row)).toBe(row.shown.every(Boolean));
+      if (row.claimed) {
+        expect(row.held, JSON.stringify(row)).toBe(true);
+      }
+    }
+  });
+});

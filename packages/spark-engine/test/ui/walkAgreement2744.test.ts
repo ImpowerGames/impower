@@ -250,6 +250,8 @@ const NOTE_CASES: [string, string, boolean][] = [
   ["a stream template in the layout's screen body", "screen paper {\n  stream {\n    note { text }\n  }\n  slot\n}\n\nlayout note in paper {\n  margin\n}", false],
   ["a cast template in the layout", "layout note {\n  cast {\n    actor {\n      note { text }\n    }\n  }\n}", true],
   ["an element matched by its class, not its tag", "layout note {\n  memo.note { text }\n}", true],
+  ["an element given to a component with no slot", "component memo {\n  margin\n}\n\nlayout note {\n  memo {\n    note { text }\n  }\n}", false],
+  ["an element placed by a component's slot", "component memo {\n  margin { slot }\n}\n\nlayout note {\n  memo {\n    note { text }\n  }\n}", true],
 ];
 
 describe("what a layout named after a kind holds (I-2744)", () => {
@@ -265,7 +267,7 @@ describe("every walk of a layout's tree agrees with holding and routing (I-2744)
   test.each(CASES)("$name", async ({ source, shownIn, entries }) => {
     const h = await play(source, false);
     const sparkle = h.game.program?.sparkle;
-    const holds = ui(h).layoutHoldsLine("phone", "dialogue", "receive");
+    const holds = ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive" });
     const limits = variantLayouts(sparkle, "dialogue", "receive").includes("phone");
     const streams = layoutStreams(sparkle, "phone").some((node) => streamTemplate(node, LINE) >= 0);
     const casts = layoutCasts(sparkle, "phone").length > 0;
@@ -289,7 +291,7 @@ describe("every walk of a layout's tree agrees with holding and routing (I-2744)
 
   test.each(CASES)("$name, in a layout the author opened", async ({ source, shownIn, entries }) => {
     const h = await play(source, true);
-    const holds = ui(h).layoutHoldsLine("phone", "dialogue", "receive");
+    const holds = ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive" });
     const opened = mounted(h);
     expect(opened).toContain("phone");
     expect(holds).toBe(shownIn === "phone");

@@ -1,9 +1,5 @@
 import type { ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/types/SparkleNode";
-import {
-  elementNames,
-  elementVariant,
-  limitsVariant,
-} from "@impower/sparkdown/src/compiler/utils/variantLayouts";
+import { chooseTemplate } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
 import type { Instructions } from "../../../core/types/Instructions";
 import { SPEAKER_TARGETS } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 
@@ -27,12 +23,5 @@ export function streamTemplate(node: StreamNode, instructions: Instructions): nu
   const lines = Object.keys(instructions.text ?? {}).filter(
     (target) => !target.startsWith("choice ") && !SPEAKER_TARGETS.includes(target),
   );
-  const named = node.templates.flatMap((child, index) =>
-    elementNames(child).some((name) => lines.includes(name)) ? [{ child, index }] : [],
-  );
-  const variant = instructions.variant;
-  const limited = variant
-    ? named.find(({ child }) => elementVariant(child) === variant)
-    : undefined;
-  return (limited ?? named.find(({ child }) => !limitsVariant(child)))?.index ?? -1;
+  return chooseTemplate(node, lines, instructions.variant);
 }
