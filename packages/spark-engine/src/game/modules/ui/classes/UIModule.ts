@@ -5323,7 +5323,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       region.content = this.mountChildren(
         parent,
         slot.children,
-        slot.scope,
+        scope.labels && slot.scope.labels !== scope.labels
+          ? { ...slot.scope, labels: scope.labels }
+          : slot.scope,
         before,
         region,
       );
@@ -6065,25 +6067,48 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   layoutHoldsLine(layoutName: string, element: string, line: LineLabels): boolean {
     const sparkle = this._game.program?.sparkle;
     return sparkle?.layouts
-      ? holdsLine(sparkle, layoutName, element, line, (node) => this.currentBranch(node))
+      ? holdsLine(sparkle, layoutName, element, line, (node) => this.mountedBranch(layoutName, node))
       : this.layoutHolds(layoutName, [element], true);
   }
 
-  protected currentBranch(node: IfNode | MatchNode | ForNode): number | undefined {
-    const bindings =
-      node.kind === "if"
-        ? node.branches.map((branch) => branch.condition)
-        : node.kind === "match"
-          ? [node.expr, ...node.cases.map((c) => c.value)]
-          : [node.each, node.numeric?.from, node.numeric?.to, node.numeric?.step];
-    if (bindings.some((binding) => (binding?.params?.length ?? 0) > 0)) {
+  protected mountedBranch(layoutName: string, node: IfNode | MatchNode | ForNode): number | undefined {
+    const mounted = this._mountedLayouts.get(layoutName);
+    if (!mounted) {
       return undefined;
     }
-    return node.kind === "for"
-      ? this.forEntries(node, {}).length > 0
-        ? 0
-        : -1
-      : this.selectBranch(node, {});
+    const screen = mounted.screen ? this._mountedScreens.get(mounted.screen) : undefined;
+    const chosen = new Set<number>();
+    const visit = (scope: ReactiveScope): void => {
+      for (const region of scope.regions) {
+        if (region.kind === "cond") {
+          if (region.node === node) {
+            chosen.add(region.active);
+          }
+          visit(region.scope);
+        } else if (region.kind === "for") {
+          if (region.node === node) {
+            chosen.add(region.iterations.length > 0 ? 0 : -1);
+          }
+          region.iterations.forEach((iteration) => visit(iteration.scope));
+          if (region.elseScope) {
+            visit(region.elseScope);
+          }
+        } else if (region.kind === "component") {
+          visit(region.scope);
+        }
+      }
+      for (const stream of scope.streams) {
+        stream.entries.forEach((view) => visit(view.scope));
+      }
+      for (const cast of scope.casts) {
+        cast.views.forEach((view) => visit(view.scope));
+      }
+    };
+    visit(mounted.scope);
+    if (screen) {
+      visit(screen.scope);
+    }
+    return chosen.size === 1 ? [...chosen][0] : undefined;
   }
 
   layoutHolds(

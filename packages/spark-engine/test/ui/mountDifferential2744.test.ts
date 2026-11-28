@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { variantLayouts } from "@impower/sparkdown/src/compiler/utils/variantLayouts";
+import { routeLine } from "../../src/game/core/classes/presenters/textLayouts";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
@@ -579,6 +580,28 @@ layout phone {
   }
 }`,
     states: true,
+  },
+  {
+    name: "a component whose two uses pick different branches",
+    source: `store alt = false
+
+component frame(open) {
+  if open then
+    box { slot }
+  else
+    decoration
+  end
+}
+
+layout phone {
+  frame(alt) {
+    dialogue #variant=receive { text }
+  }
+  frame(not alt) {
+    dialogue.other #variant=receive { text }
+  }
+}`,
+    states: true,
     undecided: true,
   },
   {
@@ -593,7 +616,6 @@ layout phone {
   end
 }`,
     states: true,
-    undecided: true,
   },
   {
     name: "a fill inside a condition",
@@ -791,13 +813,81 @@ describe("the walker holds a line exactly when the mounted layout shows it (I-27
       shown: runs.map((run) => run.shown[index]),
     }));
     for (const row of report) {
-      const expected = tree.undecided ? row.shown.map(() => row.shown.every(Boolean)) : row.shown;
-      expect(row.held, JSON.stringify(row)).toEqual(expected);
+      if (tree.undecided) {
+        expect(row.held.every((held, run) => !held || row.shown[run]), JSON.stringify(row)).toBe(true);
+      } else {
+        expect(row.held, JSON.stringify(row)).toEqual(row.shown);
+      }
       row.claimed.forEach((claimed, run) => {
         if (claimed) {
           expect(row.shown[run], JSON.stringify(row)).toBe(true);
         }
       });
     }
+  });
+});
+
+describe("routing reads the mounted branch without running story logic (I-2744)", () => {
+  test("a condition that changes the story's state runs only when the layout mounts", async () => {
+    const h = createHarness(
+      `store calls = 0
+
+function bump()
+  calls = calls + 1
+  return true
+end
+
+function getCalls()
+  return calls
+end
+
+layout main {
+  if bump() then
+    dialogue { text }
+  end
+}
+
+scene start
+  Hello.
+end
+`,
+      0,
+      { autoOpenAll: false },
+    );
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    const before = h.game.story.EvaluateFunction("getCalls", []);
+    routeLine(h.game, { text: { dialogue: [{ text: "hello" }] } } as any);
+    expect(ui(h).layoutHoldsLine("main", "dialogue", {})).toBe(true);
+    expect(h.game.story.EvaluateFunction("getCalls", [])).toBe(before);
+  });
+
+  test("a condition in a template the line does not use reports no error", async () => {
+    const h = createHarness(
+      `store payload = {}
+
+layout phone {
+  stream {
+    action {
+      if payload.missing.value then
+        decoration
+      end
+    }
+    dialogue #variant=receive { text }
+  }
+}
+
+scene start
+  Hello.
+end
+`,
+      0,
+      { autoOpenAll: true },
+    );
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    const before = h.game.runtimeErrorsReported;
+    expect(ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive" })).toBe(true);
+    expect(h.game.runtimeErrorsReported).toBe(before);
   });
 });

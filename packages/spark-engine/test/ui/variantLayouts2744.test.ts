@@ -408,6 +408,51 @@ end
     expect(changed).toHaveLength(1);
     expect(changed[0].attributes).toMatchObject({ "data-variant": "receive", "data-speaker": "bunny" });
   });
+
+  test("labels a root its caller's content puts at the entry through two slots", async () => {
+    const h = createHarness(
+      `component passthrough {
+  slot
+}
+
+component thread {
+  stream {
+    passthrough.dialogue { slot }
+  }
+}
+
+layout phone {
+  thread {
+    dialogue.bubble { text }
+  }
+}
+
+scene start
+  Hello.
+end
+`,
+      0,
+      { autoOpenAll: false },
+    );
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.reset();
+    new Coordinator(
+      h.game,
+      {
+        end: 0,
+        variant: "receive",
+        speaker: { character: "bunny" },
+        text: { dialogue: [{ text: "projected" }] },
+        layout: { phone: [{ control: "open", name: "phone" }] },
+      } as never,
+      { settled: "presented" } as never,
+    );
+    await flushMicrotasks(40);
+    const roots = created(h, "dialogue bubble");
+    expect(roots).toHaveLength(1);
+    expect(roots[0].attributes).toMatchObject({ "data-variant": "receive", "data-speaker": "bunny" });
+  });
 });
 
 describe("a limited element without #clear keeps its content through narration (I-2744)", () => {
