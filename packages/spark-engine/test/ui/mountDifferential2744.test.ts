@@ -582,6 +582,77 @@ layout phone {
     undecided: true,
   },
   {
+    name: "a condition on a for loop's local",
+    source: `store alt = false
+
+layout phone {
+  for row in (alt and { true } or { false }) do
+    if row then
+      dialogue #variant=receive { text }
+    end
+  end
+}`,
+    states: true,
+    undecided: true,
+  },
+  {
+    name: "a fill inside a condition",
+    source: `store alt = false
+
+component frame {
+  top { slot.head }
+  bottom { slot }
+}
+
+layout phone {
+  frame {
+    if alt then
+      fill.head {
+        dialogue #variant=receive { text }
+      }
+    end
+  }
+}`,
+    states: true,
+  },
+  {
+    name: "a screen slot inside a component",
+    source: `component frame {
+  panel { slot }
+}
+
+screen inbox {
+  frame { slot }
+}
+
+layout phone in inbox {
+  dialogue #variant=receive { text }
+}`,
+  },
+  {
+    name: "a component that passes one named slot on and drops another",
+    source: `component inner {
+  box { slot.kept }
+}
+
+component outer {
+  inner {
+    fill.kept { slot.a }
+  }
+}
+
+layout phone {
+  outer {
+    fill.a {
+      dialogue #variant=receive { text }
+    }
+    fill.b {
+      action { text }
+    }
+  }
+}`,
+  },
+  {
     name: "the element in a for loop over the story's state",
     source: `store alt = false
 

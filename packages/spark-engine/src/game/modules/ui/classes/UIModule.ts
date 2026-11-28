@@ -7194,7 +7194,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected textRestorePlan(): Map<string, Element[]> {
-    const saved = Object.keys(this._state.text ?? {});
+    const texts = this._state.text ?? {};
+    const saved = [...new Set([...Object.keys(texts), ...Object.keys(this._state.lineText ?? {})])];
     const written = this._state.textWritten ?? {};
     const cleared = this._state.textCleared ?? {};
     const elementsOf = new Map(saved.map((target) => [target, this.textElements(target)]));
@@ -7216,7 +7217,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               (el) =>
                 line === newest.get(el) &&
                 line >= emptiedAt(el) &&
-                (!this.limited(el) || this.textFor(target, el) !== undefined),
+                (this.limited(el)
+                  ? this.textFor(target, el) !== undefined
+                  : Object.hasOwn(texts, target)),
             ),
         ];
       }),
@@ -7421,7 +7424,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               delete $._state.text?.[target];
               if (rule.reach === "line") {
                 $.replaceLineText(target);
-              } else if (reason === "line clear") {
+              } else if (rule.reach === "marked") {
                 $.keepLineText(target, (line) => $.lineHeld(target, line, true));
               } else {
                 delete $._state.lineText?.[target];
@@ -7578,11 +7581,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       async restoreOnto(target: string, elements: Element[]) {
         const state = ownEntry($._state.text, target);
-        if (!state) {
+        const open = state ? elements.filter((el) => !$.limited(el)) : [];
+        const limited = elements.filter((el) => $.limited(el));
+        if (!state && limited.length === 0) {
           return;
         }
-        const open = elements.filter((el) => !$.limited(el));
-        const limited = elements.filter((el) => $.limited(el));
         const presented = this.#presented.get(target);
         const writeOpen = (subset: boolean) =>
           presented && !presented.complete
@@ -7595,7 +7598,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 presented.shown,
                 subset,
               )
-            : this.writeElements(target, open, presented?.sequence ?? state, true, undefined, 0, subset);
+            : this.writeElements(target, open, presented?.sequence ?? state ?? null, true, undefined, 0, subset);
         if (limited.length === 0) {
           await writeOpen(false);
           return;
