@@ -7800,7 +7800,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               timing: $.getTravelTiming(e, instant),
             };
           }
-          const plays = pictureLineAnimations($.context as AnimationContext, e, instant, elementName);
+          const plays = pictureLineAnimations($.context as AnimationContext, e, instant, { layerElementName: elementName });
           const targetAnimations: LineAnimation[] = plays.targetAnimations;
           const assets = e.assets;
           if (assets && assets.length > 0) {

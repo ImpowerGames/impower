@@ -10,7 +10,22 @@ const ASSETS: File[] = [
   { uri: "inmemory:///hero.png", type: "image", name: "hero", ext: "png", src: "/file:/proj/hero.png?v=1" },
 ];
 
-const STORY = `animation localfade {
+const STORY = `animation repeatfade {
+  target = layer.self
+  keyframes {
+    {
+      opacity = "0"
+    }
+  }
+  timing {
+    duration = "1s"
+    iterations = 3
+    easing = "linear"
+    fill = "both"
+  }
+}
+
+animation localfade {
   target = layer.portrait
   keyframes {
     {
@@ -170,6 +185,15 @@ describe("a picture line's own show or hide plays beside every `with` (I-2884)",
     expect(names(timed.targetAnimations)[0]).toEqual({ name: "hide", delay: "0s", duration: "1s" });
     const using = (await played("hide portrait using fade")).instruction;
     expect(using.targetAnimations.map((a: any) => a.keyframes)).toEqual([[{ opacity: "0" }]]);
+  });
+
+  it("an instant own hide holds through every pass of a finite repeated `with`, while `wait` counts one pass", async () => {
+    const { held, instruction } = await played("hide portrait with repeatfade wait");
+    expect(names(instruction.targetAnimations)).toEqual([
+      { name: "hide", delay: "3s", duration: 0 },
+      { name: "repeatfade", delay: "0s", duration: "1s" },
+    ]);
+    expect(held).toBe(1);
   });
 
   it("a pictured show `using` a transition with extra parts and a `with` plays the transition's parts and the `with` together", async () => {

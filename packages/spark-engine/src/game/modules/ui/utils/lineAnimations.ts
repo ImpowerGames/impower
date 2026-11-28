@@ -227,7 +227,7 @@ export const pictureLineAnimations = (
   context: AnimationContext | undefined,
   e: ImageInstruction,
   instant: boolean,
-  layerElementName?: string,
+  { layerElementName, holdOnePass = false }: { layerElementName?: string; holdOnePass?: boolean } = {},
 ): PictureLineAnimations => {
   const result: PictureLineAnimations = {
     targetAnimations: [],
@@ -299,7 +299,7 @@ export const pictureLineAnimations = (
           sameTargetElement(elementName, other.target?.$name, animation.target?.$name) &&
           other.keyframes.some((keyframe) => Object.keys(keyframe ?? {}).some((p) => properties.has(p))),
       );
-      const end = animationsEnd(overlapping);
+      const end = Math.max(0, ...overlapping.map((other) => (holdOnePass ? animationsEnd([other]) : activeEnd(other))));
       return end > 0 ? { ...animation, timing: { ...animation.timing, delay: `${end}s` } } : animation;
     });
   };
@@ -377,7 +377,7 @@ export const layoutArrivesByStyle = (
 ): boolean => !clauses?.some((c) => c.with) && presenceStyleBlocks(context?.style)[direction === "enter" ? "show" : "hide"];
 
 export const pictureLineEnd = (context: AnimationContext | undefined, e: ImageInstruction): number => {
-  const plays = pictureLineAnimations(context, e, false);
+  const plays = pictureLineAnimations(context, e, false, { holdOnePass: true });
   return animationsEnd([
     ...plays.targetAnimations,
     ...plays.enterAnimations,
@@ -404,6 +404,12 @@ export const screenLineEnd = (
       layoutArrivesByStyle(context, direction, clauses) ? [] : layoutAnimations(context, direction, clauses, false),
     ),
   );
+};
+
+const activeEnd = (animation: Animation): number => {
+  const iterations = Number(animation.timing?.iterations ?? 1);
+  const passes = Number.isFinite(iterations) && iterations > 0 ? iterations : 1;
+  return (getTimeValue(animation.timing?.delay) ?? 0) + (getTimeValue(animation.timing?.duration) ?? 0) * passes;
 };
 
 export const animationsEnd = (animations: readonly Animation[]): number =>
