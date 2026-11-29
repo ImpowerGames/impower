@@ -16,6 +16,9 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const sha = data => createHash("sha256").update(data).digest("hex");
 const readJson = file => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } };
 const files = dir => fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]) : [];
+const windowsMaxPath = 260;
+const windowsProfileLogBudget = windowsMaxPath - 20;
+const languageServerLog = "profile/logs/20000101T000000/window1/exthost/webWorker/output_logging_20000101T000000/1-Sparkdown Language Server.log";
 
 const vscode1140JsDebugErrors = new Set([
   "9bcae2997bddf4f5218482494baa9370f6bd0728e2019395e447e67722202e4b",
@@ -225,7 +228,13 @@ export async function desktop(args) {
   const spec = readJson(path.resolve(opts["--scenario"] ?? path.join(here, "fixtures/desktop/scenario.json")));
   validateScenario(spec);
   if (!fs.statSync(project).isDirectory() || !fs.statSync(path.resolve(project, spec.file)).isFile()) throw new Error("Project or scenario script is missing");
-  const evidence = opts["--out"] ? path.resolve(opts["--out"]) : fs.mkdtempSync(path.join(os.tmpdir(), "impower-desktop-"));
+  const requestedEvidence = opts["--out"] ? path.resolve(opts["--out"]) : null;
+  const tempPrefix = path.resolve(os.tmpdir(), "impower-desktop-");
+  const projectedEvidence = requestedEvidence ?? `${tempPrefix}XXXXXX`;
+  if (process.platform === "win32" && path.join(projectedEvidence, languageServerLog).length > windowsProfileLogBudget) {
+    throw new Error(`Windows desktop profile logs need room under the ${windowsMaxPath}-character path limit. Use a shorter --out (at most ${windowsProfileLogBudget - languageServerLog.length - 1} characters after resolution): ${projectedEvidence}`);
+  }
+  const evidence = requestedEvidence ?? fs.mkdtempSync(tempPrefix);
   if (fs.existsSync(path.join(evidence, "scenario.json"))) throw new Error(`Evidence directory already used: ${evidence}`);
   fs.mkdirSync(evidence, { recursive: true });
   const report = { mode, project, file: spec.file, executable: path.resolve(opts["--code"]), evidence, failed: [], unavailable: [] };
