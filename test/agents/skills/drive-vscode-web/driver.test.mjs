@@ -1384,7 +1384,7 @@ function fakePage(doc, acts, readCost = () => {}) {
       }),
       press: async (key) => {
         acts.push(["explorer", key]);
-        if (key === "PageDown" && s.nextExplorerPage) {
+        if (key === "PageDown" && s.nextExplorerPage && !s.explorerStalled) {
           s.explorer = s.nextExplorerPage;
           s.nextExplorerPage = null;
         }
@@ -1672,6 +1672,19 @@ await check("verify reaches an off-screen root file even with a visible nested n
   assert.equal(result.report.opened, true, result.report.failed.join("\n"));
   assert.equal(result.report.editor, "main.sd");
   assert.deepEqual(deps.acts.find((act) => act[0] === "open"), ["open", "main.sd", 1]);
+});
+
+await check("verify reports stalled scrolling before collecting evidence from another tab", async () => {
+  const doc = fakeDocument({ lines: rendered, explorer: [{ name: "extra1.sd", level: 1 }] });
+  doc.state.nextExplorerPage = [{ name: "main.sd", level: 1 }];
+  doc.state.explorerStalled = true;
+  const deps = verifyDeps(doc);
+  const result = await verify([], deps);
+  assert.equal(result.exitCode, 1);
+  assert.equal(result.report.opened, false);
+  assert.match(result.report.failed[0], /could not finish scrolling the Explorer/);
+  assert.deepEqual(deps.acts.filter(([act]) => act === "explorer"), [["explorer", "Home"], ["explorer", "PageDown"]]);
+  assert.ok(!evaluated(deps).includes("diagnosticsOnPage"));
 });
 
 await check("a file that does not open, or opens under another title, is a failure and nothing is read from it; the title read is the active tab's", async () => {
