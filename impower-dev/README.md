@@ -17,11 +17,10 @@ The web app at **impower.dev** — the Sparkdown screenplay/game editor. A
 
 ## Quick start
 
-This package lives in an npm-workspaces monorepo. Install once from the **repo
-root**, then start everything with the root launcher (also from the root):
+Follow the [root dependency setup](../README.md#local-development), then start
+everything with the root launcher:
 
 ```sh
-npm install        # at the monorepo root — sets up all workspaces
 npm run web:dev    # at the monorepo root — starts BOTH servers, prints the URL
 ```
 

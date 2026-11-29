@@ -71,11 +71,10 @@ This extension contributes the following settings:
 > For contributors building the extension from source (not installing it from the
 > Marketplace).
 
-This package lives in an npm-workspaces monorepo. Install once from the **repo
-root**, then start the extension's dev build loop with the root launcher:
+Follow the [root dependency setup](../README.md#local-development), then start
+the extension's dev build loop with the root launcher:
 
 ```sh
-npm install        # at the monorepo root — sets up all workspaces
 npm run vscode:dev # at the monorepo root — builds + watches the extension
 ```
 

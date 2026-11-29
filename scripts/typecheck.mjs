@@ -134,7 +134,7 @@ async function main() {
   const missing = projects.map((p) => compilerFor(p, ROOT)).find((tsc) => !existsSync(tsc));
   if (missing) {
     console.error(
-      `TypeScript is not installed at ${missing}. Run \`npm install\` at the repo root.`
+      `TypeScript is not installed at ${missing}. Run \`npm ci\` at the repo root. Set PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 to skip the Chromium download.`
     );
     process.exitCode = 1;
     return;

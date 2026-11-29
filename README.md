@@ -38,8 +38,11 @@ the root launch scripts below — they are the supported way to run things and t
 keep the multi-process wiring correct.
 
 ```sh
-npm install        # once, at the repo root — sets up every workspace
+PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci
 ```
+
+In PowerShell, run `$env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD='1'; npm ci`.
+Both commands install every workspace from the committed lockfile.
 
 | To work on… | Run (from the repo root) | What it does |
 | --- | --- | --- |
