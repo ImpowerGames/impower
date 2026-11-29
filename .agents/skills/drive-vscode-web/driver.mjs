@@ -284,7 +284,8 @@ export function buildFreshness(groups, filesOf, io = fs) {
     let st;
     try {
       st = io.statSync(g.artifact);
-    } catch {
+    } catch {}
+    if (!st?.isFile()) {
       missing.push(g.artifact);
       continue;
     }
@@ -858,8 +859,11 @@ async function serveInto(existing, opts, deps) {
   if (opts["--project"] && !samePath(opts["--project"], existing.project)) {
     deps.die(`already serving ${existing.project} → ${existing.url}; \`down\` first to serve another folder`);
   }
+  if (opts["--sd"] && !existing.ownProject) {
+    deps.die(`already serving ${existing.project}, which --sd does not write into; \`down\` first`);
+  }
+  deps.checkBuild();
   if (opts["--sd"]) {
-    if (!existing.ownProject) deps.die(`already serving ${existing.project}, which --sd does not write into; \`down\` first`);
     const n = deps.writeProjectSd(existing.project, opts["--sd"]);
     deps.log(`already up → ${existing.url}; wrote ${n} chars to ${path.join(existing.project, "main.sd")}`);
     return;

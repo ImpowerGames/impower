@@ -512,7 +512,7 @@ await check("checkBuild refuses a regenerated grammar that the bundles took in b
   at(grammar, T0 - 5000);
 });
 
-await check("checkBuild writes a new stamp after a rebuild, refuses a missing artifact with the steps that make it, and refuses a tree with no packages", () => {
+await check("checkBuild writes a new stamp after a rebuild and refuses a tree with no packages", () => {
   for (const f of ["out/extension.js", "out/workers/sparkdown-language-server.js", "out/data/cheatsheet.css"]) at(path.join(ext, f), T0 + 10_000, "rebuilt");
   const before = fs.readFileSync(stampFile, "utf8");
   assert.equal(checkBuild(buildDeps).builtAt, new Date(T0 + 10_000).toISOString());
@@ -542,6 +542,22 @@ for (const artifact of [
 }
 
 const stampSources = () => Object.keys(JSON.parse(fs.readFileSync(stampFile, "utf8")).sources);
+
+await check("desktop freshness treats a directory at the PDF worker path as a missing artifact", () => {
+  const worker = path.join(ext, "out", "workers", "sparkdown-screenplay-pdf.js");
+  const content = fs.readFileSync(worker);
+  const mtimeMs = fs.statSync(worker).mtimeMs;
+  fs.rmSync(worker);
+  fs.mkdirSync(worker);
+  try {
+    const groups = buildRule(ext, packages, fs, "desktop");
+    assert.ok(buildFreshness(groups, filesOf).missing.includes(worker));
+  } finally {
+    fs.rmdirSync(worker);
+    at(worker, mtimeMs, content);
+  }
+});
+
 const ARTIFACTS = ["out/extension.js", "out/workers/sparkdown-language-server.js", "out/data/cheatsheet.css"];
 
 await check("checkBuild judges the source set before the artifacts: a source deleted after a rebuild is refused with the stamp untouched, and the rebuild the refusal names clears it", () => {
@@ -958,11 +974,21 @@ await check("up takes the download lock only when it will download, releases it 
 
 const serving = (extra = {}) => ({ url: "http://localhost:34123", pid: 1, port: 34123, data: DATA, builds: path.join(DATA, "builds", "stable"), project: path.join(DATA, "projects", "34123"), ownProject: true, quality: "stable", commit: "c".repeat(40), log: "l", startedAt: 1, ...extra });
 
+await check("up checks extension artifacts before reusing an active server", async () => {
+  const missing = "vscode-sparkdown/out/workers/sparkdown-screenplay-pdf.js is missing; build the extension first: cd vscode-sparkdown && npm run build";
+  for (const args of [[], ["--sd", "other.sd"]]) {
+    const deps = upDeps({ state: serving(), checkBuild: () => { throw new Refusal(missing); } });
+    await assert.rejects(up(args, deps), { message: missing });
+    assert.deepEqual(names(deps), []);
+    assert.deepEqual(deps.state, serving());
+  }
+});
+
 await check("while its server is up, up --sd rewrites the served file and nothing is spawned; the flags that need another server are refused", async () => {
   const deps = upDeps({ state: serving() });
   await up(["--sd", "other.sd"], deps);
-  assert.deepEqual(names(deps), ["writeProjectSd", "log"]);
-  assert.deepEqual(deps.calls[0], ["writeProjectSd", path.join(DATA, "projects", "34123"), "other.sd"]);
+  assert.deepEqual(names(deps), ["checkBuild", "writeProjectSd", "log"]);
+  assert.deepEqual(deps.calls[1], ["writeProjectSd", path.join(DATA, "projects", "34123"), "other.sd"]);
   for (const [args, re] of [
     [["--fresh"], /already serving .*; `down` first to download a new build/],
     [["--quality", "insiders"], /already serving stable .*; `down` first to serve insiders/],
@@ -975,7 +1001,7 @@ await check("while its server is up, up --sd rewrites the served file and nothin
   }
   const same = upDeps({ state: serving() });
   await up(["--data", DATA.toLowerCase()], same);
-  assert.deepEqual(names(same), ["log"], "the recorded data directory, in another case, is the same server");
+  assert.deepEqual(names(same), ["checkBuild", "log"], "the recorded data directory, in another case, is the same server");
   const folder = upDeps({ state: serving({ ownProject: false, project: path.join(FIXTURE_ROOT, "folder") }) });
   await refuses(up(["--sd", "a.sd"], folder), /which --sd does not write into; `down` first/);
 });
