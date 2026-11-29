@@ -1248,7 +1248,7 @@ await check("readings that never change settle only after the floor, and only on
   assert.match(settleState(same(24), undefined, ALIVE).why, /never changed from the workbench's own value and 24 of the 25 a clean file needs were taken/);
   assert.equal(isSettled(same(25)), false, "no signal is no proof the build ran");
   assert.match(settleState(same(25), undefined, { activated: false, answered: true }).why, /never changed from the workbench's own value and the extension never showed itself \(no status bar item of its own in the page\), which is what a build that never ran looks like; read consoleErrors past the pre-existing noise and the server log `status` names, and confirm --file and the served folder/);
-  assert.match(settleState(same(25), undefined, { activated: true, answered: false }).why, /no document symbol appeared.*`scene DriverProbe`.*`end`/);
+  assert.match(settleState(same(25), undefined, { activated: true, answered: false }).why, /no document symbol appeared.*`scene DriverProbe` on the first line followed by `end` on the next line/);
   assert.match(settleState(same(25), undefined, { activated: true, answered: false }).why, /already has a scene.*`breadcrumbs.filePath` and `breadcrumbs.symbolPath` to `on`/);
   assert.match(settleState(same(25), undefined, { activated: true, answered: false }).why, /`up --sd <scratch-file>`.*`down` then `up --project <scratch-folder>`.*Rerun verify/);
   assert.equal(isSettled(same(40), undefined, { activated: true, answered: false }), false, "more readings are not the answer");
