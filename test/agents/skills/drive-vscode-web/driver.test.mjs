@@ -1888,12 +1888,42 @@ await check("loaded scripts must match this checkout, including only the exact V
   assert.equal(scriptProvenance(url.replace("/vscode-sparkdown/", "-stale/vscode-sparkdown/"), disk, checkout, io).matches, false);
 });
 
-await check("desktop runtime noise classification is exact and version-specific", () => {
+await check("desktop classifies bundled Copilot proposals across versions and preserves unrelated errors", () => {
   const known = { error: "%c  ERR color: #f33 Proceeding with EXTRA proposals (authIssuers) because extension is in development mode. Still, this EXTENSION WILL BE BROKEN unless product.json is updated." };
-  assert.equal(classifyRuntimeErrors([known], "1.140.0").noise.length, 1);
-  assert.equal(classifyRuntimeErrors([known], "1.141.0").unexpected.length, 1);
   assert.equal(classifyRuntimeErrors([{ error: known.error + " changed" }], "1.140.0").unexpected.length, 1);
-  assert.equal(classifyRuntimeErrors([{ error: "Game Preview crashed" }], "1.140.0").unexpected.length, 1);
+
+  const copilot = {
+    target: "workbench",
+    error: "%c  ERR color: #f33 Extension 'github.copilot-chat' appears in product.json but enables LESS API proposals than the extension wants.\npackage.json (LOSES): structuralDiff\nproduct.json (WINS): speech\nDELTA: structuralDiff",
+  };
+  const extra = { target: "workbench", error: known.error.replace("authIssuers", "structuralDiff") };
+  const unrelated = [
+    { target: "workbench", error: copilot.error.replace("github.copilot-chat", "other.extension") },
+    { ...extra, target: "another-target" },
+    { ...extra, error: extra.error.replace("structuralDiff", "otherProposal") },
+    extra,
+    known,
+    { error: "Game Preview crashed" },
+  ];
+  for (const version of ["1.140.0", "1.147.0", undefined]) {
+    const { noise, unexpected } = classifyRuntimeErrors([copilot, extra, ...unrelated], version);
+    assert.deepEqual(noise, [copilot, extra].map(error => ({ ...error, classification: "bundledCopilotProposals" })));
+    assert.deepEqual(unexpected, unrelated);
+  }
+  const multiple = {
+    ...copilot,
+    error: [
+      "Extension 'github.copilot-chat' appears in product.json but enables LESS API proposals than the extension wants.",
+      "package.json (LOSES): structuralDiff",
+      "authIssuers",
+      "product.json (WINS): ",
+      "DELTA: structuralDiff",
+      "authIssuers",
+    ].join("\n"),
+  };
+  const multipleExtra = { ...extra, error: extra.error.replace("structuralDiff", "structuralDiff, authIssuers") };
+  assert.equal(classifyRuntimeErrors([multiple, multipleExtra], "1.147.0").noise.length, 2);
+  assert.deepEqual(classifyRuntimeErrors([copilot, unrelated[0], extra], "1.147.0").unexpected, [unrelated[0], extra]);
 });
 
 await check("desktop shutdown requires owned identity, a successful tree stop and observed exit", async () => {
