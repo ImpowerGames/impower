@@ -17,22 +17,37 @@ const sha = data => createHash("sha256").update(data).digest("hex");
 const readJson = file => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } };
 const files = dir => fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]) : [];
 
+const vscode1140JsDebugErrors = new Set([
+  "9bcae2997bddf4f5218482494baa9370f6bd0728e2019395e447e67722202e4b",
+  "8f30347620adf6b6b4f0ba8a87480fc544089385d39012ea715ba40e55b3b77c",
+]);
+const copilotProposalMismatch = /^Extension 'github\.copilot-chat' appears in product\.json but enables LESS API proposals than the extension wants\.\r?\npackage\.json \(LOSES\): \w+(?:\r?\n\w+)*\r?\nproduct\.json \(WINS\): (?:\w+(?:\r?\n\w+)*)?\r?\nDELTA: (\w+(?:\r?\n\w+)*)$/;
+
 export function classifyRuntimeErrors(errors, version) {
-  const known = new Set([
-    "31c71b74177b9336e5e354733a837c043e8a6ff2607ceb05e8baeb4a57952493",
-    "18c29dc5005de398295c54f2de68f73e81f0b3f46d3112a2e77d2f4f5c025bde",
-  ]);
-  const jsDebug = new Set([
-    "9bcae2997bddf4f5218482494baa9370f6bd0728e2019395e447e67722202e4b",
-    "8f30347620adf6b6b4f0ba8a87480fc544089385d39012ea715ba40e55b3b77c",
-  ]);
-  const classify = error => version !== "1.140.0" ? null
-    : known.has(sha(error)) ? "vscode1140BundledCopilotProposals"
-    : jsDebug.has(sha(error.replace(/node:[0-9]+/g, "node:PID"))) ? "vscode1140JsDebugUrlParseDeprecation" : null;
-  return {
-    noise: errors.filter(e => classify(e.error)).map(e => ({ ...e, classification: classify(e.error) })),
-    unexpected: errors.filter(e => !classify(e.error)),
-  };
+  const noise = [];
+  const unexpected = [];
+  const expectedFollowups = new Map();
+  for (const entry of errors) {
+    const { target, error } = entry;
+    const message = error.replace(/^%c\s+ERR color: #[\da-f]+ /i, "");
+    const expectedFollowup = expectedFollowups.get(target);
+    expectedFollowups.delete(target);
+
+    const mismatch = copilotProposalMismatch.exec(message);
+    if (mismatch) {
+      const proposals = mismatch[1].split(/\r?\n/).join(", ");
+      expectedFollowups.set(target, `Proceeding with EXTRA proposals (${proposals}) because extension is in development mode. Still, this EXTENSION WILL BE BROKEN unless product.json is updated.`);
+    }
+
+    if (mismatch || message === expectedFollowup) {
+      noise.push({ ...entry, classification: "bundledCopilotProposals" });
+    } else if (version === "1.140.0" && vscode1140JsDebugErrors.has(sha(error.replace(/node:[0-9]+/g, "node:PID")))) {
+      noise.push({ ...entry, classification: "vscode1140JsDebugUrlParseDeprecation" });
+    } else {
+      unexpected.push(entry);
+    }
+  }
+  return { noise, unexpected };
 }
 
 export function diagnosticFailures(actual, expected, project) {
