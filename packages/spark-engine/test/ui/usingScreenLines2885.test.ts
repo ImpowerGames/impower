@@ -489,6 +489,156 @@ layout inventory {
     }
   });
 
+  const MENU_FRAME_LAYER = `${MAIN}screen menu {
+  screen {
+    animation
+  }
+  slot
+}
+layout pause in menu {
+  text "Paused"
+}
+layout settings in menu {
+  text "Settings"
+}
+layout inventory {
+  text "Bag"
+}
+`;
+
+  const holdFonts = (h: ReturnType<typeof createHarness>, layout: string) => {
+    let release!: () => void;
+    const fonts = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const prepare = vi
+      .spyOn(h.game.module.assets!, "prepareLayout")
+      .mockImplementation((name: string) => (name === layout ? fonts : undefined) as any);
+    return { release, restore: () => prepare.mockRestore() };
+  };
+
+  test("closing the last open layout of a screen whose sibling is still opening plays the part on the frame that stays", async () => {
+    const h = createHarness(MENU_FRAME_LAYER, 0, { reactive: true, autoOpenAll: false });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    await ui.openLayout("pause", undefined, true);
+    const [layer] = ui.findIds("screen");
+    const fonts = holdFonts(h, "settings");
+    const opening = ui.openLayout("settings", undefined, true);
+    try {
+      await flushMicrotasks(40);
+      h.reset();
+      await ui.applyLayoutInstructions([{ control: "close", name: "pause", using: "screenfade", over: 2 }], false);
+      await flushMicrotasks(40);
+      expect(ui.findIds("screen")).toEqual([layer]);
+      expect(effects(h)).toContainEqual(expect.objectContaining({ name: "blackpulse", element: layer }));
+    } finally {
+      fonts.release();
+      await opening;
+      fonts.restore();
+    }
+  });
+
+  test("a font-delayed open sends no part to a layer removed before it mounts", async () => {
+    const h = createHarness(MENU_FRAME_LAYER, 0, { reactive: true, autoOpenAll: false });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    await ui.openLayout("pause", undefined, true);
+    const fonts = holdFonts(h, "inventory");
+    h.reset();
+    const opening = ui.applyLayoutInstructions(
+      [{ control: "open", name: "inventory", using: "screenfade", over: 2 }],
+      false,
+    );
+    try {
+      await flushMicrotasks(40);
+      expect(effects(h)).toEqual([]);
+      await ui.closeLayout("pause", undefined, true);
+      expect(ui.findIds("screen")).toEqual([]);
+      fonts.release();
+      await opening;
+      expect(effects(h).map((a) => a.name)).toEqual(["waitin"]);
+    } finally {
+      fonts.release();
+      fonts.restore();
+    }
+  });
+
+  test("a font-delayed open sends no part to a frame still playing its departure", async () => {
+    const h = createHarness(MENU_FRAME_LAYER, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+      },
+    });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    await ui.openLayout("pause", undefined, true);
+    const [layer] = ui.findIds("screen");
+    const fonts = holdFonts(h, "inventory");
+    h.reset();
+    expect(ui.beginCompose()).toBe(true);
+    const opening = ui.applyLayoutInstructions(
+      [{ control: "open", name: "inventory", using: "screenfade", over: 2 }],
+      false,
+    );
+    try {
+      await flushMicrotasks(40);
+      await ui.closeLayout("pause", [{ using: "fade", over: 3 }]);
+      fonts.release();
+      await opening;
+      await ui.endCompose();
+      await flushMicrotasks(40);
+      expect(effects(h).map((a) => a.name)).toEqual(expect.arrayContaining(["fadeout", "waitin"]));
+      expect(effects(h)).not.toContainEqual(expect.objectContaining({ name: "blackpulse", element: layer }));
+    } finally {
+      fonts.release();
+      for (const id of new Set(effects(h).map((a) => a.id))) {
+        h.game.connection.receive({ jsonrpc: "2.0", id, result: [0] } as any);
+      }
+      await flushMicrotasks(40);
+      fonts.restore();
+    }
+  });
+
+  test("a `navigate` with nothing to replace starts its parts with its font-delayed arrival, not before", async () => {
+    const h = createHarness(
+      `${SCREEN_MAIN}screen menu {
+}
+layout settings in menu {
+  text "Settings"
+}
+`,
+      0,
+      { reactive: true, autoOpenAll: false },
+    );
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    const [layer] = ui.findIds("screen");
+    const fonts = holdFonts(h, "settings");
+    h.reset();
+    const navigating = ui.applyLayoutInstructions(
+      [{ control: "navigate", name: "settings", screen: "menu", using: "screenfade", over: 2 }],
+      false,
+    );
+    try {
+      await flushMicrotasks(40);
+      expect(effects(h)).toEqual([]);
+      fonts.release();
+      await navigating;
+      await flushMicrotasks(40);
+      const sentTogether = effects(h);
+      expect(sentTogether.map((a) => a.name).sort()).toEqual(["blackpulse", "waitin"]);
+      expect(sentTogether.find((a) => a.name === "blackpulse")).toMatchObject({ element: layer });
+      expect(new Set(sentTogether.map((a) => a.id)).size).toBe(1);
+    } finally {
+      fonts.release();
+      fonts.restore();
+    }
+  });
+
   const NAVIGATE = (pauseScreen: boolean) => `layout main {
   textbox {
     dialogue #clear {

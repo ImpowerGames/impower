@@ -15,6 +15,7 @@ arrival or departure (see [Screens & Navigation](./Screens.md)):
 ```sparkdown
 scene start
   [[open inventory using fade over 0.3s]]
+  [[close inventory using fade]]
   [[open inventory with shake]]
   [[navigate menu to settings using fade over 0.25s ease ease_out]]
 end

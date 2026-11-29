@@ -224,7 +224,7 @@ const stretchedOver = (context: AnimationContext | undefined, entry: WithInstruc
   return longest > 0 ? (animationDuration(context, name) * entry.over) / longest : entry.over;
 };
 
-export const transitionParts = (
+const transitionParts = (
   context: AnimationContext | undefined,
   entry: WithInstruction,
   instant: boolean,

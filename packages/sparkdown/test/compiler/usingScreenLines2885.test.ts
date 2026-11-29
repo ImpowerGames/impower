@@ -11,7 +11,7 @@ layout inventory in main {
 }
 `;
 
-function issuesOn(line: string): string[] {
+function diagnosticsOn(line: string): { text: string; character: number }[] {
   const source = `${LAYOUTS}\nscene start\n  ${line}\n  Hello.\nend\n`;
   const lineIndex = source.split("\n").findIndex((text) => text === `  ${line}`);
   const compiler = new SparkdownCompiler();
@@ -27,9 +27,14 @@ function issuesOn(line: string): string[] {
     .map((d: any) => {
       const message = typeof d.message === "string" ? d.message : d.message.value;
       const from = doc.offsetAt(d.range.start);
-      return `${d.severity === 1 ? "error" : "warning"} ${doc.read(from, doc.offsetAt(d.range.end))}: ${message}`;
+      return {
+        text: `${d.severity === 1 ? "error" : "warning"} ${doc.read(from, doc.offsetAt(d.range.end))}: ${message}`,
+        character: d.range.start.character,
+      };
     });
 }
+
+const issuesOn = (line: string): string[] => diagnosticsOn(line).map((d) => d.text);
 
 describe("`using` on `open`, `close` and `navigate` (I-2885)", () => {
   test.each([
@@ -48,6 +53,7 @@ describe("`using` on `open`, `close` and `navigate` (I-2885)", () => {
     ["[[navigate main to inventory using fade using screenfade]]", "navigate main to inventory using fade with shake"],
   ])("a second `using` on `%s` is an error on the second `using`", (line, example) => {
     expect(issuesOn(line)).toEqual([`error using: A line takes one \`using\`\n> e.g. \`[[${example}]]\``]);
+    expect(diagnosticsOn(line).map((d) => d.character)).toEqual(["  ".length + line.lastIndexOf("using")]);
   });
 
   test.each(["[[clear textstream using fade]]", "[[clear textstream using fade over 2s wait]]"])(

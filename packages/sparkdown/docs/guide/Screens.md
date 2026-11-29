@@ -383,12 +383,13 @@ Each `with` names an animation that starts with the line and plays beside the la
 ```sparkdown
 scene start
   [[open inventory with shake]]
+  [[close inventory]]
   [[open inventory using fade over 0.3s with shake over 0.5s]]
   [[close inventory using fade over 0.2s with shake over 0.2s wait]]
 end
 ```
 
-The first line shakes the inventory while it arrives by its `@show` block, or by the built-in `show` when its styles have none. The second fades it in over 0.3 seconds while it shakes for half a second. On `navigate`, the layout that opens and every layout that closes each get their half of the transition and play every `with`.
+The first line shakes the inventory while it arrives by its `@show` block, or by the built-in `show` when its styles have none. Once it has closed, the next `open` fades it in over 0.3 seconds while it shakes for half a second. An `open` of a layout that is already open changes nothing and plays nothing. On `navigate`, the layout that opens and every layout that closes each get their half of the transition and play every `with`.
 
 `wait` holds the story until the last of them has ended: the `using` transition, counted as its `after` plus its length (its longest part, or the line's `over`), and every `with`, each counted the same way. The motion of the `@show` and `@hide` blocks is not counted. A layout that closes is removed once its departure and its last `with` have ended.
 
