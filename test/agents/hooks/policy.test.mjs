@@ -694,6 +694,7 @@ assert.throws(() => normalize({}, "unknown"), /adapter/);
     const judge = (command, cwd = main) => decide({ kind: "shell", command, shell, cwd });
     assert.equal(judge(`git worktree add -b writer '${slash(path.join(scratch, "new writer"))}' HEAD`), null, `${shell}: unrelated stale registration allows setup`);
     assert.equal(judge("npm install", live), null, `${shell}: existing checkout setup survives an unrelated stale registration`);
+    if (process.platform !== "win32") assert.equal(judge(`npm --prefix '${slash(live)}' install`), null, `${shell}: non-Windows checkout prefix setup survives an unrelated stale registration`);
     for (const target of [stale, path.join(stale, "child"), scratch]) {
       assert.match(judge(`git worktree add -b writer '${slash(target)}' HEAD`) ?? "", /overlaps missing registered checkout/, `${shell}: missing target and ancestor/descendant overlaps stay protected`);
     }
@@ -787,6 +788,12 @@ for (const [command, blocked] of [
       assert.match(judge(command, shell) ?? "", /owned filing tree/, command);
     }
     fs.unlinkSync(path.join(nestedAdmin, "filer-owner.json"));
+    for (const shell of ["bash", "powershell", undefined]) {
+      assert.equal(judge(`npm ci --help --prefix='${slash(nested)}'`, shell), null, "read-only npm help honors the prefix");
+      assert.equal(judge(`npm --usage ci --prefix='${slash(nested)}'`, shell), null, "read-only npm usage honors the prefix");
+      assert.match(judge(`${command} --help --no-usage`, shell) ?? "", /npm prefix.*registered checkout/);
+      assert.match(judge(`${command} -- --help`, shell) ?? "", /npm prefix.*registered checkout/);
+    }
   }
   const run = (command, shell) => {
     assert.equal(judge(command, shell), null, command);

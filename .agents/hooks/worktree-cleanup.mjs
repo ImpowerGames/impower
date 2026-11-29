@@ -98,7 +98,8 @@ const supportedPrograms = new Set([...shellPrograms, ...wrappers, ...canonicalCm
 const npmValueOptions = new Set(["--prefix", "-C", "--workspace", "-w", "--registry", "--cache", "--userconfig", "--globalconfig", "--loglevel"]);
 const npmDestinationOptions = new Set(["--prefix", "-C", "--workspace", "-w"]);
 const npmPrefixOptions = new Set(["--prefix", "-C"]);
-const npmBooleanOptions = new Set(["--global", "-g", "--silent", "-s", "--yes", "-y", "--no-audit", "--no-fund", "--ignore-scripts"]);
+const npmUsageOptions = new Set(["--help", "--usage"]);
+const npmBooleanOptions = new Set([...npmUsageOptions, "--global", "-g", "--silent", "-s", "--yes", "-y", "--no-audit", "--no-fund", "--ignore-scripts"]);
 const npmSetupSelectors = new Set(["install", "add", "i", "in", "ins", "inst", "insta", "instal", "isnt", "isnta", "isntal", "isntall", "ci", "clean-install", "ic", "install-clean", "isntall-clean"]);
 const rawCandidate = (token, command) => token ? command.slice(token.start, token.end).replace(/["']/g, "").replace(/\\(.)/g, "$1") : "";
 const encodedLiteral = (token, command) => token && /\$['"]/.test(command.slice(token.start, token.end));
@@ -172,6 +173,7 @@ function pathArguments(args, shell, command) {
 function npmSetupTargets(args, shell, command) {
   const targets = [];
   targets.prefixes = new Set();
+  let requestsUsage = false, knownUsageOperands = true;
   for (let at = 0; at < args.length; at++) {
     const token = args[at], equal = token.text.indexOf("="), flag = equal < 0 ? token.text : token.text.slice(0, equal);
     let values;
@@ -193,10 +195,15 @@ function npmSetupTargets(args, shell, command) {
       }
       if (!values[0] || values[0].startsWith("-")) values.error = "npm setup destination is missing or cannot be verified";
       if (npmPrefixOptions.has(flag) && !values.error) targets.prefixes.add(values[0]);
-    } else values = literalArguments([token], shell, command);
+    } else {
+      values = literalArguments([token], shell, command);
+      if (npmUsageOptions.has(token.text)) requestsUsage = true;
+      else if (!npmBooleanOptions.has(token.text) && !npmSetupSelectors.has(token.text.toLowerCase())) knownUsageOperands = false;
+    }
     if (values.error) targets.error = values.error;
     targets.push(...values.filter(value => typeof value === "string"));
   }
+  if (requestsUsage && knownUsageOperands) targets.prefixes.clear();
   return targets;
 }
 function setupArguments(args, shell, command) {
