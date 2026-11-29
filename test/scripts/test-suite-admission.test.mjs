@@ -71,6 +71,45 @@ const { tolerateClosedOutput } = suiteApi;
   console.log("PASS: unknown reservations wait within their bound, guarded recovery preserves records, and release diagnostics name actual slot state");
 }
 {
+  const root = path.join(scratch, "recovery-with-active-suite");
+  const active = acquire("active suite", { ...live, root });
+  const activeBytes = fs.readFileSync(active.file, "utf8");
+  const file = slotFile(root, 2);
+  assert.throws(() => recoverReservations({ ...live, root }), /Recovery refused: suite running/);
+  const expired = { token: "expired-suite", owner: { pid: 800004, start: "dead" },
+    child: { pid: 800007, start: "original child" }, phase: "exited", run: "expired suite" };
+  const recovery = { ...live, root, identify: pid => pid === expired.child.pid
+    ? { pid, start: "reused by another process" } : live.identify(pid) };
+  fs.writeFileSync(file, JSON.stringify(expired));
+  const archive = path.join(root, "recovered-expired-suite.json");
+  const rows = [
+    { pid: owner.pid, created: 1, command: "node test-suite.mjs" },
+    { pid: 800005, parent: owner.pid, created: 2, command: "node vitest" },
+  ];
+  const census = ({ accounted } = {}) => foreignVitestProcesses(rows, owner.pid, { accounted });
+  rows.push({ pid: 800006, created: 3, command: "node vitest" });
+  assert.throws(() => recoverReservations({ ...recovery, census }), /Vitest processes still present: 800006/,
+    "Only the active suite's verified processes may be excluded from the recovery census");
+  assert.equal(fs.existsSync(archive), false);
+  assert.equal(read(file).token, expired.token);
+  rows.pop();
+  const ambiguous = slotFile(root, 3);
+  fs.writeFileSync(ambiguous, JSON.stringify({ ...expired, version: 2, phase: "running" }));
+  assert.throws(() => recoverReservations(recovery), /Recovery refused: suite unknown/);
+  assert.equal(fs.existsSync(archive), false);
+  fs.renameSync(ambiguous, path.join(root, "ambiguous-fixture.json"));
+  assert.equal(await main(["recover-reservation"], { ...recovery, census }), 0,
+    "The recovery command should retire a proven stale slot beside a running suite");
+  assert.equal(fs.existsSync(file), false);
+  assert.equal(read(archive).token, expired.token);
+  assert.equal(fs.readFileSync(active.file, "utf8"), activeBytes);
+  const releaseError = new Error("guard busy");
+  assert.doesNotMatch(releaseDiagnostic({ file, record: expired }, releaseError), /recover-reservation/);
+  assert.doesNotMatch(releaseDiagnostic({ file: active.file, record: expired }, releaseError), /recover-reservation/);
+  active.release();
+  console.log("PASS: guarded recovery retires a stale slot beside a live suite and refuses foreign Vitest processes");
+}
+{
   const stream = new EventEmitter();tolerateClosedOutput(stream);
   stream.emit("error", Object.assign(new Error("closed reader"), { code: "EPIPE" }));
   assert.throws(() => stream.emit("error", new Error("unrelated output fault")), /unrelated output fault/);

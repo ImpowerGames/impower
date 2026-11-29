@@ -733,22 +733,28 @@ export function releaseKeeping(reservation, cause) {
 
 export function releaseDiagnostic(reservation, error) {
   let state;
-  try { state = read(reservation.file).token === reservation.record.token ? "slot still holds this token" : "slot now holds another token; preserve it"; }
+  try {
+    state = read(reservation.file).token === reservation.record.token
+      ? "slot still holds this token; node scripts/test-suite.mjs recover-reservation rechecks containment under the guard"
+      : "slot now holds another token; preserve it";
+  }
   catch (inspection) { state = inspection.code === "ENOENT" ? "slot is absent" : `slot state unavailable: ${inspection.message}`; }
-  return `${error.message}; ${state}; node scripts/test-suite.mjs recover-reservation rechecks containment under the guard; never delete reservation records`;
+  return `${error.message}; ${state}; never delete reservation records`;
 }
 
 export function recoverReservations({ root = machineRoot, slots = admissionSlots, identify = processIdentity, uptime = os.uptime, census = vitestProcesses } = {}) {
   return guarded(root, () => {
     reconcileAdmission(root);
-    const lookup = memoized(identify), records = [];
+    const lookup = memoized(identify), records = [], running = [];
     for (const file of slotFiles(root, slots)) {
       if (!fs.existsSync(file)) continue;
       const record = readAdmissionRecord(file), state = reservationState(record, lookup, { uptime });
+      if (state === "running") { running.push({ file, record }); continue; }
       if (state !== "interrupted") throw new Error(`Recovery refused: suite ${state} at ${file}; preserve the record and its attempt evidence`);
       records.push({ file, record });
     }
-    const foreign = census();
+    if (!records.length && running.length) throw new Error(`Recovery refused: suite running at ${running[0].file}; preserve the record and its attempt evidence`);
+    const foreign = census({ accounted: accountedPids(running.map(({ record }) => record), lookup) });
     if (foreign.length) throw new Error(`Recovery refused: Vitest processes still present: ${foreign.join(", ")}`);
     for (const { file, record } of records) {
       archiveReservation(root, record);
