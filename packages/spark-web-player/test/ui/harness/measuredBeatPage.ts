@@ -18,6 +18,7 @@ spark-web-player #game-ui { position: absolute; inset: 0; }
 .card.pulsing { animation: pulse 10s linear infinite; }
 .card.reaching { animation: reach 10s linear infinite; }
 .card.rem { width: 10rem; }
+.card.em { width: 10em; }
 #game:has(.wide) .card { width: 300px !important; background-color: rgb(0, 128, 0) !important; }
 #game-ui:first-child .card.first { width: 300px; }
 .card .image .instance { display: block; width: 100%; height: 50px; background-size: 100% 100%; background-repeat: no-repeat; }
@@ -157,6 +158,60 @@ async function scaledAncestor() {
   return measured(t, [t.show]);
 }
 
+const showOf = (src: string) =>
+  request("ui/write-image", {
+    target: "card",
+    instructions: [
+      {
+        control: "show",
+        content: {
+          background: `url("${src}")`,
+          imageNames: "other",
+          srcs: [src],
+          pictures: [{ name: "other", layer: 0, span: 1, vector: true, files: [{ src, name: src.slice(1) }] }],
+        },
+      },
+    ],
+  });
+
+async function sheetEnabledThenShown() {
+  const t = await stage(false);
+  await t.ui.onReceiveRequest(
+    request("ui/create", {
+      parent: null,
+      element: "sheet",
+      type: "style",
+      name: "sheet",
+      content: { styles: { card: { width: "300px", background_color: "rgb(0, 128, 0)" } } },
+      attributes: { media: "not all" },
+      breakpoints: {},
+    }),
+  );
+  t.beat([request("ui/update", { element: "sheet", attributes: { media: "all" }, breakpoints: {} }), t.show]);
+  for (let i = 0; i < 100 && t.rasters.length < 1; i++) await t.settle(10);
+  const first = t.rasters.map(({ width, height }) => [width, height]);
+  for (const raster of t.rasters) raster.resolve({ image: document.createElement("canvas"), release: () => {} });
+  for (let i = 0; i < 100 && t.applied() < 1; i++) await t.settle(10);
+  await t.settle(100);
+  return { first, ...(await measured(t, [showOf("/other.svg")])) };
+}
+
+async function cascadeOrder() {
+  const t = await stage(false);
+  const later = document.createElement("style");
+  later.textContent = ".card.ordered { width: 300px; }";
+  document.body.append(later);
+  t.card.classList.add("ordered");
+  await t.ui.onReceiveRequest(request("ui/create", { parent: null, element: "sheet", type: "style", name: "sheet", content: ".card.ordered { width: 200px; }", breakpoints: {} }));
+  return measured(t, [request("ui/update", { element: "sheet", content: ".card.ordered { width: 250px; }", breakpoints: {} }), t.show]);
+}
+
+async function rootEmSized() {
+  const t = await stage(false);
+  t.card.classList.add("em");
+  return measured(t, [request("ui/theme", { breakpoints: {}, variables: [], root_text_size: "20px" }), t.show]);
+}
+
 async function sheetRemoved() {
   const t = await stage(false);
   await t.sheet({ card: { width: "300px" } });
@@ -206,6 +261,9 @@ async function styledAnimation(kind: string) {
   sheetEnabled,
   rootTextSized,
   ancestorSelector,
+  sheetEnabledThenShown,
+  cascadeOrder,
+  rootEmSized,
   siblingPosition,
   scaledAncestor,
   sheetRemoved,

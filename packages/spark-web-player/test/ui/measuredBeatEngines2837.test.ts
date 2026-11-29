@@ -103,6 +103,32 @@ describe.each(ENGINES)("in %s, the player measures a beat on a copy of the stage
     expect(after).toEqual({ applied: 1, later: [], look: { width: 200, color: "rgb(255, 0, 0)" }, root: "20px" });
   });
 
+  test("a stylesheet a beat enables stays enabled for the next beat's measurement (round 3, undirected finding 1)", async (context) => {
+    if (!browser) return context.skip();
+    const result = await probe<Measured & { first: [number, number][] }>(page, "sheetEnabledThenShown");
+    console.log(`${name}: sheetEnabledThenShown ${JSON.stringify(result)}`);
+    expect(result.first).toEqual([[300, 50]]);
+    expect(result.before).toEqual({ width: 300, color: "rgb(0, 128, 0)" });
+    expect(result.during).toEqual({ asked: [[300, 50]], applied: 0, waiting: true, look: result.before, root: "" });
+    expect(result.after).toEqual({ applied: 1, later: [], look: result.before, root: "" });
+  });
+
+  test("a rewritten overlay stylesheet keeps its place in the cascade below a later page stylesheet (round 3, undirected finding 2)", async (context) => {
+    if (!browser) return context.skip();
+    const { before, during, after } = await measuredCase("cascadeOrder");
+    expect(before).toEqual({ width: 300, color: "rgb(255, 0, 0)" });
+    expect(during).toEqual({ asked: [[300, 50]], applied: 0, waiting: true, look: before, root: "" });
+    expect(after).toEqual({ applied: 1, later: [], look: before, root: "" });
+  });
+
+  test("a beat that changes the root text size reaches sizes the player inherits in em (round 3, undirected finding 3)", async (context) => {
+    if (!browser) return context.skip();
+    const { before, during, after } = await measuredCase("rootEmSized");
+    expect(before).toEqual({ width: 160, color: "rgb(255, 0, 0)" });
+    expect(during).toEqual({ asked: [[200, 50]], applied: 0, waiting: true, look: before, root: "" });
+    expect(after).toEqual({ applied: 1, later: [], look: { width: 200, color: "rgb(255, 0, 0)" }, root: "20px" });
+  });
+
   test("a selector on an ancestor of the overlay that sees what the beat makes is measured on the copy, and does not restyle the shown stage while the beat waits (round 3, finding 1)", async (context) => {
     if (!browser) return context.skip();
     const { before, during, after } = await measuredCase("ancestorSelector");

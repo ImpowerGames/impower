@@ -17,7 +17,7 @@ const MEDIA = "video, audio, source, track, iframe, embed, object";
 
 const SHEET_OWNERS = "style, link[rel~=stylesheet]";
 
-const OFF = "not all";
+const OFF = "all and (width < 0)";
 
 interface CopiedSheet {
   clone: Element;
@@ -45,8 +45,6 @@ const FRAME_STYLE: [string, string][] = [
   ["z-index", "-1"],
 ];
 
-const PLACED = /^(position|left|top|right|bottom|inset.*|margin.*|transform|translate|rotate|scale|transition.*|animation.*)$/;
-
 const PLACING = "position:absolute !important;margin:0 !important;left:0px !important;top:0px !important;transform:none !important;translate:none !important;rotate:none !important;scale:none !important";
 
 const SIZED = ["flex", "min-width", "max-width", "min-height", "max-height", "aspect-ratio"];
@@ -66,6 +64,7 @@ interface Mirrored {
   owner: Element;
   text: string;
   rules: number;
+  attributes: string;
 }
 
 export class MeasureFrame {
@@ -94,7 +93,7 @@ export class MeasureFrame {
 
   protected loading = new Set<Element>();
 
-  protected adopted = new Map<CSSStyleSheet, { copy: CSSStyleSheet; rules: number }>();
+  protected adopted = new Map<CSSStyleSheet, { copy: CSSStyleSheet; text: string }>();
 
   protected faces = new Set<FontFace>();
 
@@ -102,11 +101,9 @@ export class MeasureFrame {
 
   protected overlayMirrors = new Map<Element, Element>();
 
-  protected generation = 0;
+  protected overlayAnchor: Element | null = null;
 
-  protected dressed?: { key: string; top: HTMLElement };
-
-  protected switched?: { mirrors: [Element, string | null][]; clones: Element[] };
+  protected switched?: { twin: Element; removed: Element[]; added: Element[]; anchor: Element | null };
 
   protected constructor(protected readonly owner: HTMLElement) {
     const page = owner.ownerDocument;
@@ -167,15 +164,19 @@ export class MeasureFrame {
     const page = this.page;
     this.restoreSheets();
     const chain: Element[] = [];
-    for (let at: Element | null = region; at && at !== page.body && at !== page.documentElement; at = at === options.top ? null : at.parentElement) {
+    for (let at: Element | null = region; at && at !== page.body && at !== page.documentElement; at = at.parentElement) {
       chain.unshift(at);
     }
     let regionCopy: HTMLElement = doc.body;
     let top: HTMLElement | undefined;
+    let player: HTMLElement | undefined;
     for (const live of chain) {
-      const made = live === chain[0] ? this.dressedTop(live) : (doc.importNode(live, false) as HTMLElement);
+      const made = doc.importNode(live, false) as HTMLElement;
       regionCopy.append(made);
       top ??= made;
+      if (live === options.top) {
+        player = made;
+      }
       regionCopy = made;
     }
     const twin = root.cloneNode(true) as HTMLElement;
@@ -264,10 +265,12 @@ export class MeasureFrame {
       }
       copy(original, made);
     }
-    if (top && regionCopy !== top) {
+    if (top) {
+      top.setAttribute("style", `${top.getAttribute("style") ?? ""};${PLACING}`);
+      if (player && options.top && player !== regionCopy) {
+        this.size(player, options.top);
+      }
       this.size(regionCopy, region);
-    } else if (top) {
-      this.size(top, region);
     }
     const scrolled = originals.flatMap((original): [HTMLElement, number, number][] =>
       original.scrollTop !== 0 || original.scrollLeft !== 0 ? [[forward.get(original)!, original.scrollTop, original.scrollLeft]] : [],
@@ -291,11 +294,11 @@ export class MeasureFrame {
           Array.from(twin.querySelectorAll(SHEET_OWNERS)).some((sheet) => !known.has(sheet)) ||
           sheets.some(({ clone, text, attributes }) => !twin.contains(clone) || sheetText(clone) !== text || attributesOf(clone) !== attributes);
         if (touched) {
-          this.switchSheets(sheets);
+          this.switchSheets(sheets, twin);
         }
       },
       dispose: () => {
-        if (sheets.some(({ clone }) => this.switched?.clones.includes(clone))) {
+        if (this.switched?.twin === twin) {
           this.restoreSheets();
         }
         if (top) {
@@ -317,59 +320,30 @@ export class MeasureFrame {
     this.element.remove();
   }
 
-  protected dressedTop(liveTop: Element): HTMLElement {
-    const key = this.dressKey(liveTop);
-    if (this.dressed?.key === key) {
-      return this.dressed.top.cloneNode(false) as HTMLElement;
+  protected switchSheets(sheets: CopiedSheet[], twin: HTMLElement) {
+    const head = this.document.head;
+    const anchor = this.overlayAnchor;
+    const removed = [...this.overlayMirrors.values()];
+    for (const mirror of removed) {
+      mirror.remove();
     }
-    const top = this.document.importNode(liveTop, false) as HTMLElement;
-    this.dress(top, liveTop);
-    this.dressed = { key, top: top.cloneNode(false) as HTMLElement };
-    return top;
-  }
-
-  protected dressKey(liveTop: Element): string {
-    const view = this.page.defaultView;
-    const computed = view?.getComputedStyle(liveTop);
-    const parts: unknown[] = [
-      this.generation,
-      view?.innerWidth,
-      view?.innerHeight,
-      view?.devicePixelRatio,
-      view?.matchMedia?.("(prefers-color-scheme: dark)").matches,
-      (liveTop as HTMLElement).offsetWidth,
-      (liveTop as HTMLElement).offsetHeight,
-      computed?.font,
-      computed?.color,
-      computed?.lineHeight,
-      computed?.direction,
-      computed?.writingMode,
-      computed?.visibility,
-    ];
-    for (let el: Element | null = liveTop; el; el = el.parentElement) {
-      parts.push(`${el.localName} ${attributesOf(el)}`);
-    }
-    return parts.join("\n");
-  }
-
-  protected switchSheets(sheets: CopiedSheet[]) {
-    const mirrors: [Element, string | null][] = [];
-    for (const mirror of this.overlayMirrors.values()) {
-      mirrors.push([mirror, mirror.getAttribute("media")]);
-      mirror.setAttribute("media", OFF);
-    }
-    const clones: Element[] = [];
-    for (const { clone, media } of sheets) {
-      if (clone.getAttribute("media") === OFF) {
-        if (media === null) {
-          clone.removeAttribute("media");
+    const media = new Map(sheets.map((sheet): [Element, string | null] => [sheet.clone, sheet.media]));
+    const added: Element[] = [];
+    for (const sheet of Array.from(twin.querySelectorAll(SHEET_OWNERS))) {
+      const mirror = this.document.importNode(sheet, true) as Element;
+      if (mirror.getAttribute("media") === OFF) {
+        const original = media.get(sheet) ?? null;
+        if (original === null) {
+          mirror.removeAttribute("media");
         } else {
-          clone.setAttribute("media", media);
+          mirror.setAttribute("media", original);
         }
       }
-      clones.push(clone);
+      sheet.setAttribute("media", OFF);
+      head.insertBefore(mirror, anchor?.parentNode === head ? anchor : null);
+      added.push(mirror);
     }
-    this.switched = { mirrors, clones };
+    this.switched = { twin, removed, added, anchor };
   }
 
   protected restoreSheets() {
@@ -378,46 +352,22 @@ export class MeasureFrame {
       return;
     }
     this.switched = undefined;
-    for (const [mirror, media] of switched.mirrors) {
-      if (media === null) {
-        mirror.removeAttribute("media");
-      } else {
-        mirror.setAttribute("media", media);
-      }
+    const head = this.document.head;
+    for (const mirror of switched.added) {
+      mirror.remove();
     }
-    for (const clone of switched.clones) {
-      clone.setAttribute("media", OFF);
+    for (const mirror of switched.removed) {
+      head.insertBefore(mirror, switched.anchor?.parentNode === head ? switched.anchor : null);
     }
   }
 
-  protected size(regionCopy: HTMLElement, region: HTMLElement) {
+  protected size(regionCopy: HTMLElement, region: Element) {
     const box = this.page.defaultView?.getComputedStyle(region);
     const sizing = box ? [`box-sizing:${box.boxSizing} !important`, `width:${box.width} !important`, `height:${box.height} !important`] : [];
     for (const name of SIZED) {
       sizing.push(`${name}:${name.startsWith("min") ? "0" : name.startsWith("max") ? "none" : name === "flex" ? "none" : "auto"} !important`);
     }
     regionCopy.setAttribute("style", `${regionCopy.getAttribute("style") ?? ""};${sizing.join(";")}`);
-  }
-
-  protected dress(top: HTMLElement, liveTop: Element) {
-    const view = this.page.defaultView;
-    const computed = view?.getComputedStyle(liveTop);
-    const rooted = view?.getComputedStyle(this.page.documentElement);
-    const declarations: string[] = [];
-    if (computed) {
-      for (const name of Array.from(computed)) {
-        if (PLACED.test(name)) {
-          continue;
-        }
-        const value = computed.getPropertyValue(name);
-        if (name.startsWith("--") && rooted?.getPropertyValue(name) === value) {
-          continue;
-        }
-        declarations.push(`${name}:${value}`);
-      }
-    }
-    declarations.push(PLACING);
-    top.setAttribute("style", declarations.join(";"));
   }
 
   protected align(top: HTMLElement, regionCopy: HTMLElement, region: HTMLElement) {
@@ -457,6 +407,20 @@ export class MeasureFrame {
     if (to.getAttribute("style") !== style) {
       to.setAttribute("style", style);
     }
+    const body = this.page.body;
+    const frameBody = this.document.body;
+    if (body && frameBody) {
+      for (const { name } of Array.from(frameBody.attributes)) {
+        if (!body.hasAttribute(name)) {
+          frameBody.removeAttribute(name);
+        }
+      }
+      for (const { name, value } of Array.from(body.attributes)) {
+        if (frameBody.getAttribute(name) !== value) {
+          frameBody.setAttribute(name, value);
+        }
+      }
+    }
   }
 
   protected syncSheets() {
@@ -472,13 +436,15 @@ export class MeasureFrame {
       } catch {
         rules = -1;
       }
-      current.push({ owner: element, text: element.localName === "link" ? element.outerHTML : (element.textContent ?? ""), rules });
+      const written = element.localName === "link" ? element.outerHTML : (element.textContent ?? "");
+      const text = written.trim() === "" && rules > 0 ? Array.from((element as HTMLStyleElement).sheet!.cssRules, (rule) => rule.cssText).join("\n") : written;
+      current.push({ owner: element, text, rules, attributes: attributesOf(element) });
     }
     const same =
       current.length === this.mirrored.length &&
       current.every((entry, index) => {
         const was = this.mirrored[index]!;
-        return was.owner === entry.owner && was.rules === entry.rules && was.text === entry.text;
+        return was.owner === entry.owner && was.rules === entry.rules && was.text === entry.text && was.attributes === entry.attributes;
       });
     if (same) {
       return;
@@ -489,7 +455,6 @@ export class MeasureFrame {
     }
     this.loading.clear();
     this.overlayMirrors.clear();
-    this.generation += 1;
     const head = this.document.head;
     this.mirrors = current.map(({ owner, text }) => {
       const mirror = this.document.importNode(owner, true) as Element;
@@ -511,6 +476,10 @@ export class MeasureFrame {
       return mirror;
     });
     this.mirrored = current;
+    const overlay = [...this.overlayMirrors.values()];
+    this.overlayAnchor = overlay.length
+      ? overlay[overlay.length - 1]!.nextElementSibling
+      : (this.mirrors.find((_, index) => (this.owner.compareDocumentPosition(current[index]!.owner) & 4) !== 0) ?? null);
   }
 
   protected syncAdopted() {
@@ -520,20 +489,19 @@ export class MeasureFrame {
       return;
     }
     let changed = sheets.length !== this.adopted.size;
-    const next = new Map<CSSStyleSheet, { copy: CSSStyleSheet; rules: number }>();
+    const next = new Map<CSSStyleSheet, { copy: CSSStyleSheet; text: string }>();
     for (const sheet of sheets) {
-      const rules = sheet.cssRules.length;
+      const text = Array.from(sheet.cssRules, (rule) => rule.cssText).join("\n");
       let entry = this.adopted.get(sheet);
-      if (!entry || entry.rules !== rules) {
+      if (!entry || entry.text !== text) {
         const made = new view.CSSStyleSheet();
-        made.replaceSync(Array.from(sheet.cssRules, (rule) => rule.cssText).join("\n"));
-        entry = { copy: made, rules };
+        made.replaceSync(text);
+        entry = { copy: made, text };
         changed = true;
       }
       next.set(sheet, entry);
     }
     if (changed) {
-      this.generation += 1;
       this.adopted = next;
       (this.document as Document & { adoptedStyleSheets: CSSStyleSheet[] }).adoptedStyleSheets = [...next.values()].map((entry) => entry.copy);
     }
