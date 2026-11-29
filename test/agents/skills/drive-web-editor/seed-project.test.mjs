@@ -945,20 +945,54 @@ if (fflate) {
       }
     }
   });
-  await check("ZIP seeding bounds explicit directory metadata without counting hidden entries", async () => {
+  await check("ZIP seeding counts the root and empty directories without counting hidden directories", async () => {
     const zip = path.join(scratch, "explicit-directories.zip");
     fs.writeFileSync(zip, fflate.zipSync({
       "main.sd": Buffer.from("m"), "one/": Buffer.alloc(0), ".hidden/": Buffer.alloc(0), "two/": Buffer.alloc(0),
+      "hidden-leaf-only/.gitkeep": Buffer.alloc(0),
     }));
-    const limits = { files: 1, dirs: 1, bytes: 1024, fileBytes: 1024 };
+    const limits = { files: 1, dirs: 3, bytes: 1024, fileBytes: 1024 };
     await withStub({}, async ({ page }) => {
       const refused = await seedProject(page, zip, { limits });
       assert.equal(refused.storage, "untouched");
-      assert.match(refused.reason, /more than 1 explicit directories.*reached at two/);
-      const allowed = await seedProject(page, zip, { limits: { ...limits, dirs: 2 } });
+      assert.match(refused.reason, /more than 3 directories/);
+      const allowed = await seedProject(page, zip, { limits: { ...limits, dirs: 4 } });
       assert.equal(allowed.storage, "replaced");
       assert.equal(allowed.files, 1);
     });
+  });
+  await check("directory and ZIP seeding count the same visible project directories at and beyond the limit", async () => {
+    const files = { "main.sd": "m", "assets/images/harbor.svg": "h", "assets/images/dist": "regular" };
+    const project = writeTree(path.join(scratch, "directory-bound-project"), { ...files, ".hidden/nested/file": "ignored" });
+    const zipFiles = Object.fromEntries(Object.entries(files).map(([name, content]) => [name, Buffer.from(content)]));
+    const explicit = { "assets/": Buffer.alloc(0), "assets/images/": Buffer.alloc(0) };
+    const hidden = { ".hidden/nested/file": Buffer.from("ignored") };
+    const archives = [
+      { ...zipFiles, ...hidden },
+      { ...explicit, ...zipFiles, ...hidden },
+      Object.fromEntries(Object.entries({ ...explicit, ...zipFiles, ...hidden }).map(([name, value]) => [`wrapped/${name}`, value])),
+    ].map((entries, index) => {
+      const zip = path.join(scratch, `directory-bound-${index}.zip`);
+      fs.writeFileSync(zip, fflate.zipSync(entries));
+      return zip;
+    });
+    const limits = { files: 3, dirs: 3, bytes: 4096, fileBytes: 512 };
+    for (const source of [project, ...archives]) {
+      await withStub({}, async ({ page }) => {
+        await previousProject(page, { "main.sd": "previous", "assets/old.svg": "keep" });
+        const refused = await seedProject(page, source, { clear: true, limits: { ...limits, dirs: 2 } });
+        assert.equal(refused.storage, "untouched", source);
+        assert.match(refused.reason, /more than 2 directories/);
+        assert.equal((await readBack(page, "main.sd")).toString(), "previous");
+        assert.equal((await readBack(page, "assets/old.svg")).toString(), "keep");
+        const allowed = await seedProject(page, source, { limits });
+        assert.equal(allowed.storage, "replaced", source);
+        assert.equal(allowed.files, 3);
+        assert.equal(allowed.unwrapped, source === archives[2] ? "wrapped" : undefined);
+        for (const [name, content] of Object.entries(files)) assert.equal((await readBack(page, name)).toString(), content);
+        assert.equal(await readBack(page, "assets/old.svg"), null);
+      });
+    }
   });
   await check("a zip over the bounds is refused on its central directory, before the entry the bound names is inflated", async () => {
     const corrupt = (entry) => {
