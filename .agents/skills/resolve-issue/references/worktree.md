@@ -61,6 +61,8 @@ If the runner supplies no shell identity to the hook, use drive-qualified paths 
 
 Run the first install and any reinstall after a lockfile change from the worktree root. On Windows, the hook refuses dependency setup with `--prefix` or `-C` targeting a registered checkout root. A prefixed install from another checkout can add that checkout as a local dependency and link it into the worktree. If [guarded cleanup](../../clean-worktrees/SKILL.md) refuses an external junction, stop and keep the worktree, link path and target for recovery.
 
+For read-only help, run `npm ci --help` from the worktree root. The hook can also recognize prefixed help when it can verify the installed npm and its effective usage option. This check uses the Node installation's npm before any worktree dependencies are installed.
+
 Installing without `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` fails outright here: a workspace pulls in `@playwright/browser-chromium`, whose install script fetches a Chromium build from `cdn.playwright.dev`, a host outside this network's allowlist, and npm aborts the whole install on that 403. Skipping the download is safe; the driver runs against the Chromium build the sandbox pre-installs under `PLAYWRIGHT_BROWSERS_PATH`.
 
 The install takes several minutes and roughly 2–3 GB. Run the preflight again afterwards: its `node_modules` line executes `esbuild` and `vitest` rather than measuring them, because a full disk leaves an install that looks complete and is not (truncated binaries, empty package directories, a missing `dist/*.mjs`) and surfaces much later as a baffling build error. A `FAIL` there names the one-pass repair; the line also passes, with a note, in a worktree that deliberately has no install.

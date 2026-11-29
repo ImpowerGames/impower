@@ -781,6 +781,8 @@ for (const [command, blocked] of [
     const nestedAdmin = git(["-C", nested, "rev-parse", "--absolute-git-dir"]);
     const command = `npm ci --prefix='${slash(nested)}'`;
     const leadingBoolean = `npm --save-dev true install --prefix='${slash(nested)}'`;
+    const nativeHelp = `npm ci --legacy-bundling --help --prefix='${slash(nested)}'`;
+    assert.equal(fs.existsSync(path.join(nested, "node_modules")), false);
     for (const shell of ["bash", "powershell", undefined]) {
       assert.match(judge(command, shell) ?? "", /npm prefix.*registered checkout.*direct Git Bash: cd/, command);
       assert.match(judge(leadingBoolean, shell) ?? "", /npm prefix.*registered checkout/, "leading Boolean setup keeps its destination check");
@@ -806,6 +808,9 @@ for (const [command, blocked] of [
       assert.equal(judge(`npm install --save-dev true --help --prefix='${slash(nested)}'`, shell), null, "npm help with an explicit install Boolean honors the prefix");
       assert.equal(judge(`${leadingBoolean} --help`, shell), null, "leading Boolean help honors the prefix");
       assert.equal(judge(`npm ci --omit=dev --help --prefix='${slash(nested)}'`, shell), null, "npm help with a value option honors the prefix");
+      assert.equal(judge(nativeHelp, shell), null, "installed npm metadata recognizes legacy-bundling help before install");
+      assert.equal(judge(`npm --legacy-bundling ci --help --prefix='${slash(nested)}'`, shell), null, "installed npm metadata recognizes a leading install option");
+      assert.equal(judge(`npm install prefix --help --prefix='${slash(nested)}'`, shell), null, "package named prefix stays a positional operand");
       assert.equal(judge(`npm ci --offline --help --prefix='${slash(nested)}'`, shell), null, "npm offline help honors the prefix");
       assert.equal(judge(`npm --loglevel warn ci --help --prefix='${slash(nested)}'`, shell), null, "npm help with a leading value option honors the prefix");
       assert.match(judge(`npm ci --omit=dev --prefix='${slash(nested)}'`, shell) ?? "", /npm prefix.*registered checkout/);
@@ -818,6 +823,20 @@ for (const [command, blocked] of [
       assert.match(judge(`${command} -- --help`, shell) ?? "", /npm prefix.*registered checkout/);
     }
     assert.match(judge(`${command} -?`, "bash") ?? "", /npm prefix.*registered checkout/);
+    const alternateBin = path.join(scratch, "alternate npm");
+    fs.mkdirSync(alternateBin);
+    fs.writeFileSync(path.join(alternateBin, "npm.cmd"), "fixture");
+    const originalPath = process.env.PATH;
+    try {
+      process.env.PATH = alternateBin + path.delimiter + originalPath;
+      for (const shell of ["bash", "powershell", undefined]) {
+        assert.equal(judge("npm ci", shell, nested), null, "direct setup works without verified npm metadata");
+        assert.match(judge(nativeHelp, shell) ?? "", /npm prefix.*registered checkout/, "unverified npm metadata cannot authorize prefixed help");
+        assert.match(judge(command, shell) ?? "", /npm prefix.*registered checkout/, "prefix protection works without verified npm metadata");
+      }
+    } finally {
+      process.env.PATH = originalPath;
+    }
   }
   const run = (command, shell) => {
     assert.equal(judge(command, shell), null, command);

@@ -3,6 +3,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { baseName, isShellCommandString, programBefore, readCommand } from "./typed-issue-hook.mjs";
+import { installedWindowsNpm, npmOptionKind, parseNpm, verifiesBundledNpm } from "./npm-options.mjs";
 
 const route = "Use node scripts/filer-worktree.mjs remove --record <absolute-owner.json> --owner <filing-session> for owned filing trees, or the guarded clean-worktrees --remove route for other trees.";
 const literalCleanupRoute = "For scratch cleanup, replace variables or expansions with a quoted absolute literal target and retry the identity checks. Single-file forms: rm -f -- '/absolute/scratch/file.log' (Bash), or Remove-Item -LiteralPath 'C:/absolute/scratch/file.log' -Force (PowerShell). A temporary location does not exempt repositories, worktrees, ownership or links from protection. " + route;
@@ -112,15 +113,26 @@ const npmBooleanOptions = new Set([
 ]);
 const npmStandaloneOptions = new Set(["--silent", "-s"]);
 const npmBooleanValue = /^(?:true|false)$/;
-function npmOption(text, next) {
+function npmOption(text, next, metadata) {
   const equal = text.indexOf("=");
   const flag = equal < 0 ? text : text.slice(0, equal);
-  const valueOption = npmValueOptions.has(flag);
-  const booleanOption = npmBooleanOptions.has(flag) && (equal < 0 || npmBooleanValue.test(text.slice(equal + 1)));
+  const kind = npmOptionKind(metadata, flag);
+  const valueOption = kind === null ? npmValueOptions.has(flag) : kind === "value";
+  const booleanOption = (kind === null ? npmBooleanOptions.has(flag) : kind === "boolean") && (equal < 0 || npmBooleanValue.test(text.slice(equal + 1)));
   const consumesNext = equal < 0 && (valueOption ? Boolean(next && !next.startsWith("-")) : booleanOption && npmBooleanValue.test(next ?? ""));
-  return { equal, flag, valueOption, known: valueOption || booleanOption || npmStandaloneOptions.has(text), consumesNext };
+  return { equal, flag, valueOption, known: valueOption || booleanOption || (equal < 0 && (kind === "standalone" || npmStandaloneOptions.has(text))), consumesNext };
 }
 const npmSetupSelectors = new Set(["install", "add", "i", "in", "ins", "inst", "insta", "instal", "isnt", "isnta", "isntal", "isntall", "ci", "clean-install", "ic", "install-clean", "isntall-clean"]);
+const npmSetupSelector = text => npmSetupSelectors.has(text?.toLowerCase());
+function npmSelector(candidates, metadata) {
+  let at = 0, uncertain = false;
+  while (candidates[at]?.startsWith("-")) {
+    const { equal, valueOption, known, consumesNext } = npmOption(candidates[at], candidates[at + 1], metadata);
+    if (!known || (valueOption && equal < 0 && !consumesNext)) uncertain = true;
+    at += consumesNext ? 2 : 1;
+  }
+  return { at, uncertain, setup: npmSetupSelector(candidates[at]) || (uncertain && candidates.slice(at).some(npmSetupSelector)) };
+}
 const rawCandidate = (token, command) => token ? command.slice(token.start, token.end).replace(/["']/g, "").replace(/\\(.)/g, "$1") : "";
 const encodedLiteral = (token, command) => token && /\$['"]/.test(command.slice(token.start, token.end));
 function literalArguments(tokens, shell, command) {
@@ -190,12 +202,12 @@ function pathArguments(args, shell, command) {
   }
   return paths;
 }
-function npmSetupTargets(args, shell, command) {
+function npmSetupTargets(args, shell, command, metadata, directories) {
   const targets = [];
   targets.prefixes = new Set();
-  let requestsUsage = false, knownUsageOperands = true;
+  let literalUsage = true;
   for (let at = 0; at < args.length; at++) {
-    const token = args[at], { equal, flag, valueOption, known, consumesNext } = npmOption(token.text, args[at + 1]?.text);
+    const token = args[at], { equal, flag, valueOption, consumesNext } = npmOption(token.text, args[at + 1]?.text, metadata);
     let values;
     if (valueOption) {
       const invalid = npmDestinationOptions.has(flag) ? "npm setup destination is missing or cannot be verified" : "npm option value is missing or cannot be verified";
@@ -219,17 +231,15 @@ function npmSetupTargets(args, shell, command) {
       values = literalArguments([token], shell, command);
       const explicit = consumesNext ? args[++at] : null;
       if (explicit) values.error ??= literalArguments([explicit], shell, command).error;
-      if (npmUsageOptions.has(flag)) {
-        const value = equal < 0 ? explicit?.text ?? "true" : token.text.slice(equal + 1);
-        const enabled = value === "true";
-        if (!enabled || (flag === "-?" && !token.quoted && shell === "bash")) knownUsageOperands = false;
-        else requestsUsage = true;
-      } else if (!known && /^(?:[-–—―]|true$|false$)/i.test(token.text)) knownUsageOperands = false;
+      if (shell === "bash" && !token.quoted && /[*?\[]/.test(flag)) literalUsage = false;
     }
     if (values.error) targets.error = values.error;
     targets.push(...values.filter(value => typeof value === "string"));
   }
-  if (requestsUsage && knownUsageOperands) targets.prefixes.clear();
+  if (targets.prefixes.size && !targets.error && literalUsage) {
+    const parsed = parseNpm(metadata, args.map(token => token.text));
+    if (parsed?.usage && npmSetupSelector(parsed.selector) && verifiesBundledNpm(metadata, directories)) targets.prefixes.clear();
+  }
   return targets;
 }
 function setupArguments(args, shell, command) {
@@ -251,9 +261,9 @@ function setupArguments(args, shell, command) {
   }
   return { operands, redirects };
 }
-function setupTargets(args, shell, command, npm = false) {
+function setupTargets(args, shell, command, npm) {
   const { operands, redirects } = setupArguments(args, shell, command);
-  const targets = npm ? npmSetupTargets(operands, shell, command) : literalArguments(operands, shell, command);
+  const targets = npm ? npmSetupTargets(operands, shell, command, npm.metadata, npm.directories) : literalArguments(operands, shell, command);
   targets.redirects = redirects;
   targets.error ??= redirects.error;
   return targets;
@@ -506,18 +516,16 @@ function operations(command, shell, cwd, depth = 0, locationState = null) {
         }
       }
       if (name === "npm") {
-        let at = 0, uncertain = false;
+        const metadata = installedWindowsNpm(token.text, command);
         const candidates = args.map(arg => shell === "bash" && literalArguments([arg], shell, command).error ? rawCandidate(arg, command) : arg.text);
-        while (candidates[at]?.startsWith("-")) {
-          const { equal, valueOption, known, consumesNext } = npmOption(candidates[at], candidates[at + 1]);
-          if (!known || (valueOption && equal < 0 && !consumesNext)) uncertain = true;
-          at += consumesNext ? 2 : 1;
-        }
+        const { at, uncertain, setup } = npmSelector(candidates, metadata);
+        const nativeSetup = metadata && candidates.some(npmSetupSelector) &&
+          npmSetupSelector(parseNpm(metadata, setupArguments(args, argumentShell, command).operands.map(arg => arg.text))?.selector);
         if (shell === "bash" && (encodedLiteral(args[at], command) || (uncertain && args.slice(at).some(arg => encodedLiteral(arg, command))))) emit({ kind: "analysis-limit", targets: Object.assign([], { error: "Encoded npm operation selector literal cannot be verified" }) });
-        else if (npmSetupSelectors.has(candidates[at]?.toLowerCase()) || (uncertain && candidates.slice(at).some(text => npmSetupSelectors.has(text.toLowerCase())))) {
+        else if (setup || nativeSetup) {
           if (uncertain || args[at]?.text !== candidates[at]) emit({ kind: "npm-setup", targets: Object.assign([], { error: "npm setup operation selector cannot be verified" }) });
-          else emit({ kind: "npm-setup", targets: setupTargets(args, argumentShell, command, true) });
-        }
+          else emit({ kind: "npm-setup", targets: setupTargets(args, argumentShell, command, { metadata, directories: [...possibleCwds] }) });
+        } else if (metadata && npmSelector(candidates, null).setup) emit({ kind: "npm-setup", targets: Object.assign([], { error: "npm setup operation selector cannot be verified" }) });
       }
       if (name === "ln") { const linkSpec = lnLink(args, argumentShell, command); if (linkSpec) emit({ kind: "link-setup", targets: [], linkSpec }); }
       if (name === "mklink") {
