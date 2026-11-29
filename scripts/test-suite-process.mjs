@@ -381,17 +381,18 @@ export function reservationState(record, identify = processIdentity, { uptime = 
 }
 
 function guarded(root, action, { work, retry = work, recovery = retry,
-  cleanupDeadline = retry.deadline, identify = processIdentity, admitting = false }) {
-  const denied = (error) => ["EPERM", "EACCES"].includes(error.code)
-    ? storeDenied(root, error)
-    : null;
-  try { fs.mkdirSync(root, { recursive: true }); }
-  catch (error) { throw denied(error) || error; }
+  cleanupDeadline = retry.deadline, identify = processIdentity, admitting = false, sweep = true }) {
   const guard = path.join(root, "guard.json");
   let identity, cause, contention;
   const checkCutoff = () => work.check(() => contention ?? guardExpiry(root));
+  const denied = (error) => ["EPERM", "EACCES"].includes(error.code)
+    ? storeDenied(root, error)
+    : null;
   checkCutoff();
-  sweepCreating(root, identify, work);
+  try { fs.mkdirSync(root, { recursive: true }); }
+  catch (error) { throw denied(error) || error; }
+  checkCutoff();
+  if (sweep) sweepCreating(root, identify, work);
   for (let delay = 10; ; delay = Math.min(delay * 2, 200)) {
     const checkAttempt = contention ? () => retry.check(() => contention) : checkCutoff;
     checkAttempt();
@@ -727,7 +728,9 @@ function reconcileAdmission(root, options = { work: cutoff() }) {
 
 function waitingQueue(root, identify, holders, work, waiting) {
   const rows = [];
+  if (work.expired()) return rows;
   for (const name of fs.readdirSync(root)) {
+    if (work.expired()) break;
     if (!waitingName.test(name)) continue;
     const file = path.join(root, name);
     let row;
@@ -735,6 +738,7 @@ function waitingQueue(root, identify, holders, work, waiting) {
     if (typeof row?.token !== "string" || name !== `waiting-${row.token}.json` || !row.owner?.pid || !row.owner.start || !pools.includes(row.pool) || !Number.isFinite(Date.parse(row.arrivedAt))) continue;
     const samePath = waiting?.token === row.token;
     if (samePath && JSON.stringify(row) === JSON.stringify(waiting.row)) continue;
+    if (work.expired()) break;
     if (holders.some(holder => same(holder.owner, row.owner) && holder.run === row.run)) {
       if (!samePath && !work.expired()) { try { fs.unlinkSync(file); } catch {} }
       continue;
@@ -788,32 +792,30 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     const foreign = censusForHolders(holders, lookup, census, work);
     if (interrupted.length && foreign?.length === 0) recoverInterrupted(root, interrupted, publication);
     const summaries = holders.map(holder => holderSummary(holder.record, holder.index, observedAt));
-    const owner = lookup(process.pid);
-    if (!owner) throw new Error("Coordinator identity unavailable");
+    const owner = work.expired() ? null : lookup(process.pid);
+    if (!owner && !work.expired()) throw new Error("Coordinator identity unavailable");
     const others = waitingQueue(root, lookup, holders.map(holder => holder.record), work, waiting);
-    if (waiting && !hasWaitingRow(waiting)) waiting.sequence = Math.max(0, ...others.filter(sequenced).map(row => row.sequence)) + 1;
-    const mine = waiting ? { token: waiting.token, owner, pool, run, arrivedAt: waiting.arrivedAt, sequence: waiting.sequence } : null;
+    if (waiting && owner && !hasWaitingRow(waiting)) waiting.sequence = Math.max(0, ...others.filter(sequenced).map(row => row.sequence)) + 1;
+    const mine = waiting && owner ? { token: waiting.token, owner, pool, run, arrivedAt: waiting.arrivedAt, sequence: waiting.sequence } : null;
     const candidates = [...others, ...(mine ? [mine] : [])].sort(byArrival);
     const position = mine ? candidates.indexOf(mine) + 1 : candidates.length + 1;
     const poolHolders = name => summaries.filter(holder => holder.pool === name).length;
     const blocked = (waitable, message) => {
-      if (mine) {
+      if (work.expired()) removeWaitingRow(root, waiting);
+      else if (mine) {
         const file = waitingFile(root, mine.token);
-        if (work.expired()) removeWaitingRow(root, waiting);
-        else {
-          let present = true;
-          try { read(file); } catch (error) { if (error.code !== "ENOENT") throw error; present = false; }
-          try {
-            if (!present) {
-              waiting.identity = waiting.candidate = undefined;
-              waiting.row = mine;
-              waiting.candidate = atomic(file, mine, publication);
-              waiting.identity = publishedIdentity(file, waiting.candidate, waiting.token, publication.deadline);
-              waiting.candidate = undefined;
-            }
-          } catch (error) {
-            if (!error.admissionDeadlineExpired || error.reservationRetryUnsafe) throw error;
+        let present = true;
+        try { read(file); } catch (error) { if (error.code !== "ENOENT") throw error; present = false; }
+        try {
+          if (!present) {
+            waiting.identity = waiting.candidate = undefined;
+            waiting.row = mine;
+            waiting.candidate = atomic(file, mine, publication);
+            waiting.identity = publishedIdentity(file, waiting.candidate, waiting.token, publication.deadline);
+            waiting.candidate = undefined;
           }
+        } catch (error) {
+          if (!error.admissionDeadlineExpired || error.reservationRetryUnsafe) throw error;
         }
       }
       return Object.assign(new Error(message), { waitable, holders: summaries, holder: summaries[0], freeMb, floorMb, position, queued: candidates.length });
@@ -829,6 +831,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     const preferred = admissible.filter(row => row.pool !== last?.pool);
     const next = (preferred.length ? preferred : admissible)[0];
     if (next && next !== mine) throw blocked("queue", `Queued behind the ${next.pool} run ${next.run}`);
+    work.check();
     const index = Array.from({ length: slots }, (_, at) => at + 1).find(at => !holders.some(holder => holder.index === at));
     const file = slotFile(root, index);
     admissionFile = file;
@@ -942,7 +945,7 @@ const pause = (ms, retry) => new Promise(resolve => setTimeout(resolve, Math.max
 function withdraw(root, waiting, identify, retry) {
   const work = cutoff();
   try {
-    guarded(root, () => removeWaitingRow(root, waiting), { work, retry: retry.limit(Date.now() + guardWaitMs), identify, recovery: null });
+    guarded(root, () => removeWaitingRow(root, waiting), { work, retry: retry.limit(Date.now() + guardWaitMs), identify, recovery: null, sweep: false });
   } catch (error) { console.error(`Waiting row not withdrawn: ${error.message}`); }
 }
 

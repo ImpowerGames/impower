@@ -1089,4 +1089,70 @@ for (const outcome of ["withdrawal", "blocked again", "admitted", "live peer que
   });
 }
 
+for (const heldGuard of [false, true]) await check(`expired withdrawal leaves foreign temporary files alone (held guard ${heldGuard})`, async () => {
+  const root = path.join(scratch, `withdraw-no-sweep-${heldGuard}`), config = { ...options(root), slots: 1 };
+  const holder = acquire("holder", config), clock = boundaryClock(80, 0);
+  const guard = path.join(root, "guard.json"), guardBytes = JSON.stringify({ owner });
+  const creator = 800001;
+  const orphan = path.join(root, `creating-${creator}-gone-12345678.tmp`), orphanBytes = "foreign temporary file";
+  let observations = 0, waitingFile;
+  try {
+    await assert.rejects(acquireWaiting("withdraw only my row", { ...config, waitMs: 80,
+      identify: pid => { if (pid === creator) observations++; return config.identify(pid); },
+      onWait: () => {
+        const row = fs.readdirSync(root).find(name => name.startsWith("waiting-"));
+        assert.ok(row);
+        waitingFile = path.join(root, row);
+        fs.writeFileSync(orphan, orphanBytes);
+        if (heldGuard) fs.writeFileSync(guard, guardBytes);
+        clock.expire();
+      },
+    }), /Existing suite running in every slot/);
+    assert.equal(observations, 0);
+    assert.equal(fs.readFileSync(orphan, "utf8"), orphanBytes);
+    assert.equal(fs.existsSync(waitingFile), heldGuard);
+    if (heldGuard) assert.equal(fs.readFileSync(guard, "utf8"), guardBytes);
+  } finally {
+    clock.restore();
+    if (heldGuard && fs.existsSync(guard)) fs.unlinkSync(guard);
+    holder.release();
+  }
+});
+
+for (const expireIn of ["census", "queue lookup"]) await check(`queue observation stops when ${expireIn} consumes the budget`, async () => {
+  const root = path.join(scratch, `queue-stop-${expireIn}`), config = { ...options(root), slots: 1 };
+  const holder = acquire("holder", config), clock = boundaryClock(80, 0);
+  const observations = [], rows = new Map();
+  for (const pid of [800001, 800002, 800003]) {
+    const token = `peer-${pid}`, file = path.join(root, `waiting-${token}.json`);
+    const bytes = JSON.stringify({ token, owner: { pid, start: "live" }, run: token, pool: "writer", arrivedAt: "2020-01-01T00:00:00Z" });
+    fs.writeFileSync(file, bytes);
+    rows.set(file, bytes);
+  }
+  try {
+    await assert.rejects(acquireWaiting("another waiter", { ...config, waitMs: 80,
+      census: () => { if (expireIn === "census") clock.expire(); return []; },
+      identify: pid => {
+        if (pid === owner.pid) return owner;
+        observations.push(pid);
+        if (expireIn === "queue lookup") clock.expire();
+        return { pid, start: "live" };
+      },
+    }), /Existing suite running in every slot/);
+    assert.equal(observations.length, expireIn === "census" ? 0 : 1);
+    for (const [file, bytes] of rows) assert.equal(fs.readFileSync(file, "utf8"), bytes);
+    assert.equal(fs.readdirSync(root).filter(name => name.startsWith("waiting-")).length, rows.size);
+  } finally { clock.restore(); holder.release(); }
+});
+
+await check("expired admission does not create a store after its memory observation", async () => {
+  const root = path.join(scratch, "late-store-creation"), config = options(root), clock = boundaryClock(80, 0);
+  try {
+    await assert.rejects(acquireWaiting("late store", { ...config, waitMs: 80,
+      memory: () => { clock.expire(); return 8192; },
+    }), /expired/);
+    assert.equal(fs.existsSync(root), false);
+  } finally { clock.restore(); }
+});
+
 assert.equal(cases.length, 0, cases.map(value => value.name).join("; "));
