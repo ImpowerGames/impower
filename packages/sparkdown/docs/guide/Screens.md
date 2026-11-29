@@ -376,6 +376,8 @@ end
 
 `using` takes the place of the layout's own motion for that one change: a layout that opens plays the transition's `on_show` animation and one that closes its `on_hide` animation, and the `@initial`, `@show` and `@hide` blocks are not used. The `over`, `after` and `ease` written before the first `with`, or after `using`, time it: `over` stretches the whole transition to that length. With none of them, the transition plays its declared timing. A line takes one `using`, written anywhere on it; a second is reported.
 
+A transition's other parts, such as the `screen` pulse of `screenfade`, play on the layer each part names, but only on a layer that stays on screen through the change: a layer inside a layout the line opens or closes, or inside the screen around it when that screen opens or closes with it, gets no part. They start with the line's first half (on `navigate`, with the layout that leaves) and run beside both halves, so `[[navigate menu to settings using screenfade]]` pulses `main`'s `screen` layer while the pages change.
+
 Each `with` names an animation that starts with the line and plays beside the layout's own arrival or departure, whether that comes from its styles, from the built-in `show` and `hide`, or from `using`. A line can name several, and they all play at once. Each `with` takes the `over`, `after` and `ease` written after it; what it leaves out comes from the animation's own declaration.
 
 ```sparkdown
@@ -388,7 +390,7 @@ end
 
 The first line shakes the inventory while it arrives by its `@show` block, or by the built-in `show` when its styles have none. The second fades it in over 0.3 seconds while it shakes for half a second. On `navigate`, the layout that opens and every layout that closes each get their half of the transition and play every `with`.
 
-`wait` holds the story until the last of them has ended: the `using` transition, counted as its `after` plus its length, and every `with`, each counted the same way. The motion of the `@show` and `@hide` blocks is not counted. A layout that closes is removed once its departure and its last `with` have ended.
+`wait` holds the story until the last of them has ended: the `using` transition, counted as its `after` plus its length (its longest part, or the line's `over`), and every `with`, each counted the same way. The motion of the `@show` and `@hide` blocks is not counted. A layout that closes is removed once its departure and its last `with` have ended.
 
 ---
 

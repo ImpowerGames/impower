@@ -826,7 +826,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _retiring = new Set<Retirement>();
 
-  protected _claimedParts: Set<Element> | undefined;
 
   protected _exits = new Set<PictureExit>();
 
@@ -6130,10 +6129,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const enter = routed
       ? []
       : this.resolveLayoutAnimations("enter", clauses, instant, styled);
-    const effects = [
-      ...(enter.length ? [{ element, animations: enter }] : []),
-      ...(routed || instant ? [] : this.claimTransitionParts(clauses, element)),
-    ];
+    const effects = enter.length ? [{ element, animations: enter }] : [];
     if (styled) {
       const frame = layout.screen
         ? this._mountedScreens.get(layout.screen)
@@ -6222,10 +6218,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const exit = routed
       ? []
       : this.resolveLayoutAnimations("exit", clauses, instant, styled);
-    const effects = [
-      ...(exit.length ? [{ element, animations: exit }] : []),
-      ...(routed || instant ? [] : this.claimTransitionParts(clauses, element)),
-    ];
+    const effects = exit.length ? [{ element, animations: exit }] : [];
     if (styled) {
       this._mountedLayouts.delete(name);
       this.retireElement(
@@ -6791,14 +6784,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         { ...(e.using ? { using: e.using } : {}), after: e.after, ...this.beatOffset(e), over: e.over, ease: e.ease },
         ...entries.map((entry) => ({ with: entry.name, ...this.withTiming(entry) })),
       ];
-      const claimed = new Set<Element>();
-      this._claimedParts = claimed;
-      const done = runVerb(e, clauses);
-      this._claimedParts = undefined;
       if (e.control !== LayoutVerb.clear) {
-        this.playLayoutTransitionParts(e.control, clauses, instant, claimed);
+        this.playLayoutTransitionParts(e, clauses, instant);
       }
-      return done;
+      return runVerb(e, clauses);
     };
     const runVerb = (e: LayoutInstruction, clauses: LayoutClauses[]): Promise<void> => {
       switch (e.control) {
@@ -6875,32 +6864,56 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected claimTransitionParts(
-    clauses: LayoutClauses[] | undefined,
-    within: Element,
-  ): { element: Element; animations: Animation[] }[] {
-    const parts = layoutTransitionParts(this.context as AnimationContext, clauses, false);
-    return [...new Set(parts.flatMap((part) => (part.arm ? [part.arm] : [])))].flatMap((arm) =>
-      this.searchForAll(within, arm).map((element) => {
-        this._claimedParts?.add(element);
-        return { element, animations: parts.filter((part) => part.arm === arm) };
-      }),
-    );
+  protected departingRoots(e: LayoutInstruction): Element[] {
+    const mounted = [...this._mountedLayouts];
+    const closing =
+      e.control === LayoutVerb.close
+        ? this.isScreen(e.name)
+          ? mounted.filter(([, entry]) => entry.screen === e.name).map(([name]) => name)
+          : mounted.filter(([name]) => name === e.name).map(([name]) => name)
+        : e.control === LayoutVerb.navigate
+          ? mounted
+              .filter(
+                ([name, entry]) =>
+                  name !== e.name &&
+                  !UIModule.MANAGED_LAYOUTS.has(name) &&
+                  (e.screen ? entry.screen === e.screen : true),
+              )
+              .map(([name]) => name)
+          : [];
+    const arriving =
+      e.control === LayoutVerb.open || e.control === LayoutVerb.navigate
+        ? this._game.program?.sparkle?.layouts?.[e.name]?.screen
+        : undefined;
+    const frames = [...this._mountedScreens].flatMap(([screen, frame]) => {
+      const inScreen = mounted.filter(([, entry]) => entry.screen === screen).map(([name]) => name);
+      return screen !== arriving && inScreen.length > 0 && inScreen.every((name) => closing.includes(name))
+        ? [frame.element]
+        : [];
+    });
+    return [...closing.flatMap((name) => this._mountedLayouts.get(name)?.element ?? []), ...frames];
   }
 
-  protected playLayoutTransitionParts(
-    control: LayoutVerb,
-    clauses: LayoutClauses[],
-    instant: boolean,
-    claimed: ReadonlySet<Element>,
-  ): void {
+  protected playLayoutTransitionParts(e: LayoutInstruction, clauses: LayoutClauses[], instant: boolean): void {
     if (instant || !this._reactive) {
       return;
     }
     const parts = layoutTransitionParts(this.context as AnimationContext, clauses, instant);
+    if (parts.length === 0) {
+      return;
+    }
+    const departing = this.departingRoots(e);
+    const persists = (element: Element): boolean => {
+      for (let node: Element | null | undefined = element; node; node = node.parent) {
+        if (departing.includes(node)) {
+          return false;
+        }
+      }
+      return true;
+    };
     const effects = [...new Set(parts.flatMap((part) => (part.arm ? [part.arm] : [])))].flatMap((arm) =>
       this.findElements(arm)
-        .filter((element) => !claimed.has(element))
+        .filter(persists)
         .map((element) => ({ element, animations: parts.filter((part) => part.arm === arm) })),
     );
     if (effects.length === 0) {
@@ -6911,14 +6924,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       void this.animateElements(effects);
       return;
     }
-    if (control === LayoutVerb.navigate) {
-      const playing = this.animateElements(effects);
-      this.own(line, { phase: "arrive", start: () => playing, finish: () => {}, settle: () => {} });
-      return;
-    }
+    const playing = e.control === LayoutVerb.open ? undefined : this.animateElements(effects);
     this.own(line, {
-      phase: control === LayoutVerb.open ? "arrive" : "leave",
-      start: () => this.animateElements(effects),
+      phase: "arrive",
+      start: () => playing ?? this.animateElements(effects),
       finish: () => {},
       settle: () => {},
     });

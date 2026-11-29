@@ -324,7 +324,7 @@ end
     },
   );
 
-  test("a part whose layer is inside the arriving layout plays on that layer once it exists", async () => {
+  test("a part whose layer is inside the layout the line opens does not play", async () => {
     const { h, ui } = await start(`${MAIN}layout inventory {
   screen {
     animation
@@ -337,17 +337,35 @@ scene start
   Done.
 end
 `);
-    expect(ui.findIds("screen")).toEqual([]);
     h.reset();
     await drive(h);
-    const [screen] = ui.findIds("screen");
-    expect(screen).toBeDefined();
-    expect(effects(h).filter((a) => a.name === "blackpulse")).toEqual([
-      expect.objectContaining({ element: screen, name: "blackpulse", duration: "2s", arm: "screen" }),
-    ]);
+    expect(ui.findIds("screen")).toHaveLength(1);
+    expect(effects(h).map((a) => a.name)).toEqual(["waitin"]);
   });
 
-  test("without a composing line, a closing layout is removed only after a part playing inside it has ended", async () => {
+  test("a part whose layer is in the screen frame the line opens does not play", async () => {
+    const { h, ui } = await start(`${MAIN}screen menu {
+  screen {
+    animation
+  }
+  slot
+}
+layout pause in menu {
+  text "Paused"
+}
+
+scene start
+  [[open pause using screenfade over 2s]]
+  Done.
+end
+`);
+    h.reset();
+    await drive(h);
+    expect(ui.findIds("screen")).toHaveLength(1);
+    expect(effects(h).map((a) => a.name)).toEqual(["waitin"]);
+  });
+
+  test("without a composing line, a part whose layer is inside the closing layout does not play, and the layout leaves after its own half", async () => {
     const h = createHarness(
       `${MAIN}layout inventory {
   screen {
@@ -363,47 +381,26 @@ end
     const ui: any = h.game.module.ui;
     await ui.openLayout("inventory", undefined, true);
     const root = ui._mountedLayouts.get("inventory").element.id;
-    const [screen] = ui.findIds("screen");
     h.reset();
     const closing = ui.applyLayoutInstructions(
       [{ control: "close", name: "inventory", using: "screenfade", over: 2 }],
       false,
     );
     await flushMicrotasks(40);
-    const destroyed = () => sent(h, "ui/destroy").filter((m: any) => m.params?.element === root);
-    expect(effects(h)).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ element: root, name: "waitout" }),
-        expect.objectContaining({ element: screen, name: "blackpulse", duration: "2s" }),
-      ]),
-    );
-    expect(destroyed()).toEqual([]);
-    const answered = new Set(effects(h).filter((a) => a.name === "waitout").map((a) => a.id));
-    for (const id of answered) {
-      h.game.connection.receive({ jsonrpc: "2.0", id, result: [0] } as any);
-    }
-    await flushMicrotasks(40);
-    const pulseStillRunning = effects(h).some((a) => a.name === "blackpulse" && !answered.has(a.id));
-    expect({ pulseStillRunning, destroyed: destroyed().length }).not.toEqual({ pulseStillRunning: true, destroyed: 1 });
+    expect(effects(h)).toEqual([expect.objectContaining({ element: root, name: "waitout", duration: "1s" })]);
     h.releaseAnimations();
     await closing;
     await flushMicrotasks(40);
-    expect(destroyed()).toHaveLength(1);
+    expect(sent(h, "ui/destroy").filter((m: any) => m.params?.element === root)).toHaveLength(1);
   });
 
-  test("`navigate … using screenfade` starts its arriving half while the pulse on another layer still runs", async () => {
+  test("closing a screen with several open layouts plays no part on a layer in its frame, and removes the frame after their halves", async () => {
     const h = createHarness(
-      `layout main {
-  textbox {
-    dialogue #clear {
-      text
-    }
-  }
+      `${MAIN}screen menu {
   screen {
     animation
   }
-}
-screen menu {
+  slot
 }
 layout pause in menu {
   text "Paused"
@@ -413,20 +410,55 @@ layout settings in menu {
 }
 `,
       0,
-      {
-        reactive: true,
-        autoOpenAll: false,
-        holdAnimations: true,
-        beforeConnect: (game) => {
-          game.context.system.previewing = undefined;
-          game.context.system.composeBeats = true;
-        },
-      },
+      { reactive: true, autoOpenAll: false, holdAnimations: true },
     );
     await h.ready;
     const ui: any = h.game.module.ui;
     await ui.openLayout("pause", undefined, true);
+    await ui.openLayout("settings", undefined, true);
+    const frame = ui._mountedScreens.get("menu").element.id;
+    h.reset();
+    const closing = ui.applyLayoutInstructions([{ control: "close", name: "menu", using: "screenfade", over: 2 }], false);
+    await flushMicrotasks(40);
+    expect(effects(h).map((a) => a.name)).toEqual(["waitout", "waitout"]);
+    h.releaseAnimations();
+    await closing;
+    await flushMicrotasks(40);
+    expect(sent(h, "ui/destroy").filter((m: any) => m.params?.element === frame)).toHaveLength(1);
+  });
+
+  const NAVIGATE = (pauseScreen: boolean) => `layout main {
+  textbox {
+    dialogue #clear {
+      text
+    }
+  }
+${pauseScreen ? "" : "  screen {\n    animation\n  }\n"}}
+screen menu {
+}
+layout pause in menu {
+${pauseScreen ? "  screen {\n    animation\n  }\n" : ""}  text "Paused"
+}
+layout settings in menu {
+  text "Settings"
+}
+`;
+
+  const composedNavigate = async (pauseScreen: boolean) => {
+    const h = createHarness(NAVIGATE(pauseScreen), 0, {
+      reactive: true,
+      autoOpenAll: false,
+      holdAnimations: true,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+      },
+    });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    await ui.openLayout("pause", undefined, true);
     ui.setMotion(true);
+    const [screen] = ui.findIds("screen");
     h.reset();
     ui.beginLine(0);
     ui.beginCompose();
@@ -442,7 +474,15 @@ layout settings in menu {
         h.game.connection.receive({ jsonrpc: "2.0", id, result: [0] } as any);
       }
     };
-    expect(effects(h).map((a) => a.name)).toEqual(expect.arrayContaining(["blackpulse", "waitout"]));
+    return { h, ui, screen, answer };
+  };
+
+  test("`navigate … using screenfade` pulses main's screen from its departing half, and its arriving half does not wait for the pulse", async () => {
+    const { h, ui, screen, answer } = await composedNavigate(false);
+    expect(effects(h).filter((a) => a.name === "blackpulse")).toEqual([
+      expect.objectContaining({ element: screen, duration: "2s", arm: "screen" }),
+    ]);
+    expect(effects(h).map((a) => a.name)).toContain("waitout");
     expect(effects(h).map((a) => a.name)).not.toContain("waitin");
     answer("waitout");
     await flushMicrotasks(40);
@@ -451,6 +491,35 @@ layout settings in menu {
     answer("blackpulse");
     await flushMicrotasks(40);
     ui.setMotion(false);
+  });
+
+  test("`navigate … using screenfade` plays no part on a layer inside the departing layout, and its arriving half follows its departing half", async () => {
+    const { h, ui, answer } = await composedNavigate(true);
+    expect(effects(h).map((a) => a.name)).toEqual(["waitout"]);
+    answer("waitout");
+    await flushMicrotasks(40);
+    expect(effects(h).map((a) => a.name)).toEqual(["waitout", "waitin"]);
+    answer("waitin");
+    await flushMicrotasks(40);
+    ui.setMotion(false);
+  });
+
+  test.each([
+    "[[open inventory using screenfade over 2s wait]]",
+    "[[close inventory using screenfade over 2s wait]]",
+    "[[navigate menu to inventory using screenfade over 2s wait]]",
+  ])("`wait` on `%s` holds for the stretched pulse, 2s", async (line) => {
+    const { h } = await start(`${MAIN}screen menu {
+}
+layout inventory in menu {
+  text "Bag"
+}
+
+scene start
+  ${line}
+end
+`);
+    expect(h.nextBeat()!.end).toBeCloseTo(2);
   });
 
   test("`wait` holds for the longest part of a `using` transition", async () => {
