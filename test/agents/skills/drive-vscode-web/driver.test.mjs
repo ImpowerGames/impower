@@ -234,10 +234,10 @@ const pkgSrc = [path.join(packages, "sparkdown", "src"), path.join(packages, "sp
 const pkgLang = [path.join(packages, "sparkdown", "language")];
 const [LS_BUILD, SELF] = REBUILD_STEPS;
 
-await check("the build rule names what an open editor loads, each with the sources that feed it and the steps that rebuild it, and nothing the driver cannot show", () => {
+await check("the served build rule names the outputs checked for freshness and their rebuild steps", () => {
   const groups = ruleOf();
   const by = Object.fromEntries(groups.map((g) => [relOf(g), g]));
-  assert.deepEqual(Object.keys(by).sort(), ["out/data/cheatsheet.css", "out/extension.js", "out/workers/sparkdown-language-server.js"], "the webview bundles, the other workers and a subdirectory of data/ are not artifacts");
+  assert.deepEqual(Object.keys(by).sort(), ["out/data/cheatsheet.css", "out/extension.js", "out/workers/sparkdown-language-server.js"], "webviews, the presence-only PDF worker and data subdirectories are outside served freshness checks");
   assert.deepEqual(by["out/extension.js"].sources, [path.join(ext, "src"), path.join(ext, "language"), ...pkgSrc, ...pkgLang]);
   assert.deepEqual(by["out/workers/sparkdown-language-server.js"].sources, [...pkgSrc, ...pkgLang]);
   assert.deepEqual(by["out/data/cheatsheet.css"].sources, [path.join(ext, "data", "cheatsheet.css")]);
@@ -552,6 +552,11 @@ await check("desktop freshness treats a directory at the PDF worker path as a mi
   try {
     const groups = buildRule(ext, packages, fs, "desktop");
     assert.ok(buildFreshness(groups, filesOf).missing.includes(worker));
+    for (const surface of ["editor", "desktop"]) {
+      assert.throws(() => checkBuild({ ...buildDeps, surface }), {
+        message: "vscode-sparkdown/out/workers/sparkdown-screenplay-pdf.js is not a file; move it aside, then run: cd vscode-sparkdown && npm run build",
+      });
+    }
   } finally {
     fs.rmdirSync(worker);
     at(worker, mtimeMs, content);

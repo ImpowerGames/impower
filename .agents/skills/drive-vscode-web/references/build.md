@@ -19,7 +19,7 @@ The driver checks the artifacts for the selected surface:
 | Served `up` and ordinary `verify` | `out/extension.js`, `out/workers/sparkdown-language-server.js`, copies of `data/*`, and an existing `out/workers/sparkdown-screenplay-pdf.js` |
 | `desktop --mode full`, F5 after its task, and served `verify --debug` | Fresh editor artifacts, PDF worker and all four webviews, including the player and its embedded workers |
 
-If a required output is missing, run the full build above. The served extension loads the PDF worker during activation, so the driver checks that it exists even for a hover or completion run. Ordinary served runs check freshness for the extension, language server and copied data.
+If a required output is missing, run the full build above. If a directory occupies the named file path, move it aside first so the build can write the file. The served extension loads the PDF worker during activation, so the driver checks that it exists even for a hover or completion run. Ordinary served runs check freshness for the extension, language server and copied data.
 
 For the served editor, `vscode-sparkdown/src/`, `language/` and `data/` feed the extension output; `packages/*/src/` and `packages/*/language/` feed the extension and language-server bundles because workspace imports resolve to source. Tests, snapshots, `node_modules`, `dist` and `out` are excluded. Regenerating language definitions makes their consuming bundles stale. `package.json` is read directly by the workbench.
 

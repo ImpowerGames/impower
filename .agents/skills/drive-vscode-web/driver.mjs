@@ -782,7 +782,12 @@ export function checkBuild(deps = liveDeps) {
   const { missing, stale, artifacts } = buildFreshness(groups, filesOf, io);
   const pdfWorker = path.join(extDir, PDF_WORKER);
   const missingArtifact = missing[0] ?? (deps.surface !== "desktop" && !isFile(pdfWorker, io) ? pdfWorker : null);
-  if (missingArtifact) deps.die(`${rel(missingArtifact)} is missing; build the extension first: cd vscode-sparkdown && ${FULL_BUILD}`);
+  if (missingArtifact) {
+    const recovery = io.existsSync(missingArtifact)
+      ? "is not a file; move it aside, then run"
+      : "is missing; build the extension first";
+    deps.die(`${rel(missingArtifact)} ${recovery}: cd vscode-sparkdown && ${FULL_BUILD}`);
+  }
   const current = Object.fromEntries(artifacts.map((a) => [rel(a.path), { size: a.size, mtimeMs: a.mtimeMs }]));
   const roots = [...new Set(groups.flatMap((g) => g.sources))];
   const sources = [...new Set(roots.flatMap((root) => filesOf(root).map((f) => rel(f.path))))];
