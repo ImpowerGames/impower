@@ -13,6 +13,7 @@ import { gitTopLevel, parseRedGreenArgs, runRedGreen, sameDir } from "./redgreen
 import { contextOptions, displayReport, hasDisplayFlags, screenshotPath, seedThemePreference, takeDisplayFlags, themeMismatch, themeSeed } from "./viewport.mjs";
 import { LONG_PRESS_MS, ORIENTATIONS, SWIPE_MS, adbMissingMessage, findAdb, openAndroidDevice, pageVerdict, parseGesture, parsePoint, takeDeviceFlags } from "./android.mjs";
 import { NAMED_STEPS, SURFACE_SELECTORS, notBuiltYet, parseNamedStep, shotGate } from "./steps.mjs";
+import { isRefusedProjectDirectory } from "./project-paths.mjs";
 import { PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, SESSION_VARIABLES, checkoutStateFiles, driverSession, recordCheckoutOwner, sessionDir } from "./session-dir.mjs";
 
 const SKILL_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -818,8 +819,6 @@ const SEED_BATCH_BYTES = 8 * 1024 * 1024;
 
 const SEED_LIMITS = { files: 20_000, dirs: 20_000, bytes: 1024 * 1024 * 1024, fileBytes: 256 * 1024 * 1024 };
 
-const REFUSED_DIRS = ["node_modules", "dist"];
-
 const SEED_MARKER = ".seeding";
 
 const PROJECT_ID_KEY = "project";
@@ -867,7 +866,7 @@ function walkProjectDir(dir, limits = SEED_LIMITS) {
           continue;
         }
         if (stat.isDirectory()) {
-          if (REFUSED_DIRS.includes(entry.name)) throw refusedDirError(nextRel);
+          if (isRefusedProjectDirectory(entry.name)) throw refusedDirError(nextRel);
           if (leadsBack(realpath(nextAbs))) {
             failed.push({ path: nextRel, reason: "links back to a directory the walk is inside, or to one above it" });
             continue;
@@ -894,53 +893,63 @@ function walkProjectDir(dir, limits = SEED_LIMITS) {
 
 function zipEntryPath(name) {
   const normalized = name.replace(/\\/g, "/");
-  if (normalized.endsWith("/")) return { path: null };
+  const directory = normalized.endsWith("/");
   if (normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized)) {
     throw new Error(`zip entry "${name}" is not a relative path`);
   }
   const segments = normalized.split("/").filter((s) => s !== "" && s !== ".");
   if (segments.length === 0) return { path: null };
   if (segments.some((s) => s === "..")) throw new Error(`zip entry "${name}" climbs out of the project`);
-  if (segments.some((s) => s.startsWith("."))) return { path: null, skipped: true };
-  const refused = segments.slice(0, -1).find((s) => REFUSED_DIRS.includes(s));
-  if (refused) throw refusedDirError(segments.slice(0, segments.indexOf(refused) + 1).join("/"));
-  return { path: segments.join("/") };
-}
-
-export function zipProjectEntries(archive) {
-  let entries = [];
-  const paths = new Set();
-  let skipped = 0;
-  let unwrapped;
-  let kept;
-  for (const [name, bytes] of Object.entries(archive)) {
-    const read = zipEntryPath(name);
-    if (read.skipped) skipped += 1;
-    if (read.path == null) continue;
-    if (paths.has(read.path)) throw new Error(`the zip holds duplicate normalized path "${read.path}"`);
-    paths.add(read.path);
-    entries.push({ path: read.path, bytes });
-  }
-  const dirs = new Set();
-  for (const e of entries) {
-    const s = e.path.split("/");
-    for (let i = 1; i < s.length; i++) dirs.add(s.slice(0, i).join("/"));
-  }
-  const clash = entries.find((e) => dirs.has(e.path));
-  if (clash) throw new Error(`the zip holds both a file and a directory named "${clash.path}"`);
-  if (entries.length > 0) {
-    const first = entries[0].path.split("/")[0];
-    if (entries.every((e) => e.path.startsWith(`${first}/`))) {
-      if (entries.some((e) => e.path === `${first}/main.sd`)) {
-        unwrapped = first;
-        entries = entries.map((e) => ({ path: e.path.slice(first.length + 1), bytes: e.bytes }));
-      } else {
-        kept = first;
-      }
+  if (segments[0] === "__MACOSX" && (directory || segments.length > 1)) return { path: null, skipped: !directory };
+  for (const [index, segment] of segments.entries()) {
+    if (segment.startsWith(".")) return { path: null, skipped: !directory, parent: segments.slice(0, index).join("/") };
+    if ((directory || index < segments.length - 1) && isRefusedProjectDirectory(segment)) {
+      throw refusedDirError(segments.slice(0, index + 1).join("/"));
     }
   }
-  entries.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  return { files: entries, skipped, failed: [], ...(unwrapped ? { unwrapped } : {}), ...(kept ? { kept } : {}) };
+  return { path: segments.join("/"), directory };
+}
+
+function zipProjectInventory(directoryLimit = SEED_LIMITS.dirs) {
+  const names = new Map();
+  const dirs = new Set([""]);
+  let skipped = 0;
+  const overLimit = () => new Error(`the project has more than ${directoryLimit} directories, the bound on a seed`);
+  return {
+    admit(name) {
+      const read = zipEntryPath(name);
+      if (read.skipped) skipped += 1;
+      let parent = read.parent ?? "";
+      if (read.path != null) {
+        parent = read.directory ? read.path : read.path.substring(0, read.path.lastIndexOf("/"));
+      }
+      while (!dirs.has(parent)) {
+        dirs.add(parent);
+        if (dirs.size > directoryLimit + 1) throw overLimit();
+        parent = parent.substring(0, parent.lastIndexOf("/"));
+      }
+      if (read.path == null || read.directory) return null;
+      if (names.has(read.path)) throw new Error(`the zip holds duplicate normalized path "${read.path}"`);
+      names.set(read.path, name);
+      return read.path;
+    },
+    read(archive) {
+      const paths = [...names.keys()];
+      const clash = paths.find((entryPath) => dirs.has(entryPath));
+      if (clash) throw new Error(`the zip holds both a file and a directory named "${clash}"`);
+      const first = paths[0]?.split("/")[0];
+      const wrapper = first &&
+        paths.every((entryPath) => entryPath.startsWith(`${first}/`)) &&
+        [...dirs].every((dir) => dir === "" || dir === first || dir.startsWith(`${first}/`)) ? first : undefined;
+      const unwrapped = wrapper && names.has(`${wrapper}/main.sd`) ? wrapper : undefined;
+      const kept = unwrapped ? undefined : wrapper;
+      if (dirs.size - Number(Boolean(unwrapped)) > directoryLimit) throw overLimit();
+      const prefixLength = unwrapped ? unwrapped.length + 1 : 0;
+      paths.sort();
+      const files = paths.map((entryPath) => ({ path: entryPath.slice(prefixLength), bytes: archive[names.get(entryPath)] }));
+      return { files, skipped, failed: [], ...(unwrapped ? { unwrapped } : {}), ...(kept ? { kept } : {}) };
+    },
+  };
 }
 
 async function collectProject(source, limits = SEED_LIMITS) {
@@ -958,22 +967,21 @@ async function collectProject(source, limits = SEED_LIMITS) {
   }
   let bytes = 0;
   let count = 0;
-  let skipped = 0;
+  const inventory = zipProjectInventory(limits.dirs);
   const refused = (err) => Object.assign(err, { seedRefused: true });
   const filter = (entry) => {
-    let read;
+    let entryPath;
     try {
-      read = zipEntryPath(entry.name);
+      entryPath = inventory.admit(entry.name);
     } catch (err) {
       throw refused(err);
     }
-    if (read.skipped) skipped += 1;
-    if (read.path == null) return false;
-    if (entry.originalSize > limits.fileBytes) throw refused(new Error(`${read.path} is ${entry.originalSize} bytes, over the ${limits.fileBytes}-byte bound on one file`));
+    if (entryPath == null) return false;
+    if (entry.originalSize > limits.fileBytes) throw refused(new Error(`${entryPath} is ${entry.originalSize} bytes, over the ${limits.fileBytes}-byte bound on one file`));
     bytes += entry.originalSize;
-    if (bytes > limits.bytes) throw refused(new Error(`the project is over the ${limits.bytes}-byte bound on a seed (reached at ${read.path})`));
+    if (bytes > limits.bytes) throw refused(new Error(`the project is over the ${limits.bytes}-byte bound on a seed (reached at ${entryPath})`));
     count += 1;
-    if (count > limits.files) throw refused(new Error(`the project has more than ${limits.files} files, the bound on a seed (reached at ${read.path})`));
+    if (count > limits.files) throw refused(new Error(`the project has more than ${limits.files} files, the bound on a seed (reached at ${entryPath})`));
     return true;
   };
   let archive;
@@ -983,8 +991,7 @@ async function collectProject(source, limits = SEED_LIMITS) {
     if (err?.seedRefused) throw err;
     throw new Error(`--project ${source} could not be unpacked as a zip (${String(err?.message ?? err).split("\n")[0]})`);
   }
-  const entries = zipProjectEntries(archive);
-  return { kind: "zip", ...entries, skipped: skipped + entries.skipped };
+  return { kind: "zip", ...inventory.read(archive) };
 }
 
 export function planBatches(files, maxBytes = SEED_BATCH_BYTES) {
@@ -2102,21 +2109,29 @@ export async function openAssetInspector(page, { timeout = 10_000 } = {}) {
     } catch {
       break;
     }
-    const labels = await rows.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-    const file = labels.findIndex((label) => !label.startsWith("Open folder "));
+    const entries = await rows.evaluateAll((els) => els.map((el) => ({
+      label: el.getAttribute("aria-label"),
+      path: el.closest("[data-asset-path]")?.getAttribute("data-asset-path"),
+    })));
+    const file = entries.findIndex(({ label }) => !label.startsWith("Open folder "));
     if (file < 0) {
+      if (depth === ASSET_FOLDER_DEPTH) break;
+      const { label, path: folder } = entries[0];
+      const name = label.split(",")[0].replace(/^Open folder /, "");
+      if (!folder) return fail(`the asset row for ${name} has no folder path`);
       await rows.nth(0).click();
       const moved = await page
         .waitForFunction(
-          ({ selector, before }) => [...document.querySelectorAll(selector)].map((el) => el.getAttribute("aria-label")).join("\n") !== before,
-          { selector: ASSET_ROW_SELECTOR, before: labels.join("\n") },
+          ({ selector, prefix }) => [...document.querySelectorAll(selector)].some((el) =>
+            el.closest("[data-asset-path]")?.getAttribute("data-asset-path")?.startsWith(prefix)),
+          { selector: ASSET_ROW_SELECTOR, prefix: `${folder}/` },
           { timeout },
         )
         .then(() => true, () => false);
-      if (!moved) return fail(`opening ${labels[0].split(",")[0].replace(/^Open folder /, "")} did not change the list within ${timeout / 1000} s`);
+      if (!moved) return fail(`opening ${name} did not change the list within ${timeout / 1000} s`);
       continue;
     }
-    const asset = labels[file].split(",")[0].replace(/^Open \S+ /, "");
+    const asset = entries[file].label.split(",")[0].replace(/^Open \S+ /, "");
     await rows.nth(file).click();
     const inspector = page.locator(ASSET_INSPECTOR_SELECTOR).first();
     try {

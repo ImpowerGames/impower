@@ -4,7 +4,7 @@ import http from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { spawn, execFileSync } from "node:child_process";
 import { processIdentity } from "./reviewer-slots.mjs";
-import { createEditorSession, editorImages, editorRequestBytes, validateEditorRequest, executionPassed } from "./reviewer-editor.mjs";
+import { createEditorSession, editorFixtureFiles, editorImages, editorRequestBytes, validateEditorRequest, executionPassed } from "./reviewer-editor.mjs";
 import { createReceiptDescriptor, awaitReceiptDisposition } from "./test-suite-receipt.mjs";
 
 const git = (root, args) => execFileSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true }).trim();
@@ -28,12 +28,13 @@ export function validateExecutionShape(step) {
   for (const op of step.execution) {
     if (!op || !/^[a-z][a-z0-9-]{0,63}$/.test(op.id ?? "") || ids.has(op.id)) throw new Error("execution IDs must be unique simple names");
     ids.add(op.id);
-    const keys = op.kind === "editor" ? ["id", "kind", "maxRequests", "timeoutSeconds"] : op.kind === "vitest" ? ["id", "kind", "package", "files", "timeoutSeconds", "waitSeconds"] : ["id", "kind", "mode", "samples", "warmup", "timeoutSeconds"];
+    const keys = op.kind === "editor" ? ["id", "kind", "maxRequests", "timeoutSeconds", "fixture"] : op.kind === "vitest" ? ["id", "kind", "package", "files", "timeoutSeconds", "waitSeconds"] : ["id", "kind", "mode", "samples", "warmup", "timeoutSeconds"];
     if (Object.keys(op).some(key => !keys.includes(key))) throw new Error("Unknown execution operation field");
     if (op.timeoutSeconds !== undefined && !integer(op.timeoutSeconds, 1, 1800)) throw new Error("execution timeoutSeconds must be 1..1800");
     if (op.waitSeconds !== undefined && !integer(op.waitSeconds, 1, 1800)) throw new Error("execution waitSeconds must be 1..1800");
     if (op.kind === "editor") {
       if (!integer(op.maxRequests, 1, 100)) throw new Error("editor maxRequests must be 1..100");
+      if (op.fixture !== undefined) editorFixtureFiles(op.fixture);
     } else if (op.kind === "vitest") {
       if (typeof op.package !== "string" || !Array.isArray(op.files) || !op.files.length || op.files.length > 8 || !op.files.every(file => typeof file === "string")) throw new Error("vitest needs a package and 1..8 test files");
     } else {
@@ -73,7 +74,7 @@ export function executionCommands(operations, root) {
     } else {
       args = [trackedFile(path.join(root, `scripts/bench/${op.kind}.mjs`)), "--fixture", "--mode", op.mode, "--samples", String(op.samples), "--warmup", String(op.warmup)];
     }
-    return { id: op.id, kind: op.kind, args, ...(op.kind === "editor" ? { maxRequests: op.maxRequests } : {}), ...(waitSeconds ? { waitSeconds } : {}), timeoutSeconds: op.timeoutSeconds ?? 600 };
+    return { id: op.id, kind: op.kind, args, ...(op.kind === "editor" ? { maxRequests: op.maxRequests, fixture: op.fixture } : {}), ...(waitSeconds ? { waitSeconds } : {}), timeoutSeconds: op.timeoutSeconds ?? 600 };
   });
 }
 
@@ -165,7 +166,9 @@ export async function startExecutionService({ operations, root, directory, head 
     const editorRequest = command?.kind === "editor" && match[2];
     const length = Number(req.headers["content-length"] || 0);
     if (req.headers["transfer-encoding"] || !Number.isSafeInteger(length) || length < 0 || (editorRequest && req.method === "POST" ? length > editorRequestBytes : length !== 0)) return reply(res, 400, { error: "Request body forbidden or exceeds editor limit" });
-    if (req.method === "GET" && req.url === "/operations") return reply(res, 200, commands);
+    if (req.method === "GET" && req.url === "/operations") {
+      return reply(res, 200, commands.map(({ fixture, ...command }) => fixture ? { ...command, fixtureFiles: Object.keys(fixture) } : command));
+    }
     if (!command || !["GET", "POST"].includes(req.method)) return reply(res, 404, { error: "Unknown operation" });
     if (Boolean(match[2]) !== Boolean(editorRequest) || (command.kind === "editor" && !editorRequest)) return reply(res, 400, { error: "Editor operations require a named request; other operations accept IDs only" });
     const key = editorRequest ? `${command.id}/${editorRequest}` : command.id;

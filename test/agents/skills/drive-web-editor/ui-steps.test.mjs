@@ -1311,10 +1311,14 @@ await asyncCheck("--step file-menu fails by name when the Scripts page, a row me
   assert.deepEqual(await openFileMenu(stuck, { timeout: 1000 }), { step: "file-menu", ran: false, row: "Definitions", reason: "the menu for Definitions did not open within 1 s of pressing Options for Definitions" });
 });
 
-function assetsPageStub({ hash = "#story", levels = [["Open folder Backdrops, 3 images", "Open folder Portraits, 1 image"], ["Open image harbor, modified just now · 5 kB"]], showsPage = true, opens = true, host = "dock" } = {}) {
+function assetsPageStub({ hash = "#story", levels = [["Open folder Backdrops, 3 images", "Open folder Portraits, 1 image"], ["Open image harbor, modified just now · 5 kB"]], paths, showsPage = true, opens = true, host = "dock" } = {}) {
   const state = { hash, level: 0, clicked: [] };
   const timeout = async () => { throw new Error("timeout"); };
   const labels = () => levels[state.level] ?? [];
+  const rows = () => labels().map((label, index) => ({
+    getAttribute: () => label,
+    closest: () => ({ getAttribute: () => paths?.[state.level]?.[index] ?? `root/${"0/".repeat(state.level)}${index}` }),
+  }));
   return {
     state,
     evaluate: async (fn) => {
@@ -1322,15 +1326,16 @@ function assetsPageStub({ hash = "#story", levels = [["Open folder Backdrops, 3 
       if (src.includes('location.hash = "#assets"')) { if (showsPage) state.hash = "#assets"; return; }
       throw new Error(`stub page asked something it has no answer for: ${src.slice(0, 80)}`);
     },
-    waitForFunction: async () => {
-      if (!labels().length) throw new Error("timeout");
+    waitForFunction: async (fn, arg) => {
+      const document = { querySelectorAll: rows };
+      if (!vm.runInNewContext(`(${fn})(arg)`, { document, arg })) throw new Error("timeout");
     },
     locator: (selector) => {
       if (selector === '[data-assets-action="add"]') return { first: () => ({ waitFor: state.hash === "#assets" ? async () => {} : timeout }) };
       if (selector === '[role="listitem"] button[aria-label^="Open "]:not([aria-label="Problems and playback messages"] *)') {
         return {
           first: () => ({ waitFor: async () => { if (!labels().length) throw new Error("timeout"); } }),
-          evaluateAll: async (fn) => fn(labels().map((label) => ({ getAttribute: () => label }))),
+          evaluateAll: async (fn) => fn(rows()),
           nth: (i) => ({
             click: async () => {
               const label = labels()[i];
@@ -1380,6 +1385,22 @@ await asyncCheck("--step asset-inspector fails by name when the Assets page, a f
     asset: "harbor",
     reason: "the inspector did not open within 1 s of pressing harbor",
   });
+});
+
+await asyncCheck("--step asset-inspector opens nested folders with identical accessible labels", async () => {
+  const folder = "Open folder Cast, 1 image";
+  const page = assetsPageStub({
+    levels: [[folder], [folder], ["Open image harbor, modified just now · 5 kB"]],
+    paths: [["assets/Images/Cast"], ["assets/Images/Cast/Cast"], ["assets/Images/Cast/Cast/harbor.svg"]],
+  });
+  assert.deepEqual(await openAssetInspector(page), { step: "asset-inspector", ran: true, asset: "harbor", host: "dock" });
+  assert.deepEqual(page.state.clicked, ["Open folder Cast", "Open folder Cast", "Open image harbor"]);
+});
+
+await asyncCheck("--step asset-inspector limits first-folder descent to four clicks", async () => {
+  const page = assetsPageStub({ levels: Array.from({ length: 6 }, () => ["Open folder Cast, 1 image"]) });
+  assert.equal((await openAssetInspector(page)).ran, false);
+  assert.equal(page.state.clicked.length, 4);
 });
 
 await asyncCheck("--step settings=<section> goes to #settings?section=<section>, waits for its heading to take focus and reports the index mark, or names the sections it found", async () => {

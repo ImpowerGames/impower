@@ -6,10 +6,12 @@ import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import crypto from "node:crypto";
+import * as fflate from "fflate";
 import {
   SEED_MARKER,
   beginSeed,
   clearProject,
+  collectProject,
   gameMountedWithin,
   waitForGame,
   interruptedSeed,
@@ -26,7 +28,6 @@ import {
   withEditor,
   writeMainSd,
   writeProjectBatch,
-  zipProjectEntries,
 } from "../../../../.agents/skills/drive-web-editor/driver.mjs";
 
 const pack = async (batch) => Buffer.from(JSON.stringify(batch.map((file) => [file.path, Buffer.from(file.bytes).toString("base64")]))).toString("base64");
@@ -408,6 +409,15 @@ await check("the batch plan keeps each batch under its byte budget, keeps order,
   assert.deepEqual(planBatches([f("only", 1)], 7).map((b) => b.map((x) => x.path)), [["only"]]);
 });
 
+await check("project directories reject case variants of excluded directories while allowing the same regular filenames", () => {
+  const ordinary = writeTree(path.join(scratch, "ordinary-seed-files"), { "main.sd": "x", "assets/Dist": "a", "assets/Node_Modules": "b" });
+  assert.deepEqual(walkProjectDir(ordinary).files.map((entry) => entry.path), ["assets/Dist", "assets/Node_Modules", "main.sd"]);
+  for (const directory of ["Dist", "Node_Modules"]) {
+    const project = writeTree(path.join(scratch, `mixed-case-${directory}`), { "main.sd": "x", [`${directory}/file.txt`]: "y" });
+    assert.throws(() => walkProjectDir(project), new RegExp(`holds ${directory}/`));
+  }
+});
+
 await check("the stub page runs a page function without the module's scope or Node's globals, as the browser does", async () => {
   await withStub({}, async ({ page }) => {
     const leaky = () => SEED_MARKER;
@@ -741,56 +751,66 @@ await check("reading a large file back returns every byte", async () => {
   });
 });
 
-await check("ZIP entries with colliding normalized paths are refused", () => {
+async function readZip(entries) {
+  const zip = path.join(scratch, "reader.zip");
+  fs.writeFileSync(zip, fflate.zipSync(entries));
+  return collectProject(zip);
+}
+
+await check("ZIP entries with colliding normalized paths are refused", async () => {
   const b = (s) => new Uint8Array(Buffer.from(s));
   for (const alias of ["./main.sd", ".\\main.sd", "././main.sd"]) {
-    assert.throws(() => zipProjectEntries({ "main.sd": b("A"), [alias]: b("B") }), /duplicate.*main\.sd/i);
+    await assert.rejects(readZip({ "main.sd": b("A"), [alias]: b("B") }), /duplicate.*main\.sd/i);
   }
 });
 
-await check("zip entries: directory, dot and ./ segments dropped, a single wrapping folder unwrapped and named only when it holds main.sd, an escaping path, a package directory and a file-directory clash refused", () => {
+await check("zip entries: directory, dot and ./ segments dropped, a single wrapping folder unwrapped and named only when it holds main.sd, an escaping path, a package directory and a file-directory clash refused", async () => {
   const b = (s) => new Uint8Array(Buffer.from(s));
-  const plain = zipProjectEntries({ "main.sd": b("m"), "assets/": new Uint8Array(0), "assets/a.png": b("a"), ".name": b("x"), "__MACOSX/._main.sd": b("y") });
+  const plain = await readZip({ "main.sd": b("m"), "assets/": new Uint8Array(0), "assets/a.png": b("a"), ".name": b("x"), "__MACOSX/._main.sd": b("y") });
   assert.deepEqual(plain.files.map((e) => e.path), ["assets/a.png", "main.sd"]);
   assert.equal(plain.skipped, 2);
   assert.equal(plain.unwrapped, undefined);
-  const dotted = zipProjectEntries({ "./": new Uint8Array(0), "./main.sd": b("m"), "./assets//a.png": b("a") });
+  const dotted = await readZip({ "./": new Uint8Array(0), "./main.sd": b("m"), "./assets//a.png": b("a") });
   assert.deepEqual(dotted.files.map((e) => e.path), ["assets/a.png", "main.sd"]);
   assert.equal(dotted.unwrapped, undefined);
-  const wrapped = zipProjectEntries({ "game/": new Uint8Array(0), "game/main.sd": b("m"), "game/scripts/x.sd": b("s") });
+  const wrapped = await readZip({ "game/": new Uint8Array(0), "game/main.sd": b("m"), "game/scripts/x.sd": b("s") });
   assert.deepEqual(wrapped.files.map((e) => e.path), ["main.sd", "scripts/x.sd"]);
   assert.equal(wrapped.unwrapped, "game");
-  const noMain = zipProjectEntries({ "mygame/assets/a.png": b("a"), "mygame/scripts/c.sd": b("c") });
+  const noMain = await readZip({ "mygame/assets/a.png": b("a"), "mygame/scripts/c.sd": b("c") });
   assert.deepEqual(noMain.files.map((e) => e.path), ["mygame/assets/a.png", "mygame/scripts/c.sd"]);
   assert.equal(noMain.unwrapped, undefined);
   assert.equal(noMain.kept, "mygame");
   assert.equal(plain.kept, undefined);
   assert.equal(wrapped.kept, undefined);
-  const assetsOnly = zipProjectEntries({ "assets/portraits/alice.webp": b("a"), "assets/backdrops/room.webp": b("r") });
+  const assetsOnly = await readZip({ "assets/portraits/alice.webp": b("a"), "assets/backdrops/room.webp": b("r") });
   assert.deepEqual(assetsOnly.files.map((e) => e.path), ["assets/backdrops/room.webp", "assets/portraits/alice.webp"]);
   assert.equal(assetsOnly.unwrapped, undefined);
   assert.equal(assetsOnly.kept, "assets");
-  const deep = zipProjectEntries({ "a/b/main.sd": b("m"), "a/b/x/y.png": b("y") });
+  const deep = await readZip({ "a/b/main.sd": b("m"), "a/b/x/y.png": b("y") });
   assert.deepEqual(deep.files.map((e) => e.path), ["a/b/main.sd", "a/b/x/y.png"]);
   assert.equal(deep.kept, "a");
-  const two = zipProjectEntries({ "a/main.sd": b("m"), "b/x.sd": b("s") });
+  const two = await readZip({ "a/main.sd": b("m"), "b/x.sd": b("s") });
   assert.deepEqual(two.files.map((e) => e.path), ["a/main.sd", "b/x.sd"]);
   assert.equal(two.kept, undefined);
-  assert.deepEqual(zipProjectEntries({ "assets\\a.png": b("a") }).files.map((e) => e.path), ["assets/a.png"]);
-  assert.throws(() => zipProjectEntries({ "../escape.sd": b("e") }), /climbs out/);
-  assert.throws(() => zipProjectEntries({ "a/../escape.sd": b("e") }), /climbs out/);
-  assert.throws(() => zipProjectEntries({ "/abs.sd": b("e") }), /not a relative path/);
-  assert.throws(() => zipProjectEntries({ "main.sd": b("m"), "node_modules/x/index.js": b("j") }), /holds node_modules\/, which a project never does/);
-  assert.throws(() => zipProjectEntries({ "main.sd": b("m"), "assets": b("f"), "assets/a.png": b("a") }), /holds both a file and a directory named "assets"/);
-  assert.deepEqual(zipProjectEntries({}), { files: [], skipped: 0, failed: [] });
+  assert.deepEqual((await readZip({ "assets\\a.png": b("a") })).files.map((e) => e.path), ["assets/a.png"]);
+  await assert.rejects(readZip({ "../escape.sd": b("e") }), /climbs out/);
+  await assert.rejects(readZip({ "a/../escape.sd": b("e") }), /climbs out/);
+  await assert.rejects(readZip({ "/abs.sd": b("e") }), /not a relative path/);
+  await assert.rejects(readZip({ "main.sd": b("m"), "node_modules/x/index.js": b("j") }), /holds node_modules\/, which a project never does/);
+  await assert.rejects(readZip({ "main.sd": b("m"), "assets": b("f"), "assets/a.png": b("a") }), /holds both a file and a directory named "assets"/);
+  assert.deepEqual(await readZip({}), { kind: "zip", files: [], skipped: 0, failed: [] });
 });
 
-let fflate = null;
-try {
-  fflate = await import("fflate");
-} catch {
-}
-if (fflate) {
+await check("zip paths reject case variants of excluded directories while allowing the same regular filenames", async () => {
+  const bytes = new Uint8Array([120]);
+  const files = (await readZip({ "main.sd": bytes, "assets/Dist": bytes, "assets/Node_Modules": bytes })).files;
+  assert.deepEqual(files.map((entry) => entry.path), ["assets/Dist", "assets/Node_Modules", "main.sd"]);
+  for (const directory of ["Dist", "Node_Modules"]) {
+    await assert.rejects(readZip({ "main.sd": bytes, [`assets/${directory}/file.txt`]: bytes }), new RegExp(`holds assets/${directory}/`));
+  }
+});
+
+{
   await check("a ZIP path collision leaves existing storage untouched", async () => {
     const zipPath = path.join(scratch, "duplicate-paths.zip");
     fs.writeFileSync(zipPath, fflate.zipSync({ "main.sd": new Uint8Array([65]), "./main.sd": new Uint8Array([66]) }));
@@ -872,6 +892,134 @@ if (fflate) {
       assert.equal(report.storage, "replaced");
     });
   });
+  await check("zip seeding rejects explicit empty build and dependency directories before replacing a project", async () => {
+    for (const directory of ["dist", "node_modules", "Dist", "Node_Modules"]) {
+      const zip = path.join(scratch, `empty-${directory}-${crypto.randomUUID()}.zip`);
+      fs.writeFileSync(zip, fflate.zipSync({ "main.sd": new Uint8Array([120]), [`${directory}/`]: new Uint8Array() }));
+      await withStub({}, async ({ page, tree }) => {
+        const report = await seedProject(page, zip);
+        assert.equal(report.storage, "untouched");
+        assert.match(report.reason, new RegExp(`holds ${directory}/`));
+        assert.equal(tree.children.size, 0);
+      });
+    }
+  });
+  await check("an implicit excluded ZIP directory with only a hidden file is refused before replacing a loaded project", async () => {
+    const zip = path.join(scratch, "implicit-excluded-directory.zip");
+    fs.writeFileSync(zip, fflate.zipSync({ "main.sd": Buffer.from("replacement"), "assets/Dist/.gitkeep": new Uint8Array() }));
+    await withStub({}, async ({ page }) => {
+      await previousProject(page, { "main.sd": "previous", "assets/harbor.svg": "previous asset" });
+      const report = await seedProject(page, zip, { clear: true });
+      assert.equal(report.storage, "untouched");
+      assert.match(report.reason, /holds assets\/Dist\//);
+      assert.equal((await readBack(page, "main.sd")).toString(), "previous");
+      assert.equal((await readBack(page, "assets/harbor.svg")).toString(), "previous asset");
+    });
+  });
+  await check("ZIP seeding skips a hidden subtree before inspecting excluded directories inside it", async () => {
+    const zip = path.join(scratch, "excluded-directory-under-hidden.zip");
+    fs.writeFileSync(zip, fflate.zipSync({ "main.sd": Buffer.from("replacement"), ".hidden/Dist/file.txt": Buffer.from("hidden") }));
+    await withStub({}, async ({ page }) => {
+      const report = await seedProject(page, zip);
+      assert.equal(report.storage, "replaced");
+      assert.equal(report.files, 1);
+      assert.equal(report.skipped, 1);
+      assert.equal(await readBack(page, ".hidden/Dist/file.txt"), null);
+    });
+  });
+  await check("an explicit ZIP directory that clashes with a file leaves a loaded project intact", async () => {
+    const file = "assets/Other/sample";
+    for (const [index, directories] of [[file + "/"], [file + "/child/"]].entries()) {
+      for (const directoryFirst of [false, true]) {
+        const names = directoryFirst ? [...directories, file] : [file, ...directories];
+        const archive = Object.fromEntries(names.map((name) => [name, Buffer.alloc(0)]));
+        archive["main.sd"] = Buffer.from("replacement");
+        const zip = path.join(scratch, `explicit-clash-${index}-${directoryFirst}.zip`);
+        fs.writeFileSync(zip, fflate.zipSync(archive));
+        await withStub({}, async ({ page }) => {
+          await previousProject(page, { "main.sd": "previous", "assets/harbor.svg": "previous asset" });
+          const report = await seedProject(page, zip, { clear: true });
+          assert.equal(report.storage, "untouched");
+          assert.equal(report.reason, `the zip holds both a file and a directory named "${file}"`);
+          assert.equal((await readBack(page, "main.sd")).toString(), "previous");
+          assert.equal((await readBack(page, "assets/harbor.svg")).toString(), "previous asset");
+        });
+      }
+    }
+  });
+  await check("a visible sibling directory prevents ZIP unwrapping and leaves the loaded project intact", async () => {
+    for (const sibling of ["notes/", "notes/.gitkeep"]) {
+      const zip = path.join(scratch, "sibling-directory.zip");
+      fs.writeFileSync(zip, fflate.zipSync({ "story/main.sd": Buffer.from("replacement"), [sibling]: Buffer.alloc(0) }));
+      await withStub({}, async ({ page }) => {
+        await previousProject(page, { "main.sd": "previous", "assets/harbor.svg": "previous asset" });
+        const report = await seedProject(page, zip, { clear: true });
+        assert.equal(report.storage, "untouched");
+        assert.match(report.reason, /main\.sd/);
+        assert.equal((await readBack(page, "main.sd")).toString(), "previous");
+        assert.equal((await readBack(page, "assets/harbor.svg")).toString(), "previous asset");
+      });
+    }
+    const zip = path.join(scratch, "hidden-sibling.zip");
+    fs.writeFileSync(zip, fflate.zipSync({ "story/main.sd": Buffer.from("replacement"), ".notes/foo.txt": Buffer.alloc(0) }));
+    await withStub({}, async ({ page }) => {
+      const report = await seedProject(page, zip);
+      assert.equal(report.storage, "replaced");
+      assert.equal(report.unwrapped, "story");
+      assert.equal((await readBack(page, "main.sd")).toString(), "replacement");
+    });
+  });
+  await check("ZIP seeding counts the root and empty directories without counting hidden directories", async () => {
+    const zip = path.join(scratch, "explicit-directories.zip");
+    fs.writeFileSync(zip, fflate.zipSync({
+      "main.sd": Buffer.from("m"), "one/": Buffer.alloc(0), ".hidden/": Buffer.alloc(0), "two/": Buffer.alloc(0),
+      "hidden-leaf-only/.gitkeep": Buffer.alloc(0),
+    }));
+    const limits = { files: 1, dirs: 3, bytes: 1024, fileBytes: 1024 };
+    await withStub({}, async ({ page }) => {
+      const refused = await seedProject(page, zip, { limits });
+      assert.equal(refused.storage, "untouched");
+      assert.match(refused.reason, /more than 3 directories/);
+      const allowed = await seedProject(page, zip, { limits: { ...limits, dirs: 4 } });
+      assert.equal(allowed.storage, "replaced");
+      assert.equal(allowed.files, 1);
+    });
+  });
+  await check("directory and ZIP seeding count the same visible project directories at and beyond the limit", async () => {
+    const files = { "main.sd": "m", "assets/images/harbor.svg": "h", "assets/images/dist": "regular" };
+    const project = writeTree(path.join(scratch, "directory-bound-project"), { ...files, ".hidden/nested/file": "ignored" });
+    const zipFiles = Object.fromEntries(Object.entries(files).map(([name, content]) => [name, Buffer.from(content)]));
+    const explicit = { "assets/": Buffer.alloc(0), "assets/images/": Buffer.alloc(0) };
+    const hidden = { ".hidden/nested/file": Buffer.from("ignored") };
+    const wrapped = Object.fromEntries(Object.entries({ ...explicit, ...zipFiles, ...hidden }).map(([name, value]) => [`wrapped/${name}`, value]));
+    const archives = [
+      { ...zipFiles, ...hidden },
+      { ...explicit, ...zipFiles, ...hidden },
+      wrapped,
+      { ...wrapped, "__MACOSX/": Buffer.alloc(0), "__MACOSX/wrapped/": Buffer.alloc(0), "__MACOSX/wrapped/._main.sd": Buffer.from("AppleDouble"), "wrapped/.DS_Store": Buffer.from("Finder") },
+    ].map((entries, index) => {
+      const zip = path.join(scratch, `directory-bound-${index}.zip`);
+      fs.writeFileSync(zip, fflate.zipSync(entries));
+      return zip;
+    });
+    const limits = { files: 3, dirs: 3, bytes: 4096, fileBytes: 512 };
+    for (const source of [project, ...archives]) {
+      await withStub({}, async ({ page }) => {
+        await previousProject(page, { "main.sd": "previous", "assets/old.svg": "keep" });
+        const refused = await seedProject(page, source, { clear: true, limits: { ...limits, dirs: 2 } });
+        assert.equal(refused.storage, "untouched", source);
+        assert.match(refused.reason, /more than 2 directories/);
+        assert.equal((await readBack(page, "main.sd")).toString(), "previous");
+        assert.equal((await readBack(page, "assets/old.svg")).toString(), "keep");
+        const allowed = await seedProject(page, source, { limits });
+        assert.equal(allowed.storage, "replaced", source);
+        assert.equal(allowed.files, 3);
+        assert.equal(allowed.unwrapped, archives.slice(2).includes(source) ? "wrapped" : undefined);
+        for (const [name, content] of Object.entries(files)) assert.equal((await readBack(page, name)).toString(), content);
+        assert.equal(await readBack(page, "assets/old.svg"), null);
+      });
+    }
+  });
   await check("a zip over the bounds is refused on its central directory, before the entry the bound names is inflated", async () => {
     const corrupt = (entry) => {
       const zipped = fflate.zipSync({ "a.sd": new Uint8Array(1000), "b.sd": new Uint8Array(1000) }, { level: 9 });
@@ -913,8 +1061,6 @@ if (fflate) {
       assert.match(report.reason, /could not be unpacked as a zip/);
     });
   });
-} else {
-  console.log("SKIP: the zip cases need fflate, which the workspace install at the repo root provides");
 }
 
 await check("the program warning tells the open document not compiling from a harness that was not ready or an error in a file that is not open", () => {
@@ -1756,7 +1902,7 @@ await check("seed and verify refuse a flag given with no value, an empty one, or
   });
 });
 
-if (fflate) {
+{
   await check("an asset-only zip under verify --project --sd keeps its assets/ paths, so the script's references resolve", async () => {
     const assetsZip = path.join(scratch, "assets-only.zip");
     fs.writeFileSync(assetsZip, fflate.zipSync({ "assets/portraits/alice.webp": new Uint8Array(allBytes), "assets/backdrops/room.webp": new Uint8Array(Buffer.from("room")) }, { level: 0 }));

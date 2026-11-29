@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { isRefusedProjectDirectory } from "../.agents/skills/drive-web-editor/project-paths.mjs";
 
 export const editorRequestBytes = 128 * 1024;
 const name = /^[a-z][a-z0-9-]{0,63}$/;
@@ -12,6 +13,47 @@ const member = (value, values) => values.includes(value);
 const panels = ["find", "goto"];
 const targets = ["page", "editor", "find", "goto", "hover", "completion"];
 const presses = ["Escape", "Enter", "Tab", "Backspace", "Delete", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "Control+Home", "Control+End", "Control+a", "Control+s", "Shift+Alt+f", "Control+z", "Control+Shift+z", "Shift+ArrowLeft", "Shift+ArrowRight", "Shift+ArrowUp", "Shift+ArrowDown"];
+
+const fixtureFileBytes = 256 * 1024;
+const fixtureBytes = 1024 * 1024;
+const fixtureSegment = /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*$/i;
+const reservedSegment = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i;
+
+function fixtureFile(content) {
+  if (keys(content, ["text"]) && text(content.text, fixtureFileBytes)) return Buffer.from(content.text, "utf8");
+  if (keys(content, ["base64"]) && typeof content.base64 === "string" && content.base64.length <= Math.ceil(fixtureFileBytes / 3) * 4) {
+    const data = Buffer.from(content.base64, "base64");
+    if (data.toString("base64") === content.base64) return data;
+  }
+  throw new Error("Editor fixture files need bounded text or canonical base64");
+}
+
+export function editorFixtureFiles(fixture) {
+  if (!object(fixture) || !Object.hasOwn(fixture, "main.sd") || !keys(fixture["main.sd"], ["text"])) throw new Error("Editor fixture needs a root main.sd text file");
+  const entries = Object.entries(fixture);
+  if (entries.length > 32) throw new Error("Editor fixture exceeds 32 files");
+  const seen = new Map();
+  let bytes = 0;
+  return entries.map(([file, content]) => {
+    const parts = file.split("/");
+    if (file.length > 160 || parts.some(part => !fixtureSegment.test(part) || reservedSegment.test(part))) {
+      throw new Error("Editor fixture paths must use portable relative names");
+    }
+    for (let index = 0; index < parts.length; index++) {
+      const prefix = parts.slice(0, index + 1).join("/");
+      const normalized = prefix.toLowerCase();
+      const existing = seen.get(normalized);
+      const directory = index < parts.length - 1;
+      if (directory && isRefusedProjectDirectory(parts[index])) throw new Error("Editor fixture paths cannot contain build or dependency directories");
+      if (existing && (!directory || !existing.directory || existing.prefix !== prefix)) throw new Error("Editor fixture paths collide");
+      seen.set(normalized, { prefix, directory });
+    }
+    const data = fixtureFile(content);
+    bytes += data.length;
+    if (data.length > fixtureFileBytes || bytes > fixtureBytes) throw new Error("Editor fixture exceeds byte limits");
+    return [parts, data];
+  });
+}
 
 export function validateEditorRequest(value) {
   if (!keys(value, ["requestId", "command", "script", "steps", "line"]) || !name.test(value.requestId ?? "") || !member(value.command, ["ui", "verify"])) throw new Error("Editor request needs requestId and command ui or verify; no paths or extra fields");
@@ -26,6 +68,12 @@ export function validateEditorRequest(value) {
     if (object(step)) switch (step.action) {
       case "open": case "close": valid = keys(step, ["action", "value"]) && member(step.value, panels); break;
       case "screen": valid = keys(step, ["action", "value"]) && member(step.value, ["logic", "assets", "share", "main", "scripts", "image", "audio", "video", "text", "font", "other", "game", "screenplay"]); break;
+      case "step":
+        if (!keys(step, ["action", "value"]) || step.value !== "asset-inspector") {
+          throw new Error('Unknown or invalid editor step; expected "asset-inspector" for action "step"');
+        }
+        valid = true;
+        break;
       case "click": valid = keys(step, ["action", "value"]) && member(step.value, ["next", "prev", "select", "replace", "replaceAll", "close", "submit"]); break;
       case "toggle": valid = keys(step, ["action", "value"]) && member(step.value, ["case", "re", "word"]); break;
       case "press": valid = keys(step, ["action", "value"]) && member(step.value, presses); break;
@@ -60,14 +108,28 @@ export function createEditorSession(command, root, directory, run) {
       const requestDirectory = fs.mkdtempSync(path.join(sessionDirectory, "request-"));
       fs.writeFileSync(path.join(requestDirectory, "request.json"), JSON.stringify(request, null, 2), { flag: "wx" });
       if (!started) {
+        let project;
+        if (command.fixture !== undefined) {
+          project = fs.mkdtempSync(path.join(sessionDirectory, "project-"));
+          for (const [parts, contents] of editorFixtureFiles(command.fixture)) {
+            const file = path.join(project, ...parts);
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            fs.writeFileSync(file, contents, { flag: "wx" });
+          }
+        }
         started = true;
         const result = await invoke("up", ["up", "--keep"], sessionDirectory);
         if (!executionPassed(result)) throw new Error(`Editor startup failed; inspect ${result.log ?? sessionDirectory}`);
+        if (project) {
+          const seed = await invoke("seed", ["seed", "--project", project], sessionDirectory);
+          if (!executionPassed(seed)) throw new Error(`Editor fixture seed failed; inspect ${seed.log ?? sessionDirectory}`);
+        }
       }
       const args = [request.command], screenshots = [];
       if (request.script !== undefined) {
         const script = path.join(requestDirectory, "main.sd");
         fs.writeFileSync(script, request.script, { flag: "wx" });
+        if (request.command === "ui") args.push("--screen", "main");
         args.push("--sd", script);
       }
       const shot = target => {
