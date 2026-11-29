@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createReceiptDescriptor, readReceiptDisposition } from "../../../scripts/test-suite-receipt.mjs";
+import { createRequire } from "node:module";
 
+const require = createRequire(import.meta.url);
 const canonical = file => fs.realpathSync.native(file);
 const readJson = file => {
   if (!fs.lstatSync(file).isFile() || canonical(file) !== file) throw new Error("Result is outside its owned file path");
@@ -36,6 +37,7 @@ export function suiteInvocation(command, root) {
 }
 
 export function authorSuiteReceipt(suite, root, head, directory, half) {
+  const { createReceiptDescriptor } = require("../../../scripts/test-suite-receipt.mjs");
   return createReceiptDescriptor({
     directory: fs.mkdtempSync(path.join(canonical(directory), half + "-suite-")),
     operation: "redgreen-" + half, head, runnerRoot: root, packageRoot: suite.packageRoot,
@@ -92,6 +94,7 @@ export function readSuiteEvidence(authored, child) {
   try {
     const raw = readJson(receiptPath);
     if (!child.pid || raw.coordinator?.pid !== child.pid || child.signal || child.error) throw new Error("Suite child identity or exit is unconfirmed");
+    const { readReceiptDisposition } = require("../../../scripts/test-suite-receipt.mjs");
     const disposition = readReceiptDisposition(authored, { coordinator: raw.coordinator });
     if (!disposition.confirmed) throw new Error(disposition.error);
     const { record } = disposition;
