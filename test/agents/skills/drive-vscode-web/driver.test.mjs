@@ -1249,6 +1249,7 @@ await check("readings that never change settle only after the floor, and only on
   assert.equal(isSettled(same(25)), false, "no signal is no proof the build ran");
   assert.match(settleState(same(25), undefined, { activated: false, answered: true }).why, /never changed from the workbench's own value and the extension never showed itself \(no status bar item of its own in the page\), which is what a build that never ran looks like; read consoleErrors past the pre-existing noise and the server log `status` names, and confirm --file and the served folder/);
   assert.match(settleState(same(25), undefined, { activated: true, answered: false }).why, /no document symbol appeared.*`scene DriverProbe`.*`end`/);
+  assert.match(settleState(same(25), undefined, { activated: true, answered: false }).why, /`up --sd <scratch-file>`.*`down` then `up --project <scratch-folder>`.*Rerun verify/);
   assert.equal(isSettled(same(40), undefined, { activated: true, answered: false }), false, "more readings are not the answer");
   assert.equal(isSettled([...same(3), ...same(8, "0 2")]), true, "a series that changed is the server's own answer and needs no other signal");
 });
@@ -1483,8 +1484,8 @@ const keys = (deps) => deps.acts.filter((a) => a[0] === "key").map((a) => a[1]);
 const evaluated = (deps) => deps.acts.filter((a) => a[0] === "evaluate").map((a) => a[1]);
 const hoverDoc = (extra = {}) => fakeDocument({ lines: rendered, problems: script([null, "", "0 0", "0 0", "0 2"]), squiggles: { warning: 2 }, cursor: "Ln 5, Col 19", caretX: 100 + 18 * CHAR_W, hover: { text: "Cannot find image named 'missing_backdrop'" }, ...extra });
 
-function completionDeps({ actual = "Ln 5, Col 8", labels = ["happy", "sad"], automatic = false } = {}) {
-  const deps = verifyDeps(hoverDoc());
+function completionDeps({ actual = "Ln 5, Col 8", labels = ["happy", "sad"], automatic = false, caretError } = {}) {
+  const deps = verifyDeps(hoverDoc({ cursor: actual }));
   const withWorkbench = deps.withWorkbench;
   deps.withWorkbench = (url, opts, run) => withWorkbench(url, opts, ({ page, consoleLines }) => {
     const locator = page.locator;
@@ -1520,10 +1521,18 @@ function completionDeps({ actual = "Ln 5, Col 8", labels = ["happy", "sad"], aut
       };
       if (sel === '.statusbar-item[id*="status.editor.selection"]') return {
         first: () => page.locator(sel),
-        innerText: async () => actual,
+        innerText: async () => {
+          if (caretError) throw caretError;
+          return actual;
+        },
         filter: ({ hasText }) => ({
           waitFor: async () => {
-            if (!hasText.test(actual)) throw new Error("caret did not reach requested position");
+            if (caretError) throw caretError;
+            if (!hasText.test(actual)) {
+              const error = new Error("caret did not reach requested position");
+              error.name = "TimeoutError";
+              throw error;
+            }
           },
         }),
       };
@@ -1569,6 +1578,14 @@ await check("verify refuses invalid completion input and avoids typing at a clam
   const { report, exitCode } = await verify(["--complete", "5:8=:"], deps);
   assert.equal(exitCode, 1);
   assert.match(report.failed[0], /requested 5:8.*Ln 5, Col 7/);
+  assert.equal(deps.acts.some(([kind]) => kind === "type"), false);
+});
+
+await check("verify preserves an unexpected browser failure while waiting for the completion caret", async () => {
+  const deps = completionDeps({ caretError: new Error("Target page has been closed") });
+  const { report, exitCode } = await verify(["--complete", "5:8=:"], deps);
+  assert.equal(exitCode, 1);
+  assert.deepEqual(report.failed, ["verify threw: Target page has been closed"]);
   assert.equal(deps.acts.some(([kind]) => kind === "type"), false);
 });
 

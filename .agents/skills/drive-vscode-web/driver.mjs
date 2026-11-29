@@ -411,7 +411,7 @@ export function settleState(readings, { stableReads = SETTLE.stableReads, minRea
     return { settled: false, why: `${unchanged} and ${series.length} of the ${minReads} a clean file needs were taken; raise --settle so the ${minReads} readings fit` };
   if (!signal?.activated)
     return { settled: false, why: `${unchanged} and the extension never showed itself (no status bar item of its own in the page), which is what a build that never ran looks like; read consoleErrors past the pre-existing noise and the server log \`status\` names, and confirm --file and the served folder` };
-  if (!signal?.answered) return { settled: false, why: `${unchanged} and no document symbol appeared after the file's name in the breadcrumbs. In a scratch copy, add \`scene DriverProbe\` at the top level followed by \`end\` on the next line, then rerun verify` };
+  if (!signal?.answered) return { settled: false, why: `${unchanged} and no document symbol appeared after the file's name in the breadcrumbs. In a scratch copy, add \`scene DriverProbe\` at the top level followed by \`end\` on the next line. Use \`scene start\` if the project has no start scene. Refresh the served copy with \`up --sd <scratch-file>\`, or edit the file in the already-served scratch project. To switch project folders, run \`down\` then \`up --project <scratch-folder>\`. Rerun verify on the served file` };
   return { settled: true, why: null };
 }
 export function isSettled(readings, thresholds, signal) {
@@ -1163,9 +1163,9 @@ function suggestionItems(widget) {
   return { options, selected };
 }
 
-async function suggestionsReady(labels, timeout) {
+async function waitVisible(locator, timeout) {
   try {
-    await labels.waitFor({ timeout });
+    await locator.waitFor({ timeout });
     return true;
   } catch (err) {
     if (err.name !== "TimeoutError") throw err;
@@ -1184,8 +1184,8 @@ async function completeOn(page, { line, col, text }, report, fail) {
 
   const cursor = page.locator('.statusbar-item[id*="status.editor.selection"]');
   const expected = new RegExp(`^Ln ${line}, Col ${col}$`);
-  await cursor.filter({ hasText: expected }).waitFor({ timeout: 2_000 }).catch(() => {});
-  result.cursor = (await cursor.first().innerText({ timeout: 2_000 }).catch(() => null))?.trim() ?? null;
+  await waitVisible(cursor.filter({ hasText: expected }), 2_000);
+  result.cursor = (await page.evaluate(caretOnPage)).text;
   if (!expected.test(result.cursor)) {
     fail(`completion requested ${line}:${col}, but Go to Line left the caret at ${JSON.stringify(result.cursor)}. Check the one-based line and visual column`);
     return;
@@ -1195,9 +1195,9 @@ async function completeOn(page, { line, col, text }, report, fail) {
   result.typed = text;
   const widget = page.locator(".suggest-widget.visible:visible").first();
   const labels = widget.locator(".monaco-list-row .label-name").first();
-  if (!(await suggestionsReady(labels, 750))) {
+  if (!(await waitVisible(labels, 750))) {
     await page.keyboard.press("Control+Space");
-    await suggestionsReady(labels, 10_000);
+    await waitVisible(labels, 10_000);
   }
   if (await widget.isVisible()) {
     Object.assign(result, await widget.evaluate(suggestionItems), { popupPresent: true });
