@@ -435,16 +435,20 @@ describe("a beat's created targets are made, measured and shown with the beat (#
     expect(t.h.overlay.querySelectorAll(".sigil > .image > .instance")).toHaveLength(2);
   });
 
-  test("a beat torn down before it fires leaves nothing of itself in the stage or beside it", async () => {
+  test("a beat torn down before it fires leaves nothing of itself in the stage, beside it or in its measuring frame", async () => {
     const t = await setup({ holdRasters: true });
     const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
-    const around = () => Array.from(t.h.overlay.parentElement!.children).filter((el) => el !== t.h.overlay);
+    const parent = t.h.overlay.parentElement!;
+    const frame = () => parent.querySelector("iframe");
+    const around = () => Array.from(parent.children).filter((el) => el !== t.h.overlay && el !== frame());
     const before = around();
     t.beat([show("plaque", "emblem", ["/src/emblem.svg"])], 72, plaque(stage.__sdId!));
     await until(() => t.rasters.length === 1, "the raster");
     expect(t.h.overlay.querySelector(".plaque")).toBeNull();
+    expect(frame()?.contentDocument?.querySelector(".plaque")).not.toBeNull();
     t.h.ui.onDispose();
     expect(t.h.overlay.querySelector(".plaque")).toBeNull();
+    expect(frame()).toBeNull();
     expect(around()).toEqual(before);
   });
 

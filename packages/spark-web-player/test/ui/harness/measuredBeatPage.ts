@@ -17,6 +17,9 @@ spark-web-player #game-ui { position: absolute; inset: 0; }
 @keyframes reach { from { scale: 1; } to { scale: var(--reach); } }
 .card.pulsing { animation: pulse 10s linear infinite; }
 .card.reaching { animation: reach 10s linear infinite; }
+.card.rem { width: 10rem; }
+#game:has(.wide) .card { width: 300px !important; background-color: rgb(0, 128, 0) !important; }
+#game-ui:first-child .card.first { width: 300px; }
 .card .image .instance { display: block; width: 100%; height: 50px; background-size: 100% 100%; background-repeat: no-repeat; }
 </style><spark-web-player><div id="game"><div id="game-ui"></div></div></spark-web-player>`;
 
@@ -78,18 +81,45 @@ async function stage(holdLoad: boolean) {
   };
 }
 
-async function sheetChanged() {
-  const t = await stage(true);
-  await t.sheet({ card: { width: "100px", background_color: "rgb(0, 0, 255)" } });
-  t.beat([request("ui/update", { element: "sheet", content: { styles: { card: { width: "300px", background_color: "rgb(0, 128, 0)" } } }, breakpoints: {} }), t.show]);
-  await t.settle(50);
-  const result = { look: t.look(), applied: t.applied(), waiting: t.waiting(), veiled: t.veiled() };
+type Staged = Awaited<ReturnType<typeof stage>>;
+
+async function measured(t: Staged, messages: unknown[]) {
+  const asked = t.rasters.length;
+  const applied = t.applied();
+  const before = t.look();
+  t.beat(messages);
+  for (let i = 0; i < 100 && t.rasters.length <= asked; i++) await t.settle(10);
+  await t.settle(30);
+  const during = {
+    asked: t.rasters.slice(asked).map(({ width, height }) => [width, height]),
+    applied: t.applied() - applied,
+    waiting: t.waiting(),
+    look: t.look(),
+    root: document.documentElement.style.fontSize,
+  };
+  const seen = t.rasters.length;
+  for (const raster of t.rasters.slice(asked)) raster.resolve({ image: document.createElement("canvas"), release: () => {} });
+  for (let i = 0; i < 100 && t.applied() === applied; i++) await t.settle(10);
+  await t.settle(100);
+  const after = {
+    applied: t.applied() - applied,
+    later: t.rasters.slice(seen).map(({ width, height }) => [width, height]),
+    look: t.look(),
+    root: document.documentElement.style.fontSize,
+  };
   t.ui.onDispose();
-  return result;
+  document.documentElement.style.removeProperty("font-size");
+  return { before, during, after };
+}
+
+async function sheetChanged() {
+  const t = await stage(false);
+  await t.sheet({ card: { width: "100px", background_color: "rgb(0, 0, 255)" } });
+  return measured(t, [request("ui/update", { element: "sheet", content: { styles: { card: { width: "300px", background_color: "rgb(0, 128, 0)" } } }, breakpoints: {} }), t.show]);
 }
 
 async function sheetEnabled() {
-  const t = await stage(true);
+  const t = await stage(false);
   await t.ui.onReceiveRequest(
     request("ui/create", {
       parent: null,
@@ -101,23 +131,30 @@ async function sheetEnabled() {
       breakpoints: {},
     }),
   );
-  const before = t.look();
-  t.beat([request("ui/update", { element: "sheet", attributes: { media: "all" }, breakpoints: {} }), t.show]);
-  await t.settle(50);
-  const result = { before, look: t.look(), applied: t.applied(), waiting: t.waiting(), veiled: t.veiled() };
-  t.ui.onDispose();
-  return result;
+  return measured(t, [request("ui/update", { element: "sheet", attributes: { media: "all" }, breakpoints: {} }), t.show]);
 }
 
 async function rootTextSized() {
-  const t = await stage(true);
-  const before = document.documentElement.style.fontSize;
-  t.beat([request("ui/theme", { breakpoints: {}, variables: [], root_text_size: "20px" }), t.show]);
-  await t.settle(50);
-  const result = { before, after: document.documentElement.style.fontSize, applied: t.applied(), waiting: t.waiting(), veiled: t.veiled() };
-  t.ui.onDispose();
-  document.documentElement.style.removeProperty("font-size");
-  return result;
+  const t = await stage(false);
+  t.card.classList.add("rem");
+  return measured(t, [request("ui/theme", { breakpoints: {}, variables: [], root_text_size: "20px" }), t.show]);
+}
+
+async function ancestorSelector() {
+  const t = await stage(false);
+  return measured(t, [request("ui/create", { parent: "card", element: "marker", type: "div", name: "wide", breakpoints: {} }), t.show]);
+}
+
+async function siblingPosition() {
+  const t = await stage(false);
+  t.card.classList.add("first");
+  return measured(t, [t.show]);
+}
+
+async function scaledAncestor() {
+  const t = await stage(false);
+  (document.querySelector("spark-web-player") as HTMLElement).style.cssText = "display: block; transform: scale(2); transform-origin: 0 0";
+  return measured(t, [t.show]);
 }
 
 async function sheetRemoved() {
@@ -129,15 +166,7 @@ async function sheetRemoved() {
   first?.resolve({ image: document.createElement("canvas"), release: () => {} });
   for (let i = 0; i < 100 && t.applied() < 1; i++) await t.settle(10);
   await t.settle(50);
-  t.beat([request("ui/destroy", { element: "sheet" })]);
-  await t.settle(50);
-  const waiting = t.waiting();
-  const applied = t.applied();
-  for (let i = 0; i < 100 && t.rasters.length < 2; i++) await t.settle(10);
-  const asked = t.rasters.slice(1).map(({ width, height }) => [width, height]);
-  const result = { first: first && [first.width, first.height], asked, waiting, applied, width: t.look().width };
-  t.ui.onDispose();
-  return result;
+  return { first: first && [first.width, first.height], ...(await measured(t, [request("ui/destroy", { element: "sheet" })])) };
 }
 
 let held: Awaited<ReturnType<typeof stage>> | undefined;
@@ -176,6 +205,9 @@ async function styledAnimation(kind: string) {
   sheetChanged,
   sheetEnabled,
   rootTextSized,
+  ancestorSelector,
+  siblingPosition,
+  scaledAncestor,
   sheetRemoved,
   holdStyleChange,
   startStyleChange,

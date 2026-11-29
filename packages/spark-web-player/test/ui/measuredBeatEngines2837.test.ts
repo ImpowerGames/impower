@@ -18,18 +18,10 @@ interface Look {
   color: string;
 }
 
-interface Fallen {
-  applied: number;
-  waiting: boolean;
-  veiled: boolean;
-}
-
-interface Removed {
-  first: [number, number] | undefined;
-  asked: [number, number][];
-  waiting: boolean;
-  applied: number;
-  width: number;
+interface Measured {
+  before: Look;
+  during: { asked: [number, number][]; applied: number; waiting: boolean; look: Look; root: string };
+  after: { applied: number; later: [number, number][]; look: Look; root: string };
 }
 
 let outDir: string;
@@ -59,7 +51,7 @@ const probe = <T>(page: Page, name: string, flag: boolean | string = false) =>
     [name, flag] as const,
   ) as Promise<T>;
 
-describe.each(ENGINES)("in %s, the player measures a beat on a copy styled by the stage's stylesheets, and applies at once a beat that changes them (#2837)", (name, engine, need) => {
+describe.each(ENGINES)("in %s, the player measures a beat on a copy of the stage in a frame of its own, styled as the stage, before the beat fires (#2837)", (name, engine, need) => {
   let browser: Browser | undefined;
   let page: Page;
 
@@ -81,31 +73,69 @@ describe.each(ENGINES)("in %s, the player measures a beat on a copy styled by th
     await browser?.close();
   });
 
-  test("a beat that rewrites a stylesheet cannot be measured on the copy, so it applies at once with its new picture veiled until drawn", async (context) => {
+  const measuredCase = async (kind: string) => {
+    const result = await probe<Measured>(page, kind);
+    console.log(`${name}: ${kind} ${JSON.stringify(result)}`);
+    return result;
+  };
+
+  test("a beat that rewrites a stylesheet is measured before it fires, and the shown stage keeps its old styles while it waits", async (context) => {
     if (!browser) return context.skip();
-    const result = await probe<Fallen & { look: Look }>(page, "sheetChanged");
-    console.log(`${name}: sheet changed ${JSON.stringify(result)}`);
-    expect(result).toEqual({ look: { width: 300, color: "rgb(0, 128, 0)" }, applied: 1, waiting: false, veiled: true });
+    const { before, during, after } = await measuredCase("sheetChanged");
+    expect(before).toEqual({ width: 100, color: "rgb(0, 0, 255)" });
+    expect(during).toEqual({ asked: [[300, 50]], applied: 0, waiting: true, look: before, root: "" });
+    expect(after).toEqual({ applied: 1, later: [], look: { width: 300, color: "rgb(0, 128, 0)" }, root: "" });
   });
 
-  test("a beat that only enables a disabled stylesheet through its attributes cannot be measured on the copy, so it applies at once with its new picture veiled until drawn", async (context) => {
+  test("a beat that enables a disabled stylesheet through its attributes is measured before it fires, and the shown stage keeps its old styles while it waits", async (context) => {
     if (!browser) return context.skip();
-    const result = await probe<Fallen & { before: Look; look: Look }>(page, "sheetEnabled");
-    console.log(`${name}: sheet enabled ${JSON.stringify(result)}`);
-    expect(result).toEqual({
-      before: { width: 100, color: "rgb(255, 0, 0)" },
-      look: { width: 300, color: "rgb(0, 128, 0)" },
-      applied: 1,
-      waiting: false,
-      veiled: true,
-    });
+    const { before, during, after } = await measuredCase("sheetEnabled");
+    expect(before).toEqual({ width: 100, color: "rgb(255, 0, 0)" });
+    expect(during).toEqual({ asked: [[300, 50]], applied: 0, waiting: true, look: before, root: "" });
+    expect(after).toEqual({ applied: 1, later: [], look: { width: 300, color: "rgb(0, 128, 0)" }, root: "" });
   });
 
-  test("a beat that changes the root text size cannot be measured on the copy, so it applies at once with its new picture veiled until drawn", async (context) => {
+  test("a beat that changes the root text size is measured at the new size before it fires, and the page keeps its root text size while it waits", async (context) => {
     if (!browser) return context.skip();
-    const result = await probe<Fallen & { before: string; after: string }>(page, "rootTextSized");
-    console.log(`${name}: root text size ${JSON.stringify(result)}`);
-    expect(result).toEqual({ before: "", after: "20px", applied: 1, waiting: false, veiled: true });
+    const { before, during, after } = await measuredCase("rootTextSized");
+    expect(before).toEqual({ width: 160, color: "rgb(255, 0, 0)" });
+    expect(during).toEqual({ asked: [[200, 50]], applied: 0, waiting: true, look: before, root: "" });
+    expect(after).toEqual({ applied: 1, later: [], look: { width: 200, color: "rgb(255, 0, 0)" }, root: "20px" });
+  });
+
+  test("a selector on an ancestor of the overlay that sees what the beat makes is measured on the copy, and does not restyle the shown stage while the beat waits (round 3, finding 1)", async (context) => {
+    if (!browser) return context.skip();
+    const { before, during, after } = await measuredCase("ancestorSelector");
+    expect(before).toEqual({ width: 100, color: "rgb(255, 0, 0)" });
+    expect(during).toEqual({ asked: [[300, 50]], applied: 0, waiting: true, look: before, root: "" });
+    expect(after).toEqual({ applied: 1, later: [], look: { width: 300, color: "rgb(0, 128, 0)" }, root: "" });
+  });
+
+  test("a selector on the overlay's place among its siblings matches the copy as it matches the stage, so the picture is drawn once at its shown size (round 3, finding 3)", async (context) => {
+    if (!browser) return context.skip();
+    const { before, during, after } = await measuredCase("siblingPosition");
+    expect(before).toEqual({ width: 300, color: "rgb(255, 0, 0)" });
+    expect(during).toEqual({ asked: [[300, 50]], applied: 0, waiting: true, look: before, root: "" });
+    expect(after).toEqual({ applied: 1, later: [], look: before, root: "" });
+  });
+
+  test("a stage under a scaled ancestor is measured at the scale it is shown at, so its picture is not drawn again after the beat fires", async (context) => {
+    if (!browser) return context.skip();
+    const { during, after } = await measuredCase("scaledAncestor");
+    expect(during.asked).toHaveLength(1);
+    expect(during.applied).toBe(0);
+    expect(during.waiting).toBe(true);
+    expect(after.applied).toBe(1);
+    expect(after.later).toEqual([]);
+  });
+
+  test("a beat that removes the stylesheet sizing a shown picture draws it at the size the removal leaves before the beat fires", async (context) => {
+    if (!browser) return context.skip();
+    const result = await probe<Measured & { first: [number, number] }>(page, "sheetRemoved");
+    console.log(`${name}: sheetRemoved ${JSON.stringify(result)}`);
+    expect(result.first).toEqual([300, 50]);
+    expect(result.during).toEqual({ asked: [[100, 50]], applied: 0, waiting: true, look: { width: 300, color: "rgb(255, 0, 0)" }, root: "" });
+    expect(result.after).toEqual({ applied: 1, later: [], look: { width: 100, color: "rgb(255, 0, 0)" }, root: "" });
   });
 
   test("while a beat that restyles an element waits for its picture, the page looks exactly as it did before the beat, though that element is styled visible", async (context) => {
@@ -128,14 +158,4 @@ describe.each(ENGINES)("in %s, the player measures a beat on a copy styled by th
     expect(result.waiting).toBe(true);
   });
 
-  test("a beat that removes the stylesheet sizing a shown picture applies at once, and the picture is then drawn at the size the removal leaves", async (context) => {
-    if (!browser) return context.skip();
-    const result = await probe<Removed>(page, "sheetRemoved");
-    console.log(`${name}: removed ${JSON.stringify(result)}`);
-    expect(result.first).toEqual([300, 50]);
-    expect(result.asked).toEqual([[100, 50]]);
-    expect(result.waiting).toBe(false);
-    expect(result.applied).toBe(2);
-    expect(result.width).toBe(100);
-  });
 });

@@ -74,7 +74,7 @@ import { Manager } from "../Manager";
 import type { LiveClip } from "./AudioManager";
 import { MorphGroup, MorphPlayback, pictureGauge, type MorphLayer, type PictureGauge } from "../morph/MorphPlayback";
 import { keyframesScale } from "@impower/spark-engine/src/game/modules/ui/utils/keyframeScale";
-import { replicate, type Replica } from "../utils/replicate";
+import { MeasureFrame, type Replica } from "../utils/replicate";
 import type { IApplication } from "../IApplication";
 import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ConfigureAssetsMessage";
 import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
@@ -201,6 +201,8 @@ function movesPicture(instruction: WriteImageInstruction): boolean {
 }
 
 const STYLE_SCOPE = "spark-web-player #game";
+
+const PLAYER_ELEMENT = "spark-web-player";
 
 
 const WRITTEN_STATE = [
@@ -774,6 +776,7 @@ export default class UIManager extends Manager {
     }
     this._beatMarks.clear();
     this.discardAllPrepared();
+    MeasureFrame.release(overlay);
     clearTimeout(this._clearingTimer);
     this._clearingTimer = undefined;
     this._clearing.clear();
@@ -972,18 +975,16 @@ export default class UIManager extends Manager {
       return WriteImageMessage.type.isRequest(msg) && plan.get(op) !== "skip" && msg.params.instructions.some(drawsPicture);
     });
     const shown = morphs.layersIn(overlay);
+    const frame = overlay.parentElement ? MeasureFrame.for(overlay) : undefined;
     if (!draws && shown.length === 0) {
       return { layers: [], unprepared: false };
     }
-    const rehearsal = this.rehearse(params, ops, plan);
+    const rehearsal = frame ? this.rehearse(frame, params, ops, plan) : undefined;
     if (!rehearsal) {
       return { layers: [], unprepared: draws };
     }
     const { replica, rehearsed } = rehearsal;
     try {
-      if (rehearsal.unmeasurable) {
-        return { layers: [], unprepared: draws };
-      }
       const reachOf = (span: HTMLElement) => ({ zoom: pictureZoomReach(span), scale: rehearsal.scaleOf(span) });
       const gauges: [MorphLayer, HTMLElement, PictureGauge["reach"]][] = [];
       for (const layer of shown) {
@@ -998,6 +999,9 @@ export default class UIManager extends Manager {
       rehearsal.settle();
       for (const span of [...gauges.map(([, gauged]) => gauged), ...mounts.map(({ mount }) => mount.span)]) {
         rehearsal.reveal(span);
+      }
+      if (!frame!.settled()) {
+        return { layers: [], unprepared: draws };
       }
       const layers: MorphLayer[] = [];
       for (const [layer, span, reach] of gauges) {
@@ -1033,12 +1037,17 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected rehearse(params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): BeatRehearsal | undefined {
+  protected rehearse(frame: MeasureFrame, params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): BeatRehearsal | undefined {
     const overlay = this.app.overlay;
-    if (!overlay?.parentNode) {
+    if (!overlay?.parentElement) {
       return undefined;
     }
-    const replica = replicate(overlay, { carried: WRITTEN_STATE, copy: copyPictureRest });
+    frame.sync();
+    if (!frame.settled()) {
+      return undefined;
+    }
+    const top = overlay.parentElement.closest(PLAYER_ELEMENT) ?? undefined;
+    const replica = frame.replicate(overlay, { carried: WRITTEN_STATE, copy: copyPictureRest, ...(top ? { top } : {}) });
     const app = Object.create(this.app, {
       overlay: { value: replica.root },
       answer: { value: () => undefined },
@@ -1074,12 +1083,8 @@ export default class UIManager extends Manager {
       dispose: () => undefined,
       reachOf: (target: string, background: string) => this._drawAhead.reachOf(target, background),
     } as unknown as DrawAhead;
-    const sheets = Array.from(replica.root.querySelectorAll("style"));
     try {
       rehearsal.applyBeat(params, ops, plan);
-      if (sheets.some((sheet) => !replica.root.contains(sheet))) {
-        rehearsal.unmeasurable = "a stylesheet";
-      }
     } catch (error) {
       replica.dispose();
       console.warn("a beat could not be measured before it fires", error);
@@ -3873,16 +3878,10 @@ export default class UIManager extends Manager {
   }
 }
 
-const SHEETS = "style, link";
-
-const SHEET_TYPES = new Set(["style", "link"]);
-
 class BeatRehearsal extends UIManager {
   readonly rehearsed = new RehearsedMorphs();
 
   protected scales?: Map<Element, number>;
-
-  unmeasurable?: string;
 
   constructor(
     app: IApplication,
@@ -3978,37 +3977,6 @@ class BeatRehearsal extends UIManager {
 
   protected override getVideoSrc(): string {
     return "";
-  }
-
-  protected override applyDocumentTheme(colorScheme: Parameters<ColorSchemeHost["configure"]>[0], rootTextSize: string | undefined) {
-    if (rootTextSize && rootTextSize !== this.replica.root.ownerDocument.documentElement.style.fontSize) {
-      this.unmeasurable = "the root text size";
-    }
-    super.applyDocumentTheme(colorScheme, undefined);
-  }
-
-  override async onReceiveRequest(msg: RequestMessage) {
-    if (this.touchesSheet(msg)) {
-      this.unmeasurable = "a stylesheet";
-      return undefined;
-    }
-    return super.onReceiveRequest(msg);
-  }
-
-  protected touchesSheet(msg: RequestMessage): boolean {
-    if (CreateElementMessage.type.isRequest(msg) && SHEET_TYPES.has(msg.params.type.toLowerCase())) {
-      return true;
-    }
-    if (
-      !CreateElementMessage.type.isRequest(msg) &&
-      !UpdateElementMessage.type.isRequest(msg) &&
-      !DestroyElementMessage.type.isRequest(msg) &&
-      !MoveElementMessage.type.isRequest(msg)
-    ) {
-      return false;
-    }
-    const el = this.getElement(msg.params.element);
-    return !!el && (el.matches(SHEETS) || !!el.querySelector(SHEETS));
   }
 
   protected override settleRequest(_request: RequestMessage, done: Promise<unknown>) {
