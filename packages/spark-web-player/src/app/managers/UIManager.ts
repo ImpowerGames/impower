@@ -6,7 +6,7 @@ import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/clas
 import LayoutMotion, { namesLayoutTransition } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
-import { copyPictureRest, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduleTravel, travelAnimations, travelPicture } from "../../../../spark-dom/src/utils/placePicture";
+import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreview, scheduleTravel, travelAnimations, travelPicture, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
 import {
   createCutsceneElement,
   createVideoElement,
@@ -985,11 +985,11 @@ export default class UIManager extends Manager {
     }
     const { replica, rehearsed } = rehearsal;
     try {
-      const gauged: [MorphLayer, HTMLElement, number][] = [];
+      const gauged: [MorphLayer, HTMLElement, number, TravelPreview | undefined][] = [];
       for (const layer of shown) {
         const span = replica.of(layer.span);
         if (span?.isConnected && !rehearsed.releases(span)) {
-          gauged.push([layer, span, pictureZoomReach(span)]);
+          gauged.push([layer, span, pictureZoomReach(span), scheduledTravelPreview(span)]);
         }
       }
       const mounted = rehearsed.mounts
@@ -1003,11 +1003,22 @@ export default class UIManager extends Manager {
       if (!frame!.settled()) {
         return { layers: [], unprepared: draws };
       }
-      const gauges = gauged.map(([layer, span, zoom]): [MorphLayer, HTMLElement, PictureGauge["reach"]] => [layer, span, { zoom, scale: rehearsal.scaleOf(span) }]);
+      const gauges = gauged.map(([layer, span, zoom, later]): [MorphLayer, HTMLElement, PictureGauge["reach"], TravelPreview | undefined] => [
+        layer,
+        span,
+        { zoom, scale: rehearsal.scaleOf(span) },
+        later,
+      ]);
       const mounts = mounted.map(({ mount, zoom }) => ({ mount, reach: { zoom, scale: rehearsal.scaleOf(mount.span) } }));
       const layers: MorphLayer[] = [];
-      for (const [layer, span, reach] of gauges) {
-        if (layer.prepareLayout(pictureGauge(span, reach)) && !layer.drawn) {
+      const ahead: [MorphLayer, HTMLElement, PictureGauge["reach"], TravelPreview][] = [];
+      for (const [layer, span, reach, later] of gauges) {
+        if (!layer.prepareLayout(pictureGauge(span, reach), later !== undefined)) {
+          continue;
+        }
+        if (later && !layer.reframing) {
+          ahead.push([layer, span, reach, later]);
+        } else if (!layer.drawn) {
           layers.push(layer);
         }
       }
@@ -1026,6 +1037,17 @@ export default class UIManager extends Manager {
         }
         byBase.set(mount.base, mount.span);
         layers.push(layer);
+      }
+      for (const [layer, span, reach, preview] of ahead) {
+        const restore = preview();
+        try {
+          layer.prepareLayout(pictureGauge(span, reach));
+        } finally {
+          restore();
+        }
+        if (!layer.drawn) {
+          layers.push(layer);
+        }
       }
       if (mounts.length > 0) {
         this._replica?.dispose();
@@ -1049,7 +1071,7 @@ export default class UIManager extends Manager {
       return undefined;
     }
     const top = overlay.parentElement.closest(PLAYER_ELEMENT) ?? undefined;
-    const replica = frame.replicate(overlay, { carried: WRITTEN_STATE, copy: copyPictureRest, ...(top ? { top } : {}) });
+    const replica = frame.replicate(overlay, { carried: WRITTEN_STATE, copy: copyPictureState, ...(top ? { top } : {}) });
     const app = Object.create(this.app, {
       overlay: { value: replica.root },
       answer: { value: () => undefined },
@@ -3425,7 +3447,10 @@ export default class UIManager extends Manager {
       this.whenExitStarts(pictureEl, exits, () => haltPicture(pictureEl));
     }
     for (const { pictureEl, animation, start } of starting) {
-      this.whenExitStarts(pictureEl, [animation], start);
+      this.whenExitStarts(pictureEl, [animation], () => {
+        start();
+        this.morphs?.requestRelayout();
+      });
     }
     const removals = [
       ...toDestroy.map((el) => exitsEnded(exitsOf(el)).then(() => destroy(el))),

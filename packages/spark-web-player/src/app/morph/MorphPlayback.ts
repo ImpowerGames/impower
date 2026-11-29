@@ -1912,19 +1912,23 @@ export class MorphLayer {
     this.relayout();
   }
 
-  prepareLayout(gauge?: PictureGauge): boolean {
+  prepareLayout(gauge?: PictureGauge, keepPrepared = false): boolean {
     if (!this.active || this.kind !== "background" || this.held) return false;
     if (gauge?.reach) this.widen(gauge.reach);
     this.gauge = gauge;
     try {
-      this.prepareNext();
+      this.prepareNext(keepPrepared);
     } finally {
       this.gauge = undefined;
     }
     return true;
   }
 
-  protected prepareNext() {
+  get reframing(): boolean {
+    return this.reframed;
+  }
+
+  protected prepareNext(keepPrepared = false) {
     this.reframed = false;
     const shown = this.stills.filter(
       (still) =>
@@ -1963,12 +1967,12 @@ export class MorphLayer {
             return current?.width === want.width && current.height === want.height;
           });
         if (matches(still.rasters)) {
-          this.dropNext(still);
+          if (!keepPrepared) this.dropNext(still);
           this.wantStillPoses(still);
           continue;
         }
         if (views.every((view) => view.boxSize === boxSize)) {
-          this.dropNext(still);
+          if (!keepPrepared) this.dropNext(still);
           for (const view of views) {
             view.still = this.stillPaint(view, plans, place);
             this.wantRasters(still, view, view.still);
@@ -1999,7 +2003,7 @@ export class MorphLayer {
         const { w, h } = this.canvasBacking(view, place.width, place.height, dpr);
         const sized = !posed || (view.backing?.width === w && view.backing.height === h);
         if (sized && [...view.files.rasters.values()].every((raster) => raster.want?.width === w && raster.want.height === h)) {
-          this.dropCanvasNext(view);
+          if (!keepPrepared) this.dropCanvasNext(view);
           this.wantInnerPoses(image);
           continue;
         }

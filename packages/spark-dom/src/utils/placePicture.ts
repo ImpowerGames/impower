@@ -90,9 +90,12 @@ interface Travel extends PlayedTravel {
   startsAt: number;
 }
 
-interface ScheduledTravel extends PlayedTravel {
+interface ScheduledTravel {
   to: PictureView;
   write: object;
+  startsAt: () => number;
+  stop: () => void;
+  played?: PlayedTravel;
 }
 
 const travels = new WeakMap<Element, Travel>();
@@ -153,7 +156,7 @@ const endScheduledTravels = (el: Element, keep?: object) => {
     if (keep && travel.write === keep) {
       kept.push(travel);
     } else {
-      stop(travel);
+      travel.stop();
     }
   }
   if (kept.length > 0) {
@@ -175,13 +178,18 @@ export const endTravelsWithin = (root: Element) => {
   }
 };
 
-const headingTo = (el: Element): PictureView | undefined => {
+const lastScheduled = (el: Element): ScheduledTravel | undefined => {
   let last: ScheduledTravel | undefined;
   for (const travel of scheduled.get(el) ?? []) {
-    if (!last || startOf(el, travel) >= startOf(el, last)) {
+    if (!last || travel.startsAt() >= last.startsAt()) {
       last = travel;
     }
   }
+  return last;
+};
+
+const headingTo = (el: Element): PictureView | undefined => {
+  const last = lastScheduled(el);
   if (last) {
     return last.to;
   }
@@ -210,16 +218,26 @@ export const placePicture = (
   writePlacement(el, getPicturePlacement(framing));
 };
 
-export const copyPictureRest = (from: Element, to: Element) => {
+export const copyPictureState = (from: Element, to: Element) => {
   const view = resting.get(from);
   if (view) {
     resting.set(to, view);
+  }
+  const pending = scheduled.get(from);
+  if (pending) {
+    scheduled.set(
+      to,
+      pending.map((travel) => {
+        const at = travel.startsAt();
+        return { to: travel.to, write: travel.write, startsAt: () => at, stop: () => {} };
+      }),
+    );
   }
 };
 
 export const travelAnimations = (el: Element): Animation[] => [
   ...(travels.has(el) ? [travels.get(el)!.animation] : []),
-  ...(scheduled.get(el) ?? []).map((travel) => travel.animation),
+  ...(scheduled.get(el) ?? []).flatMap((travel) => (travel.played ? [travel.played.animation] : [])),
 ];
 
 export const haltPicture = (el: HTMLElement) => {
@@ -232,6 +250,14 @@ export const haltPicture = (el: HTMLElement) => {
   writePlacement(el, getViewPlacement(view));
 };
 
+const frameAt = (el: HTMLElement, view: PictureView) => {
+  resting.set(el, view);
+  el.classList.add("framed");
+  const placement = getViewPlacement(view);
+  writePlacement(el, placement);
+  return placement;
+};
+
 const beginTravel = (
   el: HTMLElement,
   to: PictureView,
@@ -240,14 +266,36 @@ const beginTravel = (
 ) => {
   const from = pictureViewOf(el);
   endCurrentTravel(el);
-  resting.set(el, to);
-  el.classList.add("framed");
-  const placement = getViewPlacement(to);
-  writePlacement(el, placement);
+  const placement = frameAt(el, to);
   const played = play([getViewPlacement(from), placement]);
   if (played) {
     travels.set(el, { ...played, from, to, startsAt: startsAt ?? startOf(el, played) });
   }
+};
+
+export type TravelPreview = () => () => void;
+
+export const scheduledTravelPreview = (el: HTMLElement): TravelPreview | undefined => {
+  const last = lastScheduled(el);
+  if (!last) {
+    return undefined;
+  }
+  return () => {
+    const view = resting.get(el);
+    const framed = el.classList.contains("framed");
+    const translate = el.style.getPropertyValue("translate") || null;
+    const scale = el.style.getPropertyValue("scale") || null;
+    frameAt(el, last.to);
+    return () => {
+      if (view) {
+        resting.set(el, view);
+      } else {
+        resting.delete(el);
+      }
+      el.classList.toggle("framed", framed);
+      writePlacement(el, { translate, scale });
+    };
+  };
 };
 
 export const travelPicture = (
@@ -267,22 +315,28 @@ export const scheduleTravel = (
   write: object,
 ): (() => void) => {
   endScheduledTravels(el, write);
-  const pending: ScheduledTravel = { ...travel, to: getPictureView(framing), write };
+  const pending: ScheduledTravel = {
+    to: getPictureView(framing),
+    write,
+    startsAt: () => startOf(el, travel),
+    stop: () => stop(travel),
+    played: travel,
+  };
   scheduled.set(el, [...(scheduled.get(el) ?? []), pending]);
   return () => {
     const waiting = scheduled.get(el) ?? [];
     if (!waiting.includes(pending)) {
       return;
     }
-    const startsAt = startOf(el, pending);
+    const startsAt = pending.startsAt();
     const order = waiting.indexOf(pending);
     const later = waiting.filter((other, index) => {
-      const otherStart = startOf(el, other);
+      const otherStart = other.startsAt();
       return otherStart > startsAt || (otherStart === startsAt && index > order);
     });
     for (const other of waiting) {
       if (other !== pending && !later.includes(other)) {
-        stop(other);
+        other.stop();
       }
     }
     if (later.length > 0) {
@@ -292,15 +346,15 @@ export const scheduleTravel = (
     }
     const current = travels.get(el);
     if (current && current.startsAt > startsAt) {
-      stop(pending);
+      pending.stop();
       return;
     }
     beginTravel(
       el,
       pending.to,
       (keyframes) => {
-        (pending.animation.effect as KeyframeEffect | null)?.setKeyframes(keyframes);
-        return pending;
+        (travel.animation.effect as KeyframeEffect | null)?.setKeyframes(keyframes);
+        return travel;
       },
       startsAt,
     );

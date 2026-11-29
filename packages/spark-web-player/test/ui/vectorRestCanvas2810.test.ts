@@ -7,6 +7,7 @@ import type { LayeredPicture, WriteImageParams } from "@impower/spark-engine/src
 import type { Animation } from "@impower/spark-engine/src/game/modules/ui/types/Animation";
 import { pictureViewOf, scheduleTravel } from "../../../spark-dom/src/utils/placePicture";
 import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
+import { MeasureFrame } from "../../src/app/utils/replicate";
 import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
@@ -131,6 +132,7 @@ async function setup(
     load?: (src: string) => Promise<PictureBitmap | undefined>;
     stretch?: { x: number; y: number };
     stretchOf?: (el: HTMLElement) => { x: number; y: number } | undefined;
+    timed?: boolean;
   } = {},
 ) {
   const stretch = options.stretch ?? { x: STYLE_SCALE, y: STYLE_SCALE };
@@ -142,9 +144,21 @@ async function setup(
   const effect = (win as unknown as { KeyframeEffect: { prototype: Record<string, unknown> } }).KeyframeEffect.prototype;
   effect["getTiming"] ??= () => ({ delay: 0, duration: 0 });
   effect["getComputedTiming"] ??= () => ({ progress: 0, endTime: 0 });
+  effect["setKeyframes"] ??= () => {};
+  const untimed = effect["getTiming"];
+  const clocks: [Document, PropertyDescriptor | undefined][] = [];
+  if (options.timed) {
+    effect["getTiming"] = function (this: { options?: EffectTiming }) {
+      return { delay: Number(this.options?.delay ?? 0), duration: Number(this.options?.duration ?? 0) };
+    };
+    for (const doc of [win.document, MeasureFrame.for(h.overlay).document]) {
+      clocks.push([doc, Object.getOwnPropertyDescriptor(doc, "timeline")]);
+      Object.defineProperty(doc, "timeline", { configurable: true, value: { get currentTime() { return win.performance.now(); } } });
+    }
+  }
   Object.defineProperty(win, "devicePixelRatio", { configurable: true, value: DPR });
   const sheet = win.document.createElement("style");
-  sheet.textContent = `.instance { width: ${BOX.width}px !important; height: ${BOX.height}px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; } [style*="display: none"] .instance { width: auto !important; height: auto !important; } .sigil.wide .instance { width: 800px !important; height: 450px !important; } .sigil.half .instance { background-size: 50% 50% !important; } .plaque.wide .instance { width: 800px !important; height: 450px !important; } .backdrop.expanded ~ .sigil .instance { width: 800px !important; height: 450px !important; } .sigil.big .instance { width: 800px !important; height: 450px !important; } .stage > .backdrop[style*="position: absolute"] ~ .sigil .instance { width: 800px !important; height: 450px !important; } .stage > .sigil:first-child .instance { width: 800px !important; height: 450px !important; } .badge.wide .instance { width: 800px !important; height: 450px !important; } .badge .instance.framed { width: 800px !important; height: 450px !important; } .dialogue > .text:not(:empty) ~ .plate .instance { width: 800px !important; height: 450px !important; } .stage > .badge:first-child .instance { width: 800px !important; height: 450px !important; } .stage > .fitted .instance:not(:has(> img.object[style*="aspect-ratio"])) { width: 0px !important; } .stage > .fitted .instance:has(> img.object[style*="aspect-ratio"]) { width: 600px !important; height: 300px !important; }`;
+  sheet.textContent = `.instance { width: ${BOX.width}px !important; height: ${BOX.height}px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; } [style*="display: none"] .instance { width: auto !important; height: auto !important; } .sigil.wide .instance { width: 800px !important; height: 450px !important; } .sigil.half .instance { background-size: 50% 50% !important; } .plaque.wide .instance { width: 800px !important; height: 450px !important; } .backdrop.expanded ~ .sigil .instance { width: 800px !important; height: 450px !important; } .sigil.big .instance { width: 800px !important; height: 450px !important; } .stage > .backdrop[style*="position: absolute"] ~ .sigil .instance { width: 800px !important; height: 450px !important; } .stage > .sigil:first-child .instance { width: 800px !important; height: 450px !important; } .badge.wide .instance { width: 800px !important; height: 450px !important; } .badge.mid .instance:not(.framed) { width: 600px !important; height: 300px !important; } .badge .instance.framed { width: 800px !important; height: 450px !important; } .stage:has(.badge .instance.framed) .sigil.linked .instance { width: 800px !important; height: 450px !important; } .stage:has(.sigil .instance.framed) .badge .instance.framed { width: 1000px !important; height: 500px !important; } .dialogue > .text:not(:empty) ~ .plate .instance { width: 800px !important; height: 450px !important; } .stage > .badge:first-child .instance { width: 800px !important; height: 450px !important; } .stage > .fitted .instance:not(:has(> img.object[style*="aspect-ratio"])) { width: 0px !important; } .stage > .fitted .instance:has(> img.object[style*="aspect-ratio"]) { width: 600px !important; height: 300px !important; }`;
   win.document.head.appendChild(sheet);
   const proto = win.HTMLElement.prototype as HTMLElement;
   const laidOut = (el: HTMLElement) => {
@@ -234,6 +248,11 @@ async function setup(
   const pending = () => (h.overlay as HTMLElement & { __sdBeat?: unknown }).__sdBeat !== undefined;
   cleanup = () => {
     h.ui.onDispose();
+    effect["getTiming"] = untimed;
+    for (const [doc, timeline] of clocks) {
+      if (timeline) Object.defineProperty(doc, "timeline", timeline);
+      else delete (doc as unknown as Record<string, unknown>)["timeline"];
+    }
     if (width) Object.defineProperty(proto, "offsetWidth", width);
     else delete (proto as unknown as Record<string, unknown>)["offsetWidth"];
     if (height) Object.defineProperty(proto, "offsetHeight", height);
@@ -683,8 +702,8 @@ describe("a beat that changes a shown picture's framing draws it at its new plac
       instructions: [{ control: "animate", travel: { framing, timing: { delay: "0s", duration: "1s", easing: "linear" } } }],
     }) as never;
 
-  const shownUnframed = async (line: number) => {
-    const t = await setup({ holdRasters: true });
+  const shownUnframed = async (line: number, timed = false) => {
+    const t = await setup({ holdRasters: true, timed });
     t.beat([show("badge", "emblem", ["/src/emblem.svg"])], line);
     await until(() => t.rasters.length === 1, "the first raster");
     const first = t.rasters[0]!;
@@ -725,6 +744,135 @@ describe("a beat that changes a shown picture's framing draws it at its new plac
     expect(shown.span.classList.contains("framed")).toBe(false);
     shown.t.beat([moveNow(framing)], 162);
     await drawnBeforeMoving(shown);
+  });
+
+  const moveLater = (delay: string, target = "badge") =>
+    ({
+      target,
+      instant: false,
+      instructions: [{ control: "animate", travel: { framing: { x: 0, y: 0.5, zoom: 1 }, timing: { delay, duration: "1s", easing: "linear" } } }],
+    }) as never;
+
+  const drawnWhenStarting = async ({ t, span, canvas }: Awaited<ReturnType<typeof shownUnframed>>, framed: Deferred) => {
+    expect(span.classList.contains("framed")).toBe(false);
+    await until(() => span.classList.contains("framed"), "the move to start");
+    await flushMicrotasks(20);
+    expect([canvas.width, canvas.height]).toEqual([framed.width, framed.height]);
+    expect((canvas.parentElement!.getAttribute("style") ?? "").includes("width:800px;height:450px")).toBe(true);
+  };
+
+  test("a move that starts after a delay, on a picture shown without framing, draws it at the box the move frames it in before the beat fires, and shows that drawing when the move starts (#2895)", async () => {
+    const shown = await shownUnframed(166, true);
+    const { t, first, canvas } = shown;
+    t.beat([moveLater("0.3s")], 168);
+    await until(() => t.rasters.length === 2 || t.events.filter((event) => event === "applied").length === 2, "the raster at the framed size or the moving beat");
+    await flushMicrotasks(20);
+    expect(t.events).toEqual([`paint ${first.width}x${first.height}`, "applied"]);
+    const second = t.rasters[1]!;
+    expect([second.width, second.height]).toEqual([Math.round(800 * DPR * STYLE_SCALE), Math.round(450 * DPR * STYLE_SCALE)]);
+    second.resolve(raster(second.src, second.width, second.height));
+    await until(() => t.events.filter((event) => event === "applied").length === 2, "the moving beat");
+    await flushMicrotasks(20);
+    expect([canvas.width, canvas.height]).toEqual([first.width, first.height]);
+    await drawnWhenStarting(shown, second);
+    expect(t.events).toEqual([`paint ${first.width}x${first.height}`, "applied", "applied", `paint ${second.width}x${second.height}`]);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(t.rasters).toHaveLength(2);
+    expect(t.events.filter((event) => event.startsWith("paint"))).toHaveLength(2);
+  });
+
+  test("a later beat that arrives before a delayed move starts keeps the picture's drawing at the box the move frames it in, and it is shown when the move starts (#2895)", async () => {
+    const shown = await shownUnframed(170, true);
+    const { t } = shown;
+    const applied = () => t.events.filter((event) => event === "applied").length;
+    t.beat([moveLater("1s")], 172);
+    await until(() => t.rasters.length === 2 || applied() === 2, "the raster at the framed size or the moving beat");
+    const framed = t.rasters[1]!;
+    expect([framed.width, framed.height]).toEqual([Math.round(800 * DPR * STYLE_SCALE), Math.round(450 * DPR * STYLE_SCALE)]);
+    framed.resolve(raster(framed.src, framed.width, framed.height));
+    await until(() => applied() === 2, "the moving beat");
+    t.beat([show("sigil", "emblem", ["/src/sigil.svg"])], 174);
+    await until(() => t.rasters.length === 3, "the later beat's raster");
+    const later = t.rasters[2]!;
+    expect(later.src).toBe("/src/sigil.svg");
+    later.resolve(raster(later.src, later.width, later.height));
+    await until(() => applied() === 3, "the later beat");
+    await drawnWhenStarting(shown, framed);
+    expect(t.rasters.filter((made) => made.src === "/src/emblem.svg")).toHaveLength(2);
+  });
+
+  test("a later beat that resizes a picture before its delayed move starts draws it at the size that beat gives it before it fires, and shows it at that size as it fires (#2895)", async () => {
+    const { t, span, canvas } = await shownUnframed(176, true);
+    const badge = t.h.overlay.querySelector(".badge") as HTMLElement & { __sdId?: string };
+    const applied = () => t.events.filter((event) => event === "applied").length;
+    t.beat([moveLater("2s")], 178);
+    await until(() => t.rasters.length === 2 || applied() === 2, "the raster at the framed size or the moving beat");
+    const framed = t.rasters[1]!;
+    framed.resolve(raster(framed.src, framed.width, framed.height));
+    await until(() => applied() === 2, "the moving beat");
+    t.beat([], 180, [{ method: "ui/update", params: { element: badge.__sdId, attributes: { class: "badge mid" }, breakpoints: {} } }]);
+    await until(() => t.rasters.length === 3 || applied() === 3, "the raster at the resized size or the resizing beat");
+    await flushMicrotasks(20);
+    expect(applied()).toBe(2);
+    const resized = t.rasters[2]!;
+    expect([resized.width, resized.height]).toEqual([Math.round(600 * DPR * STYLE_SCALE), Math.round(300 * DPR * STYLE_SCALE)]);
+    resized.resolve(raster(resized.src, resized.width, resized.height));
+    await until(() => applied() === 3, "the resizing beat");
+    await flushMicrotasks(20);
+    expect(span.classList.contains("framed")).toBe(false);
+    expect([canvas.width, canvas.height]).toEqual([resized.width, resized.height]);
+    expect((canvas.parentElement!.getAttribute("style") ?? "").includes("width:600px;height:300px")).toBe(true);
+  });
+
+  test("a later beat that shows another picture while a delayed move waits draws that picture at the box it has as that beat applies, not as it will be once the move starts (#2895)", async () => {
+    const { t } = await shownUnframed(182, true);
+    const sigil = t.h.overlay.querySelector(".sigil") as HTMLElement & { __sdId?: string };
+    const applied = () => t.events.filter((event) => event === "applied").length;
+    t.beat([moveLater("2s")], 184);
+    await until(() => t.rasters.length === 2 || applied() === 2, "the raster at the framed size or the moving beat");
+    t.rasters[1]!.resolve(raster(t.rasters[1]!.src, t.rasters[1]!.width, t.rasters[1]!.height));
+    await until(() => applied() === 2, "the moving beat");
+    t.beat([show("sigil", "emblem", ["/src/sigil.svg"])], 186, [{ method: "ui/update", params: { element: sigil.__sdId, attributes: { class: "sigil linked" }, breakpoints: {} } }]);
+    await until(() => t.rasters.some((made) => made.src === "/src/sigil.svg"), "the shown picture's raster");
+    await flushMicrotasks(20);
+    expect(t.rasters.filter((made) => made.src === "/src/sigil.svg").map(({ width, height }) => [width, height])).toEqual([
+      [Math.round(400 * DPR * STYLE_SCALE), Math.round(225 * DPR * STYLE_SCALE)],
+    ]);
+  });
+
+  test.each([
+    { order: "later", delay: "3s" },
+    { order: "earlier", delay: "0.5s" },
+  ])("a picture with a delayed move is measured with only its own move, not another picture's move that starts $order (#2895)", async ({ order, delay }) => {
+    const t = await setup({ holdRasters: true, timed: true });
+    const applied = () => t.events.filter((event) => event === "applied").length;
+    let resolved = 0;
+    const settle = async (count: number, what: string) => {
+      for (let i = 0; i < 400 && applied() < count; i++) {
+        for (const held of t.rasters.slice(resolved)) held.resolve(raster(held.src, held.width, held.height));
+        resolved = t.rasters.length;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      if (applied() < count) throw new Error(`Timed out waiting for ${what}`);
+    };
+    t.beat([show("badge", "emblem", ["/src/emblem.svg"]), show("sigil", "emblem", ["/src/sigil.svg"])], 188);
+    await settle(1, "the first beat");
+    t.beat([moveLater("1s")], 190);
+    await settle(2, "the badge's moving beat");
+    const framed = t.rasters.filter((made) => made.src === "/src/emblem.svg").at(-1)!;
+    expect([framed.width, framed.height]).toEqual([Math.round(800 * DPR * STYLE_SCALE), Math.round(450 * DPR * STYLE_SCALE)]);
+    const before = t.rasters.length;
+    t.beat([moveLater(delay, "sigil")], 192);
+    await settle(3, "the sigil's moving beat");
+    expect(t.rasters.slice(before).filter((made) => made.src === "/src/emblem.svg")).toEqual([]);
+    if (order === "earlier") return;
+    const span = t.spanOf("badge")!;
+    const canvas = t.shadowOf("badge")!.querySelector("canvas")!;
+    expect(span.classList.contains("framed")).toBe(false);
+    await until(() => span.classList.contains("framed"), "the badge's move to start");
+    await flushMicrotasks(20);
+    expect([canvas.width, canvas.height]).toEqual([framed.width, framed.height]);
+    expect((canvas.parentElement!.getAttribute("style") ?? "").includes("width:800px;height:450px")).toBe(true);
   });
 
   test.each(["0s", "1s"])(
