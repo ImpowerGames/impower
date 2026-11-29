@@ -902,6 +902,29 @@ if (fflate) {
       });
     }
   });
+  await check("an implicit excluded ZIP directory with only a hidden file is refused before replacing a loaded project", async () => {
+    const zip = path.join(scratch, "implicit-excluded-directory.zip");
+    fs.writeFileSync(zip, fflate.zipSync({ "main.sd": Buffer.from("replacement"), "assets/Dist/.gitkeep": new Uint8Array() }));
+    await withStub({}, async ({ page }) => {
+      await previousProject(page, { "main.sd": "previous", "assets/harbor.svg": "previous asset" });
+      const report = await seedProject(page, zip, { clear: true });
+      assert.equal(report.storage, "untouched");
+      assert.match(report.reason, /holds assets\/Dist\//);
+      assert.equal((await readBack(page, "main.sd")).toString(), "previous");
+      assert.equal((await readBack(page, "assets/harbor.svg")).toString(), "previous asset");
+    });
+  });
+  await check("ZIP seeding skips a hidden subtree before inspecting excluded directories inside it", async () => {
+    const zip = path.join(scratch, "excluded-directory-under-hidden.zip");
+    fs.writeFileSync(zip, fflate.zipSync({ "main.sd": Buffer.from("replacement"), ".hidden/Dist/file.txt": Buffer.from("hidden") }));
+    await withStub({}, async ({ page }) => {
+      const report = await seedProject(page, zip);
+      assert.equal(report.storage, "replaced");
+      assert.equal(report.files, 1);
+      assert.equal(report.skipped, 1);
+      assert.equal(await readBack(page, ".hidden/Dist/file.txt"), null);
+    });
+  });
   await check("a zip over the bounds is refused on its central directory, before the entry the bound names is inflated", async () => {
     const corrupt = (entry) => {
       const zipped = fflate.zipSync({ "a.sd": new Uint8Array(1000), "b.sd": new Uint8Array(1000) }, { level: 9 });

@@ -900,10 +900,12 @@ function zipEntryPath(name) {
   const segments = normalized.split("/").filter((s) => s !== "" && s !== ".");
   if (segments.length === 0) return { path: null };
   if (segments.some((s) => s === "..")) throw new Error(`zip entry "${name}" climbs out of the project`);
-  if (segments.some((s) => s.startsWith("."))) return { path: null, skipped: !directory };
-  const directories = directory ? segments : segments.slice(0, -1);
-  const refused = directories.findIndex(isRefusedProjectDirectory);
-  if (refused !== -1) throw refusedDirError(segments.slice(0, refused + 1).join("/"));
+  for (const [index, segment] of segments.entries()) {
+    if (segment.startsWith(".")) return { path: null, skipped: !directory };
+    if ((directory || index < segments.length - 1) && isRefusedProjectDirectory(segment)) {
+      throw refusedDirError(segments.slice(0, index + 1).join("/"));
+    }
+  }
   return { path: directory ? null : segments.join("/") };
 }
 
