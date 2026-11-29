@@ -8,6 +8,7 @@ import { MessageChannel } from "node:worker_threads";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { ui } from "../../../../.agents/skills/drive-web-editor/driver.mjs";
 import { focusProjectName, focusScriptName, openAddMenu, openAppMenu, openAssetInspector, openDrawerOrRail, openFileMenu, openPreviewSettings, openProblems, openSettings, wheelList, editorViewOf, followedByMain, parseUiSteps, unionRect, languageSurface, waitLanguageSurface, liveDeps, readLanguageSurface, placeCaret, shotOf, surfaceSettled, pressInEditor, playPreview, playReached, playerReady, revealPreview, REVEALS, NAMED_STEP_BODIES, PREVIEW_PANE_SELECTOR, SHOW_PREVIEW_SELECTOR, STRIP_PLAY_DISABLED, DRIVER_PREVIEW_KEY, previewSavedHidden, advanceGame, insertText, scrubReport, diagnosticsAt } from "../../../../.agents/skills/drive-web-editor/driver.mjs";
 import { reportFreshWorker, workerSession } from "../../../../.agents/skills/drive-web-editor/worker-report.mjs";
 import { NAMED_STEPS } from "../../../../.agents/skills/drive-web-editor/steps.mjs";
@@ -23,6 +24,11 @@ const check = (name, fn) => {
     console.log(`  ${String(err.message).split("\n").join("\n  ")}`);
   }
 };
+
+async function asyncCheck(name, fn) {
+  try { await fn(); console.log(`PASS: ${name}`); }
+  catch (err) { failures++; console.log(`FAIL: ${name}\n  ${err.stack}`); }
+}
 
 check("well-formed steps parse in order", () => {
   assert.deepEqual(
@@ -83,6 +89,60 @@ check("a --press combo that names no key is refused at parse time", () => {
   assert.deepEqual(parseUiSteps(["--press", "Control++"]), [{ press: "Control++" }]);
 });
 
+check("focused key presses preserve their target mode and use the same key validation", () => {
+  assert.deepEqual(parseUiSteps(["--press-focused", "@", "--press", "Control+s"]), [
+    { pressFocused: "@" },
+    { press: "Control+s" },
+  ]);
+  assert.throws(() => parseUiSteps(["--press-focused", "Control+"]), /names no key/);
+});
+
+await asyncCheck("ui sends focused keys to the control with focus even without a script editor", async () => {
+  const body = {};
+  const input = {
+    localName: "input",
+    getAttribute: name => ({ "aria-label": "Rename imani", role: "textbox" })[name] ?? null,
+    getRootNode: () => ({}),
+  };
+  const document = { body, activeElement: { shadowRoot: { activeElement: input } } };
+  const context = vm.createContext({ document });
+  const keys = [];
+  const page = {
+    goto: async () => {},
+    evaluate: async fn => vm.runInContext(`(${fn})`, context)(),
+    keyboard: { press: async key => keys.push(key) },
+  };
+  const deps = {
+    withEditor: async run => run({ page, url: "http://localhost:38000", consoleLines: [] }),
+    die: message => { throw new Error(message); },
+    log: () => {},
+    editorGate: () => () => { throw new Error("editor gate ran on Assets"); },
+    waitForApp: async () => {},
+    reclaimPreview: async () => null,
+    activeScreen: async () => "assets",
+    interruptedSeed: async () => false,
+    editorExpectedHere: async () => false,
+    waitForDomQuiet: async () => {},
+    loadedScript: async () => null,
+    readSurfaces: async () => ({}),
+  };
+  const previousExit = process.exitCode;
+  try {
+    const applied = await ui(["--press-focused", "Shift+x"], deps);
+    assert.deepEqual(applied.failed, []);
+    assert.deepEqual(keys, ["Shift+X"]);
+    assert.deepEqual({ ...applied.steps[0].focused }, { tag: "input", role: "textbox", label: "Rename imani" });
+    assert.equal(applied.steps[0].sent, "Shift+X");
+    document.activeElement = body;
+    const refused = await ui(["--press-focused", "x"], deps);
+    assert.equal(refused.steps[0].sent, null);
+    assert.match(refused.failed[0], /no control has focus/);
+    assert.deepEqual(keys, ["Shift+X"]);
+  } finally {
+    process.exitCode = previousExit;
+  }
+});
+
 check("a screen is any lowercase tab value, so a tab the editor grows later is not refused before the run", () => {
   for (const name of ["logic", "assets", "share", "main", "scripts", "files", "urls", "game", "screenplay", "future-tab"]) {
     assert.deepEqual(parseUiSteps(["--screen", name]), [{ screen: name }]);
@@ -123,11 +183,6 @@ check("completion crop includes a separate info panel and clips to the viewport"
   assert.deepEqual(unionRect([{ x: 100, y: 80, width: 200, height: 100 }, { x: 300, y: 60, width: 180, height: 150 }], { width: 450, height: 200 }), { x: 100, y: 60, width: 350, height: 140 });
   assert.equal(unionRect([null, { x: 500, y: 1, width: 20, height: 30 }], { width: 400, height: 200 }), null);
 });
-
-const asyncCheck = async (name, fn) => {
-  try { await fn(); console.log(`PASS: ${name}`); }
-  catch (err) { failures++; console.log(`FAIL: ${name}\n  ${err.stack}`); }
-};
 
 function protocolGlobals({ text = () => "portrait", coordinates = { left: 172, right: 180, top: 40, bottom: 60 }, hover = () => null, diagnostics = () => [], uri = () => "file://local/main.sd" } = {}) {
   const state = { selection: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, messages: [], ignoreSelect: false };
@@ -331,11 +386,20 @@ function surfaceFixture() {
   const context = vm.createContext({ ...protocolGlobals({ hover: () => ({ contents: { kind: "markdown", value: "portrait" }, images: [{ src: "blob:protocol", naturalWidth: 150, naturalHeight: 150 }] }) }), document: { querySelectorAll: (selector) => nodes.get(selector) ?? [] }, getComputedStyle: (e) => ({ visibility: e.hidden ? "hidden" : "visible" }), innerWidth: 800, innerHeight: 600 });
   const shots = [];
   const page = { waitForFunction: async () => {}, evaluate: async (fn, arg) => JSON.parse(JSON.stringify(await vm.runInContext(`(${fn})`, context)(arg))), waitForTimeout: (ms) => new Promise(resolve => setTimeout(resolve, ms)), viewportSize: () => ({ width: 800, height: 600 }), screenshot: async (args) => shots.push(args) };
-  page.locator = () => ({ first: () => ({ screenshot: async (args) => {
-    if (hover.rect.y < 0) await page.waitForTimeout(50);
-    if (hover.rect.y < 0 || hover.rect.x < 0 || hover.rect.x >= 800 || hover.rect.y >= 600) throw new Error("Not visible");
-    shots.push({ ...args, clip: { x: hover.rect.x, y: hover.rect.y, width: hover.rect.width, height: hover.rect.height } });
-  } }) });
+  page.locator = (selector) => {
+    const target = () => selector.split(", ").flatMap(s => nodes.get(s.replace(/:visible$/, "")) ?? [])
+      .find(({ rect, hidden }) => !hidden && rect.x >= 0 && rect.y >= 0 && rect.x < 800 && rect.y < 600);
+    return { first: () => ({
+      isVisible: async () => Boolean(target()),
+      screenshot: async (args) => {
+        if (!target()) await page.waitForTimeout(50);
+        const visible = target();
+        if (!visible) throw new Error("Not visible");
+        const { x, y, width, height } = visible.rect;
+        shots.push({ ...args, clip: { x, y, width, height } });
+      },
+    }) };
+  };
   return { page, popup, info, hover, nodes, shots, rectangle };
 }
 
@@ -375,6 +439,10 @@ await asyncCheck("actual screenshot call includes visible information and permit
     const before = h.shots.length;
     assert.equal((await shotOf(h.page, "hover", path.join(scratch, "hover.png"))).screenshot, null);
     assert.equal(h.shots.length, before);
+    h.nodes.set(".sparkdown-script-editor-root .cm-tooltip-lint:not(:empty)", [{ rect: h.rectangle(150, 60, 240, 45) }]);
+    const diagnostic = await shotOf(h.page, "hover", path.join(scratch, "diagnostic.png"));
+    assert.equal(diagnostic.screenshot, path.join(scratch, "diagnostic.png"));
+    assert.deepEqual(h.shots.at(-1).clip, { x: 150, y: 60, width: 240, height: 45 });
   } finally { fs.rmdirSync(scratch); }
 });
 
