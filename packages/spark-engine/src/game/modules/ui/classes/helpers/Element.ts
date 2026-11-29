@@ -1,3 +1,5 @@
+import { matchesSelector } from "@impower/sparkdown/src/compiler/utils/elementMatch";
+
 export class Element {
   protected _parent: Element | null;
   get parent() {
@@ -58,11 +60,7 @@ export class Element {
   }
 
   isMatch(selector: string): boolean {
-    if (this.name === selector) {
-      return true;
-    }
-    const classes = selector.split(" ");
-    return classes.every((c) => this.name.split(" ").includes(c));
+    return matchesSelector(this.name, selector);
   }
 
   findChild(selector: string): Element | undefined {
