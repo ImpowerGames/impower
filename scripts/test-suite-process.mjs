@@ -726,12 +726,13 @@ function reconcileAdmission(root, options = { work: cutoff() }, observe = observ
   catch (error) { if (error.code === "ENOENT") return null;throw error; }
   if (!marker?.pending) {
     if (!pools.includes(marker?.pool)) throw new Error("Ambiguous admission marker; preserve reservation evidence");
-    return marker;
+    return { marker };
   }
   if (!Number.isSafeInteger(marker.slot) || marker.slot < 1 || marker.slot > admissionSlots || !marker.token || !pools.includes(marker.pool)
     || (marker.previous !== null && (!marker.previous || marker.previous.pending || !pools.includes(marker.previous.pool)))) throw new Error("Ambiguous pending admission marker; preserve reservation evidence");
   let record;
-  try { record = observe(() => readAdmissionRecord(slotFile(root, marker.slot))); }
+  const file = slotFile(root, marker.slot);
+  try { record = observe(() => readAdmissionRecord(file)); }
   catch (error) { if (error.code !== "ENOENT") throw error; }
   if (record && record.token !== marker.token) throw new Error("Pending admission slot ownership changed; preserve reservation evidence");
   const committed = record ? { pool: marker.pool, token: marker.token, at: marker.at } : marker.previous;
@@ -744,7 +745,7 @@ function reconcileAdmission(root, options = { work: cutoff() }, observe = observ
   } catch (error) {
     if (!error.admissionDeadlineExpired || error.reservationRetryUnsafe) throw error;
   }
-  return committed;
+  return { marker: committed, slot: record ? { index: marker.slot, file, record } : undefined };
 }
 
 function waitingQueue(root, identify, holders, work, waiting) {
@@ -810,7 +811,9 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
   return guarded(root, () => {
     try {
     const { observe } = work;
-    const last = partialObservation(() => reconcileAdmission(root, publication, observe));
+    const reconciled = partialObservation(() => reconcileAdmission(root, publication, observe));
+    const last = reconciled?.marker ?? null;
+    const reconciledSlot = work.expired() ? reconciled?.slot : undefined;
     const observedAt = Date.now();
     const lookup = memoized(identify, observe);
     const { holders, interrupted, pending } = scanReservations(root, slots, lookup, uptime, ({ file, index, record }, state) =>
@@ -865,7 +868,8 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
         error.message += `; observed holders: ${describeHolders(summaries)}`;
         error.holder = summaries[0];
       }
-      if (pending) error.message += `; observed reservation for ${pending.record.run} in slot ${pending.index}; identity check pending`;
+      const unverified = pending ?? reconciledSlot;
+      if (unverified) error.message += `; observed reservation for ${unverified.record.run} in slot ${unverified.index}; identity check pending`;
       return error;
     });
     const index = Array.from({ length: slots }, (_, at) => at + 1).find(at => !holders.some(holder => holder.index === at));
