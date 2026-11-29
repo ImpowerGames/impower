@@ -900,6 +900,7 @@ function zipEntryPath(name) {
   const segments = normalized.split("/").filter((s) => s !== "" && s !== ".");
   if (segments.length === 0) return { path: null };
   if (segments.some((s) => s === "..")) throw new Error(`zip entry "${name}" climbs out of the project`);
+  if (segments[0] === "__MACOSX" && (directory || segments.length > 1)) return { path: null, skipped: !directory };
   for (const [index, segment] of segments.entries()) {
     if (segment.startsWith(".")) return { path: null, skipped: !directory, parent: segments.slice(0, index).join("/") };
     if ((directory || index < segments.length - 1) && isRefusedProjectDirectory(segment)) {
@@ -949,12 +950,6 @@ function zipProjectInventory(directoryLimit = SEED_LIMITS.dirs) {
       return { files, skipped, failed: [], ...(unwrapped ? { unwrapped } : {}), ...(kept ? { kept } : {}) };
     },
   };
-}
-
-export function zipProjectEntries(archive) {
-  const inventory = zipProjectInventory();
-  for (const name of Object.keys(archive)) inventory.admit(name);
-  return inventory.read(archive);
 }
 
 async function collectProject(source, limits = SEED_LIMITS) {

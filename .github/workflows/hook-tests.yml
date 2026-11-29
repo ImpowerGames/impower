@@ -154,6 +154,7 @@ jobs:
             /CLAUDE.md
             /.gitignore
             /package.json
+            /package-lock.json
             /vscode-sparkdown/package.json
             /vscode-sparkdown/scripts/f5.mjs
             /packages/codemirror-vscode-lsp-client/src/shortcutTable.ts
@@ -166,6 +167,11 @@ jobs:
       - name: Confirm Linux supervisor capability
         if: matrix.os == 'ubuntu-latest'
         run: python3 scripts/test-suite-child-linux.py --check
+      - name: Install the ZIP dependency used by project seed checks
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/seed-zip" --no-audit --no-fund --ignore-scripts "fflate@$(node -p "require('./package-lock.json').packages['node_modules/fflate'].version")"
+          node -e "require('node:fs').cpSync(require('node:path').join(process.env.RUNNER_TEMP, 'seed-zip', 'node_modules', 'fflate'), 'node_modules/fflate', {recursive: true})"
       - name: Run the drivers tier of the standalone agent tooling checks
         run: node scripts/check-agent-tooling.mjs --tier drivers
       - name: Verify Linux fixture regression control
