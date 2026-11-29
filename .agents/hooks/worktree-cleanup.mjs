@@ -6,7 +6,7 @@ import { baseName, isShellCommandString, programBefore, readCommand } from "./ty
 
 const route = "Use node scripts/filer-worktree.mjs remove --record <absolute-owner.json> --owner <filing-session> for owned filing trees, or the guarded clean-worktrees --remove route for other trees.";
 const literalCleanupRoute = "For scratch cleanup, replace variables or expansions with a quoted absolute literal target and retry the identity checks. Single-file forms: rm -f -- '/absolute/scratch/file.log' (Bash), or Remove-Item -LiteralPath 'C:/absolute/scratch/file.log' -Force (PowerShell). A temporary location does not exempt repositories, worktrees, ownership or links from protection. " + route;
-const installRoute = "For an ordinary writer worktree, use direct Git Bash: cd \"C:/absolute/worktree\" && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci; or direct PowerShell: Set-Location 'C:/absolute/worktree'; $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD='1'; npm ci. Use literal paths. See resolve-issue/references/worktree.md for supported log redirects.";
+const installRoute = "For an ordinary writer worktree, use direct Git Bash: cd \"C:/absolute/worktree\" && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci; or direct PowerShell: Set-Location 'C:/absolute/worktree'; $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD='1'; npm ci. Use literal paths. See .agents/skills/resolve-issue/references/worktree.md for supported log redirects.";
 const setupRoute = installRoute + " To create the worktree, use direct PowerShell: git worktree add -b fix/N-slug 'C:/absolute/worktree' origin/main. Run directly in the named shell.";
 function hasAncestorMetadata(cwd) {
   // workaround(git): discovery silently skips incomplete repository metadata (e.g. a missing HEAD) and reports not a git repository (seen with Git 2.56.0.windows.4)
@@ -542,18 +542,19 @@ function inspectAt(op) {
       const id = identity(target);
       const missingRoot = missingRoots.find(tree => under(id.physical, tree) || under(tree, id.physical) || id.traversals.some(link => under(link.source, tree) || under(tree, link.source) || under(link.target, tree) || under(tree, link.target)));
       if (missingRoot) return `Cleanup/setup target ${target} overlaps missing registered checkout ${missingRoot}. ${route}`;
-      const containing = roots.find(tree => under(id.physical, tree));
-      const reachesCheckout = containing || roots.some(tree => under(tree, id.physical)) || id.traversals.some(link => roots.some(tree => under(link.source, tree) || under(link.target, tree)));
+      const containing = roots.filter(tree => under(id.physical, tree));
+      const reachesCheckout = containing.length || roots.some(tree => under(tree, id.physical)) || id.traversals.some(link => roots.some(tree => under(link.source, tree) || under(link.target, tree)));
       if (!reachesCheckout) continue;
       if (op.kind === "link-setup") return `Direct link setup touches registered checkout ${target}. ${route}`;
       if (id.traversals.length) { const link = id.traversals[0]; return `Linked cleanup/setup path refused: ${link.link} -> ${link.target}. ${route}`; }
-      if (containing && owned(containing)) return `Direct setup or cleanup targeting owned filing tree ${containing} is refused. ${route}`;
-      if (process.platform === "win32" && op.targets.prefixes?.has(candidate) && containing && path.relative(containing, id.physical) === "") {
-        return `An npm prefix (--prefix or -C) for dependency setup at registered checkout ${containing} is refused. Change to the worktree root before running npm.`;
+      const ownedRoot = containing.find(owned);
+      if (ownedRoot) return `Direct setup or cleanup targeting owned filing tree ${ownedRoot} is refused. ${route}`;
+      if (process.platform === "win32" && op.targets.prefixes?.has(candidate) && containing.some(tree => path.relative(tree, id.physical) === "")) {
+        return `An npm prefix (--prefix or -C) for dependency setup at registered checkout ${id.physical} is refused. Change to the worktree root before running npm.`;
       }
       if (op.kind !== "delete") continue;
       if (roots.some(tree => under(tree, id.physical))) return `Direct cleanup contains registered checkout ${id.physical}. ${route}`;
-      if (containing && exists(target)) { const reason = links(target); if (reason) return reason; }
+      if (containing.length && exists(target)) { const reason = links(target); if (reason) return reason; }
     } catch (error) { return `Cleanup target identity cannot be checked: ${target}: ${error.message}. ${route}`; }
   }
   return null;

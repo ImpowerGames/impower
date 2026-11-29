@@ -774,6 +774,20 @@ for (const [command, blocked] of [
   const slash = value => value.replaceAll(path.sep, "/");
   const msys = value => process.platform === "win32" ? slash(value).replace(/^([A-Za-z]):/, (_, drive) => `/${drive.toLowerCase()}`) : value;
   const judge = (command, shell, cwd = main) => decide({ kind: "shell", command, shell, cwd });
+  if (process.platform === "win32") {
+    const nested = path.join(main, "nested writer");
+    git(["worktree", "add", "--detach", nested, "HEAD"]);
+    const nestedAdmin = git(["-C", nested, "rev-parse", "--absolute-git-dir"]);
+    const command = `npm ci --prefix='${slash(nested)}'`;
+    for (const shell of ["bash", "powershell", undefined]) {
+      assert.match(judge(command, shell) ?? "", /npm prefix.*registered checkout.*direct Git Bash: cd/, command);
+    }
+    fs.writeFileSync(path.join(nestedAdmin, "filer-owner.json"), "{}");
+    for (const shell of ["bash", "powershell", undefined]) {
+      assert.match(judge(command, shell) ?? "", /owned filing tree/, command);
+    }
+    fs.unlinkSync(path.join(nestedAdmin, "filer-owner.json"));
+  }
   const run = (command, shell) => {
     assert.equal(judge(command, shell), null, command);
     console.log(`Accepted ${shell} setup: ${command}`);
@@ -816,6 +830,7 @@ for (const [command, blocked] of [
       const refusal = judge(command, shell) ?? "";
       assert.match(refusal, /direct Git Bash: cd.*npm ci.*direct PowerShell:/, command);
       assert.doesNotMatch(refusal, /filer-worktree|clean-worktrees/, command);
+      assert.ok(refusal.includes(".agents/skills/resolve-issue/references/worktree.md"), command);
     }
     if (process.platform === "win32") {
       for (const command of [
