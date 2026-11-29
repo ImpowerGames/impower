@@ -144,7 +144,7 @@ function touches(seg, i, repo) {
 }
 
 function commentReason(comment, repo) {
-  return `This command changes ${repo} issue comment ${comment} by its comment id, and the maintainer request guard cannot tell from the command which issue that comment belongs to, so it cannot rule out a maintainer request. Edit your last comment on an issue you name instead: \`gh issue comment <N> -R ${repo} --edit-last --body-file <file>\`; on a maintainer request, use the ask-maintainer tool (\`${TOOL} revise|withdraw <N>\`).`;
+  return `This command changes ${repo} issue comment ${comment} by its comment id. Use \`node .agents/skills/review-pr/edit-comment.mjs <issue> ${comment} <body-file>\` to check the issue and edit that exact comment. On a maintainer request, use the ask-maintainer tool (\`${TOOL} revise|withdraw <N>\`).`;
 }
 
 const WEB_REQUEST = new Set(["invoke-restmethod", "irm", "invoke-webrequest", "iwr"]);
@@ -569,6 +569,17 @@ function claimReason(published, repos, env) {
   const known = cited.map((number) => [number, index.entry(number)]).filter(([, entry]) => entry);
   const states = known.length ? ` The index has ${known.map(([number, entry]) => `#${number} as ${entry.state}`).join(", ")}; \`${TOOL} read <N>\` refreshes it.` : "";
   return `This text claims a maintainer decision ("${claim}") and none of the issues it cites (${cited.map((n) => `#${n}`).join(", ")}) is an answered maintainer request in ${repo}.${states} ${advice}`;
+}
+
+export function checkCommentEdit(issue, body, repos, env) {
+  const repo = ticketsRepo(repos);
+  try {
+    if (openRequestIndex(repo, env).entry(issue)) return touchReason({ number: issue, action: "comment" }, repo);
+  } catch (error) {
+    if (error instanceof RequestIndexUnreadable) return indexFailure(error.message);
+    throw error;
+  }
+  return claimReason({ texts: [body], raw: [], destination: repo }, repos, env);
 }
 
 function decideAt(command, shell, depth, context) {

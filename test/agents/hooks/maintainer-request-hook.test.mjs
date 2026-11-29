@@ -10,6 +10,7 @@ import { noteRequests, openRequestIndex, requestIndexDir } from "../../../.agent
 import { citedRequests, decisionClaim } from "../../../.agents/hooks/maintainer-request-hook.mjs";
 import { decide } from "../../../.agents/hooks/policy.mjs";
 import { normalize } from "../../../.agents/hooks/pre-tool-use.mjs";
+import { editComment } from "../../../.agents/skills/review-pr/edit-comment.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const repos = readRepos();
@@ -26,6 +27,56 @@ noteRequests(repo, [
   { number: REQUEST, kind: "decision", state: "waiting" },
   { number: ANSWERED, kind: "decision", state: "answered" },
 ]);
+
+{
+  const issueEndpoint = `repos/${repo}/issues/${OTHER}`;
+  const issueUrl = `https://api.github.com/${issueEndpoint}`;
+  const commentEndpoint = `repos/${repo}/issues/comments/`;
+  const first = { id: 6869166920, issue_url: issueUrl, user: { id: 123 }, body: "First comment" };
+  const latest = { ...first, id: 6869166921, body: "Latest comment" };
+  const thread = { number: OTHER, url: issueUrl, body: "", labels: [] };
+  const body = "Updated first comment\n\nLine two with é and **formatting**.\n";
+  let patches = 0;
+  const comments = new Map([[first.id, first], [latest.id, latest]]);
+  let corruptReadBack = false;
+  const api = (args, payload) => {
+    if (args[0] === "user") return { id: 123 };
+    if (args[0] === issueEndpoint) return thread;
+    assert.ok(args[0].startsWith(commentEndpoint));
+    const id = Number(args[0].slice(commentEndpoint.length));
+    const current = comments.get(id);
+    assert.ok(current);
+    if (args.length === 1) return corruptReadBack && patches ? { ...current, body: "Wrong body" } : current;
+    assert.deepEqual(args, [`${commentEndpoint}${first.id}`, "-X", "PATCH", "--input", "-"]);
+    assert.deepEqual(payload, { body });
+    patches++;
+    const updated = { ...current, body };
+    comments.set(id, updated);
+    return updated;
+  };
+  const edit = (issue = OTHER, replacement = body, env = process.env) =>
+    editComment(issue, first.id, replacement, { api, repos, env });
+  assert.throws(() => edit(OTHER + 1), /does not belong/);
+  assert.throws(() => edit(REQUEST), /maintainer request/);
+  assert.throws(() => edit(repos.feedbackInbox), /protected/);
+  assert.throws(() => edit(OTHER, "The maintainer decided to ship this."), /claims a maintainer decision/);
+  assert.throws(() => edit(OTHER, body, { IMPOWER_MAINTAINER_REQUEST_INDEX: missingRoot }), /cannot be read/);
+  comments.set(first.id, { ...first, user: { id: 456 } });
+  assert.throws(() => edit(), /authenticated account/);
+  comments.set(first.id, first);
+  thread.labels = [{ name: repos.maintainer.labels.decision }];
+  assert.throws(() => edit(), /ask-maintainer/);
+  thread.labels = [];
+  assert.equal(patches, 0);
+
+  corruptReadBack = true;
+  assert.throws(() => edit(), /read-back did not confirm/);
+  corruptReadBack = false;
+  assert.deepEqual(edit(), { repo, issue: OTHER, id: first.id });
+  assert.equal(patches, 2);
+  assert.deepEqual(comments.get(first.id), { ...first, body });
+  assert.equal(comments.get(latest.id).body, "Latest comment");
+}
 
 const wrapper = path.join(root, ".claude/hooks/maintainer-request-hook.mjs");
 const runs = [
@@ -123,7 +174,11 @@ for (const [harness, run] of runs) {
     `gh api -X DELETE repos/${repo}/issues/comments/6869166920`,
     `curl -X PATCH https://api.github.com/repos/${repo}/issues/comments/6869166920 --data '{"body":"ok"}'`,
     `Invoke-RestMethod -Uri https://api.github.com/repos/${repo}/issues/comments/6869166920 -Method Patch -Body '{"body":"ok"}'`,
-  ]) assert.match(run(command, scratch) ?? "", /by its comment id, and the maintainer request guard cannot tell .* --edit-last/, `${harness}: ${command} is refused because its issue cannot be told`);
+  ]) {
+    const reason = run(command, scratch) ?? "";
+    assert.match(reason, /by its comment id.*edit-comment\.mjs/, `${harness}: ${command} directs writers to a scoped edit`);
+    assert.doesNotMatch(reason, /--edit-last/);
+  }
   assert.equal(run(`gh api repos/${repo}/issues/comments/6869166920 --jq .issue_url`, scratch), null, `${harness}: reading a comment by id passes`);
   for (const n of [REQUEST, OTHER]) for (const [label, command] of unmodelled(n)) {
     const reason = run(command, scratch);
