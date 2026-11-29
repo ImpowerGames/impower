@@ -780,12 +780,15 @@ for (const [command, blocked] of [
     git(["worktree", "add", "--detach", nested, "HEAD"]);
     const nestedAdmin = git(["-C", nested, "rev-parse", "--absolute-git-dir"]);
     const command = `npm ci --prefix='${slash(nested)}'`;
+    const leadingBoolean = `npm --save-dev true install --prefix='${slash(nested)}'`;
     for (const shell of ["bash", "powershell", undefined]) {
       assert.match(judge(command, shell) ?? "", /npm prefix.*registered checkout.*direct Git Bash: cd/, command);
+      assert.match(judge(leadingBoolean, shell) ?? "", /npm prefix.*registered checkout/, "leading Boolean setup keeps its destination check");
     }
     fs.writeFileSync(path.join(nestedAdmin, "filer-owner.json"), "{}");
     for (const shell of ["bash", "powershell", undefined]) {
       assert.match(judge(command, shell) ?? "", /owned filing tree/, command);
+      assert.match(judge(leadingBoolean, shell) ?? "", /owned filing tree/, "leading Boolean setup keeps its ownership check");
     }
     fs.unlinkSync(path.join(nestedAdmin, "filer-owner.json"));
     for (const shell of ["bash", "powershell", undefined]) {
@@ -799,6 +802,9 @@ for (const [command, blocked] of [
       assert.equal(judge(`npm install --save-dev --help --prefix='${slash(nested)}'`, shell), null, "npm help with an install flag honors the prefix");
       assert.equal(judge(`npm ci --help=true --prefix='${slash(nested)}'`, shell), null, "explicit npm help honors the prefix");
       assert.equal(judge(`npm --usage true ci --prefix='${slash(nested)}'`, shell), null, "explicit npm usage before the selector honors the prefix");
+      assert.equal(judge(`npm install --no-save --help --prefix='${slash(nested)}'`, shell), null, "npm help with no-save honors the prefix");
+      assert.equal(judge(`npm install --save-dev true --help --prefix='${slash(nested)}'`, shell), null, "npm help with an explicit install Boolean honors the prefix");
+      assert.equal(judge(`${leadingBoolean} --help`, shell), null, "leading Boolean help honors the prefix");
       assert.match(judge(`${command} --help false`, shell) ?? "", /npm prefix.*registered checkout/);
       assert.match(judge(`npm --usage false ci --prefix='${slash(nested)}'`, shell) ?? "", /npm prefix.*registered checkout/);
       assert.match(judge(`${command} --help --usage=false`, shell) ?? "", /npm prefix.*registered checkout/);

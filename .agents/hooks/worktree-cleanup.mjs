@@ -100,14 +100,16 @@ const npmDestinationOptions = new Set(["--prefix", "-C", "--workspace", "-w"]);
 const npmPrefixOptions = new Set(["--prefix", "-C"]);
 const npmUsageOptions = new Set(["--help", "--usage", "-h", "-H", "-?"]);
 const npmBooleanOptions = new Set([
-  ...npmUsageOptions, "--global", "-g", "--silent", "-s", "--yes", "-y",
+  ...npmUsageOptions, "--global", "-g", "--yes", "-y",
   "--audit", "--no-audit", "--fund", "--no-fund", "--ignore-scripts", "--foreground-scripts",
-  "--save-dev", "-D", "--save-prod", "-P", "--save-optional", "-O", "--save-peer", "--save-exact", "-E",
+  "--save", "--no-save", "--save-dev", "-D", "--save-prod", "-P", "--save-optional", "-O", "--save-peer", "--save-exact", "-E",
   "--save-bundle", "-B", "--dry-run", "--package-lock", "--no-package-lock", "--package-lock-only",
   "--bin-links", "--no-bin-links", "--workspaces", "--include-workspace-root", "--install-links",
   "--legacy-peer-deps", "--strict-peer-deps", "--global-style",
 ]);
+const npmStandaloneOptions = new Set(["--silent", "-s"]);
 const npmBooleanValue = /^(?:true|false)$/;
+const npmTakesBooleanValue = (option, next) => npmBooleanOptions.has(option) && npmBooleanValue.test(next ?? "");
 const npmSetupSelectors = new Set(["install", "add", "i", "in", "ins", "inst", "insta", "instal", "isnt", "isnta", "isntal", "isntall", "ci", "clean-install", "ic", "install-clean", "isntall-clean"]);
 const rawCandidate = (token, command) => token ? command.slice(token.start, token.end).replace(/["']/g, "").replace(/\\(.)/g, "$1") : "";
 const encodedLiteral = (token, command) => token && /\$['"]/.test(command.slice(token.start, token.end));
@@ -205,17 +207,16 @@ function npmSetupTargets(args, shell, command) {
       if (npmPrefixOptions.has(flag) && !values.error) targets.prefixes.add(values[0]);
     } else {
       values = literalArguments([token], shell, command);
+      const explicit = npmTakesBooleanValue(token.text, args[at + 1]?.text) ? args[++at] : null;
+      if (explicit) values.error ??= literalArguments([explicit], shell, command).error;
       if (npmUsageOptions.has(flag)) {
-        const value = equal < 0 ? args[at + 1]?.text : token.text.slice(equal + 1);
-        if (equal < 0 && value === "true") {
-          const explicit = literalArguments([args[++at]], shell, command);
-          values.error ??= explicit.error;
-        }
-        const enabled = equal < 0 ? value !== "false" : value === "true";
+        const value = equal < 0 ? explicit?.text ?? "true" : token.text.slice(equal + 1);
+        const enabled = value === "true";
         if (!enabled || (flag === "-?" && !token.quoted && shell === "bash")) knownUsageOperands = false;
         else requestsUsage = true;
       } else if (/^(?:[-–—―]|true$|false$)/i.test(token.text)) {
-        if (!npmBooleanOptions.has(flag) || (equal >= 0 && !npmBooleanValue.test(token.text.slice(equal + 1)))) knownUsageOperands = false;
+        const literalBoolean = npmBooleanOptions.has(flag) && (equal < 0 || npmBooleanValue.test(token.text.slice(equal + 1)));
+        if (!literalBoolean && !npmStandaloneOptions.has(token.text)) knownUsageOperands = false;
       }
     }
     if (values.error) targets.error = values.error;
@@ -503,8 +504,8 @@ function operations(command, shell, cwd, depth = 0, locationState = null) {
         while (candidates[at]?.startsWith("-")) {
           const value = candidates[at], flag = value.split("=")[0];
           if (npmValueOptions.has(flag)) at += value.includes("=") ? 1 : 2;
-          else if (npmUsageOptions.has(value) && npmBooleanValue.test(candidates[at + 1] ?? "")) at += 2;
-          else { if (!npmBooleanOptions.has(flag)) uncertain = true; at++; }
+          else if (npmTakesBooleanValue(value, candidates[at + 1])) at += 2;
+          else { if (!npmBooleanOptions.has(flag) && !npmStandaloneOptions.has(value)) uncertain = true; at++; }
         }
         if (shell === "bash" && (encodedLiteral(args[at], command) || (uncertain && args.slice(at).some(arg => encodedLiteral(arg, command))))) emit({ kind: "analysis-limit", targets: Object.assign([], { error: "Encoded npm operation selector literal cannot be verified" }) });
         else if (npmSetupSelectors.has(candidates[at]?.toLowerCase()) || (uncertain && candidates.slice(at).some(text => npmSetupSelectors.has(text.toLowerCase())))) {
