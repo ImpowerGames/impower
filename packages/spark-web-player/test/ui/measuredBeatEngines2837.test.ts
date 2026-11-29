@@ -129,6 +129,30 @@ describe.each(ENGINES)("in %s, the player measures a beat on a copy of the stage
     expect(after).toEqual({ applied: 1, later: [], look: { width: 200, color: "rgb(255, 0, 0)" }, root: "20px" });
   });
 
+  test("making the measuring frame leaves structural selectors on the shown stage as they were (round 4, finding 1)", async (context) => {
+    if (!browser) return context.skip();
+    const { before, during, after } = await measuredCase("structuralPlace");
+    expect(before).toEqual({ width: 300, color: "rgb(255, 0, 0)" });
+    expect(during).toEqual({ asked: [[300, 50]], applied: 0, waiting: true, look: before, root: "" });
+    expect(after).toEqual({ applied: 1, later: [], look: before, root: "" });
+  });
+
+  test("a page stylesheet built through the CSSOM styles the copy as it styles the stage (round 4, finding 2)", async (context) => {
+    if (!browser) return context.skip();
+    const { before, during, after } = await measuredCase("cssomSheet");
+    expect(before).toEqual({ width: 300, color: "rgb(255, 0, 0)" });
+    expect(during).toEqual({ asked: [[300, 50]], applied: 0, waiting: true, look: before, root: "" });
+    expect(after).toEqual({ applied: 1, later: [], look: before, root: "" });
+  });
+
+  test("an ancestor whose style depends on its other children styles the copy as it styles the stage (round 4, finding 3)", async (context) => {
+    if (!browser) return context.skip();
+    const { before, during, after } = await measuredCase("ancestorChildren");
+    expect(before).toEqual({ width: 300, color: "rgb(255, 0, 0)" });
+    expect(during).toEqual({ asked: [[300, 50]], applied: 0, waiting: true, look: before, root: "" });
+    expect(after).toEqual({ applied: 1, later: [], look: before, root: "" });
+  });
+
   test("a selector on an ancestor of the overlay that sees what the beat makes is measured on the copy, and does not restyle the shown stage while the beat waits (round 3, finding 1)", async (context) => {
     if (!browser) return context.skip();
     const { before, during, after } = await measuredCase("ancestorSelector");

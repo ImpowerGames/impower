@@ -172,4 +172,22 @@ async function measure(fontBase64: string) {
   return out;
 }
 
-(window as unknown as { replicaProbe: unknown }).replicaProbe = { measure };
+async function linkSwap() {
+  document.body.innerHTML = `<div id="game"><div id="stage"><link rel="stylesheet" href="wide.css"><div class="card"></div></div></div>`;
+  const stage = document.getElementById("stage") as HTMLElement;
+  const measured = await settledFrame(stage);
+  const replica = measured.replicate(stage, { carried: [] });
+  replica.align();
+  const link = replica.of(stage.querySelector("link")!)!;
+  link.setAttribute("href", "wider.css");
+  replica.settleSheets();
+  const settledAfterSwap = measured.settled();
+  for (let i = 0; i < 100 && !measured.settled(); i++) await frame();
+  const card = replica.of(stage.querySelector(".card")!)!;
+  const result = { settledAfterSwap, settledLater: measured.settled(), copied: card.offsetWidth, live: (stage.querySelector(".card") as HTMLElement).offsetWidth };
+  replica.dispose();
+  MeasureFrame.release(stage);
+  return result;
+}
+
+(window as unknown as { replicaProbe: unknown }).replicaProbe = { measure, linkSwap };

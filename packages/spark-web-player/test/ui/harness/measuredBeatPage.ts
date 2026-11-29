@@ -19,6 +19,8 @@ spark-web-player #game-ui { position: absolute; inset: 0; }
 .card.reaching { animation: reach 10s linear infinite; }
 .card.rem { width: 10rem; }
 .card.em { width: 10em; }
+body > spark-web-player:last-child .card.last { width: 300px; }
+#shell:has(> .marker) { font-size: 30px; }
 #game:has(.wide) .card { width: 300px !important; background-color: rgb(0, 128, 0) !important; }
 #game-ui:first-child .card.first { width: 300px; }
 .card .image .instance { display: block; width: 100%; height: 50px; background-size: 100% 100%; background-repeat: no-repeat; }
@@ -212,6 +214,34 @@ async function rootEmSized() {
   return measured(t, [request("ui/theme", { breakpoints: {}, variables: [], root_text_size: "20px" }), t.show]);
 }
 
+async function structuralPlace() {
+  const t = await stage(false);
+  t.card.classList.add("last");
+  return measured(t, [t.show]);
+}
+
+async function cssomSheet() {
+  const t = await stage(false);
+  const sheet = document.createElement("style");
+  document.head.append(sheet);
+  sheet.sheet!.insertRule(".card.cssom { width: 300px; }");
+  t.card.classList.add("cssom");
+  const result = await measured(t, [t.show]);
+  sheet.remove();
+  return result;
+}
+
+async function ancestorChildren() {
+  const t = await stage(false);
+  const shell = document.createElement("div");
+  shell.id = "shell";
+  shell.innerHTML = '<div class="marker"></div>';
+  document.body.append(shell);
+  shell.append(document.querySelector("spark-web-player")!);
+  t.card.classList.add("em");
+  return measured(t, [t.show]);
+}
+
 async function sheetRemoved() {
   const t = await stage(false);
   await t.sheet({ card: { width: "300px" } });
@@ -261,6 +291,9 @@ async function styledAnimation(kind: string) {
   sheetEnabled,
   rootTextSized,
   ancestorSelector,
+  structuralPlace,
+  cssomSheet,
+  ancestorChildren,
   sheetEnabledThenShown,
   cascadeOrder,
   rootEmSized,

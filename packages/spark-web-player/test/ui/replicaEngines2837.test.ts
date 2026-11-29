@@ -58,6 +58,8 @@ beforeAll(async () => {
   });
   const page = join(outDir, "page.html");
   writeFileSync(page, `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="page.js"></script></body>`);
+  writeFileSync(join(outDir, "wide.css"), ".card { width: 300px; height: 10px; }");
+  writeFileSync(join(outDir, "wider.css"), ".card { width: 400px; height: 10px; }");
   pageUrl = pathToFileURL(page).href;
 }, 120_000);
 
@@ -119,6 +121,13 @@ describe.each(ENGINES)("in %s, a beat is measured on a replica of the stage in a
     expect(result.ancestor).toEqual([40, 10]);
     expect(result.ownSheet).toEqual([300, 150]);
     expect(result.rootSize).toEqual([120, 60]);
+  });
+
+  test("a stylesheet link the beat swaps holds the frame unsettled until it loads, and the copy then uses it (round 4, finding 4)", async (context) => {
+    if (!browser) return context.skip();
+    const swap = await page.evaluate(() => (window as unknown as { replicaProbe: { linkSwap(): Promise<{ settledAfterSwap: boolean; settledLater: boolean; copied: number; live: number }> } }).replicaProbe.linkSwap());
+    console.log(`${name}: link swap ${JSON.stringify(swap)}`);
+    expect(swap).toEqual({ settledAfterSwap: false, settledLater: true, copied: 400, live: 300 });
   });
 
   test("the stage's animations, transitions, focus, scroll position, media and markup are left as they were, and the replica leaves the frame when disposed", (context) => {

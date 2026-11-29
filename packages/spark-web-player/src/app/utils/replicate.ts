@@ -113,7 +113,7 @@ export class MeasureFrame {
     for (const [name, value] of FRAME_STYLE) {
       element.style.setProperty(name, value, "important");
     }
-    (page.body ?? page.documentElement).append(element);
+    page.documentElement.append(element);
     this.element = element;
     const doc = this.document;
     doc.open();
@@ -167,17 +167,43 @@ export class MeasureFrame {
     for (let at: Element | null = region; at && at !== page.body && at !== page.documentElement; at = at.parentElement) {
       chain.unshift(at);
     }
+    const neutral = (child: Element) => {
+      const made = doc.importNode(child, true) as Element;
+      for (const element of [made, ...Array.from(made.querySelectorAll("*"))]) {
+        if (element.matches(MEDIA)) {
+          for (const name of LOADING) {
+            element.removeAttribute(name);
+          }
+        } else if (element.matches(SHEET_OWNERS)) {
+          element.setAttribute("media", OFF);
+          element.removeAttribute("href");
+        }
+      }
+      return made;
+    };
+    const placed: Element[] = [];
     let regionCopy: HTMLElement = doc.body;
+    let liveParent: Element = page.body;
     let top: HTMLElement | undefined;
     let player: HTMLElement | undefined;
     for (const live of chain) {
       const made = doc.importNode(live, false) as HTMLElement;
-      regionCopy.append(made);
+      for (const child of Array.from(liveParent.children)) {
+        if (child === this.element) {
+          continue;
+        }
+        const copied = child === live ? made : neutral(child);
+        regionCopy.append(copied);
+        if (regionCopy === doc.body) {
+          placed.push(copied);
+        }
+      }
       top ??= made;
       if (live === options.top) {
         player = made;
       }
       regionCopy = made;
+      liveParent = live;
     }
     const twin = root.cloneNode(true) as HTMLElement;
     const originals = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
@@ -302,7 +328,9 @@ export class MeasureFrame {
           this.restoreSheets();
         }
         if (top) {
-          top.remove();
+          for (const element of placed) {
+            element.remove();
+          }
         } else {
           for (const element of made) {
             element.remove();
@@ -341,9 +369,20 @@ export class MeasureFrame {
       }
       sheet.setAttribute("media", OFF);
       head.insertBefore(mirror, anchor?.parentNode === head ? anchor : null);
+      this.track(mirror);
       added.push(mirror);
     }
     this.switched = { twin, removed, added, anchor };
+  }
+
+  protected track(mirror: Element) {
+    if (mirror.localName !== "link" || !mirror.hasAttribute("href")) {
+      return;
+    }
+    this.loading.add(mirror);
+    const done = () => this.loading.delete(mirror);
+    mirror.addEventListener("load", done, { once: true });
+    mirror.addEventListener("error", done, { once: true });
   }
 
   protected restoreSheets() {
@@ -354,6 +393,7 @@ export class MeasureFrame {
     this.switched = undefined;
     const head = this.document.head;
     for (const mirror of switched.added) {
+      this.loading.delete(mirror);
       mirror.remove();
     }
     for (const mirror of switched.removed) {
@@ -458,17 +498,10 @@ export class MeasureFrame {
     const head = this.document.head;
     this.mirrors = current.map(({ owner, text }) => {
       const mirror = this.document.importNode(owner, true) as Element;
-      if (mirror.localName === "link") {
-        this.loading.add(mirror);
-        const done = () => this.loading.delete(mirror);
-        mirror.addEventListener("load", done, { once: true });
-        mirror.addEventListener("error", done, { once: true });
-      } else if (mirror.localName === "style") {
-        const sheet = (owner as HTMLStyleElement).sheet;
-        if (sheet && text.trim() === "" && sheet.cssRules.length > 0) {
-          mirror.textContent = Array.from(sheet.cssRules, (rule) => rule.cssText).join("\n");
-        }
+      if (mirror.localName === "style" && (owner.textContent ?? "").trim() === "" && text !== "") {
+        mirror.textContent = text;
       }
+      this.track(mirror);
       head.append(mirror);
       if (this.owner.contains(owner)) {
         this.overlayMirrors.set(owner, mirror);
