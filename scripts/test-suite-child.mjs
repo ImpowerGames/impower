@@ -40,6 +40,9 @@ export function assertAttemptBinding(expected,{id,directory}={}) {
     throw new Error('Supervisor proof does not match the enclosing attempt');
 }
 
+export const confirmedNoHelper = evidence => evidence?.helperLaunched === false && evidence.launchAuthorized === false
+  && evidence.exitConfirmed === true && evidence.status === 'not-run';
+
 export function readTreeProof(expected,{identify=processIdentity,close}={}) {
   if(!identity(expected.launcher))throw new Error('Recorded launcher identity is missing or invalid');
   if(expected.platform==='linux'&&!same(expected.launcher,expected.helper))throw new Error('Linux launcher/helper identity differs');

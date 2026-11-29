@@ -13,6 +13,7 @@ import * as processApi from "../../scripts/test-suite-process.mjs";
 import * as suiteApi from "../../scripts/test-suite.mjs";
 import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
+import { randomUUID } from "node:crypto";
 
 const coordinator = await import("../../scripts/fixtures/test-suite-coordinator-adapter.mjs");
 delete process.env.IMPOWER_TEST_POOL;
@@ -81,6 +82,7 @@ const { tolerateClosedOutput } = suiteApi;
   const expired = { ...legacy, version: 2, heldUptime: 200 };
   const liveRoot = { pid: 800008, start: "original live root" };
   const unrelatedRoot = { pid: 800010, start: "unrelated live process" };
+  const deadHelper = { pid: 800012, start: "original Windows helper" };
   const recovery = { ...live, root, uptime: () => 100, identify: pid => {
     if (pid === expired.child.pid) return { pid, start: "reused by another process" };
     if (pid === unrelatedRoot.pid) return unrelatedRoot;
@@ -123,6 +125,14 @@ const { tolerateClosedOutput } = suiteApi;
     launchNonce: "2d54659f-3c21-48f3-a581-f80b5779c4bf", root: liveRoot };
   const heldChild = { ...peer, root: null, child: liveRoot, version: 2, run: peerRun, attempt };
   for (const [record, message] of [
+    [{ ...heldChild, phase: "launching", child: null, supervision: { ...bound, platform: "win32",
+      authorizationPhase: "no-launch", launcher: unrelatedRoot, helper: unrelatedRoot, root: null } },
+      "A Windows wrapper and helper cannot be the same process"],
+    ...["win32", "linux"].map(platform => [
+      { ...heldChild, phase: "launching", child: unrelatedRoot, supervision: { ...bound, platform, authorizationPhase: "may-launch",
+        launcher: legacy.owner, helper: platform === "linux" ? legacy.owner : deadHelper, root: unrelatedRoot } },
+      "A root cannot be published while authorization is pending",
+    ]),
     [{ ...heldChild, phase: "launching", child: null, supervision: { ...bound, platform: "linux",
       authorizationPhase: "no-launch", helper: unrelatedRoot, root: null } },
       "A helper recorded without its launcher cannot vouch for itself"],
@@ -131,7 +141,7 @@ const { tolerateClosedOutput } = suiteApi;
     [{ ...heldChild, supervision: { ...bound, platform: "linux", launcher: legacy.owner, helper: unrelatedRoot } },
       "A live child cannot vouch for different Linux launcher and helper identities"],
     [{ ...heldChild, phase: "launching", child: null, supervision: { ...bound, platform: "win32", authorizationPhase: "no-launch",
-      launcher: legacy.owner, helper: legacy.owner, root: unrelatedRoot } },
+      launcher: legacy.owner, helper: deadHelper, root: unrelatedRoot } },
       "A recorded root before launch authorization cannot vouch for itself"],
     [{ ...heldChild, supervision: { ...bound, reservationToken: "other-token", root: unrelatedRoot } },
       "A live child cannot vouch for inconsistent supervision identities"],
@@ -142,15 +152,17 @@ const { tolerateClosedOutput } = suiteApi;
   ]) {
     const inconsistent = JSON.stringify(record);
     fs.writeFileSync(ambiguous, inconsistent);
-    assert.throws(() => recoverReservations({ ...recovery, census }), /Recovery refused: suite unknown/,
+    const observe = ({ accounted }) => foreignVitestProcesses(
+      rows.filter(row => row.pid !== liveRoot.pid || record.child?.pid === liveRoot.pid), 800009, { accounted, identify: recovery.identify });
+    assert.throws(() => recoverReservations({ ...recovery, census: observe }), /Recovery refused: suite unknown/,
       message);
-    assert.throws(() => acquire("beside inconsistent supervision", { ...recovery, census }), /Existing suite unknown/);
+    assert.throws(() => acquire("beside inconsistent supervision", { ...recovery, census: observe }), /Existing suite unknown/);
     assert.equal(fs.existsSync(archive), false);
     assert.deepEqual(read(file), expired);
     assert.equal(fs.readFileSync(ambiguous, "utf8"), inconsistent);
   }
-  const unboundRoot = JSON.stringify({ ...heldChild, phase: "launching", child: null, supervision: {
-    ...bound, platform: "win32", authorizationPhase: "may-launch", launcher: legacy.owner, helper: legacy.owner, root: unrelatedRoot,
+  const unboundRoot = JSON.stringify({ ...heldChild, phase: "exited", child: null, supervision: {
+    ...bound, platform: "win32", authorizationPhase: "may-launch", launcher: legacy.owner, helper: deadHelper, root: unrelatedRoot,
   } });
   fs.writeFileSync(ambiguous, unboundRoot);
   rows.splice(rows.findIndex(row => row.pid === liveRoot.pid), 1);
@@ -168,6 +180,25 @@ const { tolerateClosedOutput } = suiteApi;
   assert.equal(read(archive).token, expired.token);
   assert.equal(fs.readFileSync(active.file, "utf8"), activeBytes);
   assert.equal(fs.readFileSync(ambiguous, "utf8"), peerBytes);
+  for (const platform of ["win32", "linux"]) {
+    for (const route of ["manual", "admission"]) {
+      const token = randomUUID();
+      const noSpawn = {
+        ...heldChild, token, phase: "exited", child: null, heldUptime: 50,
+        supervision: { ...bound, platform, reservationToken: token, authorizationPhase: "no-launch", root: null,
+          helperLaunched: false, launchAuthorized: false, exitConfirmed: true, status: "not-run" },
+      };
+      const noSpawnArchive = path.join(root, `recovered-${token}.json`);
+      fs.writeFileSync(file, JSON.stringify(noSpawn));
+      if (route === "manual") assert.equal(recoverReservations({ ...recovery, census }).length, 1);
+      else acquire("beside confirmed pre-spawn timeout", { ...recovery, census, pool: "reviewer" }).release();
+      const { recoveredAt, ...archived } = read(noSpawnArchive);
+      assert.ok(Number.isFinite(Date.parse(recoveredAt)));
+      assert.deepEqual(archived, noSpawn);
+      assert.equal(fs.existsSync(file), false);
+      assert.equal(fs.readFileSync(ambiguous, "utf8"), peerBytes);
+    }
+  }
   const releaseError = new Error("guard busy");
   assert.doesNotMatch(releaseDiagnostic({ file, record: expired }, releaseError), /recover-reservation/);
   assert.doesNotMatch(releaseDiagnostic({ file: active.file, record: expired }, releaseError), /recover-reservation/);

@@ -4,7 +4,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { processIdentity } from "./reviewer-slots.mjs";
-import { readTreeProof, readRecordedTreeProof, readWindowsJobRecovery, assertAttemptBinding } from "./test-suite-child.mjs";
+import { readTreeProof, readRecordedTreeProof, readWindowsJobRecovery, assertAttemptBinding, confirmedNoHelper } from "./test-suite-child.mjs";
 
 export { processIdentity };
 export const machineRoot = process.platform === "win32"
@@ -246,10 +246,26 @@ function boundSupervision(record) {
   if (["may-launch", "root-started"].includes(supervision.authorizationPhase) && !supervision.helper) {
     throw new Error("Launch authorization requires a recorded supervisor helper");
   }
-  if (supervision.platform === "linux" && supervision.launcher && supervision.helper && !same(supervision.launcher, supervision.helper)) {
-    throw new Error("Linux launcher/helper identity differs");
+  if (supervision.helper) {
+    if (supervision.platform === "linux" && !same(supervision.launcher, supervision.helper)) throw new Error("Linux launcher/helper identity differs");
+    if (supervision.platform === "win32" && supervision.launcher.pid === supervision.helper.pid) throw new Error("Windows launcher and helper must be distinct processes");
   }
-  if (supervision.authorizationPhase === "no-launch" && supervision.root) throw new Error("Unexpected root before launch authorization");
+  const hasRoot = child || root || supervision.root;
+  switch (supervision.authorizationPhase) {
+    case "no-launch":
+      if (!["launching", "exited"].includes(record.phase) || hasRoot) throw new Error("Invalid slot before launch authorization");
+      break;
+    case "may-launch":
+      if (!(record.phase === "exited" || record.phase === "launching" && !hasRoot)) throw new Error("Invalid slot before root publication");
+      break;
+    case "root-started":
+      if (record.phase !== "running" || !child || !supervision.root) throw new Error("Invalid slot at root publication");
+      break;
+    case undefined:
+      break;
+    default:
+      throw new Error("Unknown launch authorization phase");
+  }
   if (child && !same(child, supervision.root) || root && !same(root, supervision.root)) throw new Error("Supervision root disagrees with the reservation");
   return supervision;
 }
@@ -275,7 +291,8 @@ export function reservationState(record, identify = processIdentity, { uptime = 
     try {
       const expected = boundSupervision(record);
       if (!expected) return record.phase === "reserved" && !record.child && !record.root || preBoot() ? "interrupted" : "unknown";
-      const noLaunch = record.phase === "launching" && expected.version === 1
+      const preSpawnExit = record.phase === "exited" && !expected.launcher && !expected.helper && confirmedNoHelper(expected);
+      const noLaunch = (record.phase === "launching" || preSpawnExit) && expected.version === 1
         && expected.authorizationPhase === "no-launch" && [undefined, false].includes(expected.launchAuthorized) && !expected.root && !record.child
         && ["win32", "linux"].includes(expected.platform)
         && typeof record.run === "string" && path.isAbsolute(record.run)

@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { acquireWaiting, waitForUnit, runPool, releaseKeeping, releaseDiagnostic, recoverReservations, atomic, read, processIdentity, reservationState, vitestProcesses, same } from "./test-suite-process.mjs";
 import { git, tracked, fingerprinter, canonicalPath, childEnvironment, isWithinDirectory } from "./test-suite-identity.mjs";
-import { prepareOwnedRuntime, prepareOwnedChild, runOwnedChild, readTreeProof, assertAttemptBinding } from "./test-suite-child.mjs";
+import { prepareOwnedRuntime, prepareOwnedChild, runOwnedChild, readTreeProof, assertAttemptBinding, confirmedNoHelper } from "./test-suite-child.mjs";
 import { openReceipt } from "./test-suite-receipt.mjs";
 import { useWorktreeTemp } from "../.agents/skills/drive-web-editor/worktree-temp.mjs";
 
@@ -530,8 +530,7 @@ export async function runVitest({ packageRoot, files = [], waitMs = 0, stdio = "
     const whollyNotRun = run.selection && !run.selection.specifications.some(spec => files.includes(spec.file));
     const definiteNoEngine = run.attempts.length > 0 && run.attempts.every(value => value.status === "not-run"
       && (value.engineAdmissionRefused === true || value.containment?.exitConfirmed === true && value.containment.root === null
-        || value.supervision?.helperLaunched===false && value.supervision.launchAuthorized===false
-          && value.supervision.exitConfirmed===true && value.supervision.status==="not-run"));
+        || confirmedNoHelper(value.supervision)));
     result = { exit: unknown ? 1 : timedOut ? 124 : whollyNotRun || definiteNoEngine ? 75 : !complete || failed || summary.status !== "passed" ? 1 : 0,
       signal: null, directory, ...summary, reservationError, journalError, observedAttempts: run.attempts };
     if ((reservationError || journalError) && !complete && !timedOut && !definiteNoEngine) result.exit = 1;
