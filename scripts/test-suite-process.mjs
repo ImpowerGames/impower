@@ -364,15 +364,13 @@ export function reservationState(record, identify = processIdentity, { uptime = 
   return "interrupted";
 }
 
-function guarded(root, action, waitMs = guardWaitMs, identify = processIdentity, admitting = false, recover = true, callerDeadline) {
+function guarded(root, action, deadline, identify = processIdentity, admitting = false, recover = true, cleanupDeadline = deadline) {
   const denied = (error) => ["EPERM", "EACCES"].includes(error.code)
     ? storeDenied(root, error)
     : null;
   try { fs.mkdirSync(root, { recursive: true }); }
   catch (error) { throw denied(error) || error; }
   const guard = path.join(root, "guard.json");
-  const deadline = Date.now() + waitMs;
-  const cleanupDeadline = callerDeadline ?? deadline;
   let identity, cause, contention;
   sweepCreating(root, identify);
   for (let delay = 10; ; delay = Math.min(delay * 2, 200)) {
@@ -577,7 +575,7 @@ export function withProbeCleanupGuard(action, { root = machineRoot } = {}) {
       throw new Error("Probe cleanup callback must complete synchronously under its guard");
     }
     return value;
-  }, maintenanceGuardWaitMs, processIdentity, false, false);
+  }, Date.now() + maintenanceGuardWaitMs, processIdentity, false, false);
   return { ...result, elapsedMs: Date.now() - began };
 }
 const elapsedSince = (value, now) => {
@@ -702,7 +700,8 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
   if (!pools.includes(pool)) throw new Error(`Unknown test pool ${JSON.stringify(pool)}; the pools are writer and reviewer`);
   const freeMb = memory();
   if (!Number.isFinite(freeMb)) throw new Error(`Free memory reading unavailable: ${String(freeMb)}`);
-  const publication = { admissionRoot: root, deadline: admissionDeadline ?? Date.now() + admitWaitMs };
+  const transactionDeadline = Date.now() + admitWaitMs;
+  const publication = { admissionRoot: root, deadline: admissionDeadline ?? transactionDeadline };
   const checkDeadline = () => {
     if (Number.isFinite(admissionDeadline) && Date.now() >= admissionDeadline) throw admissionExpiry();
   };
@@ -814,14 +813,14 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
             Atomics.wait(sleeper, 0, 0, 10);
           }
         }
-      }, Math.max(0, deadline - Date.now()), identify, false, true, deadline);
+      }, deadline, identify);
     } };
     } catch (error) {
       if (error.atomicPublication && error.atomicPublication.file === admissionFile) published = true;
       if (waiting && error.atomicPublication?.file === waitingFile(root, waiting.token)) waiting.published = true;
       throw published ? error : admissionFailure(root, error, publication.deadline);
     }
-  }, admitWaitMs, identify, true, true, admissionDeadline);
+  }, Math.min(transactionDeadline, publication.deadline), identify, true, true, publication.deadline);
 }
 
 export function releaseKeeping(reservation, cause) {
@@ -851,7 +850,7 @@ export function recoverReservations({ root = machineRoot, slots = admissionSlots
     if (foreign.length) throw new Error(`Recovery refused: Vitest processes still present: ${foreign.join(", ")}`);
     recoverInterrupted(root, interrupted);
     return interrupted.map(({ file, record }) => ({ file, token: record.token, run: record.run }));
-  }, maintenanceGuardWaitMs, identify);
+  }, Date.now() + maintenanceGuardWaitMs, identify);
 }
 
 const pause = (ms, deadline) => new Promise(resolve => setTimeout(resolve, Math.max(0, Math.min(ms, deadline - Date.now()))));
@@ -862,7 +861,7 @@ function withdraw(root, token, identify, deadline) {
     guarded(root, () => {
       try { fs.unlinkSync(waitingFile(root, token)); }
       catch (error) { if (error.code !== "ENOENT") throw error; }
-    }, Math.max(0, cleanupDeadline - Date.now()), identify, false, false, cleanupDeadline);
+    }, cleanupDeadline, identify, false, false);
   } catch (error) { console.error(`Waiting row not withdrawn: ${error.message}`); }
 }
 
@@ -928,7 +927,7 @@ export async function waitForUnit(reservation, { deadline = Date.now(), pollMs =
           try { const record = read(file); if (reservationState(record, lookup, { uptime }) === "running") records.push(record); } catch {}
         }
         return census({ accounted: accountedIdentities(records, lookup) });
-      }, Math.min(guardWaitMs, Math.max(0, deadline - Date.now())), identify, false, true);
+      }, Math.min(Date.now() + guardWaitMs, deadline), identify);
     } catch (error) {
       if ((!error.guardHeld && !error.reservationFilesBusy) || Date.now() >= deadline) throw error;
       onWait({ waiting: error.guardHeld ? "guard" : "reservation files", detail: error.message });
