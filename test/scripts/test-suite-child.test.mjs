@@ -510,6 +510,7 @@ test('Linux exit before readiness retains the confirmed helper identity for reco
   const run=fs.realpathSync.native(scratch()),attempt=randomUUID(),directory=path.join(run,attempt);
   const inventory=path.join(run,'pids.jsonl'),token=randomUUID();
   console.log('Linux pre-ready exit scratch: '+run);
+  fs.mkdirSync(directory);
   const prepared=await prepareOwnedChild({directory,attemptId:attempt,command:process.execPath,
     args:[fixture,'exit0',inventory],cwd:run,timeoutMs:2000,startupMs:10000,cleanupMs:2000});
   assert.equal(prepared.status,'prepared',JSON.stringify(prepared));
