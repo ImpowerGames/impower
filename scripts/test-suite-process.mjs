@@ -390,12 +390,14 @@ function guarded(root, action, { work, retry = work, recovery = retry,
   const guard = path.join(root, "guard.json");
   let identity, cause, contention;
   const checkCutoff = () => work.check(() => contention ?? guardExpiry(root));
-  sweepCreating(root, identify);
+  checkCutoff();
+  sweepCreating(root, identify, work);
   for (let delay = 10; ; delay = Math.min(delay * 2, 200)) {
-    if (contention) retry.check(() => contention);
-    else checkCutoff();
-    try { identity = publishOwned(root, guard, cleanupDeadline); break; }
+    const checkAttempt = contention ? () => retry.check(() => contention) : checkCutoff;
+    checkAttempt();
+    try { identity = publishOwned(root, guard, checkAttempt, cleanupDeadline); break; }
     catch (error) {
+      if (error === contention || error.guardDeadlineExpired) throw error;
       let owner;
       if (error.code === "EEXIST" && recovery) {
         try {
@@ -443,22 +445,25 @@ function guarded(root, action, { work, retry = work, recovery = retry,
 const creatingName = /^creating-(\d+)-(.+)-[0-9a-f]{8}\.tmp$/;
 let ownIdentityValue;
 const ownIdentity = () => ownIdentityValue ??= processIdentity(process.pid);
-function publishOwned(root, file, deadline = Date.now() + guardWaitMs) {
+function publishOwned(root, file, checkCutoff, deadline) {
   const owner = ownIdentity();
   const temp = path.join(root, `creating-${owner.pid}-${owner.start}-${randomUUID().slice(0, 8)}.tmp`);
-  let fd, identity;
+  let fd, identity, created = false;
   try {
+    checkCutoff();
     fd = fs.openSync(temp, "wx");
+    created = true;
     identity = fs.fstatSync(fd, { bigint: true });
     fs.writeFileSync(fd, JSON.stringify({ owner }));
     fs.fsyncSync(fd);
     fs.closeSync(fd);
     fd = undefined;
+    checkCutoff();
     fs.linkSync(temp, file);
     return identity;
   } finally {
     if (fd !== undefined) fs.closeSync(fd);
-    removeCreating(temp, Math.min(1000, Math.max(0, deadline - Date.now())));
+    if (created) removeCreating(temp, Math.min(1000, Math.max(0, deadline - Date.now())));
   }
 }
 
@@ -483,16 +488,18 @@ function removeCreating(temp, retryMs = 1000) {
   }
 }
 
-function sweepCreating(root, identify) {
+function sweepCreating(root, identify, work) {
   for (const file of [...leftCreating]) removeCreating(file, 0);
   let names;
   try { names = fs.readdirSync(root); } catch { return; }
   for (const name of names) {
+    if (work.expired()) return;
     const match = creatingName.exec(name);
     if (!match) continue;
     const owner = { pid: Number(match[1]), start: match[2] };
     try {
       if (same(owner, identify(owner.pid))) continue;
+      if (work.expired()) return;
       fs.unlinkSync(path.join(root, name));
     } catch {}
   }
@@ -534,7 +541,7 @@ function withClaim(root, file, identify, admitting, action, recovery, cleanupDea
   let identity;
   for (let attempt = 0; identity === undefined; attempt++) {
     if (recovery.expired()) return false;
-    try { identity = publishOwned(root, file, cleanupDeadline); }
+    try { identity = publishOwned(root, file, () => recovery.check(), cleanupDeadline); }
     catch (error) {
       if (admitting && process.platform === "win32" && ["EPERM", "EACCES", "EBUSY"].includes(error.code)) throw admissionFailure(root, error, cleanupDeadline);
       if (error.code !== "EEXIST" || attempt > 0 || depth >= claimDepth) return false;
@@ -675,8 +682,11 @@ function scanReservations(root, slots, lookup, uptime, refuse) {
   return { holders, interrupted };
 }
 
-const censusForHolders = (holders, lookup, census) =>
-  census({ accounted: accountedIdentities(holders.map(({ record }) => record), lookup) });
+function censusForHolders(holders, lookup, census, work = cutoff()) {
+  if (work.expired()) return null;
+  const accounted = accountedIdentities(holders.map(({ record }) => record), lookup);
+  return work.expired() ? null : census({ accounted });
+}
 
 function recoverInterrupted(root, interrupted, publication = { work: cutoff() }) {
   for (const { file, record } of interrupted) {
@@ -715,7 +725,7 @@ function reconcileAdmission(root, options = { work: cutoff() }) {
   return committed;
 }
 
-function waitingQueue(root, identify, holders, work) {
+function waitingQueue(root, identify, holders, work, waiting) {
   const rows = [];
   for (const name of fs.readdirSync(root)) {
     if (!waitingName.test(name)) continue;
@@ -723,16 +733,37 @@ function waitingQueue(root, identify, holders, work) {
     let row;
     try { row = read(file); } catch (error) { if (error.code !== "ENOENT" && transientFileError(error)) throw error;continue; }
     if (typeof row?.token !== "string" || name !== `waiting-${row.token}.json` || !row.owner?.pid || !row.owner.start || !pools.includes(row.pool) || !Number.isFinite(Date.parse(row.arrivedAt))) continue;
+    const samePath = waiting?.token === row.token;
+    if (samePath && JSON.stringify(row) === JSON.stringify(waiting.row)) continue;
     if (holders.some(holder => same(holder.owner, row.owner) && holder.run === row.run)) {
-      if (!work.expired()) { try { fs.unlinkSync(file); } catch {} }
+      if (!samePath && !work.expired()) { try { fs.unlinkSync(file); } catch {} }
       continue;
     }
     let alive;
     try { alive = same(row.owner, identify(row.owner.pid)); } catch { continue; }
     if (alive) { rows.push(row); continue; }
-    if (!work.expired()) { try { fs.renameSync(file, path.join(root, `recovered-waiting-${row.token}.json`)); } catch {} }
+    if (!samePath && !work.expired()) { try { fs.renameSync(file, path.join(root, `recovered-waiting-${row.token}.json`)); } catch {} }
   }
   return rows.sort(byArrival);
+}
+
+function hasWaitingRow(waiting) {
+  return waiting?.identity || waiting?.candidate;
+}
+
+function removeWaitingRow(root, waiting) {
+  if (!hasWaitingRow(waiting)) return;
+  const file = waitingFile(root, waiting.token);
+  try {
+    const identity = waiting.identity ?? publishedIdentity(file, waiting.candidate, waiting.token, Date.now());
+    if (!stillOwned(file, identity) || JSON.stringify(read(file)) !== JSON.stringify(waiting.row))
+      throw new Error(`Waiting row ownership changed at ${file}; preserve it for inspection`);
+    unlinkOwned(file, identity);
+    waiting.identity = waiting.candidate = undefined;
+  } catch (error) {
+    if (error.code === "ENOENT") waiting.identity = waiting.candidate = undefined;
+    else console.error(`Waiting row not withdrawn: ${error.message}`);
+  }
 }
 
 export function acquire(run, { root = machineRoot, pool = "writer", identify = processIdentity, uptime = os.uptime, census = vitestProcesses, memory = freeMemoryMb,
@@ -754,31 +785,32 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     const lookup = memoized(identify);
     const { holders, interrupted } = scanReservations(root, slots, lookup, uptime, ({ file, index, record }, state) =>
       Object.assign(new Error(`Existing suite ${state}; inspect ${file} and ${record.run}; node scripts/test-suite.mjs recover-reservation rechecks containment under the guard and preserves recoverable records; ambiguous evidence stays protected`), { reservationUnknown: true, holder: holderSummary(record, index, observedAt) }));
-    const foreign = censusForHolders(holders, lookup, census);
-    if (interrupted.length && !foreign.length) recoverInterrupted(root, interrupted, publication);
+    const foreign = censusForHolders(holders, lookup, census, work);
+    if (interrupted.length && foreign?.length === 0) recoverInterrupted(root, interrupted, publication);
     const summaries = holders.map(holder => holderSummary(holder.record, holder.index, observedAt));
     const owner = lookup(process.pid);
     if (!owner) throw new Error("Coordinator identity unavailable");
-    const others = waitingQueue(root, lookup, holders.map(holder => holder.record), work).filter(row => !waiting || row.token !== waiting.token);
-    if (waiting && !waiting.published) waiting.sequence = Math.max(0, ...others.filter(sequenced).map(row => row.sequence)) + 1;
+    const others = waitingQueue(root, lookup, holders.map(holder => holder.record), work, waiting);
+    if (waiting && !hasWaitingRow(waiting)) waiting.sequence = Math.max(0, ...others.filter(sequenced).map(row => row.sequence)) + 1;
     const mine = waiting ? { token: waiting.token, owner, pool, run, arrivedAt: waiting.arrivedAt, sequence: waiting.sequence } : null;
     const candidates = [...others, ...(mine ? [mine] : [])].sort(byArrival);
-    const position = mine ? candidates.findIndex(row => row.token === mine.token) + 1 : candidates.length + 1;
+    const position = mine ? candidates.indexOf(mine) + 1 : candidates.length + 1;
     const poolHolders = name => summaries.filter(holder => holder.pool === name).length;
     const blocked = (waitable, message) => {
       if (mine) {
         const file = waitingFile(root, mine.token);
-        if (work.expired()) {
-          if (waiting.published) {
-            try { fs.unlinkSync(file); waiting.published = false; }
-            catch (error) { if (error.code !== "ENOENT") console.error(`Waiting row not removed at the deadline: ${error.message}`); else waiting.published = false; }
-          }
-        } else {
-          let current = null;
-          try { current = read(file); } catch (error) { if (error.code !== "ENOENT") throw error; }
+        if (work.expired()) removeWaitingRow(root, waiting);
+        else {
+          let present = true;
+          try { read(file); } catch (error) { if (error.code !== "ENOENT") throw error; present = false; }
           try {
-            if (JSON.stringify(current) !== JSON.stringify(mine)) atomic(file, mine, publication);
-            waiting.published = true;
+            if (!present) {
+              waiting.identity = waiting.candidate = undefined;
+              waiting.row = mine;
+              waiting.candidate = atomic(file, mine, publication);
+              waiting.identity = publishedIdentity(file, waiting.candidate, waiting.token, publication.deadline);
+              waiting.candidate = undefined;
+            }
           } catch (error) {
             if (!error.admissionDeadlineExpired || error.reservationRetryUnsafe) throw error;
           }
@@ -786,17 +818,17 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
       }
       return Object.assign(new Error(message), { waitable, holders: summaries, holder: summaries[0], freeMb, floorMb, position, queued: candidates.length });
     };
-    if (interrupted.length && foreign.length) throw blocked("vitest processes", `Vitest processes still present: ${foreign.join(", ")}`);
+    if (interrupted.length && foreign?.length) throw blocked("vitest processes", `Vitest processes still present: ${foreign.join(", ")}`);
     const sameRun = holders.find(holder => holder.record.run === run);
     if (sameRun) throw blocked("reservation", `Existing suite running for ${run}; inspect ${sameRun.file}`);
     if (holders.length >= slots) throw blocked("reservation", `Existing suite running in every slot (${holders.length} of ${slots}); inspect ${holders.map(holder => holder.file).join(", ")}`);
     if (poolHolders(pool) >= poolSlotLimit) throw blocked("pool slots", `The ${pool} pool holds its ${poolSlotLimit} slots`);
     if (freeMb < floorMb) throw blocked("memory", `Free memory ${freeMb} MB is below the ${floorMb} MB floor`);
-    if (foreign.length) throw blocked("vitest processes", `Vitest processes already running: ${foreign.join(", ")}`);
+    if (foreign?.length) throw blocked("vitest processes", `Vitest processes already running: ${foreign.join(", ")}`);
     const admissible = candidates.filter(row => poolHolders(row.pool) < poolSlotLimit && !holders.some(holder => holder.record.run === row.run));
     const preferred = admissible.filter(row => row.pool !== last?.pool);
     const next = (preferred.length ? preferred : admissible)[0];
-    if (next && (!mine || next.token !== mine.token)) throw blocked("queue", `Queued behind the ${next.pool} run ${next.run}`);
+    if (next && next !== mine) throw blocked("queue", `Queued behind the ${next.pool} run ${next.run}`);
     const index = Array.from({ length: slots }, (_, at) => at + 1).find(at => !holders.some(holder => holder.index === at));
     const file = slotFile(root, index);
     admissionFile = file;
@@ -806,10 +838,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     const writtenIdentity = atomic(file, record, publication);
     published = true;
     let fileIdentity = publishedIdentity(file, writtenIdentity, record.token, publication.deadline), pendingIdentity;
-    if (waiting?.published) {
-      try { fs.unlinkSync(waitingFile(root, mine.token)); }
-      catch (error) { if (error.code !== "ENOENT") console.error(`Waiting row not removed after admission: ${error.message}`); }
-    }
+    removeWaitingRow(root, waiting);
     const verifyOwned = (deadline) => {
       if (pendingIdentity) {
         try { fileIdentity = publishedIdentity(file, pendingIdentity, record.token, deadline); }
@@ -823,7 +852,9 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     const update = (values) => {
       const retry = cutoff(Date.now() + waitMs);
       const { deadline } = retry;
+      let previousError;
       for (;;) {
+        if (previousError) retry.check(() => previousError);
         let written = false;
         try {
           verifyOwned(deadline);
@@ -838,8 +869,9 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
           if (error.atomicPublication?.file === file) { fileIdentity = error.atomicPublication.identity;pendingIdentity = undefined;written = true; }
           else if (error.atomicPublicationCandidate?.file === file) pendingIdentity = error.atomicPublicationCandidate.identity;
           if (written || error.reservationRetryUnsafe || (!transientFileError(error) && !error.reservationFilesBusy)) throw error;
-          retry.check(() => error);
-          Atomics.wait(sleeper, 0, 0, 10);
+          previousError = error;
+          retry.check(() => previousError);
+          Atomics.wait(sleeper, 0, 0, guardRetryDelay(10, retry));
         }
       }
     };
@@ -867,7 +899,8 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     } };
     } catch (error) {
       if (error.atomicPublication && error.atomicPublication.file === admissionFile) published = true;
-      if (waiting && error.atomicPublication?.file === waitingFile(root, waiting.token)) waiting.published = true;
+      if (waiting && error.atomicPublication?.file === waitingFile(root, waiting.token)) waiting.identity = error.atomicPublication.identity;
+      if (waiting && error.atomicPublicationCandidate?.file === waitingFile(root, waiting.token)) waiting.candidate = error.atomicPublicationCandidate.identity;
       throw published ? error : admissionFailure(root, error, publication.deadline);
     }
   }, { work, retry, recovery, identify, admitting: true, cleanupDeadline: publication.deadline });
@@ -906,13 +939,10 @@ export function recoverReservations({ root = machineRoot, slots = admissionSlots
 
 const pause = (ms, retry) => new Promise(resolve => setTimeout(resolve, Math.max(0, Math.min(ms, retry.remaining()))));
 
-function withdraw(root, token, identify, retry) {
+function withdraw(root, waiting, identify, retry) {
   const work = cutoff();
   try {
-    guarded(root, () => {
-      try { fs.unlinkSync(waitingFile(root, token)); }
-      catch (error) { if (error.code !== "ENOENT") throw error; }
-    }, { work, retry: retry.limit(Date.now() + guardWaitMs), identify, recovery: null });
+    guarded(root, () => removeWaitingRow(root, waiting), { work, retry: retry.limit(Date.now() + guardWaitMs), identify, recovery: null });
   } catch (error) { console.error(`Waiting row not withdrawn: ${error.message}`); }
 }
 
@@ -938,7 +968,7 @@ export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = 
   let previousError, blockedError;
   for (;;) {
     if (previousError && retry.expired()) {
-      if (waiting?.published) withdraw(options.root ?? machineRoot, waiting.token, options.identify ?? processIdentity, retry);
+      if (hasWaitingRow(waiting)) withdraw(options.root ?? machineRoot, waiting, options.identify ?? processIdentity, retry);
       throw expired(previousError, Date.now() - began, blockedError);
     }
     try { return acquire(run, { ...options, admitWaitMs: 0, waiting, budget }); }
@@ -947,7 +977,7 @@ export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = 
       if (error.admissionDeadlineExpired && previousError && !error.guardCleanupError && !error.reservationRetryUnsafe) error = previousError;
       const reason = error.reservationRecordUnreadable ? "reservation record" : error.reservationUnknown ? "unknown reservation" : error.reservationFilesBusy ? "reservation files" : error.guardHeld ? "guard" : error.waitable ?? null;
       if (!reason || retry.expired()) {
-        if (waiting?.published) withdraw(options.root ?? machineRoot, waiting.token, options.identify ?? processIdentity, retry);
+        if (hasWaitingRow(waiting)) withdraw(options.root ?? machineRoot, waiting, options.identify ?? processIdentity, retry);
         throw reason ? expired(error, Date.now() - began, blockedError) : error;
       }
       onWait({ waiting: reason, detail: error.message, ...(error.holder ? { holder: error.holder } : {}),

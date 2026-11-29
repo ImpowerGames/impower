@@ -980,4 +980,113 @@ for (const [name, exercise] of Object.entries(boundaries)) for (const offset of 
   });
 }
 
+for (const offset of [-1, 0, 1]) await check(`guard link honours the cutoff after flush (${offset})`, async () => {
+  const root = path.join(scratch, `guard-link-cutoff-${offset}`);
+  const config = options(root), clock = boundaryClock(80, offset), link = fs.linkSync;
+  let links = 0;
+  clock.after("fsyncSync", () => links === 0);
+  fs.linkSync = (from, to) => { if (to === path.join(root, "guard.json")) links++; return link(from, to); };
+  try {
+    await expectAdmission(acquireWaiting("guard publication", { ...config, waitMs: 80 }), offset < 0);
+    assert.equal(links, offset < 0 ? 2 : 0);
+    assert.deepEqual(fs.readdirSync(root).filter(name => name === "guard.json" || name.startsWith("creating-")), []);
+  } finally { fs.linkSync = link; clock.restore(); }
+});
+
+await check("initial admission does not start a census after a slow holder observation", async () => {
+  const root = path.join(scratch, "admission-census-cutoff"), config = options(root);
+  const holder = acquire("holder", config), bytes = fs.readFileSync(holder.file);
+  const clock = boundaryClock(80, 1);
+  let samples = 0;
+  try {
+    await assert.rejects(acquireWaiting("late census", { ...config, waitMs: 80,
+      identify: pid => { clock.reach(); return config.identify(pid); },
+      census: () => { samples++; return []; },
+    }), /expired/);
+    assert.equal(samples, 0);
+    assert.deepEqual(fs.readFileSync(holder.file), bytes);
+  } finally { clock.restore(); holder.release(); }
+});
+
+await check("a slow creating-file observation preserves the dead creator's private record at expiry", async () => {
+  const root = path.join(scratch, "creating-sweep-cutoff"), config = options(root);
+  fs.mkdirSync(root);
+  const abandoned = path.join(root, "creating-800001-gone-12345678.tmp");
+  const bytes = JSON.stringify({ owner: { pid: 800001, start: "gone" } });
+  fs.writeFileSync(abandoned, bytes);
+  const clock = boundaryClock(80, 1);
+  try {
+    await assert.rejects(acquireWaiting("late sweep", { ...config, waitMs: 80,
+      identify: pid => { if (pid === 800001) clock.reach(); return config.identify(pid); },
+    }), /expired/);
+    assert.equal(fs.readFileSync(abandoned, "utf8"), bytes);
+  } finally { clock.restore(); }
+  acquire("next transaction sweeps", config).release();
+  assert.equal(fs.existsSync(abandoned), false);
+});
+
+await check("an already-started owned update can complete but a retry must begin before expiry", () => {
+  const root = path.join(scratch, "update-retry-cutoff"), config = options(root);
+  const holder = acquire("reserved", config), bytes = fs.readFileSync(holder.file);
+  const clock = boundaryClock(config.guardWaitMs, 0), readFile = fs.readFileSync, wait = Atomics.wait;
+  const busy = fault("EBUSY");
+  let reads = 0;
+  fs.readFileSync = (file, ...args) => {
+    if (file === holder.file && reads++ === 0) throw busy;
+    return readFile(file, ...args);
+  };
+  Atomics.wait = () => { clock.reach(); return "timed-out"; };
+  try {
+    assert.throws(() => holder.update({ phase: "exited" }), error => error === busy);
+    assert.equal(reads, 1);
+    assert.deepEqual(readFile(holder.file), bytes);
+  } finally { fs.readFileSync = readFile; Atomics.wait = wait; clock.restore(); }
+  const slow = boundaryClock(config.guardWaitMs, 1);
+  slow.after("readFileSync", file => file === holder.file);
+  try {
+    holder.update({ phase: "exited" });
+    assert.equal(read(holder.file).phase, "exited");
+  } finally { slow.restore(); holder.release(); }
+});
+
+for (const outcome of ["withdrawal", "blocked again", "admitted", "live peer queued"]) {
+  await check(`waiting row replacement survives ${outcome}`, async () => {
+    const root = path.join(scratch, `waiting-row-replacement-${outcome}`);
+    const peer = { pid: 800001, start: "new" };
+    const config = { ...options(root), slots: 1, identify: pid => pid === owner.pid ? owner : outcome === "live peer queued" && pid === peer.pid ? peer : null };
+    const holder = acquire("holder", config), clock = boundaryClock(80, 1);
+    let file, replaced, calls = 0;
+    try {
+      const next = acquireWaiting("waiter", { ...config, waitMs: 80, pollMs: 1,
+        census: () => { if (replaced && outcome === "blocked again") clock.reach(); return []; },
+        onWait: event => {
+          if (calls++ > 0) {
+            assert.equal(outcome, "live peer queued");
+            assert.equal(event.waiting, "queue");
+            clock.expire();
+            return;
+          }
+          const row = fs.readdirSync(root).find(name => name.startsWith("waiting-"));
+          assert.ok(row);
+          file = path.join(root, row);
+          const old = `${file}.old`;
+          fs.renameSync(file, old);
+          replaced = JSON.stringify({ ...read(old), owner: peer, run: "replacement", sequence: 0,
+            arrivedAt: "2020-01-01T00:00:00Z" });
+          fs.writeFileSync(file, replaced);
+          if (outcome === "withdrawal") clock.expire();
+          if (outcome === "admitted" || outcome === "live peer queued") holder.release();
+        },
+      });
+      if (outcome === "admitted") (await next).release();
+      else await assert.rejects(next, outcome === "live peer queued" ? /Queued behind the writer run replacement/ : /Existing suite running in every slot/);
+      assert.equal(calls, outcome === "live peer queued" ? 2 : 1);
+      assert.equal(fs.readFileSync(file, "utf8"), replaced);
+    } finally {
+      clock.restore();
+      if (fs.existsSync(holder.file) && read(holder.file).token === holder.record.token) holder.release();
+    }
+  });
+}
+
 assert.equal(cases.length, 0, cases.map(value => value.name).join("; "));
