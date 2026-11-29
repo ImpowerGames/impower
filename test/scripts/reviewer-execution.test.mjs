@@ -73,9 +73,15 @@ write("scripts/bench/preview-bench.mjs", `console.log("started"); setTimeout(()=
 write(".agents/skills/drive-web-editor/driver.mjs", `import fs from "node:fs"; import path from "node:path"; import assert from "node:assert/strict";
 const args=process.argv.slice(2);
 console.log(JSON.stringify({args,session:process.env.IMPOWER_DRIVER_SESSION,gh:process.env.GH_TOKEN,cache:process.env.PLAYWRIGHT_BROWSERS_PATH}));
+if(args[0]==="seed") {
+ const project=args[args.indexOf("--project")+1];
+ assert.equal(fs.readFileSync(path.join(project,"main.sd"),"utf8"),"Hello from the fixture!");
+ assert.equal(fs.readFileSync(path.join(project,"extra.sd"),"utf8"),"Another script.");
+ assert.equal(fs.readFileSync(path.join(project,"art","harbor.png")).toString("base64"),"iVBORw0KGgo=");
+}
 if(args[0]==="ui") {
  const { launchEditorBrowser } = await import(${JSON.stringify(new URL("../../.agents/skills/drive-web-editor/driver.mjs", import.meta.url).href)});
- await launchEditorBrowser({headless:true,dir:fs.mkdtempSync(path.join(${JSON.stringify(scratch)},"browser-profile-")),playwright:async()=>({chromium:{
+ await launchEditorBrowser({headless:true,dir:fs.mkdtempSync(path.join(${JSON.stringify(scratch)},"p-")),playwright:async()=>({chromium:{
   executablePath:()=>${JSON.stringify(path.join(scratch, "missing-browser.exe"))},
   launchPersistentContext:async(dir,options)=>{assert.equal(options.executablePath,${JSON.stringify(cacheExecutable)},"delegated child must select the coordinator's custom browser cache");return {addInitScript:async()=>{}};}
  }})});
@@ -150,6 +156,14 @@ const operations = [
 ];
 const commands = executionCommands(operations, root);
 const editorGrant = { id: "author", kind: "editor", maxRequests: 3, timeoutSeconds: 60 };
+const fixture = {
+  "main.sd": { text: "Hello from the fixture!" },
+  "extra.sd": { text: "Another script." },
+  "art/harbor.png": { base64: "iVBORw0KGgo=" },
+};
+assert.doesNotThrow(() => executionCommands([{ ...editorGrant, fixture }], root), "a coordinator can grant a bounded synthetic project");
+const inspectAsset = { requestId: "inspect-asset", command: "ui", steps: [{ action: "step", value: "asset-inspector" }] };
+validateEditorRequest(inspectAsset);
 const authorRequest = { requestId: "find-hello", command: "ui", script: "Hello reviewer!\n", steps: [
   { action: "open", value: "find" }, { action: "type", field: "search", text: "Hello" },
   { action: "click", value: "next" }, { action: "shot", target: "find" },
@@ -159,9 +173,24 @@ for (const invalid of [
   { ...editorGrant, args: ["--probe", "bad.js"] }, { ...editorGrant, environment: {} },
 ]) assert.throws(() => executionCommands([invalid], root));
 for (const invalid of [
+  { "extra.sd": { text: "" } },
+  { "main.sd": { base64: "" } },
+  ...["../asset.svg", "art/../asset.svg", "/asset.svg", "x:asset.svg", ".hidden.svg", "art/NUL.png", "dist/x.png", "asset."].map(file => ({ ...fixture, [file]: { text: "" } })),
+  { ...fixture, "ART/another.png": { text: "" } },
+  { ...fixture, art: { text: "" } },
+  { ...fixture, "MAIN.SD": { text: "" } },
+  { ...fixture, "asset.svg": { base64: "not padded" } },
+  { ...fixture, "asset.svg": { text: "", base64: "" } },
+  { ...fixture, "big.svg": { text: "é".repeat(131073) } },
+  { ...fixture, ...Object.fromEntries(Array.from({ length: 32 }, (_, index) => [`more-${index}.png`, { base64: "" }])) },
+  { ...fixture, ...Object.fromEntries(Array.from({ length: 4 }, (_, index) => [`large-${index}.svg`, { text: "x".repeat(262144) }])) },
+]) assert.throws(() => executionCommands([{ ...editorGrant, fixture: invalid }], root), /Editor fixture/);
+for (const invalid of [
   { ...authorRequest, script: "x".repeat(65537) }, { ...authorRequest, script: "\u0000" },
   { ...authorRequest, requestId: "../escape" }, { ...authorRequest, project: root },
+  { ...authorRequest, fixture },
   { ...authorRequest, command: "up" }, { ...authorRequest, steps: [{ action: "probe", value: "bad.js" }] },
+  { ...authorRequest, steps: [{ action: "step", value: "settings=appearance" }] },
   { ...authorRequest, steps: [{ action: "shot", target: "../../secret" }] },
   { ...authorRequest, steps: [{ action: "press", value: "Control+l" }] },
   { ...authorRequest, steps: [{ action: "complete", line: 1, column: 1, text: "x", path: "bad" }] },
@@ -200,11 +229,21 @@ for (const step of [
 const editorDirectory = path.join(scratch, "editor"); fs.mkdirSync(editorDirectory);
 const previousBrowserCache = process.env.PLAYWRIGHT_BROWSERS_PATH;
 process.env.PLAYWRIGHT_BROWSERS_PATH = browserCache;
-const editorService = await startExecutionService({ operations: [editorGrant], root, directory: editorDirectory, head });
+const editorService = await startExecutionService({ operations: [{ ...editorGrant, maxRequests: 4, fixture }], root, directory: editorDirectory, head });
 const editorOptions = { env: editorService.environment, pollMs: 10, request: authorRequest };
 try {
   await assert.rejects(requestExecution("author", { ...editorOptions, request: { requestId: "too-long", command: "ui", steps: oversizedSteps } }), /step payload/);
   assert.deepEqual(fs.readdirSync(editorDirectory), [], "reject oversized steps before creating a session or launching servers");
+  const operations = await fetch(editorService.environment.IMPOWER_REVIEW_EXECUTION_URL + "/operations", {
+    headers: { authorization: `Bearer ${editorService.environment.IMPOWER_REVIEW_EXECUTION_TOKEN}` },
+  }).then(response => response.json());
+  assert.deepEqual(operations[0].fixtureFiles, Object.keys(fixture));
+  assert.equal(operations[0].fixture, undefined);
+  const inspection = await requestExecution("author", { ...editorOptions, request: inspectAsset });
+  assert.equal(inspection.passed, true);
+  assert.deepEqual(JSON.parse(inspection.output.split("\n")[0]).args.slice(0, 3), ["ui", "--step", "asset-inspector"]);
+  const sessionDirectory = path.dirname(path.dirname(inspection.log));
+  assert.ok(fs.existsSync(path.join(sessionDirectory, "seed.log")), "the validated fixture was seeded before the first attempt");
   const result = await requestExecution("author", editorOptions);
   assert.equal(result.passed, true);
   assert.match(result.output, /Hello reviewer!/);

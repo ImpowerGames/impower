@@ -2,6 +2,25 @@
 
 The coordinator can grant `{ "id": "author", "kind": "editor", "maxRequests": 20, "timeoutSeconds": 600 }` in a review step's `execution` array. This authorizes the supported web editor driver in the coordinator environment. It preserves the reviewer's sandbox and the frozen checkout. The driver starts both editor and player in a fresh session with its own server record and browser profile. The service stops that session after the reviewer exits, before releasing the review freeze. A failed shutdown blocks completion and retains its session record for recovery through the driver; never force another session's servers down.
 
+For a task that needs files, the coordinator adds a `fixture` to that grant. Put synthetic project files in the plan as a map of project-relative names to `{ "text": "..." }` for UTF-8 or `{ "base64": "..." }` for canonical base64 bytes. Include a text `main.sd` at the root. For example:
+
+```json
+{
+  "id": "author",
+  "kind": "editor",
+  "maxRequests": 20,
+  "timeoutSeconds": 600,
+  "fixture": {
+    "main.sd": { "text": "scene start\n  A harbor at dawn.\nend\n" },
+    "assets/Images/harbor.svg": {
+      "text": "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' fill='steelblue'/></svg>"
+    }
+  }
+}
+```
+
+The service accepts at most 32 files, 256 KiB per file and 1 MiB total after decoding. Names have at most 160 characters and use letters, digits, underscores, hyphens, dots between nonempty name parts, and forward slashes between directories. Dot entries, reserved device names, build and dependency directories, case collisions, and file/directory clashes are refused at plan validation. The service writes its own copy inside its session directory, runs the driver's `seed --project` once before the first attempt, and retains `seed.log` there. Later attempts keep the seeded files and any edits. The execution client's operation list reports the fixture's project-relative filenames. Use only synthetic content suitable for the review job and its retained artifacts.
+
 Use the launcher-supplied execution client from your private directory, adding the operation ID and an absolute JSON request-file path. Write the file with your editor capability. For example:
 
 ```json
@@ -24,7 +43,7 @@ The client returns the full driver log up to 4 MiB and saves returned PNGs as fr
 
 Each `requestId` is a lowercase letter followed by up to 63 lowercase letters, digits or hyphens. Repeating the same request returns the original result without typing again. Reusing an ID with different content is refused. Use a new ID for each new attempt, within the caller's `maxRequests` (1–100). Operations run serially with tests and benchmarks. A request while another operation is running is refused; await the active result before retrying. Startup, each attempt, and shutdown use the caller's timeout (1–1800 seconds, default 600); timeout requests termination and awaits actual driver-process exit. Driver-owned server shutdown still runs at service close.
 
-Requests are limited to 128 KiB of JSON. `script` is at most 65,536 characters, and `ui` accepts up to 30 steps. The compact JSON serialization of the complete `steps` array is limited to 16,384 UTF-16 code units, including JSON escaping, so its command-line arguments fit Windows; split larger attempts into smaller requests. No filesystem paths, executable code probes, environment variables, arbitrary flags, projects or remote URLs are accepted as protocol fields. Script text is author input to the product, not a coordinator shell command. Grant editor execution only for a trusted checkout and its dependencies, as with delegated tests. Editor commands retain the coordinator's `PLAYWRIGHT_BROWSERS_PATH` when configured, so the driver's custom Chromium cache remains available.
+Requests are limited to 128 KiB of JSON. `script` is at most 65,536 characters, and `ui` accepts up to 30 steps. The compact JSON serialization of the complete `steps` array is limited to 16,384 UTF-16 code units, including JSON escaping, so its command-line arguments fit Windows; split larger attempts into smaller requests. Filesystem paths, executable code probes, environment variables, arbitrary flags, fixtures and remote URLs are refused in reviewer requests. Script text is author input to the product, not a coordinator shell command. Grant editor execution only for a trusted checkout and its dependencies, as with delegated tests. Editor commands retain the coordinator's `PLAYWRIGHT_BROWSERS_PATH` when configured, so the driver's custom Chromium cache remains available.
 
 Each request reopens the browser from the session's persistent profile. The edited document persists, but temporary panel state such as the find query may reset. Supply both search and replacement fields in the same request when replacing text.
 
@@ -35,6 +54,7 @@ Each request reopens the browser from the session's persistent profile. The edit
 | `click` | `value`: `next`, `prev`, `select`, `replace`, `replaceAll`, `close`, `submit` |
 | `toggle` | `value`: `case`, `re`, `word` |
 | `screen` | `value`: `logic`, `assets`, `share`, `main`, `scripts`, the Assets type tabs `image`, `audio`, `video`, `text`, `font` and `other`, `game`, `screenplay` |
+| `step` | `value`: `asset-inspector`. Opens the driver's first available asset and reports the opened asset and inspector host. Seed a fixture whose first available asset is the one the task uses. |
 | `hover` | Positive `line` and `column`, each at most 100000; also reports the `diagnostics` at the position and the lint `diagnosticTooltip`, so a `hover` shot after it captures a diagnostic |
 | `complete` | Positive `line` and `column`, plus nonempty `text` up to 4096 characters; types into the script and reads completion |
 | `insert` | Positive `line` and `column`, plus nonempty `text` up to 4096 characters (a newline in `text` is a line break); inserts at the position as one edit, without auto-closing, and reports `textMatches` and `readBack`, failing when the document differs |
