@@ -114,27 +114,48 @@ const { tolerateClosedOutput } = suiteApi;
   assert.throws(() => recoverReservations(recovery), /Recovery refused: suite unknown/);
   assert.equal(fs.existsSync(archive), false);
   fs.renameSync(ambiguous, path.join(root, "ambiguous-fixture.json"));
-  const peer = { ...legacy, token: "live-root", child: null, root: liveRoot, phase: "running" };
+  const peer = { ...legacy, token: "720bbd95-5cd1-43aa-b55e-29e6eea984fa", child: null, root: liveRoot, phase: "running" };
   const peerBytes = JSON.stringify(peer);
   rows.push({ pid: liveRoot.pid, created: 3, command: "node vitest" });
   rows.push({ pid: unrelatedRoot.pid, created: 4, command: "node vitest" });
   const attempt = "df5a8d3d-ce37-4f68-9a13-895af0c631b2", peerRun = path.join(scratch, "peer-run");
-  const bound = { reservationToken: peer.token, directory: path.join(peerRun, attempt), attemptId: attempt, root: liveRoot };
-  for (const supervision of [
-    { ...bound, reservationToken: "other-token", root: unrelatedRoot },
-    { ...bound, directory: path.join(scratch, "other-run", attempt), helper: unrelatedRoot },
-    { ...bound, root: unrelatedRoot },
+  const bound = { version: 1, reservationToken: peer.token, directory: path.join(peerRun, attempt), attemptId: attempt,
+    launchNonce: "2d54659f-3c21-48f3-a581-f80b5779c4bf", root: liveRoot };
+  const heldChild = { ...peer, root: null, child: liveRoot, version: 2, run: peerRun, attempt };
+  for (const [record, message] of [
+    [{ ...heldChild, supervision: { ...bound, platform: "linux", launcher: legacy.owner, helper: unrelatedRoot } },
+      "A live child cannot vouch for different Linux launcher and helper identities"],
+    [{ ...heldChild, phase: "launching", child: null, supervision: { ...bound, platform: "win32", authorizationPhase: "no-launch",
+      launcher: legacy.owner, helper: legacy.owner, root: unrelatedRoot } },
+      "A recorded root before launch authorization cannot vouch for itself"],
+    [{ ...heldChild, supervision: { ...bound, reservationToken: "other-token", root: unrelatedRoot } },
+      "A live child cannot vouch for inconsistent supervision identities"],
+    [{ ...heldChild, supervision: { ...bound, directory: path.join(scratch, "other-run", attempt), helper: unrelatedRoot } },
+      "A live child cannot vouch for another attempt directory"],
+    [{ ...heldChild, supervision: { ...bound, root: unrelatedRoot } },
+      "A live child cannot vouch for a contradictory supervisor root"],
   ]) {
-    const inconsistent = JSON.stringify({ ...peer, root: null, child: liveRoot, version: 2, run: peerRun, attempt, supervision });
+    const inconsistent = JSON.stringify(record);
     fs.writeFileSync(ambiguous, inconsistent);
     assert.throws(() => recoverReservations({ ...recovery, census }), /Recovery refused: suite unknown/,
-      "A live child cannot vouch for inconsistent supervision identities");
+      message);
     assert.throws(() => acquire("beside inconsistent supervision", { ...recovery, census }), /Existing suite unknown/);
     assert.equal(fs.existsSync(archive), false);
     assert.deepEqual(read(file), expired);
     assert.equal(fs.readFileSync(ambiguous, "utf8"), inconsistent);
   }
+  const unboundRoot = JSON.stringify({ ...heldChild, phase: "launching", child: null, supervision: {
+    ...bound, platform: "win32", authorizationPhase: "may-launch", launcher: legacy.owner, helper: legacy.owner, root: unrelatedRoot,
+  } });
+  fs.writeFileSync(ambiguous, unboundRoot);
+  rows.splice(rows.findIndex(row => row.pid === liveRoot.pid), 1);
+  assert.throws(() => recoverReservations({ ...recovery, census }), /Vitest processes still present: 800010/,
+    "Supervisor metadata alone cannot account for an unbound root");
+  assert.equal(fs.readFileSync(ambiguous, "utf8"), unboundRoot);
+  assert.deepEqual(read(file), expired);
+  assert.equal(fs.existsSync(archive), false);
   rows.pop();
+  rows.push({ pid: liveRoot.pid, created: 3, command: "node vitest" });
   fs.writeFileSync(ambiguous, peerBytes);
   assert.equal(await main(["recover-reservation"], { ...recovery, census }), 0,
     "The recovery command should retire a proven stale slot beside a running suite");

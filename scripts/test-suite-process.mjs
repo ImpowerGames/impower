@@ -242,6 +242,10 @@ function boundSupervision(record) {
   for (const identity of [supervision.launcher, supervision.helper, supervision.root]) {
     if (identity != null && !validIdentity(identity)) throw new Error("Invalid supervision process identity");
   }
+  if (supervision.platform === "linux" && supervision.launcher && supervision.helper && !same(supervision.launcher, supervision.helper)) {
+    throw new Error("Linux launcher/helper identity differs");
+  }
+  if (supervision.authorizationPhase === "no-launch" && supervision.root) throw new Error("Unexpected root before launch authorization");
   if (child && !same(child, supervision.root) || root && !same(root, supervision.root)) throw new Error("Supervision root disagrees with the reservation");
   return supervision;
 }
@@ -282,7 +286,6 @@ export function reservationState(record, identify = processIdentity, { uptime = 
       }
       if (preBoot()) return "interrupted";
       if (noLaunch) {
-        if (expected.platform === "linux" && expected.launcher && expected.helper && !same(expected.launcher, expected.helper)) return "unknown";
         if (expected.proofFile !== undefined) {
           if (expected.proofFile !== path.join(expected.directory, "tree-proof.json")) return "unknown";
           let exists = true;
@@ -540,7 +543,7 @@ const accountedIdentities = (records, lookup) => {
   for (const record of records) {
     if (live(record.owner)) { identities.set(record.owner.pid, record.owner); continue; }
     const supervision = boundSupervision(record);
-    for (const value of [supervision?.launcher, supervision?.helper, record.child, record.root, supervision?.root]) {
+    for (const value of [supervision?.launcher, supervision?.helper, record.child, record.root]) {
       if (live(value)) identities.set(value.pid, value);
     }
   }
