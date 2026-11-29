@@ -49,6 +49,22 @@ const PLACING = "position:absolute !important;margin:0 !important;left:0px !impo
 
 const SIZED = ["flex", "min-width", "max-width", "min-height", "max-height", "aspect-ratio"];
 
+const executes = (name: string) => name.startsWith("on") || name === "autofocus";
+
+export const inert = <T extends Element>(root: T): T => {
+  for (const element of [root, ...Array.from(root.querySelectorAll("*"))]) {
+    for (const { name } of Array.from(element.attributes)) {
+      if (executes(name)) {
+        element.removeAttribute(name);
+      }
+    }
+    if (element.localName === "meta") {
+      element.removeAttribute("http-equiv");
+    }
+  }
+  return root;
+};
+
 const isNode = (value: object): value is Node => typeof (value as Partial<Node>).nodeType === "number";
 
 const isPlain = (value: object) => {
@@ -109,6 +125,7 @@ export class MeasureFrame {
     const page = owner.ownerDocument;
     const element = page.createElement("iframe");
     element.setAttribute("aria-hidden", "true");
+    element.setAttribute("inert", "");
     element.setAttribute("tabindex", "-1");
     for (const [name, value] of FRAME_STYLE) {
       element.style.setProperty(name, value, "important");
@@ -168,7 +185,7 @@ export class MeasureFrame {
       chain.unshift(at);
     }
     const neutral = (child: Element) => {
-      const made = doc.importNode(child, true) as Element;
+      const made = inert(doc.importNode(child, true) as Element);
       for (const element of [made, ...Array.from(made.querySelectorAll("*"))]) {
         if (element.matches(MEDIA)) {
           for (const name of LOADING) {
@@ -187,7 +204,7 @@ export class MeasureFrame {
     let top: HTMLElement | undefined;
     let player: HTMLElement | undefined;
     for (const live of chain) {
-      const made = doc.importNode(live, false) as HTMLElement;
+      const made = inert(doc.importNode(live, false) as HTMLElement);
       for (const child of Array.from(liveParent.children)) {
         if (child === this.element) {
           continue;
@@ -205,7 +222,7 @@ export class MeasureFrame {
       regionCopy = made;
       liveParent = live;
     }
-    const twin = root.cloneNode(true) as HTMLElement;
+    const twin = inert(root.cloneNode(true) as HTMLElement);
     const originals = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
     const copies = [twin, ...Array.from(twin.querySelectorAll<HTMLElement>("*"))];
     const forward = new Map<Element, HTMLElement>();
@@ -227,7 +244,7 @@ export class MeasureFrame {
     }
     const made = Array.from(region.children)
       .filter((child) => child !== this.element)
-      .map((child) => (child === root ? twin : (doc.importNode(child, true) as Element)));
+      .map((child) => (child === root ? twin : inert(doc.importNode(child, true) as Element)));
     for (const element of made) {
       for (const media of [element, ...Array.from(element.querySelectorAll(MEDIA))]) {
         if (media.matches(MEDIA)) {
@@ -439,7 +456,7 @@ export class MeasureFrame {
       }
     }
     for (const { name, value } of Array.from(from.attributes)) {
-      if (name !== "style" && to.getAttribute(name) !== value) {
+      if (name !== "style" && !executes(name) && to.getAttribute(name) !== value) {
         to.setAttribute(name, value);
       }
     }
@@ -456,7 +473,7 @@ export class MeasureFrame {
         }
       }
       for (const { name, value } of Array.from(body.attributes)) {
-        if (frameBody.getAttribute(name) !== value) {
+        if (!executes(name) && frameBody.getAttribute(name) !== value) {
           frameBody.setAttribute(name, value);
         }
       }

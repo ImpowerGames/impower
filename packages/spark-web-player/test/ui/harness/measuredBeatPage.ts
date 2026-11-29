@@ -242,6 +242,41 @@ async function ancestorChildren() {
   return measured(t, [t.show]);
 }
 
+const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+async function hostHandlers() {
+  const t = await stage(false);
+  const image = document.createElement("img");
+  const loaded = new Promise((resolve) => image.addEventListener("load", resolve, { once: true }));
+  image.setAttribute("onload", "parent.document.querySelector('.card').style.backgroundColor = 'rgb(0, 128, 0)'");
+  image.src = PIXEL;
+  document.body.append(image);
+  await loaded;
+  await t.settle(50);
+  t.card.style.backgroundColor = "rgb(255, 0, 0)";
+  const field = document.createElement("input");
+  field.setAttribute("autofocus", "");
+  document.body.append(field);
+  field.focus();
+  const result = await measured(t, [t.show]);
+  return { ...result, focused: document.activeElement === field };
+}
+
+async function beatHandlers() {
+  const t = await stage(false);
+  return measured(t, [
+    request("ui/create", {
+      parent: "card",
+      element: "pixel",
+      type: "img",
+      name: "pixel",
+      attributes: { src: PIXEL, onload: "parent.document.querySelector('.card').style.backgroundColor = 'rgb(0, 128, 0)'" },
+      breakpoints: {},
+    }),
+    t.show,
+  ]);
+}
+
 async function sheetRemoved() {
   const t = await stage(false);
   await t.sheet({ card: { width: "300px" } });
@@ -294,6 +329,8 @@ async function styledAnimation(kind: string) {
   structuralPlace,
   cssomSheet,
   ancestorChildren,
+  hostHandlers,
+  beatHandlers,
   sheetEnabledThenShown,
   cascadeOrder,
   rootEmSized,

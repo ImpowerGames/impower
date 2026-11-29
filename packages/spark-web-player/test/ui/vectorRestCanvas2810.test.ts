@@ -439,16 +439,20 @@ describe("a beat's created targets are made, measured and shown with the beat (#
     const t = await setup({ holdRasters: true });
     const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
     const parent = t.h.overlay.parentElement!;
-    const frame = () => parent.querySelector("iframe");
-    const around = () => Array.from(parent.children).filter((el) => el !== t.h.overlay && el !== frame());
+    const page = t.h.overlay.ownerDocument;
+    const frames = () => Array.from(page.querySelectorAll("iframe"));
+    const around = () => Array.from(parent.children).filter((el) => el !== t.h.overlay);
     const before = around();
     t.beat([show("plaque", "emblem", ["/src/emblem.svg"])], 72, plaque(stage.__sdId!));
     await until(() => t.rasters.length === 1, "the raster");
     expect(t.h.overlay.querySelector(".plaque")).toBeNull();
-    expect(frame()?.contentDocument?.querySelector(".plaque")).not.toBeNull();
+    expect(frames()).toHaveLength(1);
+    const measuring = frames()[0]!;
+    expect(measuring.contentDocument!.querySelector(".plaque")).not.toBeNull();
     t.h.ui.onDispose();
     expect(t.h.overlay.querySelector(".plaque")).toBeNull();
-    expect(frame()).toBeNull();
+    expect(measuring.isConnected).toBe(false);
+    expect(frames()).toHaveLength(0);
     expect(around()).toEqual(before);
   });
 

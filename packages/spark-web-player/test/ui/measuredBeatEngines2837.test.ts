@@ -153,6 +153,24 @@ describe.each(ENGINES)("in %s, the player measures a beat on a copy of the stage
     expect(after).toEqual({ applied: 1, later: [], look: before, root: "" });
   });
 
+  test("content copied into the measuring frame runs no handlers and takes no focus, so the shown stage is unchanged while the beat waits (round 5, finding 1)", async (context) => {
+    if (!browser) return context.skip();
+    const result = await probe<Measured & { focused: boolean }>(page, "hostHandlers");
+    console.log(`${name}: hostHandlers ${JSON.stringify(result)}`);
+    expect(result.before).toEqual({ width: 100, color: "rgb(255, 0, 0)" });
+    expect(result.during).toEqual({ asked: [[100, 50]], applied: 0, waiting: true, look: result.before, root: "" });
+    expect(result.after).toEqual({ applied: 1, later: [], look: result.before, root: "" });
+    expect(result.focused).toBe(true);
+  });
+
+  test("a handler the beat writes runs only on the shown stage once the beat fires, never on its copy while it waits (round 5, finding 1)", async (context) => {
+    if (!browser) return context.skip();
+    const { before, during, after } = await measuredCase("beatHandlers");
+    expect(before).toEqual({ width: 100, color: "rgb(255, 0, 0)" });
+    expect(during).toEqual({ asked: [[100, 50]], applied: 0, waiting: true, look: before, root: "" });
+    expect(after).toEqual({ applied: 1, later: [], look: { width: 100, color: "rgb(0, 128, 0)" }, root: "" });
+  });
+
   test("a selector on an ancestor of the overlay that sees what the beat makes is measured on the copy, and does not restyle the shown stage while the beat waits (round 3, finding 1)", async (context) => {
     if (!browser) return context.skip();
     const { before, during, after } = await measuredCase("ancestorSelector");

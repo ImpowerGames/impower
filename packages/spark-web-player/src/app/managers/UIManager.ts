@@ -74,7 +74,7 @@ import { Manager } from "../Manager";
 import type { LiveClip } from "./AudioManager";
 import { MorphGroup, MorphPlayback, pictureGauge, type MorphLayer, type PictureGauge } from "../morph/MorphPlayback";
 import { keyframesScale } from "@impower/spark-engine/src/game/modules/ui/utils/keyframeScale";
-import { MeasureFrame, type Replica } from "../utils/replicate";
+import { inert, MeasureFrame, type Replica } from "../utils/replicate";
 import type { IApplication } from "../IApplication";
 import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ConfigureAssetsMessage";
 import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
@@ -1087,6 +1087,7 @@ export default class UIManager extends Manager {
     } as unknown as DrawAhead;
     try {
       rehearsal.applyBeat(params, ops, plan);
+      inert(replica.root);
       replica.settleSheets();
     } catch (error) {
       replica.dispose();
