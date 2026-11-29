@@ -13,7 +13,7 @@ import {createReceiptDescriptor,awaitReceiptDisposition,readDurableDisposition,r
 import {startExecutionService} from '../../scripts/reviewer-execution.mjs';
 import {requestExecution} from '../../scripts/reviewer-execution-client.mjs';
 import {validateAggregateInputs} from '../../scripts/test-suite-aggregate.mjs';
-import {machineRoot,read as readReservation,acquire,acquireWaiting,reservationState,same,slotFile,slotFiles,supervisorPublication} from '../../scripts/test-suite-process.mjs';
+import {machineRoot,read as readReservation,acquire,recoverReservations,reservationState,same,slotFile,slotFiles,supervisorPublication} from '../../scripts/test-suite-process.mjs';
 
 function assertCoalescedProgress(journal,nativeProgress) {
   const started=Date.parse(journal?.startedAt),ended=Date.parse(journal?.endedAt);
@@ -46,7 +46,7 @@ function fixtureReservations(root) {
   });
 }
 const fixtureTokens=records=>new Set(records.flatMap(record=>record?.attempts.map(attempt=>attempt.supervision.reservationToken)??[]));
-async function settleFixtureReservation(records,directory,root=machineRoot) {
+function settleFixtureReservation(records,root=machineRoot) {
   const tokens=fixtureTokens(records);
   const owned=[];
   for(const previous of fixtureReservations(root)) {
@@ -68,33 +68,35 @@ async function settleFixtureReservation(records,directory,root=machineRoot) {
     owned.push(previous);
   }
   if(!owned.length)return;
-  const lease=await acquireWaiting(directory,{root,waitMs:30000,supervised:true});
-  try {
-    for(const previous of owned) {
-      const recovered=readReservation(path.join(root,'recovered-'+previous.token+'.json'));
-      delete recovered.recoveredAt;
-      assert.deepEqual(recovered,previous,'Ordinary recovery retains exact prior ownership evidence');
-    }
-  } finally {lease.release();}
+  recoverReservations({root});
+  for(const previous of owned) {
+    const recovered=readReservation(path.join(root,'recovered-'+previous.token+'.json'));
+    delete recovered.recoveredAt;
+    assert.deepEqual(recovered,previous,'Ordinary recovery retains exact prior ownership evidence');
+  }
+  assert.ok(!fixtureReservations(root).some(record=>tokens.has(record.token)),'Fixture token remains after recovery');
 }
-async function verifyLaterFixtureSlots(original,receiptSlot,directory,evidence) {
+function verifyLaterFixtureSlots(original,receiptSlot,evidence) {
   for(const slot of [2,3]) {
     const root=path.join(evidence,'reservation-slot-'+slot);
-    const peer=acquire('already admitted foreign caller',{root,census:()=>[],supervised:true});
+    const peers=[];
     try {
-      const peerBytes=fs.readFileSync(peer.file);
+      for(let index=1;index<slot;index++) {
+        const lease=acquire('already admitted foreign writer '+index,{root,census:()=>[],supervised:true,pool:'writer'});
+        peers.push({lease,bytes:fs.readFileSync(lease.file)});
+      }
       const file=slotFile(root,slot),archive=path.join(root,'recovered-'+receiptSlot.token+'.json');
       const bytes=JSON.stringify(receiptSlot);
       fs.writeFileSync(file,bytes,{flag:'wx'});
       assert.equal(readReservation(file).token,receiptSlot.token,'Fixture token is present in slot '+slot);
       assert.equal(fs.existsSync(archive),false);
-      await settleFixtureReservation([original],directory,root);
+      settleFixtureReservation([original],root);
       assert.equal(fs.existsSync(file),false,'Fixture cleanup must settle its reservation in slot '+slot);
       const {recoveredAt,...recovered}=readReservation(archive);
       assert.ok(Number.isFinite(Date.parse(recoveredAt)));
       assert.deepEqual(recovered,JSON.parse(bytes),'Fixture cleanup preserves the exact record from slot '+slot);
-      assert.deepEqual(fs.readFileSync(peer.file),peerBytes,'Already admitted foreign owner is preserved');
-    }finally{peer.release();}
+      for(const {lease,bytes} of peers)assert.deepEqual(fs.readFileSync(lease.file),bytes,'Already admitted foreign writer is preserved');
+    }finally{for(const {lease} of peers)lease.release();}
   }
 }
 async function finishFixtureCleanup(primary,reconcile,persist) {
@@ -660,7 +662,7 @@ if(!dependencies) {
             &&dispositions.every(result=>result.confirmed);
           assert.equal(cleanupConfirmed,true,'Every admitted fixture operation must have independently confirmed disposition before cleanup');
           if(cleanupConfirmed) {
-            await settleFixtureReservation(dispositions.map(value=>value.record),directory);
+            settleFixtureReservation(dispositions.map(value=>value.record));
             const original=dispositions.at(-1).record,attempt=original.attempts.at(-1);
             const receiptSlot={version:2,owner:original.coordinator,token:attempt.supervision.reservationToken,
               run:path.dirname(attempt.directory),attempt:attempt.id,
@@ -674,12 +676,12 @@ if(!dependencies) {
               const file=path.join(root,'reservation.json'),bytes=JSON.stringify(value);fs.writeFileSync(file,bytes);
               const records=[structuredClone(original)];
               if(kind==='unknown-proof')records[0].attempts.at(-1).supervision.proofFile=value.supervision.proofFile;
-              await assert.rejects(settleFixtureReservation(records,directory,root),/Preserve (reservation|unknown\/live reservation)/);
+              assert.throws(()=>settleFixtureReservation(records,root),/Preserve (reservation|unknown\/live reservation)/);
               assert.equal(fs.readFileSync(file,'utf8'),bytes,'Refused fixture cleanup preserves '+kind);
             }
             const root=path.join(evidence,'reservation-concurrent');fs.mkdirSync(root);
             const file=path.join(root,'reservation.json');
-            await verifyLaterFixtureSlots(original,receiptSlot,directory,evidence);
+            verifyLaterFixtureSlots(original,receiptSlot,evidence);
             const previous=receiptSlot;
             fs.writeFileSync(file,JSON.stringify(previous));
             const unlink=fs.unlinkSync;let admittedAfterRelease=false,foreign=null;
@@ -692,7 +694,7 @@ if(!dependencies) {
               return result;
             };
             try {
-              await settleFixtureReservation([original],directory,root);
+              settleFixtureReservation([original],root);
               assert.equal(admittedAfterRelease,true,'Foreign admission reached the original release boundary');
               assert.equal(readReservation(file).token,foreign.record.token,'Later foreign owner is preserved');
             }finally{fs.unlinkSync=unlink;if(foreign)foreign.release();}
