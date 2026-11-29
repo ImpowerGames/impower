@@ -1260,6 +1260,44 @@ check("a file that failed to load beside a file that asserted is still a syntax 
   assert.equal(classifyRedFailure(output.replace(" FAIL  collection.test.mjs [ collection.test.mjs ]\n", ""), { exit: 1 }), "assertion");
 });
 
+check("a standalone runner's fixture row does not override a real assertion and verified restore", () => {
+  const dir = makeRepo();
+  fs.writeFileSync(path.join(dir, "probe.mjs"), [
+    'import assert from "node:assert/strict";',
+    'import { value } from "./lib.mjs";',
+    'console.log("keep fix/49-recorded-server (Error [ERR_MODULE_NOT_FOUND]: Cannot find module)");',
+    'assert.deepEqual({ code: "SyntaxError", value }, { code: "SyntaxError", value: "new" });',
+  ].join("\n"));
+  applyFix(dir);
+  const before = git(dir, "status", "--porcelain");
+  const result = run(dir, { test: `${NODE} probe.mjs` });
+  assert.equal(result.red.reason, "assertion");
+  assert.equal(result.green.outcome, "passed");
+  assert.equal(result.ok, true, JSON.stringify(result.problems));
+  assert.equal(result.files[0].matches, true);
+  assert.equal(libText(dir), NEW);
+  assert.equal(git(dir, "status", "--porcelain"), before);
+});
+
+check("Vitest separates import and syntax diagnostics from test output", () => {
+  const assertion = [
+    " RUN  v2.1.9 C:/repo",
+    "stdout | a.test.ts > sample",
+    'Error: Failed to resolve import "./example"',
+    "SyntaxError: Unexpected token ';'",
+    " FAIL  a.test.ts > sample",
+    "AssertionError: expected 1 to be 2",
+    " Test Files  1 failed (1)",
+    "      Tests  1 failed (1)",
+  ].join("\n");
+  assert.equal(classifyRedFailure(assertion, { exit: 1 }), "assertion");
+  const failedSuite = " FAIL  b.test.ts [ b.test.ts ]\n";
+  const importError = 'Error: Failed to resolve import "./missing"';
+  const collection = assertion.replace(" FAIL  a.test.ts", failedSuite + importError + "\n\n FAIL  a.test.ts");
+  assert.equal(classifyRedFailure(collection, { exit: 1 }), "import");
+  assert.equal(classifyRedFailure(collection.replace(importError, "Error: Transform failed with 1 error:"), { exit: 1 }), "syntax");
+});
+
 if (failures > 0) {
   console.log(`\n${failures} failing`);
   process.exit(1);

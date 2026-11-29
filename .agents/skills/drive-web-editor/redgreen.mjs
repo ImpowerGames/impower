@@ -132,8 +132,9 @@ export function classifyRedFailure(output, { removed = [], launchError = null, e
   if (exit === -1) return "crash";
   const testedDiagnostic = hasAssertionEvidence(output);
   if (posixShell && (exit === 126 || exit === 127)) return testedDiagnostic ? "unknown" : "shell";
-  const moduleBlocks = [...output.matchAll(/Cannot find module '([^']+)'[^{}]*\{[^{}]*requireStack: \[([^\]]*)\]/g)];
-  const esmImportBreak = /Cannot find module '[^']+' imported from /.test(output);
+  const runnerOutput = withoutDiffBlocks(output);
+  const moduleBlocks = [...runnerOutput.matchAll(/^[ \t]*Error: Cannot find module '([^'\r\n]+)'[^{}]*\{[^{}]*requireStack: \[([^\]]*)\]/gm)];
+  const esmImportBreak = /^[ \t]*Error(?: \[ERR_MODULE_NOT_FOUND\])?: Cannot find (?:module|package) '[^'\r\n]+' imported from /m.test(runnerOutput);
   const fold = (s) => (process.platform === "win32" ? s.toLowerCase() : s);
   const namesRemovedFile = (p) => {
     const q = fold(p.replace(/\\/g, "/"));
@@ -156,19 +157,15 @@ export function classifyRedFailure(output, { removed = [], launchError = null, e
     if (testedDiagnostic) return "unknown";
     return "notests";
   }
-  const runnerOutput = withoutDiffBlocks(output);
-  if (
-    /ERR_MODULE_NOT_FOUND|Cannot find module|Cannot find package|Failed to resolve import|Failed to load url|does not provide an export named|has no exported member/i.test(
-      runnerOutput,
-    )
-  ) {
+  const vitest = parseVitestSummary(output) != null || VITEST_BANNER_RE.test(output);
+  const diagnostics = vitest
+    ? [...runnerOutput.matchAll(/^[ \t]*FAIL[ \t]+(?![^\r\n]*\s>\s)[^\r\n]*\[ [^\]\r\n]+ \][ \t]*(?:\n[ \t]*)+\s*([^\s\r\n][^\r\n]*)/gm)].map((match) => match[1]).join("\n")
+    : runnerOutput;
+  if (/^[ \t]*(?:(?:Error(?: \[ERR_MODULE_NOT_FOUND\])?: )?(?:Cannot find (?:module|package)\b|Failed to (?:resolve import|load url)\b)|(?:Uncaught )?SyntaxError: [^\r\n]*(?:does not provide an export named|has no exported member)\b)/im.test(diagnostics)) {
     return "import";
   }
-  const syntaxBanner = /^\s*(?:(?:Uncaught )?SyntaxError\b|(?:Error: )?Transform failed\b|(?:\w*Error: )?Unexpected token\b)/im.test(runnerOutput);
-  if (parseVitestSummary(output) != null || VITEST_BANNER_RE.test(output)) {
-    if (syntaxBanner && /^\s*FAIL\s+(?![^\r\n]*\s>\s)[^\r\n]*\[ [^\]\r\n]+ \]\s*$/m.test(runnerOutput)) return "syntax";
-  } else {
-    if (syntaxBanner) return "syntax";
+  if (/^[ \t]*(?:(?:Uncaught )?SyntaxError:|(?:Error: )?Transform failed\b|(?:\w*Error: )?Unexpected token\b)/im.test(diagnostics)) return "syntax";
+  if (!vitest) {
     if (/^[^\r\n]*?(?:\(\d+,\d+\)|:\d+:\d+)(?::| -) error TS\d{4}:|^\s*error TS\d{4}:/im.test(runnerOutput)) {
       return /^\s*(?:AssertionError(?: \[\w+\])?:|FAIL\s|not ok \d|[✕✗×✖]\s)|^\s*Tests\s+\d+ failed|\d+ failing\b/m.test(runnerOutput) ? "unknown" : "syntax";
     }
