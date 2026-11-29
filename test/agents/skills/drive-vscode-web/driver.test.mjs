@@ -1897,10 +1897,10 @@ await check("desktop classifies bundled Copilot proposals across versions and pr
     error: "%c  ERR color: #f33 Extension 'github.copilot-chat' appears in product.json but enables LESS API proposals than the extension wants.\npackage.json (LOSES): structuralDiff\nproduct.json (WINS): speech\nDELTA: structuralDiff",
   };
   const extra = { target: "workbench", error: known.error.replace("authIssuers", "structuralDiff") };
+  const otherTarget = { ...extra, target: "another-target" };
+  const otherProposal = { ...extra, error: extra.error.replace("structuralDiff", "otherProposal") };
   const unrelated = [
     { target: "workbench", error: copilot.error.replace("github.copilot-chat", "other.extension") },
-    { ...extra, target: "another-target" },
-    { ...extra, error: extra.error.replace("structuralDiff", "otherProposal") },
     extra,
     known,
     { error: "Game Preview crashed" },
@@ -1910,6 +1910,8 @@ await check("desktop classifies bundled Copilot proposals across versions and pr
     assert.deepEqual(noise, [copilot, extra].map(error => ({ ...error, classification: "bundledCopilotProposals" })));
     assert.deepEqual(unexpected, unrelated);
   }
+  assert.deepEqual(classifyRuntimeErrors([copilot, otherTarget], "1.147.0").unexpected, [otherTarget]);
+  assert.deepEqual(classifyRuntimeErrors([copilot, otherProposal], "1.147.0").unexpected, [otherProposal]);
   const multiple = {
     ...copilot,
     error: [
