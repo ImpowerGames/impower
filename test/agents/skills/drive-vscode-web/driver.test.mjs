@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import { pathToFileURL } from "node:url";
-import { diagnosticFailures, lspHealth, validateScenario, previewRead, settledText, classifyRuntimeErrors, hostCrashes, pollUntil, scriptProvenance, stopDesktop, ensurePreviewVisible } from "../../../../.agents/skills/drive-vscode-web/desktop.mjs";
+import { desktop, diagnosticFailures, lspHealth, validateScenario, previewRead, settledText, classifyRuntimeErrors, hostCrashes, pollUntil, scriptProvenance, stopDesktop, ensurePreviewVisible } from "../../../../.agents/skills/drive-vscode-web/desktop.mjs";
 import { serverRows, serversFrom } from "../../../../.agents/skills/clean-worktrees/clean-worktrees.mjs";
 import { partitionConsole } from "../../../../.agents/skills/drive-web-editor/driver.mjs";
 import {
@@ -303,6 +303,19 @@ for (const configRelative of [
     assert.equal(checkBuild(configDeps).artifacts, 7, "outputs rebuilt after the changed configuration remain usable");
     assert.equal(JSON.parse(fs.readFileSync(configStamp, "utf8")).sources[configRelative], createHash("sha1").update(fs.readFileSync(configFile)).digest("hex"));
   });
+}
+
+if (process.platform === "win32") {
+  await check("desktop refuses oversized Windows evidence before creating the output directory", async () => {
+    const out = path.join(scratch, "a".repeat(160));
+    await assert.rejects(
+      desktop(["--mode", "full", "--code", "unused.exe", "--out", out, "--timeout", "0"]),
+      /Windows.*260.*shorter --out/,
+    );
+    assert.equal(fs.existsSync(out), false);
+  });
+} else {
+  console.log("SKIP: desktop Windows evidence path limit requires Windows");
 }
 
 await check("desktop rejects unexpected diagnostics but accepts the exact expected message and source", () => {
