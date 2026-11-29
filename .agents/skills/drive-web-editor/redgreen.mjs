@@ -136,7 +136,7 @@ export function classifyRedFailure(output, { removed = [], launchError = null, e
   const summary = parseVitestSummary(runnerOutput);
   const vitest = summary != null || VITEST_BANNER_RE.test(output);
   const tap = /^TAP version \d+$/m.test(runnerOutput);
-  const standaloneOutput = vitest || tap ? "" : runnerOutput;
+  const standaloneOutput = vitest || tap ? "" : standaloneDiagnostics(runnerOutput);
   const moduleBlocks = [...standaloneOutput.matchAll(/^Error: Cannot find module '([^'\r\n]+)'[^{}]*\{[^{}]*requireStack: \[([^\]]*)\]/gm)];
   const esmImportBreak = /^Error(?: \[ERR_MODULE_NOT_FOUND\])?: Cannot find (?:module|package) '[^'\r\n]+' imported from /m.test(standaloneOutput);
   const fold = (s) => (process.platform === "win32" ? s.toLowerCase() : s);
@@ -188,37 +188,60 @@ const ASSERTION_EVIDENCE_RE = /\bAssertionError\b|\bexpected\b.*\bto\b|\.to(?:Be
 
 function vitestFailureDiagnostics(output) {
   const diagnostics = [];
+  let pending = [];
   const failureHeader = /^[ \t]*FAIL[ \t]+(?:.+ \[ .+ \]|.+ > .+)[ \t]*$/;
   const sectionHeader = /^[ \t]*[─⎯━]{2,}[ \t]+Failed (?:Suites|Tests) \d+[ \t]+[─⎯━]{2,}/;
+  const errorFooter = /^[ \t]*[─⎯━]{2,}[ \t]*\[\d+\/\d+\][ \t]*[─⎯━]*[ \t]*$/;
   const capturedOutput = /^[ \t]*std(?:out|err)[ \t]+\|/;
   const recordBoundary = /^[ \t]*(?:[─⎯━]{2,}|RUN\b|Test Files\b|Tests\b|FAIL\b|PASS\b)/;
   let inCapturedOutput = false;
+  let requireFooter = false;
   let inFailure = false;
   let awaitingError = false;
   for (const line of output.split("\n")) {
-    if (capturedOutput.test(line) || sectionHeader.test(line) || /^[ \t]*RUN[ \t]+v\d+\.\d+\.\d+/.test(line)) {
+    if (errorFooter.test(line) && inFailure) {
+      diagnostics.push(pending.join("\n"));
+      pending = [];
+      inFailure = false;
+    } else if (capturedOutput.test(line) || sectionHeader.test(line) || /^[ \t]*RUN[ \t]+v\d+\.\d+\.\d+/.test(line)) {
       inCapturedOutput = capturedOutput.test(line);
+      requireFooter ||= inCapturedOutput;
+      pending = [];
       inFailure = false;
       awaitingError = false;
     } else if (inCapturedOutput) {
       continue;
     } else if (failureHeader.test(line)) {
+      pending = [];
       inFailure = true;
       awaitingError = true;
     } else if (recordBoundary.test(line)) {
+      pending = [];
       inFailure = false;
       awaitingError = false;
     } else if (inFailure && line.trim() !== "") {
       if (awaitingError) {
-        diagnostics.push(line.trimStart());
+        (requireFooter ? pending : diagnostics).push(line.trimStart());
         inFailure = !/^[ \t]*(?:AssertionError\b|Error \[ERR_ASSERTION\])/.test(line);
         awaitingError = false;
       } else if (line.startsWith("Caused by: ")) {
-        diagnostics.push(line.slice("Caused by: ".length));
+        (requireFooter ? pending : diagnostics).push(line.slice("Caused by: ".length));
       }
     }
   }
   return diagnostics.join("\n");
+}
+
+function lastNodeException(output) {
+  const last = [...output.matchAll(/^(?:Uncaught )?[A-Za-z]*Error(?: \[[A-Z_]+\])?:[^\n]*/gm)].at(-1);
+  return last ? output.slice(last.index) : "";
+}
+
+function standaloneDiagnostics(output) {
+  const beforeFooters = output.split(/^Node\.js v[\d.]+$/m);
+  if (beforeFooters.length === 1) return output;
+  const trailing = beforeFooters.pop();
+  return [...beforeFooters.map(lastNodeException), trailing].join("\n");
 }
 
 function tapLoadDiagnostics(output) {
@@ -239,8 +262,10 @@ function tapLoadDiagnostics(output) {
       const field = lines[i].slice(detailIndent.length);
       if (/^code: ['"]?(?:ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND)['"]?$/.test(field)) {
         diagnostics.push("Error [ERR_MODULE_NOT_FOUND]: Cannot find module");
+      } else if (/^name: ['"]?SyntaxError['"]?$/.test(field)) {
+        diagnostics.push("SyntaxError:");
       } else if (/^exitCode: [1-9]\d*$/.test(field)) {
-        diagnostics.push(crashComments.map((comment) => comment.slice(2)).join("\n"));
+        diagnostics.push(lastNodeException(crashComments.map((comment) => comment.slice(2)).join("\n")));
       }
     }
     crashComments = [];

@@ -1286,6 +1286,7 @@ check("Vitest separates import and syntax diagnostics from test output", () => {
     'Error: Failed to resolve import "./example"',
     "Error: Cannot find module '/tmp/tool.cjs'",
     "{ code: 'MODULE_NOT_FOUND', requireStack: [] }",
+    "⎯⎯⎯ Failed Suites 1 ⎯⎯⎯",
     " FAIL  printed.test.ts [ printed.test.ts ]",
     "SyntaxError: Unexpected token ';'",
     "⎯⎯⎯ Failed Tests 1 ⎯⎯⎯",
@@ -1295,6 +1296,11 @@ check("Vitest separates import and syntax diagnostics from test output", () => {
     "      Tests  1 failed (1)",
   ].join("\n");
   assert.equal(classifyRedFailure(assertion, { exit: 1 }), "assertion");
+  const collection = assertion.replace(
+    "AssertionError: expected 1 to be 2",
+    "Error: Failed to load url ./missing\n⎯⎯⎯[1/1]⎯⎯⎯",
+  );
+  assert.equal(classifyRedFailure(collection, { exit: 1 }), "import");
 });
 
 check("Vitest reads a shared diagnostic after grouped collection headers with bracketed paths", () => {
@@ -1400,6 +1406,43 @@ check("a Node TAP subtest that stops at a missing import does not prove a regres
   assert.equal(result.green.outcome, "passed");
   assert.equal(result.files[0].matches, true);
 });
+
+check("a Node TAP subtest that stops at a syntax exception does not prove a regression", () => {
+  const dir = makeRepo();
+  fs.writeFileSync(path.join(dir, "lib.mjs"), "export const value = ;\n");
+  git(dir, "commit", "-q", "-am", "dependency does not parse");
+  fs.writeFileSync(path.join(dir, "loader.test.mjs"), [
+    'import test from "node:test";',
+    'import assert from "node:assert/strict";',
+    'test("uses a dependency", async () => {',
+    '  const { value } = await import("./lib.mjs");',
+    '  assert.equal(value, "new");',
+    '});',
+  ].join("\n"));
+  applyFix(dir);
+  const result = run(dir, { test: `${NODE} --test --test-reporter=tap loader.test.mjs` });
+  assert.equal(result.red.reason, "syntax");
+  assert.equal(result.ok, false);
+  assert.equal(result.green.outcome, "passed");
+  assert.equal(result.files[0].matches, true);
+});
+
+for (const [runner, command] of [["Node", ""], ["Node TAP", " --test --test-reporter=tap"]]) {
+  check(`${runner} attributes an uncaught exception to the crash without its preceding fixture line`, () => {
+    const dir = makeRepo();
+    fs.writeFileSync(path.join(dir, "uncaught.test.mjs"), [
+      'import assert from "node:assert/strict";',
+      'import { value } from "./lib.mjs";',
+      'console.log("Error: Cannot find module \'example\'");',
+      'assert.equal(value, "new");',
+    ].join("\n"));
+    applyFix(dir);
+    const result = run(dir, { test: `${NODE}${command} uncaught.test.mjs` });
+    assert.equal(result.red.reason, "assertion");
+    assert.equal(result.ok, true, JSON.stringify(result.problems));
+    assert.equal(result.files[0].matches, true);
+  });
+}
 
 if (failures > 0) {
   console.log(`\n${failures} failing`);
