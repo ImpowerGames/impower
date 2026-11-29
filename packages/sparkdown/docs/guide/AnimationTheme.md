@@ -178,8 +178,9 @@ turns.
 A picture that leaves is removed once the longest of its animations has ended.
 
 `open`, `close` and `navigate` play every `with` on their line together, beside
-the layout's own arrival or departure. `load`, `play` and sound lines take one
-`with`, and a second is reported.
+the layout's own arrival or departure. `load` and `play` take no `with`: they
+name their transition with `using`, and a `with` there is reported. Sound lines
+take one `with`, and a second is reported.
 
 ### Arriving and leaving with `using`
 
@@ -219,7 +220,8 @@ A line takes one `using`, written anywhere on it; a second is reported. Only a
 transition follows `using`: `[[show portrait hero using shake]]` is reported on
 `shake`, and the editor's quick fix rewrites the line to `with shake`. `using`
 is also reported on an `animate` that names no picture, where nothing arrives or
-leaves, and on sound lines. `load` and `play` name their transition with `with`.
+leaves, and on sound lines. `load` and `play` take `using` too, for the loading
+screen and the cutscene: see [Loading](./Loading.md) and [Video](./Video.md).
 
 `open`, `close` and `navigate` take `using` too. There it takes the place of the
 layout's `@initial`, `@show` and `@hide` blocks, or of the built-in `show` and

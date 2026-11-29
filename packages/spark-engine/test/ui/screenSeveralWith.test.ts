@@ -116,14 +116,14 @@ end
     expect(names).toContainEqual(["fadeout", "shake"]);
   });
 
-  test("wait holds for the longest entry's after plus length", async () => {
+  test("two `with` entries both play, and wait holds for the longest one even when it comes first", async () => {
     const h = createHarness(
       `${MAIN}layout inventory {
   text "Bag"
 }
 
 scene start
-  [[open inventory with fade over 0.3s with shake over 0.5s after 0.4s wait]]
+  [[open inventory with spin over 2s with shake over 0.5s after 0.4s wait]]
 end
 `,
       0,
@@ -132,7 +132,17 @@ end
     await h.ready;
     h.jumpToFlow("start");
     const beat = h.nextBeat();
-    expect(beat!.end).toBeCloseTo(0.9);
+    expect(beat!.end).toBeCloseTo(2);
+    h.reset();
+    await h.display(beat!, false);
+    await flushMicrotasks();
+    expect(animateCalls(h).map(played)).toEqual([
+      [
+        expect.objectContaining({ name: "show" }),
+        expect.objectContaining({ name: "spin", duration: "2s" }),
+        expect.objectContaining({ name: "shake", duration: "0.5s", delay: "0.4s" }),
+      ],
+    ]);
   });
 
   test("a `using` transition alone plays its one animation, timed by the line", async () => {

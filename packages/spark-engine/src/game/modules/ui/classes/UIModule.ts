@@ -6029,6 +6029,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     clauses?: LayoutClauses[],
     instant = false,
     routed = false,
+    parts: { element: Element; animations: Animation[] }[] = [],
   ): Promise<void> {
     if (!this._reactive) {
       this.showLayout(name);
@@ -6129,7 +6130,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const enter = routed
       ? []
       : this.resolveLayoutAnimations("enter", clauses, instant, styled);
-    const effects = enter.length ? [{ element, animations: enter }] : [];
+    const effects = [...(enter.length ? [{ element, animations: enter }] : []), ...(instant ? [] : parts)];
     if (styled) {
       const frame = layout.screen
         ? this._mountedScreens.get(layout.screen)
@@ -6584,14 +6585,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!name) {
       return;
     }
-    const toClose = [...this._mountedLayouts.entries()]
-      .filter(
-        ([n, entry]) =>
-          n !== name &&
-          !UIModule.MANAGED_LAYOUTS.has(n) &&
-          (screen ? entry.screen === screen : true),
-      )
-      .map(([n]) => n);
+    const toClose = this.navigateReplaces(name, screen);
     const layouts = this._game.program?.sparkle?.layouts;
     const pending = [...this._pendingOpens.keys()].filter(
       (n) =>
@@ -6609,6 +6603,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this.openLayout(name, clauses, instant),
       ]),
     );
+  }
+
+  protected navigateReplaces(name: string, screen?: string): string[] {
+    return [...this._mountedLayouts.entries()]
+      .filter(
+        ([n, entry]) =>
+          n !== name &&
+          !UIModule.MANAGED_LAYOUTS.has(n) &&
+          (screen ? entry.screen === screen : true),
+      )
+      .map(([n]) => n);
+  }
+
+  protected screenLayouts(screen: string): string[] {
+    return [...this._mountedLayouts].filter(([, entry]) => entry.screen === screen).map(([name]) => name);
   }
 
   isScreen(name: string): boolean {
@@ -6784,15 +6793,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         { ...(e.using ? { using: e.using } : {}), after: e.after, ...this.beatOffset(e), over: e.over, ease: e.ease },
         ...entries.map((entry) => ({ with: entry.name, ...this.withTiming(entry) })),
       ];
-      if (e.control !== LayoutVerb.clear) {
-        this.playLayoutTransitionParts(e, clauses, instant);
+      const parts = e.control === LayoutVerb.clear ? [] : this.transitionPartEffects(e, clauses, instant);
+      if (e.control !== LayoutVerb.open) {
+        this.playTransitionParts(parts);
       }
-      return runVerb(e, clauses);
+      return runVerb(e, clauses, e.control === LayoutVerb.open ? parts : []);
     };
-    const runVerb = (e: LayoutInstruction, clauses: LayoutClauses[]): Promise<void> => {
+    const runVerb = (
+      e: LayoutInstruction,
+      clauses: LayoutClauses[],
+      parts: { element: Element; animations: Animation[] }[],
+    ): Promise<void> => {
       switch (e.control) {
         case LayoutVerb.open:
-          return this.openLayout(e.name, clauses, instant, Boolean(e.auto));
+          return this.openLayout(e.name, clauses, instant, Boolean(e.auto), parts);
         case LayoutVerb.close:
           return this.isScreen(e.name)
             ? this.closeScreen(e.name, clauses, instant)
@@ -6865,28 +6879,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected departingRoots(e: LayoutInstruction): Element[] {
-    const mounted = [...this._mountedLayouts];
     const closing =
       e.control === LayoutVerb.close
         ? this.isScreen(e.name)
-          ? mounted.filter(([, entry]) => entry.screen === e.name).map(([name]) => name)
-          : mounted.filter(([name]) => name === e.name).map(([name]) => name)
+          ? this.screenLayouts(e.name)
+          : this._mountedLayouts.has(e.name)
+            ? [e.name]
+            : []
         : e.control === LayoutVerb.navigate
-          ? mounted
-              .filter(
-                ([name, entry]) =>
-                  name !== e.name &&
-                  !UIModule.MANAGED_LAYOUTS.has(name) &&
-                  (e.screen ? entry.screen === e.screen : true),
-              )
-              .map(([name]) => name)
+          ? this.navigateReplaces(e.name, e.screen)
           : [];
     const arriving =
       e.control === LayoutVerb.open || e.control === LayoutVerb.navigate
         ? this._game.program?.sparkle?.layouts?.[e.name]?.screen
         : undefined;
     const frames = [...this._mountedScreens].flatMap(([screen, frame]) => {
-      const inScreen = mounted.filter(([, entry]) => entry.screen === screen).map(([name]) => name);
+      const inScreen = this.screenLayouts(screen);
       return screen !== arriving && inScreen.length > 0 && inScreen.every((name) => closing.includes(name))
         ? [frame.element]
         : [];
@@ -6894,15 +6902,25 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return [...closing.flatMap((name) => this._mountedLayouts.get(name)?.element ?? []), ...frames];
   }
 
-  protected playLayoutTransitionParts(e: LayoutInstruction, clauses: LayoutClauses[], instant: boolean): void {
+  protected transitionPartEffects(
+    e: LayoutInstruction,
+    clauses: LayoutClauses[],
+    instant: boolean,
+  ): { element: Element; animations: Animation[] }[] {
     if (instant || !this._reactive) {
-      return;
+      return [];
     }
     const parts = layoutTransitionParts(this.context as AnimationContext, clauses, instant);
     if (parts.length === 0) {
-      return;
+      return [];
     }
     const departing = this.departingRoots(e);
+    if (
+      departing.length === 0 &&
+      (e.control === LayoutVerb.close || (e.control === LayoutVerb.navigate && this._mountedLayouts.has(e.name)))
+    ) {
+      return [];
+    }
     const persists = (element: Element): boolean => {
       for (let node: Element | null | undefined = element; node; node = node.parent) {
         if (departing.includes(node)) {
@@ -6911,26 +6929,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       return true;
     };
-    const effects = [...new Set(parts.flatMap((part) => (part.arm ? [part.arm] : [])))].flatMap((arm) =>
+    return [...new Set(parts.flatMap((part) => (part.arm ? [part.arm] : [])))].flatMap((arm) =>
       this.findElements(arm)
         .filter(persists)
         .map((element) => ({ element, animations: parts.filter((part) => part.arm === arm) })),
     );
+  }
+
+  protected playTransitionParts(effects: { element: Element; animations: Animation[] }[]): void {
     if (effects.length === 0) {
       return;
     }
+    const playing = this.animateElements(effects);
     const line = this.composingLine();
-    if (!line) {
-      void this.animateElements(effects);
-      return;
+    if (line) {
+      this.own(line, { phase: "arrive", start: () => playing, finish: () => {}, settle: () => {} });
     }
-    const playing = e.control === LayoutVerb.open ? undefined : this.animateElements(effects);
-    this.own(line, {
-      phase: "arrive",
-      start: () => playing ?? this.animateElements(effects),
-      finish: () => {},
-      settle: () => {},
-    });
   }
 
   protected async holdingScreens<T>(screens: string[], work: () => Promise<T>): Promise<T> {
@@ -6959,7 +6973,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   ): Promise<void> {
     const layouts = this._game.program?.sparkle?.layouts;
     const names = new Set([
-      ...[...this._mountedLayouts].filter(([, entry]) => entry.screen === screen).map(([name]) => name),
+      ...this.screenLayouts(screen),
       ...[...this._pendingOpens.keys()].filter((name) => layouts?.[name]?.screen === screen),
     ]);
     await Promise.all([...names].map((name) => this.closeLayout(name, clauses, instant)));

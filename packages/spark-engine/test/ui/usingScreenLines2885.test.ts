@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const MAIN = `layout main {
@@ -427,6 +427,68 @@ layout settings in menu {
     expect(sent(h, "ui/destroy").filter((m: any) => m.params?.element === frame)).toHaveLength(1);
   });
 
+  const SCREEN_MAIN = `layout main {
+  textbox {
+    dialogue #clear {
+      text
+    }
+  }
+  screen {
+    animation
+  }
+}
+layout inventory {
+  text "Bag"
+}
+`;
+
+  test("a line that changes nothing plays no part: opening an open layout, closing a closed one", async () => {
+    const h = createHarness(SCREEN_MAIN, 0, { reactive: true, autoOpenAll: false });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    await ui.applyLayoutInstructions([{ control: "close", name: "inventory", using: "screenfade", over: 2 }], false);
+    await flushMicrotasks(40);
+    expect(effects(h)).toEqual([]);
+    await ui.openLayout("inventory", undefined, true);
+    h.reset();
+    await ui.applyLayoutInstructions([{ control: "open", name: "inventory", using: "screenfade", over: 2 }], false);
+    await flushMicrotasks(40);
+    expect(effects(h)).toEqual([]);
+  });
+
+  test("an open whose fonts are still loading starts its parts with its arrival, not before", async () => {
+    const h = createHarness(SCREEN_MAIN, 0, { reactive: true, autoOpenAll: false });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    let release!: () => void;
+    const fonts = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const prepare = vi
+      .spyOn(h.game.module.assets!, "prepareLayout")
+      .mockImplementation((name: string) => (name === "inventory" ? fonts : undefined) as any);
+    try {
+      h.reset();
+      const opening = ui.applyLayoutInstructions(
+        [{ control: "open", name: "inventory", using: "screenfade", over: 2 }],
+        false,
+      );
+      await flushMicrotasks(40);
+      expect(effects(h)).toEqual([]);
+      release();
+      await opening;
+      await flushMicrotasks(40);
+      const [screen] = ui.findIds("screen");
+      const sentTogether = effects(h);
+      expect(sentTogether.map((a) => a.name).sort()).toEqual(["blackpulse", "waitin"]);
+      expect(new Set(sentTogether.map((a) => a.id)).size).toBe(1);
+      expect(sentTogether.find((a) => a.name === "blackpulse")).toMatchObject({ element: screen, duration: "2s" });
+    } finally {
+      release();
+      prepare.mockRestore();
+    }
+  });
+
   const NAVIGATE = (pauseScreen: boolean) => `layout main {
   textbox {
     dialogue #clear {
@@ -460,7 +522,10 @@ layout settings in menu {
     ui.setMotion(true);
     const [screen] = ui.findIds("screen");
     h.reset();
-    ui.beginLine(0);
+    let lineEnded = false;
+    void ui.beginLine(0)!.then(() => {
+      lineEnded = true;
+    });
     ui.beginCompose();
     await ui.applyLayoutInstructions(
       [{ control: "navigate", name: "settings", screen: "menu", using: "screenfade", over: 2 }],
@@ -474,11 +539,11 @@ layout settings in menu {
         h.game.connection.receive({ jsonrpc: "2.0", id, result: [0] } as any);
       }
     };
-    return { h, ui, screen, answer };
+    return { h, ui, screen, answer, lineEnded: () => lineEnded };
   };
 
   test("`navigate … using screenfade` pulses main's screen from its departing half, and its arriving half does not wait for the pulse", async () => {
-    const { h, ui, screen, answer } = await composedNavigate(false);
+    const { h, ui, screen, answer, lineEnded } = await composedNavigate(false);
     expect(effects(h).filter((a) => a.name === "blackpulse")).toEqual([
       expect.objectContaining({ element: screen, duration: "2s", arm: "screen" }),
     ]);
@@ -488,8 +553,11 @@ layout settings in menu {
     await flushMicrotasks(40);
     expect(effects(h).map((a) => a.name)).toContain("waitin");
     answer("waitin");
+    await flushMicrotasks(40);
+    expect(lineEnded()).toBe(false);
     answer("blackpulse");
     await flushMicrotasks(40);
+    expect(lineEnded()).toBe(true);
     ui.setMotion(false);
   });
 
