@@ -698,7 +698,7 @@ for (const during of ["occupied-slot", "waiting-row"]) await check(`expiry on th
   const stale = { token: "dead", owner: { pid: 800001, start: "gone" }, pool: "writer", run: "old", arrivedAt: new Date().toISOString() };
   if (during === "occupied-slot") fs.writeFileSync(staleFile, JSON.stringify(stale));
   const readFile = fs.readFileSync, rename = fs.renameSync, now = Date.now;
-  let clock = now(), waitingWrites = 0, reads = 0;
+  let clock = now(), waitingWrites = 0, reads = 0, lookups = 0;
   Date.now = () => clock;
   fs.readFileSync = (file, ...args) => {
     const delayed = during === "occupied-slot" ? file === holder.file : path.basename(String(file)).startsWith("waiting-");
@@ -710,7 +710,10 @@ for (const during of ["occupied-slot", "waiting-row"]) await check(`expiry on th
     return rename(from, to);
   };
   try {
-    await assert.rejects(acquireWaiting("no child", { ...config, waitMs: 60 }), /Existing suite running in every slot.*waited/);
+    await assert.rejects(acquireWaiting("no child", { ...config, waitMs: 60,
+      identify: pid => { lookups++; return config.identify(pid); },
+    }), during === "occupied-slot" ? /observed reservation for occupied in slot 1; identity check pending.*waited/ : /Existing suite running in every slot.*waited/);
+    if (during === "occupied-slot") assert.equal(lookups, 0);
     assert.ok(reads > 0);
     assert.equal(waitingWrites, 0);
     assert.deepEqual(read(holder.file), holder.record);
@@ -1153,6 +1156,95 @@ await check("expired admission does not create a store after its memory observat
     }), /expired/);
     assert.equal(fs.existsSync(root), false);
   } finally { clock.restore(); }
+});
+
+await check("bounded admission stops occupied-slot lookup and still grants after an ordinary handoff", async () => {
+  const root = path.join(scratch, "two-process-observation-cutoff");
+  const config = { root, slots: 2, memory: () => 8192, census: () => [] };
+  const source = `import { acquireWaiting } from ${JSON.stringify(new URL("../../scripts/test-suite-process.mjs", import.meta.url).href)};
+const reservation = await acquireWaiting(process.argv[3], {
+  root: process.argv[2], slots: 2, memory: () => 8192, census: () => [],
+});
+const timer = setTimeout(() => { reservation.release(); process.disconnect(); }, 20000);
+process.once("message", () => { clearTimeout(timer); reservation.release(); process.disconnect(); });
+process.send({ file: reservation.file, owner: reservation.record.owner });
+`;
+  const holders = [];
+  const stop = async ({ child, closed }) => {
+    if (child.connected) child.send("release");
+    assert.deepEqual(await closed, { code: 0, signal: null });
+  };
+  try {
+    for (const name of ["first holder", "second holder"]) {
+      const child = spawn(process.execPath, ["--input-type=module", "-e", source, process.argv[1], root, name],
+        { windowsHide: true, stdio: ["ignore", "ignore", "inherit", "ipc"] });
+      const closed = new Promise((resolve, reject) => {
+        child.once("error", reject);
+        child.once("close", (code, signal) => resolve({ code, signal }));
+      });
+      const holder = { child, closed };
+      holders.push(holder);
+      Object.assign(holder, await Promise.race([
+        new Promise(resolve => child.once("message", resolve)),
+        closed.then(() => { throw new Error("Holder exited before publishing its reservation"); }),
+      ]));
+    }
+    const baseline = holders.map(holder => fs.readFileSync(holder.file));
+    for (const expire of [true, false]) {
+      const clock = boundaryClock(600, 1), observed = [];
+      let censuses = 0, refusal;
+      try {
+        await assert.rejects(acquireWaiting("first holder", { ...config, waitMs: 600,
+          identify: pid => {
+            const result = processIdentity(pid);
+            if (holders.some(holder => holder.owner.pid === pid)) observed.push({ pid, at: Date.now() });
+            if (expire && pid === holders[0].owner.pid) clock.reach();
+            return result;
+          },
+          census: () => { censuses++; clock.reach(); return []; },
+        }), error => {
+          assert.match(error.message, /Existing suite running for first holder/);
+          refusal = error.message;
+          return true;
+        });
+        assert.deepEqual(observed.map(({ pid }) => pid), holders.slice(0, expire ? 1 : 2).map(holder => holder.owner.pid));
+        assert.doesNotMatch(refusal, /queue position 1 of 0/);
+        assert.ok(observed.every(({ at }) => at < clock.deadline));
+        assert.equal(censuses, expire ? 0 : 1);
+        for (const [index, holder] of holders.entries()) assert.deepEqual(fs.readFileSync(holder.file), baseline[index]);
+        assert.deepEqual(fs.readdirSync(root).filter(name => name.startsWith("waiting-")), []);
+      } finally { clock.restore(); }
+    }
+    const unitOwner = acquire("unit owner", { ...config, slots: 3, pool: "reviewer" });
+    const unitClock = boundaryClock(600, 1), seen = [];
+    try {
+      await assert.rejects(waitForUnit(unitOwner, { ...config, slots: 3, deadline: unitClock.deadline,
+        identify: pid => {
+          seen.push(pid);
+          const result = processIdentity(pid);
+          unitClock.reach();
+          return result;
+        },
+        census: () => assert.fail("An expired unit must skip census"),
+      }), /Unit admission deadline elapsed during resource sampling/);
+      assert.deepEqual(seen, [holders[0].owner.pid]);
+      for (const [index, holder] of holders.entries()) assert.deepEqual(fs.readFileSync(holder.file), baseline[index]);
+    } finally { unitClock.restore(); unitOwner.release(); }
+    let stopFirst;
+    const successor = await acquireWaiting("ordinary successor", { ...config, waitMs: 5000, pollMs: 20,
+      onWait: event => {
+        assert.equal(event.waiting, "reservation");
+        stopFirst ??= stop(holders[0]);
+      },
+    });
+    await stopFirst;
+    assert.equal(successor.file, holders[0].file);
+    assert.deepEqual(fs.readFileSync(holders[1].file), baseline[1]);
+    assert.deepEqual(fs.readdirSync(root).filter(name => name.startsWith("waiting-")), []);
+    successor.release();
+  } finally {
+    for (const holder of holders) await stop(holder);
+  }
 });
 
 assert.equal(cases.length, 0, cases.map(value => value.name).join("; "));
