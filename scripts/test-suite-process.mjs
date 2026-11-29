@@ -402,7 +402,7 @@ function guarded(root, action, waitMs = guardWaitMs, identify = processIdentity,
         throw new Error(`Reservation transaction unavailable at ${guard}: ${error.message}`, { cause: error });
       }
       if ((admitting && !contention.guardHeld) || Date.now() >= deadline) throw contention;
-      Atomics.wait(sleeper, 0, 0, Math.min(delay, Math.max(0, deadline - Date.now())));
+      Atomics.wait(sleeper, 0, 0, guardRetryDelay(delay, deadline));
     }
   }
   try {
@@ -544,6 +544,7 @@ function recoverAbandonedGuard(root, guard, identify, admitting = false, deadlin
 const guardWaitMs = 5000;
 const guardPollMs = 100;
 const maintenanceGuardWaitMs = 15000;
+const guardRetryDelay = (delay, deadline) => Math.min(delay, Math.max(1, Math.floor((deadline - Date.now()) / 2)));
 const sleeper = new Int32Array(new SharedArrayBuffer(4));
 export function withProbeCleanupGuard(action, { root = machineRoot } = {}) {
   const began = Date.now();
@@ -903,7 +904,7 @@ export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = 
       previousError = error;
       if (!error.guardHeld) blockedError = error;
       const retryMs = error.guardHeld || error.reservationFilesBusy
-        ? Math.min(pollMs, guardPollMs, Math.max(1, Math.floor((deadline - Date.now()) / 2)))
+        ? guardRetryDelay(Math.min(pollMs, guardPollMs), deadline)
         : pollMs;
       await pause(retryMs, deadline);
     }
@@ -912,7 +913,9 @@ export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = 
 
 export async function waitForUnit(reservation, { deadline = Date.now(), pollMs = 2000, census = vitestProcesses, memory = freeMemoryMb,
   floorMb = admissionFloorMb, root = machineRoot, slots = admissionSlots, identify = processIdentity, uptime = os.uptime, onWait = () => {} } = {}) {
+  let guardError;
   for (;;) {
+    if (guardError && Date.now() >= deadline) throw guardError;
     const freeMb = memory();
     if (!Number.isFinite(freeMb)) throw new Error(`Free memory reading unavailable: ${String(freeMb)}`);
     let foreign;
@@ -929,9 +932,11 @@ export async function waitForUnit(reservation, { deadline = Date.now(), pollMs =
     } catch (error) {
       if ((!error.guardHeld && !error.reservationFilesBusy) || Date.now() >= deadline) throw error;
       onWait({ waiting: error.guardHeld ? "guard" : "reservation files", detail: error.message });
-      await pause(pollMs, deadline);
+      guardError = error;
+      await pause(guardRetryDelay(Math.min(pollMs, guardPollMs), deadline), deadline);
       continue;
     }
+    guardError = undefined;
     if (freeMb >= floorMb && !foreign.length) return { freeMb };
     const message = freeMb < floorMb ? `Free memory ${freeMb} MB is below the ${floorMb} MB floor` : `Vitest processes still present: ${foreign.join(", ")}`;
     if (Date.now() >= deadline) throw new Error(message);

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { acquire, acquireWaiting, processIdentity, read, recoverReservations, withProbeCleanupGuard } from "../../scripts/test-suite-process.mjs";
+import { acquire, acquireWaiting, processIdentity, read, recoverReservations, waitForUnit, withProbeCleanupGuard } from "../../scripts/test-suite-process.mjs";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-bounded-contention-"));
 console.log(`Bounded contention scratch: ${scratch}`);
@@ -61,6 +61,48 @@ await check("a sub-100 ms admission budget retries a guard that clears early", a
     reservation.release();
   } finally { Date.now = now;globalThis.setTimeout = timer; }
 });
+
+for (const [budget, releaseAt] of [[300, 160], [5200, 5050], [5200, 5200]]) {
+  await check(`an admitted unit handles guard turnover at ${releaseAt} ms of a ${budget} ms budget`, async () => {
+    const root = path.join(scratch, `unit-guard-${budget}-${releaseAt}`);
+    const config = options(root);
+    const reservation = acquire("already admitted", config);
+    const guard = path.join(root, "guard.json");
+    fs.writeFileSync(guard, JSON.stringify({ owner }));
+    const now = Date.now, wait = Atomics.wait, timer = globalThis.setTimeout;
+    const began = now();
+    let clock = began, released = false, observed = 0;
+    const advance = delay => {
+      clock += delay;
+      if (!released && clock - began >= releaseAt) {
+        assert.deepEqual(read(guard).owner, owner);
+        assert.equal(read(reservation.file).token, reservation.record.token);
+        fs.unlinkSync(guard);
+        released = true;
+      }
+    };
+    Date.now = () => clock;
+    Atomics.wait = (_view, _index, _expected, delay) => { advance(delay);return "timed-out"; };
+    globalThis.setTimeout = (callback, delay, ...args) => { advance(delay);return timer(callback, 0, ...args); };
+    try {
+      const result = waitForUnit(reservation, { ...config, deadline: began + budget,
+        census: () => { observed++;return []; } });
+      if (releaseAt === budget) {
+        await assert.rejects(result, error => error.guardHeld === true);
+        assert.equal(observed, 0);
+      } else {
+        assert.deepEqual(await result, { freeMb: 8192 });
+        assert.equal(observed, 1);
+        assert.ok(clock - began < budget, `guard cleared after ${clock - began} ms of the ${budget} ms wait`);
+      }
+      assert.equal(released, true);
+    } finally {
+      Date.now = now;Atomics.wait = wait;globalThis.setTimeout = timer;
+      if (fs.existsSync(guard)) fs.unlinkSync(guard);
+      reservation.release();
+    }
+  });
+}
 
 await check("admission waits for changing foreign processes before reclaiming an interrupted slot", async () => {
   const root = path.join(scratch, "foreign-before-recovery");
