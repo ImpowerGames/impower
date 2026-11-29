@@ -288,13 +288,13 @@ await test('reports lookup returns pending intake when the index is missing or d
   const inbox = async () => ({ body: `<!-- skill-feedback-reports:v3 ${pointer} -->` });
   const index = { id: 912, body: '<!-- skill-feedback-archive-index:v1 fixture -->' };
   for (const [indices, reason] of [[[], 'missing'], [[index, index], 'ambiguous']]) {
-    const api = { inbox, comments: async () => [...indices, reported(20, 'codex:alpha', 'F-5')] };
+    const api = { inbox, comments: async () => [...indices, reported(20, 'codex:alpha'), reported(21, 'codex:beta', 'F-20'), reported(22, 'codex:gamma')] };
     const all = await lookupReports(api);
     assert.match(all.warning, new RegExp(`#912 is ${reason}`));
     assert.deepEqual(all.reports, []);
-    assert.deepEqual(all.pending.map(comment => comment.id), [20]);
-    const one = await lookupReports(api, 'F-5');
-    assert.deepEqual(one.pending.map(comment => comment.id), [20]);
+    assert.deepEqual(all.pending.map(comment => comment.id), [20, 21, 22]);
+    const one = await lookupReports(api, 'F-20');
+    assert.deepEqual(one.pending.map(comment => comment.id), [20, 21]);
     await assert.rejects(lookupReports(api, undefined, { checkIndex: true }), new RegExp(`#912 is ${reason}`));
     await assert.rejects(readPlan(api), new RegExp(`#912 is ${reason}`));
   }

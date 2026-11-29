@@ -261,13 +261,20 @@ export async function lookupReports(api, problemId, { checkIndex = false } = {})
     if (!(error instanceof ReportsIndexResolutionError) || checkIndex) throw error;
     warning = `${error.message} Showing pending intake only.`;
   }
-  if (checkIndex && archive.index === null) throw new Error('The inbox does not have a reports index pointer.');
+  if (checkIndex) {
+    if (archive.index === null) throw new Error('The inbox does not have a reports index pointer.');
+    return { inbox: `${REPO}#${INBOX}`, index: archive.index, chunks: archive.chunks.length };
+  }
   const problems = archive?.problems ?? {};
   if (archive && problemId && !Object.hasOwn(problems, problemId)) throw new Error(`Unknown archived problem ${problemId}; inspect pending intake or run reports without an ID.`);
   const pending = comments.flatMap(comment => {
+    let intake;
     let reason;
-    try { if (!parseIntake(comment)) return []; } catch (error) { reason = error.message; }
-    if (problemId && !new RegExp(`\\b${problemId}\\b`).test(comment.body)) return [];
+    try {
+      intake = parseIntake(comment);
+      if (!intake) return [];
+    } catch (error) { reason = error.message; }
+    if (problemId && intake?.problemId !== problemId && !new RegExp(`\\b${problemId}\\b`).test(comment.body)) return [];
     const points = Array.from(comment.body);
     return [{ id: comment.id, html_url: comment.html_url, body: problemId ? comment.body : points.slice(0, 1200).join(''), ...(points.length > 1200 && !problemId ? { truncated: true } : {}), ...(reason ? { reason } : {}) }];
   });
@@ -494,7 +501,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
       if (extra.length || (file && !checkIndex && !/^F-[1-9]\d*$/.test(file))) throw new Error(usage);
       const result = await lookupReports(github(tmpdir()), checkIndex ? undefined : file, { checkIndex });
       if (result.warning) console.warn(result.warning);
-      console.log(JSON.stringify(checkIndex ? { inbox: `${REPO}#${INBOX}`, index: result.archive.index, chunks: result.archive.chunks.length } : result, null, 2));
+      console.log(JSON.stringify(result, null, 2));
     } else {
     if (!['plan', 'preview', 'apply'].includes(command) || !file || extra.length) throw new Error(usage);
     if (!/^(?:[A-Za-z]:[\\/]|\/)/.test(file)) throw new Error('Use an absolute plan path outside the checkout.');
