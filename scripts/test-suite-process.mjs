@@ -314,12 +314,13 @@ export function reservationState(record, identify = processIdentity, { uptime = 
       const expected = boundSupervision(record);
       if (!expected) return record.phase === "reserved" && !record.child && !record.root || preBoot() ? "interrupted" : "unknown";
       const preSpawnExit = record.phase === "exited" && !expected.launcher && !expected.helper && confirmedNoHelper(expected);
-      const noLaunch = (record.phase === "launching" || preSpawnExit) && expected.version === 1
-        && expected.authorizationPhase === "no-launch" && [undefined, false].includes(expected.launchAuthorized) && !expected.root && !record.child
+      const beforeAuthorization = expected.version === 1 && expected.authorizationPhase === "no-launch"
+        && [undefined, false].includes(expected.launchAuthorized) && !expected.root && !record.child
         && ["win32", "linux"].includes(expected.platform)
         && typeof record.run === "string" && path.isAbsolute(record.run)
         && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(expected.launchNonce)
         && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(expected.reservationToken);
+      const noLaunch = beforeAuthorization && (record.phase === "launching" || preSpawnExit);
       for (const original of [expected.launcher, expected.helper, ...[expected.root].filter(value => value !== undefined && value !== null)]) {
         if (noLaunch && (original === undefined || original === null)) continue;
         if (!validIdentity(original)) return "unknown";
@@ -328,23 +329,25 @@ export function reservationState(record, identify = processIdentity, { uptime = 
         if (same(original, current)) return "running";
       }
       if (preBoot()) return "interrupted";
-      const terminalNoLaunch = record.phase === "exited" && expected.authorizationPhase === "no-launch" && expected.launchAuthorized === false
-        && expected.status === "not-run" && !expected.root && expected.exitConfirmed === true
+      const close = expected.launcherClose;
+      const closedBeforeAuthorization = close && (Number.isInteger(close.exit) && !close.signal
+        || expected.platform === "linux" && close.exit === null && close.signal === "SIGTERM");
+      const terminalNoLaunch = beforeAuthorization && record.phase === "exited" && expected.launchAuthorized === false
+        && expected.status === "not-run" && expected.exitConfirmed === true
         && expected.helperExitEvidence?.observation === "original-identity-absent"
         && same(expected.helperExitEvidence.identity, expected.helper)
-        && Number.isInteger(expected.launcherClose?.exit) && !expected.launcherClose.signal;
+        && closedBeforeAuthorization;
       if (noLaunch || terminalNoLaunch) {
-        if (expected.proofFile !== undefined) {
-          if (expected.proofFile !== path.join(expected.directory, "tree-proof.json")) return "unknown";
-          let exists = true;
-          try { fs.lstatSync(expected.proofFile); }
-          catch (error) { if (error.code !== "ENOENT") throw error; exists = false; }
-          if (exists) {
-            const proof = readTreeProof(expected, { identify, close: expected.launcherClose });
-            if (proof.root !== null || proof.status !== "not-run") return "unknown";
-          }
+        const proofFile = path.join(expected.directory, "tree-proof.json");
+        if (expected.proofFile !== undefined && expected.proofFile !== proofFile) return "unknown";
+        try { fs.lstatSync(proofFile); }
+        catch (error) {
+          if (error.code === "ENOENT") return "interrupted";
+          throw error;
         }
-        return "interrupted";
+        const helper = expected.helper ?? (expected.platform === "linux" ? expected.launcher : null);
+        const proof = readTreeProof({ ...expected, proofFile, helper }, { identify, close });
+        return proof.root === null && proof.status === "not-run" ? "interrupted" : "unknown";
       }
       try { readTreeProof(expected, { identify, close: expected.launcherClose }); }
       catch (error) {

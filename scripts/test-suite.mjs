@@ -215,7 +215,7 @@ async function childRun(run, mode, file, reservation, save, { enginePath = engin
       catch (error) { attempt.journalError = error.message; onJournalError(error.message); throw error; }
     };
     persist({version:1,directory,attemptId:id,reservationToken:reservation.record.token,
-      launchNonce:prepared.launchNonce,proofFile:prepared.proofFile,platform:prepared.platform,
+      launchNonce:prepared.launchNonce,proofFile:path.join(directory,"tree-proof.json"),platform:prepared.platform,
       helperLaunchPhase:"may-start"},"no-launch");
     helperInvoked=true;
     result = await ownedChild({ prepared, reservationToken: reservation.record.token, env: invocationEnvironment, identify,

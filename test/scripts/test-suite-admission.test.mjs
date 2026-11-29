@@ -229,6 +229,56 @@ const { tolerateClosedOutput } = suiteApi;
   fs.renameSync(proofFile, path.join(bound.directory, "malformed-fixture.json"));
   assert.equal(recoverReservations({ ...recovery, census }).length, 1);
   assert.equal(read(preReadyArchive).token, preReadyToken);
+  for (const kind of ["launcher-proof", "signalled-before-authorization", "omitted-proof-path"]) {
+    for (const route of ["manual", "admission"]) {
+      const token = randomUUID();
+      const attempt = randomUUID();
+      const directory = path.join(peerRun, attempt);
+      const proofFile = path.join(directory, "tree-proof.json");
+      fs.mkdirSync(directory, { recursive: true });
+      const supervision = { ...preReady.supervision, reservationToken: token, attemptId: attempt, directory, proofFile };
+      const record = { ...preReady, token, attempt, supervision };
+      let proof;
+      if (kind === "launcher-proof") {
+        record.phase = "launching";
+        delete supervision.helper;
+        delete supervision.helperExitEvidence;
+        delete supervision.launcherClose;
+        const finishedAt = new Date().toISOString();
+        proof = JSON.stringify({ version: 1, reservationToken: token, attemptId: attempt, launchNonce: supervision.launchNonce,
+          helper: supervision.launcher, root: null, status: "not-run", finishedAt, timedOut: false, interrupted: false,
+          exit: null, signal: null, tree: { mechanism: "linux-subreaper", empty: true, observation: "no-launch" } });
+      } else if (kind === "signalled-before-authorization") {
+        supervision.launcherClose = { exit: null, signal: "SIGTERM" };
+      } else {
+        record.phase = "launching";
+        record.supervision = { version: 1, directory, attemptId: attempt, reservationToken: token,
+          launchNonce: supervision.launchNonce, platform: "linux", authorizationPhase: "no-launch" };
+        proof = "{";
+      }
+      if (proof !== undefined) fs.writeFileSync(proofFile, proof);
+      const bytes = JSON.stringify(record);
+      fs.writeFileSync(file, bytes);
+      const archive = path.join(root, `recovered-${token}.json`);
+      const options = { ...recovery, census, pool: "reviewer" };
+      const invoke = route === "manual" ? () => recoverReservations(options)
+        : () => acquire("beside " + kind, options).release();
+      if (kind === "omitted-proof-path") {
+        assert.throws(invoke, /suite unknown/, kind + " should preserve contradictory evidence through " + route);
+        assert.equal(fs.readFileSync(file, "utf8"), bytes);
+        assert.equal(fs.existsSync(archive), false);
+        fs.renameSync(file, path.join(directory, "preserved-reservation.json"));
+      } else {
+        assert.doesNotThrow(invoke, kind + " should recover through " + route);
+        const { recoveredAt, ...archived } = read(archive);
+        assert.ok(Number.isFinite(Date.parse(recoveredAt)));
+        assert.deepEqual(archived, record);
+        assert.equal(fs.existsSync(file), false);
+      }
+      if (proof !== undefined) assert.equal(fs.readFileSync(proofFile, "utf8"), proof);
+      assert.equal(fs.readFileSync(ambiguous, "utf8"), peerBytes);
+    }
+  }
   assert.equal(fs.readFileSync(active.file, "utf8"), activeBytes);
   const releaseError = new Error("guard busy");
   assert.doesNotMatch(releaseDiagnostic({ file, record: expired }, releaseError), /recover-reservation/);
