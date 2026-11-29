@@ -1,4 +1,4 @@
-import { hydrateReports } from '../../../../.agents/skills/triage-skill-feedback/feedback-archive.mjs';
+import { hydrateReports, persistReports } from '../../../../.agents/skills/triage-skill-feedback/feedback-archive.mjs';
 import { writeReports } from '../../../../.agents/skills/triage-skill-feedback/feedback-reports.mjs';
 import assert from 'node:assert/strict';
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -281,6 +281,53 @@ await test('reports lookup prints the Task beside each problem and exposes inval
   assert.equal(one.reports[0].task, 737);
   assert.deepEqual(one.pending.map(comment => comment.id), [20]);
   assert.deepEqual([...new Set(calls)].sort(), ['comments', 'inbox']);
+});
+
+await test('reports lookup returns pending intake when the index is missing or duplicated', async () => {
+  const pointer = Buffer.from(JSON.stringify({ version: 3, id: 912, hash: '0'.repeat(64) })).toString('base64');
+  const inbox = async () => ({ body: `<!-- skill-feedback-reports:v3 ${pointer} -->` });
+  const index = { id: 912, body: '<!-- skill-feedback-archive-index:v1 fixture -->' };
+  for (const [indices, reason] of [[[], 'missing'], [[index, index], 'ambiguous']]) {
+    const api = { inbox, comments: async () => [...indices, reported(20, 'codex:alpha'), reported(21, 'codex:beta', 'F-20'), reported(22, 'codex:gamma')] };
+    const all = await lookupReports(api);
+    assert.match(all.warning, new RegExp(`#912 is ${reason}`));
+    assert.deepEqual(all.reports, []);
+    assert.deepEqual(all.pending.map(comment => comment.id), [20, 21, 22]);
+    const one = await lookupReports(api, 'F-20');
+    assert.deepEqual(one.pending.map(comment => comment.id), [20, 21]);
+    await assert.rejects(lookupReports(api, undefined, { checkIndex: true }), new RegExp(`#912 is ${reason}`));
+    await assert.rejects(readPlan(api), new RegExp(`#912 is ${reason}`));
+  }
+});
+
+await test('strict reports verifies the configured inbox pointer and returns archive metadata', async () => {
+  const { state } = fixture([]);
+  const ledger = { 'F-5': problem('F-5', 'ticketed #737') };
+  const archivedBody = await persistReports(body, ledger, {
+    comments: async () => state.comments,
+    postComment: async text => {
+      const comment = { id: 700 + state.comments.length, body: text };
+      state.comments.push(comment);
+      return comment;
+    },
+  });
+  const configured = await loadTriage('strict', committed);
+  const inbox = `${committed.cutover ? committed.internal : committed.code}#${committed.feedbackInbox}`;
+  const endpoint = `repos/${inbox.replace('#', '/issues/')}`;
+  const inboxRead = ['api', endpoint];
+  const commentRead = ['api', `${endpoint}/comments?per_page=100`, '--paginate', '--slurp'];
+  const reads = [];
+  const api = configured.github(modules, args => {
+    reads.push(args);
+    if (args[1] === endpoint) return JSON.stringify({ body: state.body });
+    assert.deepEqual(args, commentRead);
+    return JSON.stringify(state.comments.map(comment => [comment]));
+  });
+  state.body = archivedBody;
+  assert.deepEqual(await configured.lookupReports(api, undefined, { checkIndex: true }), { inbox, index: 701, chunks: 1 });
+  state.body = body;
+  await assert.rejects(configured.lookupReports(api, undefined, { checkIndex: true }), /does not have a reports index pointer/);
+  assert.deepEqual(reads, [inboxRead, commentRead, inboxRead, commentRead]);
 });
 
 await test('unknown problems, changed skills and marker comments stay intact with reasons', () => {
