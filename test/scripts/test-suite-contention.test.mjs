@@ -686,13 +686,17 @@ await check("a waiting-row publication fault retains withdrawal bookkeeping at e
   assert.equal(read(holder.file).token, holder.record.token);holder.release();
 });
 
-await check("expiry on the occupied-slot read publishes no waiting row", async () => {
-  const root = path.join(scratch, "unpublished-waiter"), config = { ...options(root), slots: 1 }, holder = acquire("occupied", config);
+for (const during of ["occupied-slot", "waiting-row"]) await check(`expiry on the ${during} read publishes no waiting row`, async () => {
+  const root = path.join(scratch, `unpublished-${during}`), config = { ...options(root), slots: 1 }, holder = acquire("occupied", config);
+  const staleFile = path.join(root, "waiting-dead.json");
+  const stale = { token: "dead", owner: { pid: 800001, start: "gone" }, pool: "writer", run: "old", arrivedAt: new Date().toISOString() };
+  if (during === "occupied-slot") fs.writeFileSync(staleFile, JSON.stringify(stale));
   const readFile = fs.readFileSync, rename = fs.renameSync, now = Date.now;
   let clock = now(), waitingWrites = 0, reads = 0;
   Date.now = () => clock;
   fs.readFileSync = (file, ...args) => {
-    if (file === holder.file && reads++ === 0) clock += 100;
+    const delayed = during === "occupied-slot" ? file === holder.file : path.basename(String(file)).startsWith("waiting-");
+    if (delayed && reads++ === 0) clock += 100;
     return readFile(file, ...args);
   };
   fs.renameSync = (from, to) => {
@@ -704,11 +708,78 @@ await check("expiry on the occupied-slot read publishes no waiting row", async (
     assert.ok(reads > 0);
     assert.equal(waitingWrites, 0);
     assert.deepEqual(read(holder.file), holder.record);
-    assert.equal(fs.readdirSync(root).some(file => file.startsWith("waiting-")), false);
+    assert.deepEqual(fs.readdirSync(root).filter(file => file.startsWith("waiting-")), during === "occupied-slot" ? ["waiting-dead.json"] : []);
+    if (during === "occupied-slot") assert.deepEqual(read(staleFile), stale);
   } finally {
     Date.now = now;fs.readFileSync = readFile;fs.renameSync = rename;
     holder.release();
   }
+});
+
+await check("guard recovery preserves the observed generation if identity verification consumes the deadline", async () => {
+  const root = path.join(scratch, "guard-recovery-expiry"), config = options(root);
+  fs.mkdirSync(root);
+  const guard = path.join(root, "guard.json");
+  const old = { owner: { pid: 800001, start: "gone" } };
+  fs.writeFileSync(guard, JSON.stringify(old));
+  const now = Date.now, start = now();
+  let clock = start, observations = 0;
+  Date.now = () => clock;
+  try {
+    await assert.rejects(acquireWaiting("late guard recovery", { ...config, waitMs: 80,
+      identify: pid => {
+        if (pid === old.owner.pid && ++observations === 2) clock = start + 81;
+        return config.identify(pid);
+      },
+    }), error => error.guardHeld === true);
+    assert.equal(observations, 2);
+    assert.deepEqual(read(guard), old);
+    assert.deepEqual(fs.readdirSync(root), ["guard.json"]);
+  } finally { Date.now = now; }
+});
+
+for (const during of ["census", "archive publication"]) await check(`expiry during ${during} preserves the interrupted slot`, async () => {
+  const root = path.join(scratch, `recovery-expiry-${during}`), config = options(root);
+  fs.mkdirSync(root);
+  const file = path.join(root, "reservation.json"), archive = path.join(root, "recovered-old.json");
+  const previous = { token: "old", owner: { pid: 800001, start: "gone" }, phase: "exited" };
+  fs.writeFileSync(file, JSON.stringify(previous));
+  const now = Date.now, rename = fs.renameSync;
+  const start = now();
+  let clock = start;
+  Date.now = () => clock;
+  fs.renameSync = (from, to) => {
+    const result = rename(from, to);
+    if (to === archive && during === "archive publication") clock = start + 81;
+    return result;
+  };
+  try {
+    await assert.rejects(acquireWaiting("late recovery", { ...config, waitMs: 80,
+      census: () => { if (during === "census") clock = start + 81;return []; },
+    }), /expired/);
+    assert.deepEqual(read(file), previous);
+    if (during === "census") assert.equal(fs.existsSync(archive), false);
+    else {
+      const { recoveredAt, ...archived } = read(archive);
+      assert.ok(Number.isFinite(Date.parse(recoveredAt)));
+      assert.deepEqual(archived, previous);
+    }
+  } finally { Date.now = now;fs.renameSync = rename; }
+});
+
+await check("a clear census at expiry reports the unit sampling deadline", async () => {
+  const root = path.join(scratch, "unit-sample-expiry"), config = options(root);
+  const reservation = acquire("unit", config);
+  const now = Date.now, start = now();
+  let clock = start, samples = 0;
+  Date.now = () => clock;
+  try {
+    await assert.rejects(waitForUnit(reservation, { ...config, deadline: start + 80,
+      census: () => { clock = start + 81;samples++;return []; },
+    }), /Unit admission deadline elapsed during resource sampling/);
+    assert.equal(samples, 1);
+    assert.equal(read(reservation.file).token, reservation.record.token);
+  } finally { Date.now = now;reservation.release(); }
 });
 
 for (const method of ["lstatSync", "readFileSync"]) for (const code of ["EPERM", "EACCES", "EBUSY"]) {

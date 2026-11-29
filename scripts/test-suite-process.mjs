@@ -60,7 +60,7 @@ export function atomic(file, value, { admissionRoot, deadline: callerDeadline, a
     }
     const deadline = Date.now() + 1000;
     for (;;) {
-      if (Number.isFinite(admissionDeadline) && Date.now() >= admissionDeadline) throw admissionExpiry();
+      checkAdmissionDeadline(admissionDeadline);
       try { fs.renameSync(temp, file); published = true; return identity; }
       catch (error) {
         if (admissionRoot) {
@@ -151,6 +151,9 @@ function removeGuard(file, identity, waitMs = guardWaitMs) {
 const storeDenied = (root, error) => new Error(`Reservation store not writable at ${root} (${error.code}); this process cannot take the machine-wide Vitest reservation, so it cannot run Vitest here`);
 const transientFileError = error => ["EEXIST", "ENOENT", "EPERM", "EACCES", "EBUSY"].includes(error.code);
 const admissionExpiry = () => Object.assign(new Error("Reservation files busy; admission wait expired before publication"), { reservationFilesBusy: true, admissionDeadlineExpired: true });
+const checkAdmissionDeadline = deadline => {
+  if (Number.isFinite(deadline) && Date.now() >= deadline) throw admissionExpiry();
+};
 function admissionFailure(root, error, deadline = Date.now() + guardWaitMs) {
   if (error.reservationRetryUnsafe || !transientFileError(error)) return error;
   const probe = path.join(root, `write-probe-${randomUUID()}.tmp`);
@@ -507,6 +510,7 @@ function setAside(root, file, identity, prefix, admitting, deadline) {
   try {
     if (!sameFile(fs.lstatSync(file, { bigint: true }), identity)) return false;
     const stamp = new Date().toISOString().replace(/[^0-9]/g, "");
+    if (Date.now() >= deadline) return false;
     fs.renameSync(file, path.join(root, `${prefix}-${stamp}-${randomUUID().slice(0, 8)}.json`));
     return true;
   } catch (error) {
@@ -518,6 +522,7 @@ function setAside(root, file, identity, prefix, admitting, deadline) {
 function withClaim(root, file, identify, admitting, action, deadline, depth = 0) {
   let identity;
   for (let attempt = 0; identity === undefined; attempt++) {
+    if (Date.now() >= deadline) return false;
     try { identity = publishOwned(root, file, deadline); }
     catch (error) {
       if (admitting && process.platform === "win32" && ["EPERM", "EACCES", "EBUSY"].includes(error.code)) throw admissionFailure(root, error, deadline);
@@ -660,7 +665,9 @@ const censusForHolders = (holders, lookup, census) =>
 
 function recoverInterrupted(root, interrupted, publication) {
   for (const { file, record } of interrupted) {
+    checkAdmissionDeadline(publication?.admissionDeadline);
     archiveReservation(root, record, publication);
+    checkAdmissionDeadline(publication?.admissionDeadline);
     try { fs.unlinkSync(file); }
     catch (error) { throw publication ? admissionFailure(root, error, publication.deadline) : error; }
   }
@@ -681,12 +688,17 @@ function reconcileAdmission(root, options) {
   catch (error) { if (error.code !== "ENOENT") throw error; }
   if (record && record.token !== marker.token) throw new Error("Pending admission slot ownership changed; preserve reservation evidence");
   const committed = record ? { pool: marker.pool, token: marker.token, at: marker.at } : marker.previous;
-  if (committed === null) fs.unlinkSync(lastAdmittedFile(root));
-  else atomic(lastAdmittedFile(root), committed, options);
+  try {
+    checkAdmissionDeadline(options?.admissionDeadline);
+    if (committed === null) fs.unlinkSync(lastAdmittedFile(root));
+    else atomic(lastAdmittedFile(root), committed, options);
+  } catch (error) {
+    if (!error.admissionDeadlineExpired || error.reservationRetryUnsafe) throw error;
+  }
   return committed;
 }
 
-function waitingQueue(root, identify, holders = []) {
+function waitingQueue(root, identify, holders, deadline = Infinity) {
   const rows = [];
   for (const name of fs.readdirSync(root)) {
     if (!waitingName.test(name)) continue;
@@ -694,11 +706,14 @@ function waitingQueue(root, identify, holders = []) {
     let row;
     try { row = read(file); } catch (error) { if (error.code !== "ENOENT" && transientFileError(error)) throw error;continue; }
     if (typeof row?.token !== "string" || name !== `waiting-${row.token}.json` || !row.owner?.pid || !row.owner.start || !pools.includes(row.pool) || !Number.isFinite(Date.parse(row.arrivedAt))) continue;
-    if (holders.some(holder => same(holder.owner, row.owner) && holder.run === row.run)) { try { fs.unlinkSync(file); } catch {} continue; }
+    if (holders.some(holder => same(holder.owner, row.owner) && holder.run === row.run)) {
+      if (Date.now() < deadline) { try { fs.unlinkSync(file); } catch {} }
+      continue;
+    }
     let alive;
     try { alive = same(row.owner, identify(row.owner.pid)); } catch { continue; }
     if (alive) { rows.push(row); continue; }
-    try { fs.renameSync(file, path.join(root, `recovered-waiting-${row.token}.json`)); } catch {}
+    if (Date.now() < deadline) { try { fs.renameSync(file, path.join(root, `recovered-waiting-${row.token}.json`)); } catch {} }
   }
   return rows.sort(byArrival);
 }
@@ -710,10 +725,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
   if (!Number.isFinite(freeMb)) throw new Error(`Free memory reading unavailable: ${String(freeMb)}`);
   const began = Date.now();
   const transactionDeadline = began + admitWaitMs;
-  const publication = { admissionRoot: root, deadline: admissionDeadline ?? began + (admitWaitMs || waitMs) };
-  const checkDeadline = () => {
-    if (Number.isFinite(admissionDeadline) && Date.now() >= admissionDeadline) throw admissionExpiry();
-  };
+  const publication = { admissionRoot: root, deadline: admissionDeadline ?? began + (admitWaitMs || waitMs), admissionDeadline };
   let published = false, admissionFile;
   return guarded(root, () => {
     try {
@@ -727,7 +739,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     const summaries = holders.map(holder => holderSummary(holder.record, holder.index, observedAt));
     const owner = lookup(process.pid);
     if (!owner) throw new Error("Coordinator identity unavailable");
-    const others = waitingQueue(root, lookup, holders.map(holder => holder.record)).filter(row => !waiting || row.token !== waiting.token);
+    const others = waitingQueue(root, lookup, holders.map(holder => holder.record), admissionDeadline).filter(row => !waiting || row.token !== waiting.token);
     if (waiting && !waiting.published) waiting.sequence = Math.max(0, ...others.filter(sequenced).map(row => row.sequence)) + 1;
     const mine = waiting ? { token: waiting.token, owner, pool, run, arrivedAt: waiting.arrivedAt, sequence: waiting.sequence } : null;
     const candidates = [...others, ...(mine ? [mine] : [])].sort(byArrival);
@@ -744,8 +756,15 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
         } else {
           let current = null;
           try { current = read(file); } catch (error) { if (error.code !== "ENOENT") throw error; }
-          if (JSON.stringify(current) !== JSON.stringify(mine)) atomic(file, mine, publication);
-          waiting.published = true;
+          try {
+            if (JSON.stringify(current) !== JSON.stringify(mine)) {
+              checkAdmissionDeadline(admissionDeadline);
+              atomic(file, mine, publication);
+            }
+            waiting.published = true;
+          } catch (error) {
+            if (!error.admissionDeadlineExpired || error.reservationRetryUnsafe) throw error;
+          }
         }
       }
       return Object.assign(new Error(message), { waitable, holders: summaries, holder: summaries[0], freeMb, floorMb, position, queued: candidates.length });
@@ -766,10 +785,10 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     admissionFile = file;
     const record = { ...(supervised ? { version: 2 } : {}), token: randomUUID(), owner, run, pool, slot: index,
       heldSince: new Date().toISOString(), heldUptime: uptime(), phase: "reserved" };
-    checkDeadline();
+    checkAdmissionDeadline(admissionDeadline);
     atomic(lastAdmittedFile(root), { pool, token: record.token, at: record.heldSince, slot: index, pending: true, previous: last }, publication);
-    checkDeadline();
-    const writtenIdentity = atomic(file, record, { ...publication, admissionDeadline });
+    checkAdmissionDeadline(admissionDeadline);
+    const writtenIdentity = atomic(file, record, publication);
     published = true;
     let fileIdentity = publishedIdentity(file, writtenIdentity, record.token, publication.deadline), pendingIdentity;
     if (waiting?.published) {
@@ -955,7 +974,7 @@ export async function waitForUnit(reservation, { deadline, pollMs = 2000, census
       continue;
     }
     if (freeMb >= floorMb && !foreign.length) {
-      if (Date.now() >= actionDeadline) throw blocker ?? guardExpiry(root);
+      if (Date.now() >= actionDeadline) throw blocker ?? new Error("Unit admission deadline elapsed during resource sampling");
       return { freeMb };
     }
     const message = freeMb < floorMb ? `Free memory ${freeMb} MB is below the ${floorMb} MB floor` : `Vitest processes still present: ${foreign.join(", ")}`;
