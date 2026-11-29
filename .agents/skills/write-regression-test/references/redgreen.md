@@ -16,7 +16,9 @@ node .agents/skills/drive-web-editor/driver.mjs redgreen --test "node scripts/te
 
 `--test` is the test command, run twice from the repo root (it may `cd` into the package itself); `--files` takes every changed source the test exercises, one path or several, and never the test file; `--base` names where the pre-fix content comes from, `HEAD` by default and `origin/main` once the fix is committed. The driver reads the files at the merge base of that revision and HEAD, reported as `baseCommit`, because the pre-fix version of a file is its content at the branch point: once `origin/main` has moved past it, its tip can hold a newer file whose imports do not match the branch. It refuses, before touching the tree, when there is no single merge base: a shallow clone cut above the branch point (deepen it), unrelated histories, or a criss-cross merge with several candidates (pass the intended one as `--base`).
 
-It snapshots the files, reverts them to the base revision, runs the test and requires it to fail, restores the files from the snapshot, proves each restore by content hash, and runs the test again. Verified output shape:
+It snapshots the files, reverts them to the base revision, runs the test and requires it to fail, restores the files from the snapshot, proves each restore by content hash, and runs the test again. Use the literal `node scripts/test-suite.mjs run …` form above for repository Vitest runs. Each half gets its own caller-authored receipt under the snapshot directory. A conclusive result requires that invocation's confirmed receipt and complete per-attempt reports for the requested files. The structured failed test and file diagnostics determine the verdict. Printed reporter examples remain in the raw logs. Missing or incomplete evidence cannot prove either half. Other direct commands retain text-based classification.
+
+Verified output shape:
 
 ```json
 {

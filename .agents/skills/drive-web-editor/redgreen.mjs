@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { worktreeTempDir, worktreeTempEnv } from "./worktree-temp.mjs";
+import { authorSuiteReceipt, readSuiteEvidence, suiteInvocation } from "./redgreen-suite.mjs";
 
 export function sha256(buf) {
   return crypto.createHash("sha256").update(buf).digest("hex");
@@ -102,15 +103,18 @@ const notRunMatch = (output, exit) => {
 const notStarted = (output, exit) => notRunMatch(output, exit) != null;
 const notRunLine = (output, exit) => notRunMatch(output, exit)[0];
 
-export function runTest(cmd, cwd, shell = testShell(), { maxBuffer = 64 * 1024 * 1024 } = {}) {
-  const r = spawnSync(cmd, {
+export function runTest(cmd, cwd, shell = testShell(), { maxBuffer = 64 * 1024 * 1024, suite, receipt } = {}) {
+  const options = {
     cwd,
     shell,
     windowsHide: true,
     encoding: "utf8",
     maxBuffer,
     env: worktreeTempEnv(cwd),
-  });
+  };
+  const r = suite
+    ? spawnSync(suite.node, [suite.script, "run", suite.target, ...suite.args, "--internal-receipt", receipt.file], { ...options, shell: false })
+    : spawnSync(cmd, options);
   const output = [r.stdout, r.stderr].filter(Boolean).join("\n");
   const lines = output.split(/\r?\n/).filter((l) => l.trim() !== "");
   return {
@@ -120,7 +124,8 @@ export function runTest(cmd, cwd, shell = testShell(), { maxBuffer = 64 * 1024 *
     stderr: r.stderr,
     launchError: r.error?.code ?? null,
     signal: r.signal ?? null,
-    posixShell: shell === true ? process.platform !== "win32" : /(?:^|[\\/])(?:ba|da)?sh(?:\.exe)?$/i.test(shell),
+    posixShell: !suite && (shell === true ? process.platform !== "win32" : /(?:^|[\\/])(?:ba|da)?sh(?:\.exe)?$/i.test(shell)),
+    ...(suite ? { suiteEvidence: readSuiteEvidence(receipt, r) } : {}),
   };
 }
 
@@ -378,7 +383,18 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
   }
   const { commit: baseCommit, label: baseLabel } = resolveBase(repoRoot, base);
 
+  const suite = suiteInvocation(test, top);
+  const head = suite && git(repoRoot, ["rev-parse", "HEAD"]).stdout.toString("utf8").trim();
   const dir = snapshotDir ?? fs.mkdtempSync(path.join(worktreeTempDir(repoRoot), "redgreen-"));
+  const runHalf = half => {
+    if (!suite) return runTest(test, repoRoot);
+    try {
+      const receipt = authorSuiteReceipt(suite, top, head, dir, half);
+      return runTest(test, repoRoot, false, { suite, receipt });
+    } catch (error) {
+      return { exit: -1, output: "", tail: [], suiteEvidence: { reason: "unknown", error: error.message } };
+    }
+  };
   if (!snapshotDir) fs.writeFileSync(path.join(dir, "owner.json"), JSON.stringify({ pid: process.pid }) + "\n");
   const report = {
     ok: false,
@@ -510,28 +526,30 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
 
     if (!revertFailed) {
       log(`red     ${test}`);
-      const red = runTest(test, repoRoot);
+      const red = runHalf("red");
       const removed = entries.filter((e) => e.baseBytes == null).map((e) => e.path);
-      const redReason = red.exit === 0 ? null : classifyRedFailure(red.output, { removed, launchError: red.launchError, exit: red.exit, posixShell: red.posixShell, stderr: red.stderr });
+      const redPassed = suite ? red.suiteEvidence.reason === "passed" : red.exit === 0;
+      const redReason = redPassed ? null : red.suiteEvidence?.reason ?? classifyRedFailure(red.output, { removed, launchError: red.launchError, exit: red.exit, posixShell: red.posixShell, stderr: red.stderr });
       report.red = {
         exit: red.exit,
         launchError: red.launchError,
         signal: red.signal,
         posixShell: red.posixShell,
-        outcome: red.exit === 0 ? "passed" : redReason === "notrun" ? "not run" : "failed",
+        outcome: redPassed ? "passed" : redReason === "notrun" ? "not run" : "failed",
         reason: redReason,
+        suiteEvidence: red.suiteEvidence,
         tail: red.tail,
         ...failureEvidence(red.output, path.join(dir, "red.log")),
         summary: parseVitestSummary(red.output),
       };
       if (report.red.logError) report.problems.push(`The red output could not be saved: ${report.red.logError}. The exit status and excerpts remain in this report.`);
-      if (red.exit === 0) {
+      if (redPassed) {
         report.problems.push(
           `The test passed against ${baseLabel}. It pins nothing: either it does not assert the ticket's behaviour, or the files listed are not where the fix lives.`,
         );
       } else if (redReason === "notrun") {
         report.problems.push(
-          `The red run never started (${notRunLine(red.output, red.exit)}), so it says nothing about the defect. Wait for the other run to finish and run redgreen again.`,
+          `The red run never started (${red.suiteEvidence?.receiptPath ?? notRunLine(red.output, red.exit)}), so it says nothing about the defect. Wait for the other run to finish and run redgreen again.`,
         );
       } else if (redReason === "shell") {
         report.problems.push(
@@ -555,7 +573,9 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
         );
       } else if (redReason === "unknown") {
         report.problems.push(
-          red.launchError
+          red.suiteEvidence
+            ? `The exact suite invocation supplied no conclusive red result: ${red.suiteEvidence.error ?? red.suiteEvidence.receiptPath}.`
+            : red.launchError
             ? `The test could not complete (execution error ${red.launchError}). Inspect the invocation and environment; this is not regression proof.`
             : red.posixShell && (red.exit === 126 || red.exit === 127)
             ? `The test exited ${red.exit} through a recognized POSIX shell. That status is reserved for execution failure, but a test program can choose it too. Assertion output alone cannot establish its origin: inspect the full invocation and explain the actual failure in the PR. The same status under cmd does not have this shell meaning.`
@@ -563,11 +583,11 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
             ? `The test exited ${red.exit} on the base with no output at all, so there is nothing to show the failure was the ticket's. Use a test invocation that prints its assertion.`
             : `The test exited ${red.exit} on the base, but its output is unrecognized or mixes assertion and shell diagnostics whose origin cannot be inferred. Read the full run yourself: if it is the ticket's assertion, explain the evidence in the PR; a broken command chain, config error or truncated run proves nothing.`,
         );
-      } else if (redReason === "assertion" && report.red.summary == null && looksLikeVitestRun(test, red.output)) {
+      } else if (!suite && redReason === "assertion" && report.red.summary == null && looksLikeVitestRun(test, red.output)) {
         report.problems.push(
           `The test command names vitest, or the output shows vitest's own run banner, and it failed on the base with what reads as a real assertion, but no \`Test Files\`/\`Tests\` summary line could be parsed from the output. Read red.failures${report.red.logPath ? " and the log at red.logPath" : " (the raw log could not be saved)"} for the failure and quote it directly in the PR.`,
         );
-      } else if (redReason === "assertion" && report.red.summary != null && VITEST_NO_TESTS_RE.test(report.red.summary)) {
+      } else if (!suite && redReason === "assertion" && report.red.summary != null && VITEST_NO_TESTS_RE.test(report.red.summary)) {
         report.problems.push(
           `The red run's summary reports that no test ran (${report.red.summary}): every test file failed to collect on the base, so nothing was asserted and the red proves nothing about the defect. A revert that breaks an import the test file needs is the usual cause; simulate the old behaviour in place instead (see the write-regression-test skill).`,
         );
@@ -589,17 +609,22 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
   if (treeIntact && report.red) {
     try {
       log(`green   ${test}`);
-      const green = runTest(test, repoRoot);
+      const green = runHalf("green");
+      const greenReason = green.suiteEvidence?.reason;
       report.green = {
         exit: green.exit,
-        outcome: green.exit === 0 ? "passed" : notStarted(green.output, green.exit) ? "not run" : "failed",
+        outcome: suite ? (greenReason === "passed" ? "passed" : greenReason === "notrun" ? "not run" : "failed")
+          : green.exit === 0 ? "passed" : notStarted(green.output, green.exit) ? "not run" : "failed",
+        suiteEvidence: green.suiteEvidence,
         tail: green.tail,
         ...failureEvidence(green.output, path.join(dir, "green.log")),
         summary: parseVitestSummary(green.output),
       };
       if (report.green.logError) report.problems.push(`The green output could not be saved: ${report.green.logError}. The exit status and excerpts remain in this report.`);
       if (report.green.outcome === "not run") {
-        report.problems.push(`The green run never started (${notRunLine(green.output, green.exit)}), so it says nothing about the fix. Wait for the other run to finish and run redgreen again.`);
+        report.problems.push(`The green run never started (${green.suiteEvidence?.receiptPath ?? notRunLine(green.output, green.exit)}), so it says nothing about the fix. Wait for the other run to finish and run redgreen again.`);
+      } else if (suite && greenReason !== "passed") {
+        report.problems.push(`The suite did not prove a passing green: ${green.suiteEvidence.error ?? greenReason}. Read green.suiteEvidence and green.logPath.`);
       } else if (green.exit !== 0 && report.green.summary == null && !hasAssertionEvidence(green.output.replace(ANSI_ESCAPE_RE, ""))) {
         report.problems.push(
           `The green run produced no test result (exit ${green.exit}, no \`Test Files\`/\`Tests\` summary and no assertion failure in the output), so it says nothing about the fix. Read green.tail and the log at green.logPath, then run redgreen again.`,

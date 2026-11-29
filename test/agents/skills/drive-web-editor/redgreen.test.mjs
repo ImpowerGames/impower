@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { classifyRedFailure, parseRedGreenArgs, parseVitestSummary, runRedGreen, sha256 } from "../../../../.agents/skills/drive-web-editor/redgreen.mjs";
+import { authorSuiteReceipt, classifySuiteReports, readSuiteEvidence, suiteInvocation } from "../../../../.agents/skills/drive-web-editor/redgreen-suite.mjs";
 
 const WIN = process.platform === "win32";
 
@@ -1539,6 +1540,55 @@ check("a TAP TODO syntax exception does not override a counted assertion", () =>
   const result = run(dir, { test: `${NODE} --test --test-reporter=tap todo.test.mjs` });
   assert.equal(result.red.reason, "assertion");
   assert.equal(result.ok, true, JSON.stringify(result.problems));
+  assert.equal(result.files[0].matches, true);
+});
+
+check("structured suite results distinguish named assertions, collection, and missing evidence", () => {
+  const report = (failure, message = "") => ({
+    expected: 1,
+    report: {
+      numTotalTests: Number(Boolean(failure)),
+      numFailedTests: Number(Boolean(failure)),
+      numPassedTests: 0,
+      success: false,
+      testResults: [{
+        message,
+        assertionResults: failure ? [{ status: "failed", failureMessages: [failure] }] : [],
+      }],
+    },
+  });
+  const assertion = report("AssertionError: diagnostic diffs differ\nSyntaxError: fixture\nCannot find module example");
+  const collection = report(null, "Error: Failed to load url ./missing");
+  assert.equal(classifySuiteReports([assertion], 1), "assertion");
+  assert.equal(classifySuiteReports([assertion, collection], 1), "import");
+  assert.equal(classifySuiteReports([report("SyntaxError: Unexpected token")], 1), "syntax");
+  assert.equal(classifySuiteReports([assertion, report(null)], 1), "unknown");
+  assert.equal(classifySuiteReports([report(null, "AssertionError: file setup")], 1), "unknown");
+});
+
+check("a missing caller-owned receipt cannot certify suite output or a green exit", () => {
+  const dir = makeRepo();
+  fs.mkdirSync(path.join(dir, "scripts"));
+  fs.writeFileSync(path.join(dir, "scripts", "test-suite.mjs"), "");
+  fs.writeFileSync(path.join(dir, "package.json"), "{}");
+  const suite = suiteInvocation('node scripts/test-suite.mjs run "." check.mjs --wait 30', dir);
+  assert.equal(suite.waitMs, 30_000);
+  const receipt = authorSuiteReceipt(suite, dir, git(dir, "rev-parse", "HEAD").trim(), snapshotDir(), "green");
+  assert.equal(readSuiteEvidence(receipt, { pid: process.pid, status: 0 }).reason, "unknown");
+  fs.writeFileSync(receipt.descriptor.receiptFile, JSON.stringify({ coordinator: { pid: process.pid + 1 } }));
+  assert.equal(readSuiteEvidence(receipt, { pid: process.pid, status: 1 }).reason, "unknown");
+  fs.writeFileSync(path.join(dir, "scripts", "test-suite.mjs"), [
+    'import { value } from "../lib.mjs";',
+    'if (value === "old") {',
+    '  console.log("AssertionError: printed example\\n Test Files 1 failed (1)\\n Tests 1 failed (1)");',
+    '  process.exitCode = 1;',
+    '}',
+  ].join("\n"));
+  applyFix(dir);
+  const result = run(dir, { test: "node scripts/test-suite.mjs run . check.mjs" });
+  assert.equal(result.ok, false);
+  assert.equal(result.red.reason, "unknown");
+  assert.equal(result.green.outcome, "failed");
   assert.equal(result.files[0].matches, true);
 });
 
