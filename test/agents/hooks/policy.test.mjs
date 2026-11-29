@@ -796,7 +796,13 @@ for (const [command, blocked] of [
       assert.equal(judge(`npm ci '-?' --prefix='${slash(nested)}'`, shell), null, "quoted npm help alias honors the prefix");
       assert.equal(judge(`npm install lodash --help --prefix='${slash(nested)}'`, shell), null, "npm help with a package operand honors the prefix");
       assert.equal(judge(`npm install '@scope/example@latest' --help --prefix='${slash(nested)}'`, shell), null, "npm help with a scoped package honors the prefix");
+      assert.equal(judge(`npm install --save-dev --help --prefix='${slash(nested)}'`, shell), null, "npm help with an install flag honors the prefix");
+      assert.equal(judge(`npm ci --help=true --prefix='${slash(nested)}'`, shell), null, "explicit npm help honors the prefix");
+      assert.equal(judge(`npm --usage true ci --prefix='${slash(nested)}'`, shell), null, "explicit npm usage before the selector honors the prefix");
       assert.match(judge(`${command} --help false`, shell) ?? "", /npm prefix.*registered checkout/);
+      assert.match(judge(`npm --usage false ci --prefix='${slash(nested)}'`, shell) ?? "", /npm prefix.*registered checkout/);
+      assert.match(judge(`${command} --help --usage=false`, shell) ?? "", /npm prefix.*registered checkout/);
+      assert.match(judge(`npm install --save-dev --prefix='${slash(nested)}'`, shell) ?? "", /npm prefix.*registered checkout/);
       assert.match(judge(`${command} --help --no-usage`, shell) ?? "", /npm prefix.*registered checkout/);
       assert.match(judge(`${command} -- --help`, shell) ?? "", /npm prefix.*registered checkout/);
     }
