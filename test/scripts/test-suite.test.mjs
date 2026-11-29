@@ -839,9 +839,10 @@ fs.writeFileSync(guardFile, abandoned);
 let nestedFailure = null, nestedBegan = false, guardDuringNested = null, claimDuringRecovery = null;
 const outer = acquire("first recoverer", { root: lockRoot, slots: 1, memory: plenty, census: () => [], guardWaitMs: 2000, identify: pid => {
   if (pid !== deadOwner.pid) return processIdentity(pid);
-  if (!nestedBegan) {
+  const claim = path.join(lockRoot, "guard-recovery.json");
+  if (!nestedBegan && fs.existsSync(claim)) {
     nestedBegan = true;
-    claimDuringRecovery = JSON.parse(fs.readFileSync(path.join(lockRoot, "guard-recovery.json"), "utf8"));
+    claimDuringRecovery = JSON.parse(fs.readFileSync(claim, "utf8"));
     try { acquire("second recoverer", { root: lockRoot, slots: 1, memory: plenty, census: () => [], guardWaitMs: 100, identify: owner => owner === deadOwner.pid ? null : processIdentity(owner) }); }
     catch (error) { nestedFailure = error; }
     guardDuringNested = fs.readFileSync(guardFile, "utf8");

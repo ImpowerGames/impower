@@ -36,6 +36,140 @@ fs.unlinkSync(process.argv[2]);process.disconnect();`;
   } finally { fs.writeFileSync(stop, "release");assert.deepEqual(await closed, { code: 0, signal: null }, stderr); }
 });
 
+await check("admission waits for changing foreign processes before reclaiming an interrupted slot", async () => {
+  const root = path.join(scratch, "foreign-before-recovery");
+  fs.mkdirSync(root);
+  const file = path.join(root, "reservation.json");
+  const previous = { token: "interrupted", owner: { pid: 800001, start: "gone" }, phase: "exited" };
+  fs.writeFileSync(file, JSON.stringify(previous));
+  const archive = path.join(root, "recovered-interrupted.json");
+  const workers = [1, 2].map(() => spawn(process.execPath, ["-e", "process.stdin.resume()"], { windowsHide: true, stdio: ["pipe", "ignore", "ignore"] }));
+  const exits = workers.map(child => new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", (code, signal) => code === 0 && signal === null ? resolve() : reject(new Error("Foreign fixture exited unexpectedly")));
+  }));
+  try {
+    await Promise.all(workers.map(child => new Promise((resolve, reject) => {
+      child.once("spawn", resolve);
+      child.once("error", reject);
+    })));
+    let turn = 0;
+    const waits = [];
+    const reservation = await acquireWaiting("after foreign processes", {
+      ...options(root), slots: 1, waitMs: 2000, pollMs: 5,
+      census: () => workers[turn] ? [workers[turn].pid] : [],
+      onWait: row => {
+        assert.equal(row.waiting, "vitest processes");
+        assert.match(row.detail, new RegExp(String(workers[turn].pid)));
+        assert.deepEqual(read(file), previous);
+        assert.equal(fs.existsSync(archive), false);
+        waits.push(workers[turn].pid);
+        workers[turn++].stdin.end();
+      },
+    });
+    assert.deepEqual(waits, workers.map(child => child.pid));
+    const { recoveredAt, ...archived } = read(archive);
+    assert.ok(Number.isFinite(Date.parse(recoveredAt)));
+    assert.deepEqual(archived, previous);
+    assert.equal(read(file).token, reservation.record.token);
+    reservation.release();
+  } finally {
+    for (const child of workers) child.stdin.end();
+    await Promise.all(exits);
+  }
+});
+
+await check("live guard contention does not publish a recovery claim", async () => {
+  const root = path.join(scratch, "healthy-guard");
+  fs.mkdirSync(root);
+  const guard = path.join(root, "guard.json");
+  fs.writeFileSync(guard, JSON.stringify({ owner }));
+  const link = fs.linkSync;
+  let claims = 0;
+  fs.linkSync = (from, to) => {
+    if (to === path.join(root, "guard-recovery.json")) claims++;
+    return link(from, to);
+  };
+  try {
+    const reservation = await acquireWaiting("wait behind a healthy guard", {
+      ...options(root), waitMs: 2000, pollMs: 5,
+      onWait: row => {
+        assert.equal(row.waiting, "guard");
+        assert.match(row.detail, new RegExp(String(owner.pid)));
+        assert.deepEqual(read(guard).owner, owner);
+        fs.unlinkSync(guard);
+      },
+    });
+    reservation.release();
+    assert.equal(claims, 0);
+  } finally { fs.linkSync = link; }
+});
+
+await check("a final held guard preserves the last observed slot blocker", async () => {
+  const root = path.join(scratch, "slot-then-guard");
+  const config = { ...options(root), slots: 1 };
+  const holder = acquire("occupied", config);
+  const guard = path.join(root, "guard.json");
+  const now = Date.now, wait = Atomics.wait;
+  let clock = now();
+  const waits = [];
+  Date.now = () => clock;
+  Atomics.wait = (view, index, expected, duration) => {
+    clock += duration;
+    return "timed-out";
+  };
+  try {
+    await assert.rejects(acquireWaiting("queued", {
+      ...config, waitMs: 200, pollMs: 5,
+      onWait: row => {
+        waits.push(row.waiting);
+        if (row.waiting === "reservation") fs.writeFileSync(guard, JSON.stringify({ owner }), { flag: "wx" });
+        else clock += 200;
+      },
+    }), /Existing suite running in every slot.*last guard observation.*recorded guard owner PID/);
+    assert.deepEqual(waits, ["reservation", "guard"]);
+    assert.deepEqual(read(guard).owner, owner);
+    assert.deepEqual(read(holder.file), holder.record);
+  } finally {
+    Date.now = now;Atomics.wait = wait;
+    if (fs.existsSync(guard)) fs.unlinkSync(guard);
+    holder.release();
+  }
+});
+
+for (const purpose of ["release", "probe cleanup"]) {
+  await check(`${purpose} retries a live guard beyond the original transaction window`, () => {
+    const root = path.join(scratch, purpose);
+    const config = { ...options(root), guardWaitMs: 5000 };
+    const reservation = acquire("terminal", config);
+    reservation.update({ phase: "exited" });
+    const guard = path.join(root, "guard.json");
+    fs.writeFileSync(guard, JSON.stringify({ owner }));
+    const now = Date.now, wait = Atomics.wait;
+    let clock = now(), waits = 0, calls = 0;
+    Date.now = () => clock;
+    Atomics.wait = (...args) => {
+      if (waits === 3) return wait(...args);
+      assert.deepEqual(read(guard).owner, owner);
+      assert.equal(read(reservation.file).phase, "exited");
+      clock += waits++ === 0 ? 4900 : 200;
+      if (waits === 3) fs.unlinkSync(guard);
+      return "timed-out";
+    };
+    try {
+      if (purpose === "release") reservation.release();
+      else withProbeCleanupGuard(() => { calls++;return {}; }, { root });
+      assert.equal(waits, 3);
+      assert.equal(calls, purpose === "release" ? 0 : 1);
+      assert.equal(fs.existsSync(reservation.file), purpose !== "release");
+    } finally {
+      Date.now = now;Atomics.wait = wait;
+      if (fs.existsSync(guard)) fs.unlinkSync(guard);
+      if (purpose !== "release") reservation.release();
+    }
+  });
+}
+
 for (const code of ["EEXIST", "EPERM", "EACCES", "EBUSY", "ENOENT"]) {
   for (const operation of ["waiting-read", "waiting-write", "reservation-read", "reservation-write", "claim-cleanup"]) {
     await check(`${operation} ${code} retries before admission`, async () => {
@@ -349,16 +483,42 @@ for (const code of ["EPERM", "EACCES", "EBUSY", "ENOENT"]) {
 
 await check("a waiting-row publication fault retains withdrawal bookkeeping at expiry", async () => {
   const root = path.join(scratch, "published-waiter"), config = { ...options(root), slots: 1 }, holder = acquire("occupied", config);
-  const rename = fs.renameSync;let injected = false;
+  const rename = fs.renameSync, now = Date.now;let injected = false, clock = now();
+  Date.now = () => clock;
   fs.renameSync = (from, to) => {
     const result = rename(from, to);
-    if (path.basename(to).startsWith("waiting-") && !injected) { injected = true;Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 90);throw fault("EBUSY"); }
+    if (path.basename(to).startsWith("waiting-") && !injected) { injected = true;clock += 90;throw fault("EBUSY"); }
     return result;
   };
   try { await assert.rejects(acquireWaiting("no child", { ...config, waitMs: 60 }), /EBUSY|waited/); }
-  finally { fs.renameSync = rename; }
+  finally { fs.renameSync = rename;Date.now = now; }
   assert.equal(injected, true);assert.equal(fs.readdirSync(root).some(file => file.startsWith("waiting-")), false);
   assert.equal(read(holder.file).token, holder.record.token);holder.release();
+});
+
+await check("expiry on the occupied-slot read publishes no waiting row", async () => {
+  const root = path.join(scratch, "unpublished-waiter"), config = { ...options(root), slots: 1 }, holder = acquire("occupied", config);
+  const readFile = fs.readFileSync, rename = fs.renameSync, now = Date.now;
+  let clock = now(), waitingWrites = 0, reads = 0;
+  Date.now = () => clock;
+  fs.readFileSync = (file, ...args) => {
+    if (file === holder.file && reads++ === 0) clock += 100;
+    return readFile(file, ...args);
+  };
+  fs.renameSync = (from, to) => {
+    if (path.basename(to).startsWith("waiting-")) waitingWrites++;
+    return rename(from, to);
+  };
+  try {
+    await assert.rejects(acquireWaiting("no child", { ...config, waitMs: 60 }), /Existing suite running in every slot.*waited/);
+    assert.ok(reads > 0);
+    assert.equal(waitingWrites, 0);
+    assert.deepEqual(read(holder.file), holder.record);
+    assert.equal(fs.readdirSync(root).some(file => file.startsWith("waiting-")), false);
+  } finally {
+    Date.now = now;fs.readFileSync = readFile;fs.renameSync = rename;
+    holder.release();
+  }
 });
 
 for (const method of ["lstatSync", "readFileSync"]) for (const code of ["EPERM", "EACCES", "EBUSY"]) {

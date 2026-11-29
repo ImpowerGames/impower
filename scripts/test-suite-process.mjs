@@ -373,28 +373,36 @@ function guarded(root, action, waitMs = guardWaitMs, identify = processIdentity,
   const guard = path.join(root, "guard.json");
   const deadline = Date.now() + waitMs;
   const cleanupDeadline = callerDeadline ?? deadline;
-  let identity, cause;
+  let identity, cause, contention;
   sweepCreating(root, identify);
-  for (;;) {
+  for (let delay = 10; ; delay = Math.min(delay * 2, 200)) {
+    if (contention && Date.now() >= deadline) throw contention;
     try { identity = publishOwned(root, guard, cleanupDeadline); break; }
     catch (error) {
+      let owner;
       if (error.code === "EEXIST" && recover) {
-        try { if (recoverAbandonedGuard(root, guard, identify, admitting, cleanupDeadline) && Date.now() < cleanupDeadline) continue; }
+        try {
+          const held = judge(root, guard, identify, admitting, cleanupDeadline);
+          owner = held?.owner;
+          if (held?.abandoned && Date.now() < cleanupDeadline &&
+            recoverAbandonedGuard(root, guard, identify, admitting, cleanupDeadline) && Date.now() < cleanupDeadline) continue;
+        }
         catch (recoveryError) { error = recoveryError; }
       }
       if (error.reservationRetryUnsafe) throw error;
       if (error.reservationFilesBusy) {
-        if (admitting || Date.now() >= deadline) throw error;
-        Atomics.wait(sleeper, 0, 0, 10);continue;
+        contention = error;
+      } else if (error.code === "EEXIST") {
+        const holder = owner ? `; recorded guard owner PID ${owner.pid}, start ${owner.start}` : "";
+        contention = Object.assign(new Error(`Reservation transaction unavailable at ${guard}: ${error.message}${holder}`), { guardHeld: true });
+      } else if (transientFileError(error)) {
+        contention = admissionFailure(root, error, cleanupDeadline);
+        if (!contention.reservationFilesBusy) throw contention;
+      } else {
+        throw new Error(`Reservation transaction unavailable at ${guard}: ${error.message}`, { cause: error });
       }
-      if (error.code !== "EEXIST" && transientFileError(error)) {
-        const failure = admissionFailure(root, error, cleanupDeadline);
-        if (admitting || !failure.reservationFilesBusy || Date.now() >= deadline) throw failure;
-      }
-      if (transientFileError(error) && Date.now() < deadline) { Atomics.wait(sleeper, 0, 0, 10); continue; }
-      const refusal = denied(error);
-      if (refusal) throw refusal;
-      throw Object.assign(new Error(`Reservation transaction unavailable at ${guard}: ${error.message}`), { guardHeld: error.code === "EEXIST" });
+      if ((admitting && !contention.guardHeld) || Date.now() >= deadline) throw contention;
+      Atomics.wait(sleeper, 0, 0, Math.min(delay, Math.max(0, deadline - Date.now())));
     }
   }
   try {
@@ -486,9 +494,9 @@ function judge(root, file, identify, admitting, deadline) {
   } finally { if (fd !== undefined) fs.closeSync(fd); }
   let owner;
   try { owner = JSON.parse(text)?.owner; } catch { return { identity, abandoned: false }; }
-  if (!owner?.pid || !owner.start) return { identity, abandoned: false };
-  try { return { identity, abandoned: !same(owner, identify(owner.pid)) }; }
-  catch { return { identity, abandoned: false }; }
+  if (!validIdentity(owner)) return { identity, abandoned: false };
+  try { return { identity, owner, abandoned: !same(owner, identify(owner.pid)) }; }
+  catch { return { identity, owner, abandoned: false }; }
 }
 
 function setAside(root, file, identity, prefix, admitting, deadline) {
@@ -534,6 +542,7 @@ function recoverAbandonedGuard(root, guard, identify, admitting = false, deadlin
 }
 
 const guardWaitMs = 5000;
+const maintenanceGuardWaitMs = 15000;
 const sleeper = new Int32Array(new SharedArrayBuffer(4));
 export function withProbeCleanupGuard(action, { root = machineRoot } = {}) {
   const began = Date.now();
@@ -566,7 +575,7 @@ export function withProbeCleanupGuard(action, { root = machineRoot } = {}) {
       throw new Error("Probe cleanup callback must complete synchronously under its guard");
     }
     return value;
-  }, guardWaitMs, processIdentity, false, false);
+  }, maintenanceGuardWaitMs, processIdentity, false, false);
   return { ...result, elapsedMs: Date.now() - began };
 }
 const elapsedSince = (value, now) => {
@@ -704,10 +713,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     const { holders, interrupted } = scanReservations(root, slots, lookup, uptime, ({ file, index, record }, state) =>
       Object.assign(new Error(`Existing suite ${state}; inspect ${file} and ${record.run}; node scripts/test-suite.mjs recover-reservation rechecks containment under the guard and preserves recoverable records; ambiguous evidence stays protected`), { reservationUnknown: true, holder: holderSummary(record, index, observedAt) }));
     const foreign = censusForHolders(holders, lookup, census);
-    if (interrupted.length) {
-      if (foreign.length) throw new Error(`Vitest processes still present: ${foreign.join(", ")}`);
-      recoverInterrupted(root, interrupted, publication);
-    }
+    if (interrupted.length && !foreign.length) recoverInterrupted(root, interrupted, publication);
     const summaries = holders.map(holder => holderSummary(holder.record, holder.index, observedAt));
     const owner = lookup(process.pid);
     if (!owner) throw new Error("Coordinator identity unavailable");
@@ -734,6 +740,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
       }
       return Object.assign(new Error(message), { waitable, holders: summaries, holder: summaries[0], freeMb, floorMb, position, queued: candidates.length });
     };
+    if (interrupted.length && foreign.length) throw blocked("vitest processes", `Vitest processes still present: ${foreign.join(", ")}`);
     const sameRun = holders.find(holder => holder.record.run === run);
     if (sameRun) throw blocked("reservation", `Existing suite running for ${run}; inspect ${sameRun.file}`);
     if (holders.length >= slots) throw blocked("reservation", `Existing suite running in every slot (${holders.length} of ${slots}); inspect ${holders.map(holder => holder.file).join(", ")}`);
@@ -791,8 +798,8 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
       }
     };
     return { record, slot: index, file, freeMb, update, release() {
+      const deadline = Date.now() + maintenanceGuardWaitMs;
       guarded(root, () => {
-        const deadline = Date.now() + waitMs;
         for (;;) {
           try {
             verifyOwned(deadline);
@@ -805,7 +812,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
             Atomics.wait(sleeper, 0, 0, 10);
           }
         }
-      }, waitMs, identify);
+      }, Math.max(0, deadline - Date.now()), identify, false, true, deadline);
     } };
     } catch (error) {
       if (error.atomicPublication && error.atomicPublication.file === admissionFile) published = true;
@@ -842,7 +849,7 @@ export function recoverReservations({ root = machineRoot, slots = admissionSlots
     if (foreign.length) throw new Error(`Recovery refused: Vitest processes still present: ${foreign.join(", ")}`);
     recoverInterrupted(root, interrupted);
     return interrupted.map(({ file, record }) => ({ file, token: record.token, run: record.run }));
-  }, guardWaitMs, identify);
+  }, maintenanceGuardWaitMs, identify);
 }
 
 const pause = (ms, deadline) => new Promise(resolve => setTimeout(resolve, Math.max(0, Math.min(ms, deadline - Date.now()))));
@@ -861,9 +868,12 @@ const describeHolders = holders => holders?.length
   ? holders.map(holder => `${holder.run} (${holder.pool}, slot ${holder.slot}, ${holder.phase}${holder.file ? `, ${path.basename(holder.file)}` : ""})`).join("; ")
   : "none";
 
-function expired(error, waitedMs) {
+function expired(error, waitedMs, blockedError) {
+  const guardDetail = error.guardHeld && blockedError ? `; last guard observation: ${error.message}` : "";
+  if (guardDetail) error = blockedError;
   const message = `${error.message}; waited ${Math.round(waitedMs / 1000)} s`
     + (error.waitable ? `: queue position ${error.position} of ${error.queued}; holders: ${describeHolders(error.holders)}; free memory ${error.freeMb} MB (floor ${error.floorMb} MB)` : "")
+    + guardDetail
     + "; the Test Suite workflow on the pushed head is the route for the files that did not run";
   return Object.assign(new Error(message), error, { message });
 }
@@ -872,24 +882,26 @@ export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = 
   const began = Date.now(), deadline = began + waitMs;
   const transactionMs = options.guardWaitMs ?? guardWaitMs;
   const waiting = waitMs > 0 ? { token: randomUUID(), arrivedAt: new Date(began).toISOString(), deadline } : null;
-  let previousError;
+  let previousError, blockedError;
   for (;;) {
     if (previousError && Date.now() >= deadline) {
       if (waiting?.published) withdraw(options.root ?? machineRoot, waiting.token, options.identify ?? processIdentity, deadline);
-      throw expired(previousError, Date.now() - began);
+      throw expired(previousError, Date.now() - began, blockedError);
     }
-    const admitWaitMs = waitMs > 0 ? Math.min(transactionMs, Math.max(0, deadline - Date.now())) : transactionMs;
+    const admitWaitMs = waitMs > 0 ? 0 : transactionMs;
     try { return acquire(run, { ...options, admitWaitMs, waiting, ...(waitMs > 0 ? { admissionDeadline: deadline } : {}) }); }
     catch (error) {
       if (error.admissionDeadlineExpired && previousError && !error.guardCleanupError && !error.reservationRetryUnsafe) error = previousError;
       const reason = error.reservationRecordUnreadable ? "reservation record" : error.reservationUnknown ? "unknown reservation" : error.reservationFilesBusy ? "reservation files" : error.guardHeld ? "guard" : error.waitable ?? null;
       if (!reason || Date.now() >= deadline) {
         if (waiting?.published) withdraw(options.root ?? machineRoot, waiting.token, options.identify ?? processIdentity, deadline);
-        throw reason ? expired(error, Date.now() - began) : error;
+        throw reason ? expired(error, Date.now() - began, blockedError) : error;
       }
       onWait({ waiting: reason, detail: error.message, ...(error.holder ? { holder: error.holder } : {}),
         ...(error.waitable ? { holders: error.holders, position: error.position, queued: error.queued, freeMb: error.freeMb, floorMb: error.floorMb } : {}) });
       previousError = error;
+      if (error.waitable) blockedError = error;
+      else if (!error.guardHeld) blockedError = undefined;
       await pause(pollMs, deadline);
     }
   }
