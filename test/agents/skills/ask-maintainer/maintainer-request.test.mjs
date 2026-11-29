@@ -632,7 +632,10 @@ try {
     assert.match(text, /^Decisions \(2\)\n  #2 Waits\? \(#6\)\n    https:\/\/github\.com\/acme\/tickets\/issues\/2 · open 3h 0m · waits for you\n  #1 Which\? \(#5\)\n    .* · open 1h 0m · falls back at 16:37 today to B$/m);
     assert.match(text, /Tasks \(2\)\n  #4 Draw the art \(#8\)\n    .* · open 2d · no clock/);
     assert.match(text, /Went ahead without you \(1\)\n  #3 Went ahead\? \(#7\)\n    .* · open 30h 0m · went ahead with A/);
-    assert.match(formatList(groupRequests({ decisions: [], tasks: [], decidedWithoutYou: [] }), { now, timeZone }), /^Decisions \(0\)\n  None/);
+    assert.match(text, /^WAITING ON YOU: 4 requests hold work until you answer:\n  - #2 decision, with no fallback\n  - #1 decision, until its fallback at 16:37 today\n  - #4 task, which only you can do\n  - #5 task, which only you can do\n1 went ahead without you and holds nothing; close it with no comment to keep the fallback, or with a comment to change it\.\n\nDecisions \(2\)/, "the list opens with what waits on the maintainer");
+    const blocking = issue(6, "Blocks? (#9)", 1, { kind: "decision", blocks: [9], fallback: { option: "A", at: at(1) } });
+    assert.match(formatList(groupRequests({ decisions: [blocking], tasks: [], decidedWithoutYou: [] }), { now, timeZone }), /^WAITING ON YOU: 1 request holds work until you answer:\n  - #6 \(holds #9\) decision, its fallback is due now\n/, "a request names the tickets it holds");
+    assert.match(formatList(groupRequests({ decisions: [], tasks: [], decidedWithoutYou: [] }), { now, timeZone }), /^Nothing waits on you: no open request holds this work\.\n\nDecisions \(0\)\n  None/);
     console.log("ok: list prints decisions, tasks and went-ahead-without-you requests in their groups, oldest first, with links, ages and fallback times");
   }
 
@@ -644,7 +647,7 @@ try {
     const tracker = { repo: "acme/tickets", open: (label) => open[label], all: (label) => open[label], comments: (n) => (n === 14 ? [tagComment("orchestrate-issues #977")] : n === 15 ? [tagComment("orchestrate-issues #2107")] : []), timeline: () => [] };
     const lines = [];
     assert.equal(main(["list", "--owner=orchestrate-issues #977"], { repos, tracker, out: (line) => lines.push(line), now }), 0);
-    assert.match(lines[0], /^Open maintainer requests owned by orchestrate-issues #977\n\nDecisions \(1\)\n  #11 Q11\? \(#5\)\n[^\n]*\n\nTasks \(2\)\n  #13 Q13\? \(#5\)\n[^\n]*\n  #14 Q14\? \(#5\)\n/, "list --owner keeps only the run's requests, including a tagged ticket whose task comment names it");
+    assert.match(lines[0], /^Open maintainer requests owned by orchestrate-issues #977\n\nWAITING ON YOU: 3 requests hold work until you answer:\n  - #11 decision, with no fallback\n  - #13 task, which only you can do\n  - #14 task, which only you can do\n\nDecisions \(1\)\n  #11 Q11\? \(#5\)\n[^\n]*\n\nTasks \(2\)\n  #13 Q13\? \(#5\)\n[^\n]*\n  #14 Q14\? \(#5\)\n/, "list --owner keeps only the run's requests, including a tagged ticket whose task comment names it");
     assert.ok(!/#12 |#15 /.test(lines[0]), "another owner's requests are left out");
     lines.length = 0;
     assert.equal(main(["list", "--owner=orchestrate-issues #977", "--json"], { repos, tracker, out: (line) => lines.push(line), now }), 0);

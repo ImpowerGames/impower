@@ -808,8 +808,23 @@ export function groupRequests({ decisions, tasks, decidedWithoutYou }) {
   return { decisions: keep(decisions).sort(byAge), tasks: keep(tasks).sort(byAge), decidedWithoutYou: [...decidedWithoutYou].sort(byAge) };
 }
 
+export function waitingHeadline(groups, { now = new Date(), timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone } = {}) {
+  const holds = (issue) => readDataLine(issue.body ?? "")?.blocks ?? [];
+  const named = (issue) => `#${issue.number}${holds(issue).length ? ` (holds ${holds(issue).map((n) => `#${n}`).join(", ")})` : ""}`;
+  const decisions = groups.decisions.map((issue) => {
+    const at = readDataLine(issue.body ?? "")?.fallback?.at;
+    const when = at ? (new Date(at) <= now ? ", its fallback is due now" : `, until its fallback at ${describeTime(new Date(at), now, timeZone)}`) : ", with no fallback";
+    return `${named(issue)} decision${when}`;
+  });
+  const tasks = groups.tasks.map((issue) => `${named(issue)} task, which only you can do`);
+  const waiting = [...decisions, ...tasks];
+  const lines = waiting.length ? [`WAITING ON YOU: ${waiting.length} request${waiting.length === 1 ? "" : "s"} hold${waiting.length === 1 ? "s" : ""} work until you answer:`, ...waiting.map((line) => `  - ${line}`)] : ["Nothing waits on you: no open request holds this work."];
+  if (groups.decidedWithoutYou.length) lines.push(`${groups.decidedWithoutYou.length} went ahead without you and hold${groups.decidedWithoutYou.length === 1 ? "s" : ""} nothing; close ${groups.decidedWithoutYou.length === 1 ? "it" : "each"} with no comment to keep the fallback, or with a comment to change it.`);
+  return lines;
+}
+
 export function formatList(groups, { now = new Date(), timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone } = {}) {
-  const lines = [];
+  const lines = [...waitingHeadline(groups, { now, timeZone }), ""];
   const section = (heading, list, detail) => {
     lines.push(`${heading} (${list.length})`);
     if (!list.length) lines.push("  None");
