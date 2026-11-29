@@ -239,6 +239,7 @@ function boundSupervision(record) {
   if (record.version !== 2 || typeof record.token !== "string" || !record.token || supervision.reservationToken !== record.token
     || typeof record.run !== "string" || !path.isAbsolute(record.run)) throw new Error("Supervision does not bind to the reservation");
   assertAttemptBinding(supervision, { id: record.attempt, directory: path.join(record.run, record.attempt) });
+  if (!["win32", "linux"].includes(supervision.platform)) throw new Error("Unknown supervisor platform");
   for (const identity of [supervision.launcher, supervision.helper, supervision.root]) {
     if (identity != null && !validIdentity(identity)) throw new Error("Invalid supervision process identity");
   }
@@ -249,6 +250,9 @@ function boundSupervision(record) {
   if (supervision.helper) {
     if (supervision.platform === "linux" && !same(supervision.launcher, supervision.helper)) throw new Error("Linux launcher/helper identity differs");
     if (supervision.platform === "win32" && supervision.launcher.pid === supervision.helper.pid) throw new Error("Windows launcher and helper must be distinct processes");
+  }
+  if (supervision.root && [supervision.launcher?.pid, supervision.helper?.pid].includes(supervision.root.pid)) {
+    throw new Error("Supervisor and engine identities must differ");
   }
   const hasRoot = child || root || supervision.root;
   switch (supervision.authorizationPhase) {
@@ -306,21 +310,24 @@ export function reservationState(record, identify = processIdentity, { uptime = 
         if (same(original, current)) return "running";
       }
       if (preBoot()) return "interrupted";
-      if (noLaunch) {
+      const terminalNoLaunch = record.phase === "exited" && expected.authorizationPhase === "no-launch" && expected.launchAuthorized === false
+        && expected.status === "not-run" && !expected.root && expected.exitConfirmed === true
+        && expected.helperExitEvidence?.observation === "original-identity-absent"
+        && same(expected.helperExitEvidence.identity, expected.helper)
+        && Number.isInteger(expected.launcherClose?.exit) && !expected.launcherClose.signal;
+      if (noLaunch || terminalNoLaunch) {
         if (expected.proofFile !== undefined) {
           if (expected.proofFile !== path.join(expected.directory, "tree-proof.json")) return "unknown";
           let exists = true;
           try { fs.lstatSync(expected.proofFile); }
           catch (error) { if (error.code !== "ENOENT") throw error; exists = false; }
-          if (exists) readTreeProof(expected, { identify, close: expected.launcherClose });
+          if (exists) {
+            const proof = readTreeProof(expected, { identify, close: expected.launcherClose });
+            if (proof.root !== null || proof.status !== "not-run") return "unknown";
+          }
         }
         return "interrupted";
       }
-      if (expected.authorizationPhase === "no-launch" && expected.launchAuthorized === false
-        && expected.status === "not-run" && !expected.root && expected.exitConfirmed === true
-        && expected.helperExitEvidence?.observation === "original-identity-absent"
-        && same(expected.helperExitEvidence.identity, expected.helper)
-        && Number.isInteger(expected.launcherClose?.exit) && !expected.launcherClose.signal) return "interrupted";
       try { readTreeProof(expected, { identify, close: expected.launcherClose }); }
       catch (error) {
         if (error.code !== "ENOENT") throw error;

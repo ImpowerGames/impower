@@ -143,7 +143,7 @@ function loadEvidence(run, identify = processIdentity) {
 
 function settleNoChild(reservation, evidence) {
   if (reservation.record.phase !== "launching") return;
-  try { reservation.update({ phase: "exited", child: null }); }
+  try { reservation.update({ phase: "exited", child: null, supervision: evidence.supervision }); }
   catch (error) { evidence.reservationCleanupError = error.message; }
 }
 
@@ -244,11 +244,11 @@ async function childRun(run, mode, file, reservation, save, { enginePath = engin
       return { attempt, report: null };
     }
     update({ phase: reservation.record.phase, child: null });
-    settleNoChild(reservation, attempt);
     Object.assign(attempt, { status: "not-run", endedAt: now() });
     if (!helperInvoked || error.helperLaunched === false) {
       attempt.supervision = { ...attempt.supervision, helperLaunched: false, launchAuthorized: false,
         exitConfirmed: true, status: "not-run" };
+      settleNoChild(reservation, attempt);
       try { receipt?.attempt({ id, terminal: true, supervision: attempt.supervision }); }
       catch (failure) { attempt.journalError = failure.message; onJournalError(failure.message); }
     }

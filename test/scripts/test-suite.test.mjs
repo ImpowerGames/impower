@@ -1177,9 +1177,12 @@ for (const afterDiscovery of [false, true]) for (const peer of [false, true]) {
   fs.writeFileSync(fixture, `import fs from "node:fs"; fs.appendFileSync(${JSON.stringify(marker)},process.argv[2]+String.fromCharCode(10)); await import(${JSON.stringify(new URL(`file:///${enginePath.replaceAll("\\", "/")}`).href)});`);
   const rename = fs.renameSync, reservationFile = path.join(lockRoot, "reservation.json"), runFile = path.join(resultDirectory, "run.json");
   const peerBytes = JSON.stringify({ token: "launch-peer-journal", preserved: true });
-  let injected = false, result, failure;
+  let injected = false, result, failure, noLaunchSettlement;
   fs.renameSync = (temp, target) => {
     const valueBeingSaved=target===reservationFile?read(temp):null;
+    if (injected && valueBeingSaved?.phase === "exited" && valueBeingSaved.supervision?.authorizationPhase === "no-launch") {
+      noLaunchSettlement = valueBeingSaved;
+    }
     const selected = !injected && valueBeingSaved?.phase === "launching"
       && valueBeingSaved.mode === (afterDiscovery ? "run" : "discover")
       && valueBeingSaved.supervision?.helperLaunchPhase === "may-start" && !valueBeingSaved.supervision.launcher;
@@ -1204,7 +1207,13 @@ for (const afterDiscovery of [false, true]) for (const peer of [false, true]) {
     assert.equal(read(reservationFile).token, "launch-peer");
     assert.equal(fs.readFileSync(runFile, "utf8"), peerBytes);
     fs.unlinkSync(reservationFile);
-  } else { assert.equal(fs.existsSync(reservationFile), false); const next = acquire("next launch", { root: lockRoot, slots: 1, memory: plenty, census: () => [], identify: setupIdentify }); next.release(); }
+  } else {
+    assert.equal(noLaunchSettlement?.supervision.helperLaunched, false, "The terminal slot preserves the pre-spawn exception evidence");
+    assert.equal(reservationState(noLaunchSettlement, () => null), "interrupted");
+    assert.equal(fs.existsSync(reservationFile), false);
+    const next = acquire("next launch", { root: lockRoot, slots: 1, memory: plenty, census: () => [], identify: setupIdentify });
+    next.release();
+  }
 }
 
 for (const boundary of ["running-save"]) for (const exit of [0, 7]) {

@@ -506,6 +506,31 @@ test('preparation deadline includes forced synchronous identity capture',{skip:p
   assert.equal(fs.existsSync(path.join(directory,'child-request.json')),false);
 });
 
+test('Linux exit before readiness retains the confirmed helper identity for recovery',{skip:process.platform!=='linux',timeout:30000},async()=>{
+  const run=fs.realpathSync.native(scratch()),attempt=randomUUID(),directory=path.join(run,attempt);
+  const inventory=path.join(run,'pids.jsonl'),token=randomUUID();
+  console.log('Linux pre-ready exit scratch: '+run);
+  const prepared=await prepareOwnedChild({directory,attemptId:attempt,command:process.execPath,
+    args:[fixture,'exit0',inventory],cwd:run,timeoutMs:2000,startupMs:10000,cleanupMs:2000});
+  assert.equal(prepared.status,'prepared',JSON.stringify(prepared));
+  let launcher;
+  const result=await runOwnedChild({prepared,reservationToken:token,onPreparing(value) {
+    if(!value.launcher)return;
+    launcher=value.launcher;
+    throw new Error('Fixture stopped publication before readiness');
+  }});
+  assert.ok(launcher,'Observed the real launcher before readiness');
+  assert.equal(result.status,'not-run',JSON.stringify(result));
+  assert.equal(result.exitConfirmed,true,JSON.stringify(result));
+  assert.equal(result.launchAuthorized,false);
+  assert.deepEqual(result.helper,launcher,'The confirmed pre-ready helper is the Linux launcher');
+  assert.equal(records(inventory).length,0);
+  const record={version:2,run,attempt,token,owner:{pid:800004,start:'gone-owner'},phase:'exited',child:null,
+    supervision:{...result,authorizationPhase:'no-launch'}};
+  assert.equal(reservationState(record,pid=>pid===800004?null:processIdentity(pid)),'interrupted',
+    'A valid unauthorized terminal Linux exit remains recoverable');
+});
+
 for(const phase of ['ready','authorize'])test('attempt startup refuses late '+phase+' persistence',{skip:!supported,timeout:30000},async()=>{
   const runtimeDirectory=scratch();
   const runtime=await prepareOwnedRuntime({directory:runtimeDirectory,startupMs:10000,cleanupMs:1000});

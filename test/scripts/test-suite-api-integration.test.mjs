@@ -631,10 +631,12 @@ if(!dependencies) {
           if(cleanupConfirmed) {
             await settleFixtureReservation(dispositions.map(value=>value.record),directory);
             const original=dispositions.at(-1).record,attempt=original.attempts.at(-1);
+            const terminalSlot={version:2,owner:original.coordinator,token:attempt.supervision.reservationToken,
+              run:path.dirname(attempt.directory),attempt:attempt.id,phase:'exited',child:attempt.supervision.root??null,
+              supervision:attempt.supervision};
             for(const kind of ['missing-supervision','foreign-attempt','unknown-proof']) {
               const root=path.join(evidence,'reservation-negative-'+kind);fs.mkdirSync(root);
-              const value={version:2,owner:original.coordinator,token:attempt.supervision.reservationToken,
-                run:path.dirname(attempt.directory),attempt:attempt.id,phase:'running',supervision:structuredClone(attempt.supervision)};
+              const value=structuredClone(terminalSlot);
               if(kind==='missing-supervision')delete value.supervision;
               else if(kind==='foreign-attempt')value.attempt=randomUUID();
               else value.supervision.proofFile=path.join(root,'missing-proof.json');
@@ -652,8 +654,7 @@ if(!dependencies) {
               await settleFixtureReservation([original],directory,root);
               assert.deepEqual(fs.readFileSync(file),bytes,'Already admitted foreign owner is preserved');
             }finally{foreign.release();}
-            const previous={version:2,owner:original.coordinator,token:attempt.supervision.reservationToken,
-              run:path.dirname(attempt.directory),attempt:attempt.id,phase:'running',supervision:attempt.supervision};
+            const previous=terminalSlot;
             fs.writeFileSync(file,JSON.stringify(previous));
             const unlink=fs.unlinkSync;let admittedAfterRelease=false;foreign=null;
             fs.unlinkSync=function(target,...args) {

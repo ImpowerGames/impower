@@ -125,6 +125,14 @@ const { tolerateClosedOutput } = suiteApi;
     launchNonce: "2d54659f-3c21-48f3-a581-f80b5779c4bf", root: liveRoot };
   const heldChild = { ...peer, root: null, child: liveRoot, version: 2, run: peerRun, attempt };
   for (const [record, message] of [
+    [{ ...heldChild, phase: "launching", child: null, supervision: { ...bound, authorizationPhase: "no-launch",
+      launcher: unrelatedRoot, helper: unrelatedRoot, root: null } },
+      "A supervisor identity requires a supported platform"],
+    ...["win32", "linux"].map(platform => [
+      { ...heldChild, child: unrelatedRoot, supervision: { ...bound, platform, authorizationPhase: "root-started",
+        launcher: platform === "linux" ? unrelatedRoot : legacy.owner, helper: unrelatedRoot, root: unrelatedRoot } },
+      "A supervisor cannot account for itself as the engine",
+    ]),
     [{ ...heldChild, phase: "launching", child: null, supervision: { ...bound, platform: "win32",
       authorizationPhase: "no-launch", launcher: unrelatedRoot, helper: unrelatedRoot, root: null } },
       "A Windows wrapper and helper cannot be the same process"],
@@ -199,6 +207,29 @@ const { tolerateClosedOutput } = suiteApi;
       assert.equal(fs.readFileSync(ambiguous, "utf8"), peerBytes);
     }
   }
+  const preReadyToken = randomUUID();
+  const proofFile = path.join(bound.directory, "tree-proof.json");
+  const preReady = {
+    ...heldChild, token: preReadyToken, phase: "exited", child: null, heldUptime: 50,
+    supervision: { ...bound, platform: "linux", reservationToken: preReadyToken, authorizationPhase: "no-launch", root: null,
+      launcher: legacy.owner, helper: legacy.owner, exitConfirmed: true, launchAuthorized: false, status: "not-run",
+      launcherClose: { exit: 1, signal: null }, helperExitEvidence: { identity: legacy.owner, observation: "original-identity-absent" }, proofFile },
+  };
+  const preReadyBytes = JSON.stringify(preReady);
+  const preReadyArchive = path.join(root, `recovered-${preReadyToken}.json`);
+  fs.writeFileSync(file, preReadyBytes);
+  fs.mkdirSync(bound.directory, { recursive: true });
+  fs.writeFileSync(proofFile, "{");
+  assert.throws(() => recoverReservations({ ...recovery, census }), /Recovery refused: suite unknown/,
+    "A terminal no-launch record cannot bypass a present malformed proof");
+  assert.throws(() => acquire("beside malformed terminal proof", { ...recovery, census, pool: "reviewer" }), /Existing suite unknown/);
+  assert.equal(fs.readFileSync(file, "utf8"), preReadyBytes);
+  assert.equal(fs.readFileSync(proofFile, "utf8"), "{");
+  assert.equal(fs.existsSync(preReadyArchive), false);
+  fs.renameSync(proofFile, path.join(bound.directory, "malformed-fixture.json"));
+  assert.equal(recoverReservations({ ...recovery, census }).length, 1);
+  assert.equal(read(preReadyArchive).token, preReadyToken);
+  assert.equal(fs.readFileSync(active.file, "utf8"), activeBytes);
   const releaseError = new Error("guard busy");
   assert.doesNotMatch(releaseDiagnostic({ file, record: expired }, releaseError), /recover-reservation/);
   assert.doesNotMatch(releaseDiagnostic({ file: active.file, record: expired }, releaseError), /recover-reservation/);
@@ -389,7 +420,7 @@ assert.equal(poolSlotLimit, 2);
   const supervisorIdentity = { launcher: { pid: 4000020, start: "supervisor" }, helper: { pid: 4000021, start: "supervisor" } };
   fs.writeFileSync(slotFile(store, 2), JSON.stringify({ version: 2, token: orphanToken, owner: { pid: 4000011, start: "dead-coordinator" }, run: orphanRun, pool: "reviewer", slot: 2,
     heldSince: new Date().toISOString(), heldUptime: os.uptime(), phase: "running", attempt: orphanAttempt, child: { pid: 4000012, start: "engine" },
-    supervision: { reservationToken: orphanToken, attemptId: orphanAttempt, directory: path.join(orphanRun, orphanAttempt),
+    supervision: { platform: "win32", reservationToken: orphanToken, attemptId: orphanAttempt, directory: path.join(orphanRun, orphanAttempt),
       root: { pid: 4000012, start: "engine" }, ...supervisorIdentity } }));
   const recycled = { pid: 4000011, start: "direct-vitest" };
   const orphanLive = { ...live, identify: pid => pid === owner.pid ? owner : pid === 4000011 ? recycled : pid === 4000020 || pid === 4000021 ? { pid, start: "supervisor" } : pid === 4000012 ? { pid: 4000012, start: "engine" } : null };
