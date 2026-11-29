@@ -283,6 +283,23 @@ await test('reports lookup prints the Task beside each problem and exposes inval
   assert.deepEqual([...new Set(calls)].sort(), ['comments', 'inbox']);
 });
 
+await test('reports lookup returns pending intake when the index is missing or duplicated', async () => {
+  const pointer = Buffer.from(JSON.stringify({ version: 3, id: 912, hash: '0'.repeat(64) })).toString('base64');
+  const inbox = async () => ({ body: `<!-- skill-feedback-reports:v3 ${pointer} -->` });
+  const index = { id: 912, body: '<!-- skill-feedback-archive-index:v1 fixture -->' };
+  for (const [indices, reason] of [[[], 'missing'], [[index, index], 'ambiguous']]) {
+    const api = { inbox, comments: async () => [...indices, reported(20, 'codex:alpha', 'F-5')] };
+    const all = await lookupReports(api);
+    assert.match(all.warning, new RegExp(`#912 is ${reason}`));
+    assert.deepEqual(all.reports, []);
+    assert.deepEqual(all.pending.map(comment => comment.id), [20]);
+    const one = await lookupReports(api, 'F-5');
+    assert.deepEqual(one.pending.map(comment => comment.id), [20]);
+    await assert.rejects(lookupReports(api, undefined, { checkIndex: true }), new RegExp(`#912 is ${reason}`));
+    await assert.rejects(readPlan(api), new RegExp(`#912 is ${reason}`));
+  }
+});
+
 await test('unknown problems, changed skills and marker comments stay intact with reasons', () => {
   const text = withLedger(body, [problem('F-5', 'ticketed #737')]);
   const plan = makePlan(text, [reported(1, 'codex:a', 'F-9'), reported(2, 'codex:a', 'F-5', 'x', 'file-bug, section 1'), { id: 3, body: '<!-- skill-feedback-triage:0123 -->\nhuman note' }, reported(4, 'codex:a')], undefined, hydrateReports(text, []));
