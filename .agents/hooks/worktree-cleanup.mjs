@@ -6,7 +6,8 @@ import { baseName, isShellCommandString, programBefore, readCommand } from "./ty
 
 const route = "Use node scripts/filer-worktree.mjs remove --record <absolute-owner.json> --owner <filing-session> for owned filing trees, or the guarded clean-worktrees --remove route for other trees.";
 const literalCleanupRoute = "For scratch cleanup, replace variables or expansions with a quoted absolute literal target and retry the identity checks. Single-file forms: rm -f -- '/absolute/scratch/file.log' (Bash), or Remove-Item -LiteralPath 'C:/absolute/scratch/file.log' -Force (PowerShell). A temporary location does not exempt repositories, worktrees, ownership or links from protection. " + route;
-const setupRoute = "For an ordinary writer worktree, use direct Git Bash: cd \"C:/absolute/worktree\" && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci; or direct PowerShell: Set-Location 'C:/absolute/worktree'; $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD='1'; npm ci. To create it, use direct PowerShell: git worktree add -b fix/N-slug 'C:/absolute/worktree' origin/main. Use literal paths; do not wrap these commands in cmd /c.";
+const installRoute = "For an ordinary writer worktree, use direct Git Bash: cd \"C:/absolute/worktree\" && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci; or direct PowerShell: Set-Location 'C:/absolute/worktree'; $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD='1'; npm ci. Use literal paths. See resolve-issue/references/worktree.md for supported log redirects.";
+const setupRoute = installRoute + " To create the worktree, use direct PowerShell: git worktree add -b fix/N-slug 'C:/absolute/worktree' origin/main. Run directly in the named shell.";
 function hasAncestorMetadata(cwd) {
   // workaround(git): discovery silently skips incomplete repository metadata (e.g. a missing HEAD) and reports not a git repository (seen with Git 2.56.0.windows.4)
   for (const start of new Set([path.resolve(cwd), fs.realpathSync.native(cwd)])) {
@@ -96,6 +97,7 @@ const wrappers = new Set(["sudo", "doas", "env", "xargs", "time", "timeout", "ni
 const supportedPrograms = new Set([...shellPrograms, ...wrappers, ...canonicalCmdlets, "fish", "rm", "rmdir", "rd", "del", "erase", "cd", "pushd", "popd", "git", "npm", "ln", "mklink"]);
 const npmValueOptions = new Set(["--prefix", "-C", "--workspace", "-w", "--registry", "--cache", "--userconfig", "--globalconfig", "--loglevel"]);
 const npmDestinationOptions = new Set(["--prefix", "-C", "--workspace", "-w"]);
+const npmPrefixOptions = new Set(["--prefix", "-C"]);
 const npmBooleanOptions = new Set(["--global", "-g", "--silent", "-s", "--yes", "-y", "--no-audit", "--no-fund", "--ignore-scripts"]);
 const npmSetupSelectors = new Set(["install", "add", "i", "in", "ins", "inst", "insta", "instal", "isnt", "isnta", "isntal", "isntall", "ci", "clean-install", "ic", "install-clean", "isntall-clean"]);
 const rawCandidate = (token, command) => token ? command.slice(token.start, token.end).replace(/["']/g, "").replace(/\\(.)/g, "$1") : "";
@@ -169,6 +171,7 @@ function pathArguments(args, shell, command) {
 }
 function npmSetupTargets(args, shell, command) {
   const targets = [];
+  targets.prefixes = new Set();
   for (let at = 0; at < args.length; at++) {
     const token = args[at], equal = token.text.indexOf("="), flag = equal < 0 ? token.text : token.text.slice(0, equal);
     let values;
@@ -189,6 +192,7 @@ function npmSetupTargets(args, shell, command) {
         }
       }
       if (!values[0] || values[0].startsWith("-")) values.error = "npm setup destination is missing or cannot be verified";
+      if (npmPrefixOptions.has(flag) && !values.error) targets.prefixes.add(values[0]);
     } else values = literalArguments([token], shell, command);
     if (values.error) targets.error = values.error;
     targets.push(...values.filter(value => typeof value === "string"));
@@ -478,8 +482,8 @@ function operations(command, shell, cwd, depth = 0, locationState = null) {
         }
         if (shell === "bash" && (encodedLiteral(args[at], command) || (uncertain && args.slice(at).some(arg => encodedLiteral(arg, command))))) emit({ kind: "analysis-limit", targets: Object.assign([], { error: "Encoded npm operation selector literal cannot be verified" }) });
         else if (npmSetupSelectors.has(candidates[at]?.toLowerCase()) || (uncertain && candidates.slice(at).some(text => npmSetupSelectors.has(text.toLowerCase())))) {
-          if (uncertain || args[at]?.text !== candidates[at]) emit({ kind: "analysis-limit", targets: Object.assign([], { error: "npm setup operation selector cannot be verified" }) });
-          else emit({ kind: "setup", targets: setupTargets(args, argumentShell, command, true) });
+          if (uncertain || args[at]?.text !== candidates[at]) emit({ kind: "npm-setup", targets: Object.assign([], { error: "npm setup operation selector cannot be verified" }) });
+          else emit({ kind: "npm-setup", targets: setupTargets(args, argumentShell, command, true) });
         }
       }
       if (name === "ln") { const linkSpec = lnLink(args, argumentShell, command); if (linkSpec) emit({ kind: "link-setup", targets: [], linkSpec }); }
@@ -521,15 +525,16 @@ function inspectAt(op) {
     return `Cleanup ownership cannot be checked: ${error.message}. ${route}`;
   }
   if (op.kind === "cmd-boundary") return (fromRepository || op.contextKnown) ? `Explicit CMD execution is refused in a known repository; use direct PowerShell/Bash or the guarded lifecycle. ${route}` : null;
+  const retry = op.kind === "npm-setup" ? "" : ` ${op.kind === "delete" ? literalCleanupRoute : route}`;
   const originalPaths = op.linkSpec ? [...(op.linkSpec.operands ?? []), op.linkSpec.directory, op.linkSpec.destination, op.linkSpec.target, op.linkSpec.name] : [...op.targets, ...(op.targets.redirects ?? [])];
-  if ((fromRepository || op.contextKnown) && originalPaths.some(volumeLessRooted)) return `Windows rooted cleanup/setup path has no volume and cannot be verified; use a fully qualified path. ${route}`;
+  if ((fromRepository || op.contextKnown) && originalPaths.some(volumeLessRooted)) return `Windows rooted cleanup/setup path has no volume and cannot be verified; use a fully qualified path.${retry}`;
   if (op.linkSpec) {
     try { op = { ...op, targets: linkPaths(op.linkSpec, op.cwd) }; }
     catch (error) { op = { ...op, targets: Object.assign([], { error: `Link setup identity cannot be checked: ${error.message}` }) }; }
   }
-  if (op.targets.error || op.locationError) return (fromRepository || op.contextKnown) ? `${op.targets.error ?? op.locationError}; direct operation is refused. ${op.kind === "delete" ? literalCleanupRoute : route}` : null;
+  if (op.targets.error || op.locationError) return (fromRepository || op.contextKnown) ? `${op.targets.error ?? op.locationError}; direct operation is refused.${retry}` : null;
   const candidates = targetCandidates(op.targets);
-  if ((fromRepository || op.contextKnown) && candidates.some(text => /[`$*?\[]/.test(text))) return `Cleanup/setup target syntax cannot be verified in this repository. ${op.kind === "delete" ? literalCleanupRoute : route}`;
+  if ((fromRepository || op.contextKnown) && candidates.some(text => /[`$*?\[]/.test(text))) return `Cleanup/setup target syntax cannot be verified in this repository.${retry}`;
   if (op.kind === "delete" && !candidates.length && (fromRepository || op.contextKnown)) return `Cleanup target is missing or cannot be verified. ${route}`;
   for (const candidate of candidates) {
     const target = absoluteLiteral(op.cwd, candidate);
@@ -543,6 +548,9 @@ function inspectAt(op) {
       if (op.kind === "link-setup") return `Direct link setup touches registered checkout ${target}. ${route}`;
       if (id.traversals.length) { const link = id.traversals[0]; return `Linked cleanup/setup path refused: ${link.link} -> ${link.target}. ${route}`; }
       if (containing && owned(containing)) return `Direct setup or cleanup targeting owned filing tree ${containing} is refused. ${route}`;
+      if (process.platform === "win32" && op.targets.prefixes?.has(candidate) && containing && path.relative(containing, id.physical) === "") {
+        return `An npm prefix (--prefix or -C) for dependency setup at registered checkout ${containing} is refused. Change to the worktree root before running npm.`;
+      }
       if (op.kind !== "delete") continue;
       if (roots.some(tree => under(tree, id.physical))) return `Direct cleanup contains registered checkout ${id.physical}. ${route}`;
       if (containing && exists(target)) { const reason = links(target); if (reason) return reason; }
@@ -553,7 +561,7 @@ function inspectAt(op) {
 function inspect(op) {
   const candidates = targetCandidates(op.targets);
   const independentAbsolute = text => path.isAbsolute(text) && !volumeLessRooted(text);
-  const relative = ["setup", "link-setup"].includes(op.kind) || candidates.some(text => !independentAbsolute(text));
+  const relative = ["setup", "npm-setup", "link-setup"].includes(op.kind) || candidates.some(text => !independentAbsolute(text));
   for (const cwd of relative ? op.cwds : [op.cwd]) {
     const reason = inspectAt({ ...op, cwd, locationError: relative ? op.locationError : null });
     if (reason) return reason;
@@ -566,7 +574,10 @@ export function decide(command, shell, cwd = process.cwd()) {
     return decide(command, "bash", cwd) ?? decide(command, "powershell", cwd);
   }
   const ops = operations(command, shell, cwd);
-  const refusal = reason => reason && !ops.some(op => ["delete", "remove", "link-setup"].includes(op.kind)) ? `${reason} ${setupRoute}` : reason;
+  const refusal = (reason, op) => {
+    if (op?.kind === "npm-setup") return `${reason} ${installRoute}`;
+    return ops.some(op => ["delete", "remove", "link-setup"].includes(op.kind)) ? reason : `${reason} ${setupRoute}`;
+  };
   if (ops.length) {
     try {
       const top = real(git(cwd, ["rev-parse", "--show-toplevel"]));
@@ -577,7 +588,7 @@ export function decide(command, shell, cwd = process.cwd()) {
       if (!error.outsideRepository) return refusal(`Cleanup repository discovery cannot be checked: ${error.message}. ${route}`);
     }
   }
-  for (const op of ops) { const reason = inspect(op); if (reason) return refusal(reason); }
+  for (const op of ops) { const reason = inspect(op); if (reason) return refusal(reason, op); }
   return null;
 }
 export async function main() {

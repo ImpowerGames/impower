@@ -364,7 +364,7 @@ for (const command of [
   verifyAdapters(command, "PowerShell", main, true); chainPreserved();
 }
 for (const [shell, command] of [
-  ["Bash", `npm --prefix '${setupTree}' install`],
+  ["Bash", `cd '${setupTree}' && npm install`],
   ["Bash", `git worktree add '${freshLink}'`],
   ["PowerShell", `New-Item -ItemType Directory -Path '${setupTree}/Junction'`],
   ["PowerShell", `New-Item -Path Junction`],

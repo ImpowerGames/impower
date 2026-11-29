@@ -691,9 +691,9 @@ assert.throws(() => normalize({}, "unknown"), /adapter/);
   assert.match(git(["worktree", "list", "--porcelain"]), /prunable/);
   const slash = value => value.split(path.sep).join("/");
   for (const shell of ["bash", "powershell"]) {
-    const judge = command => decide({ kind: "shell", command, shell, cwd: main });
+    const judge = (command, cwd = main) => decide({ kind: "shell", command, shell, cwd });
     assert.equal(judge(`git worktree add -b writer '${slash(path.join(scratch, "new writer"))}' HEAD`), null, `${shell}: unrelated stale registration allows setup`);
-    assert.equal(judge(`npm --prefix '${slash(live)}' install`), null, `${shell}: existing checkout setup survives an unrelated stale registration`);
+    assert.equal(judge("npm install", live), null, `${shell}: existing checkout setup survives an unrelated stale registration`);
     for (const target of [stale, path.join(stale, "child"), scratch]) {
       assert.match(judge(`git worktree add -b writer '${slash(target)}' HEAD`) ?? "", /overlaps missing registered checkout/, `${shell}: missing target and ancestor/descendant overlaps stay protected`);
     }
@@ -812,7 +812,24 @@ for (const [command, blocked] of [
       `${location} npm ci > '$computed'`,
       `${location} npm ci >`,
       shell === "bash" ? "cd '$unknown' && npm ci" : "Set-Location $unknown; npm ci",
-    ]) assert.match(judge(command, shell) ?? "", /direct Git Bash: cd.*npm ci.*direct PowerShell:/, command);
+    ]) {
+      const refusal = judge(command, shell) ?? "";
+      assert.match(refusal, /direct Git Bash: cd.*npm ci.*direct PowerShell:/, command);
+      assert.doesNotMatch(refusal, /filer-worktree|clean-worktrees/, command);
+    }
+    if (process.platform === "win32") {
+      for (const command of [
+        `npm install --prefix '${spelling}'`,
+        `npm --prefix='${spelling}' ci`,
+        `npm -C '${spelling}' ci`,
+        `npm i -C='${spelling}'`,
+      ]) {
+        assert.match(judge(command, shell) ?? "", /npm prefix.*registered checkout.*direct Git Bash: cd/, command);
+      }
+      assert.equal(judge(`npm --prefix '${spelling}' --version`, shell), null);
+      assert.equal(judge(`npm ci --prefix '${slash(path.join(scratch, "package fixture"))}'`, shell), null);
+      assert.equal(judge(`npm ci --prefix '${slash(path.join(tree, "package fixture"))}'`, shell), null);
+    }
     const admin = git(["-C", tree, "rev-parse", "--absolute-git-dir"]);
     fs.writeFileSync(path.join(admin, "filer-owner.json"), "{}");
     assert.match(judge(`${location} npm ci`, shell) ?? "", /owned filing/, "setup cannot bypass filer ownership");
@@ -833,6 +850,15 @@ for (const [command, blocked] of [
   if (process.platform === "win32") {
     assert.match(judge('cmd /c "npm install"', "powershell") ?? "", /Explicit CMD execution is refused.*direct PowerShell:/);
     assert.match(judge("npm --prefix /unqualified ci", "bash") ?? "", /no volume.*npm ci/);
+    const tree = slash(path.join(scratch, "writer 1"));
+    const bashInstall = `cd "${tree}" && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci > "${slash(log)}" 2>&1`;
+    const powerShellInstall = `Set-Location '${tree}'; $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD='1'; npm ci > '${slash(log)}'`;
+    assert.equal(judge(bashInstall, undefined), null);
+    assert.equal(judge(powerShellInstall, undefined), null);
+    const download = slash(path.join(scratch, "dl"));
+    assert.equal(judge(`New-Item -ItemType Directory -Force "${download}"; Invoke-WebRequest https://example.test/fixture.zip -OutFile "${download}/fixture.zip"`, "powershell"), null);
+    const unpack = slash(path.join(scratch, "code"));
+    assert.equal(judge(`mkdir "${unpack}" && cd "${unpack}" && unzip -q "${download}/fixture.zip"`, "bash"), null);
   } else console.log("SKIP: Windows PowerShell and drive-qualified/MSYS setup spellings require Windows");
 }
 console.log("PASS: shared policy, complete multi-file patches, native hook configuration, nested cwd and blocking failures");

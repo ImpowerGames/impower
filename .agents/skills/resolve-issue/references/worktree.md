@@ -57,6 +57,10 @@ Set-Location 'C:/absolute/worktree'; $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD='1'; 
 
 Replace the paths with literal absolute paths whose parent directories exist. Git Bash accepts `> /dev/null 2>&1`, and PowerShell accepts `*> $null`. Run directly in the named shell; `cmd /c` remains refused. Owned filing trees use their guarded lifecycle. `npm ci` installs from the committed lockfile without rewriting it.
 
+If the runner supplies no shell identity to the hook, use drive-qualified paths in Git Bash. In PowerShell, run without a redirect or use `> 'C:/absolute/artifacts/npm-install.log'` for stdout. The `*>` form above logs all streams when the runner identifies PowerShell.
+
+Run the first install and any reinstall after a lockfile change from the worktree root. On Windows, the hook refuses dependency setup with `--prefix` or `-C` targeting a registered checkout root. A prefixed install from another checkout can add that checkout as a local dependency and link it into the worktree. If [guarded cleanup](../../clean-worktrees/SKILL.md) refuses an external junction, stop and keep the worktree, link path and target for recovery.
+
 Installing without `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` fails outright here: a workspace pulls in `@playwright/browser-chromium`, whose install script fetches a Chromium build from `cdn.playwright.dev`, a host outside this network's allowlist, and npm aborts the whole install on that 403. Skipping the download is safe; the driver runs against the Chromium build the sandbox pre-installs under `PLAYWRIGHT_BROWSERS_PATH`.
 
 The install takes several minutes and roughly 2–3 GB. Run the preflight again afterwards: its `node_modules` line executes `esbuild` and `vitest` rather than measuring them, because a full disk leaves an install that looks complete and is not (truncated binaries, empty package directories, a missing `dist/*.mjs`) and surfaces much later as a baffling build error. A `FAIL` there names the one-pass repair; the line also passes, with a note, in a worktree that deliberately has no install.
