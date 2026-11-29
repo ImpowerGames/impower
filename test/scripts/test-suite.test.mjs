@@ -11,7 +11,9 @@ import { processIdentity } from "../../scripts/test-suite-process.mjs";
 process.env.IMPOWER_TEST_POOL = "writer";
 const plenty = () => 65536;
 
-if (process.argv.includes("--progress-boundaries") || process.argv.includes("--progress-first")) {
+if (process.argv.includes("--publication-replay")) {
+  await ownedBoundaries();
+} else if (process.argv.includes("--progress-boundaries") || process.argv.includes("--progress-first")) {
   await ownedProgressBoundaries();
 } else if (process.argv.includes("--owned-boundaries") || process.argv.includes("--waiting-holder") || process.argv.includes("--discovery-status")) {
   await ownedBoundaries();
@@ -1784,7 +1786,8 @@ async function ownedBoundaries() {
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "impower-owned-boundaries-")));
   console.log("Owned boundary scratch repository: " + base);
   const discoveryOnly = process.argv.includes("--discovery-status");
-  if (!discoveryOnly) {
+  const publicationOnly = process.argv.includes("--publication-replay");
+  if (!discoveryOnly && !publicationOnly) {
   const holderRoot = path.join(base, "waiting-reservation"), rows = [];
   const holder = acquire("real waiting holder", { root: holderRoot, slots: 1, memory: plenty, census: () => [] });
   const progressAt = new Date().toISOString();
@@ -1816,6 +1819,8 @@ async function ownedBoundaries() {
     return { packageRoot, root: path.join(packageRoot, ".git", "reservation"), files: ["a.test.ts"],
       enginePath, stdio: "ignore", memory: plenty, census: () => [], fingerprint: () => "unchanged" };
   };
+  if (!discoveryOnly) await ownedPublicationReplay(base, fixture);
+  if (publicationOnly) return;
   const events = options => {
     try { return fs.readFileSync(path.join(options.packageRoot, ".git", "engine-control-events.jsonl"), "utf8").trim().split("\n").map(JSON.parse); }
     catch (error) { if (error.code === "ENOENT") return []; throw error; }
@@ -1945,6 +1950,147 @@ async function ownedBoundaries() {
   }
   console.log("PASS: discovery status preserves failed outcomes and live/unknown/missing-manifest precedence");
   if (!discoveryOnly) await ownedProgressBoundaries();
+}
+
+async function ownedPublicationReplay(base, fixture) {
+  const { runVitest } = await import("../../scripts/test-suite.mjs");
+  const { runOwnedChild } = await import("../../scripts/test-suite-child.mjs");
+  const { acquire, recoverReservations, reservationState, slotFile, waitForUnit } = await import("../../scripts/test-suite-process.mjs");
+  const peerOwner = { pid: 2147483645, start: "replay-peer" };
+  const own = processIdentity(process.pid);
+  const identify = pid => pid === peerOwner.pid ? peerOwner : pid === own.pid ? own : null;
+
+  async function replay(name, bytes, { ambiguous = false, roles = [] } = {}) {
+    const root = path.join(base, "replay-" + name);
+    fs.mkdirSync(root);
+    const record = JSON.parse(bytes);
+    const staleFile = slotFile(root, 1);
+    const peerFile = slotFile(root, 2);
+    const archive = path.join(root, "recovered-" + record.token + ".json");
+    const peerBytes = JSON.stringify({ version: 2, phase: "reserved", owner: peerOwner, token: "live-peer", run: root });
+    fs.writeFileSync(staleFile, bytes);
+    fs.writeFileSync(peerFile, peerBytes);
+    const lookup = pid => roles.find(role => role.pid === pid)
+      ?? (pid === record.owner.pid ? { pid, start: "reused-coordinator" } : identify(pid));
+    const census = ({ accounted }) => {
+      assert.deepEqual(accounted.get(peerOwner.pid), peerOwner);
+      assert.equal(accounted.has(record.owner.pid), false);
+      for (const role of roles) assert.deepEqual(accounted.get(role.pid), role);
+      return [];
+    };
+    const options = { root, identify: lookup, census, memory: plenty };
+    await waitForUnit({ file: peerFile, record: JSON.parse(peerBytes) }, options);
+    assert.deepEqual(fs.readFileSync(staleFile), bytes, name + " unit census keeps the observed slot");
+    if (roles.length) {
+      assert.equal(reservationState(record, lookup), "running", name);
+      assert.throws(() => recoverReservations(options), /Recovery refused: suite running/);
+      const newcomer = acquire("live replay probe", { ...options, pool: "reviewer" });
+      assert.equal(newcomer.slot, 3);
+      newcomer.release();
+    } else if (ambiguous) {
+      assert.equal(reservationState(record, lookup), "unknown", name);
+      assert.throws(() => recoverReservations(options), /Recovery refused: suite unknown/);
+      assert.throws(() => acquire("ambiguous replay probe", options), /Existing suite unknown/);
+    } else {
+      assert.equal(reservationState(record, lookup), "interrupted", name);
+      assert.deepEqual(recoverReservations(options), [{ file: staleFile, token: record.token, run: record.run }]);
+      assert.equal(fs.existsSync(staleFile), false);
+      const { recoveredAt, ...archived } = JSON.parse(fs.readFileSync(archive, "utf8"));
+      assert.ok(Number.isFinite(Date.parse(recoveredAt)));
+      assert.deepEqual(archived, record);
+      fs.writeFileSync(staleFile, bytes);
+      const newcomer = acquire("stale replay probe", options);
+      assert.equal(newcomer.slot, 1);
+      assert.deepEqual(JSON.parse(fs.readFileSync(archive, "utf8")), { ...record, recoveredAt });
+      newcomer.release();
+    }
+    if (ambiguous || roles.length) {
+      assert.deepEqual(fs.readFileSync(staleFile), bytes);
+      assert.equal(fs.existsSync(archive), false);
+    }
+    assert.equal(fs.readFileSync(peerFile, "utf8"), peerBytes);
+  }
+
+  for (const interruption of ["before-spawn", "after-authorization", "after-start", "unpublished-start", "none"]) {
+    const options = fixture("publication-" + interruption);
+    const published = new Map();
+    const reservationFile = slotFile(options.root, 1);
+    const capture = (label, callback, interrupt = false) => value => {
+      callback(value);
+      published.set(label, fs.readFileSync(reservationFile));
+      if (interrupt) throw new Error("Controlled interruption after " + label);
+    };
+    const rename = fs.renameSync;
+    fs.renameSync = (from, to) => {
+      const renamed = rename(from, to);
+      if (to === reservationFile) {
+        const bytes = fs.readFileSync(to);
+        const slot = JSON.parse(bytes);
+        if (slot.phase === "exited" && !published.has("terminal")) published.set("terminal", bytes);
+      }
+      return renamed;
+    };
+    try {
+      await runVitest({ ...options, ownedChild: async input => {
+        if (published.has("terminal")) return runOwnedChild(input);
+        if (interruption === "before-spawn") {
+          published.set("prepared", fs.readFileSync(reservationFile));
+          throw Object.assign(new Error("Controlled interruption before spawn"), { helperLaunched: false });
+        }
+        return runOwnedChild({ ...input,
+          onPreparing: value => capture(value.launcher ? "launcher" : "prepared", input.onPreparing)(value),
+          onReady: capture("ready", input.onReady),
+          onAuthorize: capture("authorized", input.onAuthorize, interruption === "after-authorization"),
+          onStarted: interruption === "unpublished-start" ? () => {} : capture("started", input.onStarted, interruption === "after-start"),
+        });
+      } });
+    } finally { fs.renameSync = rename; }
+
+    const expected = interruption === "before-spawn" ? ["prepared", "terminal"]
+      : ["prepared", "launcher", "ready", "authorized",
+        ...(["after-authorization", "unpublished-start"].includes(interruption) ? [] : ["started"]), "terminal"];
+    assert.deepEqual([...published.keys()], expected, interruption);
+    for (const [stage, bytes] of published) {
+      const { phase, child, supervision } = JSON.parse(bytes);
+      assert.equal(supervision.platform, process.platform);
+      assert.equal(phase, stage === "terminal" ? "exited" : stage === "started" ? "running" : "launching");
+      assert.deepEqual(child, interruption === "unpublished-start" ? null : supervision.root ?? null);
+      if (supervision.helper) {
+        assert.equal(supervision.launcher.pid === supervision.helper.pid, process.platform === "linux");
+      }
+    }
+    const terminal = JSON.parse(published.get("terminal"));
+    const proofFile = terminal.supervision.proofFile;
+    if (interruption !== "before-spawn") {
+      const proof = fs.readFileSync(proofFile);
+      if (interruption === "unpublished-start") assert.ok(terminal.supervision.root);
+      assert.equal(JSON.parse(proof).status, interruption === "after-start" ? "interrupted"
+        : interruption === "after-authorization" ? "not-run" : "exited");
+      const parked = path.join(terminal.supervision.directory, "parked-tree-proof.json");
+      fs.renameSync(proofFile, parked);
+      try {
+        await replay(interruption + "-prepared", published.get("prepared"));
+        await replay(interruption + "-launcher", published.get("launcher"));
+        await replay(interruption + "-ready", published.get("ready"));
+      } finally { fs.renameSync(parked, proofFile); }
+      await replay(interruption + "-authorized", published.get("authorized"));
+      if (published.has("started")) {
+        const started = JSON.parse(published.get("started"));
+        await replay(interruption + "-started", published.get("started"));
+        await replay(interruption + "-live-engine", published.get("started"),
+          { roles: [started.supervision.launcher, started.supervision.helper, started.child] });
+      }
+      fs.writeFileSync(proofFile, "{");
+      try {
+        await replay(interruption + "-ambiguous", published.get("authorized"), { ambiguous: true });
+        await replay(interruption + "-ambiguous-terminal", published.get("terminal"), { ambiguous: true });
+      } finally { fs.writeFileSync(proofFile, proof); }
+    } else {
+      await replay(interruption + "-prepared", published.get("prepared"));
+    }
+    await replay(interruption + "-terminal", published.get("terminal"));
+    console.log("PASS: replayed native reservation publications beside a live peer, " + process.platform + " " + interruption);
+  }
 }
 
 async function ownedProgressBoundaries() {

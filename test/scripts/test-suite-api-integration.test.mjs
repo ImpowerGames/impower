@@ -13,7 +13,7 @@ import {createReceiptDescriptor,awaitReceiptDisposition,readDurableDisposition,r
 import {startExecutionService} from '../../scripts/reviewer-execution.mjs';
 import {requestExecution} from '../../scripts/reviewer-execution-client.mjs';
 import {validateAggregateInputs} from '../../scripts/test-suite-aggregate.mjs';
-import {machineRoot,read as readReservation,acquire,acquireWaiting,reservationState,same} from '../../scripts/test-suite-process.mjs';
+import {machineRoot,read as readReservation,acquire,acquireWaiting,reservationState,same,supervisorPublication} from '../../scripts/test-suite-process.mjs';
 
 function assertCoalescedProgress(journal,nativeProgress) {
   const started=Date.parse(journal?.startedAt),ended=Date.parse(journal?.endedAt);
@@ -631,11 +631,9 @@ if(!dependencies) {
           if(cleanupConfirmed) {
             await settleFixtureReservation(dispositions.map(value=>value.record),directory);
             const original=dispositions.at(-1).record,attempt=original.attempts.at(-1);
-            const publishedPhase=attempt.supervision.authorizationPhase==='root-started'?'running':'launching';
             const receiptSlot={version:2,owner:original.coordinator,token:attempt.supervision.reservationToken,
-              run:path.dirname(attempt.directory),attempt:attempt.id,phase:attempt.terminal===true?'exited':publishedPhase,
-              child:attempt.supervision.root??null,
-              supervision:attempt.supervision};
+              run:path.dirname(attempt.directory),attempt:attempt.id,
+              ...supervisorPublication(attempt.supervision,{terminal:attempt.terminal===true})};
             for(const kind of ['missing-supervision','foreign-attempt','unknown-proof']) {
               const root=path.join(evidence,'reservation-negative-'+kind);fs.mkdirSync(root);
               const value=structuredClone(receiptSlot);

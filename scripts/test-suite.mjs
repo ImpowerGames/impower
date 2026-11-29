@@ -4,7 +4,7 @@ import os from "node:os";
 import { randomUUID, createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { acquireWaiting, waitForUnit, runPool, releaseKeeping, releaseDiagnostic, recoverReservations, atomic, read, processIdentity, reservationState, vitestProcesses, same } from "./test-suite-process.mjs";
+import { acquireWaiting, waitForUnit, runPool, releaseKeeping, releaseDiagnostic, recoverReservations, atomic, read, processIdentity, reservationState, vitestProcesses, same, supervisorPublication, terminalSupervisorEvidence } from "./test-suite-process.mjs";
 import { git, tracked, fingerprinter, canonicalPath, childEnvironment, isWithinDirectory } from "./test-suite-identity.mjs";
 import { prepareOwnedRuntime, prepareOwnedChild, runOwnedChild, readTreeProof, assertAttemptBinding, confirmedNoHelper } from "./test-suite-child.mjs";
 import { openReceipt } from "./test-suite-receipt.mjs";
@@ -143,7 +143,7 @@ function loadEvidence(run, identify = processIdentity) {
 
 function settleNoChild(reservation, evidence) {
   if (reservation.record.phase !== "launching") return;
-  try { reservation.update({ phase: "exited", child: null, supervision: evidence.supervision }); }
+  try { reservation.update(supervisorPublication(evidence.supervision, { terminal: true, child: null })); }
   catch (error) { evidence.reservationCleanupError = error.message; }
 }
 
@@ -206,8 +206,7 @@ async function childRun(run, mode, file, reservation, save, { enginePath = engin
       const earlier = attempt.supervision?.authorizationPhase;
       if (["may-launch", "root-started"].includes(earlier) && authorizationPhase === "no-launch") authorizationPhase = earlier;
       attempt.supervision = { ...attempt.supervision, ...metadata, authorizationPhase };
-      if (!update({ phase: authorizationPhase === "root-started" ? "running" : "launching",
-        supervision: attempt.supervision, child: metadata.root ?? null,
+      if (!update({ ...supervisorPublication(attempt.supervision),
         ...(metadata.startedAt ? { unitStartedAt: metadata.startedAt } : {}) })) throw new Error(attempt.reservationError);
       if (attempt.journalError) throw new Error(attempt.journalError);
       publish(() => { save(); atomic(path.join(directory, "attempt.json"), attempt); });
@@ -256,8 +255,7 @@ async function childRun(run, mode, file, reservation, save, { enginePath = engin
   }
   Object.assign(attempt, { containment: result, exit: result.exit, signal: result.signal,
     timedOut: result.timedOut === true, endedAt: now() });
-  attempt.supervision = { ...attempt.supervision, ...result,
-    authorizationPhase: ["may-launch", "root-started"].includes(attempt.supervision?.authorizationPhase) ? "may-launch" : "no-launch" };
+  attempt.supervision = terminalSupervisorEvidence(attempt.supervision, result);
   if (!result.exitConfirmed) {
     attempt.status = "unknown";
     attempt.containmentError = result.protocolError || result.coordinationError || "Owned tree exit is unconfirmed";
@@ -266,7 +264,10 @@ async function childRun(run, mode, file, reservation, save, { enginePath = engin
   }
   try { receipt?.attempt({ id, terminal: true, supervision: attempt.supervision }); }
   catch (error) { attempt.journalError = error.message; onJournalError(error.message); }
-  update({ phase: "exited", supervision: attempt.supervision, exit: result.exit, signal: result.signal });
+  if (!attempt.reservationError) {
+    update({ ...supervisorPublication(attempt.supervision, { terminal: true, child: reservation.record.child ?? null }),
+      exit: result.exit, signal: result.signal });
+  }
   if (!attempt.reservationError && !attempt.journalError) {
     try { progress(); } catch (error) { attempt.journalError = error.message; onJournalError(error.message); }
   }

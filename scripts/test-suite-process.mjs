@@ -232,6 +232,39 @@ export function vitestProcesses({ within, accounted } = {}) {
   return foreignVitestProcesses(rows, process.pid, { within, accounted });
 }
 
+const publicationStages = new Map([
+  ["no-launch", { phase: "launching", activeRoot: "absent", terminalRoot: "absent", terminalAuthorization: "no-launch" }],
+  ["may-launch", { phase: "launching", activeRoot: "absent", terminalRoot: "optional", terminalAuthorization: "may-launch", requiresHelper: true }],
+  ["root-started", { phase: "running", activeRoot: "required", terminalAuthorization: "may-launch", requiresHelper: true }],
+]);
+
+function publicationPhase(supervision, terminal, child, root) {
+  const stage = publicationStages.get(supervision.authorizationPhase);
+  if (!stage) throw new Error("Unknown launch authorization phase");
+  if (stage.requiresHelper && !supervision.helper) throw new Error("Launch authorization requires a recorded supervisor helper");
+  const rootRule = terminal ? stage.terminalRoot : stage.activeRoot;
+  if (!rootRule || rootRule === "absent" && (child || root || supervision.root)
+    || rootRule === "required" && (!child || !supervision.root)) throw new Error("Engine identity disagrees with the reservation publication stage");
+  return terminal ? "exited" : stage.phase;
+}
+
+function assertPublishedRoot(supervision, child, root) {
+  if (child && !same(child, supervision.root) || root && !same(root, supervision.root)) {
+    throw new Error("Supervision root disagrees with the reservation");
+  }
+}
+
+export function supervisorPublication(supervision, { terminal = false, child = supervision.root ?? null } = {}) {
+  const phase = publicationPhase(supervision, terminal, child);
+  assertPublishedRoot(supervision, child);
+  return { phase, child, supervision };
+}
+
+export function terminalSupervisorEvidence(previous, result) {
+  const stage = publicationStages.get(previous.authorizationPhase);
+  return { ...previous, ...result, authorizationPhase: stage.terminalAuthorization };
+}
+
 function boundSupervision(record) {
   const { child, root, supervision } = record;
   if (child && root && !same(child, root)) throw new Error("Recorded child and root identities disagree");
@@ -244,9 +277,6 @@ function boundSupervision(record) {
     if (identity != null && !validIdentity(identity)) throw new Error("Invalid supervision process identity");
   }
   if (supervision.helper && !supervision.launcher) throw new Error("Supervisor helper was recorded without its launcher");
-  if (["may-launch", "root-started"].includes(supervision.authorizationPhase) && !supervision.helper) {
-    throw new Error("Launch authorization requires a recorded supervisor helper");
-  }
   if (supervision.helper) {
     if (supervision.platform === "linux" && !same(supervision.launcher, supervision.helper)) throw new Error("Linux launcher/helper identity differs");
     if (supervision.platform === "win32" && supervision.launcher.pid === supervision.helper.pid) throw new Error("Windows launcher and helper must be distinct processes");
@@ -254,23 +284,11 @@ function boundSupervision(record) {
   if (supervision.root && [supervision.launcher?.pid, supervision.helper?.pid].includes(supervision.root.pid)) {
     throw new Error("Supervisor and engine identities must differ");
   }
-  const hasRoot = child || root || supervision.root;
-  switch (supervision.authorizationPhase) {
-    case "no-launch":
-      if (!["launching", "exited"].includes(record.phase) || hasRoot) throw new Error("Invalid slot before launch authorization");
-      break;
-    case "may-launch":
-      if (!(record.phase === "exited" || record.phase === "launching" && !hasRoot)) throw new Error("Invalid slot before root publication");
-      break;
-    case "root-started":
-      if (record.phase !== "running" || !child || !supervision.root) throw new Error("Invalid slot at root publication");
-      break;
-    case undefined:
-      break;
-    default:
-      throw new Error("Unknown launch authorization phase");
+  if (supervision.authorizationPhase !== undefined
+    && record.phase !== publicationPhase(supervision, record.phase === "exited", child, root)) {
+    throw new Error("Slot phase disagrees with the reservation publication stage");
   }
-  if (child && !same(child, supervision.root) || root && !same(root, supervision.root)) throw new Error("Supervision root disagrees with the reservation");
+  assertPublishedRoot(supervision, child, root);
   return supervision;
 }
 
