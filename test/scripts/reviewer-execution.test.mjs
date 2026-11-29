@@ -78,6 +78,8 @@ if(args[0]==="seed") {
  assert.equal(fs.readFileSync(path.join(project,"main.sd"),"utf8"),"Hello from the fixture!");
  assert.equal(fs.readFileSync(path.join(project,"extra.sd"),"utf8"),"Another script.");
  assert.equal(fs.readFileSync(path.join(project,"art","harbor.png")).toString("base64"),"iVBORw0KGgo=");
+ assert.equal(fs.readFileSync(path.join(project,"assets","Other","dist"),"utf8"),"A regular file.");
+ assert.equal(fs.readFileSync(path.join(project,"assets","Other","node_modules"),"utf8"),"Another regular file.");
 }
 if(args[0]==="ui") {
  const { launchEditorBrowser } = await import(${JSON.stringify(new URL("../../.agents/skills/drive-web-editor/driver.mjs", import.meta.url).href)});
@@ -160,6 +162,8 @@ const fixture = {
   "main.sd": { text: "Hello from the fixture!" },
   "extra.sd": { text: "Another script." },
   "art/harbor.png": { base64: "iVBORw0KGgo=" },
+  "assets/Other/dist": { text: "A regular file." },
+  "assets/Other/node_modules": { text: "Another regular file." },
 };
 assert.doesNotThrow(() => executionCommands([{ ...editorGrant, fixture }], root), "a coordinator can grant a bounded synthetic project");
 const inspectAsset = { requestId: "inspect-asset", command: "ui", steps: [{ action: "step", value: "asset-inspector" }] };
@@ -175,7 +179,7 @@ for (const invalid of [
 for (const invalid of [
   { "extra.sd": { text: "" } },
   { "main.sd": { base64: "" } },
-  ...["../asset.svg", "art/../asset.svg", "/asset.svg", "x:asset.svg", ".hidden.svg", "art/NUL.png", "dist/x.png", "asset."].map(file => ({ ...fixture, [file]: { text: "" } })),
+  ...["../asset.svg", "art/../asset.svg", "/asset.svg", "x:asset.svg", ".hidden.svg", "art/NUL.png", "dist/x.png", "art/node_modules/x.png", "asset."].map(file => ({ ...fixture, [file]: { text: "" } })),
   { ...fixture, "ART/another.png": { text: "" } },
   { ...fixture, art: { text: "" } },
   { ...fixture, "MAIN.SD": { text: "" } },

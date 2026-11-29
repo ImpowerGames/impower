@@ -16,7 +16,8 @@ const presses = ["Escape", "Enter", "Tab", "Backspace", "Delete", "ArrowLeft", "
 const fixtureFileBytes = 256 * 1024;
 const fixtureBytes = 1024 * 1024;
 const fixtureSegment = /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*$/i;
-const reservedSegment = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)|^(?:node_modules|dist)$/i;
+const reservedSegment = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i;
+const reservedDirectory = /^(?:node_modules|dist)$/i;
 
 function fixtureFile(content) {
   if (keys(content, ["text"]) && text(content.text, fixtureFileBytes)) return Buffer.from(content.text, "utf8");
@@ -43,6 +44,7 @@ export function editorFixtureFiles(fixture) {
       const normalized = prefix.toLowerCase();
       const existing = seen.get(normalized);
       const directory = index < parts.length - 1;
+      if (directory && reservedDirectory.test(parts[index])) throw new Error("Editor fixture paths cannot contain build or dependency directories");
       if (existing && (!directory || !existing.directory || existing.prefix !== prefix)) throw new Error("Editor fixture paths collide");
       seen.set(normalized, { prefix, directory });
     }
