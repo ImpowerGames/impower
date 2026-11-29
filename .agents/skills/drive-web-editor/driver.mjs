@@ -13,6 +13,7 @@ import { gitTopLevel, parseRedGreenArgs, runRedGreen, sameDir } from "./redgreen
 import { contextOptions, displayReport, hasDisplayFlags, screenshotPath, seedThemePreference, takeDisplayFlags, themeMismatch, themeSeed } from "./viewport.mjs";
 import { LONG_PRESS_MS, ORIENTATIONS, SWIPE_MS, adbMissingMessage, findAdb, openAndroidDevice, pageVerdict, parseGesture, parsePoint, takeDeviceFlags } from "./android.mjs";
 import { NAMED_STEPS, SURFACE_SELECTORS, notBuiltYet, parseNamedStep, shotGate } from "./steps.mjs";
+import { REFUSED_PROJECT_DIRECTORIES } from "./project-paths.mjs";
 import { PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, SESSION_VARIABLES, checkoutStateFiles, driverSession, recordCheckoutOwner, sessionDir } from "./session-dir.mjs";
 
 const SKILL_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -818,8 +819,6 @@ const SEED_BATCH_BYTES = 8 * 1024 * 1024;
 
 const SEED_LIMITS = { files: 20_000, dirs: 20_000, bytes: 1024 * 1024 * 1024, fileBytes: 256 * 1024 * 1024 };
 
-const REFUSED_DIRS = ["node_modules", "dist"];
-
 const SEED_MARKER = ".seeding";
 
 const PROJECT_ID_KEY = "project";
@@ -867,7 +866,7 @@ function walkProjectDir(dir, limits = SEED_LIMITS) {
           continue;
         }
         if (stat.isDirectory()) {
-          if (REFUSED_DIRS.includes(entry.name)) throw refusedDirError(nextRel);
+          if (REFUSED_PROJECT_DIRECTORIES.includes(entry.name)) throw refusedDirError(nextRel);
           if (leadsBack(realpath(nextAbs))) {
             failed.push({ path: nextRel, reason: "links back to a directory the walk is inside, or to one above it" });
             continue;
@@ -902,7 +901,7 @@ function zipEntryPath(name) {
   if (segments.length === 0) return { path: null };
   if (segments.some((s) => s === "..")) throw new Error(`zip entry "${name}" climbs out of the project`);
   if (segments.some((s) => s.startsWith("."))) return { path: null, skipped: true };
-  const refused = segments.slice(0, -1).find((s) => REFUSED_DIRS.includes(s));
+  const refused = segments.slice(0, -1).find((s) => REFUSED_PROJECT_DIRECTORIES.includes(s));
   if (refused) throw refusedDirError(segments.slice(0, segments.indexOf(refused) + 1).join("/"));
   return { path: segments.join("/") };
 }
@@ -2102,21 +2101,29 @@ export async function openAssetInspector(page, { timeout = 10_000 } = {}) {
     } catch {
       break;
     }
-    const labels = await rows.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-    const file = labels.findIndex((label) => !label.startsWith("Open folder "));
+    const entries = await rows.evaluateAll((els) => els.map((el) => ({
+      label: el.getAttribute("aria-label"),
+      path: el.closest("[data-asset-path]")?.getAttribute("data-asset-path"),
+    })));
+    const file = entries.findIndex(({ label }) => !label.startsWith("Open folder "));
     if (file < 0) {
+      if (depth === ASSET_FOLDER_DEPTH) break;
+      const { label, path: folder } = entries[0];
+      const name = label.split(",")[0].replace(/^Open folder /, "");
+      if (!folder) return fail(`the asset row for ${name} has no folder path`);
       await rows.nth(0).click();
       const moved = await page
         .waitForFunction(
-          ({ selector, before }) => [...document.querySelectorAll(selector)].map((el) => el.getAttribute("aria-label")).join("\n") !== before,
-          { selector: ASSET_ROW_SELECTOR, before: labels.join("\n") },
+          ({ selector, prefix }) => [...document.querySelectorAll(selector)].some((el) =>
+            el.closest("[data-asset-path]")?.getAttribute("data-asset-path")?.startsWith(prefix)),
+          { selector: ASSET_ROW_SELECTOR, prefix: `${folder}/` },
           { timeout },
         )
         .then(() => true, () => false);
-      if (!moved) return fail(`opening ${labels[0].split(",")[0].replace(/^Open folder /, "")} did not change the list within ${timeout / 1000} s`);
+      if (!moved) return fail(`opening ${name} did not change the list within ${timeout / 1000} s`);
       continue;
     }
-    const asset = labels[file].split(",")[0].replace(/^Open \S+ /, "");
+    const asset = entries[file].label.split(",")[0].replace(/^Open \S+ /, "");
     await rows.nth(file).click();
     const inspector = page.locator(ASSET_INSPECTOR_SELECTOR).first();
     try {
