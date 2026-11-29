@@ -840,7 +840,7 @@ describe("a beat that changes a shown picture's framing draws it at its new plac
     ]);
   });
 
-  test("a delayed move that starts before another picture's is measured with only the moves that will have started by then (#2895)", async () => {
+  test("a picture with a delayed move is measured with only its own move, not another picture's move that starts later (#2895)", async () => {
     const t = await setup({ holdRasters: true, timed: true });
     const applied = () => t.events.filter((event) => event === "applied").length;
     let resolved = 0;

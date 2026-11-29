@@ -1038,27 +1038,15 @@ export default class UIManager extends Manager {
         byBase.set(mount.base, mount.span);
         layers.push(layer);
       }
-      ahead.sort(([, , , a], [, , , b]) => a.startsAt - b.startsAt);
-      const undo: (() => void)[] = [];
-      try {
-        for (let from = 0; from < ahead.length; ) {
-          const startsAt = ahead[from]![3].startsAt;
-          let to = from;
-          while (to < ahead.length && ahead[to]![3].startsAt === startsAt) {
-            undo.push(ahead[to]![3].apply());
-            to += 1;
-          }
-          for (const [layer, span, reach] of ahead.slice(from, to)) {
-            layer.prepareLayout(pictureGauge(span, reach));
-            if (!layer.drawn) {
-              layers.push(layer);
-            }
-          }
-          from = to;
-        }
-      } finally {
-        for (const restore of undo.reverse()) {
+      for (const [layer, span, reach, preview] of ahead) {
+        const restore = preview();
+        try {
+          layer.prepareLayout(pictureGauge(span, reach));
+        } finally {
           restore();
+        }
+        if (!layer.drawn) {
+          layers.push(layer);
         }
       }
       if (mounts.length > 0) {

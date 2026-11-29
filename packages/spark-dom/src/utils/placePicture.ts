@@ -273,35 +273,28 @@ const beginTravel = (
   }
 };
 
-export interface TravelPreview {
-  startsAt: number;
-  apply: () => () => void;
-}
+export type TravelPreview = () => () => void;
 
 export const scheduledTravelPreview = (el: HTMLElement): TravelPreview | undefined => {
-  const pending = scheduled.get(el) ?? [];
   const last = lastScheduled(el);
   if (!last) {
     return undefined;
   }
-  return {
-    startsAt: Math.min(...pending.map((travel) => travel.startsAt())),
-    apply: () => {
-      const view = resting.get(el);
-      const framed = el.classList.contains("framed");
-      const translate = el.style.getPropertyValue("translate") || null;
-      const scale = el.style.getPropertyValue("scale") || null;
-      frameAt(el, last.to);
-      return () => {
-        if (view) {
-          resting.set(el, view);
-        } else {
-          resting.delete(el);
-        }
-        el.classList.toggle("framed", framed);
-        writePlacement(el, { translate, scale });
-      };
-    },
+  return () => {
+    const view = resting.get(el);
+    const framed = el.classList.contains("framed");
+    const translate = el.style.getPropertyValue("translate") || null;
+    const scale = el.style.getPropertyValue("scale") || null;
+    frameAt(el, last.to);
+    return () => {
+      if (view) {
+        resting.set(el, view);
+      } else {
+        resting.delete(el);
+      }
+      el.classList.toggle("framed", framed);
+      writePlacement(el, { translate, scale });
+    };
   };
 };
 
