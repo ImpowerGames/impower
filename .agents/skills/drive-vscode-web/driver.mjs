@@ -235,10 +235,12 @@ export function sourceFiles(roots, io = fs) {
 }
 
 export const REBUILD_STEPS = ["npm run build:sparkdown-language-server", "node scripts/esbuild.ts"];
+const FULL_BUILD = "npm run build";
+const PDF_WORKER = path.join("out", "workers", "sparkdown-screenplay-pdf.js");
 
 export function rebuildCommand(groups) {
   const wanted = new Set(groups.flatMap((g) => g.steps));
-  if (wanted.has("npm run build")) return "cd vscode-sparkdown && npm run build";
+  if (wanted.has(FULL_BUILD)) return `cd vscode-sparkdown && ${FULL_BUILD}`;
   return `cd vscode-sparkdown && ${REBUILD_STEPS.filter((s) => wanted.has(s)).join(" && ")}`;
 }
 
@@ -262,9 +264,9 @@ export function buildRule(extDir, packagesDir, io = fs, surface = "editor") {
     const buildInputs = list(packagesDir).flatMap(p => ["esbuild.js", "package.json", "tsconfig.json"].map(file => path.join(packagesDir, p, file))).filter(present);
     const webviewsDir = path.join(extDir, "webviews");
     const sharedWebviewInputs = list(webviewsDir).map((f) => path.join(webviewsDir, f)).filter((p) => io.statSync(p).isFile());
-    groups.push({ artifact: path.join(out, "workers", "sparkdown-screenplay-pdf.js"), sources: shared, steps: ["npm run build"] });
+    groups.push({ artifact: path.join(extDir, PDF_WORKER), sources: shared, steps: [FULL_BUILD] });
     for (const name of ["game", "screenplay", "screen", "inspector"]) {
-      groups.push({ artifact: path.join(out, "webviews", `${name}-webview.js`), sources: [path.join(webviewsDir, `${name}-webview`), ...sharedWebviewInputs, ...shared], steps: ["npm run build"] });
+      groups.push({ artifact: path.join(out, "webviews", `${name}-webview.js`), sources: [path.join(webviewsDir, `${name}-webview`), ...sharedWebviewInputs, ...shared], steps: [FULL_BUILD] });
     }
     for (const group of groups.filter(g => !g.copied)) {
       group.sources.push(path.join(extDir, "scripts"), path.join(extDir, "package.json"), path.join(extDir, "tsconfig.json"), ...buildInputs);
@@ -648,9 +650,9 @@ async function pickPort() {
   die("could not find a free port");
 }
 
-const isFile = (p) => {
+const isFile = (p, io = fs) => {
   try {
-    return fs.statSync(p).isFile();
+    return io.statSync(p).isFile();
   } catch {
     return false;
   }
@@ -777,7 +779,9 @@ export function checkBuild(deps = liveDeps) {
     deps.die(firstLine(err));
   }
   const { missing, stale, artifacts } = buildFreshness(groups, filesOf, io);
-  if (missing.length) deps.die(`${rel(missing[0])} is missing; build the extension first: ${rebuildCommand(groups.filter((g) => missing.includes(g.artifact)))}`);
+  const pdfWorker = path.join(extDir, PDF_WORKER);
+  const missingArtifact = missing[0] ?? (deps.surface !== "desktop" && !isFile(pdfWorker, io) ? pdfWorker : null);
+  if (missingArtifact) deps.die(`${rel(missingArtifact)} is missing; build the extension first: cd vscode-sparkdown && ${FULL_BUILD}`);
   const current = Object.fromEntries(artifacts.map((a) => [rel(a.path), { size: a.size, mtimeMs: a.mtimeMs }]));
   const roots = [...new Set(groups.flatMap((g) => g.sources))];
   const sources = [...new Set(roots.flatMap((root) => filesOf(root).map((f) => rel(f.path))))];

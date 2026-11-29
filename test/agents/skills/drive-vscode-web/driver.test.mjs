@@ -517,11 +517,29 @@ await check("checkBuild writes a new stamp after a rebuild, refuses a missing ar
   const before = fs.readFileSync(stampFile, "utf8");
   assert.equal(checkBuild(buildDeps).builtAt, new Date(T0 + 10_000).toISOString());
   assert.notEqual(fs.readFileSync(stampFile, "utf8"), before, "the stamp describes the rebuilt artifacts");
-  fs.rmSync(path.join(ext, "out", "workers", "sparkdown-language-server.js"));
-  refusesBuild(new RegExp(`^vscode-sparkdown/out/workers/sparkdown-language-server.js is missing; build the extension first: cd vscode-sparkdown && ${LS_BUILD} && ${SELF}$`));
-  at(path.join(ext, "out", "workers", "sparkdown-language-server.js"), T0 + 10_000, "rebuilt");
   assert.throws(() => checkBuild({ ...buildDeps, packagesDir: path.join(scratch, "nowhere") }), (err) => err instanceof Refusal && /holds no package with a src directory/.test(err.message));
 });
+
+for (const artifact of [
+  "out/workers/sparkdown-language-server.js",
+  "out/workers/sparkdown-screenplay-pdf.js",
+  "out/data/cheatsheet.css",
+  "out/extension.js",
+]) {
+  await check(`checkBuild names the full build when ${artifact} is missing`, () => {
+    const file = path.join(ext, artifact);
+    const content = fs.readFileSync(file);
+    const mtimeMs = fs.statSync(file).mtimeMs;
+    fs.rmSync(file);
+    try {
+      assert.throws(() => checkBuild(buildDeps), {
+        message: `vscode-sparkdown/${artifact} is missing; build the extension first: cd vscode-sparkdown && npm run build`,
+      });
+    } finally {
+      at(file, mtimeMs, content);
+    }
+  });
+}
 
 const stampSources = () => Object.keys(JSON.parse(fs.readFileSync(stampFile, "utf8")).sources);
 const ARTIFACTS = ["out/extension.js", "out/workers/sparkdown-language-server.js", "out/data/cheatsheet.css"];
