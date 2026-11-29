@@ -840,7 +840,10 @@ describe("a beat that changes a shown picture's framing draws it at its new plac
     ]);
   });
 
-  test("a picture with a delayed move is measured with only its own move, not another picture's move that starts later (#2895)", async () => {
+  test.each([
+    { order: "later", delay: "3s" },
+    { order: "earlier", delay: "0.5s" },
+  ])("a picture with a delayed move is measured with only its own move, not another picture's move that starts $order (#2895)", async ({ order, delay }) => {
     const t = await setup({ holdRasters: true, timed: true });
     const applied = () => t.events.filter((event) => event === "applied").length;
     let resolved = 0;
@@ -859,9 +862,10 @@ describe("a beat that changes a shown picture's framing draws it at its new plac
     const framed = t.rasters.filter((made) => made.src === "/src/emblem.svg").at(-1)!;
     expect([framed.width, framed.height]).toEqual([Math.round(800 * DPR * STYLE_SCALE), Math.round(450 * DPR * STYLE_SCALE)]);
     const before = t.rasters.length;
-    t.beat([moveLater("3s", "sigil")], 192);
+    t.beat([moveLater(delay, "sigil")], 192);
     await settle(3, "the sigil's moving beat");
     expect(t.rasters.slice(before).filter((made) => made.src === "/src/emblem.svg")).toEqual([]);
+    if (order === "earlier") return;
     const span = t.spanOf("badge")!;
     const canvas = t.shadowOf("badge")!.querySelector("canvas")!;
     expect(span.classList.contains("framed")).toBe(false);
