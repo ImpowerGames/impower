@@ -40,6 +40,20 @@ try {
   ConvertTo-Json -InputObject $result -Depth 10
   if (-not $result.passed) { exit 1 }
 } catch {
-  Write-Error $_.Exception.Message -ErrorAction Continue
+  $message = $_.Exception.Message
+  $detailText = $_.ErrorDetails.Message
+  try {
+    if (-not $detailText -and $_.Exception.Response -is [System.Net.HttpWebResponse]) {
+      $stream = $_.Exception.Response.GetResponseStream()
+      if ($stream.CanSeek) { $stream.Position = 0 }
+      $reader = [System.IO.StreamReader]::new($stream)
+      try { $detailText = $reader.ReadToEnd() } finally { $reader.Dispose() }
+    }
+    if ($detailText) {
+      $detail = $detailText | ConvertFrom-Json
+      if ($detail.error -is [string] -and $detail.error) { $message = $detail.error }
+    }
+  } catch {}
+  [Console]::Error.WriteLine($message)
   exit 1
 }

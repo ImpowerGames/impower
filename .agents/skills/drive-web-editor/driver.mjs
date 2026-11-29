@@ -937,7 +937,9 @@ function zipProjectInventory(directoryLimit = SEED_LIMITS.dirs) {
       const clash = paths.find((entryPath) => dirs.has(entryPath));
       if (clash) throw new Error(`the zip holds both a file and a directory named "${clash}"`);
       const first = paths[0]?.split("/")[0];
-      const wrapper = first && paths.every((entryPath) => entryPath.startsWith(`${first}/`)) ? first : undefined;
+      const wrapper = first &&
+        paths.every((entryPath) => entryPath.startsWith(`${first}/`)) &&
+        [...dirs].every((dir) => dir === "" || dir === first || dir.startsWith(`${first}/`)) ? first : undefined;
       const unwrapped = wrapper && names.has(`${wrapper}/main.sd`) ? wrapper : undefined;
       const kept = unwrapped ? undefined : wrapper;
       if (dirs.size - Number(Boolean(unwrapped)) > directoryLimit) throw overLimit();

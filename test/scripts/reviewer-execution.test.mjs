@@ -257,6 +257,10 @@ try {
   assert.ok(operations.every(operation => operation.fixture === undefined));
   if (process.platform === "win32") {
     assert.deepEqual(JSON.parse(await windowsEditorClient()), operations, "Windows clients can list multiple approved fixtures");
+    const invalidInspector = { ...inspectAsset, steps: [{ action: "step", value: "asset_inspector" }] };
+    const requestFile = path.join(scratch, "invalid-inspector.json");
+    fs.writeFileSync(requestFile, JSON.stringify(invalidInspector));
+    await assert.rejects(windowsEditorClient("author", requestFile), /expected "asset-inspector"/);
   }
   assert.deepEqual(fs.readdirSync(editorDirectory), [], "listing grants does not start an editor session");
   const inspection = await requestExecution("author", { ...editorOptions, request: inspectAsset });

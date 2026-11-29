@@ -68,7 +68,12 @@ export function validateEditorRequest(value) {
     if (object(step)) switch (step.action) {
       case "open": case "close": valid = keys(step, ["action", "value"]) && member(step.value, panels); break;
       case "screen": valid = keys(step, ["action", "value"]) && member(step.value, ["logic", "assets", "share", "main", "scripts", "image", "audio", "video", "text", "font", "other", "game", "screenplay"]); break;
-      case "step": valid = keys(step, ["action", "value"]) && step.value === "asset-inspector"; break;
+      case "step":
+        if (!keys(step, ["action", "value"]) || step.value !== "asset-inspector") {
+          throw new Error('Unknown or invalid editor step; expected "asset-inspector" for action "step"');
+        }
+        valid = true;
+        break;
       case "click": valid = keys(step, ["action", "value"]) && member(step.value, ["next", "prev", "select", "replace", "replaceAll", "close", "submit"]); break;
       case "toggle": valid = keys(step, ["action", "value"]) && member(step.value, ["case", "re", "word"]); break;
       case "press": valid = keys(step, ["action", "value"]) && member(step.value, presses); break;

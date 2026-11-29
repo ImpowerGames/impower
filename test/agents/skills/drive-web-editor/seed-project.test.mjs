@@ -945,6 +945,28 @@ if (fflate) {
       }
     }
   });
+  await check("a visible sibling directory prevents ZIP unwrapping and leaves the loaded project intact", async () => {
+    for (const sibling of ["notes/", "notes/.gitkeep"]) {
+      const zip = path.join(scratch, "sibling-directory.zip");
+      fs.writeFileSync(zip, fflate.zipSync({ "story/main.sd": Buffer.from("replacement"), [sibling]: Buffer.alloc(0) }));
+      await withStub({}, async ({ page }) => {
+        await previousProject(page, { "main.sd": "previous", "assets/harbor.svg": "previous asset" });
+        const report = await seedProject(page, zip, { clear: true });
+        assert.equal(report.storage, "untouched");
+        assert.match(report.reason, /main\.sd/);
+        assert.equal((await readBack(page, "main.sd")).toString(), "previous");
+        assert.equal((await readBack(page, "assets/harbor.svg")).toString(), "previous asset");
+      });
+    }
+    const zip = path.join(scratch, "hidden-sibling.zip");
+    fs.writeFileSync(zip, fflate.zipSync({ "story/main.sd": Buffer.from("replacement"), ".notes/foo.txt": Buffer.alloc(0) }));
+    await withStub({}, async ({ page }) => {
+      const report = await seedProject(page, zip);
+      assert.equal(report.storage, "replaced");
+      assert.equal(report.unwrapped, "story");
+      assert.equal((await readBack(page, "main.sd")).toString(), "replacement");
+    });
+  });
   await check("ZIP seeding counts the root and empty directories without counting hidden directories", async () => {
     const zip = path.join(scratch, "explicit-directories.zip");
     fs.writeFileSync(zip, fflate.zipSync({
