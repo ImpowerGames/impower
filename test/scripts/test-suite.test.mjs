@@ -681,13 +681,21 @@ if (process.platform === "win32") {
   assert.equal(fs.existsSync(unknownProbe), true, "a probe with uncertain identity remains for inspection");
   fs.unlinkSync(unknownProbe);
   fs.writeFileSync(path.join(store, "reservation.json"), peer);
+  const now = Date.now;
+  let clock = now(), replacementAttempts = 0;
+  Date.now = () => clock;
   fs.renameSync = (source, target) => {
-    if (target === path.join(store, "reservation.json")) throw Object.assign(new Error("replacement denied"), { code: "EACCES" });
+    if (target === path.join(store, "reservation.json")) {
+      replacementAttempts++;
+      clock++;
+      throw Object.assign(new Error("replacement denied"), { code: "EACCES" });
+    }
     return original(source, target);
   };
   try { await assert.rejects(acquireWaiting("preserve old record", { root: store, waitMs: 1, memory: plenty, census: () => [],
     identify: pid => pid === 42 ? null : processIdentity(pid) }), /Reservation files busy/); }
-  finally { fs.renameSync = original; }
+  finally { fs.renameSync = original; Date.now = now; }
+  assert.equal(replacementAttempts, 1);
   assert.equal(fs.existsSync(path.join(store, "reservation.json")), false, "a safely archived abandoned slot is removed even when successor publication fails");
   const { recoveredAt: peerRecoveredAt, ...archivedPeer } = read(path.join(store, "recovered-peer.json"));
   assert.deepEqual(archivedPeer, JSON.parse(peer), "the old record survives in its recovery archive");

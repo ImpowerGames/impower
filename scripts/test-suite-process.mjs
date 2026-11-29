@@ -364,7 +364,8 @@ export function reservationState(record, identify = processIdentity, { uptime = 
   return "interrupted";
 }
 
-function guarded(root, action, deadline, identify = processIdentity, admitting = false, recover = true, cleanupDeadline = deadline) {
+function guarded(root, action, { deadline, identify = processIdentity, admitting = false, recover = true,
+  cleanupDeadline = deadline, actionDeadline = deadline }) {
   const denied = (error) => ["EPERM", "EACCES"].includes(error.code)
     ? storeDenied(root, error)
     : null;
@@ -372,9 +373,13 @@ function guarded(root, action, deadline, identify = processIdentity, admitting =
   catch (error) { throw denied(error) || error; }
   const guard = path.join(root, "guard.json");
   let identity, cause, contention;
+  const checkCutoff = () => {
+    if (Date.now() >= actionDeadline) throw contention ?? guardExpiry(root);
+  };
   sweepCreating(root, identify);
   for (let delay = 10; ; delay = Math.min(delay * 2, 200)) {
     if (contention && Date.now() >= deadline) throw contention;
+    checkCutoff();
     try { identity = publishOwned(root, guard, cleanupDeadline); break; }
     catch (error) {
       let owner;
@@ -404,7 +409,8 @@ function guarded(root, action, deadline, identify = processIdentity, admitting =
     }
   }
   try {
-    return action(path.join(root, "reservation.json"));
+    checkCutoff();
+    return action(path.join(root, "reservation.json"), checkCutoff);
   } catch (error) { cause = error; throw error; }
   finally {
     try { removeGuard(guard, identity, Math.max(0, cleanupDeadline - Date.now())); }
@@ -542,6 +548,7 @@ function recoverAbandonedGuard(root, guard, identify, admitting = false, deadlin
 const guardWaitMs = 5000;
 const guardPollMs = 100;
 const maintenanceGuardWaitMs = 15000;
+const guardExpiry = root => Object.assign(new Error(`Reservation transaction unavailable at ${path.join(root, "guard.json")}: guard wait expired`), { guardDeadlineExpired: true });
 const guardRetryDelay = (delay, deadline) => Math.min(delay, Math.max(1, Math.floor((deadline - Date.now()) / 2)));
 const sleeper = new Int32Array(new SharedArrayBuffer(4));
 export function withProbeCleanupGuard(action, { root = machineRoot } = {}) {
@@ -561,7 +568,7 @@ export function withProbeCleanupGuard(action, { root = machineRoot } = {}) {
     return directories;
   };
   const before = inspect(true);
-  const result = guarded(root, () => {
+  const result = guarded(root, (_file, checkCutoff) => {
     const after = inspect(false);
     for (const [directory, original] of before) {
       const current = after.get(directory);
@@ -569,13 +576,14 @@ export function withProbeCleanupGuard(action, { root = machineRoot } = {}) {
         throw new Error(`Cleanup reservation store changed at ${directory}; preserve reviewer scratch`);
     }
     const waiting = fs.readdirSync(root).filter(name => waitingName.test(name)).sort().map(name => path.join(root, name));
+    checkCutoff();
     const value = action([...slotFiles(root), ...waiting]);
     if (value && typeof value.then === "function") {
       Promise.resolve(value).catch(() => {});
       throw new Error("Probe cleanup callback must complete synchronously under its guard");
     }
     return value;
-  }, Date.now() + maintenanceGuardWaitMs, processIdentity, false, false);
+  }, { deadline: began + maintenanceGuardWaitMs, recover: false });
   return { ...result, elapsedMs: Date.now() - began };
 }
 const elapsedSince = (value, now) => {
@@ -700,8 +708,9 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
   if (!pools.includes(pool)) throw new Error(`Unknown test pool ${JSON.stringify(pool)}; the pools are writer and reviewer`);
   const freeMb = memory();
   if (!Number.isFinite(freeMb)) throw new Error(`Free memory reading unavailable: ${String(freeMb)}`);
-  const transactionDeadline = Date.now() + admitWaitMs;
-  const publication = { admissionRoot: root, deadline: admissionDeadline ?? transactionDeadline };
+  const began = Date.now();
+  const transactionDeadline = began + admitWaitMs;
+  const publication = { admissionRoot: root, deadline: admissionDeadline ?? began + (admitWaitMs || waitMs) };
   const checkDeadline = () => {
     if (Number.isFinite(admissionDeadline) && Date.now() >= admissionDeadline) throw admissionExpiry();
   };
@@ -800,27 +809,33 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     };
     return { record, slot: index, file, freeMb, update, release() {
       const deadline = Date.now() + maintenanceGuardWaitMs;
-      guarded(root, () => {
+      guarded(root, (_file, checkCutoff) => {
+        let previousError;
         for (;;) {
+          if (previousError && Date.now() >= deadline) throw previousError;
           try {
             verifyOwned(deadline);
             reconcileAdmission(root, { admissionRoot: root, deadline });
             if (!["reserved", "exited"].includes(record.phase)) throw new Error("Child exit unconfirmed; preserve reservation");
+            checkCutoff();
             fs.unlinkSync(file);
             break;
           } catch (error) {
             if (error.reservationRetryUnsafe || (!transientFileError(error) && !error.reservationFilesBusy) || error.code === "ENOENT" || Date.now() >= deadline) throw error;
-            Atomics.wait(sleeper, 0, 0, 10);
+            previousError = error;
+            Atomics.wait(sleeper, 0, 0, guardRetryDelay(10, deadline));
           }
         }
-      }, deadline, identify);
+      }, { deadline, identify });
     } };
     } catch (error) {
       if (error.atomicPublication && error.atomicPublication.file === admissionFile) published = true;
       if (waiting && error.atomicPublication?.file === waitingFile(root, waiting.token)) waiting.published = true;
       throw published ? error : admissionFailure(root, error, publication.deadline);
     }
-  }, Math.min(transactionDeadline, publication.deadline), identify, true, true, publication.deadline);
+  }, { deadline: Math.min(transactionDeadline, publication.deadline), identify, admitting: true,
+    recover: admitWaitMs > 0 || Number.isFinite(admissionDeadline), cleanupDeadline: publication.deadline,
+    actionDeadline: admissionDeadline ?? Infinity });
 }
 
 export function releaseKeeping(reservation, cause) {
@@ -850,7 +865,7 @@ export function recoverReservations({ root = machineRoot, slots = admissionSlots
     if (foreign.length) throw new Error(`Recovery refused: Vitest processes still present: ${foreign.join(", ")}`);
     recoverInterrupted(root, interrupted);
     return interrupted.map(({ file, record }) => ({ file, token: record.token, run: record.run }));
-  }, Date.now() + maintenanceGuardWaitMs, identify);
+  }, { deadline: Date.now() + maintenanceGuardWaitMs, identify });
 }
 
 const pause = (ms, deadline) => new Promise(resolve => setTimeout(resolve, Math.max(0, Math.min(ms, deadline - Date.now()))));
@@ -861,7 +876,7 @@ function withdraw(root, token, identify, deadline) {
     guarded(root, () => {
       try { fs.unlinkSync(waitingFile(root, token)); }
       catch (error) { if (error.code !== "ENOENT") throw error; }
-    }, cleanupDeadline, identify, false, false);
+    }, { deadline: cleanupDeadline, identify, recover: false, actionDeadline: Infinity });
   } catch (error) { console.error(`Waiting row not withdrawn: ${error.message}`); }
 }
 
@@ -881,7 +896,6 @@ function expired(error, waitedMs, blockedError) {
 
 export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = () => {}, ...options } = {}) {
   const began = Date.now(), deadline = began + waitMs;
-  const transactionMs = options.guardWaitMs ?? guardWaitMs;
   const waiting = waitMs > 0 ? { token: randomUUID(), arrivedAt: new Date(began).toISOString(), deadline } : null;
   let previousError, blockedError;
   for (;;) {
@@ -889,9 +903,9 @@ export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = 
       if (waiting?.published) withdraw(options.root ?? machineRoot, waiting.token, options.identify ?? processIdentity, deadline);
       throw expired(previousError, Date.now() - began, blockedError);
     }
-    const admitWaitMs = waitMs > 0 ? 0 : transactionMs;
-    try { return acquire(run, { ...options, admitWaitMs, waiting, ...(waitMs > 0 ? { admissionDeadline: deadline } : {}) }); }
+    try { return acquire(run, { ...options, admitWaitMs: 0, waiting, ...(waitMs > 0 ? { admissionDeadline: deadline } : {}) }); }
     catch (error) {
+      if (error.guardDeadlineExpired && !error.guardCleanupError) error = admissionExpiry();
       if (error.admissionDeadlineExpired && previousError && !error.guardCleanupError && !error.reservationRetryUnsafe) error = previousError;
       const reason = error.reservationRecordUnreadable ? "reservation record" : error.reservationUnknown ? "unknown reservation" : error.reservationFilesBusy ? "reservation files" : error.guardHeld ? "guard" : error.waitable ?? null;
       if (!reason || Date.now() >= deadline) {
@@ -910,36 +924,44 @@ export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = 
   }
 }
 
-export async function waitForUnit(reservation, { deadline = Date.now(), pollMs = 2000, census = vitestProcesses, memory = freeMemoryMb,
+export async function waitForUnit(reservation, { deadline, pollMs = 2000, census = vitestProcesses, memory = freeMemoryMb,
   floorMb = admissionFloorMb, root = machineRoot, slots = admissionSlots, identify = processIdentity, uptime = os.uptime, onWait = () => {} } = {}) {
-  let guardError;
+  const cutoff = deadline ?? Date.now();
+  const actionDeadline = deadline ?? Infinity;
+  let blocker;
   for (;;) {
-    if (guardError && Date.now() >= deadline) throw guardError;
+    if (blocker && Date.now() >= cutoff) throw blocker;
     const freeMb = memory();
     if (!Number.isFinite(freeMb)) throw new Error(`Free memory reading unavailable: ${String(freeMb)}`);
     let foreign;
     try {
-      foreign = guarded(root, () => {
+      foreign = guarded(root, (_file, checkCutoff) => {
         const lookup = memoized(identify);
         const records = [reservation.record];
         for (const file of slotFiles(root, slots)) {
           if (file === reservation.file) continue;
           try { const record = read(file); if (reservationState(record, lookup, { uptime }) === "running") records.push(record); } catch {}
         }
-        return census({ accounted: accountedIdentities(records, lookup) });
-      }, Math.min(Date.now() + guardWaitMs, deadline), identify);
+        const accounted = accountedIdentities(records, lookup);
+        checkCutoff();
+        return census({ accounted });
+      }, { deadline: Math.min(Date.now() + guardWaitMs, cutoff), identify, actionDeadline });
     } catch (error) {
-      if ((!error.guardHeld && !error.reservationFilesBusy) || Date.now() >= deadline) throw error;
+      if (error.guardDeadlineExpired && blocker && !error.guardCleanupError) throw blocker;
+      if ((!error.guardHeld && !error.reservationFilesBusy) || Date.now() >= cutoff) throw error;
       onWait({ waiting: error.guardHeld ? "guard" : "reservation files", detail: error.message });
-      guardError = error;
-      await pause(guardRetryDelay(Math.min(pollMs, guardPollMs), deadline), deadline);
+      blocker = error;
+      await pause(guardRetryDelay(Math.min(pollMs, guardPollMs), cutoff), cutoff);
       continue;
     }
-    guardError = undefined;
-    if (freeMb >= floorMb && !foreign.length) return { freeMb };
+    if (freeMb >= floorMb && !foreign.length) {
+      if (Date.now() >= actionDeadline) throw blocker ?? guardExpiry(root);
+      return { freeMb };
+    }
     const message = freeMb < floorMb ? `Free memory ${freeMb} MB is below the ${floorMb} MB floor` : `Vitest processes still present: ${foreign.join(", ")}`;
-    if (Date.now() >= deadline) throw new Error(message);
+    blocker = new Error(message);
+    if (Date.now() >= cutoff) throw blocker;
     onWait({ waiting: freeMb < floorMb ? "memory" : "vitest processes", freeMb, floorMb, ...(foreign.length ? { pids: foreign } : {}) });
-    await pause(pollMs, deadline);
+    await pause(pollMs, cutoff);
   }
 }

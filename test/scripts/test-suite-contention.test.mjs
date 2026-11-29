@@ -62,7 +62,7 @@ await check("a sub-100 ms admission budget retries a guard that clears early", a
   } finally { Date.now = now;globalThis.setTimeout = timer; }
 });
 
-for (const [budget, releaseAt, setupMs = 0] of [[300, 160], [5200, 5050], [5200, 5200], [80, 80, 30]]) {
+for (const [budget, releaseAt, setupMs = 0] of [[300, 160], [5200, 5050], [5200, 5200], [80, 80, 30], [80, 81, 81]]) {
   await check(`an admitted unit handles guard turnover at ${releaseAt} ms of a ${budget} ms budget after ${setupMs} ms of setup`, async () => {
     const root = path.join(scratch, `unit-guard-${budget}-${releaseAt}`);
     const config = options(root);
@@ -92,8 +92,8 @@ for (const [budget, releaseAt, setupMs = 0] of [[300, 160], [5200, 5050], [5200,
     try {
       const result = waitForUnit(reservation, { ...config, deadline: began + budget,
         census: () => { observed++;return []; } });
-      if (releaseAt === budget) {
-        await assert.rejects(result, error => error.guardHeld === true);
+      if (releaseAt >= budget) {
+        await assert.rejects(result, /Reservation transaction unavailable/);
         assert.equal(observed, 0);
       } else {
         assert.deepEqual(await result, { freeMb: 8192 });
@@ -108,6 +108,97 @@ for (const [budget, releaseAt, setupMs = 0] of [[300, 160], [5200, 5050], [5200,
     }
   });
 }
+
+for (const reason of ["memory", "vitest processes"]) {
+  await check(`an admitted unit does not resample ${reason} at expiry`, async () => {
+    const root = path.join(scratch, `unit-${reason}-expiry`), config = options(root);
+    const reservation = acquire("unit", config);
+    const now = Date.now, timer = globalThis.setTimeout;
+    let clock = now(), samples = 0;
+    const cutoff = clock + 80;
+    Date.now = () => clock;
+    globalThis.setTimeout = (callback, delay, ...args) => { clock += delay;return timer(callback, 0, ...args); };
+    try {
+      await assert.rejects(waitForUnit(reservation, { ...config, deadline: cutoff,
+        memory: () => reason === "memory" && ++samples === 1 ? 1000 : 8192,
+        census: () => reason === "vitest processes" && ++samples === 1 ? [800001] : [],
+      }), reason === "memory" ? /below the/ : /still present/);
+      assert.equal(samples, 1);
+    } finally { Date.now = now;globalThis.setTimeout = timer;reservation.release(); }
+  });
+}
+
+await check("zero-wait admission attempts a live guard once and succeeds when free", async () => {
+  const root = path.join(scratch, "zero-wait-live"), config = options(root);
+  fs.mkdirSync(root);
+  const guard = path.join(root, "guard.json");
+  fs.writeFileSync(guard, JSON.stringify({ owner }));
+  const wait = Atomics.wait;
+  let sleeps = 0;
+  Atomics.wait = () => { sleeps++;fs.unlinkSync(guard);return "timed-out"; };
+  try {
+    await assert.rejects(acquireWaiting("contended", config), error => error.guardHeld === true);
+    assert.equal(sleeps, 0);
+    assert.deepEqual(read(guard).owner, owner);
+  } finally {
+    Atomics.wait = wait;
+    if (fs.existsSync(guard)) fs.unlinkSync(guard);
+  }
+  const reservation = await acquireWaiting("free", config);
+  reservation.release();
+});
+
+await check("release leaves the owned slot when a retirement retry would reach expiry", () => {
+  const root = path.join(scratch, "retirement-expiry"), config = options(root);
+  const reservation = acquire("terminal", config);
+  reservation.update({ phase: "exited" });
+  const before = read(reservation.file);
+  const now = Date.now, wait = Atomics.wait, unlink = fs.unlinkSync;
+  let clock = now(), attempts = 0;
+  Date.now = () => clock;
+  Atomics.wait = (_view, _index, _expected, delay) => { clock += delay;return "timed-out"; };
+  fs.unlinkSync = file => {
+    if (file === reservation.file && ++attempts === 1) { clock += 14999;throw fault("EBUSY"); }
+    return unlink(file);
+  };
+  try {
+    assert.throws(() => reservation.release(), /EBUSY/);
+    assert.equal(attempts, 1);
+    assert.deepEqual(read(reservation.file), before);
+  } finally { Date.now = now;Atomics.wait = wait;fs.unlinkSync = unlink; }
+  reservation.release();
+});
+
+await check("reviewer cleanup counts store inspection against guard turnover", () => {
+  const root = path.join(scratch, "probe-inspection-cutoff"), config = options(root);
+  const peer = acquire("peer", config);
+  const before = read(peer.file);
+  const guard = path.join(root, "guard.json");
+  fs.writeFileSync(guard, JSON.stringify({ owner }));
+  const now = Date.now, wait = Atomics.wait, stat = fs.lstatSync;
+  const began = now();
+  let clock = began, inspected = false, calls = 0;
+  Date.now = () => clock;
+  fs.lstatSync = (file, ...args) => {
+    if (file === root && !inspected) { inspected = true;clock += 3000; }
+    return stat(file, ...args);
+  };
+  Atomics.wait = (_view, _index, _expected, delay) => {
+    clock += delay;
+    if (clock >= began + 16000 && fs.existsSync(guard)) fs.unlinkSync(guard);
+    return "timed-out";
+  };
+  try {
+    assert.throws(() => withProbeCleanupGuard(() => { calls++;return {}; }, { root }), /Reservation transaction unavailable/);
+    assert.equal(calls, 0);
+    assert.deepEqual(read(guard).owner, owner);
+    assert.deepEqual(read(peer.file), before);
+  } finally {
+    Date.now = now;Atomics.wait = wait;fs.lstatSync = stat;
+    if (fs.existsSync(guard)) fs.unlinkSync(guard);
+    peer.release();
+  }
+});
 
 await check("admission waits for changing foreign processes before reclaiming an interrupted slot", async () => {
   const root = path.join(scratch, "foreign-before-recovery");
