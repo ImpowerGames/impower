@@ -873,10 +873,11 @@ export function listRequests(tracker, repos = readRepos(), { owner = null } = {}
 
 const lf = (text) => (text ?? "").replace(/\r\n/g, "\n");
 const whoOf = (repos) => ({ maintainerLogin: repos.maintainer.login, app: repos.maintainer.app });
-const hasTaggedRequestData = (comment, who) => commentAuthor(comment, who) !== "other" && Boolean(readDataLine(comment.body)?.tagged);
+const taggedRequestAuthor = (comment, who) => readDataLine(comment.body)?.tagged ? commentAuthor(comment, who) : null;
 export function isTaggedRequestComment(comment, repos) {
-  if (!readDataLine(comment.body)?.tagged) return false;
-  if (commentAuthor(comment, whoOf(repos)) !== "other") return true;
+  const author = taggedRequestAuthor(comment, whoOf(repos));
+  if (author === null) return false;
+  if (author !== "other") return true;
   if (typeof comment.user?.login !== "string" || !comment.user.login.trim()) {
     throw new Error("Could not verify the author of a tagged maintainer request record.");
   }
@@ -889,7 +890,10 @@ export const unquote = (text) => lf(text).split("\n").map((line) => (line === ">
 function findRequestData(issue, comments, who) {
   const own = readDataLine(issue.body);
   if (own && !own.tagged) return { data: own, body: lf(issue.body), floor: null };
-  const tag = comments().find((comment) => hasTaggedRequestData(comment, who));
+  const tag = comments().find((comment) => {
+    const author = taggedRequestAuthor(comment, who);
+    return author !== null && author !== "other";
+  });
   return tag ? { data: readDataLine(tag.body), body: lf(tag.body), floor: tag } : null;
 }
 

@@ -41,12 +41,20 @@ noteRequests(repo, [
   let corruptReadBack = false;
   let failedReadBack = false;
   let changeState = false;
+  let changeBodyAfterPatch = false;
+  let changeBodyAfterScan = false;
   let extraPage = [];
   const api = (args, payload) => {
     if (args[0] === "user") return { id: 123 };
-    if (args[0] === issueEndpoint) return thread;
+    if (args[0] === issueEndpoint) {
+      if (changeBodyAfterScan && patches === 5) comments.set(first.id, { ...first, body: "After thread scan" });
+      return thread;
+    }
     if (args[0] === `${issueEndpoint}/comments`) {
       assert.deepEqual(args, [`${issueEndpoint}/comments`, "--paginate", "--slurp"]);
+      if (changeBodyAfterPatch && patches === 4) {
+        comments.set(first.id, { ...first, body: "Concurrent update" });
+      }
       return [[...comments.values()], extraPage];
     }
     assert.ok(args[0].startsWith(commentEndpoint));
@@ -105,8 +113,14 @@ noteRequests(repo, [
   changeState = true;
   assert.throws(() => edit(), /Uncertain write.*issue state changed/);
   changeState = false;
+  changeBodyAfterPatch = true;
+  assert.throws(() => edit(), /Uncertain write.*comment/i);
+  changeBodyAfterPatch = false;
+  changeBodyAfterScan = true;
+  assert.throws(() => edit(), /Uncertain write.*read-back did not confirm/i);
+  changeBodyAfterScan = false;
   assert.deepEqual(edit(), { repo, issue: OTHER, id: first.id });
-  assert.equal(patches, 4);
+  assert.equal(patches, 6);
   assert.deepEqual(comments.get(first.id), { ...first, body });
   assert.equal(comments.get(latest.id).body, "Latest comment");
 

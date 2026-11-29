@@ -45,11 +45,17 @@ function editLockedComment(issue, id, body, { api, repo, repos, env }) {
   if ([target.body, body].some(requestRecord)) {
     throw new Error("Use ask-maintainer to change a maintainer request.");
   }
-  function readThread() {
+  function readThread(expectedBody) {
     const pages = api([`${issueEndpoint}/comments`, "--paginate", "--slurp"]);
     if (!Array.isArray(pages) || !pages.length || !pages.every((page) =>
       Array.isArray(page) && page.every((comment) => typeof comment?.body === "string"))) {
       throw new Error(`Could not verify the comments on ${repo}#${issue}.`);
+    }
+    if (expectedBody !== undefined) {
+      const matches = pages.flat().filter((comment) => comment.id === id);
+      if (matches.length !== 1 || !ownsTarget(matches[0]) || matches[0].body !== expectedBody) {
+        throw new Error("The thread did not confirm the intended comment and full body.");
+      }
     }
     const thread = api([issueEndpoint]);
     if (thread?.number !== issue || thread.url?.toLowerCase() !== issueUrl
@@ -69,9 +75,9 @@ function editLockedComment(issue, id, body, { api, repo, repos, env }) {
   const message = `Uncertain write for comment ${id}. Inspect the comment before retrying.`;
   try {
     api([endpoint, "-X", "PATCH", "--input", "-"], { body });
+    if (readThread(body) !== before) throw new Error("The issue state changed during the edit.");
     const saved = api([endpoint]);
     if (!ownsTarget(saved) || saved.body !== body) throw new Error("Read-back did not confirm the issue, author and full body.");
-    if (readThread() !== before) throw new Error("The issue state changed during the edit.");
   } catch (error) {
     throw new Error(`${message} ${error.message}`, { cause: error });
   }
