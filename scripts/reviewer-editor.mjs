@@ -122,6 +122,7 @@ export function createEditorSession(command, root, directory, run) {
       if (request.script !== undefined) {
         const script = path.join(requestDirectory, "main.sd");
         fs.writeFileSync(script, request.script, { flag: "wx" });
+        if (request.command === "ui") args.push("--screen", "main");
         args.push("--sd", script);
       }
       const shot = target => {

@@ -248,7 +248,8 @@ try {
   assert.equal(result.passed, true);
   assert.match(result.output, /Hello reviewer!/);
   const invoked = JSON.parse(result.output.split("\n")[0]);
-  assert.deepEqual(invoked.args.slice(3, 9), ["--open", "find", "--type", "search=Hello", "--click", "next"]);
+  assert.deepEqual(invoked.args.slice(0, 4), ["ui", "--screen", "main", "--sd"], "after inspecting an asset, switch to Main before replacing its script");
+  assert.deepEqual(invoked.args.slice(5, 11), ["--open", "find", "--type", "search=Hello", "--click", "next"]);
   assert.match(invoked.session, /^review-/);
   assert.equal(invoked.gh, undefined);
   assert.equal(invoked.cache, browserCache);
