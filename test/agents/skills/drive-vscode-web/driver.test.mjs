@@ -314,6 +314,22 @@ if (process.platform === "win32") {
     );
     assert.equal(fs.existsSync(out), false);
   });
+  await check("desktop refuses an oversized Windows temporary default before allocating evidence", async () => {
+    const temp = path.join(scratch, "default-".padEnd(125 - scratch.length - 1, "a"));
+    fs.mkdirSync(temp);
+    const originalTemp = process.env.TEMP;
+    try {
+      process.env.TEMP = temp;
+      await assert.rejects(
+        desktop(["--mode", "full", "--code", "unused.exe", "--timeout", "0"]),
+        /Windows.*260.*shorter --out.*122 characters/,
+      );
+      assert.deepEqual(fs.readdirSync(temp), []);
+    } finally {
+      if (originalTemp === undefined) delete process.env.TEMP;
+      else process.env.TEMP = originalTemp;
+    }
+  });
 } else {
   console.log("SKIP: desktop Windows evidence path limit requires Windows");
 }

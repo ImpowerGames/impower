@@ -228,11 +228,13 @@ export async function desktop(args) {
   const spec = readJson(path.resolve(opts["--scenario"] ?? path.join(here, "fixtures/desktop/scenario.json")));
   validateScenario(spec);
   if (!fs.statSync(project).isDirectory() || !fs.statSync(path.resolve(project, spec.file)).isFile()) throw new Error("Project or scenario script is missing");
-  const requestedEvidence = opts["--out"] && path.resolve(opts["--out"]);
-  if (process.platform === "win32" && requestedEvidence && path.join(requestedEvidence, languageServerLog).length > windowsProfileLogBudget) {
-    throw new Error(`Windows desktop profile logs need room under the ${windowsMaxPath}-character path limit. Use a shorter --out (at most ${windowsProfileLogBudget - languageServerLog.length - 1} characters after resolution): ${requestedEvidence}`);
+  const requestedEvidence = opts["--out"] ? path.resolve(opts["--out"]) : null;
+  const tempPrefix = path.resolve(os.tmpdir(), "impower-desktop-");
+  const projectedEvidence = requestedEvidence ?? `${tempPrefix}XXXXXX`;
+  if (process.platform === "win32" && path.join(projectedEvidence, languageServerLog).length > windowsProfileLogBudget) {
+    throw new Error(`Windows desktop profile logs need room under the ${windowsMaxPath}-character path limit. Use a shorter --out (at most ${windowsProfileLogBudget - languageServerLog.length - 1} characters after resolution): ${projectedEvidence}`);
   }
-  const evidence = requestedEvidence || fs.mkdtempSync(path.join(os.tmpdir(), "impower-desktop-"));
+  const evidence = requestedEvidence ?? fs.mkdtempSync(tempPrefix);
   if (fs.existsSync(path.join(evidence, "scenario.json"))) throw new Error(`Evidence directory already used: ${evidence}`);
   fs.mkdirSync(evidence, { recursive: true });
   const report = { mode, project, file: spec.file, executable: path.resolve(opts["--code"]), evidence, failed: [], unavailable: [] };
