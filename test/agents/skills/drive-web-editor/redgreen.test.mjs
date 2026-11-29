@@ -5,8 +5,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { classifyRedFailure, parseRedGreenArgs, parseVitestSummary, runRedGreen, sha256 } from "../../../../.agents/skills/drive-web-editor/redgreen.mjs";
-import { authorSuiteReceipt, classifySuiteReports, readSuiteEvidence, suiteInvocation } from "../../../../.agents/skills/drive-web-editor/redgreen-suite.mjs";
+import { authorSuiteReceipt, classifyRedFailure, classifySuiteReports, parseRedGreenArgs, parseVitestSummary, readSuiteEvidence, runRedGreen, sha256, suiteInvocation } from "../../../../.agents/skills/drive-web-editor/redgreen.mjs";
 
 const WIN = process.platform === "win32";
 
