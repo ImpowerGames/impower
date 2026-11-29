@@ -1248,7 +1248,7 @@ await check("readings that never change settle only after the floor, and only on
   assert.match(settleState(same(24), undefined, ALIVE).why, /never changed from the workbench's own value and 24 of the 25 a clean file needs were taken/);
   assert.equal(isSettled(same(25)), false, "no signal is no proof the build ran");
   assert.match(settleState(same(25), undefined, { activated: false, answered: true }).why, /never changed from the workbench's own value and the extension never showed itself \(no status bar item of its own in the page\), which is what a build that never ran looks like; read consoleErrors past the pre-existing noise and the server log `status` names, and confirm --file and the served folder/);
-  assert.match(settleState(same(25), undefined, { activated: true, answered: false }).why, /never changed from the workbench's own value and the language server never answered \(no symbol after the file's name in the breadcrumbs\); a file with a scene, a function or a label gives it one to answer with/);
+  assert.match(settleState(same(25), undefined, { activated: true, answered: false }).why, /no document symbol appeared.*`scene DriverProbe`.*`end`/);
   assert.equal(isSettled(same(40), undefined, { activated: true, answered: false }), false, "more readings are not the answer");
   assert.equal(isSettled([...same(3), ...same(8, "0 2")]), true, "a series that changed is the server's own answer and needs no other signal");
 });
@@ -1483,6 +1483,95 @@ const keys = (deps) => deps.acts.filter((a) => a[0] === "key").map((a) => a[1]);
 const evaluated = (deps) => deps.acts.filter((a) => a[0] === "evaluate").map((a) => a[1]);
 const hoverDoc = (extra = {}) => fakeDocument({ lines: rendered, problems: script([null, "", "0 0", "0 0", "0 2"]), squiggles: { warning: 2 }, cursor: "Ln 5, Col 19", caretX: 100 + 18 * CHAR_W, hover: { text: "Cannot find image named 'missing_backdrop'" }, ...extra });
 
+function completionDeps({ actual = "Ln 5, Col 8", labels = ["happy", "sad"], automatic = false } = {}) {
+  const deps = verifyDeps(hoverDoc());
+  const withWorkbench = deps.withWorkbench;
+  deps.withWorkbench = (url, opts, run) => withWorkbench(url, opts, ({ page, consoleLines }) => {
+    const locator = page.locator;
+    const widget = {
+      first: () => widget,
+      locator: () => widget,
+      isVisible: async () => labels.length > 0,
+      async waitFor() {
+        if (!labels.length || (!automatic && !keys(deps).includes("Control+Space"))) {
+          const error = new Error("suggestions did not appear");
+          error.name = "TimeoutError";
+          throw error;
+        }
+      },
+      evaluate(read) {
+        return read({
+          querySelectorAll: (selector) => selector === ".monaco-list-row" ? labels.map((label, index) => ({
+            querySelector: (child) => ({
+              ".label-name": { innerText: label },
+              ".details-label": { innerText: "mia attribute" },
+            })[child] ?? null,
+            matches: (state) => state === ".focused" && index === 0,
+          })) : [],
+        });
+      },
+    };
+    page.locator = (sel, options) => {
+      if (sel === ".quick-input-widget input:visible") return {
+        first: () => page.locator(sel),
+        fill: async (value) => deps.acts.push(["goto", value]),
+        press: async (key) => deps.acts.push(["key", key]),
+        waitFor: async () => {},
+      };
+      if (sel === '.statusbar-item[id*="status.editor.selection"]') return {
+        first: () => page.locator(sel),
+        innerText: async () => actual,
+        filter: ({ hasText }) => ({
+          waitFor: async () => {
+            if (!hasText.test(actual)) throw new Error("caret did not reach requested position");
+          },
+        }),
+      };
+      if (sel === ".suggest-widget.visible:visible") return widget;
+      return locator(sel, options);
+    };
+    page.keyboard.type = async (value) => deps.acts.push(["type", value]);
+    return run({ page, consoleLines });
+  });
+  return deps;
+}
+
+await check("verify types completion text at the requested caret and reports the rendered labels and selected item", async () => {
+  const deps = completionDeps();
+  const { report, exitCode } = await verify(["--complete", "5:8=:face.=h", "--shot", "suggestions.png"], deps);
+  assert.equal(exitCode, 0, JSON.stringify(report.failed));
+  assert.deepEqual(report.completion, {
+    line: 5, col: 8, cursor: "Ln 5, Col 8", typed: ":face.=h",
+    popupPresent: true, options: ["happy", "sad"], selected: { label: "happy", detail: "mia attribute" },
+  });
+  assert.deepEqual(deps.acts.filter(([kind]) => ["key", "goto", "type", "shot"].includes(kind)), [
+    ["key", "Escape"], ["key", "Control+g"], ["goto", ":5:8"], ["key", "Enter"],
+    ["type", ":face.=h"], ["key", "Control+Space"], ["shot", "page", "suggestions.png"],
+  ]);
+  assert.equal(report.settled, true);
+});
+
+await check("verify keeps automatic suggestions open and reports when neither automatic nor explicit suggestions appear", async () => {
+  const auto = completionDeps({ automatic: true });
+  assert.equal((await verify(["--complete", "5:8=:"], auto)).exitCode, 0);
+  assert.equal(keys(auto).includes("Control+Space"), false);
+  const absent = await verify(["--complete", "5:8=:"], completionDeps({ labels: [] }));
+  assert.equal(absent.exitCode, 1);
+  assert.equal(absent.report.completion.popupPresent, false);
+  assert.match(absent.report.failed[0], /no suggestions opened/);
+});
+
+await check("verify refuses invalid completion input and avoids typing at a clamped caret", async () => {
+  for (const spec of ["5:8", "5:8=", "0:8=x", "5:9007199254740992=x"]) {
+    await refuses(verify(["--complete", spec], completionDeps()), /--complete needs <line>:<col>=<text>/);
+  }
+  const deps = completionDeps({ actual: "Ln 5, Col 7" });
+  const { report, exitCode } = await verify(["--complete", "5:8=:"], deps);
+  assert.equal(exitCode, 1);
+  assert.match(report.failed[0], /requested 5:8.*Ln 5, Col 7/);
+  assert.equal(deps.acts.some(([kind]) => kind === "type"), false);
+});
+
 await check("verify fails on an unclassified console error even when diagnostics settle", async () => {
   const deps = verifyDeps(hoverDoc());
   const withWorkbench = deps.withWorkbench;
@@ -1599,7 +1688,7 @@ await check("a clean file settles only once the extension activated and the lang
   r = await verify(["--settle", "30"], mute);
   assert.equal(r.exitCode, 1);
   assert.deepEqual(r.report.extension, { activated: true, answered: false });
-  assert.match(r.report.failed[0], /the language server never answered \(no symbol after the file's name in the breadcrumbs\)/);
+  assert.match(r.report.failed[0], /no document symbol appeared/);
   const late = verifyDeps(fakeDocument({ lines: rendered, problems: script(["0 0"]), crumbs: script([...Array(27).fill(["main.sd"]), ["main.sd", "…"]]) }));
   r = await verify(["--settle", "30"], late);
   assert.equal(r.exitCode, 0, JSON.stringify(r.report.failed));

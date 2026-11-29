@@ -8,7 +8,7 @@ description: "Verify the extension in a served workbench or desktop development 
 Commands run inside the worktree:
 `node .agents/skills/drive-vscode-web/driver.mjs <command>`.
 
-Select the surface before launching: served `up`/`verify` covers open-script text, diagnostics and hover, with `verify --debug` for the web debugger; `desktop --mode full` covers the fully built extension's language server, Game Preview and debugger; `desktop --mode f5` exercises the checkout's actual F5 task first. Read [desktop scenarios](references/desktop.md) for either desktop mode, and [frame pacing](references/pacing.md) before measuring stalls while lines play in the Game Preview. A served pass never substitutes for a desktop result. Report unavailable surfaces explicitly.
+Select the surface before launching: served `up`/`verify` covers open-script text, diagnostics, hover and completion, with `verify --debug` for the web debugger; `desktop --mode full` covers the fully built extension's language server, Game Preview and debugger; `desktop --mode f5` exercises the checkout's actual F5 task first. Read [desktop scenarios](references/desktop.md) for either desktop mode, and [frame pacing](references/pacing.md) before measuring stalls while lines play in the Game Preview. A served pass never substitutes for a desktop result. Report unavailable surfaces explicitly.
 
 ## 1. Build
 
@@ -22,7 +22,7 @@ Before launch, read [serve options](references/serve.md), especially when using 
 
 ## 3. Verify and look
 
-Before verification, read [verification options and reports](references/reports.md). Run `verify --hover <word> --shot after.png --hover-shot hover.png`; use `--line` to disambiguate a repeated reference and `--hover-image` when the image is the behavior under test.
+Before verification, read [verification options and reports](references/reports.md). Run `verify --hover <word> --shot after.png --hover-shot hover.png`; use `--line` to disambiguate a repeated reference and `--hover-image` when the image is the behavior under test. To inspect completion, run `verify --complete '<line>:<col>=<text>' --shot completion.png`.
 
 Require the correct file to open, the extension and server to answer, diagnostics to settle, and no failed steps. Check image load and rendered size when relevant. Open the screenshots and inspect pixels; JSON is not the visual gate.
 
