@@ -117,13 +117,14 @@ export function runTest(cmd, cwd, shell = testShell(), { maxBuffer = 64 * 1024 *
     exit: r.status == null ? -1 : r.status,
     tail: lines.slice(-40),
     output,
+    stderr: r.stderr,
     launchError: r.error?.code ?? null,
     signal: r.signal ?? null,
     posixShell: shell === true ? process.platform !== "win32" : /(?:^|[\\/])(?:ba|da)?sh(?:\.exe)?$/i.test(shell),
   };
 }
 
-export function classifyRedFailure(output, { removed = [], launchError = null, exit = null, posixShell = false } = {}) {
+export function classifyRedFailure(output, { removed = [], launchError = null, exit = null, posixShell = false, stderr = null } = {}) {
   output = output.replace(ANSI_ESCAPE_RE, "");
   if (notStarted(output, exit)) return "notrun";
   if (["ENOENT", "EACCES", "ENOEXEC"].includes(launchError)) return "shell";
@@ -133,10 +134,14 @@ export function classifyRedFailure(output, { removed = [], launchError = null, e
   const testedDiagnostic = hasAssertionEvidence(output);
   if (posixShell && (exit === 126 || exit === 127)) return testedDiagnostic ? "unknown" : "shell";
   const runnerOutput = withoutDiffBlocks(output);
+  const stderrOutput = withoutDiffBlocks(stderr?.replace(ANSI_ESCAPE_RE, "") ?? "");
+  const exceptionOutput = standaloneDiagnostics(stderrOutput);
   const summary = parseVitestSummary(runnerOutput);
   const vitest = summary != null || VITEST_BANNER_RE.test(output);
   const tap = /^TAP version \d+$/m.test(runnerOutput);
-  const standaloneOutput = vitest || tap ? "" : standaloneDiagnostics(runnerOutput);
+  const standaloneOutput = exceptionOutput !== stderrOutput
+    ? exceptionOutput
+    : vitest || tap ? "" : standaloneDiagnostics(runnerOutput);
   const moduleBlocks = [...standaloneOutput.matchAll(/^Error: Cannot find module '([^'\r\n]+)'[^{}]*\{[^{}]*requireStack: \[([^\]]*)\]/gm)];
   const esmImportBreak = /^Error(?: \[ERR_MODULE_NOT_FOUND\])?: Cannot find (?:module|package) '[^'\r\n]+' imported from /m.test(standaloneOutput);
   const fold = (s) => (process.platform === "win32" ? s.toLowerCase() : s);
@@ -162,15 +167,15 @@ export function classifyRedFailure(output, { removed = [], launchError = null, e
   }
   const diagnostics = [
     standaloneOutput,
-    vitest ? vitestFailureDiagnostics(runnerOutput) : "",
+    vitest ? vitestFailureDiagnostics(stderrOutput) || vitestFailureDiagnostics(runnerOutput) : "",
     tap ? tapLoadDiagnostics(runnerOutput) : "",
   ].join("\n");
   if (/^(?:(?:Error(?: \[ERR_MODULE_NOT_FOUND\])?: )?(?:Cannot find (?:module|package)\b|Failed to (?:resolve import|load url)\b)|(?:Uncaught )?SyntaxError: [^\r\n]*(?:does not provide an export named|has no exported member)\b)/im.test(diagnostics)) {
     return "import";
   }
   if (/^[ \t]*(?:(?:Uncaught )?SyntaxError:|(?:Error: )?Transform failed\b|(?:\w*Error: )?Unexpected token\b)/im.test(diagnostics)) return "syntax";
-  if (/^[^\r\n]*?(?:\(\d+,\d+\)|:\d+:\d+)(?::| -) error TS\d{4}:|^\s*error TS\d{4}:/im.test(standaloneOutput)) {
-    return /^\s*(?:AssertionError(?: \[\w+\])?:|FAIL\s|not ok \d|[✕✗×✖]\s)|^\s*Tests\s+\d+ failed|\d+ failing\b/m.test(standaloneOutput) ? "unknown" : "syntax";
+  if (!vitest && !tap && /^[^\r\n]*?(?:\(\d+,\d+\)|:\d+:\d+)(?::| -) error TS\d{4}:|^\s*error TS\d{4}:/im.test(runnerOutput)) {
+    return /^\s*(?:AssertionError(?: \[\w+\])?:|FAIL\s|not ok \d|[✕✗×✖]\s)|^\s*Tests\s+\d+ failed|\d+ failing\b/m.test(runnerOutput) ? "unknown" : "syntax";
   }
   if (/^\s*(?:Error: )?Worker exited unexpectedly|^\s*FATAL ERROR: |^\s*Segmentation fault|^\s*Killed\s*$/im.test(output)) {
     return "crash";
@@ -233,8 +238,14 @@ function vitestFailureDiagnostics(output) {
 }
 
 function lastNodeException(output) {
-  const last = [...output.matchAll(/^(?:Uncaught )?[A-Za-z]*Error(?: \[[A-Z_]+\])?:[^\n]*/gm)].at(-1);
-  return last ? output.slice(last.index) : "";
+  const preamble = [...output.matchAll(/^(?:node:internal\/|file:\/\/\/|[A-Za-z]:[\\/]|\/)[^\n]+:\d+$/gm)].at(-1);
+  const exceptionBody = output.slice(preamble ? preamble.index + preamble[0].length : 0);
+  const heading = /^(?:Uncaught )?[A-Za-z]*Error(?: \[[A-Z_]+\])?:[^\n]*/m;
+  const match = heading.exec(exceptionBody);
+  if (!match) return "";
+  if (!match[0].startsWith("Error: Cannot find module '")) return match[0];
+  const requireStack = /\{[ \t\n]+code: 'MODULE_NOT_FOUND',[ \t\n]+requireStack: \[[^\]]*\]/.exec(exceptionBody.slice(match.index));
+  return requireStack ? match[0] + "\n" + requireStack[0] : match[0];
 }
 
 function standaloneDiagnostics(output) {
@@ -491,7 +502,7 @@ export function runRedGreen({ repoRoot, test, files, base = "HEAD", snapshotDir,
       log(`red     ${test}`);
       const red = runTest(test, repoRoot);
       const removed = entries.filter((e) => e.baseBytes == null).map((e) => e.path);
-      const redReason = red.exit === 0 ? null : classifyRedFailure(red.output, { removed, launchError: red.launchError, exit: red.exit, posixShell: red.posixShell });
+      const redReason = red.exit === 0 ? null : classifyRedFailure(red.output, { removed, launchError: red.launchError, exit: red.exit, posixShell: red.posixShell, stderr: red.stderr });
       report.red = {
         exit: red.exit,
         launchError: red.launchError,

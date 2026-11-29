@@ -1444,6 +1444,75 @@ for (const [runner, command] of [["Node", ""], ["Node TAP", " --test --test-repo
   });
 }
 
+check("a printed TAP banner cannot suppress a separate Node loader crash", () => {
+  const dir = makeRepo();
+  fs.writeFileSync(path.join(dir, "dependency.mjs"), "");
+  fs.writeFileSync(path.join(dir, "wrapped.mjs"), [
+    'console.log("TAP version 13\\nnot ok 1 - fixture assertion");',
+    'await import("./dependency.mjs");',
+  ].join("\n"));
+  const result = run(dir, { test: `${NODE} wrapped.mjs`, files: ["dependency.mjs"] });
+  assert.equal(result.red.reason, "import");
+  assert.equal(result.green.outcome, "passed");
+  assert.equal(result.files[0].matches, true);
+});
+
+check("Vitest stderr supplies failure records when stdout prints complete records", () => {
+  const printed = [
+    " RUN  v2.1.9 C:/repo",
+    "stdout | actual.test.ts > compares a transcript",
+    "⎯⎯⎯ Failed Suites 1 ⎯⎯⎯",
+    " FAIL  printed.test.ts [ printed.test.ts ]",
+    "SyntaxError: Unexpected token ';'",
+    "⎯⎯⎯[1/1]⎯⎯⎯",
+  ].join("\n");
+  const stderr = [
+    "⎯⎯⎯ Failed Tests 1 ⎯⎯⎯",
+    " FAIL  actual.test.ts > compares a transcript",
+    "AssertionError: expected 1 to be 2",
+    "⎯⎯⎯[1/1]⎯⎯⎯",
+  ].join("\n");
+  const output = printed + "\n" + stderr + "\n Test Files  1 failed (1)\n      Tests  1 failed (1)";
+  assert.equal(classifyRedFailure(output, { exit: 1, stderr }), "assertion");
+  const dir = makeRepo();
+  fs.writeFileSync(path.join(dir, "reporter.mjs"), [
+    'import { value } from "./lib.mjs";',
+    'if (value !== "new") {',
+    '  console.log(' + JSON.stringify(printed + "\n Test Files  1 failed (1)\n      Tests  1 failed (1)") + ');',
+    '  console.error(' + JSON.stringify(stderr) + ');',
+    '  process.exitCode = 1;',
+    '}',
+  ].join("\n"));
+  applyFix(dir);
+  const result = run(dir, { test: `${NODE} reporter.mjs` });
+  assert.equal(result.red.reason, "assertion");
+  assert.equal(result.ok, true, JSON.stringify(result.problems));
+  assert.equal(result.files[0].matches, true);
+});
+
+check("a multiline Node assertion cannot redefine the uncaught exception", () => {
+  const dir = makeRepo();
+  fs.writeFileSync(path.join(dir, "multiline.mjs"), [
+    'import assert from "node:assert/strict";',
+    'import { value } from "./lib.mjs";',
+    'if (value !== "new") assert.fail("diagnostic mismatch\\nSyntaxError: fixture example");',
+  ].join("\n"));
+  applyFix(dir);
+  const result = run(dir, { test: `${NODE} multiline.mjs` });
+  assert.equal(result.red.reason, "assertion");
+  assert.equal(result.ok, true, JSON.stringify(result.problems));
+});
+
+check("a Node footer does not erase mixed compiler and assertion evidence", () => {
+  const output = [
+    "src/a.ts(1,2): error TS2322: Type mismatch",
+    "AssertionError [ERR_ASSERTION]: mismatch",
+    "    at file:///C:/repo/a.mjs:1:2",
+    "Node.js v26.13.0",
+  ].join("\n");
+  assert.equal(classifyRedFailure(output, { exit: 1 }), "unknown");
+});
+
 if (failures > 0) {
   console.log(`\n${failures} failing`);
   process.exit(1);
