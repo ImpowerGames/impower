@@ -529,9 +529,11 @@ export async function runVitest({ packageRoot, files = [], waitMs = 0, stdio = "
     const timedOut = run.attempts.some(value => value.status === "timed-out");
     const failed = run.attempts.some(value => value.status === "failed");
     const whollyNotRun = run.selection && !run.selection.specifications.some(spec => files.includes(spec.file));
-    const definiteNoEngine = run.attempts.length > 0 && run.attempts.every(value => value.status === "not-run"
-      && (value.engineAdmissionRefused === true || value.containment?.exitConfirmed === true && value.containment.root === null
-        || confirmedNoHelper(value.supervision)));
+    const definiteNoEngine = run.attempts.length > 0 && run.attempts.every(value => {
+      const proof = value.containment;
+      return value.status === "not-run" && (value.engineAdmissionRefused === true || confirmedNoHelper(value.supervision)
+        || proof?.exitConfirmed === true && (proof.root === null || proof.root === undefined && proof.launchAuthorized === false));
+    });
     result = { exit: unknown ? 1 : timedOut ? 124 : whollyNotRun || definiteNoEngine ? 75 : !complete || failed || summary.status !== "passed" ? 1 : 0,
       signal: null, directory, ...summary, reservationError, journalError, observedAttempts: run.attempts };
     if ((reservationError || journalError) && !complete && !timedOut && !definiteNoEngine) result.exit = 1;
@@ -624,9 +626,14 @@ export function status(directory, { identify = processIdentity, fingerprint = fi
   loadEvidence(run, identify);
   for (const attempt of run.attempts) {
     if (!["passed", "failed", "timed-out", "not-run", "interrupted"].includes(attempt.status)) {
-      try { if(run.version===2&&attempt.supervision)assertAttemptBinding(attempt.supervision,attempt);
-        attempt.status = reservationState({ version: run.version, run:run.directory, attempt:attempt.id, token: attempt.supervision?.reservationToken,
-        supervision: attempt.supervision, owner: attempt.owner, child: attempt.child, phase: attempt.child ? "running" : "launching" }, identify); }
+      try {
+        const { supervision, child, owner } = attempt;
+        const published = run.version === 2 && supervision?.authorizationPhase !== undefined
+          ? supervisorPublication(supervision, { terminal: supervision.exitConfirmed === true, child: child ?? null })
+          : { phase: child ? "running" : "launching", child, supervision };
+        attempt.status = reservationState({ version: run.version, run: run.directory, attempt: attempt.id,
+          token: supervision?.reservationToken, owner, ...published }, identify);
+      }
       catch { attempt.status = "unknown"; }
     }
   }

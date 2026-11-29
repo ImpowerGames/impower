@@ -13,7 +13,7 @@ import {createReceiptDescriptor,awaitReceiptDisposition,readDurableDisposition,r
 import {startExecutionService} from '../../scripts/reviewer-execution.mjs';
 import {requestExecution} from '../../scripts/reviewer-execution-client.mjs';
 import {validateAggregateInputs} from '../../scripts/test-suite-aggregate.mjs';
-import {machineRoot,read as readReservation,acquire,acquireWaiting,reservationState,same,supervisorPublication} from '../../scripts/test-suite-process.mjs';
+import {machineRoot,read as readReservation,acquire,acquireWaiting,reservationState,same,slotFiles,supervisorPublication} from '../../scripts/test-suite-process.mjs';
 
 function assertCoalescedProgress(journal,nativeProgress) {
   const started=Date.parse(journal?.startedAt),ended=Date.parse(journal?.endedAt);
@@ -39,31 +39,42 @@ const scratch=()=>fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'v
 const terminalSummary=result=>result.stdout.split(/\r?\n/).flatMap(line=>{
   try{const value=JSON.parse(line);return value.evidence&&typeof value.exit==='number'?[value]:[]}catch{return []}
 }).at(-1);
+function fixtureReservations(root) {
+  return slotFiles(root).flatMap(file=>{
+    try {return [readReservation(file)];}
+    catch(error){if(error.code==='ENOENT')return [];throw error;}
+  });
+}
+const fixtureTokens=records=>new Set(records.flatMap(record=>record?.attempts.map(attempt=>attempt.supervision.reservationToken)??[]));
 async function settleFixtureReservation(records,directory,root=machineRoot) {
-  const file=path.join(root,'reservation.json');
-  let previous;
-  try {previous=readReservation(file);}catch(error){if(error.code==='ENOENT')return;throw error;}
-  assert.match(previous?.token??'',/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/,'Preserve reservation whose ownership token is unavailable');
-  const tokens=records.flatMap(record=>record.attempts.map(attempt=>attempt.supervision.reservationToken));
-  if(!tokens.includes(previous?.token)) {
-    assert.ok(['running','interrupted'].includes(reservationState(previous)),'Preserve unknown foreign reservation');
-    return;
+  const tokens=fixtureTokens(records);
+  const owned=[];
+  for(const previous of fixtureReservations(root)) {
+    assert.match(previous?.token??'',/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/,'Preserve reservation whose ownership token is unavailable');
+    if(!tokens.has(previous.token)) {
+      assert.ok(['running','interrupted'].includes(reservationState(previous)),'Preserve unknown foreign reservation');
+      continue;
+    }
+    const matched=records.some(record=>same(record.coordinator,previous.owner)&&record.attempts.some(attempt=>{
+      const expected=attempt.supervision,actual=previous.supervision;
+      return actual&&attempt.id===previous.attempt&&attempt.directory===path.join(previous.run,previous.attempt)
+        &&attempt.directory===actual.directory&&expected.reservationToken===previous.token
+        &&expected.launchNonce===actual.launchNonce&&expected.proofFile===actual.proofFile
+        &&same(expected.launcher,actual.launcher)&&same(expected.helper,actual.helper)
+        &&(expected.root===null&&actual.root===null||same(expected.root,actual.root));
+    }));
+    assert.ok(matched,'Preserve reservation not bound to this authenticated fixture');
+    assert.equal(reservationState(previous),'interrupted','Preserve unknown/live reservation and its original proof');
+    owned.push(previous);
   }
-  const matched=records.some(record=>same(record.coordinator,previous.owner)&&record.attempts.some(attempt=>{
-    const expected=attempt.supervision,actual=previous.supervision;
-    return actual&&attempt.id===previous.attempt&&attempt.directory===path.join(previous.run,previous.attempt)
-      &&attempt.directory===actual.directory&&expected.reservationToken===previous.token
-      &&expected.launchNonce===actual.launchNonce&&expected.proofFile===actual.proofFile
-      &&same(expected.launcher,actual.launcher)&&same(expected.helper,actual.helper)
-      &&(expected.root===null&&actual.root===null||same(expected.root,actual.root));
-  }));
-  assert.ok(matched,'Preserve reservation not bound to this authenticated fixture');
-  assert.equal(reservationState(previous),'interrupted','Preserve unknown/live reservation and its original proof');
+  if(!owned.length)return;
   const lease=await acquireWaiting(directory,{root,waitMs:30000,supervised:true});
   try {
-    const recovered=readReservation(path.join(root,'recovered-'+previous.token+'.json'));
-    delete recovered.recoveredAt;
-    assert.deepEqual(recovered,previous,'Ordinary recovery retains exact prior ownership evidence');
+    for(const previous of owned) {
+      const recovered=readReservation(path.join(root,'recovered-'+previous.token+'.json'));
+      delete recovered.recoveredAt;
+      assert.deepEqual(recovered,previous,'Ordinary recovery retains exact prior ownership evidence');
+    }
   } finally {lease.release();}
 }
 async function finishFixtureCleanup(primary,reconcile,persist) {
@@ -651,8 +662,12 @@ if(!dependencies) {
             let foreign=acquire('already admitted foreign caller',{root,census:()=>[],supervised:true});
             try {
               const bytes=fs.readFileSync(file);
-              await settleFixtureReservation([original],directory,root);
-              assert.deepEqual(fs.readFileSync(file),bytes,'Already admitted foreign owner is preserved');
+              for(const laterFile of slotFiles(root).slice(1)) {
+                fs.writeFileSync(laterFile,JSON.stringify(receiptSlot));
+                await settleFixtureReservation([original],directory,root);
+                assert.equal(fs.existsSync(laterFile),false,'Fixture cleanup must settle its reservation in a later slot');
+                assert.deepEqual(fs.readFileSync(file),bytes,'Already admitted foreign owner is preserved');
+              }
             }finally{foreign.release();}
             const previous=receiptSlot;
             fs.writeFileSync(file,JSON.stringify(previous));
@@ -671,11 +686,8 @@ if(!dependencies) {
               assert.equal(readReservation(file).token,foreign.record.token,'Later foreign owner is preserved');
             }finally{fs.unlinkSync=unlink;if(foreign)foreign.release();}
           }
-          const reservationFile=path.join(machineRoot,'reservation.json');
-          let reservation=null;
-          try{reservation=readReservation(reservationFile);}catch(error){if(error.code!=='ENOENT')throw error;}
-          const tokens=dispositions.flatMap(result=>result.record?.attempts.map(attempt=>attempt.supervision.reservationToken)??[]);
-          assert.equal(reservation!==null&&tokens.includes(reservation.token),false,
+          const tokens=fixtureTokens(dispositions.map(result=>result.record));
+          assert.equal(fixtureReservations(machineRoot).some(reservation=>tokens.has(reservation.token)),false,
             'Completed focused cancellation must settle its machine reservation before disposable evidence cleanup');
         },cleanupError=>{
           if(cleanupError)cleanupConfirmed=false;

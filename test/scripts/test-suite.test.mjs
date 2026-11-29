@@ -1953,7 +1953,7 @@ async function ownedBoundaries() {
 }
 
 async function ownedPublicationReplay(base, fixture) {
-  const { runVitest } = await import("../../scripts/test-suite.mjs");
+  const { execute, runVitest, status } = await import("../../scripts/test-suite.mjs");
   const { runOwnedChild } = await import("../../scripts/test-suite-child.mjs");
   const { acquire, recoverReservations, reservationState, slotFile, waitForUnit } = await import("../../scripts/test-suite-process.mjs");
   const peerOwner = { pid: 2147483645, start: "replay-peer" };
@@ -2011,8 +2011,10 @@ async function ownedPublicationReplay(base, fixture) {
     assert.equal(fs.readFileSync(peerFile, "utf8"), peerBytes);
   }
 
-  for (const interruption of ["before-spawn", "after-authorization", "after-start", "unpublished-start", "none"]) {
+  for (const interruption of ["before-spawn", "before-authorization", "after-authorization", "after-start", "unpublished-start", "none"]) {
     const options = fixture("publication-" + interruption);
+    const run = interruption === "none" ? execute : runVitest;
+    const directory = path.join(options.packageRoot, ".git", "publication-status");
     const published = new Map();
     const reservationFile = slotFile(options.root, 1);
     const capture = (label, callback, interrupt = false) => value => {
@@ -2030,8 +2032,9 @@ async function ownedPublicationReplay(base, fixture) {
       }
       return renamed;
     };
+    let result;
     try {
-      await runVitest({ ...options, ownedChild: async input => {
+      result = await run({ ...options, directory, ownedChild: async input => {
         if (published.has("terminal")) return runOwnedChild(input);
         if (interruption === "before-spawn") {
           published.set("prepared", fs.readFileSync(reservationFile));
@@ -2039,7 +2042,7 @@ async function ownedPublicationReplay(base, fixture) {
         }
         return runOwnedChild({ ...input,
           onPreparing: value => capture(value.launcher ? "launcher" : "prepared", input.onPreparing)(value),
-          onReady: capture("ready", input.onReady),
+          onReady: capture("ready", input.onReady, interruption === "before-authorization"),
           onAuthorize: capture("authorized", input.onAuthorize, interruption === "after-authorization"),
           onStarted: interruption === "unpublished-start" ? () => {} : capture("started", input.onStarted, interruption === "after-start"),
         });
@@ -2047,9 +2050,14 @@ async function ownedPublicationReplay(base, fixture) {
     } finally { fs.renameSync = rename; }
 
     const expected = interruption === "before-spawn" ? ["prepared", "terminal"]
+      : interruption === "before-authorization" ? ["prepared", "launcher", "ready", "terminal"]
       : ["prepared", "launcher", "ready", "authorized",
         ...(["after-authorization", "unpublished-start"].includes(interruption) ? [] : ["started"]), "terminal"];
     assert.deepEqual([...published.keys()], expected, interruption);
+    if (interruption === "before-authorization") {
+      assert.equal(result.observedAttempts[0].containment.launchAuthorized, false);
+      assert.equal(result.exit, 75, "Confirmed refusal before native authorization reports not-run");
+    }
     for (const [stage, bytes] of published) {
       const { phase, child, supervision } = JSON.parse(bytes);
       assert.equal(supervision.platform, process.platform);
@@ -2065,7 +2073,7 @@ async function ownedPublicationReplay(base, fixture) {
       const proof = fs.readFileSync(proofFile);
       if (interruption === "unpublished-start") assert.ok(terminal.supervision.root);
       assert.equal(JSON.parse(proof).status, interruption === "after-start" ? "interrupted"
-        : interruption === "after-authorization" ? "not-run" : "exited");
+        : interruption.endsWith("authorization") ? "not-run" : "exited");
       const parked = path.join(terminal.supervision.directory, "parked-tree-proof.json");
       fs.renameSync(proofFile, parked);
       try {
@@ -2073,7 +2081,7 @@ async function ownedPublicationReplay(base, fixture) {
         await replay(interruption + "-launcher", published.get("launcher"));
         await replay(interruption + "-ready", published.get("ready"));
       } finally { fs.renameSync(parked, proofFile); }
-      await replay(interruption + "-authorized", published.get("authorized"));
+      if (published.has("authorized")) await replay(interruption + "-authorized", published.get("authorized"));
       if (published.has("started")) {
         const started = JSON.parse(published.get("started"));
         await replay(interruption + "-started", published.get("started"));
@@ -2082,13 +2090,23 @@ async function ownedPublicationReplay(base, fixture) {
       }
       fs.writeFileSync(proofFile, "{");
       try {
-        await replay(interruption + "-ambiguous", published.get("authorized"), { ambiguous: true });
+        await replay(interruption + "-ambiguous", published.get("authorized") ?? published.get("ready"), { ambiguous: true });
         await replay(interruption + "-ambiguous-terminal", published.get("terminal"), { ambiguous: true });
       } finally { fs.writeFileSync(proofFile, proof); }
     } else {
       await replay(interruption + "-prepared", published.get("prepared"));
     }
     await replay(interruption + "-terminal", published.get("terminal"));
+    if (interruption === "none") {
+      const attemptDirectory = terminal.supervision.directory;
+      const parked = attemptDirectory + "-parked";
+      fs.renameSync(attemptDirectory, parked);
+      try {
+        const observed = status(directory, { identify: () => null });
+        assert.equal(observed.attempts.find(attempt => attempt.id === terminal.attempt).status, "interrupted",
+          "Status retains verified containment when the attempt directory is missing");
+      } finally { fs.renameSync(parked, attemptDirectory); }
+    }
     console.log("PASS: replayed native reservation publications beside a live peer, " + process.platform + " " + interruption);
   }
 }
