@@ -123,6 +123,7 @@ async function measure(fontBase64: string) {
   replica.of(gone)!.remove();
   twinOf(".text").textContent = "a much longer line of text that wraps onto several lines";
   (twinOf(".own") as HTMLStyleElement).textContent = "#stage .text { width: 300px !important; }";
+  replica.settleSheets();
   const ownSheet = [twinOf(".text").offsetWidth, live(".text").offsetWidth];
   replica.root.ownerDocument.documentElement.style.fontSize = "40px";
   const rootSize = [twinOf(".rem").offsetWidth, live(".rem").offsetWidth];

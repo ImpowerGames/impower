@@ -3,6 +3,7 @@ export interface Replica {
   of(element: Element): HTMLElement | undefined;
   source(element: Element): HTMLElement | undefined;
   align(): void;
+  settleSheets(): void;
   dispose(): void;
 }
 
@@ -15,6 +16,19 @@ export interface ReplicaOptions {
 const MEDIA = "video, audio, source, track, iframe, embed, object";
 
 const SHEET_OWNERS = "style, link[rel~=stylesheet]";
+
+const OFF = "not all";
+
+interface CopiedSheet {
+  clone: Element;
+  media: string | null;
+  text: string;
+  attributes: string;
+}
+
+const sheetText = (sheet: Element) => (sheet.localName === "link" ? (sheet.getAttribute("href") ?? "") : (sheet.textContent ?? ""));
+
+const attributesOf = (element: Element) => Array.from(element.attributes, (attribute) => `${attribute.name}=${attribute.value}`).join(" ");
 
 const LOADING = ["src", "srcdoc", "data", "autoplay"];
 
@@ -86,6 +100,14 @@ export class MeasureFrame {
 
   protected connected = new Set<FontFace>();
 
+  protected overlayMirrors = new Map<Element, Element>();
+
+  protected generation = 0;
+
+  protected dressed?: { key: string; top: HTMLElement };
+
+  protected switched?: { mirrors: [Element, string | null][]; clones: Element[] };
+
   protected constructor(protected readonly owner: HTMLElement) {
     const page = owner.ownerDocument;
     const element = page.createElement("iframe");
@@ -143,6 +165,7 @@ export class MeasureFrame {
     const doc = this.document;
     const region = root.parentElement!;
     const page = this.page;
+    this.restoreSheets();
     const chain: Element[] = [];
     for (let at: Element | null = region; at && at !== page.body && at !== page.documentElement; at = at === options.top ? null : at.parentElement) {
       chain.unshift(at);
@@ -150,12 +173,31 @@ export class MeasureFrame {
     let regionCopy: HTMLElement = doc.body;
     let top: HTMLElement | undefined;
     for (const live of chain) {
-      const made = doc.importNode(live, false) as HTMLElement;
+      const made = live === chain[0] ? this.dressedTop(live) : (doc.importNode(live, false) as HTMLElement);
       regionCopy.append(made);
       top ??= made;
       regionCopy = made;
     }
     const twin = root.cloneNode(true) as HTMLElement;
+    const originals = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
+    const copies = [twin, ...Array.from(twin.querySelectorAll<HTMLElement>("*"))];
+    const forward = new Map<Element, HTMLElement>();
+    const back = new Map<Element, HTMLElement>();
+    originals.forEach((original, index) => {
+      const made = copies[index]!;
+      forward.set(original, made);
+      back.set(made, original);
+    });
+    const sheets: CopiedSheet[] = [];
+    for (const clone of Array.from(twin.querySelectorAll(SHEET_OWNERS))) {
+      const live = back.get(clone);
+      if (!live || !this.overlayMirrors.has(live)) {
+        continue;
+      }
+      const media = clone.getAttribute("media");
+      clone.setAttribute("media", OFF);
+      sheets.push({ clone, media, text: sheetText(clone), attributes: attributesOf(clone) });
+    }
     const made = Array.from(region.children)
       .filter((child) => child !== this.element)
       .map((child) => (child === root ? twin : (doc.importNode(child, true) as Element)));
@@ -169,15 +211,6 @@ export class MeasureFrame {
       }
     }
     regionCopy.append(...made);
-    const originals = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
-    const copies = [twin, ...Array.from(twin.querySelectorAll<HTMLElement>("*"))];
-    const forward = new Map<Element, HTMLElement>();
-    const back = new Map<Element, HTMLElement>();
-    originals.forEach((original, index) => {
-      const made = copies[index]!;
-      forward.set(original, made);
-      back.set(made, original);
-    });
     const memo = new Map<object, unknown>();
     const transfer = (value: unknown): unknown => {
       if (value === null || typeof value !== "object") {
@@ -231,8 +264,10 @@ export class MeasureFrame {
       }
       copy(original, made);
     }
-    if (top) {
-      this.dress(top, chain[0]!, regionCopy, region);
+    if (top && regionCopy !== top) {
+      this.size(regionCopy, region);
+    } else if (top) {
+      this.size(top, region);
     }
     const scrolled = originals.flatMap((original): [HTMLElement, number, number][] =>
       original.scrollTop !== 0 || original.scrollLeft !== 0 ? [[forward.get(original)!, original.scrollTop, original.scrollLeft]] : [],
@@ -250,7 +285,19 @@ export class MeasureFrame {
           made.scrollLeft = x;
         }
       },
+      settleSheets: () => {
+        const known = new Set(sheets.map(({ clone }) => clone));
+        const touched =
+          Array.from(twin.querySelectorAll(SHEET_OWNERS)).some((sheet) => !known.has(sheet)) ||
+          sheets.some(({ clone, text, attributes }) => !twin.contains(clone) || sheetText(clone) !== text || attributesOf(clone) !== attributes);
+        if (touched) {
+          this.switchSheets(sheets);
+        }
+      },
       dispose: () => {
+        if (sheets.some(({ clone }) => this.switched?.clones.includes(clone))) {
+          this.restoreSheets();
+        }
         if (top) {
           top.remove();
         } else {
@@ -270,7 +317,89 @@ export class MeasureFrame {
     this.element.remove();
   }
 
-  protected dress(top: HTMLElement, liveTop: Element, regionCopy: HTMLElement, region: HTMLElement) {
+  protected dressedTop(liveTop: Element): HTMLElement {
+    const key = this.dressKey(liveTop);
+    if (this.dressed?.key === key) {
+      return this.dressed.top.cloneNode(false) as HTMLElement;
+    }
+    const top = this.document.importNode(liveTop, false) as HTMLElement;
+    this.dress(top, liveTop);
+    this.dressed = { key, top: top.cloneNode(false) as HTMLElement };
+    return top;
+  }
+
+  protected dressKey(liveTop: Element): string {
+    const view = this.page.defaultView;
+    const computed = view?.getComputedStyle(liveTop);
+    const parts: unknown[] = [
+      this.generation,
+      view?.innerWidth,
+      view?.innerHeight,
+      view?.devicePixelRatio,
+      view?.matchMedia?.("(prefers-color-scheme: dark)").matches,
+      (liveTop as HTMLElement).offsetWidth,
+      (liveTop as HTMLElement).offsetHeight,
+      computed?.font,
+      computed?.color,
+      computed?.lineHeight,
+      computed?.direction,
+      computed?.writingMode,
+      computed?.visibility,
+    ];
+    for (let el: Element | null = liveTop; el; el = el.parentElement) {
+      parts.push(`${el.localName} ${attributesOf(el)}`);
+    }
+    return parts.join("\n");
+  }
+
+  protected switchSheets(sheets: CopiedSheet[]) {
+    const mirrors: [Element, string | null][] = [];
+    for (const mirror of this.overlayMirrors.values()) {
+      mirrors.push([mirror, mirror.getAttribute("media")]);
+      mirror.setAttribute("media", OFF);
+    }
+    const clones: Element[] = [];
+    for (const { clone, media } of sheets) {
+      if (clone.getAttribute("media") === OFF) {
+        if (media === null) {
+          clone.removeAttribute("media");
+        } else {
+          clone.setAttribute("media", media);
+        }
+      }
+      clones.push(clone);
+    }
+    this.switched = { mirrors, clones };
+  }
+
+  protected restoreSheets() {
+    const switched = this.switched;
+    if (!switched) {
+      return;
+    }
+    this.switched = undefined;
+    for (const [mirror, media] of switched.mirrors) {
+      if (media === null) {
+        mirror.removeAttribute("media");
+      } else {
+        mirror.setAttribute("media", media);
+      }
+    }
+    for (const clone of switched.clones) {
+      clone.setAttribute("media", OFF);
+    }
+  }
+
+  protected size(regionCopy: HTMLElement, region: HTMLElement) {
+    const box = this.page.defaultView?.getComputedStyle(region);
+    const sizing = box ? [`box-sizing:${box.boxSizing} !important`, `width:${box.width} !important`, `height:${box.height} !important`] : [];
+    for (const name of SIZED) {
+      sizing.push(`${name}:${name.startsWith("min") ? "0" : name.startsWith("max") ? "none" : name === "flex" ? "none" : "auto"} !important`);
+    }
+    regionCopy.setAttribute("style", `${regionCopy.getAttribute("style") ?? ""};${sizing.join(";")}`);
+  }
+
+  protected dress(top: HTMLElement, liveTop: Element) {
     const view = this.page.defaultView;
     const computed = view?.getComputedStyle(liveTop);
     const rooted = view?.getComputedStyle(this.page.documentElement);
@@ -289,14 +418,6 @@ export class MeasureFrame {
     }
     declarations.push(PLACING);
     top.setAttribute("style", declarations.join(";"));
-    if (regionCopy !== top) {
-      const box = view?.getComputedStyle(region);
-      const sizing = box ? [`box-sizing:${box.boxSizing} !important`, `width:${box.width} !important`, `height:${box.height} !important`] : [];
-      for (const name of SIZED) {
-        sizing.push(`${name}:${name.startsWith("min") ? "0" : name.startsWith("max") ? "none" : name === "flex" ? "none" : "auto"} !important`);
-      }
-      regionCopy.setAttribute("style", `${regionCopy.getAttribute("style") ?? ""};${sizing.join(";")}`);
-    }
   }
 
   protected align(top: HTMLElement, regionCopy: HTMLElement, region: HTMLElement) {
@@ -342,7 +463,7 @@ export class MeasureFrame {
     const region = this.owner.parentElement ?? this.owner;
     const current: Mirrored[] = [];
     for (const element of Array.from(this.page.querySelectorAll<HTMLStyleElement | HTMLLinkElement>(SHEET_OWNERS))) {
-      if (region.contains(element)) {
+      if (region.contains(element) && !this.owner.contains(element)) {
         continue;
       }
       let rules = -1;
@@ -362,10 +483,13 @@ export class MeasureFrame {
     if (same) {
       return;
     }
+    this.restoreSheets();
     for (const mirror of this.mirrors) {
       mirror.remove();
     }
     this.loading.clear();
+    this.overlayMirrors.clear();
+    this.generation += 1;
     const head = this.document.head;
     this.mirrors = current.map(({ owner, text }) => {
       const mirror = this.document.importNode(owner, true) as Element;
@@ -381,6 +505,9 @@ export class MeasureFrame {
         }
       }
       head.append(mirror);
+      if (this.owner.contains(owner)) {
+        this.overlayMirrors.set(owner, mirror);
+      }
       return mirror;
     });
     this.mirrored = current;
@@ -406,6 +533,7 @@ export class MeasureFrame {
       next.set(sheet, entry);
     }
     if (changed) {
+      this.generation += 1;
       this.adopted = next;
       (this.document as Document & { adoptedStyleSheets: CSSStyleSheet[] }).adoptedStyleSheets = [...next.values()].map((entry) => entry.copy);
     }

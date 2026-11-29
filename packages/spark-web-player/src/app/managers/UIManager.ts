@@ -1087,6 +1087,7 @@ export default class UIManager extends Manager {
     } as unknown as DrawAhead;
     try {
       rehearsal.applyBeat(params, ops, plan);
+      replica.settleSheets();
     } catch (error) {
       replica.dispose();
       console.warn("a beat could not be measured before it fires", error);
@@ -2782,6 +2783,11 @@ export default class UIManager extends Manager {
         (targetEl as any).__sdAllRev = (targetEl as any).__sdRev ?? 0;
       }
     }
+    if (!this.revealsText()) {
+      enter.length = 0;
+      enterNow.length = 0;
+      waiting.length = 0;
+    }
     const settle = (reveal: ReturnType<AnimationPlayer["add"]>[number]) =>
       this.settleReveal(reveal);
     const shownNow = new AnimationPlayer(this._theme, this._hold);
@@ -2819,6 +2825,10 @@ export default class UIManager extends Manager {
       );
     }
     await showing;
+  }
+
+  protected revealsText(): boolean {
+    return true;
   }
 
   protected startHeldReveal(targetEls: HTMLElement[], startTime?: number) {
@@ -3950,6 +3960,10 @@ class BeatRehearsal extends UIManager {
         el.style.removeProperty("display");
       }
     }
+  }
+
+  protected override revealsText(): boolean {
+    return false;
   }
 
   protected override flushPendingBeat() {}
