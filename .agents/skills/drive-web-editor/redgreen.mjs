@@ -133,7 +133,8 @@ export function classifyRedFailure(output, { removed = [], launchError = null, e
   const testedDiagnostic = hasAssertionEvidence(output);
   if (posixShell && (exit === 126 || exit === 127)) return testedDiagnostic ? "unknown" : "shell";
   const runnerOutput = withoutDiffBlocks(output);
-  const vitest = parseVitestSummary(output) != null || VITEST_BANNER_RE.test(output);
+  const summary = parseVitestSummary(runnerOutput);
+  const vitest = summary != null || VITEST_BANNER_RE.test(output);
   const tap = /^TAP version \d+$/m.test(runnerOutput);
   const standaloneOutput = vitest || tap ? "" : runnerOutput;
   const moduleBlocks = [...standaloneOutput.matchAll(/^Error: Cannot find module '([^'\r\n]+)'[^{}]*\{[^{}]*requireStack: \[([^\]]*)\]/gm)];
@@ -155,7 +156,6 @@ export function classifyRedFailure(output, { removed = [], launchError = null, e
   if (missingEntryScript) return "shell";
   if (shellDiagnostic) return testedDiagnostic ? "unknown" : "shell";
   if (/^\s*No test(?:s| files| suite) found\b[^\r\n]*$/im.test(output)) {
-    const summary = parseVitestSummary(output);
     if (summary && VITEST_NO_TESTS_RE.test(summary)) return "notests";
     if (testedDiagnostic) return "unknown";
     return "notests";
@@ -175,6 +175,8 @@ export function classifyRedFailure(output, { removed = [], launchError = null, e
   if (/^\s*(?:Error: )?Worker exited unexpectedly|^\s*FATAL ERROR: |^\s*Segmentation fault|^\s*Killed\s*$/im.test(output)) {
     return "crash";
   }
+  const tests = summary?.match(/(?:^| \/ )Tests[ \t]+(.+)$/)?.[1];
+  if (tests && VITEST_COUNT_RE.test(tests) && !/\b[1-9]\d*\s+failed\b/.test(tests)) return "unknown";
   if (testedDiagnostic) return "assertion";
   return "unknown";
 }
@@ -187,11 +189,20 @@ const ASSERTION_EVIDENCE_RE = /\bAssertionError\b|\bexpected\b.*\bto\b|\.to(?:Be
 function vitestFailureDiagnostics(output) {
   const diagnostics = [];
   const failureHeader = /^[ \t]*FAIL[ \t]+(?:.+ \[ .+ \]|.+ > .+)[ \t]*$/;
-  const recordBoundary = /^[ \t]*(?:[─⎯━]{2,}|(?:std(?:out|err)[ \t]+\||RUN\b|Test Files\b|Tests\b|FAIL\b|PASS\b))/;
+  const sectionHeader = /^[ \t]*[─⎯━]{2,}[ \t]+Failed (?:Suites|Tests) \d+[ \t]+[─⎯━]{2,}/;
+  const capturedOutput = /^[ \t]*std(?:out|err)[ \t]+\|/;
+  const recordBoundary = /^[ \t]*(?:[─⎯━]{2,}|RUN\b|Test Files\b|Tests\b|FAIL\b|PASS\b)/;
+  let inCapturedOutput = false;
   let inFailure = false;
   let awaitingError = false;
   for (const line of output.split("\n")) {
-    if (failureHeader.test(line)) {
+    if (capturedOutput.test(line) || sectionHeader.test(line) || /^[ \t]*RUN[ \t]+v\d+\.\d+\.\d+/.test(line)) {
+      inCapturedOutput = capturedOutput.test(line);
+      inFailure = false;
+      awaitingError = false;
+    } else if (inCapturedOutput) {
+      continue;
+    } else if (failureHeader.test(line)) {
       inFailure = true;
       awaitingError = true;
     } else if (recordBoundary.test(line)) {
@@ -214,20 +225,25 @@ function tapLoadDiagnostics(output) {
   const diagnostics = [];
   const lines = output.split("\n");
   let commentStart = 0;
+  let crashComments = [];
   for (const [index, line] of lines.entries()) {
     if (!line.startsWith("# ")) {
       commentStart = index + 1;
-    } else if (/^# Node\.js v[\d.]+$/.test(line)
-      && lines[index + 1]?.startsWith("# Subtest: ")
-      && /^not ok \d+ - /.test(lines[index + 2])
-      && /^[ \t]+---$/.test(lines[index + 3])) {
-      for (let detail = index + 4; /^[ \t]+\w/.test(lines[detail]); detail++) {
-        if (/^[ \t]+exitCode: [1-9]\d*$/.test(lines[detail])) {
-          diagnostics.push(lines.slice(commentStart, index).map((comment) => comment.slice(2)).join("\n"));
-          break;
-        }
+    } else if (/^# Node\.js v[\d.]+$/.test(line) && lines[index + 1]?.startsWith("# Subtest: ")
+      && /^not ok \d+ - /.test(lines[index + 2])) {
+      crashComments = lines.slice(commentStart, index);
+    }
+    const detailIndent = /^([ \t]+)---$/.exec(lines[index + 1])?.[1];
+    if (!detailIndent || !/^[ \t]*not ok \d+ - /.test(line)) continue;
+    for (let i = index + 2; lines[i]?.startsWith(detailIndent) && lines[i] !== detailIndent + "..."; i++) {
+      const field = lines[i].slice(detailIndent.length);
+      if (/^code: ['"]?(?:ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND)['"]?$/.test(field)) {
+        diagnostics.push("Error [ERR_MODULE_NOT_FOUND]: Cannot find module");
+      } else if (/^exitCode: [1-9]\d*$/.test(field)) {
+        diagnostics.push(crashComments.map((comment) => comment.slice(2)).join("\n"));
       }
     }
+    crashComments = [];
   }
   return diagnostics.join("\n");
 }

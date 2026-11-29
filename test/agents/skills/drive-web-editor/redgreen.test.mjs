@@ -1286,7 +1286,9 @@ check("Vitest separates import and syntax diagnostics from test output", () => {
     'Error: Failed to resolve import "./example"',
     "Error: Cannot find module '/tmp/tool.cjs'",
     "{ code: 'MODULE_NOT_FOUND', requireStack: [] }",
+    " FAIL  printed.test.ts [ printed.test.ts ]",
     "SyntaxError: Unexpected token ';'",
+    "⎯⎯⎯ Failed Tests 1 ⎯⎯⎯",
     " FAIL  a.test.ts > sample",
     "AssertionError: expected 1 to be 2",
     " Test Files  1 failed (1)",
@@ -1351,8 +1353,12 @@ check("Vitest reads causes within the same failure record", () => {
     "      Tests  1 passed (1)",
   ].join("\n");
   assert.equal(classifyRedFailure(output, { exit: 1 }), "import");
-  assert.equal(classifyRedFailure(output.replace("Caused by:", "stdout | regular.test.ts > logs an error\nCaused by:"), { exit: 1 }), "assertion");
-  assert.equal(classifyRedFailure(output.replace("Error: There was an error when mocking a module.", "AssertionError: expected 1 to be 2"), { exit: 1 }), "assertion");
+  assert.equal(classifyRedFailure(output.replace("Caused by:", "stdout | regular.test.ts > logs an error\nCaused by:"), { exit: 1 }), "unknown");
+  const assertion = output
+    .replace(" FAIL  mocked.test.ts [ mocked.test.ts ]", " FAIL  mocked.test.ts > compares a captured cause")
+    .replace("Error: There was an error when mocking a module.", "AssertionError: expected 1 to be 2")
+    .replace("Tests  1 passed (1)", "Tests  1 failed (1)");
+  assert.equal(classifyRedFailure(assertion, { exit: 1 }), "assertion");
 });
 
 check("Vitest reads the exception attached to a named test failure", () => {
@@ -1376,6 +1382,23 @@ check("a long run of TAP comments without a Node crash footer finishes promptly"
 check("an indented standalone assertion example is not a runner import error", () => {
   const output = "FAIL: compares diagnostic examples\n  Error: Cannot find module 'example'\n  AssertionError: expected matching diagnostics";
   assert.equal(classifyRedFailure(output, { exit: 1 }), "assertion");
+});
+
+check("a Node TAP subtest that stops at a missing import does not prove a regression", () => {
+  const dir = makeRepo();
+  fs.writeFileSync(path.join(dir, "dependency.mjs"), "");
+  fs.writeFileSync(path.join(dir, "loader.test.mjs"), [
+    'import test from "node:test";',
+    'test("loads a dependency", async () => { await import("./dependency.mjs"); });',
+  ].join("\n"));
+  const result = run(dir, {
+    test: `${NODE} --test --test-reporter=tap loader.test.mjs`,
+    files: ["dependency.mjs"],
+  });
+  assert.equal(result.red.reason, "import");
+  assert.equal(result.ok, false);
+  assert.equal(result.green.outcome, "passed");
+  assert.equal(result.files[0].matches, true);
 });
 
 if (failures > 0) {
