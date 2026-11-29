@@ -175,13 +175,18 @@ export const endTravelsWithin = (root: Element) => {
   }
 };
 
-const headingTo = (el: Element): PictureView | undefined => {
+const lastScheduled = (el: Element): ScheduledTravel | undefined => {
   let last: ScheduledTravel | undefined;
   for (const travel of scheduled.get(el) ?? []) {
     if (!last || startOf(el, travel) >= startOf(el, last)) {
       last = travel;
     }
   }
+  return last;
+};
+
+const headingTo = (el: Element): PictureView | undefined => {
+  const last = lastScheduled(el);
   if (last) {
     return last.to;
   }
@@ -210,10 +215,26 @@ export const placePicture = (
   writePlacement(el, getPicturePlacement(framing));
 };
 
-export const copyPictureRest = (from: Element, to: Element) => {
+const standIn = (animation: Animation): Animation => {
+  const timing = animation.effect?.getTiming();
+  return {
+    startTime: animation.startTime,
+    effect: { getTiming: () => timing },
+    cancel: () => {},
+  } as unknown as Animation;
+};
+
+export const copyPictureState = (from: Element, to: Element) => {
   const view = resting.get(from);
   if (view) {
     resting.set(to, view);
+  }
+  const pending = scheduled.get(from);
+  if (pending) {
+    scheduled.set(
+      to,
+      pending.map((travel) => ({ to: travel.to, write: travel.write, animation: standIn(travel.animation), drop: () => {} })),
+    );
   }
 };
 
@@ -248,6 +269,16 @@ const beginTravel = (
   if (played) {
     travels.set(el, { ...played, from, to, startsAt: startsAt ?? startOf(el, played) });
   }
+};
+
+export const previewScheduledTravel = (el: HTMLElement) => {
+  const last = lastScheduled(el);
+  if (!last) {
+    return;
+  }
+  resting.set(el, last.to);
+  el.classList.add("framed");
+  writePlacement(el, getViewPlacement(last.to));
 };
 
 export const travelPicture = (

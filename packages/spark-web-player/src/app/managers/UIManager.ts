@@ -6,7 +6,7 @@ import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/clas
 import LayoutMotion, { namesLayoutTransition } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
-import { copyPictureRest, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduleTravel, travelAnimations, travelPicture } from "../../../../spark-dom/src/utils/placePicture";
+import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, previewScheduledTravel, scheduleTravel, travelAnimations, travelPicture } from "../../../../spark-dom/src/utils/placePicture";
 import {
   createCutsceneElement,
   createVideoElement,
@@ -989,6 +989,7 @@ export default class UIManager extends Manager {
       for (const layer of shown) {
         const span = replica.of(layer.span);
         if (span?.isConnected && !rehearsed.releases(span)) {
+          previewScheduledTravel(span);
           gauged.push([layer, span, pictureZoomReach(span)]);
         }
       }
@@ -1049,7 +1050,7 @@ export default class UIManager extends Manager {
       return undefined;
     }
     const top = overlay.parentElement.closest(PLAYER_ELEMENT) ?? undefined;
-    const replica = frame.replicate(overlay, { carried: WRITTEN_STATE, copy: copyPictureRest, ...(top ? { top } : {}) });
+    const replica = frame.replicate(overlay, { carried: WRITTEN_STATE, copy: copyPictureState, ...(top ? { top } : {}) });
     const app = Object.create(this.app, {
       overlay: { value: replica.root },
       answer: { value: () => undefined },
@@ -3425,7 +3426,10 @@ export default class UIManager extends Manager {
       this.whenExitStarts(pictureEl, exits, () => haltPicture(pictureEl));
     }
     for (const { pictureEl, animation, start } of starting) {
-      this.whenExitStarts(pictureEl, [animation], start);
+      this.whenExitStarts(pictureEl, [animation], () => {
+        start();
+        this.morphs?.requestRelayout();
+      });
     }
     const removals = [
       ...toDestroy.map((el) => exitsEnded(exitsOf(el)).then(() => destroy(el))),
