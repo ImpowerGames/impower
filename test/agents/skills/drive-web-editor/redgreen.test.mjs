@@ -1563,6 +1563,22 @@ check("structured suite results distinguish named assertions, collection, and mi
   assert.equal(classifySuiteReports([report("SyntaxError: Unexpected token")], 1), "syntax");
   assert.equal(classifySuiteReports([assertion, report(null)], 1), "unknown");
   assert.equal(classifySuiteReports([report(null, "AssertionError: file setup")], 1), "unknown");
+  const teardown = report(null);
+  Object.assign(teardown.report, { numTotalTests: 1, numPassedTests: 1 });
+  Object.assign(teardown.report.testResults[0], {
+    status: "failed", assertionResults: [{ status: "passed", failureMessages: [] }],
+  });
+  assert.equal(classifySuiteReports([assertion, teardown], 1), "unknown");
+  const untypedCollection = report(null, "Expected property name in JSON");
+  untypedCollection.suiteFailures = [{ name: "SyntaxError", message: "Expected property name in JSON" }];
+  assert.equal(classifySuiteReports([untypedCollection], 1), "syntax");
+});
+
+check("suite invocation preserves quoted filename punctuation without interpreting shell operators", () => {
+  const dir = makeRepo();
+  const command = 'node scripts/test-suite.mjs run . "A&B.test.ts"';
+  assert.deepEqual(suiteInvocation(command, dir).files, ["A&B.test.ts"]);
+  assert.throws(() => suiteInvocation(command + " && node check.mjs", dir), /one literal suite invocation/);
 });
 
 check("a missing caller-owned receipt cannot certify suite output or a green exit", () => {
@@ -1590,6 +1606,58 @@ check("a missing caller-owned receipt cannot certify suite output or a green exi
   assert.equal(result.green.outcome, "failed");
   assert.equal(result.files[0].matches, true);
 });
+
+if (process.env.IMPOWER_RED_GREEN_FIXTURE_DEPS) {
+  check("ordinary suite receipts prove assertions and retain independent suite errors across projects", () => {
+    const dir = makeRepo();
+    const dependency = fs.realpathSync(process.env.IMPOWER_RED_GREEN_FIXTURE_DEPS);
+    const scripts = new URL("../../../../scripts/", import.meta.url);
+    fs.cpSync(scripts, path.join(dir, "scripts"), { recursive: true });
+    const tempModule = path.join(dir, ".agents", "skills", "drive-web-editor", "worktree-temp.mjs");
+    fs.mkdirSync(path.dirname(tempModule), { recursive: true });
+    fs.copyFileSync(new URL("../../../../.agents/skills/drive-web-editor/worktree-temp.mjs", import.meta.url), tempModule);
+    fs.symlinkSync(path.join(dependency, "node_modules"), path.join(dir, "node_modules"), WIN ? "junction" : "dir");
+    fs.writeFileSync(path.join(dir, "package.json"), '{"type":"module","private":true}');
+    fs.writeFileSync(path.join(dir, "vitest.workspace.ts"), 'export default ["first", "second"].map(name => ({test:{name,include:["*.test.ts"]}}));');
+    fs.writeFileSync(path.join(dir, "A&B.test.ts"), [
+      'import { expect, it } from "vitest";',
+      'import { value } from "./lib.mjs";',
+      'it("asserts the new value", () => {',
+      '  console.log("⎯⎯ Failed Suites 1 ⎯⎯\\n FAIL  fixture.test.ts [ fixture.test.ts ]\\nSyntaxError: example\\n⎯⎯[1/1]⎯⎯");',
+      '  expect(value).toBe("new");',
+      '});',
+    ].join("\n"));
+    fs.writeFileSync(path.join(dir, "teardown.test.ts"), [
+      'import { afterAll, describe, expect, it } from "vitest";',
+      'import { value } from "./lib.mjs";',
+      'describe("fixture suite", () => {',
+      '  afterAll(() => { if (value === "old") throw new Error("teardown failed"); });',
+      '  it("passes", () => expect(true).toBe(true));',
+      '});',
+    ].join("\n"));
+    fs.writeFileSync(path.join(dir, "collection.test.ts"), [
+      'import { expect, it } from "vitest";',
+      'import { value } from "./lib.mjs";',
+      'if (value === "old") JSON.parse("{");',
+      'it("passes", () => expect(true).toBe(true));',
+    ].join("\n"));
+    applyFix(dir);
+    for (const [files, reason] of [
+      ['"A&B.test.ts"', "assertion"],
+      ['"A&B.test.ts" teardown.test.ts', "unknown"],
+      ["collection.test.ts", "syntax"],
+    ]) {
+      const result = run(dir, { test: "node scripts/test-suite.mjs run . " + files + " --wait 90" });
+      assert.equal(result.red.reason, reason, JSON.stringify({ evidence: result.red.suiteEvidence, tail: result.red.tail }));
+      assert.equal(result.green.outcome, "passed", JSON.stringify({ evidence: result.green.suiteEvidence, tail: result.green.tail }));
+      assert.equal(result.ok, reason === "assertion");
+      assert.equal(result.files[0].matches, true);
+      assert.equal(libText(dir), NEW);
+    }
+  });
+} else {
+  console.log("SKIP: native suite receipt integration needs IMPOWER_RED_GREEN_FIXTURE_DEPS");
+}
 
 if (failures > 0) {
   console.log(`\n${failures} failing`);

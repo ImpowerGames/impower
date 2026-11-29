@@ -19,7 +19,8 @@ export function suiteInvocation(command, root) {
   const script = path.join(root, "scripts", "test-suite.mjs");
   if (!node || !/^(?:.*[\\/])?node(?:\.exe)?$/i.test(node) || !runner || path.resolve(root, runner) !== script || operation !== "run") return null;
   const literal = /^(?:"[^"]*"|'[^']*'|[^\s'"]+)(?:[ \t]+(?:"[^"]*"|'[^']*'|[^\s'"]+))*$/;
-  if (!target || !literal.test(command.trim()) || /[;&|<>$%\x60\r\n]/.test(command)) throw new Error("Expected one literal suite invocation");
+  if (!target || !literal.test(command.trim()) || /[\r\n]/.test(command)
+    || words.some(word => !/^['"]/.test(word) && /[;&|<>$%\x60]/.test(word))) throw new Error("Expected one literal suite invocation");
   const files = [];
   let waitMs = 0, fileTimeoutMs = 1800000;
   const options = new Set();
@@ -56,13 +57,43 @@ const failureKind = message => {
   return "unknown";
 };
 
+export function nativeSuiteFailures(table) {
+  const dereference = value => {
+    if (typeof value !== "string" || !/^(0|[1-9]\d*)$/.test(value) || !Object.hasOwn(table, value)) {
+      throw new Error("Invalid native suite reference");
+    }
+    return table[value];
+  };
+  const files = dereference(table[0][1]);
+  const failures = [];
+  const seen = new Set();
+  const stack = [...files];
+  while (stack.length) {
+    const ref = stack.pop();
+    if (seen.has(ref)) throw new Error("Duplicate native suite task");
+    seen.add(ref);
+    const task = dereference(ref);
+    if (dereference(task.type) !== "suite") continue;
+    const result = task.result == null ? null : dereference(task.result);
+    for (const errorRef of result?.errors ? dereference(result.errors) : []) {
+      const error = dereference(errorRef);
+      const name = error.name == null ? "" : dereference(error.name);
+      const message = error.message == null ? "" : dereference(error.message);
+      failures.push({ name, message });
+    }
+    for (const child of dereference(task.tasks)) stack.push(child);
+  }
+  return failures;
+}
+
 export function classifySuiteReports(reports, exit) {
   const reasons = new Set();
   let count = 0;
-  for (const { report, expected } of reports) {
+  for (const { report, expected, suiteFailures = [] } of reports) {
     if (!expected || typeof report.success !== "boolean"
       || !Array.isArray(report.testResults) || report.testResults.length !== expected) return "unknown";
     const counts = { passed: 0, failed: 0, pending: 0, skipped: 0, todo: 0 };
+    let unexplained = false;
     for (const file of report.testResults) {
       if (!Array.isArray(file.assertionResults) || typeof file.message !== "string") return "unknown";
       if (file.message) {
@@ -79,11 +110,18 @@ export function classifySuiteReports(reports, exit) {
         }
       }
       if (!file.message && !file.assertionResults.some(test => test.status === "failed" || test.status === "passed")) return "unknown";
+      if (file.status === "failed" && !file.message && !file.assertionResults.some(test => test.status === "failed")) unexplained = true;
     }
     if (report.numFailedTests !== counts.failed || report.numPassedTests !== counts.passed
       || report.numTotalTests !== Object.values(counts).reduce((sum, n) => sum + n, 0)) return "unknown";
     count += counts.passed + counts.failed;
     if (exit === 0 && report.success !== true) return "unknown";
+    if (unexplained || (!report.success && !counts.failed && !report.testResults.some(file => file.message))) reasons.add("unknown");
+    for (const failure of suiteFailures) {
+      if (failure.name === "SyntaxError" || failureKind(failure.message) === "syntax") reasons.add("syntax");
+      else if (failureKind(failure.message) === "import") reasons.add("import");
+      else reasons.add("unknown");
+    }
   }
   if (reasons.has("import")) return "import";
   if (reasons.has("syntax")) return "syntax";
@@ -122,6 +160,13 @@ export function readSuiteEvidence(authored, child) {
       || JSON.stringify([...merged.blobs].sort()) !== JSON.stringify(blobs)) {
       throw new Error("Suite aggregate does not match the owned test attempts");
     }
+    const prepared = readJson(path.join(merge.directory, "prepared.json"));
+    const [requestFile, requestHash] = prepared.args.slice(-2);
+    if (requestFile !== merge.file || requestFile !== path.join(path.dirname(merge.directory), "aggregate-request.json")) {
+      throw new Error("Unexpected suite aggregate request");
+    }
+    const { validateAggregateInputs } = require("../../../scripts/test-suite-aggregate.mjs");
+    const { request } = validateAggregateInputs(requestFile, requestHash, authored.descriptor.packageRoot);
     const reports = authored.descriptor.files.map(file => {
       const matches = attempts.filter(attempt => attempt.file === file && attempt.terminal);
       if (matches.length !== 1) throw new Error("Missing unique completed test attempt");
@@ -129,7 +174,12 @@ export function readSuiteEvidence(authored, child) {
       if (!Array.isArray(report.testResults) || report.testResults.some(result => canonical(result.name) !== file)) {
         throw new Error("Vitest result names the wrong file");
       }
-      return { report, expected: selected.specifications.filter(spec => spec.file === file).length };
+      const native = request.blobs.find(blob => blob.name === matches[0].id + ".json");
+      const nativeFile = path.join(request.directory, native?.name ?? "");
+      const bytes = fs.readFileSync(nativeFile);
+      if (sha256(bytes) !== native?.sha256) throw new Error("Native suite result no longer matches the aggregate");
+      const suiteFailures = nativeSuiteFailures(JSON.parse(bytes));
+      return { report, expected: selected.specifications.filter(spec => spec.file === file).length, suiteFailures };
     });
     return { receiptPath, reason: classifySuiteReports(reports, child.status) };
   } catch (error) {
