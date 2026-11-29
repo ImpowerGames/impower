@@ -39,6 +39,7 @@ noteRequests(repo, [
   let patches = 0;
   const comments = new Map([[first.id, first], [latest.id, latest]]);
   let corruptReadBack = false;
+  let failedReadBack = false;
   const api = (args, payload) => {
     if (args[0] === "user") return { id: 123 };
     if (args[0] === issueEndpoint) return thread;
@@ -46,7 +47,10 @@ noteRequests(repo, [
     const id = Number(args[0].slice(commentEndpoint.length));
     const current = comments.get(id);
     assert.ok(current);
-    if (args.length === 1) return corruptReadBack && patches ? { ...current, body: "Wrong body" } : current;
+    if (args.length === 1) {
+      if (failedReadBack && patches === 2) throw new Error("fixture GET failed");
+      return corruptReadBack && patches ? { ...current, body: "Wrong body" } : current;
+    }
     assert.deepEqual(args, [`${commentEndpoint}${first.id}`, "-X", "PATCH", "--input", "-"]);
     assert.deepEqual(payload, { body });
     patches++;
@@ -67,15 +71,29 @@ noteRequests(repo, [
   thread.labels = [{ name: repos.maintainer.labels.decision }];
   assert.throws(() => edit(), /ask-maintainer/);
   thread.labels = [];
+  thread.body = '<!-- maintainer-request {"kind":"decision"} -->';
+  assert.throws(() => edit(), /ask-maintainer/);
+  thread.body = 'An example mentions `<!-- maintainer-request-note` inline.';
   assert.equal(patches, 0);
 
   corruptReadBack = true;
   assert.throws(() => edit(), /read-back did not confirm/);
   corruptReadBack = false;
+  failedReadBack = true;
+  assert.throws(() => edit(), /Inspect the comment before retrying.*fixture GET failed/);
+  failedReadBack = false;
   assert.deepEqual(edit(), { repo, issue: OTHER, id: first.id });
-  assert.equal(patches, 2);
+  assert.equal(patches, 3);
   assert.deepEqual(comments.get(first.id), { ...first, body });
   assert.equal(comments.get(latest.id).body, "Latest comment");
+
+  const invalid = path.join(scratch, "invalid-utf8.md");
+  writeFileSync(invalid, Buffer.from([0x63, 0x61, 0x66, 0xe9]));
+  const result = spawnSync(process.execPath, [
+    path.join(root, ".agents/skills/review-pr/edit-comment.mjs"), String(OTHER), String(first.id), invalid,
+  ], { encoding: "utf8", windowsHide: true });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /valid for encoding utf-8/i);
 }
 
 const wrapper = path.join(root, ".claude/hooks/maintainer-request-hook.mjs");

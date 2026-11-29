@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { readRepos, ticketsRepo } from "../../repos.mjs";
 import { checkCommentEdit } from "../../hooks/maintainer-request-hook.mjs";
+import { readDataLine, readNote } from "../ask-maintainer/maintainer-request.mjs";
 
 function github(args, payload) {
   return JSON.parse(execFileSync("gh", ["api", "--hostname", "github.com", ...args], {
@@ -39,14 +40,20 @@ export function editComment(issue, id, body, { api = github, repos = readRepos()
   }
   const protectedLabels = Object.values(repos.maintainer.labels).map((label) => label.toLowerCase());
   if (thread.labels.some((label) => protectedLabels.includes(label.name.toLowerCase()))
-    || [thread.body, target.body, body].some((text) => /<!--\s*maintainer-request(?:-note)?\b/i.test(text))) {
+    || [thread.body, target.body, body].some((text) => readDataLine(text) || readNote(text))) {
     throw new Error("Use ask-maintainer to change a maintainer request.");
   }
 
   api([endpoint, "-X", "PATCH", "--input", "-"], { body });
-  const saved = api([endpoint]);
+  const message = `The PATCH was sent for comment ${id}, but read-back did not confirm the issue, author and full body. Inspect the comment before retrying.`;
+  let saved;
+  try {
+    saved = api([endpoint]);
+  } catch (error) {
+    throw new Error(`${message} ${error.message}`, { cause: error });
+  }
   if (!ownsTarget(saved) || saved.body !== body) {
-    throw new Error(`The PATCH was sent for comment ${id}, but read-back did not confirm the issue, author and full body. Inspect the comment before retrying.`);
+    throw new Error(message);
   }
   return { repo, issue, id };
 }
@@ -57,7 +64,8 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href.toLowerCase() === imp
     if (process.argv.length !== 5 || ![issue, id].every((value) => /^[1-9]\d*$/.test(value)) || file === "-") {
       throw new Error("Usage: node .agents/skills/review-pr/edit-comment.mjs <issue> <comment-id> <body-file>");
     }
-    const result = editComment(Number(issue), Number(id), readFileSync(file, "utf8"));
+    const body = new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(file));
+    const result = editComment(Number(issue), Number(id), body);
     console.log(`Verified ${result.repo}#${result.issue} comment ${result.id} and its full body.`);
   } catch (error) {
     console.error(error.message);
