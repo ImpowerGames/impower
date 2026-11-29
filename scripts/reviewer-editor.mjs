@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { REFUSED_PROJECT_DIRECTORIES } from "../.agents/skills/drive-web-editor/project-paths.mjs";
+import { isRefusedProjectDirectory } from "../.agents/skills/drive-web-editor/project-paths.mjs";
 
 export const editorRequestBytes = 128 * 1024;
 const name = /^[a-z][a-z0-9-]{0,63}$/;
@@ -44,7 +44,7 @@ export function editorFixtureFiles(fixture) {
       const normalized = prefix.toLowerCase();
       const existing = seen.get(normalized);
       const directory = index < parts.length - 1;
-      if (directory && REFUSED_PROJECT_DIRECTORIES.includes(parts[index].toLowerCase())) throw new Error("Editor fixture paths cannot contain build or dependency directories");
+      if (directory && isRefusedProjectDirectory(parts[index])) throw new Error("Editor fixture paths cannot contain build or dependency directories");
       if (existing && (!directory || !existing.directory || existing.prefix !== prefix)) throw new Error("Editor fixture paths collide");
       seen.set(normalized, { prefix, directory });
     }

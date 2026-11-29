@@ -408,6 +408,15 @@ await check("the batch plan keeps each batch under its byte budget, keeps order,
   assert.deepEqual(planBatches([f("only", 1)], 7).map((b) => b.map((x) => x.path)), [["only"]]);
 });
 
+await check("project directories reject case variants of excluded directories while allowing the same regular filenames", () => {
+  const ordinary = writeTree(path.join(scratch, "ordinary-seed-files"), { "main.sd": "x", "assets/Dist": "a", "assets/Node_Modules": "b" });
+  assert.deepEqual(walkProjectDir(ordinary).files.map((entry) => entry.path), ["assets/Dist", "assets/Node_Modules", "main.sd"]);
+  for (const directory of ["Dist", "Node_Modules"]) {
+    const project = writeTree(path.join(scratch, `mixed-case-${directory}`), { "main.sd": "x", [`${directory}/file.txt`]: "y" });
+    assert.throws(() => walkProjectDir(project), new RegExp(`holds ${directory}/`));
+  }
+});
+
 await check("the stub page runs a page function without the module's scope or Node's globals, as the browser does", async () => {
   await withStub({}, async ({ page }) => {
     const leaky = () => SEED_MARKER;
@@ -785,6 +794,15 @@ await check("zip entries: directory, dot and ./ segments dropped, a single wrapp
   assert.deepEqual(zipProjectEntries({}), { files: [], skipped: 0, failed: [] });
 });
 
+await check("zip paths reject case variants of excluded directories while allowing the same regular filenames", () => {
+  const bytes = new Uint8Array([120]);
+  const files = zipProjectEntries({ "main.sd": bytes, "assets/Dist": bytes, "assets/Node_Modules": bytes }).files;
+  assert.deepEqual(files.map((entry) => entry.path), ["assets/Dist", "assets/Node_Modules", "main.sd"]);
+  for (const directory of ["Dist", "Node_Modules"]) {
+    assert.throws(() => zipProjectEntries({ "main.sd": bytes, [`assets/${directory}/file.txt`]: bytes }), new RegExp(`holds assets/${directory}/`));
+  }
+});
+
 let fflate = null;
 try {
   fflate = await import("fflate");
@@ -871,6 +889,18 @@ if (fflate) {
       assert.equal(report.skipped, 2);
       assert.equal(report.storage, "replaced");
     });
+  });
+  await check("zip seeding rejects explicit empty build and dependency directories before replacing a project", async () => {
+    for (const directory of ["dist", "node_modules", "Dist", "Node_Modules"]) {
+      const zip = path.join(scratch, `empty-${directory}-${crypto.randomUUID()}.zip`);
+      fs.writeFileSync(zip, fflate.zipSync({ "main.sd": new Uint8Array([120]), [`${directory}/`]: new Uint8Array() }));
+      await withStub({}, async ({ page, tree }) => {
+        const report = await seedProject(page, zip);
+        assert.equal(report.storage, "untouched");
+        assert.match(report.reason, new RegExp(`holds ${directory}/`));
+        assert.equal(tree.children.size, 0);
+      });
+    }
   });
   await check("a zip over the bounds is refused on its central directory, before the entry the bound names is inflated", async () => {
     const corrupt = (entry) => {

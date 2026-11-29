@@ -179,7 +179,7 @@ for (const invalid of [
 for (const invalid of [
   { "extra.sd": { text: "" } },
   { "main.sd": { base64: "" } },
-  ...["../asset.svg", "art/../asset.svg", "/asset.svg", "x:asset.svg", ".hidden.svg", "art/NUL.png", "dist/x.png", "art/node_modules/x.png", "asset."].map(file => ({ ...fixture, [file]: { text: "" } })),
+  ...["../asset.svg", "art/../asset.svg", "/asset.svg", "x:asset.svg", ".hidden.svg", "art/NUL.png", "dist/x.png", "art/node_modules/x.png", "Dist/x.png", "art/Node_Modules/x.png", "asset."].map(file => ({ ...fixture, [file]: { text: "" } })),
   { ...fixture, "ART/another.png": { text: "" } },
   { ...fixture, art: { text: "" } },
   { ...fixture, "MAIN.SD": { text: "" } },
@@ -241,8 +241,9 @@ const editorService = await startExecutionService({
 const editorOptions = { env: editorService.environment, pollMs: 10, request: authorRequest };
 const windowsEditorClient = (...args) => new Promise((resolve, reject) => {
   const client = fileURLToPath(new URL("../../scripts/reviewer-execution-client.ps1", import.meta.url));
-  const options = { cwd: scratch, env: { ...process.env, ...editorService.environment }, windowsHide: true };
-  execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", client, ...args], options,
+  execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", client, ...args], {
+    cwd: scratch, env: { ...process.env, ...editorService.environment }, windowsHide: true,
+  },
     (error, stdout) => error ? reject(error) : resolve(stdout));
 });
 try {

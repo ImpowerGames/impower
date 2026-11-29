@@ -13,7 +13,7 @@ import { gitTopLevel, parseRedGreenArgs, runRedGreen, sameDir } from "./redgreen
 import { contextOptions, displayReport, hasDisplayFlags, screenshotPath, seedThemePreference, takeDisplayFlags, themeMismatch, themeSeed } from "./viewport.mjs";
 import { LONG_PRESS_MS, ORIENTATIONS, SWIPE_MS, adbMissingMessage, findAdb, openAndroidDevice, pageVerdict, parseGesture, parsePoint, takeDeviceFlags } from "./android.mjs";
 import { NAMED_STEPS, SURFACE_SELECTORS, notBuiltYet, parseNamedStep, shotGate } from "./steps.mjs";
-import { REFUSED_PROJECT_DIRECTORIES } from "./project-paths.mjs";
+import { isRefusedProjectDirectory } from "./project-paths.mjs";
 import { PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, SESSION_VARIABLES, checkoutStateFiles, driverSession, recordCheckoutOwner, sessionDir } from "./session-dir.mjs";
 
 const SKILL_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -866,7 +866,7 @@ function walkProjectDir(dir, limits = SEED_LIMITS) {
           continue;
         }
         if (stat.isDirectory()) {
-          if (REFUSED_PROJECT_DIRECTORIES.includes(entry.name)) throw refusedDirError(nextRel);
+          if (isRefusedProjectDirectory(entry.name)) throw refusedDirError(nextRel);
           if (leadsBack(realpath(nextAbs))) {
             failed.push({ path: nextRel, reason: "links back to a directory the walk is inside, or to one above it" });
             continue;
@@ -893,17 +893,18 @@ function walkProjectDir(dir, limits = SEED_LIMITS) {
 
 function zipEntryPath(name) {
   const normalized = name.replace(/\\/g, "/");
-  if (normalized.endsWith("/")) return { path: null };
+  const directory = normalized.endsWith("/");
   if (normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized)) {
     throw new Error(`zip entry "${name}" is not a relative path`);
   }
   const segments = normalized.split("/").filter((s) => s !== "" && s !== ".");
   if (segments.length === 0) return { path: null };
   if (segments.some((s) => s === "..")) throw new Error(`zip entry "${name}" climbs out of the project`);
-  if (segments.some((s) => s.startsWith("."))) return { path: null, skipped: true };
-  const refused = segments.slice(0, -1).find((s) => REFUSED_PROJECT_DIRECTORIES.includes(s));
-  if (refused) throw refusedDirError(segments.slice(0, segments.indexOf(refused) + 1).join("/"));
-  return { path: segments.join("/") };
+  if (segments.some((s) => s.startsWith("."))) return { path: null, skipped: !directory };
+  const directories = directory ? segments : segments.slice(0, -1);
+  const refused = directories.findIndex(isRefusedProjectDirectory);
+  if (refused !== -1) throw refusedDirError(segments.slice(0, refused + 1).join("/"));
+  return { path: directory ? null : segments.join("/") };
 }
 
 export function zipProjectEntries(archive) {
