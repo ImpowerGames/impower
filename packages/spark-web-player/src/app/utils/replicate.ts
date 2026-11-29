@@ -2,6 +2,7 @@ export interface Replica {
   readonly root: HTMLElement;
   of(element: Element): HTMLElement | undefined;
   source(element: Element): HTMLElement | undefined;
+  align(): void;
   dispose(): void;
 }
 
@@ -30,7 +31,9 @@ const FRAME_STYLE: [string, string][] = [
   ["z-index", "-1"],
 ];
 
-const PLACED = ["position", "left", "top", "right", "bottom", "inset", "margin", "transform", "translate", "rotate", "scale", "transition", "animation"];
+const PLACED = /^(position|left|top|right|bottom|inset.*|margin.*|transform|translate|rotate|scale|transition.*|animation.*)$/;
+
+const PLACING = "position:absolute !important;margin:0 !important;left:0px !important;top:0px !important;transform:none !important;translate:none !important;rotate:none !important;scale:none !important";
 
 const SIZED = ["flex", "min-width", "max-width", "min-height", "max-height", "aspect-ratio"];
 
@@ -229,19 +232,24 @@ export class MeasureFrame {
       copy(original, made);
     }
     if (top) {
-      this.place(top, chain[0]!, regionCopy, region);
+      this.dress(top, chain[0]!, regionCopy, region);
     }
-    for (const original of originals) {
-      if (original.scrollTop !== 0 || original.scrollLeft !== 0) {
-        const made = forward.get(original)!;
-        made.scrollTop = original.scrollTop;
-        made.scrollLeft = original.scrollLeft;
-      }
-    }
+    const scrolled = originals.flatMap((original): [HTMLElement, number, number][] =>
+      original.scrollTop !== 0 || original.scrollLeft !== 0 ? [[forward.get(original)!, original.scrollTop, original.scrollLeft]] : [],
+    );
     return {
       root: twin,
       of: (element) => forward.get(element),
       source: (element) => back.get(element),
+      align: () => {
+        if (top) {
+          this.align(top, regionCopy, region);
+        }
+        for (const [made, y, x] of scrolled) {
+          made.scrollTop = y;
+          made.scrollLeft = x;
+        }
+      },
       dispose: () => {
         if (top) {
           top.remove();
@@ -262,49 +270,53 @@ export class MeasureFrame {
     this.element.remove();
   }
 
-  protected place(top: HTMLElement, liveTop: Element, regionCopy: HTMLElement, region: HTMLElement) {
+  protected dress(top: HTMLElement, liveTop: Element, regionCopy: HTMLElement, region: HTMLElement) {
     const view = this.page.defaultView;
     const computed = view?.getComputedStyle(liveTop);
+    const rooted = view?.getComputedStyle(this.page.documentElement);
+    const declarations: string[] = [];
     if (computed) {
       for (const name of Array.from(computed)) {
-        top.style.setProperty(name, computed.getPropertyValue(name));
+        if (PLACED.test(name)) {
+          continue;
+        }
+        const value = computed.getPropertyValue(name);
+        if (name.startsWith("--") && rooted?.getPropertyValue(name) === value) {
+          continue;
+        }
+        declarations.push(`${name}:${value}`);
       }
     }
-    for (const name of PLACED) {
-      top.style.removeProperty(name);
-    }
-    top.style.setProperty("position", "absolute", "important");
-    top.style.setProperty("margin", "0", "important");
-    top.style.setProperty("left", "0px", "important");
-    top.style.setProperty("top", "0px", "important");
-    top.style.setProperty("transform", "none", "important");
-    top.style.setProperty("translate", "none", "important");
-    top.style.setProperty("rotate", "none", "important");
-    top.style.setProperty("scale", "none", "important");
+    declarations.push(PLACING);
+    top.setAttribute("style", declarations.join(";"));
     if (regionCopy !== top) {
       const box = view?.getComputedStyle(region);
-      if (box) {
-        regionCopy.style.setProperty("box-sizing", box.boxSizing, "important");
-        regionCopy.style.setProperty("width", box.width, "important");
-        regionCopy.style.setProperty("height", box.height, "important");
-      }
+      const sizing = box ? [`box-sizing:${box.boxSizing} !important`, `width:${box.width} !important`, `height:${box.height} !important`] : [];
       for (const name of SIZED) {
-        regionCopy.style.setProperty(name, name.startsWith("min") ? "0" : name.startsWith("max") ? "none" : name === "flex" ? "none" : "auto", "important");
+        sizing.push(`${name}:${name.startsWith("min") ? "0" : name.startsWith("max") ? "none" : name === "flex" ? "none" : "auto"} !important`);
       }
+      regionCopy.setAttribute("style", `${regionCopy.getAttribute("style") ?? ""};${sizing.join(";")}`);
     }
+  }
+
+  protected align(top: HTMLElement, regionCopy: HTMLElement, region: HTMLElement) {
     const live = region.getBoundingClientRect();
-    let made = regionCopy.getBoundingClientRect();
+    const made = regionCopy.getBoundingClientRect();
+    let x = 1;
+    let y = 1;
     if (live.width > 0 && live.height > 0 && made.width > 0 && made.height > 0) {
-      const x = live.width / made.width;
-      const y = live.height / made.height;
-      if (Math.abs(x - 1) > 1e-6 || Math.abs(y - 1) > 1e-6) {
-        top.style.setProperty("transform-origin", "0 0", "important");
-        top.style.setProperty("transform", `scale(${x}, ${y})`, "important");
-        made = regionCopy.getBoundingClientRect();
-      }
+      x = live.width / made.width;
+      y = live.height / made.height;
     }
-    top.style.setProperty("left", `${live.left - made.left}px`, "important");
-    top.style.setProperty("top", `${live.top - made.top}px`, "important");
+    if (Math.abs(x - 1) > 1e-6 || Math.abs(y - 1) > 1e-6) {
+      top.style.setProperty("transform-origin", "0 0", "important");
+      top.style.setProperty("transform", `scale(${x}, ${y})`, "important");
+    } else {
+      x = 1;
+      y = 1;
+    }
+    top.style.setProperty("left", `${live.left - made.left * x}px`, "important");
+    top.style.setProperty("top", `${live.top - made.top * y}px`, "important");
   }
 
   protected syncRoot() {

@@ -87,6 +87,7 @@ async function measure(fontBase64: string) {
   const observer = new MutationObserver((list) => records.push(...list));
   observer.observe(document.getElementById("outer")!, { subtree: true, childList: true, attributes: true, characterData: true });
   const replica = measured.replicate(stage, { carried: [], top: stage.closest("probe-player")! });
+  replica.align();
   const originals = [stage, ...Array.from(stage.querySelectorAll<HTMLElement>("*"))];
   const still = (el: Element) => {
     for (let at: Element | null = el; at; at = at.parentElement) if (at.getAnimations().length > 0) return false;

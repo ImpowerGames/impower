@@ -985,24 +985,26 @@ export default class UIManager extends Manager {
     }
     const { replica, rehearsed } = rehearsal;
     try {
-      const reachOf = (span: HTMLElement) => ({ zoom: pictureZoomReach(span), scale: rehearsal.scaleOf(span) });
-      const gauges: [MorphLayer, HTMLElement, PictureGauge["reach"]][] = [];
+      const gauged: [MorphLayer, HTMLElement, number][] = [];
       for (const layer of shown) {
         const span = replica.of(layer.span);
         if (span?.isConnected && !rehearsed.releases(span)) {
-          gauges.push([layer, span, reachOf(span)]);
+          gauged.push([layer, span, pictureZoomReach(span)]);
         }
       }
-      const mounts = rehearsed.mounts
+      const mounted = rehearsed.mounts
         .filter((mount) => mount.instruction && mount.span.isConnected && !rehearsed.releases(mount.span))
-        .map((mount) => ({ mount, reach: reachOf(mount.span) }));
+        .map((mount) => ({ mount, zoom: pictureZoomReach(mount.span) }));
       rehearsal.settle();
-      for (const span of [...gauges.map(([, gauged]) => gauged), ...mounts.map(({ mount }) => mount.span)]) {
+      for (const span of [...gauged.map(([, gauge]) => gauge), ...mounted.map(({ mount }) => mount.span)]) {
         rehearsal.reveal(span);
       }
+      replica.align();
       if (!frame!.settled()) {
         return { layers: [], unprepared: draws };
       }
+      const gauges = gauged.map(([layer, span, zoom]): [MorphLayer, HTMLElement, PictureGauge["reach"]] => [layer, span, { zoom, scale: rehearsal.scaleOf(span) }]);
+      const mounts = mounted.map(({ mount, zoom }) => ({ mount, reach: { zoom, scale: rehearsal.scaleOf(mount.span) } }));
       const layers: MorphLayer[] = [];
       for (const [layer, span, reach] of gauges) {
         if (layer.prepareLayout(pictureGauge(span, reach)) && !layer.drawn) {
@@ -3900,31 +3902,43 @@ class BeatRehearsal extends UIManager {
   }
 
   scaleOf(span: Element): number {
-    const scales = (this.scales ??= this.animationScales());
+    const scales = this.scales;
     let scale = 1;
     for (let el: Element | null = span; el; el = el === this.replica.root ? null : el.parentElement) {
-      scale *= (scales.get(el) ?? 1) * this.styledScale(el);
-    }
-    return scale;
-  }
-
-  protected styledScale(el: Element): number {
-    let scale = 1;
-    for (const animation of el.getAnimations?.() ?? []) {
-      if (typeof (animation as CSSAnimation).animationName === "string") {
-        scale *= keyframesScale((animation.effect as KeyframeEffect | null)?.getKeyframes?.());
-      }
+      scale *= scales?.get(el) ?? 1;
     }
     return scale;
   }
 
   settle() {
-    this.scales ??= this.animationScales();
-    const animations = this.animations();
-    endTravelsWithin(this.replica.root);
-    for (const animation of animations) {
+    const root = this.replica.root;
+    const scales = new Map<Element, number>();
+    const record = (animation: globalThis.Animation) => {
+      const effect = animation.effect as KeyframeEffect | null;
+      const target = effect?.target;
+      if (!target || effect.pseudoElement || typeof effect.getKeyframes !== "function") {
+        return;
+      }
+      scales.set(target, (scales.get(target) ?? 1) * keyframesScale(effect.getKeyframes()));
+    };
+    const held = (this._hold as RehearsalHold).added;
+    const travels = new Set([root, ...Array.from(root.querySelectorAll(".instance"))].flatMap((el) => travelAnimations(el)));
+    for (const animation of held) {
+      if (!travels.has(animation)) {
+        record(animation);
+      }
+    }
+    endTravelsWithin(root);
+    for (const animation of held) {
       animation.cancel();
     }
+    for (const animation of root.getAnimations?.({ subtree: true }) ?? []) {
+      if (typeof (animation as CSSAnimation).animationName === "string") {
+        record(animation);
+      }
+      animation.cancel();
+    }
+    this.scales = scales;
   }
 
   reveal(span: HTMLElement) {
@@ -3936,26 +3950,6 @@ class BeatRehearsal extends UIManager {
         el.style.removeProperty("display");
       }
     }
-  }
-
-  protected animations(): globalThis.Animation[] {
-    const root = this.replica.root;
-    return [...new Set([...(this._hold as RehearsalHold).added, ...(root.getAnimations?.({ subtree: true }) ?? [])])];
-  }
-
-  protected animationScales(): Map<Element, number> {
-    const root = this.replica.root;
-    const travels = new Set([root, ...Array.from(root.querySelectorAll(".instance"))].flatMap((el) => travelAnimations(el)));
-    const scales = new Map<Element, number>();
-    for (const animation of (this._hold as RehearsalHold).added) {
-      const effect = animation.effect as KeyframeEffect | null;
-      const target = effect?.target;
-      if (travels.has(animation) || !target || effect.pseudoElement || typeof effect.getKeyframes !== "function") {
-        continue;
-      }
-      scales.set(target, (scales.get(target) ?? 1) * keyframesScale(effect.getKeyframes()));
-    }
-    return scales;
   }
 
   protected override flushPendingBeat() {}
