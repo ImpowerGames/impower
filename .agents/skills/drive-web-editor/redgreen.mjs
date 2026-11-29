@@ -53,11 +53,12 @@ const failureKind = message => {
   const heading = message.replace(/\x1b\[[0-9;]*m/g, "").trimStart().split(/\r?\n/, 1)[0];
   if (/^AssertionError(?:[: \[]|$)/.test(heading)) return "assertion";
   if (/^(?:Error(?: \[[A-Z_]+\])?: )?(?:Cannot find (?:module|package)|Failed to (?:load url|resolve import))\b/.test(heading)) return "import";
+  if (/\b(?:does not provide an export named|has no exported member)\b/.test(heading)) return "import";
   if (/^(?:SyntaxError:|(?:Error: )?Transform failed\b)/.test(heading)) return "syntax";
   return "unknown";
 };
 
-export function nativeSuiteFailures(table) {
+function nativeSuiteFailures(table) {
   const dereference = value => {
     if (typeof value !== "string" || !/^(0|[1-9]\d*)$/.test(value) || !Object.hasOwn(table, value)) {
       throw new Error("Invalid native suite reference");
@@ -65,7 +66,9 @@ export function nativeSuiteFailures(table) {
     return table[value];
   };
   const files = dereference(table[0][1]);
-  const failures = [];
+  const runErrors = dereference(table[0][2]);
+  if (!Array.isArray(runErrors)) throw new Error("Invalid native run-level errors");
+  const failures = runErrors.length ? [{ name: "", message: "" }] : [];
   const seen = new Set();
   const stack = [...files];
   while (stack.length) {
@@ -118,8 +121,9 @@ export function classifySuiteReports(reports, exit) {
     if (exit === 0 && report.success !== true) return "unknown";
     if (unexplained || (!report.success && !counts.failed && !report.testResults.some(file => file.message))) reasons.add("unknown");
     for (const failure of suiteFailures) {
-      if (failure.name === "SyntaxError" || failureKind(failure.message) === "syntax") reasons.add("syntax");
-      else if (failureKind(failure.message) === "import") reasons.add("import");
+      const kind = failureKind(failure.message);
+      if (kind === "import") reasons.add("import");
+      else if (failure.name === "SyntaxError" || kind === "syntax") reasons.add("syntax");
       else reasons.add("unknown");
     }
   }

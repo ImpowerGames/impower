@@ -1572,6 +1572,8 @@ check("structured suite results distinguish named assertions, collection, and mi
   const untypedCollection = report(null, "Expected property name in JSON");
   untypedCollection.suiteFailures = [{ name: "SyntaxError", message: "Expected property name in JSON" }];
   assert.equal(classifySuiteReports([untypedCollection], 1), "syntax");
+  untypedCollection.suiteFailures = [{ name: "SyntaxError", message: "The module does not provide an export named 'test'" }];
+  assert.equal(classifySuiteReports([untypedCollection], 1), "import");
 });
 
 check("suite invocation preserves quoted filename punctuation without interpreting shell operators", () => {
@@ -1607,16 +1609,23 @@ check("a missing caller-owned receipt cannot certify suite output or a green exi
   assert.equal(result.files[0].matches, true);
 });
 
-if (process.env.IMPOWER_RED_GREEN_FIXTURE_DEPS) {
+const nativeDependencies = process.env.IMPOWER_RED_GREEN_FIXTURE_DEPS ?? process.env.IMPOWER_TEST_VITEST_DEPENDENCIES;
+if (nativeDependencies) {
   check("ordinary suite receipts prove assertions and retain independent suite errors across projects", () => {
     const dir = makeRepo();
-    const dependency = fs.realpathSync(process.env.IMPOWER_RED_GREEN_FIXTURE_DEPS);
+    const dependency = fs.realpathSync(nativeDependencies);
     const scripts = new URL("../../../../scripts/", import.meta.url);
     fs.cpSync(scripts, path.join(dir, "scripts"), { recursive: true });
     const tempModule = path.join(dir, ".agents", "skills", "drive-web-editor", "worktree-temp.mjs");
     fs.mkdirSync(path.dirname(tempModule), { recursive: true });
     fs.copyFileSync(new URL("../../../../.agents/skills/drive-web-editor/worktree-temp.mjs", import.meta.url), tempModule);
-    fs.symlinkSync(path.join(dependency, "node_modules"), path.join(dir, "node_modules"), WIN ? "junction" : "dir");
+    const modules = path.join(dir, "node_modules");
+    fs.mkdirSync(modules);
+    fs.symlinkSync(path.join(dependency, "node_modules", "vitest"), path.join(modules, "vitest"), WIN ? "junction" : "dir");
+    const exportFixture = path.join(modules, "redgreen-export-fixture");
+    fs.mkdirSync(exportFixture);
+    fs.writeFileSync(path.join(exportFixture, "package.json"), '{"name":"redgreen-export-fixture","type":"module","exports":"./index.mjs"}');
+    fs.writeFileSync(path.join(exportFixture, "index.mjs"), 'export { noSuchFixtureExport } from "node:fs";\n');
     fs.writeFileSync(path.join(dir, "package.json"), '{"type":"module","private":true}');
     fs.writeFileSync(path.join(dir, "vitest.workspace.ts"), 'export default ["first", "second"].map(name => ({test:{name,include:["*.test.ts"]}}));');
     fs.writeFileSync(path.join(dir, "A&B.test.ts"), [
@@ -1641,11 +1650,28 @@ if (process.env.IMPOWER_RED_GREEN_FIXTURE_DEPS) {
       'if (value === "old") JSON.parse("{");',
       'it("passes", () => expect(true).toBe(true));',
     ].join("\n"));
+    fs.writeFileSync(path.join(dir, "background.test.ts"), [
+      'import { expect, it } from "vitest";',
+      'import { value } from "./lib.mjs";',
+      'it("asserts alongside a background operation", async () => {',
+      '  if (value === "old") void Promise.reject(new Error("background operation failed"));',
+      '  await new Promise(resolve => setTimeout(resolve, 50));',
+      '  expect(value).toBe("new");',
+      '});',
+    ].join("\n"));
+    fs.writeFileSync(path.join(dir, "missing-export.test.ts"), [
+      'import { expect, it } from "vitest";',
+      'import { value } from "./lib.mjs";',
+      'if (value === "old") await import("redgreen-export-fixture");',
+      'it("collects when the dependency loads", () => expect(true).toBe(true));',
+    ].join("\n"));
     applyFix(dir);
     for (const [files, reason] of [
       ['"A&B.test.ts"', "assertion"],
       ['"A&B.test.ts" teardown.test.ts', "unknown"],
       ["collection.test.ts", "syntax"],
+      ["background.test.ts", "unknown"],
+      ["missing-export.test.ts", "import"],
     ]) {
       const result = run(dir, { test: "node scripts/test-suite.mjs run . " + files + " --wait 90" });
       assert.equal(result.red.reason, reason, JSON.stringify({ evidence: result.red.suiteEvidence, tail: result.red.tail }));
@@ -1655,6 +1681,8 @@ if (process.env.IMPOWER_RED_GREEN_FIXTURE_DEPS) {
       assert.equal(libText(dir), NEW);
     }
   });
+} else if (process.env.IMPOWER_REQUIRE_VITEST_INTEGRATION === "1") {
+  throw new Error("Missing pinned dependencies for the required native redgreen check");
 } else {
   console.log("SKIP: native suite receipt integration needs IMPOWER_RED_GREEN_FIXTURE_DEPS");
 }
