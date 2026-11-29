@@ -754,7 +754,7 @@ function tagLockedTicket(number, request, { pictures: folder, tracker, repos = r
   if (readDataLine(ticket.body) || readNote(ticket.body)) throw new RequestRefused([`#${number} is already a maintainer request`]);
   if (checked.tickets.includes(number)) throw new RequestRefused([`#${number} cannot hold itself up; remove it from "tickets"`]);
   const wasAssigned = (ticket.assignees ?? []).some((a) => a.login === login);
-  const standing = tracker.comments(number).find((comment) => readDataLine(comment.body)?.tagged);
+  const standing = tracker.comments(number).find((comment) => isTaggedRequestComment(comment, repos));
   if (standing) throw new RequestRefused([`#${number} already has a maintainer task comment (${standing.id}); if its tag was removed on purpose, delete that comment and tag again`]);
   return withScratch((scratch) => {
     const done = { comment: null, labelled: false, assigned: false, attempted: [] };
@@ -772,7 +772,7 @@ function tagLockedTicket(number, request, { pictures: folder, tracker, repos = r
         read: (target) => tracker.readComment(target.id).body ?? "",
       });
       if (placed.problems.length) throw new FilingProblems(placed.problems);
-      const earlier = tracker.comments(number).find((comment) => comment.id < done.comment && readDataLine(comment.body)?.tagged);
+      const earlier = tracker.comments(number).find((comment) => comment.id < done.comment && isTaggedRequestComment(comment, repos));
       if (earlier) throw new FilingProblems([`#${number} was tagged at the same time by comment ${earlier.id}; that tag stands and this one is withdrawn`]);
       done.labelled = true;
       tracker.addLabel(number, label);
@@ -873,6 +873,8 @@ export function listRequests(tracker, repos = readRepos(), { owner = null } = {}
 
 const lf = (text) => (text ?? "").replace(/\r\n/g, "\n");
 const whoOf = (repos) => ({ maintainerLogin: repos.maintainer.login, app: repos.maintainer.app });
+const hasTaggedRequestData = (comment, who) => commentAuthor(comment, who) !== "other" && Boolean(readDataLine(comment.body)?.tagged);
+export const isTaggedRequestComment = (comment, repos) => hasTaggedRequestData(comment, whoOf(repos));
 export const stamp = (iso) => `${new Date(iso).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 export const quote = (text) => lf(text).split("\n").map((line) => (line ? `> ${line}` : ">")).join("\n");
 export const unquote = (text) => lf(text).split("\n").map((line) => (line === ">" ? "" : line.replace(/^> /, ""))).join("\n");
@@ -880,7 +882,7 @@ export const unquote = (text) => lf(text).split("\n").map((line) => (line === ">
 function findRequestData(issue, comments, who) {
   const own = readDataLine(issue.body);
   if (own && !own.tagged) return { data: own, body: lf(issue.body), floor: null };
-  const tag = comments().find((comment) => commentAuthor(comment, who) !== "other" && readDataLine(comment.body)?.tagged);
+  const tag = comments().find((comment) => hasTaggedRequestData(comment, who));
   return tag ? { data: readDataLine(tag.body), body: lf(tag.body), floor: tag } : null;
 }
 

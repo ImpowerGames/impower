@@ -45,7 +45,10 @@ noteRequests(repo, [
   const api = (args, payload) => {
     if (args[0] === "user") return { id: 123 };
     if (args[0] === issueEndpoint) return thread;
-    if (args[0] === `${issueEndpoint}/comments`) return [[...comments.values()], extraPage];
+    if (args[0] === `${issueEndpoint}/comments`) {
+      assert.deepEqual(args, [`${issueEndpoint}/comments`, "--paginate", "--slurp"]);
+      return [[...comments.values()], extraPage];
+    }
     assert.ok(args[0].startsWith(commentEndpoint));
     const id = Number(args[0].slice(commentEndpoint.length));
     const current = comments.get(id);
@@ -79,11 +82,14 @@ noteRequests(repo, [
   thread.body = '<!-- maintainer-request {"kind":"decision"} -->';
   assert.throws(() => edit(), /ask-maintainer/);
   thread.body = 'An example mentions `<!-- maintainer-request-note` inline.';
-  extraPage = [{ body: '<!-- maintainer-request {"kind":"task","tagged":true} -->' }];
+  const tagged = '<!-- maintainer-request {"kind":"task","tagged":true} -->';
+  extraPage = [{ body: tagged, user: { login: repos.maintainer.login } }];
   assert.throws(() => edit(), /ask-maintainer/);
   extraPage = [{ body: null }];
   assert.throws(() => edit(), /could not verify the comments/i);
-  extraPage = [];
+  extraPage = [{ body: tagged }];
+  assert.throws(() => edit(), /could not verify the comments/i);
+  extraPage = [{ body: tagged, user: { login: "another-contributor" } }];
   assert.equal(patches, 0);
 
   corruptReadBack = true;

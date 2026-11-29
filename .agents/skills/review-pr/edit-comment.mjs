@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { readRepos, ticketsRepo } from "../../repos.mjs";
 import { checkCommentEdit } from "../../hooks/maintainer-request-hook.mjs";
-import { readDataLine, readNote } from "../ask-maintainer/maintainer-request.mjs";
+import { isTaggedRequestComment, readDataLine, readNote } from "../ask-maintainer/maintainer-request.mjs";
 import { withRequestIssueLock } from "../ask-maintainer/request-index.mjs";
 
 function github(args, payload) {
@@ -48,7 +48,8 @@ function editLockedComment(issue, id, body, { api, repo, repos, env }) {
   function readThread() {
     const pages = api([`${issueEndpoint}/comments`, "--paginate", "--slurp"]);
     if (!Array.isArray(pages) || !pages.length || !pages.every((page) =>
-      Array.isArray(page) && page.every((comment) => typeof comment?.body === "string"))) {
+      Array.isArray(page) && page.every((comment) => typeof comment?.body === "string"
+        && (!readDataLine(comment.body)?.tagged || typeof comment.user?.login === "string")))) {
       throw new Error(`Could not verify the comments on ${repo}#${issue}.`);
     }
     const thread = api([issueEndpoint]);
@@ -59,7 +60,7 @@ function editLockedComment(issue, id, body, { api, repo, repos, env }) {
     }
     const labels = thread.labels.map((label) => label.name.toLowerCase()).sort();
     if (labels.some((label) => protectedLabels.includes(label)) || requestRecord(thread.body)
-      || pages.some((page) => page.some((comment) => readDataLine(comment.body)?.tagged))) {
+      || pages.some((page) => page.some((comment) => isTaggedRequestComment(comment, repos)))) {
       throw new Error("Use ask-maintainer to change a maintainer request.");
     }
     return JSON.stringify([thread.state, thread.body, labels]);

@@ -374,7 +374,7 @@ try {
         calls.push(["comment", number]);
         if (rivalTag) {
           const rival = 7000 + comments.size;
-          comments.set(rival, { id: rival, issue: number, body: `rival\n\n${dataLine({ kind: "task", tagged: true, blocks: [], owner: "rival" })}\n` });
+          comments.set(rival, { id: rival, issue: number, user: { login: repos.maintainer.login }, body: `rival\n\n${dataLine({ kind: "task", tagged: true, blocks: [], owner: "rival" })}\n` });
           if (rivalTag === "finished") issues.get(number).labels.push({ name: labels.task });
         }
         const id = 7000 + comments.size;
@@ -578,9 +578,12 @@ try {
     assert.deepEqual([...finished.commentStore.keys()], [7000]);
     assert.deepEqual(finished.issues.get(2240).labels.map((l) => l.name), [labels.task], "the withdrawn tag leaves the earlier tag's label in place");
     assert.ok(!finished.calls.some((call) => call[0] === "removeLabel"));
-    const old = fakeTracker({ existing, existingComments: [{ id: 6000, issue: 2240, body: `old\n\n${dataLine({ kind: "task", tagged: true, blocks: [], owner: "o" })}\n` }] });
+    const oldComment = { id: 6000, issue: 2240, user: { login: repos.maintainer.login }, body: `old\n\n${dataLine({ kind: "task", tagged: true, blocks: [], owner: "o" })}\n` };
+    const old = fakeTracker({ existing, existingComments: [oldComment] });
     assert.throws(() => tagTicket(2240, task(), { pictures, tracker: old, repos }), /#2240 already has a maintainer task comment \(6000\); if its tag was removed on purpose, delete that comment and tag again/);
     assert.ok(!old.calls.some((call) => call[0] === "comment"), "a standing task comment refuses the tag before anything is posted");
+    const example = fakeTracker({ existing, existingComments: [{ ...oldComment, user: { login: "another-contributor" } }] });
+    assert.ok(tagTicket(2240, task(), { pictures, tracker: example, repos }).comment);
     console.log("ok: of two overlapping tags of one ticket, the earlier comment stands, even when its tag finished first, and the later tag deletes only its own comment; a standing task comment refuses a new tag");
   }
 
