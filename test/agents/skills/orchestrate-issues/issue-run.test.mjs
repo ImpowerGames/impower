@@ -720,6 +720,15 @@ try {
   assert.throws(() => run.brief(run.readRecord(record), p6File, 101, ["No stacked branches."], defaults), /brief takes the number of an answered maintainer request with --maintainer-request, never typed decision text/, "a brief refuses typed decision text");
   assert.throws(() => run.brief(run.readRecord(record), p6File, 101, [waitingRequest()], defaults), /Maintainer request #9001 has no answer yet: it is waiting/, "a brief refuses an unanswered request");
   assert.throws(() => run.brief(run.readRecord(record), p6File, 101, [requestOf({ state: "went-ahead", answered: false, recorded: false })], defaults), /has no answer yet: it is went-ahead/, "a fallback is not the maintainer's decision");
+  {
+    const fellBack = requestOf({ state: "went-ahead", answered: false, recorded: false, closed: null, words: [], wentAhead: { option: "B", name: "Hold it", at: "2026-11-13T18:00:00Z" } });
+    assert.throws(() => run.brief(run.readRecord(record), p6File, 101, [fellBack], defaults), /#9001 went ahead with its fallback, which is not the maintainer's decision; brief needs the maintainer's own answer/, "a brief still carries only the maintainer's own words");
+    const released = run.releaseRaised({ number: 9001 }, fellBack, 101, "decide finish", { fallback: true });
+    assert.deepEqual([released.request, released.state], [9001, "went-ahead"], "a taken fallback releases a hold that the plan already counts as met");
+    assert.match(released.text, /went ahead with its fallback B · Hold it at 2026-11-13 18:00 UTC\. This is not the maintainer's decision/);
+    assert.throws(() => run.releaseRaised({ number: 9001 }, fellBack, 101, "interim"), /went ahead with its fallback/, "interim still needs the maintainer's acceptance");
+    assert.throws(() => run.releaseRaised({ number: 9001 }, requestOf({ state: "went-ahead", answered: false, recorded: false, wentAhead: null }), 101, "decide finish", { fallback: true }), /has no answer yet/, "an uncommitted fallback releases nothing");
+  }
   assert.throws(() => run.brief(run.readRecord(record), p6File, 101, [requestOf({ recorded: false })], defaults), /answer is not recorded; run .*maintainer-request\.mjs record 9001/, "a brief refuses an answer not yet recorded");
   assert.throws(() => run.brief(run.readRecord(record), p6File, 101, [requestOf({ tickets: [102] })], defaults), /does not hold up #101 \(it blocks #102\)/);
   assert.throws(() => run.brief(run.readRecord(record), p6File, 101, [requestOf({ kind: "task", state: "done" })], defaults), /#9001 is a maintainer task request; brief needs a decision request/);
