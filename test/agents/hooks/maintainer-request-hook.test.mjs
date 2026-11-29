@@ -37,6 +37,7 @@ noteRequests(repo, [
   const thread = { number: OTHER, url: issueUrl, state: "open", body: "", labels: [] };
   const body = "Updated first comment\n\nLine two with é and **formatting**.\n";
   let patches = 0;
+  let wrote = false;
   const comments = new Map([[first.id, first], [latest.id, latest]]);
   let corruptReadBack = false;
   let failedReadBack = false;
@@ -48,7 +49,7 @@ noteRequests(repo, [
   const api = (args, payload) => {
     if (args[0] === "user") return { id: 123 };
     if (args[0] === issueEndpoint) {
-      if (changeBodyAfterScan && patches === 5) comments.set(first.id, { ...first, body: "After thread scan" });
+      if (changeBodyAfterScan && wrote) comments.set(first.id, { ...first, body: "After thread scan" });
       return thread;
     }
     if (args[0] === `${issueEndpoint}/comments`) {
@@ -57,7 +58,7 @@ noteRequests(repo, [
       if (protectedBodyInScan) {
         page[0] = { ...page[0], body: '<!-- maintainer-request {"kind":"decision"} -->' };
       }
-      if (changeBodyAfterPatch && patches === 4) {
+      if (changeBodyAfterPatch && wrote) {
         page[0] = { ...page[0], body: "Concurrent update" };
       }
       return [page, extraPage];
@@ -67,20 +68,23 @@ noteRequests(repo, [
     const current = comments.get(id);
     assert.ok(current);
     if (args.length === 1) {
-      if (failedReadBack && patches === 2) throw new Error("fixture GET failed");
-      return corruptReadBack && patches ? { ...current, body: "Wrong body" } : current;
+      if (failedReadBack && wrote) throw new Error("fixture GET failed");
+      return corruptReadBack && wrote ? { ...current, body: "Wrong body" } : current;
     }
     assert.deepEqual(args, [`${commentEndpoint}${first.id}`, "-X", "PATCH", "--input", "-"]);
     assert.deepEqual(payload, { body });
     assert.throws(() => tagTicket(OTHER, null, { tracker: { repo } }), /another tag or comment edit is active/i);
     patches++;
+    wrote = true;
     if (changeState) thread.state = "closed";
     const updated = { ...current, body };
     comments.set(id, updated);
     return updated;
   };
-  const edit = (issue = OTHER, replacement = body, env = process.env) =>
-    editComment(issue, first.id, replacement, { api, repos, env });
+  const edit = (issue = OTHER, replacement = body, env = process.env, configuration = repos) => {
+    wrote = false;
+    return editComment(issue, first.id, replacement, { api, repos: configuration, env });
+  };
   assert.throws(() => edit(OTHER + 1), /does not belong/);
   assert.throws(() => edit(REQUEST), /maintainer request/);
   assert.throws(() => edit(repos.feedbackInbox), /protected/);
@@ -89,6 +93,9 @@ noteRequests(repo, [
   comments.set(first.id, { ...first, user: { id: 456 } });
   assert.throws(() => edit(), /authenticated account/);
   comments.set(first.id, first);
+  thread.pull_request = { url: `https://api.github.com/repos/${repo}/pulls/${OTHER}` };
+  assert.throws(() => edit(), /pull request.*not a ticket/i);
+  delete thread.pull_request;
   thread.labels = [{ name: repos.maintainer.labels.decision }];
   assert.throws(() => edit(), /ask-maintainer/);
   thread.labels = [];
@@ -96,7 +103,7 @@ noteRequests(repo, [
   assert.throws(() => edit(), /ask-maintainer/);
   thread.body = 'An example mentions `<!-- maintainer-request-note` inline.';
   const tagged = '<!-- maintainer-request {"kind":"task","tagged":true} -->';
-  extraPage = [{ body: tagged, user: { login: repos.maintainer.login } }];
+  extraPage = [{ body: tagged, user: { login: repos.maintainer.login.toUpperCase() } }];
   assert.throws(() => edit(), /ask-maintainer/);
   extraPage = [{ body: null }];
   assert.throws(() => edit(), /could not verify the comments/i);
@@ -131,6 +138,8 @@ noteRequests(repo, [
   assert.equal(patches, 6);
   assert.deepEqual(comments.get(first.id), { ...first, body });
   assert.equal(comments.get(latest.id).body, "Latest comment");
+  thread.pull_request = { url: `https://api.github.com/repos/${repo}/pulls/${OTHER}` };
+  assert.deepEqual(edit(OTHER, body, process.env, { ...repos, cutover: false, code: repo, internal: repos.code }), { repo, issue: OTHER, id: first.id });
 
   const invalid = path.join(scratch, "invalid-utf8.md");
   writeFileSync(invalid, Buffer.from([0x63, 0x61, 0x66, 0xe9]));

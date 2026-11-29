@@ -61,6 +61,7 @@ function editLockedComment(issue, id, body, { api, repo, repos, env }) {
       || !Array.isArray(thread.labels) || !thread.labels.every((label) => typeof label?.name === "string")) {
       throw new Error(`Could not verify ${repo}#${issue}.`);
     }
+    if (repos.cutover && thread.pull_request) throw new Error(`${repo}#${issue} is a pull request, not a ticket.`);
     const labels = thread.labels.map((label) => label.name.toLowerCase()).sort();
     if (labels.some((label) => protectedLabels.includes(label)) || requestRecord(thread.body)
       || pages.some((page) => page.some((comment) => isTaggedRequestComment(comment, repos)))) {

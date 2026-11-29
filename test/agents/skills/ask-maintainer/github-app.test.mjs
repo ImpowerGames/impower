@@ -196,6 +196,8 @@ try {
     assert.equal(commentAuthor(comment(`${app.slug}[bot]`), who), "tool");
     assert.equal(commentAuthor(comment("someone[bot]", "x", { performed_via_github_app: { id: app.id } }), who), "tool");
     assert.equal(commentAuthor(comment(login, "B, the hollow pin."), who), "maintainer");
+    assert.equal(commentAuthor(comment(login.toUpperCase()), who), "maintainer");
+    assert.equal(commentAuthor(comment(`${app.slug}[bot]`.toUpperCase()), who), "tool");
     assert.equal(commentAuthor(comment("a-collaborator"), who), "other");
     assert.equal(commentAuthor(comment(null), who), "other");
     assert.equal(actorOf({ login: `${app.slug}[bot]` }, who), "tool", "a close by the App is the tool's own");

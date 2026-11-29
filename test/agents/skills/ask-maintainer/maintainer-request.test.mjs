@@ -578,7 +578,7 @@ try {
     assert.deepEqual([...finished.commentStore.keys()], [7000]);
     assert.deepEqual(finished.issues.get(2240).labels.map((l) => l.name), [labels.task], "the withdrawn tag leaves the earlier tag's label in place");
     assert.ok(!finished.calls.some((call) => call[0] === "removeLabel"));
-    const oldComment = { id: 6000, issue: 2240, user: { login: repos.maintainer.login }, body: `old\n\n${dataLine({ kind: "task", tagged: true, blocks: [], owner: "o" })}\n` };
+    const oldComment = { id: 6000, issue: 2240, user: { login: repos.maintainer.login.toUpperCase() }, body: `old\n\n${dataLine({ kind: "task", tagged: true, blocks: [], owner: "o" })}\n` };
     const old = fakeTracker({ existing, existingComments: [oldComment] });
     assert.throws(() => tagTicket(2240, task(), { pictures, tracker: old, repos }), /#2240 already has a maintainer task comment \(6000\); if its tag was removed on purpose, delete that comment and tag again/);
     assert.ok(!old.calls.some((call) => call[0] === "comment"), "a standing task comment refuses the tag before anything is posted");
