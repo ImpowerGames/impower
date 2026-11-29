@@ -13,6 +13,7 @@ import * as processApi from "../../scripts/test-suite-process.mjs";
 import * as suiteApi from "../../scripts/test-suite.mjs";
 import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
+import { randomUUID } from "node:crypto";
 
 const coordinator = await import("../../scripts/fixtures/test-suite-coordinator-adapter.mjs");
 delete process.env.IMPOWER_TEST_POOL;
@@ -69,6 +70,221 @@ const { tolerateClosedOutput } = suiteApi;
   fs.writeFileSync(file, "{");
   assert.match(releaseDiagnostic(fake, error), /slot state unavailable/);
   console.log("PASS: unknown reservations wait within their bound, guarded recovery preserves records, and release diagnostics name actual slot state");
+}
+{
+  const root = path.join(scratch, "recovery-with-active-suite");
+  const active = acquire("active suite", { ...live, root });
+  const activeBytes = fs.readFileSync(active.file, "utf8");
+  const file = slotFile(root, 2);
+  assert.throws(() => recoverReservations({ ...live, root }), /Recovery refused: suite running/);
+  const legacy = { token: "expired-suite", owner: { pid: 800004, start: "dead" },
+    child: { pid: 800007, start: "original child" }, phase: "exited", run: "expired suite" };
+  const expired = { ...legacy, version: 2, heldUptime: 200 };
+  const liveRoot = { pid: 800008, start: "original live root" };
+  const unrelatedRoot = { pid: 800010, start: "unrelated live process" };
+  const deadHelper = { pid: 800012, start: "original Windows helper" };
+  const recovery = { ...live, root, uptime: () => 100, identify: pid => {
+    if (pid === expired.child.pid) return { pid, start: "reused by another process" };
+    if (pid === unrelatedRoot.pid) return unrelatedRoot;
+    return pid === liveRoot.pid ? liveRoot : live.identify(pid);
+  } };
+  fs.writeFileSync(file, JSON.stringify(legacy));
+  const archive = path.join(root, "recovered-expired-suite.json");
+  assert.throws(() => recoverReservations(recovery), /Recovery refused: suite unknown/,
+    "Legacy exit and absent recorded identities cannot prove containment beside an active suite");
+  assert.throws(() => acquire("beside unproven slot", recovery), /Existing suite unknown/);
+  assert.equal(fs.existsSync(archive), false);
+  assert.deepEqual(read(file), legacy);
+  fs.writeFileSync(file, JSON.stringify(expired));
+  const rows = [
+    { pid: owner.pid, created: 1, command: "node test-suite.mjs" },
+    { pid: 800005, parent: owner.pid, created: 2, command: "node vitest" },
+  ];
+  const census = ({ accounted } = {}, identify = recovery.identify) =>
+    foreignVitestProcesses(rows, 800009, { accounted, identify });
+  assert.throws(() => recoverReservations({ ...recovery, census: options => census(options,
+    pid => pid === owner.pid ? { pid, start: "reused after slot scan" } : recovery.identify(pid)) }), /Vitest processes still present: 800005/,
+    "A holder PID reused after the slot scan cannot exempt a foreign descendant");
+  rows.push({ pid: 800006, created: 3, command: "node vitest" });
+  assert.throws(() => recoverReservations({ ...recovery, census }), /Vitest processes still present: 800006/,
+    "Only the active suite's verified processes may be excluded from the recovery census");
+  assert.equal(fs.existsSync(archive), false);
+  assert.equal(read(file).token, expired.token);
+  rows.pop();
+  const ambiguous = slotFile(root, 3);
+  fs.writeFileSync(ambiguous, JSON.stringify({ ...expired, heldUptime: 50, phase: "running" }));
+  assert.throws(() => recoverReservations(recovery), /Recovery refused: suite unknown/);
+  assert.equal(fs.existsSync(archive), false);
+  fs.renameSync(ambiguous, path.join(root, "ambiguous-fixture.json"));
+  const peer = { ...legacy, token: "720bbd95-5cd1-43aa-b55e-29e6eea984fa", child: null, root: liveRoot, phase: "running" };
+  const peerBytes = JSON.stringify(peer);
+  rows.push({ pid: liveRoot.pid, created: 3, command: "node vitest" });
+  rows.push({ pid: unrelatedRoot.pid, created: 4, command: "node vitest" });
+  const attempt = "df5a8d3d-ce37-4f68-9a13-895af0c631b2", peerRun = path.join(scratch, "peer-run");
+  const bound = { version: 1, reservationToken: peer.token, directory: path.join(peerRun, attempt), attemptId: attempt,
+    launchNonce: "2d54659f-3c21-48f3-a581-f80b5779c4bf", root: liveRoot };
+  const heldChild = { ...peer, root: null, child: liveRoot, version: 2, run: peerRun, attempt };
+  for (const [record, message] of [
+    [{ ...heldChild, phase: "launching", child: null, supervision: { ...bound, authorizationPhase: "no-launch",
+      launcher: unrelatedRoot, helper: unrelatedRoot, root: null } },
+      "A supervisor identity requires a supported platform"],
+    ...["win32", "linux"].map(platform => [
+      { ...heldChild, child: unrelatedRoot, supervision: { ...bound, platform, authorizationPhase: "root-started",
+        launcher: platform === "linux" ? unrelatedRoot : legacy.owner, helper: unrelatedRoot, root: unrelatedRoot } },
+      "A supervisor cannot account for itself as the engine",
+    ]),
+    [{ ...heldChild, phase: "launching", child: null, supervision: { ...bound, platform: "win32",
+      authorizationPhase: "no-launch", launcher: unrelatedRoot, helper: unrelatedRoot, root: null } },
+      "A Windows wrapper and helper cannot be the same process"],
+    ...["win32", "linux"].map(platform => [
+      { ...heldChild, phase: "launching", child: unrelatedRoot, supervision: { ...bound, platform, authorizationPhase: "may-launch",
+        launcher: legacy.owner, helper: platform === "linux" ? legacy.owner : deadHelper, root: unrelatedRoot } },
+      "A root cannot be published while authorization is pending",
+    ]),
+    [{ ...heldChild, phase: "launching", child: null, supervision: { ...bound, platform: "linux",
+      authorizationPhase: "no-launch", helper: unrelatedRoot, root: null } },
+      "A helper recorded without its launcher cannot vouch for itself"],
+    [{ ...heldChild, supervision: { ...bound, platform: "win32", launcher: legacy.owner, authorizationPhase: "root-started" } },
+      "Launch authorization requires the ready supervisor helper"],
+    [{ ...heldChild, supervision: { ...bound, platform: "linux", launcher: legacy.owner, helper: unrelatedRoot } },
+      "A live child cannot vouch for different Linux launcher and helper identities"],
+    [{ ...heldChild, phase: "launching", child: null, supervision: { ...bound, platform: "win32", authorizationPhase: "no-launch",
+      launcher: legacy.owner, helper: deadHelper, root: unrelatedRoot } },
+      "A recorded root before launch authorization cannot vouch for itself"],
+    [{ ...heldChild, supervision: { ...bound, reservationToken: "other-token", root: unrelatedRoot } },
+      "A live child cannot vouch for inconsistent supervision identities"],
+    [{ ...heldChild, supervision: { ...bound, directory: path.join(scratch, "other-run", attempt), helper: unrelatedRoot } },
+      "A live child cannot vouch for another attempt directory"],
+    [{ ...heldChild, supervision: { ...bound, root: unrelatedRoot } },
+      "A live child cannot vouch for a contradictory supervisor root"],
+  ]) {
+    const inconsistent = JSON.stringify(record);
+    fs.writeFileSync(ambiguous, inconsistent);
+    const observe = ({ accounted }) => foreignVitestProcesses(
+      rows.filter(row => row.pid !== liveRoot.pid || record.child?.pid === liveRoot.pid), 800009, { accounted, identify: recovery.identify });
+    assert.throws(() => recoverReservations({ ...recovery, census: observe }), /Recovery refused: suite unknown/,
+      message);
+    assert.throws(() => acquire("beside inconsistent supervision", { ...recovery, census: observe }), /Existing suite unknown/);
+    assert.equal(fs.existsSync(archive), false);
+    assert.deepEqual(read(file), expired);
+    assert.equal(fs.readFileSync(ambiguous, "utf8"), inconsistent);
+  }
+  const unboundRoot = JSON.stringify({ ...heldChild, phase: "exited", child: null, supervision: {
+    ...bound, platform: "win32", authorizationPhase: "may-launch", launcher: legacy.owner, helper: deadHelper, root: unrelatedRoot,
+  } });
+  fs.writeFileSync(ambiguous, unboundRoot);
+  rows.splice(rows.findIndex(row => row.pid === liveRoot.pid), 1);
+  assert.throws(() => recoverReservations({ ...recovery, census }), /Vitest processes still present: 800010/,
+    "Supervisor metadata alone cannot account for an unbound root");
+  assert.equal(fs.readFileSync(ambiguous, "utf8"), unboundRoot);
+  assert.deepEqual(read(file), expired);
+  assert.equal(fs.existsSync(archive), false);
+  rows.pop();
+  rows.push({ pid: liveRoot.pid, created: 3, command: "node vitest" });
+  fs.writeFileSync(ambiguous, peerBytes);
+  assert.equal(await main(["recover-reservation"], { ...recovery, census }), 0,
+    "The recovery command should retire a proven stale slot beside a running suite");
+  assert.equal(fs.existsSync(file), false);
+  assert.equal(read(archive).token, expired.token);
+  assert.equal(fs.readFileSync(active.file, "utf8"), activeBytes);
+  assert.equal(fs.readFileSync(ambiguous, "utf8"), peerBytes);
+  for (const platform of ["win32", "linux"]) {
+    for (const route of ["manual", "admission"]) {
+      const token = randomUUID();
+      const noSpawn = {
+        ...heldChild, token, phase: "exited", child: null, heldUptime: 50,
+        supervision: { ...bound, platform, reservationToken: token, authorizationPhase: "no-launch", root: null,
+          helperLaunched: false, launchAuthorized: false, exitConfirmed: true, status: "not-run" },
+      };
+      const noSpawnArchive = path.join(root, `recovered-${token}.json`);
+      fs.writeFileSync(file, JSON.stringify(noSpawn));
+      if (route === "manual") assert.equal(recoverReservations({ ...recovery, census }).length, 1);
+      else acquire("beside confirmed pre-spawn timeout", { ...recovery, census, pool: "reviewer" }).release();
+      const { recoveredAt, ...archived } = read(noSpawnArchive);
+      assert.ok(Number.isFinite(Date.parse(recoveredAt)));
+      assert.deepEqual(archived, noSpawn);
+      assert.equal(fs.existsSync(file), false);
+      assert.equal(fs.readFileSync(ambiguous, "utf8"), peerBytes);
+    }
+  }
+  const preReadyToken = randomUUID();
+  const proofFile = path.join(bound.directory, "tree-proof.json");
+  const preReady = {
+    ...heldChild, token: preReadyToken, phase: "exited", child: null, heldUptime: 50,
+    supervision: { ...bound, platform: "linux", reservationToken: preReadyToken, authorizationPhase: "no-launch", root: null,
+      launcher: legacy.owner, helper: legacy.owner, exitConfirmed: true, launchAuthorized: false, status: "not-run",
+      launcherClose: { exit: 1, signal: null }, helperExitEvidence: { identity: legacy.owner, observation: "original-identity-absent" }, proofFile },
+  };
+  const preReadyBytes = JSON.stringify(preReady);
+  const preReadyArchive = path.join(root, `recovered-${preReadyToken}.json`);
+  fs.writeFileSync(file, preReadyBytes);
+  fs.mkdirSync(bound.directory, { recursive: true });
+  fs.writeFileSync(proofFile, "{");
+  assert.throws(() => recoverReservations({ ...recovery, census }), /Recovery refused: suite unknown/,
+    "A terminal no-launch record cannot bypass a present malformed proof");
+  assert.throws(() => acquire("beside malformed terminal proof", { ...recovery, census, pool: "reviewer" }), /Existing suite unknown/);
+  assert.equal(fs.readFileSync(file, "utf8"), preReadyBytes);
+  assert.equal(fs.readFileSync(proofFile, "utf8"), "{");
+  assert.equal(fs.existsSync(preReadyArchive), false);
+  fs.renameSync(proofFile, path.join(bound.directory, "malformed-fixture.json"));
+  assert.equal(recoverReservations({ ...recovery, census }).length, 1);
+  assert.equal(read(preReadyArchive).token, preReadyToken);
+  for (const kind of ["launcher-proof", "signalled-before-authorization", "omitted-proof-path"]) {
+    for (const route of ["manual", "admission"]) {
+      const token = randomUUID();
+      const attempt = randomUUID();
+      const directory = path.join(peerRun, attempt);
+      const proofFile = path.join(directory, "tree-proof.json");
+      fs.mkdirSync(directory, { recursive: true });
+      const supervision = { ...preReady.supervision, reservationToken: token, attemptId: attempt, directory, proofFile };
+      const record = { ...preReady, token, attempt, supervision };
+      let proof;
+      if (kind === "launcher-proof") {
+        record.phase = "launching";
+        delete supervision.helper;
+        delete supervision.helperExitEvidence;
+        delete supervision.launcherClose;
+        const finishedAt = new Date().toISOString();
+        proof = JSON.stringify({ version: 1, reservationToken: token, attemptId: attempt, launchNonce: supervision.launchNonce,
+          helper: supervision.launcher, root: null, status: "not-run", finishedAt, timedOut: false, interrupted: false,
+          exit: null, signal: null, tree: { mechanism: "linux-subreaper", empty: true, observation: "no-launch" } });
+      } else if (kind === "signalled-before-authorization") {
+        supervision.launcherClose = { exit: null, signal: "SIGTERM" };
+      } else {
+        record.phase = "launching";
+        record.supervision = { version: 1, directory, attemptId: attempt, reservationToken: token,
+          launchNonce: supervision.launchNonce, platform: "linux", authorizationPhase: "no-launch" };
+        proof = "{";
+      }
+      if (proof !== undefined) fs.writeFileSync(proofFile, proof);
+      const bytes = JSON.stringify(record);
+      fs.writeFileSync(file, bytes);
+      const archive = path.join(root, `recovered-${token}.json`);
+      const options = { ...recovery, census, pool: "reviewer" };
+      const invoke = route === "manual" ? () => recoverReservations(options)
+        : () => acquire("beside " + kind, options).release();
+      if (kind === "omitted-proof-path") {
+        assert.throws(invoke, /suite unknown/, kind + " should preserve contradictory evidence through " + route);
+        assert.equal(fs.readFileSync(file, "utf8"), bytes);
+        assert.equal(fs.existsSync(archive), false);
+        fs.renameSync(file, path.join(directory, "preserved-reservation.json"));
+      } else {
+        assert.doesNotThrow(invoke, kind + " should recover through " + route);
+        const { recoveredAt, ...archived } = read(archive);
+        assert.ok(Number.isFinite(Date.parse(recoveredAt)));
+        assert.deepEqual(archived, record);
+        assert.equal(fs.existsSync(file), false);
+      }
+      if (proof !== undefined) assert.equal(fs.readFileSync(proofFile, "utf8"), proof);
+      assert.equal(fs.readFileSync(ambiguous, "utf8"), peerBytes);
+    }
+  }
+  assert.equal(fs.readFileSync(active.file, "utf8"), activeBytes);
+  const releaseError = new Error("guard busy");
+  assert.doesNotMatch(releaseDiagnostic({ file, record: expired }, releaseError), /recover-reservation/);
+  assert.doesNotMatch(releaseDiagnostic({ file: active.file, record: expired }, releaseError), /recover-reservation/);
+  active.release();
+  console.log("PASS: guarded recovery retires a stale slot beside a live suite and refuses foreign Vitest processes");
 }
 {
   const stream = new EventEmitter();tolerateClosedOutput(stream);
@@ -165,20 +381,23 @@ assert.equal(poolSlotLimit, 2);
     { pid: 50, parent: 9, created: 105, command: "node node_modules/vitest/vitest.mjs run --stale-parent" },
     { pid: 51, parent: 9, created: NaN, command: "node node_modules/vitest/vitest.mjs run --unknown-age" },
   ];
-  assert.deepEqual(foreignVitestProcesses(rows, 99, { accounted: new Set([40]) }), [20, 30, 31, 50, 51], "the engine and its forks reach their coordinator through a supervisor that is not Node; a direct Vitest call, a cyclic orphan pair, a process older than its recorded parent and one of unknown age are foreign");
-  assert.deepEqual(foreignVitestProcesses(rows, 99, { accounted: new Set([10]) }), [20, 30, 31, 50, 51], "a holder's engine pid also accounts for its forks, though admission never trusts one");
-  assert.deepEqual(foreignVitestProcesses(rows, 99, { accounted: new Set() }), [10, 11, 12, 20, 30, 31, 50, 51], "with no holder every Vitest process is foreign, and the supervisor is never a candidate");
-  assert.deepEqual(foreignVitestProcesses(rows, 20, { accounted: new Set([40]) }), [30, 31, 50, 51], "the census never counts the asking process");
-  assert.deepEqual(foreignVitestProcesses(rows, 99, { accounted: new Set([40]), within: "orphan" }), [30, 31], "within narrows to command lines naming the path");
+  const identify = pid => ({ pid, start: `original-${pid}` });
+  const fromHolder = pid => ({ accounted: new Map([[pid, identify(pid)]]), identify });
+  assert.deepEqual(foreignVitestProcesses(rows, 99, fromHolder(40)), [20, 30, 31, 50, 51], "the engine and its forks reach their coordinator through a supervisor that is not Node; a direct Vitest call, a cyclic orphan pair, a process older than its recorded parent and one of unknown age are foreign");
+  assert.deepEqual(foreignVitestProcesses(rows, 99, fromHolder(10)), [20, 30, 31, 50, 51], "a verified engine accounts for its forks");
+  assert.deepEqual(foreignVitestProcesses(rows, 99), [10, 11, 12, 20, 30, 31, 50, 51], "with no holder every Vitest process is foreign, and the supervisor is never a candidate");
+  assert.deepEqual(foreignVitestProcesses(rows, 20, fromHolder(40)), [30, 31, 50, 51], "the census never counts the asking process");
+  assert.deepEqual(foreignVitestProcesses(rows, 99, { ...fromHolder(40), within: "orphan" }), [30, 31], "within narrows to command lines naming the path");
   const raw = JSON.stringify([{ ProcessId: 0, ParentProcessId: 0, Name: "System Idle Process", CommandLine: null, Created: null }, { ProcessId: 40, ParentProcessId: 1, Name: "node.exe", CommandLine: "node scripts/test-suite.mjs", Created: 1000 },
     { ProcessId: 9, ParentProcessId: 40, Name: "powershell.exe", CommandLine: "powershell helper vitest", Created: 1100 }, { ProcessId: 10, ParentProcessId: 9, Name: "node.exe", CommandLine: "node vitest", Created: 1200 },
     { ProcessId: 11, ParentProcessId: 10, Name: "node.exe", CommandLine: "node tinypool", Created: 1300 }, { ProcessId: 12, ParentProcessId: null, Name: "node.exe", CommandLine: null, Created: 1400 },
     { ProcessId: 50, ParentProcessId: 9, Name: "node.exe", CommandLine: "node vitest run", Created: 1050 }]);
-  assert.deepEqual(windowsVitestProcesses(raw, 99, { accounted: new Set([40]) }), [12, 50], "the Windows census carries every process's parent and creation time through; a Node process whose command line cannot be read, and one older than its recorded parent, stay foreign");
-  assert.deepEqual(windowsVitestProcesses(raw, 99, { accounted: new Set() }), [10, 11, 12, 50]);
+  assert.deepEqual(windowsVitestProcesses(raw, 99, fromHolder(40)), [12, 50], "the Windows census carries every process's parent and creation time through; a Node process whose command line cannot be read, and one older than its recorded parent, stay foreign");
+  assert.deepEqual(windowsVitestProcesses(raw, 99, { ...fromHolder(40), identify: pid => ({ pid, start: "replacement" }) }), [10, 11, 12, 50]);
+  assert.deepEqual(windowsVitestProcesses(raw, 99), [10, 11, 12, 50]);
   assert.throws(() => windowsVitestProcesses(JSON.stringify([{ ProcessId: 10, ParentProcessId: "x", CommandLine: "node vitest" }]), 99), /Malformed/);
   assert.throws(() => windowsVitestProcesses(JSON.stringify([{ ProcessId: 10, ParentProcessId: 1, CommandLine: "node vitest", Created: "yesterday" }]), 99), /Malformed/);
-  const real = vitestProcesses({ accounted: new Set() });
+  const real = vitestProcesses();
   assert.ok(Array.isArray(real), "the real census answers");
   const reading = freeMemoryMb();
   assert.ok(Number.isSafeInteger(reading) && reading > 0, "the real free-memory reading is a positive whole number of MB");
@@ -214,11 +433,11 @@ assert.equal(poolSlotLimit, 2);
   assert.deepEqual(await waitForUnit(first, { ...live, deadline: Date.now() + 300 }), { freeMb: 8192 }, "the unit proceeds once memory returns");
   first.update({ phase: "running", child: { pid: 777, start: "engine" } });
   const seen = [];
-  assert.deepEqual(await waitForUnit(third, { ...live, deadline: Date.now() + 100, pollMs: 20, census: ({ accounted }) => { seen.push([...accounted].sort()); return accounted.has(777) ? [777] : []; } }), { freeMb: 8192 });
+  assert.deepEqual(await waitForUnit(third, { ...live, deadline: Date.now() + 100, pollMs: 20, census: ({ accounted }) => { seen.push([...accounted.keys()].sort()); return accounted.has(777) ? [777] : []; } }), { freeMb: 8192 });
   assert.ok(seen.length > 0 && seen.every(pids => pids.includes(owner.pid) && !pids.includes(777)), `the holders' coordinators are accounted for and the recorded engine pid is not: ${JSON.stringify(seen)}`);
   fs.writeFileSync(slotFile(store, 2), JSON.stringify({ version: 2, token: "dead-peer", owner: { pid: 4000003, start: "gone" }, run: "dead peer", pool: "reviewer", slot: 2, heldSince: new Date().toISOString(), heldUptime: 1, phase: "running", child: { pid: 4000004, start: "orphan" } }));
   const peers = [];
-  await assert.rejects(waitForUnit(third, { ...live, deadline: Date.now() + 1500, pollMs: 20, census: ({ accounted }) => { peers.push([...accounted]); return accounted.has(4000003) ? [] : [4000004]; } }), /still present: 4000004/, "a dead peer's orphan is foreign at the unit gate");
+  await assert.rejects(waitForUnit(third, { ...live, deadline: Date.now() + 1500, pollMs: 20, census: ({ accounted }) => { peers.push([...accounted.keys()]); return accounted.has(4000003) ? [] : [4000004]; } }), /still present: 4000004/, "a dead peer's orphan is foreign at the unit gate");
   assert.ok(peers.every(pids => !pids.includes(4000003)));
   fs.unlinkSync(slotFile(store, 2));
   first.update({ phase: "exited", child: null });
@@ -251,11 +470,12 @@ assert.equal(poolSlotLimit, 2);
   const supervisorIdentity = { launcher: { pid: 4000020, start: "supervisor" }, helper: { pid: 4000021, start: "supervisor" } };
   fs.writeFileSync(slotFile(store, 2), JSON.stringify({ version: 2, token: orphanToken, owner: { pid: 4000011, start: "dead-coordinator" }, run: orphanRun, pool: "reviewer", slot: 2,
     heldSince: new Date().toISOString(), heldUptime: os.uptime(), phase: "running", attempt: orphanAttempt, child: { pid: 4000012, start: "engine" },
-    supervision: { reservationToken: orphanToken, attemptId: orphanAttempt, directory: path.join(orphanRun, orphanAttempt), ...supervisorIdentity } }));
+    supervision: { platform: "win32", reservationToken: orphanToken, attemptId: orphanAttempt, directory: path.join(orphanRun, orphanAttempt),
+      root: { pid: 4000012, start: "engine" }, ...supervisorIdentity } }));
   const recycled = { pid: 4000011, start: "direct-vitest" };
   const orphanLive = { ...live, identify: pid => pid === owner.pid ? owner : pid === 4000011 ? recycled : pid === 4000020 || pid === 4000021 ? { pid, start: "supervisor" } : pid === 4000012 ? { pid: 4000012, start: "engine" } : null };
   const exempt = [];
-  const recycledCensus = ({ accounted }) => { exempt.push([...accounted].sort()); return accounted.has(4000011) ? [] : [4000011]; };
+  const recycledCensus = ({ accounted }) => { exempt.push([...accounted.keys()].sort()); return accounted.has(4000011) ? [] : [4000011]; };
   assert.throws(() => acquire("beside a recycled coordinator pid", { ...orphanLive, pool: "writer", census: recycledCensus }), error => error.waitable === "vitest processes" && /already running: 4000011/.test(error.message), "admission refuses the recycled pid as foreign");
   await assert.rejects(waitForUnit(first, { ...orphanLive, deadline: Date.now() + 1500, pollMs: 20, census: recycledCensus }), /still present: 4000011/, "the unit gate refuses the recycled pid as foreign");
   assert.ok(exempt.length >= 2 && exempt.every(pids => !pids.includes(4000011) && pids.includes(4000020) && pids.includes(4000021) && pids.includes(4000012) && pids.includes(owner.pid)), `the live supervisor and engine are accounted for, the dead coordinator's pid is not: ${JSON.stringify(exempt)}`);

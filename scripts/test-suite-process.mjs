@@ -4,7 +4,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { processIdentity } from "./reviewer-slots.mjs";
-import { readTreeProof, readRecordedTreeProof, readWindowsJobRecovery, assertAttemptBinding } from "./test-suite-child.mjs";
+import { readTreeProof, readRecordedTreeProof, readWindowsJobRecovery, assertAttemptBinding, confirmedNoHelper } from "./test-suite-child.mjs";
 
 export { processIdentity };
 export const machineRoot = process.platform === "win32"
@@ -41,6 +41,7 @@ export function runPool({ env = process.env, directory } = {}) {
   return "writer";
 }
 export const same = (a, b) => a && b && a.pid === b.pid && a.start === b.start;
+const validIdentity = value => Number.isSafeInteger(value?.pid) && value.pid > 0 && typeof value.start === "string" && value.start.length > 0;
 export function atomic(file, value, { admissionRoot, deadline: callerDeadline, admissionDeadline } = {}) {
   const temp = `${file}.${randomUUID()}.tmp`;
   let fd;
@@ -176,8 +177,9 @@ function admissionFailure(root, error, deadline = Date.now() + guardWaitMs) {
 const names = (command, within) => !within || command.toLowerCase().includes(within.toLowerCase());
 
 // workaround(windows): a child keeps a dead parent's pid, which a newer process can reuse, so a parent edge needs creation-time order (seen with Windows 11 10.0.26300)
-export function foreignVitestProcesses(rows, ownPid = process.pid, { within, accounted = new Set() } = {}) {
+export function foreignVitestProcesses(rows, ownPid = process.pid, { within, accounted = new Map(), identify = processIdentity } = {}) {
   const byPid = new Map(rows.map(row => [row.pid, row]));
+  const lookup = memoized(identify);
   const parentOf = row => {
     const parent = byPid.get(row.parent);
     if (!parent || parent.pid === row.pid || !Number.isFinite(row.created) || !Number.isFinite(parent.created) || parent.created > row.created) return undefined;
@@ -186,7 +188,8 @@ export function foreignVitestProcesses(rows, ownPid = process.pid, { within, acc
   const reaches = pid => {
     const seen = new Set();
     for (let current = byPid.get(pid); current && !seen.has(current.pid); current = parentOf(current)) {
-      if (accounted.has(current.pid)) return true;
+      const original = accounted.get(current.pid);
+      if (original && same(original, lookup(current.pid))) return true;
       seen.add(current.pid);
     }
     return false;
@@ -229,62 +232,123 @@ export function vitestProcesses({ within, accounted } = {}) {
   return foreignVitestProcesses(rows, process.pid, { within, accounted });
 }
 
+const publicationStages = new Map([
+  ["no-launch", { phase: "launching", activeRoot: "absent", terminalRoot: "absent", terminalAuthorization: "no-launch" }],
+  ["may-launch", { phase: "launching", activeRoot: "absent", terminalRoot: "optional", terminalAuthorization: "may-launch", requiresHelper: true }],
+  ["root-started", { phase: "running", activeRoot: "required", terminalAuthorization: "may-launch", requiresHelper: true }],
+]);
+
+function publicationPhase(supervision, terminal, child, root) {
+  const stage = publicationStages.get(supervision.authorizationPhase);
+  if (!stage) throw new Error("Unknown launch authorization phase");
+  if (stage.requiresHelper && !supervision.helper) throw new Error("Launch authorization requires a recorded supervisor helper");
+  const rootRule = terminal ? stage.terminalRoot : stage.activeRoot;
+  if (!rootRule || rootRule === "absent" && (child || root || supervision.root)
+    || rootRule === "required" && (!child || !supervision.root)) throw new Error("Engine identity disagrees with the reservation publication stage");
+  return terminal ? "exited" : stage.phase;
+}
+
+function assertPublishedRoot(supervision, child, root) {
+  if (child && !same(child, supervision.root) || root && !same(root, supervision.root)) {
+    throw new Error("Supervision root disagrees with the reservation");
+  }
+}
+
+export function supervisorPublication(supervision, { terminal = false, child = supervision.root ?? null } = {}) {
+  const phase = publicationPhase(supervision, terminal, child);
+  assertPublishedRoot(supervision, child);
+  return { phase, child, supervision };
+}
+
+export function terminalSupervisorEvidence(previous, result) {
+  const stage = publicationStages.get(previous.authorizationPhase);
+  return { ...previous, ...result, authorizationPhase: stage.terminalAuthorization };
+}
+
+function boundSupervision(record) {
+  const { child, root, supervision } = record;
+  if (child && root && !same(child, root)) throw new Error("Recorded child and root identities disagree");
+  if (supervision == null) return null;
+  if (record.version !== 2 || typeof record.token !== "string" || !record.token || supervision.reservationToken !== record.token
+    || typeof record.run !== "string" || !path.isAbsolute(record.run)) throw new Error("Supervision does not bind to the reservation");
+  assertAttemptBinding(supervision, { id: record.attempt, directory: path.join(record.run, record.attempt) });
+  if (!["win32", "linux"].includes(supervision.platform)) throw new Error("Unknown supervisor platform");
+  for (const identity of [supervision.launcher, supervision.helper, supervision.root]) {
+    if (identity != null && !validIdentity(identity)) throw new Error("Invalid supervision process identity");
+  }
+  if (supervision.helper && !supervision.launcher) throw new Error("Supervisor helper was recorded without its launcher");
+  if (supervision.helper) {
+    if (supervision.platform === "linux" && !same(supervision.launcher, supervision.helper)) throw new Error("Linux launcher/helper identity differs");
+    if (supervision.platform === "win32" && supervision.launcher.pid === supervision.helper.pid) throw new Error("Windows launcher and helper must be distinct processes");
+  }
+  if (supervision.root && [supervision.launcher?.pid, supervision.helper?.pid].includes(supervision.root.pid)) {
+    throw new Error("Supervisor and engine identities must differ");
+  }
+  if (supervision.authorizationPhase !== undefined
+    && record.phase !== publicationPhase(supervision, record.phase === "exited", child, root)) {
+    throw new Error("Slot phase disagrees with the reservation publication stage");
+  }
+  assertPublishedRoot(supervision, child, root);
+  return supervision;
+}
+
 export function reservationState(record, identify = processIdentity, { uptime = os.uptime } = {}) {
   if (!record?.owner?.pid || !record.owner.start) return "unknown";
-  const valid = value => Number.isSafeInteger(value?.pid) && value.pid > 0 && typeof value.start === "string" && value.start.length > 0;
-  if (!valid(record.owner) || record.version !== undefined && ![1, 2].includes(record.version)) return "unknown";
+  if (!validIdentity(record.owner) || record.version !== undefined && ![1, 2].includes(record.version)) return "unknown";
   let owner;
   try { owner = identify(record.owner.pid); }
   catch (error) { if (record.version === 2) return "unknown"; throw error; }
   if (same(record.owner, owner)) return "running";
-  if (owner !== null && !valid(owner)) return "unknown";
+  if (owner !== null && !validIdentity(owner)) return "unknown";
   for (const original of [record.child, record.root].filter(value => value !== undefined && value !== null)) {
-    if (!valid(original)) return "unknown";
+    if (!validIdentity(original)) return "unknown";
     let current;
     try { current = identify(original.pid); }
     catch { return "unknown"; }
-    if (current !== null && !valid(current)) return "unknown";
+    if (current !== null && !validIdentity(current)) return "unknown";
     if (same(original, current)) return "running";
   }
   if (record.version === 2) {
     const preBoot = () => Number.isFinite(record.heldUptime) && uptime() < record.heldUptime;
-    if (!record.supervision) return record.phase === "reserved" && !record.child && !record.root || preBoot() ? "interrupted" : "unknown";
-    const expected = record.supervision;
-    if (expected.reservationToken !== record.token) return "unknown";
     try {
-      assertAttemptBinding(expected,{id:record.attempt,
-        ...(typeof record.run==="string"&&path.isAbsolute(record.run)?{directory:path.join(record.run,record.attempt)}:{})});
-      const noLaunch = record.phase === "launching" && expected.version === 1
-        && expected.authorizationPhase === "no-launch" && [undefined, false].includes(expected.launchAuthorized) && !expected.root && !record.child
+      const expected = boundSupervision(record);
+      if (!expected) return record.phase === "reserved" && !record.child && !record.root || preBoot() ? "interrupted" : "unknown";
+      const preSpawnExit = record.phase === "exited" && !expected.launcher && !expected.helper && confirmedNoHelper(expected);
+      const beforeAuthorization = expected.version === 1 && expected.authorizationPhase === "no-launch"
+        && [undefined, false].includes(expected.launchAuthorized) && !expected.root && !record.child
         && ["win32", "linux"].includes(expected.platform)
         && typeof record.run === "string" && path.isAbsolute(record.run)
         && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(expected.launchNonce)
         && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(expected.reservationToken);
+      const noLaunch = beforeAuthorization && (record.phase === "launching" || preSpawnExit);
       for (const original of [expected.launcher, expected.helper, ...[expected.root].filter(value => value !== undefined && value !== null)]) {
         if (noLaunch && (original === undefined || original === null)) continue;
-        if (!valid(original)) return "unknown";
+        if (!validIdentity(original)) return "unknown";
         const current = identify(original.pid);
-        if (current !== null && !valid(current)) return "unknown";
+        if (current !== null && !validIdentity(current)) return "unknown";
         if (same(original, current)) return "running";
       }
-      if (record.child && !same(record.child, expected.root)) return "unknown";
       if (preBoot()) return "interrupted";
-      if (noLaunch) {
-        if (expected.platform === "linux" && expected.launcher && expected.helper && !same(expected.launcher, expected.helper)) return "unknown";
-        if (expected.proofFile !== undefined) {
-          if (expected.proofFile !== path.join(expected.directory, "tree-proof.json")) return "unknown";
-          let exists = true;
-          try { fs.lstatSync(expected.proofFile); }
-          catch (error) { if (error.code !== "ENOENT") throw error; exists = false; }
-          if (exists) readTreeProof(expected, { identify, close: expected.launcherClose });
-        }
-        return "interrupted";
-      }
-      if (expected.authorizationPhase === "no-launch" && expected.launchAuthorized === false
-        && expected.status === "not-run" && !expected.root && expected.exitConfirmed === true
+      const close = expected.launcherClose;
+      const closedBeforeAuthorization = close && (Number.isInteger(close.exit) && !close.signal
+        || expected.platform === "linux" && close.exit === null && close.signal === "SIGTERM");
+      const terminalNoLaunch = beforeAuthorization && record.phase === "exited" && expected.launchAuthorized === false
+        && expected.status === "not-run" && expected.exitConfirmed === true
         && expected.helperExitEvidence?.observation === "original-identity-absent"
         && same(expected.helperExitEvidence.identity, expected.helper)
-        && Number.isInteger(expected.launcherClose?.exit) && !expected.launcherClose.signal) return "interrupted";
+        && closedBeforeAuthorization;
+      if (noLaunch || terminalNoLaunch) {
+        const proofFile = path.join(expected.directory, "tree-proof.json");
+        if (expected.proofFile !== undefined && expected.proofFile !== proofFile) return "unknown";
+        try { fs.lstatSync(proofFile); }
+        catch (error) {
+          if (error.code === "ENOENT") return "interrupted";
+          throw error;
+        }
+        const helper = expected.helper ?? (expected.platform === "linux" ? expected.launcher : null);
+        const proof = readTreeProof({ ...expected, proofFile, helper }, { identify, close });
+        return proof.root === null && proof.status === "not-run" ? "interrupted" : "unknown";
+      }
       try { readTreeProof(expected, { identify, close: expected.launcherClose }); }
       catch (error) {
         if (error.code !== "ENOENT") throw error;
@@ -522,14 +586,17 @@ const memoized = identify => {
   return pid => { if (!seen.has(pid)) seen.set(pid, identify === processIdentity && pid === process.pid ? ownIdentity() : identify(pid)); return seen.get(pid); };
 };
 
-const accountedPids = (records, lookup) => {
-  const pids = new Set();
-  const live = value => Number.isSafeInteger(value?.pid) && value.pid > 0 && !!value.start && same(value, lookup(value.pid));
+const accountedIdentities = (records, lookup) => {
+  const identities = new Map();
+  const live = value => validIdentity(value) && same(value, lookup(value.pid));
   for (const record of records) {
-    if (live(record.owner)) { pids.add(record.owner.pid); continue; }
-    for (const value of [record.supervision?.launcher, record.supervision?.helper, record.child]) if (live(value)) pids.add(value.pid);
+    if (live(record.owner)) { identities.set(record.owner.pid, record.owner); continue; }
+    const supervision = boundSupervision(record);
+    for (const value of [supervision?.launcher, supervision?.helper, record.child, record.root]) {
+      if (live(value)) identities.set(value.pid, value);
+    }
   }
-  return pids;
+  return identities;
 };
 
 const sequenced = row => Number.isSafeInteger(row.sequence);
@@ -546,6 +613,40 @@ function archiveReservation(root, record, options) {
     const { recoveredAt, ...saved } = prior;
     if (JSON.stringify(saved) !== JSON.stringify(record)) throw new Error(`Recovery archive differs at ${file}; preserve both records`);
   } else atomic(file, { ...record, recoveredAt: new Date().toISOString() }, options);
+}
+
+function scanReservations(root, slots, lookup, uptime, refuse) {
+  const holders = [], interrupted = [];
+  for (let index = 1; index <= slots; index++) {
+    const file = slotFile(root, index);
+    if (!fs.existsSync(file)) continue;
+    const record = readAdmissionRecord(file);
+    const state = reservationState(record, lookup, { uptime });
+    const slot = { index, file, record };
+    if (state === "running") holders.push(slot);
+    else if (state === "interrupted") interrupted.push(slot);
+    else throw refuse(slot, state);
+  }
+  if (holders.length) {
+    const unproven = interrupted.find(({ record }) => record.version !== 2);
+    if (unproven) throw refuse(unproven, "unknown");
+    for (const slot of holders) {
+      try { boundSupervision(slot.record); }
+      catch { throw refuse(slot, "unknown"); }
+    }
+  }
+  return { holders, interrupted };
+}
+
+const censusForHolders = (holders, lookup, census) =>
+  census({ accounted: accountedIdentities(holders.map(({ record }) => record), lookup) });
+
+function recoverInterrupted(root, interrupted, publication) {
+  for (const { file, record } of interrupted) {
+    archiveReservation(root, record, publication);
+    try { fs.unlinkSync(file); }
+    catch (error) { throw publication ? admissionFailure(root, error, publication.deadline) : error; }
+  }
 }
 
 function reconcileAdmission(root, options) {
@@ -600,24 +701,12 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     const last = reconcileAdmission(root, publication);
     const observedAt = Date.now();
     const lookup = memoized(identify);
-    const holders = [], interrupted = [];
-    for (let index = 1; index <= slots; index++) {
-      const file = slotFile(root, index);
-      if (!fs.existsSync(file)) continue;
-      const previous = readAdmissionRecord(file);
-      const state = reservationState(previous, lookup, { uptime });
-      if (state === "running") { holders.push({ index, file, record: previous }); continue; }
-      if (state !== "interrupted") throw Object.assign(new Error(`Existing suite ${state}; inspect ${file} and ${previous.run}; node scripts/test-suite.mjs recover-reservation rechecks containment under the guard and preserves recoverable records; ambiguous evidence stays protected`), { reservationUnknown: true, holder: holderSummary(previous, index, observedAt) });
-      interrupted.push({ index, file, record: previous });
-    }
-    const foreign = census({ accounted: accountedPids(holders.map(holder => holder.record), lookup) });
+    const { holders, interrupted } = scanReservations(root, slots, lookup, uptime, ({ file, index, record }, state) =>
+      Object.assign(new Error(`Existing suite ${state}; inspect ${file} and ${record.run}; node scripts/test-suite.mjs recover-reservation rechecks containment under the guard and preserves recoverable records; ambiguous evidence stays protected`), { reservationUnknown: true, holder: holderSummary(record, index, observedAt) }));
+    const foreign = censusForHolders(holders, lookup, census);
     if (interrupted.length) {
       if (foreign.length) throw new Error(`Vitest processes still present: ${foreign.join(", ")}`);
-      for (const { file, record: previous } of interrupted) {
-        archiveReservation(root, previous, publication);
-        try { fs.unlinkSync(file); }
-        catch (error) { throw admissionFailure(root, error, publication.deadline); }
-      }
+      recoverInterrupted(root, interrupted, publication);
     }
     const summaries = holders.map(holder => holderSummary(holder.record, holder.index, observedAt));
     const owner = lookup(process.pid);
@@ -733,28 +822,26 @@ export function releaseKeeping(reservation, cause) {
 
 export function releaseDiagnostic(reservation, error) {
   let state;
-  try { state = read(reservation.file).token === reservation.record.token ? "slot still holds this token" : "slot now holds another token; preserve it"; }
+  try {
+    state = read(reservation.file).token === reservation.record.token
+      ? "slot still holds this token; node scripts/test-suite.mjs recover-reservation rechecks containment under the guard"
+      : "slot now holds another token; preserve it";
+  }
   catch (inspection) { state = inspection.code === "ENOENT" ? "slot is absent" : `slot state unavailable: ${inspection.message}`; }
-  return `${error.message}; ${state}; node scripts/test-suite.mjs recover-reservation rechecks containment under the guard; never delete reservation records`;
+  return `${error.message}; ${state}; never delete reservation records`;
 }
 
 export function recoverReservations({ root = machineRoot, slots = admissionSlots, identify = processIdentity, uptime = os.uptime, census = vitestProcesses } = {}) {
   return guarded(root, () => {
     reconcileAdmission(root);
-    const lookup = memoized(identify), records = [];
-    for (const file of slotFiles(root, slots)) {
-      if (!fs.existsSync(file)) continue;
-      const record = readAdmissionRecord(file), state = reservationState(record, lookup, { uptime });
-      if (state !== "interrupted") throw new Error(`Recovery refused: suite ${state} at ${file}; preserve the record and its attempt evidence`);
-      records.push({ file, record });
-    }
-    const foreign = census();
+    const lookup = memoized(identify);
+    const refuse = ({ file }, state) => new Error(`Recovery refused: suite ${state} at ${file}; preserve the record and its attempt evidence`);
+    const { holders, interrupted } = scanReservations(root, slots, lookup, uptime, refuse);
+    if (!interrupted.length && holders.length) throw refuse(holders[0], "running");
+    const foreign = censusForHolders(holders, lookup, census);
     if (foreign.length) throw new Error(`Recovery refused: Vitest processes still present: ${foreign.join(", ")}`);
-    for (const { file, record } of records) {
-      archiveReservation(root, record);
-      fs.unlinkSync(file);
-    }
-    return records.map(({ file, record }) => ({ file, token: record.token, run: record.run }));
+    recoverInterrupted(root, interrupted);
+    return interrupted.map(({ file, record }) => ({ file, token: record.token, run: record.run }));
   }, guardWaitMs, identify);
 }
 
@@ -822,7 +909,7 @@ export async function waitForUnit(reservation, { deadline = Date.now(), pollMs =
           if (file === reservation.file) continue;
           try { const record = read(file); if (reservationState(record, lookup, { uptime }) === "running") records.push(record); } catch {}
         }
-        return census({ accounted: accountedPids(records, lookup) });
+        return census({ accounted: accountedIdentities(records, lookup) });
       }, Math.min(guardWaitMs, Math.max(0, deadline - Date.now())), identify, false, true);
     } catch (error) {
       if ((!error.guardHeld && !error.reservationFilesBusy) || Date.now() >= deadline) throw error;

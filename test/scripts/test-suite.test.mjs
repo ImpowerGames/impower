@@ -11,7 +11,9 @@ import { processIdentity } from "../../scripts/test-suite-process.mjs";
 process.env.IMPOWER_TEST_POOL = "writer";
 const plenty = () => 65536;
 
-if (process.argv.includes("--progress-boundaries") || process.argv.includes("--progress-first")) {
+if (process.argv.includes("--publication-replay")) {
+  await ownedBoundaries();
+} else if (process.argv.includes("--progress-boundaries") || process.argv.includes("--progress-first")) {
   await ownedProgressBoundaries();
 } else if (process.argv.includes("--owned-boundaries") || process.argv.includes("--waiting-holder") || process.argv.includes("--discovery-status")) {
   await ownedBoundaries();
@@ -178,18 +180,20 @@ assert.equal(reservationState({ owner, phase: "running", child }, pid => pid ===
 assert.equal(reservationState({ owner, phase: "launching" }, () => null), "unknown");
 assert.equal(reservationState({ owner, phase: "running", child }, () => ({ pid: 43, start: "reused" })), "interrupted");
 assert.throws(() => reservationState({ owner, phase: "running", child }, () => { throw new Error("denied"); }), /denied/);
-{
+for (const platform of ["win32", "linux"]) {
   const heldSince = "2026-10-24T06:47:19.540Z", afterRestart = () => 120, sameBoot = () => 4000;
   const missing = path.join(os.tmpdir(), `impower-suite-missing-${process.pid}`);
+  const launcher = { pid: 28860, start: "launcher" };
+  const helper = platform === "linux" ? launcher : { pid: 32400, start: "helper" };
   const supervised = { version: 2, token: "bcb91d17-673e-4191-9428-30a650b046b8", owner, phase: "running", heldSince, heldUptime: 3600,
     attempt: "6a4b3c2d-1e0f-4a5b-8c7d-9e8f7a6b5c4d", run: missing,
     supervision: { reservationToken: "bcb91d17-673e-4191-9428-30a650b046b8", attemptId: "6a4b3c2d-1e0f-4a5b-8c7d-9e8f7a6b5c4d",
       directory: path.join(missing, "6a4b3c2d-1e0f-4a5b-8c7d-9e8f7a6b5c4d"), proofFile: path.join(missing, "6a4b3c2d-1e0f-4a5b-8c7d-9e8f7a6b5c4d", "tree-proof.json"),
-      platform: process.platform, launcher: { pid: 28860, start: "launcher" }, helper: { pid: 32400, start: "helper" } } };
+      platform, launcher, helper } };
   assert.equal(reservationState(supervised, () => null, { uptime: afterRestart }), "interrupted", "a pre-boot supervised reservation is interrupted");
   assert.equal(reservationState(supervised, () => null, { uptime: sameBoot }), "unknown", "a missing proof in the same boot stays unknown");
-  assert.equal(reservationState(supervised, pid => pid === 32400 ? { pid, start: "helper" } : null, { uptime: afterRestart }), "running");
-  assert.equal(reservationState(supervised, pid => pid === 28860 ? { pid } : null, { uptime: afterRestart }), "unknown", "an unreadable identity is never guessed away");
+  assert.equal(reservationState(supervised, pid => pid === helper.pid ? helper : null, { uptime: afterRestart }), "running");
+  assert.equal(reservationState(supervised, pid => pid === launcher.pid ? { pid } : null, { uptime: afterRestart }), "unknown", "an unreadable identity is never guessed away");
   const { heldUptime, ...legacy } = supervised;
   assert.equal(reservationState(legacy, () => null, { uptime: afterRestart }), "unknown", "a record without its acquisition uptime stays unknown");
   assert.equal(reservationState({ ...supervised, heldUptime: "3600" }, () => null, { uptime: afterRestart }), "unknown");
@@ -211,7 +215,7 @@ assert.throws(() => reservationState({ owner, phase: "running", child }, () => {
     assert.notEqual(read(path.join(store, "reservation.json")).token, supervised.token);
     taken.release();
   } finally { fs.rmSync(store, { recursive: true, force: true }); }
-  console.log("PASS: a supervised reservation held across a restart is recovered");
+  console.log(`PASS: a supervised ${platform} reservation held across a restart is recovered`);
 }
 
 const scratch = canonicalPath(fs.mkdtempSync(path.join(os.tmpdir(), "impower-suite-")));
@@ -1175,9 +1179,12 @@ for (const afterDiscovery of [false, true]) for (const peer of [false, true]) {
   fs.writeFileSync(fixture, `import fs from "node:fs"; fs.appendFileSync(${JSON.stringify(marker)},process.argv[2]+String.fromCharCode(10)); await import(${JSON.stringify(new URL(`file:///${enginePath.replaceAll("\\", "/")}`).href)});`);
   const rename = fs.renameSync, reservationFile = path.join(lockRoot, "reservation.json"), runFile = path.join(resultDirectory, "run.json");
   const peerBytes = JSON.stringify({ token: "launch-peer-journal", preserved: true });
-  let injected = false, result, failure;
+  let injected = false, result, failure, noLaunchSettlement;
   fs.renameSync = (temp, target) => {
     const valueBeingSaved=target===reservationFile?read(temp):null;
+    if (injected && valueBeingSaved?.phase === "exited" && valueBeingSaved.supervision?.authorizationPhase === "no-launch") {
+      noLaunchSettlement = valueBeingSaved;
+    }
     const selected = !injected && valueBeingSaved?.phase === "launching"
       && valueBeingSaved.mode === (afterDiscovery ? "run" : "discover")
       && valueBeingSaved.supervision?.helperLaunchPhase === "may-start" && !valueBeingSaved.supervision.launcher;
@@ -1202,7 +1209,13 @@ for (const afterDiscovery of [false, true]) for (const peer of [false, true]) {
     assert.equal(read(reservationFile).token, "launch-peer");
     assert.equal(fs.readFileSync(runFile, "utf8"), peerBytes);
     fs.unlinkSync(reservationFile);
-  } else { assert.equal(fs.existsSync(reservationFile), false); const next = acquire("next launch", { root: lockRoot, slots: 1, memory: plenty, census: () => [], identify: setupIdentify }); next.release(); }
+  } else {
+    assert.equal(noLaunchSettlement?.supervision.helperLaunched, false, "The terminal slot preserves the pre-spawn exception evidence");
+    assert.equal(reservationState(noLaunchSettlement, () => null), "interrupted");
+    assert.equal(fs.existsSync(reservationFile), false);
+    const next = acquire("next launch", { root: lockRoot, slots: 1, memory: plenty, census: () => [], identify: setupIdentify });
+    next.release();
+  }
 }
 
 for (const boundary of ["running-save"]) for (const exit of [0, 7]) {
@@ -1773,7 +1786,8 @@ async function ownedBoundaries() {
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "impower-owned-boundaries-")));
   console.log("Owned boundary scratch repository: " + base);
   const discoveryOnly = process.argv.includes("--discovery-status");
-  if (!discoveryOnly) {
+  const publicationOnly = process.argv.includes("--publication-replay");
+  if (!discoveryOnly && !publicationOnly) {
   const holderRoot = path.join(base, "waiting-reservation"), rows = [];
   const holder = acquire("real waiting holder", { root: holderRoot, slots: 1, memory: plenty, census: () => [] });
   const progressAt = new Date().toISOString();
@@ -1805,6 +1819,8 @@ async function ownedBoundaries() {
     return { packageRoot, root: path.join(packageRoot, ".git", "reservation"), files: ["a.test.ts"],
       enginePath, stdio: "ignore", memory: plenty, census: () => [], fingerprint: () => "unchanged" };
   };
+  if (!discoveryOnly) await ownedPublicationReplay(base, fixture);
+  if (publicationOnly) return;
   const events = options => {
     try { return fs.readFileSync(path.join(options.packageRoot, ".git", "engine-control-events.jsonl"), "utf8").trim().split("\n").map(JSON.parse); }
     catch (error) { if (error.code === "ENOENT") return []; throw error; }
@@ -1934,6 +1950,165 @@ async function ownedBoundaries() {
   }
   console.log("PASS: discovery status preserves failed outcomes and live/unknown/missing-manifest precedence");
   if (!discoveryOnly) await ownedProgressBoundaries();
+}
+
+async function ownedPublicationReplay(base, fixture) {
+  const { execute, runVitest, status } = await import("../../scripts/test-suite.mjs");
+  const { runOwnedChild } = await import("../../scripts/test-suite-child.mjs");
+  const { acquire, recoverReservations, reservationState, slotFile, waitForUnit } = await import("../../scripts/test-suite-process.mjs");
+  const peerOwner = { pid: 2147483645, start: "replay-peer" };
+  const own = processIdentity(process.pid);
+  const identify = pid => pid === peerOwner.pid ? peerOwner : pid === own.pid ? own : null;
+
+  async function replay(name, bytes, { ambiguous = false, roles = [] } = {}) {
+    const root = path.join(base, "replay-" + name);
+    fs.mkdirSync(root);
+    const record = JSON.parse(bytes);
+    const staleFile = slotFile(root, 1);
+    const peerFile = slotFile(root, 2);
+    const archive = path.join(root, "recovered-" + record.token + ".json");
+    const peerBytes = JSON.stringify({ version: 2, phase: "reserved", owner: peerOwner, token: "live-peer", run: root });
+    fs.writeFileSync(staleFile, bytes);
+    fs.writeFileSync(peerFile, peerBytes);
+    const lookup = pid => roles.find(role => role.pid === pid)
+      ?? (pid === record.owner.pid ? { pid, start: "reused-coordinator" } : identify(pid));
+    const census = ({ accounted }) => {
+      assert.deepEqual(accounted.get(peerOwner.pid), peerOwner);
+      assert.equal(accounted.has(record.owner.pid), false);
+      for (const role of roles) assert.deepEqual(accounted.get(role.pid), role);
+      return [];
+    };
+    const options = { root, identify: lookup, census, memory: plenty };
+    await waitForUnit({ file: peerFile, record: JSON.parse(peerBytes) }, options);
+    assert.deepEqual(fs.readFileSync(staleFile), bytes, name + " unit census keeps the observed slot");
+    if (roles.length) {
+      assert.equal(reservationState(record, lookup), "running", name);
+      assert.throws(() => recoverReservations(options), /Recovery refused: suite running/);
+      const newcomer = acquire("live replay probe", { ...options, pool: "reviewer" });
+      assert.equal(newcomer.slot, 3);
+      newcomer.release();
+    } else if (ambiguous) {
+      assert.equal(reservationState(record, lookup), "unknown", name);
+      assert.throws(() => recoverReservations(options), /Recovery refused: suite unknown/);
+      assert.throws(() => acquire("ambiguous replay probe", options), /Existing suite unknown/);
+    } else {
+      assert.equal(reservationState(record, lookup), "interrupted", name);
+      assert.deepEqual(recoverReservations(options), [{ file: staleFile, token: record.token, run: record.run }]);
+      assert.equal(fs.existsSync(staleFile), false);
+      const { recoveredAt, ...archived } = JSON.parse(fs.readFileSync(archive, "utf8"));
+      assert.ok(Number.isFinite(Date.parse(recoveredAt)));
+      assert.deepEqual(archived, record);
+      fs.writeFileSync(staleFile, bytes);
+      const newcomer = acquire("stale replay probe", options);
+      assert.equal(newcomer.slot, 1);
+      assert.deepEqual(JSON.parse(fs.readFileSync(archive, "utf8")), { ...record, recoveredAt });
+      newcomer.release();
+    }
+    if (ambiguous || roles.length) {
+      assert.deepEqual(fs.readFileSync(staleFile), bytes);
+      assert.equal(fs.existsSync(archive), false);
+    }
+    assert.equal(fs.readFileSync(peerFile, "utf8"), peerBytes);
+  }
+
+  for (const interruption of ["before-spawn", "before-authorization", "after-authorization", "after-start", "unpublished-start", "none"]) {
+    const options = fixture("publication-" + interruption);
+    const run = interruption === "none" ? execute : runVitest;
+    const directory = path.join(options.packageRoot, ".git", "publication-status");
+    const published = new Map();
+    const reservationFile = slotFile(options.root, 1);
+    const capture = (label, callback, interrupt = false) => value => {
+      callback(value);
+      published.set(label, fs.readFileSync(reservationFile));
+      if (interrupt) throw new Error("Controlled interruption after " + label);
+    };
+    const rename = fs.renameSync;
+    fs.renameSync = (from, to) => {
+      const renamed = rename(from, to);
+      if (to === reservationFile) {
+        const bytes = fs.readFileSync(to);
+        const slot = JSON.parse(bytes);
+        if (slot.phase === "exited" && !published.has("terminal")) published.set("terminal", bytes);
+      }
+      return renamed;
+    };
+    let result;
+    try {
+      result = await run({ ...options, directory, ownedChild: async input => {
+        if (published.has("terminal")) return runOwnedChild(input);
+        if (interruption === "before-spawn") {
+          published.set("prepared", fs.readFileSync(reservationFile));
+          throw Object.assign(new Error("Controlled interruption before spawn"), { helperLaunched: false });
+        }
+        return runOwnedChild({ ...input,
+          onPreparing: value => capture(value.launcher ? "launcher" : "prepared", input.onPreparing)(value),
+          onReady: capture("ready", input.onReady, interruption === "before-authorization"),
+          onAuthorize: capture("authorized", input.onAuthorize, interruption === "after-authorization"),
+          onStarted: interruption === "unpublished-start" ? () => {} : capture("started", input.onStarted, interruption === "after-start"),
+        });
+      } });
+    } finally { fs.renameSync = rename; }
+
+    const expected = interruption === "before-spawn" ? ["prepared", "terminal"]
+      : interruption === "before-authorization" ? ["prepared", "launcher", "ready", "terminal"]
+      : ["prepared", "launcher", "ready", "authorized",
+        ...(["after-authorization", "unpublished-start"].includes(interruption) ? [] : ["started"]), "terminal"];
+    assert.deepEqual([...published.keys()], expected, interruption);
+    if (interruption === "before-authorization") {
+      assert.equal(result.observedAttempts[0].containment.launchAuthorized, false);
+      assert.equal(result.exit, 75, "Confirmed refusal before native authorization reports not-run");
+    }
+    for (const [stage, bytes] of published) {
+      const { phase, child, supervision } = JSON.parse(bytes);
+      assert.equal(supervision.platform, process.platform);
+      assert.equal(phase, stage === "terminal" ? "exited" : stage === "started" ? "running" : "launching");
+      assert.deepEqual(child, interruption === "unpublished-start" ? null : supervision.root ?? null);
+      if (supervision.helper) {
+        assert.equal(supervision.launcher.pid === supervision.helper.pid, process.platform === "linux");
+      }
+    }
+    const terminal = JSON.parse(published.get("terminal"));
+    const proofFile = terminal.supervision.proofFile;
+    if (interruption !== "before-spawn") {
+      const proof = fs.readFileSync(proofFile);
+      if (interruption === "unpublished-start") assert.ok(terminal.supervision.root);
+      assert.equal(JSON.parse(proof).status, interruption === "after-start" ? "interrupted"
+        : interruption.endsWith("authorization") ? "not-run" : "exited");
+      const parked = path.join(terminal.supervision.directory, "parked-tree-proof.json");
+      fs.renameSync(proofFile, parked);
+      try {
+        await replay(interruption + "-prepared", published.get("prepared"));
+        await replay(interruption + "-launcher", published.get("launcher"));
+        await replay(interruption + "-ready", published.get("ready"));
+      } finally { fs.renameSync(parked, proofFile); }
+      if (published.has("authorized")) await replay(interruption + "-authorized", published.get("authorized"));
+      if (published.has("started")) {
+        const started = JSON.parse(published.get("started"));
+        await replay(interruption + "-started", published.get("started"));
+        await replay(interruption + "-live-engine", published.get("started"),
+          { roles: [started.supervision.launcher, started.supervision.helper, started.child] });
+      }
+      fs.writeFileSync(proofFile, "{");
+      try {
+        await replay(interruption + "-ambiguous", published.get("authorized") ?? published.get("ready"), { ambiguous: true });
+        await replay(interruption + "-ambiguous-terminal", published.get("terminal"), { ambiguous: true });
+      } finally { fs.writeFileSync(proofFile, proof); }
+    } else {
+      await replay(interruption + "-prepared", published.get("prepared"));
+    }
+    await replay(interruption + "-terminal", published.get("terminal"));
+    if (interruption === "none") {
+      const attemptDirectory = terminal.supervision.directory;
+      const parked = attemptDirectory + "-parked";
+      fs.renameSync(attemptDirectory, parked);
+      try {
+        const observed = status(directory, { identify: () => null });
+        assert.equal(observed.attempts.find(attempt => attempt.id === terminal.attempt).status, "interrupted",
+          "Status retains verified containment when the attempt directory is missing");
+      } finally { fs.renameSync(parked, attemptDirectory); }
+    }
+    console.log("PASS: replayed native reservation publications beside a live peer, " + process.platform + " " + interruption);
+  }
 }
 
 async function ownedProgressBoundaries() {
