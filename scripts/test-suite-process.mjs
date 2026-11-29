@@ -902,7 +902,9 @@ export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = 
         ...(error.waitable ? { holders: error.holders, position: error.position, queued: error.queued, freeMb: error.freeMb, floorMb: error.floorMb } : {}) });
       previousError = error;
       if (!error.guardHeld) blockedError = error;
-      const retryMs = error.guardHeld || error.reservationFilesBusy ? Math.min(pollMs, guardPollMs) : pollMs;
+      const retryMs = error.guardHeld || error.reservationFilesBusy
+        ? Math.min(pollMs, guardPollMs, Math.max(1, Math.floor((deadline - Date.now()) / 2)))
+        : pollMs;
       await pause(retryMs, deadline);
     }
   }

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { acquire, acquireWaiting, processIdentity, read, withProbeCleanupGuard } from "../../scripts/test-suite-process.mjs";
+import { acquire, acquireWaiting, processIdentity, read, recoverReservations, withProbeCleanupGuard } from "../../scripts/test-suite-process.mjs";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-bounded-contention-"));
 console.log(`Bounded contention scratch: ${scratch}`);
@@ -41,6 +41,27 @@ fs.unlinkSync(process.argv[2]);process.disconnect();`;
   } finally { fs.writeFileSync(stop, "release");assert.deepEqual(await closed, { code: 0, signal: null }, stderr); }
 });
 
+await check("a sub-100 ms admission budget retries a guard that clears early", async () => {
+  const root = path.join(scratch, "fractional-guard-wait");
+  fs.mkdirSync(root);
+  const guard = path.join(root, "guard.json");
+  fs.writeFileSync(guard, JSON.stringify({ owner }));
+  const now = Date.now, timer = globalThis.setTimeout;
+  const start = now();
+  let clock = start;
+  Date.now = () => clock;
+  globalThis.setTimeout = (callback, delay, ...args) => {
+    clock += delay;
+    if (clock - start >= 10 && fs.existsSync(guard)) fs.unlinkSync(guard);
+    return timer(callback, 0, ...args);
+  };
+  try {
+    const reservation = await acquireWaiting("fractional wait", { ...options(root), waitMs: 80 });
+    assert.ok(clock >= start + 10 && clock < start + 80);
+    reservation.release();
+  } finally { Date.now = now;globalThis.setTimeout = timer; }
+});
+
 await check("admission waits for changing foreign processes before reclaiming an interrupted slot", async () => {
   const root = path.join(scratch, "foreign-before-recovery");
   fs.mkdirSync(root);
@@ -58,18 +79,23 @@ await check("admission waits for changing foreign processes before reclaiming an
       child.once("spawn", resolve);
       child.once("error", reject);
     })));
-    let turn = 0;
+    let observed;
     const waits = [];
     const reservation = await acquireWaiting("after foreign processes", {
       ...options(root), slots: 1, waitMs: 2000, pollMs: 5,
-      census: () => workers[turn] ? [workers[turn].pid] : [],
+      census: () => {
+        observed = workers.find(child => child.exitCode === null && child.signalCode === null);
+        return observed ? [observed.pid] : [];
+      },
       onWait: row => {
         assert.equal(row.waiting, "vitest processes");
-        assert.match(row.detail, new RegExp(String(workers[turn].pid)));
+        assert.match(row.detail, new RegExp(String(observed.pid)));
         assert.deepEqual(read(file), previous);
         assert.equal(fs.existsSync(archive), false);
-        waits.push(workers[turn].pid);
-        workers[turn++].stdin.end();
+        if (!observed.stdin.writableEnded) {
+          waits.push(observed.pid);
+          observed.stdin.end();
+        }
       },
     });
     assert.deepEqual(waits, workers.map(child => child.pid));
@@ -151,12 +177,18 @@ for (const unknown of [false, true]) await check(`a final held guard preserves t
   }
 });
 
-for (const purpose of ["release", "probe cleanup"]) {
+for (const purpose of ["release", "probe cleanup", "manual recovery"]) {
   await check(`${purpose} retries a live guard beyond the original transaction window`, () => {
     const root = path.join(scratch, purpose);
     const config = { ...options(root), guardWaitMs: 5000 };
-    const reservation = acquire("terminal", config);
-    reservation.update({ phase: "exited" });
+    const reservation = purpose === "manual recovery" ? null : acquire("terminal", config);
+    const file = path.join(root, "reservation.json");
+    const stale = { token: "recovery-wait", run: "dead", phase: "exited", owner: { pid: 800001, start: "gone" } };
+    if (reservation) reservation.update({ phase: "exited" });
+    else {
+      fs.mkdirSync(root);
+      fs.writeFileSync(file, JSON.stringify(stale));
+    }
     const guard = path.join(root, "guard.json");
     fs.writeFileSync(guard, JSON.stringify({ owner }));
     const now = Date.now, wait = Atomics.wait;
@@ -165,21 +197,27 @@ for (const purpose of ["release", "probe cleanup"]) {
     Atomics.wait = (...args) => {
       if (waits === 3) return wait(...args);
       assert.deepEqual(read(guard).owner, owner);
-      assert.equal(read(reservation.file).phase, "exited");
+      assert.equal(read(file).phase, "exited");
       clock += waits++ === 0 ? 4900 : 200;
       if (waits === 3) fs.unlinkSync(guard);
       return "timed-out";
     };
     try {
       if (purpose === "release") reservation.release();
+      else if (purpose === "manual recovery") {
+        assert.deepEqual(recoverReservations(config), [{ file, token: stale.token, run: stale.run }]);
+        const { recoveredAt, ...archived } = read(path.join(root, "recovered-recovery-wait.json"));
+        assert.ok(Number.isFinite(Date.parse(recoveredAt)));
+        assert.deepEqual(archived, stale);
+      }
       else withProbeCleanupGuard(() => { calls++;return {}; }, { root });
       assert.equal(waits, 3);
-      assert.equal(calls, purpose === "release" ? 0 : 1);
-      assert.equal(fs.existsSync(reservation.file), purpose !== "release");
+      assert.equal(calls, purpose === "probe cleanup" ? 1 : 0);
+      assert.equal(fs.existsSync(file), purpose === "probe cleanup");
     } finally {
       Date.now = now;Atomics.wait = wait;
       if (fs.existsSync(guard)) fs.unlinkSync(guard);
-      if (purpose !== "release") reservation.release();
+      if (purpose === "probe cleanup") reservation.release();
     }
   });
 }

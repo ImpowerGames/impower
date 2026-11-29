@@ -462,13 +462,16 @@ const holdAfterFinalizer = async value => {
 const heldOptions = {...options,files:["a.test.ts"],stdio:"ignore",ownedChild:holdAfterFinalizer,
   identify:processIdentity,
   enginePath:fileURLToPath(new URL("../../scripts/fixtures/test-suite-engine-control.mjs",import.meta.url))};
-const linkFile = fs.linkSync;
+const linkFile = fs.linkSync, realNow = Date.now;
 let refusedGuard = 0;
 let freeOnFirstRefusal = false;
 fs.linkSync = function(source, target, ...args) {
   try { return linkFile.call(this, source, target, ...args); }
   catch (error) {
-    if (error.code === "EEXIST" && path.resolve(String(target)) === guardFile && ++refusedGuard === 1 && freeOnFirstRefusal) fs.writeFileSync(freeGuard, "");
+    if (error.code === "EEXIST" && path.resolve(String(target)) === guardFile && ++refusedGuard === 1) {
+      if (freeOnFirstRefusal) fs.writeFileSync(freeGuard, "");
+      else Date.now = () => realNow() + 15000;
+    }
     throw error;
   }
 };
@@ -484,13 +487,13 @@ try {
   fs.unlinkSync(freeGuard);
   refusedGuard = 0;
   freeOnFirstRefusal = false;
-  const stuck = await runVitest({...heldOptions,guardWaitMs:200});
+  const stuck = await runVitest(heldOptions).finally(() => { Date.now = realNow; });
   assert.ok(refusedGuard >= 1, "release met the held guard");
   assert.equal(stuck.exit, 0, "the test result survives a release that cannot complete");
   assert.match(stuck.releaseError, /Reservation transaction unavailable.*guard\.json/, "the unreleased reservation is reported separately");
   assert.match(stuck.releaseError, /slot still holds this token.*recover-reservation/, "the terminal diagnostic names slot state and guarded recovery");
 } finally {
-  fs.linkSync = linkFile; fs.writeFileSync(freeGuard, "");
+  fs.linkSync = linkFile; Date.now = realNow; fs.writeFileSync(freeGuard, "");
   for(const holder of guardHolders)assert.deepEqual(await holder.close,{exit:0,signal:null});
 }
 for (const holder of guardHolders) assert.deepEqual(await holder.close,{exit:0,signal:null});
