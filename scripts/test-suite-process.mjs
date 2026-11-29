@@ -41,6 +41,7 @@ export function runPool({ env = process.env, directory } = {}) {
   return "writer";
 }
 export const same = (a, b) => a && b && a.pid === b.pid && a.start === b.start;
+const validIdentity = value => Number.isSafeInteger(value?.pid) && value.pid > 0 && typeof value.start === "string" && value.start.length > 0;
 export function atomic(file, value, { admissionRoot, deadline: callerDeadline, admissionDeadline } = {}) {
   const temp = `${file}.${randomUUID()}.tmp`;
   let fd;
@@ -231,31 +232,41 @@ export function vitestProcesses({ within, accounted } = {}) {
   return foreignVitestProcesses(rows, process.pid, { within, accounted });
 }
 
+function boundSupervision(record) {
+  const { child, root, supervision } = record;
+  if (child && root && !same(child, root)) throw new Error("Recorded child and root identities disagree");
+  if (supervision == null) return null;
+  if (record.version !== 2 || typeof record.token !== "string" || !record.token || supervision.reservationToken !== record.token
+    || typeof record.run !== "string" || !path.isAbsolute(record.run)) throw new Error("Supervision does not bind to the reservation");
+  assertAttemptBinding(supervision, { id: record.attempt, directory: path.join(record.run, record.attempt) });
+  for (const identity of [supervision.launcher, supervision.helper, supervision.root]) {
+    if (identity != null && !validIdentity(identity)) throw new Error("Invalid supervision process identity");
+  }
+  if (child && !same(child, supervision.root) || root && !same(root, supervision.root)) throw new Error("Supervision root disagrees with the reservation");
+  return supervision;
+}
+
 export function reservationState(record, identify = processIdentity, { uptime = os.uptime } = {}) {
   if (!record?.owner?.pid || !record.owner.start) return "unknown";
-  const valid = value => Number.isSafeInteger(value?.pid) && value.pid > 0 && typeof value.start === "string" && value.start.length > 0;
-  if (!valid(record.owner) || record.version !== undefined && ![1, 2].includes(record.version)) return "unknown";
+  if (!validIdentity(record.owner) || record.version !== undefined && ![1, 2].includes(record.version)) return "unknown";
   let owner;
   try { owner = identify(record.owner.pid); }
   catch (error) { if (record.version === 2) return "unknown"; throw error; }
   if (same(record.owner, owner)) return "running";
-  if (owner !== null && !valid(owner)) return "unknown";
+  if (owner !== null && !validIdentity(owner)) return "unknown";
   for (const original of [record.child, record.root].filter(value => value !== undefined && value !== null)) {
-    if (!valid(original)) return "unknown";
+    if (!validIdentity(original)) return "unknown";
     let current;
     try { current = identify(original.pid); }
     catch { return "unknown"; }
-    if (current !== null && !valid(current)) return "unknown";
+    if (current !== null && !validIdentity(current)) return "unknown";
     if (same(original, current)) return "running";
   }
   if (record.version === 2) {
     const preBoot = () => Number.isFinite(record.heldUptime) && uptime() < record.heldUptime;
-    if (!record.supervision) return record.phase === "reserved" && !record.child && !record.root || preBoot() ? "interrupted" : "unknown";
-    const expected = record.supervision;
-    if (expected.reservationToken !== record.token) return "unknown";
     try {
-      assertAttemptBinding(expected,{id:record.attempt,
-        ...(typeof record.run==="string"&&path.isAbsolute(record.run)?{directory:path.join(record.run,record.attempt)}:{})});
+      const expected = boundSupervision(record);
+      if (!expected) return record.phase === "reserved" && !record.child && !record.root || preBoot() ? "interrupted" : "unknown";
       const noLaunch = record.phase === "launching" && expected.version === 1
         && expected.authorizationPhase === "no-launch" && [undefined, false].includes(expected.launchAuthorized) && !expected.root && !record.child
         && ["win32", "linux"].includes(expected.platform)
@@ -264,12 +275,11 @@ export function reservationState(record, identify = processIdentity, { uptime = 
         && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(expected.reservationToken);
       for (const original of [expected.launcher, expected.helper, ...[expected.root].filter(value => value !== undefined && value !== null)]) {
         if (noLaunch && (original === undefined || original === null)) continue;
-        if (!valid(original)) return "unknown";
+        if (!validIdentity(original)) return "unknown";
         const current = identify(original.pid);
-        if (current !== null && !valid(current)) return "unknown";
+        if (current !== null && !validIdentity(current)) return "unknown";
         if (same(original, current)) return "running";
       }
-      if (record.child && !same(record.child, expected.root)) return "unknown";
       if (preBoot()) return "interrupted";
       if (noLaunch) {
         if (expected.platform === "linux" && expected.launcher && expected.helper && !same(expected.launcher, expected.helper)) return "unknown";
@@ -526,10 +536,11 @@ const memoized = identify => {
 
 const accountedIdentities = (records, lookup) => {
   const identities = new Map();
-  const live = value => Number.isSafeInteger(value?.pid) && value.pid > 0 && !!value.start && same(value, lookup(value.pid));
+  const live = value => validIdentity(value) && same(value, lookup(value.pid));
   for (const record of records) {
     if (live(record.owner)) { identities.set(record.owner.pid, record.owner); continue; }
-    for (const value of [record.supervision?.launcher, record.supervision?.helper, record.child, record.root, record.supervision?.root]) {
+    const supervision = boundSupervision(record);
+    for (const value of [supervision?.launcher, supervision?.helper, record.child, record.root, supervision?.root]) {
       if (live(value)) identities.set(value.pid, value);
     }
   }
@@ -567,6 +578,10 @@ function scanReservations(root, slots, lookup, uptime, refuse) {
   if (holders.length) {
     const unproven = interrupted.find(({ record }) => record.version !== 2);
     if (unproven) throw refuse(unproven, "unknown");
+    for (const slot of holders) {
+      try { boundSupervision(slot.record); }
+      catch { throw refuse(slot, "unknown"); }
+    }
   }
   return { holders, interrupted };
 }

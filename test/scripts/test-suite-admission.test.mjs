@@ -80,8 +80,10 @@ const { tolerateClosedOutput } = suiteApi;
     child: { pid: 800007, start: "original child" }, phase: "exited", run: "expired suite" };
   const expired = { ...legacy, version: 2, heldUptime: 200 };
   const liveRoot = { pid: 800008, start: "original live root" };
+  const unrelatedRoot = { pid: 800010, start: "unrelated live process" };
   const recovery = { ...live, root, uptime: () => 100, identify: pid => {
     if (pid === expired.child.pid) return { pid, start: "reused by another process" };
+    if (pid === unrelatedRoot.pid) return unrelatedRoot;
     return pid === liveRoot.pid ? liveRoot : live.identify(pid);
   } };
   fs.writeFileSync(file, JSON.stringify(legacy));
@@ -114,8 +116,26 @@ const { tolerateClosedOutput } = suiteApi;
   fs.renameSync(ambiguous, path.join(root, "ambiguous-fixture.json"));
   const peer = { ...legacy, token: "live-root", child: null, root: liveRoot, phase: "running" };
   const peerBytes = JSON.stringify(peer);
-  fs.writeFileSync(ambiguous, peerBytes);
   rows.push({ pid: liveRoot.pid, created: 3, command: "node vitest" });
+  rows.push({ pid: unrelatedRoot.pid, created: 4, command: "node vitest" });
+  const attempt = "df5a8d3d-ce37-4f68-9a13-895af0c631b2", peerRun = path.join(scratch, "peer-run");
+  const bound = { reservationToken: peer.token, directory: path.join(peerRun, attempt), attemptId: attempt, root: liveRoot };
+  for (const supervision of [
+    { ...bound, reservationToken: "other-token", root: unrelatedRoot },
+    { ...bound, directory: path.join(scratch, "other-run", attempt), helper: unrelatedRoot },
+    { ...bound, root: unrelatedRoot },
+  ]) {
+    const inconsistent = JSON.stringify({ ...peer, root: null, child: liveRoot, version: 2, run: peerRun, attempt, supervision });
+    fs.writeFileSync(ambiguous, inconsistent);
+    assert.throws(() => recoverReservations({ ...recovery, census }), /Recovery refused: suite unknown/,
+      "A live child cannot vouch for inconsistent supervision identities");
+    assert.throws(() => acquire("beside inconsistent supervision", { ...recovery, census }), /Existing suite unknown/);
+    assert.equal(fs.existsSync(archive), false);
+    assert.deepEqual(read(file), expired);
+    assert.equal(fs.readFileSync(ambiguous, "utf8"), inconsistent);
+  }
+  rows.pop();
+  fs.writeFileSync(ambiguous, peerBytes);
   assert.equal(await main(["recover-reservation"], { ...recovery, census }), 0,
     "The recovery command should retire a proven stale slot beside a running suite");
   assert.equal(fs.existsSync(file), false);
@@ -312,7 +332,8 @@ assert.equal(poolSlotLimit, 2);
   const supervisorIdentity = { launcher: { pid: 4000020, start: "supervisor" }, helper: { pid: 4000021, start: "supervisor" } };
   fs.writeFileSync(slotFile(store, 2), JSON.stringify({ version: 2, token: orphanToken, owner: { pid: 4000011, start: "dead-coordinator" }, run: orphanRun, pool: "reviewer", slot: 2,
     heldSince: new Date().toISOString(), heldUptime: os.uptime(), phase: "running", attempt: orphanAttempt, child: { pid: 4000012, start: "engine" },
-    supervision: { reservationToken: orphanToken, attemptId: orphanAttempt, directory: path.join(orphanRun, orphanAttempt), ...supervisorIdentity } }));
+    supervision: { reservationToken: orphanToken, attemptId: orphanAttempt, directory: path.join(orphanRun, orphanAttempt),
+      root: { pid: 4000012, start: "engine" }, ...supervisorIdentity } }));
   const recycled = { pid: 4000011, start: "direct-vitest" };
   const orphanLive = { ...live, identify: pid => pid === owner.pid ? owner : pid === 4000011 ? recycled : pid === 4000020 || pid === 4000021 ? { pid, start: "supervisor" } : pid === 4000012 ? { pid: 4000012, start: "engine" } : null };
   const exempt = [];
