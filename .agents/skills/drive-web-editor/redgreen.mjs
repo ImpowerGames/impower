@@ -134,8 +134,10 @@ export function classifyRedFailure(output, { removed = [], launchError = null, e
   if (posixShell && (exit === 126 || exit === 127)) return testedDiagnostic ? "unknown" : "shell";
   const runnerOutput = withoutDiffBlocks(output);
   const vitest = parseVitestSummary(output) != null || VITEST_BANNER_RE.test(output);
-  const moduleBlocks = vitest ? [] : [...runnerOutput.matchAll(/^[ \t]*Error: Cannot find module '([^'\r\n]+)'[^{}]*\{[^{}]*requireStack: \[([^\]]*)\]/gm)];
-  const esmImportBreak = /^[ \t]*Error(?: \[ERR_MODULE_NOT_FOUND\])?: Cannot find (?:module|package) '[^'\r\n]+' imported from /m.test(runnerOutput);
+  const tap = /^TAP version \d+$/m.test(runnerOutput);
+  const standaloneOutput = vitest || tap ? "" : runnerOutput;
+  const moduleBlocks = [...standaloneOutput.matchAll(/^Error: Cannot find module '([^'\r\n]+)'[^{}]*\{[^{}]*requireStack: \[([^\]]*)\]/gm)];
+  const esmImportBreak = /^Error(?: \[ERR_MODULE_NOT_FOUND\])?: Cannot find (?:module|package) '[^'\r\n]+' imported from /m.test(standaloneOutput);
   const fold = (s) => (process.platform === "win32" ? s.toLowerCase() : s);
   const namesRemovedFile = (p) => {
     const q = fold(p.replace(/\\/g, "/"));
@@ -158,17 +160,17 @@ export function classifyRedFailure(output, { removed = [], launchError = null, e
     if (testedDiagnostic) return "unknown";
     return "notests";
   }
-  const diagnostics = vitest
-    ? vitestCollectionDiagnostics(runnerOutput)
-    : runnerOutput + "\n" + tapLoadDiagnostics(runnerOutput);
-  if (/^[ \t]*(?:(?:Error(?: \[ERR_MODULE_NOT_FOUND\])?: )?(?:Cannot find (?:module|package)\b|Failed to (?:resolve import|load url)\b)|(?:Uncaught )?SyntaxError: [^\r\n]*(?:does not provide an export named|has no exported member)\b)/im.test(diagnostics)) {
+  const diagnostics = [
+    standaloneOutput,
+    vitest ? vitestFailureDiagnostics(runnerOutput) : "",
+    tap ? tapLoadDiagnostics(runnerOutput) : "",
+  ].join("\n");
+  if (/^(?:(?:Error(?: \[ERR_MODULE_NOT_FOUND\])?: )?(?:Cannot find (?:module|package)\b|Failed to (?:resolve import|load url)\b)|(?:Uncaught )?SyntaxError: [^\r\n]*(?:does not provide an export named|has no exported member)\b)/im.test(diagnostics)) {
     return "import";
   }
   if (/^[ \t]*(?:(?:Uncaught )?SyntaxError:|(?:Error: )?Transform failed\b|(?:\w*Error: )?Unexpected token\b)/im.test(diagnostics)) return "syntax";
-  if (!vitest) {
-    if (/^[^\r\n]*?(?:\(\d+,\d+\)|:\d+:\d+)(?::| -) error TS\d{4}:|^\s*error TS\d{4}:/im.test(runnerOutput)) {
-      return /^\s*(?:AssertionError(?: \[\w+\])?:|FAIL\s|not ok \d|[✕✗×✖]\s)|^\s*Tests\s+\d+ failed|\d+ failing\b/m.test(runnerOutput) ? "unknown" : "syntax";
-    }
+  if (/^[^\r\n]*?(?:\(\d+,\d+\)|:\d+:\d+)(?::| -) error TS\d{4}:|^\s*error TS\d{4}:/im.test(standaloneOutput)) {
+    return /^\s*(?:AssertionError(?: \[\w+\])?:|FAIL\s|not ok \d|[✕✗×✖]\s)|^\s*Tests\s+\d+ failed|\d+ failing\b/m.test(standaloneOutput) ? "unknown" : "syntax";
   }
   if (/^\s*(?:Error: )?Worker exited unexpectedly|^\s*FATAL ERROR: |^\s*Segmentation fault|^\s*Killed\s*$/im.test(output)) {
     return "crash";
@@ -182,19 +184,52 @@ const ANSI_ESCAPE_RE = /\x1b\[[0-9;]*m/g;
 const FAILURE_GLYPH_RE = /^\s*[✕✗×✖]\s/m;
 const ASSERTION_EVIDENCE_RE = /\bAssertionError\b|\bexpected\b.*\bto\b|\.to(?:Be|Equal|StrictEqual|Match|Contain|Throw|HaveLength|HaveProperty)\w*\(|\bexpect\(|\bFAIL\b|Tests\s+\d+ failed|\d+ failing\b|\bnot ok \d|assert\.\w+\(|Assertion failed/i;
 
-function vitestCollectionDiagnostics(output) {
-  const suiteHeader = /^[ \t]*FAIL[ \t]+(?!.* > ).+ \[ .+ \][ \t]*$/;
-  const lines = output.split("\n").filter((line) => line.trim() !== "");
-  return lines.filter((line, index) => index > 0 && suiteHeader.test(lines[index - 1]) && !suiteHeader.test(line)).join("\n");
+function vitestFailureDiagnostics(output) {
+  const diagnostics = [];
+  const failureHeader = /^[ \t]*FAIL[ \t]+(?:.+ \[ .+ \]|.+ > .+)[ \t]*$/;
+  const recordBoundary = /^[ \t]*(?:[─⎯━]{2,}|(?:std(?:out|err)[ \t]+\||RUN\b|Test Files\b|Tests\b|FAIL\b|PASS\b))/;
+  let inFailure = false;
+  let awaitingError = false;
+  for (const line of output.split("\n")) {
+    if (failureHeader.test(line)) {
+      inFailure = true;
+      awaitingError = true;
+    } else if (recordBoundary.test(line)) {
+      inFailure = false;
+      awaitingError = false;
+    } else if (inFailure && line.trim() !== "") {
+      if (awaitingError) {
+        diagnostics.push(line.trimStart());
+        inFailure = !/^[ \t]*(?:AssertionError\b|Error \[ERR_ASSERTION\])/.test(line);
+        awaitingError = false;
+      } else if (line.startsWith("Caused by: ")) {
+        diagnostics.push(line.slice("Caused by: ".length));
+      }
+    }
+  }
+  return diagnostics.join("\n");
 }
 
 function tapLoadDiagnostics(output) {
-  if (!/^TAP version \d+$/m.test(output)) return "";
-  const fileExits = output.matchAll(/((?:^# [^\n]*\n)+)^# Node\.js v[\d.]+\n# Subtest: [^\n]+\nnot ok \d+ - [^\n]+\n[ \t]+---\n((?:[ \t]+[^\n]*\n)+)/gm);
-  return [...fileExits]
-    .filter(([, , details]) => /^[ \t]+exitCode: [1-9]\d*$/m.test(details))
-    .map(([, diagnostic]) => diagnostic.replace(/^# /gm, ""))
-    .join("\n");
+  const diagnostics = [];
+  const lines = output.split("\n");
+  let commentStart = 0;
+  for (const [index, line] of lines.entries()) {
+    if (!line.startsWith("# ")) {
+      commentStart = index + 1;
+    } else if (/^# Node\.js v[\d.]+$/.test(line)
+      && lines[index + 1]?.startsWith("# Subtest: ")
+      && /^not ok \d+ - /.test(lines[index + 2])
+      && /^[ \t]+---$/.test(lines[index + 3])) {
+      for (let detail = index + 4; /^[ \t]+\w/.test(lines[detail]); detail++) {
+        if (/^[ \t]+exitCode: [1-9]\d*$/.test(lines[detail])) {
+          diagnostics.push(lines.slice(commentStart, index).map((comment) => comment.slice(2)).join("\n"));
+          break;
+        }
+      }
+    }
+  }
+  return diagnostics.join("\n");
 }
 
 function withoutDiffBlocks(output) {

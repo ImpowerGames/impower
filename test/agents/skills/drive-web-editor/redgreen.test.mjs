@@ -1323,6 +1323,61 @@ check("a Node TAP test file that cannot load its dependency does not prove a reg
   assert.equal(result.files[0].matches, true);
 });
 
+check("TAP assertion values cannot supply import or syntax diagnostics", () => {
+  const dir = makeRepo();
+  for (const example of ["Error: Cannot find module 'example'", "SyntaxError: Unexpected token '}'"]) {
+    fs.writeFileSync(path.join(dir, "values.test.mjs"), [
+      'import assert from "node:assert/strict";',
+      'import test from "node:test";',
+      'import { value } from "./lib.mjs";',
+      'test("compares multiline values", () => assert.equal("header\\n" + value, "header\\n" + (value === "new" ? value : ' + JSON.stringify(example) + ')));',
+    ].join("\n"));
+    applyFix(dir);
+    const result = run(dir, { test: `${NODE} --test --test-reporter=tap values.test.mjs` });
+    assert.equal(result.red.reason, "assertion", JSON.stringify(example));
+    assert.equal(result.ok, true, JSON.stringify(result.problems));
+  }
+});
+
+check("Vitest reads causes within the same failure record", () => {
+  const output = [
+    " RUN  v2.1.9 C:/repo",
+    " FAIL  mocked.test.ts [ mocked.test.ts ]",
+    "Error: There was an error when mocking a module.",
+    " ❯ mocked.test.ts:1:1",
+    "",
+    "Caused by: Error: Failed to load url ./missing",
+    " Test Files  1 failed | 1 passed (2)",
+    "      Tests  1 passed (1)",
+  ].join("\n");
+  assert.equal(classifyRedFailure(output, { exit: 1 }), "import");
+  assert.equal(classifyRedFailure(output.replace("Caused by:", "stdout | regular.test.ts > logs an error\nCaused by:"), { exit: 1 }), "assertion");
+  assert.equal(classifyRedFailure(output.replace("Error: There was an error when mocking a module.", "AssertionError: expected 1 to be 2"), { exit: 1 }), "assertion");
+});
+
+check("Vitest reads the exception attached to a named test failure", () => {
+  const output = [
+    " RUN  v2.1.9 C:/repo",
+    " FAIL  a.test.ts > imports a dependency",
+    "Error: Cannot find module './added.mjs'",
+    " Test Files  1 failed (1)",
+    "      Tests  1 failed (1)",
+  ].join("\n");
+  assert.equal(classifyRedFailure(output, { exit: 1 }), "import");
+});
+
+check("a long run of TAP comments without a Node crash footer finishes promptly", () => {
+  const output = "TAP version 13\n" + "# fixture log line\n".repeat(50_000) + "not ok 1 - genuine assertion\n";
+  const start = performance.now();
+  assert.equal(classifyRedFailure(output, { exit: 1 }), "assertion");
+  assert.ok(performance.now() - start < 2500, "TAP comment scan exceeded 2500 ms");
+});
+
+check("an indented standalone assertion example is not a runner import error", () => {
+  const output = "FAIL: compares diagnostic examples\n  Error: Cannot find module 'example'\n  AssertionError: expected matching diagnostics";
+  assert.equal(classifyRedFailure(output, { exit: 1 }), "assertion");
+});
+
 if (failures > 0) {
   console.log(`\n${failures} failing`);
   process.exit(1);
