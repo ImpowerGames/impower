@@ -88,7 +88,11 @@ noteRequests(repo, [
   extraPage = [{ body: null }];
   assert.throws(() => edit(), /could not verify the comments/i);
   extraPage = [{ body: tagged }];
-  assert.throws(() => edit(), /could not verify the comments/i);
+  assert.throws(() => edit(), /could not verify the author/i);
+  extraPage = [{ body: tagged, user: { login: " " } }];
+  assert.throws(() => edit(), /could not verify the author/i);
+  extraPage = [{ body: tagged, performed_via_github_app: { id: repos.maintainer.app.id } }];
+  assert.throws(() => edit(), /ask-maintainer/);
   extraPage = [{ body: tagged, user: { login: "another-contributor" } }];
   assert.equal(patches, 0);
 

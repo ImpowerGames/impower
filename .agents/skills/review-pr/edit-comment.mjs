@@ -48,8 +48,7 @@ function editLockedComment(issue, id, body, { api, repo, repos, env }) {
   function readThread() {
     const pages = api([`${issueEndpoint}/comments`, "--paginate", "--slurp"]);
     if (!Array.isArray(pages) || !pages.length || !pages.every((page) =>
-      Array.isArray(page) && page.every((comment) => typeof comment?.body === "string"
-        && (!readDataLine(comment.body)?.tagged || typeof comment.user?.login === "string")))) {
+      Array.isArray(page) && page.every((comment) => typeof comment?.body === "string"))) {
       throw new Error(`Could not verify the comments on ${repo}#${issue}.`);
     }
     const thread = api([issueEndpoint]);

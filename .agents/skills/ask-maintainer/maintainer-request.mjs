@@ -874,7 +874,14 @@ export function listRequests(tracker, repos = readRepos(), { owner = null } = {}
 const lf = (text) => (text ?? "").replace(/\r\n/g, "\n");
 const whoOf = (repos) => ({ maintainerLogin: repos.maintainer.login, app: repos.maintainer.app });
 const hasTaggedRequestData = (comment, who) => commentAuthor(comment, who) !== "other" && Boolean(readDataLine(comment.body)?.tagged);
-export const isTaggedRequestComment = (comment, repos) => hasTaggedRequestData(comment, whoOf(repos));
+export function isTaggedRequestComment(comment, repos) {
+  if (!readDataLine(comment.body)?.tagged) return false;
+  if (commentAuthor(comment, whoOf(repos)) !== "other") return true;
+  if (typeof comment.user?.login !== "string" || !comment.user.login.trim()) {
+    throw new Error("Could not verify the author of a tagged maintainer request record.");
+  }
+  return false;
+}
 export const stamp = (iso) => `${new Date(iso).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 export const quote = (text) => lf(text).split("\n").map((line) => (line ? `> ${line}` : ">")).join("\n");
 export const unquote = (text) => lf(text).split("\n").map((line) => (line === ">" ? "" : line.replace(/^> /, ""))).join("\n");

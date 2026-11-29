@@ -582,6 +582,15 @@ try {
     const old = fakeTracker({ existing, existingComments: [oldComment] });
     assert.throws(() => tagTicket(2240, task(), { pictures, tracker: old, repos }), /#2240 already has a maintainer task comment \(6000\); if its tag was removed on purpose, delete that comment and tag again/);
     assert.ok(!old.calls.some((call) => call[0] === "comment"), "a standing task comment refuses the tag before anything is posted");
+    for (const user of [null, { login: "" }]) {
+      const ambiguous = fakeTracker({ existing, existingComments: [{ ...oldComment, user }] });
+      assert.throws(() => tagTicket(2240, task(), { pictures, tracker: ambiguous, repos }), /could not verify the author/i);
+      assert.ok(!ambiguous.calls.some((call) => call[0] === "comment"));
+    }
+    const appTag = fakeTracker({ existing, existingComments: [{
+      ...oldComment, user: null, performed_via_github_app: { id: repos.maintainer.app.id },
+    }] });
+    assert.throws(() => tagTicket(2240, task(), { pictures, tracker: appTag, repos }), /already has a maintainer task comment/);
     const example = fakeTracker({ existing, existingComments: [{ ...oldComment, user: { login: "another-contributor" } }] });
     assert.ok(tagTicket(2240, task(), { pictures, tracker: example, repos }).comment);
     console.log("ok: of two overlapping tags of one ticket, the earlier comment stands, even when its tag finished first, and the later tag deletes only its own comment; a standing task comment refuses a new tag");
