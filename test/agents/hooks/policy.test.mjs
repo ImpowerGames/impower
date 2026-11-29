@@ -805,6 +805,11 @@ for (const [command, blocked] of [
       assert.equal(judge(`npm install --no-save --help --prefix='${slash(nested)}'`, shell), null, "npm help with no-save honors the prefix");
       assert.equal(judge(`npm install --save-dev true --help --prefix='${slash(nested)}'`, shell), null, "npm help with an explicit install Boolean honors the prefix");
       assert.equal(judge(`${leadingBoolean} --help`, shell), null, "leading Boolean help honors the prefix");
+      assert.equal(judge(`npm ci --omit=dev --help --prefix='${slash(nested)}'`, shell), null, "npm help with a value option honors the prefix");
+      assert.equal(judge(`npm ci --offline --help --prefix='${slash(nested)}'`, shell), null, "npm offline help honors the prefix");
+      assert.equal(judge(`npm --loglevel warn ci --help --prefix='${slash(nested)}'`, shell), null, "npm help with a leading value option honors the prefix");
+      assert.match(judge(`npm ci --omit=dev --prefix='${slash(nested)}'`, shell) ?? "", /npm prefix.*registered checkout/);
+      assert.match(judge(`npm ci --omit --help --prefix='${slash(nested)}'`, shell) ?? "", /npm option value is missing/);
       assert.match(judge(`${command} --help false`, shell) ?? "", /npm prefix.*registered checkout/);
       assert.match(judge(`npm --usage false ci --prefix='${slash(nested)}'`, shell) ?? "", /npm prefix.*registered checkout/);
       assert.match(judge(`${command} --help --usage=false`, shell) ?? "", /npm prefix.*registered checkout/);

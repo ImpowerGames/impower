@@ -95,7 +95,10 @@ const commandName = (name, shell) => shell === "powershell" ? powerShellAliases.
 const shellPrograms = new Set(["bash", "sh", "zsh", "dash", "ksh", "ash", "busybox", "pwsh", "powershell", "cmd", "env", "eval"]);
 const wrappers = new Set(["sudo", "doas", "env", "xargs", "time", "timeout", "nice", "stdbuf", "npx", "nohup", "command", "builtin", "exec", "winpty"]);
 const supportedPrograms = new Set([...shellPrograms, ...wrappers, ...canonicalCmdlets, "fish", "rm", "rmdir", "rd", "del", "erase", "cd", "pushd", "popd", "git", "npm", "ln", "mklink"]);
-const npmValueOptions = new Set(["--prefix", "-C", "--workspace", "-w", "--registry", "--cache", "--userconfig", "--globalconfig", "--loglevel"]);
+const npmValueOptions = new Set([
+  "--prefix", "-C", "--workspace", "-w", "--registry", "--cache", "--userconfig", "--globalconfig", "--loglevel",
+  "--omit", "--include", "--install-strategy", "--audit-level",
+]);
 const npmDestinationOptions = new Set(["--prefix", "-C", "--workspace", "-w"]);
 const npmPrefixOptions = new Set(["--prefix", "-C"]);
 const npmUsageOptions = new Set(["--help", "--usage", "-h", "-H", "-?"]);
@@ -105,11 +108,18 @@ const npmBooleanOptions = new Set([
   "--save", "--no-save", "--save-dev", "-D", "--save-prod", "-P", "--save-optional", "-O", "--save-peer", "--save-exact", "-E",
   "--save-bundle", "-B", "--dry-run", "--package-lock", "--no-package-lock", "--package-lock-only",
   "--bin-links", "--no-bin-links", "--workspaces", "--include-workspace-root", "--install-links",
-  "--legacy-peer-deps", "--strict-peer-deps", "--global-style",
+  "--legacy-peer-deps", "--strict-peer-deps", "--global-style", "--offline", "--prefer-offline", "--prefer-online",
 ]);
 const npmStandaloneOptions = new Set(["--silent", "-s"]);
 const npmBooleanValue = /^(?:true|false)$/;
-const npmTakesBooleanValue = (option, next) => npmBooleanOptions.has(option) && npmBooleanValue.test(next ?? "");
+function npmOption(text, next) {
+  const equal = text.indexOf("=");
+  const flag = equal < 0 ? text : text.slice(0, equal);
+  const valueOption = npmValueOptions.has(flag);
+  const booleanOption = npmBooleanOptions.has(flag) && (equal < 0 || npmBooleanValue.test(text.slice(equal + 1)));
+  const consumesNext = equal < 0 && (valueOption ? Boolean(next && !next.startsWith("-")) : booleanOption && npmBooleanValue.test(next ?? ""));
+  return { equal, flag, valueOption, known: valueOption || booleanOption || npmStandaloneOptions.has(text), consumesNext };
+}
 const npmSetupSelectors = new Set(["install", "add", "i", "in", "ins", "inst", "insta", "instal", "isnt", "isnta", "isntal", "isntall", "ci", "clean-install", "ic", "install-clean", "isntall-clean"]);
 const rawCandidate = (token, command) => token ? command.slice(token.start, token.end).replace(/["']/g, "").replace(/\\(.)/g, "$1") : "";
 const encodedLiteral = (token, command) => token && /\$['"]/.test(command.slice(token.start, token.end));
@@ -185,13 +195,13 @@ function npmSetupTargets(args, shell, command) {
   targets.prefixes = new Set();
   let requestsUsage = false, knownUsageOperands = true;
   for (let at = 0; at < args.length; at++) {
-    const token = args[at], equal = token.text.indexOf("="), flag = equal < 0 ? token.text : token.text.slice(0, equal);
+    const token = args[at], { equal, flag, valueOption, known, consumesNext } = npmOption(token.text, args[at + 1]?.text);
     let values;
-    if (npmDestinationOptions.has(flag)) {
+    if (valueOption) {
+      const invalid = npmDestinationOptions.has(flag) ? "npm setup destination is missing or cannot be verified" : "npm option value is missing or cannot be verified";
       if (equal < 0) {
-        const next = args[++at];
-        if (!next || next.text.startsWith("-")) { targets.error = "npm setup destination is missing or cannot be verified"; continue; }
-        values = literalArguments([next], shell, command);
+        if (!consumesNext) { targets.error = invalid; continue; }
+        values = literalArguments([args[++at]], shell, command);
       } else {
         const raw = command.slice(token.start, token.end), prefix = `${flag}=`;
         if (raw.startsWith(prefix)) {
@@ -203,21 +213,18 @@ function npmSetupTargets(args, shell, command) {
           if (whole.error) values.error = whole.error;
         }
       }
-      if (!values[0] || values[0].startsWith("-")) values.error = "npm setup destination is missing or cannot be verified";
+      if (!values[0] || values[0].startsWith("-")) values.error = invalid;
       if (npmPrefixOptions.has(flag) && !values.error) targets.prefixes.add(values[0]);
     } else {
       values = literalArguments([token], shell, command);
-      const explicit = npmTakesBooleanValue(token.text, args[at + 1]?.text) ? args[++at] : null;
+      const explicit = consumesNext ? args[++at] : null;
       if (explicit) values.error ??= literalArguments([explicit], shell, command).error;
       if (npmUsageOptions.has(flag)) {
         const value = equal < 0 ? explicit?.text ?? "true" : token.text.slice(equal + 1);
         const enabled = value === "true";
         if (!enabled || (flag === "-?" && !token.quoted && shell === "bash")) knownUsageOperands = false;
         else requestsUsage = true;
-      } else if (/^(?:[-–—―]|true$|false$)/i.test(token.text)) {
-        const literalBoolean = npmBooleanOptions.has(flag) && (equal < 0 || npmBooleanValue.test(token.text.slice(equal + 1)));
-        if (!literalBoolean && !npmStandaloneOptions.has(token.text)) knownUsageOperands = false;
-      }
+      } else if (!known && /^(?:[-–—―]|true$|false$)/i.test(token.text)) knownUsageOperands = false;
     }
     if (values.error) targets.error = values.error;
     targets.push(...values.filter(value => typeof value === "string"));
@@ -502,10 +509,9 @@ function operations(command, shell, cwd, depth = 0, locationState = null) {
         let at = 0, uncertain = false;
         const candidates = args.map(arg => shell === "bash" && literalArguments([arg], shell, command).error ? rawCandidate(arg, command) : arg.text);
         while (candidates[at]?.startsWith("-")) {
-          const value = candidates[at], flag = value.split("=")[0];
-          if (npmValueOptions.has(flag)) at += value.includes("=") ? 1 : 2;
-          else if (npmTakesBooleanValue(value, candidates[at + 1])) at += 2;
-          else { if (!npmBooleanOptions.has(flag) && !npmStandaloneOptions.has(value)) uncertain = true; at++; }
+          const { equal, valueOption, known, consumesNext } = npmOption(candidates[at], candidates[at + 1]);
+          if (!known || (valueOption && equal < 0 && !consumesNext)) uncertain = true;
+          at += consumesNext ? 2 : 1;
         }
         if (shell === "bash" && (encodedLiteral(args[at], command) || (uncertain && args.slice(at).some(arg => encodedLiteral(arg, command))))) emit({ kind: "analysis-limit", targets: Object.assign([], { error: "Encoded npm operation selector literal cannot be verified" }) });
         else if (npmSetupSelectors.has(candidates[at]?.toLowerCase()) || (uncertain && candidates.slice(at).some(text => npmSetupSelectors.has(text.toLowerCase())))) {
