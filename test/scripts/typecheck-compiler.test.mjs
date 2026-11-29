@@ -79,7 +79,10 @@ test("the typecheck command runs each project with its package's compiler", (t) 
   });
   assert.equal(missing.status, 1, missing.stdout + missing.stderr);
   assert.match(missing.stderr, /TypeScript is not installed/);
-  assert.ok(missing.stderr.includes("Run `npm ci` at the repo root"), missing.stderr);
+  assert.ok(
+    missing.stderr.includes("Set PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 to skip the Chromium download, then run `npm ci` at the repo root."),
+    missing.stderr
+  );
 
   installTsc(root, "root");
   installTsc(path.join(root, "packages", "ui"), "ui");
