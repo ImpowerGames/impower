@@ -62,7 +62,7 @@ await check("a sub-100 ms admission budget retries a guard that clears early", a
   } finally { Date.now = now;globalThis.setTimeout = timer; }
 });
 
-for (const [budget, releaseAt, setupMs = 0] of [[300, 160], [5200, 5050], [5200, 5200], [80, 80, 30], [80, 81, 81]]) {
+for (const [budget, releaseAt, setupMs = 0] of [[300, 160], [5200, 5050], [5200, 5200], [80, 80, 30], [80, 81, 81], [80, 45, 25], [80, 84, 25]]) {
   await check(`an admitted unit handles guard turnover at ${releaseAt} ms of a ${budget} ms budget after ${setupMs} ms of setup`, async () => {
     const root = path.join(scratch, `unit-guard-${budget}-${releaseAt}`);
     const config = options(root);
@@ -100,7 +100,13 @@ for (const [budget, releaseAt, setupMs = 0] of [[300, 160], [5200, 5050], [5200,
         assert.equal(observed, 1);
         assert.ok(clock - began < budget, `guard cleared after ${clock - began} ms of the ${budget} ms wait`);
       }
-      assert.equal(released, true);
+      const clearsWithinAttempt = releaseAt <= budget || setupMs >= releaseAt;
+      assert.equal(released, clearsWithinAttempt);
+      if (!clearsWithinAttempt) {
+        assert.equal(clock - began, budget);
+        assert.deepEqual(read(guard).owner, owner);
+        assert.equal(read(reservation.file).token, reservation.record.token);
+      }
     } finally {
       Date.now = now;Atomics.wait = wait;globalThis.setTimeout = timer;fs.mkdirSync = mkdir;
       if (fs.existsSync(guard)) fs.unlinkSync(guard);
@@ -855,5 +861,123 @@ await check("a matching dead waiting-row identity is recovered inside its store"
   assert.equal(fs.existsSync(file), false);
   assert.equal(fs.readFileSync(path.join(root, "recovered-waiting-safe-row.json"), "utf8"), bytes);
 });
+
+function boundaryClock(budget, offset) {
+  const now = Date.now, deadline = now() + budget, restore = [];
+  let clock = deadline - budget;
+  const reach = () => { clock = deadline + offset; };
+  Date.now = () => clock;
+  return {
+    deadline, reach,
+    expire() { clock = deadline; },
+    after(method, matches) {
+      const original = fs[method];
+      fs[method] = (...args) => {
+        try { return original(...args); }
+        finally { if (matches(...args)) reach(); }
+      };
+      restore.push(() => { fs[method] = original; });
+    },
+    restore() { Date.now = now; for (const restoreMethod of restore.reverse()) restoreMethod(); },
+  };
+}
+
+async function expectAdmission(pending, before, refused = /expired/) {
+  if (before) (await pending).release();
+  else await assert.rejects(pending, refused);
+}
+
+const boundaries = {
+  async admission({ config, clock, before, allowance }) {
+    await expectAdmission(acquireWaiting("successor", { ...config, waitMs: allowance, census: () => { clock.reach();return []; } }), before);
+    assert.equal(fs.existsSync(path.join(config.root, "reservation-2.json")), false);
+  },
+  async "waiting row"({ config, clock, before, allowance }) {
+    const rows = () => fs.readdirSync(config.root).filter(file => file.startsWith("waiting-"));
+    const rename = fs.renameSync;
+    let publications = 0, callbacks = 0;
+    fs.renameSync = (from, to) => {
+      if (path.basename(to).startsWith("waiting-")) publications++;
+      return rename(from, to);
+    };
+    clock.after("readFileSync", file => path.basename(String(file)).startsWith("waiting-"));
+    try {
+      await assert.rejects(acquireWaiting("waiting successor", { ...config, slots: 1, waitMs: allowance, onWait: () => {
+        callbacks++;
+        assert.equal(rows().length, 1);
+        assert.equal(read(path.join(config.root, rows()[0])).owner.start, owner.start);
+        clock.expire();
+      } }), /Existing suite running in every slot/);
+      assert.equal(publications, before ? 1 : 0);
+      assert.equal(callbacks, before ? 1 : 0);
+      assert.deepEqual(rows(), []);
+    } finally { fs.renameSync = rename; }
+  },
+  "recovery archive": recoveryBoundary(false),
+  "slot retirement": recoveryBoundary(true),
+  async "unit sampling"({ config, clock, before, holder }) {
+    let samples = 0;
+    const unit = waitForUnit(holder, { ...config, deadline: clock.deadline, census: () => { samples++;clock.reach();return []; } });
+    if (before) assert.deepEqual(await unit, { freeMb: 8192 });
+    else await assert.rejects(unit, /Unit admission deadline elapsed during resource sampling/);
+    assert.equal(samples, 1);
+  },
+  release({ clock, before, holder, bytes }) {
+    clock.after("readFileSync", file => file === holder.file);
+    if (before) {
+      holder.release();
+      assert.equal(fs.existsSync(holder.file), false);
+    } else {
+      assert.throws(() => holder.release(), /guard wait expired/);
+      assert.equal(fs.readFileSync(holder.file, "utf8"), bytes);
+    }
+  },
+  "reviewer cleanup"({ config, clock, before }) {
+    let inspections = 0, callbacks = 0;
+    clock.after("lstatSync", file => file === config.root && ++inspections === 2);
+    const clean = () => withProbeCleanupGuard(() => { callbacks++;return {}; }, { root: config.root });
+    if (before) clean();
+    else assert.throws(clean, /guard wait expired/);
+    assert.equal(callbacks, before ? 1 : 0);
+  },
+};
+
+function recoveryBoundary(archiveBeforeCutoff) {
+  return async ({ config, clock, before, allowance, holder }) => {
+    holder.release();
+    const interrupted = { ...holder.record, owner: { pid: 800001, start: "gone" }, phase: "exited" };
+    const bytes = JSON.stringify(interrupted), archive = path.join(config.root, `recovered-${interrupted.token}.json`);
+    fs.writeFileSync(holder.file, bytes);
+    if (archiveBeforeCutoff) clock.after("renameSync", (_from, to) => to === archive);
+    const census = () => { if (!archiveBeforeCutoff) clock.reach();return []; };
+    await expectAdmission(acquireWaiting("recover", { ...config, waitMs: allowance, census }), before);
+    assert.equal(fs.existsSync(holder.file), !before);
+    if (!before) assert.equal(fs.readFileSync(holder.file, "utf8"), bytes);
+    if (before || archiveBeforeCutoff) {
+      const { recoveredAt, ...record } = read(archive);
+      assert.ok(Number.isFinite(Date.parse(recoveredAt)));
+      assert.deepEqual(record, interrupted);
+    } else assert.equal(fs.existsSync(archive), false);
+    if (!before) fs.unlinkSync(holder.file);
+  };
+}
+
+for (const [name, exercise] of Object.entries(boundaries)) for (const offset of [-1, 0, 1]) {
+  await check(`shared cutoff for ${name} ${offset < 0 ? "before" : offset ? "after" : "at"} expiry`, async () => {
+    const root = path.join(scratch, `shared-${name}-${offset}`), config = options(root);
+    const holder = acquire("holder", config);
+    holder.update({ phase: "exited" });
+    const bytes = fs.readFileSync(holder.file, "utf8");
+    const allowance = ["release", "reviewer cleanup"].includes(name) ? 15000 : 80;
+    const clock = boundaryClock(allowance, offset);
+    try {
+      await exercise({ config, clock, before: offset < 0, allowance, holder, bytes });
+      if (!["release", "recovery archive", "slot retirement"].includes(name)) assert.equal(fs.readFileSync(holder.file, "utf8"), bytes);
+    } finally {
+      clock.restore();
+      if (fs.existsSync(holder.file) && read(holder.file).token === holder.record.token) holder.release();
+    }
+  });
+}
 
 assert.equal(cases.length, 0, cases.map(value => value.name).join("; "));
