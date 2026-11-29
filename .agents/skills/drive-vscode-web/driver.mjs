@@ -874,7 +874,7 @@ async function refuseEmptiedBuild(builds, commit, first, deps) {
 
 async function launch(opts, deps) {
   if (!deps.exists(deps.serverEntry)) {
-    deps.die(`${deps.serverEntry} is missing; run PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install at the repo root`);
+    deps.die(`${deps.serverEntry} is missing; run PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci at the repo root`);
   }
   deps.checkBuild();
   const data = path.resolve(opts["--data"] ?? deps.defaultDataDir);

@@ -812,7 +812,7 @@ for (const [command, blocked] of [
       `${location} npm ci > '$computed'`,
       `${location} npm ci >`,
       shell === "bash" ? "cd '$unknown' && npm ci" : "Set-Location $unknown; npm ci",
-    ]) assert.match(judge(command, shell) ?? "", /direct Git Bash: cd.*npm install.*direct PowerShell:/, command);
+    ]) assert.match(judge(command, shell) ?? "", /direct Git Bash: cd.*npm ci.*direct PowerShell:/, command);
     const admin = git(["-C", tree, "rev-parse", "--absolute-git-dir"]);
     fs.writeFileSync(path.join(admin, "filer-owner.json"), "{}");
     assert.match(judge(`${location} npm ci`, shell) ?? "", /owned filing/, "setup cannot bypass filer ownership");
@@ -832,7 +832,7 @@ for (const [command, blocked] of [
   }
   if (process.platform === "win32") {
     assert.match(judge('cmd /c "npm install"', "powershell") ?? "", /Explicit CMD execution is refused.*direct PowerShell:/);
-    assert.match(judge("npm --prefix /unqualified ci", "bash") ?? "", /no volume.*npm install/);
+    assert.match(judge("npm --prefix /unqualified ci", "bash") ?? "", /no volume.*npm ci/);
   } else console.log("SKIP: Windows PowerShell and drive-qualified/MSYS setup spellings require Windows");
 }
 console.log("PASS: shared policy, complete multi-file patches, native hook configuration, nested cwd and blocking failures");

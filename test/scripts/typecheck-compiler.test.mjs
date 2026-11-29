@@ -59,8 +59,6 @@ test("the typecheck command runs each project with its package's compiler", (t) 
   mkdirSync(path.join(root, "scripts"));
   copyFileSync(path.join(scripts, "typecheck.mjs"), path.join(root, "scripts", "typecheck.mjs"));
   copyFileSync(path.join(scripts, "typecheck-compiler.mjs"), path.join(root, "scripts", "typecheck-compiler.mjs"));
-  installTsc(root, "root");
-  installTsc(path.join(root, "packages", "ui"), "ui");
   for (const file of [
     "admin/tsconfig.json",
     "impower-app/tsconfig.json",
@@ -74,6 +72,20 @@ test("the typecheck command runs each project with its package's compiler", (t) 
   execFileSync("git", ["init", "-q"], { cwd: root, windowsHide: true });
   execFileSync("git", ["add", "."], { cwd: root, windowsHide: true });
 
+  const missing = spawnSync(process.execPath, [path.join(root, "scripts", "typecheck.mjs"), "packages/lib/"], {
+    cwd: root,
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  assert.equal(missing.status, 1, missing.stdout + missing.stderr);
+  assert.match(missing.stderr, /TypeScript is not installed/);
+  assert.ok(
+    missing.stderr.includes("Set PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 to skip the Chromium download, then run `npm ci` at the repo root."),
+    missing.stderr
+  );
+
+  installTsc(root, "root");
+  installTsc(path.join(root, "packages", "ui"), "ui");
   const log = path.join(root, "tsc.log");
   const run = spawnSync(process.execPath, [path.join(root, "scripts", "typecheck.mjs"), "packages/ui/", "packages/lib/"], {
     cwd: root,

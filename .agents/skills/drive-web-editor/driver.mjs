@@ -637,7 +637,7 @@ async function installHealth(root = REPO_ROOT, run = cmdOk) {
   if (!fs.existsSync(path.join(root, "node_modules"))) {
     return {
       ok: true,
-      detail: "not installed — fine for a change with nothing to boot; otherwise `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install` at this worktree's root (a bare npm install fails on a Chromium download this network blocks)",
+      detail: "not installed — fine for a change with nothing to boot; otherwise `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci` at this worktree's root (installing without the skip variable fails on a Chromium download this network blocks)",
     };
   }
   const broken = [];
@@ -647,7 +647,7 @@ async function installHealth(root = REPO_ROOT, run = cmdOk) {
   if (broken.length === 0) return { ok: true, detail: "esbuild and vitest both run" };
   return {
     ok: false,
-    detail: `${broken.join(" and ")} cannot run, so node_modules is corrupt — a full disk truncates binaries and empties package directories without npm saying so. Repair it in one pass rather than piecemeal: \`npm cache clean --force\`, delete every node_modules (the root's and every workspace's), then \`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install\` once`,
+    detail: `${broken.join(" and ")} cannot run, so node_modules is corrupt — a full disk truncates binaries and empties package directories without npm saying so. Repair it in one pass rather than piecemeal: \`npm cache clean --force\`, delete every node_modules (the root's and every workspace's), then \`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci\` once`,
   };
 }
 
@@ -695,7 +695,7 @@ async function importPlaywright() {
       `playwright could not be resolved from ${SKILL_DIR}: ` +
         "run the driver at its committed path inside the repo tree (Node resolves playwright from the script's own " +
         "directory, so a copy in a temp directory always fails here), and install the worktree's dependencies with " +
-        `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install at its root. (${String(err.message || err).split("\n")[0]})`,
+        `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci at its root. (${String(err.message || err).split("\n")[0]})`,
     );
   }
 }
