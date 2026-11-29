@@ -1081,16 +1081,46 @@ export async function verify(args, deps = liveDeps) {
 }
 
 export const TOP_ROW = '.explorer-folders-view .monaco-list-row[aria-level="1"]';
+const EXPLORER_TREE = '.explorer-folders-view .monaco-list[role="tree"]';
+const EXPLORER_ROW = ".explorer-folders-view .monaco-list-row";
+
+async function revealExplorerRow(page, row) {
+  await page.locator(EXPLORER_ROW).first().waitFor({ timeout: 60_000 });
+  if (await row.count()) return;
+
+  const tree = page.locator(EXPLORER_TREE);
+  await tree.press("Home");
+  const deadline = Date.now() + 60_000;
+  let previous;
+  for (;;) {
+    const position = await tree.evaluate((element) => {
+      const last = element.querySelector(".monaco-list-row:last-child");
+      return {
+        end: last?.getAttribute("data-last-element") === "true",
+        index: last?.getAttribute("data-index"),
+        focus: element.getAttribute("aria-activedescendant"),
+      };
+    });
+    if (await row.count()) return;
+    if (position.end) throw new Error("no exact match at the top level after scanning the Explorer");
+    if ((position.index === previous?.index && position.focus === previous?.focus) || Date.now() >= deadline) {
+      throw new Error("could not finish scrolling the Explorer");
+    }
+    previous = position;
+    await tree.press("PageDown");
+  }
+}
+
 async function openFile(page, file, report, fail) {
   const exact = new RegExp(`^${file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
   const row = page.locator(TOP_ROW).filter({ has: page.locator(".label-name", { hasText: exact }) }).first();
   try {
-    await row.waitFor({ timeout: 60_000 });
+    await revealExplorerRow(page, row);
     await row.click();
     await page.waitForSelector(".view-lines", { timeout: 60_000 });
   } catch (err) {
     report.opened = false;
-    fail(`could not open ${file} from the explorer: ${firstLine(err)}; \`status\` names the served folder, so check it exists and holds ${file} at its top level, since a file of that name in a subfolder is never clicked, then \`down\` and \`up\` again`);
+    fail(`could not open ${file} from the Explorer: ${firstLine(err)}; use status to check the served folder for an exact top-level file`);
     return;
   }
   const name = (await page.locator(".tabs-container .tab.active .label-name").first().textContent({ timeout: 10_000 }).catch(() => null))?.trim() ?? null;
