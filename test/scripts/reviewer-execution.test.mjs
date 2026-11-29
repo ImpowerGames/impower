@@ -233,16 +233,31 @@ for (const step of [
 const editorDirectory = path.join(scratch, "editor"); fs.mkdirSync(editorDirectory);
 const previousBrowserCache = process.env.PLAYWRIGHT_BROWSERS_PATH;
 process.env.PLAYWRIGHT_BROWSERS_PATH = browserCache;
-const editorService = await startExecutionService({ operations: [{ ...editorGrant, maxRequests: 4, fixture }], root, directory: editorDirectory, head });
+const boundFixture = { "main.sd": { text: "Try another fixture." }, "assets/Images/reef.svg": { text: "<svg/>" } };
+const editorService = await startExecutionService({
+  operations: [{ ...editorGrant, maxRequests: 4, fixture }, { ...editorGrant, id: "bound", fixture: boundFixture }],
+  root, directory: editorDirectory, head,
+});
 const editorOptions = { env: editorService.environment, pollMs: 10, request: authorRequest };
+const windowsEditorClient = (...args) => new Promise((resolve, reject) => {
+  const client = fileURLToPath(new URL("../../scripts/reviewer-execution-client.ps1", import.meta.url));
+  const options = { cwd: scratch, env: { ...process.env, ...editorService.environment }, windowsHide: true };
+  execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", client, ...args], options,
+    (error, stdout) => error ? reject(error) : resolve(stdout));
+});
 try {
   await assert.rejects(requestExecution("author", { ...editorOptions, request: { requestId: "too-long", command: "ui", steps: oversizedSteps } }), /step payload/);
   assert.deepEqual(fs.readdirSync(editorDirectory), [], "reject oversized steps before creating a session or launching servers");
-  const operations = await fetch(editorService.environment.IMPOWER_REVIEW_EXECUTION_URL + "/operations", {
-    headers: { authorization: `Bearer ${editorService.environment.IMPOWER_REVIEW_EXECUTION_TOKEN}` },
-  }).then(response => response.json());
-  assert.deepEqual(operations[0].fixtureFiles, Object.keys(fixture));
-  assert.equal(operations[0].fixture, undefined);
+  const operations = await requestExecution(undefined, { env: editorService.environment });
+  assert.deepEqual(operations.map(({ id, fixtureFiles }) => ({ id, fixtureFiles })), [
+    { id: "author", fixtureFiles: Object.keys(fixture) },
+    { id: "bound", fixtureFiles: Object.keys(boundFixture) },
+  ]);
+  assert.ok(operations.every(operation => operation.fixture === undefined));
+  if (process.platform === "win32") {
+    assert.deepEqual(JSON.parse(await windowsEditorClient()), operations, "Windows clients can list multiple approved fixtures");
+  }
+  assert.deepEqual(fs.readdirSync(editorDirectory), [], "listing grants does not start an editor session");
   const inspection = await requestExecution("author", { ...editorOptions, request: inspectAsset });
   assert.equal(inspection.passed, true);
   assert.deepEqual(JSON.parse(inspection.output.split("\n")[0]).args.slice(0, 3), ["ui", "--step", "asset-inspector"]);
@@ -266,7 +281,7 @@ try {
   const second = { requestId: "state", command: "ui", steps: [] };
   if (process.platform === "win32") {
     const requestFile = path.join(scratch, "request.json"); fs.writeFileSync(requestFile, JSON.stringify(second));
-    const output = await new Promise((resolve, reject) => execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", fileURLToPath(new URL("../../scripts/reviewer-execution-client.ps1", import.meta.url)), "author", requestFile], { cwd: scratch, env: { ...process.env, ...editorService.environment }, windowsHide: true }, (error, stdout) => error ? reject(error) : resolve(stdout)));
+    const output = await windowsEditorClient("author", requestFile);
     const copiedResult = JSON.parse(output);
     assert.ok(fs.existsSync(copiedResult.screenshots[0].path));
     assert.equal(copiedResult.screenshots[0].base64, undefined);

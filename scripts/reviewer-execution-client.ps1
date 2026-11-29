@@ -8,23 +8,24 @@ try {
   $headers = @{ Authorization = "Bearer $serviceToken" }
   if (-not $Operation) {
     $result = Invoke-RestMethod -Uri "$serviceUrl/operations" -Headers $headers -MaximumRedirection 0
+    ConvertTo-Json -InputObject @($result) -Depth 10
+    return
+  }
+  $suffix = "/operations/$Operation"
+  if ($RequestFile) {
+    $requestPath = (Resolve-Path -LiteralPath $RequestFile).ProviderPath
+    if ((Get-Item -LiteralPath $requestPath).Length -gt 131072) { throw 'Editor request file exceeds 128 KiB' }
+    $requestText = [System.IO.File]::ReadAllText($requestPath)
+    $request = $requestText | ConvertFrom-Json
+    if ($request.requestId -notmatch '^[a-z][a-z0-9-]{0,63}$') { throw 'Editor requests need a requestId' }
+    $suffix += "/requests/$($request.requestId)"
+    $result = Invoke-RestMethod -Method Post -Uri "$serviceUrl$suffix" -Headers $headers -MaximumRedirection 0 -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($requestText))
   } else {
-    $suffix = "/operations/$Operation"
-    if ($RequestFile) {
-      $requestPath = (Resolve-Path -LiteralPath $RequestFile).ProviderPath
-      if ((Get-Item -LiteralPath $requestPath).Length -gt 131072) { throw 'Editor request file exceeds 128 KiB' }
-      $requestText = [System.IO.File]::ReadAllText($requestPath)
-      $request = $requestText | ConvertFrom-Json
-      if ($request.requestId -notmatch '^[a-z][a-z0-9-]{0,63}$') { throw 'Editor requests need a requestId' }
-      $suffix += "/requests/$($request.requestId)"
-      $result = Invoke-RestMethod -Method Post -Uri "$serviceUrl$suffix" -Headers $headers -MaximumRedirection 0 -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($requestText))
-    } else {
-      $result = Invoke-RestMethod -Method Post -Uri "$serviceUrl$suffix" -Headers $headers -MaximumRedirection 0
-    }
-    while ($result.state -eq 'running') {
-      Start-Sleep -Milliseconds 500
-      $result = Invoke-RestMethod -Uri "$serviceUrl$suffix" -Headers $headers -MaximumRedirection 0
-    }
+    $result = Invoke-RestMethod -Method Post -Uri "$serviceUrl$suffix" -Headers $headers -MaximumRedirection 0
+  }
+  while ($result.state -eq 'running') {
+    Start-Sleep -Milliseconds 500
+    $result = Invoke-RestMethod -Uri "$serviceUrl$suffix" -Headers $headers -MaximumRedirection 0
   }
   if ($result.screenshots) {
     foreach ($shot in $result.screenshots) {
@@ -37,7 +38,7 @@ try {
     }
   }
   ConvertTo-Json -InputObject $result -Depth 10
-  if ($Operation -and -not $result.passed) { exit 1 }
+  if (-not $result.passed) { exit 1 }
 } catch {
   Write-Error $_.Exception.Message -ErrorAction Continue
   exit 1
