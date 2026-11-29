@@ -123,6 +123,11 @@ const { tolerateClosedOutput } = suiteApi;
     launchNonce: "2d54659f-3c21-48f3-a581-f80b5779c4bf", root: liveRoot };
   const heldChild = { ...peer, root: null, child: liveRoot, version: 2, run: peerRun, attempt };
   for (const [record, message] of [
+    [{ ...heldChild, phase: "launching", child: null, supervision: { ...bound, platform: "linux",
+      authorizationPhase: "no-launch", helper: unrelatedRoot, root: null } },
+      "A helper recorded without its launcher cannot vouch for itself"],
+    [{ ...heldChild, supervision: { ...bound, platform: "win32", launcher: legacy.owner, authorizationPhase: "root-started" } },
+      "Launch authorization requires the ready supervisor helper"],
     [{ ...heldChild, supervision: { ...bound, platform: "linux", launcher: legacy.owner, helper: unrelatedRoot } },
       "A live child cannot vouch for different Linux launcher and helper identities"],
     [{ ...heldChild, phase: "launching", child: null, supervision: { ...bound, platform: "win32", authorizationPhase: "no-launch",

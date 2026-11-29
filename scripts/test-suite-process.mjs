@@ -242,6 +242,10 @@ function boundSupervision(record) {
   for (const identity of [supervision.launcher, supervision.helper, supervision.root]) {
     if (identity != null && !validIdentity(identity)) throw new Error("Invalid supervision process identity");
   }
+  if (supervision.helper && !supervision.launcher) throw new Error("Supervisor helper was recorded without its launcher");
+  if (["may-launch", "root-started"].includes(supervision.authorizationPhase) && !supervision.helper) {
+    throw new Error("Launch authorization requires a recorded supervisor helper");
+  }
   if (supervision.platform === "linux" && supervision.launcher && supervision.helper && !same(supervision.launcher, supervision.helper)) {
     throw new Error("Linux launcher/helper identity differs");
   }
