@@ -1179,19 +1179,24 @@ async function completeOn(page, { line, col, text }, report, fail) {
   await page.keyboard.press("Control+g");
   const input = page.locator(".quick-input-widget input:visible").first();
   await input.fill(`:${line}:${col}`, { timeout: 5_000 });
+  const destination = await page.locator(".quick-input-widget .quick-input-list .monaco-list-row:visible").first().innerText({ timeout: 5_000 });
+  if (destination.trim() !== `Press 'Enter' to go to line ${line} at column ${col}.`) {
+    await input.press("Escape", { timeout: 5_000 });
+    fail(`completion requested ${line}:${col}, but Go to Line reported ${JSON.stringify(destination.trim())}. Check the one-based line and visual column`);
+    return;
+  }
   await input.press("Enter", { timeout: 5_000 });
   await input.waitFor({ state: "hidden", timeout: 5_000 });
 
   const cursor = page.locator('.statusbar-item[id*="status.editor.selection"]');
-  const expected = new RegExp(`^Ln ${line}, Col ${col}$`);
-  await waitVisible(cursor.filter({ hasText: expected }), 2_000);
+  await waitVisible(cursor.filter({ hasText: new RegExp(`^Ln ${line}, Col `) }), 2_000);
   result.cursor = (await page.evaluate(caretOnPage)).text;
-  if (!expected.test(result.cursor)) {
+  if (cursorAt(result.cursor)?.line !== line) {
     fail(`completion requested ${line}:${col}, but Go to Line left the caret at ${JSON.stringify(result.cursor)}. Check the one-based line and visual column`);
     return;
   }
 
-  await page.keyboard.type(text);
+  await page.keyboard.insertText(text);
   result.typed = text;
   const widget = page.locator(".suggest-widget.visible:visible").first();
   const labels = widget.locator(".monaco-list-row .label-name").first();

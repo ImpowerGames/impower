@@ -1484,17 +1484,25 @@ const keys = (deps) => deps.acts.filter((a) => a[0] === "key").map((a) => a[1]);
 const evaluated = (deps) => deps.acts.filter((a) => a[0] === "evaluate").map((a) => a[1]);
 const hoverDoc = (extra = {}) => fakeDocument({ lines: rendered, problems: script([null, "", "0 0", "0 0", "0 2"]), squiggles: { warning: 2 }, cursor: "Ln 5, Col 19", caretX: 100 + 18 * CHAR_W, hover: { text: "Cannot find image named 'missing_backdrop'" }, ...extra });
 
-function completionDeps({ actual = "Ln 5, Col 8", labels = ["happy", "sad"], automatic = false, caretError } = {}) {
+function completionDeps({
+  actual = "Ln 5, Col 8",
+  destination = "Press 'Enter' to go to line 5 at column 8.",
+  labels = ["happy", "sad"],
+  prefixLabels,
+  automatic = false,
+  caretError,
+} = {}) {
   const deps = verifyDeps(hoverDoc({ cursor: actual }));
   const withWorkbench = deps.withWorkbench;
   deps.withWorkbench = (url, opts, run) => withWorkbench(url, opts, ({ page, consoleLines }) => {
     const locator = page.locator;
+    let shownLabels = labels;
     const widget = {
       first: () => widget,
       locator: () => widget,
-      isVisible: async () => labels.length > 0,
+      isVisible: async () => shownLabels.length > 0,
       async waitFor() {
-        if (!labels.length || (!automatic && !keys(deps).includes("Control+Space"))) {
+        if (!shownLabels.length || (!automatic && !keys(deps).includes("Control+Space"))) {
           const error = new Error("suggestions did not appear");
           error.name = "TimeoutError";
           throw error;
@@ -1502,7 +1510,7 @@ function completionDeps({ actual = "Ln 5, Col 8", labels = ["happy", "sad"], aut
       },
       evaluate(read) {
         return read({
-          querySelectorAll: (selector) => selector === ".monaco-list-row" ? labels.map((label, index) => ({
+          querySelectorAll: (selector) => selector === ".monaco-list-row" ? shownLabels.map((label, index) => ({
             querySelector: (child) => ({
               ".label-name": { innerText: label },
               ".details-label": { innerText: "mia attribute" },
@@ -1518,6 +1526,9 @@ function completionDeps({ actual = "Ln 5, Col 8", labels = ["happy", "sad"], aut
         fill: async (value) => deps.acts.push(["goto", value]),
         press: async (key) => deps.acts.push(["key", key]),
         waitFor: async () => {},
+      };
+      if (sel === ".quick-input-widget .quick-input-list .monaco-list-row:visible") return {
+        first: () => ({ innerText: async () => destination }),
       };
       if (sel === '.statusbar-item[id*="status.editor.selection"]') return {
         first: () => page.locator(sel),
@@ -1539,7 +1550,11 @@ function completionDeps({ actual = "Ln 5, Col 8", labels = ["happy", "sad"], aut
       if (sel === ".suggest-widget.visible:visible") return widget;
       return locator(sel, options);
     };
-    page.keyboard.type = async (value) => deps.acts.push(["type", value]);
+    page.keyboard.type = async (value) => {
+      deps.acts.push(["type", value]);
+      shownLabels = prefixLabels ?? labels;
+    };
+    page.keyboard.insertText = async (value) => deps.acts.push(["insert", value]);
     return run({ page, consoleLines });
   });
   return deps;
@@ -1553,9 +1568,9 @@ await check("verify types completion text at the requested caret and reports the
     line: 5, col: 8, cursor: "Ln 5, Col 8", typed: ":face.=h",
     popupPresent: true, options: ["happy", "sad"], selected: { label: "happy", detail: "mia attribute" },
   });
-  assert.deepEqual(deps.acts.filter(([kind]) => ["key", "goto", "type", "shot"].includes(kind)), [
+  assert.deepEqual(deps.acts.filter(([kind]) => ["key", "goto", "insert", "shot"].includes(kind)), [
     ["key", "Escape"], ["key", "Control+g"], ["goto", ":5:8"], ["key", "Enter"],
-    ["type", ":face.=h"], ["key", "Control+Space"], ["shot", "page", "suggestions.png"],
+    ["insert", ":face.=h"], ["key", "Control+Space"], ["shot", "page", "suggestions.png"],
   ]);
   assert.equal(report.settled, true);
 });
@@ -1574,11 +1589,28 @@ await check("verify refuses invalid completion input and avoids typing at a clam
   for (const spec of ["5:8", "5:8=", "0:8=x", "5:9007199254740992=x"]) {
     await refuses(verify(["--complete", spec], completionDeps()), /--complete needs <line>:<col>=<text>/);
   }
-  const deps = completionDeps({ actual: "Ln 5, Col 7" });
+  const deps = completionDeps({ actual: "Ln 5, Col 7", destination: "Press 'Enter' to go to line 5 at column 7." });
   const { report, exitCode } = await verify(["--complete", "5:8=:"], deps);
   assert.equal(exitCode, 1);
-  assert.match(report.failed[0], /requested 5:8.*Ln 5, Col 7/);
-  assert.equal(deps.acts.some(([kind]) => kind === "type"), false);
+  assert.match(report.failed[0], /requested 5:8.*Go to Line reported.*line 5 at column 7/);
+  assert.equal(deps.acts.some(([kind]) => kind === "insert" || kind === "type"), false);
+  assert.equal(keys(deps).includes("Enter"), false);
+});
+
+await check("verify accepts a Go to Line destination after a wide character even when the status bar counts it differently", async () => {
+  const deps = completionDeps({ actual: "Ln 5, Col 7" });
+  const { report, exitCode } = await verify(["--complete", "5:8=:"], deps);
+  assert.equal(exitCode, 0, JSON.stringify(report.failed));
+  assert.equal(report.completion.cursor, "Ln 5, Col 7");
+  assert.deepEqual(deps.acts.find(([kind]) => kind === "insert"), ["insert", ":"]);
+});
+
+await check("verify inserts the final query in one edit so visible prefix results cannot win over a pending retrigger", async () => {
+  const deps = completionDeps({ automatic: true, prefixLabels: ["face"] });
+  const { report, exitCode } = await verify(["--complete", "5:8=:face."], deps);
+  assert.equal(exitCode, 0, JSON.stringify(report.failed));
+  assert.deepEqual(report.completion.options, ["happy", "sad"]);
+  assert.equal(report.completion.selected.label, "happy");
 });
 
 await check("verify preserves an unexpected browser failure while waiting for the completion caret", async () => {
@@ -1586,7 +1618,7 @@ await check("verify preserves an unexpected browser failure while waiting for th
   const { report, exitCode } = await verify(["--complete", "5:8=:"], deps);
   assert.equal(exitCode, 1);
   assert.deepEqual(report.failed, ["verify threw: Target page has been closed"]);
-  assert.equal(deps.acts.some(([kind]) => kind === "type"), false);
+  assert.equal(deps.acts.some(([kind]) => kind === "insert" || kind === "type"), false);
 });
 
 await check("verify fails on an unclassified console error even when diagnostics settle", async () => {
