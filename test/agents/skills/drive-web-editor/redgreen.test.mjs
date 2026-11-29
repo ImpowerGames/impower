@@ -1284,6 +1284,8 @@ check("Vitest separates import and syntax diagnostics from test output", () => {
     " RUN  v2.1.9 C:/repo",
     "stdout | a.test.ts > sample",
     'Error: Failed to resolve import "./example"',
+    "Error: Cannot find module '/tmp/tool.cjs'",
+    "{ code: 'MODULE_NOT_FOUND', requireStack: [] }",
     "SyntaxError: Unexpected token ';'",
     " FAIL  a.test.ts > sample",
     "AssertionError: expected 1 to be 2",
@@ -1291,11 +1293,34 @@ check("Vitest separates import and syntax diagnostics from test output", () => {
     "      Tests  1 failed (1)",
   ].join("\n");
   assert.equal(classifyRedFailure(assertion, { exit: 1 }), "assertion");
-  const failedSuite = " FAIL  b.test.ts [ b.test.ts ]\n";
+});
+
+check("Vitest reads a shared diagnostic after grouped collection headers with bracketed paths", () => {
+  const failedSuite = " FAIL  b.test.ts [ b.test.ts ]\n FAIL  routes/[id]/c.test.ts [ routes/[id]/c.test.ts ]\n";
   const importError = 'Error: Failed to resolve import "./missing"';
-  const collection = assertion.replace(" FAIL  a.test.ts", failedSuite + importError + "\n\n FAIL  a.test.ts");
+  const collection = failedSuite + importError + [
+    "",
+    " FAIL  a.test.ts > sample",
+    "AssertionError: expected 1 to be 2",
+    " Test Files  3 failed (3)",
+    "      Tests  1 failed (1)",
+  ].join("\n");
   assert.equal(classifyRedFailure(collection, { exit: 1 }), "import");
   assert.equal(classifyRedFailure(collection.replace(importError, "Error: Transform failed with 1 error:"), { exit: 1 }), "syntax");
+  assert.equal(classifyRedFailure(collection.replace(" FAIL  b.test.ts [ b.test.ts ]\n", ""), { exit: 1 }), "import");
+});
+
+check("a Node TAP test file that cannot load its dependency does not prove a regression", () => {
+  const dir = makeRepo();
+  fs.writeFileSync(path.join(dir, "dependency.mjs"), "");
+  fs.writeFileSync(path.join(dir, "loader.test.mjs"), 'import "./dependency.mjs";\n');
+  const result = run(dir, {
+    test: `${NODE} --test --test-reporter=tap loader.test.mjs`,
+    files: ["dependency.mjs"],
+  });
+  assert.equal(result.red.reason, "import");
+  assert.equal(result.ok, false);
+  assert.equal(result.files[0].matches, true);
 });
 
 if (failures > 0) {

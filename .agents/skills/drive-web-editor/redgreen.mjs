@@ -133,7 +133,8 @@ export function classifyRedFailure(output, { removed = [], launchError = null, e
   const testedDiagnostic = hasAssertionEvidence(output);
   if (posixShell && (exit === 126 || exit === 127)) return testedDiagnostic ? "unknown" : "shell";
   const runnerOutput = withoutDiffBlocks(output);
-  const moduleBlocks = [...runnerOutput.matchAll(/^[ \t]*Error: Cannot find module '([^'\r\n]+)'[^{}]*\{[^{}]*requireStack: \[([^\]]*)\]/gm)];
+  const vitest = parseVitestSummary(output) != null || VITEST_BANNER_RE.test(output);
+  const moduleBlocks = vitest ? [] : [...runnerOutput.matchAll(/^[ \t]*Error: Cannot find module '([^'\r\n]+)'[^{}]*\{[^{}]*requireStack: \[([^\]]*)\]/gm)];
   const esmImportBreak = /^[ \t]*Error(?: \[ERR_MODULE_NOT_FOUND\])?: Cannot find (?:module|package) '[^'\r\n]+' imported from /m.test(runnerOutput);
   const fold = (s) => (process.platform === "win32" ? s.toLowerCase() : s);
   const namesRemovedFile = (p) => {
@@ -157,10 +158,9 @@ export function classifyRedFailure(output, { removed = [], launchError = null, e
     if (testedDiagnostic) return "unknown";
     return "notests";
   }
-  const vitest = parseVitestSummary(output) != null || VITEST_BANNER_RE.test(output);
   const diagnostics = vitest
-    ? [...runnerOutput.matchAll(/^[ \t]*FAIL[ \t]+(?![^\r\n]*\s>\s)[^\r\n]*\[ [^\]\r\n]+ \][ \t]*(?:\n[ \t]*)+\s*([^\s\r\n][^\r\n]*)/gm)].map((match) => match[1]).join("\n")
-    : runnerOutput;
+    ? vitestCollectionDiagnostics(runnerOutput)
+    : runnerOutput + "\n" + tapLoadDiagnostics(runnerOutput);
   if (/^[ \t]*(?:(?:Error(?: \[ERR_MODULE_NOT_FOUND\])?: )?(?:Cannot find (?:module|package)\b|Failed to (?:resolve import|load url)\b)|(?:Uncaught )?SyntaxError: [^\r\n]*(?:does not provide an export named|has no exported member)\b)/im.test(diagnostics)) {
     return "import";
   }
@@ -181,6 +181,22 @@ export function classifyRedFailure(output, { removed = [], launchError = null, e
 const ANSI_ESCAPE_RE = /\x1b\[[0-9;]*m/g;
 const FAILURE_GLYPH_RE = /^\s*[✕✗×✖]\s/m;
 const ASSERTION_EVIDENCE_RE = /\bAssertionError\b|\bexpected\b.*\bto\b|\.to(?:Be|Equal|StrictEqual|Match|Contain|Throw|HaveLength|HaveProperty)\w*\(|\bexpect\(|\bFAIL\b|Tests\s+\d+ failed|\d+ failing\b|\bnot ok \d|assert\.\w+\(|Assertion failed/i;
+
+function vitestCollectionDiagnostics(output) {
+  const suiteHeader = /^[ \t]*FAIL[ \t]+(?!.* > ).+ \[ .+ \][ \t]*$/;
+  const lines = output.split("\n").filter((line) => line.trim() !== "");
+  return lines.filter((line, index) => index > 0 && suiteHeader.test(lines[index - 1]) && !suiteHeader.test(line)).join("\n");
+}
+
+function tapLoadDiagnostics(output) {
+  if (!/^TAP version \d+$/m.test(output)) return "";
+  const fileExits = output.matchAll(/((?:^# [^\n]*\n)+)^# Node\.js v[\d.]+\n# Subtest: [^\n]+\nnot ok \d+ - [^\n]+\n[ \t]+---\n((?:[ \t]+[^\n]*\n)+)/gm);
+  return [...fileExits]
+    .filter(([, , details]) => /^[ \t]+exitCode: [1-9]\d*$/m.test(details))
+    .map(([, diagnostic]) => diagnostic.replace(/^# /gm, ""))
+    .join("\n");
+}
+
 function withoutDiffBlocks(output) {
   const kept = [];
   let indent = null;
