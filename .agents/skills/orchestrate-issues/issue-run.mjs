@@ -14,8 +14,9 @@ import { reviewJobFiles } from "../../../scripts/review-job-root.mjs";
 import { liveDeps, removeJobDir, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRepos, reviewThread, ticketsRepo } from "../../repos.mjs";
 import { ACCOUNT_PULL_METADATA_QUERY, requestAccountPullMetadata } from "../../hooks/typed-issue-hook.mjs";
-import { answerText, fallbackCommitted, ghTracker, requestFacts, stamp } from "../ask-maintainer/maintainer-request.mjs";
+import { answerText, fallbackCommitted, ghTracker, listRequests, readDataLine, requestFacts, stamp } from "../ask-maintainer/maintainer-request.mjs";
 import { autoCheckpoint, ensureSaved } from "./checkpoint.mjs";
+import { runWatch } from "./watch.mjs";
 import { runParallel } from "./gh-parallel.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -2583,13 +2584,32 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
       return brief(readRecord(absolute(o.record, "record")), absolute(o.plan, "plan"), number(), requestsOf(), defaults);
     }
     case "recover-lock": return { result: recoverLock(absolute(o.record, "record")) };
-    default: throw new Error("Usage: issue-run.mjs init|snapshot|allowance|plan|claim|launch|launched|acknowledged|deliver|delivered|request|relay|asked|answer|answered|adopt|reconcile|withdraw|verify|writer-session|release|result|open|opened|resume|contact|contacted|schedule|check-in|checked-in|disk-recovery|clean-artifacts|filed|dismiss|triage|interim|brief|recover-lock --option value ...");
+    case "watch": {
+      const file = absolute(o.record, "record");
+      const work = absolute(o.workDir, "work-dir");
+      const pass = (extra) => [...extra, "--record", file];
+      const observe = () => {
+        main(pass(["snapshot", "--out", path.join(work, "watch-snapshot.json")]), { defaults, github, repos, clientFor, requestsFor });
+        const plan = main(pass(["plan", "--snapshot", path.join(work, "watch-snapshot.json"), "--out", path.join(work, "watch-plan.json"), ...(o.observations ? ["--observations", o.observations] : []), ...(o.preflight ? ["--preflight", o.preflight] : [])]), { defaults, github, repos, clientFor, requestsFor });
+        const record = readRecord(file);
+        const groups = listRequests(requestsFor(record), repos ?? readRepos(), { owner: requestOwner(record) });
+        const requests = Object.entries(groups).flatMap(([group, list]) => list.map((issue) => ({ number: issue.number, group, fallback: readDataLine(issue.body ?? "")?.fallback ?? null })));
+        return { plan, requests };
+      };
+      const recordQuiet = (outcome) => {
+        const record = readRecord(file);
+        updateRecord(file, { expectRevision: record.revision, coordinator: o.coordinator }, (r) => checkedIn(r, { outcome }));
+        autoCheckpoint(file, { coordinator: o.coordinator, transition: "a quiet watch check", github });
+      };
+      return runWatch({ observe, recordQuiet, sleep: (ms) => new Promise((done) => setTimeout(done, ms)), intervalMinutes: o.intervalMinutes === undefined ? undefined : Number(o.intervalMinutes), maxHours: o.maxHours === undefined ? undefined : Number(o.maxHours) });
+    }
+    default: throw new Error("Usage: issue-run.mjs init|snapshot|allowance|plan|watch|claim|launch|launched|acknowledged|deliver|delivered|request|relay|asked|answer|answered|adopt|reconcile|withdraw|verify|writer-session|release|result|open|opened|resume|contact|contacted|schedule|check-in|checked-in|disk-recovery|clean-artifacts|filed|dismiss|triage|interim|brief|recover-lock --option value ...");
   }
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const output = main(process.argv.slice(2));
+    const output = await main(process.argv.slice(2));
     console.log(typeof output === "string" ? output : JSON.stringify(output, null, 2));
     if (output?.checkpoint?.saved === false) { console.error(`The record changed locally, but its checkpoint was not saved: ${output.checkpoint.reason}`); process.exitCode = 3; }
   } catch (error) { console.error(error.message); process.exitCode = 1; }

@@ -32,6 +32,18 @@ Admission uses observations and existing run records. Different coordinators can
 
 A run works across the repositories `.agents/repos.json` names, at the position its cutover switch has when `init` runs, and keeps them until it ends. Pull requests, CI, protection, merges and writers' branches are always in the code repository, which `--repo` names. The parent issue and its slices, their dependencies, Effort and comments, each PR's [review thread](../../references/publishing.md#the-review-thread), the status comment, checkpoint decisions, the final report and the state branch with the run record are in the tickets repository: the code repository while the switch is off, and the internal repository once it is on, which `init` then records beside it. Once tickets live apart, a ticket's PRs are the shared account's PRs whose head branch names it (`<type>/<N>-`, with or without a prefix); a search for its number only narrows the list. The coordinator pointer is then keyed by the internal repository, so an internal issue never meets a code repository issue of the same number.
 
+## The watch
+
+A check-in that finds nothing to do still costs a full turn, which re-reads the whole session. Where the runner wakes a session when a background command finishes, run the check-in as a watch instead of a recurring job:
+
+```sh
+node .agents/skills/orchestrate-issues/issue-run.mjs watch --record <run.json> --coordinator <session> --work-dir <the record's folder> --observations <file> --preflight <file,file>
+```
+
+Start it in the background once every action the last plan named is settled, and record `check-in --none "watch"`. Every 30 minutes (`--interval-minutes`) it takes a snapshot, plans and lists the run's maintainer requests, without a model. A check whose plan and requests match its first check, with main not red, no reviewer launch dead, no fallback due and the check-in not lapsed, is recorded as `checked-in --outcome "no change (watch check N)"`, and the watch sleeps again. Anything else ends it with the reasons, which wakes the session: run the wake routine, act on it, and start a new watch. A failed check ends it too, and so does `--max-hours` (4 by default) of no change, so a watch that stopped is noticed within that bound. Waits already in the first check, such as a ticket parked on a maintainer request, wake the coordinator only when they change. A writer's message reaches the session directly and is answered as usual; a watch still running then is stopped and started again after the answer.
+
+Without that runner capability, schedule the recurring check-in below.
+
 ## The periodic check-in
 
 The coordinator checks in every 30 minutes whether or not a writer messaged it. Writers message at every decision point; the check-in catches a message that was lost and a writer that died. The interval follows from the prompt cache, which lasts an hour: the scheduler fires a recurring job up to 10 percent late, so an hourly job can miss the cache and re-read the whole context at full price, which costs more than the two cheaper check-ins it replaces.
