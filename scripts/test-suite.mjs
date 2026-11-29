@@ -628,6 +628,7 @@ export function status(directory, { identify = processIdentity, fingerprint = fi
     if (!["passed", "failed", "timed-out", "not-run", "interrupted"].includes(attempt.status)) {
       try {
         const { supervision, child, owner } = attempt;
+        if (run.version === 2 && supervision) assertAttemptBinding(supervision, attempt);
         const published = run.version === 2 && supervision?.authorizationPhase !== undefined
           ? supervisorPublication(supervision, { terminal: supervision.exitConfirmed === true, child: child ?? null })
           : { phase: child ? "running" : "launching", child, supervision };
