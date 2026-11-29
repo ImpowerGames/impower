@@ -11,6 +11,8 @@ The hooks are a tripwire against an agent changing or publishing to a maintainer
 
 The rules apply whether or not a hook catches a command.
 
+The exact-ID comment editor and `ask-maintainer tag` share an issue lock under the host-local request index root. The lock spans separate worktrees and is scoped to one repository and issue. If the lock is held, the second operation fails before writing. After interruption, confirm the operation ended and inspect the GitHub issue and comment before removing the empty lock directory named by the error. Changes from GitHub's UI or another host do not take this lock. The editor reports an uncertain write if read-back detects a change in issue state or cannot confirm the intended edit.
+
 A command that changes or publishes to the tickets repository is checked only in a plain form, and any other form is refused with the plain form to use:
 
 - `gh issue` and `gh pr` subcommands with each flag and its value given separately (no `-wb`, no `-R<repo>`);

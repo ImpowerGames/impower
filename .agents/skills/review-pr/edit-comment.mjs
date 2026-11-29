@@ -4,11 +4,13 @@ import { pathToFileURL } from "node:url";
 import { readRepos, ticketsRepo } from "../../repos.mjs";
 import { checkCommentEdit } from "../../hooks/maintainer-request-hook.mjs";
 import { readDataLine, readNote } from "../ask-maintainer/maintainer-request.mjs";
+import { withRequestIssueLock } from "../ask-maintainer/request-index.mjs";
 
 function github(args, payload) {
   return JSON.parse(execFileSync("gh", ["api", "--hostname", "github.com", ...args], {
     encoding: "utf8",
     input: payload === undefined ? undefined : JSON.stringify(payload),
+    maxBuffer: 50 * 1024 * 1024,
     windowsHide: true,
   }));
 }
@@ -19,10 +21,14 @@ export function editComment(issue, id, body, { api = github, repos = readRepos()
   }
   if (typeof body !== "string" || !body.trim()) throw new Error("Supply a nonempty body file.");
   if (issue === repos.feedbackInbox) throw new Error("The skill feedback inbox is protected.");
+  const repo = ticketsRepo(repos);
+  return withRequestIssueLock(repo, issue, () => editLockedComment(issue, id, body, { api, repo, repos, env }), env);
+}
+
+function editLockedComment(issue, id, body, { api, repo, repos, env }) {
   const refusal = checkCommentEdit(issue, body, repos, env);
   if (refusal) throw new Error(refusal);
 
-  const repo = ticketsRepo(repos);
   const issueEndpoint = `repos/${repo}/issues/${issue}`;
   const issueUrl = `https://api.github.com/${issueEndpoint}`.toLowerCase();
   const endpoint = `repos/${repo}/issues/comments/${id}`;
@@ -34,26 +40,40 @@ export function editComment(issue, id, body, { api = github, repos = readRepos()
   const target = api([endpoint]);
   if (!ownsTarget(target)) throw new Error(`Comment ${id} does not belong to both ${repo}#${issue} and the authenticated account.`);
   if (typeof target.body !== "string") throw new Error(`Could not verify the existing body of comment ${id}.`);
-  const thread = api([issueEndpoint]);
-  if (thread?.number !== issue || thread.url?.toLowerCase() !== issueUrl || !Array.isArray(thread.labels)) {
-    throw new Error(`Could not verify ${repo}#${issue}.`);
-  }
   const protectedLabels = Object.values(repos.maintainer.labels).map((label) => label.toLowerCase());
-  if (thread.labels.some((label) => protectedLabels.includes(label.name.toLowerCase()))
-    || [thread.body, target.body, body].some((text) => readDataLine(text) || readNote(text))) {
+  const requestRecord = (text) => readDataLine(text) || readNote(text);
+  if ([target.body, body].some(requestRecord)) {
     throw new Error("Use ask-maintainer to change a maintainer request.");
   }
+  function readThread() {
+    const pages = api([`${issueEndpoint}/comments`, "--paginate", "--slurp"]);
+    if (!Array.isArray(pages) || !pages.length || !pages.every((page) =>
+      Array.isArray(page) && page.every((comment) => typeof comment?.body === "string"))) {
+      throw new Error(`Could not verify the comments on ${repo}#${issue}.`);
+    }
+    const thread = api([issueEndpoint]);
+    if (thread?.number !== issue || thread.url?.toLowerCase() !== issueUrl
+      || !["open", "closed"].includes(thread.state) || (thread.body !== null && typeof thread.body !== "string")
+      || !Array.isArray(thread.labels) || !thread.labels.every((label) => typeof label?.name === "string")) {
+      throw new Error(`Could not verify ${repo}#${issue}.`);
+    }
+    const labels = thread.labels.map((label) => label.name.toLowerCase()).sort();
+    if (labels.some((label) => protectedLabels.includes(label)) || requestRecord(thread.body)
+      || pages.some((page) => page.some((comment) => readDataLine(comment.body)?.tagged))) {
+      throw new Error("Use ask-maintainer to change a maintainer request.");
+    }
+    return JSON.stringify([thread.state, thread.body, labels]);
+  }
 
-  api([endpoint, "-X", "PATCH", "--input", "-"], { body });
-  const message = `The PATCH was sent for comment ${id}, but read-back did not confirm the issue, author and full body. Inspect the comment before retrying.`;
-  let saved;
+  const before = readThread();
+  const message = `Uncertain write for comment ${id}. Inspect the comment before retrying.`;
   try {
-    saved = api([endpoint]);
+    api([endpoint, "-X", "PATCH", "--input", "-"], { body });
+    const saved = api([endpoint]);
+    if (!ownsTarget(saved) || saved.body !== body) throw new Error("Read-back did not confirm the issue, author and full body.");
+    if (readThread() !== before) throw new Error("The issue state changed during the edit.");
   } catch (error) {
     throw new Error(`${message} ${error.message}`, { cause: error });
-  }
-  if (!ownsTarget(saved) || saved.body !== body) {
-    throw new Error(message);
   }
   return { repo, issue, id };
 }

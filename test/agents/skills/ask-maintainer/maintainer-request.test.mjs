@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readRepos } from "../../../../.agents/repos.mjs";
+import { editComment } from "../../../../.agents/skills/review-pr/edit-comment.mjs";
 import {
   RequestRefused,
   buildRequest,
@@ -509,6 +510,19 @@ try {
 
   {
     const tracker = fakeTracker({ existing: { 2240: { title: "Draw the title art", body: "Body.", html_url: "https://github.com/acme/tickets/issues/2240", assignees: [{ login: repos.maintainer.login }] } } });
+    const issue = tracker.issue;
+    let tried = false;
+    tracker.issue = (number) => {
+      if (!tried && number === 2240) {
+        tried = true;
+        assert.throws(() => tagTicket(2240, task(), { pictures, tracker, repos }), /another tag or comment edit is active/i);
+        assert.throws(() => editComment(2240, 7000, "Replacement", {
+          repos: { ...repos, cutover: true, internal: "ACME/tickets" },
+          api: () => assert.fail("A held tag lock must prevent the edit's GitHub calls"),
+        }), /another tag or comment edit is active/i);
+      }
+      return issue(number);
+    };
     const result = tagTicket(2240, task(), { pictures, tracker, repos });
     assert.deepEqual(result.blocked, [2271, 2272]);
     assert.deepEqual(tracker.blocked.get(2271), [22400]);

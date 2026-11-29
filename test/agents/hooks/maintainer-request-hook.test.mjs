@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readRepos, ticketsRepo } from "../../../.agents/repos.mjs";
-import { fetchAnswer, listRequests, recordBody } from "../../../.agents/skills/ask-maintainer/maintainer-request.mjs";
+import { fetchAnswer, listRequests, recordBody, tagTicket } from "../../../.agents/skills/ask-maintainer/maintainer-request.mjs";
 import { noteRequests, openRequestIndex, requestIndexDir } from "../../../.agents/skills/ask-maintainer/request-index.mjs";
 import { citedRequests, decisionClaim } from "../../../.agents/hooks/maintainer-request-hook.mjs";
 import { decide } from "../../../.agents/hooks/policy.mjs";
@@ -34,15 +34,18 @@ noteRequests(repo, [
   const commentEndpoint = `repos/${repo}/issues/comments/`;
   const first = { id: 6869166920, issue_url: issueUrl, user: { id: 123 }, body: "First comment" };
   const latest = { ...first, id: 6869166921, body: "Latest comment" };
-  const thread = { number: OTHER, url: issueUrl, body: "", labels: [] };
+  const thread = { number: OTHER, url: issueUrl, state: "open", body: "", labels: [] };
   const body = "Updated first comment\n\nLine two with é and **formatting**.\n";
   let patches = 0;
   const comments = new Map([[first.id, first], [latest.id, latest]]);
   let corruptReadBack = false;
   let failedReadBack = false;
+  let changeState = false;
+  let extraPage = [];
   const api = (args, payload) => {
     if (args[0] === "user") return { id: 123 };
     if (args[0] === issueEndpoint) return thread;
+    if (args[0] === `${issueEndpoint}/comments`) return [[...comments.values()], extraPage];
     assert.ok(args[0].startsWith(commentEndpoint));
     const id = Number(args[0].slice(commentEndpoint.length));
     const current = comments.get(id);
@@ -53,7 +56,9 @@ noteRequests(repo, [
     }
     assert.deepEqual(args, [`${commentEndpoint}${first.id}`, "-X", "PATCH", "--input", "-"]);
     assert.deepEqual(payload, { body });
+    assert.throws(() => tagTicket(OTHER, null, { tracker: { repo } }), /another tag or comment edit is active/i);
     patches++;
+    if (changeState) thread.state = "closed";
     const updated = { ...current, body };
     comments.set(id, updated);
     return updated;
@@ -74,16 +79,24 @@ noteRequests(repo, [
   thread.body = '<!-- maintainer-request {"kind":"decision"} -->';
   assert.throws(() => edit(), /ask-maintainer/);
   thread.body = 'An example mentions `<!-- maintainer-request-note` inline.';
+  extraPage = [{ body: '<!-- maintainer-request {"kind":"task","tagged":true} -->' }];
+  assert.throws(() => edit(), /ask-maintainer/);
+  extraPage = [{ body: null }];
+  assert.throws(() => edit(), /could not verify the comments/i);
+  extraPage = [];
   assert.equal(patches, 0);
 
   corruptReadBack = true;
-  assert.throws(() => edit(), /read-back did not confirm/);
+  assert.throws(() => edit(), /Uncertain write.*read-back did not confirm/i);
   corruptReadBack = false;
   failedReadBack = true;
   assert.throws(() => edit(), /Inspect the comment before retrying.*fixture GET failed/);
   failedReadBack = false;
+  changeState = true;
+  assert.throws(() => edit(), /Uncertain write.*issue state changed/);
+  changeState = false;
   assert.deepEqual(edit(), { repo, issue: OTHER, id: first.id });
-  assert.equal(patches, 3);
+  assert.equal(patches, 4);
   assert.deepEqual(comments.get(first.id), { ...first, body });
   assert.equal(comments.get(latest.id).body, "Latest comment");
 
