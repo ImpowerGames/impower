@@ -6,7 +6,7 @@ import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/clas
 import LayoutMotion, { namesLayoutTransition } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
-import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, previewScheduledTravel, scheduleTravel, travelAnimations, travelPicture } from "../../../../spark-dom/src/utils/placePicture";
+import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreview, scheduleTravel, travelAnimations, travelPicture } from "../../../../spark-dom/src/utils/placePicture";
 import {
   createCutsceneElement,
   createVideoElement,
@@ -985,12 +985,11 @@ export default class UIManager extends Manager {
     }
     const { replica, rehearsed } = rehearsal;
     try {
-      const gauged: [MorphLayer, HTMLElement, number][] = [];
+      const gauged: [MorphLayer, HTMLElement, number, (() => void) | undefined][] = [];
       for (const layer of shown) {
         const span = replica.of(layer.span);
         if (span?.isConnected && !rehearsed.releases(span)) {
-          previewScheduledTravel(span);
-          gauged.push([layer, span, pictureZoomReach(span)]);
+          gauged.push([layer, span, pictureZoomReach(span), scheduledTravelPreview(span)]);
         }
       }
       const mounted = rehearsed.mounts
@@ -1004,11 +1003,22 @@ export default class UIManager extends Manager {
       if (!frame!.settled()) {
         return { layers: [], unprepared: draws };
       }
-      const gauges = gauged.map(([layer, span, zoom]): [MorphLayer, HTMLElement, PictureGauge["reach"]] => [layer, span, { zoom, scale: rehearsal.scaleOf(span) }]);
+      const gauges = gauged.map(([layer, span, zoom, later]): [MorphLayer, HTMLElement, PictureGauge["reach"], (() => void) | undefined] => [
+        layer,
+        span,
+        { zoom, scale: rehearsal.scaleOf(span) },
+        later,
+      ]);
       const mounts = mounted.map(({ mount, zoom }) => ({ mount, reach: { zoom, scale: rehearsal.scaleOf(mount.span) } }));
       const layers: MorphLayer[] = [];
-      for (const [layer, span, reach] of gauges) {
-        if (layer.prepareLayout(pictureGauge(span, reach)) && !layer.drawn) {
+      const ahead: [MorphLayer, HTMLElement, PictureGauge["reach"], () => void][] = [];
+      for (const [layer, span, reach, later] of gauges) {
+        if (!layer.prepareLayout(pictureGauge(span, reach), later !== undefined)) {
+          continue;
+        }
+        if (later && !layer.reframing) {
+          ahead.push([layer, span, reach, later]);
+        } else if (!layer.drawn) {
           layers.push(layer);
         }
       }
@@ -1027,6 +1037,15 @@ export default class UIManager extends Manager {
         }
         byBase.set(mount.base, mount.span);
         layers.push(layer);
+      }
+      for (const [, , , later] of ahead) {
+        later();
+      }
+      for (const [layer, span, reach] of ahead) {
+        layer.prepareLayout(pictureGauge(span, reach));
+        if (!layer.drawn) {
+          layers.push(layer);
+        }
       }
       if (mounts.length > 0) {
         this._replica?.dispose();

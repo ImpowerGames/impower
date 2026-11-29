@@ -158,7 +158,7 @@ async function setup(
   }
   Object.defineProperty(win, "devicePixelRatio", { configurable: true, value: DPR });
   const sheet = win.document.createElement("style");
-  sheet.textContent = `.instance { width: ${BOX.width}px !important; height: ${BOX.height}px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; } [style*="display: none"] .instance { width: auto !important; height: auto !important; } .sigil.wide .instance { width: 800px !important; height: 450px !important; } .sigil.half .instance { background-size: 50% 50% !important; } .plaque.wide .instance { width: 800px !important; height: 450px !important; } .backdrop.expanded ~ .sigil .instance { width: 800px !important; height: 450px !important; } .sigil.big .instance { width: 800px !important; height: 450px !important; } .stage > .backdrop[style*="position: absolute"] ~ .sigil .instance { width: 800px !important; height: 450px !important; } .stage > .sigil:first-child .instance { width: 800px !important; height: 450px !important; } .badge.wide .instance { width: 800px !important; height: 450px !important; } .badge .instance.framed { width: 800px !important; height: 450px !important; } .dialogue > .text:not(:empty) ~ .plate .instance { width: 800px !important; height: 450px !important; } .stage > .badge:first-child .instance { width: 800px !important; height: 450px !important; } .stage > .fitted .instance:not(:has(> img.object[style*="aspect-ratio"])) { width: 0px !important; } .stage > .fitted .instance:has(> img.object[style*="aspect-ratio"]) { width: 600px !important; height: 300px !important; }`;
+  sheet.textContent = `.instance { width: ${BOX.width}px !important; height: ${BOX.height}px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; } [style*="display: none"] .instance { width: auto !important; height: auto !important; } .sigil.wide .instance { width: 800px !important; height: 450px !important; } .sigil.half .instance { background-size: 50% 50% !important; } .plaque.wide .instance { width: 800px !important; height: 450px !important; } .backdrop.expanded ~ .sigil .instance { width: 800px !important; height: 450px !important; } .sigil.big .instance { width: 800px !important; height: 450px !important; } .stage > .backdrop[style*="position: absolute"] ~ .sigil .instance { width: 800px !important; height: 450px !important; } .stage > .sigil:first-child .instance { width: 800px !important; height: 450px !important; } .badge.wide .instance { width: 800px !important; height: 450px !important; } .badge.mid .instance:not(.framed) { width: 600px !important; height: 300px !important; } .badge .instance.framed { width: 800px !important; height: 450px !important; } .dialogue > .text:not(:empty) ~ .plate .instance { width: 800px !important; height: 450px !important; } .stage > .badge:first-child .instance { width: 800px !important; height: 450px !important; } .stage > .fitted .instance:not(:has(> img.object[style*="aspect-ratio"])) { width: 0px !important; } .stage > .fitted .instance:has(> img.object[style*="aspect-ratio"]) { width: 600px !important; height: 300px !important; }`;
   win.document.head.appendChild(sheet);
   const proto = win.HTMLElement.prototype as HTMLElement;
   const laidOut = (el: HTMLElement) => {
@@ -799,6 +799,29 @@ describe("a beat that changes a shown picture's framing draws it at its new plac
     await until(() => applied() === 3, "the later beat");
     await drawnWhenStarting(shown, framed);
     expect(t.rasters.filter((made) => made.src === "/src/emblem.svg")).toHaveLength(2);
+  });
+
+  test("a later beat that resizes a picture before its delayed move starts draws it at the size that beat gives it before it fires, and shows it at that size as it fires (#2895)", async () => {
+    const { t, span, canvas } = await shownUnframed(176, true);
+    const badge = t.h.overlay.querySelector(".badge") as HTMLElement & { __sdId?: string };
+    const applied = () => t.events.filter((event) => event === "applied").length;
+    t.beat([moveLater("2s")], 178);
+    await until(() => t.rasters.length === 2 || applied() === 2, "the raster at the framed size or the moving beat");
+    const framed = t.rasters[1]!;
+    framed.resolve(raster(framed.src, framed.width, framed.height));
+    await until(() => applied() === 2, "the moving beat");
+    t.beat([], 180, [{ method: "ui/update", params: { element: badge.__sdId, attributes: { class: "badge mid" }, breakpoints: {} } }]);
+    await until(() => t.rasters.length === 3 || applied() === 3, "the raster at the resized size or the resizing beat");
+    await flushMicrotasks(20);
+    expect(applied()).toBe(2);
+    const resized = t.rasters[2]!;
+    expect([resized.width, resized.height]).toEqual([Math.round(600 * DPR * STYLE_SCALE), Math.round(300 * DPR * STYLE_SCALE)]);
+    resized.resolve(raster(resized.src, resized.width, resized.height));
+    await until(() => applied() === 3, "the resizing beat");
+    await flushMicrotasks(20);
+    expect(span.classList.contains("framed")).toBe(false);
+    expect([canvas.width, canvas.height]).toEqual([resized.width, resized.height]);
+    expect((canvas.parentElement!.getAttribute("style") ?? "").includes("width:600px;height:300px")).toBe(true);
   });
 
   test.each(["0s", "1s"])(
