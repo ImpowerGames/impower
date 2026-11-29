@@ -542,6 +542,7 @@ function recoverAbandonedGuard(root, guard, identify, admitting = false, deadlin
 }
 
 const guardWaitMs = 5000;
+const guardPollMs = 100;
 const maintenanceGuardWaitMs = 15000;
 const sleeper = new Int32Array(new SharedArrayBuffer(4));
 export function withProbeCleanupGuard(action, { root = machineRoot } = {}) {
@@ -900,9 +901,9 @@ export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = 
       onWait({ waiting: reason, detail: error.message, ...(error.holder ? { holder: error.holder } : {}),
         ...(error.waitable ? { holders: error.holders, position: error.position, queued: error.queued, freeMb: error.freeMb, floorMb: error.floorMb } : {}) });
       previousError = error;
-      if (error.waitable) blockedError = error;
-      else if (!error.guardHeld) blockedError = undefined;
-      await pause(pollMs, deadline);
+      if (!error.guardHeld) blockedError = error;
+      const retryMs = error.guardHeld || error.reservationFilesBusy ? Math.min(pollMs, guardPollMs) : pollMs;
+      await pause(retryMs, deadline);
     }
   }
 }

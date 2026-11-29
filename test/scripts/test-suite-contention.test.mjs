@@ -29,9 +29,14 @@ fs.unlinkSync(process.argv[2]);process.disconnect();`;
   try {
     const peer = await new Promise((resolve, reject) => { child.once("message", resolve);child.once("exit", () => reject(new Error(stderr || "holder exited before publication"))); });
     let waits = 0;
-    const reservation = await acquireWaiting("real guard waiter", { ...options(root), waitMs: 10000, pollMs: 5,
+    const reservation = await acquireWaiting("real guard waiter", { ...options(root), waitMs: 1000,
       identify: pid => pid === peer.pid ? peer : pid === owner.pid ? owner : null,
-      onWait: row => { assert.equal(row.waiting, "guard");assert.deepEqual(read(guard).owner, peer);waits++;fs.writeFileSync(stop, "release"); } });
+      onWait: row => {
+        assert.equal(row.waiting, "guard");
+        if (waits++ > 0) return;
+        assert.deepEqual(read(guard).owner, peer);
+        fs.writeFileSync(stop, "release");
+      } });
     assert.ok(waits > 0);reservation.release();
   } finally { fs.writeFileSync(stop, "release");assert.deepEqual(await closed, { code: 0, signal: null }, stderr); }
 });
@@ -105,10 +110,17 @@ await check("live guard contention does not publish a recovery claim", async () 
   } finally { fs.linkSync = link; }
 });
 
-await check("a final held guard preserves the last observed slot blocker", async () => {
-  const root = path.join(scratch, "slot-then-guard");
+for (const unknown of [false, true]) await check(`a final held guard preserves the last observed ${unknown ? "unknown slot" : "occupied slot"} blocker`, async () => {
+  const root = path.join(scratch, unknown ? "unknown-then-guard" : "slot-then-guard");
   const config = { ...options(root), slots: 1 };
-  const holder = acquire("occupied", config);
+  const holder = unknown ? null : acquire("occupied", config);
+  const file = path.join(root, "reservation.json");
+  if (unknown) {
+    fs.mkdirSync(root);
+    fs.writeFileSync(file, JSON.stringify({ phase: "running", owner: { pid: 800001, start: "gone" } }));
+  }
+  const before = read(file);
+  const blocker = unknown ? "unknown reservation" : "reservation";
   const guard = path.join(root, "guard.json");
   const now = Date.now, wait = Atomics.wait;
   let clock = now();
@@ -123,17 +135,19 @@ await check("a final held guard preserves the last observed slot blocker", async
       ...config, waitMs: 200, pollMs: 5,
       onWait: row => {
         waits.push(row.waiting);
-        if (row.waiting === "reservation") fs.writeFileSync(guard, JSON.stringify({ owner }), { flag: "wx" });
+        if (row.waiting === blocker) fs.writeFileSync(guard, JSON.stringify({ owner }), { flag: "wx" });
         else clock += 200;
       },
-    }), /Existing suite running in every slot.*last guard observation.*recorded guard owner PID/);
-    assert.deepEqual(waits, ["reservation", "guard"]);
+    }), unknown
+      ? /Existing suite unknown; inspect .*reservation\.json.*last guard observation.*recorded guard owner PID/
+      : /Existing suite running in every slot.*last guard observation.*recorded guard owner PID/);
+    assert.deepEqual(waits, [blocker, "guard"]);
     assert.deepEqual(read(guard).owner, owner);
-    assert.deepEqual(read(holder.file), holder.record);
+    assert.deepEqual(read(file), before);
   } finally {
     Date.now = now;Atomics.wait = wait;
     if (fs.existsSync(guard)) fs.unlinkSync(guard);
-    holder.release();
+    holder?.release();
   }
 });
 
