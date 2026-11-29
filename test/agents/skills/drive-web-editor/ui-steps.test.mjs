@@ -105,6 +105,9 @@ await asyncCheck("ui sends focused keys to the control with focus even without a
     getRootNode: () => ({}),
   };
   const document = { body, activeElement: { shadowRoot: { activeElement: input } } };
+  const playerBody = {};
+  const playerDocument = { body: playerBody, activeElement: input };
+  const player = { localName: "iframe", contentDocument: playerDocument, getRootNode: () => ({}), getAttribute: () => null };
   const context = vm.createContext({ document });
   const keys = [];
   const page = {
@@ -133,11 +136,19 @@ await asyncCheck("ui sends focused keys to the control with focus even without a
     assert.deepEqual(keys, ["Shift+X"]);
     assert.deepEqual({ ...applied.steps[0].focused }, { tag: "input", role: "textbox", label: "Rename imani" });
     assert.equal(applied.steps[0].sent, "Shift+X");
+    document.activeElement.shadowRoot.activeElement = player;
+    const insideFrame = await ui(["--press-focused", "Tab"], deps);
+    assert.equal(insideFrame.steps[0].focused.label, "Rename imani");
+    assert.equal(insideFrame.steps[0].sent, "Tab");
+    playerDocument.activeElement = playerBody;
+    const onlyFrameBody = await ui(["--press-focused", "Space"], deps);
+    assert.match(onlyFrameBody.failed[0], /no control has focus/);
+    assert.equal(onlyFrameBody.steps[0].sent, null);
     document.activeElement = body;
     const refused = await ui(["--press-focused", "x"], deps);
     assert.equal(refused.steps[0].sent, null);
     assert.match(refused.failed[0], /no control has focus/);
-    assert.deepEqual(keys, ["Shift+X"]);
+    assert.deepEqual(keys, ["Shift+X", "Tab"]);
   } finally {
     process.exitCode = previousExit;
   }
@@ -383,22 +394,30 @@ function surfaceFixture() {
     [".sparkdown-script-editor-root .cm-tooltip-autocomplete", [popup]],
     [".sparkdown-script-editor-root .cm-completionInfo", [info]],
   ]);
-  const context = vm.createContext({ ...protocolGlobals({ hover: () => ({ contents: { kind: "markdown", value: "portrait" }, images: [{ src: "blob:protocol", naturalWidth: 150, naturalHeight: 150 }] }) }), document: { querySelectorAll: (selector) => nodes.get(selector) ?? [] }, getComputedStyle: (e) => ({ visibility: e.hidden ? "hidden" : "visible" }), innerWidth: 800, innerHeight: 600 });
+  const context = vm.createContext({ ...protocolGlobals({ hover: () => ({ contents: { kind: "markdown", value: "portrait" }, images: [{ src: "blob:protocol", naturalWidth: 150, naturalHeight: 150 }] }) }), document: { querySelectorAll: (selector) => nodes.get(selector) ?? [] }, getComputedStyle: (e) => ({ visibility: e.hidden ? "hidden" : "visible", opacity: e.opacity ?? "1" }), innerWidth: 800, innerHeight: 600 });
   const shots = [];
-  const page = { waitForFunction: async () => {}, evaluate: async (fn, arg) => JSON.parse(JSON.stringify(await vm.runInContext(`(${fn})`, context)(arg))), waitForTimeout: (ms) => new Promise(resolve => setTimeout(resolve, ms)), viewportSize: () => ({ width: 800, height: 600 }), screenshot: async (args) => shots.push(args) };
-  page.locator = (selector) => {
-    const target = () => selector.split(", ").flatMap(s => nodes.get(s.replace(/:visible$/, "")) ?? [])
-      .find(({ rect, hidden }) => !hidden && rect.x >= 0 && rect.y >= 0 && rect.x < 800 && rect.y < 600);
-    return { first: () => ({
-      isVisible: async () => Boolean(target()),
-      screenshot: async (args) => {
-        if (!target()) await page.waitForTimeout(50);
-        const visible = target();
-        if (!visible) throw new Error("Not visible");
-        const { x, y, width, height } = visible.rect;
-        shots.push({ ...args, clip: { x, y, width, height } });
-      },
-    }) };
+  const page = {
+    evaluate: async (fn, arg) => JSON.parse(JSON.stringify(await vm.runInContext(`(${fn})`, context)(arg))),
+    waitForTimeout: (ms) => new Promise(resolve => setTimeout(resolve, ms)),
+    viewportSize: () => ({ width: 800, height: 600 }),
+    screenshot: async args => shots.push(args),
+    waitForFunction: async (fn, arg) => {
+      const read = () => vm.runInContext(`(${fn})`, context)(arg);
+      let value = read();
+      if (!value) {
+        await page.waitForTimeout(50);
+        value = read();
+      }
+      if (!value) throw new Error("Not visible");
+      return {
+        asElement: () => ({ screenshot: async args => {
+          const { x, y, width, height } = value.rect;
+          shots.push({ ...args, clip: { x, y, width, height } });
+          return Buffer.from("image");
+        } }),
+        dispose: async () => {},
+      };
+    },
   };
   return { page, popup, info, hover, nodes, shots, rectangle };
 }
@@ -439,7 +458,11 @@ await asyncCheck("actual screenshot call includes visible information and permit
     const before = h.shots.length;
     assert.equal((await shotOf(h.page, "hover", path.join(scratch, "hover.png"))).screenshot, null);
     assert.equal(h.shots.length, before);
-    h.nodes.set(".sparkdown-script-editor-root .cm-tooltip-lint:not(:empty)", [{ rect: h.rectangle(150, 60, 240, 45) }]);
+    h.nodes.set(".sparkdown-script-editor-root .cm-tooltip-lint:not(:empty)", [
+      { ...h.hover, rect: h.rectangle(0, -10000, 240, 45) },
+      { ...h.hover, opacity: "0.2", rect: h.rectangle(2, 2, 240, 45) },
+      { ...h.hover, rect: h.rectangle(150, 60, 240, 45) },
+    ]);
     const diagnostic = await shotOf(h.page, "hover", path.join(scratch, "diagnostic.png"));
     assert.equal(diagnostic.screenshot, path.join(scratch, "diagnostic.png"));
     assert.deepEqual(h.shots.at(-1).clip, { x: 150, y: 60, width: 240, height: 45 });
@@ -1078,9 +1101,11 @@ await asyncCheck("hover reports a diagnostic at the position and its lint toolti
   const page = {
     keyboard: { press: async () => {} },
     mouse: { move: async (x, y) => moves.push([x, y]) },
-    waitForFunction: async () => {},
+    waitForFunction: async () => ({
+      asElement: () => ({ innerText: async () => "Choice mark must be inside choose" }),
+      dispose: async () => {},
+    }),
     evaluate: async (fn, arg) => vm.runInContext(`(${fn})`, context)(arg),
-    locator: () => ({ first: () => ({ waitFor: async () => {}, innerText: async () => "Choice mark must be inside choose" }) }),
   };
   const hoverDeps = { place: async () => ({ placed: true }), wait: async () => ({}), read: async () => ({ present: false, serverResponse: "empty" }) };
   const out = await languageSurface(page, "hover", { line: 7, col: 1 }, undefined, hoverDeps);
@@ -1121,7 +1146,9 @@ await asyncCheck("hover reports a diagnostic at the position and its lint toolti
   assert.equal(wrapped.reason, undefined);
   assert.deepEqual(reads.at(-1), { line: 0, character: 2 }, "an end at column 0 aims at the previous line's last character");
   assert.deepEqual(wrapped.tooltipPointer, { x: 60, y: 129 });
-  page.locator = () => ({ first: () => ({ waitFor: async () => { throw new Error("timeout"); } }) });
+  page.waitForFunction = async (_, selectors) => {
+    if (Array.isArray(selectors)) throw new Error("timeout");
+  };
   const unseen = await languageSurface(page, "hover", { line: 7, col: 1 }, undefined, hoverDeps);
   assert.match(unseen.reason, /tooltip did not open/);
 });

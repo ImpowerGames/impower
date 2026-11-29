@@ -2184,9 +2184,17 @@ async function pressKey(page, combo) {
 
 async function pressFocused(page, combo, { wait = waitForDomQuiet } = {}) {
   const focused = await page.evaluate(() => {
-    let active = document.activeElement;
-    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-    if (!active || active === document.body || active === document.documentElement) return null;
+    let scope = document;
+    let active = scope.activeElement;
+    while (active) {
+      const nested = active.shadowRoot?.activeElement
+        ? active.shadowRoot
+        : (active.localName === "iframe" ? active.contentDocument : null);
+      if (!nested) break;
+      scope = nested;
+      active = scope.activeElement;
+    }
+    if (!active || active.localName === "iframe" || active === scope.body || active === scope.documentElement) return null;
     const root = active.getRootNode();
     const labelledBy = (active.getAttribute("aria-labelledby") ?? "").split(/\s+/).filter(Boolean);
     const label = labelledBy.map((id) => root.getElementById(id)?.textContent.trim()).filter(Boolean).join(" ")
@@ -3409,10 +3417,26 @@ export async function diagnosticsAt(page, position, { diagnostics = settledDiagn
     }));
 }
 
-async function lintTooltip(page, timeout = 5_000) {
-  const tooltip = page.locator(`${LANGUAGE_TARGETS.diagnostic}:visible`).first();
-  const shown = await tooltip.waitFor({ state: "visible", timeout }).then(() => true, () => false);
-  return { present: shown, text: shown ? await tooltip.innerText() : null };
+async function withVisibleTooltip(page, selectors, read, timeout = 5_000) {
+  const handle = await page.waitForFunction((candidates) => {
+    for (const selector of candidates) {
+      for (const element of document.querySelectorAll(selector)) {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        if (rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.bottom > 0
+          && rect.left < innerWidth && rect.top < innerHeight && style.visibility === "visible" && style.opacity === "1") {
+          return element;
+        }
+      }
+    }
+    return null;
+  }, selectors, { timeout }).catch(() => null);
+  if (!handle) return null;
+  try {
+    return await read(handle.asElement());
+  } finally {
+    await handle.dispose();
+  }
 }
 
 export async function languageSurface(page, kind, position, text, { place = placeCaret, read = readLanguageSurface, wait = waitLanguageSurface, timeout = 15_000, diagnostics = settledDiagnostics } = {}) {
@@ -3480,7 +3504,8 @@ export async function languageSurface(page, kind, position, text, { place = plac
       }
       out.tooltipPointer = spot;
       await page.mouse.move(spot.x, spot.y, { steps: 2 });
-      out.diagnosticTooltip = await lintTooltip(page);
+      const text = await withVisibleTooltip(page, [LANGUAGE_TARGETS.diagnostic], (tooltip) => tooltip.innerText());
+      out.diagnosticTooltip = { present: text !== null, text };
       if (!out.diagnosticTooltip.present) {
         out.reason = `a diagnostic is at this position (${found[0].message}) but its tooltip did not open under the pointer`;
       }
@@ -3502,13 +3527,9 @@ async function shotOf(page, what, out) {
   if (SHOT_TARGETS[what] == null) {
     await page.screenshot({ path: target, fullPage: false });
   } else if (what === "hover") {
-    const hoverSelector = `${LANGUAGE_TARGETS.hover}:visible`;
-    const hover = page.locator(hoverSelector).first();
-    const tooltip = await hover.isVisible()
-      ? hover
-      : page.locator(`${hoverSelector}, ${LANGUAGE_TARGETS.diagnostic}:visible`).first();
-    try { await tooltip.screenshot({ path: target, timeout: 5000 }); }
-    catch { return { of: what, screenshot: null, reason: "Hover is not visible for its screenshot" }; }
+    const captured = await withVisibleTooltip(page, [LANGUAGE_TARGETS.hover, LANGUAGE_TARGETS.diagnostic],
+      (tooltip) => tooltip.screenshot({ path: target, timeout: 5000 })).catch(() => null);
+    if (!captured) return { of: what, screenshot: null, reason: "Hover is not visible for its screenshot" };
   } else if (what === "completion") {
     const surface = await waitLanguageSurface(page, what, { timeout: 2000 });
     const clip = surface.surfaceRect && unionRect([surface.surfaceRect, surface.infoPanelRect], page.viewportSize());
