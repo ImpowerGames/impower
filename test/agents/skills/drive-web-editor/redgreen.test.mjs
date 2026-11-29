@@ -1495,7 +1495,7 @@ check("a multiline Node assertion cannot redefine the uncaught exception", () =>
   fs.writeFileSync(path.join(dir, "multiline.mjs"), [
     'import assert from "node:assert/strict";',
     'import { value } from "./lib.mjs";',
-    'if (value !== "new") assert.fail("diagnostic mismatch\\nSyntaxError: fixture example");',
+    'if (value !== "new") assert.fail("diagnostic mismatch\\n/tmp/input.js:12\\nSyntaxError: fixture example");',
   ].join("\n"));
   applyFix(dir);
   const result = run(dir, { test: `${NODE} multiline.mjs` });
@@ -1511,6 +1511,35 @@ check("a Node footer does not erase mixed compiler and assertion evidence", () =
     "Node.js v26.13.0",
   ].join("\n");
   assert.equal(classifyRedFailure(output, { exit: 1 }), "unknown");
+});
+
+check("an indented Jest module error is read only inside a suite-load record", () => {
+  const suite = [
+    "FAIL ./loader.test.js",
+    "  ● Test suite failed to run",
+    "",
+    "    Cannot find module './dependency' from 'loader.test.js'",
+    "Tests: 0 total",
+  ].join("\n");
+  assert.equal(classifyRedFailure(suite, { exit: 1 }), "import");
+  const assertion = suite.replace("Test suite failed to run", "compares a fixture").replace("Tests: 0 total", "Tests: 1 failed, 1 total");
+  assert.equal(classifyRedFailure(assertion, { exit: 1 }), "assertion");
+});
+
+check("a TAP TODO syntax exception does not override a counted assertion", () => {
+  const dir = makeRepo();
+  fs.writeFileSync(path.join(dir, "todo.test.mjs"), [
+    'import assert from "node:assert/strict";',
+    'import test from "node:test";',
+    'import { value } from "./lib.mjs";',
+    'test("pending parser case", { todo: true }, () => { throw new SyntaxError("pending"); });',
+    'test("regression case", () => assert.equal(value, "new"));',
+  ].join("\n"));
+  applyFix(dir);
+  const result = run(dir, { test: `${NODE} --test --test-reporter=tap todo.test.mjs` });
+  assert.equal(result.red.reason, "assertion");
+  assert.equal(result.ok, true, JSON.stringify(result.problems));
+  assert.equal(result.files[0].matches, true);
 });
 
 if (failures > 0) {

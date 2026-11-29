@@ -167,6 +167,7 @@ export function classifyRedFailure(output, { removed = [], launchError = null, e
   }
   const diagnostics = [
     standaloneOutput,
+    vitest || tap ? "" : jestCollectionDiagnostics(runnerOutput),
     vitest ? vitestFailureDiagnostics(stderrOutput) || vitestFailureDiagnostics(runnerOutput) : "",
     tap ? tapLoadDiagnostics(runnerOutput) : "",
   ].join("\n");
@@ -238,7 +239,7 @@ function vitestFailureDiagnostics(output) {
 }
 
 function lastNodeException(output) {
-  const preamble = [...output.matchAll(/^(?:node:internal\/|file:\/\/\/|[A-Za-z]:[\\/]|\/)[^\n]+:\d+$/gm)].at(-1);
+  const preamble = /^(?:node:internal\/|file:\/\/\/|[A-Za-z]:[\\/]|\/)[^\n]+:\d+\n[^\n]*\n[ \t]*\^+[ \t]*$/m.exec(output);
   const exceptionBody = output.slice(preamble ? preamble.index + preamble[0].length : 0);
   const heading = /^(?:Uncaught )?[A-Za-z]*Error(?: \[[A-Z_]+\])?:[^\n]*/m;
   const match = heading.exec(exceptionBody);
@@ -246,6 +247,11 @@ function lastNodeException(output) {
   if (!match[0].startsWith("Error: Cannot find module '")) return match[0];
   const requireStack = /\{[ \t\n]+code: 'MODULE_NOT_FOUND',[ \t\n]+requireStack: \[[^\]]*\]/.exec(exceptionBody.slice(match.index));
   return requireStack ? match[0] + "\n" + requireStack[0] : match[0];
+}
+
+function jestCollectionDiagnostics(output) {
+  const suiteFailure = /^[ \t]*FAIL[ \t]+[^\n]+\n(?:[ \t]*\n)*[ \t]*● Test suite failed to run[ \t]*\n(?:[ \t]*\n)*[ \t]*([^\s\n][^\n]*)/gm;
+  return [...output.matchAll(suiteFailure)].map(([, diagnostic]) => diagnostic).join("\n");
 }
 
 function standaloneDiagnostics(output) {
@@ -269,6 +275,10 @@ function tapLoadDiagnostics(output) {
     }
     const detailIndent = /^([ \t]+)---$/.exec(lines[index + 1])?.[1];
     if (!detailIndent || !/^[ \t]*not ok \d+ - /.test(line)) continue;
+    if (/[ \t]+# (?:TODO|SKIP)\b/i.test(line)) {
+      crashComments = [];
+      continue;
+    }
     for (let i = index + 2; lines[i]?.startsWith(detailIndent) && lines[i] !== detailIndent + "..."; i++) {
       const field = lines[i].slice(detailIndent.length);
       if (/^code: ['"]?(?:ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND)['"]?$/.test(field)) {
