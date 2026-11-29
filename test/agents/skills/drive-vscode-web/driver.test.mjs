@@ -1348,6 +1348,7 @@ await check("a number flag takes digits with an optional fraction and refuses ev
 
 function fakePage(doc, acts, readCost = () => {}) {
   const s = doc.state;
+  let explorerPage = 0;
   const matches = (row, has) => {
     if (!has) return true;
     assert.equal(has.sel, ".label-name", `the row filter looks at ${has.sel}`);
@@ -1378,7 +1379,7 @@ function fakePage(doc, acts, readCost = () => {}) {
     if (sel === '.explorer-folders-view .monaco-list[role="tree"]') return {
       evaluate: async (read) => read({
         querySelector: () => ({
-          getAttribute: (attr) => attr === "data-last-element" ? String(!s.nextExplorerPage) : "2",
+          getAttribute: (attr) => attr === "data-last-element" ? String(!s.nextExplorerPage) : String(explorerPage),
         }),
         getAttribute: () => "explorer-item",
       }),
@@ -1386,7 +1387,9 @@ function fakePage(doc, acts, readCost = () => {}) {
         acts.push(["explorer", key]);
         if (key === "PageDown" && s.nextExplorerPage && !s.explorerStalled) {
           s.explorer = s.nextExplorerPage;
-          s.nextExplorerPage = null;
+          s.nextExplorerPage = s.lastExplorerPage;
+          s.lastExplorerPage = null;
+          explorerPage++;
         }
       },
     };
@@ -1682,7 +1685,22 @@ await check("verify reports stalled scrolling before collecting evidence from an
   const result = await verify([], deps);
   assert.equal(result.exitCode, 1);
   assert.equal(result.report.opened, false);
-  assert.match(result.report.failed[0], /could not finish scrolling the Explorer/);
+  assert.match(result.report.failed[0], /Explorer stopped scrolling.*may still be off-screen/);
+  assert.doesNotMatch(result.report.failed[0], /served folder/);
+  assert.deepEqual(deps.acts.filter(([act]) => act === "explorer"), [["explorer", "Home"], ["explorer", "PageDown"]]);
+  assert.ok(!evaluated(deps).includes("diagnosticsOnPage"));
+});
+
+await check("verify reports an expired Explorer scan that was still advancing", async () => {
+  const doc = fakeDocument({ lines: rendered, explorer: [{ name: "extra1.sd", level: 1 }] });
+  doc.state.nextExplorerPage = [{ name: "extra2.sd", level: 1 }];
+  doc.state.lastExplorerPage = [{ name: "main.sd", level: 1 }];
+  const deps = verifyDeps(doc, { now: script([0, 0, 60_000]) });
+  const result = await verify([], deps);
+  assert.equal(result.exitCode, 1);
+  assert.equal(result.report.opened, false);
+  assert.match(result.report.failed[0], /Explorer scan exceeded 60 seconds.*may still be off-screen/);
+  assert.doesNotMatch(result.report.failed[0], /served folder/);
   assert.deepEqual(deps.acts.filter(([act]) => act === "explorer"), [["explorer", "Home"], ["explorer", "PageDown"]]);
   assert.ok(!evaluated(deps).includes("diagnosticsOnPage"));
 });
@@ -1700,6 +1718,7 @@ await check("a file that does not open, or opens under another title, is a failu
   r = await verify([], nested);
   assert.equal(r.report.opened, false, "a file of that name in a subfolder is not the file at the top level");
   assert.match(r.report.failed[0], /no exact match at the top level after scanning the Explorer/);
+  assert.match(r.report.failed[0], /status.*served folder/);
   const other = verifyDeps(fakeDocument({ lines: rendered }));
   r = await verify(["--file", "other.sd"], other);
   assert.equal(r.report.opened, true);
