@@ -98,7 +98,7 @@ const supportedPrograms = new Set([...shellPrograms, ...wrappers, ...canonicalCm
 const npmValueOptions = new Set(["--prefix", "-C", "--workspace", "-w", "--registry", "--cache", "--userconfig", "--globalconfig", "--loglevel"]);
 const npmDestinationOptions = new Set(["--prefix", "-C", "--workspace", "-w"]);
 const npmPrefixOptions = new Set(["--prefix", "-C"]);
-const npmUsageOptions = new Set(["--help", "--usage"]);
+const npmUsageOptions = new Set(["--help", "--usage", "-h", "-H", "-?"]);
 const npmBooleanOptions = new Set([...npmUsageOptions, "--global", "-g", "--silent", "-s", "--yes", "-y", "--no-audit", "--no-fund", "--ignore-scripts"]);
 const npmSetupSelectors = new Set(["install", "add", "i", "in", "ins", "inst", "insta", "instal", "isnt", "isnta", "isntal", "isntall", "ci", "clean-install", "ic", "install-clean", "isntall-clean"]);
 const rawCandidate = (token, command) => token ? command.slice(token.start, token.end).replace(/["']/g, "").replace(/\\(.)/g, "$1") : "";
@@ -197,8 +197,10 @@ function npmSetupTargets(args, shell, command) {
       if (npmPrefixOptions.has(flag) && !values.error) targets.prefixes.add(values[0]);
     } else {
       values = literalArguments([token], shell, command);
-      if (npmUsageOptions.has(token.text)) requestsUsage = true;
-      else if (!npmBooleanOptions.has(token.text) && !npmSetupSelectors.has(token.text.toLowerCase())) knownUsageOperands = false;
+      if (npmUsageOptions.has(token.text)) {
+        if (token.text === "-?" && !token.quoted && shell === "bash") knownUsageOperands = false;
+        else requestsUsage = true;
+      } else if (/^(?:[-–—―]|true$|false$)/i.test(token.text) && !npmBooleanOptions.has(token.text)) knownUsageOperands = false;
     }
     if (values.error) targets.error = values.error;
     targets.push(...values.filter(value => typeof value === "string"));

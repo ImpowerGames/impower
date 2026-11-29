@@ -791,9 +791,16 @@ for (const [command, blocked] of [
     for (const shell of ["bash", "powershell", undefined]) {
       assert.equal(judge(`npm ci --help --prefix='${slash(nested)}'`, shell), null, "read-only npm help honors the prefix");
       assert.equal(judge(`npm --usage ci --prefix='${slash(nested)}'`, shell), null, "read-only npm usage honors the prefix");
+      assert.equal(judge(`npm ci -h --prefix='${slash(nested)}'`, shell), null, "short npm help honors the prefix");
+      assert.equal(judge(`npm -H ci --prefix='${slash(nested)}'`, shell), null, "uppercase npm help alias honors the prefix");
+      assert.equal(judge(`npm ci '-?' --prefix='${slash(nested)}'`, shell), null, "quoted npm help alias honors the prefix");
+      assert.equal(judge(`npm install lodash --help --prefix='${slash(nested)}'`, shell), null, "npm help with a package operand honors the prefix");
+      assert.equal(judge(`npm install '@scope/example@latest' --help --prefix='${slash(nested)}'`, shell), null, "npm help with a scoped package honors the prefix");
+      assert.match(judge(`${command} --help false`, shell) ?? "", /npm prefix.*registered checkout/);
       assert.match(judge(`${command} --help --no-usage`, shell) ?? "", /npm prefix.*registered checkout/);
       assert.match(judge(`${command} -- --help`, shell) ?? "", /npm prefix.*registered checkout/);
     }
+    assert.match(judge(`${command} -?`, "bash") ?? "", /npm prefix.*registered checkout/);
   }
   const run = (command, shell) => {
     assert.equal(judge(command, shell), null, command);
