@@ -1019,7 +1019,7 @@ export async function verify(args, deps = liveDeps) {
     await deps.withWorkbench(s.url, { headless: !opts["--headed"] }, async ({ page, consoleLines }) => {
       try {
         await page.waitForSelector(".monaco-workbench", { timeout: 120_000 });
-        await openFile(page, file, report, fail);
+        await openFile(page, file, report, fail, deps.now);
 
         if (report.opened) {
           const readings = [];
@@ -1081,16 +1081,47 @@ export async function verify(args, deps = liveDeps) {
 }
 
 export const TOP_ROW = '.explorer-folders-view .monaco-list-row[aria-level="1"]';
-async function openFile(page, file, report, fail) {
+const EXPLORER_TREE = '.explorer-folders-view .monaco-list[role="tree"]';
+const EXPLORER_ROW = ".explorer-folders-view .monaco-list-row";
+
+async function revealExplorerRow(page, row, now) {
+  await page.locator(EXPLORER_ROW).first().waitFor({ timeout: 60_000 });
+  if (await row.count()) return;
+
+  const tree = page.locator(EXPLORER_TREE);
+  await tree.press("Home");
+  const deadline = now() + 60_000;
+  let previous;
+  for (;;) {
+    const position = await tree.evaluate((element) => {
+      const last = element.querySelector(".monaco-list-row:last-child");
+      return {
+        end: last?.getAttribute("data-last-element") === "true",
+        index: last?.getAttribute("data-index"),
+        focus: element.getAttribute("aria-activedescendant"),
+      };
+    });
+    if (await row.count()) return;
+    if (position.end) throw new Error("no exact match at the top level after scanning the Explorer. Use status to check the served folder");
+    if (position.index === previous?.index && position.focus === previous?.focus) {
+      throw new Error("the Explorer stopped scrolling. The requested file may still be off-screen");
+    }
+    if (now() >= deadline) throw new Error("the Explorer scan exceeded 60 seconds. The requested file may still be off-screen");
+    previous = position;
+    await tree.press("PageDown");
+  }
+}
+
+async function openFile(page, file, report, fail, now) {
   const exact = new RegExp(`^${file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
   const row = page.locator(TOP_ROW).filter({ has: page.locator(".label-name", { hasText: exact }) }).first();
   try {
-    await row.waitFor({ timeout: 60_000 });
+    await revealExplorerRow(page, row, now);
     await row.click();
     await page.waitForSelector(".view-lines", { timeout: 60_000 });
   } catch (err) {
     report.opened = false;
-    fail(`could not open ${file} from the explorer: ${firstLine(err)}; \`status\` names the served folder, so check it exists and holds ${file} at its top level, since a file of that name in a subfolder is never clicked, then \`down\` and \`up\` again`);
+    fail(`could not open ${file} from the Explorer: ${firstLine(err)}`);
     return;
   }
   const name = (await page.locator(".tabs-container .tab.active .label-name").first().textContent({ timeout: 10_000 }).catch(() => null))?.trim() ?? null;

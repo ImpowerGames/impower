@@ -1348,6 +1348,7 @@ await check("a number flag takes digits with an optional fraction and refuses ev
 
 function fakePage(doc, acts, readCost = () => {}) {
   const s = doc.state;
+  let explorerPage = 0;
   const matches = (row, has) => {
     if (!has) return true;
     assert.equal(has.sel, ".label-name", `the row filter looks at ${has.sel}`);
@@ -1361,6 +1362,7 @@ function fakePage(doc, acts, readCost = () => {}) {
   const rowLocator = (sel, has) => ({
     filter: (opts) => rowLocator(sel, opts.has),
     first: () => rowLocator(sel, has),
+    count: async () => rows(sel, has).length,
     waitFor: async () => {
       if (!rows(sel, has).length) throw new Error("Timeout 60000ms exceeded.\n  waiting for locator");
     },
@@ -1374,6 +1376,23 @@ function fakePage(doc, acts, readCost = () => {}) {
   const text = (value) => ({ first: () => text(value), textContent: async () => value });
   const locator = (sel, opts) => {
     if (sel.startsWith(".explorer-folders-view .monaco-list-row")) return rowLocator(sel, null);
+    if (sel === '.explorer-folders-view .monaco-list[role="tree"]') return {
+      evaluate: async (read) => read({
+        querySelector: () => ({
+          getAttribute: (attr) => attr === "data-last-element" ? String(!s.nextExplorerPage) : String(explorerPage),
+        }),
+        getAttribute: () => "explorer-item",
+      }),
+      press: async (key) => {
+        acts.push(["explorer", key]);
+        if (key === "PageDown" && s.nextExplorerPage && !s.explorerStalled) {
+          s.explorer = s.nextExplorerPage;
+          s.nextExplorerPage = s.lastExplorerPage;
+          s.lastExplorerPage = null;
+          explorerPage++;
+        }
+      },
+    };
     if (sel === ".label-name") return { sel, hasText: opts?.hasText };
     const active = () => s.tabs.find((t) => t.active)?.title ?? null;
     const dot = (t) => (s.splitSuffix && t != null && t.lastIndexOf(".") > 0 ? t.lastIndexOf(".") : -1);
@@ -1644,19 +1663,62 @@ await check("--hover-image fails a hover without an image; an image that did not
   assert.deepEqual(r.report.failed, ['no hover opened on "missing_backdrop" within 10 s of Ctrl+K Ctrl+I: the extension answers a hover only on an image reference or a word under a diagnostic, so read the report\'s diagnostics and pick such a word']);
 });
 
+await check("verify reaches an off-screen root file even with a visible nested namesake", async () => {
+  const doc = fakeDocument({ lines: rendered, explorer: [
+    { name: "nested", level: 1 },
+    { name: "main.sd", level: 2 },
+    { name: "extra1.sd", level: 1 },
+  ] });
+  doc.state.nextExplorerPage = [{ name: "extra2.sd", level: 1 }, { name: "main.sd", level: 1 }];
+  const deps = verifyDeps(doc);
+  const result = await verify([], deps);
+  assert.equal(result.report.opened, true, result.report.failed.join("\n"));
+  assert.equal(result.report.editor, "main.sd");
+  assert.deepEqual(deps.acts.find((act) => act[0] === "open"), ["open", "main.sd", 1]);
+});
+
+await check("verify reports stalled scrolling before collecting evidence from another tab", async () => {
+  const doc = fakeDocument({ lines: rendered, explorer: [{ name: "extra1.sd", level: 1 }] });
+  doc.state.nextExplorerPage = [{ name: "main.sd", level: 1 }];
+  doc.state.explorerStalled = true;
+  const deps = verifyDeps(doc);
+  const result = await verify([], deps);
+  assert.equal(result.exitCode, 1);
+  assert.equal(result.report.opened, false);
+  assert.match(result.report.failed[0], /Explorer stopped scrolling.*may still be off-screen/);
+  assert.doesNotMatch(result.report.failed[0], /served folder/);
+  assert.deepEqual(deps.acts.filter(([act]) => act === "explorer"), [["explorer", "Home"], ["explorer", "PageDown"]]);
+  assert.ok(!evaluated(deps).includes("diagnosticsOnPage"));
+});
+
+await check("verify reports an expired Explorer scan that was still advancing", async () => {
+  const doc = fakeDocument({ lines: rendered, explorer: [{ name: "extra1.sd", level: 1 }] });
+  doc.state.nextExplorerPage = [{ name: "extra2.sd", level: 1 }];
+  doc.state.lastExplorerPage = [{ name: "main.sd", level: 1 }];
+  const deps = verifyDeps(doc, { now: script([0, 0, 60_000]) });
+  const result = await verify([], deps);
+  assert.equal(result.exitCode, 1);
+  assert.equal(result.report.opened, false);
+  assert.match(result.report.failed[0], /Explorer scan exceeded 60 seconds.*may still be off-screen/);
+  assert.doesNotMatch(result.report.failed[0], /served folder/);
+  assert.deepEqual(deps.acts.filter(([act]) => act === "explorer"), [["explorer", "Home"], ["explorer", "PageDown"]]);
+  assert.ok(!evaluated(deps).includes("diagnosticsOnPage"));
+});
+
 await check("a file that does not open, or opens under another title, is a failure and nothing is read from it; the title read is the active tab's", async () => {
   const noRow = verifyDeps(fakeDocument({ lines: rendered, explorer: [] }));
   let r = await verify(["--hover", "missing_backdrop", "--shot", "after.png"], noRow);
   assert.equal(r.exitCode, 1);
   assert.equal(r.report.opened, false);
-  assert.match(r.report.failed[0], /^could not open main\.sd from the explorer: Timeout 60000ms exceeded\.; `status` names the served folder, so check it exists and holds main\.sd at its top level, since a file of that name in a subfolder is never clicked, then `down` and `up` again$/);
+  assert.match(r.report.failed[0], /^could not open main\.sd from the Explorer: Timeout 60000ms exceeded\./);
   assert.equal(r.report.settled, undefined);
   assert.ok(!evaluated(noRow).includes("diagnosticsOnPage"));
   assert.equal(r.report.screenshot, path.resolve("after.png"), "the screenshot still shows the workbench as it was");
   const nested = verifyDeps(fakeDocument({ lines: rendered, explorer: [{ name: "assets", level: 1 }, { name: "main.sd", level: 2 }] }));
   r = await verify([], nested);
   assert.equal(r.report.opened, false, "a file of that name in a subfolder is not the file at the top level");
-  assert.match(r.report.failed[0], /^could not open main\.sd from the explorer/);
+  assert.match(r.report.failed[0], /no exact match at the top level after scanning the Explorer/);
+  assert.match(r.report.failed[0], /status.*served folder/);
   const other = verifyDeps(fakeDocument({ lines: rendered }));
   r = await verify(["--file", "other.sd"], other);
   assert.equal(r.report.opened, true);
