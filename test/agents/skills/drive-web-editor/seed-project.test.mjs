@@ -925,6 +925,41 @@ if (fflate) {
       assert.equal(await readBack(page, ".hidden/Dist/file.txt"), null);
     });
   });
+  await check("an explicit ZIP directory that clashes with a file leaves a loaded project intact", async () => {
+    const file = "assets/Other/sample";
+    for (const [index, directories] of [[file + "/"], [file + "/child/"]].entries()) {
+      for (const directoryFirst of [false, true]) {
+        const names = directoryFirst ? [...directories, file] : [file, ...directories];
+        const archive = Object.fromEntries(names.map((name) => [name, Buffer.alloc(0)]));
+        archive["main.sd"] = Buffer.from("replacement");
+        const zip = path.join(scratch, `explicit-clash-${index}-${directoryFirst}.zip`);
+        fs.writeFileSync(zip, fflate.zipSync(archive));
+        await withStub({}, async ({ page }) => {
+          await previousProject(page, { "main.sd": "previous", "assets/harbor.svg": "previous asset" });
+          const report = await seedProject(page, zip, { clear: true });
+          assert.equal(report.storage, "untouched");
+          assert.equal(report.reason, `the zip holds both a file and a directory named "${file}"`);
+          assert.equal((await readBack(page, "main.sd")).toString(), "previous");
+          assert.equal((await readBack(page, "assets/harbor.svg")).toString(), "previous asset");
+        });
+      }
+    }
+  });
+  await check("ZIP seeding bounds explicit directory metadata without counting hidden entries", async () => {
+    const zip = path.join(scratch, "explicit-directories.zip");
+    fs.writeFileSync(zip, fflate.zipSync({
+      "main.sd": Buffer.from("m"), "one/": Buffer.alloc(0), ".hidden/": Buffer.alloc(0), "two/": Buffer.alloc(0),
+    }));
+    const limits = { files: 1, dirs: 1, bytes: 1024, fileBytes: 1024 };
+    await withStub({}, async ({ page }) => {
+      const refused = await seedProject(page, zip, { limits });
+      assert.equal(refused.storage, "untouched");
+      assert.match(refused.reason, /more than 1 explicit directories.*reached at two/);
+      const allowed = await seedProject(page, zip, { limits: { ...limits, dirs: 2 } });
+      assert.equal(allowed.storage, "replaced");
+      assert.equal(allowed.files, 1);
+    });
+  });
   await check("a zip over the bounds is refused on its central directory, before the entry the bound names is inflated", async () => {
     const corrupt = (entry) => {
       const zipped = fflate.zipSync({ "a.sd": new Uint8Array(1000), "b.sd": new Uint8Array(1000) }, { level: 9 });

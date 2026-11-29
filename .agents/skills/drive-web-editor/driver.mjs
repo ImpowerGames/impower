@@ -906,12 +906,13 @@ function zipEntryPath(name) {
       throw refusedDirError(segments.slice(0, index + 1).join("/"));
     }
   }
-  return { path: directory ? null : segments.join("/") };
+  return { path: segments.join("/"), directory };
 }
 
-export function zipProjectEntries(archive) {
+export function zipProjectEntries(archive, explicitDirectories = []) {
   let entries = [];
   const paths = new Set();
+  const dirs = new Set(explicitDirectories);
   let skipped = 0;
   let unwrapped;
   let kept;
@@ -919,13 +920,16 @@ export function zipProjectEntries(archive) {
     const read = zipEntryPath(name);
     if (read.skipped) skipped += 1;
     if (read.path == null) continue;
+    if (read.directory) {
+      dirs.add(read.path);
+      continue;
+    }
     if (paths.has(read.path)) throw new Error(`the zip holds duplicate normalized path "${read.path}"`);
     paths.add(read.path);
     entries.push({ path: read.path, bytes });
   }
-  const dirs = new Set();
-  for (const e of entries) {
-    const s = e.path.split("/");
+  for (const entryPath of [...dirs, ...paths]) {
+    const s = entryPath.split("/");
     for (let i = 1; i < s.length; i++) dirs.add(s.slice(0, i).join("/"));
   }
   const clash = entries.find((e) => dirs.has(e.path));
@@ -961,6 +965,8 @@ async function collectProject(source, limits = SEED_LIMITS) {
   let bytes = 0;
   let count = 0;
   let skipped = 0;
+  const explicitDirectories = new Set();
+  const directoryLimit = limits.dirs ?? SEED_LIMITS.dirs;
   const refused = (err) => Object.assign(err, { seedRefused: true });
   const filter = (entry) => {
     let read;
@@ -971,6 +977,11 @@ async function collectProject(source, limits = SEED_LIMITS) {
     }
     if (read.skipped) skipped += 1;
     if (read.path == null) return false;
+    if (read.directory) {
+      explicitDirectories.add(read.path);
+      if (explicitDirectories.size > directoryLimit) throw refused(new Error(`the zip has more than ${directoryLimit} explicit directories, the bound on a seed (reached at ${read.path})`));
+      return false;
+    }
     if (entry.originalSize > limits.fileBytes) throw refused(new Error(`${read.path} is ${entry.originalSize} bytes, over the ${limits.fileBytes}-byte bound on one file`));
     bytes += entry.originalSize;
     if (bytes > limits.bytes) throw refused(new Error(`the project is over the ${limits.bytes}-byte bound on a seed (reached at ${read.path})`));
@@ -985,7 +996,7 @@ async function collectProject(source, limits = SEED_LIMITS) {
     if (err?.seedRefused) throw err;
     throw new Error(`--project ${source} could not be unpacked as a zip (${String(err?.message ?? err).split("\n")[0]})`);
   }
-  const entries = zipProjectEntries(archive);
+  const entries = zipProjectEntries(archive, explicitDirectories);
   return { kind: "zip", ...entries, skipped: skipped + entries.skipped };
 }
 
