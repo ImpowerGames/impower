@@ -75,151 +75,6 @@ export interface PictureCanvasContext {
 
 export type PictureCanvasFactory = (canvas: HTMLCanvasElement) => PictureCanvasContext | null | undefined;
 
-export type OutlineEncoder = (canvas: HTMLCanvasElement) => Promise<{ url: string; release(): void } | undefined>;
-
-function outlineWorker(scope: { onmessage: ((event: MessageEvent) => void) | null; postMessage(message: unknown): void }) {
-  scope.onmessage = async (event: MessageEvent) => {
-    const { id, image } = event.data as { id: number; image: ImageBitmap };
-    try {
-      const canvas = new OffscreenCanvas(image.width, image.height);
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("no context");
-      context.drawImage(image, 0, 0);
-      image.close();
-      scope.postMessage({ id, blob: await canvas.convertToBlob({ type: "image/png" }) });
-    } catch {
-      image.close();
-      scope.postMessage({ id });
-    }
-  };
-}
-
-const OUTLINE_WORKER_IDLE_MS = 5000;
-const OUTLINE_WORKER_ANSWER_MS = 5000;
-
-type OutlineWorkerEncode = (canvas: HTMLCanvasElement) => Promise<Blob | undefined>;
-
-const outlineWorkers = new WeakMap<Window, OutlineWorkerEncode | null>();
-
-export function workerOutlineEncode(view: Window & typeof globalThis): OutlineWorkerEncode | undefined {
-  const known = outlineWorkers.get(view);
-  if (known !== undefined) return known ?? undefined;
-  if (
-    typeof view.Worker !== "function" ||
-    typeof view.Blob !== "function" ||
-    typeof view.URL?.createObjectURL !== "function" ||
-    typeof view.createImageBitmap !== "function" ||
-    typeof (view as unknown as { OffscreenCanvas?: unknown }).OffscreenCanvas !== "function"
-  ) {
-    outlineWorkers.set(view, null);
-    return undefined;
-  }
-  let worker: Worker | undefined;
-  let broken = false;
-  let next = 0;
-  let idle: number | undefined;
-  const pending = new Map<number, { settle: (blob: Blob | undefined) => void; deadline: number }>();
-  const stop = () => {
-    if (idle !== undefined) view.clearTimeout(idle);
-    idle = undefined;
-    worker?.terminate();
-    worker = undefined;
-  };
-  const fail = () => {
-    broken = true;
-    stop();
-    const waiting = [...pending.values()];
-    pending.clear();
-    for (const request of waiting) {
-      view.clearTimeout(request.deadline);
-      request.settle(undefined);
-    }
-  };
-  const settled = () => {
-    if (pending.size === 0 && worker) idle = view.setTimeout(stop, OUTLINE_WORKER_IDLE_MS);
-  };
-  const start = (): Worker | undefined => {
-    if (worker || broken) return worker;
-    let url: string | undefined;
-    try {
-      url = view.URL.createObjectURL(new view.Blob([`(${outlineWorker.toString()})(self);\n`], { type: "text/javascript" }));
-      worker = new view.Worker(url);
-    } catch {
-      fail();
-      return undefined;
-    } finally {
-      if (url !== undefined) view.URL.revokeObjectURL(url);
-    }
-    worker.onerror = fail;
-    worker.onmessageerror = fail;
-    worker.onmessage = (event: MessageEvent) => {
-      const { id, blob } = event.data as { id: number; blob?: Blob };
-      const request = pending.get(id);
-      if (!request) return;
-      pending.delete(id);
-      view.clearTimeout(request.deadline);
-      request.settle(blob);
-      settled();
-    };
-    return worker;
-  };
-  const encode: OutlineWorkerEncode = async (canvas) => {
-    if (broken) return undefined;
-    let image: ImageBitmap;
-    try {
-      image = await view.createImageBitmap(canvas);
-    } catch {
-      return undefined;
-    }
-    if (idle !== undefined) view.clearTimeout(idle);
-    idle = undefined;
-    const target = start();
-    if (!target) {
-      image.close();
-      return undefined;
-    }
-    const id = ++next;
-    return new Promise((resolve) => {
-      const deadline = view.setTimeout(fail, OUTLINE_WORKER_ANSWER_MS);
-      pending.set(id, { settle: resolve, deadline });
-      try {
-        target.postMessage({ id, image }, [image]);
-      } catch {
-        pending.delete(id);
-        view.clearTimeout(deadline);
-        image.close();
-        settled();
-        resolve(undefined);
-      }
-    });
-  };
-  outlineWorkers.set(view, encode);
-  return encode;
-}
-
-export const browserOutlineEncoder: OutlineEncoder = async (canvas) => {
-  const doc = canvas.ownerDocument;
-  const view = doc.defaultView as (Window & typeof globalThis) | null;
-  const urls = view?.URL;
-  if (!view || typeof urls?.createObjectURL !== "function") return undefined;
-  const pending = workerOutlineEncode(view)?.(canvas);
-  const blob =
-    (await pending) ??
-    (typeof canvas.toBlob === "function"
-      ? await new Promise<Blob | null>((resolve) => {
-          try {
-            canvas.toBlob(resolve, "image/png");
-          } catch {
-            resolve(null);
-          }
-        })
-      : null);
-  if (!blob) return undefined;
-  const url = urls.createObjectURL(blob);
-  await decodeImage(doc, url);
-  return { url, release: () => urls.revokeObjectURL(url) };
-};
-
 export interface Hold {
   readonly ahead: boolean;
   release(): boolean;
@@ -254,18 +109,6 @@ export class Holders {
   }
 }
 
-interface Outline {
-  key: string;
-  width: number;
-  height: number;
-  holders: Holders;
-  ready: Promise<string | undefined>;
-  url?: string;
-  release?: () => void;
-  distance?: number;
-  stale?: boolean;
-}
-
 interface Kept {
   bytes: number;
   distance?: number;
@@ -275,30 +118,23 @@ interface Kept {
   drop: () => void;
 }
 
-type OutlineSource =
-  | { state: "waiting" | "none" | "css" }
-  | { state: "ready"; key: string; width: number; height: number; natural: { width: number; height: number }; draw: (context: PictureCanvasContext) => void };
+type ReadyOutline = { state: "ready"; key: string; width: number; height: number; natural: { width: number; height: number }; draw: (context: PictureCanvasContext) => void };
+
+type OutlineSource = { state: "waiting" | "none" | "css" } | ReadyOutline;
 
 interface OutlineLayer {
   bitmap: PictureBitmap;
   raster?: { image?: CanvasImageSource; width: number; height: number };
 }
 
-interface OutlineHold {
-  readonly outline: Outline;
-  release(): void;
-}
-
 interface MaskOutline {
   picture: LayeredPicture;
   state: "waiting" | "none" | "css" | "shown";
-  shown?: OutlineHold;
-  pending?: OutlineHold;
+  source?: ReadyOutline;
   natural?: { width: number; height: number };
+  view?: { canvas: HTMLCanvasElement; context: PictureCanvasContext; painted?: string };
   late?: boolean;
 }
-
-const HIDDEN_MASK = "linear-gradient(transparent, transparent)";
 
 interface PictureFiles {
   bitmaps: Map<number, PictureBitmap>;
@@ -709,7 +545,6 @@ export interface MorphPlaybackOptions {
   pictureCanvas?: PictureCanvasFactory;
   readPose?: MorphPoseReader;
   rasterizeSvgLayer?: SvgLayerRasterizer;
-  encodeOutline?: OutlineEncoder;
 }
 
 export class MorphPlayback {
@@ -729,7 +564,6 @@ export class MorphPlayback {
   pictureCanvas: PictureCanvasFactory;
   readPose: MorphPoseReader;
   rasterizeSvgLayer: SvgLayerRasterizer;
-  encodeOutline: OutlineEncoder;
   frameRate = 24;
   frameBudget?: () => number;
   reportStill?: (params: MorphStillParams) => void;
@@ -766,7 +600,6 @@ export class MorphPlayback {
     this.pictureCanvas = options.pictureCanvas ?? browserCanvas;
     this.readPose = options.readPose ?? computedMotionPose;
     this.rasterizeSvgLayer = options.rasterizeSvgLayer ?? browserSvgLayerRasterizer;
-    this.encodeOutline = options.encodeOutline ?? browserOutlineEncoder;
     const host =(view ?? window) as Window & typeof globalThis;
     const frames = typeof host.requestAnimationFrame === "function";
     this.requestFrame =
@@ -798,101 +631,6 @@ export class MorphPlayback {
     if (options.rasterizeSvgLayer) {
       this.rasterizeSvgLayer = options.rasterizeSvgLayer;
       this.clearDrawings();
-    }
-    if (options.encodeOutline) this.encodeOutline = options.encodeOutline;
-  }
-
-  protected outlines = new Map<string, Outline>();
-  protected static readonly IDLE_OUTLINES = 8;
-
-  outline(source: Extract<OutlineSource, { state: "ready" }>, forecast?: number): OutlineHold {
-    const known = this.outlines.get(source.key);
-    if (forecast !== undefined) this.recording?.add(`outline ${source.key}`);
-    if (known) {
-      this.outlines.delete(source.key);
-      this.outlines.set(source.key, known);
-      if (forecast !== undefined) {
-        known.distance = known.stale || known.distance === undefined ? forecast : Math.min(known.distance, forecast);
-        known.stale = false;
-      }
-      return this.holdOutline(known, forecast);
-    }
-    const bytes = source.width * source.height * FRAME_BYTES_PER_PIXEL;
-    if (forecast !== undefined && !this.makeRoom(bytes, forecast)) {
-      this.refuse(`outline ${source.key}`, bytes, forecast);
-      const refused: Outline = { key: source.key, width: source.width, height: source.height, holders: new Holders(), ready: Promise.resolve(undefined) };
-      return this.holdOutline(refused, forecast);
-    }
-    if (forecast === undefined) this.makeRoom(bytes, 0);
-    this.refused.delete(`outline ${source.key}`);
-    const outline: Outline = {
-      key: source.key,
-      width: source.width,
-      height: source.height,
-      holders: new Holders(),
-      ready: Promise.resolve(undefined),
-      ...(forecast !== undefined ? { distance: forecast } : {}),
-    };
-    const hold = this.holdOutline(outline, forecast);
-    this.outlines.set(source.key, outline);
-    const canvas = this.overlay.ownerDocument.createElement("canvas");
-    canvas.width = source.width;
-    canvas.height = source.height;
-    const context = this.pictureCanvas(canvas);
-    if (context) {
-      context.setTransform(1, 0, 0, 1, 0, 0);
-      context.globalAlpha = 1;
-      context.clearRect(0, 0, source.width, source.height);
-      context.imageSmoothingEnabled = true;
-      if ("imageSmoothingQuality" in context) context.imageSmoothingQuality = "high";
-      source.draw(context);
-      outline.ready = this.encodeOutline(canvas)
-        .catch(() => undefined)
-        .then((encoded) => {
-          canvas.width = 0;
-          canvas.height = 0;
-          if (!encoded) return undefined;
-          if (this.outlines.get(source.key) !== outline) {
-            encoded.release();
-            return undefined;
-          }
-          outline.url = encoded.url;
-          outline.release = encoded.release;
-          return encoded.url;
-        });
-    }
-    this.trimOutlines();
-    return hold;
-  }
-
-  protected holdOutline(outline: Outline, forecast?: number): OutlineHold {
-    const hold = outline.holders.hold(forecast !== undefined);
-    return {
-      outline,
-      release: () => {
-        if (hold.release()) this.settleOutline(outline);
-      },
-    };
-  }
-
-  protected settleOutline(outline: Outline) {
-    if (this.outlines.get(outline.key) !== outline) return;
-    if (outline.holders.idle && outline.distance !== undefined) this.makeRoom(0, 0);
-    this.trimOutlines();
-  }
-
-  protected dropOutline(outline: Outline) {
-    if (this.outlines.get(outline.key) === outline) this.outlines.delete(outline.key);
-    outline.release?.();
-    outline.release = undefined;
-    outline.url = undefined;
-  }
-
-  protected trimOutlines() {
-    const idle = [...this.outlines.values()].filter((outline) => outline.holders.idle && outline.distance === undefined);
-    for (const outline of idle.slice(0, Math.max(0, idle.length - MorphPlayback.IDLE_OUTLINES))) {
-      this.outlines.delete(outline.key);
-      outline.release?.();
     }
   }
 
@@ -1034,17 +772,6 @@ export class MorphPlayback {
         drop: () => this.dropDrawing(drawing),
       });
     }
-    for (const outline of this.outlines.values()) {
-      if (outline.distance === undefined) continue;
-      kept.push({
-        bytes: outline.width * outline.height * FRAME_BYTES_PER_PIXEL,
-        distance: outline.distance,
-        ...(outline.stale ? { stale: true } : {}),
-        idle: outline.holders.idle,
-        counted: !outline.holders.shown,
-        drop: () => this.dropOutline(outline),
-      });
-    }
     return kept;
   }
 
@@ -1074,9 +801,8 @@ export class MorphPlayback {
     const marks: { distance?: number; stale?: boolean }[] = [];
     const refusals: { bytes: number }[] = [];
     for (const key of keys) {
-      const outline = key.startsWith("outline ") ? this.outlines.get(key.slice("outline ".length)) : undefined;
-      const drawing = outline ? undefined : this.drawings.get(key);
-      const mark = outline ?? (drawing?.raster ? drawing : undefined);
+      const drawing = this.drawings.get(key);
+      const mark = drawing?.raster ? drawing : undefined;
       const refused = mark ? undefined : this.refused.get(key);
       if (mark) marks.push(mark);
       else if (refused) refusals.push(refused);
@@ -1093,16 +819,12 @@ export class MorphPlayback {
 
   beginForecast() {
     for (const drawing of this.drawings.values()) drawing.stale = true;
-    for (const outline of this.outlines.values()) if (outline.distance !== undefined) outline.stale = true;
     this.makeRoom(0, 0);
   }
 
   endForecast() {
     for (const drawing of [...this.drawings.values()]) {
       if ((drawing.stale || drawing.distance === undefined) && drawing.holders.idle) this.dropDrawing(drawing);
-    }
-    for (const outline of [...this.outlines.values()]) {
-      if (outline.distance !== undefined && outline.stale && outline.holders.idle) this.dropOutline(outline);
     }
     this.makeRoom(0, 0);
   }
@@ -1112,11 +834,6 @@ export class MorphPlayback {
     for (const drawing of [...this.drawings.values()]) {
       if (drawing.holders.idle) this.dropDrawing(drawing);
       else delete drawing.distance;
-    }
-    for (const outline of [...this.outlines.values()]) {
-      if (outline.distance === undefined) continue;
-      if (outline.holders.idle) this.dropOutline(outline);
-      else delete outline.distance;
     }
   }
 
@@ -1575,15 +1292,6 @@ export class MorphGroup {
     if (version !== this.version) return;
     for (const layer of members) layer.commit();
   }
-}
-
-function decodeImage(doc: Document, url: string): Promise<unknown> {
-  const Img = doc.defaultView?.Image;
-  if (!Img) return Promise.resolve();
-  const img = new Img();
-  img.crossOrigin = "anonymous";
-  img.src = url;
-  return typeof img.decode === "function" ? img.decode().catch(() => undefined) : Promise.resolve();
 }
 
 export class MorphLayer {
@@ -2401,40 +2109,123 @@ export class MorphLayer {
 
   protected outlines: MaskOutline[] = [];
 
+  protected maskHost?: HTMLElement;
+
+  protected maskImage = "";
+
   protected paintMask() {
     if (this.outlines.length === 0) return;
-    const layers = [...this.layers];
-    const sized: { cssIndex: number; natural: { width: number; height: number } }[] = [];
-    for (const entry of this.outlines) {
-      if (entry.state === "css") continue;
-      const { layer, span } = entry.picture;
-      for (let k = 0; k < span; k++) layers[layer + k] = "none";
-      layers[layer] = entry.shown?.outline.url ? `url("${entry.shown.outline.url}")` : HIDDEN_MASK;
-      if (entry.shown?.outline.url && entry.natural) sized.push({ cssIndex: this.layers.length - 1 - layer, natural: entry.natural });
+    if (this.forecast !== undefined) {
+      for (const entry of this.outlines) entry.source = undefined;
+      return;
     }
-    const value = [...layers].reverse().join(", ");
-    if (this.span.style.getPropertyValue("mask-image") === value) return;
-    this.span.style.setProperty("mask-image", value);
-    this.keepIntrinsicSize(sized);
+    const covered = (index: number) => this.outlines.some((entry) => index >= entry.picture.layer && index < entry.picture.layer + entry.picture.span);
+    if (this.outlines.some((entry) => entry.state === "css") || this.layers.some((layer, index) => layer !== "none" && !covered(index))) {
+      this.unmask();
+      return;
+    }
+    const style = this.span.style;
+    if (style.getPropertyValue("mask-image") !== "none") style.setProperty("mask-image", "none");
+    if (style.getPropertyValue("background-clip") !== "text") style.setProperty("background-clip", "text");
+    const doc = this.span.ownerDocument;
+    if (!this.maskHost) {
+      const host = doc.createElement("span");
+      host.className = "morph";
+      host.setAttribute("style", HOST_STYLE);
+      host.attachShadow({ mode: "open" });
+      this.span.insertBefore(host, this.span.firstChild);
+      this.maskHost = host;
+    }
+    const root = this.maskHost.shadowRoot!;
+    const computed = this.styleOf(this.span);
+    const boxes = this.layerBoxes(computed);
+    const fill = computed?.getPropertyValue("background-color") ?? "";
+    const count = this.layers.length;
+    const shown: HTMLCanvasElement[] = [];
+    for (const entry of this.outlines) {
+      const source = entry.source;
+      entry.source = undefined;
+      if (entry.state !== "shown" || !entry.natural) {
+        this.dropShadow(entry);
+        continue;
+      }
+      const value = (name: string) => (computed ? layerValue(computed.getPropertyValue(name), count - 1 - entry.picture.layer) : "");
+      const plan = layerPaint(
+        {
+          size: value("mask-size"),
+          position: value("mask-position"),
+          repeat: value("mask-repeat") || "no-repeat",
+          origin: value("mask-origin") || "border-box",
+          clip: value("mask-clip") || "border-box",
+          blend: "",
+        },
+        boxes,
+        entry.natural,
+      );
+      const tile = plan && !plan.pattern && plan.tiles.length === 1 ? plan.tiles[0] : undefined;
+      const view = tile ? (entry.view ?? this.shadowView(doc)) : undefined;
+      if (!tile || !view) {
+        entry.state = "css";
+        this.unmask();
+        return;
+      }
+      entry.view = view;
+      if (source && view.painted !== `${source.key}|${fill}`) this.paintShadow(view, source, fill);
+      const placed = `position:absolute;left:${tile.x}px;top:${tile.y}px;width:${tile.width}px;height:${tile.height}px`;
+      if (view.canvas.getAttribute("style") !== placed) view.canvas.setAttribute("style", placed);
+      if (view.painted !== undefined) shown.push(view.canvas);
+    }
+    const children = Array.from(root.childNodes);
+    if (children.length !== shown.length || shown.some((canvas, index) => children[index] !== canvas)) root.replaceChildren(...shown);
   }
 
-  protected keepIntrinsicSize(sized: { cssIndex: number; natural: { width: number; height: number } }[]) {
-    if (sized.length === 0) return;
-    const computed = this.span.ownerDocument.defaultView?.getComputedStyle(this.span);
-    const list = computed?.getPropertyValue("mask-size") || computed?.getPropertyValue("-webkit-mask-size") || "";
-    const count = this.layers.length;
-    const sizes = Array.from({ length: count }, (_, cssIndex) => layerValue(list, cssIndex) || "auto");
-    let changed = false;
-    for (const { cssIndex, natural } of sized) {
-      const parts = sizes[cssIndex]!.split(/\s+/);
-      if (!parts.every((part) => part === "auto")) continue;
-      sizes[cssIndex] = `${natural.width}px ${natural.height}px`;
-      changed = true;
+  protected shadowView(doc: Document): NonNullable<MaskOutline["view"]> | undefined {
+    const canvas = doc.createElement("canvas");
+    const context = this.playback.pictureCanvas(canvas);
+    return context ? { canvas, context } : undefined;
+  }
+
+  protected paintShadow(view: NonNullable<MaskOutline["view"]>, source: ReadyOutline, fill: string) {
+    const { canvas, context } = view;
+    if (canvas.width !== source.width || canvas.height !== source.height) {
+      canvas.width = source.width;
+      canvas.height = source.height;
     }
-    if (changed) this.span.style.setProperty("mask-size", sizes.join(", "));
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.globalAlpha = 1;
+    context.globalCompositeOperation = "source-over";
+    context.clearRect(0, 0, source.width, source.height);
+    context.imageSmoothingEnabled = true;
+    if ("imageSmoothingQuality" in context) context.imageSmoothingQuality = "high";
+    source.draw(context);
+    context.globalCompositeOperation = "source-in";
+    context.fillStyle = fill;
+    context.fillRect?.(0, 0, source.width, source.height);
+    context.globalCompositeOperation = "source-over";
+    view.painted = `${source.key}|${fill}`;
+  }
+
+  protected dropShadow(entry: MaskOutline) {
+    const view = entry.view;
+    if (!view) return;
+    entry.view = undefined;
+    view.canvas.remove();
+    view.canvas.width = 0;
+    view.canvas.height = 0;
+  }
+
+  protected unmask() {
+    for (const entry of this.outlines) this.dropShadow(entry);
+    this.maskHost?.remove();
+    this.maskHost = undefined;
+    const style = this.span.style;
+    if (this.maskImage) style.setProperty("mask-image", this.maskImage);
+    else style.removeProperty("mask-image");
+    style.removeProperty("background-clip");
   }
 
   protected startOutlines() {
+    this.maskImage = this.span.style.getPropertyValue("mask-image");
     for (const picture of this.pictures) {
       if (picture.span < 1 || picture.files.length !== picture.span || picture.layer < 0 || picture.layer + picture.span > this.layers.length) continue;
       this.outlines.push({ picture, state: "waiting" });
@@ -2518,53 +2309,26 @@ export class MorphLayer {
     if (this.kind !== "mask" || !this.active || this.outlines.length === 0) return;
     for (const entry of this.outlines) {
       const source = this.group.outlineOf(entry.picture);
-      const held = entry.shown ?? entry.pending;
+      entry.source = undefined;
       if (!source) {
-        if (!held && entry.state === "waiting") entry.state = "css";
+        if (entry.state === "waiting") entry.state = "css";
         continue;
       }
       if (source.state === "ready") {
+        entry.source = source;
         entry.natural = source.natural;
-        if (held && (held.outline.key === source.key || (held.outline.width >= source.width && held.outline.height >= source.height))) continue;
-        entry.pending?.release();
-        const outline = this.playback.outline(source, this.forecast);
-        entry.pending = outline;
-        if (!entry.shown) entry.state = entry.late ? "none" : "waiting";
-        void outline.outline.ready.then((url) => this.landOutline(entry, outline, url));
+        entry.state = "shown";
         continue;
       }
       if (source.state === "waiting") {
-        if (!held) entry.state = entry.late ? "none" : "waiting";
+        if (entry.state !== "shown") entry.state = entry.late ? "none" : "waiting";
         continue;
       }
-      this.dropOutline(entry);
+      entry.natural = undefined;
       entry.state = source.state;
     }
     this.paintMask();
     this.checkDrawn();
-  }
-
-  protected landOutline(entry: MaskOutline, outline: OutlineHold, url: string | undefined) {
-    if (entry.pending !== outline) return;
-    entry.pending = undefined;
-    if (!this.active || !url) {
-      outline.release();
-      if (this.active && !entry.shown) entry.state = "css";
-    } else {
-      entry.shown?.release();
-      entry.shown = outline;
-      entry.state = "shown";
-    }
-    if (!this.active) return;
-    this.paintMask();
-    this.checkDrawn();
-  }
-
-  protected dropOutline(entry: MaskOutline) {
-    entry.pending?.release();
-    entry.shown?.release();
-    entry.pending = undefined;
-    entry.shown = undefined;
   }
 
   protected build() {
@@ -3823,6 +3587,10 @@ export class MorphLayer {
   }
 
   layout() {
+    if (this.kind === "mask") {
+      this.refreshOutlines();
+      return;
+    }
     if (!this.shadowHost) return;
     const computed = this.computed();
     const count = this.layers.length;
@@ -3994,7 +3762,7 @@ export class MorphLayer {
       still.canvases = undefined;
       this.releaseStill(still);
     }
-    for (const entry of this.outlines) this.dropOutline(entry);
+    for (const entry of this.outlines) this.dropShadow(entry);
     if (this.settleTimer !== undefined) this.span.ownerDocument.defaultView?.clearTimeout(this.settleTimer);
     this.settleTimer = undefined;
     this.playback.forget(this);
