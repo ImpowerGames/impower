@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readRepos } from "../../../../.agents/repos.mjs";
+import { editComment } from "../../../../.agents/skills/review-pr/edit-comment.mjs";
 import {
   RequestRefused,
   buildRequest,
@@ -373,7 +374,7 @@ try {
         calls.push(["comment", number]);
         if (rivalTag) {
           const rival = 7000 + comments.size;
-          comments.set(rival, { id: rival, issue: number, body: `rival\n\n${dataLine({ kind: "task", tagged: true, blocks: [], owner: "rival" })}\n` });
+          comments.set(rival, { id: rival, issue: number, user: { login: repos.maintainer.login }, body: `rival\n\n${dataLine({ kind: "task", tagged: true, blocks: [], owner: "rival" })}\n` });
           if (rivalTag === "finished") issues.get(number).labels.push({ name: labels.task });
         }
         const id = 7000 + comments.size;
@@ -509,6 +510,19 @@ try {
 
   {
     const tracker = fakeTracker({ existing: { 2240: { title: "Draw the title art", body: "Body.", html_url: "https://github.com/acme/tickets/issues/2240", assignees: [{ login: repos.maintainer.login }] } } });
+    const issue = tracker.issue;
+    let tried = false;
+    tracker.issue = (number) => {
+      if (!tried && number === 2240) {
+        tried = true;
+        assert.throws(() => tagTicket(2240, task(), { pictures, tracker, repos }), /another tag or comment edit is active/i);
+        assert.throws(() => editComment(2240, 7000, "Replacement", {
+          repos: { ...repos, cutover: true, internal: "ACME/tickets" },
+          api: () => assert.fail("A held tag lock must prevent the edit's GitHub calls"),
+        }), /another tag or comment edit is active/i);
+      }
+      return issue(number);
+    };
     const result = tagTicket(2240, task(), { pictures, tracker, repos });
     assert.deepEqual(result.blocked, [2271, 2272]);
     assert.deepEqual(tracker.blocked.get(2271), [22400]);
@@ -564,9 +578,21 @@ try {
     assert.deepEqual([...finished.commentStore.keys()], [7000]);
     assert.deepEqual(finished.issues.get(2240).labels.map((l) => l.name), [labels.task], "the withdrawn tag leaves the earlier tag's label in place");
     assert.ok(!finished.calls.some((call) => call[0] === "removeLabel"));
-    const old = fakeTracker({ existing, existingComments: [{ id: 6000, issue: 2240, body: `old\n\n${dataLine({ kind: "task", tagged: true, blocks: [], owner: "o" })}\n` }] });
+    const oldComment = { id: 6000, issue: 2240, user: { login: repos.maintainer.login.toUpperCase() }, body: `old\n\n${dataLine({ kind: "task", tagged: true, blocks: [], owner: "o" })}\n` };
+    const old = fakeTracker({ existing, existingComments: [oldComment] });
     assert.throws(() => tagTicket(2240, task(), { pictures, tracker: old, repos }), /#2240 already has a maintainer task comment \(6000\); if its tag was removed on purpose, delete that comment and tag again/);
     assert.ok(!old.calls.some((call) => call[0] === "comment"), "a standing task comment refuses the tag before anything is posted");
+    for (const user of [null, { login: "" }]) {
+      const ambiguous = fakeTracker({ existing, existingComments: [{ ...oldComment, user }] });
+      assert.throws(() => tagTicket(2240, task(), { pictures, tracker: ambiguous, repos }), /could not verify the author/i);
+      assert.ok(!ambiguous.calls.some((call) => call[0] === "comment"));
+    }
+    const appTag = fakeTracker({ existing, existingComments: [{
+      ...oldComment, user: null, performed_via_github_app: { id: repos.maintainer.app.id },
+    }] });
+    assert.throws(() => tagTicket(2240, task(), { pictures, tracker: appTag, repos }), /already has a maintainer task comment/);
+    const example = fakeTracker({ existing, existingComments: [{ ...oldComment, user: { login: "another-contributor" } }] });
+    assert.ok(tagTicket(2240, task(), { pictures, tracker: example, repos }).comment);
     console.log("ok: of two overlapping tags of one ticket, the earlier comment stands, even when its tag finished first, and the later tag deletes only its own comment; a standing task comment refuses a new tag");
   }
 

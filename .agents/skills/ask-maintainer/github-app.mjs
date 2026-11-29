@@ -85,9 +85,10 @@ export function tokenEnv(identity, env = process.env) {
 }
 
 export function actorOf(user, { maintainerLogin, app }) {
-  if (!user?.login) return "other";
-  if (app?.slug && user.login === `${app.slug}[bot]`) return "tool";
-  if (user.login === maintainerLogin) return "maintainer";
+  if (typeof user?.login !== "string" || !user.login) return "other";
+  const login = user.login.toLowerCase();
+  if (app?.slug && login === `${app.slug.toLowerCase()}[bot]`) return "tool";
+  if (login === maintainerLogin?.toLowerCase()) return "maintainer";
   return "other";
 }
 

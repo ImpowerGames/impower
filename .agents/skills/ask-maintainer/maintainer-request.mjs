@@ -8,7 +8,7 @@ import { readRepos, ticketsRepo } from "../../repos.mjs";
 import { ghClient as dependencyClient } from "../references/record-blockers.mjs";
 import { findTypedWords } from "./chat-transcript.mjs";
 import { TOOL_MARK, actorOf, commentAuthor, resolveIdentity, tokenEnv } from "./github-app.mjs";
-import { ANSWERED_STATES as ANSWERED, forgetUntagged, noteRequests } from "./request-index.mjs";
+import { ANSWERED_STATES as ANSWERED, forgetUntagged, noteRequests, withRequestIssueLock } from "./request-index.mjs";
 
 export const TEMPLATE_FILES = Object.freeze({
   decision: fileURLToPath(new URL("../../templates/issues/maintainer_decision.md", import.meta.url)),
@@ -736,7 +736,11 @@ export function fileRequest(request, { pictures: folder, tracker, repos = readRe
   });
 }
 
-export function tagTicket(number, request, { pictures: folder, tracker, repos = readRepos(), templates, identity = AS_MAINTAINER }) {
+export function tagTicket(number, request, options) {
+  return withRequestIssueLock(options.tracker.repo, number, () => tagLockedTicket(number, request, options));
+}
+
+function tagLockedTicket(number, request, { pictures: folder, tracker, repos = readRepos(), templates, identity = AS_MAINTAINER }) {
   const checked = validateRequest(request, { pictures: folderPictures(folder), tag: true });
   const built = buildRequest(checked, { templates, tag: true, identity });
   const label = repos.maintainer.labels.task;
@@ -744,10 +748,13 @@ export function tagTicket(number, request, { pictures: folder, tracker, repos = 
   const ticket = tracker.issue(number);
   if (ticket.pull_request) throw new RequestRefused([`#${number} is a pull request, not a ticket`]);
   if (ticket.state !== "open") throw new RequestRefused([`#${number} is closed`]);
-  if ((ticket.labels ?? []).some((l) => l.name === label)) throw new RequestRefused([`#${number} is already tagged ${label}`]);
+  const protectedLabels = Object.values(repos.maintainer.labels).map((name) => name.toLowerCase());
+  const existingLabel = (ticket.labels ?? []).find((l) => protectedLabels.includes(l.name.toLowerCase()));
+  if (existingLabel) throw new RequestRefused([`#${number} is already tagged ${existingLabel.name}`]);
+  if (readDataLine(ticket.body) || readNote(ticket.body)) throw new RequestRefused([`#${number} is already a maintainer request`]);
   if (checked.tickets.includes(number)) throw new RequestRefused([`#${number} cannot hold itself up; remove it from "tickets"`]);
   const wasAssigned = (ticket.assignees ?? []).some((a) => a.login === login);
-  const standing = tracker.comments(number).find((comment) => readDataLine(comment.body)?.tagged);
+  const standing = tracker.comments(number).find((comment) => isTaggedRequestComment(comment, repos));
   if (standing) throw new RequestRefused([`#${number} already has a maintainer task comment (${standing.id}); if its tag was removed on purpose, delete that comment and tag again`]);
   return withScratch((scratch) => {
     const done = { comment: null, labelled: false, assigned: false, attempted: [] };
@@ -765,7 +772,7 @@ export function tagTicket(number, request, { pictures: folder, tracker, repos = 
         read: (target) => tracker.readComment(target.id).body ?? "",
       });
       if (placed.problems.length) throw new FilingProblems(placed.problems);
-      const earlier = tracker.comments(number).find((comment) => comment.id < done.comment && readDataLine(comment.body)?.tagged);
+      const earlier = tracker.comments(number).find((comment) => comment.id < done.comment && isTaggedRequestComment(comment, repos));
       if (earlier) throw new FilingProblems([`#${number} was tagged at the same time by comment ${earlier.id}; that tag stands and this one is withdrawn`]);
       done.labelled = true;
       tracker.addLabel(number, label);
@@ -866,6 +873,16 @@ export function listRequests(tracker, repos = readRepos(), { owner = null } = {}
 
 const lf = (text) => (text ?? "").replace(/\r\n/g, "\n");
 const whoOf = (repos) => ({ maintainerLogin: repos.maintainer.login, app: repos.maintainer.app });
+const taggedRequestAuthor = (comment, who) => readDataLine(comment.body)?.tagged ? commentAuthor(comment, who) : null;
+export function isTaggedRequestComment(comment, repos) {
+  const author = taggedRequestAuthor(comment, whoOf(repos));
+  if (author === null) return false;
+  if (author !== "other") return true;
+  if (typeof comment.user?.login !== "string" || !comment.user.login.trim()) {
+    throw new Error("Could not verify the author of a tagged maintainer request record.");
+  }
+  return false;
+}
 export const stamp = (iso) => `${new Date(iso).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 export const quote = (text) => lf(text).split("\n").map((line) => (line ? `> ${line}` : ">")).join("\n");
 export const unquote = (text) => lf(text).split("\n").map((line) => (line === ">" ? "" : line.replace(/^> /, ""))).join("\n");
@@ -873,7 +890,10 @@ export const unquote = (text) => lf(text).split("\n").map((line) => (line === ">
 function findRequestData(issue, comments, who) {
   const own = readDataLine(issue.body);
   if (own && !own.tagged) return { data: own, body: lf(issue.body), floor: null };
-  const tag = comments().find((comment) => commentAuthor(comment, who) !== "other" && readDataLine(comment.body)?.tagged);
+  const tag = comments().find((comment) => {
+    const author = taggedRequestAuthor(comment, who);
+    return author !== null && author !== "other";
+  });
   return tag ? { data: readDataLine(tag.body), body: lf(tag.body), floor: tag } : null;
 }
 

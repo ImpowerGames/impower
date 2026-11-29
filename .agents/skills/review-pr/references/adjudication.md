@@ -25,6 +25,8 @@ Adjudicate late or out-of-order reports against current HEAD. For each finding, 
 
 The adjudicating writer and every reviewer read comments through the paginated API. List all IDs and headings with `gh api repos/<tickets>/issues/<T>/comments --paginate --jq '.[] | [.id, (.body | split("\n")[0])] | @tsv'`, then fetch each relevant full body with `gh api repos/<tickets>/issues/comments/<id> --jq .body`. Persist long bodies to private files and read them in bounded sections so tool output limits cannot hide later findings. Read back every published review and adjudication body, not only its heading. Do not use `gh pr view P --comments` for adjudication or prompt preparation; once the switch is on the public PR holds no review comments, and the public-repository guard refuses that read.
 
+To correct your own posted adjudication, write its complete replacement body with an editor and run `node .agents/skills/review-pr/edit-comment.mjs <T> <comment-id> <body-file>`. Use the adjudication's comment ID from the review thread. The helper checks the ticket and authenticated author before editing and reads back the same comment to verify its full body. If the read-back fails after the write, inspect the comment before retrying.
+
 When a finding's fix depends on a defect older than the branch, fix the older defect on the branch too and say so under Notes for reviewers; ticket it separately only when the fix can stand without it.
 
 Do not silently drop findings; an unanswered review comment on the thread reads as an open defect.

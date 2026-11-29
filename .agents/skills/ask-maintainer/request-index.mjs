@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -16,6 +16,24 @@ export function requestIndexRoot(env = process.env) {
 export function requestIndexDir(repo, env = process.env) {
   if (typeof repo !== "string" || !/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo)) throw new Error(`The request index needs an owner/name repository, not ${JSON.stringify(repo)}`);
   return path.join(requestIndexRoot(env), repo.toLowerCase().replace("/", "__"));
+}
+
+export function withRequestIssueLock(repo, number, action, env = process.env) {
+  if (!Number.isSafeInteger(number) || number < 1) throw new Error("Supply a positive issue number.");
+  const directory = `${requestIndexDir(repo, env)}.issue-locks`;
+  mkdirSync(directory, { recursive: true });
+  const lock = path.join(directory, String(number));
+  try {
+    mkdirSync(lock);
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    throw new Error(`Another tag or comment edit is active for ${repo}#${number}, or its lock remains at ${lock}. Confirm the operation has ended before recovery.`, { cause: error });
+  }
+  try {
+    return action();
+  } finally {
+    rmdirSync(lock);
+  }
 }
 
 const entryFile = (dir, number) => path.join(dir, `${number}.json`);

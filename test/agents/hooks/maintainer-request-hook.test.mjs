@@ -5,11 +5,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readRepos, ticketsRepo } from "../../../.agents/repos.mjs";
-import { fetchAnswer, listRequests, recordBody } from "../../../.agents/skills/ask-maintainer/maintainer-request.mjs";
+import { fetchAnswer, listRequests, recordBody, tagTicket } from "../../../.agents/skills/ask-maintainer/maintainer-request.mjs";
 import { noteRequests, openRequestIndex, requestIndexDir } from "../../../.agents/skills/ask-maintainer/request-index.mjs";
 import { citedRequests, decisionClaim } from "../../../.agents/hooks/maintainer-request-hook.mjs";
 import { decide } from "../../../.agents/hooks/policy.mjs";
 import { normalize } from "../../../.agents/hooks/pre-tool-use.mjs";
+import { editComment } from "../../../.agents/skills/review-pr/edit-comment.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const repos = readRepos();
@@ -26,6 +27,128 @@ noteRequests(repo, [
   { number: REQUEST, kind: "decision", state: "waiting" },
   { number: ANSWERED, kind: "decision", state: "answered" },
 ]);
+
+{
+  const issueEndpoint = `repos/${repo}/issues/${OTHER}`;
+  const issueUrl = `https://api.github.com/${issueEndpoint}`;
+  const commentEndpoint = `repos/${repo}/issues/comments/`;
+  const first = { id: 6869166920, issue_url: issueUrl, user: { id: 123 }, body: "First comment" };
+  const latest = { ...first, id: 6869166921, body: "Latest comment" };
+  const thread = { number: OTHER, url: issueUrl, state: "open", body: "", labels: [] };
+  const body = "Updated first comment\n\nLine two with é and **formatting**.\n";
+  let patches = 0;
+  let wrote = false;
+  const comments = new Map([[first.id, first], [latest.id, latest]]);
+  let corruptReadBack = false;
+  let failedReadBack = false;
+  let changeState = false;
+  let changeBodyAfterPatch = false;
+  let changeBodyAfterScan = false;
+  let protectedBodyInScan = false;
+  let extraPage = [];
+  const api = (args, payload) => {
+    if (args[0] === "user") return { id: 123 };
+    if (args[0] === issueEndpoint) {
+      if (changeBodyAfterScan && wrote) comments.set(first.id, { ...first, body: "After thread scan" });
+      return thread;
+    }
+    if (args[0] === `${issueEndpoint}/comments`) {
+      assert.deepEqual(args, [`${issueEndpoint}/comments`, "--paginate", "--slurp"]);
+      const page = [...comments.values()];
+      if (protectedBodyInScan) {
+        page[0] = { ...page[0], body: '<!-- maintainer-request {"kind":"decision"} -->' };
+      }
+      if (changeBodyAfterPatch && wrote) {
+        page[0] = { ...page[0], body: "Concurrent update" };
+      }
+      return [page, extraPage];
+    }
+    assert.ok(args[0].startsWith(commentEndpoint));
+    const id = Number(args[0].slice(commentEndpoint.length));
+    const current = comments.get(id);
+    assert.ok(current);
+    if (args.length === 1) {
+      if (failedReadBack && wrote) throw new Error("fixture GET failed");
+      return corruptReadBack && wrote ? { ...current, body: "Wrong body" } : current;
+    }
+    assert.deepEqual(args, [`${commentEndpoint}${first.id}`, "-X", "PATCH", "--input", "-"]);
+    assert.deepEqual(payload, { body });
+    assert.throws(() => tagTicket(OTHER, null, { tracker: { repo } }), /another tag or comment edit is active/i);
+    patches++;
+    wrote = true;
+    if (changeState) thread.state = "closed";
+    const updated = { ...current, body };
+    comments.set(id, updated);
+    return updated;
+  };
+  const edit = (issue = OTHER, replacement = body, env = process.env, configuration = repos) => {
+    wrote = false;
+    return editComment(issue, first.id, replacement, { api, repos: configuration, env });
+  };
+  assert.throws(() => edit(OTHER + 1), /does not belong/);
+  assert.throws(() => edit(REQUEST), /maintainer request/);
+  assert.throws(() => edit(repos.feedbackInbox), /protected/);
+  assert.throws(() => edit(OTHER, "The maintainer decided to ship this."), /claims a maintainer decision/);
+  assert.throws(() => edit(OTHER, body, { IMPOWER_MAINTAINER_REQUEST_INDEX: missingRoot }), /cannot be read/);
+  comments.set(first.id, { ...first, user: { id: 456 } });
+  assert.throws(() => edit(), /authenticated account/);
+  comments.set(first.id, first);
+  thread.pull_request = { url: `https://api.github.com/repos/${repo}/pulls/${OTHER}` };
+  assert.throws(() => edit(), /pull request.*not a ticket/i);
+  delete thread.pull_request;
+  thread.labels = [{ name: repos.maintainer.labels.decision }];
+  assert.throws(() => edit(), /ask-maintainer/);
+  thread.labels = [];
+  thread.body = '<!-- maintainer-request {"kind":"decision"} -->';
+  assert.throws(() => edit(), /ask-maintainer/);
+  thread.body = 'An example mentions `<!-- maintainer-request-note` inline.';
+  const tagged = '<!-- maintainer-request {"kind":"task","tagged":true} -->';
+  extraPage = [{ body: tagged, user: { login: repos.maintainer.login.toUpperCase() } }];
+  assert.throws(() => edit(), /ask-maintainer/);
+  extraPage = [{ body: null }];
+  assert.throws(() => edit(), /could not verify the comments/i);
+  extraPage = [{ body: tagged }];
+  assert.throws(() => edit(), /could not verify the author/i);
+  extraPage = [{ body: tagged, user: { login: " " } }];
+  assert.throws(() => edit(), /could not verify the author/i);
+  extraPage = [{ body: tagged, performed_via_github_app: { id: repos.maintainer.app.id } }];
+  assert.throws(() => edit(), /ask-maintainer/);
+  extraPage = [{ body: tagged, user: { login: "another-contributor" } }];
+  protectedBodyInScan = true;
+  assert.throws(() => edit(), { message: "The thread did not confirm the intended comment and full body." });
+  protectedBodyInScan = false;
+  assert.equal(patches, 0);
+
+  corruptReadBack = true;
+  assert.throws(() => edit(), /Uncertain write.*read-back did not confirm/i);
+  corruptReadBack = false;
+  failedReadBack = true;
+  assert.throws(() => edit(), /Inspect the comment before retrying.*fixture GET failed/);
+  failedReadBack = false;
+  changeState = true;
+  assert.throws(() => edit(), /Uncertain write.*issue state changed/);
+  changeState = false;
+  changeBodyAfterPatch = true;
+  assert.throws(() => edit(), /Uncertain write.*thread did not confirm the intended comment/i);
+  changeBodyAfterPatch = false;
+  changeBodyAfterScan = true;
+  assert.throws(() => edit(), /Uncertain write.*read-back did not confirm/i);
+  changeBodyAfterScan = false;
+  assert.deepEqual(edit(), { repo, issue: OTHER, id: first.id });
+  assert.equal(patches, 6);
+  assert.deepEqual(comments.get(first.id), { ...first, body });
+  assert.equal(comments.get(latest.id).body, "Latest comment");
+  thread.pull_request = { url: `https://api.github.com/repos/${repo}/pulls/${OTHER}` };
+  assert.deepEqual(edit(OTHER, body, process.env, { ...repos, cutover: false, code: repo, internal: repos.code }), { repo, issue: OTHER, id: first.id });
+
+  const invalid = path.join(scratch, "invalid-utf8.md");
+  writeFileSync(invalid, Buffer.from([0x63, 0x61, 0x66, 0xe9]));
+  const result = spawnSync(process.execPath, [
+    path.join(root, ".agents/skills/review-pr/edit-comment.mjs"), String(OTHER), String(first.id), invalid,
+  ], { encoding: "utf8", windowsHide: true });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /valid for encoding utf-8/i);
+}
 
 const wrapper = path.join(root, ".claude/hooks/maintainer-request-hook.mjs");
 const runs = [
@@ -123,7 +246,11 @@ for (const [harness, run] of runs) {
     `gh api -X DELETE repos/${repo}/issues/comments/6869166920`,
     `curl -X PATCH https://api.github.com/repos/${repo}/issues/comments/6869166920 --data '{"body":"ok"}'`,
     `Invoke-RestMethod -Uri https://api.github.com/repos/${repo}/issues/comments/6869166920 -Method Patch -Body '{"body":"ok"}'`,
-  ]) assert.match(run(command, scratch) ?? "", /by its comment id, and the maintainer request guard cannot tell .* --edit-last/, `${harness}: ${command} is refused because its issue cannot be told`);
+  ]) {
+    const reason = run(command, scratch) ?? "";
+    assert.match(reason, /by its comment id.*edit-comment\.mjs/, `${harness}: ${command} directs writers to a scoped edit`);
+    assert.doesNotMatch(reason, /--edit-last/);
+  }
   assert.equal(run(`gh api repos/${repo}/issues/comments/6869166920 --jq .issue_url`, scratch), null, `${harness}: reading a comment by id passes`);
   for (const n of [REQUEST, OTHER]) for (const [label, command] of unmodelled(n)) {
     const reason = run(command, scratch);
