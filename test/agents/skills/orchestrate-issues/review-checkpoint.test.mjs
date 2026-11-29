@@ -218,7 +218,7 @@ try {
   decideAndPublish("round-5-maintainer-changed-semantics", "maintainer", semantics, { maintainerRequest: asked({ number: 9043, url: "https://github.com/acme/widgets/issues/9043" }) });
   assert.deepEqual([evidence().inForce.kind, evidence().inForce.maintainerRequest.number], ["maintainer", 9043], "the evidence names the decision in force with its request");
   const released9043 = asked({ number: 9043, url: "https://github.com/acme/widgets/issues/9043", state: "answered", answered: true, recorded: true, closed: { at: "2026-10-12T12:00:00.000Z", by: "maintainer", reason: "completed" }, words: [{ url: "https://github.com/acme/widgets/issues/9043#issuecomment-1", at: "2026-10-12T11:59:00.000Z", body: "Keep holding it; do not continue the PR." }] });
-  assert.throws(() => change((r) => rc.decide(r, { ticket: 42, kind: "finish", assessment: assess(), evidence: evidence() })), /#42 waits on the maintainer's answer in request #9043; decide finish only once that answer is recorded or the request is withdrawn, passing --maintainer-request 9043$/, "a later decision does not release a maintainer question without its recorded answer");
+  assert.throws(() => change((r) => rc.decide(r, { ticket: 42, kind: "finish", assessment: assess(), evidence: evidence() })), /#42 waits on the maintainer's answer in request #9043; decide finish only once that answer is recorded, its fallback is taken or the request is withdrawn, passing --maintainer-request 9043$/, "a later decision does not release a maintainer question without its recorded answer");
   assert.throws(() => change((r) => rc.decide(r, { ticket: 42, kind: "finish", assessment: assess(), evidence: evidence(), maintainerRequest: asked({ number: 9043 }) })), /#9043 has no answer yet: it is waiting/);
   {
     const blank = structuredClone(record());
@@ -545,7 +545,7 @@ try {
   assert.equal(rc.restore([writerExtension], { trusted: rc.trustedCoordinators(twoTickets, 42), record: twoTickets }).at(-1).trusted, false);
 
   const takeoverFile = path.join(artifacts, "takeover.json");
-  run.initRecord({ record: takeoverFile, checkout, repository: "acme/widgets", issue: 40, coordinator: "local_next", harness: "codex", coordinatorModel: "gpt-6.1-sol", coordinatorEffort: "high", invocation, takeover: true, observations: { sessions: { local_coord: { state: "archived" } } } }, { freeBytes: 100 * 2 ** 30 });
+  run.initRecord({ record: takeoverFile, checkout, repository: "acme/widgets", issue: 40, coordinator: "local_next", harness: "codex", coordinatorModel: "gpt-6.2-sol", coordinatorEffort: "high", invocation, takeover: true, observations: { sessions: { local_coord: { state: "archived" } } } }, { freeBytes: 100 * 2 ** 30 });
   const next = run.readRecord(takeoverFile);
   assert.deepEqual(next.tickets[42].checkpoints.map((d) => [d.kind, d.round, d.state]), record().tickets[42].checkpoints.map((d) => [d.kind, d.round, d.state]));
   assert.deepEqual(rc.trustedCoordinators(next, 42), ["local_next", "local_coord"]);

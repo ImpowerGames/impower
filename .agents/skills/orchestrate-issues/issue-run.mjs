@@ -14,7 +14,7 @@ import { reviewJobFiles } from "../../../scripts/review-job-root.mjs";
 import { liveDeps, removeJobDir, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRepos, reviewThread, ticketsRepo } from "../../repos.mjs";
 import { ACCOUNT_PULL_METADATA_QUERY, requestAccountPullMetadata } from "../../hooks/typed-issue-hook.mjs";
-import { answerText, fallbackCommitted, ghTracker, requestFacts } from "../ask-maintainer/maintainer-request.mjs";
+import { answerText, fallbackCommitted, ghTracker, requestFacts, stamp } from "../ask-maintainer/maintainer-request.mjs";
 import { autoCheckpoint, ensureSaved } from "./checkpoint.mjs";
 import { runParallel } from "./gh-parallel.mjs";
 
@@ -977,10 +977,15 @@ export function heldRequest(record, facts, ticket, { what, kinds = ["decision", 
   return { number: facts.number, url: facts.url, title: facts.title, kind: facts.kind };
 }
 
-export function recordedAnswer(facts, ticket, { what, kinds = ["decision"] }) {
+export const fallbackTaken = (facts) => Boolean(facts?.state === "went-ahead" && facts.wentAhead?.option && facts.wentAhead.at);
+const fallbackOption = (marker) => `${marker.option}${marker.name ? ` · ${marker.name}` : ""}`;
+
+export function recordedAnswer(facts, ticket, { what, kinds = ["decision"], fallback = false }) {
   if (typeof facts !== "object" || facts === null || !Number.isSafeInteger(facts.number)) throw new Error(`${what} takes the number of an answered maintainer request with --maintainer-request, never typed decision text: the words it carries are read from the request`);
   if (!kinds.includes(facts.kind)) throw new Error(`#${facts.number} is a maintainer ${facts.kind} request; ${what} needs a ${kinds.join(" or ")} request`);
   if (!facts.tickets.includes(ticket)) throw new Error(`Maintainer request #${facts.number} does not hold up #${ticket} (it blocks ${facts.tickets.map((n) => `#${n}`).join(", ") || "no ticket"}), so its answer is not a decision about it`);
+  if (fallback && fallbackTaken(facts)) return { request: facts.number, url: facts.url, state: "went-ahead", text: `Maintainer request #${facts.number} has no answer from the maintainer; the run went ahead with its fallback ${fallbackOption(facts.wentAhead)} at ${stamp(facts.wentAhead.at)}. This is not the maintainer's decision: they may still keep or change it, and a change is acted on when it is recorded.` };
+  if (!facts.answered && fallbackTaken(facts)) throw new Error(`Maintainer request #${facts.number} went ahead with its fallback, which is not the maintainer's decision; ${what} needs the maintainer's own answer, so it waits until they keep or change the fallback`);
   if (!facts.answered) throw new Error(`Maintainer request #${facts.number} has no answer yet: it is ${facts.state}; wait for it, reply to a question with revise, or take its fallback, as ask-maintainer describes`);
   if (!facts.recorded) throw new Error(`Maintainer request #${facts.number}'s answer is not recorded; run ${ASK_TOOL} record ${facts.number} before acting on it`);
   return { request: facts.number, url: facts.url, state: facts.state, text: answerText(facts) };
@@ -1884,7 +1889,7 @@ function answerWords(number, r, { text, maintainerRequest }) {
     return text;
   }
   if (!maintainerRequest || maintainerRequest.number !== relayed.number) throw new Error(`Request ${r.id} was relayed as maintainer request #${relayed.number}; answer it with --maintainer-request ${relayed.number}, whose recorded answer is the words sent, and give only your own instructions with --text`);
-  const recorded = recordedAnswer(maintainerRequest, number, { what: `Answering request ${r.id}`, kinds: ["decision", "task"] });
+  const recorded = recordedAnswer(maintainerRequest, number, { what: `Answering request ${r.id}`, kinds: ["decision", "task"], fallback: true });
   return text ? `${recorded.text}\nThe coordinator adds: ${text}` : recorded.text;
 }
 
@@ -1985,11 +1990,11 @@ export function dismiss(record, { filed: number, ticket: from, evidence }) {
 }
 
 const raisedRequest = (outcome) => (outcome?.kind === "maintainer" ? outcome.maintainerRequest ?? null : null);
-export function releaseRaised(raised, maintainerRequest, number, what) {
-  const release = `#${number} waits on the maintainer's answer in request #${raised.number}; ${what} only once that answer is recorded or the request is withdrawn, passing --maintainer-request ${raised.number}`;
+export function releaseRaised(raised, maintainerRequest, number, what, { fallback = false } = {}) {
+  const release = `#${number} waits on the maintainer's answer in request #${raised.number}; ${what} only once that answer is recorded${fallback ? ", its fallback is taken" : ""} or the request is withdrawn, passing --maintainer-request ${raised.number}`;
   if (typeof maintainerRequest !== "object" || maintainerRequest === null || maintainerRequest.number !== raised.number) throw new Error(`${release}${maintainerRequest?.number ? `, not #${maintainerRequest.number}` : ""}`);
   if (maintainerRequest.state === "withdrawn") return { request: raised.number, state: "withdrawn" };
-  return recordedAnswer(maintainerRequest, number, { what: release });
+  return recordedAnswer(maintainerRequest, number, { what: release, fallback });
 }
 
 export function triage(record, { filed: number, outcome: kind, slice, under, reason, question, maintainerRequest }) {
