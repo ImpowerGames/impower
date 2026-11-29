@@ -256,7 +256,7 @@ check("openEditorPage and reloadEditorPage are the only navigators in the driver
 
 check("a driver run from outside the repo tree says why playwright cannot be found", () => {
   carriesAdvice("playwright could not be resolved from", "run the driver at its committed path inside the repo tree");
-  carriesAdvice("playwright could not be resolved from", "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install");
+  carriesAdvice("playwright could not be resolved from", "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci");
 });
 
 const SYNTHETIC_NOISE = [{ name: "synthetic noise", match: /^\[error\] synthetic noise(?: \(https?:\/\/[^\s)]+\))?$/ }];
@@ -403,7 +403,7 @@ checkAsync("preflight tells a corrupt install from an absent one, and names the 
     const absent = await installHealth(root, async () => assert.fail("nothing should be run without node_modules"));
     assert.equal(absent.ok, true);
     assert.match(absent.detail, /not installed/);
-    assert.match(absent.detail, /PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install/);
+    assert.match(absent.detail, /PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci/);
 
     fs.mkdirSync(path.join(root, "node_modules"));
     const healthy = await installHealth(root, async () => true);

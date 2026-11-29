@@ -732,7 +732,7 @@ await check("a stale build, or a missing server entry, ends up before anything i
   await refuses(up(["--sd", "repro.sd"], stale), /is older than packages\/sparkdown\/src\/a\.ts/);
   assert.deepEqual(names(stale), ["removeState"], "something was written or spawned after the build refused");
   const noEntry = upDeps({ exists: () => false });
-  await refuses(up(["--sd", "repro.sd"], noEntry), /index\.js is missing; run PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install/);
+  await refuses(up(["--sd", "repro.sd"], noEntry), /index\.js is missing; run PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci/);
   assert.deepEqual(names(noEntry), ["removeState", "die"]);
 });
 
