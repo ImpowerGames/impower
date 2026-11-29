@@ -43,6 +43,7 @@ noteRequests(repo, [
   let changeState = false;
   let changeBodyAfterPatch = false;
   let changeBodyAfterScan = false;
+  let protectedBodyInScan = false;
   let extraPage = [];
   const api = (args, payload) => {
     if (args[0] === "user") return { id: 123 };
@@ -52,10 +53,14 @@ noteRequests(repo, [
     }
     if (args[0] === `${issueEndpoint}/comments`) {
       assert.deepEqual(args, [`${issueEndpoint}/comments`, "--paginate", "--slurp"]);
-      if (changeBodyAfterPatch && patches === 4) {
-        comments.set(first.id, { ...first, body: "Concurrent update" });
+      const page = [...comments.values()];
+      if (protectedBodyInScan) {
+        page[0] = { ...page[0], body: '<!-- maintainer-request {"kind":"decision"} -->' };
       }
-      return [[...comments.values()], extraPage];
+      if (changeBodyAfterPatch && patches === 4) {
+        page[0] = { ...page[0], body: "Concurrent update" };
+      }
+      return [page, extraPage];
     }
     assert.ok(args[0].startsWith(commentEndpoint));
     const id = Number(args[0].slice(commentEndpoint.length));
@@ -102,6 +107,9 @@ noteRequests(repo, [
   extraPage = [{ body: tagged, performed_via_github_app: { id: repos.maintainer.app.id } }];
   assert.throws(() => edit(), /ask-maintainer/);
   extraPage = [{ body: tagged, user: { login: "another-contributor" } }];
+  protectedBodyInScan = true;
+  assert.throws(() => edit(), { message: "The thread did not confirm the intended comment and full body." });
+  protectedBodyInScan = false;
   assert.equal(patches, 0);
 
   corruptReadBack = true;
@@ -114,7 +122,7 @@ noteRequests(repo, [
   assert.throws(() => edit(), /Uncertain write.*issue state changed/);
   changeState = false;
   changeBodyAfterPatch = true;
-  assert.throws(() => edit(), /Uncertain write.*comment/i);
+  assert.throws(() => edit(), /Uncertain write.*thread did not confirm the intended comment/i);
   changeBodyAfterPatch = false;
   changeBodyAfterScan = true;
   assert.throws(() => edit(), /Uncertain write.*read-back did not confirm/i);

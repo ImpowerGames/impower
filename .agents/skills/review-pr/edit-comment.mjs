@@ -51,11 +51,9 @@ function editLockedComment(issue, id, body, { api, repo, repos, env }) {
       Array.isArray(page) && page.every((comment) => typeof comment?.body === "string"))) {
       throw new Error(`Could not verify the comments on ${repo}#${issue}.`);
     }
-    if (expectedBody !== undefined) {
-      const matches = pages.flat().filter((comment) => comment.id === id);
-      if (matches.length !== 1 || !ownsTarget(matches[0]) || matches[0].body !== expectedBody) {
-        throw new Error("The thread did not confirm the intended comment and full body.");
-      }
+    const matches = pages.flat().filter((comment) => comment.id === id);
+    if (matches.length !== 1 || !ownsTarget(matches[0]) || matches[0].body !== expectedBody) {
+      throw new Error("The thread did not confirm the intended comment and full body.");
     }
     const thread = api([issueEndpoint]);
     if (thread?.number !== issue || thread.url?.toLowerCase() !== issueUrl
@@ -71,7 +69,7 @@ function editLockedComment(issue, id, body, { api, repo, repos, env }) {
     return JSON.stringify([thread.state, thread.body, labels]);
   }
 
-  const before = readThread();
+  const before = readThread(target.body);
   const message = `Uncertain write for comment ${id}. Inspect the comment before retrying.`;
   try {
     api([endpoint, "-X", "PATCH", "--input", "-"], { body });
