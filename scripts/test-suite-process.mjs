@@ -176,8 +176,9 @@ function admissionFailure(root, error, deadline = Date.now() + guardWaitMs) {
 const names = (command, within) => !within || command.toLowerCase().includes(within.toLowerCase());
 
 // workaround(windows): a child keeps a dead parent's pid, which a newer process can reuse, so a parent edge needs creation-time order (seen with Windows 11 10.0.26300)
-export function foreignVitestProcesses(rows, ownPid = process.pid, { within, accounted = new Set() } = {}) {
+export function foreignVitestProcesses(rows, ownPid = process.pid, { within, accounted = new Map(), identify = processIdentity } = {}) {
   const byPid = new Map(rows.map(row => [row.pid, row]));
+  const lookup = memoized(identify);
   const parentOf = row => {
     const parent = byPid.get(row.parent);
     if (!parent || parent.pid === row.pid || !Number.isFinite(row.created) || !Number.isFinite(parent.created) || parent.created > row.created) return undefined;
@@ -186,7 +187,8 @@ export function foreignVitestProcesses(rows, ownPid = process.pid, { within, acc
   const reaches = pid => {
     const seen = new Set();
     for (let current = byPid.get(pid); current && !seen.has(current.pid); current = parentOf(current)) {
-      if (accounted.has(current.pid)) return true;
+      const original = accounted.get(current.pid);
+      if (original && same(original, lookup(current.pid))) return true;
       seen.add(current.pid);
     }
     return false;
@@ -522,14 +524,16 @@ const memoized = identify => {
   return pid => { if (!seen.has(pid)) seen.set(pid, identify === processIdentity && pid === process.pid ? ownIdentity() : identify(pid)); return seen.get(pid); };
 };
 
-const accountedPids = (records, lookup) => {
-  const pids = new Set();
+const accountedIdentities = (records, lookup) => {
+  const identities = new Map();
   const live = value => Number.isSafeInteger(value?.pid) && value.pid > 0 && !!value.start && same(value, lookup(value.pid));
   for (const record of records) {
-    if (live(record.owner)) { pids.add(record.owner.pid); continue; }
-    for (const value of [record.supervision?.launcher, record.supervision?.helper, record.child]) if (live(value)) pids.add(value.pid);
+    if (live(record.owner)) { identities.set(record.owner.pid, record.owner); continue; }
+    for (const value of [record.supervision?.launcher, record.supervision?.helper, record.child, record.root, record.supervision?.root]) {
+      if (live(value)) identities.set(value.pid, value);
+    }
   }
-  return pids;
+  return identities;
 };
 
 const sequenced = row => Number.isSafeInteger(row.sequence);
@@ -546,6 +550,36 @@ function archiveReservation(root, record, options) {
     const { recoveredAt, ...saved } = prior;
     if (JSON.stringify(saved) !== JSON.stringify(record)) throw new Error(`Recovery archive differs at ${file}; preserve both records`);
   } else atomic(file, { ...record, recoveredAt: new Date().toISOString() }, options);
+}
+
+function scanReservations(root, slots, lookup, uptime, refuse) {
+  const holders = [], interrupted = [];
+  for (let index = 1; index <= slots; index++) {
+    const file = slotFile(root, index);
+    if (!fs.existsSync(file)) continue;
+    const record = readAdmissionRecord(file);
+    const state = reservationState(record, lookup, { uptime });
+    const slot = { index, file, record };
+    if (state === "running") holders.push(slot);
+    else if (state === "interrupted") interrupted.push(slot);
+    else throw refuse(slot, state);
+  }
+  if (holders.length) {
+    const unproven = interrupted.find(({ record }) => record.version !== 2);
+    if (unproven) throw refuse(unproven, "unknown");
+  }
+  return { holders, interrupted };
+}
+
+const censusForHolders = (holders, lookup, census) =>
+  census({ accounted: accountedIdentities(holders.map(({ record }) => record), lookup) });
+
+function recoverInterrupted(root, interrupted, publication) {
+  for (const { file, record } of interrupted) {
+    archiveReservation(root, record, publication);
+    try { fs.unlinkSync(file); }
+    catch (error) { throw publication ? admissionFailure(root, error, publication.deadline) : error; }
+  }
 }
 
 function reconcileAdmission(root, options) {
@@ -600,24 +634,12 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     const last = reconcileAdmission(root, publication);
     const observedAt = Date.now();
     const lookup = memoized(identify);
-    const holders = [], interrupted = [];
-    for (let index = 1; index <= slots; index++) {
-      const file = slotFile(root, index);
-      if (!fs.existsSync(file)) continue;
-      const previous = readAdmissionRecord(file);
-      const state = reservationState(previous, lookup, { uptime });
-      if (state === "running") { holders.push({ index, file, record: previous }); continue; }
-      if (state !== "interrupted") throw Object.assign(new Error(`Existing suite ${state}; inspect ${file} and ${previous.run}; node scripts/test-suite.mjs recover-reservation rechecks containment under the guard and preserves recoverable records; ambiguous evidence stays protected`), { reservationUnknown: true, holder: holderSummary(previous, index, observedAt) });
-      interrupted.push({ index, file, record: previous });
-    }
-    const foreign = census({ accounted: accountedPids(holders.map(holder => holder.record), lookup) });
+    const { holders, interrupted } = scanReservations(root, slots, lookup, uptime, ({ file, index, record }, state) =>
+      Object.assign(new Error(`Existing suite ${state}; inspect ${file} and ${record.run}; node scripts/test-suite.mjs recover-reservation rechecks containment under the guard and preserves recoverable records; ambiguous evidence stays protected`), { reservationUnknown: true, holder: holderSummary(record, index, observedAt) }));
+    const foreign = censusForHolders(holders, lookup, census);
     if (interrupted.length) {
       if (foreign.length) throw new Error(`Vitest processes still present: ${foreign.join(", ")}`);
-      for (const { file, record: previous } of interrupted) {
-        archiveReservation(root, previous, publication);
-        try { fs.unlinkSync(file); }
-        catch (error) { throw admissionFailure(root, error, publication.deadline); }
-      }
+      recoverInterrupted(root, interrupted, publication);
     }
     const summaries = holders.map(holder => holderSummary(holder.record, holder.index, observedAt));
     const owner = lookup(process.pid);
@@ -745,22 +767,14 @@ export function releaseDiagnostic(reservation, error) {
 export function recoverReservations({ root = machineRoot, slots = admissionSlots, identify = processIdentity, uptime = os.uptime, census = vitestProcesses } = {}) {
   return guarded(root, () => {
     reconcileAdmission(root);
-    const lookup = memoized(identify), records = [], running = [];
-    for (const file of slotFiles(root, slots)) {
-      if (!fs.existsSync(file)) continue;
-      const record = readAdmissionRecord(file), state = reservationState(record, lookup, { uptime });
-      if (state === "running") { running.push({ file, record }); continue; }
-      if (state !== "interrupted") throw new Error(`Recovery refused: suite ${state} at ${file}; preserve the record and its attempt evidence`);
-      records.push({ file, record });
-    }
-    if (!records.length && running.length) throw new Error(`Recovery refused: suite running at ${running[0].file}; preserve the record and its attempt evidence`);
-    const foreign = census({ accounted: accountedPids(running.map(({ record }) => record), lookup) });
+    const lookup = memoized(identify);
+    const refuse = ({ file }, state) => new Error(`Recovery refused: suite ${state} at ${file}; preserve the record and its attempt evidence`);
+    const { holders, interrupted } = scanReservations(root, slots, lookup, uptime, refuse);
+    if (!interrupted.length && holders.length) throw refuse(holders[0], "running");
+    const foreign = censusForHolders(holders, lookup, census);
     if (foreign.length) throw new Error(`Recovery refused: Vitest processes still present: ${foreign.join(", ")}`);
-    for (const { file, record } of records) {
-      archiveReservation(root, record);
-      fs.unlinkSync(file);
-    }
-    return records.map(({ file, record }) => ({ file, token: record.token, run: record.run }));
+    recoverInterrupted(root, interrupted);
+    return interrupted.map(({ file, record }) => ({ file, token: record.token, run: record.run }));
   }, guardWaitMs, identify);
 }
 
@@ -828,7 +842,7 @@ export async function waitForUnit(reservation, { deadline = Date.now(), pollMs =
           if (file === reservation.file) continue;
           try { const record = read(file); if (reservationState(record, lookup, { uptime }) === "running") records.push(record); } catch {}
         }
-        return census({ accounted: accountedPids(records, lookup) });
+        return census({ accounted: accountedIdentities(records, lookup) });
       }, Math.min(guardWaitMs, Math.max(0, deadline - Date.now())), identify, false, true);
     } catch (error) {
       if ((!error.guardHeld && !error.reservationFilesBusy) || Date.now() >= deadline) throw error;

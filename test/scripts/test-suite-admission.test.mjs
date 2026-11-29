@@ -76,17 +76,31 @@ const { tolerateClosedOutput } = suiteApi;
   const activeBytes = fs.readFileSync(active.file, "utf8");
   const file = slotFile(root, 2);
   assert.throws(() => recoverReservations({ ...live, root }), /Recovery refused: suite running/);
-  const expired = { token: "expired-suite", owner: { pid: 800004, start: "dead" },
+  const legacy = { token: "expired-suite", owner: { pid: 800004, start: "dead" },
     child: { pid: 800007, start: "original child" }, phase: "exited", run: "expired suite" };
-  const recovery = { ...live, root, identify: pid => pid === expired.child.pid
-    ? { pid, start: "reused by another process" } : live.identify(pid) };
-  fs.writeFileSync(file, JSON.stringify(expired));
+  const expired = { ...legacy, version: 2, heldUptime: 200 };
+  const liveRoot = { pid: 800008, start: "original live root" };
+  const recovery = { ...live, root, uptime: () => 100, identify: pid => {
+    if (pid === expired.child.pid) return { pid, start: "reused by another process" };
+    return pid === liveRoot.pid ? liveRoot : live.identify(pid);
+  } };
+  fs.writeFileSync(file, JSON.stringify(legacy));
   const archive = path.join(root, "recovered-expired-suite.json");
+  assert.throws(() => recoverReservations(recovery), /Recovery refused: suite unknown/,
+    "Legacy exit and absent recorded identities cannot prove containment beside an active suite");
+  assert.throws(() => acquire("beside unproven slot", recovery), /Existing suite unknown/);
+  assert.equal(fs.existsSync(archive), false);
+  assert.deepEqual(read(file), legacy);
+  fs.writeFileSync(file, JSON.stringify(expired));
   const rows = [
     { pid: owner.pid, created: 1, command: "node test-suite.mjs" },
     { pid: 800005, parent: owner.pid, created: 2, command: "node vitest" },
   ];
-  const census = ({ accounted } = {}) => foreignVitestProcesses(rows, owner.pid, { accounted });
+  const census = ({ accounted } = {}, identify = recovery.identify) =>
+    foreignVitestProcesses(rows, 800009, { accounted, identify });
+  assert.throws(() => recoverReservations({ ...recovery, census: options => census(options,
+    pid => pid === owner.pid ? { pid, start: "reused after slot scan" } : recovery.identify(pid)) }), /Vitest processes still present: 800005/,
+    "A holder PID reused after the slot scan cannot exempt a foreign descendant");
   rows.push({ pid: 800006, created: 3, command: "node vitest" });
   assert.throws(() => recoverReservations({ ...recovery, census }), /Vitest processes still present: 800006/,
     "Only the active suite's verified processes may be excluded from the recovery census");
@@ -94,15 +108,20 @@ const { tolerateClosedOutput } = suiteApi;
   assert.equal(read(file).token, expired.token);
   rows.pop();
   const ambiguous = slotFile(root, 3);
-  fs.writeFileSync(ambiguous, JSON.stringify({ ...expired, version: 2, phase: "running" }));
+  fs.writeFileSync(ambiguous, JSON.stringify({ ...expired, heldUptime: 50, phase: "running" }));
   assert.throws(() => recoverReservations(recovery), /Recovery refused: suite unknown/);
   assert.equal(fs.existsSync(archive), false);
   fs.renameSync(ambiguous, path.join(root, "ambiguous-fixture.json"));
+  const peer = { ...legacy, token: "live-root", child: null, root: liveRoot, phase: "running" };
+  const peerBytes = JSON.stringify(peer);
+  fs.writeFileSync(ambiguous, peerBytes);
+  rows.push({ pid: liveRoot.pid, created: 3, command: "node vitest" });
   assert.equal(await main(["recover-reservation"], { ...recovery, census }), 0,
     "The recovery command should retire a proven stale slot beside a running suite");
   assert.equal(fs.existsSync(file), false);
   assert.equal(read(archive).token, expired.token);
   assert.equal(fs.readFileSync(active.file, "utf8"), activeBytes);
+  assert.equal(fs.readFileSync(ambiguous, "utf8"), peerBytes);
   const releaseError = new Error("guard busy");
   assert.doesNotMatch(releaseDiagnostic({ file, record: expired }, releaseError), /recover-reservation/);
   assert.doesNotMatch(releaseDiagnostic({ file: active.file, record: expired }, releaseError), /recover-reservation/);
@@ -204,20 +223,23 @@ assert.equal(poolSlotLimit, 2);
     { pid: 50, parent: 9, created: 105, command: "node node_modules/vitest/vitest.mjs run --stale-parent" },
     { pid: 51, parent: 9, created: NaN, command: "node node_modules/vitest/vitest.mjs run --unknown-age" },
   ];
-  assert.deepEqual(foreignVitestProcesses(rows, 99, { accounted: new Set([40]) }), [20, 30, 31, 50, 51], "the engine and its forks reach their coordinator through a supervisor that is not Node; a direct Vitest call, a cyclic orphan pair, a process older than its recorded parent and one of unknown age are foreign");
-  assert.deepEqual(foreignVitestProcesses(rows, 99, { accounted: new Set([10]) }), [20, 30, 31, 50, 51], "a holder's engine pid also accounts for its forks, though admission never trusts one");
-  assert.deepEqual(foreignVitestProcesses(rows, 99, { accounted: new Set() }), [10, 11, 12, 20, 30, 31, 50, 51], "with no holder every Vitest process is foreign, and the supervisor is never a candidate");
-  assert.deepEqual(foreignVitestProcesses(rows, 20, { accounted: new Set([40]) }), [30, 31, 50, 51], "the census never counts the asking process");
-  assert.deepEqual(foreignVitestProcesses(rows, 99, { accounted: new Set([40]), within: "orphan" }), [30, 31], "within narrows to command lines naming the path");
+  const identify = pid => ({ pid, start: `original-${pid}` });
+  const fromHolder = pid => ({ accounted: new Map([[pid, identify(pid)]]), identify });
+  assert.deepEqual(foreignVitestProcesses(rows, 99, fromHolder(40)), [20, 30, 31, 50, 51], "the engine and its forks reach their coordinator through a supervisor that is not Node; a direct Vitest call, a cyclic orphan pair, a process older than its recorded parent and one of unknown age are foreign");
+  assert.deepEqual(foreignVitestProcesses(rows, 99, fromHolder(10)), [20, 30, 31, 50, 51], "a verified engine accounts for its forks");
+  assert.deepEqual(foreignVitestProcesses(rows, 99), [10, 11, 12, 20, 30, 31, 50, 51], "with no holder every Vitest process is foreign, and the supervisor is never a candidate");
+  assert.deepEqual(foreignVitestProcesses(rows, 20, fromHolder(40)), [30, 31, 50, 51], "the census never counts the asking process");
+  assert.deepEqual(foreignVitestProcesses(rows, 99, { ...fromHolder(40), within: "orphan" }), [30, 31], "within narrows to command lines naming the path");
   const raw = JSON.stringify([{ ProcessId: 0, ParentProcessId: 0, Name: "System Idle Process", CommandLine: null, Created: null }, { ProcessId: 40, ParentProcessId: 1, Name: "node.exe", CommandLine: "node scripts/test-suite.mjs", Created: 1000 },
     { ProcessId: 9, ParentProcessId: 40, Name: "powershell.exe", CommandLine: "powershell helper vitest", Created: 1100 }, { ProcessId: 10, ParentProcessId: 9, Name: "node.exe", CommandLine: "node vitest", Created: 1200 },
     { ProcessId: 11, ParentProcessId: 10, Name: "node.exe", CommandLine: "node tinypool", Created: 1300 }, { ProcessId: 12, ParentProcessId: null, Name: "node.exe", CommandLine: null, Created: 1400 },
     { ProcessId: 50, ParentProcessId: 9, Name: "node.exe", CommandLine: "node vitest run", Created: 1050 }]);
-  assert.deepEqual(windowsVitestProcesses(raw, 99, { accounted: new Set([40]) }), [12, 50], "the Windows census carries every process's parent and creation time through; a Node process whose command line cannot be read, and one older than its recorded parent, stay foreign");
-  assert.deepEqual(windowsVitestProcesses(raw, 99, { accounted: new Set() }), [10, 11, 12, 50]);
+  assert.deepEqual(windowsVitestProcesses(raw, 99, fromHolder(40)), [12, 50], "the Windows census carries every process's parent and creation time through; a Node process whose command line cannot be read, and one older than its recorded parent, stay foreign");
+  assert.deepEqual(windowsVitestProcesses(raw, 99, { ...fromHolder(40), identify: pid => ({ pid, start: "replacement" }) }), [10, 11, 12, 50]);
+  assert.deepEqual(windowsVitestProcesses(raw, 99), [10, 11, 12, 50]);
   assert.throws(() => windowsVitestProcesses(JSON.stringify([{ ProcessId: 10, ParentProcessId: "x", CommandLine: "node vitest" }]), 99), /Malformed/);
   assert.throws(() => windowsVitestProcesses(JSON.stringify([{ ProcessId: 10, ParentProcessId: 1, CommandLine: "node vitest", Created: "yesterday" }]), 99), /Malformed/);
-  const real = vitestProcesses({ accounted: new Set() });
+  const real = vitestProcesses();
   assert.ok(Array.isArray(real), "the real census answers");
   const reading = freeMemoryMb();
   assert.ok(Number.isSafeInteger(reading) && reading > 0, "the real free-memory reading is a positive whole number of MB");
@@ -253,11 +275,11 @@ assert.equal(poolSlotLimit, 2);
   assert.deepEqual(await waitForUnit(first, { ...live, deadline: Date.now() + 300 }), { freeMb: 8192 }, "the unit proceeds once memory returns");
   first.update({ phase: "running", child: { pid: 777, start: "engine" } });
   const seen = [];
-  assert.deepEqual(await waitForUnit(third, { ...live, deadline: Date.now() + 100, pollMs: 20, census: ({ accounted }) => { seen.push([...accounted].sort()); return accounted.has(777) ? [777] : []; } }), { freeMb: 8192 });
+  assert.deepEqual(await waitForUnit(third, { ...live, deadline: Date.now() + 100, pollMs: 20, census: ({ accounted }) => { seen.push([...accounted.keys()].sort()); return accounted.has(777) ? [777] : []; } }), { freeMb: 8192 });
   assert.ok(seen.length > 0 && seen.every(pids => pids.includes(owner.pid) && !pids.includes(777)), `the holders' coordinators are accounted for and the recorded engine pid is not: ${JSON.stringify(seen)}`);
   fs.writeFileSync(slotFile(store, 2), JSON.stringify({ version: 2, token: "dead-peer", owner: { pid: 4000003, start: "gone" }, run: "dead peer", pool: "reviewer", slot: 2, heldSince: new Date().toISOString(), heldUptime: 1, phase: "running", child: { pid: 4000004, start: "orphan" } }));
   const peers = [];
-  await assert.rejects(waitForUnit(third, { ...live, deadline: Date.now() + 1500, pollMs: 20, census: ({ accounted }) => { peers.push([...accounted]); return accounted.has(4000003) ? [] : [4000004]; } }), /still present: 4000004/, "a dead peer's orphan is foreign at the unit gate");
+  await assert.rejects(waitForUnit(third, { ...live, deadline: Date.now() + 1500, pollMs: 20, census: ({ accounted }) => { peers.push([...accounted.keys()]); return accounted.has(4000003) ? [] : [4000004]; } }), /still present: 4000004/, "a dead peer's orphan is foreign at the unit gate");
   assert.ok(peers.every(pids => !pids.includes(4000003)));
   fs.unlinkSync(slotFile(store, 2));
   first.update({ phase: "exited", child: null });
@@ -294,7 +316,7 @@ assert.equal(poolSlotLimit, 2);
   const recycled = { pid: 4000011, start: "direct-vitest" };
   const orphanLive = { ...live, identify: pid => pid === owner.pid ? owner : pid === 4000011 ? recycled : pid === 4000020 || pid === 4000021 ? { pid, start: "supervisor" } : pid === 4000012 ? { pid: 4000012, start: "engine" } : null };
   const exempt = [];
-  const recycledCensus = ({ accounted }) => { exempt.push([...accounted].sort()); return accounted.has(4000011) ? [] : [4000011]; };
+  const recycledCensus = ({ accounted }) => { exempt.push([...accounted.keys()].sort()); return accounted.has(4000011) ? [] : [4000011]; };
   assert.throws(() => acquire("beside a recycled coordinator pid", { ...orphanLive, pool: "writer", census: recycledCensus }), error => error.waitable === "vitest processes" && /already running: 4000011/.test(error.message), "admission refuses the recycled pid as foreign");
   await assert.rejects(waitForUnit(first, { ...orphanLive, deadline: Date.now() + 1500, pollMs: 20, census: recycledCensus }), /still present: 4000011/, "the unit gate refuses the recycled pid as foreign");
   assert.ok(exempt.length >= 2 && exempt.every(pids => !pids.includes(4000011) && pids.includes(4000020) && pids.includes(4000021) && pids.includes(4000012) && pids.includes(owner.pid)), `the live supervisor and engine are accounted for, the dead coordinator's pid is not: ${JSON.stringify(exempt)}`);
