@@ -288,7 +288,7 @@ import {
   characterAliasOwners,
 } from "../utils/characterAliasOwners";
 import { getContextEntry } from "../utils/getContextEntry";
-import { synthDeclarationAt } from "../utils/synthDeclarationAt";
+import { asSynthDeclaration, defineDeclarationAt } from "../utils/synthDeclarationAt";
 import { invalidSynthField } from "../utils/invalidSynthField";
 import type { InspectSynthParams, InspectSynthResult } from "./messages/InspectSynthMessage";
 import { PICTURE_OWNER_TYPES, picturedCharacters } from "../utils/picturedCharacters";
@@ -1200,7 +1200,16 @@ export class SparkdownCompiler {
     const document = this.documents.get(uri);
     const tree = document && this.documents.tree(uri);
     if (!document || !tree) return null;
-    const declaration = synthDeclarationAt(document, tree, line);
+    const selection = defineDeclarationAt(document, tree, line);
+    if (!selection) return null;
+    const program = Array.from(programs).find((candidate) =>
+      candidate.filesEpoch === this._filesEpoch &&
+      candidate.scripts[uri] === document.version &&
+      Object.entries(candidate.scripts).every(([script, version]) =>
+        this.documents.get(script)?.version === version,
+      ),
+    );
+    const declaration = asSynthDeclaration(selection, program);
     if (!declaration) return null;
     const start = document.offsetAt(declaration.range.start);
     const end = document.offsetAt(declaration.range.end);
@@ -1213,13 +1222,6 @@ export class SparkdownCompiler {
       }
       syntax.next();
     }
-    const program = Array.from(programs).find((candidate) =>
-      candidate.filesEpoch === this._filesEpoch &&
-      candidate.scripts[uri] === document.version &&
-      Object.entries(candidate.scripts).every(([script, version]) =>
-        this.documents.get(script)?.version === version,
-      ),
-    );
     if (!program) return { ...declaration, diagnostic: syntaxError };
     const error = program.diagnostics?.[uri]?.find(({ range, severity }) => {
       const at = document.offsetAt(range.start);

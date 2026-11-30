@@ -1,3 +1,4 @@
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
 import { describe, expect, test } from "vitest";
 import { answerPreviewLine } from "../../src/utils/providers/answerPreviewLine";
@@ -65,21 +66,21 @@ describe("the preview line request", () => {
     };
   };
 
-  test("classifies the caret's line", () => {
+  test("classifies the caret's line", async () => {
     expect(
-      answerPreviewLine(sourceOf({ [URI]: SCENE }), { textDocument: { uri: URI }, line: 1 }),
+      await answerPreviewLine(sourceOf({ [URI]: SCENE }), { textDocument: { uri: URI }, line: 1 }),
     ).toEqual({ kind: "empty" });
     expect(
-      answerPreviewLine(sourceOf({ [URI]: `store x = 0\n${SCENE}` }), {
+      await answerPreviewLine(sourceOf({ [URI]: `store x = 0\n${SCENE}` }), {
         textDocument: { uri: URI },
         line: 0,
       }),
     ).toEqual({ kind: "setup" });
   });
 
-  test("answers nothing for a document it does not hold", () => {
+  test("answers nothing for a document it does not hold", async () => {
     expect(
-      answerPreviewLine(sourceOf({ [URI]: SCENE }), { textDocument: { uri: OTHER }, line: 1 }),
+      await answerPreviewLine(sourceOf({ [URI]: SCENE }), { textDocument: { uri: OTHER }, line: 1 }),
     ).toBeNull();
   });
 
@@ -105,6 +106,51 @@ describe("the preview line request", () => {
     const lines = linesOf(`define synth with\n  volume = 0.42\nend\n${SCENE}`);
     expect(lines(0)).toEqual({ kind: "synth", name: "synth" });
     expect(lines(1)).toEqual({ kind: "synth", name: "synth" });
+  });
+
+  test("labels the selected declaration using current participating definitions", async () => {
+    const main = `define bell as washed with
+  volume = 0.7
+end
+define bell as character with
+  name = "Bell"
+end
+${SCENE}`;
+    const parent = 'define washed as synth with shape = "triangle" end';
+    const files = { [URI]: main, [OTHER]: parent };
+    const documents = registryOf(files);
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      useBuiltinsPrelude: true,
+      files: Object.entries(files).map(([uri, text]) => ({
+        uri, text, type: "script", name: uri === URI ? "main" : "other",
+        ext: "sd", version: 1, languageId: "sparkdown",
+      })),
+    });
+    const { program } = compiler.compile({ textDocument: { uri: URI } });
+    expect(program.scripts).toHaveProperty([OTHER]);
+    const source = {
+      document: (uri: string) => documents.get(uri),
+      tree: (uri: string) => documents.tree(uri),
+      currentProgram: async () => program,
+    };
+    const preview = (line: number) => answerPreviewLine(source, { textDocument: { uri: URI }, line });
+    expect.soft(await preview(0)).toEqual({ kind: "synth", name: "bell" });
+    expect.soft(await preview(1)).toEqual({ kind: "synth", name: "bell" });
+    expect(await preview(3)).toEqual({ kind: "setup" });
+
+    documents.update({
+      textDocument: { uri: OTHER, version: 2 },
+      contentChanges: [{ text: parent.replace("washed", "renamed") }],
+    });
+    expect(await preview(1)).toEqual({ kind: "setup" });
+
+    const pending = preview(1);
+    documents.update({
+      textDocument: { uri: URI, version: 2 },
+      contentChanges: [{ text: SCENE }],
+    });
+    expect(await pending).toBeNull();
   });
 });
 

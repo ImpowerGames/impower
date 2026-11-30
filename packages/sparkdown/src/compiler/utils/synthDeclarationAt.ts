@@ -4,7 +4,9 @@ import { containerValueNodes } from "../lower/expression/lowerExpression";
 import { AstExprConstantString, QuoteStyle } from "../typecheck/Ast";
 import { readLuauExpression } from "../typecheck/readLuauAst";
 import type { Range } from "../types/SparkDiagnostic";
+import type { SparkProgram } from "../types/SparkProgram";
 import { findWithin } from "./declarationOnly";
+import { getContextEntry } from "./getContextEntry";
 import { stringLiteralValue } from "./stringLiteralValue";
 
 export interface SynthDeclaration {
@@ -14,6 +16,11 @@ export interface SynthDeclaration {
   defaultSynth?: true;
   range: Range;
   property?: string;
+}
+
+interface DefineSelection {
+  declaration: SynthDeclaration;
+  parent?: string;
 }
 
 function readPropertyKey(document: SparkdownDocument, property: SyntaxNode): string | undefined {
@@ -37,17 +44,17 @@ function readPropertyKey(document: SparkdownDocument, property: SyntaxNode): str
   return key ? document.read(key.from, key.to).trim() : undefined;
 }
 
-export function synthDeclarationAt(
+export function defineDeclarationAt(
   document: SparkdownDocument,
   tree: Tree,
   line: number,
-): SynthDeclaration | null {
+): DefineSelection | null {
   if (line < 0 || line >= document.lineCount) return null;
   const from = document.offsetAt({ line, character: 0 });
   const to = line + 1 < document.lineCount
     ? document.offsetAt({ line: line + 1, character: 0 })
     : document.length;
-  let declaration: SynthDeclaration | null = null;
+  let selection: DefineSelection | null = null;
   tree.iterate({
     from,
     to,
@@ -60,27 +67,49 @@ export function synthDeclarationAt(
       const type = header && findWithin(header, "LuauDefineParentName");
       const identifier = header && findWithin(header, "LuauDefineName");
       if (!identifier) return false;
-      const synthName = document.read(identifier.from, identifier.to).trim();
-      const defaultSynth = !type && synthName === "synth";
-      if (!defaultSynth && (!type || document.read(type.from, type.to).trim() !== "synth")) {
-        return false;
-      }
+      const defineName = document.read(identifier.from, identifier.to).trim();
       const content = node.getChild("LuauDefine_content");
       let property: string | undefined;
       for (let child = content?.firstChild; child; child = child.nextSibling) {
         if (child.name !== "LuauPropertyDefinition" || child.from >= to || child.to <= from) continue;
         property = readPropertyKey(document, child) ?? property;
       }
-      declaration = {
-        uri: document.uri,
-        version: document.version,
-        name: synthName,
-        ...(defaultSynth ? { defaultSynth: true } : {}),
-        range: { start, end: document.positionAt(node.to) },
-        property,
+      selection = {
+        parent: type ? document.read(type.from, type.to).trim() : undefined,
+        declaration: {
+          uri: document.uri,
+          version: document.version,
+          name: defineName,
+          range: { start, end: document.positionAt(node.to) },
+          property,
+        },
       };
       return false;
     },
   });
+  return selection;
+}
+
+export function asSynthDeclaration(
+  selection: DefineSelection | null,
+  program?: SparkProgram,
+): SynthDeclaration | null {
+  if (!selection) return null;
+  const { declaration, parent } = selection;
+  if (!parent) return declaration.name === "synth" ? { ...declaration, defaultSynth: true } : null;
+  if (parent === "synth") return declaration;
+
+  const definitions = program?.chunks?.tables?.structDefinitions ?? program?.context;
+  if (!definitions || !getContextEntry(definitions, parent, declaration.name)) return null;
+  const types = Object.keys(definitions);
+  const visited = new Set<string>();
+  let type = parent;
+  while (type !== "synth") {
+    if (visited.has(type) || getContextEntry(program?.context, type, "$default")) return null;
+    visited.add(type);
+    const parents = types.filter((candidate) => getContextEntry(definitions, candidate, type));
+    if (parents.length !== 1) return null;
+    type = parents[0]!;
+  }
   return declaration;
 }

@@ -459,7 +459,9 @@ try {
     answerPreviewLine(
       {
         document: (uri) => workspace.document(uri),
+        documentVersion: (uri) => workspace.documentVersion(uri),
         tree: (uri) => workspace.tree(uri),
+        currentProgram: (uri) => workspace.currentProgram(uri),
       },
       params,
     ),
