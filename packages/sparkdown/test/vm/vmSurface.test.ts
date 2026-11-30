@@ -521,6 +521,159 @@ const operationsOf = (name: string): string[] =>
     .filter(ts.isMethodSignature)
     .map((member) => member.name.getText());
 
+interface Member {
+  readonly name: string;
+  readonly method: boolean;
+  readonly failures: readonly string[];
+}
+
+const isNamedType = (
+  node: ts.Node,
+): node is ts.InterfaceDeclaration | ts.TypeAliasDeclaration =>
+  ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node);
+
+const partsOf = (type: ts.Type): ts.Type[] =>
+  type.isUnion() ? type.types : [type];
+
+const failuresOf = (
+  checker: ts.TypeChecker,
+  type: ts.Type,
+  at: ts.Node,
+): string[] => {
+  const typesOf = (owner: ts.Type, name: string): ts.Type[] => {
+    const property = owner.getProperty(name);
+    return property
+      ? partsOf(checker.getTypeOfSymbolAtLocation(property, at))
+      : [];
+  };
+  return type
+    .getCallSignatures()
+    .flatMap((signature) => partsOf(signature.getReturnType()))
+    .flatMap((result) => typesOf(result, "failure"))
+    .flatMap((failure) => typesOf(failure, "kind"))
+    .flatMap((kind) => (kind.isStringLiteral() ? [kind.value] : []));
+};
+
+const declaredIn = <Found>(
+  file: string,
+  name: string,
+  read: (checker: ts.TypeChecker, type: ts.Type, at: ts.Node) => Found[],
+): Found[] => {
+  if (!surfaceFiles().includes(file)) {
+    return [];
+  }
+  const program = ts.createProgram({
+    rootNames: [join(SURFACE, file)],
+    options: { noEmit: true, noLib: true, types: [] },
+  });
+  const checker = program.getTypeChecker();
+  const statements: readonly ts.Statement[] =
+    program.getSourceFile(join(SURFACE, file))?.statements ?? [];
+  return statements
+    .filter(isNamedType)
+    .filter((declared) => declared.name.text === name)
+    .flatMap((declared) =>
+      read(checker, checker.getTypeAtLocation(declared.name), declared),
+    );
+};
+
+const membersOf = (file: string, name: string): Member[] =>
+  declaredIn(file, name, (checker, type, at) =>
+    checker.getPropertiesOfType(type).map((property) => ({
+      name: property.name,
+      method: (property.declarations ?? []).every(ts.isMethodSignature),
+      failures: failuresOf(
+        checker,
+        checker.getTypeOfSymbolAtLocation(property, at),
+        at,
+      ),
+    })),
+  );
+
+interface SurfaceNames {
+  readonly names: ReadonlySet<string>;
+  readonly members: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
+const surfaceNames = (): SurfaceNames => {
+  const own = new Map<string, Set<string>>();
+  const bases = new Map<string, string[]>();
+  for (const file of surfaceFiles()) {
+    for (const statement of sourceOf(file).statements.filter(isNamedType)) {
+      const held = new Set<string>();
+      const visit = (node: ts.Node): void => {
+        if (
+          ts.isMethodSignature(node) ||
+          ts.isPropertySignature(node) ||
+          ts.isNamedTupleMember(node)
+        ) {
+          held.add(node.name.getText());
+        } else if (
+          ts.isLiteralTypeNode(node) &&
+          ts.isStringLiteral(node.literal)
+        ) {
+          held.add(node.literal.text);
+        }
+        node.forEachChild(visit);
+      };
+      visit(statement);
+      own.set(statement.name.text, held);
+      bases.set(
+        statement.name.text,
+        ts.isInterfaceDeclaration(statement)
+          ? (statement.heritageClauses ?? []).flatMap((clause) =>
+              clause.types.map((type) => type.expression.getText()),
+            )
+          : [],
+      );
+    }
+  }
+  const withInherited = (name: string): Set<string> =>
+    new Set([
+      ...(own.get(name) ?? []),
+      ...(bases.get(name) ?? []).flatMap((base) => [...withInherited(base)]),
+    ]);
+  const members = new Map(
+    [...own.keys()].map((name) => [name, withInherited(name)] as const),
+  );
+  return {
+    names: new Set([...members].flatMap(([name, held]) => [name, ...held])),
+    members,
+  };
+};
+
+interface MappingRow {
+  readonly member: string;
+  readonly destination: string;
+}
+
+const rowsOf = (section: string): MappingRow[] =>
+  section
+    .split("\n")
+    .flatMap((line) => {
+      const cells = /^\| ([^|]*) \| (.*) \|$/.exec(line);
+      return cells ? [{ member: cells[1]!, destination: cells[2]! }] : [];
+    })
+    .filter((row) => !/^-+$/.test(row.member) && row.destination !== "Goes to");
+
+const saysWhere = (destination: string, surface: SurfaceNames): boolean => {
+  if (destination.startsWith("Program root")) {
+    return true;
+  }
+  if (destination.startsWith("No counterpart:")) {
+    return destination.slice("No counterpart:".length).trim().length > 0;
+  }
+  const first = /`([^`]+)`/.exec(destination)?.[1];
+  if (first === undefined) {
+    return false;
+  }
+  const [head = "", ...rest] = first.replace(/\(.*?\)/g, "").split(".");
+  const members = surface.members.get(head);
+  return members
+    ? rest.every((part) => members.has(part))
+    : [head, ...rest].every((part) => surface.names.has(part));
+};
+
 const sectionsOf = (text: string, level: string): Map<string, string> => {
   const sections = new Map<string, string>();
   let heading: string | undefined;
@@ -819,21 +972,47 @@ describe("the story VM's surface", () => {
     const specified = [...text.matchAll(/^#### `([A-Za-z]+)\(/gm)].map(
       (match) => match[1]!,
     );
-    const operations = groupsOfVm().flatMap(operationsOf);
+    const members = membersOf("Vm.ts", "Vm");
+    const operations = members.map((member) => member.name);
     expect(operations.length).toBeGreaterThan(0);
-    expect(new Set(operations).size).toBe(operations.length);
+    expect(members.filter((member) => !member.method)).toEqual([]);
+    expect([...operations].sort()).toEqual(
+      groupsOfVm().flatMap(operationsOf).sort(),
+    );
     expect([...specified].sort()).toEqual([...operations, "createVm"].sort());
+    const entries = [...sectionsOf(text, "####")];
+    const entryOf = (operation: string): string =>
+      entries.find(([heading]) => heading.startsWith(`\`${operation}(`))?.[1] ??
+      "";
+    const failing = [
+      ...members,
+      {
+        name: "createVm",
+        failures: declaredIn("VmProgram.ts", "CreateVm", failuresOf),
+      },
+    ].filter((member) => member.failures.length > 0);
+    expect(failing.length).toBeGreaterThan(1);
+    expect(
+      failing.flatMap((member) =>
+        member.failures
+          .filter((kind) => !entryOf(member.name).includes(`\`${kind}\``))
+          .map((kind) => `${member.name}: ${kind}`),
+      ),
+    ).toEqual([]);
     const host = sectionsOf(text, "##").get("Host") ?? "";
-    for (const operation of operationsOf("Host")) {
-      expect(host).toContain(`\`${operation}(`);
+    const hostFunctions = membersOf("Host.ts", "Host");
+    expect(hostFunctions.length).toBeGreaterThan(0);
+    for (const operation of hostFunctions) {
+      expect(host).toContain(`\`${operation.name}(`);
     }
     for (const file of surfaceFiles().filter((name) => /^Vm[A-Z]/.test(name))) {
       expect(text).toContain(`Declared in \`${file}\``);
     }
   });
 
-  test("maps every member of the inventory", () => {
-    const sections = sectionsOf(specification(), "###");
+  test("maps every member of the inventory to a declared name, the program root or a reason", () => {
+    const mapping = specification().split(/^## Mapping\r?$/m)[1] ?? "";
+    const sections = sectionsOf(mapping, "###");
     const missing: string[] = [];
     for (const [heading, members] of Object.entries(INVENTORY)) {
       const mapped = firstCellNames(sections.get(heading) ?? "");
@@ -844,5 +1023,13 @@ describe("the story VM's surface", () => {
       }
     }
     expect(missing).toEqual([]);
+    const surface = surfaceNames();
+    const rows = [...sections.values()].flatMap(rowsOf);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(
+      rows
+        .filter((row) => !saysWhere(row.destination, surface))
+        .map((row) => `${row.member} | ${row.destination}`),
+    ).toEqual([]);
   });
 });

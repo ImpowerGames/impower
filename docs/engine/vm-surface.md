@@ -2,7 +2,7 @@
 
 One `Vm` over a program is the only way anything outside the story VM reaches it. This document specifies that surface: what each operation does, what it returns, each way it can fail and when it may be called. It is the design of record for I-3012, the first slice of I-3011.
 
-The declarations are in `packages/sparkdown/src/vm`, one file per group of this document, and they import nothing from `src/program` or `src/runtime`. The adapter over `ProgramStory` (I-3013) implements them first, and the wasm layer of the Rust VM (I-3032) exports the same typings, so replacing one implementation with the other changes no caller. `packages/sparkdown/test/vm/vmSurface.test.ts` holds this document to the declarations: every operation of `Vm` has an entry here, and every entry names an operation that exists.
+The declarations are in `packages/sparkdown/src/vm`, one file per group of this document, and they import nothing from `src/program` or `src/runtime`. The adapter over `ProgramStory` (I-3013) implements them first, and the wasm layer of the Rust VM (I-3032) exports the same typings, so replacing one implementation with the other changes no caller. `packages/sparkdown/test/vm/vmSurface.test.ts` holds this document to the declarations: every operation of `Vm` has an entry here, every entry names an operation that exists and each failure it can return, and every row of the mapping says where its member goes.
 
 [Decisions](#decisions) records each point this document settles, with its reason and the alternative it was chosen over. [Mapping](#mapping) takes every member of the current VM that code outside it uses to an operation here, a lookup on the compile side's program root, or the reason it has no counterpart.
 
@@ -177,18 +177,23 @@ Runs the story until it stops, and says why.
 | `steps` | no limit | the run stops with `stepLimit` once it has executed this many instructions |
 | `callbackSteps` | no limit | the most instructions one library function may execute by calling back into the script; passing it ends the story with an error |
 | `callDepth` | no limit | the run stops with `depthLimit` once an instruction leaves the call stack deeper than this |
-| `history` | `"record"` | `"record"` keeps the start of each beat, which `captureBeat` and `toSave` give while the story is inside it, and adds each beat the run ends to the beat history; `"skip"` does neither |
+| `history` | `"record"` | `"record"` keeps the start of a beat the run begins, which `captureBeat` and `toSave` give while the story is inside the beat, and puts on the beat history the point a beat begins from and the point a line ends at; `"skip"` does none of it. The rules are below |
 | `tunnelAtBase` | `"error"` | what a tunnel return does when no caller is left on the stack: `"error"` raises an error, `"end"` ends the story, as a story started in the middle of a tunnel's body needs |
 | `recordExecuted` | `false` | fills `executed` |
 | `recordBeatAddresses` | `false` | fills `beatAddresses` |
 | `breakpoints` | none | the run stops once it has executed an instruction at one of these addresses |
-| `watches` | `"ignore"` | `"check"` stops the run once an instruction has written a watched variable; see [Debug](#debug) |
+| `watches` | `"ignore"` | `"check"` stops the run once an instruction has changed a watched variable; see [Debug](#debug) |
 | `decisions` | `"take"` | `"pause"` stops the run with `decision` before a decision site that has no condition verdict waiting; see [Search](#search) |
 | `within` | none | the name of a scene; the run stops with `left` before an instruction that stands in another scene, while no frame and no waiting thread on the call stack stands in the named one and the flow the instruction is in is not a function |
 
 `steps` and `callDepth` are whole numbers of 1 or more, and a run given a smaller one stops at once with that limit as its stop. `callbackSteps` is a whole number of 0 or more; at 0 a library function that calls back into the script ends the story.
 
-A run stops only between two instructions of the story's own code. A library function that calls back into the script, such as `table.sort` with a comparator, `pcall` with a function, or an operator with a metamethod, runs as part of the one instruction that called it, and a run cannot pause inside it. The instructions it executes count towards `steps`, and a breakpoint or a watch hit among them stops the run when the library function returns. `callbackSteps` is the guard against one that never returns: a library function that goes on to execute one instruction more than that ends the story with an error that `pcall` does not catch, and the stop is `ended` with `"error"`.
+A run stops only between two instructions of the story's own code. A library function that calls back into the script, such as `table.sort` with a comparator, `pcall` with a function, or an operator with a metamethod, runs as part of the one instruction that called it, and a run cannot pause inside it. The instructions it executes count towards `steps`. A breakpoint among them is reported when the library function returns, and a watch is compared then, across the whole instruction (see [Debug](#debug)). `callbackSteps` is the guard against one that never returns: a library function that goes on to execute one instruction more than that ends the story with an error that `pcall` does not catch, and the stop is `ended` with `"error"`.
+
+A run begins a beat when it starts from a `ready` story, and when it starts from a `paused` story that a restore or a load left there. A run that starts from a story an earlier run left `paused` goes on with the beat that run was in. What `history` does is decided by the run in which each thing happens:
+
+- The run that begins a beat decides whether the beat's start is kept. Under `"record"` it is kept, and the point the beat begins from goes on the beat history. A beat begun under `"skip"` has no start kept, whichever run goes on with it, and a start that is kept stays kept under a later `"skip"`. It is kept until the beat's line ends, or, when the line ends in a menu, until a choice is taken. Replacing the story drops it.
+- The run that ends a line decides whether the point the story then rests at goes on the beat history. A line that ends in a menu adds no point while its beat's start is kept, since that start already stands for the menu's beat.
 
 The result's `stop` is one of:
 
@@ -220,7 +225,7 @@ The rest of the result:
 | `breaks` | the breakpoints and watches the last instruction hit, in the order they were hit: `{ kind: "address", address }` or `{ kind: "write", watch }`. Empty unless the run asked for them |
 | `conditions` | each decision condition the run evaluated, in order: its `site` and the `value` it took, natural or forced. A choice's condition is listed whether or not it is marked a decision, a jump's only when it is |
 | `executed` | every address the run executed, in order |
-| `beatAddresses` | the addresses the run executed, each listed once its line is settled. An instruction the story runs after a line end, while it finds out whether the next line joins it, is held back and listed with the beat that follows, in whichever run settles it |
+| `beatAddresses` | the addresses the run executed, each listed once its line is settled. An instruction the story runs after a line end, while it finds out whether the next line joins it, is held back and listed with the beat that follows, in whichever run settles it, when that run fills the list. What is held back is part of the story, so an image holds it, and a run that does not fill the list drops what it settles |
 | `draws` | how many times the run drew from the story's random generator |
 | `ambientReads` | how many times the run read something the story does not hold, so that running the same story again could answer differently: the host's time, and the identity `tostring` prints for a table or a function |
 
@@ -228,7 +233,7 @@ A run on a `stopped` story returns `ended` and executes nothing. A run on a `cho
 
 #### `choose(index)`
 
-Takes the choice at `index` of the menu showing and leaves the story `ready`. The next run goes on in the choice's body. The beat record of the menu's beat gains the choice's address.
+Takes the choice at `index` of the menu showing and leaves the story `ready`. The next run goes on in the choice's body. When the start of the menu's beat is kept, its record on the beat history gains the choice's address in `decisions`.
 
 - **Fails:** `noMenu`, when the story is not `choosing`; `noSuchChoice`, with `choices`, how many the menu holds.
 
@@ -319,7 +324,7 @@ Captures the story as it stands, in any status, and returns the image's id. A `k
 
 #### `captureBeat(kind)`
 
-Captures the beat the story is in. While the story is `paused` or `choosing` after a run that recorded history, that is the state the beat began in, so restoring it runs the beat again. Otherwise it is the story as it stands. When nothing has changed since the image it last returned, it returns that id again. An image captured right after `choose` remembers the menu's image and the choice taken. `keyframe` asks for the same state as a keyframe and returns a new id when the image held was a delta.
+Captures the beat the story is in. While the story is `paused` or `choosing` in a beat whose start is kept (see [`run`](#runoptions)), that is the state the beat began in, so restoring it runs the beat again. Otherwise it is the story as it stands. When nothing has changed since the image it last returned, it returns that id again. An image captured right after `choose` remembers the menu's image and the choice taken. `keyframe` asks for the same state as a keyframe and returns a new id when the image held was a delta.
 
 #### `canRestore(image, placement?)`
 
@@ -355,7 +360,7 @@ An estimate, in bytes, of what the listed images hold together, counting once wh
 
 #### `history()`
 
-The beat history, oldest first: one record for each beat the story passed in a run that recorded history, the newest `rewindBeats` of them. A record is `image`, the beat's image; `waited`, whether the beat waited for the player; `rewindFloor` and `decisionsFixed`, the two rewind flags a save keeps; and `decisions`, the addresses of the choices taken at the beat. No operation sets the two rewind flags: a beat has them when the save it was loaded from held them.
+The beat history, oldest first, the newest `rewindBeats` records of it. Each record is a point at which a recording run began a beat or ended a line (see [`run`](#runoptions)). A record made at a line end stays open until a recording run begins a beat, as does the newest record a load leaves: a point recorded meanwhile takes its place in the record and adds none, so the record follows the story through whatever moves it between beats. A point at which the story is exactly as the newest record holds it adds no record either. A record is `image`, which restores the story to the point; `waited`, whether the record was made at a line end, where the story rested, as against a point a beat only began from, such as the one right after a choice; `rewindFloor` and `decisionsFixed`, the two rewind flags a save keeps; and `decisions`, the addresses of the choices taken from the menu of the beat that began there. No operation sets the two rewind flags: a record has them when the save it was loaded from held them.
 
 ## Saves
 
@@ -366,7 +371,7 @@ Declared in `VmSaves.ts`. A save is text. Saves are compared by what they load, 
 Writes a save of the story: the newest `saveHistory` beats, each with its positions in the saved form. While the story is `paused` or `choosing`, the save holds the beat it is in from that beat's start.
 
 - **Returns:** `save`, and `watched`, for [watches that follow captured variables](#debug).
-- **Fails:** `noBeatStart`, when the story is `paused` or `choosing` after a run that skipped history.
+- **Fails:** `noBeatStart`, when the story is `paused` or `choosing` in a beat whose start is not kept: the run that began the beat skipped history, whichever run went on with it, or the story was restored or loaded into the beat and no recording run has begun from there (see [`run`](#runoptions)).
 
 #### `toSaveAt(image, gameVersion, history)`
 
@@ -390,7 +395,7 @@ Reads a save's header and leaves the story alone.
 
 Whether `loadSave` would accept the save, without changing the story.
 
-- **Fails:** as `loadSave`.
+- **Fails:** `unreadable`, `newerFormat` and `unplaced`, each as `loadSave` fails with it.
 
 #### `loadSave(save, options?)`
 
@@ -465,13 +470,16 @@ The address of that statement in the program the VM holds, or `null` when it can
 
 Declared in `VmDebug.ts`. A debugged run is an ordinary `run` that asks for `breakpoints`, `watches` or both, usually with `steps: 1` while stepping. Where a breakpoint goes is a question for the program root; the VM takes addresses.
 
-A breakpoint and a watch are reported after the instruction has run: the run stops once it has executed an instruction at a breakpoint's address, or once an instruction has assigned a watched variable a value other than the one it held. For a table that means another table, since changing a table's fields assigns nothing to the variable.
+A breakpoint and a watch are reported after an instruction of the story's own code has run.
+
+- A breakpoint is hit when that instruction, or one a library function executed for it, is at a breakpoint's address.
+- A watch is hit when the variable it follows holds, after the instruction, a value other than the one it held before it: an unequal nil, boolean, number or string, or another table or function. Changing a table's fields assigns nothing to the variable and is no hit. Nor is what the variable held in between, inside a library function the instruction called: a callback that assigns the variable and then puts the first value back has left it as it was.
 
 #### `setWatches(watches)`
 
 Replaces the watches. A watch is `name` with a `scope`: `null` for a global, or a frame's `scope` label for a local of that flow. A watch is named, in `breaks` and in `watched`, by its place in this list.
 
-A watch follows one variable: the global, or the local of that name in the innermost scope of the innermost frame with that label. The VM looks for it when the watch is set, and a run that checks watches looks again after every instruction, because scopes open and close as it runs. A watch set before its local exists therefore follows the local from its declaration on, and the first assignment after the declaration is a hit; the declaration is not one. A watch keeps the variable it already follows for as long as that variable is in scope.
+A watch follows one variable: the global, or the local of that name in the innermost scope of the innermost frame with that label. The VM looks for it when the watch is set, and a run that checks watches looks again when it begins and after every instruction of the story's own code, because scopes open and close as the story runs. A watch set before its local exists therefore follows the local from the instruction that declares it, with the value the local then holds, so the next instruction that changes it is a hit and the declaration is not one. A watch keeps the variable it already follows for as long as that variable is in scope, and a watch that comes to follow another variable starts from the value that one holds.
 
 A watch may follow a captured variable, one that outlived the frame that declared it, which no frame holds and only closures reach. `toSave` lists each such watch in `watched`, as `watch`, `savedAs` (the number the save gave the variable) and `lineage` (a number the VM gives the variable and passes on). Handing an entry back in `loadSave`'s `options.watched` makes the watch follow the loaded variable, provided the watch still follows a variable of that lineage when the save is loaded. Otherwise the entry is ignored and the watch is found afresh.
 
@@ -566,7 +574,7 @@ Declared in `VmReactive.ts`.
 Runs a function as `call` does, with two differences. Tables and functions cross by id: an `Argument` may pass one the VM holds, and one returned comes back as its id, not as a copy. And the result says what the call read.
 
 - **Returns:** `values`, each a `ValueRef`; `reads`, the names of the globals and the ids of the tables the call read, empty while change tracking is off; `issues`, `draws` and `ambientReads`, as `call`.
-- **Fails:** as `call`; and `staleArgument`, with the `index` of the first argument whose id is stale. Nothing has run then.
+- **Fails:** `unknownFunction`, `paused` and `raised`, each as `call` fails with it; and `staleArgument`, with the `index` of the first argument whose id is stale. Nothing has run then.
 
 A caller that evaluates several bindings for one element makes one tracked call for each and joins their reads.
 
@@ -743,7 +751,7 @@ for (;;) {
 
 ## Mapping
 
-Each table takes one list of the inventory in I-3011 in that list's order. "Program root" means a lookup on the compile side's program root, which the caller takes from the compiled program and never from the VM.
+Each table takes one list of the inventory in I-3011 in that list's order. A row's second cell says where the member goes in one of three ways. It names what serves the member, and the first name it gives is one the declarations hold. Or it begins "Program root", which means a lookup on the compile side's program root, taken by the caller from the compiled program and never from the VM. Or it begins "No counterpart:" and gives the reason.
 
 ### Members of `StoryEngine` used outside the VM
 
@@ -865,7 +873,7 @@ None is on the surface, as I-3011 settles.
 | `visitsMade` | The length of `WriteSummary.visits`. |
 | `cellsRead` | `LoadOptions.watched`. |
 | `cellsWritten` | `watched` of `toSave`'s answer. |
-| `beatImage` | `Standing.status`: a save or a beat capture gives the beat's start while the story is `paused` or `choosing`. |
+| `beatImage` | `Standing.status`: a save or a beat capture gives the beat's start while the story is `paused` or `choosing` in a beat whose start is kept. |
 | `position` | `Standing.at`, and the program root's `sceneAt` for the scene. |
 | `LoadJson` | No counterpart: no product code calls it, and images and saves restore a story. |
 | `toJson` | No counterpart: no product code calls it, and images and saves capture a story. |
@@ -936,7 +944,7 @@ None is on the surface, as I-3011 settles.
 
 | Class | Goes to |
 | --- | --- |
-| `NullValue` | `null` in a `Value` or a `Literal`. |
+| `NullValue` | `Value` and `Literal`, as `null`. |
 | `ObjectValue` | A list or map in a `Value`; a `TableId` where the table itself is meant; `setHostField` and `setEntry` for writes. |
 | `VariablePointerValue` | No counterpart: `variables` resolves a reference, and a watch that follows a captured variable is carried by `watched`. |
 | `InkObject` | `Value`. |
@@ -947,10 +955,10 @@ None is on the surface, as I-3011 settles.
 | `VariableBinding` | No counterpart: the VM finds the variable a watch follows. |
 | `WriteWatch` | `setWatches`. |
 | `AbstractValue` | `Value`, or `ValueRef` from a tracked call. |
-| `BoolValue` | A boolean. |
-| `StringValue` | A string. |
-| `IntValue` | A number. |
-| `FloatValue` | A number. |
+| `BoolValue` | `Value`, as a boolean. |
+| `StringValue` | `Value`, as a string. |
+| `IntValue` | `Value`, as a number. |
+| `FloatValue` | `Value`, as a number. |
 | `ObjectValue[]` received by `InterpreterModule.ts` | `Beat.display`. |
 | fields of `ProgramImage` read by `imageParts.ts` | `imagesSize`, `imageNeeds`. |
 
