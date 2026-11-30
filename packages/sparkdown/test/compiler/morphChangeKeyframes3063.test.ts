@@ -112,6 +112,20 @@ describe("a change morph's keyframes name the change it plays on (#3063)", () =>
     ]);
   });
 
+  test("a picture with only some of the groups a change morph names is not reported, since each group plays on its own", () => {
+    const source = `${morph("both", "    from { rim { state = dialogue } }\n    to {\n      rim { state = action }\n      header { state = on }\n    }\n")}\n${SCENE}`;
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      files: [
+        { uri: URI, type: "script", name: "main", ext: "sd", text: source, version: 1, languageId: "sparkdown" },
+        { uri: "file:///box.svg", type: "image", name: "box", ext: "svg", data: BOX },
+        { uri: "file:///frame.svg", type: "image", name: "frame", ext: "svg", data: BOX.split("\n").filter((line) => !line.includes("header.")).join("\n") },
+      ],
+    } as any);
+    const program = compiler.compile({ textDocument: { uri: URI } }).program;
+    expect((program.diagnostics?.[URI] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value))).toEqual([]);
+  });
+
   test("a group named at only one end needs no state in the first keyframe", () => {
     const { diagnostics } = compile(morph("both", "    from { rim { state = dialogue } }\n    to {\n      rim { state = action }\n      header { state = on }\n    }\n"));
     expect(diagnostics).toEqual([]);

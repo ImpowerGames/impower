@@ -14,7 +14,7 @@ import {
 } from "./bindMorph";
 import { ambiguousSpeechMorphs } from "../../morph/channel";
 import type { MorphProgramChannel } from "../../morph/types";
-import { parseMorphQualifiedState, withoutMorphOwnFields } from "./morphSchema";
+import { isChangeMorph, parseMorphQualifiedState, withoutMorphOwnFields } from "./morphSchema";
 import { plainPoseStates, poseStateProblems, readMorphBody, type MorphIssue } from "./readMorphBody";
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
 
@@ -560,7 +560,7 @@ function coverageIssues(
     const related = candidate.uri
       ? { uri: candidate.uri, message: `Artwork for \`${candidate.image}\`` }
       : undefined;
-    if (candidate.missingGroups.length > 0) {
+    if (candidate.missingGroups.length > 0 && !isChangeMorph(effective)) {
       warn(
         nameSpan,
         `${label} does not apply to image \`${candidate.image}\`: it has no ${candidate.missingGroups.map((g) => `\`${g}\``).join(" or ")} group. A morph applies only to images with every group it drives.`,
