@@ -1,3 +1,5 @@
+import type { ProgramAddress } from "../compiler/types/ProgramAddress";
+
 export type LogLevel = "info";
 
 export interface Host {
@@ -5,4 +7,5 @@ export interface Host {
   unixTime(): number;
   clock(): number;
   localOffset(unixTime: number): number;
+  progress(at: ProgramAddress | null): void;
 }

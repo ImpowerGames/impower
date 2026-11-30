@@ -11,14 +11,14 @@ export type SetGlobalFailure =
   | { readonly kind: "unknownGlobal" }
   | { readonly kind: "constant" };
 
-export type SetFieldFailure =
+export type SetHostFieldFailure =
   | { readonly kind: "unknownGlobal" }
-  | { readonly kind: "notTable"; readonly depth: number }
-  | { readonly kind: "frozen" };
+  | { readonly kind: "notTable"; readonly depth: number };
 
 export interface Define {
   readonly type: string | null;
   readonly name: string;
+  readonly within: readonly string[];
   readonly levels: readonly ValueMap[];
 }
 
@@ -30,10 +30,12 @@ export interface TableEntry {
 export interface VmValues {
   global(name: string): GlobalRead | Failed<GlobalFailure>;
   setGlobal(name: string, value: Value): Done | Failed<SetGlobalFailure>;
-  setField(
+  setHostField(
     path: readonly string[],
     value: Value,
-  ): Done | Failed<SetFieldFailure>;
+  ): Done | Failed<SetHostFieldFailure>;
   defines(): readonly Define[];
   entries(table: TableId): readonly TableEntry[] | null;
+  holdRef(ref: ValueRef): boolean;
+  releaseRef(ref: ValueRef): void;
 }

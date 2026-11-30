@@ -12,7 +12,6 @@ export interface VmOptions {
   readonly saveHistory?: number;
   readonly processEscapes?: boolean;
   readonly collapseWhitespace?: boolean;
-  readonly declarationSteps?: number;
 }
 
 export type ProgramFailure =
@@ -21,7 +20,10 @@ export type ProgramFailure =
       readonly kind: "unknownFunction";
       readonly name: string;
       readonly message: string;
-    }
+    };
+
+export type UpdateFailure =
+  | ProgramFailure
   | { readonly kind: "wrongBase"; readonly message: string };
 
 export interface VmCreated extends Done, Declared {
@@ -39,6 +41,6 @@ export interface ProgramSet extends Done, Declared {
 }
 
 export interface VmProgram {
-  setProgram(update: ProgramUpdate): ProgramSet | Failed<ProgramFailure>;
+  setProgram(update: ProgramUpdate): ProgramSet | Failed<UpdateFailure>;
   sibling(host: Host, options?: VmOptions): VmCreated;
 }

@@ -1,7 +1,7 @@
 import type { ProgramAddress } from "../compiler/types/ProgramAddress";
 import type { Done, Failed } from "./Failed";
 import type { Literal } from "./Value";
-import type { SaveFailure } from "./VmSaves";
+import type { SaveReadFailure } from "./VmSaves";
 
 export interface SaveValue {
   readonly key: string;
@@ -49,7 +49,7 @@ export interface StartPreset {
 export interface VmSaveValues {
   saveValues(): SaveValues;
   applySaveValues(changes: readonly SaveValue[]): ValuesApplied;
-  loadSaveValues(save: string): Done | Failed<SaveFailure>;
+  loadSaveValues(save: string): Done | Failed<SaveReadFailure>;
   savedKey(key: string): string | null;
   placeSavedKey(key: string): string | null;
 }

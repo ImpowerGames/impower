@@ -32,8 +32,8 @@ export interface VmImages {
     placement?: ImagePlacement,
   ): Done | Failed<RestoreFailure>;
   loadImage(image: ImageId): Done | Failed<LoadImageFailure>;
-  release(image: ImageId): void;
+  releaseImage(image: ImageId): void;
   imageNeeds(image: ImageId): readonly ImageId[] | null;
-  imagesSize(images: readonly ImageId[]): number;
+  imagesSize(images: readonly ImageId[]): number | null;
   history(): readonly BeatRecord[];
 }

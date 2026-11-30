@@ -1,7 +1,7 @@
 import type { Done, Failed } from "./Failed";
 import type { Issue } from "./Issue";
 import type { Argument, TableId, ValueRef } from "./Value";
-import type { CallFailure, Limits } from "./VmRunning";
+import type { CallFailure } from "./VmRunning";
 import type { Tracking } from "./VmWriteTracking";
 
 export interface Deps {
@@ -14,19 +14,18 @@ export interface TrackedCall extends Done {
   readonly reads: Deps;
   readonly issues: readonly Issue[];
   readonly draws: number;
-  readonly clockReads: number;
+  readonly ambientReads: number;
 }
 
 export type TrackedCallFailure =
   | CallFailure
-  | { readonly kind: "staleTable"; readonly table: TableId };
+  | { readonly kind: "staleArgument"; readonly index: number };
 
 export interface VmReactive {
   trackChanges(tracking: Tracking): void;
   callTracked(
     name: string,
     args: readonly Argument[],
-    limits?: Limits,
   ): TrackedCall | Failed<TrackedCallFailure>;
   takeChanges(): Deps;
   restoreChanges(changes: Deps): void;

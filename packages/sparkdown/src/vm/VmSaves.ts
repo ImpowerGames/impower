@@ -1,4 +1,5 @@
 import type { Done, Failed } from "./Failed";
+import type { Issue } from "./Issue";
 import type { WatchedCapture } from "./VmDebug";
 import type { ImageId } from "./VmImages";
 
@@ -18,13 +19,16 @@ export interface LoadReport {
   readonly chosen: "taken" | "unplaced" | null;
 }
 
-export type SaveFailure =
+export type SaveReadFailure =
   | { readonly kind: "unreadable"; readonly message: string }
   | {
       readonly kind: "newerFormat";
       readonly format: number;
       readonly message: string;
-    }
+    };
+
+export type SaveFailure =
+  | SaveReadFailure
   | {
       readonly kind: "unplaced";
       readonly flow: string | null;
@@ -54,6 +58,7 @@ export interface SaveParsed extends Done {
 
 export interface SaveLoaded extends Done {
   readonly report: LoadReport;
+  readonly issues: readonly Issue[];
 }
 
 export interface LoadOptions {
@@ -68,7 +73,7 @@ export interface VmSaves {
     history: SaveHistory,
   ): SavedAt | Failed<SaveAtFailure>;
   canSaveAt(image: ImageId): boolean;
-  parseSave(save: string): SaveParsed | Failed<SaveFailure>;
+  parseSave(save: string): SaveParsed | Failed<SaveReadFailure>;
   checkSave(save: string): Done | Failed<SaveFailure>;
   loadSave(
     save: string,

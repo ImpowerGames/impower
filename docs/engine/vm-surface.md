@@ -16,12 +16,12 @@ The declarations are in `packages/sparkdown/src/vm`, one file per group of this 
 - Decision site: a conditional jump or a choice that the compiler marked as a decision. Its address names it.
 - Image: a capture of the story, whole (a keyframe) or as what changed since the image before it (a delta). An image id names one.
 - Issue: an error or a warning the story raised. Failure: the reason the VM declined an operation.
-- Host: the four functions a VM is given for everything it asks of its environment.
+- Host: the functions a VM is given for everything it asks of, or tells, its environment.
 
 ## Rules
 
 1. Plain data goes in and comes out: nil, boolean, number, string, list and map. No VM object crosses, and a table is a copy unless the operation says it is named by its id.
-2. Ids are numbers: addresses, image ids, table ids. A stale id is refused or answered with `null`. It never names something else, because an id is not given to a second image or table.
+2. Ids are numbers: addresses, image ids, table ids and function ids. A stale id is refused, or answered with `null` or `false`. It never names something else, because an id is not given to a second image, table or function.
 3. The VM calls nothing back except its host. What the caller learns about a run comes back in the run's result.
 4. An error in the script is an issue in a result. It is never a thrown exception.
 
@@ -46,13 +46,13 @@ Every operation is synchronous, so outside a host function no run or call is eve
 
 A VM holds more than its story. The table says what each operation that replaces the story does to the rest:
 
-| | Beat history | Images | Table ids | Decision script | Watches | Write tracking | Changed set |
+| | Beat history | Images | Table and function ids | Decision script | Watches | Write tracking | Changed set |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `reset` | emptied | kept | stale | kept | kept | off | emptied |
 | `start` | kept | kept | kept | kept | kept | kept | kept |
 | `start` with a preset | emptied | kept | stale | kept | kept | off | emptied |
-| `restore` | cut back to the image's beat | kept | kept, for tables the image holds | kept | kept | kept | kept |
-| `loadImage` | replaced by the image's beat | kept | kept, for tables the image holds | kept | kept | kept | kept |
+| `restore` | cut back to the image's beat | kept | kept, for what the image holds | kept | kept | kept | kept |
+| `loadImage` | replaced by the image's beat | kept | kept, for what the image holds | kept | kept | kept | kept |
 | `loadSave` | replaced by the save's beats | kept | stale | kept | kept | kept | kept |
 | `setProgram` | kept | kept | kept when the declarations carry, else stale | kept | kept | off | emptied |
 
@@ -77,17 +77,25 @@ A value copied in becomes: nil, a boolean, a number or a string as it is; for a 
 
 ### ValueRef and Argument
 
-A `ValueRef` is how a value crosses when a table must stay the table it is. It is one of `{ kind: "value", value }` for nil, a boolean, a number or a string; `{ kind: "table", table }` for a table, named by its `TableId`; and `{ kind: "function" }` for anything with no plain form.
+A `ValueRef` is how a value crosses when a table or a function must stay the one it is. It is one of `{ kind: "value", value }` for nil, a boolean, a number or a string; `{ kind: "table", table }` for a table, named by its `TableId`; and `{ kind: "function", function }` for a function or a reference to a scene or label, named by its `FunctionId`.
 
-A `TableId` names one table for as long as the story holds it. It goes stale when the story's tables are replaced (the table of ids above) or when nothing in the story reaches the table any more.
+An `Argument` is a `ValueRef` whose `value` may be any `Value`: a list or map given that way is copied in as a new table, while a `table` or a `function` passes the very table or function it names. Every `ValueRef` is an `Argument`, so what a tracked call returned can be handed to the next call unchanged.
 
-An `Argument` is a `ValueRef` whose `value` may be any `Value`: a list or map given that way is copied in as a new table, a `table` passes the table itself, and a `function` passes nil. Every `ValueRef` is an `Argument`, so what a tracked call returned can be handed to the next call unchanged.
+A table id or function id names its table or function for as long as the story reaches it or a caller holds it:
+
+- One that only a caller knows, such as a list a binding built and returned, is kept until the story next runs. Until then it can be read with `entries` and passed back as an argument.
+- `holdRef` keeps one for as long as the caller needs it, across any number of runs, and `releaseRef` ends one hold. A caller holds what it keeps, as a layout holds the items of a list it shows.
+- Every id goes stale when the story's tables are replaced (the table of ids above), whoever holds it.
 
 ### Literal
 
 A `Literal` is a value a person reads and edits: a save's values, starting values, a value typed into the debugger. It is nil, a boolean, a number, a string, or a `LiteralTable`, whose `entries` are in order and each either `{ value }`, which takes the next whole-number key from 1, or `{ key, value }` with a key of any kind but nil. A table read out has `partial` set when it holds entries with no literal form, which are left out; a literal written in ignores `partial`.
 
-Unlike a `Value`, a literal keeps a number key apart from a string key and keeps the order of its entries, so reading a table and writing it back changes nothing. It has the shape of `Literal` in `packages/sparkdown/src/program/startingValueLiterals.ts`, whose `parseLiteral` and `formatLiteral` turn it from and into the text an editor shows. That text is not the VM's concern.
+Unlike a `Value`, a literal keeps a number key apart from a string key and keeps the order of its entries. It is the same type as `Literal` in `packages/sparkdown/src/program/startingValueLiterals.ts`, declared here because this module imports nothing from `src/program`, and `vmSurface.test.ts` holds each assignable to the other. That file's `parseLiteral` and `formatLiteral` turn a literal from and into the text an editor shows. That text is not the VM's concern.
+
+### Keys in the current VM
+
+A VM is not required to tell a number key from a string key of the same text. The current VM stores every key of a table as text, so a table there has one entry for `1` and `"1"`. It copies a table out by these rules with its keys as it holds them: keys `"1"` to `"n"` make a list. In a `Literal` it gives a key whose text is a number as a number, and a literal that writes both the number and the string writes one entry, the later value winning. The rule above about two keys of the same text binds a VM that holds both. The difference between the two VMs is one of those the exemption list of I-3011 carries.
 
 ## Program
 
@@ -109,7 +117,6 @@ Constructs a VM. It is the `CreateVm` function each implementation exports, not 
 | `saveHistory` | 16 | how many of the newest beats a save holds |
 | `processEscapes` | `true` | whether a backslash escape in the story's text is replaced by the character it stands for |
 | `collapseWhitespace` | `true` | whether runs of spaces and tabs in a line are collapsed |
-| `declarationSteps` | no limit | the most instructions one run of the declarations may execute; when they are spent the run stops and an error issue says so |
 
 A declaration issue is an `Issue` with two more fields: `declaration`, the address of the declaration that was running, and `global`, how many of that declaration's globals had been declared when the issue was raised. With them the compiler reports the issue at the initializer's own line.
 
@@ -164,6 +171,7 @@ Runs the story until it stops, and says why.
 | Option | Default | Effect |
 | --- | --- | --- |
 | `steps` | no limit | the run stops with `stepLimit` once it has executed this many instructions |
+| `callbackSteps` | no limit | the most instructions one library function may execute by calling back into the script; passing it ends the story with an error |
 | `callDepth` | no limit | the run stops with `depthLimit` once an instruction leaves the call stack deeper than this |
 | `history` | `"record"` | `"record"` keeps the start of each beat, which `captureBeat` and `toSave` give while the story is inside it, and adds each beat the run ends to the beat history; `"skip"` does neither |
 | `tunnelAtBase` | `"error"` | what a tunnel return does when no caller is left on the stack: `"error"` raises an error, `"end"` ends the story, as a story started in the middle of a tunnel's body needs |
@@ -174,7 +182,9 @@ Runs the story until it stops, and says why.
 | `decisions` | `"take"` | `"pause"` stops the run with `decision` before a decision site that has no condition verdict waiting; see [Search](#search) |
 | `within` | none | the name of a scene; the run stops with `left` before an instruction that stands in another scene, while no frame and no waiting thread on the call stack stands in the named one and the flow the instruction is in is not a function |
 
-A limit is a whole number of 1 or more. A run given a smaller one stops at once with that limit as its stop.
+`steps` and `callDepth` are whole numbers of 1 or more, and a run given a smaller one stops at once with that limit as its stop. `callbackSteps` is a whole number of 0 or more; at 0 a library function that calls back into the script ends the story.
+
+A run stops only between two instructions of the story's own code. A library function that calls back into the script, such as `table.sort` with a comparator, `pcall` with a function, or an operator with a metamethod, runs as part of the one instruction that called it, and a run cannot pause inside it. The instructions it executes count towards `steps`, and a breakpoint or a watch hit among them stops the run when the library function returns. `callbackSteps` is the guard against one that never returns: a library function that goes on to execute one instruction more than that ends the story with an error that `pcall` does not catch, and the stop is `ended` with `"error"`.
 
 The result's `stop` is one of:
 
@@ -194,7 +204,7 @@ An `ended` stop carries `ending`: `"fin"` when the story reached an end statemen
 
 A `beat` is `text`, the line as plain text; `styledText`, the line with its style and tag codes; `tags`; and `display`, a copy of each table the line's `display` calls wrote, in order. A caller that shows beats passes over one with no text and no display table. A `Choice` is its `index` in the menu, `address` (the address of its `Choice` instruction, which is what identifies it), `text`, `styledText` and `tags`. A menu's `site` is the address of the instruction the story executed last before the menu showed, or `TOP_LEVEL_START` when it has executed none since it was placed. A menu verdict for the menu carries that site.
 
-When the instruction that trips a limit or a breakpoint also ends a line, shows a menu or ends the story, the stop is that beat, menu or ending, and `breaks` still lists what was hit.
+One instruction can meet several of these at once, and the stop is then the first that applies in this order: `ended`, `choices` or `chose`, `beat`, `breakpoint`, `depthLimit`, `stepLimit`. `breaks` lists what was hit whichever stop is reported, so a breakpoint on the instruction that ends a line is not lost. `left` and `decision` are met before an instruction, not after one. They are looked at only when the instruction before it stopped nothing, and `left` comes first.
 
 The rest of the result:
 
@@ -203,12 +213,12 @@ The rest of the result:
 | `standing` | where the story stands now, as `standing()` gives it |
 | `steps` | how many instructions the run executed |
 | `issues` | the errors and warnings the run raised, in order, each with its `message` and the `address` of the instruction that raised it, when one did. An error ends the story, so the stop is `ended` with `"error"` |
-| `breaks` | the breakpoints and watches the last instruction hit: `{ kind: "address", address }` or `{ kind: "write", watch }`. Empty unless the run asked for them |
+| `breaks` | the breakpoints and watches the last instruction hit, in the order they were hit: `{ kind: "address", address }` or `{ kind: "write", watch }`. Empty unless the run asked for them |
 | `conditions` | each decision condition the run evaluated, in order: its `site` and the `value` it took, natural or forced. A choice's condition is listed whether or not it is marked a decision, a jump's only when it is |
 | `executed` | every address the run executed, in order |
 | `beatAddresses` | the addresses the run executed, each listed once its line is settled. An instruction the story runs after a line end, while it finds out whether the next line joins it, is held back and listed with the beat that follows, in whichever run settles it |
 | `draws` | how many times the run drew from the story's random generator |
-| `clockReads` | how many times the run read the host's time |
+| `ambientReads` | how many times the run read something the story does not hold, so that running the same story again could answer differently: the host's time, and the identity `tostring` prints for a table or a function |
 
 A run on a `stopped` story returns `ended` and executes nothing. A run on a `choosing` story returns the menu again, or `chose` when a menu verdict is now waiting at its site.
 
@@ -226,13 +236,13 @@ Stops the story where it stands. The call stack and any menu are dropped and the
 
 Whether `name` is the qualified name of a function or scene that `call` can run.
 
-#### `call(name, args, limits?)`
+#### `call(name, args)`
 
-Runs the function or scene `name` to its return, on top of whatever the story is doing, and returns what it returned. Each argument is copied in. Text and display tables the call writes are discarded, and the story's own line and position are as they were. `limits` are `steps` and `callDepth`, as for `run`.
+Runs the function or scene `name` to its return, on top of whatever the story is doing, and returns what it returned. Each argument is copied in. Text and display tables the call writes are discarded, and the story's own line and position are as they were. A call runs to its end: it takes no limit, and the host's `progress` is how a caller notices one that runs long.
 
-- **Returns:** `values`, a copy of every value returned; `issues`, the warnings raised; `draws` and `clockReads`, as for a run.
-- **Fails:** `unknownFunction`; `paused`, when the story is inside a line; `raised`, with `issues`, the warnings and last the error; `stepLimit`; `depthLimit`.
-- **After `raised`, `stepLimit` or `depthLimit`:** the story is `stopped`, as after an error in a run, and what the call wrote stays written.
+- **Returns:** `values`, a copy of every value returned; `issues`, the warnings raised; `draws` and `ambientReads`, as for a run.
+- **Fails:** `unknownFunction`; `paused`, when the story is inside a line; `raised`, with `issues`, the warnings and last the error.
+- **After `raised`:** the story is `stopped`, as after an error in a run, and what the call wrote stays written.
 
 #### `standing()`
 
@@ -267,15 +277,17 @@ Assigns a global the value, copied in. The write is one the story could have mad
 
 - **Fails:** `unknownGlobal`, when the program declares no global of that name; `constant`.
 
-#### `setField(path, value)`
+#### `setHostField(path, value)`
 
-Writes one field of a table reached from a global. `path` is the global's name followed by one or more field names; every name but the last is read as a table's own field, and the last names the field written. A `null` value removes the field. The write is seen as `setGlobal`'s is.
+Writes one field of a table in which the host publishes its own state to the script, as the engine does with `game.loading` and `game.ending`. `path` is a global's name followed by one or more field names; every name but the last is read as a table's own field, and the last names the field written. A `null` value removes the field.
 
-- **Fails:** `unknownGlobal`; `notTable`, with `depth`, how many names of the path led to a table before one did not; `frozen`.
+The write is the host's and not the story's. No image records it, so restoring an image does not undo it, the write summary does not count it, and a frozen table takes it. The changed set does record the table, so a layout bound to it refreshes.
+
+- **Fails:** `unknownGlobal`; `notTable`, with `depth`, how many names of the path led to a table before one did not.
 
 #### `defines()`
 
-Every define the program declares, as plain data. A define has `type`, the name of the type it is an instance of, or `null` for a type's own table; `name`; and `levels`, its own fields first and then the fields of each table it inherits from, nearest first. A level is a copy of that table's fields, leaving out the fields that hold another define. The engine merges the levels, because how they merge depends on the engine's schema.
+Every define a global holds or lists, as plain data. A define has `type`, the name of the type it is an instance of, or `null` for a type's own table; `name`; `within`, the names of the defines whose tables list it, which are its type and every type above that unless the script changed a listing; and `levels`, its own fields first and then the fields of each table it inherits from, nearest first. A level is a copy of that table's fields, leaving out the fields that hold another define. The engine lists a define under each name in `within` and merges the levels, because how they merge depends on the engine's schema.
 
 #### `entries(table)`
 
@@ -283,13 +295,23 @@ The entries of a table, in the order a `for` loop over it visits them. Each is i
 
 - **Returns:** the entries, or `null` for a stale id.
 
+#### `holdRef(ref)`
+
+Keeps the table or function a `ValueRef` names for the caller, so its id stays good across runs even when nothing in the story reaches it. Holds are counted: each is ended by one `releaseRef`. Holding a `value` does nothing.
+
+- **Returns:** `true`, or `false` for a stale id.
+
+#### `releaseRef(ref)`
+
+Ends one hold. Releasing what is not held, or a stale id, does nothing.
+
 ## Images and history
 
 Declared in `VmImages.ts`.
 
 #### `capture(kind)`
 
-Captures the story as it stands, in any status, and returns the image's id. A `keyframe` holds the whole story. A `delta` holds what changed since the image captured before it, and needs that image.
+Captures the story as it stands, in any status, and returns the image's id. A `keyframe` holds the whole story. A `delta` holds what changed since the image the story was last captured as or restored to, and needs that image. When there is no such image, or the chain of deltas behind it has reached the VM's limit, a request for a delta captures a keyframe. `imageNeeds` tells which was captured: a keyframe needs nothing.
 
 #### `captureBeat(kind)`
 
@@ -311,9 +333,9 @@ Loads an image as the save of it would load, without writing the save: the story
 
 - **Fails:** `staleImage`; `unloadable`, when the image was captured right after a choice, under another version of the program, or holds a position the program no longer holds.
 
-#### `release(image)`
+#### `releaseImage(image)`
 
-Tells the VM the caller no longer needs the image. The VM frees an image when no beat record and no later image needs it, and from then on its id is stale. Releasing a stale id does nothing.
+Tells the VM the caller no longer needs the image. The VM frees an image when no beat record and no other image needs it, and from then on its id is stale. Releasing a stale id does nothing.
 
 #### `imageNeeds(image)`
 
@@ -323,7 +345,9 @@ The images this one cannot be restored or saved without: the keyframe and deltas
 
 #### `imagesSize(images)`
 
-An estimate, in bytes, of what the listed images hold together, counting once what several of them share. A stale id adds nothing. The figure is comparable only with other answers of the same VM.
+An estimate, in bytes, of what the listed images hold together, counting once what several of them share. The figure is comparable only with other answers of the same VM.
+
+- **Returns:** the estimate, or `null` when one of the ids is stale.
 
 #### `history()`
 
@@ -356,7 +380,7 @@ Whether `toSaveAt` would succeed for the image now.
 Reads a save's header and leaves the story alone.
 
 - **Returns:** `header`: `format`, `engine`, `engineVersion` and `gameVersion`.
-- **Fails:** `unreadable`, when the text is not a save this VM reads; `newerFormat`, with `format`. Each carries a `message` a player can be shown.
+- **Fails:** `unreadable`, when the text is not a save this VM reads; `newerFormat`, with `format`. Each carries a `message` a player can be shown. It places nothing, so it cannot fail as `unplaced`.
 
 #### `checkSave(save)`
 
@@ -366,9 +390,9 @@ Whether `loadSave` would accept the save, without changing the story.
 
 #### `loadSave(save, options?)`
 
-Replaces the story with a beat of the save: the newest one whose every position the program can place exactly, or failing that the newest it can place at all. The beat history becomes the save's beats. When the save recorded a choice taken after its last beat, the VM raises the menu and takes the choice again.
+Replaces the story with a beat of the save: the newest one whose every position the program can place exactly, or failing that the newest it can place at all. The beat history becomes the save's beats up to that one, leaving out any the program cannot place, so nothing after the loaded beat is kept. When the loaded beat is the save's newest and the save recorded a choice taken after it, the VM runs the story to that menu and takes the choice again. A choice recorded after a newer beat than the one loaded is not replayed.
 
-- **Returns:** `report`: `header`; `beats`, how many beats the save holds, and `beat`, which of them was loaded; `exact`; `warnings`; and `chosen`, `"taken"` when a recorded choice was taken again, `"unplaced"` when its menu no longer offers it, and `null` when the save recorded none.
+- **Returns:** `report`: `header`; `beats`, how many beats the save holds, and `beat`, which of them was loaded; `exact`; `warnings`; and `chosen`, `"taken"` when a recorded choice was taken again, `"unplaced"` when it could not be placed or its menu no longer offers it, and `null` otherwise. And `issues`, what the story raised while it ran to the menu.
 - **Fails:** `unreadable`; `newerFormat`; `unplaced`, with `flow`, when no beat of the save can be placed. Each carries a `message`.
 
 ## Save values and starting values
@@ -443,7 +467,7 @@ A breakpoint and a watch are reported after the instruction has run: the run sto
 
 Replaces the watches. A watch is `name` with a `scope`: `null` for a global, or a frame's `scope` label for a local of that flow. A watch is named, in `breaks` and in `watched`, by its place in this list.
 
-A watch follows one variable. The VM finds it when the watch is set and again at the start of every run that checks watches: the global, or the local of that name in the innermost scope of the innermost frame with that label, keeping the variable it already follows for as long as that variable is in scope.
+A watch follows one variable: the global, or the local of that name in the innermost scope of the innermost frame with that label. The VM looks for it when the watch is set, and a run that checks watches looks again after every instruction, because scopes open and close as it runs. A watch set before its local exists therefore follows the local from its declaration on, and the first assignment after the declaration is a hit; the declaration is not one. A watch keeps the variable it already follows for as long as that variable is in scope.
 
 A watch may follow a captured variable, one that outlived the frame that declared it, which no frame holds and only closures reach. `toSave` lists each such watch in `watched`, as `watch`, `savedAs` (the number the save gave the variable) and `lineage` (a number the VM gives the variable and passes on). Handing an entry back in `loadSave`'s `options.watched` makes the watch follow the loaded variable, provided the watch still follows a variable of that lineage when the save is loaded. Otherwise the entry is ignored and the watch is found afresh.
 
@@ -453,7 +477,7 @@ The story's threads, oldest first, each with its `id` and whether it is the `cur
 
 #### `frames(thread)`
 
-The frames of a thread, outermost first. A frame is `kind`, `"function"`, `"tunnel"` or `"call"` for a function run by `call`; `name`, the label to show; `scope`, the qualified label that `Watch.scope` matches; and `address`, where the frame stands: the instruction executed last for the innermost frame of the current thread, the call it waits on for an outer frame, and where it resumes for the innermost frame of another thread.
+The frames of a thread, outermost first. A frame is `kind`, `"function"`, `"tunnel"` or `"call"` for a function run by `call`; `name`, the label to show; `scope`, the qualified label that `Watch.scope` matches; and `address`, where the frame stands: the instruction executed last for the innermost frame of the current thread, the call it waits on for an outer frame, and where it resumes for the innermost frame of another thread, or `null` when the frame has no such place.
 
 - **Returns:** the frames, or `null` when there is no such thread.
 
@@ -500,7 +524,7 @@ How far the script has been consumed since it was set: `taken`, how many verdict
 
 #### `imageDigest(image)`
 
-A digest of the story an image holds. Two images of one VM with equal digests hold equal stories. A digest means nothing in another VM or another session and is not for storing.
+A digest of the story an image holds. Two images of one VM with equal digests hold stories that no run can tell apart: the same positions, stacks, output, counts and random generator, and the same values, a number compared exactly, so that negative zero is not zero. A search drops a state whose digest it has seen, so a digest that is equal for two stories that differ loses a route. A digest means nothing in another VM or another session and is not for storing.
 
 - **Returns:** the digest, or `null` for a stale id.
 
@@ -523,6 +547,7 @@ Returns what the story did since tracking began or the summary was last taken, i
 | `captures` | how many captured variables were written |
 | `visits` | the visit counters counted, in order, one entry for each visit. A number names one counter of the program, and names the same one in every version of the program of the same generation |
 | `calls` | how many calls the story made, to script functions and to library functions other than operators and text builtins |
+| `random` | whether the state of the random generator changed, by a draw or by a new seed |
 
 ## Reactive
 
@@ -532,12 +557,12 @@ Declared in `VmReactive.ts`.
 
 `"on"` makes the VM record every global assigned and every table written in the changed set, and makes tracked calls record what they read. `"off"` stops both and empties the changed set.
 
-#### `callTracked(name, args, limits?)`
+#### `callTracked(name, args)`
 
-Runs a function as `call` does, with two differences. Tables cross by id: an `Argument` may pass a table the story holds, and a table returned comes back as its id, not as a copy. And the result says what the call read.
+Runs a function as `call` does, with two differences. Tables and functions cross by id: an `Argument` may pass one the VM holds, and one returned comes back as its id, not as a copy. And the result says what the call read.
 
-- **Returns:** `values`, each a `ValueRef`; `reads`, the names of the globals and the ids of the tables the call read, empty while change tracking is off; `issues`, `draws` and `clockReads`, as `call`.
-- **Fails:** as `call`; and `staleTable`, with the `table`, when an argument names a table the story no longer holds.
+- **Returns:** `values`, each a `ValueRef`; `reads`, the names of the globals and the ids of the tables the call read, empty while change tracking is off; `issues`, `draws` and `ambientReads`, as `call`.
+- **Fails:** as `call`; and `staleArgument`, with the `index` of the first argument whose id is stale. Nothing has run then.
 
 A caller that evaluates several bindings for one element makes one tracked call for each and joins their reads.
 
@@ -559,6 +584,7 @@ Declared in `Host.ts`. A VM is constructed with a host and reaches its environme
 | `unixTime()` | seconds since the Unix epoch, for `os.time`, `os.date` and a seed that was not given |
 | `clock()` | seconds on a clock that never goes back, for `os.clock` |
 | `localOffset(unixTime)` | seconds east of UTC in effect at that time, for `os.date` in local time |
+| `progress(at)` | nothing: it is how the host hears that the VM is still running. The VM calls it once in every 1,024 instructions it executes, whichever operation is running them, with the address of the instruction it is at, or `null` when there is none. A host that reads its own clock there can tell when one operation has run for long, and where |
 
 The VM calls the host only while one of its operations is running the script. A host function returns its answer and calls nothing on the VM.
 
@@ -643,27 +669,35 @@ for (;;) {
 
 ### A limit pauses, and `end` stops
 
-**Decision:** `stepLimit` and `depthLimit` leave the story `paused`, and the next run goes on. A caller that treats a spent budget as the end of the story calls `end`.
+**Decision:** `stepLimit` and `depthLimit` leave the story `paused`, and the next run goes on. A caller that treats a spent budget as the end of the story calls `end`. A run pauses only between instructions of the story's own code, and `callbackSteps` ends a story whose library function never returns from the script.
 
-**Reason:** stepping in the debugger and searching in turns both need to stop and go on. Whether a budget means a runaway story is the engine's judgement, with its own message and its own ending.
+**Reason:** stepping in the debugger and searching in turns both need to stop and go on. Whether a budget means a runaway story is the engine's judgement, with its own message and its own ending. A library function that has called a comparator cannot be left half run and picked up later: in the current VM the comparator runs inside the instruction that called `table.sort` (`ProgramStory.ts:1241-1310`), and a VM that could pause there would have to keep every library function's progress. So the place a run stops is the same in every VM, and a recorded run stops where a replayed one does. Today the game gives each instruction its whole remaining budget and ends the story when one overruns it (`Game.ts:3816-3854`), which is what `callbackSteps` keeps.
 
-**Alternative:** a limit that ends the story, which is what the game does with one today and would leave stepping without a way to run one instruction.
+**Alternative:** a limit that ends the story, which would leave stepping without a way to run one instruction. A pause wherever the count is reached, which no VM whose library functions are ordinary functions can honour.
 
-### Every operation that runs the script can be bounded
+### A long operation is noticed through the host
 
-**Decision:** `run`, `call` and `callTracked` take a step limit and a call depth limit, and `declarationSteps` bounds the declarations. The VM calls nothing while it runs, so a caller that wants to notice a long stretch runs in slices and reads its own clock between them.
+**Decision:** the VM calls `Host.progress` once in every 1,024 instructions, in every operation that runs the script, with the address it is at. `call`, `callTracked` and the declarations take no limit.
 
-**Reason:** it replaces `executionWatch.listener`, which every story in a worker calls every 1,024 steps and which finds its story by object identity. A bounded slice gives the caller the same chance to act, and gives it to each caller for its own VM only.
+**Reason:** it is `executionWatch.listener` given to the VM that owns it. Today one listener for the whole worker is called by every story in it every 1,024 steps and finds its story by object identity (`ProgramStory.ts:1935-1937`, `installPlayerWorker.ts:944-970`), and the compiler has to switch it off around its own compile. A function of the host belongs to one VM. A binding that runs for a second and returns still completes, which a step limit on a call could not allow, since a call cannot be picked up where it stopped.
 
-**Alternative:** a progress function on the host, which is a call back from inside a run.
+**Alternative:** limits on calls and on the declarations, with the caller reading its clock between slices, which cannot tell a long call from a runaway one and ends both.
 
-### A tracked call passes tables by id
+### A tracked call passes tables and functions by id
 
-**Decision:** `callTracked` takes `Argument`s and returns `ValueRef`s, in both of which a table is its id, and `entries` reads a table by id. `call` copies.
+**Decision:** `callTracked` takes `Argument`s and returns `ValueRef`s, in both of which a table or a function is its id, and `entries` reads a table by id. `call` copies. An id is good while the story reaches what it names, until the story next runs when only the caller knows it, and for as long as the caller holds it with `holdRef`.
 
-**Reason:** a `for` region of a layout keeps each item of the table it loops over, passes it to the bindings inside the loop and matches items across refreshes by which table each is (`UIModule.ts:5348-5370`). A copy would make every refresh rebuild every iteration, and a handler that changes its item would change a copy. A copy is still what a reader with no such need wants, and it is the form a recorded corpus step can hold, since an id means nothing in another VM.
+**Reason:** a `for` region of a layout keeps each item of the table it loops over, passes it to the bindings inside the loop and matches items across refreshes by which table each is (`UIModule.ts:5348-5370`). A copy would make every refresh rebuild every iteration, and a handler that changes its item would change a copy. The item can as well be a function, and the table can be one the binding has just built, which nothing in the story reaches. A VM that reclaims what the story no longer reaches needs to be told what a caller still keeps, which a JavaScript reference says today without being asked. A copy is still what a reader with no such need wants, and it is the form a recorded corpus step can hold, since an id means nothing in another VM.
 
-**Alternative:** copies everywhere, with the loop redesigned to address items by path. A table reference inside `Value`, which a map with the same keys could not be told from.
+**Alternative:** copies everywhere, with the loop redesigned to address items by path. A table reference inside `Value`, which a map with the same keys could not be told from. An id that keeps its table until the caller releases it, which leaks every table a caller forgets.
+
+### The host's own fields are written apart from the story's
+
+**Decision:** `setHostField` writes a field outside images, write tracking and the frozen check, and nothing else writes a field by path.
+
+**Reason:** the one such write today is the engine's own state under `game.loading` and `game.ending` (`UIModule.ts:6527-6553`), which the builtins promise is kept out of checkpoints (`builtins.sd:122-137`). A restore must not bring back a loading bar, and a script that froze the table must not stop the engine reporting an ending. The story's writes have their own operations: `setGlobal`, `setEntry`, `applySaveValues`.
+
+**Alternative:** one tracked field write for both, which puts the engine's state into every image taken while a load runs.
 
 ### Values a person edits are literals
 
@@ -723,7 +757,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. "Prog
 | `ResetState` | `reset`. |
 | `stateIsPristine` | No counterpart: a caller resets when it needs a fresh story, and how cheaply an untouched VM resets is the VM's concern. |
 | `stepCount` | `RunResult.steps`. |
-| `stepLimit` | `RunOptions.steps`, and the `stepLimit` stop in place of `StepLimitExceeded`. |
+| `stepLimit` | `RunOptions.steps` and `RunOptions.callbackSteps`, and the `stepLimit` stop in place of `StepLimitExceeded`. |
 | `currentStyledText` | `Beat.styledText`. |
 | `currentDisplayInstructions` | `Beat.display`. |
 | `currentChoices` | `choices` of a `choices` or `chose` stop. |
@@ -740,7 +774,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. "Prog
 | `debugFrames` | `frames`. |
 | `HasFunction` | `hasFunction`. |
 | `EvaluateFunction` | `call`, or `callTracked` where a table must cross by id. |
-| `onError` | `issues` of a run, a call and each operation that runs the declarations. The UI module's own use of the hook to report an error of its own is the engine's to replace with a reporter of its own. |
+| `onError` | `issues` of a run, a call, `loadSave` and each operation that runs the declarations. The UI module's own use of the hook to report an error of its own is the engine's to replace with a reporter of its own. |
 | `onExecute` | `RunResult.executed`. |
 | `executedLog` | `RunResult.executed`, and `RunOptions.breakpoints` for the scan the game makes of it. |
 | `beatLog` | `RunResult.beatAddresses`. |
@@ -822,8 +856,8 @@ None is on the surface, as I-3011 settles.
 | `ForceEnd` | `end`. |
 | `callstackDepth` | `Standing.callDepth`, and `RunOptions.callDepth` for the limit. |
 | `visitLog` | `WriteSummary.visits`. |
-| `storySeed` | The `seed` of `reset` to set it, the `seed` value of `saveValues` to read it, and `draws` where it is read to see whether the story drew. |
-| `previousRandom` | `draws` of a run and a call. |
+| `storySeed` | The `seed` of `reset` to set it, the `seed` value of `saveValues` to read it, and `WriteSummary.random` where it is compared to see whether the generator changed. |
+| `previousRandom` | `WriteSummary.random` where it is compared to see whether the generator changed, and `draws` of a run and a call. |
 | `visitsMade` | The length of `WriteSummary.visits`. |
 | `cellsRead` | `LoadOptions.watched`. |
 | `cellsWritten` | `watched` of `toSave`'s answer. |
@@ -842,12 +876,12 @@ None is on the surface, as I-3011 settles.
 | `endReactiveRead` | `reads` of `callTracked`'s answer. |
 | `takeReactiveChanges` | `takeChanges`. |
 | `restoreReactiveChanges` | `restoreChanges`. |
-| `recordReactiveTableChange` | No counterpart: `setField` and `setEntry` record the tables they write. |
+| `recordReactiveTableChange` | No counterpart: `setHostField` and `setEntry` record the tables they write. |
 | `reactiveDepsEnabled` | `trackChanges`. |
 | `TakeWrites` | `takeWriteSummary`. |
 | `trackWrites` | `trackWrites`. Whether another caller holds the tracker is the engine's to know. |
 | `writeWatch` | `setWatches`, `RunOptions.watches`, and `breaks` of the result. |
-| `WriteBarrier` | No counterpart: every write the surface offers passes it inside the VM. |
+| `WriteBarrier` | No counterpart: every write of the story's that the surface offers passes it inside the VM, and `setHostField`, the host's own write, is the one that does not. |
 | `GetVariableWithName` | `global`; `variables` in the debugger; `defines` for the defines context. |
 | `GetGlobalVariableValue` | `global`, or `variables` for the globals. |
 | `GlobalVariableExistsWithName` | `global`, which fails with `unknownGlobal`. |
@@ -899,11 +933,11 @@ None is on the surface, as I-3011 settles.
 | Class | Goes to |
 | --- | --- |
 | `NullValue` | `null` in a `Value` or a `Literal`. |
-| `ObjectValue` | A list or map in a `Value`; a `TableId` where the table itself is meant; `setField` and `setEntry` for writes. |
+| `ObjectValue` | A list or map in a `Value`; a `TableId` where the table itself is meant; `setHostField` and `setEntry` for writes. |
 | `VariablePointerValue` | No counterpart: `variables` resolves a reference, and a watch that follows a captured variable is carried by `watched`. |
 | `InkObject` | `Value`. |
 | `PushPopType` | `Frame.kind`. |
-| `StepLimitExceeded` | The `stepLimit` stop, and the `stepLimit` failure of a call. |
+| `StepLimitExceeded` | The `stepLimit` stop, and the error that ends a story whose library function passes `callbackSteps`. |
 | `ErrorType` | `Issue.severity`. |
 | `CallStack` | `threads`, `frames`. |
 | `VariableBinding` | No counterpart: the VM finds the variable a watch follows. |
@@ -920,21 +954,22 @@ None is on the surface, as I-3011 settles.
 
 | Use | Goes to |
 | --- | --- |
-| `console.log` | `Host.log`. |
-| `Date.now` | `Host.unixTime`. |
-| `performance.now` | `Host.clock`. |
-| local-time `Date` methods | `Host.localOffset`. |
-| the clock as the first seed | `Host.unixTime`, when `reset` is given no seed. |
-| the process-wide counter behind `tostring(table)` and behind a table used as a key | No counterpart: the counter is the VM's own. |
-| `Math.random` as a fallback draw | No counterpart: every draw comes from the story's generator and is counted in `draws`. |
+| `console.log` (`StdLib.ts:2589`) | `Host.log`. |
+| `Date.now` (`StdLib.ts:4437`, `StdLib.ts:4493`) | `Host.unixTime`. |
+| `performance.now` (`StdLib.ts:4427-4429`) | `Host.clock`. |
+| local-time `Date` methods (`StdLib.ts:816-835`) | `Host.localOffset`. |
+| the clock as the first seed (`ProgramStoryState.ts:396`) | `Host.unixTime`, when `reset` is given no seed. |
+| the process-wide counter behind `tostring(table)` (`StdLib.ts:116-126`) | No counterpart: the counter is the VM's own, and reading it is counted in `ambientReads`. |
+| the process-wide counter behind a table used as a key (`evaluation.ts:132-147`) | No counterpart: the counter is the VM's own. |
+| `Math.random` as a fallback draw (`MethodDispatch.ts:511`) | No counterpart: every draw comes from the story's generator and is counted in `draws`. |
 
 ### Module-level state and functions
 
 | Name | Goes to |
 | --- | --- |
-| `ambientReads` | `clockReads` of a run and a call. |
+| `ambientReads` | `ambientReads` of a run and a call. |
 | `storyDraws` | `draws` of a run and a call. |
-| `executionWatch.listener` | No counterpart: a caller bounds its runs and calls with `steps` and reads its own clock between them. |
+| `executionWatch.listener` | `Host.progress`. |
 | `imageDigest` | `imageDigest`. |
 | `startStoryAt` | `start` with a preset. |
 | `applyStartValues` | The preset of `start`. |
@@ -957,7 +992,8 @@ None is on the surface, as I-3011 settles.
 | `image.afterChoice.menu` | `canSaveAt`, `imageNeeds`. |
 | `image.positional.position` | `Standing.restsAfter`, read after `restore`. |
 | `ProgramImages.pristineTable`, `pristineCell` | `imagesSize`. |
-| `ObjectValue.isFrozen` | The `frozen` failure of `setField` and `setEntry`. |
+| `ObjectValue.isFrozen` | The `frozen` failure of `setEntry`. |
+| `setBeatFlags` | No counterpart: only tests call it. The script sets a beat's rewind flags through builtins inside the VM, and `history` reads them. |
 | `Simulator.saveSnapshot`, `RouteSimulator.decisionsTaken` | `decisionCursors`. |
 | `Simulator.willForceChoice`, `willForceCondition` | No counterpart: the VM takes a verdict that is waiting and stops where none is. |
 | `state.SetCount`, `state.currentTurnIndex` | `applySaveValues` and the preset of `start`. |

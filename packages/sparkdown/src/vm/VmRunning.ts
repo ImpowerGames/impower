@@ -43,12 +43,10 @@ export interface Started extends Done, Declared {
   readonly skipped: readonly SkippedValue[];
 }
 
-export interface Limits {
+export interface RunOptions {
   readonly steps?: number;
+  readonly callbackSteps?: number;
   readonly callDepth?: number;
-}
-
-export interface RunOptions extends Limits {
   readonly history?: "record" | "skip";
   readonly tunnelAtBase?: "error" | "end";
   readonly recordExecuted?: boolean;
@@ -116,7 +114,7 @@ export interface RunResult {
   readonly executed: readonly ProgramAddress[];
   readonly beatAddresses: readonly ProgramAddress[];
   readonly draws: number;
-  readonly clockReads: number;
+  readonly ambientReads: number;
 }
 
 export type ChooseFailure =
@@ -127,15 +125,13 @@ export interface Called extends Done {
   readonly values: readonly Value[];
   readonly issues: readonly Issue[];
   readonly draws: number;
-  readonly clockReads: number;
+  readonly ambientReads: number;
 }
 
 export type CallFailure =
   | { readonly kind: "unknownFunction" }
   | { readonly kind: "paused" }
-  | { readonly kind: "raised"; readonly issues: readonly Issue[] }
-  | { readonly kind: "stepLimit" }
-  | { readonly kind: "depthLimit" };
+  | { readonly kind: "raised"; readonly issues: readonly Issue[] };
 
 export interface VmRunning {
   reset(seed?: number): Declared;
@@ -147,11 +143,7 @@ export interface VmRunning {
   choose(index: number): Done | Failed<ChooseFailure>;
   end(): void;
   hasFunction(name: string): boolean;
-  call(
-    name: string,
-    args: readonly Value[],
-    limits?: Limits,
-  ): Called | Failed<CallFailure>;
+  call(name: string, args: readonly Value[]): Called | Failed<CallFailure>;
   standing(): Standing;
   stack(): readonly ProgramAddress[];
 }

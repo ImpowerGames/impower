@@ -5,6 +5,7 @@ import ts from "typescript";
 import { describe, expect, test } from "vitest";
 import type { ProgramAddress } from "../../src/compiler/types/ProgramAddress";
 import {
+  formatLiteral,
   parseLiteral,
   type Literal as ProgramLiteral,
 } from "../../src/program/startingValueLiterals";
@@ -39,23 +40,37 @@ import type {
   VmWriteTracking,
 } from "../../src/vm";
 
-const fixedHost = (lines: string[]): Host => ({
-  log: (_level, text) => {
-    lines.push(text);
-  },
-  unixTime: () => 0,
-  clock: () => 0,
-  localOffset: () => 0,
-});
+const fixedHost = (
+  lines: string[],
+  busy: (at: ProgramAddress | null) => void,
+): Host => {
+  let calls = 0;
+  return {
+    log: (_level, text) => {
+      lines.push(text);
+    },
+    unixTime: () => 0,
+    clock: () => 0,
+    localOffset: () => 0,
+    progress: (at) => {
+      calls += 1;
+      if (calls % 256 === 0) {
+        busy(at);
+      }
+    },
+  };
+};
 
 const firstDeclarationIssue = (
   createVm: CreateVm,
   program: PackedProgram,
   host: Host,
 ): DeclarationIssue | string | null => {
-  const created = createVm(program, host, { declarationSteps: 100_000 });
+  const created = createVm(program, host, { saveHistory: 16 });
   if (!created.ok) {
-    return created.failure.message;
+    return created.failure.kind === "unknownFunction"
+      ? created.failure.name
+      : created.failure.message;
   }
   return (
     created.issues.find((issue) => issue.severity === "error") ??
@@ -125,17 +140,18 @@ const greet = (vm: VmRunning, name: string): Value => {
   if (!vm.hasFunction("greet") || vm.standing().status === "paused") {
     return null;
   }
-  const called = vm.call("greet", [name, { formal: true }], { steps: 1_000 });
+  const called = vm.call("greet", [name, { formal: true }]);
   return called.ok ? (called.values[0] ?? null) : called.failure.kind;
 };
 
 const showLoading = (vm: VmValues, progress: number): boolean =>
-  vm.setField(["game", "loading", "progress"], progress).ok;
+  vm.setHostField(["game", "loading", "progress"], progress).ok;
 
-const definedNames = (vm: VmValues, type: string): string[] =>
+const definedNames = (vm: VmValues, namespace: string): string[] =>
   vm
     .defines()
-    .filter((define) => define.type === type && define.levels.length > 0)
+    .filter((define) => define.type !== null && define.levels.length > 0)
+    .filter((define) => define.within.includes(namespace))
     .map((define) => define.name);
 
 const scoreOf = (vm: VmValues): Value => {
@@ -151,13 +167,13 @@ const checkpoint = (vm: VmImages, kept: ImageId[], budget: number): ImageId => {
   if (!kept.includes(image)) {
     kept.push(image);
   }
-  while (kept.length > 1 && vm.imagesSize(kept) > budget) {
+  while (kept.length > 1 && (vm.imagesSize(kept) ?? 0) > budget) {
     const needed = new Set(kept.flatMap((id) => vm.imageNeeds(id) ?? []));
     const at = kept.findIndex((id) => id !== image && !needed.has(id));
     if (at < 0) {
       break;
     }
-    kept.splice(at, 1).forEach((id) => vm.release(id));
+    kept.splice(at, 1).forEach((id) => vm.releaseImage(id));
   }
   return image;
 };
@@ -193,7 +209,20 @@ const saveAndLoad = (vm: VmSaves, gameVersion: string): string | null => {
   if (!loaded.ok) {
     return loaded.failure.message;
   }
-  return loaded.report.exact ? null : loaded.report.warnings.join("\n");
+  const raised = loaded.issues.map((issue) => issue.message);
+  return loaded.report.exact && raised.length === 0
+    ? null
+    : [...loaded.report.warnings, ...raised].join("\n");
+};
+
+const headerOf = (vm: VmSaves, save: string): string => {
+  const parsed = vm.parseSave(save);
+  if (parsed.ok) {
+    return parsed.header.gameVersion;
+  }
+  return parsed.failure.kind === "newerFormat"
+    ? `format ${parsed.failure.format}`
+    : parsed.failure.message;
 };
 
 const checkpointSave = (vm: VmSaves, image: ImageId): string | null => {
@@ -219,7 +248,10 @@ const editSave = (
   const loaded = scratch.loadSave(save);
   if (!loaded.ok) {
     return scratch.loadSaveValues(save).ok
-      ? JSON.stringify(scratch.saveValues().frames)
+      ? scratch
+          .saveValues()
+          .values.map((held) => `${held.key} = ${formatLiteral(held.value)}`)
+          .join("\n")
       : null;
   }
   const durable = scratch.savedKey(key) ?? key;
@@ -313,6 +345,7 @@ const searchNode = (
   vm.setDecisions(verdicts);
   const result = vm.run({
     steps: 16_384,
+    callbackSteps: 100_000,
     history: "skip",
     tunnelAtBase: "end",
     decisions: "pause",
@@ -341,12 +374,7 @@ const searchNode = (
         })),
     );
   }
-  const cursors = vm.decisionCursors();
-  return {
-    key,
-    steps: result.executed,
-    taken: cursors.conditions.length + cursors.choices.length + cursors.taken,
-  };
+  return { key, steps: result.executed, taken: vm.decisionCursors().taken };
 };
 
 const targetWrote = (vm: VmWriteTracking & VmRunning): boolean => {
@@ -360,8 +388,9 @@ const targetWrote = (vm: VmWriteTracking & VmRunning): boolean => {
     summary.captures > 0 ||
     summary.visits.length > 0 ||
     summary.calls > 0 ||
+    summary.random ||
     result.draws > 0 ||
-    result.clockReads > 0
+    result.ambientReads > 0
   );
 };
 
@@ -370,12 +399,15 @@ const renderList = (
   listBinding: string,
   itemBinding: string,
   event: Value,
+  shown: ValueRef[],
 ): { texts: string[]; reads: Deps } | null => {
   vm.trackChanges("on");
   const pending = vm.takeChanges();
   const list = vm.callTracked(listBinding, [{ kind: "value", value: event }]);
   if (!list.ok) {
-    return null;
+    return list.failure.kind === "staleArgument" && list.failure.index === 0
+      ? { texts: [], reads: { globals: [], tables: [] } }
+      : null;
   }
   const first: ValueRef | undefined = list.values[0];
   const items =
@@ -383,14 +415,16 @@ const renderList = (
   const texts: string[] = [];
   const globals = new Set(list.reads.globals);
   const tables = new Set(list.reads.tables);
+  const kept = items.map((item) => item.value).filter((item) => vm.holdRef(item));
+  shown.splice(0, shown.length, ...kept).forEach((item) => vm.releaseRef(item));
   for (const item of items) {
     const key: Argument = { kind: "value", value: item.key };
-    const shown = vm.callTracked(itemBinding, [key, item.value], { steps: 1_000 });
-    if (shown.ok) {
-      const text = shown.values[0];
-      texts.push(text?.kind === "value" ? String(text.value) : "");
-      shown.reads.globals.forEach((name) => globals.add(name));
-      shown.reads.tables.forEach((table) => tables.add(table));
+    const text = vm.callTracked(itemBinding, [key, item.value]);
+    if (text.ok) {
+      const value = text.values[0];
+      texts.push(value?.kind === "value" ? String(value.value) : value?.kind ?? "");
+      text.reads.globals.forEach((name) => globals.add(name));
+      text.reads.tables.forEach((table) => tables.add(table));
     }
   }
   vm.restoreChanges(pending);
@@ -403,7 +437,7 @@ const callers = {
   VmRunning: [play, greet],
   VmValues: [showLoading, definedNames, scoreOf],
   VmImages: [checkpoint, rewindOneBeat],
-  VmSaves: [saveAndLoad, checkpointSave],
+  VmSaves: [saveAndLoad, headerOf, checkpointSave],
   VmSaveValues: [editSave],
   VmSavedPositions: [carryExecuted, savedLineStillThere],
   VmDebug: [stepOver, renameInFrame],
@@ -414,19 +448,35 @@ const callers = {
 
 type Extends<A, B> = [A] extends [B] ? true : false;
 
+type Not<A extends boolean> = A extends true ? false : true;
+
+type FailureKindOf<Result> =
+  Extract<Result, { ok: false }> extends { failure: { kind: infer Kind } }
+    ? Kind
+    : never;
+
 export type SurfaceTypes = [
   Extends<Vm, VmRunning & VmSaves & VmDebug & VmSearch & VmReactive>,
   Extends<ValueRef, Argument>,
+  Not<Extends<Argument, ValueRef>>,
   Extends<ProgramLiteral, Literal>,
+  Extends<Literal, ProgramLiteral>,
   Extends<{ score: number; tags: string[]; nested: { ok: boolean } }, Value>,
-  Extends<Argument, ValueRef> extends true ? false : true,
-  Extends<() => void, Value> extends true ? false : true,
-  Extends<Map<string, number>, Value> extends true ? false : true,
-  Extends<Date, Value> extends true ? false : true,
+  Not<Extends<() => void, Value>>,
+  Not<Extends<Map<string, number>, Value>>,
+  Not<Extends<Date, Value>>,
   Extends<Stop["kind"], string>,
+  Not<Extends<"wrongBase", FailureKindOf<ReturnType<CreateVm>>>>,
+  Extends<"wrongBase", FailureKindOf<ReturnType<VmProgram["setProgram"]>>>,
+  Not<Extends<"unplaced", FailureKindOf<ReturnType<VmSaves["parseSave"]>>>>,
+  Not<Extends<"unplaced", FailureKindOf<ReturnType<VmSaveValues["loadSaveValues"]>>>>,
+  Extends<"unplaced", FailureKindOf<ReturnType<VmSaves["loadSave"]>>>,
 ];
 
-const allTrue: SurfaceTypes = [true, true, true, true, true, true, true, true, true];
+const allTrue: SurfaceTypes = [
+  true, true, true, true, true, true, true, true,
+  true, true, true, true, true, true, true,
+];
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const SURFACE = join(REPO, "packages/sparkdown/src/vm");
@@ -682,11 +732,20 @@ const INVENTORY: Record<string, readonly string[]> = {
   ],
   "What the VM asks of its environment": [
     "console.log",
+    "StdLib.ts:2589",
     "Date.now",
+    "StdLib.ts:4437",
+    "StdLib.ts:4493",
     "performance.now",
+    "StdLib.ts:4427-4429",
     "Date",
+    "StdLib.ts:816-835",
+    "ProgramStoryState.ts:396",
     "tostring(table)",
+    "StdLib.ts:116-126",
+    "evaluation.ts:132-147",
     "Math.random",
+    "MethodDispatch.ts:511",
   ],
   "Module-level state and functions": [
     "ambientReads",

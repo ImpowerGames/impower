@@ -8,6 +8,7 @@ export interface WriteSummary {
   readonly captures: number;
   readonly visits: readonly number[];
   readonly calls: number;
+  readonly random: boolean;
 }
 
 export interface VmWriteTracking {
