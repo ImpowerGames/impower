@@ -805,3 +805,35 @@ end
     ]);
   });
 });
+
+const boundPhone = (side: string) => `define bunny as character with
+  name = "BUNNY"
+end
+
+store side = "${side}"
+
+layout phone {
+  stream {
+    dialogue.bubble #variant={side} { text }
+  }
+}
+
+scene start
+  [[open phone]]
+  BUNNY [receive]: hello
+end
+`;
+
+describe("a stream template whose variant is bound (I-2907)", () => {
+  test("makes an entry for a line of the variant its binding holds", async () => {
+    const h = await play(boundPhone("receive"));
+    expect(shown(h)).toBe("hello");
+    expect(entries(h, "phone")).toEqual(["hello"]);
+  });
+
+  test("makes no entry for a line of another variant", async () => {
+    const h = await play(boundPhone("send"));
+    expect(shown(h)).toBe("hello");
+    expect(entries(h, "phone")).toEqual([]);
+  });
+});

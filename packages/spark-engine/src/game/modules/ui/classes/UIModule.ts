@@ -1636,6 +1636,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
+  templateVariant(template: ElementNode): string | undefined {
+    const prop = Object.hasOwn(template.props ?? {}, "variant") ? template.props["variant"] : undefined;
+    const value = prop ? this.resolveProp(prop, {}) : undefined;
+    return value == null || value === "" ? undefined : String(value);
+  }
+
   protected limited(element: Element): boolean {
     return this._limits.has(element);
   }
@@ -9025,7 +9031,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             ([target]) => !target.startsWith("choice "),
           ),
         );
-        const template = streamTemplate(node, instructions);
+        const template = streamTemplate(node, instructions, (child) => $.templateVariant(child));
         if (template < 0) {
           return undefined;
         }
