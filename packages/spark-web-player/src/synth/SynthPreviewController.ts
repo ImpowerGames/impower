@@ -158,6 +158,10 @@ export class SynthPreviewController {
   invalidate(uri?: string, changes?: readonly SparkdownDocumentContentChangeEvent[]) {
     const point = this.point;
     if (this.explicit && point && point.uri === uri && changes) {
+      if (!this.explicitTarget) {
+        this.clear();
+        return true;
+      }
       let line = point.line;
       for (const change of changes) {
         if (!("range" in change) || change.range.start.line > line) continue;
@@ -173,10 +177,11 @@ export class SynthPreviewController {
     }
     const scripts = this.state?.target.scripts;
     if (uri && this.point?.uri !== uri &&
-        (this.replacingTarget || !scripts || !Object.hasOwn(scripts, uri))) return;
+        (this.replacingTarget || !scripts || !Object.hasOwn(scripts, uri))) return false;
     ++this.request;
     this.cancelAudio();
     if (this.state) this.show({ ...this.state, audio: undefined, message: undefined });
+    return false;
   }
 
   move(point: SynthPreviewPoint) {

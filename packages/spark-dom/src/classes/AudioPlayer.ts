@@ -175,10 +175,7 @@ export default class AudioPlayer {
     const now = this._audioContext.currentTime;
     for (const instance of [...this._instances]) {
       if (!instance.outputHeld) continue;
-      if (instance.willDisconnect && instance.stoppedAt != null && instance.stoppedAt <= now) {
-        instance.queueCreatedAt = undefined;
-        this._disconnect(instance);
-      } else {
+      if (!this.finishDueStop(instance, now)) {
         instance.gainNode.connect(this._volumeNode);
         instance.outputHeld = false;
       }
@@ -341,11 +338,16 @@ export default class AudioPlayer {
 
   finishDueStops(when: number): void {
     for (const instance of [...this._instances]) {
-      if (instance.willDisconnect && instance.stoppedAt != null && instance.stoppedAt <= when) {
-        this._cancelScheduledCallbacks(instance);
-        this._disconnect(instance);
-      }
+      this.finishDueStop(instance, when);
     }
+  }
+
+  private finishDueStop(instance: AudioInstance, when: number) {
+    if (!instance.willDisconnect || instance.stoppedAt == null || instance.stoppedAt > when) return false;
+    this._cancelScheduledCallbacks(instance);
+    instance.queueCreatedAt = undefined;
+    this._disconnect(instance);
+    return true;
   }
 
   fade(

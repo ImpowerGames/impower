@@ -91,6 +91,7 @@ export default class AudioManager extends Manager {
     this._output = undefined;
     this._mixerGains.clear();
     this._waitingMovies.clear();
+    this._heldMovies.clear();
     this._pendingPlayers.clear();
     this._synthKeys.clear();
     for (const c of this._audioChannels.values()) {
@@ -256,7 +257,10 @@ export default class AudioManager extends Manager {
         player.setNewSourcesHeld(held);
       }
     }
-    if (!held) this.routeWaitingMovies();
+    if (!held) {
+      this._heldMovies.clear();
+      this.routeWaitingMovies();
+    }
   }
 
   protected getOutput(audioContext: AudioContext): AudioMixer {
@@ -444,6 +448,16 @@ export default class AudioManager extends Manager {
     HTMLMediaElement,
     { mixer: string; mixerGain: number }
   >();
+  private _heldMovies = new Set<HTMLMediaElement>();
+  private _retiredMovies = new WeakSet<HTMLMediaElement>();
+
+  discardHeldMovies() {
+    for (const video of this._heldMovies) {
+      this._waitingMovies.delete(video);
+      this._retiredMovies.add(video);
+    }
+    this._heldMovies.clear();
+  }
 
   connectMovie(video: HTMLMediaElement, mixer: string, mixerGain: number) {
     if (this.routeMovie(video, mixer, mixerGain)) {
@@ -462,8 +476,15 @@ export default class AudioManager extends Manager {
     mixer: string,
     mixerGain: number,
   ): boolean {
+    if (this._retiredMovies.has(video)) return false;
+    if (this._newSourcesHeld && !(video as any).__sdAudioTarget &&
+        (!this._waitingMovies.has(video) || this._heldMovies.has(video))) {
+      this._heldMovies.add(video);
+      this._waitingMovies.set(video, { mixer, mixerGain });
+      return false;
+    }
     const audioContext = this.app.audioContext;
-    if (!audioContext || (this._newSourcesHeld && !(video as any).__sdAudioTarget)) {
+    if (!audioContext) {
       this._waitingMovies.set(video, { mixer, mixerGain });
       return false;
     }
@@ -492,6 +513,8 @@ export default class AudioManager extends Manager {
 
   disconnectMovie(video: HTMLMediaElement) {
     this._waitingMovies.delete(video);
+    this._heldMovies.delete(video);
+    this._retiredMovies.delete(video);
     delete (video as any).__sdUnrouted;
     ((video as any).__sdAudioSource as AudioNode | undefined)?.disconnect();
     delete (video as any).__sdAudioTarget;
@@ -519,6 +542,7 @@ export default class AudioManager extends Manager {
         this.connectMovie(video, mixer, mixerGain);
       } else {
         this._waitingMovies.delete(video);
+        this._heldMovies.delete(video);
       }
     }
   }

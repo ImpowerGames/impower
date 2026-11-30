@@ -1,5 +1,11 @@
 import type { AudioPlayerUpdate } from "@impower/spark-engine/src/game/modules/audio/types/AudioPlayerUpdate";
+import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
+import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { expect, it, vi } from "vitest";
+import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
+import { stubMedia } from "../ui/mediaStubs";
+import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 import { createStandInAudio } from "./standInAudio";
 
 const outgoingKey = "audio.outgoing";
@@ -50,3 +56,129 @@ it.each([true, false])(
     }
   },
 );
+
+it("retires a held source once when releasing stopped preview audio", async () => {
+  const audio = createStandInAudio({ fadeTails: true });
+  const manager = audio.attach({ previewing: true }, () => {});
+  manager.setPlaysAudio(true);
+  await manager.loadAudioPlayer({ channel: "music", key: outgoingKey, loop: true });
+  const update = (...updates: AudioPlayerUpdate[]) =>
+    manager.updateAudioPlayers({ channel: "music", updates });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    manager.setOutputOpen(true);
+    manager.setNewSourcesHeld(true);
+    await update({ control: "start", key: outgoingKey, now: true });
+    const [source] = audio.sourcesOf(outgoingKey);
+    const stop = vi.spyOn(source!, "stop");
+    await update({ control: "stop", key: outgoingKey, now: true });
+    manager.setNewSourcesHeld(false);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(source!.sounding).toBe(false);
+    vi.advanceTimersByTime(75);
+    expect(stop).toHaveBeenCalledTimes(1);
+  } finally {
+    manager.onDispose();
+    vi.useRealTimers();
+  }
+});
+
+const latch = () => {
+  let release!: () => void;
+  const promise = new Promise<void>(resolve => { release = resolve; });
+  return { promise, release };
+};
+
+it("keeps an unaccepted replay movie silent after a synth supersedes its beat", async () => {
+  const script = [
+    "define intro as video with", '  src = "intro.webm"', "end", "scene start",
+    "  Harbor still.", "  [[play intro]]", "  After the movie.", "end",
+    "define ripple as synth with", "  pitch = { frequency = 330 }", "end",
+  ].join("\n");
+  const audio = createStandInAudio({ timed: true });
+  const player = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text: script }],
+    startFrom: { file: MAIN_URI, line: 4 },
+    manualClock: true,
+    audio,
+  });
+  const controller = player.controller;
+  const configure = (visible: boolean, followsCursor: boolean) =>
+    sendProtocolMessage(ConfigureSynthPreview.notification({
+      visible, followsCursor, caret: { uri: MAIN_URI, line: 4 }, playInspectorAudio: true,
+    }));
+  const playAudio = (enabled: boolean) => controller.handleSetPlayAudio({ id: 1, params: { enabled } });
+  const inspect = latch();
+  const inspected = latch();
+  const display = latch();
+  const applied = latch();
+  const currentMovie = () => player.overlay.querySelector<HTMLVideoElement>(".cutscene video");
+  const win = player.overlay.ownerDocument.defaultView!;
+  win.requestAnimationFrame ??= callback => win.setTimeout(() => callback(performance.now()), 0);
+  stubMedia(player.overlay);
+  try {
+    await player.compile();
+    await player.select(4);
+    controller.registerProtocolHandlers();
+    Object.assign(player.workspace, { inspectSynth: async (point: { uri: string; line: number }) => {
+      const result = (await player.page.sendRequest(InspectSynthMessage, point)).target;
+      if (point.line === 5) {
+        inspected.release();
+        await inspect.promise;
+      }
+      return result;
+    } });
+    configure(true, true);
+    await playAudio(true);
+    await settle();
+    const request = player.link.request.bind(player.link);
+    const spy = vi.spyOn(player.link, "request").mockImplementation(async (method, args) => {
+      const response = await request(method, args);
+      if (method === DisplayPreviewMessage.type && (args as { playId?: number }).playId != null) {
+        applied.release();
+        await display.promise;
+      }
+      return response;
+    });
+    const pending = await player.selectWithoutWaiting(5);
+    await inspected.promise;
+    const playing = controller.playBeat();
+    await applied.promise;
+    await player.tick(100, 2);
+    await vi.waitFor(() => expect(currentMovie()?.paused).toBe(false));
+    const retired = currentMovie()!;
+    expect(audio.movieSounding(retired)).toBe(false);
+    expect(controller.getGameState().shownBeatDescription?.words).toBe("Harbor still.");
+
+    sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 9 }));
+    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(330));
+    display.release();
+    inspect.release();
+    await Promise.all([pending.previewed, playing]);
+    spy.mockRestore();
+    configure(true, false);
+    await settle();
+    expect(controller.getGameState().shownBeatDescription?.words).toBe("Harbor still.");
+    expect(audio.movieSounding(retired)).toBe(false);
+    await player.tick(100, 12);
+    expect(audio.movieSounding(retired)).toBe(false);
+
+    await player.select(5);
+    await controller.playBeat();
+    await player.tick(100, 2);
+    await vi.waitFor(() => expect(currentMovie()?.paused).toBe(false));
+    const accepted = currentMovie()!;
+    expect(accepted).not.toBe(retired);
+    expect(audio.movieSounding(accepted)).toBe(true);
+    configure(false, false);
+    expect(audio.movieSounding(accepted)).toBe(false);
+    configure(true, false);
+    expect(audio.movieSounding(accepted)).toBe(true);
+    await playAudio(false);
+    expect(audio.movieSounding(accepted)).toBe(false);
+  } finally {
+    display.release();
+    inspect.release();
+    player.dispose();
+  }
+}, 120_000);

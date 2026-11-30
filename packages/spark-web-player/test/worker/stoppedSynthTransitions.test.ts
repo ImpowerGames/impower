@@ -5,8 +5,11 @@ import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/m
 import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { expect, it, vi } from "vitest";
 import type AudioManager from "../../src/app/managers/AudioManager";
+import { installWorkspaceWorker } from "../../src/main/workers/installWorkspaceWorker";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 import { createStandInAudio } from "./standInAudio";
+
+vi.mock("../../src/main/workers/workspace.worker", () => ({ default: "" }));
 
 type Player = Awaited<ReturnType<typeof createPlayerHarness>>;
 type Point = { uri: string; line: number };
@@ -20,6 +23,8 @@ define ripple as parent_voice with
 end
 `;
 const palette = "file:///palette/palette.sd";
+const selected = { uri: MAIN_URI, line: 7 };
+const decoy = "define decoy as synth with\n  pitch = { frequency = 880 }\nend\n";
 
 const latch = () => {
   let release!: () => void;
@@ -45,6 +50,157 @@ const wire = (player: Player, followsCursor: boolean, initialLine = held.line) =
   show(true);
   return { lookup, compile, show };
 };
+
+const wireAdapter = (player: Player, followsCursor: boolean) => {
+  const { compile, show } = wire(player, followsCursor);
+  vi.stubGlobal("Worker", class { postMessage() {} addEventListener() {} removeEventListener() {} });
+  vi.stubGlobal("URL", class extends URL { static override createObjectURL() { return "blob:test"; } });
+  const adapter = (() => {
+    try {
+      return installWorkspaceWorker(player.page, Promise.resolve()).workspace;
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  })();
+  Object.assign(adapter, {
+    compilerReady: async () => {},
+    gameLink: player.link,
+    _compilerChannelConnection: player.page,
+  });
+  Object.assign(player.workspace, {
+    inspectSynth: adapter.inspectSynth.bind(adapter),
+    selectTextDocument: adapter.selectTextDocument.bind(adapter),
+  });
+  const versions = Reflect.get(adapter, "_documentVersions") as Map<string, number>;
+  versions.set(MAIN_URI, 1);
+  versions.set(palette, 1);
+  const edit = async (...contentChanges: Parameters<Player["edit"]>[0]) => {
+    const version = await player.edit(contentChanges);
+    versions.set(MAIN_URI, version);
+    sendProtocolMessage(DidChangeTextDocumentMessage.type.notification({
+      textDocument: { uri: MAIN_URI, version }, contentChanges,
+    }));
+  };
+  return { compile: (uri = MAIN_URI) => compile({ textDocument: { uri } }), show, edit };
+};
+
+const holdInspection = (player: Player) => {
+  const held = latch();
+  const reached = latch();
+  const request = player.link.request.bind(player.link);
+  let captured = false;
+  const spy = vi.spyOn(player.link, "request").mockImplementation(async (method, params) => {
+    const response = await request(method, params);
+    if (!captured && method === InspectSynthMessage) {
+      captured = true;
+      reached.release();
+      await held.promise;
+    }
+    return response;
+  });
+  return { reached: reached.promise, release: held.release, restore: () => spy.mockRestore() };
+};
+
+const openStory = async () => {
+  const player = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text: dialogue + definitions }, { uri: palette, text: dialogue }],
+    startFrom: held,
+  });
+  window.requestAnimationFrame ??= callback => window.setTimeout(() => callback(performance.now()), 0);
+  await player.compile();
+  await player.select(held.line);
+  return player;
+};
+
+it("runs the latest compiled program during a delayed inspection", async () => {
+  const player = await openStory();
+  const { compile, edit } = wireAdapter(player, false);
+  const controller = player.controller;
+  try {
+    sendProtocolMessage(EditSynthInPreview.notification(selected));
+    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(330));
+    const at = { line: 6, character: 0 };
+    await edit({ range: { start: at, end: at }, text: decoy });
+    const inspection = holdInspection(player);
+    const compiling = compile();
+    try {
+      await inspection.reached;
+      await compile(palette);
+      await controller.run();
+      expect(player.workerState.gameState.running?.program.scripts[MAIN_URI]).toBe(2);
+    } finally {
+      inspection.release();
+      await compiling;
+      inspection.restore();
+    }
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it("keeps a newer caret synth when the original Stop lookup returns late", async () => {
+  const player = await openStory();
+  const { compile, edit } = wireAdapter(player, true);
+  const controller = player.controller;
+  try {
+    await controller.run();
+    expect(player.workerState.gameState.running?.program.scripts[MAIN_URI]).toBe(1);
+    await player.select(selected.line);
+    const inspection = holdInspection(player);
+    const stopping = controller.stop();
+    try {
+      await inspection.reached;
+      await edit({ text: dialogue + definitions.replace("330", "660") });
+      await compile(palette);
+      await compile();
+      await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(660));
+      inspection.release();
+      await stopping;
+      await settle();
+      expect(controller._synth.state?.target).toMatchObject({ name: "ripple", version: 2 });
+      expect(controller._synth.state?.audio?.pitch[0]).toBe(660);
+    } finally {
+      inspection.release();
+      inspection.restore();
+    }
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it.each(["full", "ranged"])("clears a first explicit request after a %s declaration replacement", async (kind) => {
+  const player = await openStory();
+  const { compile, edit } = wireAdapter(player, false);
+  const inspection = holdInspection(player);
+  try {
+    sendProtocolMessage(EditSynthInPreview.notification(selected));
+    await inspection.reached;
+    await compile(palette);
+    if (kind === "full") {
+      await edit({ text: dialogue + definitions.slice(0, definitions.indexOf("define ripple")) + decoy });
+    } else {
+      const oldLines = definitions.split("\n").slice(3);
+      const newLines = decoy.split("\n");
+      const replaceLine = (line: number, before: string, text: string) => ({
+        range: { start: { line, character: 0 }, end: { line, character: before.length } },
+        text,
+      });
+      await edit(
+        replaceLine(7, oldLines[1]!, newLines[1]!),
+        replaceLine(6, oldLines[0]!, newLines[0]!),
+      );
+    }
+    await compile();
+    inspection.release();
+    await settle();
+    expect(player.controller._synth.state).toBeNull();
+    expect(player.controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
+  } finally {
+    inspection.release();
+    inspection.restore();
+    player.dispose();
+  }
+}, 120_000);
 
 const update = async (player: Player, ...contentChanges: Parameters<Player["edit"]>[0]) => {
   const version = await player.edit(contentChanges);
@@ -95,7 +251,6 @@ it("keeps the newest runnable revision after an older inspection completes", asy
 
 it("retains the explicit synth after an incremental insertion and declines a different full-buffer selection", async () => {
   const player = await createPlayerHarness({ files: [{ uri: MAIN_URI, text: dialogue + definitions }], startFrom: held });
-  const decoy = "define decoy as synth with\n  pitch = { frequency = 880 }\nend\n";
   try {
     await player.compile();
     await player.select(held.line);
