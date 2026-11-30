@@ -95,16 +95,15 @@ export interface TravelMove {
   index: number;
 }
 
-export interface TravelWatcher {
+interface ScheduledTravelWatcher {
   started: (el: Element, move: TravelMove) => void;
   stopped: (el: Element, move: TravelMove) => void;
 }
 
-const watchers = new Set<TravelWatcher>();
+const watchers = new Set<ScheduledTravelWatcher>();
 
-export const watchTravels = (watcher: TravelWatcher): (() => void) => {
+export const watchScheduledTravels = (watcher: ScheduledTravelWatcher) => {
   watchers.add(watcher);
-  return () => watchers.delete(watcher);
 };
 
 export const sameTravelMove = (a: TravelMove | undefined, b: TravelMove | undefined): boolean =>

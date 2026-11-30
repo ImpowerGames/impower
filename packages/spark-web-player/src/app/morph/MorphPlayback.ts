@@ -29,7 +29,7 @@ import type {
   MorphPicture,
   MorphPlay,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
-import { pictureViewOf, pictureZoomReach, sameTravelMove, watchTravels, type TravelMove, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
+import { pictureViewOf, pictureZoomReach, sameTravelMove, watchScheduledTravels, type TravelMove, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
 import { backgroundRect, cssList, layerValue, svgIntrinsicSize, type Rect } from "./backgroundFit";
 import { IDENTITY, multiply, type Affine } from "../../../../sparkdown/src/morph/affine";
 import { computedMotionPose, type MotionBox, type MotionPose } from "./motionPose";
@@ -2149,7 +2149,7 @@ export class MorphLayer {
     const shown = this.stills.filter(
       (still) =>
         !!still.canvases?.length &&
-        still.picture.vector &&
+        (!!moving || still.picture.vector) &&
         !still.undrawn &&
         !still.broken &&
         still.canvases.some((view) => (view.painted !== undefined || (held && view.boxSize !== undefined)) && view.box.isConnected),
@@ -2193,7 +2193,7 @@ export class MorphLayer {
       for (const image of area.width > 0 && area.height > 0 ? this.images : []) {
         const view = image.canvas;
         const posed = image.inner.some((inner) => inner.poses);
-        if (!view || !image.files || image.broken || !view.box.isConnected || (view.files.rasters.size === 0 && !posed)) continue;
+        if (!view || !image.files || image.broken || !view.box.isConnected || (!moving && view.files.rasters.size === 0 && !posed)) continue;
         if (view.painted === undefined && !(held && view.snap)) continue;
         const rect = this.pictureRect(image.files, image.layer, computed, area);
         if (!rect) continue;
@@ -3048,7 +3048,7 @@ export class MorphLayer {
       const live = this.stillWants(still, plans, this.stillPlacement(still, plans, area, dpr));
       this.sizing.style = style;
       next = arrived.find((entry) => entry.boxSize === boxSize && sameSizes(entry.wants, live));
-      for (const entry of arrived) if (entry !== next) this.dropPrepared(still, entry);
+      this.dropPreparedWhere((entry) => entry !== next && arrived.includes(entry as PreparedStill));
     }
     if (!next && this.committing) next = still.prepared.find((entry) => !entry.move && entry.boxSize === boxSize);
     const adopt = !!next && (resized || !!next.move);
@@ -3879,7 +3879,7 @@ export class MorphLayer {
       const wanted = this.canvasBacking(view, placed.width, placed.height, dpr);
       this.sizing.style = style;
       const own = arrived.find((entry) => entry.rect === rectKey && entry.w === wanted.w && entry.h === wanted.h);
-      for (const entry of arrived) if (entry !== own) this.dropCanvasPrepared(view, entry);
+      this.dropPreparedWhere((entry) => entry !== own && arrived.includes(entry as PreparedCanvas));
       if (own && landed(own)) next = own;
     }
     if (!next && this.committing) next = view.prepared.find((entry) => !entry.move && entry.rect === rectKey && landed(entry));
@@ -4220,6 +4220,8 @@ export class MorphLayer {
 
   freeze() {
     if (this.frozen || this.disposed) return;
+    this.claims = undefined;
+    this.dropPreparedWhere(() => true);
     this.frozen = true;
     for (const image of this.images) {
       for (const entry of this.occurrencesOf(image)) {
@@ -4450,7 +4452,7 @@ function frameText(state: MorphFrameState): string {
   ]);
 }
 
-watchTravels({
+watchScheduledTravels({
   started: (el, move) => (el as Element & { __sdMorph?: MorphLayer }).__sdMorph?.moveStarted(move),
   stopped: (el, move) => (el as Element & { __sdMorph?: MorphLayer }).__sdMorph?.moveStopped(move),
 });
