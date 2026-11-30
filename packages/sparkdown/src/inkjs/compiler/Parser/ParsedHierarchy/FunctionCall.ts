@@ -1,4 +1,4 @@
-import { lookupStateAwareStdLib } from "../../../../runtime/StdLib";
+import { isStateAwareStdLib } from "../../../../runtime/StdLibSignatures";
 import { Divert } from "./Divert/Divert";
 import { DivertTarget } from "./Divert/DivertTarget";
 import { Expression } from "./Expression/Expression";
@@ -44,12 +44,7 @@ export class FunctionCall extends Expression {
       name === "TURNS_SINCE" ||
       name === "READ_COUNT" ||
       INK_LIST_BUILTINS.has(name) ||
-      // State-aware Luau globals + namespaced state-aware functions
-      // (e.g. `plural.category`, `math.random`, `assert`, ...)
-      // registered in `STDLIB` in StdLib.ts. Adding a new
-      // entry there immediately makes it a recognized builtin here
-      // — no list to update.
-      lookupStateAwareStdLib(name) !== null
+      isStateAwareStdLib(name)
     );
   };
 
@@ -89,12 +84,8 @@ export class FunctionCall extends Expression {
     return this.name === "READ_COUNT";
   }
 
-  // True when `this.name` is registered as a state-aware global in
-  // `STDLIB` (StdLib.ts). Used by `EmitExpression` to route the call
-  // through the generic `CallStd` dispatch instead of treating it as a
-  // user-defined knot reference.
   get isStateAwareStdLib(): boolean {
-    return lookupStateAwareStdLib(this.name) !== null;
+    return isStateAwareStdLib(this.name);
   }
 
   /** Whether the call calls a function of the story, or what a variable of

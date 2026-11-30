@@ -27,6 +27,13 @@ import {
   LuaPatternError,
   type PatternMatchResult,
 } from "./LuaPatterns";
+import {
+  STDLIB_SIGNATURES,
+  pureStdLibTypes,
+  stdLibRequiredArgs,
+  type PureStdLibType,
+  type StdLibSignature,
+} from "./StdLibSignatures";
 
 export type NumericUnary = (v: number) => number;
 export type NumericBinary = (a: number, b: number) => number;
@@ -34,20 +41,11 @@ export type StdLibFn = NumericUnary | NumericBinary;
 
 export type StateAwareStdLibFn = (story: any, args: any[]) => any | undefined;
 
-export type PureStdLibType = "number" | "string";
-
-export interface StdLibEntry {
-  arity: number;
-  pure?: boolean | PureStdLibType[];
-  deprecated?: string;
-  validatesArgs?: boolean;
-  minArgs?: number;
+export interface StdLibEntry extends StdLibSignature {
   fn: StateAwareStdLibFn;
 }
 
 export type StateAwareStdLibEntry = StdLibEntry;
-
-export const VARIADIC_ARITY = -1;
 
 export function coerceNumber(v: any): number | null {
   if (typeof v === "number") return v;
@@ -1278,7 +1276,7 @@ function formatLuaString(story: any, fmt: string, args: any[]): string {
 }
 
 function luauAnyToDisplayString(story: any, v: any): string {
-  const r = STDLIB["tostring"]!.fn(story, [v]);
+  const r = STDLIB_IMPLEMENTATIONS["tostring"]!(story, [v]);
   if (typeof r === "string") return r;
   return coerceString(r) ?? String(r);
 }
@@ -1488,12 +1486,10 @@ function utf8PosRelat(pos: number, len: number): number {
 import { checkNumberArg } from "./MethodDispatch";
 export {
   callBuiltinMethod,
-  isBuiltinMethod,
   METHOD_DISPATCH,
   METHOD_PREFIX,
 } from "./MethodDispatch";
 
-export type InkBuiltinAlias = string | ((argCount: number) => string | null);
 
 export const BUILTIN_ITER_TAG = "__builtin_iter";
 
@@ -2078,2747 +2074,2206 @@ function joinDisplayParts(table: Map<string, AbstractValue>): boolean {
 const NOT_JOINED =
   "This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.";
 
-export const STDLIB: Record<string, StdLibEntry> = {
-  "math.abs": { arity: 1, pure: true, fn: (_, [v]) => Math.abs(v) },
-  "math.acos": { arity: 1, pure: true, fn: (_, [v]) => Math.acos(v) },
-  "math.asin": { arity: 1, pure: true, fn: (_, [v]) => Math.asin(v) },
-  "math.atan": {
-    arity: -1,
-    minArgs: 1,
-    pure: true,
-    fn: (_, args: number[]) =>
-      args.length >= 2 ? Math.atan2(args[0]!, args[1]!) : Math.atan(args[0]!),
+export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
+  "math.abs": (_, [v]) => Math.abs(v),
+  "math.acos": (_, [v]) => Math.acos(v),
+  "math.asin": (_, [v]) => Math.asin(v),
+  "math.atan": (_, args: number[]) =>
+    args.length >= 2 ? Math.atan2(args[0]!, args[1]!) : Math.atan(args[0]!),
+  "math.atan2": (_, [y, x]) => Math.atan2(y, x),
+  "math.ceil": (_, [v]) => Math.ceil(v),
+  "math.cos": (_, [v]) => Math.cos(v),
+  "math.cosh": (_, [v]) => Math.cosh(v),
+  "math.deg": (_, [v]) => (v * 180) / Math.PI,
+  "math.exp": (_, [v]) => Math.exp(v),
+  "math.floor": (_, [v]) => Math.floor(v),
+  "math.fmod": (_, [a, b]) => a % b,
+  "math.ldexp": (_, [m, e]) => m * Math.pow(2, e),
+  "math.modf": (_, [x]) => {
+    const n = coerceNumber(x) ?? 0;
+    const intPart = n >= 0 ? Math.floor(n) : Math.ceil(n);
+    return [intPart, n - intPart];
   },
-  "math.atan2": {
-    arity: 2,
-    pure: true,
-    deprecated:
-      "`math.atan2(y, x)` is deprecated in Luau. Use the 2-arg form `math.atan(y, x)` instead.",
-    fn: (_, [y, x]) => Math.atan2(y, x),
+  "math.frexp": (_, [x]) => {
+    const n = coerceNumber(x) ?? 0;
+    if (n === 0 || !isFinite(n) || isNaN(n)) return [n, 0];
+    const sign = n < 0 ? -1 : 1;
+    const absX = Math.abs(n);
+    let e = Math.floor(Math.log2(absX)) + 1;
+    let m = absX / Math.pow(2, e);
+    // workaround(node): Math.log2 is implementation-approximated, so floor(log2(x))+1 can be off by one near powers of two; frexp corrects the exponent (seen with Node 26.13.0)
+    if (m >= 1) {
+      m /= 2;
+      e += 1;
+    } else if (m < 0.5) {
+      m *= 2;
+      e -= 1;
+    }
+    return [sign * m, e];
   },
-  "math.ceil": { arity: 1, pure: true, fn: (_, [v]) => Math.ceil(v) },
-  "math.cos": { arity: 1, pure: true, fn: (_, [v]) => Math.cos(v) },
-  "math.cosh": { arity: 1, pure: true, fn: (_, [v]) => Math.cosh(v) },
-  "math.deg": { arity: 1, pure: true, fn: (_, [v]) => (v * 180) / Math.PI },
-  "math.exp": { arity: 1, pure: true, fn: (_, [v]) => Math.exp(v) },
-  "math.floor": { arity: 1, pure: true, fn: (_, [v]) => Math.floor(v) },
-  "math.fmod": { arity: 2, pure: true, fn: (_, [a, b]) => a % b },
-  "math.ldexp": {
-    arity: 2,
-    pure: true,
-    fn: (_, [m, e]) => m * Math.pow(2, e),
+  "math.log": (_, args: number[]) =>
+    args.length >= 2 ? Math.log(args[0]!) / Math.log(args[1]!) : Math.log(args[0]!),
+  "math.log10": (_, [v]) => Math.log10(v),
+  "math.max": (_, args: number[]) => {
+    let m = args.length > 0 ? args[0]! : -Infinity;
+    for (let i = 1; i < args.length; i++) {
+      if (args[i]! > m) m = args[i]!;
+    }
+    return m;
   },
-  "math.modf": {
-    arity: 1,
-    fn: (_, [x]) => {
-      const n = coerceNumber(x) ?? 0;
-      const intPart = n >= 0 ? Math.floor(n) : Math.ceil(n);
-      return [intPart, n - intPart];
-    },
+  "math.min": (_, args: number[]) => {
+    let m = args.length > 0 ? args[0]! : Infinity;
+    for (let i = 1; i < args.length; i++) {
+      if (args[i]! < m) m = args[i]!;
+    }
+    return m;
   },
-  "math.frexp": {
-    arity: 1,
-    fn: (_, [x]) => {
-      const n = coerceNumber(x) ?? 0;
-      if (n === 0 || !isFinite(n) || isNaN(n)) return [n, 0];
-      const sign = n < 0 ? -1 : 1;
-      const absX = Math.abs(n);
-      let e = Math.floor(Math.log2(absX)) + 1;
-      let m = absX / Math.pow(2, e);
-      // workaround(node): Math.log2 is implementation-approximated, so floor(log2(x))+1 can be off by one near powers of two; frexp corrects the exponent (seen with Node 26.13.0)
-      if (m >= 1) {
-        m /= 2;
-        e += 1;
-      } else if (m < 0.5) {
-        m *= 2;
-        e -= 1;
-      }
-      return [sign * m, e];
-    },
+  "math.pow": (_, [a, b]) => Math.pow(a, b),
+  "math.rad": (_, [v]) => (v * Math.PI) / 180,
+  "math.round": (_, [v]) => {
+    const a = Math.abs(v);
+    const f = Math.floor(a);
+    const r = a - f >= 0.5 ? f + 1 : f;
+    return v < 0 ? -r : r;
   },
-  "math.log": {
-    arity: -1,
-    minArgs: 1,
-    pure: true,
-    fn: (_, args: number[]) =>
-      args.length >= 2 ? Math.log(args[0]!) / Math.log(args[1]!) : Math.log(args[0]!),
-  },
-  "math.log10": { arity: 1, pure: true, fn: (_, [v]) => Math.log10(v) },
-  "math.max": {
-    arity: -1,
-    minArgs: 1,
-    pure: true,
-    fn: (_, args: number[]) => {
-      let m = args.length > 0 ? args[0]! : -Infinity;
-      for (let i = 1; i < args.length; i++) {
-        if (args[i]! > m) m = args[i]!;
-      }
-      return m;
-    },
-  },
-  "math.min": {
-    arity: -1,
-    minArgs: 1,
-    pure: true,
-    fn: (_, args: number[]) => {
-      let m = args.length > 0 ? args[0]! : Infinity;
-      for (let i = 1; i < args.length; i++) {
-        if (args[i]! < m) m = args[i]!;
-      }
-      return m;
-    },
-  },
-  "math.pow": {
-    arity: 2,
-    pure: true,
-    deprecated:
-      "`math.pow(a, b)` is deprecated in Luau. Use the `^` exponentiation operator instead (`a ^ b`).",
-    fn: (_, [a, b]) => Math.pow(a, b),
-  },
-  "math.rad": { arity: 1, pure: true, fn: (_, [v]) => (v * Math.PI) / 180 },
-  "math.round": {
-    arity: 1,
-    pure: true,
-    fn: (_, [v]) => {
-      const a = Math.abs(v);
-      const f = Math.floor(a);
-      const r = a - f >= 0.5 ? f + 1 : f;
-      return v < 0 ? -r : r;
-    },
-  },
-  "math.sign": {
-    arity: 1,
-    pure: true,
-    fn: (_, [v]) => (v > 0 ? 1 : v < 0 ? -1 : 0),
-  },
-  "math.sin": { arity: 1, pure: true, fn: (_, [v]) => Math.sin(v) },
-  "math.sinh": { arity: 1, pure: true, fn: (_, [v]) => Math.sinh(v) },
-  "math.sqrt": { arity: 1, pure: true, fn: (_, [v]) => Math.sqrt(v) },
-  "math.tan": { arity: 1, pure: true, fn: (_, [v]) => Math.tan(v) },
-  "math.tanh": { arity: 1, pure: true, fn: (_, [v]) => Math.tanh(v) },
+  "math.sign": (_, [v]) => (v > 0 ? 1 : v < 0 ? -1 : 0),
+  "math.sin": (_, [v]) => Math.sin(v),
+  "math.sinh": (_, [v]) => Math.sinh(v),
+  "math.sqrt": (_, [v]) => Math.sqrt(v),
+  "math.tan": (_, [v]) => Math.tan(v),
+  "math.tanh": (_, [v]) => Math.tanh(v),
 
-  "plural.category": {
-    arity: 1,
-    fn: (story, [nVal]) => {
-      const n = coerceNumber(nVal);
-      if (n === null) {
-        story.Error("plural.category expected a number, but got " + nVal);
-        return "other";
+  "plural.category": (story, [nVal]) => {
+    const n = coerceNumber(nVal);
+    if (n === null) {
+      story.Error("plural.category expected a number, but got " + nVal);
+      return "other";
+    }
+    let language = "en";
+    const langDirect = coerceString(
+      story.state.variablesState.GetVariableWithName("lang.current"),
+    );
+    if (langDirect !== null) {
+      language = langDirect;
+    } else {
+      const langContainer =
+        story.state.variablesState.GetVariableWithName("lang");
+      const obj = (langContainer as any)?.value;
+      if (obj instanceof Map) {
+        const inner = coerceString(obj.get("current"));
+        if (inner !== null) language = inner;
       }
-      let language = "en";
-      const langDirect = coerceString(
-        story.state.variablesState.GetVariableWithName("lang.current"),
-      );
-      if (langDirect !== null) {
-        language = langDirect;
-      } else {
-        const langContainer =
-          story.state.variablesState.GetVariableWithName("lang");
-        const obj = (langContainer as any)?.value;
-        if (obj instanceof Map) {
-          const inner = coerceString(obj.get("current"));
-          if (inner !== null) language = inner;
-        }
-      }
-      return getPluralCategory(n, language);
-    },
+    }
+    return getPluralCategory(n, language);
   },
 
-  "math.random": {
-    arity: -1,
-    fn: (story, args) => {
-      if (args.length > 2) {
-        story.Error("math.random: wrong number of arguments");
+  "math.random": (story, args) => {
+    if (args.length > 2) {
+      story.Error("math.random: wrong number of arguments");
+      return 0;
+    }
+    const next = drawStoryRandom(story.state);
+
+    if (args.length === 0) {
+      return next / 0x100000000;
+    }
+
+    let min: number;
+    let max: number;
+    if (args.length === 1) {
+      const m = coerceNumber(args[0]);
+      if (m === null || !Number.isInteger(m)) {
+        story.Error("math.random(m): argument must be an integer");
         return 0;
       }
-      const next = drawStoryRandom(story.state);
-
-      if (args.length === 0) {
-        return next / 0x100000000;
-      }
-
-      let min: number;
-      let max: number;
-      if (args.length === 1) {
-        const m = coerceNumber(args[0]);
-        if (m === null || !Number.isInteger(m)) {
-          story.Error("math.random(m): argument must be an integer");
-          return 0;
-        }
-        min = 1;
-        max = m;
-      } else {
-        const m = coerceNumber(args[0]);
-        const n = coerceNumber(args[1]);
-        if (m === null || !Number.isInteger(m)) {
-          story.Error(
-            "Invalid value for minimum parameter of math.random(min, max)",
-          );
-          return 0;
-        }
-        if (n === null || !Number.isInteger(n)) {
-          story.Error(
-            "Invalid value for maximum parameter of math.random(min, max)",
-          );
-          return 0;
-        }
-        min = m;
-        max = n;
-      }
-
-      let range = max - min + 1;
-      if (!isFinite(range) || range > Number.MAX_SAFE_INTEGER) {
-        range = Number.MAX_SAFE_INTEGER;
+      min = 1;
+      max = m;
+    } else {
+      const m = coerceNumber(args[0]);
+      const n = coerceNumber(args[1]);
+      if (m === null || !Number.isInteger(m)) {
         story.Error(
-          "math.random was called with a range that exceeds the size that ink numbers can use.",
+          "Invalid value for minimum parameter of math.random(min, max)",
         );
+        return 0;
       }
-      if (range <= 0) {
+      if (n === null || !Number.isInteger(n)) {
         story.Error(
-          `math.random was called with minimum as ${min} and maximum as ${max}. The maximum must be larger`,
+          "Invalid value for maximum parameter of math.random(min, max)",
         );
+        return 0;
       }
-      return (next % range) + min;
-    },
-  },
+      min = m;
+      max = n;
+    }
 
-  "math.randomseed": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story, args) => {
-      const seed = coerceNumber(args[0]);
-      if (seed === null) {
-        story.Error("Invalid value passed to math.randomseed");
-        return;
-      }
-      story.state.storySeed = seed;
-      story.state.previousRandom = 0;
-    },
-  },
-
-  "count.choices": {
-    arity: 0,
-    fn: (story) => story.state.generatedChoices.length,
-  },
-
-  "count.turns": {
-    arity: 0,
-    fn: (story) => story.state.currentTurnIndex + 1,
-  },
-
-  "math.clamp": {
-    arity: 3,
-    pure: true,
-    fn: (_, [v, min, max]) => Math.min(Math.max(v, min), max),
-  },
-
-  "math.map": {
-    arity: 5,
-    pure: true,
-    fn: (_, [x, iMin, iMax, oMin, oMax]) =>
-      iMax === iMin
-        ? oMin
-        : oMin + ((x - iMin) / (iMax - iMin)) * (oMax - oMin),
-  },
-
-  "math.noise": {
-    arity: -1,
-    minArgs: 1,
-    pure: true,
-    fn: (_, args: number[]) =>
-      perlinNoise(args[0] ?? 0, args[1] ?? 0, args[2] ?? 0),
-  },
-
-  "math.isnan": {
-    arity: 1,
-    pure: true,
-    fn: (_, [v]) => Number.isNaN(v),
-  },
-  "math.isinf": {
-    arity: 1,
-    pure: true,
-    fn: (_, [v]) => v === Infinity || v === -Infinity,
-  },
-  "math.isfinite": {
-    arity: 1,
-    pure: true,
-    fn: (_, [v]) => Number.isFinite(v),
-  },
-
-  "math.lerp": {
-    arity: 3,
-    pure: true,
-    fn: (_, [a, b, t]) => (t === 1 ? b : a + t * (b - a)),
-  },
-
-  "math.ult": {
-    arity: 2,
-    pure: true,
-    fn: (_, [a, b]) => (a >>> 0) < (b >>> 0),
-  },
-
-  tostring: {
-    arity: 1,
-    fn: (story, [v]) => {
-      requireStdLibArg(story, v, 1, "tostring");
-      if (v == null) return "nil";
-      if (v instanceof ObjectValue && v.metatable instanceof ObjectValue) {
-        const handler = (v.metatable.value as Map<string, AbstractValue>)?.get(
-          "__tostring",
-        );
-        if (handler != null && !(handler instanceof NullValue)) {
-          const results = story.CallLuauFunction(handler, [v]);
-          const first = oneValue(results[0] ?? null);
-          if (first instanceof StringValue) return first.value ?? "";
-          if (first != null && "value" in (first as any)) {
-            const raw = (first as any).value;
-            if (typeof raw === "string") return raw;
-            if (typeof raw === "number") {
-              return STDLIB["tostring"]!.fn(story, [first]);
-            }
-          }
-          story.Error("'__tostring' must return a string");
-          return;
-        }
-      }
-      const fnText = functionText(v, (ref) => story.FunctionLabel(ref));
-      if (fnText !== null) return fnText;
-      if (typeof v === "object" && "value" in v) {
-        const map = (v as any).value;
-        if (map instanceof Map) {
-          return `table: ${luauPointerId(map)}`;
-        }
-        const raw = (v as any).value;
-        if (raw == null) return "nil";
-        if (typeof raw === "boolean") return raw ? "true" : "false";
-        if (typeof raw === "number") return luauNumberToString(raw);
-        return String(raw);
-      }
-      if (typeof v === "boolean") return v ? "true" : "false";
-      if (typeof v === "number") return luauNumberToString(v);
-      return String(v);
-    },
-  },
-
-  tonumber: {
-    arity: 1,
-    fn: (_, args) => {
-      const v = args[0];
-      const baseVal = args.length > 1 ? coerceNumber(args[1]) : null;
-      const n = coerceNumber(v);
-      if (n !== null && baseVal === null) return n;
-      const s = coerceString(v);
-      if (s === null) return null;
-      if (baseVal !== null) {
-        const parsed = parseInt(s, baseVal);
-        return Number.isFinite(parsed) ? parsed : null;
-      }
-      return parseLuauNumber(s);
-    },
-  },
-
-  type: {
-    arity: 1,
-    fn: (story, [v]) => {
-      requireStdLibArg(story, v, 1, "type");
-      return luauTypeOf(v instanceof MultiValue ? v.values[0] : v);
-    },
-  },
-
-  typeof: {
-    arity: 1,
-    fn: (story, [v]) => {
-      requireStdLibArg(story, v, 1, "typeof");
-      return luauTypeOf(v instanceof MultiValue ? v.values[0] : v);
-    },
-  },
-
-  error: {
-    arity: 1,
-    validatesArgs: true,
-    fn: (story, [msg]) => {
-      const raw = coerceString(msg);
-      if (raw === null) {
-        const value =
-          msg == null ? new NullValue() : oneValue(msg as AbstractValue);
-        const e = new StoryException(
-          `(error object is a ${luauTypeOf(value)} value)`,
-        );
-        e.errorValue = value;
-        throw e;
-      }
-      const message =
-        story.errorMessageFormatter && !story.errorCalledByBuiltin
-          ? story.errorMessageFormatter(story, raw)
-          : raw;
-      story.Error(message);
-    },
-  },
-
-  rawequal: {
-    arity: 2,
-    fn: (_, [a, b]) => {
-      const av =
-        a != null && typeof a === "object" && "value" in a
-          ? (a as any).value
-          : a;
-      const bv =
-        b != null && typeof b === "object" && "value" in b
-          ? (b as any).value
-          : b;
-      return av === bv;
-    },
-  },
-
-  rawlen: {
-    arity: 1,
-    validatesArgs: true,
-    fn: (story, [v]) => {
-      if (isPlainTable(v)) {
-        const map = v.value as Map<string, any>;
-        const hint = (map as any).__luauBoundary;
-        story.state.variablesState.PrepareTableWrite?.(v);
-        const border = luauTableBorder(map);
-        if ((map as any).__luauBoundary !== hint) {
-          story.state.variablesState.WriteBarrier(v);
-        }
-        return border;
-      }
-      if (v instanceof StringValue) return (v.value ?? "").length;
-      return story.Error(
-        "invalid argument #1 to 'rawlen' (table or string expected)",
+    let range = max - min + 1;
+    if (!isFinite(range) || range > Number.MAX_SAFE_INTEGER) {
+      range = Number.MAX_SAFE_INTEGER;
+      story.Error(
+        "math.random was called with a range that exceeds the size that ink numbers can use.",
       );
-    },
-  },
-
-  print: {
-    arity: -1,
-    fn: (story, args) => {
-      const text = args
-        .map((a) => luauAnyToDisplayString(story, a))
-        .join(" ");
-      if (story.state.inStringEvaluation) {
-        story.state.PushToOutputStream(new StringValue(stripStyleCodes(text)));
-        return;
-      }
-      const table = new ObjectValue(
-        new Map<string, AbstractValue>([
-          ["text", new StringValue(text ? scanned(text) : text)],
-        ]),
+    }
+    if (range <= 0) {
+      story.Error(
+        `math.random was called with minimum as ${min} and maximum as ${max}. The maximum must be larger`,
       );
-      story.state.PushToOutputStream(table);
-      story.state.PushToOutputStream(new StringValue("\n"));
-    },
-  },
-  display: {
-    arity: -1,
-    fn: (story, args) => {
-      const payload = args[0];
-      if (payload instanceof ObjectValue && payload.value) {
-        story.state.variablesState.PrepareTableWrite?.(payload);
-        if (joinDisplayParts(payload.value)) {
-          writtenIn(story)(payload);
-        }
-      }
-      const flag = (key: string) => {
-        const value =
-          payload instanceof ObjectValue ? payload.value?.get(key) : null;
-        return value instanceof BoolValue && value.value === true;
-      };
-      if (flag("continues")) {
-        const state = story.state;
-        if (state.lineJoinable) {
-          state.JoinLineEnd();
-        } else if (
-          state.outputStreamContainsContent &&
-          !state.outputStreamEndsInNewline &&
-          !state.lineEndPending
-        ) {
-        } else {
-          story.Warning(NOT_JOINED);
-          writtenIn(story)(payload as ObjectValue);
-          (payload as ObjectValue).value?.delete("continues");
-        }
-      }
-      const tags =
-        payload instanceof ObjectValue ? payload.value?.get("tags") : null;
-      if (tags instanceof ObjectValue && tags.value) {
-        const ordered = [...tags.value.entries()].sort(
-          ([a], [b]) => Number(a) - Number(b),
-        );
-        for (const [, tag] of ordered) {
-          story.state.PushToOutputStream(ControlCommand.BeginTag());
-          if (tag instanceof StringValue) {
-            story.state.PushToOutputStream(tag);
-          }
-          story.state.PushToOutputStream(ControlCommand.EndTag());
-        }
-      }
-      if (payload) {
-        story.state.PushToOutputStream(
-          story.stdCallStyled ? payload : scannedTable(payload),
-        );
-      }
-      if (flag("open")) return;
-      if (flag("glue")) {
-        story.state.lineEndPending = true;
-        story.state.lineJoinable = true;
-        return;
-      }
-      if (flag("caption")) {
-        story.state.lineEndPending = true;
-        return;
-      }
-      story.state.PushToOutputStream(new StringValue("\n"));
-      if (flag("extend")) story.state.lineJoinable = true;
-    },
-  },
-  __unjoined: {
-    arity: 0,
-    fn: (story) => {
-      story.Warning(NOT_JOINED);
-    },
-  },
-  log: {
-    arity: -1,
-    fn: (story, args) => {
-      const text = args
-        .map((a) => luauAnyToDisplayString(story, a))
-        .join(" ");
-      // eslint-disable-next-line no-console
-      console.log(text);
-    },
+    }
+    return (next % range) + min;
   },
 
-  setmetatable: {
-    arity: 2,
-    fn: (story, [t, mt]) => {
-      if (!(t instanceof ObjectValue) || isStdLibMarker(t)) {
-        story.Error("setmetatable: first argument must be a table");
-        return;
-      }
-      if (t.isFrozen) {
-        story.Error("setmetatable: attempt to modify a readonly table");
-        return;
-      }
-      const existing = t.metatable;
-      if (existing instanceof ObjectValue) {
-        const protect = (existing.value as Map<string, AbstractValue>)?.get(
-          "__metatable",
-        );
-        if (protect != null && !(protect instanceof NullValue)) {
-          story.Error("setmetatable: cannot change a protected metatable");
-          return;
+  "math.randomseed": (story, args) => {
+    const seed = coerceNumber(args[0]);
+    if (seed === null) {
+      story.Error("Invalid value passed to math.randomseed");
+      return;
+    }
+    story.state.storySeed = seed;
+    story.state.previousRandom = 0;
+  },
+
+  "count.choices": (story) => story.state.generatedChoices.length,
+
+  "count.turns": (story) => story.state.currentTurnIndex + 1,
+
+  "math.clamp": (_, [v, min, max]) => Math.min(Math.max(v, min), max),
+
+  "math.map": (_, [x, iMin, iMax, oMin, oMax]) =>
+    iMax === iMin
+      ? oMin
+      : oMin + ((x - iMin) / (iMax - iMin)) * (oMax - oMin),
+
+  "math.noise": (_, args: number[]) =>
+    perlinNoise(args[0] ?? 0, args[1] ?? 0, args[2] ?? 0),
+
+  "math.isnan": (_, [v]) => Number.isNaN(v),
+  "math.isinf": (_, [v]) => v === Infinity || v === -Infinity,
+  "math.isfinite": (_, [v]) => Number.isFinite(v),
+
+  "math.lerp": (_, [a, b, t]) => (t === 1 ? b : a + t * (b - a)),
+
+  "math.ult": (_, [a, b]) => (a >>> 0) < (b >>> 0),
+
+  tostring: (story, [v]) => {
+    requireStdLibArg(story, v, 1, "tostring");
+    if (v == null) return "nil";
+    if (v instanceof ObjectValue && v.metatable instanceof ObjectValue) {
+      const handler = (v.metatable.value as Map<string, AbstractValue>)?.get(
+        "__tostring",
+      );
+      if (handler != null && !(handler instanceof NullValue)) {
+        const results = story.CallLuauFunction(handler, [v]);
+        const first = oneValue(results[0] ?? null);
+        if (first instanceof StringValue) return first.value ?? "";
+        if (first != null && "value" in (first as any)) {
+          const raw = (first as any).value;
+          if (typeof raw === "string") return raw;
+          if (typeof raw === "number") {
+            return STDLIB_IMPLEMENTATIONS["tostring"]!(story, [first]);
+          }
         }
+        story.Error("'__tostring' must return a string");
+        return;
       }
-      if (
-        mt != null &&
-        !(mt instanceof NullValue) &&
-        !(mt instanceof ObjectValue)
+    }
+    const fnText = functionText(v, (ref) => story.FunctionLabel(ref));
+    if (fnText !== null) return fnText;
+    if (typeof v === "object" && "value" in v) {
+      const map = (v as any).value;
+      if (map instanceof Map) {
+        return `table: ${luauPointerId(map)}`;
+      }
+      const raw = (v as any).value;
+      if (raw == null) return "nil";
+      if (typeof raw === "boolean") return raw ? "true" : "false";
+      if (typeof raw === "number") return luauNumberToString(raw);
+      return String(raw);
+    }
+    if (typeof v === "boolean") return v ? "true" : "false";
+    if (typeof v === "number") return luauNumberToString(v);
+    return String(v);
+  },
+
+  tonumber: (_, args) => {
+    const v = args[0];
+    const baseVal = args.length > 1 ? coerceNumber(args[1]) : null;
+    const n = coerceNumber(v);
+    if (n !== null && baseVal === null) return n;
+    const s = coerceString(v);
+    if (s === null) return null;
+    if (baseVal !== null) {
+      const parsed = parseInt(s, baseVal);
+      return Number.isFinite(parsed) ? parsed : null;
+    }
+    return parseLuauNumber(s);
+  },
+
+  type: (story, [v]) => {
+    requireStdLibArg(story, v, 1, "type");
+    return luauTypeOf(v instanceof MultiValue ? v.values[0] : v);
+  },
+
+  typeof: (story, [v]) => {
+    requireStdLibArg(story, v, 1, "typeof");
+    return luauTypeOf(v instanceof MultiValue ? v.values[0] : v);
+  },
+
+  error: (story, [msg]) => {
+    const raw = coerceString(msg);
+    if (raw === null) {
+      const value =
+        msg == null ? new NullValue() : oneValue(msg as AbstractValue);
+      const e = new StoryException(
+        `(error object is a ${luauTypeOf(value)} value)`,
+      );
+      e.errorValue = value;
+      throw e;
+    }
+    const message =
+      story.errorMessageFormatter && !story.errorCalledByBuiltin
+        ? story.errorMessageFormatter(story, raw)
+        : raw;
+    story.Error(message);
+  },
+
+  rawequal: (_, [a, b]) => {
+    const av =
+      a != null && typeof a === "object" && "value" in a
+        ? (a as any).value
+        : a;
+    const bv =
+      b != null && typeof b === "object" && "value" in b
+        ? (b as any).value
+        : b;
+    return av === bv;
+  },
+
+  rawlen: (story, [v]) => {
+    if (isPlainTable(v)) {
+      const map = v.value as Map<string, any>;
+      const hint = (map as any).__luauBoundary;
+      story.state.variablesState.PrepareTableWrite?.(v);
+      const border = luauTableBorder(map);
+      if ((map as any).__luauBoundary !== hint) {
+        story.state.variablesState.WriteBarrier(v);
+      }
+      return border;
+    }
+    if (v instanceof StringValue) return (v.value ?? "").length;
+    return story.Error(
+      "invalid argument #1 to 'rawlen' (table or string expected)",
+    );
+  },
+
+  print: (story, args) => {
+    const text = args
+      .map((a) => luauAnyToDisplayString(story, a))
+      .join(" ");
+    if (story.state.inStringEvaluation) {
+      story.state.PushToOutputStream(new StringValue(stripStyleCodes(text)));
+      return;
+    }
+    const table = new ObjectValue(
+      new Map<string, AbstractValue>([
+        ["text", new StringValue(text ? scanned(text) : text)],
+      ]),
+    );
+    story.state.PushToOutputStream(table);
+    story.state.PushToOutputStream(new StringValue("\n"));
+  },
+  display: (story, args) => {
+    const payload = args[0];
+    if (payload instanceof ObjectValue && payload.value) {
+      story.state.variablesState.PrepareTableWrite?.(payload);
+      if (joinDisplayParts(payload.value)) {
+        writtenIn(story)(payload);
+      }
+    }
+    const flag = (key: string) => {
+      const value =
+        payload instanceof ObjectValue ? payload.value?.get(key) : null;
+      return value instanceof BoolValue && value.value === true;
+    };
+    if (flag("continues")) {
+      const state = story.state;
+      if (state.lineJoinable) {
+        state.JoinLineEnd();
+      } else if (
+        state.outputStreamContainsContent &&
+        !state.outputStreamEndsInNewline &&
+        !state.lineEndPending
       ) {
-        story.Error("setmetatable: second argument must be a table or nil");
-        return;
+      } else {
+        story.Warning(NOT_JOINED);
+        writtenIn(story)(payload as ObjectValue);
+        (payload as ObjectValue).value?.delete("continues");
       }
-      writtenIn(story)(t);
-      t.metatable = mt instanceof ObjectValue ? mt : null;
-      return t;
-    },
+    }
+    const tags =
+      payload instanceof ObjectValue ? payload.value?.get("tags") : null;
+    if (tags instanceof ObjectValue && tags.value) {
+      const ordered = [...tags.value.entries()].sort(
+        ([a], [b]) => Number(a) - Number(b),
+      );
+      for (const [, tag] of ordered) {
+        story.state.PushToOutputStream(ControlCommand.BeginTag());
+        if (tag instanceof StringValue) {
+          story.state.PushToOutputStream(tag);
+        }
+        story.state.PushToOutputStream(ControlCommand.EndTag());
+      }
+    }
+    if (payload) {
+      story.state.PushToOutputStream(
+        story.stdCallStyled ? payload : scannedTable(payload),
+      );
+    }
+    if (flag("open")) return;
+    if (flag("glue")) {
+      story.state.lineEndPending = true;
+      story.state.lineJoinable = true;
+      return;
+    }
+    if (flag("caption")) {
+      story.state.lineEndPending = true;
+      return;
+    }
+    story.state.PushToOutputStream(new StringValue("\n"));
+    if (flag("extend")) story.state.lineJoinable = true;
   },
-  getmetatable: {
-    arity: 1,
-    fn: (story, args) => {
-      if (args.length === 0) {
-        story.Error("missing argument #1 to 'getmetatable'");
-        return;
-      }
-      const t = args[0];
-      if (!(t instanceof ObjectValue)) return new NullValue();
-      const mt = t.metatable;
-      if (!(mt instanceof ObjectValue)) return new NullValue();
-      const protect = (mt.value as Map<string, AbstractValue>)?.get(
+  __unjoined: (story) => {
+    story.Warning(NOT_JOINED);
+  },
+  log: (story, args) => {
+    const text = args
+      .map((a) => luauAnyToDisplayString(story, a))
+      .join(" ");
+    // eslint-disable-next-line no-console
+    console.log(text);
+  },
+
+  setmetatable: (story, [t, mt]) => {
+    if (!(t instanceof ObjectValue) || isStdLibMarker(t)) {
+      story.Error("setmetatable: first argument must be a table");
+      return;
+    }
+    if (t.isFrozen) {
+      story.Error("setmetatable: attempt to modify a readonly table");
+      return;
+    }
+    const existing = t.metatable;
+    if (existing instanceof ObjectValue) {
+      const protect = (existing.value as Map<string, AbstractValue>)?.get(
         "__metatable",
       );
       if (protect != null && !(protect instanceof NullValue)) {
-        return protect;
+        story.Error("setmetatable: cannot change a protected metatable");
+        return;
       }
-      return mt;
-    },
+    }
+    if (
+      mt != null &&
+      !(mt instanceof NullValue) &&
+      !(mt instanceof ObjectValue)
+    ) {
+      story.Error("setmetatable: second argument must be a table or nil");
+      return;
+    }
+    writtenIn(story)(t);
+    t.metatable = mt instanceof ObjectValue ? mt : null;
+    return t;
   },
-  newproxy: {
-    arity: -1,
-    fn: (_, args) => {
-      const out = new ObjectValue();
-      (out.value as Map<string, AbstractValue>).set(
-        "__userdata",
-        new BoolValue(true),
-      );
-      if (args.length === 0) return out;
-      const arg = args[0];
-      if (arg instanceof ObjectValue) {
-        out.metatable = arg;
-        return out;
-      }
-      if (isTruthy(arg)) {
-        out.metatable = new ObjectValue();
-      }
+  getmetatable: (story, args) => {
+    if (args.length === 0) {
+      story.Error("missing argument #1 to 'getmetatable'");
+      return;
+    }
+    const t = args[0];
+    if (!(t instanceof ObjectValue)) return new NullValue();
+    const mt = t.metatable;
+    if (!(mt instanceof ObjectValue)) return new NullValue();
+    const protect = (mt.value as Map<string, AbstractValue>)?.get(
+      "__metatable",
+    );
+    if (protect != null && !(protect instanceof NullValue)) {
+      return protect;
+    }
+    return mt;
+  },
+  newproxy: (_, args) => {
+    const out = new ObjectValue();
+    (out.value as Map<string, AbstractValue>).set(
+      "__userdata",
+      new BoolValue(true),
+    );
+    if (args.length === 0) return out;
+    const arg = args[0];
+    if (arg instanceof ObjectValue) {
+      out.metatable = arg;
       return out;
-    },
+    }
+    if (isTruthy(arg)) {
+      out.metatable = new ObjectValue();
+    }
+    return out;
   },
-  loadstring: {
-    arity: -1,
-    minArgs: 1,
-    fn: (_, args) => {
-      const chunkRaw = args[0];
-      const chunk =
-        chunkRaw != null &&
-        typeof chunkRaw === "object" &&
-        "value" in chunkRaw &&
-        typeof (chunkRaw as any).value === "string"
-          ? ((chunkRaw as any).value as string)
-          : "?";
-      const firstLine = chunk.split("\n")[0] ?? chunk;
-      return [
-        new NullValue(),
-        new StringValue(
-          `[string "${firstLine}"]:1: loadstring is not supported in sparkdown`,
-        ),
-      ];
-    },
-  },
-  require: {
-    arity: -1,
-    minArgs: 1,
-    fn: (story) =>
-      story.Error(
-        "require: not yet implemented in sparkdown — use `run \"path\"` for .luau loading",
+  loadstring: (_, args) => {
+    const chunkRaw = args[0];
+    const chunk =
+      chunkRaw != null &&
+      typeof chunkRaw === "object" &&
+      "value" in chunkRaw &&
+      typeof (chunkRaw as any).value === "string"
+        ? ((chunkRaw as any).value as string)
+        : "?";
+    const firstLine = chunk.split("\n")[0] ?? chunk;
+    return [
+      new NullValue(),
+      new StringValue(
+        `[string "${firstLine}"]:1: loadstring is not supported in sparkdown`,
       ),
+    ];
   },
-  collectgarbage: {
-    arity: -1,
-    fn: () => 0,
+  require: (story) =>
+    story.Error(
+      "require: not yet implemented in sparkdown — use `run \"path\"` for .luau loading",
+    ),
+  collectgarbage: () => 0,
+  gcinfo: () => 0,
+  getfenv: () => {
+    const proxyMap = new Map<string, AbstractValue>();
+    proxyMap.set(GLOBALS_PROXY_TAG, new BoolValue(true));
+    return new ObjectValue(proxyMap);
   },
-  gcinfo: {
-    arity: -1,
-    fn: () => 0,
-  },
-  getfenv: {
-    arity: -1,
-    fn: () => {
-      const proxyMap = new Map<string, AbstractValue>();
-      proxyMap.set(GLOBALS_PROXY_TAG, new BoolValue(true));
-      return new ObjectValue(proxyMap);
-    },
-  },
-  setfenv: {
-    arity: -1,
-    minArgs: 2,
-    fn: (story) =>
-      story.Error(
-        "setfenv: removed in Lua 5.2 and not in Luau",
-      ),
-  },
-  "coroutine.create": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story) =>
-      story.Error(
-        "coroutine.create: not yet implemented in sparkdown (needs fiber / CPS infra)",
-      ),
-  },
-  "coroutine.close": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story) =>
-      story.Error("coroutine.close: not yet implemented in sparkdown"),
-  },
-  "coroutine.isyieldable": {
-    arity: -1,
-    fn: (story) =>
-      story.Error("coroutine.isyieldable: not yet implemented in sparkdown"),
-  },
-  "coroutine.resume": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story) =>
-      story.Error("coroutine.resume: not yet implemented in sparkdown"),
-  },
-  "coroutine.running": {
-    arity: -1,
-    fn: (story) =>
-      story.Error("coroutine.running: not yet implemented in sparkdown"),
-  },
-  "coroutine.status": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story) =>
-      story.Error("coroutine.status: not yet implemented in sparkdown"),
-  },
-  "coroutine.wrap": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story) =>
-      story.Error("coroutine.wrap: not yet implemented in sparkdown"),
-  },
-  "coroutine.yield": {
-    arity: -1,
-    fn: (story) =>
-      story.Error("coroutine.yield: not yet implemented in sparkdown"),
-  },
-  "task.spawn": {
-    arity: -1,
-    fn: (story) =>
-      story.Error("task.spawn: not yet implemented in sparkdown (needs coroutine infra)"),
-  },
-  "task.defer": {
-    arity: -1,
-    fn: (story) => story.Error("task.defer: not yet implemented in sparkdown"),
-  },
-  "task.delay": {
-    arity: -1,
-    fn: (story) => story.Error("task.delay: not yet implemented in sparkdown"),
-  },
-  "task.wait": {
-    arity: -1,
-    fn: (story) => story.Error("task.wait: not yet implemented in sparkdown"),
-  },
-  "task.cancel": {
-    arity: -1,
-    fn: (story) => story.Error("task.cancel: not yet implemented in sparkdown"),
-  },
-  "buffer.create": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story) =>
-      story.Error("buffer.create: not yet implemented in sparkdown (needs Buffer ValueType)"),
-  },
-  "buffer.fromstring": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story) => story.Error("buffer.fromstring: not yet implemented in sparkdown"),
-  },
-  "buffer.tostring": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story) => story.Error("buffer.tostring: not yet implemented in sparkdown"),
-  },
-  "buffer.len": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story) => story.Error("buffer.len: not yet implemented in sparkdown"),
-  },
-  "vector.create": {
-    arity: -1,
-    minArgs: 3,
-    fn: (story) =>
-      story.Error("vector.create: not yet implemented in sparkdown (needs Vector ValueType)"),
-  },
+  setfenv: (story) =>
+    story.Error(
+      "setfenv: removed in Lua 5.2 and not in Luau",
+    ),
+  "coroutine.create": (story) =>
+    story.Error(
+      "coroutine.create: not yet implemented in sparkdown (needs fiber / CPS infra)",
+    ),
+  "coroutine.close": (story) =>
+    story.Error("coroutine.close: not yet implemented in sparkdown"),
+  "coroutine.isyieldable": (story) =>
+    story.Error("coroutine.isyieldable: not yet implemented in sparkdown"),
+  "coroutine.resume": (story) =>
+    story.Error("coroutine.resume: not yet implemented in sparkdown"),
+  "coroutine.running": (story) =>
+    story.Error("coroutine.running: not yet implemented in sparkdown"),
+  "coroutine.status": (story) =>
+    story.Error("coroutine.status: not yet implemented in sparkdown"),
+  "coroutine.wrap": (story) =>
+    story.Error("coroutine.wrap: not yet implemented in sparkdown"),
+  "coroutine.yield": (story) =>
+    story.Error("coroutine.yield: not yet implemented in sparkdown"),
+  "task.spawn": (story) =>
+    story.Error("task.spawn: not yet implemented in sparkdown (needs coroutine infra)"),
+  "task.defer": (story) => story.Error("task.defer: not yet implemented in sparkdown"),
+  "task.delay": (story) => story.Error("task.delay: not yet implemented in sparkdown"),
+  "task.wait": (story) => story.Error("task.wait: not yet implemented in sparkdown"),
+  "task.cancel": (story) => story.Error("task.cancel: not yet implemented in sparkdown"),
+  "buffer.create": (story) =>
+    story.Error("buffer.create: not yet implemented in sparkdown (needs Buffer ValueType)"),
+  "buffer.fromstring": (story) => story.Error("buffer.fromstring: not yet implemented in sparkdown"),
+  "buffer.tostring": (story) => story.Error("buffer.tostring: not yet implemented in sparkdown"),
+  "buffer.len": (story) => story.Error("buffer.len: not yet implemented in sparkdown"),
+  "vector.create": (story) =>
+    story.Error("vector.create: not yet implemented in sparkdown (needs Vector ValueType)"),
 
-  pcall: {
-    arity: -1,
-    minArgs: 1,
-    fn: (story, args) => {
-      if (args.length === 0) {
-        story.Error("pcall: requires a function argument");
-        return new MultiValue([
-          new BoolValue(false),
-          new StringValue("pcall: missing function argument"),
-        ]);
-      }
-      const fn = args[0];
-      const callArgs = args.slice(1) as AbstractValue[];
-      const result = story.CallLuauFunctionProtected(fn, callArgs);
-      if (result.ok) {
-        return protectedSuccess(result.values);
-      }
+  pcall: (story, args) => {
+    if (args.length === 0) {
+      story.Error("pcall: requires a function argument");
       return new MultiValue([
         new BoolValue(false),
-        result.errorValue ??
-          new StringValue(result.errorMessage ?? "pcall: unknown error"),
+        new StringValue("pcall: missing function argument"),
       ]);
-    },
+    }
+    const fn = args[0];
+    const callArgs = args.slice(1) as AbstractValue[];
+    const result = story.CallLuauFunctionProtected(fn, callArgs);
+    if (result.ok) {
+      return protectedSuccess(result.values);
+    }
+    return new MultiValue([
+      new BoolValue(false),
+      result.errorValue ??
+        new StringValue(result.errorMessage ?? "pcall: unknown error"),
+    ]);
   },
 
-  xpcall: {
-    arity: -1,
-    minArgs: 2,
-    fn: (story, args) => {
-      if (args.length < 2) {
-        story.Error("xpcall: requires a function and a message handler");
-        return new MultiValue([
-          new BoolValue(false),
-          new StringValue("xpcall: missing arguments"),
-        ]);
-      }
-      const fn = args[0];
-      const msgh = args[1];
-      const callArgs = args.slice(2) as AbstractValue[];
-      const result = story.CallLuauFunctionProtected(fn, callArgs);
-      if (result.ok) {
-        return protectedSuccess(result.values);
-      }
-      const err =
-        result.errorValue ??
-        new StringValue(result.errorMessage ?? "xpcall: unknown error");
-      const handlerResult = story.CallLuauFunctionProtected(msgh, [err]);
-      const handled = handlerResult.ok
-        ? oneValue(handlerResult.values[0] ?? new NullValue())
-        : err;
-      return new MultiValue([new BoolValue(false), handled]);
-    },
-  },
-
-  select: {
-    arity: -1,
-    minArgs: 1,
-    fn: (story, args) => {
-      if (args.length === 0) {
-        story.Error("select: missing first argument");
-        return 0;
-      }
-      const first = coerceString(args[0]);
-      if (first === "#") {
-        return args.length - 1;
-      }
-      const n =
-        coerceNumber(args[0]) ??
-        (first !== null ? parseLuauNumber(first) : null);
-      if (n === null) {
-        story.Error(
-          'select: first argument must be a positive integer or "#"',
-        );
-        return 0;
-      }
-      const rest = args.slice(1);
-      let idx = Math.trunc(n);
-      if (idx < 0) idx = rest.length + idx + 1;
-      if (idx < 1) {
-        story.Error("select: index out of range");
-        return [];
-      }
-      return rest.slice(idx - 1);
-    },
-  },
-
-  rawget: {
-    arity: 2,
-    fn: (story, [t, k]) => {
-      if (t == null || typeof t !== "object" || !("value" in t)) {
-        story.Error("rawget: first argument must be a table");
-        return null;
-      }
-      const map = (t as any).value;
-      if (!(map instanceof Map)) {
-        story.Error("rawget: first argument must be a table");
-        return null;
-      }
-      const key =
-        coerceString(k) ??
-        (coerceNumber(k) !== null ? String(coerceNumber(k)) : null);
-      if (key === null) return null;
-      if (map.has(GLOBALS_PROXY_TAG)) {
-        return story.state.variablesState.GetGlobalVariableValue(key) ?? null;
-      }
-      return map.get(key) ?? null;
-    },
-  },
-
-  rawset: {
-    arity: 3,
-    fn: (story, [t, k, v]) => {
-      if (
-        !(t instanceof ObjectValue) ||
-        !(t.value instanceof Map) ||
-        isStdLibMarker(t)
-      ) {
-        story.Error("rawset: first argument must be a table");
-        return null;
-      }
-      if (t.isFrozen) {
-        story.Error("rawset: cannot mutate a frozen table");
-        return null;
-      }
-      const key =
-        coerceString(k) ??
-        (coerceNumber(k) !== null ? String(coerceNumber(k)) : null);
-      if (key === null) {
-        story.Error("rawset: key must be a string or number");
-        return null;
-      }
-      if (t.value.has(GLOBALS_PROXY_TAG)) {
-        story.state.variablesState.SetGlobal(key, v as AbstractValue);
-        return t;
-      }
-      writtenIn(story)(t);
-      t.value.set(key, v as AbstractValue);
-      return t;
-    },
-  },
-
-  "string.char": {
-    arity: -1,
-    pure: true,
-    fn: (_, args: number[]) => {
-      let out = "";
-      for (let i = 0; i < args.length; i++) {
-        const n = Math.trunc(args[i]!);
-        if (!(n >= 0 && n <= 255)) {
-          throw new StoryException(
-            `invalid argument #${i + 1} to 'char' (value out of range)`,
-          );
-        }
-        out += String.fromCharCode(n);
-      }
-      return out;
-    },
-  },
-  "string.byte": {
-    arity: -1,
-    minArgs: 1,
-    fn: (_, args) => {
-      const s = coerceString(args[0]) ?? "";
-      let i = args.length > 1 ? (coerceNumber(args[1]) ?? 1) : 1;
-      let j = args.length > 2 ? (coerceNumber(args[2]) ?? i) : i;
-      if (i < 0) i = Math.max(1, s.length + i + 1);
-      if (j < 0) j = Math.max(0, s.length + j + 1);
-      if (i < 1) i = 1;
-      if (j > s.length) j = s.length;
-      if (j < i) return [];
-      const out: number[] = [];
-      for (let k = i; k <= j; k++) {
-        out.push(s.charCodeAt(k - 1));
-      }
-      return out;
-    },
-  },
-  "string.len": {
-    arity: 1,
-    fn: (_, [s]) => (coerceString(s) ?? "").length,
-  },
-  "string.upper": {
-    arity: 1,
-    fn: (_, [s]) => (coerceString(s) ?? "").toUpperCase(),
-  },
-  "string.lower": {
-    arity: 1,
-    fn: (_, [s]) => (coerceString(s) ?? "").toLowerCase(),
-  },
-  "string.reverse": {
-    arity: 1,
-    fn: (_, [s]) =>
-      (coerceString(s) ?? "")
-        .split("")
-        .reverse()
-        .join(""),
-  },
-  "string.rep": {
-    arity: -1,
-    minArgs: 2,
-    fn: (_, args) => {
-      const s = coerceString(args[0]) ?? "";
-      const n = Math.max(0, Math.floor(coerceNumber(args[1]) ?? 0));
-      if (n === 0) return "";
-      const sep = args.length >= 3 ? (coerceString(args[2]) ?? "") : "";
-      const total = (s.length + sep.length) * n;
-      if (s.length > 0 && total > PACK_MAXSSIZE) {
-        throw new StoryException("resulting string too large");
-      }
-      if (sep === "") return s.repeat(n);
-      return new Array(n).fill(s).join(sep);
-    },
-  },
-  "string.sub": {
-    arity: -1,
-    minArgs: 1,
-    fn: (_, args) => {
-      const str = coerceString(args[0]) ?? "";
-      let i = checkNumberArg(args[1], 2, "sub");
-      let j = checkNumberArg(args[2], 3, "sub", true) ?? -1;
-      if (i < 0) i = Math.max(str.length + i + 1, 1);
-      else if (i === 0) i = 1;
-      if (j < 0) j = str.length + j + 1;
-      else if (j > str.length) j = str.length;
-      if (j < i) return "";
-      return str.slice(i - 1, j);
-    },
-  },
-  "string.find": {
-    arity: -1,
-    minArgs: 2,
-    fn: (story, args) => {
-      const s = coerceString(args[0]) ?? "";
-      const patternStr = coerceString(args[1]) ?? "";
-      const init = resolveInit(args[2], s.length);
-      const plain = isTruthy(args[3]);
-      if (plain) {
-        const idx = s.indexOf(patternStr, init - 1);
-        if (idx < 0) return new NullValue();
-        return new MultiValue([
-          new IntValue(idx + 1),
-          new IntValue(idx + patternStr.length),
-        ]);
-      }
-      let compiled;
-      try {
-        compiled = luaPatternToJs(patternStr);
-      } catch (e) {
-        if (e instanceof LuaPatternError) {
-          story.Error(`string.find: ${e.message}`);
-          return new NullValue();
-        }
-        throw e;
-      }
-      const matched = executeLuaPattern(compiled, s, init - 1);
-      if (!matched) return new NullValue();
-      const results: AbstractValue[] = [
-        new IntValue(matched.index + 1),
-        new IntValue(matched.index + matched.length),
-        ...patternCapturesToValues(matched),
-      ];
-      return new MultiValue(results);
-    },
-  },
-  "string.match": {
-    arity: -1,
-    minArgs: 2,
-    fn: (story, args) => {
-      const s = coerceString(args[0]) ?? "";
-      const patternStr = coerceString(args[1]) ?? "";
-      const init = resolveInit(args[2], s.length);
-      let compiled;
-      try {
-        compiled = luaPatternToJs(patternStr);
-      } catch (e) {
-        if (e instanceof LuaPatternError) {
-          story.Error(`string.match: ${e.message}`);
-          return new NullValue();
-        }
-        throw e;
-      }
-      const matched = executeLuaPattern(compiled, s, init - 1);
-      if (!matched) return new NullValue();
-      if (compiled.captureCount === 0) {
-        return new StringValue(
-          s.slice(matched.index, matched.index + matched.length),
-        );
-      }
-      const captures = patternCapturesToValues(matched);
-      return captures.length === 1
-        ? captures[0]!
-        : new MultiValue(captures);
-    },
-  },
-  "string.gsub": {
-    arity: -1,
-    minArgs: 3,
-    fn: (story, args) => {
-      const input = coerceString(args[0]) ?? "";
-      const patternStr = coerceString(args[1]) ?? "";
-      const replArg = args[2];
-      const maxN = args.length > 3 ? coerceNumber(args[3]) : null;
-      let compiled;
-      try {
-        compiled = luaPatternToJs(patternStr);
-      } catch (e) {
-        if (e instanceof LuaPatternError) {
-          story.Error(`string.gsub: ${e.message}`);
-          return new MultiValue([new StringValue(input), new IntValue(0)]);
-        }
-        throw e;
-      }
-      const replKind = classifyGsubRepl(replArg, story);
-      if (replKind === "error")
-        return new MultiValue([new StringValue(input), new IntValue(0)]);
-
-      const out: string[] = [];
-      let cursor = 0;
-      let count = 0;
-      while (cursor <= input.length) {
-        if (maxN != null && count >= maxN) break;
-        const matched = executeLuaPattern(compiled, input, cursor);
-        if (!matched) break;
-        const matchStart = matched.index;
-        const matchEnd = matchStart + matched.length;
-        const wholeMatch = input.slice(matchStart, matchEnd);
-        if (matchStart > cursor) out.push(input.slice(cursor, matchStart));
-        let replacement: string | null;
-        if (replKind === "string") {
-          replacement = expandGsubStringRepl(
-            coerceString(replArg) ?? "",
-            matched,
-            wholeMatch,
-            story,
-          );
-          if (replacement == null)
-            return new MultiValue([new StringValue(input), new IntValue(0)]);
-        } else if (replKind === "function") {
-          const callArgs: AbstractValue[] =
-            compiled.captureCount === 0
-              ? [new StringValue(wholeMatch)]
-              : matched.captures.map((c) => {
-                  if (c == null) return new NullValue();
-                  if (typeof c === "number") return new IntValue(c);
-                  return new StringValue(c);
-                });
-          let results: AbstractValue[];
-          try {
-            results = story.CallLuauFunction(replArg, callArgs);
-          } catch (e) {
-            if (e instanceof StepLimitExceeded) throw e;
-            story.ErrorFrom(
-              `string.gsub: replacement function threw: ${(e as Error).message}`,
-              e,
-            );
-            return new MultiValue([new StringValue(input), new IntValue(0)]);
-          }
-          let top = results[0];
-          if (top instanceof MultiValue) top = top.values[0];
-          if (
-            top == null ||
-            top instanceof NullValue ||
-            top instanceof Void ||
-            (top as any).value === false
-          ) {
-            replacement = wholeMatch;
-          } else {
-            const raw = (top as any).value;
-            if (typeof raw === "string") replacement = raw;
-            else if (typeof raw === "number") replacement = String(raw);
-            else {
-              story.Error(
-                "string.gsub: replacement function must return a string, number, or nil",
-              );
-              return new MultiValue([
-                new StringValue(input),
-                new IntValue(0),
-              ]);
-            }
-          }
-        } else {
-          let lookupKey: string;
-          if (compiled.captureCount === 0) {
-            lookupKey = wholeMatch;
-          } else {
-            const cap = matched.captures[0];
-            lookupKey = cap == null ? "" : String(cap);
-          }
-          const lookup = gsubTableLookup(
-            story,
-            replArg as ObjectValue,
-            lookupKey,
-          );
-          if (
-            lookup == null ||
-            lookup instanceof NullValue ||
-            (lookup as any).value === false
-          ) {
-            replacement = wholeMatch;
-          } else {
-            const raw = (lookup as any).value;
-            if (typeof raw === "string") replacement = raw;
-            else if (typeof raw === "number") replacement = String(raw);
-            else {
-              story.Error(
-                `string.gsub: invalid replacement value for key "${lookupKey}" — table values must be strings or numbers`,
-              );
-              return new MultiValue([
-                new StringValue(input),
-                new IntValue(0),
-              ]);
-            }
-          }
-        }
-        out.push(replacement);
-        count++;
-        if (matched.length === 0) {
-          if (matchStart < input.length) out.push(input.charAt(matchStart));
-          cursor = matchStart + 1;
-        } else {
-          cursor = matchEnd;
-        }
-      }
-      if (cursor < input.length) out.push(input.slice(cursor));
+  xpcall: (story, args) => {
+    if (args.length < 2) {
+      story.Error("xpcall: requires a function and a message handler");
       return new MultiValue([
-        new StringValue(out.join("")),
-        new IntValue(count),
+        new BoolValue(false),
+        new StringValue("xpcall: missing arguments"),
       ]);
-    },
-  },
-  "string.gmatch": {
-    arity: 2,
-    fn: (story, [sArg, patArg]) => {
-      const input = coerceString(sArg) ?? "";
-      const pattern = coerceString(patArg) ?? "";
-      try {
-        luaPatternToJs(pattern);
-      } catch (e) {
-        if (e instanceof LuaPatternError) {
-          story.Error(`string.gmatch: ${e.message}`);
-          return new NullValue();
-        }
-        throw e;
-      }
-      const stateMap = new Map<string, AbstractValue>();
-      stateMap.set(GMATCH_INPUT, new StringValue(input));
-      stateMap.set(GMATCH_PATTERN, new StringValue(pattern));
-      const iterMap = new Map<string, AbstractValue>();
-      iterMap.set(BUILTIN_ITER_TAG, new StringValue("gmatch"));
-      iterMap.set(BUILTIN_ITER_STATE, new ObjectValue(stateMap));
-      iterMap.set(BUILTIN_ITER_CURSOR, new IntValue(0));
-      return new ObjectValue(iterMap);
-    },
-  },
-  "string.format": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story, args) => {
-      const fmt = coerceString(args[0]) ?? "";
-      const rest = args.slice(1);
-      return formatLuaString(story, fmt, rest);
-    },
-  },
-  "string.split": {
-    arity: -1,
-    minArgs: 1,
-    fn: (_, args) => {
-      const str = coerceString(args[0]) ?? "";
-      const sep = args.length > 1 ? (coerceString(args[1]) ?? "") : "";
-      const parts = sep === "" ? Array.from(str) : str.split(sep);
-      const map = new Map<string, AbstractValue>();
-      for (let i = 0; i < parts.length; i++) {
-        map.set(String(i + 1), new StringValue(parts[i]!));
-      }
-      return new ObjectValue(map);
-    },
-  },
-  "string.contains": {
-    arity: 2,
-    pure: ["string"],
-    fn: (_, [s, sub]) =>
-      (coerceString(s) ?? "").includes(coerceString(sub) ?? ""),
-  },
-  "string.startswith": {
-    arity: 2,
-    pure: ["string"],
-    fn: (_, [s, prefix]) =>
-      (coerceString(s) ?? "").startsWith(coerceString(prefix) ?? ""),
-  },
-  "string.endswith": {
-    arity: 2,
-    pure: ["string"],
-    fn: (_, [s, suffix]) =>
-      (coerceString(s) ?? "").endsWith(coerceString(suffix) ?? ""),
-  },
-  "string.trim": {
-    arity: 1,
-    pure: ["string"],
-    fn: (_, [s]) => (coerceString(s) ?? "").trim(),
-  },
-  "string.trimstart": {
-    arity: 1,
-    pure: ["string"],
-    fn: (_, [s]) => (coerceString(s) ?? "").trimStart(),
-  },
-  "string.trimend": {
-    arity: 1,
-    pure: ["string"],
-    fn: (_, [s]) => (coerceString(s) ?? "").trimEnd(),
-  },
-  "string.pack": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story, args) => {
-      const fmt = coerceString(args[0]) ?? "";
-      const result = packString(fmt, args.slice(1), story);
-      return result == null ? "" : result;
-    },
-  },
-  "string.unpack": {
-    arity: -1,
-    minArgs: 2,
-    fn: (story, args) => {
-      const fmt = coerceString(args[0]) ?? "";
-      const data = coerceString(args[1]) ?? "";
-      const pos = args.length > 2 ? (coerceNumber(args[2]) ?? 1) : 1;
-      const result = unpackString(fmt, data, pos, story);
-      if (result == null) return new NullValue();
-      return new MultiValue([
-        ...result.values,
-        new IntValue(result.nextPos),
-      ]);
-    },
-  },
-  "string.packsize": {
-    arity: 1,
-    fn: (story, [fmtArg]) => {
-      const fmt = coerceString(fmtArg) ?? "";
-      const size = packSize(fmt, story);
-      return size == null ? 0 : size;
-    },
+    }
+    const fn = args[0];
+    const msgh = args[1];
+    const callArgs = args.slice(2) as AbstractValue[];
+    const result = story.CallLuauFunctionProtected(fn, callArgs);
+    if (result.ok) {
+      return protectedSuccess(result.values);
+    }
+    const err =
+      result.errorValue ??
+      new StringValue(result.errorMessage ?? "xpcall: unknown error");
+    const handlerResult = story.CallLuauFunctionProtected(msgh, [err]);
+    const handled = handlerResult.ok
+      ? oneValue(handlerResult.values[0] ?? new NullValue())
+      : err;
+    return new MultiValue([new BoolValue(false), handled]);
   },
 
-  "bit32.bnot": { arity: 1, pure: true, fn: (_, [v]) => (~v) >>> 0 },
-  "bit32.lshift": {
-    arity: 2,
-    pure: true,
-    fn: (_, [v, n]) => luaLshift(v, n),
-  },
-  "bit32.rshift": {
-    arity: 2,
-    pure: true,
-    fn: (_, [v, n]) => luaRshift(v, n),
-  },
-  "bit32.arshift": {
-    arity: 2,
-    pure: true,
-    fn: (_, [v, n]) => {
-      const x = v >>> 0;
-      const c = Math.trunc(n);
-      if (c < 0) return luaLshift(x, -c);
-      if (c >= 32) return x & 0x80000000 ? 0xffffffff : 0;
-      return ((x | 0) >> c) >>> 0;
-    },
-  },
-  "bit32.byteswap": {
-    arity: 1,
-    pure: true,
-    fn: (_, [v]) => {
-      const x = v >>> 0;
-      return (
-        (((x >>> 24) & 0xff) |
-          ((x >>> 8) & 0xff00) |
-          ((x & 0xff00) << 8) |
-          ((x & 0xff) << 24)) >>> 0
+  select: (story, args) => {
+    if (args.length === 0) {
+      story.Error("select: missing first argument");
+      return 0;
+    }
+    const first = coerceString(args[0]);
+    if (first === "#") {
+      return args.length - 1;
+    }
+    const n =
+      coerceNumber(args[0]) ??
+      (first !== null ? parseLuauNumber(first) : null);
+    if (n === null) {
+      story.Error(
+        'select: first argument must be a positive integer or "#"',
       );
-    },
-  },
-  "bit32.countlz": {
-    arity: 1,
-    pure: true,
-    fn: (_, [v]) => {
-      const x = v >>> 0;
-      if (x === 0) return 32;
-      return Math.clz32(x);
-    },
-  },
-  "bit32.countrz": {
-    arity: 1,
-    pure: true,
-    fn: (_, [v]) => {
-      const x = v >>> 0;
-      if (x === 0) return 32;
-      return 31 - Math.clz32(x & -x);
-    },
-  },
-  "bit32.lrotate": {
-    arity: 2,
-    pure: true,
-    fn: (_, [v, n]) => {
-      const x = v >>> 0;
-      const r = ((n % 32) + 32) % 32;
-      return ((x << r) | (x >>> (32 - r))) >>> 0;
-    },
-  },
-  "bit32.rrotate": {
-    arity: 2,
-    pure: true,
-    fn: (_, [v, n]) => {
-      const x = v >>> 0;
-      const r = ((n % 32) + 32) % 32;
-      return ((x >>> r) | (x << (32 - r))) >>> 0;
-    },
-  },
-  "bit32.band": {
-    arity: -1,
-    pure: true,
-    fn: (_, args: number[]) => {
-      let r = 0xffffffff;
-      for (const n of args) r &= n >>> 0;
-      return r >>> 0;
-    },
-  },
-  "bit32.bor": {
-    arity: -1,
-    pure: true,
-    fn: (_, args: number[]) => {
-      let r = 0;
-      for (const n of args) r |= n >>> 0;
-      return r >>> 0;
-    },
-  },
-  "bit32.bxor": {
-    arity: -1,
-    pure: true,
-    fn: (_, args: number[]) => {
-      let r = 0;
-      for (const n of args) r ^= n >>> 0;
-      return r >>> 0;
-    },
-  },
-  "bit32.btest": {
-    arity: -1,
-    pure: true,
-    fn: (_, args: number[]) => {
-      let r = 0xffffffff;
-      for (const n of args) r &= n >>> 0;
-      return r !== 0;
-    },
-  },
-  "bit32.extract": {
-    arity: -1,
-    minArgs: 2,
-    pure: true,
-    fn: (_, args: number[]) => {
-      const n = (args[0] ?? 0) >>> 0;
-      const field = Math.trunc(args[1] ?? 0);
-      const width = Math.trunc(args.length > 2 ? (args[2] ?? 1) : 1);
-      checkBitField(field, width, "extract");
-      const mask = width >= 32 ? 0xffffffff : ((1 << width) - 1) >>> 0;
-      return ((n >>> field) & mask) >>> 0;
-    },
-  },
-  "bit32.replace": {
-    arity: -1,
-    minArgs: 3,
-    pure: true,
-    fn: (_, args: number[]) => {
-      let n = (args[0] ?? 0) >>> 0;
-      const v = (args[1] ?? 0) >>> 0;
-      const field = Math.trunc(args[2] ?? 0);
-      const width = Math.trunc(args.length > 3 ? (args[3] ?? 1) : 1);
-      checkBitField(field, width, "replace");
-      const mask = width >= 32 ? 0xffffffff : ((1 << width) - 1) >>> 0;
-      const shiftedMask = (mask << field) >>> 0;
-      n = (n & ~shiftedMask) >>> 0;
-      n = (n | ((v & mask) << field)) >>> 0;
-      return n;
-    },
+      return 0;
+    }
+    const rest = args.slice(1);
+    let idx = Math.trunc(n);
+    if (idx < 0) idx = rest.length + idx + 1;
+    if (idx < 1) {
+      story.Error("select: index out of range");
+      return [];
+    }
+    return rest.slice(idx - 1);
   },
 
-  "table.getn": {
-    arity: 1,
-    deprecated:
-      "`table.getn(t)` is deprecated in Luau. Use the length operator `#t` instead.",
-    fn: (story, [t]) => {
-      const map =
-        t != null && typeof t === "object" && "value" in t
-          ? (t as any).value
-          : null;
-      if (!(map instanceof Map)) {
-        story.Error("table.getn: argument must be a table");
-        return 0;
-      }
-      let n = 0;
-      while (map.has(String(n + 1))) n++;
-      return n;
-    },
-  },
-  "table.maxn": {
-    arity: 1,
-    deprecated:
-      "`table.maxn(t)` is deprecated in Luau. If you need to scan sparse integer keys, write the loop explicitly with `pairs`.",
-    fn: (story, [t]) => {
-      const map =
-        t != null && typeof t === "object" && "value" in t
-          ? (t as any).value
-          : null;
-      if (!(map instanceof Map)) {
-        story.Error("table.maxn: argument must be a table");
-        return 0;
-      }
-      let max = 0;
-      for (const k of map.keys()) {
-        const n = Number(k);
-        if (Number.isFinite(n) && n > max) max = n;
-      }
-      return max;
-    },
-  },
-  "table.concat": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story, args) => {
-      const t = args[0];
-      const map =
-        t != null && typeof t === "object" && "value" in t
-          ? (t as any).value
-          : null;
-      if (!(map instanceof Map)) {
-        story.Error("table.concat: first argument must be a table");
-        return "";
-      }
-      let sep = "";
-      if (args.length > 1 && args[1] != null && !(args[1] instanceof NullValue)) {
-        const s = coerceString(args[1]);
-        if (s === null) {
-          story.Error(
-            "table.concat: invalid argument #2 to 'concat' (string expected)",
-          );
-          return "";
-        }
-        sep = s;
-      }
-      const i = args.length > 2 ? (coerceNumber(args[2]) ?? 1) : 1;
-      let len = 0;
-      while (map.has(String(len + 1))) len++;
-      const j = args.length > 3 ? (coerceNumber(args[3]) ?? len) : len;
-      const parts: string[] = [];
-      for (let k = i; k <= j; k++) {
-        const v = map.get(String(k));
-        const sv = coerceString(v);
-        if (sv !== null) {
-          parts.push(sv);
-          continue;
-        }
-        const nv = coerceNumber(v);
-        if (nv !== null) {
-          parts.push(String(nv));
-          continue;
-        }
-        story.Error(
-          `table.concat: invalid value (not a string or number) at index ${k}`,
-        );
-        return "";
-      }
-      return parts.join(sep);
-    },
-  },
-  "table.find": {
-    arity: -1,
-    minArgs: 2,
-    fn: (story, args) => {
-      const t = args[0];
-      const map =
-        t != null && typeof t === "object" && "value" in t
-          ? (t as any).value
-          : null;
-      if (!(map instanceof Map)) {
-        story.Error("table.find: first argument must be a table");
-        return null;
-      }
-      const target = args[1];
-      const targetRaw =
-        target != null && typeof target === "object" && "value" in target
-          ? (target as any).value
-          : target;
-      const init = args.length > 2 ? (coerceNumber(args[2]) ?? 1) : 1;
-      if (init < 1) {
-        story.Error("table.find: index out of range");
-        return null;
-      }
-      const eqViaMetamethod = (a: any, b: any): boolean => {
-        if (!(a instanceof ObjectValue) || !(b instanceof ObjectValue)) {
-          return false;
-        }
-        if (luauTypeOf(a) !== luauTypeOf(b)) return false;
-        const handlerOf = (o: ObjectValue) =>
-          o.metatable instanceof ObjectValue
-            ? ((o.metatable.value as Map<string, AbstractValue>)?.get(
-                "__eq",
-              ) ?? null)
-            : null;
-        const ha = handlerOf(a);
-        const hb = handlerOf(b);
-        if (ha == null || hb == null || ha instanceof NullValue) return false;
-        const same =
-          ha === hb ||
-          ((ha as any).value != null && (ha as any).value === (hb as any).value);
-        if (!same) return false;
-        const results = story.CallLuauFunction(ha, [a, b]);
-        const top = oneValue(results?.[0] ?? null);
-        return (
-          top != null &&
-          !(top instanceof NullValue) &&
-          (top as any).value !== false
-        );
-      };
-      let k = init;
-      while (map.has(String(k))) {
-        const v = map.get(String(k));
-        const raw =
-          v != null && typeof v === "object" && "value" in v
-            ? (v as any).value
-            : v;
-        if (raw === targetRaw || eqViaMetamethod(v, target)) return k;
-        k++;
-      }
+  rawget: (story, [t, k]) => {
+    if (t == null || typeof t !== "object" || !("value" in t)) {
+      story.Error("rawget: first argument must be a table");
       return null;
-    },
+    }
+    const map = (t as any).value;
+    if (!(map instanceof Map)) {
+      story.Error("rawget: first argument must be a table");
+      return null;
+    }
+    const key =
+      coerceString(k) ??
+      (coerceNumber(k) !== null ? String(coerceNumber(k)) : null);
+    if (key === null) return null;
+    if (map.has(GLOBALS_PROXY_TAG)) {
+      return story.state.variablesState.GetGlobalVariableValue(key) ?? null;
+    }
+    return map.get(key) ?? null;
   },
-  "table.foreach": {
-    arity: 2,
-    deprecated:
-      "`table.foreach` is deprecated in Luau. Use `for k, v in pairs(t) do … end`.",
-    fn: (story, [t, fn]) => {
-      if (!(t instanceof ObjectValue)) {
-        story.Error("table.foreach: first argument must be a table");
-        return new NullValue();
-      }
-      const map = t.value as Map<string, AbstractValue>;
-      for (const [k, v] of map) {
-        const keyValue: AbstractValue = /^-?\d+$/.test(k)
-          ? new IntValue(parseInt(k, 10))
-          : new StringValue(k);
-        const results = story.CallLuauFunction(fn, [keyValue, v]);
-        const top = oneValue(results[0] ?? null);
-        if (
-          top != null &&
-          !(top instanceof NullValue) &&
-          !(top instanceof Void)
-        ) {
-          return top;
-        }
-      }
-      return new NullValue();
-    },
+
+  rawset: (story, [t, k, v]) => {
+    if (
+      !(t instanceof ObjectValue) ||
+      !(t.value instanceof Map) ||
+      isStdLibMarker(t)
+    ) {
+      story.Error("rawset: first argument must be a table");
+      return null;
+    }
+    if (t.isFrozen) {
+      story.Error("rawset: cannot mutate a frozen table");
+      return null;
+    }
+    const key =
+      coerceString(k) ??
+      (coerceNumber(k) !== null ? String(coerceNumber(k)) : null);
+    if (key === null) {
+      story.Error("rawset: key must be a string or number");
+      return null;
+    }
+    if (t.value.has(GLOBALS_PROXY_TAG)) {
+      story.state.variablesState.SetGlobal(key, v as AbstractValue);
+      return t;
+    }
+    writtenIn(story)(t);
+    t.value.set(key, v as AbstractValue);
+    return t;
   },
-  "table.foreachi": {
-    arity: 2,
-    deprecated:
-      "`table.foreachi` is deprecated in Luau. Use `for i, v in ipairs(t) do … end`.",
-    fn: (story, [t, fn]) => {
-      if (!(t instanceof ObjectValue)) {
-        story.Error("table.foreachi: first argument must be a table");
-        return new NullValue();
-      }
-      const map = t.value as Map<string, AbstractValue>;
-      let i = 1;
-      while (map.has(String(i))) {
-        const v = map.get(String(i))! as AbstractValue;
-        const results = story.CallLuauFunction(fn, [new IntValue(i), v]);
-        const top = oneValue(results[0] ?? null);
-        if (
-          top != null &&
-          !(top instanceof NullValue) &&
-          !(top instanceof Void)
-        ) {
-          return top;
-        }
-        i++;
-      }
-      return new NullValue();
-    },
-  },
-  "table.insert": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story, args) => {
-      if (!(args[0] instanceof ObjectValue) || isStdLibMarker(args[0])) {
-        story.Error("table.insert: first argument must be a table");
-        return undefined;
-      }
-      const t = args[0];
-      if (t.isFrozen) {
-        story.Error("table.insert: cannot mutate a frozen table");
-        return undefined;
-      }
-      const map = t.value!;
-      let len = 0;
-      while (map.has(String(len + 1))) len++;
-      let pos: number;
-      let value: any;
-      if (args.length === 2) {
-        pos = len + 1;
-        value = args[1];
-      } else if (args.length === 3) {
-        const p = coerceNumber(args[1]);
-        if (p === null) {
-          story.Error("table.insert: position must be a number");
-          return undefined;
-        }
-        pos = Math.trunc(p);
-        value = args[2];
-        if (pos >= 1 && pos <= len) {
-          writtenIn(story)(t);
-          for (let k = len; k >= pos; k--) {
-            const existing = map.get(String(k));
-            if (existing !== undefined) {
-              map.set(String(k + 1), existing);
-            }
-          }
-        }
-      } else if (args.length > 3) {
-        story.Error("wrong number of arguments to 'insert'");
-        return undefined;
-      } else {
-        story.Error("table.insert: missing value argument");
-        return undefined;
-      }
-      writtenIn(story)(t);
-      map.set(String(pos), value);
-      return undefined;
-    },
-  },
-  "table.remove": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story, args) => {
-      if (!(args[0] instanceof ObjectValue) || isStdLibMarker(args[0])) {
-        story.Error("table.remove: first argument must be a table");
-        return null;
-      }
-      const t = args[0];
-      if (t.isFrozen) {
-        story.Error("table.remove: cannot mutate a frozen table");
-        return null;
-      }
-      const map = t.value!;
-      let len = 0;
-      while (map.has(String(len + 1))) len++;
-      if (len === 0) return null;
-      let pos: number;
-      if (args.length < 2) {
-        pos = len;
-      } else {
-        const p = coerceNumber(args[1]);
-        if (p === null || !Number.isInteger(p)) {
-          story.Error("table.remove: position must be an integer");
-          return null;
-        }
-        pos = p;
-      }
-      if (pos < 1 || pos > len) return null;
-      writtenIn(story)(t);
-      const removed = map.get(String(pos)) ?? null;
-      for (let k = pos; k < len; k++) {
-        const next = map.get(String(k + 1));
-        if (next !== undefined) {
-          map.set(String(k), next);
-        } else {
-          map.delete(String(k));
-        }
-      }
-      map.delete(String(len));
-      return removed;
-    },
-  },
-  "table.sort": {
-    arity: -1,
-    validatesArgs: true,
-    fn: (story, args) => {
-      const t = requireTableArg(story, args[0], 1, "sort");
-      const cmpArg = args[1];
-      if (
-        cmpArg !== undefined &&
-        !(cmpArg instanceof NullValue) &&
-        !(cmpArg instanceof Void)
-      ) {
-        const cmpType = luauTypeOf(cmpArg);
-        if (cmpType !== "function") {
-          story.Error(
-            `invalid argument #2 to 'sort' (function expected, got ${cmpType})`,
-          );
-          return undefined;
-        }
-      }
-      if (t.isFrozen) {
-        story.Error("attempt to modify a readonly table");
-        return undefined;
-      }
-      const map = t.value!;
-      let len = 0;
-      while (map.has(String(len + 1))) len++;
-      if (len < 2) return undefined;
-      const arr: AbstractValue[] = [];
-      for (let k = 1; k <= len; k++) {
-        arr.push(map.get(String(k)) as AbstractValue);
-      }
-      const compArg = args.length > 1 ? args[1] : null;
-      const comp =
-        compArg == null || compArg instanceof NullValue ? null : compArg;
-      const defaultLess = (a: AbstractValue, b: AbstractValue): boolean => {
-        const av = (a as any)?.value;
-        const bv = (b as any)?.value;
-        if (typeof av === "number" && typeof bv === "number") return av < bv;
-        if (typeof av === "string" && typeof bv === "string") return av < bv;
-        const mt =
-          luauTypeOf(a) === luauTypeOf(b)
-            ? (a as { metatable?: any })?.metatable
-            : null;
-        const ltFn =
-          mt != null && mt.value instanceof Map ? mt.value.get("__lt") : null;
-        if (ltFn != null && !(ltFn instanceof NullValue)) {
-          const results = story.CallLuauFunction(ltFn, [a, b]) as
-            | AbstractValue[]
-            | null;
-          const top = oneValue(results?.[0] ?? null);
-          return top != null && isTruthy(top);
-        }
-        story.Error(
-          `attempt to compare two ${luauTypeOf(a)} values`,
+
+  "string.char": (_, args: number[]) => {
+    let out = "";
+    for (let i = 0; i < args.length; i++) {
+      const n = Math.trunc(args[i]!);
+      if (!(n >= 0 && n <= 255)) {
+        throw new StoryException(
+          `invalid argument #${i + 1} to 'char' (value out of range)`,
         );
-        return false;
-      };
-      let aborted = false;
-      const less = (a: AbstractValue, b: AbstractValue): boolean => {
-        if (comp == null) return defaultLess(a, b);
+      }
+      out += String.fromCharCode(n);
+    }
+    return out;
+  },
+  "string.byte": (_, args) => {
+    const s = coerceString(args[0]) ?? "";
+    let i = args.length > 1 ? (coerceNumber(args[1]) ?? 1) : 1;
+    let j = args.length > 2 ? (coerceNumber(args[2]) ?? i) : i;
+    if (i < 0) i = Math.max(1, s.length + i + 1);
+    if (j < 0) j = Math.max(0, s.length + j + 1);
+    if (i < 1) i = 1;
+    if (j > s.length) j = s.length;
+    if (j < i) return [];
+    const out: number[] = [];
+    for (let k = i; k <= j; k++) {
+      out.push(s.charCodeAt(k - 1));
+    }
+    return out;
+  },
+  "string.len": (_, [s]) => (coerceString(s) ?? "").length,
+  "string.upper": (_, [s]) => (coerceString(s) ?? "").toUpperCase(),
+  "string.lower": (_, [s]) => (coerceString(s) ?? "").toLowerCase(),
+  "string.reverse": (_, [s]) =>
+    (coerceString(s) ?? "")
+      .split("")
+      .reverse()
+      .join(""),
+  "string.rep": (_, args) => {
+    const s = coerceString(args[0]) ?? "";
+    const n = Math.max(0, Math.floor(coerceNumber(args[1]) ?? 0));
+    if (n === 0) return "";
+    const sep = args.length >= 3 ? (coerceString(args[2]) ?? "") : "";
+    const total = (s.length + sep.length) * n;
+    if (s.length > 0 && total > PACK_MAXSSIZE) {
+      throw new StoryException("resulting string too large");
+    }
+    if (sep === "") return s.repeat(n);
+    return new Array(n).fill(s).join(sep);
+  },
+  "string.sub": (_, args) => {
+    const str = coerceString(args[0]) ?? "";
+    let i = checkNumberArg(args[1], 2, "sub");
+    let j = checkNumberArg(args[2], 3, "sub", true) ?? -1;
+    if (i < 0) i = Math.max(str.length + i + 1, 1);
+    else if (i === 0) i = 1;
+    if (j < 0) j = str.length + j + 1;
+    else if (j > str.length) j = str.length;
+    if (j < i) return "";
+    return str.slice(i - 1, j);
+  },
+  "string.find": (story, args) => {
+    const s = coerceString(args[0]) ?? "";
+    const patternStr = coerceString(args[1]) ?? "";
+    const init = resolveInit(args[2], s.length);
+    const plain = isTruthy(args[3]);
+    if (plain) {
+      const idx = s.indexOf(patternStr, init - 1);
+      if (idx < 0) return new NullValue();
+      return new MultiValue([
+        new IntValue(idx + 1),
+        new IntValue(idx + patternStr.length),
+      ]);
+    }
+    let compiled;
+    try {
+      compiled = luaPatternToJs(patternStr);
+    } catch (e) {
+      if (e instanceof LuaPatternError) {
+        story.Error(`string.find: ${e.message}`);
+        return new NullValue();
+      }
+      throw e;
+    }
+    const matched = executeLuaPattern(compiled, s, init - 1);
+    if (!matched) return new NullValue();
+    const results: AbstractValue[] = [
+      new IntValue(matched.index + 1),
+      new IntValue(matched.index + matched.length),
+      ...patternCapturesToValues(matched),
+    ];
+    return new MultiValue(results);
+  },
+  "string.match": (story, args) => {
+    const s = coerceString(args[0]) ?? "";
+    const patternStr = coerceString(args[1]) ?? "";
+    const init = resolveInit(args[2], s.length);
+    let compiled;
+    try {
+      compiled = luaPatternToJs(patternStr);
+    } catch (e) {
+      if (e instanceof LuaPatternError) {
+        story.Error(`string.match: ${e.message}`);
+        return new NullValue();
+      }
+      throw e;
+    }
+    const matched = executeLuaPattern(compiled, s, init - 1);
+    if (!matched) return new NullValue();
+    if (compiled.captureCount === 0) {
+      return new StringValue(
+        s.slice(matched.index, matched.index + matched.length),
+      );
+    }
+    const captures = patternCapturesToValues(matched);
+    return captures.length === 1
+      ? captures[0]!
+      : new MultiValue(captures);
+  },
+  "string.gsub": (story, args) => {
+    const input = coerceString(args[0]) ?? "";
+    const patternStr = coerceString(args[1]) ?? "";
+    const replArg = args[2];
+    const maxN = args.length > 3 ? coerceNumber(args[3]) : null;
+    let compiled;
+    try {
+      compiled = luaPatternToJs(patternStr);
+    } catch (e) {
+      if (e instanceof LuaPatternError) {
+        story.Error(`string.gsub: ${e.message}`);
+        return new MultiValue([new StringValue(input), new IntValue(0)]);
+      }
+      throw e;
+    }
+    const replKind = classifyGsubRepl(replArg, story);
+    if (replKind === "error")
+      return new MultiValue([new StringValue(input), new IntValue(0)]);
+
+    const out: string[] = [];
+    let cursor = 0;
+    let count = 0;
+    while (cursor <= input.length) {
+      if (maxN != null && count >= maxN) break;
+      const matched = executeLuaPattern(compiled, input, cursor);
+      if (!matched) break;
+      const matchStart = matched.index;
+      const matchEnd = matchStart + matched.length;
+      const wholeMatch = input.slice(matchStart, matchEnd);
+      if (matchStart > cursor) out.push(input.slice(cursor, matchStart));
+      let replacement: string | null;
+      if (replKind === "string") {
+        replacement = expandGsubStringRepl(
+          coerceString(replArg) ?? "",
+          matched,
+          wholeMatch,
+          story,
+        );
+        if (replacement == null)
+          return new MultiValue([new StringValue(input), new IntValue(0)]);
+      } else if (replKind === "function") {
+        const callArgs: AbstractValue[] =
+          compiled.captureCount === 0
+            ? [new StringValue(wholeMatch)]
+            : matched.captures.map((c) => {
+                if (c == null) return new NullValue();
+                if (typeof c === "number") return new IntValue(c);
+                return new StringValue(c);
+              });
+        let results: AbstractValue[];
         try {
-          const results = story.CallLuauFunction(comp, [a, b]);
-          const top = oneValue(results[0] ?? null);
-          if (top == null) return false;
-          return isTruthy(top);
+          results = story.CallLuauFunction(replArg, callArgs);
         } catch (e) {
           if (e instanceof StepLimitExceeded) throw e;
           story.ErrorFrom(
-            `table.sort: comparator threw: ${(e as Error).message}`,
+            `string.gsub: replacement function threw: ${(e as Error).message}`,
             e,
           );
-          aborted = true;
-          return false;
+          return new MultiValue([new StringValue(input), new IntValue(0)]);
         }
-      };
-      arr.sort((a, b) => {
-        if (aborted) return 0;
-        if (less(a, b)) return -1;
-        if (less(b, a)) return 1;
-        return 0;
-      });
-      if (aborted) return undefined;
-      writtenIn(story)(t);
-      for (let k = 1; k <= len; k++) {
-        map.set(String(k), arr[k - 1]!);
-      }
-      return undefined;
-    },
-  },
-  "table.clear": {
-    arity: 1,
-    validatesArgs: true,
-    fn: (story, [tArg]) => {
-      const t = requireTableArg(story, tArg, 1, "clear");
-      if (t.isFrozen) {
-        story.Error("table.clear: cannot mutate a frozen table");
-        return undefined;
-      }
-      const map = t.value!;
-      let len = 0;
-      while (map.has(String(len + 1))) len++;
-      const prevCap = (map as any).__luauCapacity ?? 0;
-      writtenIn(story)(t);
-      map.clear();
-      (map as any).__luauCapacity = Math.max(prevCap, len);
-      (map as any).__luauBoundary = 0;
-      return undefined;
-    },
-  },
-  "table.clone": {
-    arity: 1,
-    fn: (story, [t]) => {
-      if (!(t instanceof ObjectValue) || isStdLibMarker(t)) {
-        story.Error("table.clone: argument must be a table");
-        return null;
-      }
-      if (t.metatable instanceof ObjectValue) {
-        const protect = (
-          t.metatable.value as Map<string, AbstractValue>
-        )?.get("__metatable");
-        if (protect != null && !(protect instanceof NullValue)) {
-          story.Error("table.clone: table has a protected metatable");
-          return null;
-        }
-      }
-      const next = new Map<string, AbstractValue>();
-      for (const [k, v] of t.value!) next.set(k, v);
-      const clone = new ObjectValue(next);
-      clone.metatable = t.metatable ?? null;
-      return clone;
-    },
-  },
-  "table.create": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story, args) => {
-      const count = coerceNumber(args[0]);
-      if (count === null || !Number.isInteger(count) || count < 0) {
-        story.Error(
-          "table.create: first argument must be a non-negative integer",
-        );
-        return null;
-      }
-      if (count > 2 ** 26) {
-        story.Error("table.create: size out of range");
-        return null;
-      }
-      const map = new Map<string, AbstractValue>();
-      const value = args.length > 1 ? args[1] : null;
-      const valueIsNil =
-        value === null ||
-        value === undefined ||
-        (value != null &&
-          typeof value === "object" &&
-          "value" in value &&
-          (value as any).value === null);
-      if (!valueIsNil) {
-        for (let k = 1; k <= count; k++) {
-          map.set(String(k), value as AbstractValue);
-        }
-        (map as any).__luauBoundary = count;
-      }
-      (map as any).__luauCapacity = count;
-      return new ObjectValue(map);
-    },
-  },
-  "table.pack": {
-    arity: -1,
-    fn: (_, args) => {
-      const map = new Map<string, AbstractValue>();
-      for (let i = 0; i < args.length; i++) {
-        map.set(String(i + 1), args[i] as AbstractValue);
-      }
-      map.set("n", new IntValue(args.length));
-      return new ObjectValue(map);
-    },
-  },
-  "table.move": {
-    arity: -1,
-    fn: (story, args) => {
-      const INT_MAX = 2147483647;
-      const checkInt = (v: any, idx: number): number => {
-        const missing =
-          v === undefined ||
-          v instanceof Void ||
-          (v instanceof MultiValue && v.values.length === 0);
-        if (missing) {
-          story.Error(`missing argument #${idx} to 'move' (number expected)`);
-        }
-        const raw = v instanceof MultiValue ? v.values[0] : v;
-        const n = coerceNumber(raw);
-        if (n === null) {
-          story.Error(
-            `invalid argument #${idx} to 'move' (number expected, got ${luauTypeOf(raw)})`,
-          );
-        }
-        return Math.trunc(n!);
-      };
-      const f = checkInt(args[1], 2);
-      const e = checkInt(args[2], 3);
-      const t = checkInt(args[3], 4);
-      const a1 = requireTableArg(story, args[0], 1, "move");
-      const a5 = args.length > 4 ? args[4] : undefined;
-      const a5Absent =
-        a5 === undefined ||
-        a5 instanceof NullValue ||
-        a5 instanceof Void;
-      const a2 = a5Absent ? a1 : requireTableArg(story, a5, 5, "move");
-      if (e >= f) {
-        if (!(f > 0 || e < INT_MAX + f)) {
-          story.Error(
-            "invalid argument #3 to 'move' (too many elements to move)",
-          );
-        }
-        const n = e - f + 1;
-        if (!(t <= INT_MAX - n + 1)) {
-          story.Error("invalid argument #4 to 'move' (destination wrap around)");
-        }
-        if (a2.isFrozen) {
-          story.Error("attempt to modify a readonly table");
-        }
-        const src = a1.value!;
-        const dst = a2.value!;
-        const copy = (i: number) => {
-          const v = src.get(String(f + i));
-          const dk = String(t + i);
-          if (v !== undefined) dst.set(dk, v);
-          else dst.delete(dk);
-        };
-        writtenIn(story)(a2);
-        if (t > e || t <= f || dst !== src) {
-          for (let i = 0; i < n; i++) copy(i);
+        let top = results[0];
+        if (top instanceof MultiValue) top = top.values[0];
+        if (
+          top == null ||
+          top instanceof NullValue ||
+          top instanceof Void ||
+          (top as any).value === false
+        ) {
+          replacement = wholeMatch;
         } else {
-          for (let i = n - 1; i >= 0; i--) copy(i);
+          const raw = (top as any).value;
+          if (typeof raw === "string") replacement = raw;
+          else if (typeof raw === "number") replacement = String(raw);
+          else {
+            story.Error(
+              "string.gsub: replacement function must return a string, number, or nil",
+            );
+            return new MultiValue([
+              new StringValue(input),
+              new IntValue(0),
+            ]);
+          }
+        }
+      } else {
+        let lookupKey: string;
+        if (compiled.captureCount === 0) {
+          lookupKey = wholeMatch;
+        } else {
+          const cap = matched.captures[0];
+          lookupKey = cap == null ? "" : String(cap);
+        }
+        const lookup = gsubTableLookup(
+          story,
+          replArg as ObjectValue,
+          lookupKey,
+        );
+        if (
+          lookup == null ||
+          lookup instanceof NullValue ||
+          (lookup as any).value === false
+        ) {
+          replacement = wholeMatch;
+        } else {
+          const raw = (lookup as any).value;
+          if (typeof raw === "string") replacement = raw;
+          else if (typeof raw === "number") replacement = String(raw);
+          else {
+            story.Error(
+              `string.gsub: invalid replacement value for key "${lookupKey}" — table values must be strings or numbers`,
+            );
+            return new MultiValue([
+              new StringValue(input),
+              new IntValue(0),
+            ]);
+          }
         }
       }
-      return a2;
-    },
-  },
-  "table.freeze": {
-    arity: 1,
-    fn: (story, [t]) => {
-      if (!(t instanceof ObjectValue) || isStdLibMarker(t)) {
-        story.Error("table.freeze: argument must be a table");
-        return t;
+      out.push(replacement);
+      count++;
+      if (matched.length === 0) {
+        if (matchStart < input.length) out.push(input.charAt(matchStart));
+        cursor = matchStart + 1;
+      } else {
+        cursor = matchEnd;
       }
-      if (t.isFrozen) {
-        story.Error("table.freeze: table is already frozen");
-        return t;
-      }
-      if (t.metatable instanceof ObjectValue) {
-        const protect = (
-          t.metatable.value as Map<string, AbstractValue>
-        )?.get("__metatable");
-        if (protect != null && !(protect instanceof NullValue)) {
-          story.Error("table.freeze: table has a protected metatable");
-          return t;
-        }
-      }
-      writtenIn(story)(t);
-      t.Freeze();
-      return t;
-    },
+    }
+    if (cursor < input.length) out.push(input.slice(cursor));
+    return new MultiValue([
+      new StringValue(out.join("")),
+      new IntValue(count),
+    ]);
   },
-  "table.isfrozen": {
-    arity: 1,
-    fn: (_, [t]) => t instanceof ObjectValue && t.isFrozen,
-  },
-  "table.unpack": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story, args) => unpackImpl(story, args, "table.unpack"),
-  },
-  unpack: {
-    arity: -1,
-    minArgs: 1,
-    deprecated:
-      "The global `unpack` is deprecated in Luau. Use `table.unpack(t)` instead.",
-    fn: (story, args) => unpackImpl(story, args, "unpack"),
-  },
-
-  next: {
-    arity: -1,
-    minArgs: 1,
-    fn: (story, args) => {
-      const t = args[0];
-      const map =
-        t != null && typeof t === "object" && "value" in t
-          ? (t as any).value
-          : null;
-      if (!(map instanceof Map)) {
-        story.Error("next: first argument must be a table");
+  "string.gmatch": (story, [sArg, patArg]) => {
+    const input = coerceString(sArg) ?? "";
+    const pattern = coerceString(patArg) ?? "";
+    try {
+      luaPatternToJs(pattern);
+    } catch (e) {
+      if (e instanceof LuaPatternError) {
+        story.Error(`string.gmatch: ${e.message}`);
         return new NullValue();
       }
-      const keys = Array.from(map.keys());
-      const kArg = args[1];
-      const isNilKey =
-        kArg == null ||
-        kArg instanceof NullValue ||
-        (kArg as any)?.value === null;
-      let idx: number;
-      if (isNilKey) {
-        idx = 0;
-      } else {
-        const kStr =
-          typeof (kArg as any).value === "string"
-            ? (kArg as any).value
-            : String((kArg as any).value);
-        const i = keys.indexOf(kStr);
-        idx = i < 0 ? keys.length : i + 1;
-      }
-      if (idx >= keys.length) return new NullValue();
-      const nextKey = keys[idx]!;
-      const nextValue = map.get(nextKey)!;
-      const keyValue: AbstractValue = /^-?\d+$/.test(nextKey)
-        ? new IntValue(parseInt(nextKey, 10))
-        : new StringValue(nextKey);
-      return new MultiValue([keyValue, nextValue as AbstractValue]);
-    },
+      throw e;
+    }
+    const stateMap = new Map<string, AbstractValue>();
+    stateMap.set(GMATCH_INPUT, new StringValue(input));
+    stateMap.set(GMATCH_PATTERN, new StringValue(pattern));
+    const iterMap = new Map<string, AbstractValue>();
+    iterMap.set(BUILTIN_ITER_TAG, new StringValue("gmatch"));
+    iterMap.set(BUILTIN_ITER_STATE, new ObjectValue(stateMap));
+    iterMap.set(BUILTIN_ITER_CURSOR, new IntValue(0));
+    return new ObjectValue(iterMap);
   },
-  "__new": {
-    arity: -1,
-    fn: (story, args) => {
-      const cls = args[0];
-      if (!(cls instanceof ObjectValue)) {
+  "string.format": (story, args) => {
+    const fmt = coerceString(args[0]) ?? "";
+    const rest = args.slice(1);
+    return formatLuaString(story, fmt, rest);
+  },
+  "string.split": (_, args) => {
+    const str = coerceString(args[0]) ?? "";
+    const sep = args.length > 1 ? (coerceString(args[1]) ?? "") : "";
+    const parts = sep === "" ? Array.from(str) : str.split(sep);
+    const map = new Map<string, AbstractValue>();
+    for (let i = 0; i < parts.length; i++) {
+      map.set(String(i + 1), new StringValue(parts[i]!));
+    }
+    return new ObjectValue(map);
+  },
+  "string.contains": (_, [s, sub]) =>
+    (coerceString(s) ?? "").includes(coerceString(sub) ?? ""),
+  "string.startswith": (_, [s, prefix]) =>
+    (coerceString(s) ?? "").startsWith(coerceString(prefix) ?? ""),
+  "string.endswith": (_, [s, suffix]) =>
+    (coerceString(s) ?? "").endsWith(coerceString(suffix) ?? ""),
+  "string.trim": (_, [s]) => (coerceString(s) ?? "").trim(),
+  "string.trimstart": (_, [s]) => (coerceString(s) ?? "").trimStart(),
+  "string.trimend": (_, [s]) => (coerceString(s) ?? "").trimEnd(),
+  "string.pack": (story, args) => {
+    const fmt = coerceString(args[0]) ?? "";
+    const result = packString(fmt, args.slice(1), story);
+    return result == null ? "" : result;
+  },
+  "string.unpack": (story, args) => {
+    const fmt = coerceString(args[0]) ?? "";
+    const data = coerceString(args[1]) ?? "";
+    const pos = args.length > 2 ? (coerceNumber(args[2]) ?? 1) : 1;
+    const result = unpackString(fmt, data, pos, story);
+    if (result == null) return new NullValue();
+    return new MultiValue([
+      ...result.values,
+      new IntValue(result.nextPos),
+    ]);
+  },
+  "string.packsize": (story, [fmtArg]) => {
+    const fmt = coerceString(fmtArg) ?? "";
+    const size = packSize(fmt, story);
+    return size == null ? 0 : size;
+  },
+
+  "bit32.bnot": (_, [v]) => (~v) >>> 0,
+  "bit32.lshift": (_, [v, n]) => luaLshift(v, n),
+  "bit32.rshift": (_, [v, n]) => luaRshift(v, n),
+  "bit32.arshift": (_, [v, n]) => {
+    const x = v >>> 0;
+    const c = Math.trunc(n);
+    if (c < 0) return luaLshift(x, -c);
+    if (c >= 32) return x & 0x80000000 ? 0xffffffff : 0;
+    return ((x | 0) >> c) >>> 0;
+  },
+  "bit32.byteswap": (_, [v]) => {
+    const x = v >>> 0;
+    return (
+      (((x >>> 24) & 0xff) |
+        ((x >>> 8) & 0xff00) |
+        ((x & 0xff00) << 8) |
+        ((x & 0xff) << 24)) >>> 0
+    );
+  },
+  "bit32.countlz": (_, [v]) => {
+    const x = v >>> 0;
+    if (x === 0) return 32;
+    return Math.clz32(x);
+  },
+  "bit32.countrz": (_, [v]) => {
+    const x = v >>> 0;
+    if (x === 0) return 32;
+    return 31 - Math.clz32(x & -x);
+  },
+  "bit32.lrotate": (_, [v, n]) => {
+    const x = v >>> 0;
+    const r = ((n % 32) + 32) % 32;
+    return ((x << r) | (x >>> (32 - r))) >>> 0;
+  },
+  "bit32.rrotate": (_, [v, n]) => {
+    const x = v >>> 0;
+    const r = ((n % 32) + 32) % 32;
+    return ((x >>> r) | (x << (32 - r))) >>> 0;
+  },
+  "bit32.band": (_, args: number[]) => {
+    let r = 0xffffffff;
+    for (const n of args) r &= n >>> 0;
+    return r >>> 0;
+  },
+  "bit32.bor": (_, args: number[]) => {
+    let r = 0;
+    for (const n of args) r |= n >>> 0;
+    return r >>> 0;
+  },
+  "bit32.bxor": (_, args: number[]) => {
+    let r = 0;
+    for (const n of args) r ^= n >>> 0;
+    return r >>> 0;
+  },
+  "bit32.btest": (_, args: number[]) => {
+    let r = 0xffffffff;
+    for (const n of args) r &= n >>> 0;
+    return r !== 0;
+  },
+  "bit32.extract": (_, args: number[]) => {
+    const n = (args[0] ?? 0) >>> 0;
+    const field = Math.trunc(args[1] ?? 0);
+    const width = Math.trunc(args.length > 2 ? (args[2] ?? 1) : 1);
+    checkBitField(field, width, "extract");
+    const mask = width >= 32 ? 0xffffffff : ((1 << width) - 1) >>> 0;
+    return ((n >>> field) & mask) >>> 0;
+  },
+  "bit32.replace": (_, args: number[]) => {
+    let n = (args[0] ?? 0) >>> 0;
+    const v = (args[1] ?? 0) >>> 0;
+    const field = Math.trunc(args[2] ?? 0);
+    const width = Math.trunc(args.length > 3 ? (args[3] ?? 1) : 1);
+    checkBitField(field, width, "replace");
+    const mask = width >= 32 ? 0xffffffff : ((1 << width) - 1) >>> 0;
+    const shiftedMask = (mask << field) >>> 0;
+    n = (n & ~shiftedMask) >>> 0;
+    n = (n | ((v & mask) << field)) >>> 0;
+    return n;
+  },
+
+  "table.getn": (story, [t]) => {
+    const map =
+      t != null && typeof t === "object" && "value" in t
+        ? (t as any).value
+        : null;
+    if (!(map instanceof Map)) {
+      story.Error("table.getn: argument must be a table");
+      return 0;
+    }
+    let n = 0;
+    while (map.has(String(n + 1))) n++;
+    return n;
+  },
+  "table.maxn": (story, [t]) => {
+    const map =
+      t != null && typeof t === "object" && "value" in t
+        ? (t as any).value
+        : null;
+    if (!(map instanceof Map)) {
+      story.Error("table.maxn: argument must be a table");
+      return 0;
+    }
+    let max = 0;
+    for (const k of map.keys()) {
+      const n = Number(k);
+      if (Number.isFinite(n) && n > max) max = n;
+    }
+    return max;
+  },
+  "table.concat": (story, args) => {
+    const t = args[0];
+    const map =
+      t != null && typeof t === "object" && "value" in t
+        ? (t as any).value
+        : null;
+    if (!(map instanceof Map)) {
+      story.Error("table.concat: first argument must be a table");
+      return "";
+    }
+    let sep = "";
+    if (args.length > 1 && args[1] != null && !(args[1] instanceof NullValue)) {
+      const s = coerceString(args[1]);
+      if (s === null) {
         story.Error(
-          `new: ${luauTypeOf(cls)} value is not a class (expected a \`define\`d type name)`,
+          "table.concat: invalid argument #2 to 'concat' (string expected)",
         );
+        return "";
+      }
+      sep = s;
+    }
+    const i = args.length > 2 ? (coerceNumber(args[2]) ?? 1) : 1;
+    let len = 0;
+    while (map.has(String(len + 1))) len++;
+    const j = args.length > 3 ? (coerceNumber(args[3]) ?? len) : len;
+    const parts: string[] = [];
+    for (let k = i; k <= j; k++) {
+      const v = map.get(String(k));
+      const sv = coerceString(v);
+      if (sv !== null) {
+        parts.push(sv);
+        continue;
+      }
+      const nv = coerceNumber(v);
+      if (nv !== null) {
+        parts.push(String(nv));
+        continue;
+      }
+      story.Error(
+        `table.concat: invalid value (not a string or number) at index ${k}`,
+      );
+      return "";
+    }
+    return parts.join(sep);
+  },
+  "table.find": (story, args) => {
+    const t = args[0];
+    const map =
+      t != null && typeof t === "object" && "value" in t
+        ? (t as any).value
+        : null;
+    if (!(map instanceof Map)) {
+      story.Error("table.find: first argument must be a table");
+      return null;
+    }
+    const target = args[1];
+    const targetRaw =
+      target != null && typeof target === "object" && "value" in target
+        ? (target as any).value
+        : target;
+    const init = args.length > 2 ? (coerceNumber(args[2]) ?? 1) : 1;
+    if (init < 1) {
+      story.Error("table.find: index out of range");
+      return null;
+    }
+    const eqViaMetamethod = (a: any, b: any): boolean => {
+      if (!(a instanceof ObjectValue) || !(b instanceof ObjectValue)) {
+        return false;
+      }
+      if (luauTypeOf(a) !== luauTypeOf(b)) return false;
+      const handlerOf = (o: ObjectValue) =>
+        o.metatable instanceof ObjectValue
+          ? ((o.metatable.value as Map<string, AbstractValue>)?.get(
+              "__eq",
+            ) ?? null)
+          : null;
+      const ha = handlerOf(a);
+      const hb = handlerOf(b);
+      if (ha == null || hb == null || ha instanceof NullValue) return false;
+      const same =
+        ha === hb ||
+        ((ha as any).value != null && (ha as any).value === (hb as any).value);
+      if (!same) return false;
+      const results = story.CallLuauFunction(ha, [a, b]);
+      const top = oneValue(results?.[0] ?? null);
+      return (
+        top != null &&
+        !(top instanceof NullValue) &&
+        (top as any).value !== false
+      );
+    };
+    let k = init;
+    while (map.has(String(k))) {
+      const v = map.get(String(k));
+      const raw =
+        v != null && typeof v === "object" && "value" in v
+          ? (v as any).value
+          : v;
+      if (raw === targetRaw || eqViaMetamethod(v, target)) return k;
+      k++;
+    }
+    return null;
+  },
+  "table.foreach": (story, [t, fn]) => {
+    if (!(t instanceof ObjectValue)) {
+      story.Error("table.foreach: first argument must be a table");
+      return new NullValue();
+    }
+    const map = t.value as Map<string, AbstractValue>;
+    for (const [k, v] of map) {
+      const keyValue: AbstractValue = /^-?\d+$/.test(k)
+        ? new IntValue(parseInt(k, 10))
+        : new StringValue(k);
+      const results = story.CallLuauFunction(fn, [keyValue, v]);
+      const top = oneValue(results[0] ?? null);
+      if (
+        top != null &&
+        !(top instanceof NullValue) &&
+        !(top instanceof Void)
+      ) {
+        return top;
+      }
+    }
+    return new NullValue();
+  },
+  "table.foreachi": (story, [t, fn]) => {
+    if (!(t instanceof ObjectValue)) {
+      story.Error("table.foreachi: first argument must be a table");
+      return new NullValue();
+    }
+    const map = t.value as Map<string, AbstractValue>;
+    let i = 1;
+    while (map.has(String(i))) {
+      const v = map.get(String(i))! as AbstractValue;
+      const results = story.CallLuauFunction(fn, [new IntValue(i), v]);
+      const top = oneValue(results[0] ?? null);
+      if (
+        top != null &&
+        !(top instanceof NullValue) &&
+        !(top instanceof Void)
+      ) {
+        return top;
+      }
+      i++;
+    }
+    return new NullValue();
+  },
+  "table.insert": (story, args) => {
+    if (!(args[0] instanceof ObjectValue) || isStdLibMarker(args[0])) {
+      story.Error("table.insert: first argument must be a table");
+      return undefined;
+    }
+    const t = args[0];
+    if (t.isFrozen) {
+      story.Error("table.insert: cannot mutate a frozen table");
+      return undefined;
+    }
+    const map = t.value!;
+    let len = 0;
+    while (map.has(String(len + 1))) len++;
+    let pos: number;
+    let value: any;
+    if (args.length === 2) {
+      pos = len + 1;
+      value = args[1];
+    } else if (args.length === 3) {
+      const p = coerceNumber(args[1]);
+      if (p === null) {
+        story.Error("table.insert: position must be a number");
+        return undefined;
+      }
+      pos = Math.trunc(p);
+      value = args[2];
+      if (pos >= 1 && pos <= len) {
+        writtenIn(story)(t);
+        for (let k = len; k >= pos; k--) {
+          const existing = map.get(String(k));
+          if (existing !== undefined) {
+            map.set(String(k + 1), existing);
+          }
+        }
+      }
+    } else if (args.length > 3) {
+      story.Error("wrong number of arguments to 'insert'");
+      return undefined;
+    } else {
+      story.Error("table.insert: missing value argument");
+      return undefined;
+    }
+    writtenIn(story)(t);
+    map.set(String(pos), value);
+    return undefined;
+  },
+  "table.remove": (story, args) => {
+    if (!(args[0] instanceof ObjectValue) || isStdLibMarker(args[0])) {
+      story.Error("table.remove: first argument must be a table");
+      return null;
+    }
+    const t = args[0];
+    if (t.isFrozen) {
+      story.Error("table.remove: cannot mutate a frozen table");
+      return null;
+    }
+    const map = t.value!;
+    let len = 0;
+    while (map.has(String(len + 1))) len++;
+    if (len === 0) return null;
+    let pos: number;
+    if (args.length < 2) {
+      pos = len;
+    } else {
+      const p = coerceNumber(args[1]);
+      if (p === null || !Number.isInteger(p)) {
+        story.Error("table.remove: position must be an integer");
         return null;
       }
-      const inst = new ObjectValue(new Map<string, AbstractValue>());
-      const mtMap = new Map<string, AbstractValue>();
-      mtMap.set("__index", cls);
-      inst.metatable = new ObjectValue(mtMap);
-
-      const chain = defineChain(cls);
-      copyStoreDefaults(chain, inst);
-
-      for (const level of chain) {
-        const init = (level.value as Map<string, AbstractValue>)?.get("init");
-        if (init != null && !(init instanceof NullValue)) {
-          story.CallLuauFunction(init, [
-            inst,
-            ...(args.slice(1) as AbstractValue[]),
-          ]);
-          break;
-        }
-      }
-      return inst;
-    },
-  },
-  "__def": {
-    arity: 3,
-    fn: (story, [tableArg, nameArg, parentArg]) => {
-      if (!(tableArg instanceof ObjectValue)) return tableArg ?? null;
-      const table = tableArg;
-      const name = coerceString(nameArg) ?? "";
-      const parentName = coerceString(parentArg) ?? "";
-
-      const mt = new Map<string, AbstractValue>();
-      mt.set(DEFINE_MARKER, new StringValue(name));
-      if (parentName) mt.set(DEFINE_PARENT_MARKER, new StringValue(parentName));
-
-      let parent: ObjectValue | null = null;
-      if (parentName) {
-        const existing = story.state.variablesState.GetVariableWithName(
-          parentName,
-        ) as AbstractValue | null;
-        if (existing instanceof ObjectValue) {
-          parent = resolveParentType(story, parentName, existing);
-        } else {
-          parent = new ObjectValue(new Map<string, AbstractValue>());
-          const pmt = new Map<string, AbstractValue>();
-          pmt.set(DEFINE_MARKER, new StringValue(parentName));
-          parent.metatable = new ObjectValue(pmt);
-          story.state.variablesState.SetGlobal(parentName, parent);
-        }
-        mt.set("__index", parent);
-      }
-      const written = writtenIn(story);
-      written(table);
-      table.metatable = new ObjectValue(mt);
-
-      if (parent) {
-        const replaced = parent.value!.get(name);
-        if (
-          replaced instanceof ObjectValue &&
-          replaced !== table &&
-          isPlainTable(replaced) &&
-          isDefineTable(replaced)
-        ) {
-          fillMissingEntries(table, replaced, written, new Set([table]));
-        }
-        const chain = defineChain(parent);
-        copyStoreDefaults(chain, table, written);
-        for (const level of chain) {
-          written(level);
-          level.value!.set(name, table);
-        }
-        for (const level of chain) {
-          linkWaitingStructuralChildren(level, name, table, written);
-        }
-      } else if (name) {
-        const merged = mergeIntoRootTable(story, name, table, written);
-        if (merged) return merged;
-      }
-      return table;
-    },
-  },
-  "__defs": {
-    arity: 4,
-    fn: (story, [tableArg, nameArg, typeArg, parentArg]) => {
-      if (!(tableArg instanceof ObjectValue)) return tableArg ?? null;
-      const table = tableArg;
-      const name = coerceString(nameArg) ?? "";
-      const typeName = coerceString(typeArg) ?? "";
-      const parentName = coerceString(parentArg) ?? "";
-
-      const existing = story.state.variablesState.GetVariableWithName(
-        typeName,
-      ) as AbstractValue | null;
-      let typeTable: ObjectValue;
-      if (existing instanceof ObjectValue) {
-        typeTable = resolveParentType(story, typeName, existing);
+      pos = p;
+    }
+    if (pos < 1 || pos > len) return null;
+    writtenIn(story)(t);
+    const removed = map.get(String(pos)) ?? null;
+    for (let k = pos; k < len; k++) {
+      const next = map.get(String(k + 1));
+      if (next !== undefined) {
+        map.set(String(k), next);
       } else {
-        typeTable = new ObjectValue(new Map<string, AbstractValue>());
-        const tmt = new Map<string, AbstractValue>();
-        tmt.set(DEFINE_MARKER, new StringValue(typeName));
-        typeTable.metatable = new ObjectValue(tmt);
-        story.state.variablesState.SetGlobal(typeName, typeTable);
+        map.delete(String(k));
       }
-
-      const mt = new Map<string, AbstractValue>();
-      mt.set(DEFINE_MARKER, new StringValue(name));
-      mt.set(DEFINE_PARENT_MARKER, new StringValue(typeName));
-      mt.set("__index", typeTable);
-      const written = writtenIn(story);
-      written(table);
-      table.metatable = new ObjectValue(mt);
-
-      if (parentName) {
-        const member = typeTable.value!.get(parentName) ?? null;
-        if (isDefineTable(member) && member !== table) {
-          linkStructuralParent(table, member, written);
-        } else {
-          let waiting = pendingStructuralParents.get(typeTable);
-          if (!waiting) {
-            waiting = new Map();
-            pendingStructuralParents.set(typeTable, waiting);
-          }
-          const children = waiting.get(parentName) ?? [];
-          children.push(table);
-          waiting.set(parentName, children);
-        }
+    }
+    map.delete(String(len));
+    return removed;
+  },
+  "table.sort": (story, args) => {
+    const t = requireTableArg(story, args[0], 1, "sort");
+    const cmpArg = args[1];
+    if (
+      cmpArg !== undefined &&
+      !(cmpArg instanceof NullValue) &&
+      !(cmpArg instanceof Void)
+    ) {
+      const cmpType = luauTypeOf(cmpArg);
+      if (cmpType !== "function") {
+        story.Error(
+          `invalid argument #2 to 'sort' (function expected, got ${cmpType})`,
+        );
+        return undefined;
       }
-      copyStructuralStoreDefaults(table, written);
+    }
+    if (t.isFrozen) {
+      story.Error("attempt to modify a readonly table");
+      return undefined;
+    }
+    const map = t.value!;
+    let len = 0;
+    while (map.has(String(len + 1))) len++;
+    if (len < 2) return undefined;
+    const arr: AbstractValue[] = [];
+    for (let k = 1; k <= len; k++) {
+      arr.push(map.get(String(k)) as AbstractValue);
+    }
+    const compArg = args.length > 1 ? args[1] : null;
+    const comp =
+      compArg == null || compArg instanceof NullValue ? null : compArg;
+    const defaultLess = (a: AbstractValue, b: AbstractValue): boolean => {
+      const av = (a as any)?.value;
+      const bv = (b as any)?.value;
+      if (typeof av === "number" && typeof bv === "number") return av < bv;
+      if (typeof av === "string" && typeof bv === "string") return av < bv;
+      const mt =
+        luauTypeOf(a) === luauTypeOf(b)
+          ? (a as { metatable?: any })?.metatable
+          : null;
+      const ltFn =
+        mt != null && mt.value instanceof Map ? mt.value.get("__lt") : null;
+      if (ltFn != null && !(ltFn instanceof NullValue)) {
+        const results = story.CallLuauFunction(ltFn, [a, b]) as
+          | AbstractValue[]
+          | null;
+        const top = oneValue(results?.[0] ?? null);
+        return top != null && isTruthy(top);
+      }
+      story.Error(
+        `attempt to compare two ${luauTypeOf(a)} values`,
+      );
+      return false;
+    };
+    let aborted = false;
+    const less = (a: AbstractValue, b: AbstractValue): boolean => {
+      if (comp == null) return defaultLess(a, b);
+      try {
+        const results = story.CallLuauFunction(comp, [a, b]);
+        const top = oneValue(results[0] ?? null);
+        if (top == null) return false;
+        return isTruthy(top);
+      } catch (e) {
+        if (e instanceof StepLimitExceeded) throw e;
+        story.ErrorFrom(
+          `table.sort: comparator threw: ${(e as Error).message}`,
+          e,
+        );
+        aborted = true;
+        return false;
+      }
+    };
+    arr.sort((a, b) => {
+      if (aborted) return 0;
+      if (less(a, b)) return -1;
+      if (less(b, a)) return 1;
+      return 0;
+    });
+    if (aborted) return undefined;
+    writtenIn(story)(t);
+    for (let k = 1; k <= len; k++) {
+      map.set(String(k), arr[k - 1]!);
+    }
+    return undefined;
+  },
+  "table.clear": (story, [tArg]) => {
+    const t = requireTableArg(story, tArg, 1, "clear");
+    if (t.isFrozen) {
+      story.Error("table.clear: cannot mutate a frozen table");
+      return undefined;
+    }
+    const map = t.value!;
+    let len = 0;
+    while (map.has(String(len + 1))) len++;
+    const prevCap = (map as any).__luauCapacity ?? 0;
+    writtenIn(story)(t);
+    map.clear();
+    (map as any).__luauCapacity = Math.max(prevCap, len);
+    (map as any).__luauBoundary = 0;
+    return undefined;
+  },
+  "table.clone": (story, [t]) => {
+    if (!(t instanceof ObjectValue) || isStdLibMarker(t)) {
+      story.Error("table.clone: argument must be a table");
+      return null;
+    }
+    if (t.metatable instanceof ObjectValue) {
+      const protect = (
+        t.metatable.value as Map<string, AbstractValue>
+      )?.get("__metatable");
+      if (protect != null && !(protect instanceof NullValue)) {
+        story.Error("table.clone: table has a protected metatable");
+        return null;
+      }
+    }
+    const next = new Map<string, AbstractValue>();
+    for (const [k, v] of t.value!) next.set(k, v);
+    const clone = new ObjectValue(next);
+    clone.metatable = t.metatable ?? null;
+    return clone;
+  },
+  "table.create": (story, args) => {
+    const count = coerceNumber(args[0]);
+    if (count === null || !Number.isInteger(count) || count < 0) {
+      story.Error(
+        "table.create: first argument must be a non-negative integer",
+      );
+      return null;
+    }
+    if (count > 2 ** 26) {
+      story.Error("table.create: size out of range");
+      return null;
+    }
+    const map = new Map<string, AbstractValue>();
+    const value = args.length > 1 ? args[1] : null;
+    const valueIsNil =
+      value === null ||
+      value === undefined ||
+      (value != null &&
+        typeof value === "object" &&
+        "value" in value &&
+        (value as any).value === null);
+    if (!valueIsNil) {
+      for (let k = 1; k <= count; k++) {
+        map.set(String(k), value as AbstractValue);
+      }
+      (map as any).__luauBoundary = count;
+    }
+    (map as any).__luauCapacity = count;
+    return new ObjectValue(map);
+  },
+  "table.pack": (_, args) => {
+    const map = new Map<string, AbstractValue>();
+    for (let i = 0; i < args.length; i++) {
+      map.set(String(i + 1), args[i] as AbstractValue);
+    }
+    map.set("n", new IntValue(args.length));
+    return new ObjectValue(map);
+  },
+  "table.move": (story, args) => {
+    const INT_MAX = 2147483647;
+    const checkInt = (v: any, idx: number): number => {
+      const missing =
+        v === undefined ||
+        v instanceof Void ||
+        (v instanceof MultiValue && v.values.length === 0);
+      if (missing) {
+        story.Error(`missing argument #${idx} to 'move' (number expected)`);
+      }
+      const raw = v instanceof MultiValue ? v.values[0] : v;
+      const n = coerceNumber(raw);
+      if (n === null) {
+        story.Error(
+          `invalid argument #${idx} to 'move' (number expected, got ${luauTypeOf(raw)})`,
+        );
+      }
+      return Math.trunc(n!);
+    };
+    const f = checkInt(args[1], 2);
+    const e = checkInt(args[2], 3);
+    const t = checkInt(args[3], 4);
+    const a1 = requireTableArg(story, args[0], 1, "move");
+    const a5 = args.length > 4 ? args[4] : undefined;
+    const a5Absent =
+      a5 === undefined ||
+      a5 instanceof NullValue ||
+      a5 instanceof Void;
+    const a2 = a5Absent ? a1 : requireTableArg(story, a5, 5, "move");
+    if (e >= f) {
+      if (!(f > 0 || e < INT_MAX + f)) {
+        story.Error(
+          "invalid argument #3 to 'move' (too many elements to move)",
+        );
+      }
+      const n = e - f + 1;
+      if (!(t <= INT_MAX - n + 1)) {
+        story.Error("invalid argument #4 to 'move' (destination wrap around)");
+      }
+      if (a2.isFrozen) {
+        story.Error("attempt to modify a readonly table");
+      }
+      const src = a1.value!;
+      const dst = a2.value!;
+      const copy = (i: number) => {
+        const v = src.get(String(f + i));
+        const dk = String(t + i);
+        if (v !== undefined) dst.set(dk, v);
+        else dst.delete(dk);
+      };
+      writtenIn(story)(a2);
+      if (t > e || t <= f || dst !== src) {
+        for (let i = 0; i < n; i++) copy(i);
+      } else {
+        for (let i = n - 1; i >= 0; i--) copy(i);
+      }
+    }
+    return a2;
+  },
+  "table.freeze": (story, [t]) => {
+    if (!(t instanceof ObjectValue) || isStdLibMarker(t)) {
+      story.Error("table.freeze: argument must be a table");
+      return t;
+    }
+    if (t.isFrozen) {
+      story.Error("table.freeze: table is already frozen");
+      return t;
+    }
+    if (t.metatable instanceof ObjectValue) {
+      const protect = (
+        t.metatable.value as Map<string, AbstractValue>
+      )?.get("__metatable");
+      if (protect != null && !(protect instanceof NullValue)) {
+        story.Error("table.freeze: table has a protected metatable");
+        return t;
+      }
+    }
+    writtenIn(story)(t);
+    t.Freeze();
+    return t;
+  },
+  "table.isfrozen": (_, [t]) => t instanceof ObjectValue && t.isFrozen,
+  "table.unpack": (story, args) => unpackImpl(story, args, "table.unpack"),
+  unpack: (story, args) => unpackImpl(story, args, "unpack"),
 
-      for (const level of defineChain(typeTable)) {
+  next: (story, args) => {
+    const t = args[0];
+    const map =
+      t != null && typeof t === "object" && "value" in t
+        ? (t as any).value
+        : null;
+    if (!(map instanceof Map)) {
+      story.Error("next: first argument must be a table");
+      return new NullValue();
+    }
+    const keys = Array.from(map.keys());
+    const kArg = args[1];
+    const isNilKey =
+      kArg == null ||
+      kArg instanceof NullValue ||
+      (kArg as any)?.value === null;
+    let idx: number;
+    if (isNilKey) {
+      idx = 0;
+    } else {
+      const kStr =
+        typeof (kArg as any).value === "string"
+          ? (kArg as any).value
+          : String((kArg as any).value);
+      const i = keys.indexOf(kStr);
+      idx = i < 0 ? keys.length : i + 1;
+    }
+    if (idx >= keys.length) return new NullValue();
+    const nextKey = keys[idx]!;
+    const nextValue = map.get(nextKey)!;
+    const keyValue: AbstractValue = /^-?\d+$/.test(nextKey)
+      ? new IntValue(parseInt(nextKey, 10))
+      : new StringValue(nextKey);
+    return new MultiValue([keyValue, nextValue as AbstractValue]);
+  },
+  "__new": (story, args) => {
+    const cls = args[0];
+    if (!(cls instanceof ObjectValue)) {
+      story.Error(
+        `new: ${luauTypeOf(cls)} value is not a class (expected a \`define\`d type name)`,
+      );
+      return null;
+    }
+    const inst = new ObjectValue(new Map<string, AbstractValue>());
+    const mtMap = new Map<string, AbstractValue>();
+    mtMap.set("__index", cls);
+    inst.metatable = new ObjectValue(mtMap);
+
+    const chain = defineChain(cls);
+    copyStoreDefaults(chain, inst);
+
+    for (const level of chain) {
+      const init = (level.value as Map<string, AbstractValue>)?.get("init");
+      if (init != null && !(init instanceof NullValue)) {
+        story.CallLuauFunction(init, [
+          inst,
+          ...(args.slice(1) as AbstractValue[]),
+        ]);
+        break;
+      }
+    }
+    return inst;
+  },
+  "__def": (story, [tableArg, nameArg, parentArg]) => {
+    if (!(tableArg instanceof ObjectValue)) return tableArg ?? null;
+    const table = tableArg;
+    const name = coerceString(nameArg) ?? "";
+    const parentName = coerceString(parentArg) ?? "";
+
+    const mt = new Map<string, AbstractValue>();
+    mt.set(DEFINE_MARKER, new StringValue(name));
+    if (parentName) mt.set(DEFINE_PARENT_MARKER, new StringValue(parentName));
+
+    let parent: ObjectValue | null = null;
+    if (parentName) {
+      const existing = story.state.variablesState.GetVariableWithName(
+        parentName,
+      ) as AbstractValue | null;
+      if (existing instanceof ObjectValue) {
+        parent = resolveParentType(story, parentName, existing);
+      } else {
+        parent = new ObjectValue(new Map<string, AbstractValue>());
+        const pmt = new Map<string, AbstractValue>();
+        pmt.set(DEFINE_MARKER, new StringValue(parentName));
+        parent.metatable = new ObjectValue(pmt);
+        story.state.variablesState.SetGlobal(parentName, parent);
+      }
+      mt.set("__index", parent);
+    }
+    const written = writtenIn(story);
+    written(table);
+    table.metatable = new ObjectValue(mt);
+
+    if (parent) {
+      const replaced = parent.value!.get(name);
+      if (
+        replaced instanceof ObjectValue &&
+        replaced !== table &&
+        isPlainTable(replaced) &&
+        isDefineTable(replaced)
+      ) {
+        fillMissingEntries(table, replaced, written, new Set([table]));
+      }
+      const chain = defineChain(parent);
+      copyStoreDefaults(chain, table, written);
+      for (const level of chain) {
         written(level);
         level.value!.set(name, table);
       }
-      linkWaitingStructuralChildren(typeTable, name, table, written);
-      return table;
-    },
-  },
-  "__adjust_iter": {
-    arity: 3,
-    fn: (story, [fRaw, s, c]) => {
-      let f = fRaw;
-      if (f instanceof MultiValue) f = f.values[0] ?? new NullValue();
-      if (f instanceof Void) {
-        f = new NullValue();
+      for (const level of chain) {
+        linkWaitingStructuralChildren(level, name, table, written);
       }
-      const map =
-        f != null && typeof f === "object" && "value" in f
-          ? (f as any).value
-          : null;
-      if (map instanceof Map) {
-        const mt = (f as { metatable?: any }).metatable;
-        const mtMap =
-          mt != null && typeof mt === "object" ? mt.value : null;
-        if (mtMap instanceof Map) {
-          const iterFn = mtMap.get("__iter");
-          if (iterFn != null && !(iterFn instanceof NullValue)) {
-            let results = (story.CallLuauFunction(iterFn, [f]) ??
-              []) as unknown[];
-            if (results.length === 1 && results[0] instanceof MultiValue) {
-              results = (results[0] as MultiValue).values;
-            }
-            let r0 = results[0] ?? new NullValue();
-            if (r0 instanceof Void) {
-              r0 = new NullValue();
-            }
-            return [
-              r0,
-              results[1] ?? new NullValue(),
-              results[2] ?? new NullValue(),
-            ];
-          }
+    } else if (name) {
+      const merged = mergeIntoRootTable(story, name, table, written);
+      if (merged) return merged;
+    }
+    return table;
+  },
+  "__defs": (story, [tableArg, nameArg, typeArg, parentArg]) => {
+    if (!(tableArg instanceof ObjectValue)) return tableArg ?? null;
+    const table = tableArg;
+    const name = coerceString(nameArg) ?? "";
+    const typeName = coerceString(typeArg) ?? "";
+    const parentName = coerceString(parentArg) ?? "";
+
+    const existing = story.state.variablesState.GetVariableWithName(
+      typeName,
+    ) as AbstractValue | null;
+    let typeTable: ObjectValue;
+    if (existing instanceof ObjectValue) {
+      typeTable = resolveParentType(story, typeName, existing);
+    } else {
+      typeTable = new ObjectValue(new Map<string, AbstractValue>());
+      const tmt = new Map<string, AbstractValue>();
+      tmt.set(DEFINE_MARKER, new StringValue(typeName));
+      typeTable.metatable = new ObjectValue(tmt);
+      story.state.variablesState.SetGlobal(typeName, typeTable);
+    }
+
+    const mt = new Map<string, AbstractValue>();
+    mt.set(DEFINE_MARKER, new StringValue(name));
+    mt.set(DEFINE_PARENT_MARKER, new StringValue(typeName));
+    mt.set("__index", typeTable);
+    const written = writtenIn(story);
+    written(table);
+    table.metatable = new ObjectValue(mt);
+
+    if (parentName) {
+      const member = typeTable.value!.get(parentName) ?? null;
+      if (isDefineTable(member) && member !== table) {
+        linkStructuralParent(table, member, written);
+      } else {
+        let waiting = pendingStructuralParents.get(typeTable);
+        if (!waiting) {
+          waiting = new Map();
+          pendingStructuralParents.set(typeTable, waiting);
         }
-        if (
-          map instanceof Map &&
-          !map.has("__closure_fn") &&
-          stdLibMarkerMapName(map) === null &&
-          !map.has(BUILTIN_ITER_TAG) &&
-          !(mtMap instanceof Map && mtMap.has("__call"))
-        ) {
+        const children = waiting.get(parentName) ?? [];
+        children.push(table);
+        waiting.set(parentName, children);
+      }
+    }
+    copyStructuralStoreDefaults(table, written);
+
+    for (const level of defineChain(typeTable)) {
+      written(level);
+      level.value!.set(name, table);
+    }
+    linkWaitingStructuralChildren(typeTable, name, table, written);
+    return table;
+  },
+  "__adjust_iter": (story, [fRaw, s, c]) => {
+    let f = fRaw;
+    if (f instanceof MultiValue) f = f.values[0] ?? new NullValue();
+    if (f instanceof Void) {
+      f = new NullValue();
+    }
+    const map =
+      f != null && typeof f === "object" && "value" in f
+        ? (f as any).value
+        : null;
+    if (map instanceof Map) {
+      const mt = (f as { metatable?: any }).metatable;
+      const mtMap =
+        mt != null && typeof mt === "object" ? mt.value : null;
+      if (mtMap instanceof Map) {
+        const iterFn = mtMap.get("__iter");
+        if (iterFn != null && !(iterFn instanceof NullValue)) {
+          let results = (story.CallLuauFunction(iterFn, [f]) ??
+            []) as unknown[];
+          if (results.length === 1 && results[0] instanceof MultiValue) {
+            results = (results[0] as MultiValue).values;
+          }
+          let r0 = results[0] ?? new NullValue();
+          if (r0 instanceof Void) {
+            r0 = new NullValue();
+          }
           return [
-            makeBuiltinIterator("pairs", f as ObjectValue),
-            f as ObjectValue,
-            new NullValue(),
+            r0,
+            results[1] ?? new NullValue(),
+            results[2] ?? new NullValue(),
           ];
         }
-        return [f, s, c];
       }
-      const t = luauTypeOf(f);
-      if (t !== "function" && t !== "nil") {
-        story.Error(`attempt to iterate over a ${t} value`);
+      if (
+        map instanceof Map &&
+        !map.has("__closure_fn") &&
+        stdLibMarkerMapName(map) === null &&
+        !map.has(BUILTIN_ITER_TAG) &&
+        !(mtMap instanceof Map && mtMap.has("__call"))
+      ) {
+        return [
+          makeBuiltinIterator("pairs", f as ObjectValue),
+          f as ObjectValue,
+          new NullValue(),
+        ];
       }
       return [f, s, c];
-    },
+    }
+    const t = luauTypeOf(f);
+    if (t !== "function" && t !== "nil") {
+      story.Error(`attempt to iterate over a ${t} value`);
+    }
+    return [f, s, c];
   },
 
-  pairs: {
-    arity: 1,
-    fn: (story, [t]) => {
-      const map =
-        t != null && typeof t === "object" && "value" in t
-          ? (t as any).value
-          : null;
-      if (!(map instanceof Map)) {
-        story.Error("pairs: argument must be a table");
-        return new NullValue();
-      }
-      return [
-        makeBuiltinIterator("pairs", t as ObjectValue),
-        t as ObjectValue,
-        new NullValue(),
-      ];
-    },
+  pairs: (story, [t]) => {
+    const map =
+      t != null && typeof t === "object" && "value" in t
+        ? (t as any).value
+        : null;
+    if (!(map instanceof Map)) {
+      story.Error("pairs: argument must be a table");
+      return new NullValue();
+    }
+    return [
+      makeBuiltinIterator("pairs", t as ObjectValue),
+      t as ObjectValue,
+      new NullValue(),
+    ];
   },
-  ipairs: {
-    arity: 1,
-    fn: (story, [t]) => {
-      const map =
-        t != null && typeof t === "object" && "value" in t
-          ? (t as any).value
-          : null;
-      if (!(map instanceof Map)) {
-        story.Error("ipairs: argument must be a table");
-        return new NullValue();
-      }
-      return [
-        makeBuiltinIterator("ipairs", t as ObjectValue),
-        t as ObjectValue,
-        new IntValue(0),
-      ];
-    },
+  ipairs: (story, [t]) => {
+    const map =
+      t != null && typeof t === "object" && "value" in t
+        ? (t as any).value
+        : null;
+    if (!(map instanceof Map)) {
+      story.Error("ipairs: argument must be a table");
+      return new NullValue();
+    }
+    return [
+      makeBuiltinIterator("ipairs", t as ObjectValue),
+      t as ObjectValue,
+      new IntValue(0),
+    ];
   },
-  instances: {
-    arity: 1,
-    fn: (story, [t]) => {
-      const map =
-        t != null && typeof t === "object" && "value" in t
-          ? (t as any).value
-          : null;
-      if (!(map instanceof Map)) {
-        story.Error("instances: argument must be a `define`d type");
-        return new NullValue();
-      }
-      return [
-        makeBuiltinIterator("instances", t as ObjectValue),
-        t as ObjectValue,
-        new NullValue(),
-      ];
-    },
+  instances: (story, [t]) => {
+    const map =
+      t != null && typeof t === "object" && "value" in t
+        ? (t as any).value
+        : null;
+    if (!(map instanceof Map)) {
+      story.Error("instances: argument must be a `define`d type");
+      return new NullValue();
+    }
+    return [
+      makeBuiltinIterator("instances", t as ObjectValue),
+      t as ObjectValue,
+      new NullValue(),
+    ];
   },
-  iinstances: {
-    arity: 1,
-    fn: (story, [t]) => {
-      const map =
-        t != null && typeof t === "object" && "value" in t
-          ? (t as any).value
-          : null;
-      if (!(map instanceof Map)) {
-        story.Error("iinstances: argument must be a `define`d type");
-        return new NullValue();
-      }
-      return [
-        makeBuiltinIterator("iinstances", t as ObjectValue),
-        t as ObjectValue,
-        new IntValue(0),
-      ];
-    },
+  iinstances: (story, [t]) => {
+    const map =
+      t != null && typeof t === "object" && "value" in t
+        ? (t as any).value
+        : null;
+    if (!(map instanceof Map)) {
+      story.Error("iinstances: argument must be a `define`d type");
+      return new NullValue();
+    }
+    return [
+      makeBuiltinIterator("iinstances", t as ObjectValue),
+      t as ObjectValue,
+      new IntValue(0),
+    ];
   },
-  props: {
-    arity: 1,
-    fn: (story, [x]) => {
-      if (!(x instanceof ObjectValue)) {
-        story.Error("props: argument must be a table");
-        return new NullValue();
-      }
-      const flat = new Map<string, AbstractValue>();
-      const shadowed = new Set<string>();
-      let cur: ObjectValue | null = x;
-      let guard = 0;
-      while (cur instanceof ObjectValue && guard++ < 64) {
-        for (const [k, v] of cur.value as Map<string, AbstractValue>) {
-          if (k.startsWith("__")) continue;
-          if (flat.has(k) || shadowed.has(k)) continue;
-          if (luauTypeOf(v) === "function") {
-            shadowed.add(k);
-            continue;
-          }
-          flat.set(k, v);
+  props: (story, [x]) => {
+    if (!(x instanceof ObjectValue)) {
+      story.Error("props: argument must be a table");
+      return new NullValue();
+    }
+    const flat = new Map<string, AbstractValue>();
+    const shadowed = new Set<string>();
+    let cur: ObjectValue | null = x;
+    let guard = 0;
+    while (cur instanceof ObjectValue && guard++ < 64) {
+      for (const [k, v] of cur.value as Map<string, AbstractValue>) {
+        if (k.startsWith("__")) continue;
+        if (flat.has(k) || shadowed.has(k)) continue;
+        if (luauTypeOf(v) === "function") {
+          shadowed.add(k);
+          continue;
         }
-        const idx: AbstractValue | null =
-      metatableMap(cur)?.get("__index") ?? null;
-        cur = idx instanceof ObjectValue ? idx : null;
+        flat.set(k, v);
       }
-      const flatTable = new ObjectValue(flat);
-      return [
-        makeBuiltinIterator("pairs", flatTable),
-        flatTable,
-        new NullValue(),
-      ];
-    },
+      const idx: AbstractValue | null =
+    metatableMap(cur)?.get("__index") ?? null;
+      cur = idx instanceof ObjectValue ? idx : null;
+    }
+    const flatTable = new ObjectValue(flat);
+    return [
+      makeBuiltinIterator("pairs", flatTable),
+      flatTable,
+      new NullValue(),
+    ];
   },
 
-  "os.clock": {
-    arity: 0,
-    fn: () => {
+  "os.clock": () => {
+    ambientReads.count += 1;
+    return typeof performance !== "undefined" && performance.now
+      ? performance.now() / 1000
+      : Date.now() / 1000;
+  },
+  "os.time": (story, args) => {
+    if (args.length === 0 || args[0] == null || args[0] instanceof NullValue) {
       ambientReads.count += 1;
-      return typeof performance !== "undefined" && performance.now
-        ? performance.now() / 1000
-        : Date.now() / 1000;
-    },
-  },
-  "os.time": {
-    arity: -1,
-    fn: (story, args) => {
-      if (args.length === 0 || args[0] == null || args[0] instanceof NullValue) {
-        ambientReads.count += 1;
-        return Math.floor(Date.now() / 1000);
+      return Math.floor(Date.now() / 1000);
+    }
+    const t = args[0];
+    const map =
+      t != null && typeof t === "object" && "value" in t
+        ? (t as any).value
+        : null;
+    if (!(map instanceof Map)) {
+      story.Error("os.time: argument must be a table");
+      return 0;
+    }
+    const field = (k: string): number | null => {
+      const v = map.get(k);
+      if (v == null || v instanceof NullValue) return null;
+      const n = coerceNumber(v);
+      return n == null ? null : Math.trunc(n);
+    };
+    const requireField = (k: string): number | null => {
+      const v = field(k);
+      if (v === null) {
+        story.Error(`os.time: field '${k}' missing in date table`);
+        return null;
       }
-      const t = args[0];
-      const map =
-        t != null && typeof t === "object" && "value" in t
-          ? (t as any).value
-          : null;
-      if (!(map instanceof Map)) {
-        story.Error("os.time: argument must be a table");
-        return 0;
-      }
-      const field = (k: string): number | null => {
-        const v = map.get(k);
-        if (v == null || v instanceof NullValue) return null;
-        const n = coerceNumber(v);
-        return n == null ? null : Math.trunc(n);
-      };
-      const requireField = (k: string): number | null => {
-        const v = field(k);
-        if (v === null) {
-          story.Error(`os.time: field '${k}' missing in date table`);
-          return null;
-        }
-        return v;
-      };
-      const year = requireField("year");
-      if (year === null) return 0;
-      const month = requireField("month");
-      if (month === null) return 0;
-      const day = requireField("day");
-      if (day === null) return 0;
-      const hour = field("hour") ?? 12;
-      const min = field("min") ?? 0;
-      const sec = field("sec") ?? 0;
-      const ms = Date.UTC(year, month - 1, day, hour, min, sec);
-      if (!Number.isFinite(ms) || ms < 0) return null;
-      return Math.floor(ms / 1000);
-    },
+      return v;
+    };
+    const year = requireField("year");
+    if (year === null) return 0;
+    const month = requireField("month");
+    if (month === null) return 0;
+    const day = requireField("day");
+    if (day === null) return 0;
+    const hour = field("hour") ?? 12;
+    const min = field("min") ?? 0;
+    const sec = field("sec") ?? 0;
+    const ms = Date.UTC(year, month - 1, day, hour, min, sec);
+    if (!Number.isFinite(ms) || ms < 0) return null;
+    return Math.floor(ms / 1000);
   },
-  "os.difftime": { arity: 2, pure: true, fn: (_, [t2, t1]) => t2 - t1 },
+  "os.difftime": (_, [t2, t1]) => t2 - t1,
 
-  "os.date": {
-    arity: -1,
-    fn: (story, args) => {
-      let fmt =
-        args.length > 0 && args[0] != null
-          ? (coerceString(args[0]) ?? "%c")
-          : "%c";
-      const timeArg =
-        args.length > 1 && args[1] != null && !(args[1] instanceof NullValue)
-          ? coerceNumber(args[1])
-          : null;
-      if (timeArg != null && timeArg < 0) return null;
-      if (timeArg == null) {
-        ambientReads.count += 1;
-      }
-      const epochMs = timeArg != null ? Math.trunc(timeArg) * 1000 : Date.now();
-      let utc = false;
-      if (fmt.startsWith("!")) {
-        utc = true;
-        fmt = fmt.slice(1);
-      }
-      const d = new Date(epochMs);
-      const fields = utc ? getDateFieldsUTC(d) : getDateFieldsLocal(d);
-      if (fmt === "*t") {
-        const map = new Map<string, AbstractValue>();
-        map.set("year", new IntValue(fields.year));
-        map.set("month", new IntValue(fields.month));
-        map.set("day", new IntValue(fields.day));
-        map.set("hour", new IntValue(fields.hour));
-        map.set("min", new IntValue(fields.min));
-        map.set("sec", new IntValue(fields.sec));
-        map.set("wday", new IntValue(fields.wday));
-        map.set("yday", new IntValue(fields.yday));
-        map.set("isdst", new BoolValue(fields.isdst));
-        return new ObjectValue(map);
-      }
-      return formatDateString(fmt, fields, story);
-    },
+  "os.date": (story, args) => {
+    let fmt =
+      args.length > 0 && args[0] != null
+        ? (coerceString(args[0]) ?? "%c")
+        : "%c";
+    const timeArg =
+      args.length > 1 && args[1] != null && !(args[1] instanceof NullValue)
+        ? coerceNumber(args[1])
+        : null;
+    if (timeArg != null && timeArg < 0) return null;
+    if (timeArg == null) {
+      ambientReads.count += 1;
+    }
+    const epochMs = timeArg != null ? Math.trunc(timeArg) * 1000 : Date.now();
+    let utc = false;
+    if (fmt.startsWith("!")) {
+      utc = true;
+      fmt = fmt.slice(1);
+    }
+    const d = new Date(epochMs);
+    const fields = utc ? getDateFieldsUTC(d) : getDateFieldsLocal(d);
+    if (fmt === "*t") {
+      const map = new Map<string, AbstractValue>();
+      map.set("year", new IntValue(fields.year));
+      map.set("month", new IntValue(fields.month));
+      map.set("day", new IntValue(fields.day));
+      map.set("hour", new IntValue(fields.hour));
+      map.set("min", new IntValue(fields.min));
+      map.set("sec", new IntValue(fields.sec));
+      map.set("wday", new IntValue(fields.wday));
+      map.set("yday", new IntValue(fields.yday));
+      map.set("isdst", new BoolValue(fields.isdst));
+      return new ObjectValue(map);
+    }
+    return formatDateString(fmt, fields, story);
   },
 
-  "utf8.char": {
-    arity: -1,
-    fn: (story, args) => {
-      let out = "";
-      for (const v of args) {
-        const n = coerceNumber(v);
-        if (n === null) {
-          story.Error("utf8.char: number expected");
-          return "";
-        }
-        const cp = Math.trunc(n);
-        if (!(cp >= 0 && cp <= 0x10ffff)) {
-          story.Error("utf8.char: value out of range");
-          return "";
-        }
-        if (cp < 0x80) out += String.fromCharCode(cp);
-        else if (cp <= 0x7ff) {
-          out += String.fromCharCode(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f));
-        } else if (cp <= 0xffff) {
-          out += String.fromCharCode(
-            0xe0 | (cp >> 12),
-            0x80 | ((cp >> 6) & 0x3f),
-            0x80 | (cp & 0x3f),
-          );
-        } else {
-          out += String.fromCharCode(
-            0xf0 | (cp >> 18),
-            0x80 | ((cp >> 12) & 0x3f),
-            0x80 | ((cp >> 6) & 0x3f),
-            0x80 | (cp & 0x3f),
-          );
-        }
+  "utf8.char": (story, args) => {
+    let out = "";
+    for (const v of args) {
+      const n = coerceNumber(v);
+      if (n === null) {
+        story.Error("utf8.char: number expected");
+        return "";
       }
-      return out;
-    },
-  },
-  "utf8.codepoint": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story, args) => {
-      const s = coerceString(args[0]) ?? "";
-      const bytes = luauStringToBytes(s);
-      const len = bytes.length;
-      const iArg =
-        args.length > 1 && !(args[1] instanceof NullValue)
-          ? (coerceNumber(args[1]) ?? 1)
-          : 1;
-      const posi = utf8PosRelat(Math.trunc(iArg), len);
-      const jArg =
-        args.length > 2 && !(args[2] instanceof NullValue)
-          ? (coerceNumber(args[2]) ?? posi)
-          : posi;
-      const pose = utf8PosRelat(Math.trunc(jArg), len);
-      if (posi < 1) {
-        story.Error("utf8.codepoint: out of range");
-        return [];
+      const cp = Math.trunc(n);
+      if (!(cp >= 0 && cp <= 0x10ffff)) {
+        story.Error("utf8.char: value out of range");
+        return "";
       }
-      if (pose > len) {
-        story.Error("utf8.codepoint: out of range");
-        return [];
-      }
-      if (posi > pose) return [];
-      const codepoints: number[] = [];
-      let k = posi - 1;
-      while (k < pose) {
-        const d = utf8DecodeBytes(bytes, k);
-        if (d === null) {
-          story.Error("utf8.codepoint: invalid UTF-8 code");
-          return [];
-        }
-        codepoints.push(d.code);
-        k = d.next;
-      }
-      return codepoints;
-    },
-  },
-  "utf8.len": {
-    arity: -1,
-    minArgs: 1,
-    fn: (story, args) => {
-      const s = coerceString(args[0]) ?? "";
-      const bytes = luauStringToBytes(s);
-      const len = bytes.length;
-      const iArg =
-        args.length > 1 && !(args[1] instanceof NullValue)
-          ? (coerceNumber(args[1]) ?? 1)
-          : 1;
-      const jArg =
-        args.length > 2 && !(args[2] instanceof NullValue)
-          ? (coerceNumber(args[2]) ?? -1)
-          : -1;
-      let posi = utf8PosRelat(Math.trunc(iArg), len);
-      let posj = utf8PosRelat(Math.trunc(jArg), len);
-      if (!(1 <= posi && posi - 1 <= len)) {
-        story.Error("utf8.len: initial position out of string");
-        return null;
-      }
-      posi--;
-      posj--;
-      if (!(posj < len)) {
-        story.Error("utf8.len: final position out of string");
-        return null;
-      }
-      let n = 0;
-      while (posi <= posj) {
-        const d = utf8DecodeBytes(bytes, posi);
-        if (d === null) {
-          return new MultiValue([new NullValue(), new IntValue(posi + 1)]);
-        }
-        posi = d.next;
-        n++;
-      }
-      return n;
-    },
-  },
-  "utf8.offset": {
-    arity: -1,
-    minArgs: 2,
-    fn: (story, args) => {
-      const s = coerceString(args[0]) ?? "";
-      const nArg = coerceNumber(args[1]);
-      if (nArg === null) {
-        story.Error("utf8.offset: number expected");
-        return null;
-      }
-      let n = Math.trunc(nArg);
-      const bytes = luauStringToBytes(s);
-      const len = bytes.length;
-      const defaultI = n >= 0 ? 1 : len + 1;
-      const iArg =
-        args.length > 2 && !(args[2] instanceof NullValue)
-          ? (coerceNumber(args[2]) ?? defaultI)
-          : defaultI;
-      let posi = utf8PosRelat(Math.trunc(iArg), len);
-      if (!(1 <= posi && posi - 1 <= len)) {
-        story.Error("utf8.offset: position out of range");
-        return null;
-      }
-      posi--;
-      if (n === 0) {
-        while (posi > 0 && utf8IsCont(bytes, posi)) posi--;
+      if (cp < 0x80) out += String.fromCharCode(cp);
+      else if (cp <= 0x7ff) {
+        out += String.fromCharCode(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f));
+      } else if (cp <= 0xffff) {
+        out += String.fromCharCode(
+          0xe0 | (cp >> 12),
+          0x80 | ((cp >> 6) & 0x3f),
+          0x80 | (cp & 0x3f),
+        );
       } else {
-        if (utf8IsCont(bytes, posi)) {
-          story.Error("utf8.offset: initial position is a continuation byte");
-          return null;
-        }
-        if (n < 0) {
-          while (n < 0 && posi > 0) {
-            do {
-              posi--;
-            } while (posi > 0 && utf8IsCont(bytes, posi));
-            n++;
-          }
-        } else {
-          n--;
-          while (n > 0 && posi < len) {
-            do {
-              posi++;
-            } while (utf8IsCont(bytes, posi));
-            n--;
-          }
-        }
+        out += String.fromCharCode(
+          0xf0 | (cp >> 18),
+          0x80 | ((cp >> 12) & 0x3f),
+          0x80 | ((cp >> 6) & 0x3f),
+          0x80 | (cp & 0x3f),
+        );
       }
-      if (n === 0) return posi + 1;
+    }
+    return out;
+  },
+  "utf8.codepoint": (story, args) => {
+    const s = coerceString(args[0]) ?? "";
+    const bytes = luauStringToBytes(s);
+    const len = bytes.length;
+    const iArg =
+      args.length > 1 && !(args[1] instanceof NullValue)
+        ? (coerceNumber(args[1]) ?? 1)
+        : 1;
+    const posi = utf8PosRelat(Math.trunc(iArg), len);
+    const jArg =
+      args.length > 2 && !(args[2] instanceof NullValue)
+        ? (coerceNumber(args[2]) ?? posi)
+        : posi;
+    const pose = utf8PosRelat(Math.trunc(jArg), len);
+    if (posi < 1) {
+      story.Error("utf8.codepoint: out of range");
+      return [];
+    }
+    if (pose > len) {
+      story.Error("utf8.codepoint: out of range");
+      return [];
+    }
+    if (posi > pose) return [];
+    const codepoints: number[] = [];
+    let k = posi - 1;
+    while (k < pose) {
+      const d = utf8DecodeBytes(bytes, k);
+      if (d === null) {
+        story.Error("utf8.codepoint: invalid UTF-8 code");
+        return [];
+      }
+      codepoints.push(d.code);
+      k = d.next;
+    }
+    return codepoints;
+  },
+  "utf8.len": (story, args) => {
+    const s = coerceString(args[0]) ?? "";
+    const bytes = luauStringToBytes(s);
+    const len = bytes.length;
+    const iArg =
+      args.length > 1 && !(args[1] instanceof NullValue)
+        ? (coerceNumber(args[1]) ?? 1)
+        : 1;
+    const jArg =
+      args.length > 2 && !(args[2] instanceof NullValue)
+        ? (coerceNumber(args[2]) ?? -1)
+        : -1;
+    let posi = utf8PosRelat(Math.trunc(iArg), len);
+    let posj = utf8PosRelat(Math.trunc(jArg), len);
+    if (!(1 <= posi && posi - 1 <= len)) {
+      story.Error("utf8.len: initial position out of string");
       return null;
-    },
+    }
+    posi--;
+    posj--;
+    if (!(posj < len)) {
+      story.Error("utf8.len: final position out of string");
+      return null;
+    }
+    let n = 0;
+    while (posi <= posj) {
+      const d = utf8DecodeBytes(bytes, posi);
+      if (d === null) {
+        return new MultiValue([new NullValue(), new IntValue(posi + 1)]);
+      }
+      posi = d.next;
+      n++;
+    }
+    return n;
   },
-  "utf8.codes": {
-    arity: 1,
-    fn: (_, [sArg]) => {
-      const input = coerceString(sArg) ?? "";
-      const stateMap = new Map<string, AbstractValue>();
-      stateMap.set(UTF8CODES_INPUT, new StringValue(input));
-      const iterMap = new Map<string, AbstractValue>();
-      iterMap.set(BUILTIN_ITER_TAG, new StringValue("utf8codes"));
-      iterMap.set(BUILTIN_ITER_STATE, new ObjectValue(stateMap));
-      iterMap.set(BUILTIN_ITER_CURSOR, new IntValue(0));
-      return new ObjectValue(iterMap);
-    },
-  },
-  "utf8.nfcnormalize": {
-    arity: 1,
-    fn: (_, [s]) => (coerceString(s) ?? "").normalize("NFC"),
-  },
-  "utf8.nfdnormalize": {
-    arity: 1,
-    fn: (_, [s]) => (coerceString(s) ?? "").normalize("NFD"),
-  },
-
-  "debug.traceback": {
-    arity: -1,
-    fn: (story, args) => {
-      const msg = args.length > 0 ? coerceString(args[0]) : null;
-      const trace = story.CallStackTrace();
-      const header = msg != null && msg !== "" ? msg + "\nstack traceback:\n" : "stack traceback:\n";
-      return header + trace;
-    },
-  },
-  "debug.info": {
-    arity: 2,
-    fn: (story, [levelArg, optsArg]) => {
-      const level = Math.floor(coerceNumber(levelArg) ?? 1);
-      const opts = coerceString(optsArg) ?? "";
-      const frames = story.CallFrameCount();
-      const idx = frames - level;
-      if (idx < 0 || idx >= frames) return new NullValue();
-      const pathStr = story.CallFramePath(idx) ?? "?";
-      const name = story.CallFrameName(idx) ?? "?";
-      const results: AbstractValue[] = [];
-      for (const c of opts) {
-        switch (c) {
-          case "s":
-            results.push(new StringValue(pathStr));
-            break;
-          case "l":
-            results.push(new IntValue(-1));
-            break;
-          case "n":
-            results.push(new StringValue(name));
-            break;
-          case "a":
-            results.push(new IntValue(0));
-            break;
-          case "f":
-            results.push(new NullValue());
-            break;
-          case "r":
-            results.push(new IntValue(-1));
-            results.push(new IntValue(-1));
-            break;
-          default:
-            story.Error(`debug.info: unknown option character "${c}"`);
-            return new NullValue();
+  "utf8.offset": (story, args) => {
+    const s = coerceString(args[0]) ?? "";
+    const nArg = coerceNumber(args[1]);
+    if (nArg === null) {
+      story.Error("utf8.offset: number expected");
+      return null;
+    }
+    let n = Math.trunc(nArg);
+    const bytes = luauStringToBytes(s);
+    const len = bytes.length;
+    const defaultI = n >= 0 ? 1 : len + 1;
+    const iArg =
+      args.length > 2 && !(args[2] instanceof NullValue)
+        ? (coerceNumber(args[2]) ?? defaultI)
+        : defaultI;
+    let posi = utf8PosRelat(Math.trunc(iArg), len);
+    if (!(1 <= posi && posi - 1 <= len)) {
+      story.Error("utf8.offset: position out of range");
+      return null;
+    }
+    posi--;
+    if (n === 0) {
+      while (posi > 0 && utf8IsCont(bytes, posi)) posi--;
+    } else {
+      if (utf8IsCont(bytes, posi)) {
+        story.Error("utf8.offset: initial position is a continuation byte");
+        return null;
+      }
+      if (n < 0) {
+        while (n < 0 && posi > 0) {
+          do {
+            posi--;
+          } while (posi > 0 && utf8IsCont(bytes, posi));
+          n++;
+        }
+      } else {
+        n--;
+        while (n > 0 && posi < len) {
+          do {
+            posi++;
+          } while (utf8IsCont(bytes, posi));
+          n--;
         }
       }
-      return results.length === 0
-        ? new NullValue()
-        : results.length === 1
-          ? results[0]!
-          : new MultiValue(results);
-    },
+    }
+    if (n === 0) return posi + 1;
+    return null;
+  },
+  "utf8.codes": (_, [sArg]) => {
+    const input = coerceString(sArg) ?? "";
+    const stateMap = new Map<string, AbstractValue>();
+    stateMap.set(UTF8CODES_INPUT, new StringValue(input));
+    const iterMap = new Map<string, AbstractValue>();
+    iterMap.set(BUILTIN_ITER_TAG, new StringValue("utf8codes"));
+    iterMap.set(BUILTIN_ITER_STATE, new ObjectValue(stateMap));
+    iterMap.set(BUILTIN_ITER_CURSOR, new IntValue(0));
+    return new ObjectValue(iterMap);
+  },
+  "utf8.nfcnormalize": (_, [s]) => (coerceString(s) ?? "").normalize("NFC"),
+  "utf8.nfdnormalize": (_, [s]) => (coerceString(s) ?? "").normalize("NFD"),
+
+  "debug.traceback": (story, args) => {
+    const msg = args.length > 0 ? coerceString(args[0]) : null;
+    const trace = story.CallStackTrace();
+    const header = msg != null && msg !== "" ? msg + "\nstack traceback:\n" : "stack traceback:\n";
+    return header + trace;
+  },
+  "debug.info": (story, [levelArg, optsArg]) => {
+    const level = Math.floor(coerceNumber(levelArg) ?? 1);
+    const opts = coerceString(optsArg) ?? "";
+    const frames = story.CallFrameCount();
+    const idx = frames - level;
+    if (idx < 0 || idx >= frames) return new NullValue();
+    const pathStr = story.CallFramePath(idx) ?? "?";
+    const name = story.CallFrameName(idx) ?? "?";
+    const results: AbstractValue[] = [];
+    for (const c of opts) {
+      switch (c) {
+        case "s":
+          results.push(new StringValue(pathStr));
+          break;
+        case "l":
+          results.push(new IntValue(-1));
+          break;
+        case "n":
+          results.push(new StringValue(name));
+          break;
+        case "a":
+          results.push(new IntValue(0));
+          break;
+        case "f":
+          results.push(new NullValue());
+          break;
+        case "r":
+          results.push(new IntValue(-1));
+          results.push(new IntValue(-1));
+          break;
+        default:
+          story.Error(`debug.info: unknown option character "${c}"`);
+          return new NullValue();
+      }
+    }
+    return results.length === 0
+      ? new NullValue()
+      : results.length === 1
+        ? results[0]!
+        : new MultiValue(results);
   },
 
-  assert: {
-    arity: -1,
-    fn: (story, args) => {
-      const raise = (raw: string) => {
-        const message = story.errorMessageFormatter
-          ? story.errorMessageFormatter(story, raw)
-          : raw;
-        story.Error(message);
-      };
-      if (args.length === 0) {
-        raise("missing argument #1");
-        return [];
-      }
-      if (!isTruthy(args[0])) {
-        raise(coerceString(args[1]) ?? "assertion failed!");
-        return [];
-      }
-      return args;
-    },
+  assert: (story, args) => {
+    const raise = (raw: string) => {
+      const message = story.errorMessageFormatter
+        ? story.errorMessageFormatter(story, raw)
+        : raw;
+      story.Error(message);
+    };
+    if (args.length === 0) {
+      raise("missing argument #1");
+      return [];
+    }
+    if (!isTruthy(args[0])) {
+      raise(coerceString(args[1]) ?? "assertion failed!");
+      return [];
+    }
+    return args;
   },
 };
 
-export const INK_BUILTIN_ALIASES: Record<
-  string,
-  Record<string, InkBuiltinAlias>
-> = {
-  count: {
-    turns: (argCount) => (argCount === 1 ? "TURNS_SINCE" : null),
-    visits: "READ_COUNT",
-    visited: "READ_COUNT",
-  },
-};
-
-export function lookupStdLibBuiltin(
-  receiverName: string,
-  methodName: string,
-  argCount: number,
-): string | null {
-  const aliases = Object.hasOwn(INK_BUILTIN_ALIASES, receiverName)
-    ? INK_BUILTIN_ALIASES[receiverName]
-    : undefined;
-  const alias = aliases && Object.hasOwn(aliases, methodName)
-    ? aliases[methodName]
-    : undefined;
-  if (alias != null) {
-    const resolved = typeof alias === "string" ? alias : alias(argCount);
-    if (resolved !== null) return resolved;
+export function joinStdLib(
+  signatures: ReadonlyMap<string, StdLibSignature>,
+  implementations: Readonly<Record<string, StateAwareStdLibFn>>,
+): Map<string, StdLibEntry> {
+  const unimplemented = [...signatures.keys()].filter(
+    (name) => !Object.hasOwn(implementations, name),
+  );
+  const undeclared = Object.keys(implementations).filter(
+    (name) => !signatures.has(name),
+  );
+  if (unimplemented.length > 0 || undeclared.length > 0) {
+    throw new Error(
+      [
+        unimplemented.length > 0 &&
+          `declared in sparkdown.stdlib.yaml with no implementation: ${unimplemented.join(", ")}`,
+        undeclared.length > 0 &&
+          `implemented with no declaration in sparkdown.stdlib.yaml: ${undeclared.join(", ")}`,
+      ]
+        .filter(Boolean)
+        .join("; "),
+    );
   }
-  const fullName = `${receiverName}.${methodName}`;
-  if (lookupAnyStdLib(fullName) != null) {
-    return fullName;
-  }
-  return null;
+  return new Map(
+    [...signatures].map(([name, signature]) => [
+      name,
+      { ...signature, fn: implementations[name]! },
+    ]),
+  );
 }
 
-export function lookupGlobalStdLibBuiltin(
-  name: string,
-  _argCount: number,
-): string | null {
-  return lookupAnyStdLib(name) != null ? name : null;
-}
+export const STDLIB: ReadonlyMap<string, StdLibEntry> = joinStdLib(
+  STDLIB_SIGNATURES,
+  STDLIB_IMPLEMENTATIONS,
+);
 
 export const STDLIB_CONSTANTS: Record<string, number | string | boolean> = {
   "math.pi": Math.PI,
@@ -4840,30 +4295,14 @@ export function lookupStdLibConstant(
   return Object.hasOwn(STDLIB_CONSTANTS, name) ? STDLIB_CONSTANTS[name] : undefined;
 }
 
+export function lookupAnyStdLib(name: string): StdLibEntry | null {
+  return STDLIB.get(name) ?? null;
+}
+
 export function lookupStateAwareStdLib(name: string): StdLibEntry | null {
   const entry = lookupAnyStdLib(name);
   if (entry == null || entry.pure) return null;
   return entry;
-}
-
-export function isStdLibFunctionName(name: string): boolean {
-  return lookupAnyStdLib(name) != null;
-}
-
-const STDLIB_NAMESPACES: Set<string> = (() => {
-  const out = new Set<string>();
-  for (const key of Object.keys(STDLIB)) {
-    const dot = key.indexOf(".");
-    if (dot > 0) out.add(key.slice(0, dot));
-  }
-  return out;
-})();
-export function isStdLibNamespaceName(name: string): boolean {
-  return STDLIB_NAMESPACES.has(name);
-}
-
-export function stdLibRequiredArgs(entry: StdLibEntry): number {
-  return entry.arity >= 0 ? entry.arity : (entry.minArgs ?? 0);
 }
 
 export function firstMissingStdLibArg(
@@ -4883,23 +4322,6 @@ export function firstMissingStdLibArg(
     }
   }
   return 0;
-}
-
-export function isPureNumberStdLibOp(name: string): boolean {
-  const entry = lookupAnyStdLib(name);
-  if (!entry) return false;
-  const types = pureStdLibTypes(entry);
-  return !!types && types.length === 1 && types[0] === "number";
-}
-
-export function lookupAnyStdLib(name: string): StdLibEntry | null {
-  return Object.hasOwn(STDLIB, name) ? STDLIB[name] ?? null : null;
-}
-
-export function pureStdLibTypes(entry: StdLibEntry): PureStdLibType[] | null {
-  if (entry.pure === true) return ["number"];
-  if (Array.isArray(entry.pure) && entry.pure.length > 0) return entry.pure;
-  return null;
 }
 
 export function unwrapArgsForPureStdLibFn(
@@ -4936,16 +4358,11 @@ export function unwrapArgsForPureStdLibFn(
   });
 }
 
-export function lookupStdLibDeprecation(name: string): string | null {
-  const entry = lookupAnyStdLib(name);
-  return entry?.deprecated ?? null;
-}
-
 export function getPureStdLibEntries(): Array<
   [string, StdLibEntry, PureStdLibType[]]
 > {
   const result: Array<[string, StdLibEntry, PureStdLibType[]]> = [];
-  for (const [name, entry] of Object.entries(STDLIB)) {
+  for (const [name, entry] of STDLIB) {
     const types = pureStdLibTypes(entry);
     if (types) result.push([name, entry, types]);
   }

@@ -42,7 +42,7 @@ import { withMessageLines } from "../typecheck/messageLines";
 import { Mode } from "../typecheck/Module";
 import { SparkdownTypechecker } from "../typecheck/SparkdownTypechecker";
 import { configTypecheckSetting, frontMatterTypecheckSetting, unknownModeMessage } from "../typecheck/typecheckSettings";
-import { STDLIB } from "../../runtime/StdLib";
+import { STDLIB_SIGNATURES } from "../../runtime/StdLibSignatures";
 import { executionWatch } from "../../runtime/ExecutionWatch";
 import { fontFileNameOf } from "../../attributes/fontFileName";
 import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
@@ -5834,7 +5834,7 @@ export class SparkdownCompiler {
       ...Object.keys(program.sceneLocations ?? {}),
       ...Object.keys(program.knotLocations ?? {}),
     );
-    for (const key of Object.keys(STDLIB)) names.push(key.split(".")[0]!);
+    for (const key of STDLIB_SIGNATURES.keys()) names.push(key.split(".")[0]!);
     return names.filter(isLuauName);
   }
 

@@ -15,18 +15,20 @@ import { Void } from "./Void";
 import { InkObject } from "./Object";
 import {
   getPureStdLibEntries,
-  VARIADIC_ARITY,
   METHOD_DISPATCH,
   METHOD_PREFIX,
   callBuiltinMethod,
-  isPureNumberStdLibOp,
   lookupAnyStdLib,
   luauNumberToString,
-  stdLibRequiredArgs,
   luauTableBorder,
   luauTypeOf,
   parseLuauNumber,
 } from "./StdLib";
+import {
+  VARIADIC_ARITY,
+  isPureNumberStdLibOp,
+  stdLibRequiredArgs,
+} from "./StdLibSignatures";
 import { asOrThrows } from "./TypeAssertion";
 import { throwNullException } from "./NullException";
 

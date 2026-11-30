@@ -28,17 +28,19 @@ import {
   BUILTIN_ITER_TAG,
   GLOBALS_PROXY_TAG,
   firstMissingStdLibArg,
-  isPureNumberStdLibOp,
-  isStdLibFunctionName,
-  isStdLibNamespaceName,
   luauStringToBytes,
   luauTypeOf,
   lookupAnyStdLib,
-  stdLibRequiredArgs,
   stepBuiltinIterator,
   unwrapArgsForPureStdLibFn,
   type StdLibEntry,
 } from "./StdLib";
+import {
+  isPureNumberStdLibOp,
+  isStdLibFunctionName,
+  isStdLibNamespaceName,
+  stdLibRequiredArgs,
+} from "./StdLibSignatures";
 import { callBuiltinMethod, METHOD_PREFIX } from "./MethodDispatch";
 import { drawStoryRandom } from "./StoryRandom";
 import { luauRuntimeError } from "./StoryException";
