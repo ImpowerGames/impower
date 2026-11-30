@@ -49,7 +49,9 @@ const BLANK = "<!doctype html><html><head></head><body></body></html>";
 
 const SRCDOC = "about:srcdoc";
 
-const PLACING ="position:absolute !important;margin:0 !important;left:0px !important;top:0px !important;transform:none !important;translate:none !important;rotate:none !important;scale:none !important";
+const workerControls = (page: Document) => !!page.defaultView?.navigator.serviceWorker?.controller;
+
+const PLACING = "position:absolute !important;margin:0 !important;left:0px !important;top:0px !important;transform:none !important;translate:none !important;rotate:none !important;scale:none !important";
 
 const SIZED = ["flex", "min-width", "max-width", "min-height", "max-height", "aspect-ratio"];
 
@@ -90,6 +92,10 @@ interface Mirrored {
 export class MeasureFrame {
   static for(owner: HTMLElement): MeasureFrame {
     let frame = frames.get(owner);
+    if (frame && !frame.controlled && workerControls(owner.ownerDocument)) {
+      MeasureFrame.release(owner);
+      frame = undefined;
+    }
     if (!frame) {
       frame = new MeasureFrame(owner);
       frames.set(owner, frame);
@@ -106,6 +112,8 @@ export class MeasureFrame {
   }
 
   readonly element: HTMLIFrameElement;
+
+  readonly controlled: boolean;
 
   protected mirrored: Mirrored[] = [];
 
@@ -136,8 +144,8 @@ export class MeasureFrame {
     for (const [name, value] of FRAME_STYLE) {
       element.style.setProperty(name, value, "important");
     }
-    const controlled = !!page.defaultView?.navigator.serviceWorker?.controller;
-    if (controlled) {
+    this.controlled = workerControls(page);
+    if (this.controlled) {
       element.srcdoc = BLANK;
       const loaded = () => {
         if (element.contentWindow?.location.href === SRCDOC) {
@@ -149,7 +157,7 @@ export class MeasureFrame {
     }
     page.documentElement.append(element);
     this.element = element;
-    if (!controlled) {
+    if (!this.controlled) {
       const doc = this.document;
       doc.open();
       doc.write(BLANK);
@@ -165,6 +173,14 @@ export class MeasureFrame {
     const pageView = page.defaultView;
     if (view && pageView) {
       Object.defineProperty(view, "devicePixelRatio", { configurable: true, get: () => pageView.devicePixelRatio });
+      const worker = view.navigator.serviceWorker;
+      const pageWorker = pageView.navigator.serviceWorker;
+      if (this.controlled && worker && pageWorker) {
+        worker.addEventListener("message", (event) => {
+          pageWorker.dispatchEvent(new pageView.MessageEvent("message", { data: event.data, origin: event.origin, lastEventId: event.lastEventId, ports: [...event.ports] }));
+        });
+        worker.startMessages();
+      }
     }
     Object.defineProperties(doc, {
       createElement: { configurable: true, value: page.createElement.bind(page) },
