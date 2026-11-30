@@ -22,6 +22,8 @@ export const CLEAR_PROP_DOCUMENTATION = [
 
 const PROP_AFTER_HEAD = /[^\s{;]\s+#([A-Za-z0-9_-]*)$/;
 
+const NAME_AFTER_CURSOR = /^[A-Za-z0-9_-]*/;
+
 const VALUE_CONTEXT = /Closure|Interpolat|CallArguments|Parens|Expression|String/;
 
 const VARIANTS_GUIDE =
@@ -48,6 +50,7 @@ const LAYOUT_PROPS = [
 export const getLayoutPropCompletions = (
   leftStack: { name: string }[],
   lineBeforeCursor: string,
+  lineAfterCursor: string,
   cursor: number,
   range: (from: number, to: number) => Range,
 ): CompletionItem[] => {
@@ -59,12 +62,13 @@ export const getLayoutPropCompletions = (
   ) {
     return [];
   }
+  const rest = NAME_AFTER_CURSOR.exec(lineAfterCursor)![0];
   return LAYOUT_PROPS.filter((prop) => prop.name.startsWith(typed)).map((prop) => ({
     label: prop.name,
     kind: CompletionItemKind.Property,
     labelDetails: { description: "prop" },
     documentation: { kind: MarkupKind.Markdown, value: prop.documentation },
-    textEdit: { newText: prop.name, range: range(cursor - typed.length, cursor) },
+    textEdit: { newText: prop.name, range: range(cursor - typed.length, cursor + rest.length) },
   }));
 };
 

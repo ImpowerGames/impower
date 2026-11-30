@@ -1887,6 +1887,7 @@ const completionsAt = (
   const layoutProps = getLayoutPropCompletions(
     leftStack,
     read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset),
+    document.getLineText(position.line).slice(position.character),
     documentCursorOffset,
     (from, to) => document.range(from, to),
   );

@@ -24,6 +24,17 @@ describe("variant and speaker completion on a layout element (I-2898)", () => {
     expect(result.text).toBe(source.replace(/#\w*\|/, `#${prop}`));
   });
 
+  test.each([
+    ["dialogue #var|iant=left { text }", "variant", "dialogue #variant=left { text }"],
+    ["dialogue #sp|=bunny", "speaker", "dialogue #speaker=bunny"],
+    ["dialogue #cl|ear { text }", "clear", "dialogue #clear { text }"],
+  ])("accepting in %s replaces the whole prop name", (head, prop, expected) => {
+    const source = inLayout(head);
+    const item = completeAt(source, undefined, "#").find((i) => i.label === prop);
+    expect(item).toBeDefined();
+    expect(accept(source, item!).text).toBe(inLayout(expected));
+  });
+
   test("outside a layout neither is offered", () => {
     const found = labels("component card {\n  dialogue #|\n}\n");
     expect(found).not.toContain("variant");
