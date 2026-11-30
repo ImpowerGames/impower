@@ -4,6 +4,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { spawnDetached as spawnDetachedProcess } from "../../../scripts/detached-launch.mjs";
 import { writeExclusive, readJson, alive, currentIdentity } from "../../../scripts/review-job-store.mjs";
 import { processIdentity, reviewerSlotCount } from "../../../scripts/reviewer-slots.mjs";
@@ -40,6 +41,24 @@ export function resolveWriterModel(harness, override, defaults) {
   if (!entry) throw new Error(`--harness must be one of ${Object.keys(defaults.orchestrators).join(", ")}`);
   return { model: entry.model, source: `${harness} orchestrator default` };
 }
+
+export function resolveTicketWriters(specs, invocation, defaults) {
+  if (specs === undefined) return undefined;
+  const writers = {};
+  for (const spec of specs) {
+    const match = /^#?(\d+)=([\w.\[\]-]+):([a-z]+)$/.exec(spec ?? "");
+    if (!match) throw new Error(`--ticket-writer ${JSON.stringify(spec)} must be <ticket>=<model>:<effort>, such as 3012=claude-fable-5-2:xhigh`);
+    const [, ticket, model, effort] = match;
+    if (Object.hasOwn(writers, ticket)) throw new Error(`--ticket-writer names #${ticket} twice`);
+    if (!new RegExp(`#${ticket}(?!\\d)`).test(invocation ?? "")) throw new Error(`--ticket-writer for #${ticket} is refused: the invocation never names #${ticket}, and only the maintainer's own request assigns a ticket its writer`);
+    if (!routeVendor(model) || !defaults.routes[routeVendor(model)]) throw new Error(`Writer model ${model} for #${ticket} has no supported writer route`);
+    if (!writerEfforts(model).includes(effort)) throw new Error(`Effort ${effort} for #${ticket} is not one ${model} runs at: ${writerEfforts(model).join(", ")}`);
+    writers[ticket] = { model, effort, source: "invocation" };
+  }
+  return writers;
+}
+
+export const ticketWriterOf = (record, number, ticketEffort) => record.ticketWriters?.[number] ?? { model: record.writer.model, effort: writerEffortOf(ticketEffort) };
 
 export function routeOptions(model, defaults) {
   const routes = defaults.routes[routeVendor(model)];
@@ -361,13 +380,16 @@ export function mergingFor(invocation, merging = "maintainer") {
 }
 export const authorityFor = (merging = "maintainer") => (merging === "coordinator" ? { ...AUTHORITY, merge: MERGE_GRANT } : AUTHORITY);
 export const coordinatorMerges = (record) => record.invocation?.merging === "coordinator" && record.authority?.merge === MERGE_GRANT && !stopsAtReady(record.invocation?.text);
-export function applyInvocation(file, { coordinator, invocation, merging }) {
+export function applyInvocation(file, { coordinator, invocation, merging, ticketWriters }) {
   const record = readRecord(file);
-  if (record.invocation?.text === invocation && record.invocation?.merging === merging) return { record, changed: false };
+  const sameText = record.invocation?.text === invocation && record.invocation?.merging === merging;
+  if (sameText && (ticketWriters === undefined || isDeepStrictEqual(ticketWriters, record.ticketWriters ?? {}))) return { record, changed: false };
   const { record: next } = updateRecord(file, { expectRevision: record.revision, coordinator }, (r) => {
-    r.log.push({ time: new Date().toISOString(), event: "invocation", coordinator, replaced: { text: r.invocation?.text, merging: r.invocation?.merging }, merging });
+    r.log.push({ time: new Date().toISOString(), event: "invocation", coordinator, replaced: { text: r.invocation?.text, merging: r.invocation?.merging, ...(r.ticketWriters && { ticketWriters: r.ticketWriters }) }, merging, ...(ticketWriters && { ticketWriters }) });
     r.invocation = { ...r.invocation, text: invocation, merging };
     r.authority = authorityFor(merging);
+    if (ticketWriters && Object.keys(ticketWriters).length) r.ticketWriters = ticketWriters;
+    else delete r.ticketWriters;
   });
   return { record: next, changed: true };
 }
@@ -473,6 +495,7 @@ export function initRecord(options, { defaults = readWriterDefaults(), freeBytes
   if (options.coordinatorMode !== undefined && !PERMISSION_MODES.includes(options.coordinatorMode)) throw new Error(`--coordinator-mode must be the coordinator's own permission mode: ${PERMISSION_MODES.join(", ")}`);
   const title = options.slug === undefined ? undefined : orchestrationTitle(issue, options.slug);
   const writer = resolveWriterModel(harness, options.writerModel, defaults);
+  const ticketWriters = resolveTicketWriters(options.ticketWriter, invocation, defaults);
   let concurrency = defaultConcurrency({ totalMemory });
   const diskAdmits = Math.floor((freeBytes ?? freeBytesAt(checkout)) / WRITER_DISK);
   if (options.concurrency !== undefined) {
@@ -481,14 +504,17 @@ export function initRecord(options, { defaults = readWriterDefaults(), freeBytes
   }
   const pointer = pointerFile(checkout, ticketsRepository ?? repository, issue);
   const self = { session: coordinator, host, harness, model: options.coordinatorModel, effort: options.coordinatorEffort, ...(options.coordinatorMode !== undefined && { permissionMode: options.coordinatorMode }), since: new Date().toISOString() };
-  const fresh = (carried = {}) => ({
+  const fresh = (carried = {}) => {
+    const assigned = ticketWriters ?? carried.ticketWriters;
+    return {
     version: RECORD_VERSION, revision: 1, runId: randomUUID(), repository, ...(ticketsRepository !== undefined && { ticketsRepository }), issue, checkout, coordinator: self,
     invocation: { text: invocation, merging, ...(options.writerModel !== undefined && { writerModel: options.writerModel }), ...(options.concurrency !== undefined && { concurrency: options.concurrency }) },
     authority: authorityFor(merging),
-    writer, concurrency, tickets: carried.tickets ?? {}, diskRecoveries: carried.diskRecoveries ?? [], previousCoordinators: carried.previousCoordinators ?? [], ...(carried.filed && { filed: carried.filed }), ...(carried.filedDismissed && { filedDismissed: carried.filedDismissed }),
+    writer, ...(assigned && Object.keys(assigned).length && { ticketWriters: assigned }), concurrency, tickets: carried.tickets ?? {}, diskRecoveries: carried.diskRecoveries ?? [], previousCoordinators: carried.previousCoordinators ?? [], ...(carried.filed && { filed: carried.filed }), ...(carried.filedDismissed && { filedDismissed: carried.filedDismissed }),
     ...(title && { title }), ...carried.run,
-    log: [{ time: self.since, event: carried.tickets ? "takeover" : "init", coordinator, writer: writer.model, concurrency: concurrency.limit }],
-  });
+    log: [{ time: self.since, event: carried.tickets ? "takeover" : "init", coordinator, writer: writer.model, ...(assigned && Object.keys(assigned).length && { ticketWriters: assigned }), concurrency: concurrency.limit }],
+    };
+  };
   fs.mkdirSync(path.dirname(pointer), { recursive: true });
   const releasePointer = acquire(pointer, identify);
   try {
@@ -500,7 +526,7 @@ export function initRecord(options, { defaults = readWriterDefaults(), freeBytes
       return { action: "init", record: readRecord(file), pointer, diskAdmits };
     }
     if (existing.coordinator === coordinator && existing.record === file) {
-      applyInvocation(file, { coordinator, invocation, merging });
+      applyInvocation(file, { coordinator, invocation, merging, ticketWriters });
       return { action: "resume", record: applyCoordinatorMode(file, { coordinator, permissionMode: options.coordinatorMode, title }), pointer };
     }
     if (!options.takeover) throw new Error(`Issue #${issue} already has coordinator ${existing.coordinator} on ${existing.host} (record ${existing.record}); a second coordinator would duplicate writers. Continue in that session, or confirm it ended and run init --takeover with an observation of it`);
@@ -510,7 +536,7 @@ export function initRecord(options, { defaults = readWriterDefaults(), freeBytes
     try {
       const old = readRecord(existing.record);
       if (!sameRepository(repositoriesOf(old).tickets, ticketsRepository ?? repository)) throw new Error(`Takeover refused: the run's tickets live in ${repositoriesOf(old).tickets}, but this takeover would read them from ${ticketsRepository ?? repository}; the cutover switch in .agents/repos.json moved since the run started, so finish the run where it started`);
-      writeExclusive(file, fresh({ tickets: old.tickets, diskRecoveries: old.diskRecoveries, filed: old.filed, filedDismissed: old.filedDismissed, previousCoordinators: [...old.previousCoordinators, { ...old.coordinator, record: existing.record, ended: prior.reason }], run: carriedRun(old, { file, record: { issue, coordinator: self }, defaults }) }));
+      writeExclusive(file, fresh({ tickets: old.tickets, ticketWriters: old.ticketWriters, diskRecoveries: old.diskRecoveries, filed: old.filed, filedDismissed: old.filedDismissed, previousCoordinators: [...old.previousCoordinators, { ...old.coordinator, record: existing.record, ended: prior.reason }], run: carriedRun(old, { file, record: { issue, coordinator: self }, defaults }) }));
       writeAtomic(pointer, { record: file, coordinator, host, since: self.since });
     } finally { releaseOld(); }
     return { action: "takeover", record: readRecord(file), pointer };
@@ -1272,8 +1298,7 @@ const RANKED_ACTIONS = new Set(["dispatch", "adopt-pr", "adopt-worktree"]);
 
 export function planDispatch({ record, snapshot, observations = {}, preflights = [], freeBytes, defaults, host = os.hostname(), identify = processIdentity, now = Date.now(), reviewJobs = `${record.checkout}.review-jobs`, census = processCensus, env = process.env, machine }) {
   if (snapshot.repository !== record.repository || snapshot.issue.number !== record.issue) throw new Error("The snapshot is of another repository or parent issue");
-  const model = record.writer.model;
-  const routes = routeOptions(model, defaults);
+  const routes = routeOptions(record.writer.model, defaults);
   const tickets = [], eligible = [], existingWork = [];
   const sweep = { read: [], notRead: [], deadLaunches: [] }, reviewed = [];
   const interval = (record.checkIn?.interval ?? CHECK_IN_MINUTES) * 60000;
@@ -1281,24 +1306,25 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
   const holdPlace = (number, own) => heldPlaces.add(writerPlace(record, number, own));
   const add = (ticket, action, reason, { decides, ...extra } = {}) => {
     if (action === "decision-needed" && !DECIDERS.includes(decides)) throw new Error(`#${ticket.number}'s decision-needed entry names no decider`);
-    const entry = { number: ticket.number, title: ticket.title, effort: writerEffortOf(ticket.effort), action, reason, ...(action === "decision-needed" && { decides }), ...extra };
+    const assigned = record.ticketWriters?.[ticket.number];
+    const entry = { number: ticket.number, title: ticket.title, effort: assigned?.effort ?? writerEffortOf(ticket.effort), ...(assigned && { model: assigned.model }), action, reason, ...(action === "decision-needed" && { decides }), ...extra };
     tickets.push(entry);
     return entry;
   };
   const chooseRoute = (t) => {
-    const effort = writerEffortOf(t.effort);
+    const { model, effort } = ticketWriterOf(record, t.number, t.effort);
     const verdictOf = (route) => preflights.filter((p) => p.route === route && p.model === model).flatMap((p) => p.verdicts).find((v) => v.ticket === t.number && v.effort === effort);
     const reasons = [];
-    for (const r of routes) {
+    for (const r of routeOptions(model, defaults)) {
       const v = verdictOf(r.route);
       if (!v) { reasons.push(`${r.route}: no preflight result for ${model} at ${effort}`); continue; }
       if (v.verdict !== "available" && v.verdict !== "confirmed") { reasons.push(`${r.route}: ${v.reason}`); continue; }
-      return { effort, chosen: { ...r, launch: v.launch }, reasons };
+      return { model, effort, chosen: { ...r, launch: v.launch }, reasons };
     }
     for (const route of new Set(preflights.map((p) => p.route))) if (retiredReason(route, defaults)) reasons.push(retiredReason(route, defaults));
-    return { effort, chosen: null, reasons };
+    return { model, effort, chosen: null, reasons };
   };
-  const startWith = (choice) => ({ route: choice.chosen.route, model, effort: choice.effort, ...(choice.chosen.launch && { launch: choice.chosen.launch }) });
+  const startWith = (choice) => ({ route: choice.chosen.route, model: choice.model, effort: choice.effort, ...(choice.chosen.launch && { launch: choice.chosen.launch }) });
   const unlaunchable = modeBlock(record);
   const pendingNext = (p) => {
     if (p.host && p.host !== host) return `${p.operation} ${p.launchId} on ${p.route} was claimed on ${p.host} and has no recorded outcome; settle it on that host (reconcile there, or withdraw --observed-on ${p.host} with what was observed there) before any retry`;
@@ -1523,7 +1549,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     : room <= active ? `${active} distinct writer places are held against a limit of ${record.concurrency.limit}`
     : shared.reason;
   for (const t of eligible) {
-    const choice = chooseRoute(t), { effort, chosen, reasons } = choice;
+    const choice = chooseRoute(t), { model, effort, chosen, reasons } = choice;
     if (!chosen) { add(t, "blocked-route", `no supported route runs ${model} at ${effort}: ${reasons.join("; ")}`); continue; }
     if (unlaunchable) { add(t, "blocked-route", unlaunchable); continue; }
     if (full) { add(t, "wait-capacity", full); continue; }
@@ -1570,7 +1596,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
   return {
     ...(main && { main }),
     repository: record.repository, issue: record.issue, parent: { type: snapshot.issue.type ?? null, title: snapshot.issue.title ?? null }, runId: record.runId, revision: record.revision, coordinator: record.coordinator.session,
-    writer: record.writer, concurrency: { limit: record.concurrency.limit, basis: record.concurrency.basis, active, capacityNow, ...(load && { machine: load }) },
+    writer: record.writer, ...(record.ticketWriters && { ticketWriters: record.ticketWriters }), concurrency: { limit: record.concurrency.limit, basis: record.concurrency.basis, active, capacityNow, ...(load && { machine: load }) },
     routes, tickets, filed: filedActions(record), sweep, checkIn: checkInStatus(record, now, { defaults, env, identify }), remaining: main?.owned ? [main.reason, ...remaining] : remaining, complete,
   };
 }
@@ -2459,7 +2485,7 @@ export function parseArgs(argv) {
     if (FLAGS.has(key)) { options[key] = true; continue; }
     if (i + 1 >= rest.length) throw new Error(`${arg} needs a value`);
     const value = rest[++i];
-    if (key === "arg" || key === "decision" || key === "maintainerRequest") (options[key] ??= []).push(value);
+    if (key === "arg" || key === "decision" || key === "maintainerRequest" || key === "ticketWriter") (options[key] ??= []).push(value);
     else if (Object.hasOwn(options, key)) throw new Error(`${arg} given twice`);
     else options[key] = value;
   }
@@ -2497,7 +2523,7 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
       if (!PERMISSION_MODES.includes(o.coordinatorMode)) throw new Error(`--coordinator-mode must be this session's own permission mode: ${PERMISSION_MODES.join(", ")}`);
       orchestrationTitle(o.issue, o.slug);
       const done = initRecord({ ...o, issue: integer(o.issue, "issue"), repository: o.repo, ticketsRepository: startRepositories(o.repo, repos ?? readRepos()).ticketsRepository, concurrency: o.concurrency === undefined ? undefined : integer(o.concurrency, "concurrency"), observations: readOptional(o.observations) }, { defaults });
-      return { action: done.action, revision: done.record.revision, pointer: done.pointer, title: done.record.title ?? null, permissionMode: done.record.coordinator.permissionMode, writer: done.record.writer, concurrency: done.record.concurrency, ...(done.diskAdmits !== undefined && { diskAdmitsNow: done.diskAdmits }), ...(modeBlock(done.record) && { dispatchBlocked: modeBlock(done.record) }) };
+      return { action: done.action, revision: done.record.revision, pointer: done.pointer, title: done.record.title ?? null, permissionMode: done.record.coordinator.permissionMode, writer: done.record.writer, ...(done.record.ticketWriters && { ticketWriters: done.record.ticketWriters }), concurrency: done.record.concurrency, ...(done.diskAdmits !== undefined && { diskAdmitsNow: done.diskAdmits }), ...(modeBlock(done.record) && { dispatchBlocked: modeBlock(done.record) }) };
     }
     case "schedule": { const file = absolute(o.record, "record"); return scheduleSpec(readRecord(file), file, defaults); }
     case "snapshot": {
