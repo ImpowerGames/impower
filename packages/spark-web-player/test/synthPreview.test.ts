@@ -11,6 +11,7 @@ import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/m
 import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
 import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectedCompilerDocumentMessage";
+import { DisplayPreviewMessage, type DisplayPreviewParams } from "../src/main/workers/messages/DisplayPreviewMessage";
 import type { RenderSynthResult } from "../src/main/workers/messages/RenderSynthMessage";
 import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";
 import { GamePlayerController } from "../src/GamePlayerController";
@@ -433,41 +434,6 @@ end` }],
     }
   }, 120_000);
 
-  it("keeps the beat output gated while a selection moves between synths", async () => {
-    let resolveSecond!: (result: ReturnType<typeof target>) => void;
-    const second = new Promise<ReturnType<typeof target>>((resolve) => { resolveSecond = resolve; });
-    const player = await createPlayerHarness({
-      files: [{ uri: MAIN_URI, text: story }],
-      startFrom: { file: MAIN_URI, line: 1 },
-    });
-    try {
-      Object.assign(player.workspace, {
-        inspectSynth: async ({ line }: { line: number }) => line === 1 ? target(line, "bell") : second,
-        gameLink: { request: async () => audio },
-      });
-      const output = vi.fn();
-      const controller = player.controller;
-      controller._synthVisible = true;
-      controller._playAudio = true;
-      controller._app = { audio: { setPlaysAudio: vi.fn(), setOutputOpen: output }, destroy: async () => {} };
-      const synth = controller._synth as SynthPreviewController;
-      await synth.select(point(1));
-      await settle();
-      expect(output).toHaveBeenLastCalledWith(false);
-      output.mockClear();
-      synth.move(point(5));
-      const loading = synth.select(point(5));
-      expect(output.mock.calls).toEqual([[false], [false]]);
-      resolveSecond(target(5, "coin"));
-      await loading;
-      expect(output).not.toHaveBeenCalledWith(true);
-      synth.clear();
-      expect(output).toHaveBeenLastCalledWith(true);
-    } finally {
-      player.dispose();
-    }
-  });
-
   it("keeps the previous beat silent while the host hides and reopens the synth inspector", async () => {
     const text = [
       "define theme as audio with", '  src = "https://example.com/theme.mp3"', "end",
@@ -569,6 +535,167 @@ end` }],
       expect(output.sounding()).toEqual([]);
     } finally {
       player.dispose();
+    }
+  }, 120_000);
+
+  it("routes only the accepted stopped beat through overlapping inspector and transport changes", async () => {
+    const text = [
+      "define theme as audio with", '  src = "https://example.com/theme.mp3"', "end",
+      "scene start", "  Quiet before the music.", "  ((play music theme))", "  Music is playing.", "end",
+      definition, 'define chime as synth with shape = "triangle" end',
+    ].join("\n");
+    const audio = createStandInAudio();
+    const player = await createPlayerHarness({
+      files: [{ uri: MAIN_URI, text }], startFrom: { file: MAIN_URI, line: 6 }, manualClock: true, audio,
+    });
+    const controller = player.controller;
+    let releaseQuiet!: () => void;
+    const quietLookup = new Promise<void>((resolve) => { releaseQuiet = resolve; });
+    let releaseDisplay!: () => void;
+    const heldDisplay = new Promise<void>((resolve) => { releaseDisplay = resolve; });
+    let phase = "initial beat";
+    const trace: { phase: string; open: boolean; oldLoop: boolean; audible: string[] }[] = [];
+    let disposed = false;
+    try {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+      await player.compile();
+      await player.select(6);
+      controller.registerProtocolHandlers();
+      let deferQuiet = true;
+      const inspectSynth = vi.fn(async (position: { uri: string; line: number }) => {
+        if (position.line === 4 && deferQuiet) await quietLookup;
+        return (await player.page.sendRequest(InspectSynthMessage, position)).target;
+      });
+      Object.assign(player.workspace, { inspectSynth });
+      const configure = (visible: boolean, followsCursor: boolean, line: number, playInspectorAudio = true) =>
+        sendProtocolMessage(ConfigureSynthPreview.notification({
+          visible, followsCursor, playInspectorAudio, caret: { uri: MAIN_URI, line },
+        }));
+      const edit = (line = 8) => sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line }));
+      const playBeatAudio = (enabled: boolean) => controller.handleSetPlayAudio({
+        jsonrpc: "2.0", method: "preview/setPlayAudio", id: 1, params: { enabled },
+      });
+      configure(true, true, 6);
+      await playBeatAudio(true);
+      await vi.waitFor(() => expect(audio.sounding()).toEqual(["audio.theme"]));
+      const oldLoop = audio.sourcesOf("audio.theme")[0]!;
+      expect(oldLoop.loop).toBe(true);
+      const mixer = controller._app.audio;
+      const apply = mixer.setOutputOpen.bind(mixer);
+      mixer.setOutputOpen = (open: boolean) => {
+        apply(open);
+        trace.push({ phase, open, oldLoop: oldLoop.sounding, audible: audio.sounding() });
+      };
+      const inspectReady = () => vi.waitFor(() => expect(controller._synth.state?.audio).toBeDefined());
+
+      phase = "horizontal caret";
+      const caret = { line: 6, character: 12 };
+      await controller.handleSelectedCompilerDocument(SelectedCompilerDocumentMessage.type.notification({
+        textDocument: { uri: MAIN_URI }, selectedRange: { start: caret, end: caret },
+        userEvent: true, docChanged: false,
+      }));
+      expect(oldLoop.sounding).toBe(true);
+      expect(trace.filter((event) => event.phase === phase).every((event) => event.oldLoop)).toBe(true);
+
+      phase = "quiet lookup overtaken by explicit synth";
+      const quiet = controller.handleSelectedCompilerDocument(selection(MAIN_URI, 4));
+      await vi.waitFor(() => expect(inspectSynth).toHaveBeenCalledWith({ uri: MAIN_URI, line: 4 }));
+      expect(oldLoop.sounding).toBe(false);
+      edit();
+      await inspectReady();
+      expect(oldLoop.sounding).toBe(false);
+      edit(9);
+      await vi.waitFor(() => expect(controller._synth.state?.target.name).toBe("chime"));
+      expect(oldLoop.sounding).toBe(false);
+      releaseQuiet();
+      await quiet;
+      expect.soft(controller.getGameState().shownBeatDescription?.words).toBe("Music is playing.");
+
+      phase = "follow disabled then explicit Back";
+      configure(true, false, 8);
+      edit();
+      await inspectReady();
+      expect(oldLoop.sounding).toBe(false);
+      controller.backFromSynth();
+      await settle();
+      expect(controller.getGameState().inspectingSynth).toBeUndefined();
+      expect.soft(oldLoop.sounding).toBe(true);
+
+      phase = "followed synth through hide and reopen";
+      configure(true, true, 8);
+      await inspectReady();
+      configure(false, true, 8);
+      expect(oldLoop.sounding).toBe(false);
+      configure(true, true, 8);
+      await inspectReady();
+      configure(true, true, 8, false);
+      expect(controller._synth.state.muted).toBe(true);
+      expect(oldLoop.sounding).toBe(false);
+
+      phase = "quiet destination applied";
+      deferQuiet = false;
+      await player.select(4);
+      expect(controller.getGameState().shownBeatDescription?.words).toBe("Quiet before the music.");
+      expect(audio.sounding()).toEqual([]);
+
+      phase = "stale applied display overtaken by synth";
+      const link = player.workspace.gameLink;
+      const request = link.request.bind(link);
+      let workerApplied = false;
+      const gate = vi.spyOn(link, "request").mockImplementation(async (method, params) => {
+        const response = await request(method, params);
+        if (method === DisplayPreviewMessage.type && (params as DisplayPreviewParams).line === 6) {
+          workerApplied = true;
+          await heldDisplay;
+        }
+        return response;
+      });
+      const obsoleteDisplay = controller.handleSelectedCompilerDocument(selection(MAIN_URI, 6));
+      await vi.waitFor(() => expect(workerApplied).toBe(true));
+      const obsoleteLoop = audio.sourcesOf("audio.theme").at(-1)!;
+      expect(obsoleteLoop.sounding).toBe(false);
+      edit();
+      await inspectReady();
+      releaseDisplay();
+      await obsoleteDisplay;
+      gate.mockRestore();
+      configure(true, false, 8);
+      await vi.waitFor(() => {
+        expect(controller.getGameState().shownBeatDescription?.words).toBe("Quiet before the music.");
+        expect(audio.sounding()).toEqual([]);
+      });
+      expect(obsoleteLoop.sounding).toBe(false);
+
+      phase = "new musical beat";
+      await player.select(6);
+      await vi.waitFor(() => expect(audio.sounding()).toEqual(["audio.theme"]));
+      const stoppedLoop = audio.sourcesOf("audio.theme").findLast((source) => source.sounding)!;
+      expect(stoppedLoop).toBeDefined();
+      configure(true, false, 6);
+      phase = "explicit synth then Run";
+      edit();
+      await inspectReady();
+      expect(stoppedLoop.sounding).toBe(false);
+      expect(await controller.startGameAndApp()).toBe(true);
+      await vi.waitFor(() => expect(audio.sourcesOf("audio.theme").some((source) =>
+        source !== stoppedLoop && source.sounding)).toBe(true));
+      expect(stoppedLoop.sounding).toBe(false);
+
+      phase = "disposed";
+      player.dispose();
+      disposed = true;
+      await settle();
+      expect(stoppedLoop.sounding).toBe(false);
+      expect(trace.filter(({ phase }) => [
+        "quiet lookup overtaken by explicit synth", "followed synth through hide and reopen",
+        "quiet destination applied", "stale applied display overtaken by synth", "explicit synth then Run", "disposed",
+      ].includes(phase)).every(({ audible }) => audible.length === 0)).toBe(true);
+    } finally {
+      console.info("Stopped preview output trace", JSON.stringify(trace));
+      releaseQuiet();
+      releaseDisplay();
+      if (!disposed) player.dispose();
+      await settle();
     }
   }, 120_000);
 

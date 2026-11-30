@@ -296,6 +296,17 @@ interface WorkerPlay {
   save?: string;
 }
 
+interface InstalledPreviewBeat extends SynthPreviewPoint {
+  app: Application;
+  program: SparkProgram;
+  confirmed: boolean;
+}
+
+type PreviewOutputIntent =
+  | { kind: "beat"; destination?: SynthPreviewPoint }
+  | { kind: "synth"; point: SynthPreviewPoint }
+  | { kind: "hidden" };
+
 export interface PlayerBarView {
   routeShown: boolean;
   snapping: boolean;
@@ -545,8 +556,9 @@ export class GamePlayerController {
   private _synthFollowsCursor = false;
   private _synthCaret?: SynthPreviewPoint;
   private _pendingSynthCaret?: SynthPreviewPoint;
-  private _previewBeat?: SynthPreviewPoint & { program: SparkProgram };
-  private _beatTransition?: SynthPreviewPoint;
+  private _previewBeat?: InstalledPreviewBeat;
+  private _previewOutputApp?: Application;
+  private _previewOutputIntent: PreviewOutputIntent = { kind: "beat" };
   private _synthWasShowing = false;
   private _playInspectorAudio = true;
   private _synthConfigured = false;
@@ -578,9 +590,12 @@ export class GamePlayerController {
       },
       sampleRate: () => this._audioContext?.sampleRate,
       eligible: () => this.synthPreviewEligible(),
+      resume: (point, explicit) => {
+        if (explicit) void this.editSynthInPreview(point);
+        else if (this._synthFollowsCursor) this.followSynthCaret(point);
+      },
       change: (state) => {
         if (state) this.cancelLanding();
-        this.openPreviewOutput(this.previewApp);
         options.onSynthPreview?.(state);
         const showing = state != null;
         if (this._synthWasShowing !== showing) {
@@ -601,7 +616,6 @@ export class GamePlayerController {
   }
 
   private showSynthPosition(point: SynthPreviewPoint) {
-    this._beatTransition = undefined;
     this._options ??= {};
     this._options.startFrom = { file: point.uri, line: point.line };
     this._previewPosition = point;
@@ -617,8 +631,34 @@ export class GamePlayerController {
       this.followSynthCaret(point);
     } else {
       this._synth.clear();
+      this.restoreHeldPreviewOutput();
     }
   };
+
+  private async inspectStoppedSynth(point: SynthPreviewPoint, explicit = false) {
+    const intent = { kind: "synth", point } as const;
+    this.setPreviewOutputIntent(intent);
+    const inspecting = await this._synth.select(point, explicit);
+    if (intent !== this._previewOutputIntent || inspecting === undefined) return;
+    if (!inspecting) {
+      if (explicit) this.restoreHeldPreviewOutput();
+      else this.setPreviewOutputIntent({ kind: "beat", destination: point });
+    }
+    return inspecting;
+  }
+
+  private async editSynthInPreview(point: SynthPreviewPoint) {
+    if (!this.synthPreviewEligible()) return;
+    const held = this._previewBeat;
+    if (held) {
+      this._options ??= {};
+      this._options.startFrom = { file: held.uri, line: held.line };
+    }
+    if (await this.inspectStoppedSynth(point, true) &&
+        this._synth.selection === point && this._synth.awaitingCompilation) {
+      await workspace?.compileTextDocument({ textDocument: { uri: point.uri } });
+    }
+  }
 
   private followSynthCaret(point: SynthPreviewPoint) {
     const caret = { line: point.line, character: 0 };
@@ -686,6 +726,8 @@ export class GamePlayerController {
   dispose(): void {
     this._mounted = false;
     this._disposed = true;
+    this.setPreviewOutputApp(undefined);
+    this.setPreviewOutputIntent({ kind: "hidden" });
     this._synth.clear();
     window.clearTimeout(this._completionStatusTimer);
     this._completionStatusTimer = undefined;
@@ -1760,25 +1802,19 @@ export class GamePlayerController {
       this._playInspectorAudio = params.playInspectorAudio;
       this._synth.setAudio(params.playInspectorAudio);
       this.refreshPreviewAudioMenu();
-      if (!params.visible || (!params.followsCursor && previousFollow)) {
-        this._beatTransition = undefined;
+      if (!this.previewOutputVisible()) {
+        this.setPreviewOutputIntent({ kind: "hidden" });
         this._synth.clear();
+      } else if (!params.followsCursor && previousFollow) {
+        this._synth.clear();
+        this.restoreHeldPreviewOutput();
       } else if (params.followsCursor && (!previousVisible || !previousFollow)) {
-        const point = params.caret ?? this._synthCaret ?? this.synthPoint();
-        this._synthCaret = point;
-        this._pendingSynthCaret = undefined;
-        if (point && this.synthPreviewEligible()) {
-          this.followSynthCaret(point);
-        }
-      }
-      this.openPreviewOutput(this.previewApp);
-    });
-    p.onNotification(EditSynthInPreview, async ({ params }) => {
-      if (this.synthPreviewEligible() && await this._synth.select(params, true) &&
-          this._synth.selection === params && this._synth.awaitingCompilation) {
-        await workspace?.compileTextDocument({ textDocument: { uri: params.uri } });
+        this.resumePreviewOutput(params.caret);
+      } else if (!previousVisible) {
+        this.restoreHeldPreviewOutput();
       }
     });
+    p.onNotification(EditSynthInPreview, ({ params }) => this.editSynthInPreview(params));
     p.onNotification(DidChangeTextDocumentMessage.type, ({ params }) => {
       this._synth.invalidate(params.textDocument.uri);
     });
@@ -1790,6 +1826,9 @@ export class GamePlayerController {
             line: (m.params.caret ?? m.params.selectedRange.start).line,
           };
           this._pendingSynthCaret = this._synthCaret;
+          if (this.synthPreviewEligible() && !this.isCurrentPreviewBeat(this._synthCaret)) {
+            this.setPreviewOutputIntent({ kind: "synth", point: this._synthCaret });
+          }
           this._synth.move(this._synthCaret);
         }
         this._selectionVersion++;
@@ -1830,12 +1869,8 @@ export class GamePlayerController {
       const desired = { uri: startFrom.file, line: startFrom.line };
       this._synthCaret = desired;
       const follow = this._synthFollowsCursor && this.synthPreviewEligible();
-      const beat = this._previewBeat;
-      if (follow && beat && beat.program === this._program && this.previewApp && !this.displayingSpeculative &&
-        !docChanged && !programOutdated && !this._beatTransition &&
-        !this._synth.suppressesBeatAudio &&
-        beat.uri === desired.uri && beat.line === desired.line) {
-        this._previewPosition = { uri: beat.uri, line: beat.line };
+      if (follow && !docChanged && !programOutdated && this.isCurrentPreviewBeat(desired)) {
+        this._previewPosition = desired;
         this.publishGameState();
         return;
       }
@@ -1853,9 +1888,9 @@ export class GamePlayerController {
       this.publishGameState();
       let inspectingSynth = false;
       if (follow) {
-        this._beatTransition = desired;
-        inspectingSynth = await this._synth.select(desired);
-        if (landing !== this._landings || desired !== this._synthCaret) return;
+        const result = await this.inspectStoppedSynth(desired);
+        if (result === undefined || landing !== this._landings || desired !== this._synthCaret) return;
+        inspectingSynth = result;
         if (inspectingSynth) this.showSynthPosition(desired);
       }
       const needsProgram = this._program && !Object.hasOwn(this._program.scripts, startFrom.file);
@@ -1890,15 +1925,15 @@ export class GamePlayerController {
     if (this._synthCaret?.uri === textDocument.uri) this._synthCaret = undefined;
     if (this._pendingSynthCaret?.uri === textDocument.uri) this._pendingSynthCaret = undefined;
     if (this._previewBeat?.uri === textDocument.uri) this._previewBeat = undefined;
-    if (this._beatTransition?.uri === textDocument.uri) {
-      this._beatTransition = undefined;
-      this.openPreviewOutput(this.previewApp);
-    }
+    const intent = this._previewOutputIntent;
+    const destination = intent.kind === "synth" ? intent.point : intent.kind === "beat" ? intent.destination : undefined;
     this._synth.remove(textDocument.uri);
     this._options ??= {};
     if (this._options.startFrom?.file === textDocument.uri) {
       this._options.startFrom = undefined;
     }
+    if (destination?.uri === textDocument.uri) this.restoreHeldPreviewOutput();
+    else this.updateStoppedPreviewOutput();
     if (this._previewPosition?.uri === textDocument.uri || !this._options.startFrom) {
       this._previewPosition = null;
       this._displayedBeatDescription = null;
@@ -2218,10 +2253,10 @@ export class GamePlayerController {
     if (this.synthPreviewEligible()) {
       if (this._synth.locked) {
         const point = this._synth.selection;
-        if (point && Object.hasOwn(program.scripts, point.uri)) void this._synth.refresh();
+        if (point && Object.hasOwn(program.scripts, point.uri)) await this.inspectStoppedSynth(point, true);
       } else if (this._synthFollowsCursor) {
         const point = this._synthCaret ?? this.synthPoint(this._options?.startFrom ?? program.startFrom);
-        if (point && Object.hasOwn(program.scripts, point.uri)) void this._synth.select(point);
+        if (point && Object.hasOwn(program.scripts, point.uri)) await this.inspectStoppedSynth(point);
       }
     }
     await this.loadProgram(program);
@@ -2449,45 +2484,85 @@ export class GamePlayerController {
     this.refreshPreviewAudioMenu();
     const switching = this._playAudio ? {} : undefined;
     this._switchingOn = switching;
-    this.openPreviewOutput(this.previewApp);
+    this.updateStoppedPreviewOutput();
     await workspace?.gameLink
       ?.request(SetPreviewAudioMessage.type, { enabled: this._playAudio })
       .catch((e) => reportUnlessRestarted(e));
     if (switching && this._switchingOn === switching) {
       this._switchingOn = undefined;
-      this.openPreviewOutput(this.previewApp);
+      this.updateStoppedPreviewOutput();
     }
     return SetPlayAudioMessage.type.response(message.id, {});
   };
 
-  protected get previewApp(): Application | undefined {
-    return this._workerPlay || this._startingPlay ? undefined : this._app;
+  private previewOutputVisible() {
+    return (!this._synthConfigured || this._synthVisible) && document.visibilityState !== "hidden";
   }
 
-  protected openPreviewOutput(app: Application | undefined) {
+  private isCurrentPreviewBeat(point: SynthPreviewPoint): boolean {
+    const beat = this._previewBeat;
+    const intent = this._previewOutputIntent;
+    return intent.kind === "beat" && !intent.destination && beat?.confirmed === true && beat.program === this._program &&
+      beat.app === this._previewOutputApp && beat.uri === point.uri && beat.line === point.line &&
+      !this.displayingSpeculative;
+  }
+
+  private setPreviewOutputApp(app: Application | undefined) {
+    if (app === this._previewOutputApp) return;
+    this._previewOutputApp?.audio?.setOutputOpen(false);
+    this._previewOutputApp = app;
+    this._previewBeat = undefined;
+    this.updateStoppedPreviewOutput();
+  }
+
+  private setPreviewOutputIntent(intent: PreviewOutputIntent) {
+    this._previewOutputIntent = intent;
+    this.updateStoppedPreviewOutput();
+  }
+
+  private updateStoppedPreviewOutput() {
+    const app = this._previewOutputApp;
+    const intent = this._previewOutputIntent;
+    const beat = this._previewBeat;
     app?.audio?.setPlaysAudio(this._playAudio);
-    app?.audio?.setOutputOpen(
-      this._playAudio &&
-        !this._disposed &&
-        !this._synth.suppressesBeatAudio &&
-        !this._beatTransition &&
-        !this._switchingOn &&
-        (!this._synthConfigured || this._synthVisible) &&
-        document.visibilityState !== "hidden",
-    );
+    app?.audio?.setOutputOpen(this._playAudio && !this._switchingOn && this.previewOutputVisible() &&
+      intent.kind === "beat" && !intent.destination && beat?.confirmed === true && beat.app === app);
+  }
+
+  private restoreHeldPreviewOutput() {
+    const beat = this._previewBeat;
+    if (beat) {
+      this._options ??= {};
+      this._options.startFrom = { file: beat.uri, line: beat.line };
+    }
+    this.setPreviewOutputIntent(this.previewOutputVisible() ? { kind: "beat" } : { kind: "hidden" });
+    const start = this._options?.startFrom;
+    if (!beat?.confirmed && start && this._program && this._previewOutputIntent.kind === "beat" && !this._disposed) {
+      void this.updatePreview(this._program, start.file, start.line);
+    }
+  }
+
+  private resumePreviewOutput(caret?: SynthPreviewPoint) {
+    const point = this._synthFollowsCursor && (caret ?? this._synthCaret ?? this.synthPoint());
+    if (point && this.synthPreviewEligible()) {
+      this._synthCaret = point;
+      this._pendingSynthCaret = undefined;
+      this.followSynthCaret(point);
+    } else if (this.previewOutputVisible()) {
+      this.restoreHeldPreviewOutput();
+    }
   }
 
   protected handleVisibilityChange = () => {
-    const app = this.previewApp;
+    const app = this._previewOutputApp;
     if (document.visibilityState === "hidden") {
+      this.setPreviewOutputIntent({ kind: "hidden" });
       this._synth.clear();
       app?.audio?.pausePlayers();
     } else {
+      this.resumePreviewOutput();
       app?.audio?.unpausePlayers();
-      const point = this._synthFollowsCursor && (this._synthCaret ?? this.synthPoint());
-      if (point && this.synthPreviewEligible()) this.followSynthCaret(point);
     }
-    this.openPreviewOutput(app);
   };
 
   protected cancelLanding(): boolean {
@@ -3238,7 +3313,6 @@ export class GamePlayerController {
     startFrom: { file: string; line: number } | undefined = this._options
       ?.startFrom ?? undefined,
   ): Promise<boolean> {
-    const preview = this.previewApp;
     const save = this._playSave;
     this._playSave = undefined;
     const play: WorkerPlay = {
@@ -3269,7 +3343,8 @@ export class GamePlayerController {
       return false;
     };
     this._startingPlay = true;
-    preview?.audio?.setOutputOpen(false);
+    this.setPreviewOutputApp(undefined);
+    this.setPreviewOutputIntent({ kind: "beat" });
     this._synth.clear();
     try {
       await this.detachWorkerPreview();
@@ -3463,7 +3538,7 @@ export class GamePlayerController {
 
   async detachWorkerPreview() {
     this._workerDetaches += 1;
-    this._previewBeat = undefined;
+    this.setPreviewOutputApp(undefined);
     if (this._displayedBeatDescription) {
       this._displayedBeatDescription = null;
       this.publishGameState();
@@ -3600,7 +3675,7 @@ export class GamePlayerController {
     const caret = this._synthCaret;
     if (caret && reason !== "restart" && this._synthFollowsCursor &&
         this.synthPreviewEligible() && options?.select !== false) {
-      const showedSynth = await this._synth.select(caret);
+      const showedSynth = await this.inspectStoppedSynth(caret);
       if (overtaken() || caret !== this._synthCaret) return;
       if (showedSynth) {
         this._pendingSynthCaret = undefined;
@@ -3741,6 +3816,7 @@ export class GamePlayerController {
   ) {
     const old = this._app;
     if (old && owned()) {
+      this.setPreviewOutputApp(undefined);
       profile("start", "app/destroy");
       await old.destroy(true);
       if (this._app === old) {
@@ -3756,11 +3832,11 @@ export class GamePlayerController {
       if (document.visibilityState === "hidden") {
         app.audio?.pausePlayers();
       }
-      this.openPreviewOutput(app);
     }
     if (owned()) {
       this._app = app;
       this._appPlay = play;
+      if (previewing) this.setPreviewOutputApp(app);
     }
     profile("end", "app/create");
     profile("start", "app/init");
@@ -4054,7 +4130,7 @@ export class GamePlayerController {
     },
   ): Promise<boolean> => {
     const link = workspace?.gameLink;
-    if (!link || this._startingPlay || this._workerPlay) {
+    if (!link || this._startingPlay || this._workerPlay || this._disposed) {
       return false;
     }
     if (workspace?.isSetAside?.({ file, line })) {
@@ -4065,7 +4141,7 @@ export class GamePlayerController {
     }
     this.morphs?.setSession(`preview:${file}:${line}`);
     const selectionVersion = this._selectionVersion;
-    const transition = this._beatTransition;
+    const intent = this._previewOutputIntent;
     const update = ++this._previewUpdates;
     for (const ended of [...this._displayWaiters]) {
       ended();
@@ -4117,6 +4193,10 @@ export class GamePlayerController {
     if (this._workerAppFresh) {
       this.restoreWorkerDebugger(link);
     }
+    if (intent !== this._previewOutputIntent) return false;
+    const displayedApp = this._previewOutputApp;
+    if (this._previewBeat) this._previewBeat.confirmed = false;
+    this.updateStoppedPreviewOutput();
     const shown = this._completionShown;
     let result:
       | {
@@ -4167,7 +4247,7 @@ export class GamePlayerController {
     if (options?.playId != null && !result.playing) {
       this.endBeatPlay(options.playId);
     }
-    if (overtaken() || !result.displayed) {
+    if (overtaken() || intent !== this._previewOutputIntent || !result.displayed) {
       return false;
     }
     if (!options?.speculative) {
@@ -4180,12 +4260,12 @@ export class GamePlayerController {
     }
     if (selectionVersion === this._selectionVersion) {
       this._previewPosition = { uri: file, line };
-      if (!options?.speculative) {
-        this._previewBeat = { ...this._previewPosition, program };
-        if (transition === this._beatTransition && transition?.uri === file && transition.line === line) {
-          this._beatTransition = undefined;
-          this.openPreviewOutput(this.previewApp);
-        }
+      const destination = intent.kind === "beat" ? intent.destination : undefined;
+      if (displayedApp && displayedApp === this._previewOutputApp &&
+          (!destination || (destination.uri === file && destination.line === line && !options?.speculative))) {
+        this._previewBeat = { ...this._previewPosition, program, app: displayedApp, confirmed: true };
+        if (destination) this.setPreviewOutputIntent({ kind: "beat" });
+        else this.updateStoppedPreviewOutput();
       }
       this._displayedBeatDescription = result.shownBeatDescription ?? null;
       this.publishGameState();

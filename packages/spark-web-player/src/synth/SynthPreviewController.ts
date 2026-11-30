@@ -22,6 +22,7 @@ interface SynthPreviewHost {
   context(): AudioContext | undefined | Promise<AudioContext | undefined>;
   sampleRate?(): number | undefined;
   eligible(): boolean;
+  resume?(point: SynthPreviewPoint, explicit: boolean): void;
   change(state: SynthPreviewState | null): void;
 }
 
@@ -49,10 +50,6 @@ export class SynthPreviewController {
     return this.state != null;
   }
 
-  get suppressesBeatAudio() {
-    return this.showing || this.replacingTarget;
-  }
-
   get selection() {
     return this.point;
   }
@@ -65,7 +62,7 @@ export class SynthPreviewController {
     return this.explicit;
   }
 
-  async select(point: SynthPreviewPoint | undefined, explicit = false): Promise<boolean> {
+  async select(point: SynthPreviewPoint | undefined, explicit = false): Promise<boolean | undefined> {
     this.point = point;
     this.explicit = explicit;
     this.interrupted = false;
@@ -89,7 +86,7 @@ export class SynthPreviewController {
     const current = () => request === this.request && this.host.eligible();
     try {
       const target = await this.host.lookup(point);
-      if (!current()) return false;
+      if (!current()) return;
       this.replacingTarget = false;
       if (!target) {
         this.prepared = undefined;
@@ -115,12 +112,11 @@ export class SynthPreviewController {
       }
       return true;
     } catch (error) {
-      if (current()) {
-        console.warn("Could not resolve the selected synth", point, error);
-        this.replacingTarget = false;
-        this.show(this.state ? { ...this.state, message: "Waveform unavailable" } : null);
-      }
-      return false;
+      if (!current()) return;
+      console.warn("Could not resolve the selected synth", point, error);
+      this.replacingTarget = false;
+      this.show(this.state ? { ...this.state, message: "Waveform unavailable" } : null);
+      return this.showing;
     }
   }
 
@@ -182,7 +178,9 @@ export class SynthPreviewController {
   };
 
   focus = () => {
-    if (this.interrupted) void this.refresh();
+    if (!this.interrupted || !this.point) return;
+    if (this.host.resume) this.host.resume(this.point, this.explicit);
+    else void this.refresh();
   };
 
   clear() {
