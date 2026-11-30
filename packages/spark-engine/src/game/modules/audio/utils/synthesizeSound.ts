@@ -433,9 +433,24 @@ class ReverbState {
 const passFilterDamping = (resonance: number): number =>
   lerp(resonance, Math.SQRT2, Math.SQRT2 * 2, true);
 
+const filterResponse = (
+  phase: number, a1: number, a2: number, a3: number, b1: number, b2: number,
+): number => {
+  const cos = Math.cos(phase);
+  const sin = Math.sin(phase);
+  const cos2 = 2 * cos * cos - 1;
+  const sin2 = 2 * sin * cos;
+  const divisor = Math.hypot(1 + b1 * cos + b2 * cos2, b1 * sin + b2 * sin2);
+  return divisor > 0 ? Math.hypot(a1 + a2 * cos + a3 * cos2, a2 * sin + a3 * sin2) / divisor : 0;
+};
+
 class PassFilterState {
   input: [number, number] = [0, 0];
   output: [number, number, number] = [0, 0, 0];
+  private a1 = 0;
+  private a2 = 0;
+  private b1 = 0;
+  private b2 = 0;
 
   constructor(private readonly highpass = false) {}
 
@@ -447,30 +462,44 @@ class PassFilterState {
     this.output[2] = 0;
   }
 
+  private limitGain(sampleRate: number, cutoff: number): number | undefined {
+    if (cutoff <= sampleRate * Number.EPSILON) return this.highpass ? 1 : 0;
+    if (cutoff >= sampleRate / 2) return this.highpass ? 0 : 1;
+    return undefined;
+  }
+
+  private tune(sampleRate: number, cutoff: number, resonance: number): void {
+    const r = passFilterDamping(resonance);
+    const c = 1 / Math.tan((Math.PI * cutoff) / sampleRate);
+    const norm = 1 / (1 + r * c + c * c);
+    this.a1 = this.highpass ? c * c * norm : norm;
+    this.a2 = this.highpass ? -2 * this.a1 : 2 * this.a1;
+    this.b1 = 2 * (1 - c * c) * norm;
+    this.b2 = (1 - r * c + c * c) * norm;
+  }
+
+  response(sampleRate: number, cutoff: number, resonance: number) {
+    const limit = this.limitGain(sampleRate, cutoff);
+    if (limit !== undefined) return () => limit;
+    this.tune(sampleRate, cutoff, resonance);
+    const { a1, a2, b1, b2 } = this;
+    return (frequency: number) => filterResponse(PI2 * frequency / sampleRate, a1, a2, a1, b1, b2);
+  }
+
   process(
     sampleRate: number,
     value: number,
     cutoff: number,
     resonance: number,
   ): number {
-    if (cutoff <= sampleRate * Number.EPSILON) {
-      return this.highpass ? value : 0;
-    }
-    if (cutoff >= sampleRate / 2) {
-      return this.highpass ? 0 : value;
-    }
-    const r = passFilterDamping(resonance);
-    const c = 1 / Math.tan((Math.PI * cutoff) / sampleRate);
-    const norm = 1 / (1 + r * c + c * c);
-    const a1 = this.highpass ? c * c * norm : norm;
-    const a2 = this.highpass ? -2 * a1 : 2 * a1;
-    const a3 = a1;
-    const b1 = 2 * (1 - c * c) * norm;
-    const b2 = (1 - r * c + c * c) * norm;
+    const limit = this.limitGain(sampleRate, cutoff);
+    if (limit !== undefined) return limit === 1 ? value : 0;
+    this.tune(sampleRate, cutoff, resonance);
+    const { a1, a2, b1, b2 } = this;
     const newOutput =
       a1 * value +
       a2 * this.input[0] +
-      a3 * this.input[1] -
+      a1 * this.input[1] -
       b1 * this.output[0] -
       b2 * this.output[1];
     this.input[1] = this.input[0];
@@ -529,6 +558,11 @@ class BandpassFilterState {
     this.setPoles(energy, cosine);
   }
 
+  response(sampleRate: number) {
+    const { d0, d1, d2 } = this;
+    return (frequency: number) => filterResponse(PI2 * frequency / sampleRate, d0, 0, -d0, -d1, d2);
+  }
+
   private setPoles(e: number, cosine: number): void {
     this.d0 = 1 - e;
     this.d1 = 2 * e * cosine;
@@ -561,6 +595,15 @@ class BandpassFilterState {
     return this.y2;
   }
 }
+
+export const getBandpassResponse = (sampleRate: number, cutoff: number, q: number) => {
+  const filter = new BandpassFilterState();
+  filter.tune(sampleRate, cutoff, q);
+  return filter.response(sampleRate);
+};
+
+export const getPassFilterResponse = (sampleRate: number, cutoff: number, resonance: number, highpass: boolean) =>
+  new PassFilterState(highpass).response(sampleRate, cutoff, resonance);
 
 export class FMState {
   angle: number = 0;

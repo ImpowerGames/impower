@@ -7,10 +7,12 @@ import {
   advanceModulationRate,
   choose,
   distortSample,
+  getBandpassResponse,
   getCycleIndex,
   getDeltaPerSample,
   getDelayPeriodSamples,
   getOctaveSemitones,
+  getPassFilterResponse,
   getReverbTailDuration,
   isChoicesReversed,
   OSCILLATORS,
@@ -52,7 +54,8 @@ function lfo(label: string, effect: Modulator, group: keyof typeof MODULATION_RA
   return wave(label, values);
 }
 
-const viewFrequency = (time: number) => 20 * 1000 ** time;
+const viewFrequency = (time: number, sampleRate: number) =>
+  20 * (Math.min(20_000, sampleRate / 2) / 20) ** time;
 
 export function synthParameterPlot(synth: Synth, group: string, sampleRate = 48_000): ParameterPlot | undefined {
   switch (group) {
@@ -151,21 +154,17 @@ export function synthParameterPlot(synth: Synth, group: string, sampleRate = 48_
     case "bandpass": {
       const filter = synth.bandpass;
       if (!filter) return;
-      return response("Band-pass frequency response", sample((time) => {
-        const ratio = viewFrequency(time) / Math.max(1, filter.frequency);
-        return 1 / Math.hypot(1, filter.q * (ratio - 1 / ratio));
-      }));
+      const gain = getBandpassResponse(sampleRate, filter.frequency, filter.q);
+      return response("Band-pass frequency response", sample((time) => gain(viewFrequency(time, sampleRate))));
     }
     case "lowpass":
     case "highpass": {
       const filter = synth[group];
-      const cutoff = Math.max(1, filter.cutoff);
       const high = group === "highpass";
       const resonance = high ? 0 : synth.lowpass.resonance;
-      return response(high ? "High-pass frequency response" : "Low-pass frequency response", sample((time) => {
-        const ratio = viewFrequency(time) / cutoff;
-        return (high ? ratio * ratio : 1) / Math.hypot(1 - ratio * ratio, Math.SQRT2 * (1 + resonance) * ratio);
-      }));
+      const gain = getPassFilterResponse(sampleRate, filter.cutoff, resonance, high);
+      return response(high ? "High-pass frequency response" : "Low-pass frequency response",
+        sample((time) => gain(viewFrequency(time, sampleRate))));
     }
   }
   return undefined;

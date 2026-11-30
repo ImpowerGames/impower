@@ -193,7 +193,7 @@ end` }],
     expect(held.slice(441).some((value) => value !== 0)).toBe(true);
   });
 
-  it("matches the rendered FM wave at the card's reference frequency", () => {
+  it.each([44_100, 48_000])("matches the rendered FM wave at the card's reference frequency at %i Hz", (rate) => {
     const uri = point(0).uri;
     const compiler = new SparkdownCompiler();
     compiler.configure({
@@ -208,11 +208,40 @@ end` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
     const synth = compiler.inspectSynth(point(3), [program])!.synth as unknown as Synth;
-    const rate = 44_100;
     const samples = new SynthBuffer(synth, [{ duration: 1 }], rate).soundBuffer;
     const graph = synthParameterPlot(synth, "fm", rate)!.values;
     for (const index of [16, 64, 144, 232]) {
       expect(graph[index]).toBeCloseTo(samples[Math.round(rate * index / 256) - 1]!, 3);
+    }
+  });
+
+  it.each([44_100, 48_000])("plots the engine's digital filter response at %i Hz", (rate) => {
+    const uri = point(0).uri;
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      useBuiltinsPrelude: true, seedBuiltinsIntoStory: true,
+      files: [{ uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown",
+        text: story + `define bell as synth with
+  shape = "sine"
+  envelope = { offset = 0, attack = 0, decay = 0, sustain = 0.18, release = 0, level = 1 }
+end` }],
+    });
+    const program = compiler.compile({ textDocument: { uri } }).program;
+    const dry = compiler.inspectSynth(point(3), [program])!.synth as unknown as Synth;
+    for (const [group, settings, index] of [
+      ["bandpass", { on: true, frequency: 18_000, q: 1 }, 229],
+      ["highpass", { ...dry.highpass, on: true, cutoff: 14_080 }, 200],
+      ["lowpass", { ...dry.lowpass, on: true, cutoff: 14_080, resonance: 0.65 }, 230],
+    ] as const) {
+      const wet = { ...dry, [group]: settings };
+      const pitch = 20 * 1000 ** (index / 256);
+      const energy = (synth: Synth) => {
+        const { soundBuffer } = new SynthBuffer(synth, [{ pitch, duration: 0.18 }], rate);
+        return soundBuffer.subarray(Math.floor(rate * 0.05), Math.floor(rate * 0.15))
+          .reduce((sum, sample) => sum + sample ** 2, 0);
+      };
+      const measured = Math.sqrt(energy(wet) / energy(dry));
+      expect(synthParameterPlot(wet, group, rate)!.values[index], group).toBeCloseTo(measured, 3);
     }
   });
 
@@ -230,7 +259,7 @@ end` }],
       await player.select(1);
       const { target } = await player.page.sendRequest(InspectSynthMessage, { uri: MAIN_URI, line: 4 });
       if (diagnostic) {
-        expect(target?.diagnostic).toContain(diagnostic);
+        expect(target?.diagnostic).toEqual(expect.stringContaining(diagnostic));
         expect(target?.synth).toBeUndefined();
       } else {
         expect(target?.diagnostic).toBeUndefined();
