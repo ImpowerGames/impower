@@ -18,12 +18,13 @@ export function chooseTemplate(
   node: StreamNode,
   kinds: readonly string[],
   variant: string | undefined,
+  variantOf: (template: ElementNode) => string | undefined = elementVariant,
 ): number {
   const named = node.templates.flatMap((child, index) =>
     elementNames(child).some((name) => kinds.includes(name)) ? [{ child, index }] : [],
   );
   const limited = variant
-    ? named.find(({ child }) => elementVariant(child) === variant)
+    ? named.find(({ child }) => variantOf(child) === variant)
     : undefined;
   return (limited ?? named.find(({ child }) => !limitsVariant(child)))?.index ?? -1;
 }

@@ -19,9 +19,13 @@ export function lineLabelled(
   return { ...template, props };
 }
 
-export function streamTemplate(node: StreamNode, instructions: Instructions): number {
+export function streamTemplate(
+  node: StreamNode,
+  instructions: Instructions,
+  variantOf?: (template: ElementNode) => string | undefined,
+): number {
   const lines = Object.keys(instructions.text ?? {}).filter(
     (target) => !target.startsWith("choice ") && !SPEAKER_TARGETS.includes(target),
   );
-  return chooseTemplate(node, lines, instructions.variant);
+  return chooseTemplate(node, lines, instructions.variant, variantOf);
 }
