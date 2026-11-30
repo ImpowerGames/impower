@@ -20,8 +20,6 @@ export function morphRandom(seed: string): () => number {
   };
 }
 
-const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
-
 const mix = (h: number) => {
   h = (h + 0x9e3779b9) | 0;
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
@@ -170,7 +168,7 @@ export class MorphTimeline {
   }
 
   protected offset(play: number, p: number): number {
-    return clamp01(this.easing(this.directed(play, p)));
+    return this.easing(this.directed(play, p));
   }
 
   protected turnPoint(down: boolean, c: number): number {
@@ -330,7 +328,7 @@ export class MorphTimeline {
   }
 
   protected position(down: boolean, from: number, left: number): number {
-    return clamp01(this.easing(down ? from - left / this.duration : from + left / this.duration));
+    return this.easing(down ? from - left / this.duration : from + left / this.duration);
   }
 
   protected wait(play: Play, found: Step, least: number) {

@@ -1321,6 +1321,7 @@ export function* bakeSteps(
           ...(paint ? { paint } : {}),
           ...(gradients.fill || gradients.stroke ? { gradients } : {}),
           ...(spread ? { spread } : {}),
+          ...(method === "match" ? { overshoot: true as const } : {}),
         });
         for (const [clipIndex, clip] of groupClips) {
           if (!clip.between.includes(from.label)) continue;
@@ -1399,8 +1400,8 @@ export function* bakeSteps(
         const blend = policy(leaf, "blend");
         let action: MorphBlend | "hold" = !to ? (inTarget(leaf.element) ? "hold" : blend === "morph" ? policy(leaf, "fallback") : blend) : blend;
         let ref: MorphGeometryRef | undefined;
+        const method = action === "morph" ? policy(leaf, "method") : undefined;
         if (action === "morph" && from && to) {
-          const method = policy(leaf, "method");
           const [a, b] = [drawingAt(from), drawingAt(to)];
           if (!method) {
             report("missing-method", "error", `"${leaf.label}" morphs but has no \`method\`, so it uses its fallback.`, { layer: leaf.label, path: [a.key, b.key].sort()[0], ...ofLeaf(leaf) });
@@ -1429,6 +1430,7 @@ export function* bakeSteps(
             ...(gradients?.fill || gradients?.stroke ? { gradients } : {}),
             partner: true,
             ...(spread ? { spread } : {}),
+            ...(method === "match" ? { overshoot: true as const } : {}),
           });
           carry(from, draw, carryFrom);
           carry(to, draw, carryTo);

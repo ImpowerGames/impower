@@ -36,6 +36,14 @@ export function sampleAt(samples: number[][], ref: Pick<MorphGeometryRef, "rever
   return a.map((v, k) => v + (b[k]! - v) * f);
 }
 
+export function sampleBeyond(samples: number[][], ref: Pick<MorphGeometryRef, "reversed">, progress: number): number[] {
+  if (progress >= 0 && progress <= 1) return sampleAt(samples, ref, progress);
+  const first = samples[0]!;
+  const last = samples[samples.length - 1]!;
+  const [start, end] = ref.reversed ? [last, first] : [first, last];
+  return start.map((v, k) => v + (end[k]! - v) * progress);
+}
+
 const fmt = (n: number) => String(Math.round(n * 1000) / 1000 || 0);
 
 export function framePathData(frames: MorphFrames, values: number[]): string {
@@ -297,6 +305,10 @@ export function morphPosesAt(artifact: MorphArtifact, offset: number | Readonly<
     if (!pose) {
       const held = entries.filter((e) => e.offset <= at).pop() ?? entries[0];
       pose = { state: held?.state ?? "", ...(last === undefined ? {} : { last }) };
+    } else if (driven !== at && "segment" in pose) {
+      const segment = artifact.segments[pose.segment]!;
+      const span = segment.to.offset - segment.from.offset;
+      if (span > 0) pose = { segment: pose.segment, progress: (driven - segment.from.offset) / span };
     }
     poses[group] = pose;
   }
@@ -383,6 +395,8 @@ export function morphFrameState(artifact: MorphArtifact, poses: Readonly<Record<
       continue;
     }
     const p = clamp01(pose.progress);
+    const past = pose.progress < 0 || pose.progress > 1;
+    const beyond = new Map<string, string>();
     const before = new Set(own(states, segment.from.state) ?? []);
     const after = new Set(own(states, segment.to.state) ?? []);
     for (const node of new Set(Object.values(states).flat())) {
@@ -391,18 +405,22 @@ export function morphFrameState(artifact: MorphArtifact, poses: Readonly<Record<
     for (const t of segment.transitions) {
       switch (t.kind) {
         case "morph": {
-          if (p >= 1) {
+          const over = past && !!t.overshoot;
+          if (p >= 1 && !over) {
             show(t.to);
             break;
           }
-          if (p <= 0) {
+          if (p <= 0 && !over) {
             show(t.from);
             break;
           }
           show(t.draw);
-          spreadAt(t.draw, t.spread);
           const frames = artifact.frames[t.frames.index]!;
-          geometry.set(t.draw, framePathData(frames, sampleAt(frames.frames, t.frames, p)));
+          if (over) beyond.set(t.draw, framePathData(frames, sampleBeyond(frames.frames, t.frames, pose.progress)));
+          else {
+            spreadAt(t.draw, t.spread);
+            geometry.set(t.draw, framePathData(frames, sampleAt(frames.frames, t.frames, p)));
+          }
           const values = t.paint ? paintAt(t.paint, p) : table<string>();
           for (const name of ["fill", "stroke"] as const) {
             const gradient = t.gradients?.[name];
@@ -464,6 +482,7 @@ export function morphFrameState(artifact: MorphArtifact, poses: Readonly<Record<
     }
     if (p <= 0) showShapes(segment.carry?.from, segment.spread);
     if (p >= 1) showShapes(segment.carry?.to, segment.spread);
+    for (const [node, d] of beyond) geometry.set(node, d);
     holdApertures(artifact, group, pose.segment, writeClip);
     for (const clip of segment.clips) writeClip(clip.clip, clip.loops, p, clip.reach);
   }
@@ -531,6 +550,7 @@ function paintPose(artifact: MorphArtifact, entry: MorphPaintPose, pose: MorphGr
   const leaving = segment.from.state === entry.state;
   if (!arriving && !leaving) return;
   const p = clamp01(pose.progress);
+  const past = pose.progress < 0 || pose.progress > 1;
   const ramp = (q: number) => (entry.span > 0 ? clamp01((q - (1 - entry.span)) / entry.span) : q >= 1 ? 1 : 0);
   const w = arriving && leaving ? 1 : arriving ? ramp(p) : ramp(1 - p);
   const states = own(artifact.visibility, entry.group) ?? {};
@@ -538,7 +558,11 @@ function paintPose(artifact: MorphArtifact, entry: MorphPaintPose, pose: MorphGr
   const after = new Set(own(states, segment.to.state) ?? []);
   const switched = new Set(Object.values(states).flat());
   const posed = new Set(own(states, entry.state) ?? []);
-  const drawing = new Set(p > 0 && p < 1 ? segment.transitions.flatMap((t) => (t.kind === "morph" || t.kind === "scale" ? [t.draw] : [])) : []);
+  const drawing = new Set(
+    segment.transitions.flatMap((t) =>
+      past ? (t.kind === "morph" && t.overshoot ? [t.draw] : []) : p > 0 && p < 1 && (t.kind === "morph" || t.kind === "scale") ? [t.draw] : [],
+    ),
+  );
   for (const [node, base] of Object.entries(entry.nodes)) {
     if (drawing.has(node)) continue;
     const both = !switched.has(node) || (before.has(node) && after.has(node)) || !posed.has(node);
@@ -549,9 +573,9 @@ function paintPose(artifact: MorphArtifact, entry: MorphPaintPose, pose: MorphGr
     if (posed.has(t.node)) write(t.draw, undefined, 1);
     else write(t.draw, entry.nodes[t.node], w);
   }
-  if (p <= 0 || p >= 1) return;
+  if (!past && (p <= 0 || p >= 1)) return;
   for (const track of entry.tracks) {
-    if (track.segment !== pose.segment) continue;
+    if (track.segment !== pose.segment || (past && !drawing.has(track.draw))) continue;
     const base: MorphPaintBase = {};
     for (const [name] of colors) {
       const ends = track.ends[name];

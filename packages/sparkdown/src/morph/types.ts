@@ -1,4 +1,4 @@
-export const MORPH_BAKE_FORMAT = 28;
+export const MORPH_BAKE_FORMAT = 29;
 
 export type MorphBlend = "morph" | "fade" | "cut" | "scale";
 export type MorphFallback = "fade" | "cut" | "scale";
@@ -153,6 +153,7 @@ export type MorphTransition =
       gradients?: { fill?: MorphGradientBlend; stroke?: MorphGradientBlend };
       partner?: true;
       spread?: number;
+      overshoot?: true;
     }
   | { kind: "fade"; from?: string; to?: string; spread?: number }
   | { kind: "cut"; from?: string; to?: string }

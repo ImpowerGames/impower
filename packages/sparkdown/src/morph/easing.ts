@@ -2,11 +2,19 @@ import { own } from "./own";
 
 export type MorphEasing = (x: number) => number;
 
+export interface MorphEasingRange {
+  min: number;
+  max: number;
+}
+
 interface Curve {
   ease: MorphEasing;
   reach: (position: number) => number;
+  range: MorphEasingRange;
   jumps?: number;
 }
+
+const rangeOf = (values: readonly number[]): MorphEasingRange => ({ min: Math.min(...values), max: Math.max(...values) });
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 
@@ -40,9 +48,10 @@ function firstAtOrPast(reaches: (v: number) => boolean, turns: readonly number[]
   return 1;
 }
 
-const byInput = (ease: MorphEasing, turns: readonly number[]): Curve => ({
+const byInput = (ease: MorphEasing, turns: readonly number[], values: readonly number[] = []): Curve => ({
   ease,
   reach: (position) => firstAtOrPast((x) => clamp01(ease(x)) >= position, turns),
+  range: rangeOf([ease(0), ease(1), ...values]),
 });
 
 const linear: Curve = byInput((x) => x, []);
@@ -88,6 +97,7 @@ function cubicBezier(x1: number, y1: number, x2: number, y2: number): Curve {
   return {
     ease: (x) => (x <= 0 ? 0 : x >= 1 ? 1 : sampleY(solve(x))),
     reach: (position) => sampleX(firstAtOrPast((t) => sampleY(t) >= position, roots)),
+    range: rangeOf([0, 1, ...roots.filter((t) => t > 0 && t < 1).map(sampleY)]),
   };
 }
 
@@ -141,7 +151,11 @@ function linearStops(args: string[]): Curve | undefined {
     if (b.input === a.input) return x < b.input ? a.output : b.output;
     return a.output + ((b.output - a.output) * (x - a.input)) / (b.input - a.input);
   };
-  return byInput(ease, placed.map((point) => point.input));
+  return byInput(
+    ease,
+    placed.map((point) => point.input),
+    placed.filter((point) => point.input > 0 && point.input < 1).map((point) => point.output),
+  );
 }
 
 const NAMED: Record<string, Curve> = {
@@ -171,6 +185,36 @@ export function parseMorphEasing(text: string): MorphEasing | undefined {
 
 export function morphEasingJumps(text: string): number | undefined {
   return curve(text)?.jumps;
+}
+
+export function morphEasingRange(text: string): MorphEasingRange {
+  return (curve(text) ?? linear).range;
+}
+
+const RESUME_STEPS = 1000;
+
+export function morphEasingResume(text: string, offset: number): { position: number; value: number } {
+  const { ease, range } = curve(text) ?? linear;
+  const target = Math.max(range.min, Math.min(range.max, offset));
+  const above = target > 1;
+  const beyond = (position: number) => (above ? ease(position) >= target : ease(position) <= target);
+  let found = -1;
+  for (let i = RESUME_STEPS; i >= 0; i -= 1) {
+    if (beyond(i / RESUME_STEPS)) {
+      found = i;
+      break;
+    }
+  }
+  if (found < 0) return above ? { position: 1, value: ease(1) } : { position: 0, value: ease(0) };
+  if (found === RESUME_STEPS) return { position: 1, value: ease(1) };
+  let lo = found / RESUME_STEPS;
+  let hi = (found + 1) / RESUME_STEPS;
+  for (let i = 0; i < 40; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (beyond(mid)) lo = mid;
+    else hi = mid;
+  }
+  return { position: lo, value: ease(lo) };
 }
 
 export function firstMorphEasingReach(text: string, position: number): number {

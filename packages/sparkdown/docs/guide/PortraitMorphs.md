@@ -186,7 +186,7 @@ States match exactly ([The naming rules](./Portraits.md#the-naming-rules)): a mo
 
 | `method` | Use it for |
 | --- | --- |
-| `match` | Two drawings made of the same points in the same order, such as a shape and an edited copy of it. |
+| `match` | Two drawings made of the same points in the same order, such as a shape and an edited copy of it. When the `easing` goes above 1 or below 0, the shape carries on past its end drawing, each point along the straight line between its two positions. |
 | `bend` | A thin shape with two pointed ends, such as a lash, a brow or a mouth line. It bends while its ends keep their shape. |
 | `trace` | Any closed shape, when nothing simpler fits. |
 
@@ -587,11 +587,26 @@ Timing is set in `timing { … }`. Every value is optional:
 | `iteration_delay_min` | none | Shortest quiet time, in seconds, from the end of one play to the start of the next. |
 | `iteration_delay_max` | none | Longest such time. |
 | `direction` | `normal` | `normal`, `reverse`, `alternate` or `alternate-reverse`, as in CSS. A morph with a set number of plays stops on the pose its final play ends at. |
-| `easing` | `ease-out` | The timing curve over a whole play: a CSS name, `cubic-bezier(…)`, `steps(…)` or `linear(…)`. |
+| `easing` | `ease-out` | The timing curve over a whole play: a CSS name, `cubic-bezier(…)`, `steps(…)` or `linear(…)`. A `cubic-bezier(…)` or `linear(…)` that goes above 1 or below 0 carries `match` pairs past their end drawings; everything else holds its end meanwhile. |
 
 `iteration_delay_min` and `iteration_delay_max` are written together. Each gap is drawn independently and evenly between them, so a blink with `2` and `6` never settles into a rhythm. Without them, plays follow each other with no gap.
 
 `easing` applies once, to the whole play, not to each segment between poses: `steps(3)` gives the whole blink three visible steps.
+
+An easing that overshoots carries the shapes of `match` pairs past their end drawings and back:
+
+```sparkdown
+morph rim_out {
+  method = match
+  timing {
+    trigger = change
+    duration = 0.08
+    easing = cubic-bezier(0.541, 1.65, 0.609, 1.65)
+  }
+}
+```
+
+A rim that returns to its dialogue shape under this morph swells past that shape and settles back onto it. Past the last pose a morph continues the segment that reaches it, and before the first pose the segment that leaves it. Pairs morphed with `bend` or `trace`, fades, cuts, scales, colours, gradients, clip openings, `spread` and moved layers hold their end while the easing is past it.
 
 ### Playing on a change
 
@@ -622,7 +637,7 @@ On the second directive the mouth bends from `open` to `closed` over 0.08 second
 - It plays only when the same portrait stays on screen and its options change. A named look built on the portrait is the same portrait. Showing a different portrait, or the same options again, plays nothing.
 - `when` and `unless` are judged on the new look, as they are for any morph, and each folder that draws a changed group has to draw both of its states.
 - A group that another morph playing on the new look drives stays with that morph, and the change morph moves the other changed groups. Two change morphs that could both play on one change share its groups, so neither plays and the portrait cuts, with a warning that names them.
-- A change that comes while another change is still playing on the portrait, and goes back to the drawing that change started from, turns back from the frame on screen. It picks up the new play at the point that draws that frame, holds the frame while its `delay` runs, and needs no new pair of drawings, so a quick back-and-forth stays continuous however many times the options flip. This needs the change morph to be the only morph playing on the portrait: with another morph on it, such as a blink, and for a change to any other drawing, the change starts from the drawing the interrupted change ends on, and plays to the drawing the new options choose.
+- A change that comes while another change is still playing on the portrait, and goes back to the drawing that change started from, turns back from the frame on screen. It picks up the new play at the point that draws that frame, holds the frame while its `delay` runs, and needs no new pair of drawings, so a quick back-and-forth stays continuous however many times the options flip. Under an easing that overshoots, the frame on screen can lie past an end drawing where the new play never goes; the new play then starts from that frame and eases into its own course over its duration, never drawing a shape that neither play draws. This needs the change morph to be the only morph playing on the portrait: with another morph on it, such as a blink, and for a change to any other drawing, the change starts from the drawing the interrupted change ends on, and plays to the drawing the new options choose.
 - Previewing a line, stepping back, loading a save and the click that finishes a line show the new drawing at once.
 - A pair of drawings is checked when it plays. Once a change plays in the game, the editor reports any problem with its pair, such as two drawings the method cannot pair, on the artwork, as it does for the other triggers. The report stays until the script or the artwork changes.
 
