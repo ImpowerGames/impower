@@ -41,7 +41,10 @@ Built-in transitions, which follow `using`:
 
 Each word takes only its own kind. A transition written after `with` is
 reported on its name: "`fade` is a transition: write `using fade`". The
-editor's quick fix rewrites the word to `using`.
+editor's quick fix rewrites the word to `using`. A line that takes no `using`,
+such as an `animate` that names no picture or a `clear`, asks for an animation
+instead: "`fade` is a transition, and this line takes none: name an animation
+after `with`".
 
 ### Several animations at once
 

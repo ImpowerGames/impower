@@ -219,6 +219,7 @@ const CLAUSE_ROWS: Row[] = [
   ["a second `with` on a sound line", "audio", "play music theme with echo with reverb"],
   ["a transition after `with`", "image", "show portrait mia with fade over 1s with shake"],
   ["a transition after `with` on a screen line", "image", "open menu using fade with screenfade"],
+  ["a transition after `with` on an `animate` that names no picture", "image", "animate portrait with fade"],
 ];
 
 const ROWS: Row[] = [
@@ -588,7 +589,9 @@ function compilerReadingsOf(text: string, keep: (line: number, from: number) => 
       const end = doc.offsetAt(diagnostic.range.end);
       const named = /^[ \t]+([^ \t\]]+)/.exec(doc.read(end, end + 64))?.[1];
       reading(line).usingLineWiths.push(`${at} ${named ?? ""}`.trim());
-    } else if (/^`([^`]+)` is a transition: write `using \1`$/.test(message)) reading(line).withTransitions.push(at);
+    } else if (/^`([^`]+)` is a transition(?:: write `using \1`|, and this line takes none: name an animation after `with`)$/.test(message)) {
+      reading(line).withTransitions.push(at);
+    }
   }
   for (const directive of readSourceDirectives(parser.parse(text), (a, b) => text.slice(a, b))) {
     const line = doc.positionAt(directive.from).line;
@@ -780,6 +783,7 @@ describe("a transition after `with` is reported on its name, and an animation is
   test.each([
     ["a transition after `with`", ["fade"]],
     ["a transition after `with` on a screen line", ["screenfade"]],
+    ["a transition after `with` on an `animate` that names no picture", ["fade"]],
     ["two `with` clauses on a bare picture line", []],
     ["`using` before a `with`", []],
   ])("%s", (label, withTransitions) => {

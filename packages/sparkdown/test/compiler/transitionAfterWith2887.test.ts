@@ -37,7 +37,7 @@ describe("a transition after `with` is an error on its name (I-2887)", () => {
     ["show", "[[show portrait hero with fade]]", "fade"],
     ["hide", "[[hide portrait over 1s with screenfade]]", "screenfade"],
     ["a bare picture line", "[[hero with fade]]", "fade"],
-    ["animate", "[[animate backdrop with screenflash]]", "screenflash"],
+    ["an `animate` that names a picture", "[[animate backdrop dusk with screenflash]]", "screenflash"],
     ["open", "[[open inventory with fade]]", "fade"],
     ["close", "[[close inventory with fade]]", "fade"],
     ["navigate", "[[navigate main to inventory with fade]]", "fade"],
@@ -57,6 +57,15 @@ describe("a transition after `with` is an error on its name (I-2887)", () => {
     "[[show portrait hero using fade over 2s with shake]]",
   ])("an animation after `with` has no issue: `%s`", (line) => {
     expect(issuesOn(line)).toEqual([]);
+  });
+
+  test.each([
+    ["an `animate` that names no picture", "[[animate backdrop with screenflash]]", "screenflash"],
+    ["`clear`", "[[clear inventory with fade]]", "fade"],
+  ])("on %s, which takes no `using`, it asks for an animation: `%s`", (_label, line, name) => {
+    expect(issuesOn(line).filter((issue) => issue.startsWith(`error ${name}:`))).toEqual([
+      `error ${name}: \`${name}\` is a transition, and this line takes none: name an animation after \`with\``,
+    ]);
   });
 
   test("a name after `with` that is neither kind is not found", () => {

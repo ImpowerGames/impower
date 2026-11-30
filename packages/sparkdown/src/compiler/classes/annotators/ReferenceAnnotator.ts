@@ -68,7 +68,7 @@ export interface Reference {
   stylingStringIdentifier?: boolean;
   castTarget?: boolean;
   asset?: { types: string[]; name: string; typed?: boolean };
-  otherKind?: { word: string; kind: string };
+  otherKind?: { word: string; kind: string; lineTakesNone?: true };
   root?: number;
 }
 
@@ -272,9 +272,14 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
         shown(baseWord, ["filtered_image", "layered_image", "image", "graphic", "video"], "image");
       }
     }
+    const takesUsing = !(kind === "layout" && control === LayoutVerb.clear) && !(control === "animate" && names.length === 0);
     for (const value of valueOf("with")) {
       if (kind === "load" || kind === "cutscene") shown(value, ["transition", "animation"], "transition or animation");
-      else shown(value, ["animation"], "animation", value.text, { otherKind: { word: "using", kind: "transition" } });
+      else {
+        shown(value, ["animation"], "animation", value.text, {
+          otherKind: { word: "using", kind: "transition", ...(takesUsing ? {} : { lineTakesNone: true as const }) },
+        });
+      }
     }
     for (const value of valueOf("using")) {
       shown(value, ["transition"], "transition", value.text, { otherKind: { word: "with", kind: "animation" } });

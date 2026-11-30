@@ -5,6 +5,9 @@ const CLAUSE_WORD_SWAPS: Readonly<Record<string, string>> = { with: "using", usi
 export const clauseWordKindMessage = (name: string, kind: string, word: string): string =>
   `\`${name}\` is ${article(kind)} ${kind}: write \`${word} ${name}\``;
 
+export const lineTakesNoKindMessage = (name: string, kind: string, written: string): string =>
+  `\`${name}\` is ${article(kind)} ${kind}, and this line takes none: name ${article(written)} ${written} after \`with\``;
+
 const CLAUSE_WORD_KIND_MESSAGE = /^`([^`]+)` is an? [_a-z]+: write `([a-z]+) \1`$/;
 
 const USING_LINE_EXAMPLES: Readonly<Record<string, string>> = { load: "load chapter2", play: "play intro" };

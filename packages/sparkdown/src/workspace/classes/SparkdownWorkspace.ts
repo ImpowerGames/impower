@@ -6,6 +6,7 @@ import { WorkerMessageConnection } from "@impower/jsonrpc/src/browser/classes/Wo
 import { globToRegex } from "@impower/jsonrpc/src/common/utils/globToRegex";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import type { File,Range } from "../../compiler";
+import type { MarkupContent } from "../../compiler/types/SparkDiagnostic";
 import { AddCompilerFileMessage } from "../../compiler/classes/messages/AddCompilerFileMessage";
 import {
   CompiledProgramMessage,
@@ -1169,21 +1170,31 @@ export abstract class SparkdownWorkspace {
     return output.trim();
   }
 
+  protected _strippedMessages?: Map<string, Map<string, MarkupContent>>;
+
+  strippedMessageKey(range: Range, message: string): string {
+    return `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character} ${message}`;
+  }
+
+  writtenMessage(uri: string, range: Range, message: string): MarkupContent | undefined {
+    return this._strippedMessages?.get(uri)?.get(this.strippedMessageKey(range, message));
+  }
+
   getDiagnostics(program: SparkProgram, uri: string) {
     const programDiagnostics = program.diagnostics?.[uri] || [];
-    const diagnostics = this.clientCapabilities?.textDocument?.diagnostic
-      ?.markupMessageSupport
-      ? programDiagnostics
-      : programDiagnostics.map((d) => {
-          return {
-            ...d,
-            message:
-              typeof d.message === "string"
-                ? d.message
-                : this.stripMarkdown(d.message.value),
-          };
-        });
-
+    if (this.clientCapabilities?.textDocument?.diagnostic?.markupMessageSupport) {
+      return programDiagnostics;
+    }
+    const stripped = new Map<string, MarkupContent>();
+    const diagnostics = programDiagnostics.map((d) => {
+      if (typeof d.message === "string") {
+        return d;
+      }
+      const message = this.stripMarkdown(d.message.value);
+      stripped.set(this.strippedMessageKey(d.range, message), d.message);
+      return { ...d, message };
+    });
+    (this._strippedMessages ??= new Map()).set(uri, stripped);
     return diagnostics;
   }
 

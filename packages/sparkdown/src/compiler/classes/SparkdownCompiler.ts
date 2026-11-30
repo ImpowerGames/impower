@@ -270,7 +270,7 @@ import type { Reference } from "./annotators/ReferenceAnnotator";
 import { getImageThing } from "../utils/getImageThing";
 import { isLuauName } from "../utils/luauName";
 import { resolveFileUsingImpliedExtension } from "../utils/resolveFileUsingImpliedExtension";
-import { clauseWordKindMessage, usingLineMessage } from "../utils/clauseWordKind";
+import { clauseWordKindMessage, lineTakesNoKindMessage, usingLineMessage } from "../utils/clauseWordKind";
 import { closeMatch, closeMatchData, type CloseMatchData } from "../utils/closeMatch";
 import { layoutElementNames, layoutNames, showingNames } from "../utils/layoutElementNames";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
@@ -6219,7 +6219,9 @@ export class SparkdownCompiler {
         ) {
           report(
             DiagnosticSeverity.Error,
-            clauseWordKindMessage(selector.name, reference.otherKind.kind, reference.otherKind.word),
+            reference.otherKind.lineTakesNone
+              ? lineTakesNoKindMessage(selector.name, reference.otherKind.kind, selector.types?.[0] ?? "animation")
+              : clauseWordKindMessage(selector.name, reference.otherKind.kind, reference.otherKind.word),
           );
         } else {
           const validDescription =

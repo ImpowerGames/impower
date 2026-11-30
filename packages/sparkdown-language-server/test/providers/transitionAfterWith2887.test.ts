@@ -62,6 +62,18 @@ describe("the quick fix on a transition after `with` rewrites the word to `using
     expect((compile(fixed).diagnostics?.[MAIN] ?? []).filter((d) => d.range.start.line === 1 && d.severity === 1)).toEqual([]);
   });
 
+  it.each(["[[animate backdrop with fade]]", "[[clear inventory with fade]]"])(
+    "offers no rewrite to `using` on `%s`, which takes no `using`",
+    (line) => {
+      const text = scene(line);
+      const diagnostics = (compile(text).diagnostics?.[MAIN] ?? []).filter((d) =>
+        (typeof d.message === "string" ? d.message : d.message.value).startsWith("`fade` is a transition"),
+      );
+      expect(diagnostics).toHaveLength(1);
+      expect(getCodeActions(TextDocument.create(MAIN, "sparkdown", 1, text), diagnostics)).toEqual([]);
+    },
+  );
+
   it("offers nothing once `with` before the name has been edited to another clause word", () => {
     const diagnostics = kindErrors(scene("[[show portrait hero with fade]]"));
     expect(diagnostics).toHaveLength(1);

@@ -170,7 +170,7 @@ describe("`wait` holds exactly as long as what a picture line plays (I-2882)", (
     "animate backdrop bg using only_out",
     "animate backdrop bg using mixed over 2s with shake",
     "animate backdrop bg after 1s using mixed",
-    "animate backdrop bg to left over 2s using mixed",
+    "animate backdrop to left over 2s with slow_in",
     "show backdrop using mixed",
   ])("`[[%s wait]]`", async (directive) => {
     const { beat, played } = await picture(directive);
