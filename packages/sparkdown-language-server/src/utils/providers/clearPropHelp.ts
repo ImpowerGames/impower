@@ -22,30 +22,54 @@ export const CLEAR_PROP_DOCUMENTATION = [
 
 const PROP_AFTER_HEAD = /[^\s{;]\s+#([A-Za-z0-9_-]*)$/;
 
+const NAME_AFTER_CURSOR = /^[A-Za-z0-9_-]*/;
+
 const VALUE_CONTEXT = /Closure|Interpolat|CallArguments|Parens|Expression|String/;
 
-export const getClearPropCompletion = (
+const VARIANTS_GUIDE =
+  "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Variants.md";
+
+const LAYOUT_PROPS = [
+  { name: "clear", documentation: CLEAR_PROP_DOCUMENTATION },
+  {
+    name: "variant",
+    documentation: [
+      "`#variant=NAME` limits this element to lines labelled `NAME` in their cue's brackets, as `BUNNY [NAME]:` is labelled `NAME`.",
+      `[Variants](${VARIANTS_GUIDE})`,
+    ].join("\n\n"),
+  },
+  {
+    name: "speaker",
+    documentation: [
+      "`#speaker=NAME` limits this element to lines the character defined as `NAME` speaks.",
+      `[Variants](${VARIANTS_GUIDE})`,
+    ].join("\n\n"),
+  },
+];
+
+export const getLayoutPropCompletions = (
   leftStack: { name: string }[],
   lineBeforeCursor: string,
+  lineAfterCursor: string,
   cursor: number,
   range: (from: number, to: number) => Range,
-): CompletionItem | null => {
+): CompletionItem[] => {
   const typed = PROP_AFTER_HEAD.exec(lineBeforeCursor)?.[1];
   if (
     typed == null ||
-    !"clear".startsWith(typed) ||
     !leftStack.some((node) => node.name === "LuauLayout") ||
     leftStack.some((node) => VALUE_CONTEXT.test(node.name))
   ) {
-    return null;
+    return [];
   }
-  return {
-    label: "clear",
+  const rest = NAME_AFTER_CURSOR.exec(lineAfterCursor)![0];
+  return LAYOUT_PROPS.filter((prop) => prop.name.startsWith(typed)).map((prop) => ({
+    label: prop.name,
     kind: CompletionItemKind.Property,
     labelDetails: { description: "prop" },
-    documentation: { kind: MarkupKind.Markdown, value: CLEAR_PROP_DOCUMENTATION },
-    textEdit: { newText: "clear", range: range(cursor - typed.length, cursor) },
-  };
+    documentation: { kind: MarkupKind.Markdown, value: prop.documentation },
+    textEdit: { newText: prop.name, range: range(cursor - typed.length, cursor + rest.length) },
+  }));
 };
 
 export const getClearPropHover = (

@@ -71,7 +71,7 @@ import {
   type DeclarationScopes,
 } from "../annotations/getDeclarationScopes";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
-import { getClearPropCompletion } from "./clearPropHelp";
+import { getLayoutPropCompletions } from "./clearPropHelp";
 import { getMorphCompletions } from "./getMorphCompletions";
 import {
   ALTERNATOR_KEYWORDS,
@@ -1884,14 +1884,17 @@ const completionsAt = (
     }
   }
 
-  const clearProp = getClearPropCompletion(
+  const layoutProps = getLayoutPropCompletions(
     leftStack,
     read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset),
+    document.getLineText(position.line).slice(position.character),
     documentCursorOffset,
     (from, to) => document.range(from, to),
   );
-  if (clearProp) {
-    completions.set(clearProp.label, clearProp);
+  if (layoutProps.length > 0) {
+    for (const prop of layoutProps) {
+      completions.set(prop.label, prop);
+    }
     return buildCompletions();
   }
 
