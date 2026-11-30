@@ -19,6 +19,18 @@ export function advanceUnboundSynthPoint(
   return point.sourceVersion == null ? point : { ...point, sourceVersion: version };
 }
 
+export function advanceQueuedSynthPoints(
+  points: readonly SynthPreviewPoint[],
+  textDocument: { uri: string; version: number },
+  changes: readonly TextDocumentContentChangeEvent[],
+): SynthPreviewPoint[] {
+  return points.flatMap((point) => {
+    if (point.uri !== textDocument.uri) return [point];
+    const next = advanceUnboundSynthPoint(point, textDocument.version, changes);
+    return next ? [next] : [];
+  });
+}
+
 export const ConfigureSynthPreview = new MessageProtocolNotificationType<
   "preview/configureSynth",
   { visible: boolean; followsCursor: boolean; playInspectorAudio: boolean; caret?: SynthPreviewPoint }

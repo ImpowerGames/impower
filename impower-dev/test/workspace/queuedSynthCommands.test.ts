@@ -1,7 +1,8 @@
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { MessageProtocol, sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
+import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
+import { advanceQueuedSynthPoints } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 
 const fixture = vi.hoisted(() => ({
@@ -56,7 +57,7 @@ vi.mock("@impower/jsonrpc/src/browser/classes/Port1MessageConnection", () => ({
 const { default: PreviewGame } = await import("../../src/modules/spark-editor/components/preview-game/PreviewGame");
 const { Workspace } = await import("../../src/modules/spark-editor/workspace/Workspace");
 const { default: WorkspaceWindow } = await import("../../src/modules/spark-editor/workspace/WorkspaceWindow");
-const { default: workspace, advanceRequestedSynthPreviews, requestSynthPreview, savedWorkspaceState } = await import(
+const { default: workspace, requestSynthPreview, savedWorkspaceState } = await import(
   "../../src/modules/spark-editor/workspace/WorkspaceStore"
 );
 const { WorkspaceConstants } = await import("../../src/modules/spark-editor/workspace/WorkspaceConstants");
@@ -65,9 +66,6 @@ const voices = "file://a/voices.sd";
 const child = "file://a/child.sd";
 const bell = { uri: voices, line: 1, sourceVersion: 1 };
 const flute = { uri: child, line: 1, sourceVersion: 1 };
-const advance = (event: Event) => {
-  if (event instanceof CustomEvent) advanceRequestedSynthPreviews(event.detail);
-};
 
 let host: HTMLDivElement | undefined;
 let win: InstanceType<typeof WorkspaceWindow> | undefined;
@@ -98,12 +96,10 @@ beforeEach(() => {
   workspace.current = savedWorkspaceState();
   win = new WorkspaceWindow(Workspace);
   fixture.window = win;
-  window.addEventListener(MessageProtocol.event, advance);
 });
 
 afterEach(async () => {
   fixture.release?.();
-  window.removeEventListener(MessageProtocol.event, advance);
   if (host) {
     await act(async () => render(null, host!));
     host.remove();
@@ -167,3 +163,20 @@ it("advances a queued Edit Synth through an edit below its declaration before th
   expect(fixture.initialized.find((file: any) => file.uri === voices).version).toBe(2);
   expect(edits()).toEqual([{ ...bell, sourceVersion: 2 }]);
 }, 30000);
+
+it.each([
+  ["below every queued declaration", [{ range: { start: { line: 9, character: 0 }, end: { line: 9, character: 0 } }, text: "edit" }]],
+  ["through the second declaration", [{ range: { start: { line: 4, character: 2 }, end: { line: 4, character: 8 } }, text: "edit" }]],
+  ["as a whole", [{ text: "define replaced as synth with\nend\n" }]],
+])("advances its queued commands by the shared rule for an edit %s, through the store's own listener", (_name, contentChanges) => {
+  const queued = [
+    { uri: voices, line: 1, sourceVersion: 1 },
+    { uri: child, line: 0, sourceVersion: 1 },
+    { uri: voices, line: 4, sourceVersion: 1 },
+  ];
+  for (const point of queued) requestSynthPreview(point);
+  const params = { textDocument: { uri: voices, version: 2 }, contentChanges };
+  sendProtocolMessage(DidChangeTextDocumentMessage.type.notification(params));
+  expect(workspace.requestedSynthPreviews.value).toEqual(advanceQueuedSynthPoints(queued, params.textDocument, params.contentChanges));
+  expect(workspace.requestedSynthPreviews.value).not.toEqual(queued);
+});

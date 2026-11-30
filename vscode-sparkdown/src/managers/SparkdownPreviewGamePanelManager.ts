@@ -10,7 +10,7 @@ import { ChangeRoutePinsMessage } from "@impower/spark-editor-protocol/src/proto
 import { ChangeStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ChangeStartingValuesMessage";
 import { ConnectedPreviewMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ConnectedPreviewMessage";
 import {
-  advanceUnboundSynthPoint,
+  advanceQueuedSynthPoints,
   ChangePreviewAudioPreference,
   ConfigureSynthPreview,
   EditSynthInPreview,
@@ -782,11 +782,7 @@ export class SparkdownPreviewGamePanelManager {
       range: getServerRange(c.range),
       text: c.text,
     }));
-    this._explicitSynths = this._explicitSynths.flatMap((point) => {
-      if (point.uri !== textDocument.uri) return [point];
-      const next = advanceUnboundSynthPoint(point, textDocument.version, contentChanges);
-      return next ? [next] : [];
-    });
+    this._explicitSynths = advanceQueuedSynthPoints(this._explicitSynths, textDocument, contentChanges);
     this.sendNotification(DidChangeTextDocumentMessage.type, {
       textDocument,
       contentChanges,

@@ -17,7 +17,21 @@ export interface SynthPreviewState {
   muted: boolean;
 }
 
-type SynthSelectionResult = boolean | { compileUri: string; showing: boolean } | undefined;
+export type SynthSelectionResult = boolean | { compileUri: string; showing: boolean; point: SynthPreviewPoint } | undefined;
+
+export type SynthCommandState = "pending" | "admitted" | "rejected" | "retired";
+
+export interface SynthCommand {
+  point: SynthPreviewPoint;
+  readonly verified: boolean;
+  state: SynthCommandState;
+  attempt: number;
+  parked?: "window" | "source";
+  interruptedAttempt?: number;
+  answered: Promise<void>;
+  readonly admit?: (point: SynthPreviewPoint) => void;
+  readonly settle: (result: SynthSelectionResult) => void;
+}
 
 interface SynthPreviewHost {
   lookup(point: SynthPreviewPoint): Promise<SynthLookupResult>;
@@ -38,7 +52,7 @@ export class SynthPreviewController {
   private point?: SynthPreviewPoint;
   private explicit = false;
   private explicitTarget?: Pick<NonNullable<InspectSynthResult>, "name" | "parent">;
-  private pending: { point: SynthPreviewPoint; verified: boolean }[] = [];
+  private readonly pendingCommands: SynthCommand[] = [];
   private playInspectorAudio = true;
   private prepared?: { target: string; audio: RenderSynthResult };
   private interrupted = false;
@@ -60,41 +74,102 @@ export class SynthPreviewController {
     return this.point;
   }
 
+  get commands(): readonly SynthCommand[] {
+    return this.pendingCommands;
+  }
+
   get explicitSelections() {
-    const points = this.pending.map(({ point }) => point);
+    const points = this.pendingCommands.map(({ point }) => point);
     if (this.explicit && this.point) points.unshift(this.point);
     return points;
   }
 
-  async select(point: SynthPreviewPoint | undefined, explicit = false, admit?: () => void): Promise<SynthSelectionResult> {
-    let admitted: SynthLookupResult;
+  async select(point: SynthPreviewPoint | undefined, explicit = false, admit?: (point: SynthPreviewPoint) => void): Promise<SynthSelectionResult> {
     if (explicit && point && point !== this.point) {
       if (!this.host.eligible()) return;
-      const pending = {
-        point,
-        verified: point.sourceVersion == null || point.sourceVersion === this.host.sourceVersion?.(point.uri),
-      };
-      const previous = this.pending.findIndex(candidate => candidate.point === point);
-      if (previous < 0) this.pending.push(pending);
-      else this.pending[previous] = pending;
-      try {
-        admitted = await this.host.lookup(point);
-      } catch (error) {
-        if (this.pending.includes(pending)) {
-          console.warn("Could not resolve the selected synth", point, error);
-        }
+      return new Promise<SynthSelectionResult>((settle) => {
+        const command: SynthCommand = {
+          point,
+          verified: point.sourceVersion == null || point.sourceVersion === this.host.sourceVersion?.(point.uri),
+          state: "pending",
+          attempt: 0,
+          answered: Promise.resolve(),
+          admit,
+          settle,
+        };
+        this.pendingCommands.push(command);
+        this.attempt(command);
+      });
+    }
+    if (!explicit) this.retireCommands();
+    return this.display(point, explicit, undefined, admit);
+  }
+
+  compiled(scripts: Readonly<Record<string, number>>) {
+    for (const command of [...this.pendingCommands]) {
+      if (command.parked === "source" && scripts[command.point.uri] === command.point.sourceVersion) this.attempt(command);
+    }
+    return Promise.all(this.pendingCommands
+      .filter(command => command.parked == null && Object.hasOwn(scripts, command.point.uri))
+      .map(command => command.answered)).then(() => undefined);
+  }
+
+  private attempt(command: SynthCommand) {
+    command.answered = this.lookUp(command);
+  }
+
+  private async lookUp(command: SynthCommand) {
+    const attempt = ++command.attempt;
+    command.parked = undefined;
+    let result: SynthLookupResult;
+    let failed = false;
+    try {
+      result = await this.host.lookup(command.point);
+    } catch (error) {
+      failed = true;
+      if (command.state === "pending" && command.attempt === attempt) {
+        console.warn("Could not resolve the selected synth", command.point, error);
       }
-      const index = this.pending.indexOf(pending);
-      if (index < 0) return;
-      if (admitted === undefined || !this.host.eligible()) {
-        this.pending.splice(index, 1);
+    }
+    if (command.state !== "pending" || command.attempt !== attempt) return;
+    if (command.interruptedAttempt === attempt || !this.host.eligible()) {
+      command.parked = "window";
+      return;
+    }
+    if (result === undefined) {
+      const { uri, sourceVersion } = command.point;
+      if (!failed && command.verified && sourceVersion != null && sourceVersion !== this.host.sourceVersion?.(uri)) {
+        command.parked = "source";
         return;
       }
-      this.pending.splice(0, index + 1);
-    } else if (!explicit) {
-      this.pending = [];
+      this.end(command, "rejected");
+      return;
     }
-    admit?.();
+    const index = this.pendingCommands.indexOf(command);
+    for (const older of this.pendingCommands.slice(0, index)) this.end(older, "retired");
+    this.pendingCommands.splice(this.pendingCommands.indexOf(command), 1);
+    command.state = "admitted";
+    command.settle(await this.display(command.point, true, result, command.admit));
+  }
+
+  private end(command: SynthCommand, state: "rejected" | "retired") {
+    const index = this.pendingCommands.indexOf(command);
+    if (index >= 0) this.pendingCommands.splice(index, 1);
+    command.state = state;
+    command.settle(undefined);
+  }
+
+  private retireCommands() {
+    for (const command of [...this.pendingCommands]) this.end(command, "retired");
+  }
+
+  private async display(
+    point: SynthPreviewPoint | undefined,
+    explicit: boolean,
+    admitted: SynthLookupResult,
+    admit?: (point: SynthPreviewPoint) => void,
+  ): Promise<SynthSelectionResult> {
+    if (point) admit?.(point);
     if (!explicit || point !== this.point) {
       this.explicitTarget = undefined;
     }
@@ -126,7 +201,7 @@ export class SynthPreviewController {
       if (result === undefined) return;
       const compile = result && "compileUri" in result ? result : undefined;
       const target = result && "compileUri" in result ? result.target : result;
-      if (compile && !target) return { compileUri: compile.compileUri, showing: false };
+      if (compile && !target) return { compileUri: compile.compileUri, showing: false, point };
       const held = this.explicitTarget;
       if (!target || (held && (target.name !== held.name || target.parent !== held.parent))) {
         if (explicit) {
@@ -156,7 +231,7 @@ export class SynthPreviewController {
           if (this.rendering === request) this.rendering = undefined;
         });
       }
-      return compile ? { compileUri: compile.compileUri, showing: true } : true;
+      return compile ? { compileUri: compile.compileUri, showing: true, point } : true;
     } catch (error) {
       if (!current()) return;
       console.warn("Could not resolve the selected synth", point, error);
@@ -185,12 +260,17 @@ export class SynthPreviewController {
 
   invalidate(uri?: string, changes?: readonly SparkdownDocumentContentChangeEvent[], version?: number) {
     if (changes && version != null) {
-      this.pending = this.pending.flatMap(candidate => {
-        if (candidate.point.uri !== uri) return [candidate];
-        const point = candidate.verified ? advanceUnboundSynthPoint(candidate.point, version, changes) : undefined;
-        if (!point) return [];
-        return [point === candidate.point ? candidate : { ...candidate, point }];
-      });
+      for (const command of [...this.pendingCommands]) {
+        if (command.point.uri !== uri) continue;
+        const next = command.verified ? advanceUnboundSynthPoint(command.point, version, changes) : undefined;
+        if (!next) {
+          this.end(command, "retired");
+        } else if (next !== command.point) {
+          command.point = next;
+          command.attempt += 1;
+          command.parked = "source";
+        }
+      }
     }
     const point = this.point;
     if (this.explicit && point && point.uri === uri && changes) {
@@ -236,7 +316,7 @@ export class SynthPreviewController {
 
   move(point: SynthPreviewPoint) {
     const target = this.state?.target;
-    this.pending = [];
+    this.retireCommands();
     this.point = point;
     this.explicit = false;
     this.explicitTarget = undefined;
@@ -252,20 +332,19 @@ export class SynthPreviewController {
   }
 
   remove(uri: string) {
-    this.pending = this.pending.filter(candidate => candidate.point.uri !== uri);
+    for (const command of [...this.pendingCommands]) {
+      if (command.point.uri === uri) this.end(command, "retired");
+    }
     if (this.point?.uri === uri || this.state?.target.uri === uri) {
-      const surviving = this.pending;
-      this.clear();
-      this.pending = surviving;
-    } else if (this.state?.target.scripts && Object.hasOwn(this.state.target.scripts, uri)) this.invalidate(uri);
+      void this.display(undefined, false, undefined);
+    } else if (this.state?.target.scripts && Object.hasOwn(this.state.target.scripts, uri)) {
+      this.invalidate(uri);
+    }
   }
 
   blur = () => {
     this.cancelAudio();
-    if (this.pending.length) {
-      this.pending = this.pending.map(candidate => ({ ...candidate }));
-      this.interrupted = true;
-    }
+    for (const command of this.pendingCommands) command.interruptedAttempt = command.attempt;
     if (this.replacingTarget || this.rendering === this.request) {
       ++this.request;
       this.interrupted = true;
@@ -273,13 +352,13 @@ export class SynthPreviewController {
   };
 
   focus = () => {
-    if (!this.interrupted) return;
-    const explicit = this.explicitSelections;
-    const points = explicit.length ? explicit : this.point ? [this.point] : [];
-    for (const point of points) {
-      if (this.host.resume) this.host.resume(point, !!explicit.length);
-      else void this.select(point, !!explicit.length);
+    for (const command of [...this.pendingCommands]) {
+      if (command.parked === "window" || (command.parked == null && command.interruptedAttempt === command.attempt)) this.attempt(command);
     }
+    const point = this.point;
+    if (!this.interrupted || !point || (!this.explicit && this.pendingCommands.length)) return;
+    if (this.host.resume) this.host.resume(point, this.explicit);
+    else void this.select(point, this.explicit);
   };
 
   clear() {

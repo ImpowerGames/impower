@@ -12,7 +12,8 @@ import type {
 import type { EditorBreakpoint } from "@impower/spark-editor-protocol/src/protocols/editor/SetEditorBreakpointsMessage";
 import type { GameState as PreviewGameState } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
 import type { PreviewLine } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
-import { advanceUnboundSynthPoint, type SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { MessageProtocol } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
+import { advanceQueuedSynthPoints, type SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import type { DebugVariableNode } from "@impower/spark-web-player/src/components/DebugVariables/DebugVariables";
 import type { GameHistory } from "@impower/spark-engine/src/game/core/types/RunHistory";
@@ -368,11 +369,13 @@ export const advanceRequestedSynthPreviews = (message: unknown) => {
   const { textDocument, contentChanges } = message.params;
   const requested = workspace.requestedSynthPreviews.peek();
   if (!requested.some((point) => point.uri === textDocument.uri)) return;
-  workspace.requestedSynthPreviews.value = requested.flatMap((point) => {
-    if (point.uri !== textDocument.uri) return [point];
-    const next = advanceUnboundSynthPoint(point, textDocument.version, contentChanges);
-    return next ? [next] : [];
-  });
+  workspace.requestedSynthPreviews.value = advanceQueuedSynthPoints(requested, textDocument, contentChanges);
 };
+
+if (typeof window !== "undefined") {
+  window.addEventListener(MessageProtocol.event, (event) => {
+    if (event instanceof CustomEvent) advanceRequestedSynthPreviews(event.detail);
+  });
+}
 
 export default workspace;

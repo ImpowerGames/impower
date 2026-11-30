@@ -638,9 +638,9 @@ export class GamePlayerController {
 
   private async inspectStoppedSynth(point: SynthPreviewPoint, explicit = false, onAdmit?: () => void) {
     let intent = explicit ? undefined : this.prepareBeatDestination(point);
-    const inspecting = await this._synth.select(point, explicit, explicit ? () => {
+    const inspecting = await this._synth.select(point, explicit, explicit ? (admitted) => {
       onAdmit?.();
-      intent = this.setPreviewOutputIntent({ kind: "synth", point });
+      intent = this.setPreviewOutputIntent({ kind: "synth", point: admitted });
     } : undefined);
     if (intent !== this._previewOutputIntent || inspecting === undefined) return;
     if (explicit && inspecting === false) this.restoreHeldPreviewOutput();
@@ -650,25 +650,14 @@ export class GamePlayerController {
 
   private async editSynthInPreview(point: SynthPreviewPoint) {
     if (!this.synthPreviewEligible()) return;
-    await this.compileSynthOwner(point, await this.inspectExplicitSynth(point));
-  }
-
-  private inspectExplicitSynth(point: SynthPreviewPoint) {
-    return this.inspectStoppedSynth(point, true, () => {
+    const inspecting = await this.inspectStoppedSynth(point, true, () => {
       const held = this._previewBeat;
       if (held) {
         this._options ??= {};
         this._options.startFrom = { file: held.uri, line: held.line };
       }
     });
-  }
-
-  private async compileSynthOwner(
-    point: SynthPreviewPoint,
-    inspecting: Awaited<ReturnType<GamePlayerController["inspectStoppedSynth"]>>,
-    compiled?: string,
-  ) {
-    if (this._synth.selection === point && typeof inspecting === "object" && inspecting.compileUri !== compiled) {
+    if (typeof inspecting === "object" && this._synth.selection === inspecting.point) {
       await workspace?.compileTextDocument({ textDocument: { uri: inspecting.compileUri } });
     }
   }
@@ -2274,14 +2263,10 @@ export class GamePlayerController {
     const points = (caret ? [caret] : explicit).filter(point => Object.hasOwn(program.scripts, point.uri));
     if (!points.length) return this.loadProgram(program);
     const accepted = this.acceptProgram(program);
-    const inspected = await Promise.all(points.map(point =>
-      caret ? this.inspectStoppedSynth(point)
-        : point === this._synth.selection ? this.inspectStoppedSynth(point, true)
-          : this.inspectExplicitSynth(point)));
+    if (!caret) await this._synth.compiled(program.scripts);
+    const shown = caret ?? (this._synth.selection && points.includes(this._synth.selection) ? this._synth.selection : undefined);
+    if (shown) await this.inspectStoppedSynth(shown, !caret);
     if (accepted) await this.loadNewestProgram(program);
-    if (!caret) {
-      await Promise.all(points.map((point, index) => this.compileSynthOwner(point, inspected[index], program.uri)));
-    }
   };
 
   protected handleResizeGame = async (message: ResizeGameMessage.Request) => {

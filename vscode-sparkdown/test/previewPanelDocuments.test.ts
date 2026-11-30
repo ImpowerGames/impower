@@ -250,6 +250,63 @@ describe("the Game Preview panel", () => {
     }
   });
 
+  it.each([
+    ["below every queued declaration", [{ start: [9, 0], end: [9, 0] }]],
+    ["through the second declaration", [{ start: [4, 2], end: [4, 8] }]],
+    ["as a whole", undefined],
+  ] as const)("advances its queued commands by the shared rule for an edit %s", async (_name, ranges) => {
+    const { manager, posted, document } = await load();
+    const { advanceQueuedSynthPoints } = await import("@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages");
+    const { editor, Position, Range, Selection } = await import("./fakeVscode");
+    const uri = "file:///project/voices.sd";
+    const text = "define one as synth with\n  volume = 0.3\nend\ndefine two as synth with\n  volume = 0.4\n  pitch = { frequency = 220 }\nend\n";
+    const voices = document(uri, text, 1);
+    const other = document("file:///project/other.sd", "define three as synth with\nend\n", 1);
+    state.vscode.workspace.textDocuments = [voices, other];
+    const configuration = vi.spyOn(state.vscode.workspace, "getConfiguration").mockReturnValue({ get: () => false });
+    const panel = manager._panel;
+    panel.visible = true;
+    panel.reveal = () => {};
+    manager._panel = undefined;
+    let finish!: () => void;
+    const connecting = new Promise<void>(resolve => { finish = resolve; });
+    manager.sendRequest = async () => { await connecting; return {}; };
+    manager.createPanel = async (_context: unknown, source: unknown) => {
+      manager._panel = panel;
+      await manager.connectAndInitializeWebview(source);
+    };
+    const queued = [
+      { uri, line: 1, sourceVersion: 1 },
+      { uri: other.uri.toString(), line: 0, sourceVersion: 1 },
+      { uri, line: 4, sourceVersion: 1 },
+    ];
+    try {
+      const open = manager.showPanel({}, voices, queued[0]);
+      for (const point of queued.slice(1)) {
+        state.vscode.window.activeTextEditor = editor(point.uri === uri ? voices : other, [new Selection(new Position(point.line, 0), new Position(point.line, 0))]);
+        await manager.showPanel({}, point.uri === uri ? voices : other, point);
+      }
+      const changes = ranges
+        ? ranges.map(({ start, end }) => ({ range: new Range(new Position(start[0], start[1]), new Position(end[0], end[1])), text: "edit" }))
+        : [{ range: new Range(new Position(0, 0), new Position(7, 0)), text: "define replaced as synth with\nend\n" }];
+      const revised = document(uri, text, 2);
+      state.vscode.workspace.textDocuments = [revised, other];
+      manager.notifyChangedTextDocument(revised, changes);
+      finish();
+      await open;
+      const expected = advanceQueuedSynthPoints(queued, { uri, version: 2 }, changes.map(({ range, text }) => ({
+        range: { start: { line: range.start.line, character: range.start.character }, end: { line: range.end.line, character: range.end.character } },
+        text,
+      })));
+      expect(posted.filter(m => m.method === "preview/editSynth").map(m => m.params)).toEqual(expected);
+    } finally {
+      finish();
+      configuration.mockRestore();
+      state.vscode.workspace.textDocuments = [];
+      state.vscode.window.activeTextEditor = undefined;
+    }
+  });
+
   it.each(["kept", "replaced"])("delivers every command made while a new preview connects, in order (second line %s)", async (second) => {
     const { manager, posted, document } = await load();
     const { editor, Position, Range, Selection } = await import("./fakeVscode");
