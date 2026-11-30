@@ -147,7 +147,9 @@ export function lowerLuauScreen(
 
   const savedOwner = ctx.sparkleOwner;
   ctx.sparkleOwner = `screen_${name}`;
+  ctx.sparkleInScreen = true;
   const children = buildSparkleBody(contentNode, ctx);
+  ctx.sparkleInScreen = undefined;
   ctx.sparkleOwner = savedOwner;
 
   const structure = validateSparkleBlocks(contentNode, ctx);
