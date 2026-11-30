@@ -1,0 +1,88 @@
+import { HOST_IS_LITTLE_ENDIAN } from "./byteOrder";
+import { TEXT_ALIGNMENT, TEXT_BYTES_PER_UNIT, encodeText } from "./packedText";
+
+const INITIAL_CAPACITY = 4096;
+
+export class ByteWriter {
+  protected _bytes = new Uint8Array(INITIAL_CAPACITY);
+  protected _view = new DataView(this._bytes.buffer);
+  protected _length = 0;
+
+  get length(): number {
+    return this._length;
+  }
+
+  u32(value: number): void {
+    const at = this.skip(4);
+    this._view.setUint32(at, value, true);
+  }
+
+  i32(value: number): void {
+    const at = this.skip(4);
+    this._view.setInt32(at, value, true);
+  }
+
+  f64(value: number): void {
+    const at = this.skip(8);
+    this._view.setFloat64(at, value, true);
+  }
+
+  bytes(bytes: ArrayLike<number>): void {
+    const at = this.skip(bytes.length);
+    this._bytes.set(bytes, at);
+  }
+
+  setU32(at: number, value: number): void {
+    this._view.setUint32(at, value, true);
+  }
+
+  skip(size: number): number {
+    const at = this._length;
+    this.ensure(size);
+    this._length = at + size;
+    return at;
+  }
+
+  align(size: number): void {
+    this.skip((size - (this._length % size)) % size);
+  }
+
+  words(words: Int32Array): void {
+    const at = this.skip(words.length * 4);
+    if (HOST_IS_LITTLE_ENDIAN) {
+      this._bytes.set(
+        new Uint8Array(words.buffer, words.byteOffset, words.byteLength),
+        at,
+      );
+      return;
+    }
+    for (let i = 0; i < words.length; i += 1) {
+      this._view.setInt32(at + i * 4, words[i]!, true);
+    }
+  }
+
+  text(text: string): void {
+    const size = this.skip(4);
+    const at = this._length;
+    this.ensure(text.length * TEXT_BYTES_PER_UNIT);
+    const written = encodeText(text, this._bytes.subarray(at));
+    this._length = at + written;
+    this.setU32(size, written);
+    this.align(TEXT_ALIGNMENT);
+  }
+
+  finish(): Uint8Array {
+    return this._bytes.slice(0, this._length);
+  }
+
+  protected ensure(size: number): void {
+    const needed = this._length + size;
+    if (needed <= this._bytes.length) {
+      return;
+    }
+    const grown = new Uint8Array(Math.max(needed, this._bytes.length * 2));
+    grown.set(this._bytes.subarray(0, this._length));
+    this._bytes = grown;
+    this._view = new DataView(grown.buffer);
+  }
+}

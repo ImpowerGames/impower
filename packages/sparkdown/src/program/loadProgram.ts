@@ -1,0 +1,576 @@
+import { PackedProgramError, type PackedProgramProblem } from "./PackedProgramError";
+import {
+  HEADER_WORDS,
+  H_BLOCK_ROWS,
+  H_CODE_WORDS,
+  H_EXPORT_ROWS,
+  H_LINE_ROWS,
+  H_REFERENCE_ROWS,
+  chunkId,
+  chunkWords,
+  type ProgramChunk,
+} from "./ProgramChunk";
+import {
+  ChunkTable,
+  ProgramRoot,
+  chunkIn,
+  emptyDefinitions,
+  type DefinitionArrays,
+  type ProgramRootParts,
+  type ProgramStoryTables,
+  type SequenceRow,
+} from "./ProgramRoot";
+import { SymbolKind, UNDEFINED_KIND, type SequenceKind } from "./ProgramSymbols";
+import type { ProgramTableSnapshot } from "./ProgramTable";
+import type {
+  KeyedSection,
+  ListSection,
+  PackedHeader,
+  PackedSections,
+  PackedUpdate,
+} from "./packedProgram";
+import { decodePacked, isPackedProgram } from "./packedProgramCodec";
+
+export const loadProgram = (bytes: Uint8Array): ProgramRoot => {
+  const file = decodePacked(bytes);
+  if (!isPackedProgram(file)) {
+    throw new PackedProgramError(
+      "wrong-base",
+      `The bytes are an update to root ${file.header.base}, and a program is loaded from a packed program.`,
+    );
+  }
+  return new ProgramLoad(undefined, file).root();
+};
+
+export const loadProgramUpdate = (
+  previous: ProgramRoot,
+  bytes: Uint8Array,
+): ProgramRoot => {
+  const file = decodePacked(bytes);
+  if (isPackedProgram(file)) {
+    return new ProgramLoad(undefined, file).root();
+  }
+  const { base, generation } = file.header;
+  if (base !== previous.id || generation !== previous.generation) {
+    throw new PackedProgramError(
+      "wrong-base",
+      `The update applies to root ${base} of generation ${generation}, and the program is root ${previous.id} of generation ${previous.generation}.`,
+    );
+  }
+  return new ProgramLoad(previous, file).root();
+};
+
+const KINDS: ReadonlySet<number> = new Set([
+  UNDEFINED_KIND,
+  ...Object.values(SymbolKind),
+]);
+
+const emptyParts = (): ProgramRootParts => ({
+  table: {
+    strings: [],
+    stringIds: new Map(),
+    numbers: [],
+    numberIds: new Map(),
+    symbols: [],
+    symbolIds: new Map(),
+    countIds: [],
+    counted: 0,
+    generation: 0,
+    extent: { strings: 0, numbers: 0, symbols: 0 },
+  },
+  id: -1,
+  since: -1,
+  generation: 0,
+  sequences: new Map(),
+  chunkIndex: new ChunkTable(),
+  flows: new Map(),
+  scriptFlows: new Map(),
+  declarations: new Map(),
+  initialization: [],
+  definitions: emptyDefinitions(),
+  labels: new Map(),
+  runFiles: new Map(),
+  symbolRemaps: [],
+  tables: null,
+});
+
+const firstIds = <T>(
+  items: readonly T[],
+  from: number,
+  ids: Map<T, number>,
+  indexed: (item: T) => boolean = () => true,
+): void => {
+  for (let id = from; id < items.length; id += 1) {
+    const item = items[id]!;
+    if (indexed(item) && !ids.has(item)) {
+      ids.set(item, id);
+    }
+  }
+};
+
+const notNegativeZero = (value: number): boolean => !Object.is(value, -0);
+
+const extend = <T>(items: T[], added: readonly T[]): void => {
+  for (const item of added) {
+    items.push(item);
+  }
+};
+
+class ProgramLoad {
+  protected _was: ProgramRootParts;
+  protected _header: PackedHeader;
+  protected _sections: Partial<PackedSections>;
+  protected _file: string;
+  protected _carried: ReadonlyMap<number, ProgramChunk>;
+
+  constructor(
+    protected _previous: ProgramRoot | undefined,
+    file: PackedUpdate,
+  ) {
+    this._was = _previous?.parts ?? emptyParts();
+    this._header = file.header;
+    this._sections = file.sections;
+    this._file = _previous ? "The program update" : "The packed program";
+    this._carried = new Map(
+      (file.sections.chunks?.records ?? []).map((record) => [
+        record.key,
+        this.checkedChunk(record.key, record.value),
+      ]),
+    );
+  }
+
+  root(): ProgramRoot {
+    const table = this.table();
+    const { sequences, chunkIndex } = this.sequences();
+    const parts: ProgramRootParts = {
+      table,
+      id: this._header.id,
+      since: this._header.since,
+      generation: this._header.generation,
+      sequences,
+      chunkIndex,
+      flows: this.flows(),
+      scriptFlows: this.scriptFlows(),
+      declarations: this.declarations(),
+      initialization: this.initialization(chunkIndex),
+      definitions: this.definitions(table.extent.symbols),
+      labels: this.entries("labels", this._was.labels),
+      runFiles: this.entries("runFiles", this._was.runFiles),
+      symbolRemaps: this.symbolRemaps(),
+      tables: this.tables(),
+    };
+    this.checkReferences(parts);
+    return new ProgramRoot(parts);
+  }
+
+  protected refuse(problem: PackedProgramProblem, message: string): never {
+    throw new PackedProgramError(problem, `${this._file} ${message}`);
+  }
+
+  protected checkedChunk(id: number, chunk: ProgramChunk): ProgramChunk {
+    const counts = [
+      H_CODE_WORDS,
+      H_LINE_ROWS,
+      H_EXPORT_ROWS,
+      H_BLOCK_ROWS,
+      H_REFERENCE_ROWS,
+    ];
+    if (
+      chunk.length < HEADER_WORDS ||
+      counts.some((word) => chunk[word]! < 0) ||
+      chunkWords(chunk) !== chunk.length
+    ) {
+      this.refuse(
+        "malformed",
+        `holds chunk ${id} in ${chunk.length} words, and its header counts ${chunk.length < HEADER_WORDS ? "more" : chunkWords(chunk)}.`,
+      );
+    }
+    if (chunkId(chunk) !== id) {
+      this.refuse(
+        "malformed",
+        `holds under chunk ${id} a chunk whose header names chunk ${chunkId(chunk)}.`,
+      );
+    }
+    return chunk;
+  }
+
+  protected appended<T>(
+    name: "strings" | "numbers" | "symbols" | "countIds",
+    list: ListSection<T> | undefined,
+    held: number,
+  ): readonly T[] {
+    if (list && list.base !== held) {
+      this.refuse(
+        "wrong-base",
+        `appends its ${name} to ${list.base} entries, and the program holds ${held}.`,
+      );
+    }
+    return list?.items ?? [];
+  }
+
+  protected table(): ProgramTableSnapshot {
+    const was = this._was.table;
+    const { extent } = was;
+    const strings = this.appended("strings", this._sections.strings, extent.strings);
+    const numbers = this.appended("numbers", this._sections.numbers, extent.numbers);
+    const symbols = this.appended("symbols", this._sections.symbols, extent.symbols);
+    const countIds = this.appended("countIds", this._sections.countIds, extent.symbols);
+    if (symbols.length !== countIds.length) {
+      this.refuse(
+        "malformed",
+        `adds ${symbols.length} symbols and ${countIds.length} count ids, and every symbol has one count id.`,
+      );
+    }
+    const { counted } = this._header;
+    for (const countId of countIds) {
+      if (countId < -1 || countId >= counted) {
+        this.refuse(
+          "out-of-range",
+          `holds the count id ${countId}, and it counts ${counted} symbols.`,
+        );
+      }
+    }
+    const atTip =
+      was.strings.length === extent.strings &&
+      was.numbers.length === extent.numbers &&
+      was.symbols.length === extent.symbols &&
+      was.countIds.length === extent.symbols;
+    const table = atTip
+      ? was
+      : {
+          strings: was.strings.slice(0, extent.strings),
+          stringIds: new Map<string, number>(),
+          numbers: was.numbers.slice(0, extent.numbers),
+          numberIds: new Map<number, number>(),
+          symbols: was.symbols.slice(0, extent.symbols),
+          symbolIds: new Map<string, number>(),
+          countIds: was.countIds.slice(0, extent.symbols),
+        };
+    extend(table.strings, strings);
+    extend(table.numbers, numbers);
+    extend(table.symbols, symbols);
+    extend(table.countIds, countIds);
+    firstIds(table.strings, atTip ? extent.strings : 0, table.stringIds);
+    firstIds(table.numbers, atTip ? extent.numbers : 0, table.numberIds, notNegativeZero);
+    firstIds(table.symbols, atTip ? extent.symbols : 0, table.symbolIds);
+    return {
+      ...table,
+      counted,
+      generation: this._header.generation,
+      extent: {
+        strings: table.strings.length,
+        numbers: table.numbers.length,
+        symbols: table.symbols.length,
+      },
+    };
+  }
+
+  protected chunkBefore(id: number): ProgramChunk | undefined {
+    return this._previous && chunkIn(this._previous, id);
+  }
+
+  protected sequences(): Pick<ProgramRootParts, "sequences" | "chunkIndex"> {
+    const section = this._sections.sequences;
+    if (!section) {
+      this.checkChunks(new Set(), new Set());
+      return this._was;
+    }
+    const rows = new Map(this._was.sequences);
+    const writer = this._was.chunkIndex.fork();
+    const left = new Set<number>();
+    const leave = (id: number) => {
+      for (const chunk of rows.get(id)?.arrays.chunks ?? []) {
+        writer.set(chunkId(chunk), -1);
+        left.add(chunkId(chunk));
+      }
+    };
+    for (const id of section.removed) {
+      if (!rows.has(id)) {
+        this.refuse(
+          "out-of-range",
+          `removes sequence ${id}, which the program does not hold.`,
+        );
+      }
+      leave(id);
+      rows.delete(id);
+    }
+    for (const { key } of section.records) {
+      leave(key);
+    }
+    const placed = new Set<number>();
+    for (const { key, value } of section.records) {
+      const chunks = value.chunks.map((id) => {
+        const held = this._was.chunkIndex.get(id) >= 0 && !left.has(id);
+        if (held || placed.has(id)) {
+          this.refuse("malformed", `places chunk ${id} in two sequences.`);
+        }
+        const chunk = this._carried.get(id) ?? this.chunkBefore(id);
+        if (!chunk) {
+          this.refuse(
+            "out-of-range",
+            `lists chunk ${id} in sequence ${key}, and the program holds no such chunk.`,
+          );
+        }
+        placed.add(id);
+        writer.set(id, key);
+        return chunk;
+      });
+      const row: SequenceRow = {
+        id: key,
+        arrays: { chunks, lineStarts: value.lineStarts },
+        flow: value.flow,
+        kind: value.kind as SequenceKind,
+        owner: value.owner,
+        block: value.block,
+        uri: value.uri,
+        firstLine: value.firstLine,
+        span: value.span,
+      };
+      rows.set(key, row);
+    }
+    this.checkChunks(left, placed);
+    return { sequences: rows, chunkIndex: writer.finish() };
+  }
+
+  protected checkChunks(left: ReadonlySet<number>, placed: ReadonlySet<number>): void {
+    const removed = new Set(this._sections.chunks?.removed ?? []);
+    for (const id of this._carried.keys()) {
+      if (!placed.has(id)) {
+        this.refuse("malformed", `holds chunk ${id}, which no sequence lists.`);
+      }
+    }
+    for (const id of removed) {
+      if (this._was.chunkIndex.get(id) < 0) {
+        this.refuse(
+          "out-of-range",
+          `removes chunk ${id}, which the program does not hold.`,
+        );
+      }
+      if (!left.has(id) || placed.has(id)) {
+        this.refuse("malformed", `removes chunk ${id}, which a sequence still lists.`);
+      }
+    }
+    for (const id of left) {
+      if (!placed.has(id) && !removed.has(id)) {
+        this.refuse(
+          "malformed",
+          `drops chunk ${id} from its sequence and does not remove it.`,
+        );
+      }
+    }
+  }
+
+  protected flows(): ProgramRootParts["flows"] {
+    const records = this._sections.flows;
+    return records
+      ? this.unique("flows", records.map((flow) => [flow.symbol, flow.sequence]))
+      : this._was.flows;
+  }
+
+  protected scriptFlows(): ProgramRootParts["scriptFlows"] {
+    const records = this._sections.scriptFlows;
+    return records
+      ? this.unique("scriptFlows", records.map((script) => [script.uri, script.sequences]))
+      : this._was.scriptFlows;
+  }
+
+  protected declarations(): ProgramRootParts["declarations"] {
+    const records = this._sections.declarations;
+    return records
+      ? this.unique("declarations", records.map((script) => [script.uri, script.sequence]))
+      : this._was.declarations;
+  }
+
+  protected unique<K, V>(
+    name: keyof PackedSections,
+    entries: readonly (readonly [K, V])[],
+  ): Map<K, V> {
+    const map = new Map(entries);
+    if (map.size !== entries.length) {
+      this.refuse("malformed", `names one key twice in its ${name} section.`);
+    }
+    return map;
+  }
+
+  protected initialization(chunkIndex: ChunkTable): readonly ProgramChunk[] {
+    const ids = this._sections.initialization;
+    if (!ids) {
+      return this._was.initialization;
+    }
+    return ids.map((id) => {
+      const chunk = this._carried.get(id) ?? this.chunkBefore(id);
+      if (!chunk || chunkIndex.get(id) < 0) {
+        this.refuse(
+          "out-of-range",
+          `initializes with chunk ${id}, and the program holds no such chunk.`,
+        );
+      }
+      return chunk;
+    });
+  }
+
+  protected definitions(symbols: number): DefinitionArrays {
+    const was = this._was.definitions;
+    const section = this._sections.definitions;
+    if (!section && was.kind.length === symbols) {
+      return was;
+    }
+    const definitions = emptyDefinitions(symbols);
+    const fields = Object.keys(definitions) as (keyof DefinitionArrays)[];
+    for (const field of fields) {
+      definitions[field].set(was[field].subarray(0, symbols));
+    }
+    const symbol = (key: number): number => {
+      if (key >= symbols) {
+        this.refuse(
+          "out-of-range",
+          `defines symbol ${key}, and the program holds ${symbols} symbols.`,
+        );
+      }
+      return key;
+    };
+    const blank = emptyDefinitions(1);
+    for (const key of section?.removed ?? []) {
+      if (fields.every((field) => definitions[field][symbol(key)] === blank[field][0])) {
+        this.refuse(
+          "out-of-range",
+          `removes the definition of symbol ${key}, which the program does not define.`,
+        );
+      }
+      for (const field of fields) {
+        definitions[field][key] = blank[field][0]!;
+      }
+    }
+    for (const { key, value } of section?.records ?? []) {
+      if (!KINDS.has(value.kind)) {
+        this.refuse(
+          "out-of-range",
+          `defines symbol ${key} as kind ${value.kind}, which is no kind of symbol.`,
+        );
+      }
+      for (const field of fields) {
+        definitions[field][symbol(key)] = value[field];
+      }
+    }
+    return definitions;
+  }
+
+  protected entries<T>(
+    name: "labels" | "runFiles",
+    was: ReadonlyMap<number, T>,
+  ): ReadonlyMap<number, T> {
+    const section = this._sections[name] as KeyedSection<T> | undefined;
+    if (!section) {
+      return was;
+    }
+    const entries = new Map(was);
+    for (const key of section.removed) {
+      if (!entries.delete(key)) {
+        this.refuse(
+          "out-of-range",
+          `removes symbol ${key} from its ${name}, which hold no such symbol.`,
+        );
+      }
+    }
+    for (const { key, value } of section.records) {
+      entries.set(key, value);
+    }
+    return entries;
+  }
+
+  protected symbolRemaps(): readonly Int32Array[] {
+    const remaps = this._sections.symbolRemaps;
+    if (!remaps) {
+      return this._was.symbolRemaps;
+    }
+    const { generation } = this._header;
+    if (remaps.length !== generation) {
+      this.refuse(
+        "malformed",
+        `is of generation ${generation} and holds ${remaps.length} symbol remaps, and a program holds one for each generation before its own.`,
+      );
+    }
+    return remaps;
+  }
+
+  protected tables(): ProgramStoryTables | null {
+    const was = this._was.tables;
+    const structDefinitions =
+      this._sections.structDefinitions ?? was?.structDefinitions ?? Object.create(null);
+    const constantNames = this._sections.constantNames
+      ? new Set(this._sections.constantNames)
+      : (was?.constantNames ?? new Set<string>());
+    if (this._header.tables) {
+      return { structDefinitions, constantNames, luauEntry: this._header.luauEntry };
+    }
+    if (constantNames.size > 0 || Object.keys(structDefinitions).length > 0) {
+      this.refuse(
+        "malformed",
+        "holds constant names or struct definitions, and its header says the program has no story tables.",
+      );
+    }
+    return null;
+  }
+
+  protected checkReferences(parts: ProgramRootParts): void {
+    const symbols = parts.table.extent.symbols;
+    const symbol = (id: number, what: string) => {
+      if (id < -1 || id >= symbols) {
+        this.refuse(
+          "out-of-range",
+          `names symbol ${id} as ${what}, and the program holds ${symbols} symbols.`,
+        );
+      }
+    };
+    const sequence = (id: number, what: string) => {
+      if (!parts.sequences.has(id)) {
+        this.refuse(
+          "out-of-range",
+          `names sequence ${id} as ${what}, and the program holds no such sequence.`,
+        );
+      }
+    };
+    const chunk = (id: number, what: string) => {
+      if (id !== -1 && parts.chunkIndex.get(id) < 0) {
+        this.refuse(
+          "out-of-range",
+          `names chunk ${id} as ${what}, and the program holds no such chunk.`,
+        );
+      }
+    };
+    for (const row of parts.sequences.values()) {
+      symbol(row.flow, `the flow of sequence ${row.id}`);
+      chunk(row.owner, `the owner of sequence ${row.id}`);
+      if (!KINDS.has(row.kind) || row.block < -1) {
+        this.refuse(
+          "out-of-range",
+          `gives sequence ${row.id} the kind ${row.kind} and the block ${row.block}.`,
+        );
+      }
+    }
+    for (const [flow, id] of parts.flows) {
+      symbol(flow, "a flow");
+      sequence(id, `the sequence of flow ${flow}`);
+    }
+    for (const [uri, ids] of parts.scriptFlows) {
+      ids.forEach((id) => sequence(id, `a flow of ${uri}`));
+    }
+    for (const [uri, id] of parts.declarations) {
+      sequence(id, `the declarations of ${uri}`);
+    }
+    const definitions = parts.definitions;
+    for (let id = 0; id < definitions.kind.length; id += 1) {
+      chunk(definitions.chunk[id]!, `the definition of symbol ${id}`);
+      symbol(definitions.parent[id]!, `the parent of symbol ${id}`);
+      if (definitions.sequence[id]! !== -1) {
+        sequence(definitions.sequence[id]!, `the definition of symbol ${id}`);
+      }
+    }
+    for (const id of parts.labels.keys()) {
+      symbol(id, "a labelled symbol");
+    }
+    for (const id of parts.runFiles.keys()) {
+      symbol(id, "a run file's symbol");
+    }
+  }
+}

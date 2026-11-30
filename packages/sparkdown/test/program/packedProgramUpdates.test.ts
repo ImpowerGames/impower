@@ -1,0 +1,298 @@
+import { describe, expect, test } from "vitest";
+import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
+import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
+import { decodePacked, isPackedProgram } from "../../src/program/packedProgramCodec";
+import type { ProgramRoot } from "../../src/program/ProgramRoot";
+import { EDIT_CASES, TRANSACTIONS } from "../incremental/editCases";
+import { type Edit, replaceEdit } from "../incremental/incremental";
+import {
+  editingSession,
+  firstDifference,
+  quietly,
+  scriptProject,
+  transcriptOf,
+  type EditingSession,
+} from "./packedProgramHarness";
+
+const session = (source: string): EditingSession =>
+  editingSession(scriptProject("updates", [["main.sd", source]]));
+
+class UpdateChain {
+  previous: ProgramRoot | undefined;
+  loaded: ProgramRoot | undefined;
+  applied = 0;
+  sections = new Set<string>();
+
+  follow(root: ProgramRoot | undefined): number {
+    if (!root) {
+      return -1;
+    }
+    if (!this.previous || !this.loaded) {
+      this.loaded = loadProgram(packProgram(root));
+    } else {
+      const update = packProgramUpdate(root, this.previous);
+      for (const name of Object.keys(decodePacked(update).sections)) {
+        this.sections.add(name);
+      }
+      this.loaded = loadProgramUpdate(this.loaded, update);
+      this.applied += 1;
+    }
+    this.previous = root;
+    return firstDifference(packProgram(this.loaded), packProgram(root));
+  }
+}
+
+const takenBack = (changes: readonly Edit[], source: string): Edit[] => {
+  let shift = 0;
+  return [...changes]
+    .sort((a, b) => a.from - b.from)
+    .map((change) => {
+      const from = change.from + shift;
+      shift += change.insert.length - (change.to - change.from);
+      return {
+        from,
+        to: from + change.insert.length,
+        insert: source.slice(change.from, change.to),
+      };
+    });
+};
+
+describe("an update applied to the previous packed program equals a fresh pack of the next", () => {
+  test("after each edit of the incremental parser's edit cases", () => {
+    const differing: string[] = [];
+    let applied = 0;
+    for (const { name, source, steps } of EDIT_CASES) {
+      const editing = session(source);
+      const chain = new UpdateChain();
+      chain.follow(editing.compile());
+      steps.forEach((step, i) => {
+        if (chain.follow(editing.edit([step(editing.text)])) >= 0) {
+          differing.push(`${name}, edit ${i + 1}`);
+        }
+      });
+      applied += chain.applied;
+    }
+    expect(differing).toEqual([]);
+    const edits = EDIT_CASES.reduce((count, { steps }) => count + steps.length, 0);
+    expect(applied).toBeGreaterThan(edits * 0.8);
+  }, 600_000);
+
+  test("after each of the incremental parser's fuzzed transactions, and after each is taken back", () => {
+    const source = TRANSACTIONS[0]!.source;
+    const editing = session(source);
+    const chain = new UpdateChain();
+    chain.follow(editing.compile());
+    const differing: string[] = [];
+    let programs = 0;
+    for (const { name, changes } of TRANSACTIONS) {
+      const changed = editing.edit(changes);
+      programs += changed ? 1 : 0;
+      if (chain.follow(changed) >= 0) {
+        differing.push(name);
+      }
+      if (chain.follow(editing.edit(takenBack(changes, source))) >= 0) {
+        differing.push(`${name}, taken back`);
+      }
+      if (editing.text !== source) {
+        differing.push(`${name} was not taken back`);
+      }
+    }
+    expect(differing).toEqual([]);
+    expect(programs).toBeGreaterThan(TRANSACTIONS.length * 0.8);
+    expect(chain.applied).toBeGreaterThan(TRANSACTIONS.length * 1.6);
+  }, 600_000);
+});
+
+const STORY = `store hp = 100
+const LIMIT = 3
+define hero as character with
+  name = "Hero"
+end
+
+scene start
+  First line.
+  if hp > LIMIT then
+    Strong.
+  else
+    Weak.
+  end
+  choose
+    * Left
+      You go left.
+    * Right
+      You go right.
+  end
+  -> finale
+end
+
+scene finale
+  The end of {hp}.
+end
+
+function double(n)
+  return n * 2
+end
+`;
+
+describe("what an update holds", () => {
+  const edited = (
+    edits: readonly (readonly [string, string])[],
+    source = STORY,
+  ): UpdateChain => {
+    const editing = session(source);
+    const chain = new UpdateChain();
+    expect(chain.follow(editing.compile())).toBe(-1);
+    for (const [find, insert] of edits) {
+      expect(
+        chain.follow(editing.edit([replaceEdit(editing.text, find, insert)])),
+        `after ${JSON.stringify(find)} became ${JSON.stringify(insert)}`,
+      ).toBe(-1);
+    }
+    expect(chain.applied).toBe(edits.length);
+    return chain;
+  };
+
+  test("an edited line of a scene replaces its chunk and its sequence's row, and appends its strings", () => {
+    expect([...edited([["First line.", "First line, edited."]]).sections].sort()).toEqual([
+      "chunks",
+      "sequences",
+      "strings",
+    ]);
+  });
+
+  test("an edited store value replaces the initialization", () => {
+    expect([...edited([["store hp = 100", "store hp = 250"]]).sections]).toContain(
+      "initialization",
+    );
+  });
+
+  test("an edited define replaces the struct definitions", () => {
+    expect([...edited([['name = "Hero"', 'name = "Heroine"']]).sections]).toContain(
+      "structDefinitions",
+    );
+  });
+
+  test("a constant added replaces the constant names", () => {
+    expect(
+      [...edited([["const LIMIT = 3", "const LIMIT = 3\nconst FLOOR = 1"]]).sections],
+    ).toContain("constantNames");
+  });
+
+  test("a scene added, renamed and removed replaces the flows and the definitions", () => {
+    const chain = edited([
+      ["function double(n)", "scene extra\n  Extra line.\nend\n\nfunction double(n)"],
+      ["scene extra", "scene extras"],
+      ["scene extras\n  Extra line.\nend\n\n", ""],
+    ]);
+    expect([...chain.sections]).toEqual(
+      expect.arrayContaining(["flows", "scriptFlows", "definitions", "symbols", "countIds"]),
+    );
+  });
+
+  test("a body added and removed adds and removes its sequence", () => {
+    edited([
+      ["  First line.", "  First line.\n  if hp > 1 then\n    Inner.\n  end"],
+      ["  if hp > 1 then\n    Inner.\n  end\n", ""],
+    ]);
+  });
+
+  test("a label, a function written in a statement and an alternator are symbols an update adds", () => {
+    edited([
+      ["  First line.", "  First line.\n  label here"],
+      ["  First line.", "  First line.\n  & local f = function(n) return n + 1 end"],
+      ["  First line.", "  First line.\n  {~one|two|three}"],
+      ["  label here\n", ""],
+    ]);
+  });
+
+  test("a compile that makes no program leaves the next update to follow the last program", () => {
+    const editing = session(STORY);
+    const chain = new UpdateChain();
+    chain.follow(editing.compile());
+    const broken = editing.edit([replaceEdit(editing.text, "  -> finale", "  -> nowhere(")]);
+    const mended = editing.edit([replaceEdit(editing.text, "  -> nowhere(", "  -> finale\n  Mended.")]);
+    expect(chain.follow(broken)).toBe(-1);
+    expect(chain.follow(mended)).toBe(-1);
+    expect(chain.applied).toBeGreaterThan(0);
+  });
+
+  test("an update from two programs back applies to that program", () => {
+    const editing = session(STORY);
+    const first = editing.compile()!;
+    editing.edit([replaceEdit(editing.text, "First line.", "Second line.")]);
+    const third = editing.edit([replaceEdit(editing.text, "store hp = 100", "store hp = 7")])!;
+    const loaded = loadProgramUpdate(loadProgram(packProgram(first)), packProgramUpdate(third, first));
+    expect(firstDifference(packProgram(loaded), packProgram(third))).toBe(-1);
+  });
+
+  test("a preview compile between two programs leaves the update between them whole", () => {
+    const editing = session(STORY);
+    const chain = new UpdateChain();
+    chain.follow(editing.compile());
+    const at = editing.text.indexOf("First line.");
+    const before = editing.text.slice(0, at).split("\n");
+    const start = { line: before.length - 1, character: before.at(-1)!.length };
+    quietly(() =>
+      editing.compiler.previewCompile({
+        textDocument: { uri: "inmemory://updates/main.sd", version: 2 },
+        contentChanges: [{ range: { start, end: start }, text: "A previewed string. " }],
+        root: { uri: "inmemory://updates/main.sd" },
+        startFrom: { file: "inmemory://updates/main.sd", line: start.line },
+      } as never),
+    );
+    expect(
+      chain.follow(editing.edit([replaceEdit(editing.text, "First line.", "A committed string.")])),
+    ).toBe(-1);
+    expect(chain.loaded!.table.strings).toContain("A committed string.");
+  });
+
+  test("a program of a later table generation arrives as a whole program", () => {
+    const editing = session(STORY);
+    const first = editing.compile()!;
+    const compiler = editing.compiler as unknown as {
+      _binaryTable: { strings: string[] };
+      maybeReseedBinaryTable(): void;
+    };
+    const unused = compiler._binaryTable.strings.length * 2 + 600;
+    for (let i = 0; i < unused; i += 1) {
+      compiler._binaryTable.strings.push(`unused ${i}`);
+    }
+    compiler.maybeReseedBinaryTable();
+    const second = editing.edit([replaceEdit(editing.text, "First line.", "Another line.")])!;
+    expect(second.generation).toBe(first.generation + 1);
+    const update = packProgramUpdate(second, first);
+    expect(isPackedProgram(decodePacked(update))).toBe(true);
+    const loaded = loadProgramUpdate(loadProgram(packProgram(first)), update);
+    expect(firstDifference(packProgram(loaded), packProgram(second))).toBe(-1);
+    expect(loaded.symbolFrom(first.flowNamed("start")!.flow, first.generation)).toBe(
+      second.flowNamed("start")!.flow,
+    );
+  });
+
+  test("a program of another compiler arrives as a whole program", () => {
+    const first = session(STORY).compile()!;
+    const other = session(STORY.replace("First line.", "Other line.")).compile()!;
+    expect(isPackedProgram(decodePacked(packProgramUpdate(other, first)))).toBe(true);
+  });
+
+  test("a program loaded from an update shares the chunks the update leaves alone and plays as the program read by reference", () => {
+    const editing = session(STORY);
+    const first = editing.compile()!;
+    const second = editing.edit([replaceEdit(editing.text, "First line.", "A new first line.")])!;
+    const loadedFirst = loadProgram(packProgram(first));
+    const loadedSecond = loadProgramUpdate(loadedFirst, packProgramUpdate(second, first));
+    const shared = (a: ProgramRoot, b: ProgramRoot) =>
+      [...a.sequences()].flatMap((row) =>
+        row.arrays.chunks.filter(
+          (chunk) => b.position(chunk[5]!)?.sequence.arrays.chunks.includes(chunk),
+        ),
+      ).length;
+    expect(shared(loadedSecond, loadedFirst)).toBe(shared(second, first));
+    expect(shared(second, first)).toBeGreaterThan(0);
+    expect(
+      loadedSecond.initialization.every((chunk, i) => chunk === loadedFirst.initialization[i]),
+    ).toBe(true);
+    expect(JSON.stringify(transcriptOf(loadedSecond))).toBe(JSON.stringify(transcriptOf(second)));
+    expect(JSON.stringify(transcriptOf(loadedFirst))).toBe(JSON.stringify(transcriptOf(first)));
+  });
+});

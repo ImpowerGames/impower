@@ -828,23 +828,23 @@ export class ChunkStore {
           build.sequences.get(a)!.firstLine - build.sequences.get(b)!.firstLine,
       );
     }
-    const root = new ProgramRoot(
-      snapshotTable(this.table),
-      this._nextRootId++,
-      previous?.id ?? -1,
-      build.sequences,
-      flowIds,
+    const root = new ProgramRoot({
+      table: snapshotTable(this.table),
+      id: this._nextRootId++,
+      since: previous?.id ?? -1,
+      generation: this.table.generation,
+      sequences: build.sequences,
+      chunkIndex: this.chunkTable(previous, build, dropped),
+      flows: flowIds,
       scriptFlows,
-      this.chunkTable(previous, build, dropped),
-      this.table.generation,
-      tables,
-      declarationIds,
-      declarationChunks,
+      declarations: declarationIds,
+      initialization: declarationChunks,
       definitions,
-      this._labels,
-      this._symbolRemaps,
-      this.runFilesBySymbol(program.runFiles),
-    );
+      labels: this._labels,
+      runFiles: this.runFilesBySymbol(program.runFiles),
+      symbolRemaps: this._symbolRemaps,
+      tables,
+    });
     this._statementCounts.set(root, build.statements);
     if (ChunkStore.verifyBuilds) {
       this.verifyRoot(

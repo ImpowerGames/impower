@@ -1,0 +1,589 @@
+import { describe, expect, test } from "vitest";
+import { PackedProgramError } from "../../src/program/PackedProgramError";
+import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
+import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
+import type { PackedHeader, PackedProgram, PackedSections } from "../../src/program/packedProgram";
+import { decodePacked, encodePacked, isPackedProgram } from "../../src/program/packedProgramCodec";
+import { ProgramRoot } from "../../src/program/ProgramRoot";
+import { replaceEdit } from "../incremental/incremental";
+import { editingSession, scriptProject } from "./packedProgramHarness";
+
+const STORY = `store hp = 100
+define hero as character with
+  name = "Hero"
+end
+
+scene start
+  First line.
+  if hp > 1 then
+    Strong.
+  end
+  -> finale
+end
+
+scene finale
+  The end.
+end
+
+function double(n)
+  return n * 2
+end
+`;
+
+const editing = () => editingSession(scriptProject("malformed", [["main.sd", STORY]]));
+
+const compiled = () => {
+  const root = editing().compile()!;
+  const bytes = packProgram(root);
+  const file = decodePacked(bytes);
+  if (!isPackedProgram(file)) {
+    throw new Error("A root packs as a program.");
+  }
+  return { root, bytes, file };
+};
+
+const refusal = (run: () => unknown): { problem: string; message: string } | null => {
+  try {
+    run();
+    return null;
+  } catch (error) {
+    if (error instanceof PackedProgramError) {
+      return { problem: error.problem, message: error.message };
+    }
+    throw error;
+  }
+};
+
+const patched = (bytes: Uint8Array, at: number, value: number): Uint8Array => {
+  const copy = bytes.slice();
+  new DataView(copy.buffer).setUint32(at, value, true);
+  return copy;
+};
+
+type Sections = { -readonly [K in keyof PackedSections]: PackedSections[K] };
+
+const changed = (
+  file: PackedProgram,
+  change: (sections: Sections, header: PackedHeader) => Partial<PackedHeader> | void,
+): Uint8Array => {
+  const sections = structuredClone(file.sections) as Sections;
+  const header = { ...file.header, ...change(sections, file.header) };
+  return encodePacked({ header, sections });
+};
+
+const firstKey = (records: readonly { key: number }[]): number => records[0]!.key;
+
+describe("a malformed packed program is refused with an error that names what is wrong", () => {
+  test("bytes that are no packed program", () => {
+    const { bytes } = compiled();
+    expect(refusal(() => loadProgram(new Uint8Array(0)))).toMatchObject({
+      problem: "not-a-packed-program",
+      message: expect.stringContaining("SPARKPGM"),
+    });
+    expect(refusal(() => loadProgram(patched(bytes, 0, 0)))?.problem).toBe(
+      "not-a-packed-program",
+    );
+  });
+
+  test("a version the reader does not know", () => {
+    const { bytes } = compiled();
+    expect(refusal(() => loadProgram(patched(bytes, 8, 2)))).toEqual({
+      problem: "unknown-version",
+      message:
+        "The packed program is written in version 2 of the format, and this reader reads version 1.",
+    });
+  });
+
+  test("a program cut short at any byte", () => {
+    const { bytes } = compiled();
+    const accepted: number[] = [];
+    const problems = new Set<string>();
+    for (let length = 0; length < bytes.length; length += 1) {
+      const refused = refusal(() => loadProgram(bytes.subarray(0, length)));
+      if (!refused) {
+        accepted.push(length);
+      } else {
+        problems.add(refused.problem);
+      }
+    }
+    expect(accepted).toEqual([]);
+    expect([...problems].sort()).toEqual(["not-a-packed-program", "truncated"]);
+    expect(refusal(() => loadProgram(bytes.subarray(0, bytes.length - 1)))?.message).toMatch(
+      /structDefinitions section .* and \d+ are left|runs from byte \d+ to byte \d+, and the file ends at byte \d+/,
+    );
+  });
+
+  test("bytes after the last section", () => {
+    const { bytes } = compiled();
+    const longer = new Uint8Array(bytes.length + 4);
+    longer.set(bytes);
+    expect(refusal(() => loadProgram(longer))).toMatchObject({
+      problem: "malformed",
+      message: expect.stringContaining("after its last field"),
+    });
+  });
+
+  const OUT_OF_RANGE: [string, (sections: Sections, header: PackedHeader) => Partial<PackedHeader> | void, RegExp][] = [
+    [
+      "a flow whose symbol the program does not hold",
+      (s) => {
+        s.flows = [{ symbol: 999, sequence: s.flows[0]!.sequence }, ...s.flows.slice(1)];
+      },
+      /names symbol 999 as a flow, and the program holds \d+ symbols/,
+    ],
+    [
+      "a flow whose sequence the program does not hold",
+      (s) => {
+        s.flows = [{ symbol: s.flows[0]!.symbol, sequence: 999 }, ...s.flows.slice(1)];
+      },
+      /names sequence 999 as the sequence of flow \d+/,
+    ],
+    [
+      "a script's flow that is no sequence",
+      (s) => {
+        s.scriptFlows = [{ uri: s.scriptFlows[0]!.uri, sequences: [999] }];
+      },
+      /names sequence 999 as a flow of inmemory:/,
+    ],
+    [
+      "a script's declarations that are no sequence",
+      (s) => {
+        s.declarations = [{ uri: s.declarations[0]!.uri, sequence: 999 }];
+      },
+      /names sequence 999 as the declarations of inmemory:/,
+    ],
+    [
+      "a sequence that lists a chunk the program does not hold",
+      (s) => {
+        const [first, ...rest] = s.sequences.records;
+        s.sequences = {
+          removed: [],
+          records: [
+            { key: first!.key, value: { ...first!.value, chunks: [99999], lineStarts: [0] } },
+            ...rest,
+          ],
+        };
+      },
+      /lists chunk 99999 in sequence \d+, and the program holds no such chunk/,
+    ],
+    [
+      "a sequence whose flow is no symbol",
+      (s) => {
+        const [first, ...rest] = s.sequences.records;
+        s.sequences = {
+          removed: [],
+          records: [{ key: first!.key, value: { ...first!.value, flow: 999 } }, ...rest],
+        };
+      },
+      /names symbol 999 as the flow of sequence \d+/,
+    ],
+    [
+      "a sequence whose owner is no chunk",
+      (s) => {
+        const [first, ...rest] = s.sequences.records;
+        s.sequences = {
+          removed: [],
+          records: [{ key: first!.key, value: { ...first!.value, owner: 99999 } }, ...rest],
+        };
+      },
+      /names chunk 99999 as the owner of sequence \d+/,
+    ],
+    [
+      "a sequence of a kind no symbol has",
+      (s) => {
+        const [first, ...rest] = s.sequences.records;
+        s.sequences = {
+          removed: [],
+          records: [{ key: first!.key, value: { ...first!.value, kind: 9 } }, ...rest],
+        };
+      },
+      /gives sequence \d+ the kind 9/,
+    ],
+    [
+      "an initialization chunk the program does not hold",
+      (s) => {
+        s.initialization = [99999];
+      },
+      /initializes with chunk 99999/,
+    ],
+    [
+      "a definition of a symbol past the symbol table",
+      (s) => {
+        s.definitions = {
+          removed: [],
+          records: [
+            ...s.definitions.records,
+            { key: 999, value: { chunk: -1, offset: -1, sequence: -1, kind: 1, parent: -1 } },
+          ],
+        };
+      },
+      /defines symbol 999, and the program holds \d+ symbols/,
+    ],
+    [
+      "a definition in a chunk the program does not hold",
+      (s) => {
+        const [first, ...rest] = s.definitions.records;
+        s.definitions = {
+          removed: [],
+          records: [{ key: first!.key, value: { ...first!.value, chunk: 99999 } }, ...rest],
+        };
+      },
+      /names chunk 99999 as the definition of symbol \d+/,
+    ],
+    [
+      "a definition in a sequence the program does not hold",
+      (s) => {
+        const [first, ...rest] = s.definitions.records;
+        s.definitions = {
+          removed: [],
+          records: [{ key: first!.key, value: { ...first!.value, sequence: 999 } }, ...rest],
+        };
+      },
+      /names sequence 999 as the definition of symbol \d+/,
+    ],
+    [
+      "a definition whose parent is no symbol",
+      (s) => {
+        const [first, ...rest] = s.definitions.records;
+        s.definitions = {
+          removed: [],
+          records: [{ key: first!.key, value: { ...first!.value, parent: 999 } }, ...rest],
+        };
+      },
+      /names symbol 999 as the parent of symbol \d+/,
+    ],
+    [
+      "a definition of a kind no symbol has",
+      (s) => {
+        const [first, ...rest] = s.definitions.records;
+        s.definitions = {
+          removed: [],
+          records: [{ key: first!.key, value: { ...first!.value, kind: 77 } }, ...rest],
+        };
+      },
+      /defines symbol \d+ as kind 77/,
+    ],
+    [
+      "a definition removed that the program does not hold",
+      (s) => {
+        const [first, ...rest] = s.definitions.records;
+        s.definitions = { removed: [first!.key], records: rest };
+      },
+      /removes the definition of symbol \d+, which the program does not define/,
+    ],
+    [
+      "a label for a symbol past the symbol table",
+      (s) => {
+        s.labels = { removed: [], records: [...s.labels.records, { key: 999, value: "x" }] };
+      },
+      /names symbol 999 as a labelled symbol/,
+    ],
+    [
+      "a run file for a symbol past the symbol table",
+      (s) => {
+        s.runFiles = {
+          removed: [],
+          records: [{ key: 999, value: { uri: "inmemory:///run.luau", label: "run" } }],
+        };
+      },
+      /names symbol 999 as a run file's symbol/,
+    ],
+    [
+      "a count id past the number of counted symbols",
+      (s, header) => {
+        s.countIds = { base: 0, items: [header.counted, ...s.countIds.items.slice(1)] };
+      },
+      /holds the count id \d+, and it counts \d+ symbols/,
+    ],
+  ];
+
+  test.each(OUT_OF_RANGE)("an index out of range: %s", (_name, change, message) => {
+    const { file } = compiled();
+    expect(refusal(() => loadProgram(changed(file, change)))).toMatchObject({
+      problem: "out-of-range",
+      message: expect.stringMatching(message),
+    });
+  });
+
+  const MALFORMED: [string, (sections: Sections, header: PackedHeader) => Partial<PackedHeader> | void, RegExp][] = [
+    [
+      "a chunk listed by two sequences",
+      (s) => {
+        const [first, second, ...rest] = s.sequences.records;
+        s.sequences = {
+          removed: [],
+          records: [
+            first!,
+            { key: second!.key, value: { ...second!.value, chunks: first!.value.chunks, lineStarts: first!.value.lineStarts } },
+            ...rest,
+          ],
+        };
+      },
+      /places chunk \d+ in two sequences/,
+    ],
+    [
+      "a chunk no sequence lists",
+      (s) => {
+        const [first, ...rest] = s.sequences.records;
+        s.sequences = {
+          removed: [],
+          records: [{ key: first!.key, value: { ...first!.value, chunks: [], lineStarts: [] } }, ...rest],
+        };
+      },
+      /holds chunk \d+, which no sequence lists/,
+    ],
+    [
+      "a chunk held under another chunk's id",
+      (s) => {
+        const [first, second, ...rest] = s.chunks.records;
+        s.chunks = {
+          removed: [],
+          records: [{ key: first!.key, value: second!.value }, second!, ...rest],
+        };
+      },
+      /holds under chunk \d+ a chunk whose header names chunk \d+/,
+    ],
+    [
+      "a chunk shorter than its header says",
+      (s) => {
+        const [first, ...rest] = s.chunks.records;
+        s.chunks = {
+          removed: [],
+          records: [{ key: first!.key, value: first!.value.slice(0, first!.value.length - 1) }, ...rest],
+        };
+      },
+      /holds chunk \d+ in \d+ words, and its header counts \d+/,
+    ],
+    [
+      "a symbol with no count id",
+      (s) => {
+        s.countIds = { base: 0, items: s.countIds.items.slice(1) };
+      },
+      /adds \d+ symbols and \d+ count ids/,
+    ],
+    [
+      "a list that does not start at its first entry",
+      (s) => {
+        s.strings = { base: 3, items: s.strings.items };
+      },
+      /appends its strings to 3 entries, and the program holds 0/,
+    ],
+    [
+      "a flow named twice",
+      (s) => {
+        s.flows = [s.flows[0]!, ...s.flows];
+      },
+      /names one key twice in its flows section/,
+    ],
+    [
+      "story tables the header says the program lacks",
+      () => ({ tables: false }),
+      /header says the program has no story tables/,
+    ],
+    [
+      "fewer symbol remaps than generations",
+      (_, header) => ({ generation: header.generation + 1 }),
+      /is of generation \d+ and holds \d+ symbol remaps/,
+    ],
+  ];
+
+  test.each(MALFORMED)("a program at odds with itself: %s", (_name, change, message) => {
+    const { file } = compiled();
+    expect(refusal(() => loadProgram(changed(file, change)))).toMatchObject({
+      problem: expect.stringMatching(/^(malformed|wrong-base)$/),
+      message: expect.stringMatching(message),
+    });
+  });
+
+  test("keys out of order, padding that is not zero, a misplaced section and an absent one", () => {
+    const { bytes, file } = compiled();
+    const swapped = changed(file, (s) => {
+      s.labels = {
+        removed: [],
+        records: [
+          { key: 2, value: "b" },
+          { key: 1, value: "a" },
+        ],
+      };
+    });
+    expect(refusal(() => loadProgram(swapped))).toMatchObject({
+      problem: "malformed",
+      message: expect.stringContaining("lists the key 1 after 2"),
+    });
+    const view = new DataView(bytes.buffer);
+    const directory = 36;
+    const stringsAt = view.getUint32(directory, true);
+    const numbersAt = view.getUint32(directory + 8, true);
+    expect(stringsAt % 8).toBe(0);
+    expect(stringsAt).toBeGreaterThan(directory + 16 * 8);
+    const padded = bytes.slice();
+    padded[stringsAt - 1] = 1;
+    expect(refusal(() => loadProgram(padded))?.message).toContain(
+      `a byte that is not zero in the padding at byte ${stringsAt - 1}`,
+    );
+    expect(refusal(() => loadProgram(patched(bytes, directory + 8, numbersAt + 8)))).toMatchObject({
+      problem: "malformed",
+      message: expect.stringContaining(`numbers section is placed at byte ${numbersAt + 8}`),
+    });
+    const absent = patched(patched(bytes, directory + 8, 0), directory + 12, 0);
+    expect(refusal(() => loadProgram(absent))).toMatchObject({
+      problem: "malformed",
+      message: expect.stringContaining("holds no numbers section"),
+    });
+    expect(refusal(() => loadProgram(patched(bytes, 32, 8)))?.message).toContain(
+      "holds the flags 8",
+    );
+  });
+
+  test("a string that is not UTF-8 and a struct value of no kind", () => {
+    const { bytes } = compiled();
+    const view = new DataView(bytes.buffer);
+    const stringsAt = view.getUint32(36, true);
+    const firstText = stringsAt + 12;
+    expect(view.getUint32(stringsAt + 8, true)).toBeGreaterThan(0);
+    const invalid = bytes.slice();
+    invalid[firstText] = 0xff;
+    expect(refusal(() => loadProgram(invalid))).toMatchObject({
+      problem: "malformed",
+      message: expect.stringContaining("is not UTF-8"),
+    });
+    const structsAt = view.getUint32(36 + 15 * 8, true);
+    const structsSize = view.getUint32(36 + 15 * 8 + 4, true);
+    const kinds: number[] = [];
+    for (let at = structsAt; at + 4 <= structsAt + structsSize; at += 4) {
+      if (view.getUint32(at, true) === 4) {
+        kinds.push(at);
+      }
+    }
+    const refused = kinds
+      .map((at) => refusal(() => loadProgram(patched(bytes, at, 99))))
+      .filter((r) => r?.message.includes("holds a value of kind 99"));
+    expect(refused.length).toBeGreaterThan(0);
+  });
+});
+
+describe("an update is refused where it does not apply", () => {
+  const pair = () => {
+    const session = editing();
+    const first = session.compile()!;
+    const second = session.edit([replaceEdit(session.text, "First line.", "Next line.")])!;
+    const third = session.edit([replaceEdit(session.text, "Next line.", "Last line.")])!;
+    return { first, second, third };
+  };
+
+  test("an update is no program", () => {
+    const { first, second } = pair();
+    expect(refusal(() => loadProgram(packProgramUpdate(second, first)))).toEqual({
+      problem: "wrong-base",
+      message: `The bytes are an update to root ${first.id}, and a program is loaded from a packed program.`,
+    });
+  });
+
+  test("an update for another root", () => {
+    const { first, second, third } = pair();
+    const loaded = loadProgram(packProgram(first));
+    expect(refusal(() => loadProgramUpdate(loaded, packProgramUpdate(third, second)))).toEqual({
+      problem: "wrong-base",
+      message: `The update applies to root ${second.id} of generation 0, and the program is root ${first.id} of generation 0.`,
+    });
+  });
+
+  test("an update whose lists start past the program's", () => {
+    const { first, second } = pair();
+    const update = decodePacked(packProgramUpdate(second, first));
+    const strings = update.sections.strings!;
+    const shifted = encodePacked({
+      header: update.header,
+      sections: { ...update.sections, strings: { base: strings.base + 1, items: strings.items } },
+    });
+    expect(refusal(() => loadProgramUpdate(loadProgram(packProgram(first)), shifted))).toMatchObject({
+      problem: "wrong-base",
+      message: expect.stringMatching(/appends its strings to \d+ entries, and the program holds \d+/),
+    });
+  });
+
+  test("an update that removes what the program does not hold, or drops a chunk it does not remove", () => {
+    const { first, second } = pair();
+    const update = decodePacked(packProgramUpdate(second, first));
+    const loaded = () => loadProgram(packProgram(first));
+    const withSections = (sections: Partial<PackedSections>) =>
+      encodePacked({ header: update.header, sections: { ...update.sections, ...sections } });
+    expect(
+      refusal(() =>
+        loadProgramUpdate(
+          loaded(),
+          withSections({ sequences: { removed: [999], records: update.sections.sequences!.records } }),
+        ),
+      ),
+    ).toMatchObject({ problem: "out-of-range", message: expect.stringContaining("removes sequence 999") });
+    expect(
+      refusal(() =>
+        loadProgramUpdate(
+          loaded(),
+          withSections({ chunks: { removed: [], records: update.sections.chunks!.records } }),
+        ),
+      ),
+    ).toMatchObject({ problem: "malformed", message: expect.stringMatching(/drops chunk \d+ from its sequence and does not remove it/) });
+    expect(
+      refusal(() =>
+        loadProgramUpdate(
+          loaded(),
+          withSections({
+            chunks: {
+              removed: [...update.sections.chunks!.removed, firstKey(update.sections.chunks!.records) + 100000].sort((a, b) => a - b),
+              records: update.sections.chunks!.records,
+            },
+          }),
+        ),
+      ),
+    ).toMatchObject({ problem: "out-of-range", message: expect.stringMatching(/removes chunk \d+, which the program does not hold/) });
+    const kept = loaded().initialization[0]![5]!;
+    expect(
+      refusal(() =>
+        loadProgramUpdate(
+          loaded(),
+          withSections({
+            chunks: {
+              removed: [...update.sections.chunks!.removed, kept].sort((a, b) => a - b),
+              records: update.sections.chunks!.records,
+            },
+          }),
+        ),
+      ),
+    ).toMatchObject({ problem: "malformed", message: `The program update removes chunk ${kept}, which a sequence still lists.` });
+    expect(
+      refusal(() =>
+        loadProgramUpdate(
+          loaded(),
+          withSections({ labels: { removed: [999], records: [] } }),
+        ),
+      ),
+    ).toMatchObject({ problem: "out-of-range", message: expect.stringContaining("removes symbol 999 from its labels") });
+  });
+});
+
+describe("a root the packed form cannot hold is refused by the packer", () => {
+  test("a struct definition that holds something other than plain data", () => {
+    const root = editing().compile()!;
+    const tables = {
+      ...root.tables!,
+      structDefinitions: { character: { hero: { name: "Hero", greet: () => "hi" } } },
+    };
+    expect(refusal(() => packProgram(new ProgramRoot({ ...root.parts, tables })))).toEqual({
+      problem: "unpackable",
+      message:
+        "The struct definition character.hero.greet holds a function, which a packed program has no form for.",
+    });
+  });
+
+  test("an initialization chunk no sequence holds", () => {
+    const root = editing().compile()!;
+    const stray = root.initialization[0]!.slice();
+    stray[5] = 99999;
+    const parts = { ...root.parts, initialization: [stray] };
+    expect(refusal(() => packProgram(new ProgramRoot(parts)))).toMatchObject({
+      problem: "unpackable",
+      message: expect.stringContaining("initializes with chunk 99999, which none of its sequences holds"),
+    });
+  });
+});

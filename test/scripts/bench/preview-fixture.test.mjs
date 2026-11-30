@@ -107,7 +107,10 @@ await check("the benchmark's arguments and default replacements", () => {
   });
   assert.throws(() => parseBenchArgs(["--project", "p"]), /--line and --word/);
   assert.throws(() => parseBenchArgs(["--project", "--fixture"]), /--project needs a value/);
-  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "fast"]), /preview, edit, both, coverage or cold/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "fast"]), /preview, edit, both, coverage, cold or packed/);
+  assert.deepEqual(parseBenchArgs(["--project", "p", "--line", "3515", "--word", "concerned", "--mode", "packed"]), { mode: "packed", samples: 12, warmup: 4, project: "p", line: 3515, word: "concerned" });
+  assert.throws(() => parseBenchArgs(["--project", "p", "--mode", "packed"]), /--line and --word/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--structural", "--mode", "packed"]), /--structural measures the edit mode alone/);
   assert.deepEqual(parseBenchArgs(["--project", "p", "--mode", "coverage"]), { mode: "coverage", samples: 12, warmup: 4, project: "p" });
   assert.deepEqual(parseBenchArgs(["--project", "p", "--mode", "cold", "--heap-probe", "h"]), { mode: "cold", samples: 12, warmup: 4, project: "p", heapProbe: "h" });
   assert.deepEqual(parseBenchArgs(["--fixture", "--mode", "edit", "--no-flow-reuse"]), { mode: "edit", samples: 12, warmup: 4, fixture: true, noFlowReuse: true });
@@ -474,6 +477,27 @@ if (!esbuildInstalled) {
       assert.equal(report.fallback ?? null, null);
       assert.deepEqual(report.unsupported, {});
       assert.equal(report.unsupportedStatements, 0);
+    } finally {
+      fs.rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+
+  await check("the packed report round-trips the fixture's program and every update for the one-line edit", () => {
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-packed-"));
+    try {
+      const json = path.join(scratch, "report");
+      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "packed", "--samples", "3", "--warmup", "1", "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+      assert.equal(run.status, 0, run.stdout + run.stderr);
+      assert.match(run.stdout, /mode packed: line \d+ .*, replacing hero_concerned/);
+      assert.match(run.stdout, /applied to the previous program, 3 of 3 equal a fresh pack/);
+      const report = JSON.parse(fs.readFileSync(`${json}.packed.json`, "utf8"));
+      assert.equal(report.program.sections, 16);
+      assert.ok(report.program.bytes > 10000 && report.program.repacksTheSame && report.program.playsTheSame, JSON.stringify(report.program));
+      assert.ok(report.program.beats > 100, `${report.program.beats} beats`);
+      assert.equal(report.update.matchingAFreshPack, 3);
+      assert.ok(report.update.bytes.max < report.program.bytes / 10, `${report.update.bytes.max} bytes of ${report.program.bytes}`);
+      assert.ok(report.update.sections.includes("chunks") && report.update.sections.includes("sequences"), report.update.sections.join(", "));
+      assert.ok(report.update.produceMs.median > 0 && report.update.applyMs.median > 0);
     } finally {
       fs.rmSync(scratch, { recursive: true, force: true });
     }

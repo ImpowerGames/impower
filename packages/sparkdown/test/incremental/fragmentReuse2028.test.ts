@@ -3,42 +3,17 @@ import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTr
 import { type Tree, TreeFragment } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { getParser } from "../compiler/grammarSnapshot";
+import {
+  CUE,
+  ROOMS as TEXT,
+  ROOM_CUE_AT as DEEP,
+  ROOM_SCENES,
+  ROOM_TYPED_AT as TYPED,
+  roomScene,
+} from "./editCases";
 import { applyEdit, type Edit, reparsedSpan } from "./incremental";
 
-const SCENES = 40;
-const CUES = 20;
-
-function scene(n: number): string {
-  const cues = Array.from(
-    { length: CUES },
-    (_, i) => `    SPEAKER_${n}_${i}:\n      (aside ${i})\n      Line ${n} number ${i}.\n`,
-  ).join("\n");
-  return [
-    `scene room_${n}`,
-    "  Somebody tosses a bag --",
-    "",
-    "  choose",
-    "    + [Success!]",
-    "      The catch lands.",
-    "",
-    "    + [Fail...]",
-    "      The catch misses.",
-    "  then",
-    "",
-    cues,
-    "  end",
-    "end",
-    "",
-  ].join("\n");
-}
-
-const MIDDLE = SCENES / 2;
-const TEXT = Array.from({ length: SCENES }, (_, n) => scene(n)).join("\n");
-const SCENE_LENGTH = scene(MIDDLE).length;
-const BOUND = 2 * SCENE_LENGTH;
-const DEEP = TEXT.indexOf(`    SPEAKER_${MIDDLE}_${CUES / 2}:`);
-const TYPED = TEXT.indexOf(`Line ${MIDDLE} number ${CUES / 2}.`) + 4;
-const CUE = "    CHARACTER:\n      What do they say?\n\n";
+const BOUND = 2 * roomScene(ROOM_SCENES / 2).length;
 
 function parseEdit(base: Tree, text: string, edit: Edit) {
   const next = applyEdit(text, edit);

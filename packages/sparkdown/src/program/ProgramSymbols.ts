@@ -1,4 +1,4 @@
-import type { ProgramTable } from "./ProgramTable";
+import type { ProgramTable, ProgramTableSnapshot } from "./ProgramTable";
 
 export const SymbolKind = {
   Scene: 1,
@@ -48,8 +48,13 @@ export const internSymbol = (
   return id;
 };
 
-export const snapshotTable = (table: ProgramTable): ProgramTable => ({
+export const snapshotTable = (table: ProgramTable): ProgramTableSnapshot => ({
   ...table,
+  extent: {
+    strings: table.strings.length,
+    numbers: table.numbers.length,
+    symbols: table.symbols.length,
+  },
 });
 
 export const countIdOf = (table: ProgramTable, id: number): number =>

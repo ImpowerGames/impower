@@ -36,7 +36,7 @@ export function parseBenchArgs(args) {
         break;
       case "--mode": {
         const mode = value(args, i++, name);
-        if (!["preview", "edit", "both", "coverage", "cold"].includes(mode)) throw new Error("--mode is preview, edit, both, coverage or cold");
+        if (!["preview", "edit", "both", "coverage", "cold", "packed"].includes(mode)) throw new Error("--mode is preview, edit, both, coverage, cold or packed");
         out.mode = mode;
         break;
       }
@@ -171,7 +171,7 @@ async function main(args) {
       replacements = options.options ?? imageOptions(listFiles(project), around.prefix, around.token);
       if (!replacements.length) throw new Error(`no image file starts with ${around.prefix}: pass --options`);
     }
-    const script = await bundleBench("previewBench.ts", scratch, cpuProf);
+    const script = await bundleBench(options.mode === "packed" ? "packedProgramBench.ts" : "previewBench.ts", scratch, cpuProf);
     const modes = options.mode === "both" ? ["preview", "edit"] : [options.mode];
     let failed = false;
     for (const mode of modes) {
