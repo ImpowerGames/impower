@@ -3924,7 +3924,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _mountedScreens: Map<string, ScreenFrame> = new Map();
 
-  protected _screenHolds: Map<string, number> = new Map();
+  protected _screenHolds: Map<string, string[][]> = new Map();
 
   static readonly MANAGED_LAYOUTS = new Set(["main", "loading", "ending"]);
 
@@ -4019,7 +4019,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected screenKept(screen: string, closing: readonly string[], cancelled: readonly string[]): boolean {
-    if ((this._screenHolds.get(screen) ?? 0) > 0) {
+    const ends = (name: string) => closing.includes(name) || cancelled.includes(name);
+    if ((this._screenHolds.get(screen) ?? []).some((owners) => owners.length === 0 || owners.some((name) => !ends(name)))) {
       return true;
     }
     return (
@@ -4076,10 +4077,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected releaseIdleScreen(screen: string): void {
     const frame = this._mountedScreens.get(screen);
-    if (frame && !this.screenHeld(screen)) {
-      this._mountedScreens.delete(screen);
-      this.destroyElement(frame.element);
+    if (!frame || this.screenHeld(screen)) {
+      return;
     }
+    if (this.screenRetiring(screen)) {
+      this._leavingRoots.add(frame.element);
+      return;
+    }
+    this._mountedScreens.delete(screen);
+    this.destroyElement(frame.element);
+  }
+
+  protected screenRetiring(screen: string): boolean {
+    const layouts = this._game.program?.sparkle?.layouts;
+    return [...this._retiring].some((r) => r.name && layouts?.[r.name]?.screen === screen);
   }
 
   protected screenSlot(frame: ScreenFrame): SlotRegion | undefined {
@@ -6157,6 +6168,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       vs.takeReactiveChanges();
       vs.restoreReactiveChanges(pending);
       this.hideUnwrittenTargets(element);
+      if (framed) {
+        this._leavingRoots.delete(framed.element);
+      }
       this.notifyMounted(name);
       this.reveal();
     } finally {
@@ -6247,8 +6261,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const frame = entry.screen
       ? this._mountedScreens.get(entry.screen)
       : undefined;
-    const leaving =
-      frame && this.layoutTeardown(LayoutVerb.close, name).frames.includes(entry.screen!) ? frame : undefined;
+    const frameLeaves = Boolean(frame && this.layoutTeardown(LayoutVerb.close, name).frames.includes(entry.screen!));
+    const leaving = frameLeaves && !this.screenRetiring(entry.screen!) ? frame : undefined;
+    if (frameLeaves && !leaving) {
+      this._leavingRoots.add(frame!.element);
+    }
     if (leaving) {
       this._mountedScreens.delete(entry.screen!);
     } else if (entry.slot) {
@@ -6330,6 +6347,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     if (r.pin) {
       this._game.module.assets?.releaseRetiredLayout(r.pin);
+    }
+    const screen = r.name ? this._game.program?.sparkle?.layouts?.[r.name]?.screen : undefined;
+    if (screen) {
+      this.releaseIdleScreen(screen);
     }
   }
 
@@ -6630,9 +6651,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!name) {
       return;
     }
-    const { closing: toClose, cancelled: pending } = this.layoutTeardown(LayoutVerb.navigate, name, screen);
+    const { closing: toClose, cancelled: pending, frames } = this.layoutTeardown(LayoutVerb.navigate, name, screen);
+    this.markLeavingFrames(frames);
     const held = this._game.program?.sparkle?.layouts?.[name]?.screen;
-    await this.holdingScreens(held ? [held] : [], () =>
+    await this.holdingScreens(held ? [held] : [], [name], () =>
       Promise.all([
         ...[...toClose, ...pending].map((n) =>
           this.closeLayout(n, clauses, instant),
@@ -6869,6 +6891,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     };
     const layouts = this._game.program?.sparkle?.layouts;
+    const openedNames = (events: LayoutInstruction[]): string[] =>
+      events.flatMap((e) => (e.control === LayoutVerb.open && e.name ? [e.name] : []));
     const opened = (events: LayoutInstruction[]): string[] => [
       ...new Set(
         events.flatMap((e) => {
@@ -6878,7 +6902,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ),
     ];
     if (this._game.replaying && instant) {
-      void this.holdingScreens(opened(instructions), () => Promise.all(instructions.map(run)));
+      void this.holdingScreens(opened(instructions), openedNames(instructions), () => Promise.all(instructions.map(run)));
       return;
     }
     const epoch = this._game.connection.epoch;
@@ -6911,7 +6935,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           byLayout.set(key, [e]);
         }
       }
-      await this.holdingScreens(opened(segment), () =>
+      await this.holdingScreens(opened(segment), openedNames(segment), () =>
         Promise.all(
           [...byLayout.values()].map(async (group) => {
             for (const e of group) {
@@ -6982,16 +7006,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected async holdingScreens<T>(screens: string[], work: () => Promise<T>): Promise<T> {
+  protected async holdingScreens<T>(screens: string[], owners: string[], work: () => Promise<T>): Promise<T> {
+    const held = new Map<string, string[]>();
     for (const screen of screens) {
-      this._screenHolds.set(screen, (this._screenHolds.get(screen) ?? 0) + 1);
+      const entry = [...owners];
+      held.set(screen, entry);
+      this._screenHolds.set(screen, [...(this._screenHolds.get(screen) ?? []), entry]);
     }
     try {
       return await work();
     } finally {
-      for (const screen of screens) {
-        const holds = (this._screenHolds.get(screen) ?? 1) - 1;
-        if (holds > 0) {
+      for (const [screen, entry] of held) {
+        const holds = (this._screenHolds.get(screen) ?? []).filter((owners) => owners !== entry);
+        if (holds.length > 0) {
           this._screenHolds.set(screen, holds);
         } else {
           this._screenHolds.delete(screen);
@@ -7001,12 +7028,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
+  protected markLeavingFrames(frames: readonly string[]): void {
+    for (const screen of frames) {
+      const frame = this._mountedScreens.get(screen);
+      if (frame) {
+        this._leavingRoots.add(frame.element);
+      }
+    }
+  }
+
   protected async closeScreen(
     screen: string,
     clauses: LayoutClauses[],
     instant: boolean,
   ): Promise<void> {
-    const { closing, cancelled } = this.layoutTeardown(LayoutVerb.close, screen);
+    const { closing, cancelled, frames } = this.layoutTeardown(LayoutVerb.close, screen);
+    this.markLeavingFrames(frames);
     const names = new Set([...closing, ...cancelled]);
     await Promise.all([...names].map((name) => this.closeLayout(name, clauses, instant)));
   }

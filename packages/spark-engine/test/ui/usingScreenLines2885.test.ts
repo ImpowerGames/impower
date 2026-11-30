@@ -779,6 +779,180 @@ layout settings in menu {
     });
   });
 
+  describe("a screen frame being taken away gets no part, and stays until every departure in it ends", () => {
+    const STYLED_MENU = `layout main {
+  textbox {
+    dialogue #clear {
+      text
+    }
+  }
+  screen {
+    animation
+  }
+}
+style panel {
+  transition-duration = 1s
+  @hide { opacity = 0 }
+}
+screen menu {
+  screen {
+    animation
+  }
+  slot
+}
+layout pause in menu {
+  panel {
+    text "Paused"
+  }
+}
+layout settings in menu {
+  text "Settings"
+}
+layout inventory {
+  text "Bag"
+}
+`;
+    const pulses = (h: ReturnType<typeof createHarness>) =>
+      effects(h)
+        .filter((a) => a.name === "blackpulse")
+        .map((a) => a.element);
+    const mainLayer = (ui: any) => (ui.findIds("screen") as string[]).find((id) => id.includes("-main-"));
+    const menuLayer = (ui: any) => (ui.findIds("screen") as string[]).find((id) => id.includes("-menu-"));
+
+    test.each([false, true])(
+      "closing a screen whose open is waiting for fonts through a line pulses only main (open sibling: %s)",
+      async (keepPause) => {
+        const h = createHarness(STYLED_MENU, 0, { reactive: true, autoOpenAll: false });
+        await h.ready;
+        const ui: any = h.game.module.ui;
+        await ui.openLayout("pause", undefined, true);
+        const main = mainLayer(ui);
+        const fonts = holdFonts(h, "settings");
+        const opening = ui.applyLayoutInstructions([{ control: "open", name: "settings" }], false);
+        try {
+          await flushMicrotasks(40);
+          if (!keepPause) {
+            await ui.closeLayout("pause", undefined, true);
+          }
+          expect(menuLayer(ui)).toBeDefined();
+          h.reset();
+          await ui.applyLayoutInstructions([{ control: "close", name: "menu", using: "screenfade", over: 2 }], false);
+          await opening;
+          await flushMicrotasks(40);
+          expect(ui.findIds("screen")).toEqual([main]);
+          expect(pulses(h)).toEqual([main]);
+        } finally {
+          fonts.release();
+          await opening;
+          fonts.restore();
+        }
+      },
+    );
+
+    test("a close later in the same batch skips a frame whose only pending open was cancelled", async () => {
+      const h = createHarness(STYLED_MENU, 0, { reactive: true, autoOpenAll: false });
+      await h.ready;
+      const ui: any = h.game.module.ui;
+      await ui.openLayout("pause", undefined, true);
+      await ui.openLayout("inventory", undefined, true);
+      const main = mainLayer(ui);
+      const fonts = holdFonts(h, "settings");
+      const opening = ui.openLayout("settings", undefined, true);
+      try {
+        await ui.closeLayout("pause", undefined, true);
+        expect(menuLayer(ui)).toBeDefined();
+        h.reset();
+        await ui.applyLayoutInstructions(
+          [
+            { control: "close", name: "menu" },
+            { control: "close", name: "inventory", using: "screenfade", over: 2 },
+          ],
+          false,
+        );
+        await opening;
+        await flushMicrotasks(40);
+        expect(ui.findIds("screen")).toEqual([main]);
+        expect(pulses(h)).toEqual([main]);
+      } finally {
+        fonts.release();
+        await opening;
+        fonts.restore();
+      }
+    });
+
+    test("a close skips the frame of a screen whose two unowned departures are in flight", async () => {
+      const h = createHarness(STYLED_MENU, 0, { reactive: true, autoOpenAll: false, holdAnimations: true });
+      await h.ready;
+      const ui: any = h.game.module.ui;
+      await ui.openLayout("pause", undefined, true);
+      await ui.openLayout("settings", undefined, true);
+      await ui.openLayout("inventory", undefined, true);
+      const main = mainLayer(ui);
+      const menu = menuLayer(ui);
+      h.reset();
+      const first = ui.applyLayoutInstructions([{ control: "close", name: "menu", using: "fade", over: 3 }], false);
+      let second: Promise<void> | undefined;
+      try {
+        await flushMicrotasks(40);
+        expect(effects(h).filter((a) => a.name === "fadeout")).toHaveLength(2);
+        expect(ui.findIds("screen")).toContain(menu);
+        second = ui.applyLayoutInstructions(
+          [{ control: "close", name: "inventory", using: "screenfade", over: 2 }],
+          false,
+        );
+        await flushMicrotasks(40);
+        expect(pulses(h)).toEqual([main]);
+      } finally {
+        h.releaseAnimations();
+        await Promise.all([first, second]);
+        await flushMicrotasks(40);
+      }
+      expect(ui.findIds("screen")).toEqual([main]);
+    });
+
+    test.each(["close", "navigate"])(
+      "`%s` keeps a styled screen's frame until the departure inside it has ended, while a sibling's font wait is cancelled",
+      async (verb) => {
+        const h = createHarness(STYLED_MENU, 0, {
+          reactive: true,
+          autoOpenAll: false,
+          holdPresence: true,
+          holdAnimations: true,
+        });
+        await h.ready;
+        const ui: any = h.game.module.ui;
+        await ui.openLayout("pause", undefined, true);
+        const frame = ui._mountedScreens.get("menu").element.id;
+        const fonts = holdFonts(h, "settings");
+        const opening = ui.openLayout("settings", undefined, true);
+        ui.setMotion(true);
+        expect(ui.moving()).toBe(true);
+        h.reset();
+        const change = ui.applyLayoutInstructions(
+          [{ control: verb, name: verb === "close" ? "menu" : "inventory", with: [{ name: "shake", over: 2 }] }],
+          false,
+        );
+        const destroyedFrame = () => sent(h, "ui/destroy").filter((m: any) => m.params?.element === frame);
+        try {
+          await opening;
+          await flushMicrotasks(40);
+          expect(ui._mountedLayouts.has("settings")).toBe(false);
+          expect(presences(h)).toContain("hide");
+          expect(effects(h).some((a) => a.name === "shake")).toBe(true);
+          expect(destroyedFrame()).toHaveLength(0);
+        } finally {
+          fonts.release();
+          h.releasePresence();
+          h.releaseAnimations();
+          await flushMicrotasks(60);
+          await Promise.all([change, opening]);
+          fonts.restore();
+        }
+        expect(destroyedFrame()).toHaveLength(1);
+      },
+    );
+  });
+
   const NAVIGATE = (pauseScreen: boolean) => `layout main {
   textbox {
     dialogue #clear {
