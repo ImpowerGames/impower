@@ -564,41 +564,125 @@ layout inventory {
     }
   });
 
-  test("a font-delayed open sends no part to a frame still playing its departure", async () => {
-    const h = createHarness(MENU_FRAME_LAYER, 0, {
-      reactive: true,
-      autoOpenAll: false,
-      beforeConnect: (game) => {
-        game.context.system.previewing = undefined;
-        game.context.system.composeBeats = true;
-      },
-    });
+  const TWO_LAYERS = `layout main {
+  textbox {
+    dialogue #clear {
+      text
+    }
+  }
+  screen {
+    animation
+  }
+}
+screen menu {
+  screen {
+    animation
+  }
+  slot
+}
+layout pause in menu {
+  text "Paused"
+}
+layout settings in menu {
+  text "Settings"
+}
+layout inventory {
+  text "Bag"
+}
+`;
+
+  const layers = (ui: any) => {
+    const ids: string[] = ui.findIds("screen");
+    return { main: ids.find((id) => id.includes("-main-")), menu: ids.find((id) => !id.includes("-main-")) };
+  };
+
+  test("a font-delayed open sends no part to a frame whose unowned departure is still playing", async () => {
+    const h = createHarness(MENU_FRAME_LAYER, 0, { reactive: true, autoOpenAll: false, holdAnimations: true });
     await h.ready;
     const ui: any = h.game.module.ui;
     await ui.openLayout("pause", undefined, true);
     const [layer] = ui.findIds("screen");
     const fonts = holdFonts(h, "inventory");
     h.reset();
-    expect(ui.beginCompose()).toBe(true);
-    const opening = ui.applyLayoutInstructions(
-      [{ control: "open", name: "inventory", using: "screenfade", over: 2 }],
-      false,
-    );
+    void ui.applyLayoutInstructions([{ control: "open", name: "inventory", using: "screenfade", over: 2 }], false);
     try {
       await flushMicrotasks(40);
-      await ui.closeLayout("pause", [{ using: "fade", over: 3 }]);
-      fonts.release();
-      await opening;
-      await ui.endCompose();
+      void ui.closeLayout("pause", [{ using: "fade", over: 3 }]);
       await flushMicrotasks(40);
-      expect(effects(h).map((a) => a.name)).toEqual(expect.arrayContaining(["fadeout", "waitin"]));
-      expect(effects(h)).not.toContainEqual(expect.objectContaining({ name: "blackpulse", element: layer }));
+      expect(ui.findIds("screen")).toEqual([layer]);
+      expect(effects(h).map((a) => a.name)).toEqual(["fadeout"]);
+      fonts.release();
+      await flushMicrotasks(60);
+      expect(effects(h).map((a) => a.name)).toEqual(["fadeout", "waitin"]);
     } finally {
       fonts.release();
-      for (const id of new Set(effects(h).map((a) => a.id))) {
-        h.game.connection.receive({ jsonrpc: "2.0", id, result: [0] } as any);
-      }
+      h.releaseAnimations();
+      await flushMicrotasks(60);
+      fonts.restore();
+    }
+  });
+
+  test("a `close` sends no part to a frame whose unowned departure is still playing", async () => {
+    const h = createHarness(TWO_LAYERS, 0, { reactive: true, autoOpenAll: false, holdAnimations: true });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    await ui.openLayout("pause", undefined, true);
+    await ui.openLayout("inventory", undefined, true);
+    const { main, menu } = layers(ui);
+    h.reset();
+    void ui.closeLayout("pause", [{ using: "fade", over: 3 }]);
+    await flushMicrotasks(40);
+    expect(ui.findIds("screen")).toContain(menu);
+    void ui.applyLayoutInstructions([{ control: "close", name: "inventory", using: "screenfade", over: 2 }], false);
+    await flushMicrotasks(40);
+    const pulses = effects(h).filter((a) => a.name === "blackpulse");
+    expect(pulses.map((a) => a.element)).toEqual([main]);
+    h.releaseAnimations();
+    await flushMicrotasks(60);
+  });
+
+  test("closing a screen kept only by a pending open pulses the layer that stays", async () => {
+    const h = createHarness(TWO_LAYERS, 0, { reactive: true, autoOpenAll: false });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    await ui.openLayout("pause", undefined, true);
+    const { main } = layers(ui);
+    const fonts = holdFonts(h, "settings");
+    const opening = ui.openLayout("settings", undefined, true);
+    try {
       await flushMicrotasks(40);
+      await ui.closeLayout("pause", undefined, true);
+      expect(ui._mountedScreens.has("menu")).toBe(true);
+      h.reset();
+      await ui.applyLayoutInstructions([{ control: "close", name: "menu", using: "screenfade", over: 2 }], false);
+      await flushMicrotasks(40);
+      expect(effects(h).filter((a) => a.name === "blackpulse").map((a) => a.element)).toEqual([main]);
+    } finally {
+      fonts.release();
+      await opening;
+      fonts.restore();
+    }
+  });
+
+  test("an unscoped `navigate` that cancels the only pending open of a screen sends no part to that screen's frame", async () => {
+    const h = createHarness(TWO_LAYERS, 0, { reactive: true, autoOpenAll: false });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    await ui.openLayout("pause", undefined, true);
+    const { main } = layers(ui);
+    const fonts = holdFonts(h, "settings");
+    const opening = ui.openLayout("settings", undefined, true);
+    try {
+      await flushMicrotasks(40);
+      await ui.closeLayout("pause", undefined, true);
+      expect(ui._mountedScreens.has("menu")).toBe(true);
+      h.reset();
+      await ui.applyLayoutInstructions([{ control: "navigate", name: "inventory", using: "screenfade", over: 2 }], false);
+      await flushMicrotasks(40);
+      expect(effects(h).filter((a) => a.name === "blackpulse").map((a) => a.element)).toEqual([main]);
+    } finally {
+      fonts.release();
+      await opening;
       fonts.restore();
     }
   });

@@ -6937,12 +6937,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         : undefined;
     const frames = [...this._mountedScreens].flatMap(([screen, frame]) => {
       const inScreen = this.screenLayouts(screen);
+      const pendingInScreen = this.screenPending(screen);
       const leaves =
         screen !== arriving &&
         (this._screenHolds.get(screen) ?? 0) === 0 &&
-        inScreen.length > 0 &&
+        (inScreen.some((name) => closing.includes(name)) || pendingInScreen.some((name) => cancelled.includes(name))) &&
         inScreen.every((name) => closing.includes(name)) &&
-        this.screenPending(screen).every((name) => cancelled.includes(name));
+        pendingInScreen.every((name) => cancelled.includes(name));
       return leaves ? [frame.element] : [];
     });
     return [...closing.flatMap((name) => this._mountedLayouts.get(name)?.element ?? []), ...frames];
@@ -6975,7 +6976,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return false;
         }
       }
-      return true;
+      return this.partTargetLive(element);
     };
     const parts = [...new Set(transitionParts.flatMap((part) => (part.arm ? [part.arm] : [])))].flatMap((arm) =>
       this.findElements(arm)
