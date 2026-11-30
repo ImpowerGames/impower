@@ -276,12 +276,10 @@ const beginTravel = (
 export type TravelPreview = () => () => void;
 
 export const scheduledTravelPreviews = (el: HTMLElement): TravelPreview[] => {
-  const views: PictureView[] = [];
-  for (const travel of scheduled.get(el) ?? []) {
-    if (!views.some((view) => sameView(view, travel.to))) {
-      views.push(travel.to);
-    }
-  }
+  const views = (scheduled.get(el) ?? [])
+    .map((travel, index) => ({ to: travel.to, at: travel.startsAt(), index }))
+    .sort((a, b) => a.at - b.at || a.index - b.index)
+    .map(({ to }) => to);
   return views.map((to) => () => {
     const view = resting.get(el);
     const framed = el.classList.contains("framed");
