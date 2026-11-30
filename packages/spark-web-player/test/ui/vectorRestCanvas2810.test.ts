@@ -824,6 +824,147 @@ describe("a beat that changes a shown picture's framing draws it at its new plac
     expect((canvas.parentElement!.getAttribute("style") ?? "").includes("width:600px;height:300px")).toBe(true);
   });
 
+  test("a later beat that resizes a picture before its delayed move starts keeps the drawing at the box the move frames it in, and shows it when the move starts (#2913)", async () => {
+    const { t, span, canvas } = await shownUnframed(300, true);
+    const badge = t.h.overlay.querySelector(".badge") as HTMLElement & { __sdId?: string };
+    const applied = () => t.events.filter((event) => event === "applied").length;
+    t.beat([moveLater("2s")], 302);
+    await until(() => t.rasters.length === 2 || applied() === 2, "the raster at the framed size or the moving beat");
+    const framed = t.rasters[1]!;
+    const framedMade = raster(framed.src, framed.width, framed.height);
+    framed.resolve(framedMade);
+    await until(() => applied() === 2, "the moving beat");
+    t.beat([], 304, [{ method: "ui/update", params: { element: badge.__sdId, attributes: { class: "badge mid" }, breakpoints: {} } }]);
+    await until(() => t.rasters.length === 3 || applied() === 3, "the raster at the resized size or the resizing beat");
+    await flushMicrotasks(20);
+    const resized = t.rasters[2]!;
+    expect([resized.width, resized.height]).toEqual([Math.round(600 * DPR * STYLE_SCALE), Math.round(300 * DPR * STYLE_SCALE)]);
+    const resizedMade = raster(resized.src, resized.width, resized.height);
+    resized.resolve(resizedMade);
+    await until(() => applied() === 3, "the resizing beat");
+    await flushMicrotasks(20);
+    expect([canvas.width, canvas.height]).toEqual([resized.width, resized.height]);
+    expect(framedMade.release).not.toHaveBeenCalled();
+    await drawnWhenStarting({ t, first: t.rasters[0]!, span, canvas }, framed);
+    expect(resizedMade.release).toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(t.rasters).toHaveLength(3);
+    expect([canvas.width, canvas.height]).toEqual([framed.width, framed.height]);
+  });
+
+  test("a picture the beat shows and moves after a delay in the same write is drawn at the box the move frames it in before the beat fires, and shows that drawing when the move starts (#2913)", async () => {
+    const t = await setup({ holdRasters: true, timed: true });
+    const framed = [Math.round(800 * DPR * STYLE_SCALE), Math.round(450 * DPR * STYLE_SCALE)];
+    const write = show("badge", "emblem", ["/src/emblem.svg"]);
+    write.instructions.push({ control: "animate", travel: { framing: { x: 0, y: 0.5, zoom: 1 }, timing: { delay: "0.3s", duration: "1s", easing: "linear" } } } as never);
+    t.beat([write], 306);
+    await until(() => t.rasters.length > 0, "the first raster");
+    await flushMicrotasks(20);
+    expect(t.rasters.map(({ width, height }) => [width, height])).toContainEqual(framed);
+    for (const held of t.rasters.filter(({ width, height }) => width !== framed[0] || height !== framed[1])) held.resolve(raster(held.src, held.width, held.height));
+    await flushMicrotasks(20);
+    expect(t.events).not.toContain("applied");
+    const count = t.rasters.length;
+    for (const held of t.rasters.filter(({ width, height }) => width === framed[0] && height === framed[1])) held.resolve(raster(held.src, held.width, held.height));
+    await until(() => t.events.includes("applied"), "the beat");
+    const span = t.spanOf("badge")!;
+    const canvas = t.shadowOf("badge")!.querySelector("canvas")!;
+    expect(span.classList.contains("framed")).toBe(false);
+    await until(() => span.classList.contains("framed"), "the move to start");
+    await flushMicrotasks(20);
+    expect([canvas.width, canvas.height]).toEqual(framed);
+    expect((canvas.parentElement!.getAttribute("style") ?? "").includes("width:800px;height:450px")).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(t.rasters).toHaveLength(count);
+  });
+
+  test("a picture's drawing prepared for a delayed move is released when a later beat replaces the move, and when the picture is disposed (#2913)", async () => {
+    const { t } = await shownUnframed(308, true);
+    const applied = () => t.events.filter((event) => event === "applied").length;
+    t.beat([moveLater("2s")], 310);
+    await until(() => t.rasters.length === 2 || applied() === 2, "the raster at the framed size or the moving beat");
+    const framed = t.rasters[1]!;
+    const framedMade = raster(framed.src, framed.width, framed.height);
+    framed.resolve(framedMade);
+    await until(() => applied() === 2, "the moving beat");
+    const replacing = {
+      target: "badge",
+      instant: false,
+      instructions: [{ control: "animate", travel: { framing: { x: 1, y: 0.5, zoom: 1.5 }, timing: { delay: "3s", duration: "1s", easing: "linear" } } }],
+    } as never;
+    t.beat([replacing], 312);
+    const zoomed = [Math.round(800 * DPR * STYLE_SCALE * 1.5), Math.round(450 * DPR * STYLE_SCALE * 1.5)];
+    await until(() => t.rasters.some(({ width, height }) => width === zoomed[0] && height === zoomed[1]), "the raster for the replacing move");
+    await flushMicrotasks(20);
+    expect(framedMade.release).not.toHaveBeenCalled();
+    const made = new Map<Deferred, SvgLayerRaster>();
+    for (let i = 0; i < 400 && applied() < 3; i++) {
+      for (const held of t.rasters.slice(2)) {
+        if (!made.has(held)) {
+          made.set(held, raster(held.src, held.width, held.height));
+          held.resolve(made.get(held));
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(applied()).toBe(3);
+    await flushMicrotasks(20);
+    const replacedMade = [...made].find(([held]) => held.width === zoomed[0] && held.height === zoomed[1])![1];
+    expect(framedMade.release).toHaveBeenCalled();
+    expect(replacedMade.release).not.toHaveBeenCalled();
+    t.playback.releaseWithin(t.h.overlay);
+    expect(replacedMade.release).toHaveBeenCalledTimes(1);
+  });
+
+  test("no drawing prepared for a picture outlives the move it was prepared for or the beat that drops it (#2913)", async () => {
+    const { t, span, canvas } = await shownUnframed(314, true);
+    const badge = t.h.overlay.querySelector(".badge") as HTMLElement & { __sdId?: string };
+    const applied = () => t.events.filter((event) => event === "applied").length;
+    const made = new Map<Deferred, SvgLayerRaster>();
+    let resolving = true;
+    const resolveHeld = (async () => {
+      while (resolving) {
+        for (const held of t.rasters.slice(1)) {
+          if (!made.has(held)) {
+            made.set(held, raster(held.src, held.width, held.height));
+            held.resolve(made.get(held));
+          }
+        }
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+    })();
+    const sized = (scale: number, width: number, height: number) => [Math.round(width * DPR * STYLE_SCALE * scale), Math.round(height * DPR * STYLE_SCALE * scale)];
+    const madeAt = ([width, height]: number[]) => [...made].find(([held]) => held.width === width && held.height === height)?.[1];
+    try {
+      t.beat([moveLater("1s")], 316);
+      await until(() => applied() === 2, "the moving beat");
+      const replacing = {
+        target: "badge",
+        instant: false,
+        instructions: [{ control: "animate", travel: { framing: { x: 1, y: 0.5, zoom: 1.5 }, timing: { delay: "2s", duration: "1s", easing: "linear" } } }],
+      } as never;
+      t.beat([replacing], 318);
+      await until(() => applied() === 3, "the replacing beat");
+      await flushMicrotasks(20);
+      const dropped = madeAt(sized(1, 800, 450))!;
+      expect(dropped.release).toHaveBeenCalledTimes(1);
+      t.beat([], 320, [{ method: "ui/update", params: { element: badge.__sdId, attributes: { class: "badge mid" }, breakpoints: {} } }]);
+      await until(() => applied() === 4, "the resizing beat");
+      await until(() => span.classList.contains("framed"), "the replacing move to start");
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      const shown = madeAt(sized(1.5, 800, 450))!;
+      expect([canvas.width, canvas.height]).toEqual(sized(1.5, 800, 450));
+      expect([...made.values()].filter((other) => other !== shown).map((other) => (other.release as ReturnType<typeof vi.fn>).mock.calls.length)).toEqual(
+        [...made.values()].filter((other) => other !== shown).map(() => 1),
+      );
+      expect(made.size).toBeGreaterThanOrEqual(4);
+      expect(shown.release).not.toHaveBeenCalled();
+    } finally {
+      resolving = false;
+      await resolveHeld;
+    }
+  });
+
   test("a later beat that shows another picture while a delayed move waits draws that picture at the box it has as that beat applies, not as it will be once the move starts (#2895)", async () => {
     const { t } = await shownUnframed(182, true);
     const sigil = t.h.overlay.querySelector(".sigil") as HTMLElement & { __sdId?: string };

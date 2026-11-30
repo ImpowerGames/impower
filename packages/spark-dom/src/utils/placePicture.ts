@@ -275,17 +275,19 @@ const beginTravel = (
 
 export type TravelPreview = () => () => void;
 
-export const scheduledTravelPreview = (el: HTMLElement): TravelPreview | undefined => {
-  const last = lastScheduled(el);
-  if (!last) {
-    return undefined;
+export const scheduledTravelPreviews = (el: HTMLElement): TravelPreview[] => {
+  const views: PictureView[] = [];
+  for (const travel of scheduled.get(el) ?? []) {
+    if (!views.some((view) => sameView(view, travel.to))) {
+      views.push(travel.to);
+    }
   }
-  return () => {
+  return views.map((to) => () => {
     const view = resting.get(el);
     const framed = el.classList.contains("framed");
     const translate = el.style.getPropertyValue("translate") || null;
     const scale = el.style.getPropertyValue("scale") || null;
-    frameAt(el, last.to);
+    frameAt(el, to);
     return () => {
       if (view) {
         resting.set(el, view);
@@ -295,7 +297,7 @@ export const scheduledTravelPreview = (el: HTMLElement): TravelPreview | undefin
       el.classList.toggle("framed", framed);
       writePlacement(el, { translate, scale });
     };
-  };
+  });
 };
 
 export const travelPicture = (
