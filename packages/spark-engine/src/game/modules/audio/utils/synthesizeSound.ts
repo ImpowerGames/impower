@@ -7,7 +7,6 @@
 
 import type { Synth as GameSynth } from "../types/Synth";
 import type { OscillatorType } from "../types/OscillatorType";
-import { getSynthEnvelopeDuration } from "./getSynthEnvelopeDuration";
 
 export type { Direction, Modulator } from "../types/Synth";
 export type { OscillatorType } from "../types/OscillatorType";
@@ -786,10 +785,11 @@ const getEnvelopeVolume = (
   sustainLevel: number,
   sustainSound: boolean,
   limitSound: boolean,
+  envelopeLimit?: number,
 ): number => {
   const localIndex = i - startIndex;
   const length = endIndex - startIndex - 1;
-  const duration = length / sampleRate;
+  const duration = envelopeLimit ?? length / sampleRate;
   const soundDuration =
     delayDuration +
     attackDuration +
@@ -937,8 +937,11 @@ const passFilterDecayTime = (
   return Math.max(estimate(filter.cutoff), estimate(endCutoff));
 };
 
-export const getDuration = (synth: Synth, sampleRate: number): number => {
-  const soundDuration = getSynthEnvelopeDuration(synth.envelope);
+export const getEffectTailDuration = (
+  synth: Synth,
+  sampleRate: number,
+  soundDuration: number,
+): number => {
   const delayTailDuration = getDelayTailDuration(synth);
   const inputDuration = soundDuration + delayTailDuration;
   if (!Number.isFinite(inputDuration)) return inputDuration;
@@ -951,7 +954,7 @@ export const getDuration = (synth: Synth, sampleRate: number): number => {
   filterTail += passFilterDecayTime(synth.lowpass, sampleRate, inputDuration) +
     passFilterDecayTime(synth.highpass, sampleRate, inputDuration);
   const reverbTailDuration = getReverbTailDuration(synth, sampleRate);
-  return inputDuration + filterTail + reverbTailDuration;
+  return delayTailDuration + filterTail + reverbTailDuration;
 };
 
 export const PITCH_SEMITONES_MULTIPLIER = 160;
@@ -1029,6 +1032,7 @@ export const fillSoundBuffer = (
   gain?: number | Float32Array,
   frequency?: number | Float32Array,
   speed = 1,
+  envelopeLimit?: number,
 ): void => {
   const synth_shape = synth.shape;
   const synth_phase = synth.phase;
@@ -1113,6 +1117,7 @@ export const fillSoundBuffer = (
   const delay_length = synth.delay.length;
   const delay_strength = synth.delay.strength;
   const delay_feedback = synth.delay.feedback;
+  const reverb = synth.reverb;
 
   const numNotesInArp = Math.max(
     arpeggio_tones?.length ?? 0,
@@ -1486,6 +1491,7 @@ export const fillSoundBuffer = (
       env_sustain_level,
       sustainSound,
       limitSound,
+      envelopeLimit,
     );
 
     if (points?.length) {
@@ -1625,6 +1631,14 @@ export const fillSoundBuffer = (
       volumeBuffer[i]! *= masterVolume;
     }
 
+    if (reverb.on) {
+      sampleValue = currentState.reverbState.process(
+        Math.fround(sampleValue),
+        reverb.room_size,
+        reverb.mix,
+        reverb.damping,
+      );
+    }
     soundBuffer[i] = (soundBuffer[i] ?? 0) + sampleValue;
 
     pitchAccel += pitchJerk;
@@ -1709,6 +1723,7 @@ export const synthesizeSound = (
   frequency?: number | Float32Array,
   currentState?: SynthesisState,
   speed = 1,
+  envelopeLimit?: number,
 ): void => {
   let state: SynthesisState;
   if (currentState) {
@@ -1737,21 +1752,6 @@ export const synthesizeSound = (
     gain,
     frequency,
     speed,
+    envelopeLimit,
   );
-
-  const reverb_on = synth.reverb.on;
-  if (reverb_on) {
-    const reverb_room_size = synth.reverb.room_size;
-    const reverb_mix = synth.reverb.mix;
-    const reverb_damping = synth.reverb.damping;
-    for (let i = startIndex; i < endIndex; i++) {
-      const dry = soundBuffer[i]!;
-      soundBuffer[i] = state.reverbState.process(
-        dry,
-        reverb_room_size,
-        reverb_mix,
-        reverb_damping,
-      );
-    }
-  }
 };

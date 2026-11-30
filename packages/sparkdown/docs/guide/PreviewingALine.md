@@ -18,6 +18,14 @@ The browser allows no sound until you have clicked or pressed a key in the previ
 
 ## Inspecting and auditioning a synth
 
+Try this definition in your script.
+
+```sparkdown
+define coin as synth with
+  pitch = { frequency = 660 }
+end
+```
+
 With Game Preview open, stopped and following the cursor, place the caret in a synth declaration to see its waveform and effective parameters. The preview includes partial definitions and unsaved edits. The fields scroll below the waveform, and moving the caret into a parameter group reveals it. Move back into dialogue to see the corresponding story beat.
 
 Use **Edit Synth** in Story's Preview settings or the VS Code Command Palette to inspect a definition explicitly. With cursor following off, **Back to Game Preview** returns to the prior preview. On a phone, the compact strip identifies the selected synth. Use **Open the full preview** to see its waveform, then close the preview to return to the script.

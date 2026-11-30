@@ -6,7 +6,11 @@ import {
   BITSKIP_PHASE_EXPONENT,
   DELAY_DRY_MIX,
   FM_STRENGTH_MULTIPLIER,
+  choose,
+  getCycleIndex,
+  getOctaveSemitones,
   getReverbTailDuration,
+  isChoicesReversed,
   OSCILLATORS,
   OscillatorState,
   PI2,
@@ -34,7 +38,7 @@ function lfo(label: string, effect: Modulator): ParameterPlot {
   const state = new OscillatorState(randomizer(0));
   const values = sample((time) => {
     const cycles = effect.rate * time + effect.rate_ramp * time * time / 2;
-    return oscillator(PI2 * cycles, state) * unit(effect.strength + effect.strength_ramp * time);
+    return oscillator(cycles, state) * unit(effect.strength + effect.strength_ramp * time);
   });
   return wave(label, values);
 }
@@ -69,11 +73,15 @@ export function synthParameterPlot(synth: Synth, group: string): ParameterPlot |
       }));
     }
     case "arpeggio": {
-      const { tones, direction, max_notes } = synth.arpeggio;
-      const steps = (tones ?? []).slice(0, max_notes > 0 ? max_notes : undefined);
-      if (!steps.length) return;
-      if (direction.startsWith("down")) steps.reverse();
-      if (direction.includes("-")) steps.push(...steps.slice(1, -1).reverse());
+      const { tones, levels, phases, shapes, direction, max_notes, max_octaves } = synth.arpeggio;
+      if (!Array.isArray(tones) || !tones.length || !(max_notes > 0)) return;
+      const choices = [tones, levels, phases, shapes]
+        .reduce((length, values) => Math.max(length, Array.isArray(values) ? values.length : 0), 0);
+      const steps = Array.from({ length: Math.min(resolution, Math.ceil(max_notes)) }, (_, index) => {
+        const cycle = getCycleIndex(index, tones.length);
+        const reversed = isChoicesReversed(cycle, direction);
+        return (choose(tones, choices, index, reversed) ?? 0) + getOctaveSemitones(cycle, reversed, max_octaves);
+      });
       return {
         label: "Arpeggio pitch steps",
         values: sample((time) => steps[Math.min(steps.length - 1, Math.floor(time * steps.length))] ?? 0),

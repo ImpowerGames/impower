@@ -1197,6 +1197,17 @@ export class SparkdownCompiler {
     if (!document || !tree) return null;
     const declaration = synthDeclarationAt(document, tree, line);
     if (!declaration) return null;
+    const start = document.offsetAt(declaration.range.start);
+    const end = document.offsetAt(declaration.range.end);
+    let syntaxError: string | undefined;
+    const syntax = this.documents.annotations(uri).validations.iter(start);
+    while (syntax.value && syntax.from < end) {
+      if (syntax.to >= start && syntax.value.type.severity === "error") {
+        syntaxError = syntax.value.type.message;
+        break;
+      }
+      syntax.next();
+    }
     const program = Array.from(programs).find((candidate) =>
       candidate.filesEpoch === this._filesEpoch &&
       candidate.scripts[uri] === document.version &&
@@ -1204,16 +1215,22 @@ export class SparkdownCompiler {
         this.documents.get(script)?.version === version,
       ),
     );
-    if (!program) return declaration;
-    const start = document.offsetAt(declaration.range.start);
-    const end = document.offsetAt(declaration.range.end);
+    if (!program) return { ...declaration, diagnostic: syntaxError };
     const error = program.diagnostics?.[uri]?.find(({ range, severity }) => {
       const at = document.offsetAt(range.start);
       return severity === DiagnosticSeverity.Error && at < end &&
         Math.max(at, document.offsetAt(range.end)) >= start;
     })?.message;
     const synth = getContextEntry(program.context, "synth", declaration.defaultSynth ? "$default" : declaration.name);
-    const diagnostic = (typeof error === "string" ? error : error?.value) ??
+    const arpeggio = synth?.arpeggio as Record<string, unknown> | undefined;
+    const invalidList = arpeggio?.["on"] && ["tones", "levels", "shapes", "phases"]
+      .find((field) => {
+        const value = arpeggio[field];
+        return value != null && !Array.isArray(value) &&
+          (typeof value !== "object" || Object.keys(value).length > 0);
+      });
+    const diagnostic = syntaxError ?? (typeof error === "string" ? error : error?.value) ??
+      (invalidList ? `Arpeggio ${invalidList} expects a list.` : undefined) ??
       (synth ? undefined : "The synth definition is incomplete.");
     return {
       ...declaration,

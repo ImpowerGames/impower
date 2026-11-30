@@ -134,6 +134,9 @@ describe("partially-authored synth defaults (#268)", () => {
       reverb: { ...short.reverb, on: true, room_size: 0, mix: 1, damping: 0 },
     };
     const combined = renderSynthOneShot(echoWithReverb, rate);
+    const game = new SynthBuffer(echoWithReverb, [{}], rate);
+    expect(game.length).toBe(combined.length);
+    expect(game.soundBuffer.every((sample, index) => sample === combined.soundBuffer[index])).toBe(true);
     const reference = new SynthBuffer(echoWithReverb, [{ duration: 2, extendSustain: false }], rate);
     expect(combined.soundBuffer).toEqual(reference.soundBuffer.subarray(0, combined.length));
     const omittedPeak = reference.soundBuffer.subarray(combined.length)
@@ -170,10 +173,33 @@ describe("partially-authored synth defaults (#268)", () => {
     const reference = new SynthBuffer(synth, [{ duration: 1, extendSustain: false }], rate);
     expect(note.length).toBeLessThan(reference.length);
     expect(note.soundBuffer).toEqual(reference.soundBuffer.subarray(0, note.length));
+    const game = new SynthBuffer(synth, [{}], rate);
+    expect(game.length).toBe(note.length);
+    expect(game.soundBuffer.every((sample, index) => sample === note.soundBuffer[index])).toBe(true);
+    expect(new ProbeInterpreterModule(gameWith({})).durationOf(synth)).toBeCloseTo(0.042);
     expect(note.soundBuffer.slice(2016).some((value) => Math.abs(value) > 0.5)).toBe(true);
     const omittedPeak = reference.soundBuffer.subarray(note.length)
       .reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
     expect(omittedPeak).toBeLessThan(0.001);
+  });
+
+  it("adds overlapping voices without applying reverb to the same samples twice", () => {
+    const rate = 48_000;
+    const start = 0.02;
+    const offset = Math.floor(start * rate);
+    const synth = {
+      ...resolved,
+      shape: "sine" as const,
+      envelope: { offset: 0, attack: 0.005, decay: 0, sustain: 0, release: 0.04, level: 1 },
+      reverb: { ...resolved.reverb, on: true, room_size: 0, mix: 0.75, damping: 0 },
+    };
+    const first = new SynthBuffer(synth, [{}], rate).soundBuffer;
+    const second = new SynthBuffer(synth, [{ time: start }], rate).soundBuffer;
+    const both = new SynthBuffer(synth, [{}, { time: start }], rate).soundBuffer;
+    const mixingError = both.reduce((peak, sample, index) =>
+      Math.max(peak, Math.abs(sample - ((first[index] ?? 0) + second[index]!))), 0);
+    expect(mixingError).toBeLessThan(2e-7);
+    expect(both.subarray(offset + 2160).some((sample) => Math.abs(sample) > 0.001)).toBe(true);
   });
 });
 

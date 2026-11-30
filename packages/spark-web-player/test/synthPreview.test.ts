@@ -4,6 +4,7 @@ import { renderToString } from "preact-render-to-string";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { ConfigureSynthPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
 import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
@@ -11,6 +12,7 @@ import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler
 import type { RenderSynthResult } from "../src/main/workers/messages/RenderSynthMessage";
 import { SynthPreviewController } from "../src/synth/SynthPreviewController";
 import { SynthInspector } from "../src/synth/SynthInspector";
+import { synthParameterPlot } from "../src/synth/synthParameterPlot";
 import { createPlayerHarness, MAIN_URI, settle } from "./worker/playerHarness";
 
 const point = (line: number) => ({ uri: "file:///main.sd", line });
@@ -57,6 +59,20 @@ describe("stopped synth preview", () => {
     const delay = container.querySelector('[data-synth-group="delay"]')!;
     expect(delay.textContent).toContain("250 ms");
     expect(delay.querySelector("canvas")?.getAttribute("aria-label")).toBe("Delay echoes over one second");
+  });
+
+  it("plots modulation in cycles and obeys the arpeggio note limit and direction", () => {
+    const synth = {
+      tremolo: { on: true, rate: 1, rate_ramp: 0, strength: 1, strength_ramp: 0, shape: "sine" },
+      arpeggio: { tones: [0, 4, 12], direction: "up-down", max_notes: 6, max_octaves: 1 },
+    } as Synth;
+    const wave = synthParameterPlot(synth, "tremolo")!.values;
+    expect(wave.filter((value, index) => value > 0 && (wave[index - 1] ?? 0) <= 0)).toHaveLength(1);
+    expect([wave[64], wave[192]]).toEqual([1, -1]);
+    const steps = synthParameterPlot(synth, "arpeggio")!.values;
+    expect([0, 64, 104, 144, 184, 224].map((at) => steps[at])).toEqual([0, 4, 12, 12, 4, 0]);
+    synth.arpeggio.max_notes = 0;
+    expect(synthParameterPlot(synth, "arpeggio")).toBeUndefined();
   });
 
   it("returns to the current dialogue when cursor following resumes", async () => {
@@ -223,6 +239,61 @@ describe("stopped synth preview", () => {
     expect(render).toHaveBeenCalledTimes(1);
     expect(context).not.toHaveBeenCalled();
   });
+  it("blocks audition for a syntax error or scalar arpeggio in the preview compiler and recovers", async () => {
+    const uri = point(0).uri;
+    const valid = '  volume = 0.25\n  arpeggio = { on = true, tones = {12} }';
+    const script = (fields: string) => story + "define bell as synth with\n" + fields + "\nend\n";
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      skipValidation: true,
+      useBuiltinsPrelude: true,
+      seedBuiltinsIntoStory: true,
+      files: [{ uri, type: "script", name: "main", ext: "sd", text: script(valid), version: 1, languageId: "sparkdown" }],
+    });
+    const compile = () => compiler.compile({ textDocument: { uri } }).program;
+    let program = compile();
+    const change = vi.fn();
+    const context = vi.fn();
+    const render = vi.fn(async () => audio);
+    const controller = new SynthPreviewController({
+      lookup: async (position) => compiler.inspectSynth(position, [program]),
+      render,
+      context,
+      eligible: () => true,
+      change,
+    });
+    const caret = point(3);
+    await controller.select(caret);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ audio }));
+    const update = async (version: number, fields: string) => {
+      compiler.updateDocument({
+        textDocument: { uri, version },
+        contentChanges: [{ text: script(fields) }],
+      });
+      controller.invalidate(uri);
+      program = compile();
+      expect(await controller.select(caret)).toBe(true);
+    };
+    await update(2, valid.replace("volume =", "volume:"));
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
+      message: "Expected '=' when parsing field, got ':'",
+    }));
+    await controller.play();
+    await update(3, valid.replace("{12}", "12"));
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
+      message: "Arpeggio tones expects a list.",
+    }));
+    await controller.play();
+    expect(context).not.toHaveBeenCalled();
+    expect(render).toHaveBeenCalledTimes(1);
+    await update(4, valid);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
+      target: expect.objectContaining({ version: 4, name: "bell" }),
+      audio,
+    }));
+    expect(render).toHaveBeenCalledTimes(2);
+  }, 120_000);
+
   it("discards a render that returns after a different caret target has been resolved", async () => {
     let resolveFirst!: (result: RenderSynthResult) => void;
     const firstRender = new Promise<RenderSynthResult>((resolve) => { resolveFirst = resolve; });
