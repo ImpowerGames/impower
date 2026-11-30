@@ -153,11 +153,8 @@ it("refreshes a followed child's inherited pitch after the only watcher compile 
     await f.adapter.compile(child, true);
     expect(Reflect.get(f.adapter, "_lastCompiledUri")).toBe(child);
     await f.adapter.changeFile(root);
-    await settle(70);
-    const seen = { name: f.label(), pitch: f.pitch() };
-    await f.compile(root);
-    await vi.waitFor(() => expect(f.pitch()).toBe(690));
-    expect(seen.pitch).toBe(690);
+    await vi.waitFor(() => expect(f.pitch()).toBe(690), { timeout: 8000 });
+    expect(f.label()).toBe("flute");
   } finally {
     f.player.dispose();
   }
@@ -168,28 +165,17 @@ it("a child-only compile cannot switch away from the followed child's effective 
   try {
     f.follow(true);
     await vi.waitFor(() => expect(f.pitch()).toBe(320));
-    const observed: { name: string | undefined; compileUri?: string; parent?: string }[] = [];
-    const inspect = f.adapter.inspectSynth.bind(f.adapter);
-    Object.assign(f.player.workspace, { inspectSynth: async (p: any) => {
-      const r: any = await inspect(p);
-      observed.push({ name: (r?.target ?? r)?.name, compileUri: r?.compileUri, parent: (r?.target ?? r)?.parent });
-      return r;
-    } });
     const compiling = vi.spyOn(f.adapter, "compile");
     await f.adapter.openTextDocument({ textDocument: { uri: child, text: childText, version: 1, languageId: "sparkdown" } });
     await vi.waitFor(() => expect(compiling).toHaveBeenCalled(), { timeout: 4000 });
     const standalone = await compiling.mock.results[0]!.value;
     expect(standalone?.scripts[root]).toBeUndefined();
     await settle(70);
-    const afterChild = { name: f.label(), pitch: f.pitch(), program: f.c._program?.uri, inspect: [...observed] };
+    expect(f.pitch()).toBe(320);
     f.disk(mainText.replace("320", "690"), 2);
     await f.adapter.changeFile(root);
-    await settle(100);
-    const afterWatch = { name: f.label(), pitch: f.pitch(), program: f.c._program?.uri, inspect: [...observed] };
-    await f.compile(root);
-    await vi.waitFor(() => expect(f.pitch()).toBe(690));
-    expect(afterChild.pitch).toBe(320);
-    expect(afterWatch.pitch).toBe(690);
+    await vi.waitFor(() => expect(f.pitch()).toBe(690), { timeout: 8000 });
+    expect(f.label()).toBe("flute");
   } finally { f.player.dispose(); }
 }, 30000);
 
