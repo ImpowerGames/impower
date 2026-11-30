@@ -253,8 +253,11 @@ export class SynthPreviewController {
 
   remove(uri: string) {
     this.pending = this.pending.filter(candidate => candidate.point.uri !== uri);
-    if (this.point?.uri === uri || this.state?.target.uri === uri) this.clear();
-    else if (this.state?.target.scripts && Object.hasOwn(this.state.target.scripts, uri)) this.invalidate(uri);
+    if (this.point?.uri === uri || this.state?.target.uri === uri) {
+      const surviving = this.pending;
+      this.clear();
+      this.pending = surviving;
+    } else if (this.state?.target.scripts && Object.hasOwn(this.state.target.scripts, uri)) this.invalidate(uri);
   }
 
   blur = () => {

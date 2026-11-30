@@ -2,12 +2,12 @@ import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocol
 import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import { InspectSynthMessage, synthLookupResult, type InspectSynthResponse } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { InspectSynthMessage, synthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { expect, it, vi } from "vitest";
 import type AudioManager from "../../src/app/managers/AudioManager";
-import { installWorkspaceWorker } from "../../src/main/workers/installWorkspaceWorker";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 import { createStandInAudio } from "./standInAudio";
+import { holdInspection, installWorkspaceAdapter } from "./workspaceAdapter";
 
 vi.mock("../../src/main/workers/workspace.worker", () => ({ default: "" }));
 
@@ -52,27 +52,13 @@ const wire = (player: Player, followsCursor: boolean, initialLine = held.line) =
 
 const wireAdapter = (player: Player, followsCursor: boolean) => {
   const { compile, show } = wire(player, followsCursor);
-  vi.stubGlobal("Worker", class { postMessage() {} addEventListener() {} removeEventListener() {} });
-  vi.stubGlobal("URL", class extends URL { static override createObjectURL() { return "blob:test"; } });
-  const adapter = (() => {
-    try {
-      return installWorkspaceWorker(player.page, Promise.resolve()).workspace;
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  })();
-  Object.assign(adapter, {
-    compilerReady: async () => {},
-    gameLink: player.link,
-    _compilerChannelConnection: player.page,
-  });
+  const { adapter, versions } = installWorkspaceAdapter(player);
   const documentVersion = vi.fn(adapter.textDocumentVersion.bind(adapter));
   Object.assign(player.workspace, {
     inspectSynth: adapter.inspectSynth.bind(adapter),
     selectTextDocument: adapter.selectTextDocument.bind(adapter),
     textDocumentVersion: documentVersion,
   });
-  const versions = Reflect.get(adapter, "_documentVersions") as Map<string, number>;
   versions.set(MAIN_URI, 1);
   versions.set(palette, 1);
   const edit = async (...contentChanges: Parameters<Player["edit"]>[0]) => {
@@ -83,25 +69,6 @@ const wireAdapter = (player: Player, followsCursor: boolean) => {
     }));
   };
   return { compile: (uri = MAIN_URI) => compile({ textDocument: { uri } }), compileTextDocument: compile, show, edit, documentVersion };
-};
-
-const holdInspection = (player: Player, count = 1) => {
-  const held = latch();
-  const reached = latch();
-  const request = player.link.request.bind(player.link);
-  const responses: InspectSynthResponse[] = [];
-  const spy = vi.spyOn(player.link, "request").mockImplementation(async (method, params) => {
-    const response = await request(method, params);
-    if (method === InspectSynthMessage) {
-      responses.push(response as InspectSynthResponse);
-      if (responses.length <= count) {
-        if (responses.length === count) reached.release();
-        await held.promise;
-      }
-    }
-    return response;
-  });
-  return { reached: reached.promise, release: held.release, responses, restore: () => spy.mockRestore() };
 };
 
 const openStory = async () => {

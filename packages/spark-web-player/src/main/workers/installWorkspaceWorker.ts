@@ -11,6 +11,7 @@ import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src
 import { ExecuteCommandMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ExecuteCommandMessage";
 import type { File, Range } from "@impower/sparkdown/src/compiler";
 import { InspectSynthMessage, synthLookupResult, type InspectSynthParams, type SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
 import type { SelectCompilerDocumentResult } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { getSharedAssetCache } from "../assets/sharedAssetCache";
@@ -267,6 +268,9 @@ export function installWorkspaceWorker(
     }
 
     override async onDeletedFile(file: File) {
+      if (file?.type === "script") {
+        await this.sendNotification(RemovedCompilerFileMessage.method, { textDocument: { uri: file.uri } });
+      }
       if (ASSET_FILE_TYPES.has(file?.type) && file?.src) {
         cache.evictFile(file.src);
       }

@@ -41,7 +41,7 @@ export const activatePreviewGamePanel = async (
       SparkdownPreviewGamePanelManager.instance.notifySynthPreview(),
     ),
   );
-  // workaround(vscode): the first dispatch waits for command activation, during which the editor selection can change.
+  // workaround(vscode): the first executeCommand of a contributed command awaits its activation event before the handler runs, so the editor selection can change in between (observed in 1.148.0, https://github.com/microsoft/vscode/blob/1.148.0/src/vs/workbench/services/commands/common/commandService.ts).
   void vscode.commands.executeCommand(editSynthCommand, initializeEditSynthCommand);
   context.subscriptions.push(
     vscode.commands.registerCommand("sparkdown.game.playAsVisualNovel", () =>

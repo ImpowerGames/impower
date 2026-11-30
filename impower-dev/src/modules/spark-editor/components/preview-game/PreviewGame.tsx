@@ -52,12 +52,13 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
 
   const iframeChannelRef = useRef<any>(null);
   const initializedRef = useRef(false);
-  const initializingResolveRef = useRef<(() => void) | null>(null);
-  const initializingRef = useRef<Promise<void>>(
-    new Promise<void>((res) => {
-      initializingResolveRef.current = res;
-    }),
-  );
+  const [initializing] = useState(() => {
+    let resolve!: () => void;
+    const promise = new Promise<void>((res) => {
+      resolve = res;
+    });
+    return { promise, resolve };
+  });
 
   const onLoadRef = useRef<(() => void) | null>(null);
   const loadedBeforeReadyRef = useRef(false);
@@ -341,7 +342,7 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
           initializedRef.current = true;
           configureSynth();
           aspectRatioSync.initialized();
-          initializingResolveRef.current?.();
+          initializing.resolve();
           setupInFlight = false;
           if (!cancelled) {
             Workspace.window.connectPlayer();
@@ -363,7 +364,7 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
                 message.method !== "textDocument/didSave"))
           ) {
             if (!initializedRef.current) {
-              await initializingRef.current;
+              await initializing.promise;
             }
             if (
               DidSelectTextDocumentMessage.type.isNotification(message) &&

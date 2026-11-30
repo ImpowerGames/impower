@@ -2,11 +2,10 @@ import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocol
 import { ConfigureSynthPreview, EditSynthInPreview, type SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import { InspectSynthMessage, type InspectSynthResponse } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerDocumentMessage";
 import { expect, it, vi } from "vitest";
-import { installWorkspaceWorker } from "../../src/main/workers/installWorkspaceWorker";
 import { createPlayerHarness, LoopbackConnection, settle } from "./playerHarness";
+import { holdInspection, installWorkspaceAdapter } from "./workspaceAdapter";
 
 vi.mock("../../src/main/workers/workspace.worker", () => ({ default: "" }));
 
@@ -16,12 +15,6 @@ const dock = "scene start\n  We wait.\n  We sail.\nend\ndefine reed as synth wit
 const voices = "define flute as reed with\n  volume = 0.7\nend\n";
 const start = { file: owner, line: 1 };
 const flute: SynthPreviewPoint = { uri: child, line: 1, sourceVersion: 1 };
-
-const latch = () => {
-  let release!: () => void;
-  const promise = new Promise<void>((resolve) => { release = resolve; });
-  return { promise, release };
-};
 
 const openLibrary = async () => {
   const player = await createPlayerHarness({
@@ -37,18 +30,7 @@ const openLibrary = async () => {
   };
   expect((await compile(owner)).scripts).toHaveProperty([child], 1);
   await player.select(start.line, owner);
-  const worker = new LoopbackConnection();
-  vi.stubGlobal("Worker", class { postMessage() {} addEventListener() {} removeEventListener() {} });
-  vi.stubGlobal("URL", class extends URL { static override createObjectURL() { return "blob:test"; } });
-  const adapter = (() => {
-    try {
-      return installWorkspaceWorker(worker, Promise.resolve()).workspace;
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  })();
-  Object.assign(adapter, { compilerReady: async () => {}, gameLink: player.link, _compilerChannelConnection: player.page });
-  const versions = Reflect.get(adapter, "_documentVersions") as Map<string, number>;
+  const { adapter, versions } = installWorkspaceAdapter(player, new LoopbackConnection());
   versions.set(owner, 1);
   versions.set(child, 1);
   Object.assign(player.workspace, {
@@ -72,38 +54,23 @@ const openLibrary = async () => {
     sendProtocolMessage(DidChangeTextDocumentMessage.type.notification(params));
   };
   const command = vi.spyOn(player.controller, "editSynthInPreview");
-  const holdFirstInspection = () => {
-    const held = latch();
-    const reached = latch();
-    let response: InspectSynthResponse | undefined;
-    const request = player.link.request.bind(player.link);
-    const spy = vi.spyOn(player.link, "request").mockImplementation(async (method, params) => {
-      const result = await request(method, params);
-      if (method === InspectSynthMessage && !response) {
-        response = result as InspectSynthResponse;
-        reached.release();
-        await held.promise;
-      }
-      return result;
-    });
-    return {
-      reached: reached.promise,
-      response: () => response,
-      release: held.release,
-      restore: () => { held.release(); spy.mockRestore(); },
-    };
-  };
   const pitch = () => player.controller._synth.state?.audio?.pitch[0];
-  return { player, compile, compiled, edit, command, holdFirstInspection, pitch };
+  const remove = async (uri: string) => {
+    Reflect.get(adapter, "markProjectLoaded").call(adapter);
+    (Reflect.get(adapter, "_watchedFiles") as Map<string, unknown>).set(uri, { uri, type: "script", version: versions.get(uri) });
+    await adapter.deleteFile(uri);
+    await settle();
+  };
+  return { player, compile, compiled, edit, command, pitch, remove };
 };
 
 it("opens the child after its parent changes while the Edit Synth reply is outstanding", async () => {
-  const { player, compile, compiled, edit, command, holdFirstInspection, pitch } = await openLibrary();
-  const inspection = holdFirstInspection();
+  const { player, compile, compiled, edit, command, pitch } = await openLibrary();
+  const inspection = holdInspection(player);
   try {
     sendProtocolMessage(EditSynthInPreview.notification(flute));
     await inspection.reached;
-    expect(inspection.response()?.target?.scripts).toMatchObject({ [owner]: 1, [child]: 1 });
+    expect(inspection.responses[0]?.target?.scripts).toMatchObject({ [owner]: 1, [child]: 1 });
     await edit(owner, dock.replace("320", "690"));
     inspection.release();
     await command.mock.results[0]?.value;
@@ -120,13 +87,13 @@ it("opens the child after its parent changes while the Edit Synth reply is outst
 }, 120_000);
 
 it("compiles the owner Edit Synth asked for when a child-only compile arrives first", async () => {
-  const { player, compile, compiled, edit, command, holdFirstInspection, pitch } = await openLibrary();
+  const { player, compile, compiled, edit, command, pitch } = await openLibrary();
   await edit(owner, dock.replace("320", "690"));
-  const inspection = holdFirstInspection();
+  const inspection = holdInspection(player);
   try {
     sendProtocolMessage(EditSynthInPreview.notification(flute));
     await inspection.reached;
-    expect(inspection.response()).toMatchObject({ target: null, compileUri: owner });
+    expect(inspection.responses[0]).toMatchObject({ target: null, compileUri: owner });
     expect((await compile(child)).scripts).not.toHaveProperty([owner]);
     inspection.release();
     await command.mock.results[0]?.value;
@@ -136,6 +103,44 @@ it("compiles the owner Edit Synth asked for when a child-only compile arrives fi
     expect(player.controller._synth.state?.target.name).toBe("flute");
   } finally {
     inspection.restore();
+    player.dispose();
+  }
+}, 120_000);
+
+it("retires the inspected synth when its script is deleted", async () => {
+  const { player, command, pitch, remove } = await openLibrary();
+  try {
+    sendProtocolMessage(EditSynthInPreview.notification(flute));
+    await command.mock.results[0]?.value;
+    await vi.waitFor(() => expect(pitch()).toBe(320));
+    await remove(child);
+    expect(player.controller._synth.state).toBeNull();
+    expect(player.controller.getGameState().inspectingSynth).not.toBe(true);
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it("keeps another script's outstanding Edit Synth when the inspected script is deleted", async () => {
+  const { player, command, pitch, remove } = await openLibrary();
+  try {
+    sendProtocolMessage(EditSynthInPreview.notification(flute));
+    await command.mock.results[0]?.value;
+    await vi.waitFor(() => expect(pitch()).toBe(320));
+    const inspection = holdInspection(player);
+    try {
+      sendProtocolMessage(EditSynthInPreview.notification({ uri: owner, line: 5, sourceVersion: 1 }));
+      await inspection.reached;
+      expect(inspection.responses[0]?.target?.name).toBe("reed");
+      await remove(child);
+      inspection.release();
+      await command.mock.results[1]?.value;
+      await vi.waitFor(() => expect(player.controller._synth.state?.target.name).toBe("reed"));
+      expect(pitch()).toBe(320);
+    } finally {
+      inspection.restore();
+    }
+  } finally {
     player.dispose();
   }
 }, 120_000);

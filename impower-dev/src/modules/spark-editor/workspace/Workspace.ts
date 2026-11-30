@@ -22,7 +22,7 @@ import { audioSession } from "./editorAudio";
 import WorkspaceScripts from "./WorkspaceScripts";
 import WorkspaceSearch from "./WorkspaceSearch";
 import { searchSources } from "./searchSources";
-import workspace from "./WorkspaceStore";
+import workspace, { advanceRequestedSynthPreviews } from "./WorkspaceStore";
 import WorkspaceSync from "./WorkspaceSync";
 import WorkspaceWindow from "./WorkspaceWindow";
 import { registerWorkspaceProtocol } from "./workspaceProtocol";
@@ -92,6 +92,7 @@ if (typeof window !== "undefined") {
       route.receive(event.detail);
       saves.receive(event.detail);
       statuses.receive(event.detail);
+      advanceRequestedSynthPreviews(event.detail);
     }
   });
 }
