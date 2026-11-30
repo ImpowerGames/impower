@@ -2534,4 +2534,74 @@ describe("a picture's prepared drawings across ordered moves, restyles, rebuilds
     expect(span.isConnected).toBe(true);
     expect(released()).toEqual(Array(frames.size).fill(1));
   });
+
+  const landBeforeBeat = async (t: Awaited<ReturnType<typeof setup>>, count: number) => {
+    const landed = new Map<Deferred, SvgLayerRaster>();
+    await until(() => {
+      for (const held of t.rasters) {
+        if (landed.has(held)) continue;
+        landed.set(held, drawFrom(held));
+      }
+      return appliedCount(t) === count;
+    }, "the beat to apply");
+    return landed;
+  };
+
+  test.each(["keeps", "changes"])("a picture shown and moved in one write whose framing %s its layers' blending is drawn at the moved box when the move starts", async (blending) => {
+    const t = await setup({ holdRasters: true, timed: true });
+    if (blending === "changes") addStyles(t, ".badge .instance.framed { background-blend-mode: multiply, normal !important; }");
+    const write = show("badge", "emblem", ["/src/base.svg", "/src/top.svg"]);
+    write.instructions.push(visitAt("0.75s", 1));
+    t.beat([write], 412);
+    const landed = await landBeforeBeat(t, 1);
+    const span = t.spanOf("badge")!;
+    const before = t.shadowOf("badge")!.querySelector("canvas")!;
+    expect([before.width, before.height]).toEqual([1200, 675]);
+    await until(() => span.classList.contains("framed"), "the move to start");
+    await flushMicrotasks(20);
+    const requested = [...landed.keys()].map(({ src, width, height }) => [src, width, height]);
+    const drawn = t.paints.filter(({ canvas }) => canvas.isConnected).flatMap(({ draws }) => draws);
+    expect(requested).toEqual(expect.arrayContaining([["/src/base.svg", 2400, 1350], ["/src/top.svg", 2400, 1350]]));
+    expect(drawn).toEqual(expect.arrayContaining(["raster /src/base.svg 2400x1350 @2400x1350", "raster /src/top.svg 2400x1350 @2400x1350"]));
+  });
+
+  test("a drawing prepared for a move whose box changed before it started is released once the move has started", async () => {
+    const options = { holdRasters: true, timed: true };
+    const t = await setup(options);
+    const write = show("badge", "emblem", ["/src/emblem.svg"]);
+    write.instructions.push(visitAt("0.8s", 1));
+    t.beat([write], 414);
+    const landed = await landBeforeBeat(t, 1);
+    const stale = [...landed].find(([held]) => held.width === 2400)?.[1];
+    expect(stale).toBeDefined();
+    expect(stale!.release).not.toHaveBeenCalled();
+    addStyles(t, ".badge .instance.framed { width: 600px !important; height: 300px !important; }");
+    options.holdRasters = false;
+    const span = t.spanOf("badge")!;
+    await until(() => span.classList.contains("framed"), "the move to start");
+    await until(() => t.paints.some(({ canvas, width, height }) => canvas.isConnected && width === 1800 && height === 900), "the new box drawn");
+    expect(appliedCount(t)).toBe(1);
+    expect(stale!.release).toHaveBeenCalledTimes(1);
+  });
+
+  test("a move does not take a refusal made for raster sizes the picture's live styles no longer need", async () => {
+    const options = { holdRasters: true, timed: true };
+    const t = await setup(options);
+    const write = show("badge", "emblem", ["/src/emblem.svg"]);
+    write.instructions.push(visitAt("0.75s", 1));
+    t.beat([write], 416);
+    await until(() => t.rasters.some(({ width }) => width === 2400), "the raster for the move");
+    t.rasters.find(({ width }) => width === 2400)!.resolve(undefined);
+    drawFrom(t.rasters.find(({ width }) => width === 1200)!);
+    await until(() => appliedCount(t) === 1, "the beat");
+    expect(t.reports).not.toHaveBeenCalled();
+    addStyles(t, ".badge .instance.framed { background-size: 75% 75% !important; }");
+    options.holdRasters = false;
+    const span = t.spanOf("badge")!;
+    await until(() => span.classList.contains("framed"), "the move to start");
+    await flushMicrotasks(20);
+    expect(t.shadowOf("badge")?.querySelector("[data-undrawn]")).toBeNull();
+    await until(() => t.paints.some(({ canvas, draws }) => canvas.isConnected && draws.some((draw) => draw.includes("1800x1013"))), "the live raster size drawn");
+    expect(t.reports).not.toHaveBeenCalled();
+  });
 });
