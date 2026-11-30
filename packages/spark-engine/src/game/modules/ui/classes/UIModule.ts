@@ -4015,25 +4015,63 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected screenHeld(screen: string, except?: string): boolean {
+    return this.screenKept(screen, except ? [except] : [], except ? [except] : []);
+  }
+
+  protected screenKept(screen: string, closing: readonly string[], cancelled: readonly string[]): boolean {
     if ((this._screenHolds.get(screen) ?? 0) > 0) {
       return true;
     }
-    for (const [name, entry] of this._mountedLayouts) {
-      if (name !== except && entry.screen === screen) {
-        return true;
-      }
-    }
+    return (
+      this.screenLayouts(screen).some((name) => !closing.includes(name)) ||
+      this.screenPending(screen).some((name) => !cancelled.includes(name))
+    );
+  }
+
+  protected layoutTeardown(
+    control: LayoutVerb,
+    name: string,
+    screen?: string,
+  ): { closing: string[]; cancelled: string[]; frames: string[] } {
     const layouts = this._game.program?.sparkle?.layouts;
-    for (const [name, opens] of this._pendingOpens) {
-      if (
-        name !== except &&
-        opens.size > 0 &&
-        layouts?.[name]?.screen === screen
-      ) {
-        return true;
+    const pending = (keep: (name: string) => boolean): string[] =>
+      [...this._pendingOpens].filter(([n, opens]) => opens.size > 0 && keep(n)).map(([n]) => n);
+    let closing: string[] = [];
+    let cancelled: string[] = [];
+    let held: string | undefined;
+    if (control === LayoutVerb.close) {
+      if (this.isScreen(name)) {
+        closing = this.screenLayouts(name);
+        cancelled = this.screenPending(name);
+      } else {
+        closing = this._mountedLayouts.has(name) ? [name] : [];
+        cancelled = pending((n) => n === name);
       }
+    } else if (control === LayoutVerb.navigate) {
+      closing = [...this._mountedLayouts.entries()]
+        .filter(
+          ([n, entry]) =>
+            n !== name && !UIModule.MANAGED_LAYOUTS.has(n) && (screen ? entry.screen === screen : true),
+        )
+        .map(([n]) => n);
+      cancelled = pending(
+        (n) =>
+          n !== name &&
+          !UIModule.MANAGED_LAYOUTS.has(n) &&
+          !closing.includes(n) &&
+          (screen ? layouts?.[n]?.screen === screen : true),
+      );
+      held = layouts?.[name]?.screen;
     }
-    return false;
+    const frames = [...this._mountedScreens.keys()].filter(
+      (frameScreen) =>
+        frameScreen !== held &&
+        [...closing, ...cancelled].some(
+          (n) => (this._mountedLayouts.get(n)?.screen ?? layouts?.[n]?.screen) === frameScreen,
+        ) &&
+        !this.screenKept(frameScreen, closing, cancelled),
+    );
+    return { closing, cancelled, frames };
   }
 
   protected releaseIdleScreen(screen: string): void {
@@ -6210,7 +6248,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ? this._mountedScreens.get(entry.screen)
       : undefined;
     const leaving =
-      frame && !this.screenHeld(entry.screen!, name) ? frame : undefined;
+      frame && this.layoutTeardown(LayoutVerb.close, name).frames.includes(entry.screen!) ? frame : undefined;
     if (leaving) {
       this._mountedScreens.delete(entry.screen!);
     } else if (entry.slot) {
@@ -6592,10 +6630,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!name) {
       return;
     }
-    const toClose = this.navigateReplaces(name, screen);
-    const layouts = this._game.program?.sparkle?.layouts;
-    const pending = this.navigatePending(name, screen, toClose);
-    const held = layouts?.[name]?.screen;
+    const { closing: toClose, cancelled: pending } = this.layoutTeardown(LayoutVerb.navigate, name, screen);
+    const held = this._game.program?.sparkle?.layouts?.[name]?.screen;
     await this.holdingScreens(held ? [held] : [], () =>
       Promise.all([
         ...[...toClose, ...pending].map((n) =>
@@ -6603,28 +6639,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ),
         this.openLayout(name, clauses, instant, false, parts),
       ]),
-    );
-  }
-
-  protected navigateReplaces(name: string, screen?: string): string[] {
-    return [...this._mountedLayouts.entries()]
-      .filter(
-        ([n, entry]) =>
-          n !== name &&
-          !UIModule.MANAGED_LAYOUTS.has(n) &&
-          (screen ? entry.screen === screen : true),
-      )
-      .map(([n]) => n);
-  }
-
-  protected navigatePending(name: string, screen: string | undefined, toClose: string[]): string[] {
-    const layouts = this._game.program?.sparkle?.layouts;
-    return [...this._pendingOpens.keys()].filter(
-      (n) =>
-        n !== name &&
-        !UIModule.MANAGED_LAYOUTS.has(n) &&
-        !toClose.includes(n) &&
-        (screen ? layouts?.[n]?.screen === screen : true),
     );
   }
 
@@ -6913,40 +6927,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected departingRoots(e: LayoutInstruction): Element[] {
-    const closing =
-      e.control === LayoutVerb.close
-        ? this.isScreen(e.name)
-          ? this.screenLayouts(e.name)
-          : this._mountedLayouts.has(e.name)
-            ? [e.name]
-            : []
-        : e.control === LayoutVerb.navigate
-          ? this.navigateReplaces(e.name, e.screen)
-          : [];
-    const cancelled =
-      e.control === LayoutVerb.close
-        ? this.isScreen(e.name)
-          ? this.screenPending(e.name)
-          : [e.name]
-        : e.control === LayoutVerb.navigate
-          ? this.navigatePending(e.name, e.screen, closing)
-          : [];
-    const arriving =
-      e.control === LayoutVerb.open || e.control === LayoutVerb.navigate
-        ? this._game.program?.sparkle?.layouts?.[e.name]?.screen
-        : undefined;
-    const frames = [...this._mountedScreens].flatMap(([screen, frame]) => {
-      const inScreen = this.screenLayouts(screen);
-      const pendingInScreen = this.screenPending(screen);
-      const leaves =
-        screen !== arriving &&
-        (this._screenHolds.get(screen) ?? 0) === 0 &&
-        (inScreen.some((name) => closing.includes(name)) || pendingInScreen.some((name) => cancelled.includes(name))) &&
-        inScreen.every((name) => closing.includes(name)) &&
-        pendingInScreen.every((name) => cancelled.includes(name));
-      return leaves ? [frame.element] : [];
-    });
-    return [...closing.flatMap((name) => this._mountedLayouts.get(name)?.element ?? []), ...frames];
+    const { closing, frames } = this.layoutTeardown(e.control, e.name, e.screen);
+    return [
+      ...closing.flatMap((name) => this._mountedLayouts.get(name)?.element ?? []),
+      ...frames.flatMap((screen) => this._mountedScreens.get(screen)?.element ?? []),
+    ];
   }
 
   protected transitionPartEffects(
@@ -7021,11 +7006,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     clauses: LayoutClauses[],
     instant: boolean,
   ): Promise<void> {
-    const layouts = this._game.program?.sparkle?.layouts;
-    const names = new Set([
-      ...this.screenLayouts(screen),
-      ...[...this._pendingOpens.keys()].filter((name) => layouts?.[name]?.screen === screen),
-    ]);
+    const { closing, cancelled } = this.layoutTeardown(LayoutVerb.close, screen);
+    const names = new Set([...closing, ...cancelled]);
     await Promise.all([...names].map((name) => this.closeLayout(name, clauses, instant)));
   }
 
