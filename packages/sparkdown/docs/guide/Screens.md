@@ -384,7 +384,7 @@ A transition's other parts, such as the `screen` pulse of `screenfade`, play on 
 
 Each `with` names an animation that starts with the line and plays beside the layout's own arrival or departure, whether that comes from its styles, from the built-in `show` and `hide`, or from `using`. A line can name several, and they all play at once. Each `with` takes the `over`, `after` and `ease` written after it; what it leaves out comes from the animation's own declaration.
 
-A transition written after `with`, as in `[[open inventory with fade]]`, is still accepted: its half plays like any other `with`, beside the layout's own arrival or departure, not in place of it. To have the transition replace the layout's own motion, write `using fade`.
+A transition written after `with` is reported on its name: "`fade` is a transition: write `using fade`". The editor's quick fix rewrites the word to `using`.
 
 ```sparkdown
 scene start

@@ -2276,14 +2276,7 @@ const completionsAt = (
       if (keyword === "morph" && reading.kind === "image") {
         addMorphPickCompletions(completions, program, reading.names.map((name) => name.text));
       } else if (keyword === "with") {
-        const control = reading.control?.text ?? "";
-        const types =
-          control === "animate"
-            ? ["animation"]
-            : control === "show" || MOVIE_CONTROL_KEYWORDS.includes(control)
-              ? ["transition"]
-              : ["transition", "animation"];
-        addStructReferenceCompletions(completions, program, types);
+        addStructReferenceCompletions(completions, program, ["animation"]);
       } else if (keyword === "using") {
         addStructReferenceCompletions(completions, program, ["transition"]);
       } else if (keyword === "ease") {

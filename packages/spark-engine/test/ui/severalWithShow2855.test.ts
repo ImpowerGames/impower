@@ -55,22 +55,22 @@ const OWN_SHOW = expect.objectContaining({ name: "show" });
 const OWN_HIDE = expect.objectContaining({ name: "hide" });
 
 describe("every `with` on a `show`, `hide` or bare picture line plays together (I-2855)", () => {
-  it("a fade and a shake on a `show` give the arriving picture `fadein` and `shake` and the replaced one `fadeout` and `shake`", async () => {
-    const { instruction } = await played("show portrait hero with fade over 0.5s with shake over 2s");
+  it("a pulse and a shake on a `show` play on the arriving and on the replaced picture", async () => {
+    const { instruction } = await played("show portrait hero with pulse over 0.5s with shake over 2s");
     expect(names(instruction.content.enterAnimations)).toEqual([
       OWN_SHOW,
-      expect.objectContaining({ name: "fadein", duration: "0.5s" }),
+      expect.objectContaining({ name: "pulse", duration: "0.5s" }),
       expect.objectContaining({ name: "shake", duration: "2s" }),
     ]);
     expect(names(instruction.content.previousHideAnimations)).toEqual([
       OWN_HIDE,
-      expect.objectContaining({ name: "fadeout", duration: "0.5s" }),
+      expect.objectContaining({ name: "pulse", duration: "0.5s" }),
       expect.objectContaining({ name: "shake", duration: "2s" }),
     ]);
   });
 
-  it("a fade and a single spin on a `hide` send the leaving picture `fadeout` and one pass of `spin`", async () => {
-    const { instruction } = await played("hide portrait with fade over 1s with spin over 1s once");
+  it("a fade-out and a single spin on a `hide` send the leaving picture `fadeout` and one pass of `spin`", async () => {
+    const { instruction } = await played("hide portrait with fadeout over 1s with spin over 1s once");
     expect(names(instruction.targetAnimations)).toEqual([
       OWN_HIDE,
       expect.objectContaining({ name: "fadeout", duration: "1s" }),
@@ -79,7 +79,7 @@ describe("every `with` on a `show`, `hide` or bare picture line plays together (
   });
 
   it("a `hide` that names its picture sends every exit on the picture", async () => {
-    const { instruction } = await played("hide portrait bunny with fade over 1s with spin over 1s once");
+    const { instruction } = await played("hide portrait bunny with fadeout over 1s with spin over 1s once");
     expect(names(instruction.content.exitAnimations)).toEqual([
       OWN_HIDE,
       expect.objectContaining({ name: "fadeout", duration: "1s" }),
@@ -87,22 +87,27 @@ describe("every `with` on a `show`, `hide` or bare picture line plays together (
     ]);
   });
 
-  it("`screenfade` beside a plain animation plays its `screen` arm on the screen and both `with` clauses on the picture", async () => {
-    const { instruction } = await played("show portrait hero with screenfade over 1s with shake over 2s");
+  it("`using screenfade` beside a `with` plays its `screen` arm on the screen and the `with` on both pictures", async () => {
+    const { instruction } = await played("show portrait hero using screenfade over 1s with shake over 2s");
     expect(instruction.targetAnimations).toEqual([
       expect.objectContaining({ $name: "show" }),
       expect.objectContaining({ $name: "blackpulse", arm: "screen" }),
     ]);
     expect(names(instruction.content.enterAnimations)).toEqual([
-      OWN_SHOW,
       expect.objectContaining({ name: "waitin" }),
       expect.objectContaining({ name: "shake", duration: "2s" }),
     ]);
     expect(names(instruction.content.previousHideAnimations)).toEqual([
-      OWN_HIDE,
       expect.objectContaining({ name: "waitout" }),
       expect.objectContaining({ name: "shake", duration: "2s" }),
     ]);
+  });
+
+  it("a transition after `with` plays nothing", async () => {
+    const { instruction } = await played("show portrait hero with fade over 1s with shake over 2s");
+    expect(names(instruction.content.enterAnimations).map((a) => a.name)).toEqual(["show", "shake"]);
+    expect(names(instruction.content.previousHideAnimations).map((a) => a.name)).toEqual(["hide", "shake"]);
+    expect(instruction.targetAnimations.map((a: any) => a.$name)).toEqual(["show"]);
   });
 
   it("a `show` of the layer's current picture plays every `with` on the layer", async () => {
@@ -114,51 +119,51 @@ describe("every `with` on a `show`, `hide` or bare picture line plays together (
     ]);
   });
 
-  it("`loop` on an entry repeats every animation its transition resolves to", async () => {
-    const { instruction } = await played("show portrait hero with fade over 1s loop with shake once");
+  it("`loop` on an entry repeats its animation on both pictures", async () => {
+    const { instruction } = await played("show portrait hero with pulse over 1s loop with shake once");
     expect(names(instruction.content.enterAnimations)).toEqual([
       OWN_SHOW,
-      expect.objectContaining({ name: "fadein", iterations: "infinite" }),
+      expect.objectContaining({ name: "pulse", iterations: "infinite" }),
       expect.objectContaining({ name: "shake", iterations: 1 }),
     ]);
     expect(names(instruction.content.previousHideAnimations)[1]).toEqual(
-      expect.objectContaining({ name: "fadeout", iterations: "infinite" }),
+      expect.objectContaining({ name: "pulse", iterations: "infinite" }),
     );
   });
 
-  it("a bare picture line `[[hero with fade over 0.5s with shake over 2s]]` plays both on the portrait", async () => {
-    const { instruction } = await played("hero with fade over 0.5s with shake over 2s");
+  it("a bare picture line `[[hero with pulse over 0.5s with shake over 2s]]` plays both on the portrait", async () => {
+    const { instruction } = await played("hero with pulse over 0.5s with shake over 2s");
     expect(names(instruction.content.enterAnimations)).toEqual([
       OWN_SHOW,
-      expect.objectContaining({ name: "fadein", duration: "0.5s" }),
+      expect.objectContaining({ name: "pulse", duration: "0.5s" }),
       expect.objectContaining({ name: "shake", duration: "2s" }),
     ]);
-    expect(names(instruction.content.previousHideAnimations).map((a) => a.name)).toEqual(["hide", "fadeout", "shake"]);
+    expect(names(instruction.content.previousHideAnimations).map((a) => a.name)).toEqual(["hide", "pulse", "shake"]);
   });
 
-  it("a bare video line `[[rain once with fade with shake]]` plays the video once and both animations", async () => {
-    const { instruction } = await played("rain once with fade with shake");
+  it("a bare video line `[[rain once with pulse with shake]]` plays the video once and both animations", async () => {
+    const { instruction } = await played("rain once with pulse with shake");
     expect(instruction.content.video).toEqual(expect.objectContaining({ loop: false }));
-    expect(names(instruction.content.enterAnimations).map((a) => a.name)).toEqual(["show", "fadein", "shake"]);
+    expect(names(instruction.content.enterAnimations).map((a) => a.name)).toEqual(["show", "pulse", "shake"]);
   });
 
-  it("`[[show backdrop rain once with fade with shake]]` plays the video once and both animations", async () => {
-    const { instruction } = await played("show backdrop rain once with fade with shake");
+  it("`[[show backdrop rain once with pulse with shake]]` plays the video once and both animations", async () => {
+    const { instruction } = await played("show backdrop rain once with pulse with shake");
     expect(instruction.content.video).toEqual(expect.objectContaining({ loop: false }));
-    expect(names(instruction.content.enterAnimations).map((a) => a.name)).toEqual(["show", "fadein", "shake"]);
+    expect(names(instruction.content.enterAnimations).map((a) => a.name)).toEqual(["show", "pulse", "shake"]);
   });
 
   it("`wait` on a `show` holds for the longest `with`", async () => {
-    const { held } = await played("show portrait hero with fade over 0.5s with shake over 2s wait");
+    const { held } = await played("show portrait hero with pulse over 0.5s with shake over 2s wait");
     expect(held).toBe(2);
   });
 });
 
 describe("a `show` or `hide` line with one `with` sends the line's own show or hide and then the `with` (I-2855, I-2884)", () => {
   it.each([
-    ["show portrait hero with fade over 0.5s", ["show", "fadein"], ["hide", "fadeout"], "0.5s"],
+    ["show portrait hero with pulse over 0.5s", ["show", "pulse"], ["hide", "pulse"], "0.5s"],
     ["show portrait hero with shake over 2s", ["show", "shake"], ["hide", "shake"], "2s"],
-    ["show portrait hero with screenfade over 1s", ["show", "waitin"], ["hide", "waitout"], undefined],
+    ["show portrait hero with fadein over 1s", ["show", "fadein"], ["hide", "fadein"], "1s"],
     ["show portrait hero over 0.4s", ["show"], ["hide"], "0.4s"],
   ] as const)("`%s`", async (line, enter, previous, duration) => {
     const { instruction } = await played(line);
@@ -171,7 +176,7 @@ describe("a `show` or `hide` line with one `with` sends the line's own show or h
   });
 
   it.each([
-    ["hide portrait with fade over 1s", ["hide", "fadeout"]],
+    ["hide portrait with fadeout over 1s", ["hide", "fadeout"]],
     ["hide portrait with spin over 1s once", ["hide", "spin"]],
     ["hide portrait over 0.3s", ["hide"]],
   ] as const)("`%s`", async (line, exits) => {
@@ -179,8 +184,8 @@ describe("a `show` or `hide` line with one `with` sends the line's own show or h
     expect(names(instruction.targetAnimations).map((a) => a.name)).toEqual(exits);
   });
 
-  it("`hide portrait bunny with fade over 1s` sends the picture's own `hide` and then the fade", async () => {
-    const { instruction } = await played("hide portrait bunny with fade over 1s");
+  it("`hide portrait bunny with fadeout over 1s` sends the picture's own `hide` and then the fade-out", async () => {
+    const { instruction } = await played("hide portrait bunny with fadeout over 1s");
     expect(names(instruction.content.exitAnimations)).toEqual([
       OWN_HIDE,
       expect.objectContaining({ name: "fadeout", duration: "1s" }),

@@ -746,7 +746,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       if ((keyword === "after" || keyword === "over") && valueKind !== "time" && valueKind !== "number") {
         expect(`\`${keyword}\` should be followed by a time value\n> e.g. \`${keyword} 2\`, \`${keyword} 2s\`, \`${keyword} 200ms\``);
       } else if (keyword === "with" && bracket === "image" && valueKind !== "name") {
-        expect("\`with\` should be followed by the name of a transition or animation\n> e.g. \`with shake\`");
+        expect("\`with\` should be followed by the name of an animation\n> e.g. \`with shake\`");
       } else if (keyword === "using" && valueKind !== "name") {
         expect("\`using\` should be followed by the name of a transition\n> e.g. \`using fade\`");
       } else if (keyword === "with" && bracket === "audio" && valueKind !== "name") {

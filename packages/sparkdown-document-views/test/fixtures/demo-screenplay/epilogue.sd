@@ -1,10 +1,10 @@
 scene grandmas_cottage
-  [[show backdrop ext_countryside_field with screenfade]]
+  [[show backdrop ext_countryside_field using screenfade]]
   $: EXT. THE OLD VALLEY - MORNING
 
   The train stops at a platform with no name. A path leads down to a white cottage.
 
-  [[show backdrop ext_countryside_cottage with fade over 1]]
+  [[show backdrop ext_countryside_cottage using fade over 1]]
   An old radio plays in the window. The song is *Moonlight on the Rails*.
 
   GRANDMA:
@@ -21,7 +21,7 @@ scene grandmas_cottage
   // TODO: let the friends invite Grandma to the diner.
 
   if told_rosa then
-    [[show backdrop ext_countryside_cottage_path with fade over 1]]
+    [[show backdrop ext_countryside_cottage_path using fade over 1]]
     Rosa steps off the next train, still in her apron.
   else
     IMANI:
@@ -29,7 +29,7 @@ scene grandmas_cottage
       I'll write Rosa your address. On a napkin, obviously.
   end
 
-  [[show backdrop sky_sunset with fade over 2]]
+  [[show backdrop sky_sunset using fade over 2]]
   ^: THE END
   fin
 end

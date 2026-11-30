@@ -258,8 +258,8 @@ describe("a picture line's own show or hide plays beside every `with` (I-2884)",
     expect(opacity(arriving[0]!)).toBe(1);
   });
 
-  test("`[[show portrait Q with fade]]` still fades the replaced picture out", async () => {
-    const { before } = await play("[[show portrait Q with fade]]");
+  test("`[[show portrait Q using fade]]` fades the replaced picture out", async () => {
+    const { before } = await play("[[show portrait Q using fade]]");
     seek(100 + 250);
     expect(opacity(before[0]!)).toBeCloseTo(0.5);
   });

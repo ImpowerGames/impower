@@ -184,15 +184,10 @@ function unseenHideWithIssues(
     getContextEntry(context, "typewriter", directive.target?.text ?? "") ??
     getContextEntry(context, "typewriter", "$default");
   if (!zero(typewriter?.fade_duration)) return [];
-  const leavingAnimation = (name: string) => {
-    const transition = getContextEntry(context, "transition", name);
-    const armed = transition?.on_hide;
-    return getContextEntry(context, "animation", transition ? (typeof armed === "string" ? armed : armed?.$name) ?? "hide" : name);
-  };
   const layer = directive.target?.text ?? "";
   const elementName = directive.names.length > 0 ? PICTURE_ELEMENT_NAME : (layoutElementName(program, layer) ?? layer);
   const setsOpacity = (name: string | undefined) => {
-    const animation = name === undefined ? undefined : leavingAnimation(name);
+    const animation = name === undefined ? undefined : getContextEntry(context, "animation", name);
     return (
       sameTargetElement(elementName, animation?.target?.$name, hide.target?.$name) &&
       (animation?.keyframes ?? []).some((keyframe: any) => keyframe?.opacity != null)

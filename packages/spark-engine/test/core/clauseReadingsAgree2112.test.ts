@@ -30,8 +30,8 @@ const SEPARATOR_CONTEXTS: readonly (readonly [context: string, bracket: Bracket,
   ["value with a clause word before", "image", "mia with morph", "x"],
   ["word after a flag with a clause word after", "image", "mia wait x", "morph"],
   ["word after a flag with a clause word before", "image", "mia wait morph", "x"],
-  ["word after a complete clause with a clause word after", "image", "mia with fade x", "morph"],
-  ["word after a complete clause with a clause word before", "image", "mia with fade morph", "x"],
+  ["word after a complete clause with a clause word after", "image", "mia with shake x", "morph"],
+  ["word after a complete clause with a clause word before", "image", "mia with shake morph", "x"],
   ["audio name with a clause word after", "audio", "play music x", "with"],
   ["audio value with a clause word after", "audio", "play music theme with x", "over"],
   ["audio word after a flag with a clause word after", "audio", "play music theme loop x", "with"],
@@ -64,7 +64,7 @@ const KIND_ROWS: Row[] = KINDS.flatMap(([kind, bracket, plain]): Row[] => {
     [`${kind}: plain`, bracket, plain],
     [`${kind}: a value spelled like a clause word`, bracket, `${plain} with wait`],
     [`${kind}: a tag`, bracket, `${plain} # note`],
-    [`${kind}: a word after a complete clause`, bracket, `${plain} with fade garbage`],
+    [`${kind}: a word after a complete clause`, bracket, `${plain} with shake garbage`],
     [`${kind}: a flag, then a value spelled like a clause word`, bracket, `${plain} wait with over`],
     [`${kind}: opens with a clause word`, bracket, rest ? `${verb} with ${rest}` : `with ${plain}`],
     [`${kind}: opens with a flag`, bracket, rest ? `${verb} wait ${rest}` : `wait ${plain}`],
@@ -72,7 +72,7 @@ const KIND_ROWS: Row[] = KINDS.flatMap(([kind, bracket, plain]): Row[] => {
 });
 
 const CONTROL_ROWS: Row[] = [...DIRECTIVE_CONTROL_WORDS, ...LAYOUT_VERBS].flatMap((control): Row[] => [
-  [`control \`${control}\` in an image directive`, "image", `${control} pane mia with fade`],
+  [`control \`${control}\` in an image directive`, "image", `${control} pane mia with shake`],
   [`control \`${control}\` in an audio directive`, "audio", `${control} music theme with echo`],
   [`control \`${control}\` before a clause word`, "image", `${control} with mia`],
   [`control \`${control}\` before a clause word in an audio directive`, "audio", `${control} with theme`],
@@ -118,7 +118,7 @@ const DELIMITER_ROWS: Row[] = [
 ];
 
 const OPENING_ROWS: Row[] = [
-  ["image opens with `with`", "image", "with fade"],
+  ["image opens with `with`", "image", "with shake"],
   ["image opens with `wait`", "image", "wait"],
   ["image opens with `morph`", "image", "morph talk"],
   ["image opens with `over`", "image", "over 1s"],
@@ -128,7 +128,7 @@ const OPENING_ROWS: Row[] = [
 ];
 
 const CLAUSE_ROWS: Row[] = [
-  ["with", "image", "mia with fade"],
+  ["with", "image", "mia with shake"],
   ["after and over", "image", "mia after 0.5 over 1s"],
   ["ease", "image", "mia ease linear"],
   ["morph", "image", "mia morph talk"],
@@ -151,12 +151,12 @@ const CLAUSE_ROWS: Row[] = [
   ["empty `with`", "image", "mia with"],
   ["empty `ease`", "image", "mia ease"],
   ["empty audio `with`", "audio", "play music theme with"],
-  ["empty value after a value", "image", "mia with fade over"],
+  ["empty value after a value", "image", "mia with shake over"],
   ["value that is not a name", "image", "mia morph = talk"],
   ["clause word as a qualified state", "image", "mia:mouth.morph"],
   ["clause word after a tilde, as one unknown name", "image", "mia~mouth.morph"],
-  ["clause after a qualified state", "image", "mia:mouth.morph with fade"],
-  ["target and composition", "image", "show backdrop mia + bunny morph talk with fade"],
+  ["clause after a qualified state", "image", "mia:mouth.morph with shake"],
+  ["target and composition", "image", "show backdrop mia + bunny morph talk with shake"],
   ["composition without a control", "image", "mia+bunny morph talk"],
   ["navigate with a clause before `to`", "image", "navigate with main to menu"],
   ["navigate without a destination", "image", "navigate main"],
@@ -169,7 +169,7 @@ const CLAUSE_ROWS: Row[] = [
   ["play with a name after a flag", "image", "play intro loop extra"],
   ["a time that is not a time", "image", "mia after soon"],
   ["a negative volume", "image", "mia to -1"],
-  ["a transition that is not a name", "image", "mia with 3"],
+  ["an animation that is not a name", "image", "mia with 3"],
   ["a flag with a number", "image", "mia now 2"],
   ["filtered names in a composition", "image", "mia + bunny:mouth.open~eyes.closed"],
   ["audio volume that is not a number", "audio", "fade music theme to loud"],
@@ -178,14 +178,14 @@ const CLAUSE_ROWS: Row[] = [
   ["audio with named like a clause word", "audio", "play music theme loop with over"],
   ["audio tag between words", "audio", "play music theme # note loop"],
   ["none as a name", "image", "none"],
-  ["none as a name after a target", "image", "show pane none with fade"],
+  ["none as a name after a target", "image", "show pane none with shake"],
   ["none in a composition", "image", "mia + none+bunny morph talk"],
   ["none inside longer names", "image", "#none nonexistent x.none"],
   ["none with a filter", "image", "none:mouth.open"],
   ["none as a sound name", "audio", "play music none loop"],
   ["two `with` clauses", "image", "animate portrait with shake with spin"],
-  ["two `with` clauses on a bare picture line", "image", "mia with fade with shake"],
-  ["two `with` clauses on a screen line", "image", "open menu with fade with shake"],
+  ["two `with` clauses on a bare picture line", "image", "mia with spin with shake"],
+  ["two `with` clauses on a screen line", "image", "open menu with spin with shake"],
   ["timing before a `with`", "image", "animate backdrop to left over 1s after 2s ease linear with shake"],
   ["timing after a `with`", "image", "animate backdrop to left with shake over 1s after 2s ease linear"],
   ["timing on each side of a `with`", "image", "animate backdrop to left over 1s with shake over 2s ease ease_out"],
@@ -193,10 +193,10 @@ const CLAUSE_ROWS: Row[] = [
   ["`after` before one `with` and none after it", "image", "animate backdrop to left after 1s with shake"],
   ["`over` after one `with` and none before it", "image", "animate backdrop to left with shake over 1s"],
   ["every timing word before one `with`", "image", "animate backdrop to left over 4s after 1s ease linear with shake"],
-  ["timing words on each side of two `with` clauses, none on the second", "image", "show portrait mia over 1s with fade after 2s with shake"],
-  ["timing words after the second of two `with` clauses only", "image", "open menu with fade with shake over 0.5s ease linear"],
+  ["timing words on each side of two `with` clauses, none on the second", "image", "show portrait mia over 1s with spin after 2s with shake"],
+  ["timing words after the second of two `with` clauses only", "image", "open menu with spin with shake over 0.5s ease linear"],
   ["`loop` and `once` after a `with`", "image", "animate portrait with shake loop with spin over 2s once"],
-  ["`loop` and `once` before a `with`", "image", "show backdrop mia loop once with fade"],
+  ["`loop` and `once` before a `with`", "image", "show backdrop mia loop once with shake"],
   ["`using` before a `with`", "image", "show portrait mia using fade over 2s with shake"],
   ["`using` after a `with`", "image", "show portrait mia with shake over 1s using fade after 2s"],
   ["`using` between two `with` clauses", "image", "show portrait mia with shake using fade over 1s with spin ease linear"],
@@ -217,6 +217,8 @@ const CLAUSE_ROWS: Row[] = [
   ["a second `using` on a `load` line", "image", "load mia using fade using screenfade"],
   ["a second `using` on a `play` line", "image", "play intro using fade mute using screenfade"],
   ["a second `with` on a sound line", "audio", "play music theme with echo with reverb"],
+  ["a transition after `with`", "image", "show portrait mia with fade over 1s with shake"],
+  ["a transition after `with` on a screen line", "image", "open menu using fade with screenfade"],
 ];
 
 const ROWS: Row[] = [
@@ -257,6 +259,7 @@ interface Reading {
   extraWiths: string[];
   extraUsings: string[];
   usingLineWiths: string[];
+  withTransitions: string[];
   timing: string[];
 }
 
@@ -272,6 +275,7 @@ const empty = (): Reading => ({
   extraWiths: [],
   extraUsings: [],
   usingLineWiths: [],
+  withTransitions: [],
   timing: [],
 });
 
@@ -355,8 +359,14 @@ function expected(bracket: Bracket, content: string, chunk: Chunk, parsed: reado
       if (target) link("layer", target);
       imageNames();
     }
-    const transitions = chunk.with ? chunk.with.map((entry) => entry.name) : [value("with")];
-    for (const transition of transitions) if (transition && isName(transition)) link("transition", transition);
+    const withNames = (chunk.with ? chunk.with.map((entry) => entry.name) : [value("with")]).filter(
+      (name): name is string => !!name && isName(name),
+    );
+    const usingLine = chunk.tag === "load" || chunk.tag === "cutscene";
+    for (const name of withNames) link(usingLine ? "transition" : "animation", name);
+    if (!usingLine) {
+      reading.withTransitions = withNames.filter((name) => !context?.animation?.[name] && !!context?.transition?.[name]);
+    }
     for (const clause of parsed) {
       if (clause.word.text === "using" && clause.value && isName(clause.value.text)) link("transition", clause.value.text);
     }
@@ -464,6 +474,7 @@ function normalize(reading: Reading): Reading {
     extraWiths: sorted(reading.extraWiths),
     extraUsings: sorted(reading.extraUsings),
     usingLineWiths: sorted(reading.usingLineWiths),
+    withTransitions: sorted(reading.withTransitions),
     timing: sorted(reading.timing),
   };
 }
@@ -483,15 +494,15 @@ const CHOICE_DIRECTIVES: readonly (readonly [label: string, text: string])[] = [
   ["a directive closed both inside and after the choice brackets", "Go ((a [x)) y] z)) now"],
   ["a closer inside a tag after the choice brackets", "Go ((a [x] # note)) now"],
   ["an opener split by the choice brackets", "Go ([x](b)) now"],
-  ["a directive closed right inside the choice brackets", "Go [[[mia with fade]]] now"],
+  ["a directive closed right inside the choice brackets", "Go [[[mia with shake]]] now"],
   ["an opener split by a comment and the choice brackets", "Go (/* c */[x](b)) now"],
   ["an opener split by the choice brackets and a comment", "Go ([x]/* c */(b)) now"],
   ["an opener split by a comment inside the choice brackets", "Go ([/* c */(b))] now"],
   ["a directive left open inside the choice brackets", "Go [((play music theme] now"],
-  ["an image directive left open at the line's end", "Go [x] [[mia with fade"],
+  ["an image directive left open at the line's end", "Go [x] [[mia with shake"],
   ["an audio directive left open at the line's end", "Go [x] ((play music theme loop"],
-  ["a directive left open at the line's end without choice brackets", "Go [[mia with fade"],
-  ["an image opener left open inside a styled span", "Go *a [[mia with fade* now"],
+  ["a directive left open at the line's end without choice brackets", "Go [[mia with shake"],
+  ["an image opener left open inside a styled span", "Go *a [[mia with shake* now"],
   ["an audio opener left open inside a styled span", "Go *a ((play music theme* now"],
 ];
 
@@ -577,7 +588,7 @@ function compilerReadingsOf(text: string, keep: (line: number, from: number) => 
       const end = doc.offsetAt(diagnostic.range.end);
       const named = /^[ \t]+([^ \t\]]+)/.exec(doc.read(end, end + 64))?.[1];
       reading(line).usingLineWiths.push(`${at} ${named ?? ""}`.trim());
-    }
+    } else if (/^`([^`]+)` is a transition: write `using \1`$/.test(message)) reading(line).withTransitions.push(at);
   }
   for (const directive of readSourceDirectives(parser.parse(text), (a, b) => text.slice(a, b))) {
     const line = doc.positionAt(directive.from).line;
@@ -621,6 +632,7 @@ function spyOnChunks(harness: ReturnType<typeof createHarness>): Seen[] {
 }
 
 let sparkle: SparkProgram["sparkle"];
+let context: { animation?: Record<string, unknown>; transition?: Record<string, unknown> } | undefined;
 
 const readingOf = (found: Seen) => expected(found.bracket, found.content, found.chunk, found.parsed);
 
@@ -634,6 +646,7 @@ beforeAll(async () => {
   const harness = createHarness(source);
   await harness.ready;
   sparkle = harness.game.program?.sparkle;
+  context = harness.game.context as typeof context;
   const seen = spyOnChunks(harness);
   for (let i = 0; i < ROWS.length; i += 1) {
     const before = seen.length;
@@ -669,6 +682,7 @@ function merged(readings: readonly Reading[]): Reading {
     all.extraWiths.push(...reading.extraWiths);
     all.extraUsings.push(...reading.extraUsings);
     all.usingLineWiths.push(...reading.usingLineWiths);
+    all.withTransitions.push(...reading.withTransitions);
     all.timing.push(...reading.timing);
     all.incompleteNavigate ||= reading.incompleteNavigate;
     all.clearWarning ||= reading.clearWarning;
@@ -758,6 +772,20 @@ describe("`load` and `play` lines read `using` and report each `with` (I-2886)",
       expect(reading?.extraUsings).toEqual(extraUsings);
       expect(reading?.usingLineWiths).toEqual(usingLineWiths);
       expect(reading?.playArity ?? false).toBe(false);
+    }
+  });
+});
+
+describe("a transition after `with` is reported on its name, and an animation is not (I-2887)", () => {
+  test.each([
+    ["a transition after `with`", ["fade"]],
+    ["a transition after `with` on a screen line", ["screenfade"]],
+    ["two `with` clauses on a bare picture line", []],
+    ["`using` before a `with`", []],
+  ])("%s", (label, withTransitions) => {
+    const line = lineOf(ROWS.findIndex(([rowLabel]) => rowLabel === label));
+    for (const reading of [interpreterReadings.get(line), compilerReadings.get(line)]) {
+      expect(reading?.withTransitions).toEqual(withTransitions);
     }
   });
 });
@@ -902,12 +930,12 @@ describe("the grammar colours every directive word as the game reads it (I-2224)
   });
 
   const UNCLOSED_LINES = [
-    "[[mia with fade",
+    "[[mia with shake",
     "((play music theme loop",
-    "Hello [[mia with fade",
+    "Hello [[mia with shake",
     "Hello ((play music theme",
-    "Hello [[mia]] and [[bunny with fade",
-    "*Hello [[mia with fade* now",
+    "Hello [[mia]] and [[bunny with shake",
+    "*Hello [[mia with shake* now",
     "*Hello ((play music theme* now",
   ];
 

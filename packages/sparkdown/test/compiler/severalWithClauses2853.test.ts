@@ -43,13 +43,13 @@ describe("which `with` a clause belongs to (I-2853)", () => {
   });
 
   test("`loop` and `once` belong to the side they are written on", () => {
-    expect(owners("show backdrop rain once with fade")).toEqual({
+    expect(owners("show backdrop rain once with shake")).toEqual({
       line: { once: true },
-      withs: [{ name: "fade" }],
+      withs: [{ name: "shake" }],
     });
-    expect(owners("show backdrop rain with fade once")).toEqual({
+    expect(owners("show backdrop rain with shake once")).toEqual({
       line: {},
-      withs: [{ name: "fade", once: true }],
+      withs: [{ name: "shake", once: true }],
     });
     expect(owners("animate portrait with shake loop with spin over 2s once")).toEqual({
       line: {},
@@ -58,9 +58,9 @@ describe("which `with` a clause belongs to (I-2853)", () => {
         { name: "spin", over: "2s", once: true },
       ],
     });
-    expect(owners("show backdrop rain loop with fade")).toEqual({
+    expect(owners("show backdrop rain loop with shake")).toEqual({
       line: { loop: true },
-      withs: [{ name: "fade" }],
+      withs: [{ name: "shake" }],
     });
   });
 
@@ -69,9 +69,9 @@ describe("which `with` a clause belongs to (I-2853)", () => {
       line: { to: "left", wait: true, mute: true, unmute: true, now: true, morph: "talk" },
       withs: [{ name: "shake" }],
     });
-    expect(owners("show portrait mia with fade at left")).toEqual({
+    expect(owners("show portrait mia with shake at left")).toEqual({
       line: { at: "left" },
-      withs: [{ name: "fade" }],
+      withs: [{ name: "shake" }],
     });
   });
 
@@ -90,10 +90,10 @@ describe("which `with` a clause belongs to (I-2853)", () => {
   });
 
   test("screen lines read the same list", () => {
-    expect(owners("open inventory with fade over 0.3s with shake over 0.5s")).toEqual({
+    expect(owners("open inventory with shake over 0.3s with shake over 0.5s")).toEqual({
       line: {},
       withs: [
-        { name: "fade", over: "0.3s" },
+        { name: "shake", over: "0.3s" },
         { name: "shake", over: "0.5s" },
       ],
     });
@@ -148,10 +148,10 @@ describe("a second `with` on a sound line is an error on that `with` (I-2853)", 
   });
 
   test.each([
-    "[[animate portrait with fade with fade]]",
-    "[[show portrait with fade with fade]]",
-    "[[portrait with fade with fade]]",
-    "[[open menu with fade with fade]]",
+    "[[animate portrait with shake with shake]]",
+    "[[show portrait with shake with shake]]",
+    "[[portrait with shake with shake]]",
+    "[[open menu with shake with shake]]",
   ])("no error on a picture or screen line: `%s`", (line) => {
     expect(errorsOn(line).filter((error) => error.includes("takes one `with`"))).toEqual([]);
   });

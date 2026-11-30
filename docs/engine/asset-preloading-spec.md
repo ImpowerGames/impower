@@ -153,7 +153,7 @@ The engine detects a scene change when the scene the accessor names for the exec
 
 `load` may precede the first target of a divert, a tunnel call, or a thread: `-> load Name`, `-> load Name ->`, `<- load Name`. Each lowers to the directive `[[load Name]]` on its own line followed by the arrow. A tunnel-onwards or a multi-target chain with `load` is a diagnostic.
 
-`[[load Name]]` and `[[load Name with fade]]` also work on their own, to load a world without changing scene, or to choose the transition. The directive starts its own beat so the loading screen never appears over a line of dialogue. The legacy `load <name>` action line produces the same beat.
+`[[load Name]]` and `[[load Name using fade]]` also work on their own, to load a world without changing scene, or to choose the transition. The directive starts its own beat so the loading screen never appears over a line of dialogue. The legacy `load <name>` action line produces the same beat.
 
 A `load` beat: opens the loading layout with the `with` transition or `loading_transition` (adopting it if the author already opened it); requests the scene's beats in order, all or the first `load_distance`, at priority 1 under pin `load:<name>` under the page's load cap; loads world `Name` if `context.world` has it; writes progress into the layout; and when everything settles (or `load_timeout` elapses, with a warning) and `loading_min` has passed, closes the layout the way it opened and lets the beat advance. `load` requires a flow named `Name` when written on an arrow; `[[load Name]]` accepts a world-only name; a name that matches neither warns and continues.
 

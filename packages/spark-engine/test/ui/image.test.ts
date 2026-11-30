@@ -65,8 +65,8 @@ describe("image", () => {
     expect(harness.snapshotWire("ui/")).toMatchSnapshot();
   });
 
-  test("show with fade transition", async () => {
-    const harness = await runInstant(`  [[show backdrop BG with fade]]`);
+  test("show using fade transition", async () => {
+    const harness = await runInstant(`  [[show backdrop BG using fade]]`);
     expect(harness.snapshotWire("ui/")).toMatchSnapshot();
   });
 

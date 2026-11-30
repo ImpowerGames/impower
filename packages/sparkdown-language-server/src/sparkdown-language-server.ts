@@ -633,7 +633,7 @@ try {
     const result = profiled("lsp: onCodeAction", uri, () =>
       getCodeActions(
         document,
-        params.context.diagnostics,
+        workspace.writtenDiagnostics(uri, params.context.diagnostics),
         workspace.startSceneMissingIn(uri),
         workspace.projectRootOf(uri),
       ),

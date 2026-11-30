@@ -1,0 +1,83 @@
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { describe, expect, it } from "vitest";
+import { TextDocument } from "vscode-languageserver-textdocument";
+import { getCodeActions } from "../../src/utils/providers/getCodeActions";
+import { complete } from "./completionHarness";
+
+const program = {
+  context: {
+    image: { hero: { $type: "image", $name: "hero" } },
+    layout: { inventory: { $type: "layout", $name: "inventory" } },
+    transition: { fade: { $type: "transition", $name: "fade" } },
+    animation: { shake: { $type: "animation", $name: "shake" } },
+  },
+} as any;
+
+const labels = (source: string) => complete(source.replace("|", "@0"), { program }).labels;
+
+describe("completions after `with` list animations only (I-2887)", () => {
+  it.each([
+    "[[show portrait hero with |]]",
+    "[[hide portrait with |]]",
+    "[[hero with |]]",
+    "[[animate portrait with |]]",
+    "[[open inventory with |]]",
+    "[[show portrait hero using fade with |]]",
+  ])("%s", (source) => {
+    const offered = labels(source);
+    expect(offered).toContain("shake");
+    expect(offered).not.toContain("fade");
+  });
+});
+
+const MAIN = "file://proj/main.sd";
+
+const compile = (main: string): SparkProgram => {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text: main, version: 1, languageId: "sparkdown" }] as never,
+  });
+  return compiler.compile({ textDocument: { uri: MAIN } }).program;
+};
+
+const kindErrors = (text: string) =>
+  (compile(text).diagnostics?.[MAIN] ?? []).filter((d) =>
+    (typeof d.message === "string" ? d.message : d.message.value).includes("is a transition: write"),
+  );
+
+const scene = (line: string) => `scene start\n  ${line}\n  Hello.\nend\n`;
+
+describe("the quick fix on a transition after `with` rewrites the word to `using` (I-2887)", () => {
+  it("rewrites `with fade` to `using fade` and the error is gone", () => {
+    const text = scene("[[show portrait hero with fade over 2s with shake]]");
+    const diagnostics = kindErrors(text);
+    expect(diagnostics).toHaveLength(1);
+    const document = TextDocument.create(MAIN, "sparkdown", 1, text);
+    const actions = getCodeActions(document, diagnostics);
+    expect(actions.map((action) => action.title)).toEqual(["Write `using fade`"]);
+    const fixed = TextDocument.applyEdits(document, actions[0]!.edit!.changes![MAIN]!);
+    expect(fixed).toBe(scene("[[show portrait hero using fade over 2s with shake]]"));
+    expect(kindErrors(fixed)).toEqual([]);
+    expect((compile(fixed).diagnostics?.[MAIN] ?? []).filter((d) => d.range.start.line === 1 && d.severity === 1)).toEqual([]);
+  });
+
+  it("offers nothing once `with` before the name has been edited to another clause word", () => {
+    const diagnostics = kindErrors(scene("[[show portrait hero with fade]]"));
+    expect(diagnostics).toHaveLength(1);
+    const edited = TextDocument.create(MAIN, "sparkdown", 2, scene("[[show portrait hero ease fade]]"));
+    expect(getCodeActions(edited, diagnostics)).toEqual([]);
+  });
+
+  it("a second `using` made by the fix is reported on the line and nothing else changes", () => {
+    const text = scene("[[show portrait hero using fade with screenfade]]");
+    const diagnostics = kindErrors(text);
+    const document = TextDocument.create(MAIN, "sparkdown", 1, text);
+    const fixed = TextDocument.applyEdits(document, getCodeActions(document, diagnostics)[0]!.edit!.changes![MAIN]!);
+    expect(fixed).toBe(scene("[[show portrait hero using fade using screenfade]]"));
+    const messages = (compile(fixed).diagnostics?.[MAIN] ?? [])
+      .filter((d) => d.range.start.line === 1 && d.severity === 1)
+      .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    expect(messages).toEqual(["A line takes one `using`\n> e.g. `[[show portrait hero using fade with shake]]`"]);
+  });
+});

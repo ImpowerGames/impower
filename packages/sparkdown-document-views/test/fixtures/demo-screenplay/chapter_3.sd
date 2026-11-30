@@ -1,5 +1,5 @@
 scene the_last_train
-  [[show backdrop int_subway_aisle@night with screenfade]]
+  [[show backdrop int_subway_aisle@night using screenfade]]
   ((stop ambient over 2))
   $: INT. SUBWAY CAR, LINE 4 - NIGHT
 
@@ -9,7 +9,7 @@ scene the_last_train
     [[theo:happy]]
     Line 4 goes all the way to the end. I've never been past Elm Street.
 
-  [[show backdrop int_subway_window@night with fade over 1]]
+  [[show backdrop int_subway_window@night using fade over 1]]
   The streetlights thin out. Then there is only dark, and their own reflections in the glass.
 
   IMANI:
@@ -23,7 +23,7 @@ scene the_last_train
 
   They fall asleep somewhere past the river.
 
-  [[show backdrop int_subway_window@day with fade over 2]]
+  [[show backdrop int_subway_window@day using fade over 2]]
   When they wake, the window is full of green hills and morning light.
 
   -> grandmas_cottage

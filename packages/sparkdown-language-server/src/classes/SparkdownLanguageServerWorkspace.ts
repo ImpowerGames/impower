@@ -35,7 +35,7 @@ import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
 import type { MorphBakeDiagnostic, MorphRef } from "@impower/sparkdown/src/morph/types";
 import COMPILER_INLINE_WORKER_STRING from "@impower/sparkdown/src/worker/sparkdown.worker";
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
-import { getDiagnosticActions } from "../utils/providers/getCodeActions";
+import { getDiagnosticActions, type ActionableDiagnostic } from "../utils/providers/getCodeActions";
 import { diffDirtyRange } from "../utils/providers/getFormatDirtyRange";
 import { getTodoNotes } from "../utils/providers/getTodoNotes";
 import {
@@ -717,6 +717,28 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     program: SparkProgram | undefined = this.program(uri),
   ) {
     return projectRootUri(program?.uri ?? uri);
+  }
+
+  writtenDiagnostics(uri: string, diagnostics: readonly ActionableDiagnostic[]): ActionableDiagnostic[] {
+    if (this.clientCapabilities?.textDocument?.diagnostic?.markupMessageSupport) {
+      return [...diagnostics];
+    }
+    const program = this.program(this.getMainScriptUri(uri) ?? uri);
+    const written = program?.diagnostics?.[uri] ?? [];
+    const at = (range: ActionableDiagnostic["range"]) =>
+      `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character}`;
+    return diagnostics.map((diagnostic) => {
+      if (typeof diagnostic.message !== "string") {
+        return diagnostic;
+      }
+      const original = written.find(
+        (candidate) =>
+          typeof candidate.message !== "string" &&
+          at(candidate.range) === at(diagnostic.range) &&
+          this.stripMarkdown(candidate.message.value) === diagnostic.message,
+      );
+      return original ? { ...diagnostic, message: original.message } : diagnostic;
+    });
   }
 
   protected withDiagnosticActions<

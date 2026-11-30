@@ -21,9 +21,27 @@ scene start
 end
 ```
 
-Built-in animations: `fade`, `slide`, `shake`,
-`wavy`, `wave`, `spin`, `bounce`, and `ping`, plus the structural
-`show` / `hide`.
+Built-in animations, which follow `with`:
+
+- Movement: `shake`, `shaking`, `shaky`, `shiver`, `shivering`, `spin`,
+  `bounce`, `wave`, `wavy` and `ping`.
+- Fades and flashes: `fadein`, `fadeout`, `pulse`, `blackin`, `blackout`,
+  `blackpulse`, `whitein`, `whiteout`, `whitepulse`, `waitin` and `waitout`.
+- The structural `show` and `hide`, which every picture line plays as its own
+  motion.
+
+Built-in transitions, which follow `using`:
+
+- `fade` fades the arriving picture in with `fadein` and the leaving one out
+  with `fadeout`.
+- `screenfade` pulses the screen black with `blackpulse` while the pictures
+  change.
+- `screenflash` pulses the screen white with `whitepulse` while the pictures
+  change.
+
+Each word takes only its own kind. A transition written after `with` is
+reported on its name: "`fade` is a transition: write `using fade`". The
+editor's quick fix rewrites the word to `using`.
 
 ### Several animations at once
 
@@ -88,9 +106,7 @@ time.
 
 `loop` after a `with` repeats that animation without end, and `once` plays it
 through one time, whatever its definition says. One definition then serves a
-single play and a continuous one: `with shake` and `with shake loop`. On a
-`with` that names a transition, they apply to every animation the transition
-runs.
+single play and a continuous one: `with shake` and `with shake loop`.
 
 `wait` holds the story until the last of them has ended: the line's own motion
 and every `with`, each counted as its `after` plus its length, with a declared
@@ -153,11 +169,8 @@ end
   the layer, however many there are; `using` is how the added picture arrives.
 
 A `with` on a `show` plays on both pictures: the one arriving and the one it
-replaces. A `with` that names a transition gives the arriving picture its
-`on_show` animation and the picture leaving its `on_hide` animation, stretched
-to that `with`'s `over`, and its other parts, such as the `screen` pulse of
-`screenfade`, play on their own layers. Because the `with` wins on opacity while
-it runs, `[[show portrait hero with fade]]` still fades.
+replaces. To fade one picture in and the other out, name a transition with
+`using` instead: see [Arriving and leaving with `using`](#arriving-and-leaving-with-using).
 
 An instant hide takes effect at once. When a `with` on the leaving picture
 changes the same property of the same element as the hide, such as the opacity

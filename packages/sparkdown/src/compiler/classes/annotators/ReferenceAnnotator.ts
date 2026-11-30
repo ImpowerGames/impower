@@ -272,7 +272,10 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
         shown(baseWord, ["filtered_image", "layered_image", "image", "graphic", "video"], "image");
       }
     }
-    for (const value of valueOf("with")) shown(value, ["transition", "animation"], "transition or animation");
+    for (const value of valueOf("with")) {
+      if (kind === "load" || kind === "cutscene") shown(value, ["transition", "animation"], "transition or animation");
+      else shown(value, ["animation"], "animation", value.text, { otherKind: { word: "using", kind: "transition" } });
+    }
     for (const value of valueOf("using")) {
       shown(value, ["transition"], "transition", value.text, { otherKind: { word: "with", kind: "animation" } });
     }
