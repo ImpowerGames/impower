@@ -805,14 +805,6 @@ export class MorphPlayback {
     this.readPose = options.readPose ?? computedMotionPose;
     this.rasterizeSvgLayer = options.rasterizeSvgLayer ?? browserSvgLayerRasterizer;
     this.encodeOutline = options.encodeOutline ?? browserOutlineEncoder;
-    watchTravels({
-      started: (el, move) => {
-        for (const layer of this.layersOn(el)) layer.moveStarted(move);
-      },
-      stopped: (el, move) => {
-        for (const layer of this.layersOn(el)) layer.moveStopped(move);
-      },
-    });
     const host =(view ?? window) as Window & typeof globalThis;
     const frames = typeof host.requestAnimationFrame === "function";
     this.requestFrame =
@@ -1478,10 +1470,6 @@ export class MorphPlayback {
 
   abandonPrepared() {
     for (const layer of this.layers) layer.abandonPrepared();
-  }
-
-  protected layersOn(el: Element): MorphLayer[] {
-    return [...this.layers].filter((layer) => layer.span === el);
   }
 
   layersIn(root: Element): MorphLayer[] {
@@ -4461,6 +4449,11 @@ function frameText(state: MorphFrameState): string {
     byName(state.masks),
   ]);
 }
+
+watchTravels({
+  started: (el, move) => (el as Element & { __sdMorph?: MorphLayer }).__sdMorph?.moveStarted(move),
+  stopped: (el, move) => (el as Element & { __sdMorph?: MorphLayer }).__sdMorph?.moveStopped(move),
+});
 
 function releaseFiles(files: PictureFiles | undefined) {
   if (!files || files.released) return;
