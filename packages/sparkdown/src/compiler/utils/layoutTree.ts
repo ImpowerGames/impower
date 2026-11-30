@@ -79,13 +79,13 @@ export function foldLayoutTree(
     lists: (readonly BodyNode[] | undefined)[],
     where: Where,
   ): boolean => {
-    if (regions === "some") {
-      return lists.some((nodes) => list(nodes, where));
-    }
     const chosen = branch?.(node);
-    return chosen === undefined
+    if (chosen !== undefined) {
+      return list(lists[chosen < 0 ? lists.length - 1 : chosen], where);
+    }
+    return regions === "every"
       ? lists.every((nodes) => list(nodes, where))
-      : list(lists[chosen < 0 ? lists.length - 1 : chosen], where);
+      : lists.some((nodes) => list(nodes, where));
   };
   const body = (node: BodyNode, where: Where): boolean => {
     switch (node.kind) {

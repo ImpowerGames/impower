@@ -62,13 +62,57 @@ export function showsLine(
   return shows("variant") && (anySpeaker || shows("speaker"));
 }
 
+const namedExactly = (element: LayoutTreeElement, kind: string): boolean =>
+  !element.template && element.node.tag === kind && (element.node.classes ?? []).length === 0;
+
+function exactReceivers(
+  sparkle: Sparkle | undefined,
+  layoutName: string,
+  kind: string,
+  line: LineLabels,
+  options: ShowsLineOptions,
+  branch?: LayoutTreeBranch,
+): () => boolean {
+  let found: boolean | undefined;
+  return () =>
+    (found ??= foldLayoutTree(
+      sparkle,
+      layoutName,
+      (other) => namedExactly(other, kind) && showsLine(other, kind, line, { ...options, boundShows: true }),
+      "some",
+      branch,
+    ));
+}
+
+function receivesLine(
+  sparkle: Sparkle | undefined,
+  layoutName: string,
+  kind: string,
+  line: LineLabels,
+  options: ShowsLineOptions,
+  branch?: LayoutTreeBranch,
+  also: (element: LayoutTreeElement) => boolean = () => true,
+): boolean {
+  const exact = exactReceivers(sparkle, layoutName, kind, line, options, branch);
+  return foldLayoutTree(
+    sparkle,
+    layoutName,
+    (element) =>
+      showsLine(element, kind, line, options) &&
+      also(element) &&
+      (Boolean(element.template) || namedExactly(element, kind) || !exact()),
+    "every",
+    branch,
+  );
+}
+
 export const holdsLine = (
   sparkle: Sparkle | undefined,
   layoutName: string,
   kind: string,
   line: LineLabels,
   branch?: LayoutTreeBranch,
-): boolean => foldLayoutTree(sparkle, layoutName, (element) => showsLine(element, kind, line), "every", branch);
+): boolean => receivesLine(sparkle, layoutName, kind, line, {}, branch);
 
 export const holdsElement = (
   sparkle: Sparkle | undefined,
@@ -127,6 +171,17 @@ export function layoutVariantLimits(sparkle: Sparkle | undefined, layoutName: st
   if (known) {
     return known;
   }
+  const claimOptions: ShowsLineOptions = { anySpeaker: true };
+  const exactFor = new Map<string, () => boolean>();
+  const exactIn = (kind: string, variant: string) => {
+    const key = variantClaimKey(kind, variant);
+    let exact = exactFor.get(key);
+    if (!exact) {
+      exact = exactReceivers(sparkle, layoutName, kind, { variant }, claimOptions);
+      exactFor.set(key, exact);
+    }
+    return exact;
+  };
   const found: VariantLimit[] = [];
   walkLayoutTree(sparkle, layoutName, (element) => {
     const node = variantCarrier(element);
@@ -138,6 +193,7 @@ export function layoutVariantLimits(sparkle: Sparkle | undefined, layoutName: st
       if (
         !NOT_LINE_KINDS.has(kind) &&
         claimsLine(element, kind, variant) &&
+        (Boolean(element.template) || namedExactly(element, kind) || !exactIn(kind, variant)()) &&
         !found.some((limit) => limit.node === node && limit.kind === kind)
       ) {
         found.push({ node, kind, variant });
@@ -149,7 +205,9 @@ export function layoutVariantLimits(sparkle: Sparkle | undefined, layoutName: st
     const key = variantClaimKey(kind, variant);
     let held = claimed.get(key);
     if (held === undefined) {
-      held = foldLayoutTree(sparkle, layoutName, (element) => claimsLine(element, kind, variant), "every");
+      held = receivesLine(sparkle, layoutName, kind, { variant }, claimOptions, undefined, (element) =>
+        claimsLine(element, kind, variant),
+      );
       claimed.set(key, held);
     }
     return held;

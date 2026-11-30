@@ -636,6 +636,8 @@ const ENGINE_PROPS: ReadonlySet<string> = new Set(["clear"]);
 
 const CONTENT_TAGS: ReadonlySet<string> = new Set(["text", "stroke", "image", "mask"]);
 
+const holdsContent = (el: Element): boolean => el.name.split(" ").some((c) => CONTENT_TAGS.has(c));
+
 const isEmptyContent = (node: BodyNode): boolean =>
   node.kind === "element" &&
   CONTENT_TAGS.has(node.tag) &&
@@ -1643,7 +1645,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return (ownEntry(this._state.lineText, target) ?? []).findLast(
       (written) =>
         this.admits(element, written) &&
-        (!this._clearMarked.has(element) || sameLabels(written, current)),
+        (!this._clearMarked.has(element) || sameLabels(written, current)) &&
+        this.lineTargets(target, written).includes(element),
     )?.text;
   }
 
@@ -7013,24 +7016,31 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     await Promise.all([...names].map((name) => this.closeLayout(name, clauses, instant)));
   }
 
-  protected findElements(target: string, writes = false): Element[] {
-    const [name, instance] = target.split("#");
-    const found: Element[] = [];
-    if (this._root && name) {
-      const elements = this.writeTargets(
-        this.searchForAll(this._root, name, found).filter(
+  protected writeCandidates(name: string, found: Element[] = []): Element[] {
+    return this._root
+      ? this.searchForAll(this._root, name, found).filter(
           (el) =>
-            !writes ||
             !(
               this._streamElements.has(el) ||
               this._castElements.has(el) ||
               this.insideStream(el) ||
               this.insideCast(el)
             ),
-        ),
-        name,
-        writes,
-      );
+        )
+      : [];
+  }
+
+  protected findElements(
+    target: string,
+    writes = false,
+    admit?: (el: Element) => boolean,
+  ): Element[] {
+    const [name, instance] = target.split("#");
+    const found: Element[] = [];
+    if (this._root && name) {
+      const elements = writes
+        ? this.writeTargets(this.writeCandidates(name, found), name, true, admit)
+        : this.writeTargets(this.searchForAll(this._root, name, found), name, false);
       if (instance) {
         const instanceIndex = Number(instance);
         if (Number.isInteger(instanceIndex) && instanceIndex >= 0) {
@@ -7050,19 +7060,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     matches: Element[],
     name: string,
     writes: boolean,
+    admit?: (el: Element) => boolean,
   ): Element[] {
-    const named = matches.filter((el) => el.name === name);
-    if (named.length > 0) {
-      return named;
+    if (!writes) {
+      const named = matches.filter((el) => el.name === name);
+      return named.length > 0 ? named : matches;
     }
-    return writes
-      ? matches.filter(
-          (el) =>
-            !el.name
-              .split(" ")
-              .some((c) => ["text", "image", "stroke", "mask"].includes(c)),
-        )
-      : matches;
+    const pool = admit ? matches.filter(admit) : matches;
+    const named = pool.filter((el) => el.name === name);
+    return named.length > 0 ? named : pool.filter((el) => !holdsContent(el));
   }
 
   protected searchForAll(
@@ -7165,7 +7171,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   textElements(target: string): Element[] {
-    return this.findElements(target, true);
+    if (target.includes("#")) {
+      return this.findElements(target, true);
+    }
+    const candidates = this.writeCandidates(target);
+    const settled = candidates.some((el) => el.name === target && !this.limited(el));
+    return candidates.filter((el) => el.name === target || (!settled && !holdsContent(el)));
+  }
+
+  protected lineTargets(target: string, line: LineLabels | undefined): Element[] {
+    return target.includes("#")
+      ? this.textElements(target).filter((el) => this.admits(el, line))
+      : this.findElements(target, true, (el) => this.admits(el, line));
   }
 
   elementPath(el: Element): string | undefined {
@@ -7658,9 +7675,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         shown = 0,
       ) {
         const elements = $.textElements(target);
-        const admitted = sequence
-          ? elements.filter((el) => $.admits(el, $._state.line))
-          : elements;
+        const admitted = sequence ? $.lineTargets(target, $._state.line) : elements;
         if (admitted.length === 0 && elements.length > 0) {
           return;
         }
@@ -7671,7 +7686,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           instant,
           time,
           shown,
-          admitted.length < elements.length,
+          elements.some((el) => !admitted.includes(el)),
         );
       }
 

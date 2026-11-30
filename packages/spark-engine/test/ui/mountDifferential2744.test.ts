@@ -57,6 +57,13 @@ const TREES: Tree[] = [
 }`,
   },
   {
+    name: "an exact-named element limited to another variant beside a class match",
+    source: `layout phone {
+  dialogue #variant=send { text }
+  bubble.dialogue #variant=receive { text }
+}`,
+  },
+  {
     name: "an element matched by its class",
     source: `layout phone {
   bubble.dialogue #variant=receive { text }
@@ -889,5 +896,42 @@ end
     const before = h.game.runtimeErrorsReported;
     expect(ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive" })).toBe(true);
     expect(h.game.runtimeErrorsReported).toBe(before);
+  });
+});
+
+describe("a class match beside an element named exactly after the kind in another open layout (I-2744)", () => {
+  test("the line shows in at least one open layout", async () => {
+    const h = createHarness(
+      `${DEFS}
+layout radio {
+  dialogue { text }
+}
+
+layout phone {
+  bubble.dialogue #variant=receive { text }
+}
+
+scene start
+  [[close textbox]]
+  [[open radio]]
+  [[open phone]]
+  BUNNY [receive]: one
+end
+`,
+      0,
+      { autoOpenAll: false, reactive: true },
+    );
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.game.context.system.previewing = undefined;
+    h.game.start();
+    await tick(h);
+    await advanceTo(h, "one");
+    const open = [...ui(h)._mountedLayouts.values()].flatMap((mounted: any) =>
+      descendants(mounted.element).map((el: any) => el.id),
+    );
+    expect(writtenTo(h, "one").some((id) => open.includes(id))).toBe(true);
+    expect(ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive", speaker: "bunny" })).toBe(true);
+    expect(ui(h).layoutHoldsLine("radio", "dialogue", { variant: "receive", speaker: "bunny" })).toBe(true);
   });
 });
