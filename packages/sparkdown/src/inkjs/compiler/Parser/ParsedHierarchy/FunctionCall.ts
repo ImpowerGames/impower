@@ -44,11 +44,6 @@ export class FunctionCall extends Expression {
       name === "TURNS_SINCE" ||
       name === "READ_COUNT" ||
       INK_LIST_BUILTINS.has(name) ||
-      // State-aware Luau globals + namespaced state-aware functions
-      // (e.g. `plural.category`, `math.random`, `assert`, ...)
-      // declared in definitions/yaml/sparkdown.stdlib.yaml. Adding a new
-      // entry there immediately makes it a recognized builtin here
-      // — no list to update.
       isStateAwareStdLib(name)
     );
   };
@@ -89,10 +84,6 @@ export class FunctionCall extends Expression {
     return this.name === "READ_COUNT";
   }
 
-  // True when `this.name` is registered as a state-aware global in
-  // definitions/yaml/sparkdown.stdlib.yaml. Used by `EmitExpression` to route the call
-  // through the generic `CallStd` dispatch instead of treating it as a
-  // user-defined knot reference.
   get isStateAwareStdLib(): boolean {
     return isStateAwareStdLib(this.name);
   }
