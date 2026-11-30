@@ -2258,9 +2258,12 @@ export class GamePlayerController {
   ) => {
     const received = ++this._compileNotification;
     const { program } = message.params;
-    if (!compiledElsewhere(program, this._options?.startFrom ?? program.startFrom)) {
-      this._latestDisplayCompile = received;
-    }
+    const noteDisplayCompile = () => {
+      if (!compiledElsewhere(program, this._options?.startFrom ?? program.startFrom)) {
+        this._latestDisplayCompile = received;
+      }
+    };
+    noteDisplayCompile();
     if (this.synthPreviewEligible()) {
       if (this._synth.locked) {
         const point = this._synth.selection;
@@ -2270,7 +2273,9 @@ export class GamePlayerController {
         if (point && Object.hasOwn(program.scripts, point.uri)) await this.inspectStoppedSynth(point);
       }
     }
-    await this.loadProgram(program, received);
+    if (received < this._latestDisplayCompile) return;
+    noteDisplayCompile();
+    await this.loadProgram(program);
   };
 
   protected handleResizeGame = async (message: ResizeGameMessage.Request) => {
@@ -3168,15 +3173,11 @@ export class GamePlayerController {
     });
   };
 
-  loadProgram = async (program: SparkProgram, received?: number) => {
+  loadProgram = async (program: SparkProgram) => {
     if (
       compiledElsewhere(program, this._options?.startFrom ?? program.startFrom)
     ) {
       return;
-    }
-    if (received !== undefined) {
-      if (received < this._latestDisplayCompile) return;
-      this._latestDisplayCompile = received;
     }
     this.refusePlay(playRefusalOf(program));
     for (const arrived of [...this._programWaiters]) {
