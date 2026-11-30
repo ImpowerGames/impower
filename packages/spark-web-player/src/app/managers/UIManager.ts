@@ -754,6 +754,7 @@ export default class UIManager extends Manager {
       overlay.__sdBeat = undefined;
       clearTimeout(pending.timer);
       clearTimeout(pending.drawTimer);
+      morphs?.abandonPrepared();
       this._beatMarks.dropped(pending.params);
       for (const op of pending.ops) {
         if (

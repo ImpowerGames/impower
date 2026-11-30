@@ -343,6 +343,20 @@ interface PreparedStill {
   boxSize: string;
   rasters: Map<number, StillRaster>;
   refused?: Undrawn;
+  returning?: boolean;
+}
+
+interface LeftBox {
+  key: string;
+  wants?: Map<number, { width: number; height: number }>;
+  w?: number;
+  h?: number;
+}
+
+interface Moving {
+  left: Map<StillPicture | CanvasView, LeftBox>;
+  returning: Set<StillPicture | CanvasView>;
+  leaving: Set<StillPicture | CanvasView>;
 }
 
 interface StillRaster {
@@ -450,6 +464,7 @@ interface PreparedCanvas {
   rasters: Map<number, FileRaster>;
   pending: number;
   refused?: number;
+  returning?: boolean;
 }
 
 interface PaintedLayer {
@@ -1445,6 +1460,10 @@ export class MorphPlayback {
     for (const layer of this.layers) layer.adoptNext();
   }
 
+  abandonPrepared() {
+    for (const layer of this.layers) layer.abandonPrepared();
+  }
+
   layersIn(root: Element): MorphLayer[] {
     return this.layersWithin(root).filter((layer) => layer.span.isConnected);
   }
@@ -1922,7 +1941,23 @@ export class MorphLayer {
 
   protected reframed = false;
 
-  protected claims?: Set<PreparedStill | PreparedCanvas>;
+  protected claims?: Map<PreparedStill | PreparedCanvas, "beat" | "move">;
+
+  protected kept = new WeakSet<PreparedStill | PreparedCanvas>();
+
+  protected claim(entry: PreparedStill | PreparedCanvas, role: "beat" | "move") {
+    if (this.claims && this.claims.get(entry) !== "move") this.claims.set(entry, role);
+  }
+
+  protected dropPreparedWhere(test: (entry: PreparedStill | PreparedCanvas) => boolean) {
+    for (const still of this.stills) {
+      for (const entry of still.prepared) if (test(entry)) this.dropPrepared(still, entry);
+    }
+    for (const image of this.images) {
+      const view = image.canvas;
+      for (const entry of view?.prepared ?? []) if (test(entry)) this.dropCanvasPrepared(view!, entry);
+    }
+  }
 
   adoptNext() {
     const reframed = this.reframed;
@@ -1930,25 +1965,28 @@ export class MorphLayer {
     this.reframed = false;
     this.claims = undefined;
     if (!this.active) return;
-    if (claims) {
-      for (const still of this.stills) {
-        for (const entry of still.prepared) if (!claims.has(entry)) this.dropPrepared(still, entry);
-      }
-      for (const image of this.images) {
-        const view = image.canvas;
-        for (const entry of view?.prepared ?? []) if (!claims.has(entry)) this.dropCanvasPrepared(view!, entry);
-      }
+    if (claims) this.dropPreparedWhere((entry) => !claims.has(entry));
+    if (reframed || this.stills.some((still) => still.prepared.length > 0) || this.images.some((image) => !!image.canvas?.prepared.length)) {
+      this.measureStyle();
+      this.relayout();
     }
-    if (!reframed && !this.stills.some((still) => still.prepared.length > 0) && !this.images.some((image) => !!image.canvas?.prepared.length)) return;
-    this.measureStyle();
-    this.relayout();
+    if (!claims) return;
+    this.dropPreparedWhere((entry) => claims.get(entry) === "beat");
+    this.kept = new WeakSet(claims.keys());
+  }
+
+  abandonPrepared() {
+    const claims = this.claims;
+    this.claims = undefined;
+    if (!claims || !this.active) return;
+    this.dropPreparedWhere((entry) => claims.has(entry) && !this.kept.has(entry));
   }
 
   prepareLayout(gauge?: PictureGauge, moves: readonly TravelPreview[] = []): boolean {
     if (!this.active || this.kind !== "background" || this.held) return false;
     if (gauge?.reach) this.widen(gauge.reach);
     this.gauge = gauge;
-    this.claims = new Set();
+    this.claims = new Map();
     try {
       this.prepareMoves(moves, this.prepareNext());
     } finally {
@@ -1977,23 +2015,70 @@ export class MorphLayer {
     const unmeasured = views.filter((view) => !this.movesMeasured.has(view));
     if (unmeasured.length === 0) return;
     for (const view of unmeasured) this.movesMeasured.add(view);
-    this.claims ??= new Set();
+    this.claims ??= new Map();
     this.prepareMoves(moves, new Map());
   }
 
-  protected prepareMoves(moves: readonly TravelPreview[], left: Map<StillPicture | CanvasView, string>) {
+  protected prepareMoves(moves: readonly TravelPreview[], left: Map<StillPicture | CanvasView, LeftBox>) {
+    const moving: Moving = { left, returning: new Set(), leaving: new Set() };
     for (const move of moves) {
       const restore = move();
       try {
-        this.prepareNext(left);
+        this.prepareNext(moving);
       } finally {
         restore();
       }
     }
+    for (const target of moving.returning) {
+      if (moving.leaving.has(target)) this.prepareReturn(target, left.get(target));
+    }
   }
 
-  protected prepareNext(moving?: Map<StillPicture | CanvasView, string>): Map<StillPicture | CanvasView, string> {
-    const left = moving ?? new Map<StillPicture | CanvasView, string>();
+  protected prepareReturn(target: StillPicture | CanvasView, at: LeftBox | undefined) {
+    if ("picture" in target) {
+      const still = target;
+      const boxSize = at?.key ?? still.canvases?.[0]?.boxSize;
+      const wants = at?.wants ?? new Map([...still.rasters].flatMap(([index, raster]): [number, { width: number; height: number }][] => (raster.want ? [[index, raster.want]] : [])));
+      if (boxSize === undefined || wants.size === 0) return;
+      const matches = (rasters: Map<number, StillRaster>) =>
+        [...wants].every(([index, want]) => rasters.get(index)?.want?.width === want.width && rasters.get(index)?.want?.height === want.height);
+      const kept = still.prepared.find((entry) => entry.returning && entry.boxSize === boxSize && matches(entry.rasters));
+      if (kept) {
+        this.claim(kept, "move");
+        return;
+      }
+      const entry: PreparedStill = { boxSize, rasters: new Map(), returning: true };
+      still.prepared = [...still.prepared, entry];
+      this.claim(entry, "move");
+      for (const [index, want] of wants) {
+        const raster: StillRaster = { width: 0, height: 0, want };
+        entry.rasters.set(index, raster);
+        this.rasterizeStill(still, index, raster);
+      }
+      this.wantStillPoses(still);
+      return;
+    }
+    const view = target;
+    const rect = at?.key ?? view.snap?.rect;
+    const w = at?.w ?? view.backing?.width;
+    const h = at?.h ?? view.backing?.height;
+    if (rect === undefined || w === undefined || h === undefined) return;
+    const kept = view.prepared.find((entry) => entry.returning && entry.rect === rect && entry.w === w && entry.h === h);
+    if (kept) {
+      this.claim(kept, "move");
+      return;
+    }
+    const entry: PreparedCanvas = { rect, w, h, rasters: new Map(), pending: 0, returning: true };
+    view.prepared = [...view.prepared, entry];
+    this.claim(entry, "move");
+    for (const file of view.files.rasters.keys()) this.rasterizeCanvasNext(view, file, entry);
+    const image = this.images.find((candidate) => candidate.canvas === view);
+    if (image) this.wantInnerPoses(image);
+  }
+
+  protected prepareNext(moving?: Moving): Map<StillPicture | CanvasView, LeftBox> {
+    const left = moving?.left ?? new Map<StillPicture | CanvasView, LeftBox>();
+    const role = moving ? "move" : "beat";
     if (!moving) this.reframed = false;
     const held = !!moving && this.held;
     const shown = this.stills.filter(
@@ -2018,10 +2103,13 @@ export class MorphLayer {
         if (!plans || !(area.width > 0 && area.height > 0) || JSON.stringify(this.stillSegments(plans)) !== still.segments) continue;
         const boxSize = `${area.width}x${area.height}`;
         if (moving) {
-          if (boxSize === (left.get(still) ?? views[0]!.boxSize)) continue;
-        } else {
-          left.set(still, boxSize);
-          if (views.some((view) => view.boxSize !== boxSize)) this.reframed = true;
+          if (boxSize === (left.get(still)?.key ?? views[0]!.boxSize)) {
+            moving.returning.add(still);
+            continue;
+          }
+          moving.leaving.add(still);
+        } else if (views.some((view) => view.boxSize !== boxSize)) {
+          this.reframed = true;
         }
         const place = this.stillPlacement(still, plans, area, dpr);
         const wants = new Map<number, { width: number; height: number }>();
@@ -2037,6 +2125,7 @@ export class MorphLayer {
             const current = rasters.get(index)?.want;
             return current?.width === want.width && current.height === want.height;
           });
+        if (!moving) left.set(still, { key: boxSize, wants });
         if (!moving && matches(still.rasters)) {
           this.wantStillPoses(still);
           continue;
@@ -2048,14 +2137,14 @@ export class MorphLayer {
           }
           continue;
         }
-        const kept = still.prepared.find((entry) => entry.boxSize === boxSize && matches(entry.rasters));
+        const kept = still.prepared.find((entry) => !entry.returning && !entry.refused && entry.boxSize === boxSize && matches(entry.rasters));
         if (kept) {
-          this.claims?.add(kept);
+          this.claim(kept, role);
           continue;
         }
         const entry: PreparedStill = { boxSize, rasters: new Map() };
         still.prepared = [...still.prepared, entry];
-        this.claims?.add(entry);
+        this.claim(entry, role);
         for (const [index, want] of wants) {
           const raster: StillRaster = { width: 0, height: 0, want };
           entry.rasters.set(index, raster);
@@ -2073,26 +2162,30 @@ export class MorphLayer {
         if (!rect) continue;
         const rectKey = `${rect.x},${rect.y},${rect.width},${rect.height}`;
         if (moving) {
-          if (rectKey === (left.get(view) ?? view.snap?.rect)) continue;
-        } else {
-          left.set(view, rectKey);
-          if (view.snap?.rect !== rectKey) this.reframed = true;
+          if (rectKey === (left.get(view)?.key ?? view.snap?.rect)) {
+            moving.returning.add(view);
+            continue;
+          }
+          moving.leaving.add(view);
+        } else if (view.snap?.rect !== rectKey) {
+          this.reframed = true;
         }
         const place = this.canvasPlacement(rect, dpr);
         const { w, h } = this.canvasBacking(view, place.width, place.height, dpr);
+        if (!moving) left.set(view, { key: rectKey, w, h });
         const sized = !posed || (view.backing?.width === w && view.backing.height === h);
         if (!moving && sized && [...view.files.rasters.values()].every((raster) => raster.want?.width === w && raster.want.height === h)) {
           this.wantInnerPoses(image);
           continue;
         }
-        const kept = view.prepared.find((entry) => entry.rect === rectKey && entry.w === w && entry.h === h);
+        const kept = view.prepared.find((entry) => !entry.returning && entry.refused === undefined && entry.rect === rectKey && entry.w === w && entry.h === h);
         if (kept) {
-          this.claims?.add(kept);
+          this.claim(kept, role);
           continue;
         }
         const entry: PreparedCanvas = { rect: rectKey, w, h, rasters: new Map(), pending: 0 };
         view.prepared = [...view.prepared, entry];
-        this.claims?.add(entry);
+        this.claim(entry, role);
         for (const file of view.files.rasters.keys()) this.rasterizeCanvasNext(view, file, entry);
         this.wantInnerPoses(image);
       }
@@ -2122,8 +2215,16 @@ export class MorphLayer {
           return;
         }
         next.pending -= 1;
-        if (made) next.rasters.set(file, { image: made.image, release: made.release, width: next.w, height: next.h });
-        else next.refused ??= file;
+        if (made && next.refused === undefined) {
+          next.rasters.set(file, { image: made.image, release: made.release, width: next.w, height: next.h });
+        } else {
+          made?.release();
+          if (!made) {
+            next.refused ??= file;
+            for (const raster of next.rasters.values()) raster.release();
+            next.rasters.clear();
+          }
+        }
         if (next.pending === 0) this.layout();
         this.checkDrawn();
       });
@@ -2904,7 +3005,9 @@ export class MorphLayer {
     const boxSize = `${area.width}x${area.height}`;
     const painted = views.some((view) => view.painted !== undefined);
     const resized = views.some((view) => view.boxSize !== boxSize);
-    const next = still.prepared.findLast((entry) => entry.boxSize === boxSize);
+    const next =
+      still.prepared.findLast((entry) => entry.boxSize === boxSize && !entry.returning) ??
+      (resized ? still.prepared.findLast((entry) => entry.boxSize === boxSize) : undefined);
     const adopt = resized && !!next && (!!next.refused || [...next.rasters.values()].every((raster) => !raster.busy && !!raster.image));
     if (painted && !this.settling && !adopt) {
       for (const view of views) {
@@ -3066,6 +3169,8 @@ export class MorphLayer {
   ) {
     if (!made) {
       entry.refused ??= { reason: "undrawn", file: still.picture.files[index]!.name };
+      for (const other of entry.rasters.values()) other.release?.();
+      entry.rasters.clear();
       this.layout();
       this.checkDrawn();
       return;
@@ -3719,7 +3824,10 @@ export class MorphLayer {
     const dpr = win?.devicePixelRatio && win.devicePixelRatio > 0 ? win.devicePixelRatio : 1;
     const rectKey = `${rect.x},${rect.y},${rect.width},${rect.height}`;
     const snapped = view.snap;
-    const next = view.prepared.findLast((entry) => entry.rect === rectKey && entry.pending === 0);
+    const ready = (entry: PreparedCanvas) => entry.rect === rectKey && entry.pending === 0;
+    const next =
+      view.prepared.findLast((entry) => ready(entry) && !entry.returning) ??
+      (snapped?.rect !== rectKey ? view.prepared.findLast(ready) : undefined);
     const adopt = !!next && snapped?.rect !== rectKey;
     if (snapped && !this.settling && !adopt && view.painted !== undefined) {
       if (snapped.rect !== rectKey) {
