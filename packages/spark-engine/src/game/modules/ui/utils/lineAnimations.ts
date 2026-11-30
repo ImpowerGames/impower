@@ -438,10 +438,15 @@ export const screenLineEnd = (
         : control === LayoutVerb.navigate
           ? ["exit", "enter"]
           : [];
+  const using = directions.length ? layoutUsing(clauses) : undefined;
+  const wholeTransition = using
+    ? (["on_show", "on_hide"] as const).flatMap((arm) => animationDefinition(context, armEvent(context, using, arm), false) ?? [])
+    : [];
   return animationsEnd([
     ...directions.flatMap((direction) =>
       layoutAnimations(context, direction, clauses, false, layoutArrivesByStyle(context, direction, clauses)),
     ),
+    ...wholeTransition,
     ...(directions.length ? layoutTransitionParts(context, clauses, false) : []),
   ]);
 };

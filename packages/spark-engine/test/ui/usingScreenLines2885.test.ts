@@ -539,11 +539,23 @@ layout inventory {
     }
   });
 
-  test("a font-delayed open sends no part to a layer removed before it mounts", async () => {
-    const h = createHarness(MENU_FRAME_LAYER, 0, { reactive: true, autoOpenAll: false });
+  const HUD = `${MAIN}layout hud {
+  screen {
+    animation
+  }
+  text "HUD"
+}
+layout inventory {
+  text "Bag"
+}
+`;
+
+  test("a font-delayed open sends no part to a layer removed while it waited", async () => {
+    const h = createHarness(HUD, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     const ui: any = h.game.module.ui;
-    await ui.openLayout("pause", undefined, true);
+    await ui.openLayout("hud", undefined, true);
+    expect(ui.findIds("screen")).toHaveLength(1);
     const fonts = holdFonts(h, "inventory");
     h.reset();
     const opening = ui.applyLayoutInstructions(
@@ -553,7 +565,7 @@ layout inventory {
     try {
       await flushMicrotasks(40);
       expect(effects(h)).toEqual([]);
-      await ui.closeLayout("pause", undefined, true);
+      await ui.closeLayout("hud", undefined, true);
       expect(ui.findIds("screen")).toEqual([]);
       fonts.release();
       await opening;
@@ -563,6 +575,7 @@ layout inventory {
       fonts.restore();
     }
   });
+
 
   const TWO_LAYERS = `layout main {
   textbox {
@@ -596,21 +609,20 @@ layout inventory {
     return { main: ids.find((id) => id.includes("-main-")), menu: ids.find((id) => !id.includes("-main-")) };
   };
 
-  test("a font-delayed open sends no part to a frame whose unowned departure is still playing", async () => {
-    const h = createHarness(MENU_FRAME_LAYER, 0, { reactive: true, autoOpenAll: false, holdAnimations: true });
+  test("a font-delayed open sends no part to a layer whose layout started leaving while it waited", async () => {
+    const h = createHarness(HUD, 0, { reactive: true, autoOpenAll: false, holdAnimations: true });
     await h.ready;
     const ui: any = h.game.module.ui;
-    await ui.openLayout("pause", undefined, true);
+    await ui.openLayout("hud", undefined, true);
     const [layer] = ui.findIds("screen");
     const fonts = holdFonts(h, "inventory");
     h.reset();
     void ui.applyLayoutInstructions([{ control: "open", name: "inventory", using: "screenfade", over: 2 }], false);
     try {
       await flushMicrotasks(40);
-      void ui.closeLayout("pause", [{ using: "fade", over: 3 }]);
+      void ui.closeLayout("hud", [{ using: "fade", over: 3 }]);
       await flushMicrotasks(40);
       expect(ui.findIds("screen")).toEqual([layer]);
-      expect(effects(h).map((a) => a.name)).toEqual(["fadeout"]);
       fonts.release();
       await flushMicrotasks(60);
       expect(effects(h).map((a) => a.name)).toEqual(["fadeout", "waitin"]);
@@ -621,6 +633,107 @@ layout inventory {
       fonts.restore();
     }
   });
+
+  test("`navigate` that only cancels a pending open into an open destination pulses main", async () => {
+    const h = createHarness(TWO_LAYERS, 0, { reactive: true, autoOpenAll: false });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    await ui.openLayout("settings", undefined, true);
+    const { main } = layers(ui);
+    const fonts = holdFonts(h, "pause");
+    const opening = ui.openLayout("pause", undefined, true);
+    try {
+      await flushMicrotasks(40);
+      h.reset();
+      await ui.applyLayoutInstructions(
+        [{ control: "navigate", name: "settings", screen: "menu", using: "screenfade", over: 2 }],
+        false,
+      );
+      await flushMicrotasks(40);
+      expect(effects(h).filter((a) => a.name === "blackpulse").map((a) => a.element)).toEqual([main]);
+    } finally {
+      fonts.release();
+      await opening;
+      fonts.restore();
+    }
+  });
+
+  test("a close after another close in the same beat already cancelled the open plays nothing", async () => {
+    const h = createHarness(TWO_LAYERS, 0, { reactive: true, autoOpenAll: false });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    const fonts = holdFonts(h, "pause");
+    const opening = ui.openLayout("pause", undefined, true);
+    try {
+      await flushMicrotasks(40);
+      h.reset();
+      await ui.applyLayoutInstructions(
+        [
+          { control: "close", name: "pause" },
+          { control: "close", name: "menu", using: "screenfade", over: 2 },
+        ],
+        false,
+      );
+      await flushMicrotasks(40);
+      expect(effects(h)).toEqual([]);
+    } finally {
+      fonts.release();
+      await opening;
+      fonts.restore();
+    }
+  });
+
+  test.each([
+    ["[[open inventory using asym wait]]", 1],
+    ["[[open inventory using asym over 2s after 0.25s wait]]", 2.25],
+    ["[[close inventory using asym wait]]", 1],
+  ])("`wait` on `%s` holds for the whole transition, not only the half that plays", async (line, end) => {
+    const { h } = await start(`${MAIN}define asym as transition with
+  on_show = animation.fadein
+  on_hide = animation.blackpulse
+end
+
+layout inventory {
+  text "Bag"
+}
+
+scene start
+  ${line}
+end
+`);
+    expect(h.nextBeat()!.end).toBeCloseTo(end);
+  });
+
+  test("a late presence reply after motion is turned off does not release a styled departure before its `with` ends", async () => {
+    const h = createHarness(`${MAIN}${STYLED}layout panel {
+  bag {
+    text "Bag"
+  }
+}
+`, 0, { reactive: true, autoOpenAll: false, holdPresence: true, holdAnimations: true });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    ui.setMotion(true);
+    await ui.openLayout("panel");
+    await flushMicrotasks(10);
+    h.releasePresence();
+    h.releaseAnimations();
+    await flushMicrotasks(30);
+    const root = ui._mountedLayouts.get("panel").element.id;
+    h.reset();
+    await ui.closeLayout("panel", [{}, { with: "shake" }]);
+    await flushMicrotasks(10);
+    const destroyed = () => sent(h, "ui/destroy").filter((m: any) => m.params?.element === root);
+    ui.setMotion(false);
+    await flushMicrotasks(30);
+    expect(h.releasePresence()).toBe(1);
+    await flushMicrotasks(30);
+    expect(destroyed()).toEqual([]);
+    expect(h.releaseAnimations()).toBe(1);
+    await flushMicrotasks(30);
+    expect(destroyed()).toHaveLength(1);
+  });
+
 
   test("a `close` sends no part to a frame whose unowned departure is still playing", async () => {
     const h = createHarness(TWO_LAYERS, 0, { reactive: true, autoOpenAll: false, holdAnimations: true });

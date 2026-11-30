@@ -374,7 +374,7 @@ interface Retirement {
   epoch: number;
   root: Element | undefined;
   pin?: string;
-  holds?: number;
+  holders?: Set<"presence" | "beside">;
 }
 
 interface PictureExit {
@@ -2728,7 +2728,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._presence.delete(element);
     }
     if (motion.retiring) {
-      this.retire(motion.retiring);
+      this.retire(motion.retiring, "presence");
     } else if (!this.attached(element)) {
       return;
     } else if (motion.leave) {
@@ -2870,14 +2870,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       epoch: this._game.connection.epoch,
       root: this._root,
       ...(pin ? { pin } : {}),
-      ...(beside.length ? { holds: 2 } : {}),
+      ...(beside.length ? { holders: new Set<"presence" | "beside">(["presence", "beside"]) } : {}),
     };
     element.remove();
     this._retiring.add(retiring);
     const line = this.composingLine();
     const ended = this.present([element], "hide", () => ({ retiring }));
     if (!line) {
-      void ended.then(() => this.retire(retiring));
+      void ended.then(() => this.retire(retiring, "presence"));
     }
     if (!beside.length) {
       return;
@@ -2886,7 +2886,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const release = () => {
       if (!released) {
         released = true;
-        this.retire(retiring);
+        this.retire(retiring, "beside");
       }
     };
     if (line) {
@@ -6275,12 +6275,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected retire(r: Retirement): void {
+  protected retire(r: Retirement, holder?: "presence" | "beside"): void {
     if (!this._retiring.has(r)) {
       return;
     }
-    if (r.holds && --r.holds > 0) {
-      return;
+    if (r.holders && holder) {
+      r.holders.delete(holder);
+      if (r.holders.size > 0) {
+        return;
+      }
     }
     if (this.superseded(r.epoch) && r.root !== this._root) {
       this._retiring.delete(r);
@@ -6919,21 +6922,28 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (e.control === LayoutVerb.close) {
       if (this.isScreen(e.name)) {
         const names = this.screenTargets(e.name);
-        return { closing: names.filter((name) => this._mountedLayouts.has(name)), changes: names.length > 0 };
+        return {
+          closing: names.filter((name) => this._mountedLayouts.has(name)),
+          changes: names.some((name) => this._mountedLayouts.has(name) || this.openPending(name)),
+        };
       }
       return {
         closing: this._mountedLayouts.has(e.name) ? [e.name] : [],
-        changes: this._mountedLayouts.has(e.name) || this._pendingOpens.has(e.name),
+        changes: this._mountedLayouts.has(e.name) || this.openPending(e.name),
       };
     }
     if (e.control === LayoutVerb.navigate) {
       const { toClose, pending } = this.navigateTargets(e.name, e.screen);
       return {
         closing: toClose,
-        changes: toClose.length > 0 || pending.length > 0 || !this._mountedLayouts.has(e.name),
+        changes: toClose.length > 0 || pending.some((name) => this.openPending(name)) || !this._mountedLayouts.has(e.name),
       };
     }
     return { closing: [], changes: true };
+  }
+
+  protected openPending(name: string): boolean {
+    return [...(this._pendingOpens.get(name) ?? [])].some((open) => !open.cancelled);
   }
 
   protected transitionPartEffects(
@@ -6951,7 +6961,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const { closing, changes } = this.departingLayouts(e);
     const departing = closing.flatMap((name) => this._mountedLayouts.get(name)?.element ?? []);
     const ridesArrival =
-      e.control === LayoutVerb.open || (e.control === LayoutVerb.navigate && departing.length === 0);
+      e.control === LayoutVerb.open ||
+      (e.control === LayoutVerb.navigate && departing.length === 0 && !this._mountedLayouts.has(e.name));
     if (!changes) {
       return { parts: [], ridesArrival };
     }
