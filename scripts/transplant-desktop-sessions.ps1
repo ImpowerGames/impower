@@ -53,12 +53,40 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-if (-not $SessionsRoot) {
+function Find-SessionsRoot {
+  $newLocations = @(Get-ChildItem -Path "$env:LOCALAPPDATA\Claude-Data" -Directory -ErrorAction SilentlyContinue | Where-Object {
+    Test-Path (Join-Path $_.FullName 'claude-code-sessions')
+  })
+
+  if ($newLocations.Count -gt 0) {
+    $latest = $newLocations | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    return Join-Path $latest.FullName 'claude-code-sessions'
+  }
+
   if (-not $env:APPDATA) { throw 'APPDATA is not set; pass -SessionsRoot.' }
-  $SessionsRoot = Join-Path $env:APPDATA 'Claude\claude-code-sessions'
+  return Join-Path $env:APPDATA 'Claude\claude-code-sessions'
+}
+
+if (-not $SessionsRoot) {
+  $SessionsRoot = Find-SessionsRoot
 }
 $SessionsRoot = [IO.Path]::GetFullPath($SessionsRoot)
 if (-not [IO.Directory]::Exists($SessionsRoot)) { throw "Sessions folder not found: $SessionsRoot" }
+
+function Get-AccountLabel {
+  param([string]$accountId)
+
+  $claudeDataParent = Split-Path -Parent $SessionsRoot
+  $configPath = Join-Path $claudeDataParent 'config.json'
+
+  if ([IO.File]::Exists($configPath)) {
+    try {
+      $config = [IO.File]::ReadAllText($configPath) | ConvertFrom-Json
+      if ($config.lastKnownAccountUuid -eq $accountId) { return "(current)" }
+    } catch {}
+  }
+  return ""
+}
 
 function Get-SessionFolders {
   foreach ($account in [IO.Directory]::GetDirectories($SessionsRoot)) {
@@ -69,12 +97,14 @@ function Get-SessionFolders {
         $t = [IO.File]::GetLastWriteTime($f)
         if ($t -gt $newest) { $newest = $t }
       }
+      $accountName = [IO.Path]::GetFileName($account)
       [pscustomobject]@{
-        Account  = [IO.Path]::GetFileName($account)
+        Account  = $accountName
         Org      = [IO.Path]::GetFileName($org)
         Path     = $org
         Sessions = $files.Count
         Modified = $newest
+        Label    = Get-AccountLabel $accountName
       }
     }
   }
@@ -107,7 +137,7 @@ if ($folders.Count -eq 0) { throw "No account/org folders under $SessionsRoot" }
 
 Write-Host "Account/org folders under ${SessionsRoot}:"
 $folders | Sort-Object Modified -Descending | ForEach-Object {
-  Write-Host ('  {0} / {1}  sessions={2}  modified={3:yyyy-MM-dd HH:mm}' -f $_.Account, $_.Org, $_.Sessions, $_.Modified)
+  Write-Host ('  {0} / {1}  sessions={2}  modified={3:yyyy-MM-dd HH:mm} {4}' -f $_.Account, $_.Org, $_.Sessions, $_.Modified, $_.Label)
 }
 
 function Find-Folder([string]$account, [string]$org, [string]$label) {
