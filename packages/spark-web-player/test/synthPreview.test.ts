@@ -16,12 +16,14 @@ import type { RenderSynthResult } from "../src/main/workers/messages/RenderSynth
 import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";
 import { GamePlayerController } from "../src/GamePlayerController";
 import { SynthInspector } from "../src/synth/SynthInspector";
+import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";
 import { synthParameterPlot } from "../src/synth/synthParameterPlot";
 import { createPlayerHarness, MAIN_URI, settle } from "./worker/playerHarness";
 import { createStandInAudio } from "./worker/standInAudio";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 
 const point = (line: number) => ({ uri: "file:///main.sd", line });
+const resolveSynth = createSynthDefinitionResolver();
 const target = (line: number, name: string) => ({
   ...point(line),
   name,
@@ -102,7 +104,7 @@ describe("stopped synth preview", () => {
   distortion = { on = true, edge = 0, grit = 0 }
 end` }],
     });
-    const target = compiler.inspectSynth(point(3), [compiler.compile({ textDocument: { uri } }).program]);
+    const target = compiler.inspectSynth(point(3), [compiler.compile({ textDocument: { uri } }).program], resolveSynth);
     const synth = target!.synth as unknown as Synth;
     const plot = synthParameterPlot(synth, "vibrato")!.values;
     const track = new SynthBuffer(synth, [{ duration: 1 }], 48_000).pitchBuffer;
@@ -132,10 +134,10 @@ end` }],
 end` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
-    const target = compiler.inspectSynth(point(7), [program])!;
+    const target = compiler.inspectSynth(point(7), [program], resolveSynth)!;
     expect(target.property).toBe("delay");
-    expect(compiler.inspectSynth(point(5), [program])?.property).toBe("pitch");
-    expect(compiler.inspectSynth(point(10), [program])?.property).toBe("reverb");
+    expect(compiler.inspectSynth(point(5), [program], resolveSynth)?.property).toBe("pitch");
+    expect(compiler.inspectSynth(point(10), [program], resolveSynth)?.property).toBe("reverb");
     const synth = target.synth as unknown as Synth;
     const samples = new SynthBuffer(synth, [{ duration: 1 }], rate).soundBuffer;
     const plot = synthParameterPlot(synth, "bitcrush", rate)!.values;
@@ -171,7 +173,7 @@ end` }],
 end` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
-    const synth = compiler.inspectSynth(point(3), [program])!.synth as unknown as Synth;
+    const synth = compiler.inspectSynth(point(3), [program], resolveSynth)!.synth as unknown as Synth;
     const samples = new SynthBuffer(synth, [{ duration: 1 }], rate).soundBuffer;
     const plot = synthParameterPlot(synth, "bitcrush", rate)!.values;
     const held = plot.slice(12, 17);
@@ -194,7 +196,7 @@ end` }],
 end` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
-    const synth = compiler.inspectSynth(point(3), [program])!.synth as unknown as Synth;
+    const synth = compiler.inspectSynth(point(3), [program], resolveSynth)!.synth as unknown as Synth;
     const dry = renderSynthOneShot(synth, 44_100).soundBuffer;
     expect(dry.findLastIndex((value) => value !== 0)).toBeGreaterThan(400);
     expect(dry).toHaveLength(441);
@@ -216,7 +218,7 @@ end` }],
 end` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
-    const synth = compiler.inspectSynth(point(3), [program])!.synth as unknown as Synth;
+    const synth = compiler.inspectSynth(point(3), [program], resolveSynth)!.synth as unknown as Synth;
     for (const strength of [0, 0.5]) {
       const active = { ...synth, fm: { ...synth.fm, strength } };
       const samples = new SynthBuffer(active, [{ duration: 1 }], rate).soundBuffer;
@@ -239,7 +241,7 @@ end` }],
 end` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
-    const dry = compiler.inspectSynth(point(3), [program])!.synth as unknown as Synth;
+    const dry = compiler.inspectSynth(point(3), [program], resolveSynth)!.synth as unknown as Synth;
     for (const [group, settings, index] of [
       ["bandpass", { on: true, frequency: 18_000, q: 1 }, 229],
       ["highpass", { ...dry.highpass, on: true, cutoff: 14_080 }, 200],
@@ -296,7 +298,7 @@ end` }],
     const change = vi.fn();
     const context = vi.fn();
     const controller = new SynthPreviewController({
-      lookup: async (position) => compiler.inspectSynth(position, [compile()]),
+      lookup: async (position) => compiler.inspectSynth(position, [compile()], resolveSynth),
       render: vi.fn(async () => audio), context, eligible: () => true, change,
     });
     const caret = point(4);
@@ -772,7 +774,7 @@ end` }],
     const context = vi.fn();
     const render = vi.fn(async () => audio);
     const controller = new SynthPreviewController({
-      lookup: async (point) => compiler.inspectSynth(point, [program]),
+      lookup: async (point) => compiler.inspectSynth(point, [program], resolveSynth),
       render,
       context,
       eligible: () => true,
@@ -815,7 +817,7 @@ end` }],
     const context = vi.fn();
     const render = vi.fn(async () => audio);
     const controller = new SynthPreviewController({
-      lookup: async (position) => compiler.inspectSynth(position, [program]),
+      lookup: async (position) => compiler.inspectSynth(position, [program], resolveSynth),
       render,
       context,
       eligible: () => true,

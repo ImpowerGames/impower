@@ -449,7 +449,13 @@ export default class AudioManager extends Manager {
     { mixer: string; mixerGain: number }
   >();
   private _heldMovies = new Set<HTMLMediaElement>();
+  private _confirmedMovies = new WeakSet<HTMLMediaElement>();
   private _retiredMovies = new WeakSet<HTMLMediaElement>();
+
+  confirmPreviewMovie(video: HTMLMediaElement) {
+    this._confirmedMovies.add(video);
+    this._heldMovies.delete(video);
+  }
 
   discardHeldMovies() {
     for (const video of this._heldMovies) {
@@ -477,7 +483,7 @@ export default class AudioManager extends Manager {
     mixerGain: number,
   ): boolean {
     if (this._retiredMovies.has(video)) return false;
-    if (this._newSourcesHeld && !(video as any).__sdAudioTarget &&
+    if (this._newSourcesHeld && !this._confirmedMovies.has(video) && !(video as any).__sdAudioTarget &&
         (!this._waitingMovies.has(video) || this._heldMovies.has(video))) {
       this._heldMovies.add(video);
       this._waitingMovies.set(video, { mixer, mixerGain });
@@ -514,6 +520,7 @@ export default class AudioManager extends Manager {
   disconnectMovie(video: HTMLMediaElement) {
     this._waitingMovies.delete(video);
     this._heldMovies.delete(video);
+    this._confirmedMovies.delete(video);
     this._retiredMovies.delete(video);
     delete (video as any).__sdUnrouted;
     ((video as any).__sdAudioSource as AudioNode | undefined)?.disconnect();

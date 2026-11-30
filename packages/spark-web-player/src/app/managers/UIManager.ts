@@ -143,6 +143,7 @@ type OverlayWithShowing = HTMLElement & { __sdShowing?: Map<string, number> };
 
 interface Cutscene {
   element: HTMLElement;
+  video: HTMLVideoElement;
   end: (immediate?: boolean) => void;
   previewEpoch?: number;
 }
@@ -3558,6 +3559,7 @@ export default class UIManager extends Manager {
       if (pending?.id !== playId) return;
       this._pendingPreviewReplay = undefined;
       this._heldPreviewReplay = pending;
+      if (pending.cutscene) this.app.audio?.confirmPreviewMovie(pending.cutscene.video);
     } else {
       if (repeating) return;
       this._heldPreviewReplay = undefined;
@@ -3598,6 +3600,7 @@ export default class UIManager extends Manager {
     if (behind) overlay.insertBefore(element, behind.element);
     const show = (cutscene: Cutscene) => {
       if (replay) replay.cutscene = cutscene;
+      if (replay && replay === this._heldPreviewReplay) this.app.audio?.confirmPreviewMovie(cutscene.video);
       if (!behind) overlay.__sdCutscene = cutscene;
     };
     const release = (cutscene: Cutscene) => {
@@ -3614,6 +3617,7 @@ export default class UIManager extends Manager {
     if (params.preview) {
       const cutscene: Cutscene = {
         element,
+        video,
         previewEpoch: epoch ?? 0,
         end: () => release(cutscene),
       };
@@ -3675,7 +3679,7 @@ export default class UIManager extends Manager {
       }
     };
     const win = overlay.ownerDocument.defaultView;
-    const cutscene: Cutscene = { element, end };
+    const cutscene: Cutscene = { element, video, end };
     const remove = () => {
       element.removeEventListener("pointerdown", onPointerDown);
       win?.removeEventListener("keydown", onKeyDown, true);

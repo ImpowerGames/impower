@@ -89,6 +89,85 @@ const latch = () => {
   return { promise, release };
 };
 
+it("keeps the accepted movie's late fade-in audio route through synth inspection", async () => {
+  const source = [
+    "define intro as video with", '  src = "intro.webm"', "end", "scene start",
+    "  Harbor still.", "  [[play intro using fade]]", "  After the movie.", "end",
+    "define ripple as synth with", "  pitch = { frequency = 330 }", "end",
+  ].join("\n");
+  const audio = createStandInAudio({ timed: true });
+  const player = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text: source }],
+    startFrom: { file: MAIN_URI, line: 5 },
+    manualClock: true,
+    audio,
+  });
+  const controller = player.controller;
+  const fadeStarted = latch();
+  const finishFade = latch();
+  const lookupStarted = latch();
+  const finishLookup = latch();
+  const Animation = globalThis.Animation;
+  const win = player.overlay.ownerDocument.defaultView!;
+  win.requestAnimationFrame ??= callback => win.setTimeout(() => callback(performance.now()), 0);
+  stubMedia(player.overlay);
+  try {
+    await player.compile();
+    await player.select(5);
+    controller.registerProtocolHandlers();
+    Object.assign(player.workspace, { inspectSynth: async (point: { uri: string; line: number }) => {
+      const result = (await player.page.sendRequest(InspectSynthMessage, point)).target;
+      if (point.line === 9) {
+        lookupStarted.release();
+        await finishLookup.promise;
+      }
+      return result;
+    } });
+    const configure = (followsCursor: boolean) =>
+      sendProtocolMessage(ConfigureSynthPreview.notification({
+        visible: true, followsCursor, caret: { uri: MAIN_URI, line: 5 }, playInspectorAudio: true,
+      }));
+    configure(true);
+    await settle();
+    await controller.handleSetPlayAudio({ id: 1, params: { enabled: true } });
+    vi.stubGlobal("Animation", class extends Animation {
+      constructor(effect: KeyframeEffect) {
+        super(effect);
+        if (effect.target instanceof Element && effect.target.classList.contains("cutscene")) {
+          Object.defineProperty(this, "finished", { value: finishFade.promise });
+          fadeStarted.release();
+        }
+      }
+      override commitStyles() {}
+    });
+    await controller.playBeat();
+    await player.tick(50, 2);
+    await fadeStarted.promise;
+    const movie = player.overlay.querySelector<HTMLVideoElement>(".cutscene video")!;
+    expect(movie.paused).toBe(true);
+    const lookup = await player.selectWithoutWaiting(9);
+    await lookupStarted.promise;
+    finishFade.release();
+    await vi.waitFor(() => expect(movie.paused).toBe(false));
+    finishLookup.release();
+    await lookup.previewed;
+    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(330));
+    expect(audio.movieSounding(movie)).toBe(false);
+    configure(false);
+    expect(player.overlay.querySelector(".cutscene video")).toBe(movie);
+    expect(movie.paused).toBe(false);
+    expect(audio.movieSounding(movie), "the accepted fade must still have a route after inspection").toBe(true);
+    await player.select(6);
+    expect(movie.isConnected).toBe(false);
+    expect(audio.movieSounding(movie)).toBe(false);
+  } finally {
+    finishFade.release();
+    finishLookup.release();
+    vi.unstubAllGlobals();
+    player.dispose();
+  }
+}, 120_000);
+
 it("retires a superseded replay and keeps an accepted movie until the preview changes beats", async () => {
   const script = [
     "define intro as video with", '  src = "intro.webm"', "end", "scene start",

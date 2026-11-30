@@ -70,6 +70,7 @@ const wireAdapter = (player: Player, followsCursor: boolean) => {
   Object.assign(player.workspace, {
     inspectSynth: adapter.inspectSynth.bind(adapter),
     selectTextDocument: adapter.selectTextDocument.bind(adapter),
+    textDocumentVersion: adapter.textDocumentVersion.bind(adapter),
   });
   const versions = Reflect.get(adapter, "_documentVersions") as Map<string, number>;
   versions.set(MAIN_URI, 1);
@@ -247,6 +248,37 @@ it("rejects a queued Edit Synth point from a replaced source version", async () 
     expect(controller._synth.state).toBeNull();
     expect(controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
     sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 2 }));
+    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(880));
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it("does not retry a stale Edit Synth command after a subsequent disjoint edit", async () => {
+  const player = await openStory();
+  const { edit, compile } = wireAdapter(player, false);
+  const controller = player.controller;
+  const command = vi.spyOn(controller, "editSynthInPreview");
+  try {
+    await edit({ text: dialogue + definitions.slice(0, definitions.indexOf("define ripple")) + decoy });
+    await compile();
+    const inspection = holdInspection(player);
+    try {
+      sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 1 }));
+      await inspection.reached;
+      const line = { line: 9, character: 0 };
+      await edit({ range: { start: line, end: line }, text: "scene later\n  Later dialogue.\nend\n" });
+      await compile();
+      inspection.release();
+      await command.mock.results[0]?.value;
+      await settle();
+      expect(controller._synth.state).toBeNull();
+      expect(controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
+    } finally {
+      inspection.release();
+      inspection.restore();
+    }
+    sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 3 }));
     await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(880));
   } finally {
     player.dispose();

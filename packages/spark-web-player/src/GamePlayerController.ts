@@ -581,6 +581,7 @@ export class GamePlayerController {
     this._placeholders = options.placeholders ?? false;
     this._synth = new SynthPreviewController({
       lookup: (point) => workspace?.inspectSynth?.(point) ?? Promise.resolve(null),
+      sourceVersion: (uri) => workspace?.textDocumentVersion?.(uri),
       render: (synth, sampleRate) =>
         workspace?.gameLink?.request(RenderSynthMessage, { synth, sampleRate }) ??
         Promise.resolve(undefined),

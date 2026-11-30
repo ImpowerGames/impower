@@ -1196,7 +1196,7 @@ export class SparkdownCompiler {
   inspectSynth(
     { uri, line, sourceVersion }: InspectSynthParams,
     programs: Iterable<SparkProgram>,
-    resolve?: (program: SparkProgram, binding: string) => Record<string, unknown> | undefined,
+    resolve: (program: SparkProgram, binding: string) => Record<string, unknown> | undefined,
     needsCompilation?: () => void,
   ): InspectSynthResult {
     const document = this.documents.get(uri);
@@ -1228,9 +1228,7 @@ export class SparkdownCompiler {
       });
     const projectRevision = program.changes?.id;
     const diagnosticText = ownError ?? this.inheritedSynthError(declaration, program);
-    const synth = diagnosticText ? undefined
-      : resolve ? (binding ? resolve(program, binding) : undefined)
-        : getContextEntry(program.context, parent ?? SYNTH_TYPE, defaultSynth ? "$default" : name);
+    const synth = !diagnosticText && binding ? resolve(program, binding) : undefined;
     const schema = this._config.definitions?.schemas?.["synth"]?.["$schema"];
     const strings = {
       shapes: Array.isArray(schema?.shape) ? schema.shape : undefined,
@@ -1239,7 +1237,7 @@ export class SparkdownCompiler {
     const diagnostic = diagnosticText ??
       (synth ? invalidSynthField(synth, getContextEntry(getCompiledPrelude().context, "synth", "$default"), strings)
         : "The synth definition is incomplete.");
-    const frequency = synth?.frequency;
+    const frequency = synth?.["frequency"];
     const hint = !diagnostic && declaration.property === "frequency" && typeof frequency === "number" && Number.isFinite(frequency)
       ? `Set pitch = { frequency = ${frequency} } to change the base pitch.` : undefined;
     return {

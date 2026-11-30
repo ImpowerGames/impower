@@ -10,7 +10,6 @@ import type { StoredCheckpoint } from "@impower/spark-engine/src/game/core/class
 import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEncounteredRuntimeError";
 import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types/DocumentLocation";
 import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
-import { buildDefinesContext, readRuntimeDefine } from "@impower/spark-engine/src/game/core/utils/buildContextFromStory";
 import type {
   PreviewRoute,
   RoutePin,
@@ -34,8 +33,6 @@ import {
 } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
 import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
-import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import {
   executionWatch,
   type WatchedStory,
@@ -44,6 +41,7 @@ import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSpa
 import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
 import { RenderSynthMessage } from "./messages/RenderSynthMessage";
+import { createSynthDefinitionResolver } from "../../synth/createSynthDefinitionResolver";
 import { profile } from "../../utils/profile";
 import { compiledElsewhere } from "../../utils/compiledElsewhere";
 import { programIdentity } from "../../utils/programIdentity";
@@ -109,10 +107,7 @@ export function installPlayerWorker(connection: MessageConnection) {
     lastDisplayPath: (): DisplayPath | undefined => lastPath,
   };
   let lastHint: PreviewHintState | undefined;
-  const synthContexts = new WeakMap<SparkProgram, {
-    story: ProgramStory;
-    defaults: Record<string, unknown> | undefined;
-  }>();
+  const resolveSynth = createSynthDefinitionResolver(() => gameState.game);
   connection.addEventListener("message", (e: MessageEvent) => {
     const message = e.data;
     if (InspectSynthMessage.isRequest(message)) {
@@ -126,23 +121,7 @@ export function installPlayerWorker(connection: MessageConnection) {
         const held = heldId && displayable.get(heldId);
         if (held && !held.speculative) programs.unshift(held.program);
         let needsCompilation: true | undefined;
-        const target = compiler.inspectSynth(message.params, programs, (program, binding) => {
-          const game = gameState.game;
-          if (game?.program === program && game.context["synth"]) {
-            const defaults = getContextEntry(game.context, "synth", "$default");
-            return binding === "$default" ? defaults : readRuntimeDefine(game.story, binding, defaults);
-          }
-          if (!program.chunks) return undefined;
-          let context = synthContexts.get(program);
-          if (!context) {
-            const story = new ProgramStory(program.chunks);
-            const defaults = getContextEntry(buildDefinesContext(story, "synth"), "synth", "$default");
-            context = { story, defaults };
-            synthContexts.set(program, context);
-          }
-          return binding === "$default" ? context.defaults
-            : readRuntimeDefine(context.story, binding, context.defaults);
-        }, () => { needsCompilation = true; });
+        const target = compiler.inspectSynth(message.params, programs, resolveSynth, () => { needsCompilation = true; });
         return { target, needsCompilation };
       });
       return;

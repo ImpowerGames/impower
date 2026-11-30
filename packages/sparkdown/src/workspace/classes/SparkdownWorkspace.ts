@@ -780,7 +780,11 @@ export abstract class SparkdownWorkspace {
   }
 
   textDocumentExists(uri: string) {
-    return this._documentVersions.get(uri) != null;
+    return this.textDocumentVersion(uri) != null;
+  }
+
+  textDocumentVersion(uri: string) {
+    return this._documentVersions.get(uri);
   }
 
   textDocumentIsOpen(uri: string) {

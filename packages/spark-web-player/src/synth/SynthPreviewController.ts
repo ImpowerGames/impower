@@ -21,6 +21,7 @@ export type SynthSelectionResult = boolean | "needs-compilation" | undefined;
 
 interface SynthPreviewHost {
   lookup(point: SynthPreviewPoint): Promise<SynthLookupResult>;
+  sourceVersion?(uri: string): number | undefined;
   render(synth: Synth, sampleRate: number): Promise<RenderSynthResult | undefined>;
   context(): AudioContext | undefined | Promise<AudioContext | undefined>;
   sampleRate?(): number | undefined;
@@ -37,6 +38,7 @@ export class SynthPreviewController {
   private point?: SynthPreviewPoint;
   private explicit = false;
   private explicitTarget?: Pick<NonNullable<InspectSynthResult>, "name" | "parent">;
+  private explicitSourceVerified = false;
   private playInspectorAudio = true;
   private prepared?: { target: string; audio: RenderSynthResult };
   private interrupted = false;
@@ -67,7 +69,11 @@ export class SynthPreviewController {
   }
 
   async select(point: SynthPreviewPoint | undefined, explicit = false): Promise<SynthSelectionResult> {
-    if (!explicit || point !== this.point) this.explicitTarget = undefined;
+    if (!explicit || point !== this.point) {
+      this.explicitTarget = undefined;
+      this.explicitSourceVerified = explicit && point?.sourceVersion != null &&
+        this.host.sourceVersion?.(point.uri) === point.sourceVersion;
+    }
     this.point = point;
     this.explicit = explicit;
     this.interrupted = false;
@@ -159,7 +165,8 @@ export class SynthPreviewController {
     const point = this.point;
     if (this.explicit && point && point.uri === uri && changes) {
       if (!this.explicitTarget &&
-          changes.some(change => !("range" in change) || change.range.start.line <= point.line)) {
+          ((point.sourceVersion != null && !this.explicitSourceVerified) ||
+            changes.some(change => !("range" in change) || change.range.start.line <= point.line))) {
         this.clear();
         return true;
       }
