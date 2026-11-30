@@ -1,4 +1,4 @@
-import type { SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { advanceUnboundSynthPoint, type SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import type { InspectSynthResult, SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
@@ -17,7 +17,7 @@ export interface SynthPreviewState {
   muted: boolean;
 }
 
-export type SynthSelectionResult = boolean | "needs-compilation" | undefined;
+type SynthSelectionResult = boolean | { compileUri: string; showing: boolean } | undefined;
 
 interface SynthPreviewHost {
   lookup(point: SynthPreviewPoint): Promise<SynthLookupResult>;
@@ -38,7 +38,7 @@ export class SynthPreviewController {
   private point?: SynthPreviewPoint;
   private explicit = false;
   private explicitTarget?: Pick<NonNullable<InspectSynthResult>, "name" | "parent">;
-  private explicitSourceVerified = false;
+  private pending?: { point: SynthPreviewPoint; verified: boolean };
   private playInspectorAudio = true;
   private prepared?: { target: string; audio: RenderSynthResult };
   private interrupted = false;
@@ -57,22 +57,39 @@ export class SynthPreviewController {
   }
 
   get selection() {
-    return this.point;
-  }
-
-  get awaitingCompilation() {
-    return this.state != null && !this.state.target.scripts;
+    return this.pending?.point ?? this.point;
   }
 
   get locked() {
-    return this.explicit;
+    return this.pending != null || this.explicit;
   }
 
-  async select(point: SynthPreviewPoint | undefined, explicit = false): Promise<SynthSelectionResult> {
+  async select(point: SynthPreviewPoint | undefined, explicit = false, admit?: () => void): Promise<SynthSelectionResult> {
+    let admitted: SynthLookupResult;
+    if (explicit && point && point !== this.point) {
+      if (!this.host.eligible()) return;
+      const pending = {
+        point,
+        verified: point.sourceVersion == null || point.sourceVersion === this.host.sourceVersion?.(point.uri),
+      };
+      this.pending = pending;
+      try {
+        admitted = await this.host.lookup(point);
+      } catch (error) {
+        if (this.pending === pending) {
+          this.pending = undefined;
+          console.warn("Could not resolve the selected synth", point, error);
+        }
+        return;
+      }
+      if (this.pending !== pending || !this.host.eligible()) return;
+      this.pending = undefined;
+      if (admitted === undefined) return;
+    }
+    this.pending = undefined;
+    admit?.();
     if (!explicit || point !== this.point) {
       this.explicitTarget = undefined;
-      this.explicitSourceVerified = explicit && point?.sourceVersion != null &&
-        this.host.sourceVersion?.(point.uri) === point.sourceVersion;
     }
     this.point = point;
     this.explicit = explicit;
@@ -96,11 +113,13 @@ export class SynthPreviewController {
     }
     const current = () => request === this.request && this.host.eligible();
     try {
-      const target = await this.host.lookup(point);
+      const result = admitted === undefined ? await this.host.lookup(point) : admitted;
       if (!current()) return;
       this.replacingTarget = false;
-      if (target === undefined) return;
-      if (target === "needs-compilation") return target;
+      if (result === undefined) return;
+      const compile = result && "compileUri" in result ? result : undefined;
+      const target = result && "compileUri" in result ? result.target : result;
+      if (compile && !target) return { compileUri: compile.compileUri, showing: false };
       const held = this.explicitTarget;
       if (!target || (held && (target.name !== held.name || target.parent !== held.parent))) {
         if (explicit) {
@@ -130,7 +149,7 @@ export class SynthPreviewController {
           if (this.rendering === request) this.rendering = undefined;
         });
       }
-      return true;
+      return compile ? { compileUri: compile.compileUri, showing: true } : true;
     } catch (error) {
       if (!current()) return;
       console.warn("Could not resolve the selected synth", point, error);
@@ -158,30 +177,47 @@ export class SynthPreviewController {
   }
 
   refresh() {
-    return this.select(this.point, this.explicit);
+    return this.select(this.selection, this.locked);
   }
 
-  invalidate(uri?: string, changes?: readonly SparkdownDocumentContentChangeEvent[]) {
+  invalidate(uri?: string, changes?: readonly SparkdownDocumentContentChangeEvent[], version?: number) {
+    const pending = this.pending;
+    if (pending && pending.point.uri === uri && changes && version != null) {
+      const next = pending.verified ? advanceUnboundSynthPoint(pending.point, version, changes) : undefined;
+      if (next !== pending.point) this.pending = next ? { ...pending, point: next } : undefined;
+    }
     const point = this.point;
     if (this.explicit && point && point.uri === uri && changes) {
-      if (!this.explicitTarget &&
-          ((point.sourceVersion != null && !this.explicitSourceVerified) ||
-            changes.some(change => !("range" in change) || change.range.start.line <= point.line))) {
-        this.clear();
-        return true;
-      }
-      let line = point.line;
-      for (const change of changes) {
-        if (!("range" in change) || change.range.start.line > line) continue;
-        const { range } = change;
-        const lines = change.text.split(/\r\n|\r|\n/).length - 1;
-        if (range.end.line < line || (range.end.line === line && range.end.character === 0)) {
-          line += lines - (range.end.line - range.start.line);
-        } else if (range.start.line < line) {
-          line = range.start.line + lines;
+      if (!this.explicitTarget && version != null) {
+        const next = advanceUnboundSynthPoint(point, version, changes);
+        if (!next) {
+          ++this.request;
+          this.point = undefined;
+          this.explicit = false;
+          this.replacingTarget = false;
+          this.prepared = undefined;
+          this.cancelAudio();
+          this.show(null);
+          return true;
+        }
+        this.point = next;
+      } else {
+        let line = point.line;
+        for (const change of changes) {
+          if (!("range" in change) || change.range.start.line > line) continue;
+          const { range } = change;
+          const lines = change.text.split(/\r\n|\r|\n/).length - 1;
+          if (range.end.line < line || (range.end.line === line && range.end.character === 0)) {
+            line += lines - (range.end.line - range.start.line);
+          } else if (range.start.line < line) {
+            line = range.start.line + lines;
+          }
+        }
+        const sourceVersion = point.sourceVersion == null ? undefined : version;
+        if (line !== point.line || sourceVersion !== point.sourceVersion) {
+          this.point = { uri: point.uri, line, sourceVersion };
         }
       }
-      if (line !== point.line || point.sourceVersion != null) this.point = { uri: point.uri, line };
     }
     const scripts = this.state?.target.scripts;
     if (uri && this.point?.uri !== uri &&
@@ -194,6 +230,7 @@ export class SynthPreviewController {
 
   move(point: SynthPreviewPoint) {
     const target = this.state?.target;
+    this.pending = undefined;
     this.point = point;
     this.explicit = false;
     this.explicitTarget = undefined;
@@ -209,12 +246,17 @@ export class SynthPreviewController {
   }
 
   remove(uri: string) {
+    if (this.pending?.point.uri === uri) this.pending = undefined;
     if (this.point?.uri === uri || this.state?.target.uri === uri) this.clear();
     else if (this.state?.target.scripts && Object.hasOwn(this.state.target.scripts, uri)) this.invalidate(uri);
   }
 
   blur = () => {
     this.cancelAudio();
+    if (this.pending) {
+      this.pending = { ...this.pending };
+      this.interrupted = true;
+    }
     if (this.replacingTarget || this.rendering === this.request) {
       ++this.request;
       this.interrupted = true;
@@ -222,8 +264,9 @@ export class SynthPreviewController {
   };
 
   focus = () => {
-    if (!this.interrupted || !this.point) return;
-    if (this.host.resume) this.host.resume(this.point, this.explicit);
+    const selection = this.selection;
+    if (!this.interrupted || !selection) return;
+    if (this.host.resume) this.host.resume(selection, this.locked);
     else void this.refresh();
   };
 

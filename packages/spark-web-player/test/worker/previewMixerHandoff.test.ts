@@ -1,7 +1,7 @@
 import type { AudioPlayerUpdate } from "@impower/spark-engine/src/game/modules/audio/types/AudioPlayerUpdate";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
-import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { InspectSynthMessage, synthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { expect, it, vi } from "vitest";
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { stubMedia } from "../ui/mediaStubs";
@@ -116,7 +116,7 @@ it("keeps the accepted movie's late fade-in audio route through synth inspection
     await player.select(5);
     controller.registerProtocolHandlers();
     Object.assign(player.workspace, { inspectSynth: async (point: { uri: string; line: number }) => {
-      const result = (await player.page.sendRequest(InspectSynthMessage, point)).target;
+      const result = synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point));
       if (point.line === 9) {
         lookupStarted.release();
         await finishLookup.promise;
@@ -200,7 +200,7 @@ it("retires a superseded replay and keeps an accepted movie until the preview ch
     await player.select(4);
     controller.registerProtocolHandlers();
     Object.assign(player.workspace, { textDocumentVersion: player.version, inspectSynth: async (point: { uri: string; line: number }) => {
-      const result = (await player.page.sendRequest(InspectSynthMessage, point)).target;
+      const result = synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point));
       if (point.line === 5) {
         inspected.release();
         await inspect.promise;

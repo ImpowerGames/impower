@@ -15,10 +15,23 @@ export type InspectSynthResult = (SynthDeclaration & {
   scripts?: Record<string, number>;
 }) | null;
 
-export type SynthLookupResult = InspectSynthResult | "needs-compilation" | undefined;
+type SynthCompilation = { target: InspectSynthResult; compileUri: string };
+
+export type SynthLookupResult = InspectSynthResult | SynthCompilation | undefined;
+
+export interface InspectSynthResponse {
+  target: InspectSynthResult;
+  compileUri?: string;
+  rejected?: true;
+}
+
+export function synthLookupResult({ target, compileUri, rejected }: InspectSynthResponse): SynthLookupResult {
+  if (rejected) return undefined;
+  return compileUri ? { target, compileUri } : target;
+}
 
 export const InspectSynthMessage = new MessageProtocolRequestType<
   "compiler/inspectSynth",
   InspectSynthParams,
-  { target: InspectSynthResult; needsCompilation?: true }
+  InspectSynthResponse
 >("compiler/inspectSynth");

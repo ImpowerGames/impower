@@ -290,7 +290,7 @@ import {
 import { getContextEntry } from "../utils/getContextEntry";
 import { asSynthDeclaration, defineDeclarationAt, SYNTH_TYPE, type SynthDeclaration } from "../utils/synthDeclarationAt";
 import { invalidSynthField } from "../utils/invalidSynthField";
-import type { InspectSynthParams, InspectSynthResult } from "./messages/InspectSynthMessage";
+import type { InspectSynthParams, InspectSynthResponse } from "./messages/InspectSynthMessage";
 import { PICTURE_OWNER_TYPES, picturedCharacters } from "../utils/picturedCharacters";
 import { getTypedImageEntry, typedImageTypes } from "../utils/resolveImageReference";
 import { setContextEntry } from "../utils/setContextEntry";
@@ -1197,28 +1197,29 @@ export class SparkdownCompiler {
     { uri, line, sourceVersion }: InspectSynthParams,
     programs: Iterable<SparkProgram>,
     resolve: (program: SparkProgram, binding: string) => Record<string, unknown> | undefined,
-    needsCompilation?: () => void,
-  ): InspectSynthResult {
+  ): InspectSynthResponse {
     const document = this.documents.get(uri);
-    if (!document || (sourceVersion != null && document.version !== sourceVersion)) return null;
+    if (sourceVersion != null && document?.version !== sourceVersion) return { target: null, rejected: true };
+    if (!document) return { target: null };
     const tree = this.documents.tree(uri);
-    if (!tree) return null;
+    if (!tree) return { target: null };
     const selection = defineDeclarationAt(document, tree, line);
-    if (!selection) return null;
-    const program = Array.from(programs).find((candidate) =>
+    if (!selection) return { target: null };
+    const owners = Array.from(programs).filter(candidate => Object.hasOwn(candidate.scripts, uri));
+    const program = owners.find((candidate) =>
       candidate.filesEpoch === this._filesEpoch &&
       candidate.scripts[uri] === document.version &&
       Object.entries(candidate.scripts).every(([script, version]) =>
         this.documents.get(script)?.version === version,
       ),
     );
+    const compileUri = owners[0]?.uri ?? uri;
     const declaration = asSynthDeclaration(selection, program);
     if (!declaration) {
-      if (!program && selection.parent) needsCompilation?.();
-      return null;
+      return !program && selection.parent ? { target: null, compileUri } : { target: null };
     }
     const ownError = this.defineError(declaration, document, program);
-    if (!program) return { ...declaration, diagnostic: ownError };
+    if (!program) return { target: { ...declaration, diagnostic: ownError }, compileUri };
     const { name, parent, defaultSynth } = declaration;
     const binding = defaultSynth ? "$default"
       : [name, `$${parent}_${name}`].find((key) => {
@@ -1240,14 +1241,14 @@ export class SparkdownCompiler {
     const frequency = synth?.["frequency"];
     const hint = !diagnostic && declaration.property === "frequency" && typeof frequency === "number" && Number.isFinite(frequency)
       ? `Set pitch = { frequency = ${frequency} } to change the base pitch.` : undefined;
-    return {
+    return { target: {
       ...declaration,
       diagnostic,
       hint,
       projectRevision,
       scripts: program.scripts,
       synth: diagnostic ? undefined : synth,
-    };
+    } };
   }
 
   private defineError(declaration: SynthDeclaration, document: SparkdownDocument, program?: SparkProgram) {

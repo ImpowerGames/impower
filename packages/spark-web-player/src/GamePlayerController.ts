@@ -22,7 +22,7 @@ import {
   EditSynthInPreview,
   type SynthPreviewPoint,
 } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
-import { SynthPreviewController, type SynthPreviewState, type SynthSelectionResult } from "./synth/SynthPreviewController";
+import { SynthPreviewController, type SynthPreviewState } from "./synth/SynthPreviewController";
 import { RenderSynthMessage } from "./main/workers/messages/RenderSynthMessage";
 import { GameStateMessage, DidChangeGameStateMessage, type CompletionPreviewStatus, type GameState } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
 import {
@@ -636,11 +636,12 @@ export class GamePlayerController {
     }
   };
 
-  private async inspectStoppedSynth(point: SynthPreviewPoint, explicit = false) {
-    const intent = explicit
-      ? this.setPreviewOutputIntent({ kind: "synth", point })
-      : this.prepareBeatDestination(point);
-    const inspecting = await this._synth.select(point, explicit);
+  private async inspectStoppedSynth(point: SynthPreviewPoint, explicit = false, onAdmit?: () => void) {
+    let intent = explicit ? undefined : this.prepareBeatDestination(point);
+    const inspecting = await this._synth.select(point, explicit, explicit ? () => {
+      onAdmit?.();
+      intent = this.setPreviewOutputIntent({ kind: "synth", point });
+    } : undefined);
     if (intent !== this._previewOutputIntent || inspecting === undefined) return;
     if (explicit && inspecting === false) this.restoreHeldPreviewOutput();
     if (!explicit && inspecting !== false) this.setPreviewOutputIntent({ kind: "synth", point });
@@ -649,28 +650,16 @@ export class GamePlayerController {
 
   private async editSynthInPreview(point: SynthPreviewPoint) {
     if (!this.synthPreviewEligible()) return;
-    const version = workspace?.textDocumentVersion?.(point.uri);
-    if (point.sourceVersion != null && version != null && point.sourceVersion !== version) return;
-    const held = this._previewBeat;
-    if (held) {
-      this._options ??= {};
-      this._options.startFrom = { file: held.uri, line: held.line };
+    const inspecting = await this.inspectStoppedSynth(point, true, () => {
+      const held = this._previewBeat;
+      if (held) {
+        this._options ??= {};
+        this._options.startFrom = { file: held.uri, line: held.line };
+      }
+    });
+    if (this._synth.selection === point && typeof inspecting === "object") {
+      await workspace?.compileTextDocument({ textDocument: { uri: inspecting.compileUri } });
     }
-    const inspecting = await this.inspectStoppedSynth(point, true);
-    if (this._synth.selection === point &&
-        this.synthNeedsCompilation(inspecting)) {
-      await this.compileSynthSource(point.uri);
-    }
-  }
-
-  private synthNeedsCompilation(result: SynthSelectionResult) {
-    return result === "needs-compilation" || (result === true && this._synth.awaitingCompilation);
-  }
-
-  private compileSynthSource(sourceUri: string) {
-    const held = this._previewBeat?.program ?? this._program;
-    const uri = held && Object.hasOwn(held.scripts, sourceUri) ? held.uri : sourceUri;
-    return workspace?.compileTextDocument({ textDocument: { uri } });
   }
 
   private followSynthCaret(point: SynthPreviewPoint) {
@@ -1829,7 +1818,7 @@ export class GamePlayerController {
     });
     p.onNotification(EditSynthInPreview, ({ params }) => this.editSynthInPreview(params));
     p.onNotification(DidChangeTextDocumentMessage.type, ({ params }) => {
-      if (this._synth.invalidate(params.textDocument.uri, params.contentChanges)) {
+      if (this._synth.invalidate(params.textDocument.uri, params.contentChanges, params.textDocument.version)) {
         this.restoreHeldPreviewOutput();
       }
     });
@@ -1902,18 +1891,17 @@ export class GamePlayerController {
       this._previewPosition = null;
       this.publishGameState();
       let inspectingSynth = false;
-      let needsSynth = false;
+      let synthCompileUri: string | undefined;
       if (follow) {
         const result = await this.inspectStoppedSynth(desired);
         if (result === undefined || landing !== this._landings || desired !== this._synthCaret) return;
-        inspectingSynth = result === true;
-        needsSynth = this.synthNeedsCompilation(result);
+        inspectingSynth = typeof result === "object" ? result.showing : result;
+        synthCompileUri = typeof result === "object" ? result.compileUri : undefined;
         if (inspectingSynth) this.showSynthPosition(desired);
       }
       const needsProgram = this._program && !Object.hasOwn(this._program.scripts, startFrom.file);
-      if (!this.playing && (needsProgram || (needsSynth && !programOutdated))) {
-        if (needsSynth) await this.compileSynthSource(textDocument.uri);
-        else await workspace?.compileTextDocument({ textDocument });
+      if (!this.playing && (needsProgram || (synthCompileUri && !programOutdated))) {
+        await workspace?.compileTextDocument(synthCompileUri ? { textDocument: { uri: synthCompileUri } } : { textDocument });
         return;
       }
       if (this._program && !this.playing && !inspectingSynth) {
@@ -3715,15 +3703,15 @@ export class GamePlayerController {
         this.synthPreviewEligible() && options?.select !== false) {
       const showedSynth = await this.inspectStoppedSynth(caret);
       if (showedSynth === undefined || overtaken() || caret !== this._synthCaret) return;
-      if (showedSynth === true) {
+      if (showedSynth === true || (typeof showedSynth === "object" && showedSynth.showing)) {
         this._pendingSynthCaret = undefined;
         this.showSynthPosition(caret);
       }
-      if (this.synthNeedsCompilation(showedSynth)) {
+      if (typeof showedSynth === "object") {
         this._pendingSynthCaret = undefined;
         this._options ??= {};
         this._options.startFrom = { file: caret.uri, line: caret.line };
-        await this.compileSynthSource(caret.uri);
+        await workspace?.compileTextDocument({ textDocument: { uri: showedSynth.compileUri } });
         return;
       }
       if (showedSynth) return;

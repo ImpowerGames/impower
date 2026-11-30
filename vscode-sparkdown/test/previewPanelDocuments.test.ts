@@ -196,6 +196,60 @@ describe("the Game Preview panel", () => {
     state.vscode.window.visibleTextEditors = [];
   });
 
+  it.each(["none", "selected line", "later dialogue"])("delivers a revisioned command when a new preview connects after an edit to %s", async (edit) => {
+    const { manager, posted, document } = await load();
+    const { editor, Position, Range, Selection } = await import("./fakeVscode");
+    const uri = "file:///project/voice.sd";
+    const initialText = "define ripple as synth with\n  pitch = { frequency = 330 }\nend\nscene start\n  The harbor is quiet.\nend\n";
+    const closed = document(uri, initialText, 1);
+    const selected = new Position(1, 2);
+    const dialogue = new Position(4, 2);
+    const source = editor(closed, [new Selection(selected, selected)]);
+    state.vscode.window.activeTextEditor = source;
+    state.vscode.workspace.textDocuments = [closed];
+    const configuration = vi.spyOn(state.vscode.workspace, "getConfiguration").mockReturnValue({ get: () => false });
+    const panel = manager._panel;
+    panel.visible = true;
+    manager._panel = undefined;
+    let finish!: () => void;
+    const connecting = new Promise<void>(resolve => { finish = resolve; });
+    manager.sendRequest = async () => { await connecting; return {}; };
+    manager.createPanel = async (_context: unknown, document: unknown) => {
+      manager._panel = panel;
+      await manager.connectAndInitializeWebview(document);
+    };
+    try {
+      const open = manager.showPanel({}, closed, { uri, line: selected.line, sourceVersion: 1 });
+      if (edit !== "none") {
+        const at = edit === "later dialogue" ? dialogue : selected;
+        const revised = document(uri, initialText.replace(
+          edit === "later dialogue" ? "The harbor" : "330",
+          edit === "later dialogue" ? "Beyond the harbor" : "880",
+        ), 2);
+        state.vscode.window.activeTextEditor = editor(revised, [new Selection(dialogue, dialogue)]);
+        state.vscode.workspace.textDocuments = [revised];
+        manager.notifyChangedTextDocument(revised, [{ range: new Range(at, at), text: "An edit" }]);
+        manager.notifyChangedTextDocument(revised, []);
+      }
+      finish();
+      await open;
+      const version = edit === "none" ? 1 : 2;
+      const openIndex = posted.findIndex(m => m.method === "textDocument/didOpen");
+      expect(posted[openIndex]?.params.textDocument.version).toBe(version);
+      expect(posted.filter(m => m.method === "textDocument/didChange")).toHaveLength(edit === "none" ? 0 : 1);
+      expect(posted.slice(openIndex + 1)).toContainEqual(expect.objectContaining({
+        method: "preview/configureSynth", params: expect.objectContaining({ followsCursor: false }),
+      }));
+      const edits = posted.slice(openIndex + 1).filter(m => m.method === "preview/editSynth");
+      expect(edits.map(m => m.params)).toEqual(edit === "selected line" ? [] : [{ uri, line: selected.line, sourceVersion: version }]);
+    } finally {
+      finish();
+      configuration.mockRestore();
+      state.vscode.workspace.textDocuments = [];
+      state.vscode.window.activeTextEditor = undefined;
+    }
+  });
+
   it("takes previews only while open, connected and not playing", async () => {
     const { manager } = await load();
     manager._connected = true;

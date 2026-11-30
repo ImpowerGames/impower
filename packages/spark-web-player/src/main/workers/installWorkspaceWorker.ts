@@ -10,7 +10,7 @@ import { DidChangeConfigurationMessage } from "@impower/spark-editor-protocol/sr
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
 import { ExecuteCommandMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ExecuteCommandMessage";
 import type { File, Range } from "@impower/sparkdown/src/compiler";
-import { InspectSynthMessage, type InspectSynthParams } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { InspectSynthMessage, synthLookupResult, type InspectSynthParams, type SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import type { SelectCompilerDocumentResult } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { getSharedAssetCache } from "../assets/sharedAssetCache";
@@ -174,17 +174,21 @@ export function installWorkspaceWorker(
       );
     }
 
-    async inspectSynth(params: InspectSynthParams) {
+    async inspectSynth(params: InspectSynthParams): Promise<SynthLookupResult> {
       await this._documentUpdates;
-      await this._fileUpdates;
       await this.compilerReady();
       const version = this._documentVersions.get(params.uri);
-      const filesRevision = this._filesRevision;
-      const { target, needsCompilation } = await this.gameLink.request(InspectSynthMessage, params);
-      if (this._documentVersions.get(params.uri) !== version) return undefined;
-      if (needsCompilation || this._filesRevision !== filesRevision) return "needs-compilation" as const;
-      if (!target) return null;
-      return this.scriptsCurrent(target.scripts ?? { [target.uri]: target.version }) ? target : undefined;
+      while (this._documentVersions.get(params.uri) === version) {
+        const filesRevision = this._filesRevision;
+        await this._fileUpdates;
+        const response = await this.gameLink.request(InspectSynthMessage, params);
+        if (this._documentVersions.get(params.uri) !== version || response.rejected) return;
+        if (this._filesRevision !== filesRevision) continue;
+        const { target } = response;
+        if (target && !this.scriptsCurrent(target.scripts ?? { [target.uri]: target.version })) return;
+        return synthLookupResult(response);
+      }
+      return undefined;
     }
 
     override sendRequest<P, M extends string, R>(

@@ -9,6 +9,9 @@ import { getSparkdownPreviewConfig } from "./getSparkdownPreviewConfig";
 import { REPLAY_BEAT_COMMAND } from "./previewBeatPlayback";
 import { setPreviewStartingMode } from "./previewStartingMode";
 
+const editSynthCommand = "sparkdown.editSynth";
+const initializeEditSynthCommand = Symbol();
+
 export const activatePreviewGamePanel = async (
   context: vscode.ExtensionContext,
 ) => {
@@ -23,19 +26,23 @@ export const activatePreviewGamePanel = async (
     }),
   );
   context.subscriptions.push(
-    vscode.commands.registerCommand("sparkdown.editSynth", () => {
+    vscode.commands.registerCommand(editSynthCommand, (argument?: unknown) => {
+      if (argument === initializeEditSynthCommand) return;
       const uri = getActiveSparkdownDocument();
       const editor = uri ? getEditor(uri) : undefined;
       if (!editor || !uri) return;
       return SparkdownPreviewGamePanelManager.instance.showPanel(context, editor.document, {
         uri: editor.document.uri.toString(),
         line: editor.selection.active.line,
+        sourceVersion: editor.document.version,
       });
     }),
     vscode.debug.onDidChangeActiveDebugSession(() =>
       SparkdownPreviewGamePanelManager.instance.notifySynthPreview(),
     ),
   );
+  // workaround(vscode): the first dispatch waits for command activation, during which the editor selection can change.
+  void vscode.commands.executeCommand(editSynthCommand, initializeEditSynthCommand);
   context.subscriptions.push(
     vscode.commands.registerCommand("sparkdown.game.playAsVisualNovel", () =>
       setPreviewStartingMode("visualNovel"),

@@ -8,7 +8,7 @@ import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/S
 import { SynthBuffer } from "@impower/spark-engine/src/game/modules/audio/classes/helpers/SynthBuffer";
 import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { InspectSynthMessage, synthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
 import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectedCompilerDocumentMessage";
 import { DisplayPreviewMessage, type DisplayPreviewParams } from "../src/main/workers/messages/DisplayPreviewMessage";
@@ -104,7 +104,7 @@ describe("stopped synth preview", () => {
   distortion = { on = true, edge = 0, grit = 0 }
 end` }],
     });
-    const target = compiler.inspectSynth(point(3), [compiler.compile({ textDocument: { uri } }).program], resolveSynth);
+    const { target } = compiler.inspectSynth(point(3), [compiler.compile({ textDocument: { uri } }).program], resolveSynth);
     const synth = target!.synth as unknown as Synth;
     const plot = synthParameterPlot(synth, "vibrato")!.values;
     const track = new SynthBuffer(synth, [{ duration: 1 }], 48_000).pitchBuffer;
@@ -134,10 +134,10 @@ end` }],
 end` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
-    const target = compiler.inspectSynth(point(7), [program], resolveSynth)!;
+    const target = compiler.inspectSynth(point(7), [program], resolveSynth).target!;
     expect(target.property).toBe("delay");
-    expect(compiler.inspectSynth(point(5), [program], resolveSynth)?.property).toBe("pitch");
-    expect(compiler.inspectSynth(point(10), [program], resolveSynth)?.property).toBe("reverb");
+    expect(compiler.inspectSynth(point(5), [program], resolveSynth).target?.property).toBe("pitch");
+    expect(compiler.inspectSynth(point(10), [program], resolveSynth).target?.property).toBe("reverb");
     const synth = target.synth as unknown as Synth;
     const samples = new SynthBuffer(synth, [{ duration: 1 }], rate).soundBuffer;
     const plot = synthParameterPlot(synth, "bitcrush", rate)!.values;
@@ -173,7 +173,7 @@ end` }],
 end` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
-    const synth = compiler.inspectSynth(point(3), [program], resolveSynth)!.synth as unknown as Synth;
+    const synth = compiler.inspectSynth(point(3), [program], resolveSynth).target!.synth as unknown as Synth;
     const samples = new SynthBuffer(synth, [{ duration: 1 }], rate).soundBuffer;
     const plot = synthParameterPlot(synth, "bitcrush", rate)!.values;
     const held = plot.slice(12, 17);
@@ -196,7 +196,7 @@ end` }],
 end` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
-    const synth = compiler.inspectSynth(point(3), [program], resolveSynth)!.synth as unknown as Synth;
+    const synth = compiler.inspectSynth(point(3), [program], resolveSynth).target!.synth as unknown as Synth;
     const dry = renderSynthOneShot(synth, 44_100).soundBuffer;
     expect(dry.findLastIndex((value) => value !== 0)).toBeGreaterThan(400);
     expect(dry).toHaveLength(441);
@@ -218,7 +218,7 @@ end` }],
 end` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
-    const synth = compiler.inspectSynth(point(3), [program], resolveSynth)!.synth as unknown as Synth;
+    const synth = compiler.inspectSynth(point(3), [program], resolveSynth).target!.synth as unknown as Synth;
     for (const strength of [0, 0.5]) {
       const active = { ...synth, fm: { ...synth.fm, strength } };
       const samples = new SynthBuffer(active, [{ duration: 1 }], rate).soundBuffer;
@@ -241,7 +241,7 @@ end` }],
 end` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
-    const dry = compiler.inspectSynth(point(3), [program], resolveSynth)!.synth as unknown as Synth;
+    const dry = compiler.inspectSynth(point(3), [program], resolveSynth).target!.synth as unknown as Synth;
     for (const [group, settings, index] of [
       ["bandpass", { on: true, frequency: 18_000, q: 1 }, 229],
       ["highpass", { ...dry.highpass, on: true, cutoff: 14_080 }, 200],
@@ -298,7 +298,7 @@ end` }],
     const change = vi.fn();
     const context = vi.fn();
     const controller = new SynthPreviewController({
-      lookup: async (position) => compiler.inspectSynth(position, [compile()], resolveSynth),
+      lookup: async (position) => compiler.inspectSynth(position, [compile()], resolveSynth).target,
       render: vi.fn(async () => audio), context, eligible: () => true, change,
     });
     const caret = point(4);
@@ -328,7 +328,7 @@ end` }],
       player.controller.registerProtocolHandlers();
       Object.assign(player.workspace, {
         inspectSynth: async (point: { uri: string; line: number }) =>
-          (await player.page.sendRequest(InspectSynthMessage, point)).target,
+          synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point)),
       });
       const configure = (followsCursor: boolean, line: number) =>
         sendProtocolMessage(ConfigureSynthPreview.notification({
@@ -359,9 +359,10 @@ end` }],
     });
     try {
       await player.compile();
-      const inspect = async (point: { uri: string; line: number }) =>
-        (await player.page.sendRequest(InspectSynthMessage, point)).target;
-      Object.assign(player.workspace, { inspectSynth: inspect });
+      const inspect = (point: { uri: string; line: number }) =>
+        player.page.sendRequest(InspectSynthMessage, point);
+      Object.assign(player.workspace, { inspectSynth: async (point: { uri: string; line: number }) =>
+        synthLookupResult(await inspect(point)) });
       player.controller._synthVisible = true;
       player.controller._synthFollowsCursor = true;
       const compileOther = vi.spyOn(player.workspace, "compileTextDocument").mockImplementation(async () => {
@@ -388,7 +389,7 @@ end` }],
       expect(Object.hasOwn(other.program.scripts, loose)).toBe(false);
       await player.controller.handleCompiledProgram({ params: other });
       expect(player.controller._synth.state.audio).toBe(renderer);
-      expect((await inspect({ uri: loose, line: 3 }))?.synth).toMatchObject({ shape: "sine" });
+      expect((await inspect({ uri: loose, line: 3 })).target?.synth).toMatchObject({ shape: "sine" });
       await player.controller.handleRemovedCompilerFile(RemovedCompilerFileMessage.type.notification({
         textDocument: { uri: loose },
       }));
@@ -411,7 +412,7 @@ end` }],
       player.controller.registerProtocolHandlers();
       Object.assign(player.workspace, {
         inspectSynth: async (at: { uri: string; line: number }) =>
-          (await player.page.sendRequest(InspectSynthMessage, at)).target,
+          synthLookupResult(await player.page.sendRequest(InspectSynthMessage, at)),
         compileTextDocument: async (params: { textDocument: { uri: string } }) => {
           const compiled = await player.page.sendRequest(CompileProgramMessage.type, {
             ...params, startFrom: { file: MAIN_URI, line: 1 },
@@ -457,7 +458,7 @@ end` }],
       let lookupPending: Promise<void> | undefined;
       const inspect = vi.fn(async (position: { uri: string; line: number }) => {
         await lookupPending;
-        return (await player.page.sendRequest(InspectSynthMessage, position)).target;
+        return synthLookupResult(await player.page.sendRequest(InspectSynthMessage, position));
       });
       Object.assign(player.workspace, { inspectSynth: inspect });
       const configure = (visible: boolean, line: number) =>
@@ -503,7 +504,7 @@ end` }],
       await player.select(6);
       player.controller.registerProtocolHandlers();
       const inspectSynth = vi.fn(async (point: { uri: string; line: number }) =>
-        (await player.page.sendRequest(InspectSynthMessage, point)).target);
+        synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point)));
       Object.assign(player.workspace, { inspectSynth });
       sendProtocolMessage(ConfigureSynthPreview.notification({
         visible: true, followsCursor: true, playInspectorAudio: true, caret: { uri: MAIN_URI, line: 6 },
@@ -566,7 +567,7 @@ end` }],
       let deferQuiet = true;
       const inspectSynth = vi.fn(async (position: { uri: string; line: number }) => {
         if (position.line === 4 && deferQuiet) await quietLookup;
-        return (await player.page.sendRequest(InspectSynthMessage, position)).target;
+        return synthLookupResult(await player.page.sendRequest(InspectSynthMessage, position));
       });
       Object.assign(player.workspace, { inspectSynth });
       const configure = (visible: boolean, followsCursor: boolean, line: number, playInspectorAudio = true) =>
@@ -718,7 +719,7 @@ end` }],
       await player.select(5);
       player.controller.registerProtocolHandlers();
       Object.assign(player.workspace, { inspectSynth: async (at: { uri: string; line: number }) =>
-        (await player.page.sendRequest(InspectSynthMessage, at)).target });
+        synthLookupResult(await player.page.sendRequest(InspectSynthMessage, at)) });
       sendProtocolMessage(ConfigureSynthPreview.notification({
         visible: true, followsCursor: false, playInspectorAudio: true,
       }));
@@ -774,7 +775,7 @@ end` }],
     const context = vi.fn();
     const render = vi.fn(async () => audio);
     const controller = new SynthPreviewController({
-      lookup: async (point) => compiler.inspectSynth(point, [program], resolveSynth),
+      lookup: async (point) => compiler.inspectSynth(point, [program], resolveSynth).target,
       render,
       context,
       eligible: () => true,
@@ -817,7 +818,7 @@ end` }],
     const context = vi.fn();
     const render = vi.fn(async () => audio);
     const controller = new SynthPreviewController({
-      lookup: async (position) => compiler.inspectSynth(position, [program], resolveSynth),
+      lookup: async (position) => compiler.inspectSynth(position, [program], resolveSynth).target,
       render,
       context,
       eligible: () => true,
@@ -1042,7 +1043,7 @@ end` }],
     try {
       await player.compile();
       Object.assign(player.workspace, { inspectSynth: async (point: { uri: string; line: number }) =>
-        (await player.page.sendRequest(InspectSynthMessage, point)).target });
+        synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point)) });
       const controller = new GamePlayerController(player.controller.host, player.controller.refs, {
         onSynthPreview(next) { state = next; },
       }) as any;

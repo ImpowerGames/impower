@@ -4,7 +4,7 @@ import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src
 import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/AddCompilerFileMessage";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
 import { ConfigureCompilerMessage } from "@impower/sparkdown/src/compiler/classes/messages/ConfigureCompilerMessage";
-import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { InspectSynthMessage, synthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerDocumentMessage";
 import { expect, it, vi } from "vitest";
 import type AudioManager from "../../src/app/managers/AudioManager";
@@ -17,8 +17,7 @@ type Player = Awaited<ReturnType<typeof createPlayerHarness>>;
 type Point = { uri: string; line: number };
 
 const readSelection = async (player: Player, point: Point) => {
-  const { target, needsCompilation } = await player.page.sendRequest(InspectSynthMessage, point);
-  return needsCompilation ? "needs-compilation" as const : target;
+  return synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point));
 };
 
 const childUri = "file:///local/palette.sd";
@@ -193,6 +192,9 @@ it("keeps a nested synth requested while an edit to its held program's parent co
     };
     await player.page.sendRequest(UpdateCompilerDocumentMessage.type, edited);
     sendProtocolMessage(DidChangeTextDocumentMessage.type.notification(edited));
+    expect(await player.page.sendRequest(InspectSynthMessage, flute)).toEqual({
+      target: null, compileUri: story,
+    });
     sendProtocolMessage(EditSynthInPreview.notification(flute));
     await select.mock.results[1]?.value;
     expect.soft(compileTextDocument).toHaveBeenCalledWith({ textDocument: { uri: story } });

@@ -10,6 +10,7 @@ import { ChangeRoutePinsMessage } from "@impower/spark-editor-protocol/src/proto
 import { ChangeStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ChangeStartingValuesMessage";
 import { ConnectedPreviewMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ConnectedPreviewMessage";
 import {
+  advanceUnboundSynthPoint,
   ChangePreviewAudioPreference,
   ConfigureSynthPreview,
   EditSynthInPreview,
@@ -280,7 +281,7 @@ export class SparkdownPreviewGamePanelManager {
     explicitSynth?: SynthPreviewPoint,
   ) {
     if (explicitSynth && (this._gameRunning || vscode.debug.activeDebugSession)) return;
-    this._explicitSynth = explicitSynth && document
+    this._explicitSynth = explicitSynth && explicitSynth.sourceVersion == null && document
       ? { ...explicitSynth, sourceVersion: document.version }
       : explicitSynth;
     if (this._panel) {
@@ -768,23 +769,21 @@ export class SparkdownPreviewGamePanelManager {
     document: vscode.TextDocument,
     changes: readonly vscode.TextDocumentContentChangeEvent[],
   ) {
-    if (!this.isProjectScript(document)) {
+    if (!changes.length || !this.isProjectScript(document)) {
       return;
     }
     const textDocument = {
       uri: document.uri.toString(),
       version: document.version,
     };
-    const selected = this._explicitSynth;
-    if (selected?.uri === textDocument.uri && selected.sourceVersion !== textDocument.version) {
-      this._explicitSynth = changes.length && changes.every(change => change.range.start.line > selected.line)
-        ? { ...selected, sourceVersion: textDocument.version }
-        : undefined;
-    }
     const contentChanges = changes.map((c) => ({
       range: getServerRange(c.range),
       text: c.text,
     }));
+    const selected = this._explicitSynth;
+    if (selected?.uri === textDocument.uri) {
+      this._explicitSynth = advanceUnboundSynthPoint(selected, textDocument.version, contentChanges);
+    }
     this.sendNotification(DidChangeTextDocumentMessage.type, {
       textDocument,
       contentChanges,

@@ -124,9 +124,7 @@ export function installPlayerWorker(connection: MessageConnection) {
         const choices = owner && Object.hasOwn(owner.scripts, message.params.uri)
           ? programs.filter(program => program.uri === owner.uri)
           : programs;
-        let needsCompilation: true | undefined;
-        const target = compiler.inspectSynth(message.params, choices, resolveSynth, () => { needsCompilation = true; });
-        return { target, needsCompilation };
+        return compiler.inspectSynth(message.params, choices, resolveSynth);
       });
       return;
     }

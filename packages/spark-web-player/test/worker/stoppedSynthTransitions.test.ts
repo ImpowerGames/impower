@@ -2,7 +2,7 @@ import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocol
 import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { InspectSynthMessage, synthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { expect, it, vi } from "vitest";
 import type AudioManager from "../../src/app/managers/AudioManager";
 import { installWorkspaceWorker } from "../../src/main/workers/installWorkspaceWorker";
@@ -34,8 +34,7 @@ const latch = () => {
 
 const wire = (player: Player, followsCursor: boolean, initialLine = held.line) => {
   const lookup = async (point: Point) => {
-    const { target, needsCompilation } = await player.page.sendRequest(InspectSynthMessage, point);
-    return needsCompilation ? "needs-compilation" as const : target;
+    return synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point));
   };
   const compile = vi.fn(async ({ textDocument }: { textDocument: { uri: string } }) => {
     const result = await player.page.sendRequest(CompileProgramMessage.type, { textDocument, startFrom: held });
@@ -282,6 +281,38 @@ it("does not retry a stale Edit Synth command after a subsequent disjoint edit",
     }
     sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 3 }));
     await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(880));
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it("keeps the accepted synth while an unregistered host revision is rejected by the compiler", async () => {
+  const player = await openStory();
+  const { documentVersion } = wireAdapter(player, false);
+  const controller = player.controller;
+  try {
+    sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 1 }));
+    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(330));
+    const command = vi.spyOn(controller, "editSynthInPreview");
+    const inspection = holdInspection(player);
+    documentVersion.mockReturnValue(undefined);
+    sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 4, sourceVersion: 0 }));
+    try {
+      await inspection.reached;
+      expect.soft(controller._synth.state?.audio?.pitch[0]).toBe(330);
+    } finally {
+      inspection.release();
+      await command.mock.results[0]?.value;
+      inspection.restore();
+    }
+    expect(controller._synth.state?.audio?.pitch[0]).toBe(330);
+    sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 4, sourceVersion: 1 }));
+    await vi.waitFor(() => {
+      expect(controller._synth.state?.target.name).toBe("parent_voice");
+      expect(controller._synth.state?.audio?.pitch[0]).toBe(330);
+    });
+    controller.backFromSynth();
+    expect(controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
   } finally {
     player.dispose();
   }
