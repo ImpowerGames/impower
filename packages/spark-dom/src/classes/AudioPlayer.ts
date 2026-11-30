@@ -319,6 +319,15 @@ export default class AudioPlayer {
     return [...this._instances];
   }
 
+  finishDueStops(when: number): void {
+    for (const instance of [...this._instances]) {
+      if (instance.willDisconnect && instance.stoppedAt != null && instance.stoppedAt <= when) {
+        this._cancelScheduledCallbacks(instance);
+        this._disconnect(instance);
+      }
+    }
+  }
+
   fade(
     when: number,
     fadeDuration = DEFAULT_FADE_DURATION,

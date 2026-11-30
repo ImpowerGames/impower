@@ -232,6 +232,15 @@ export default class AudioManager extends Manager {
   }
 
   setOutputOpen(open: boolean): void {
+    const context = this.app.audioContext;
+    if (open && !this._outputOpen && this.app.previewing && context) {
+      const now = context.currentTime;
+      for (const channel of this._audioChannels.values()) {
+        for (const player of channel.values()) {
+          player.finishDueStops(now);
+        }
+      }
+    }
     this._outputOpen = open;
     if (this._output) {
       this._output.gain = open ? 1 : 0;
