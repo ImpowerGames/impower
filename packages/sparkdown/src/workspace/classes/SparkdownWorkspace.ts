@@ -1194,7 +1194,11 @@ export abstract class SparkdownWorkspace {
       stripped.set(this.strippedMessageKey(d.range, message), d.message);
       return { ...d, message };
     });
-    (this._strippedMessages ??= new Map()).set(uri, stripped);
+    if (stripped.size > 0) {
+      (this._strippedMessages ??= new Map()).set(uri, stripped);
+    } else {
+      this._strippedMessages?.delete(uri);
+    }
     return diagnostics;
   }
 

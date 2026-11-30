@@ -280,6 +280,25 @@ end
     expect(h.poses()).toEqual({ mia: ["crouch"] });
   });
 
+  test("a transition after `with`, which names no animation, leaves the pose held (I-2887)", () => {
+    const h = play(
+      PLAIN,
+      `scene start
+  [[mia@happy with crouch]]
+  MIA: One.
+  [[mia@sad with fade]]
+  MIA: Two.
+  [[mia@angry]]
+  MIA: Three.
+end
+`,
+    );
+    h.tapTo("Two.");
+    expect(h.poses()).toEqual({ mia: ["fade", "crouch"] });
+    h.tapTo("Three.");
+    expect(h.poses()).toEqual({ mia: ["crouch"] });
+  });
+
   test("a looping animation is kept like a pose", () => {
     const h = play(
       PLAIN,

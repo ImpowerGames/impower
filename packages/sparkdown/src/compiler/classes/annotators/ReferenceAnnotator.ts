@@ -21,6 +21,7 @@ import {
 import { Range } from "@codemirror/state";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { LayoutVerb } from "../../../../language/sparkdown.layout-verbs";
+import { usingRefusalOf, type UsingRefusal } from "../../utils/clauseWordKind";
 import { layoutDirectiveTargetTypes } from "../../utils/layoutDirectiveTargets";
 import type { SparkDeclaration } from "../../types/SparkDeclaration";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
@@ -68,7 +69,7 @@ export interface Reference {
   stylingStringIdentifier?: boolean;
   castTarget?: boolean;
   asset?: { types: string[]; name: string; typed?: boolean };
-  otherKind?: { word: string; kind: string; lineTakesNone?: true };
+  otherKind?: { word: string; kind: string; refusal?: Exclude<UsingRefusal, "sound"> };
   root?: number;
 }
 
@@ -272,12 +273,12 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
         shown(baseWord, ["filtered_image", "layered_image", "image", "graphic", "video"], "image");
       }
     }
-    const takesUsing = !(kind === "layout" && control === LayoutVerb.clear) && !(control === "animate" && names.length === 0);
+    const refusal = usingRefusalOf(directive);
     for (const value of valueOf("with")) {
       if (kind === "load" || kind === "cutscene") shown(value, ["transition", "animation"], "transition or animation");
       else {
         shown(value, ["animation"], "animation", value.text, {
-          otherKind: { word: "using", kind: "transition", ...(takesUsing ? {} : { lineTakesNone: true as const }) },
+          otherKind: { word: "using", kind: "transition", ...(refusal && refusal !== "sound" ? { refusal } : {}) },
         });
       }
     }

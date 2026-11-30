@@ -9853,7 +9853,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const sequence = sequences.get(entry) ?? [];
           let written = event;
           const entries = $.withEntries(event);
-          const posing = entries.length > 0;
+          const posing = entries.some((w) => Boolean(context?.animation?.[w.name]));
           if (event.control === "show" && event.assets?.length && (!event.at || !posing)) {
             const resolved = $.image.recorded(structuredClone(entry.image?.[target] ?? []), sequence);
             const shown = $.pictureShown(resolved)

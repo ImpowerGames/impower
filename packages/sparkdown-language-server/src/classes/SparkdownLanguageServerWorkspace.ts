@@ -937,6 +937,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._entryPrograms.delete(file.uri);
     this._documents.remove({ textDocument: { uri: file.uri } });
     this._lastFormattedText.delete(file.uri);
+    this._strippedMessages?.delete(file.uri);
     for (const [uri, published] of this._lastPublishedDiagnostics) {
       if (uri !== file.uri && published.owner !== file.uri) continue;
       this.sendNotification(PublishDiagnosticsNotification.method, {

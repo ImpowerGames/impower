@@ -47,6 +47,7 @@ import {
 import { RUN_WRAPPER_SUFFIX, runWrapperName } from "../../utils/runWrapper";
 import { propClosureHoldsExpression } from "../../utils/propClosureHoldsExpression";
 import { luauNameAtStart, LUAU_NAME_SOURCE } from "../../utils/luauName";
+import { usingRefusalOf } from "../../utils/clauseWordKind";
 import {
   DIRECTIVE_CLAUSE_WORDS,
   DIRECTIVE_FLAG_WORDS,
@@ -83,6 +84,15 @@ const PLAY_ONE_VIDEO =
 
 const ASSET_COMMAND = nodeNameSet(["ImageCommand", "AudioCommand"]);
 const NAME_VALUE_CLAUSE_KEYWORDS: ReadonlySet<string> = new Set(["with", "using", "ease"]);
+
+const USING_REFUSAL_MESSAGES: Readonly<Record<string, string>> = {
+  sound:
+    "`using` names how a picture arrives or leaves, so it does not belong on a sound line\n> e.g. `[[show portrait hero using fade]]`",
+  clear:
+    "`using` names how a layout arrives or leaves, and `clear` opens and closes none\n> e.g. `[[close inventory using fade]]`",
+  animate:
+    "`using` names how the picture an `animate` adds arrives, and this `animate` names no picture\n> e.g. `[[animate backdrop dusk using fade]]`",
+};
 
 const VALID_SPARKLE_EVENTS = new Set([
   "click", "mousedown", "mouseenter", "mouseleave", "mousemove", "mouseout",
@@ -809,14 +819,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     const usings = directive.clauses.filter((clause) => clause.word.text === "using").map((clause) => clause.word);
     if (usings.length === 0) return;
     const control = directive.control?.text;
-    const misplaced =
-      directive.bracket === "audio"
-        ? "`using` names how a picture arrives or leaves, so it does not belong on a sound line\n> e.g. `[[show portrait hero using fade]]`"
-        : directive.kind === "layout" && control === LayoutVerb.clear
-          ? "`using` names how a layout arrives or leaves, and `clear` opens and closes none\n> e.g. `[[close inventory using fade]]`"
-          : control === "animate" && directive.names.length === 0
-            ? "`using` names how the picture an `animate` adds arrives, and this `animate` names no picture\n> e.g. `[[animate backdrop dusk using fade]]`"
-            : undefined;
+    const misplaced = USING_REFUSAL_MESSAGES[usingRefusalOf(directive) ?? ""];
     if (misplaced) {
       for (const word of usings) issue(misplaced, word.from, word.to, "error");
       return;

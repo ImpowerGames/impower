@@ -59,12 +59,15 @@ describe("a transition after `with` is an error on its name (I-2887)", () => {
     expect(issuesOn(line)).toEqual([]);
   });
 
-  test.each([
-    ["an `animate` that names no picture", "[[animate backdrop with screenflash]]", "screenflash"],
-    ["`clear`", "[[clear inventory with fade]]", "fade"],
-  ])("on %s, which takes no `using`, it asks for an animation: `%s`", (_label, line, name) => {
-    expect(issuesOn(line).filter((issue) => issue.startsWith(`error ${name}:`))).toEqual([
-      `error ${name}: \`${name}\` is a transition, and this line takes none: name an animation after \`with\``,
+  test("on an `animate` that names no picture, which takes no `using`, it asks for an animation", () => {
+    expect(issuesOn("[[animate backdrop with screenflash]]").filter((issue) => issue.startsWith("error screenflash:"))).toEqual([
+      "error screenflash: `screenflash` is a transition, and this line takes none: name an animation after `with`",
+    ]);
+  });
+
+  test("on `clear`, which plays no animation, it asks for the clause to be removed", () => {
+    expect(issuesOn("[[clear inventory with fade]]").filter((issue) => issue.startsWith("error fade:"))).toEqual([
+      "error fade: `fade` is a transition, and `clear` plays no animation: remove `with fade`",
     ]);
   });
 

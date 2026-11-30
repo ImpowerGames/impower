@@ -27,8 +27,11 @@ Built-in animations, which follow `with`:
   `bounce`, `wave`, `wavy` and `ping`.
 - Fades and flashes: `fadein`, `fadeout`, `pulse`, `blackin`, `blackout`,
   `blackpulse`, `whitein`, `whiteout`, `whitepulse`, `waitin` and `waitout`.
-- The structural `show` and `hide`, which every picture line plays as its own
-  motion.
+- The structural `show` and `hide`: a `show` or `hide` line plays them as its
+  own motion unless it names a transition with `using` (see
+  [The line's own motion beside every `with`](#the-lines-own-motion-beside-every-with)).
+- For the built-in components: `tooltip_slide`, `tooltip_caret_slide` and
+  `progress_indeterminate`.
 
 Built-in transitions, which follow `using`:
 
@@ -41,10 +44,11 @@ Built-in transitions, which follow `using`:
 
 Each word takes only its own kind. A transition written after `with` is
 reported on its name: "`fade` is a transition: write `using fade`". The
-editor's quick fix rewrites the word to `using`. A line that takes no `using`,
-such as an `animate` that names no picture or a `clear`, asks for an animation
-instead: "`fade` is a transition, and this line takes none: name an animation
-after `with`".
+editor's quick fix rewrites the word to `using`. An `animate` that names no
+picture takes no `using`, so there the error asks for an animation instead:
+"`fade` is a transition, and this line takes none: name an animation after
+`with`". `clear` plays no animation at all, so there it says to remove the
+clause.
 
 ### Several animations at once
 
