@@ -138,11 +138,13 @@ it("loads the new held dialogue after Back retires the inspection the compile wa
   }
 }, 30000);
 
-it("keeps the load behind the current inspection when focus supersedes the awaited lookup", async () => {
+it("keeps the load behind the one in-flight lookup across blur and focus, without a second lookup", async () => {
   const f = await open();
   const permits: (() => void)[] = [];
+  let inspections = 0;
   const request = f.player.link.request.bind(f.player.link);
   const gate = vi.spyOn(f.player.link, "request").mockImplementation(async (type, params) => {
+    if (type === InspectSynthMessage) inspections += 1;
     const response = await request(type, params);
     if (type === InspectSynthMessage && permits.length < 1) await new Promise<void>(resolve => permits.push(resolve));
     return response;
@@ -157,7 +159,7 @@ it("keeps the load behind the current inspection when focus supersedes the await
     window.dispatchEvent(new Event("blur"));
     window.dispatchEvent(new Event("focus"));
     await settle(45);
-    expect(permits).toHaveLength(1);
+    expect(inspections).toBe(1);
     const beforeLiveReply = { loaded, state: f.record()?.state, target: f.target() };
     permits[0]!();
     await load;
@@ -287,3 +289,89 @@ it.each(["active", "window", "source"].flatMap(state => ["delete", "run"].map(ac
     }
   }, 30000,
 );
+
+it("updates the game after Back from an already visible inspector with a second command pending", async () => {
+  const f = await open();
+  f.command(1, owner, 5);
+  await f.pressed.mock.results[0]!.value;
+  await vi.waitFor(() => expect(f.audio()).toBe(320));
+  expect(f.target()).toBe("reed");
+  const held = holdInspection(f.player);
+  let loading: Promise<void> | undefined;
+  try {
+    f.command();
+    await held.reached;
+    expect(f.controller._synth.state.explicit).toBe(true);
+    const update = { textDocument: { uri: owner, version: 2 }, contentChanges: [{ text: main.replace("We wait.", "We arrived.") }] };
+    sendProtocolMessage(DidChangeTextDocumentMessage.type.notification(update));
+    f.versions.set(owner, 2);
+    await f.player.page.sendRequest(UpdateCompilerDocumentMessage.type, update);
+    const params = await f.rawCompile();
+    let loaded = false;
+    loading = f.controller.handleCompiledProgram({ params }).then(() => { loaded = true; });
+    f.controller.backFromSynth();
+    await f.pressed.mock.results[1]!.value;
+    await settle(45);
+    const observed = { screen: f.target(), words: f.words(), loaded };
+    held.release();
+    await loading;
+    await vi.waitFor(() => expect(f.words()).toBe("We arrived."));
+    expect(observed.words).toBe("We arrived.");
+  } finally {
+    held.restore();
+    await loading;
+    f.player.dispose();
+  }
+}, 30000);
+
+it("recompiles the held owner when an admitted child's only watched-file refresh is a child-only program", async () => {
+  const f = await open();
+  try {
+    const standalone = await f.compile(child);
+    expect(standalone.scripts[owner]).toBeUndefined();
+    f.command();
+    await f.pressed.mock.results[0]!.value;
+    await vi.waitFor(() => expect(f.audio()).toBe(320));
+    expect(f.target()).toBe("flute");
+    f.adapter.loadConfiguration({scriptFiles: "**/*.sd"});
+    Reflect.get(f.adapter, "markProjectLoaded").call(f.adapter);
+    Object.assign(f.adapter, {
+      getFileText: async () => main.replace("320", "690"), getFileSrc: async () => owner,
+      getFileVersion: async () => 2, getFileLanguageId: async () => "sparkdown",
+    });
+    const requestOwner = vi.spyOn(f.player.workspace, "compileTextDocument");
+    await f.adapter.compile(child, true);
+    const prev = Reflect.get(f.adapter, "_lastCompiledUri");
+    expect(prev).toBe(child);
+    await f.adapter.changeFile(owner);
+    await settle(40);
+    const lookup = await f.adapter.inspectSynth({uri: child, line: 1, sourceVersion: 1});
+    const afterWatch = { lastCompile: prev, lookup, name: f.target(), pitch: f.audio(), requests: requestOwner.mock.calls };
+    await f.compile(owner);
+    await vi.waitFor(() => expect(f.audio()).toBe(690));
+    expect(afterWatch.pitch).toBe(690);
+  } finally {
+    f.player.dispose();
+  }
+}, 30000);
+
+it("processes an ordinary pair of coalesced edits using the adapter's own compiler scheduler", async () => {
+  const f = await open();
+  const held = holdInspection(f.player);
+  try {
+    f.command();
+    await held.reached;
+    for (const version of [2, 3]) {
+      const params = below(version);
+      f.notice(params);
+      await f.adapter.changeTextDocument(params);
+    }
+    await vi.waitFor(() => expect(f.controller._synth.state?.target?.version).toBe(3), {timeout: 6000});
+    held.release();
+    await f.pressed.mock.results[0]!.value;
+    await vi.waitFor(() => expect(f.audio()).toBe(320));
+  } finally {
+    held.restore();
+    f.player.dispose();
+  }
+}, 30000);

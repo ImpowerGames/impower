@@ -13,7 +13,11 @@ import type { EditorBreakpoint } from "@impower/spark-editor-protocol/src/protoc
 import type { GameState as PreviewGameState } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
 import type { PreviewLine } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
 import { MessageProtocol } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import { advanceQueuedSynthPoints, type SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { advanceQueuedSynthPoints, dropQueuedSynthPoints, type SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { FileChangeType } from "@impower/spark-editor-protocol/src/enums/FileChangeType";
+import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
+import { DidDeleteFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidDeleteFilesMessage";
+import { DidRenameFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidRenameFilesMessage";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import type { DebugVariableNode } from "@impower/spark-web-player/src/components/DebugVariables/DebugVariables";
 import type { GameHistory } from "@impower/spark-engine/src/game/core/types/RunHistory";
@@ -365,6 +369,17 @@ export const requestSynthPreview = (point: SynthPreviewPoint) => {
 };
 
 export const advanceRequestedSynthPreviews = (message: unknown) => {
+  const removed = DidDeleteFilesMessage.type.isNotification(message) ? message.params.files.map(({ uri }) => uri)
+    : DidRenameFilesMessage.type.isNotification(message) ? message.params.files.map(({ oldUri }) => oldUri)
+      : DidChangeWatchedFilesMessage.type.isNotification(message)
+        ? message.params.changes.filter(({ type }) => type === FileChangeType.Deleted).map(({ uri }) => uri)
+        : [];
+  if (removed.length) {
+    const requested = workspace.requestedSynthPreviews.peek();
+    const remaining = dropQueuedSynthPoints(requested, removed);
+    if (remaining.length !== requested.length) workspace.requestedSynthPreviews.value = remaining;
+    return;
+  }
   if (!DidChangeTextDocumentMessage.type.isNotification(message)) return;
   const { textDocument, contentChanges } = message.params;
   const requested = workspace.requestedSynthPreviews.peek();

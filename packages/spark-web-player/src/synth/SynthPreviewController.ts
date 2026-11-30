@@ -22,7 +22,7 @@ export type SynthSelectionResult = boolean | { compileUri: string; showing: bool
 export type SynthCommandState = "pending" | "admitted" | "rejected" | "retired";
 
 export interface SynthCommandView {
-  readonly point: SynthPreviewPoint;
+  readonly point: Readonly<SynthPreviewPoint>;
   readonly verified: boolean;
   readonly state: SynthCommandState;
   readonly attempt: number;
@@ -175,6 +175,10 @@ export class SynthPreviewController {
     if (result === undefined) {
       const { uri, sourceVersion } = command.point;
       if (!failed && command.verified && sourceVersion != null && sourceVersion !== this.host.sourceVersion?.(uri)) {
+        if ((this.compiledRevisions.get(uri) ?? -1) > sourceVersion) {
+          this.end(command, "retired");
+          return;
+        }
         command.parked = "source";
         this.touch(command);
         return;
@@ -242,7 +246,17 @@ export class SynthPreviewController {
       const result = admitted === undefined ? await this.host.lookup(point) : admitted;
       if (!current()) return;
       this.replacingTarget = false;
-      if (result === undefined) return;
+      if (result === undefined) {
+        if (explicit && point.sourceVersion != null && point.sourceVersion !== this.host.sourceVersion?.(point.uri)) {
+          this.point = undefined;
+          this.explicit = false;
+          this.explicitTarget = undefined;
+          this.prepared = undefined;
+          this.show(null);
+          return false;
+        }
+        return;
+      }
       const compile = result && "compileUri" in result ? result : undefined;
       const target = result && "compileUri" in result ? result.target : result;
       if (compile && !target) return { compileUri: compile.compileUri, showing: false, point };
@@ -381,6 +395,7 @@ export class SynthPreviewController {
   }
 
   remove(uri: string) {
+    this.compiledRevisions.delete(uri);
     for (const command of [...this.pendingCommands]) {
       if (command.point.uri === uri) this.end(command, "retired");
     }

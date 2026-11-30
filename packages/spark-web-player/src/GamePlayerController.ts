@@ -2267,7 +2267,7 @@ export class GamePlayerController {
     const shown = caret ?? (this._synth.selection && points.includes(this._synth.selection) ? this._synth.selection : undefined);
     const refreshed = shown ? await this.inspectStoppedSynth(shown, !caret) : undefined;
     if (accepted) await this.loadNewestProgram(program);
-    if (!caret && typeof refreshed === "object" && refreshed.compileUri !== program.uri &&
+    if (typeof refreshed === "object" && refreshed.compileUri !== program.uri &&
         this._synth.selection === refreshed.point) {
       await workspace?.compileTextDocument({ textDocument: { uri: refreshed.compileUri } });
     }

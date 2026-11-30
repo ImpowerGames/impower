@@ -1206,17 +1206,19 @@ export class SparkdownCompiler {
     const selection = defineDeclarationAt(document, tree, line);
     if (!selection) return { target: null };
     const owners = Array.from(programs).filter(candidate => Object.hasOwn(candidate.scripts, uri));
-    const program = owners.find((candidate) =>
+    const current = owners.filter((candidate) =>
       candidate.filesEpoch === this._filesEpoch &&
       candidate.scripts[uri] === document.version &&
       Object.entries(candidate.scripts).every(([script, version]) =>
         this.documents.get(script)?.version === version,
       ),
     );
-    const compileUri = owners[0]?.uri ?? uri;
+    const program = current.find((candidate) => asSynthDeclaration(selection, candidate)) ?? current[0];
+    const resolving = owners.find((candidate) => asSynthDeclaration(selection, candidate));
+    const compileUri = (resolving ?? owners[0])?.uri ?? uri;
     const declaration = asSynthDeclaration(selection, program);
     if (!declaration) {
-      return !program && selection.parent ? { target: null, compileUri } : { target: null };
+      return selection.parent && (!program || (resolving && resolving !== program)) ? { target: null, compileUri } : { target: null };
     }
     const ownError = this.defineError(declaration, document, program)?.message;
     if (!program) return { target: { ...declaration, diagnostic: ownError }, compileUri };

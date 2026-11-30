@@ -347,7 +347,7 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
           aspectRatioSync.initialized();
           initializing.resolve();
           await initializing.promise;
-          sendRequestedSynths();
+          if (!cancelled) sendRequestedSynths();
           setupInFlight = false;
           if (!cancelled) {
             Workspace.window.connectPlayer();

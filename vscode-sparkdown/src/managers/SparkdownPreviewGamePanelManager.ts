@@ -11,6 +11,7 @@ import { ChangeStartingValuesMessage } from "@impower/spark-editor-protocol/src/
 import { ConnectedPreviewMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ConnectedPreviewMessage";
 import {
   advanceQueuedSynthPoints,
+  dropQueuedSynthPoints,
   ChangePreviewAudioPreference,
   ConfigureSynthPreview,
   EditSynthInPreview,
@@ -682,6 +683,9 @@ export class SparkdownPreviewGamePanelManager {
     this._fileWatchersRegistered = true;
     const notify = (type: FileChangeType, fileUri: vscode.Uri) => {
       this._workspaceFilesStale = true;
+      if (type === FileChangeType.Deleted) {
+        this._explicitSynths = dropQueuedSynthPoints(this._explicitSynths, [fileUri.toString()]);
+      }
       this.sendNotification(DidChangeWatchedFilesMessage.type, {
         changes: [{ type, uri: fileUri.toString() }],
       });
@@ -751,7 +755,7 @@ export class SparkdownPreviewGamePanelManager {
   notifyClosedTextDocument(document: vscode.TextDocument) {
     const uri = document.uri.toString();
     if (this._lastSourceCaret?.uri === uri) this._lastSourceCaret = undefined;
-    this._explicitSynths = this._explicitSynths.filter((point) => point.uri !== uri);
+    this._explicitSynths = dropQueuedSynthPoints(this._explicitSynths, [uri]);
     if (!this.isProjectScript(document)) {
       return;
     }

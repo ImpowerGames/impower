@@ -31,6 +31,10 @@ export function advanceQueuedSynthPoints(
   });
 }
 
+export function dropQueuedSynthPoints(points: readonly SynthPreviewPoint[], uris: readonly string[]): SynthPreviewPoint[] {
+  return points.filter((point) => !uris.includes(point.uri));
+}
+
 export const ConfigureSynthPreview = new MessageProtocolNotificationType<
   "preview/configureSynth",
   { visible: boolean; followsCursor: boolean; playInspectorAudio: boolean; caret?: SynthPreviewPoint }
