@@ -112,7 +112,10 @@ export function synthParameterPlot(synth: Synth, group: string, sampleRate = 48_
         for (; index < end; index++) {
           const at = index / sampleRate;
           held = state.process(
-            Math.sin(PI2 * 3 * at), unit(crush + crush_ramp * at), unit(skip + skip_ramp * at), sampleRate,
+            Math.sin(PI2 * 3 * (index + 1) / sampleRate),
+            unit(crush + crush_ramp * at),
+            unit(skip + skip_ramp * at),
+            sampleRate,
           );
         }
         return held;

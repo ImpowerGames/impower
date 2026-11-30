@@ -103,7 +103,7 @@ export class SynthPreviewController {
         target,
         explicit,
         muted: !this.playInspectorAudio,
-        message: target.diagnostic,
+        message: target.diagnostic ?? target.hint,
         audio,
       });
       if (target.synth && !audio) void this.render(target.synth as unknown as Synth, rate, id, current);
@@ -123,7 +123,7 @@ export class SynthPreviewController {
       const audio = await this.host.render(synth, sampleRate);
       if (current() && this.state) {
         this.prepared = audio ? { target, audio } : undefined;
-        this.show({ ...this.state, audio, message: audio ? undefined : "Waveform unavailable" });
+        this.show({ ...this.state, audio, message: audio ? this.state.target.hint : "Waveform unavailable" });
         return audio;
       }
     } catch (error) {
@@ -241,7 +241,9 @@ export class SynthPreviewController {
         throw error;
       }
       this.source = source;
-      if (this.state?.message) this.show({ ...this.state, message: undefined });
+      if (this.state?.message !== this.state?.target.hint && this.state) {
+        this.show({ ...this.state, message: this.state.target.hint });
+      }
     } catch (error) {
       if (current() && this.state) {
         console.warn("Could not play the selected synth", state.target, error);

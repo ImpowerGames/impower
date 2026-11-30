@@ -9,6 +9,7 @@ export interface InspectSynthParams {
 export type InspectSynthResult = (SynthDeclaration & {
   synth?: Record<string, unknown>;
   diagnostic?: string;
+  hint?: string;
   projectRevision?: number;
   scripts?: Record<string, number>;
 }) | null;

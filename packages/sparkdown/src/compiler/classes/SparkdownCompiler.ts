@@ -1223,12 +1223,18 @@ export class SparkdownCompiler {
         Math.max(at, document.offsetAt(range.end)) >= start;
     })?.message;
     const synth = getContextEntry(program.context, "synth", declaration.defaultSynth ? "$default" : declaration.name);
+    const shapeSchema = this._config.definitions?.schemas?.["synth"]?.["$schema"]?.shape;
+    const shapes = Array.isArray(shapeSchema) ? shapeSchema : undefined;
     const diagnostic = syntaxError ?? (typeof error === "string" ? error : error?.value) ??
-      (synth ? invalidSynthField(synth, getContextEntry(getCompiledPrelude().context, "synth", "$default"))
+      (synth ? invalidSynthField(synth, getContextEntry(getCompiledPrelude().context, "synth", "$default"), shapes)
         : "The synth definition is incomplete.");
+    const frequency = synth?.frequency;
+    const hint = !diagnostic && declaration.property === "frequency" && typeof frequency === "number" && Number.isFinite(frequency)
+      ? `Set pitch = { frequency = ${frequency} } to change the base pitch.` : undefined;
     return {
       ...declaration,
       diagnostic,
+      hint,
       projectRevision: program.changes?.id,
       scripts: program.scripts,
       synth: diagnostic ? undefined : synth,

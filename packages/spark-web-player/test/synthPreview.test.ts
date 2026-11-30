@@ -16,6 +16,7 @@ import { SynthInspector } from "../src/synth/SynthInspector";
 import { synthParameterPlot } from "../src/synth/synthParameterPlot";
 import { createPlayerHarness, MAIN_URI, settle } from "./worker/playerHarness";
 import { createStandInAudio } from "./worker/standInAudio";
+import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 
 const point = (line: number) => ({ uri: "file:///main.sd", line });
 const target = (line: number, name: string) => ({
@@ -116,12 +117,14 @@ end` }],
   ["delay"] = { on = false, length = 0.25 }
   fm = { on = false, shape = "square" }
   bitcrush = { on = true, crush = 1, skip = 0 }
+  [\`reverb\`] = { on = false }
 end` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
     const target = compiler.inspectSynth(point(7), [program])!;
     expect(target.property).toBe("delay");
     expect(compiler.inspectSynth(point(5), [program])?.property).toBe("pitch");
+    expect(compiler.inspectSynth(point(10), [program])?.property).toBe("reverb");
     const synth = target.synth as unknown as Synth;
     const samples = new SynthBuffer(synth, [{ duration: 1 }], rate).soundBuffer;
     const plot = synthParameterPlot(synth, "bitcrush", rate)!.values;
@@ -140,6 +143,64 @@ end` }],
     const fm = container.querySelector('[data-synth-group="fm"]')!;
     expect(fm.textContent).toContain("Ratio");
     expect(fm.textContent).not.toContain("Shape");
+  });
+
+  it("matches the held engine sample when the Bitcrush Skip control is on", () => {
+    const uri = point(0).uri;
+    const rate = 44_100;
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      useBuiltinsPrelude: true, seedBuiltinsIntoStory: true,
+      files: [{ uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown",
+        text: story + `define bell as synth with
+  shape = "sine"
+  pitch = { frequency = 3 }
+  envelope = { attack = 0, decay = 0, sustain = 1, release = 0, level = 1 }
+  bitcrush = { on = true, crush = 0, skip = 1 }
+end` }],
+    });
+    const program = compiler.compile({ textDocument: { uri } }).program;
+    const synth = compiler.inspectSynth(point(3), [program])!.synth as unknown as Synth;
+    const samples = new SynthBuffer(synth, [{ duration: 1 }], rate).soundBuffer;
+    const plot = synthParameterPlot(synth, "bitcrush", rate)!.values;
+    const held = plot.slice(12, 17);
+    const expected = held.map((_, index) => samples[Math.round(rate * (12 + index) / (plot.length - 1)) - 1]!);
+    expect(expected[0]).toBeGreaterThan(0);
+    expect(new Set(expected).size).toBe(1);
+    expect(held).toEqual(expected);
+  });
+
+  it("reports unsupported oscillator values and explains a misplaced base pitch", async () => {
+    const uri = point(0).uri;
+    const compiler = new SparkdownCompiler();
+    const source = (field: string) => story + "define bell as synth with\n  " + field + "\nend";
+    compiler.configure({
+      useBuiltinsPrelude: true, seedBuiltinsIntoStory: true, skipValidation: true,
+      definitions: { schemas: DEFAULT_SCHEMA_DEFINITIONS },
+      files: [{ uri, type: "script", name: "main", ext: "sd", text: source('shape = "sinse"'), version: 1, languageId: "sparkdown" }],
+    });
+    const compile = () => compiler.compile({ textDocument: { uri } }).program;
+    const change = vi.fn();
+    const context = vi.fn();
+    const controller = new SynthPreviewController({
+      lookup: async (position) => compiler.inspectSynth(position, [compile()]),
+      render: vi.fn(async () => audio), context, eligible: () => true, change,
+    });
+    const caret = point(4);
+    await controller.select(caret);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ message: "shape has an unsupported oscillator shape 'sinse'." }));
+    await controller.play();
+    expect(context).not.toHaveBeenCalled();
+    compiler.updateDocument({
+      textDocument: { uri, version: 2 },
+      contentChanges: [{ text: source("frequency = 220") }],
+    });
+    controller.invalidate(uri);
+    await controller.select(caret);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
+      audio, message: "Set pitch = { frequency = 220 } to change the base pitch.",
+      target: expect.objectContaining({ synth: expect.objectContaining({ frequency: 220, pitch: expect.objectContaining({ frequency: 440 }) }) }),
+    }));
   });
 
   it("returns to the current dialogue when cursor following resumes", async () => {

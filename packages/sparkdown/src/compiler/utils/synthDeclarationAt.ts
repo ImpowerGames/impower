@@ -1,5 +1,8 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SparkdownDocument } from "../classes/SparkdownDocument";
+import { containerValueNodes } from "../lower/expression/lowerExpression";
+import { AstExprConstantString, QuoteStyle } from "../typecheck/Ast";
+import { readLuauExpression } from "../typecheck/readLuauAst";
 import type { Range } from "../types/SparkDiagnostic";
 import { findWithin } from "./declarationOnly";
 import { stringLiteralValue } from "./stringLiteralValue";
@@ -19,12 +22,13 @@ function readPropertyKey(document: SparkdownDocument, property: SyntaxNode): str
   if (bracket) {
     const index = findWithin(bracket, "LuauTableIndexDeclaration");
     if (!index) return undefined;
-    const literal = findWithin(index, "LuauDoubleQuotedString") ?? findWithin(index, "LuauSingleQuotedString");
-    if (!literal ||
-        document.read(index.from + 1, index.to - 1).trim() !== document.read(literal.from, literal.to)) {
-      return undefined;
-    }
-    return stringLiteralValue(document.read(literal.from, literal.to), false);
+    const { expr, errors } = readLuauExpression(containerValueNodes(index), document.getText());
+    if (errors.length || !(expr instanceof AstExprConstantString) || expr.quoteStyle === QuoteStyle.QuotedRaw) return undefined;
+    const { begin, end } = expr.location;
+    return stringLiteralValue(document.getText({
+      start: { line: begin.line, character: begin.column },
+      end: { line: end.line, character: end.column },
+    }), false);
   }
   const begin = property.getChild("LuauPropertyDefinition_begin");
   const assignment = content.getChild("LuauVariableAssignment") ?? content.getChild("LuauPropertyColonAssignment");
