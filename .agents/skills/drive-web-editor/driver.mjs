@@ -2196,12 +2196,18 @@ async function pressFocused(page, combo, { wait = waitForDomQuiet } = {}) {
     }
     if (!active || active.localName === "iframe" || active === scope.body || active === scope.documentElement) return null;
     const root = active.getRootNode();
+    const role = active.getAttribute("role");
     const labelledBy = (active.getAttribute("aria-labelledby") ?? "").split(/\s+/).filter(Boolean);
+    const contentLabel = () => active.matches("button, a[href], summary")
+      || /^(button|link|menuitem|menuitemcheckbox|menuitemradio|option|tab|treeitem)$/.test(role ?? "")
+      ? active.innerText?.trim().replace(/\s+/g, " ")
+      : null;
     const label = labelledBy.map((id) => root.getElementById(id)?.textContent.trim()).filter(Boolean).join(" ")
       || active.getAttribute("aria-label")
       || Array.from(active.labels ?? [], (element) => element.textContent.trim()).join(" ")
+      || contentLabel()
       || null;
-    return { tag: active.localName, role: active.getAttribute("role"), label };
+    return { tag: active.localName, role, label };
   });
   const report = { pressFocused: combo, focused };
   if (!focused) return { ...report, sent: null, reason: "no control has focus for --press-focused" };
@@ -3528,7 +3534,7 @@ async function shotOf(page, what, out) {
     await page.screenshot({ path: target, fullPage: false });
   } else if (what === "hover") {
     const captured = await withVisibleTooltip(page, [LANGUAGE_TARGETS.hover, LANGUAGE_TARGETS.diagnostic],
-      (tooltip) => tooltip.screenshot({ path: target, timeout: 5000 })).catch(() => null);
+      (tooltip) => tooltip.screenshot({ path: target, timeout: 5000 }));
     if (!captured) return { of: what, screenshot: null, reason: "Hover is not visible for its screenshot" };
   } else if (what === "completion") {
     const surface = await waitLanguageSurface(page, what, { timeout: 2000 });

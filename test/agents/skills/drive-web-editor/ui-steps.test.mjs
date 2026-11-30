@@ -140,6 +140,15 @@ await asyncCheck("ui sends focused keys to the control with focus even without a
     const insideFrame = await ui(["--press-focused", "Tab"], deps);
     assert.equal(insideFrame.steps[0].focused.label, "Rename imani");
     assert.equal(insideFrame.steps[0].sent, "Tab");
+    playerDocument.activeElement = {
+      ...input,
+      localName: "button",
+      innerText: "  Save  ",
+      getAttribute: () => null,
+      matches: selector => selector.split(", ").includes("button"),
+    };
+    const textButton = await ui(["--press-focused", "Space"], deps);
+    assert.deepEqual({ ...textButton.steps[0].focused }, { tag: "button", role: null, label: "Save" });
     playerDocument.activeElement = playerBody;
     const onlyFrameBody = await ui(["--press-focused", "Space"], deps);
     assert.match(onlyFrameBody.failed[0], /no control has focus/);
@@ -148,7 +157,7 @@ await asyncCheck("ui sends focused keys to the control with focus even without a
     const refused = await ui(["--press-focused", "x"], deps);
     assert.equal(refused.steps[0].sent, null);
     assert.match(refused.failed[0], /no control has focus/);
-    assert.deepEqual(keys, ["Shift+X", "Tab"]);
+    assert.deepEqual(keys, ["Shift+X", "Tab", "Space"]);
   } finally {
     process.exitCode = previousExit;
   }
@@ -381,7 +390,7 @@ await asyncCheck("worker warnings and exceptions retain 25 entries and count the
   await monitor.close();
 });
 
-function surfaceFixture() {
+function surfaceFixture({ captureError } = {}) {
   const rectangle = (x, y, width, height) => ({ x, y, width, height, left: x, top: y, right: x + width, bottom: y + height });
   const image = { currentSrc: "blob:rendered", src: "fallback", naturalWidth: 150, naturalHeight: 150, getBoundingClientRect: () => rectangle(310, 90, 180, 180) };
   const option = (label, detail) => ({ innerText: `${label}\n${detail}`, querySelector: (selector) => selector === ".cm-completionLabel" ? { innerText: label } : selector === ".cm-completionDetail" ? { innerText: detail } : null });
@@ -396,6 +405,12 @@ function surfaceFixture() {
   ]);
   const context = vm.createContext({ ...protocolGlobals({ hover: () => ({ contents: { kind: "markdown", value: "portrait" }, images: [{ src: "blob:protocol", naturalWidth: 150, naturalHeight: 150 }] }) }), document: { querySelectorAll: (selector) => nodes.get(selector) ?? [] }, getComputedStyle: (e) => ({ visibility: e.hidden ? "hidden" : "visible", opacity: e.opacity ?? "1" }), innerWidth: 800, innerHeight: 600 });
   const shots = [];
+  const capture = async (element, args) => {
+    if (captureError) throw captureError;
+    const { x, y, width, height } = element.rect;
+    shots.push({ ...args, clip: { x, y, width, height } });
+    return Buffer.from("image");
+  };
   const page = {
     evaluate: async (fn, arg) => JSON.parse(JSON.stringify(await vm.runInContext(`(${fn})`, context)(arg))),
     waitForTimeout: (ms) => new Promise(resolve => setTimeout(resolve, ms)),
@@ -410,13 +425,28 @@ function surfaceFixture() {
       }
       if (!value) throw new Error("Not visible");
       return {
-        asElement: () => ({ screenshot: async args => {
-          const { x, y, width, height } = value.rect;
-          shots.push({ ...args, clip: { x, y, width, height } });
-          return Buffer.from("image");
-        } }),
+        asElement: () => ({ screenshot: args => capture(value, args) }),
         dispose: async () => {},
       };
+    },
+    locator: selector => {
+      const rendered = () => selector.split(", ")
+        .flatMap(name => nodes.get(name.replace(/:visible$/, "")) ?? [])
+        .find(({ hidden, rect }) => !hidden && rect.width > 0 && rect.height > 0);
+      const inViewport = () => {
+        const element = rendered();
+        const rect = element?.rect;
+        return rect && rect.left < 800 && rect.right > 0 && rect.top < 600 && rect.bottom > 0 ? element : null;
+      };
+      return { first: () => ({
+        isVisible: async () => Boolean(rendered()),
+        screenshot: async args => {
+          if (!inViewport()) await page.waitForTimeout(50);
+          const element = inViewport();
+          if (!element) throw new Error("Not visible");
+          return capture(element, args);
+        },
+      }) };
     },
   };
   return { page, popup, info, hover, nodes, shots, rectangle };
@@ -438,6 +468,15 @@ await asyncCheck("completion reads its rendered list and hover reads protocol co
   assert.equal((await readLanguageSurface(h.page, "hover")).present, true, "server hover remains available when the widget is parked");
   h.info.hidden = true;
   assert.equal((await readLanguageSurface(h.page, "completion")).infoPanelPresent, false);
+});
+
+await asyncCheck("a painted hover preserves screenshot output errors", async () => {
+  const captureError = Object.assign(new Error("EISDIR: screenshot destination is a directory"), { code: "EISDIR" });
+  const { page } = surfaceFixture({ captureError });
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-hover-write-"));
+  try {
+    await assert.rejects(() => shotOf(page, "hover", path.join(scratch, "hover.png")), { code: "EISDIR" });
+  } finally { fs.rmdirSync(scratch); }
 });
 
 await asyncCheck("actual screenshot call includes visible information and permits an absent panel", async () => {
@@ -1106,6 +1145,7 @@ await asyncCheck("hover reports a diagnostic at the position and its lint toolti
       dispose: async () => {},
     }),
     evaluate: async (fn, arg) => vm.runInContext(`(${fn})`, context)(arg),
+    locator: () => ({ first: () => ({ waitFor: async () => {}, innerText: async () => "Choice mark must be inside choose" }) }),
   };
   const hoverDeps = { place: async () => ({ placed: true }), wait: async () => ({}), read: async () => ({ present: false, serverResponse: "empty" }) };
   const out = await languageSurface(page, "hover", { line: 7, col: 1 }, undefined, hoverDeps);
@@ -1149,6 +1189,7 @@ await asyncCheck("hover reports a diagnostic at the position and its lint toolti
   page.waitForFunction = async (_, selectors) => {
     if (Array.isArray(selectors)) throw new Error("timeout");
   };
+  page.locator = () => ({ first: () => ({ waitFor: async () => { throw new Error("timeout"); } }) });
   const unseen = await languageSurface(page, "hover", { line: 7, col: 1 }, undefined, hoverDeps);
   assert.match(unseen.reason, /tooltip did not open/);
 });
