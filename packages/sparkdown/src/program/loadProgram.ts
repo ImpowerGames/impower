@@ -15,6 +15,7 @@ import {
   ProgramRoot,
   chunkIn,
   emptyDefinitions,
+  holdsChunk,
   type DefinitionArrays,
   type ProgramRootParts,
   type ProgramStoryTables,
@@ -116,6 +117,13 @@ const extend = <T>(items: T[], added: readonly T[]): void => {
   }
 };
 
+interface TableGrowth {
+  readonly strings: readonly string[];
+  readonly numbers: readonly number[];
+  readonly symbols: readonly string[];
+  readonly countIds: readonly number[];
+}
+
 class ProgramLoad {
   protected _was: ProgramRootParts;
   protected _header: PackedHeader;
@@ -140,10 +148,10 @@ class ProgramLoad {
   }
 
   root(): ProgramRoot {
-    const table = this.table();
+    const growth = this.tableGrowth();
+    const symbols = this._was.table.extent.symbols + growth.symbols.length;
     const { sequences, chunkIndex } = this.sequences();
-    const parts: ProgramRootParts = {
-      table,
+    const parts: Omit<ProgramRootParts, "table"> = {
       id: this._header.id,
       since: this._header.since,
       generation: this._header.generation,
@@ -152,15 +160,15 @@ class ProgramLoad {
       flows: this.flows(),
       scriptFlows: this.scriptFlows(),
       declarations: this.declarations(),
-      initialization: this.initialization(chunkIndex),
-      definitions: this.definitions(table.extent.symbols),
+      initialization: this.initialization(),
+      definitions: this.definitions(symbols),
       labels: this.entries("labels", this._was.labels),
       runFiles: this.entries("runFiles", this._was.runFiles),
       symbolRemaps: this.symbolRemaps(),
       tables: this.tables(),
     };
-    this.checkReferences(parts);
-    return new ProgramRoot(parts);
+    this.checkReferences(parts, symbols);
+    return new ProgramRoot({ ...parts, table: this.grownTable(growth) });
   }
 
   protected refuse(problem: PackedProgramProblem, message: string): never {
@@ -208,21 +216,29 @@ class ProgramLoad {
     return list?.items ?? [];
   }
 
-  protected table(): ProgramTableSnapshot {
+  protected tableGrowth(): TableGrowth {
     const was = this._was.table;
     const { extent } = was;
-    const strings = this.appended("strings", this._sections.strings, extent.strings);
-    const numbers = this.appended("numbers", this._sections.numbers, extent.numbers);
-    const symbols = this.appended("symbols", this._sections.symbols, extent.symbols);
-    const countIds = this.appended("countIds", this._sections.countIds, extent.symbols);
-    if (symbols.length !== countIds.length) {
+    const growth: TableGrowth = {
+      strings: this.appended("strings", this._sections.strings, extent.strings),
+      numbers: this.appended("numbers", this._sections.numbers, extent.numbers),
+      symbols: this.appended("symbols", this._sections.symbols, extent.symbols),
+      countIds: this.appended("countIds", this._sections.countIds, extent.symbols),
+    };
+    if (growth.symbols.length !== growth.countIds.length) {
       this.refuse(
         "malformed",
-        `adds ${symbols.length} symbols and ${countIds.length} count ids, and every symbol has one count id.`,
+        `adds ${growth.symbols.length} symbols and ${growth.countIds.length} count ids, and every symbol has one count id.`,
       );
     }
     const { counted } = this._header;
-    for (const countId of countIds) {
+    if (counted < was.counted) {
+      this.refuse(
+        "out-of-range",
+        `counts ${counted} symbols, and the program it applies to counts ${was.counted}.`,
+      );
+    }
+    for (const countId of growth.countIds) {
       if (countId < -1 || countId >= counted) {
         this.refuse(
           "out-of-range",
@@ -230,6 +246,12 @@ class ProgramLoad {
         );
       }
     }
+    return growth;
+  }
+
+  protected grownTable(growth: TableGrowth): ProgramTableSnapshot {
+    const was = this._was.table;
+    const { extent } = was;
     const atTip =
       was.strings.length === extent.strings &&
       was.numbers.length === extent.numbers &&
@@ -246,16 +268,16 @@ class ProgramLoad {
           symbolIds: new Map<string, number>(),
           countIds: was.countIds.slice(0, extent.symbols),
         };
-    extend(table.strings, strings);
-    extend(table.numbers, numbers);
-    extend(table.symbols, symbols);
-    extend(table.countIds, countIds);
+    extend(table.strings, growth.strings);
+    extend(table.numbers, growth.numbers);
+    extend(table.symbols, growth.symbols);
+    extend(table.countIds, growth.countIds);
     firstIds(table.strings, atTip ? extent.strings : 0, table.stringIds);
     firstIds(table.numbers, atTip ? extent.numbers : 0, table.numberIds, notNegativeZero);
     firstIds(table.symbols, atTip ? extent.symbols : 0, table.symbolIds);
     return {
       ...table,
-      counted,
+      counted: this._header.counted,
       generation: this._header.generation,
       extent: {
         strings: table.strings.length,
@@ -392,14 +414,14 @@ class ProgramLoad {
     return map;
   }
 
-  protected initialization(chunkIndex: ChunkTable): readonly ProgramChunk[] {
+  protected initialization(): readonly ProgramChunk[] {
     const ids = this._sections.initialization;
     if (!ids) {
       return this._was.initialization;
     }
     return ids.map((id) => {
       const chunk = this._carried.get(id) ?? this.chunkBefore(id);
-      if (!chunk || chunkIndex.get(id) < 0) {
+      if (!chunk) {
         this.refuse(
           "out-of-range",
           `initializes with chunk ${id}, and the program holds no such chunk.`,
@@ -497,9 +519,11 @@ class ProgramLoad {
     const was = this._was.tables;
     const structDefinitions =
       this._sections.structDefinitions ?? was?.structDefinitions ?? Object.create(null);
-    const constantNames = this._sections.constantNames
-      ? new Set(this._sections.constantNames)
-      : (was?.constantNames ?? new Set<string>());
+    const names = this._sections.constantNames;
+    const constantNames = names ? new Set(names) : (was?.constantNames ?? new Set<string>());
+    if (names && constantNames.size !== names.length) {
+      this.refuse("malformed", "names one constant twice.");
+    }
     if (this._header.tables) {
       return { structDefinitions, constantNames, luauEntry: this._header.luauEntry };
     }
@@ -512,8 +536,7 @@ class ProgramLoad {
     return null;
   }
 
-  protected checkReferences(parts: ProgramRootParts): void {
-    const symbols = parts.table.extent.symbols;
+  protected checkReferences(parts: Omit<ProgramRootParts, "table">, symbols: number): void {
     const symbol = (id: number, what: string) => {
       if (id < -1 || id >= symbols) {
         this.refuse(
@@ -545,6 +568,15 @@ class ProgramLoad {
         this.refuse(
           "out-of-range",
           `gives sequence ${row.id} the kind ${row.kind} and the block ${row.block}.`,
+        );
+      }
+    }
+    for (const held of parts.initialization) {
+      const row = parts.sequences.get(parts.chunkIndex.get(chunkId(held)));
+      if (!row || !holdsChunk(row.arrays, held)) {
+        this.refuse(
+          "out-of-range",
+          `initializes with chunk ${chunkId(held)}, and the program holds no such chunk.`,
         );
       }
     }

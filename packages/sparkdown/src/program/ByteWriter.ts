@@ -1,4 +1,8 @@
-import { HOST_IS_LITTLE_ENDIAN } from "./byteOrder";
+import {
+  HOST_IS_LITTLE_ENDIAN,
+  QUIET_NAN_HIGH_WORD,
+  QUIET_NAN_LOW_WORD,
+} from "./byteLayout";
 import { TEXT_ALIGNMENT, TEXT_BYTES_PER_UNIT, encodeText } from "./packedText";
 
 const INITIAL_CAPACITY = 4096;
@@ -24,6 +28,11 @@ export class ByteWriter {
 
   f64(value: number): void {
     const at = this.skip(8);
+    if (Number.isNaN(value)) {
+      this._view.setUint32(at, QUIET_NAN_LOW_WORD, true);
+      this._view.setUint32(at + 4, QUIET_NAN_HIGH_WORD, true);
+      return;
+    }
     this._view.setFloat64(at, value, true);
   }
 

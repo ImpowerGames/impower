@@ -578,7 +578,7 @@ A packed program holds what its root holds, which `ProgramRootParts` lists, and 
 
 ### The file
 
-A program and an update share one layout. Every integer is little-endian: `u32` is an unsigned and `i32` a signed 32-bit integer, and `f64` is the eight bytes of an IEEE 754 double, so a number keeps its 64 bits and negative zero, the infinities and NaN survive. A file is a header, a directory and sections.
+A program and an update share one layout. Every integer is little-endian: `u32` is an unsigned and `i32` a signed 32-bit integer, and `f64` is the eight bytes of an IEEE 754 double, so a number keeps its 64 bits and negative zero and the infinities survive. NaN is one value with one form: a writer writes the quiet NaN `7ff8000000000000` whatever bits its own NaN carries, and a reader refuses any other. A file is a header, a directory and sections.
 
 | Bytes | Field | Holds |
 | --- | --- | --- |
@@ -637,6 +637,8 @@ The chunk table of section 1 is not written, because the sequences say it: a chu
 
 Applying an update to the program of its base root gives the program of its own root: the header's fields are the update's, with -1 for the base, and each section is the program's section, grown, merged or replaced as its shape says. The result is byte for byte what `packProgram` writes for that root. `loadProgramUpdate` applies it to a loaded root and returns a root that shares every chunk and every row the update leaves alone, as a compile's root shares them with the root before it.
 
+An update names its base as a change summary names a program, by the root's id and its generation, which tell roots apart within one compiler's history. Two compilers number their roots alike, and `packProgramUpdate` writes no update between their roots, since they share no table and the later root goes whole; a reader given an update that was made for another compiler's program of the same id and generation cannot tell, so an update travels only with the history it was made in.
+
 Where the two roots differ in table generation, a reseed came between them and every chunk was emitted again (section 2), so `packProgramUpdate` returns the later root's packed program, and `loadProgramUpdate` given a program loads it in place of what it had. An update never crosses a generation.
 
 ### What a reader refuses
@@ -648,11 +650,11 @@ A reader takes nothing on trust, and each refusal is a `PackedProgramError` whos
 | `not-a-packed-program` | bytes that do not begin with the signature |
 | `unknown-version` | a version other than the reader's |
 | `truncated` | a file that ends inside a field, a count that asks for more bytes than are left, a section that runs past the end of the file |
-| `malformed` | a section placed anywhere but where the one before it ends, padding that is not zero, bytes after the last section, a program without all sixteen sections, keys out of order, a body longer or shorter than its fields, text that is not UTF-8, flags the version does not define, a key or a script named twice in one section, a chunk whose words disagree with the counts or the id in its own header, a chunk listed by two sequences or by none, a symbol without a count id, a generation without a remap for each generation before it, constant names or struct definitions where the flags say there are no story tables |
-| `out-of-range` | a symbol id at or past the symbol count, a sequence id or a chunk id the program does not hold, a count id at or past `counted`, a kind that is none of the seven, wherever a section names one: a flow, a script's flows and declarations, the initialization, a definition, a label, a run file, and a sequence's flow, owner and entries; and a removed key the program has no record for |
+| `malformed` | a section placed anywhere but where the one before it ends, padding that is not zero, bytes after the last section, a program without all sixteen sections, keys out of order, a body longer or shorter than its fields, text that is not UTF-8, flags the version does not define, a NaN in another form than the quiet NaN, a key, a script or a constant named twice in one section, a chunk whose words disagree with the counts or the id in its own header, a chunk listed by two sequences or by none, a symbol without a count id, a generation without a remap for each generation before it, constant names or struct definitions where the flags say there are no story tables |
+| `out-of-range` | a symbol id at or past the symbol count, a sequence id or a chunk id the program does not hold, a count id at or past `counted`, a kind that is none of the seven, wherever a section names one: a flow, a script's flows and declarations, the initialization, a definition, a label, a run file, and a sequence's flow, owner and entries; a removed key the program has no record for; and an update that counts fewer symbols than its program |
 | `wrong-base` | an update given where a program is read, an update whose base or generation is not the program's, a list whose base is not the number of entries the program holds |
 
-`loadProgram` checks every reference of the program it built, and `loadProgramUpdate` checks them again over the result, so a record the update leaves alone cannot be left naming something the update removed. It also holds an update to its own account of the chunks: a chunk a changed sequence no longer lists must be among the removed keys, and a removed key must be such a chunk. What an instruction's operands name inside a chunk's code is the VM's to check when it reads the chunk.
+`loadProgram` checks every reference of the program it built, and `loadProgramUpdate` checks them again over the result, so a record the update leaves alone cannot be left naming something the update removed. It also holds an update to its own account of the chunks: a chunk a changed sequence no longer lists must be among the removed keys, and a removed key must be such a chunk. A refused update changes nothing: the loader checks the whole result before it appends to the table its roots share, so the program it was given, and that program's table, are as they were. The bytes may be any view of a buffer, at any offset; the loader copies each chunk's words out of them. What an instruction's operands name inside a chunk's code is the VM's to check when it reads the chunk.
 
 The packer refuses a root the layout cannot hold, with the problem `unpackable`: a struct definition that is not plain data, a chunk that stands in two sequences, and an initialization chunk that no sequence holds.
 

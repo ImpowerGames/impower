@@ -6,7 +6,7 @@ import type { PackedHeader, PackedProgram, PackedSections } from "../../src/prog
 import { decodePacked, encodePacked, isPackedProgram } from "../../src/program/packedProgramCodec";
 import { ProgramRoot } from "../../src/program/ProgramRoot";
 import { replaceEdit } from "../incremental/incremental";
-import { editingSession, scriptProject } from "./packedProgramHarness";
+import { editingSession, firstDifference, scriptProject } from "./packedProgramHarness";
 
 const STORY = `store hp = 100
 define hero as character with
@@ -376,6 +376,13 @@ describe("a malformed packed program is refused with an error that names what is
       /names one key twice in its flows section/,
     ],
     [
+      "a constant named twice",
+      (s) => {
+        s.constantNames = ["LIMIT", "LIMIT"];
+      },
+      /names one constant twice/,
+    ],
+    [
       "story tables the header says the program lacks",
       () => ({ tables: false }),
       /header says the program has no story tables/,
@@ -499,6 +506,57 @@ describe("an update is refused where it does not apply", () => {
     expect(refusal(() => loadProgramUpdate(loadProgram(packProgram(first)), shifted))).toMatchObject({
       problem: "wrong-base",
       message: expect.stringMatching(/appends its strings to \d+ entries, and the program holds \d+/),
+    });
+  });
+
+  test("an update that removes a chunk the kept initialization runs", () => {
+    const session = editing();
+    const first = session.compile()!;
+    const second = session.edit([replaceEdit(session.text, "store hp = 100", "store hp = 250")])!;
+    const update = decodePacked(packProgramUpdate(second, first));
+    const { initialization, ...sections } = update.sections;
+    expect(initialization === undefined).toBe(false);
+    expect(
+      refusal(() =>
+        loadProgramUpdate(
+          loadProgram(packProgram(first)),
+          encodePacked({ header: update.header, sections }),
+        ),
+      ),
+    ).toMatchObject({
+      problem: "out-of-range",
+      message: expect.stringMatching(/initializes with chunk \d+, and the program holds no such chunk/),
+    });
+  });
+
+  test("a refused update leaves the program it was given as it was", () => {
+    const { first, second } = pair();
+    const loaded = loadProgram(packProgram(first));
+    const update = decodePacked(packProgramUpdate(second, first));
+    const strings = [...loaded.table.strings];
+    const added = update.sections.strings!.items[0]!;
+    const refused = encodePacked({
+      header: update.header,
+      sections: { ...update.sections, flows: [{ symbol: 0, sequence: 99999 }] },
+    });
+    expect(refusal(() => loadProgramUpdate(loaded, refused))?.problem).toBe("out-of-range");
+    expect(loaded.table.strings).toEqual(strings);
+    expect(loaded.table.stringIds.has(added)).toBe(false);
+    const applied = loadProgramUpdate(loaded, packProgramUpdate(second, first));
+    expect(applied.table.strings === loaded.table.strings).toBe(true);
+    expect(firstDifference(packProgram(applied), packProgram(second))).toBe(-1);
+  });
+
+  test("an update that counts fewer symbols than its program", () => {
+    const { first } = pair();
+    const { header } = decodePacked(packProgram(first));
+    const update = encodePacked({
+      header: { ...header, id: header.id + 1, since: header.id, base: header.id, counted: 0 },
+      sections: {},
+    });
+    expect(refusal(() => loadProgramUpdate(loadProgram(packProgram(first)), update))).toMatchObject({
+      problem: "out-of-range",
+      message: expect.stringMatching(/counts 0 symbols, and the program it applies to counts \d+/),
     });
   });
 

@@ -1,4 +1,8 @@
-import { HOST_IS_LITTLE_ENDIAN } from "./byteOrder";
+import {
+  HOST_IS_LITTLE_ENDIAN,
+  QUIET_NAN_HIGH_WORD,
+  QUIET_NAN_LOW_WORD,
+} from "./byteLayout";
 import { PackedProgramError } from "./PackedProgramError";
 import { TEXT_ALIGNMENT, decodeText } from "./packedText";
 
@@ -35,7 +39,19 @@ export class ByteReader {
   }
 
   f64(): number {
-    return this._view.getFloat64(this.take(8), true);
+    const at = this.take(8);
+    const value = this._view.getFloat64(at, true);
+    if (
+      Number.isNaN(value) &&
+      (this._view.getUint32(at, true) !== QUIET_NAN_LOW_WORD ||
+        this._view.getUint32(at + 4, true) !== QUIET_NAN_HIGH_WORD)
+    ) {
+      throw new PackedProgramError(
+        "malformed",
+        `${this.what} holds a NaN at byte ${at} that is not written as the quiet NaN, 7ff8000000000000.`,
+      );
+    }
+    return value;
   }
 
   bytes(size: number): Uint8Array {
@@ -56,10 +72,11 @@ export class ByteReader {
 
   words(count: number): Int32Array {
     const at = this.take(count * 4);
-    if (HOST_IS_LITTLE_ENDIAN) {
-      return new Int32Array(this._bytes.slice(at, at + count * 4).buffer);
-    }
     const words = new Int32Array(count);
+    if (HOST_IS_LITTLE_ENDIAN) {
+      new Uint8Array(words.buffer).set(this._bytes.subarray(at, at + count * 4));
+      return words;
+    }
     for (let i = 0; i < count; i += 1) {
       words[i] = this._view.getInt32(at + i * 4, true);
     }

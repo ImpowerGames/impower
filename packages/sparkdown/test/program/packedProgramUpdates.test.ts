@@ -209,11 +209,14 @@ describe("what an update holds", () => {
     const editing = session(STORY);
     const chain = new UpdateChain();
     chain.follow(editing.compile());
-    const broken = editing.edit([replaceEdit(editing.text, "  -> finale", "  -> nowhere(")]);
-    const mended = editing.edit([replaceEdit(editing.text, "  -> nowhere(", "  -> finale\n  Mended.")]);
+    const first = chain.previous!;
+    const broken = editing.edit([replaceEdit(editing.text, "store hp = 100", "store hp = nothing.field")]);
+    const mended = editing.edit([replaceEdit(editing.text, "store hp = nothing.field", "store hp = 5")]);
+    expect(broken === undefined).toBe(true);
+    expect(mended!.since).toBe(first.id);
     expect(chain.follow(broken)).toBe(-1);
     expect(chain.follow(mended)).toBe(-1);
-    expect(chain.applied).toBeGreaterThan(0);
+    expect(chain.applied).toBe(1);
   });
 
   test("an update from two programs back applies to that program", () => {

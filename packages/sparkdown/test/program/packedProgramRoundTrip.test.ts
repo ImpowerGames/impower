@@ -141,6 +141,37 @@ describe("the packed form of a program's values", () => {
     expect(Object.is(decodePacked(packProgram(root)).sections.numbers!.items.at(-7), -0)).toBe(true);
   });
 
+  test("a NaN is written one way and read no other way", () => {
+    const file = compiled();
+    const zero = 0;
+    const held = file.sections.numbers.items;
+    const bytes = withSections(file, {
+      numbers: {
+        base: 0,
+        items: [...held, NaN, zero / zero, -(zero / zero), Math.sqrt(-1)],
+      },
+    });
+    const view = new DataView(bytes.buffer);
+    const at = view.getUint32(36 + 8, true) + 8 + held.length * 8;
+    expect(
+      [0, 1, 2, 3].map((i) => view.getBigUint64(at + i * 8, true).toString(16)),
+    ).toEqual(["7ff8000000000000", "7ff8000000000000", "7ff8000000000000", "7ff8000000000000"]);
+    expect(loadProgram(bytes).table.numbers.slice(-4).every((n) => Number.isNaN(n))).toBe(true);
+    view.setBigUint64(at, 0x7ff0000000000001n, true);
+    expect(() => loadProgram(bytes)).toThrow(
+      /holds a NaN at byte \d+ that is not written as the quiet NaN, 7ff8000000000000/,
+    );
+  });
+
+  test("bytes given as a view into a larger buffer load as the same program", () => {
+    const packed = encodePacked(compiled());
+    for (const offset of [8, 3]) {
+      const view = Buffer.alloc(packed.length + 16, 0xff).subarray(offset, offset + packed.length);
+      view.set(packed);
+      expect(firstDifference(packProgram(loadProgram(view)), packed)).toBe(-1);
+    }
+  });
+
   test("a string keeps every code unit, a lone surrogate, a NUL and a leading byte order mark among them", () => {
     const file = compiled();
     const strings = [
