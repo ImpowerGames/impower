@@ -399,6 +399,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       uri,
       this.getDiagnostics(result.program, uri),
       LUAU_DOCUMENT_OWNER,
+      result.program,
     );
   }
 
@@ -546,7 +547,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
           ])
           .filter((uri): uri is string => !!uri),
       );
-      for (const uri of uris) this.publishDiagnostics(uri, this.getDiagnostics(program, uri), owner);
+      for (const uri of uris) this.publishDiagnostics(uri, this.getDiagnostics(program, uri), owner, program);
     });
   }
 
@@ -589,6 +590,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     uri: string,
     diagnostics: ReturnType<SparkdownWorkspace["getDiagnostics"]>,
     owner: string | undefined,
+    program?: SparkProgram,
   ) {
     const last = this._lastPublishedDiagnostics.get(uri);
     if (
@@ -597,6 +599,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       this.textDocumentIsOpen(uri)
     ) {
       return;
+    }
+    if (program) {
+      this.rememberWrittenMessages(program, uri);
     }
     const version = this._documentVersions.get(uri);
     const fingerprint = JSON.stringify(diagnostics);
@@ -675,6 +680,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         uri,
         this.getDiagnostics(program, uri),
         owner ?? program.uri ?? entryUri,
+        program,
       );
     }
   }
@@ -757,9 +763,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
     const startSceneMissingIn = this.startSceneMissingIn(uri, program);
     const projectRoot = this.projectRootOf(uri, program);
+    const writtenMessages = this.writtenMessagesOf(program, uri);
     return diagnostics.map((diagnostic) => {
       const written =
-        typeof diagnostic.message === "string" ? this.writtenMessage(uri, diagnostic.range, diagnostic.message) : undefined;
+        typeof diagnostic.message === "string"
+          ? writtenMessages.get(this.strippedMessageKey(diagnostic.range, diagnostic.message))
+          : undefined;
       const actions = getDiagnosticActions(
         document,
         written ? { ...diagnostic, message: written } : diagnostic,
@@ -849,7 +858,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       ) {
         continue;
       }
-      this.publishDiagnostics(uri, this.getDiagnostics(params.program, uri), owner);
+      this.publishDiagnostics(uri, this.getDiagnostics(params.program, uri), owner, params.program);
     }
     this.bakeProgramMorphs(params.program, owner);
     this.requestRefresh(FoldingRangeRefreshRequest.method);

@@ -1180,26 +1180,36 @@ export abstract class SparkdownWorkspace {
     return this._strippedMessages?.get(uri)?.get(this.strippedMessageKey(range, message));
   }
 
+  protected writtenMessagesOf(program: SparkProgram, uri: string): Map<string, MarkupContent> {
+    const written = new Map<string, MarkupContent>();
+    if (this.clientCapabilities?.textDocument?.diagnostic?.markupMessageSupport) {
+      return written;
+    }
+    for (const d of program.diagnostics?.[uri] ?? []) {
+      if (typeof d.message !== "string") {
+        written.set(this.strippedMessageKey(d.range, this.stripMarkdown(d.message.value)), d.message);
+      }
+    }
+    return written;
+  }
+
+  protected rememberWrittenMessages(program: SparkProgram, uri: string) {
+    const written = this.writtenMessagesOf(program, uri);
+    if (written.size > 0) {
+      (this._strippedMessages ??= new Map()).set(uri, written);
+    } else {
+      this._strippedMessages?.delete(uri);
+    }
+  }
+
   getDiagnostics(program: SparkProgram, uri: string) {
     const programDiagnostics = program.diagnostics?.[uri] || [];
     if (this.clientCapabilities?.textDocument?.diagnostic?.markupMessageSupport) {
       return programDiagnostics;
     }
-    const stripped = new Map<string, MarkupContent>();
-    const diagnostics = programDiagnostics.map((d) => {
-      if (typeof d.message === "string") {
-        return d;
-      }
-      const message = this.stripMarkdown(d.message.value);
-      stripped.set(this.strippedMessageKey(d.range, message), d.message);
-      return { ...d, message };
-    });
-    if (stripped.size > 0) {
-      (this._strippedMessages ??= new Map()).set(uri, stripped);
-    } else {
-      this._strippedMessages?.delete(uri);
-    }
-    return diagnostics;
+    return programDiagnostics.map((d) =>
+      typeof d.message === "string" ? d : { ...d, message: this.stripMarkdown(d.message.value) },
+    );
   }
 
   protected async compileDocument(uri: string) {

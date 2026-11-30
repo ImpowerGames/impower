@@ -1,5 +1,6 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { afterEach, describe, expect, test, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
@@ -51,18 +52,38 @@ function setup(files: { uri: string; text: string }[], markupMessageSupport: boo
 
 afterEach(() => vi.restoreAllMocks());
 
+type Published = ReturnType<SparkdownLanguageServerWorkspace["getDiagnostics"]>;
+
+const publish = (workspace: SparkdownLanguageServerWorkspace, uri: string, program: SparkProgram, owner: string): Published => {
+  const diagnostics = workspace.getDiagnostics(program, uri);
+  (workspace as unknown as { publishDiagnostics: (...args: unknown[]) => void }).publishDiagnostics(uri, diagnostics, owner, program);
+  return diagnostics;
+};
+
+const quiet = () => {
+  for (const spy of [vi.spyOn(console, "log"), vi.spyOn(console, "warn"), vi.spyOn(console, "error")]) {
+    spy.mockImplementation(() => {});
+  }
+};
+
+const errorRequest = (uri: string, published: Published) => {
+  const sent = JSON.parse(JSON.stringify(published.filter((d) => d.range.start.line === 1 && d.severity === 1)));
+  return { textDocument: { uri }, range: sent[0].range, context: { diagnostics: sent } };
+};
+
 const requested = async (uri: string, line: string, markupMessageSupport: boolean) => {
-  const quiet = [vi.spyOn(console, "log"), vi.spyOn(console, "warn"), vi.spyOn(console, "error")];
-  quiet.forEach((spy) => spy.mockImplementation(() => {}));
+  quiet();
   const text = scene(line);
   const files = uri === MAIN ? [{ uri: MAIN, text }] : [{ uri: MAIN, text: scene("Hi.") }, { uri, text }];
   const workspace = setup(files, markupMessageSupport);
   const program = await workspace.compile(uri, false);
-  const published = workspace.getDiagnostics(program!, uri).filter((d) => d.range.start.line === 1 && d.severity === 1);
-  const sent = JSON.parse(JSON.stringify(published));
-  const actions = workspace.codeActions({ textDocument: { uri }, range: sent[0].range, context: { diagnostics: sent } });
+  const request = errorRequest(uri, publish(workspace, uri, program!, program!.uri ?? uri));
+  const sent = request.context.diagnostics;
+  const actions = workspace.codeActions(request);
   const document = TextDocument.create(uri, "sparkdown", 1, text);
   return {
+    workspace,
+    request,
     sent,
     actions,
     titles: actions.map((action) => action.title),
@@ -95,9 +116,23 @@ describe("a client that shows diagnostics as plain text gets the quick fixes mat
     expect(result.fixed).toBe(scene("[[show portrait hero using fade]]"));
   });
 
+  test("reading a draft's diagnostics leaves the fix for the diagnostic the client was sent", async () => {
+    const result = await requested(DRAFT, "[[show portrait hero with fade]]", false);
+    (result.workspace as unknown as { getFileDiagnostics: (uri: string) => unknown }).getFileDiagnostics(DRAFT);
+    expect(result.workspace.codeActions(result.request).map((action) => action.title)).toEqual(["Write `using fade`"]);
+  });
+
+  test("a client that pulls diagnostics gets the fix for what the pull returned", async () => {
+    quiet();
+    const text = scene("[[show portrait hero with fade]]");
+    const workspace = setup([{ uri: MAIN, text }], false);
+    const report = (await workspace.pullDocumentDiagnostics({ textDocument: { uri: MAIN } })) as { items: Published };
+    const request = errorRequest(MAIN, report.items);
+    expect(workspace.codeActions(request).map((action) => action.title)).toEqual(["Write `using fade`"]);
+  });
+
   test("a plain-text client that asks for no code actions gets the fix carried in the diagnostic", async () => {
-    const quiet = [vi.spyOn(console, "log"), vi.spyOn(console, "warn"), vi.spyOn(console, "error")];
-    quiet.forEach((spy) => spy.mockImplementation(() => {}));
+    quiet();
     const workspace = setup([{ uri: MAIN, text: scene("[[show portrait hero with fade]]") }], false, null);
     const program = await workspace.compile(MAIN, false);
     const error = workspace.getDiagnostics(program!, MAIN).find((d) => d.range.start.line === 1 && d.severity === 1);
@@ -106,8 +141,7 @@ describe("a client that shows diagnostics as plain text gets the quick fixes mat
   });
 
   test("deleting a main script drops the record of the scripts it included, so no stale fix is offered", async () => {
-    const quiet = [vi.spyOn(console, "log"), vi.spyOn(console, "warn"), vi.spyOn(console, "error")];
-    quiet.forEach((spy) => spy.mockImplementation(() => {}));
+    quiet();
     const CHAPTER = "file:///proj/chapter.sd";
     const workspace = setup(
       [
@@ -117,10 +151,7 @@ describe("a client that shows diagnostics as plain text gets the quick fixes mat
       false,
     );
     const program = await workspace.compile(MAIN, false);
-    const published = workspace.getDiagnostics(program!, CHAPTER);
-    (workspace as unknown as { publishDiagnostics: (...args: unknown[]) => void }).publishDiagnostics(CHAPTER, published, MAIN);
-    const sent = JSON.parse(JSON.stringify(published.filter((d) => d.range.start.line === 1 && d.severity === 1)));
-    const request = { textDocument: { uri: CHAPTER }, range: sent[0].range, context: { diagnostics: sent } };
+    const request = errorRequest(CHAPTER, publish(workspace, CHAPTER, program!, MAIN));
     expect(workspace.codeActions(request).map((action) => action.title)).toEqual(["Write `using fade`"]);
     workspace.onDeletedFile({ uri: MAIN, name: "main", ext: "sd", type: "script" });
     expect(workspace.codeActions(request).map((action) => action.title)).toEqual([]);
