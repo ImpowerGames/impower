@@ -873,14 +873,15 @@ export const getDelayTailDuration = (synth: Synth): number => {
   if (
     !synth.delay.on ||
     synth.delay.strength <= 0 ||
-    synth.delay.length <= 0 ||
-    synth.delay.feedback <= 0
+    synth.delay.length <= 0
   ) {
     return 0;
   }
   const feedback = synth.delay.feedback;
+  if (feedback >= 1) return Infinity;
+  if (feedback <= 0) return synth.delay.length;
   const numLoops = -3 / Math.log10(Math.max(feedback, 0.001));
-  return numLoops * synth.delay.length;
+  return (1 + numLoops) * synth.delay.length;
 };
 
 export const getReverbTailDuration = (

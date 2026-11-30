@@ -336,8 +336,12 @@ export class SparkdownPreviewGamePanelManager {
       if (ChangePreviewAudioPreference.isNotification(message)) {
         const { source, enabled } = message.params;
         const key = source === "beat" ? PLAY_AUDIO_SETTING : "previewPlayInspectorAudio";
-        await vscode.workspace.getConfiguration("sparkdown.game")
-          .update(key, enabled, vscode.ConfigurationTarget.Global);
+        const config = vscode.workspace.getConfiguration("sparkdown.game");
+        const setting = config.inspect<boolean>(key);
+        const scope = setting?.workspaceValue === undefined
+          ? vscode.ConfigurationTarget.Global
+          : vscode.ConfigurationTarget.Workspace;
+        await config.update(key, enabled, scope);
         return;
       }
       if (isWebviewHello(message)) {

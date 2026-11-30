@@ -120,6 +120,12 @@ describe("partially-authored synth defaults (#268)", () => {
     expect(delayed.length).toBeGreaterThan(note.length);
     expect(delayed.volumeBuffer.subarray(note.length).some((sample) => sample > 0)).toBe(false);
     expect(delayed.soundBuffer.subarray(note.length).some((sample) => Math.abs(sample) > 0.005)).toBe(true);
+    const singleEcho = renderSynthOneShot({
+      ...short,
+      delay: { ...short.delay, on: true, length: 0.25, strength: 1, feedback: 0 },
+    }, rate);
+    expect(singleEcho.length).toBe(14_160);
+    expect(singleEcho.soundBuffer.subarray(12_000).some((sample) => Math.abs(sample) > 0.005)).toBe(true);
   });
 });
 

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import type { RenderSynthResult } from "../src/main/workers/messages/RenderSynthMessage";
 import { SynthPreviewController } from "../src/synth/SynthPreviewController";
 
@@ -18,6 +19,52 @@ const audio: RenderSynthResult = {
 };
 
 describe("stopped synth preview", () => {
+  it("shows the missing terminator diagnostic and retires the ready audition after a source edit", async () => {
+    const source = "scene start\n  A bell.\nend\ndefine bell as synth with\n  shape = \"sine\"\n";
+    const uri = point(0).uri;
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      useBuiltinsPrelude: true,
+      seedBuiltinsIntoStory: true,
+      files: [{
+        uri,
+        type: "script",
+        name: "main",
+        ext: "sd",
+        text: source + "end\n",
+        version: 1,
+        languageId: "sparkdown",
+      }],
+    });
+    const compile = () => compiler.compile({ textDocument: { uri } });
+    const change = vi.fn();
+    const context = vi.fn();
+    const render = vi.fn(async () => audio);
+    const controller = new SynthPreviewController({
+      lookup: async (point) => compiler.inspectSynth(point),
+      render,
+      context,
+      eligible: () => true,
+      change,
+    });
+    compile();
+    expect(await controller.select(point(3))).toBe(true);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ audio }));
+    compiler.updateDocument({
+      textDocument: { uri, version: 2 },
+      contentChanges: [{ text: source }],
+    });
+    controller.invalidate(uri);
+    compile();
+    expect(await controller.select(point(3))).toBe(true);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
+      target: expect.objectContaining({ version: 2 }),
+      message: expect.stringMatching(/end/i),
+    }));
+    await controller.play();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(context).not.toHaveBeenCalled();
+  });
   it("discards a render that returns after a different caret target has been resolved", async () => {
     let resolveFirst!: (result: RenderSynthResult) => void;
     const firstRender = new Promise<RenderSynthResult>((resolve) => { resolveFirst = resolve; });

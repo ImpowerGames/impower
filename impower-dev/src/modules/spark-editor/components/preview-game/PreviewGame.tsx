@@ -422,6 +422,7 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
             Workspace.window.syncGameEnded(true);
           }
           if (DidChangeGameStateMessage.type.is(message)) {
+            workspace.previewInspectingSynth.value = message.params.inspectingSynth === true;
             const {
               launchState,
               paused,
@@ -490,6 +491,7 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
         }
 
         cleanup = () => {
+          workspace.previewInspectingSynth.value = false;
           configureSynthRef.current = undefined;
           Workspace.window.disconnectPlayer();
           preferences.dispose();

@@ -25,6 +25,7 @@ const SECTIONS = {
 const schema = schema_synth() as Record<string, unknown>;
 const waveformRange = [-1, 1] as const;
 const gainRange = [0, 1] as const;
+const generalFields = ["shape", "volume", "phase"];
 
 function WavePlot({
   values,
@@ -141,8 +142,9 @@ export function SynthInspector({
   const synth = target.synth as unknown as Synth | undefined;
   useEffect(() => {
     if (!target.property || !fields.current) return;
+    const section = generalFields.includes(target.property) ? "general" : target.property;
     const group = Array.from(fields.current.querySelectorAll<HTMLElement>("[data-synth-group]"))
-      .find((element) => element.dataset["synthGroup"] === target.property);
+      .find((element) => element.dataset["synthGroup"] === section);
     if (group) fields.current.scrollTop = group.offsetTop;
   }, [target.uri, target.name, target.property, synth != null]);
   return (
@@ -171,7 +173,7 @@ export function SynthInspector({
         {synth ? <>
           <section class="synth-group" data-synth-group="general">
             <h3>General</h3>
-            <Fields keys={["shape", "volume", "phase"]} values={target.synth!} />
+            <Fields keys={generalFields} values={target.synth!} />
           </section>
           {Object.entries(SECTIONS).map(([key, title]) => {
             const values = target.synth?.[key] as Record<string, unknown> | undefined;

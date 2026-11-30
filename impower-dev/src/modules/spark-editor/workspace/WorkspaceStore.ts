@@ -294,6 +294,7 @@ class WorkspaceStore {
   readonly previewLine = signal<PreviewLineSnapshot | null>(null);
 
   readonly requestedSynthPreview = signal<SynthPreviewPoint | null>(null);
+  readonly previewInspectingSynth = signal(false);
 
   readonly previewShownBeatDescription = signal<ShownBeatDescription>(null);
 

@@ -24,6 +24,13 @@ Use **Edit Synth** in Story's Preview settings or the VS Code Command Palette to
 
 Press **Play** in the inspector to hear one note with the synth's envelope and effect tail. Selecting a definition is silent. The stopped preview's **Audio** menu has two independent preferences. **Play beat audio** defaults to off and **Play inspector audio** defaults to on. Turning off inspector audio stops the audition and leaves the waveform available. If the browser asks for another gesture, press **Play** again.
 
+### Design walkthrough
+
+The feature's design record covers the later field edits, synchronized plots,
+playable pitch keys and Randomize actions. Walk through Typewriter's two impacts,
+the Delay group, and native Undo across rolls using the
+[synth inspector walkthrough and interactive prototype](https://github.com/ImpowerGames/impower-internal/issues/2987).
+
 ## The route button
 
 The preview's toolbar names the route it took: the scene it starts in, the scene's first line, and the line it ends at.

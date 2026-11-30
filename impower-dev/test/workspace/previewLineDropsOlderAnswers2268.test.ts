@@ -32,14 +32,14 @@ afterEach(() => {
 });
 
 describe("the strip while the player is still resolving", () => {
-  test("shows the player's description of the beat on screen without asking the language server", () => {
+  test("keeps the displayed beat until the current line is identified as a synth", async () => {
     const h = harness();
     dispose = () => h.lines.dispose();
     h.caret.value = { uri: URI, line: 1 };
     h.shown.value = { kind: "action", words: "First." };
     h.pending.splice(0);
     h.caret.value = { uri: URI, line: 3 };
-    expect(h.pending, "the language server is not asked while a beat is shown").toEqual([]);
+    expect(h.pending.map(({ line }) => line)).toEqual([3]);
     expect(workspace.previewLine.value).toEqual({
       uri: URI,
       line: 3,
@@ -47,6 +47,14 @@ describe("the strip while the player is still resolving", () => {
     });
     h.shown.value = { kind: "action", words: "Third." };
     expect(workspace.previewLine.value?.preview).toEqual({ kind: "action", words: "Third." });
+    expect(h.pending.map(({ line }) => line)).toEqual([3]);
+    h.pending[0]!.answer({ kind: "synth", name: "bell" });
+    await flush();
+    expect(workspace.previewLine.value).toEqual({
+      uri: URI,
+      line: 3,
+      preview: { kind: "synth", name: "bell" },
+    });
   });
 
   test("keeps the newer line's label when the older answer arrives last", async () => {
