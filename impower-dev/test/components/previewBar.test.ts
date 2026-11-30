@@ -325,13 +325,13 @@ describe("the bar under the game", () => {
     problems.closeDialog();
   });
 
-  it("shows the caret's line while stopped and the executing line while playing", async () => {
+  it.each([3, 9])("reveals the active selection end while stopped (anchor: %s) and the executing line while playing", async (anchor) => {
     await setState((s) => {
       s.panes.logic.panels.main!.activeEditor = {
         open: true,
         filename: "main.sd",
         selectedRange: {
-          start: { line: 6, character: 0 },
+          start: { line: anchor, character: 0 },
           end: { line: 6, character: 0 },
         },
       };
@@ -340,6 +340,12 @@ describe("the bar under the game", () => {
     await mount();
     const readout = () => bar().querySelectorAll("button")[1]!;
     expect(readout().textContent).toBe("main : 7");
+    await act(async () => readout().click());
+    await settle();
+    expect(intents.revealDocument.mock.calls[0]).toEqual([
+      "file:///local/main.sd",
+      { start: { line: 6, character: 0 }, end: { line: 6, character: 0 } },
+    ]);
     await setState((s) => {
       s.preview.modes.game = {
         running: true,
@@ -350,7 +356,7 @@ describe("the bar under the game", () => {
     expect(readout().textContent).toBe("chapter : 12");
     await act(async () => readout().click());
     await settle();
-    expect(intents.revealDocument.mock.calls[0]).toEqual([
+    expect(intents.revealDocument.mock.calls[1]).toEqual([
       "file:///local/chapter.sd",
       { start: { line: 11, character: 0 }, end: { line: 11, character: 0 } },
     ]);

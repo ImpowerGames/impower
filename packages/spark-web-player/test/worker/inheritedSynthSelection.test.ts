@@ -259,7 +259,10 @@ it("withholds a child's audition while its cross-file ancestor has a pitch synta
     sendProtocolMessage(EditSynthInPreview.notification(child));
     await edit.mock.results[0]?.value;
     const blocked = player.controller._synth.state;
-    expect.soft(blocked?.target).toMatchObject({ name: "echo_child", diagnostic: expect.stringContaining("Inherited synth washed has an error") });
+    expect.soft(blocked?.target).toMatchObject({
+      name: "echo_child",
+      diagnostic: expect.stringContaining("Inherited synth washed has an error in main.sd on line 6."),
+    });
     expect.soft(blocked?.target.synth).toBeUndefined();
     expect.soft(blocked?.audio).toBeUndefined();
     expect(await readSelection(player, { uri: childUri, line: 7 })).toMatchObject({
@@ -301,7 +304,7 @@ end
   try {
     await player.compile();
     const invalid = (await inspect()).target;
-    expect.soft(invalid?.diagnostic).toContain("The default synth has an error");
+    expect.soft(invalid?.diagnostic).toContain("The default synth has an error in main.sd on line 5.");
     expect.soft(invalid?.synth).toBeUndefined();
     await player.edit([{ text: script.replace("frequency :", "frequency =") }]);
     await player.compile();

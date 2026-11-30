@@ -1218,7 +1218,7 @@ export class SparkdownCompiler {
     if (!declaration) {
       return !program && selection.parent ? { target: null, compileUri } : { target: null };
     }
-    const ownError = this.defineError(declaration, document, program);
+    const ownError = this.defineError(declaration, document, program)?.message;
     if (!program) return { target: { ...declaration, diagnostic: ownError }, compileUri };
     const { name, parent, defaultSynth } = declaration;
     const binding = defaultSynth ? "$default"
@@ -1257,7 +1257,7 @@ export class SparkdownCompiler {
     const syntax = this.documents.annotations(document.uri).validations.iter(start);
     while (syntax.value && syntax.from < end) {
       if (syntax.to >= start && syntax.value.type.severity === "error") {
-        return syntax.value.type.message;
+        return { message: syntax.value.type.message, line: document.positionAt(syntax.from).line };
       }
       syntax.next();
     }
@@ -1265,8 +1265,12 @@ export class SparkdownCompiler {
       const at = document.offsetAt(range.start);
       return severity === DiagnosticSeverity.Error && at < end &&
         Math.max(at, document.offsetAt(range.end)) >= start;
-    })?.message;
-    return typeof error === "string" ? error : error?.value;
+    });
+    if (error) {
+      const message = typeof error.message === "string" ? error.message : error.message.value;
+      return { message, line: error.range.start.line };
+    }
+    return undefined;
   }
 
   private inheritedSynthError(declaration: SynthDeclaration, program: SparkProgram) {
@@ -1281,7 +1285,8 @@ export class SparkdownCompiler {
           const error = this.defineError(parent, document, program);
           if (error) {
             const source = name === SYNTH_TYPE ? "The default synth" : `Inherited synth ${name}`;
-            return `${source} has an error. ${error}`;
+            const path = displayScriptPath(document.uri, program.uri, this._config.uriPathsAsWritten);
+            return `${source} has an error in ${path} on line ${error.line + 1}. ${error.message}`;
           }
         }
       }
