@@ -23,6 +23,7 @@ interface Measured {
   liveWidth: number;
   liveImage: number;
   replicaImage: number;
+  replicaBackdrop: string;
   frameRequests: string[];
 }
 
@@ -150,13 +151,14 @@ describe.each(ENGINES)(
     });
 
     for (const scenario of Object.keys(SCENARIOS) as Scenario[]) {
-      test(`${scenario}: the frame is controlled by the page's worker, the replica's picture is served by it, and none of the stage's files reaches the host or fails`, (context) => {
+      test(`${scenario}: the frame is controlled by the page's worker, the replica's picture is served by it, it keeps its backdrop, and none of the stage's files reaches the host or fails`, (context) => {
         if (!browser) return context.skip();
         const { result, failed, hits } = runs.get(scenario)!;
         expect(result.pageControlled).toBe(true);
         expect(result.frameControlled).toBe(true);
         expect(result.frameRequests).toContain("front.svg");
         expect(result.replicaImage).toBe(40);
+        expect(result.replicaBackdrop).toContain("file/back.svg");
         expect(hits).toEqual([]);
         expect(failed).toEqual([]);
       });

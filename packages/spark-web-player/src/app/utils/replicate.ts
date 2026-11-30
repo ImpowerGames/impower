@@ -92,7 +92,7 @@ interface Mirrored {
 export class MeasureFrame {
   static for(owner: HTMLElement): MeasureFrame {
     let frame = frames.get(owner);
-    if (frame && !frame.controlled && workerControls(owner.ownerDocument)) {
+    if (frame && !frame.srcdoc && workerControls(owner.ownerDocument)) {
       MeasureFrame.release(owner);
       frame = undefined;
     }
@@ -113,7 +113,7 @@ export class MeasureFrame {
 
   readonly element: HTMLIFrameElement;
 
-  readonly controlled: boolean;
+  protected readonly srcdoc: boolean;
 
   protected mirrored: Mirrored[] = [];
 
@@ -144,8 +144,8 @@ export class MeasureFrame {
     for (const [name, value] of FRAME_STYLE) {
       element.style.setProperty(name, value, "important");
     }
-    this.controlled = workerControls(page);
-    if (this.controlled) {
+    this.srcdoc = workerControls(page);
+    if (this.srcdoc) {
       element.srcdoc = BLANK;
       const loaded = () => {
         if (element.contentWindow?.location.href === SRCDOC) {
@@ -157,7 +157,7 @@ export class MeasureFrame {
     }
     page.documentElement.append(element);
     this.element = element;
-    if (!this.controlled) {
+    if (!this.srcdoc) {
       const doc = this.document;
       doc.open();
       doc.write(BLANK);
@@ -175,7 +175,7 @@ export class MeasureFrame {
       Object.defineProperty(view, "devicePixelRatio", { configurable: true, get: () => pageView.devicePixelRatio });
       const worker = view.navigator.serviceWorker;
       const pageWorker = pageView.navigator.serviceWorker;
-      if (this.controlled && worker && pageWorker) {
+      if (this.srcdoc && worker && pageWorker) {
         worker.addEventListener("message", (event) => {
           pageWorker.dispatchEvent(new pageView.MessageEvent("message", { data: event.data, origin: event.origin, lastEventId: event.lastEventId, ports: [...event.ports] }));
         });

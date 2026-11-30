@@ -52,6 +52,8 @@ async function measure(late: boolean) {
   const width = replica.root.getBoundingClientRect().width;
   const twin = replica.of(live) as HTMLImageElement | undefined;
   const replicaImage = await decoded(twin);
+  const twinBackdrop = replica.of(stage.querySelector(".pic")!);
+  const replicaBackdrop = twinBackdrop ? (twinBackdrop.ownerDocument.defaultView?.getComputedStyle(twinBackdrop).backgroundImage ?? "") : "";
   await pause(200);
   const { log, self } = (await (await fetch("log")).json()) as { log: { path: string; clientId: string }[]; self: string };
   const result = {
@@ -63,6 +65,7 @@ async function measure(late: boolean) {
     liveWidth: stage.getBoundingClientRect().width,
     liveImage: live.naturalWidth,
     replicaImage,
+    replicaBackdrop,
     frameRequests: [...new Set(log.filter((entry) => entry.clientId !== self).map((entry) => entry.path))].sort(),
   };
   replica.dispose();
