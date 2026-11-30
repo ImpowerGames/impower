@@ -10,6 +10,8 @@ import type AudioManager from "../../src/app/managers/AudioManager";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 import { createStandInAudio } from "./standInAudio";
 
+vi.mock("../../src/main/workers/workspace.worker", () => ({ default: "" }));
+
 type Player = Awaited<ReturnType<typeof createPlayerHarness>>;
 type Point = { uri: string; line: number };
 
@@ -319,7 +321,18 @@ it("recompiles a held program when a watched add expires its derived selection",
     await player.compile();
     await player.select(held.line);
     const { compile, compileTextDocument } = wireSelection(player, held);
+    const { installWorkspaceWorker } = await import("../../src/main/workers/installWorkspaceWorker");
+    vi.stubGlobal("Worker", class { postMessage() {} addEventListener() {} removeEventListener() {} });
+    vi.stubGlobal("URL", class extends URL { static override createObjectURL() { return "blob:test"; } });
+    try {
+      const { workspace } = installWorkspaceWorker(player.page, Promise.resolve());
+      Object.assign(workspace, { compilerReady: async () => {}, gameLink: player.workspace.gameLink });
+      Object.assign(player.workspace, { inspectSynth: workspace.inspectSynth.bind(workspace) });
+    } finally {
+      vi.unstubAllGlobals();
+    }
     configureSelection(false);
+    await compile(palette);
     sendProtocolMessage(EditSynthInPreview.notification({ uri: palette, line: 7 }));
     await vi.waitFor(() => expect(player.controller._synth.state?.audio?.pitch[0]).toBe(660));
     player.controller.backFromSynth();

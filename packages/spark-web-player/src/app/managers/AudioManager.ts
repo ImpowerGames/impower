@@ -226,6 +226,7 @@ export default class AudioManager extends Manager {
   protected _outputOpen = !this.app.previewing;
 
   protected _playsAudio = false;
+  private _newSourcesHeld = false;
 
   setPlaysAudio(plays: boolean): void {
     this._playsAudio = plays;
@@ -245,6 +246,17 @@ export default class AudioManager extends Manager {
     if (this._output) {
       this._output.gain = open ? 1 : 0;
     }
+  }
+
+  setNewSourcesHeld(held: boolean): void {
+    if (held === this._newSourcesHeld) return;
+    this._newSourcesHeld = held;
+    for (const channel of this._audioChannels.values()) {
+      for (const player of channel.values()) {
+        player.setNewSourcesHeld(held);
+      }
+    }
+    if (!held) this.routeWaitingMovies();
   }
 
   protected getOutput(audioContext: AudioContext): AudioMixer {
@@ -374,6 +386,7 @@ export default class AudioManager extends Manager {
       loopEnd: params.loopEnd,
       destination: audioMixer?.volumeNode,
     });
+    audioPlayer.setNewSourcesHeld(this._newSourcesHeld);
     audioChannel.set(params.key, audioPlayer);
     if (params.synth && params.tones) {
       this._synthKeys.add(params.key);
@@ -450,7 +463,7 @@ export default class AudioManager extends Manager {
     mixerGain: number,
   ): boolean {
     const audioContext = this.app.audioContext;
-    if (!audioContext) {
+    if (!audioContext || (this._newSourcesHeld && !(video as any).__sdAudioTarget)) {
       this._waitingMovies.set(video, { mixer, mixerGain });
       return false;
     }
@@ -497,6 +510,10 @@ export default class AudioManager extends Manager {
         this.getAudioMixer(mixer, gain);
       }
     }
+    this.routeWaitingMovies();
+  }
+
+  private routeWaitingMovies() {
     for (const [video, { mixer, mixerGain }] of this._waitingMovies) {
       if (video.isConnected) {
         this.connectMovie(video, mixer, mixerGain);

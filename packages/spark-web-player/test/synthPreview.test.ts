@@ -600,7 +600,8 @@ end` }],
       phase = "quiet lookup overtaken by explicit synth";
       const quiet = controller.handleSelectedCompilerDocument(selection(MAIN_URI, 4));
       await vi.waitFor(() => expect(inspectSynth).toHaveBeenCalledWith({ uri: MAIN_URI, line: 4 }));
-      expect(oldLoop.sounding).toBe(false);
+      expect(oldLoop.sounding).toBe(true);
+      phase = "explicit synth overtakes quiet lookup";
       edit();
       await inspectReady();
       expect(oldLoop.sounding).toBe(false);
@@ -687,7 +688,7 @@ end` }],
       await settle();
       expect(stoppedLoop.sounding).toBe(false);
       expect(trace.filter(({ phase }) => [
-        "quiet lookup overtaken by explicit synth", "followed synth through hide and reopen",
+        "explicit synth overtakes quiet lookup", "followed synth through hide and reopen",
         "quiet destination applied", "stale applied display overtaken by synth", "explicit synth then Run", "disposed",
       ].includes(phase)).every(({ audible }) => audible.length === 0)).toBe(true);
     } finally {

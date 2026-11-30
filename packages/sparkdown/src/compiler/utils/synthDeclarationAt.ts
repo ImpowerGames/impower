@@ -15,6 +15,7 @@ export interface SynthDeclaration {
   uri: string;
   version: number;
   name: string;
+  parent?: string;
   defaultSynth?: true;
   range: Range;
   property?: string;
@@ -76,12 +77,14 @@ export function defineDeclarationAt(
         if (child.name !== "LuauPropertyDefinition" || child.from >= to || child.to <= from) continue;
         property = readPropertyKey(document, child) ?? property;
       }
+      const parent = type ? document.read(type.from, type.to).trim() : undefined;
       selection = {
-        parent: type ? document.read(type.from, type.to).trim() : undefined,
+        parent,
         declaration: {
           uri: document.uri,
           version: document.version,
           name: defineName,
+          parent,
           range: { start, end: document.positionAt(node.to) },
           property,
         },

@@ -1,6 +1,7 @@
 import type { SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import type { InspectSynthResult, SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
 import type { RenderSynthResult } from "../main/workers/messages/RenderSynthMessage";
 
 const SAMPLE_RATE = 48_000;
@@ -15,6 +16,8 @@ export interface SynthPreviewState {
   explicit: boolean;
   muted: boolean;
 }
+
+export type SynthSelectionResult = boolean | "needs-compilation" | undefined;
 
 interface SynthPreviewHost {
   lookup(point: SynthPreviewPoint): Promise<SynthLookupResult>;
@@ -33,6 +36,7 @@ export class SynthPreviewController {
   private state: SynthPreviewState | null = null;
   private point?: SynthPreviewPoint;
   private explicit = false;
+  private explicitTarget?: Pick<NonNullable<InspectSynthResult>, "name" | "parent">;
   private playInspectorAudio = true;
   private prepared?: { target: string; audio: RenderSynthResult };
   private interrupted = false;
@@ -62,7 +66,8 @@ export class SynthPreviewController {
     return this.explicit;
   }
 
-  async select(point: SynthPreviewPoint | undefined, explicit = false): Promise<boolean | "needs-compilation" | undefined> {
+  async select(point: SynthPreviewPoint | undefined, explicit = false): Promise<SynthSelectionResult> {
+    if (!explicit || point !== this.point) this.explicitTarget = undefined;
     this.point = point;
     this.explicit = explicit;
     this.interrupted = false;
@@ -90,11 +95,18 @@ export class SynthPreviewController {
       this.replacingTarget = false;
       if (target === undefined) return;
       if (target === "needs-compilation") return target;
-      if (!target) {
+      const held = this.explicitTarget;
+      if (!target || (held && (target.name !== held.name || target.parent !== held.parent))) {
+        if (held) {
+          this.point = undefined;
+          this.explicit = false;
+          this.explicitTarget = undefined;
+        }
         this.prepared = undefined;
         this.show(null);
         return false;
       }
+      if (explicit) this.explicitTarget = { name: target.name, parent: target.parent };
       const id = targetId(target);
       const rate = this.host.sampleRate?.() ?? SAMPLE_RATE;
       const cached = this.prepared?.target === id ? this.prepared.audio : undefined;
@@ -143,7 +155,22 @@ export class SynthPreviewController {
     return this.select(this.point, this.explicit);
   }
 
-  invalidate(uri?: string) {
+  invalidate(uri?: string, changes?: readonly SparkdownDocumentContentChangeEvent[]) {
+    const point = this.point;
+    if (this.explicit && point && point.uri === uri && changes) {
+      let line = point.line;
+      for (const change of changes) {
+        if (!("range" in change) || change.range.start.line > line) continue;
+        const { range } = change;
+        const lines = change.text.split(/\r\n|\r|\n/).length - 1;
+        if (range.end.line < line || (range.end.line === line && range.end.character === 0)) {
+          line += lines - (range.end.line - range.start.line);
+        } else if (range.start.line < line) {
+          line = range.start.line + lines;
+        }
+      }
+      if (line !== point.line) this.point = { uri: point.uri, line };
+    }
     const scripts = this.state?.target.scripts;
     if (uri && this.point?.uri !== uri &&
         (this.replacingTarget || !scripts || !Object.hasOwn(scripts, uri))) return;
@@ -156,6 +183,7 @@ export class SynthPreviewController {
     const target = this.state?.target;
     this.point = point;
     this.explicit = false;
+    this.explicitTarget = undefined;
     if (!target || target.uri !== point.uri || point.line < target.range.start.line ||
         point.line > target.range.end.line) {
       this.replacingTarget ||= this.showing;
