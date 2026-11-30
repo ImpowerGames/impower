@@ -175,7 +175,7 @@ it("keeps a nested synth requested while an edit to its held program's parent co
     controller.registerProtocolHandlers();
     Object.assign(player.workspace, {
       inspectSynth: (point: Point) => readSelection(player, point),
-      textDocumentVersion: (uri: string) => uri === nested ? 1 : 2,
+      synthSourceVersion: (uri: string) => uri === nested ? 1 : 2,
       compileTextDocument,
     });
     configureSelection(false);

@@ -53,11 +53,11 @@ const wire = (player: Player, followsCursor: boolean, initialLine = held.line) =
 const wireAdapter = (player: Player, followsCursor: boolean) => {
   const { compile, show } = wire(player, followsCursor);
   const { adapter, versions } = installWorkspaceAdapter(player);
-  const documentVersion = vi.fn(adapter.textDocumentVersion.bind(adapter));
+  const documentVersion = vi.fn(adapter.synthSourceVersion.bind(adapter));
   Object.assign(player.workspace, {
     inspectSynth: adapter.inspectSynth.bind(adapter),
     selectTextDocument: adapter.selectTextDocument.bind(adapter),
-    textDocumentVersion: documentVersion,
+    synthSourceVersion: documentVersion,
   });
   versions.set(MAIN_URI, 1);
   versions.set(palette, 1);

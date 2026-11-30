@@ -175,6 +175,10 @@ export function installWorkspaceWorker(
       );
     }
 
+    synthSourceVersion(uri: string) {
+      return this._documentVersions.get(uri) ?? this._watchedFiles.get(uri)?.version ?? undefined;
+    }
+
     async inspectSynth(params: InspectSynthParams): Promise<SynthLookupResult> {
       await this._documentUpdates;
       await this.compilerReady();

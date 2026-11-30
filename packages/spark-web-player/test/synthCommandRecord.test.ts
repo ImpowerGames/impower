@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import type { SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import type { RenderSynthResult } from "../src/main/workers/messages/RenderSynthMessage";
-import { SynthPreviewController, type SynthCommand, type SynthSelectionResult } from "../src/synth/SynthPreviewController";
+import { SynthPreviewController, type SynthCommandView, type SynthSelectionResult } from "../src/synth/SynthPreviewController";
 
 const MAIN = "file:///main.sd";
 const PALETTE = "file:///palette.sd";
@@ -33,10 +33,12 @@ const open = () => {
     resume,
     change: vi.fn(),
   });
-  const command = (line: number, uri = MAIN) => {
+  const order: number[] = [];
+  const command = (line: number, uri = MAIN, sourceVersion = versions.get(uri)) => {
     let outcome: SynthSelectionResult | "unsettled" = "unsettled";
-    const settled = controller.select({ uri, line, sourceVersion: versions.get(uri) }, true).then((result) => {
+    const settled = controller.select({ uri, line, sourceVersion }, true).then((result) => {
       outcome = result;
+      order.push(line);
     });
     const record = controller.commands.at(-1)!;
     return { record, settled, outcome: () => outcome };
@@ -56,11 +58,11 @@ const open = () => {
     controller.invalidate(uri, changes, version);
   };
   const advanceHostOnly = (uri: string) => versions.set(uri, versions.get(uri)! + 1);
-  return { controller, lookups, command, answer, answerUndefined, edit, advanceHostOnly, resume, versions };
+  return { controller, lookups, command, answer, answerUndefined, edit, advanceHostOnly, resume, versions, order };
 };
 
 type Fixture = ReturnType<typeof open>;
-type Pending = { name: string; enter(f: Fixture, record: SynthCommand): Promise<void> };
+type Pending = { name: string; enter(f: Fixture, record: SynthCommandView): Promise<void> };
 
 const states: Pending[] = [
   { name: "awaiting its lookup", async enter() {} },
@@ -273,6 +275,7 @@ describe("an author synth command record", () => {
     await c.settled;
     expect(c.record.state).toBe("admitted");
     expect(f.controller.selection).toBe(c.record.point);
+    expect(f.order).toEqual([2, 5, 8]);
   });
 
   it("waits for the answers of pending commands in a compiled program, and only those", async () => {
@@ -287,5 +290,100 @@ describe("an author synth command record", () => {
     await waiting;
     expect(main.record.state).toBe("admitted");
     expect(f.controller.commands.map(({ point }) => point.uri)).toEqual([PALETTE]);
+  });
+
+  it("stops waiting for a command that Back retires during the compile wait", async () => {
+    const f = open();
+    const main = f.command(2);
+    let waited = false;
+    const waiting = f.controller.compiled({ [MAIN]: 1 }).then(() => { waited = true; });
+    await flush();
+    expect(waited).toBe(false);
+    f.controller.clear();
+    await waiting;
+    expect(main.record.state).toBe("retired");
+  });
+
+  it("keeps the compile waiting for the current attempt when the superseded one answers first", async () => {
+    const f = open();
+    const main = f.command(2);
+    f.edit(MAIN, at(9));
+    let waited = false;
+    const waiting = f.controller.compiled({ [MAIN]: 2 }).then(() => { waited = true; });
+    expect(f.lookups).toHaveLength(2);
+    await f.answer(0);
+    expect(waited).toBe(false);
+    expect(main.record.state).toBe("pending");
+    await f.answer(1);
+    await waiting;
+    expect(main.record.state).toBe("admitted");
+  });
+
+  it.each(["blur then edit", "edit then blur"])("keeps an interrupted command waiting for focus through %s and its compile", async (order) => {
+    const f = open();
+    const main = f.command(2);
+    if (order === "blur then edit") {
+      f.controller.blur();
+      f.edit(MAIN, at(9));
+    } else {
+      f.edit(MAIN, at(9));
+      f.controller.blur();
+    }
+    const compiling = f.controller.compiled({ [MAIN]: 2 });
+    await f.answer(f.lookups.length - 1);
+    await compiling;
+    expect(main.record).toMatchObject({ state: "pending", parked: "window" });
+    expect(f.controller.selection).toBeUndefined();
+    f.controller.focus();
+    await f.answer(f.lookups.length - 1);
+    await main.settled;
+    expect(main.record.state).toBe("admitted");
+  });
+
+  it("retires a command parked behind a revision it never saw once a newer revision compiles", async () => {
+    const f = open();
+    const main = f.command(2);
+    f.advanceHostOnly(MAIN);
+    await f.answerUndefined(0);
+    expect(main.record.parked).toBe("source");
+    await f.controller.compiled({ [MAIN]: 2 });
+    await main.settled;
+    expect(main.record.state).toBe("retired");
+  });
+
+  it("re-runs at once when its edit arrives after the compile that carries that revision", async () => {
+    const f = open();
+    const main = f.command(2);
+    const compiling = f.controller.compiled({ [MAIN]: 2 });
+    f.edit(MAIN, at(9));
+    expect(main.record).toMatchObject({ point: { sourceVersion: 2 } });
+    expect(main.record.parked).toBeUndefined();
+    expect(f.lookups).toHaveLength(2);
+    await f.answer(1);
+    await compiling;
+    expect(main.record.state).toBe("admitted");
+  });
+
+  it("does not advance a command across a revision it missed", async () => {
+    const f = open();
+    const main = f.command(2);
+    f.controller.invalidate(MAIN, [at(9)], 3);
+    await main.settled;
+    expect(main.record.state).toBe("retired");
+  });
+
+  it("holds a command made against a revision the player has not seen yet until that revision compiles", async () => {
+    const f = open();
+    const ahead = f.command(2, MAIN, 2);
+    expect(ahead.record).toMatchObject({ state: "pending", parked: "source", verified: true });
+    expect(f.lookups).toHaveLength(0);
+    f.edit(MAIN, at(9));
+    expect(f.lookups).toHaveLength(0);
+    const compiling = f.controller.compiled({ [MAIN]: 2 });
+    expect(f.lookups).toHaveLength(1);
+    await f.answer(0);
+    await compiling;
+    await ahead.settled;
+    expect(ahead.record.state).toBe("admitted");
   });
 });

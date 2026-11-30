@@ -21,14 +21,23 @@ export type SynthSelectionResult = boolean | { compileUri: string; showing: bool
 
 export type SynthCommandState = "pending" | "admitted" | "rejected" | "retired";
 
-export interface SynthCommand {
-  point: SynthPreviewPoint;
+export interface SynthCommandView {
+  readonly point: SynthPreviewPoint;
   readonly verified: boolean;
+  readonly state: SynthCommandState;
+  readonly attempt: number;
+  readonly parked?: "window" | "source";
+  readonly interrupted: boolean;
+}
+
+interface SynthCommand extends SynthCommandView {
+  point: SynthPreviewPoint;
   state: SynthCommandState;
   attempt: number;
   parked?: "window" | "source";
-  interruptedAttempt?: number;
-  answered: Promise<void>;
+  interrupted: boolean;
+  progress: Promise<void>;
+  wake: () => void;
   readonly admit?: (point: SynthPreviewPoint) => void;
   readonly settle: (result: SynthSelectionResult) => void;
 }
@@ -53,6 +62,8 @@ export class SynthPreviewController {
   private explicit = false;
   private explicitTarget?: Pick<NonNullable<InspectSynthResult>, "name" | "parent">;
   private readonly pendingCommands: SynthCommand[] = [];
+  private readonly admitting = new Set<SynthCommand>();
+  private readonly compiledRevisions = new Map<string, number>();
   private playInspectorAudio = true;
   private prepared?: { target: string; audio: RenderSynthResult };
   private interrupted = false;
@@ -74,7 +85,7 @@ export class SynthPreviewController {
     return this.point;
   }
 
-  get commands(): readonly SynthCommand[] {
+  get commands(): readonly SynthCommandView[] {
     return this.pendingCommands;
   }
 
@@ -88,34 +99,58 @@ export class SynthPreviewController {
     if (explicit && point && point !== this.point) {
       if (!this.host.eligible()) return;
       return new Promise<SynthSelectionResult>((settle) => {
+        const known = this.host.sourceVersion?.(point.uri);
+        const ahead = point.sourceVersion != null && known != null && point.sourceVersion > known;
         const command: SynthCommand = {
           point,
-          verified: point.sourceVersion == null || point.sourceVersion === this.host.sourceVersion?.(point.uri),
+          verified: point.sourceVersion == null || point.sourceVersion === known || ahead,
           state: "pending",
           attempt: 0,
-          answered: Promise.resolve(),
+          interrupted: false,
+          progress: Promise.resolve(),
+          wake: () => {},
           admit,
           settle,
         };
         this.pendingCommands.push(command);
-        this.attempt(command);
+        if (ahead && (this.compiledRevisions.get(point.uri) ?? -1) < point.sourceVersion!) {
+          command.parked = "source";
+        } else {
+          this.attempt(command);
+        }
       });
     }
     if (!explicit) this.retireCommands();
     return this.display(point, explicit, undefined, admit);
   }
 
-  compiled(scripts: Readonly<Record<string, number>>) {
-    for (const command of [...this.pendingCommands]) {
-      if (command.parked === "source" && scripts[command.point.uri] === command.point.sourceVersion) this.attempt(command);
+  async compiled(scripts: Readonly<Record<string, number>>) {
+    for (const [uri, version] of Object.entries(scripts)) {
+      this.compiledRevisions.set(uri, Math.max(version, this.compiledRevisions.get(uri) ?? version));
     }
-    return Promise.all(this.pendingCommands
-      .filter(command => command.parked == null && Object.hasOwn(scripts, command.point.uri))
-      .map(command => command.answered)).then(() => undefined);
+    for (const command of [...this.pendingCommands]) {
+      const { uri, sourceVersion } = command.point;
+      if (command.parked !== "source" || !Object.hasOwn(scripts, uri)) continue;
+      if (scripts[uri] === sourceVersion) this.attempt(command);
+      else if (sourceVersion != null && scripts[uri]! > sourceVersion) this.end(command, "retired");
+    }
+    for (;;) {
+      const waiting = [...this.pendingCommands.filter(command => command.parked == null), ...this.admitting]
+        .filter(command => Object.hasOwn(scripts, command.point.uri));
+      if (!waiting.length) return;
+      await Promise.race(waiting.map(command => command.progress));
+    }
+  }
+
+  private touch(command: SynthCommand) {
+    const wake = command.wake;
+    command.progress = new Promise((resolve) => { command.wake = resolve; });
+    wake();
   }
 
   private attempt(command: SynthCommand) {
-    command.answered = this.lookUp(command);
+    void this.lookUp(command);
+    this.touch(command);
   }
 
   private async lookUp(command: SynthCommand) {
@@ -132,14 +167,16 @@ export class SynthPreviewController {
       }
     }
     if (command.state !== "pending" || command.attempt !== attempt) return;
-    if (command.interruptedAttempt === attempt || !this.host.eligible()) {
+    if (command.interrupted || !this.host.eligible()) {
       command.parked = "window";
+      this.touch(command);
       return;
     }
     if (result === undefined) {
       const { uri, sourceVersion } = command.point;
       if (!failed && command.verified && sourceVersion != null && sourceVersion !== this.host.sourceVersion?.(uri)) {
         command.parked = "source";
+        this.touch(command);
         return;
       }
       this.end(command, "rejected");
@@ -149,7 +186,13 @@ export class SynthPreviewController {
     for (const older of this.pendingCommands.slice(0, index)) this.end(older, "retired");
     this.pendingCommands.splice(this.pendingCommands.indexOf(command), 1);
     command.state = "admitted";
-    command.settle(await this.display(command.point, true, result, command.admit));
+    this.admitting.add(command);
+    try {
+      command.settle(await this.display(command.point, true, result, command.admit));
+    } finally {
+      this.admitting.delete(command);
+      this.touch(command);
+    }
   }
 
   private end(command: SynthCommand, state: "rejected" | "retired") {
@@ -157,6 +200,7 @@ export class SynthPreviewController {
     if (index >= 0) this.pendingCommands.splice(index, 1);
     command.state = state;
     command.settle(undefined);
+    this.touch(command);
   }
 
   private retireCommands() {
@@ -267,8 +311,13 @@ export class SynthPreviewController {
           this.end(command, "retired");
         } else if (next !== command.point) {
           command.point = next;
-          command.attempt += 1;
-          command.parked = "source";
+          if (next.sourceVersion != null && (this.compiledRevisions.get(uri!) ?? -1) >= next.sourceVersion) {
+            this.attempt(command);
+          } else {
+            command.attempt += 1;
+            command.parked = "source";
+            this.touch(command);
+          }
         }
       }
     }
@@ -344,7 +393,7 @@ export class SynthPreviewController {
 
   blur = () => {
     this.cancelAudio();
-    for (const command of this.pendingCommands) command.interruptedAttempt = command.attempt;
+    for (const command of this.pendingCommands) command.interrupted = true;
     if (this.replacingTarget || this.rendering === this.request) {
       ++this.request;
       this.interrupted = true;
@@ -353,7 +402,8 @@ export class SynthPreviewController {
 
   focus = () => {
     for (const command of [...this.pendingCommands]) {
-      if (command.parked === "window" || (command.parked == null && command.interruptedAttempt === command.attempt)) this.attempt(command);
+      command.interrupted = false;
+      if (command.parked === "window") this.attempt(command);
     }
     const point = this.point;
     if (!this.interrupted || !point || (!this.explicit && this.pendingCommands.length)) return;

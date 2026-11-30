@@ -581,7 +581,7 @@ export class GamePlayerController {
     this._placeholders = options.placeholders ?? false;
     this._synth = new SynthPreviewController({
       lookup: (point) => workspace?.inspectSynth?.(point) ?? Promise.resolve(null),
-      sourceVersion: (uri) => workspace?.textDocumentVersion?.(uri),
+      sourceVersion: (uri) => workspace?.synthSourceVersion?.(uri),
       render: (synth, sampleRate) =>
         workspace?.gameLink?.request(RenderSynthMessage, { synth, sampleRate }) ??
         Promise.resolve(undefined),
@@ -2265,8 +2265,12 @@ export class GamePlayerController {
     const accepted = this.acceptProgram(program);
     if (!caret) await this._synth.compiled(program.scripts);
     const shown = caret ?? (this._synth.selection && points.includes(this._synth.selection) ? this._synth.selection : undefined);
-    if (shown) await this.inspectStoppedSynth(shown, !caret);
+    const refreshed = shown ? await this.inspectStoppedSynth(shown, !caret) : undefined;
     if (accepted) await this.loadNewestProgram(program);
+    if (!caret && typeof refreshed === "object" && refreshed.compileUri !== program.uri &&
+        this._synth.selection === refreshed.point) {
+      await workspace?.compileTextDocument({ textDocument: { uri: refreshed.compileUri } });
+    }
   };
 
   protected handleResizeGame = async (message: ResizeGameMessage.Request) => {

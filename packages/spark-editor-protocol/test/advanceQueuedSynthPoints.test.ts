@@ -36,6 +36,10 @@ describe("advancing queued Edit Synth points", () => {
     expect(next[1]).toBe(queue[1]);
   });
 
+  it("drops a point whose next revision it never saw", () => {
+    expect(advanceQueuedSynthPoints([queue[0]!], { uri: ONE, version: 3 }, [at(9)])).toEqual([]);
+  });
+
   it("keeps a point already at the edit's revision and drops one from a later revision", () => {
     const current = { uri: ONE, line: 1, sourceVersion: 2 };
     const later = { uri: ONE, line: 1, sourceVersion: 3 };

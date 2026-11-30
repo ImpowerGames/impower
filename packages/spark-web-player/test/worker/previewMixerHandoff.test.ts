@@ -199,7 +199,7 @@ it("retires a superseded replay and keeps an accepted movie until the preview ch
     await player.compile();
     await player.select(4);
     controller.registerProtocolHandlers();
-    Object.assign(player.workspace, { textDocumentVersion: player.version, inspectSynth: async (point: { uri: string; line: number }) => {
+    Object.assign(player.workspace, { synthSourceVersion: player.version, inspectSynth: async (point: { uri: string; line: number }) => {
       const result = synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point));
       if (point.line === 5) {
         inspected.release();

@@ -182,7 +182,14 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
           (message) => iframeChannelRef.current?.postMessage(message),
           () => Workspace.window.getRoutePins(),
         );
-        const configureSynth = () => {
+        const sendRequestedSynths = () => {
+          const connection = iframeChannelRef.current;
+          const requested = workspace.requestedSynthPreviews.peek();
+          if (!connection || !initializedRef.current || !visibleRef.current || !requested.length) return;
+          workspace.requestedSynthPreviews.value = [];
+          for (const point of requested) connection.postMessage(EditSynthInPreview.notification(point));
+        };
+        const configureSynth = (sendRequested = true) => {
           const current = workspaceSettings.preferences.peek();
           const connection = iframeChannelRef.current;
           if (!connection || !initializedRef.current) return;
@@ -193,11 +200,7 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
             playInspectorAudio: current.previewPlayInspectorAudio,
             ...(editor ? { caret: { uri: editor.uri, line: editor.selectedRange?.end?.line ?? 0 } } : {}),
           }));
-          const requested = workspace.requestedSynthPreviews.peek();
-          if (visibleRef.current && requested.length) {
-            workspace.requestedSynthPreviews.value = [];
-            for (const point of requested) connection.postMessage(EditSynthInPreview.notification(point));
-          }
+          if (sendRequested) sendRequestedSynths();
         };
         configureSynthRef.current = configureSynth;
 
@@ -340,9 +343,11 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
           });
           preferences.initialized();
           initializedRef.current = true;
-          configureSynth();
+          configureSynth(false);
           aspectRatioSync.initialized();
           initializing.resolve();
+          await initializing.promise;
+          sendRequestedSynths();
           setupInFlight = false;
           if (!cancelled) {
             Workspace.window.connectPlayer();

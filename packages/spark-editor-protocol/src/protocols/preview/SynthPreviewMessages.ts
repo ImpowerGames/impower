@@ -13,7 +13,7 @@ export function advanceUnboundSynthPoint(
   changes: readonly TextDocumentContentChangeEvent[],
 ): SynthPreviewPoint | undefined {
   if (point.sourceVersion === version) return point;
-  if ((point.sourceVersion != null && version < point.sourceVersion) ||
+  if ((point.sourceVersion != null && version !== point.sourceVersion + 1) ||
       !changes.length ||
       changes.some(change => !("range" in change) || change.range.start.line <= point.line)) return;
   return point.sourceVersion == null ? point : { ...point, sourceVersion: version };
