@@ -142,6 +142,26 @@ describe("the Game Preview panel", () => {
     expect(posted).toEqual([]);
   });
 
+  it("delivers an explicit synth after the covered preview reports that it is visible", async () => {
+    const { manager, posted, document } = await load();
+    const source = document("file:///project/voice.sd", "define coin as synth with\nend");
+    const selection = { uri: source.uri.toString(), line: 0 };
+    manager._connected = true;
+    manager._panel.visible = false;
+    manager._panel.reveal = vi.fn();
+    await manager.showPanel({}, source, selection);
+    expect(manager._panel.reveal).toHaveBeenCalledWith(2, true);
+    const editMessages = () => posted.filter(message => message.method === "preview/editSynth");
+    expect.soft(editMessages()).toEqual([]);
+    posted.length = 0;
+
+    manager._panel.visible = true;
+    manager.notifySynthPreview();
+    manager.notifySynthPreview();
+    expect(posted[0]).toMatchObject({ method: "preview/configureSynth", params: { visible: true } });
+    expect(editMessages()).toEqual([expect.objectContaining({ params: selection })]);
+  });
+
   it.each(["same", "different"])("retains the active caret in split editors with %s documents", async (mode) => {
     const { manager, posted, document } = await load();
     const { editor, Position, Selection } = await import("./fakeVscode");

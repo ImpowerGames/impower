@@ -172,18 +172,19 @@ export class SparkdownPreviewGamePanelManager {
       ? { uri: editor.document.uri.toString(), line: editor.selection.active.line }
       : this._lastSourceCaret;
     if (editor && editor === active) this._lastSourceCaret = caret;
-    this._panel?.webview.postMessage(ConfigureSynthPreview.notification({
-      visible: this._panel.visible && !vscode.debug.activeDebugSession,
+    const panel = this._panel;
+    if (!panel) return;
+    const visible = panel.visible && !vscode.debug.activeDebugSession;
+    panel.webview.postMessage(ConfigureSynthPreview.notification({
+      visible,
       followsCursor: game.get<boolean>("previewSynchronizedWithCursor") !== false,
       playInspectorAudio: game.get<boolean>("previewPlayInspectorAudio") !== false,
       ...(caret ? { caret } : {}),
     }));
-  }
-
-  private sendExplicitSynth() {
-    if (!this._connected || !this._explicitSynth) return;
-    this._panel?.webview.postMessage(EditSynthInPreview.notification(this._explicitSynth));
-    this._explicitSynth = undefined;
+    if (visible && this._connected && this._explicitSynth && !this._gameRunning) {
+      panel.webview.postMessage(EditSynthInPreview.notification(this._explicitSynth));
+      this._explicitSynth = undefined;
+    }
   }
 
   protected _onDidDisposePanel = new vscode.EventEmitter<void>();
@@ -284,7 +285,6 @@ export class SparkdownPreviewGamePanelManager {
       const viewColumn = this._viewColumn;
       this._panel.reveal(viewColumn, !!explicitSynth);
       this.notifySynthPreview();
-      this.sendExplicitSynth();
     } else {
       if (
         vscode.window.tabGroups.activeTabGroup.activeTab?.label ===
@@ -551,6 +551,7 @@ export class SparkdownPreviewGamePanelManager {
       }
       if (GameStartedMessage.type.isNotification(message)) {
         this._gameRunning = true;
+        this._explicitSynth = undefined;
         this.sendStartingDisplayMode();
         this.notifyChangedColorTheme();
         if (!vscode.debug.activeDebugSession) {
@@ -666,7 +667,6 @@ export class SparkdownPreviewGamePanelManager {
     }
     this._connected = true;
     this.notifySynthPreview();
-    this.sendExplicitSynth();
     this._onDidConnectPanel.fire();
   }
 
