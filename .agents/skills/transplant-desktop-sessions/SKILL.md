@@ -5,7 +5,7 @@ description: Move Claude desktop sessions from one account to another on Windows
 
 # Transplant Claude desktop sessions between accounts
 
-Claude desktop stores each account's Code-tab session list in `<accountId>\<orgId>` subfolders of the sessions folder. Session storage location depends on your Claude version: newer installations use `%LOCALAPPDATA%\Claude-Data\<randomId>\claude-code-sessions`, while older ones use `%APPDATA%\Claude\claude-code-sessions`. Each folder contains one `local_<uuid>.json` per session, `archived-sessions.idx`, `deleted_*` markers and `scheduled-tasks.json`. Transcripts live in `~/.claude/projects` and are shared across accounts, so only the session list needs moving. `scripts/transplant-desktop-sessions.ps1` auto-detects the location and merges sessions from one account to another.
+Desktop Code stores each account's Code-tab session list in `<accountId>\<orgId>` subfolders of the sessions folder. Session storage location depends on your Code version: newer installations store sessions in `%LOCALAPPDATA%`, while older ones use `%APPDATA%`. Each folder contains one `local_<uuid>.json` per session, `archived-sessions.idx`, `deleted_*` markers and `scheduled-tasks.json`. Transcripts live in `~/.claude/projects` and are shared across accounts, so only the session list needs moving. `scripts/transplant-desktop-sessions.ps1` auto-detects the location and merges sessions from one account to another.
 
 ## Steps
 
