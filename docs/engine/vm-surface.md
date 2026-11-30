@@ -44,6 +44,8 @@ Every operation is synchronous, so outside a host function no run or call is eve
 
 `start`, `reset`, `restore`, `loadImage`, `loadSave`, `loadSaveValues`, `setProgram` and `end` may be called in any status. They abandon a paused line and a showing menu.
 
+The script runs only inside `run`, `call` and `callTracked`; inside the operations that run the declarations, which are `createVm`, `sibling`, `reset`, `start` with a preset, and `setProgram` when the declarations do not carry; and inside `loadSave` when it takes a recorded choice again. Every other operation reads and writes a table's own entries and runs no metamethod.
+
 A VM holds more than its story. The table says what each operation that replaces the story does to the rest:
 
 | | Beat history | Images | Table and function ids | Decision script | Watches | Write tracking | Changed set |
@@ -81,11 +83,13 @@ A `ValueRef` is how a value crosses when a table or a function must stay the one
 
 An `Argument` is a `ValueRef` whose `value` may be any `Value`: a list or map given that way is copied in as a new table, while a `table` or a `function` passes the very table or function it names. Every `ValueRef` is an `Argument`, so what a tracked call returned can be handed to the next call unchanged.
 
-A table id or function id names its table or function for as long as the story reaches it or a caller holds it:
+A table id or function id is good, which is to say it names its table or function, in each of three cases:
 
-- One that only a caller knows, such as a list a binding built and returned, is kept until the story next runs. Until then it can be read with `entries` and passed back as an argument.
-- `holdRef` keeps one for as long as the caller needs it, across any number of runs, and `releaseRef` ends one hold. A caller holds what it keeps, as a layout holds the items of a list it shows.
-- Every id goes stale when the story's tables are replaced (the table of ids above), whoever holds it.
+- While the story reaches the table or function.
+- From the operation that returned it until the script next runs, which is when the next `run`, `call` or `callTracked` begins. It may be passed to that operation as an argument. So a list a binding built and returned can be read with `entries`, and handed to the next binding, though nothing in the story reaches it.
+- While a caller holds it. `holdRef` keeps one across any number of runs and `releaseRef` ends one hold. A caller holds what it keeps, as a layout holds the items of a list it shows, and holds first what it passes to more than one call.
+
+Outside these cases an id may be stale. When a VM reclaims what nothing reaches is its own concern, so whether such an id still answers differs between VMs and nothing depends on it. Every id goes stale when the story's tables are replaced (the table of ids above), whoever holds it, and that ends its holds.
 
 ### Literal
 
@@ -279,7 +283,7 @@ Assigns a global the value, copied in. The write is one the story could have mad
 
 #### `setHostField(path, value)`
 
-Writes one field of a table in which the host publishes its own state to the script, as the engine does with `game.loading` and `game.ending`. `path` is a global's name followed by one or more field names; every name but the last is read as a table's own field, and the last names the field written. A `null` value removes the field.
+Writes one field of a table in which the host publishes its own state to the script, as the engine does with `game.loading` and `game.ending`. `path`, a `HostFieldPath`, is a global's name followed by one or more field names; every name but the last is read as a table's own field, and the last names the field written. The value is copied in, and a `null` value removes the field.
 
 The write is the host's and not the story's. No image records it, so restoring an image does not undo it, the write summary does not count it, and a frozen table takes it. The changed set does record the table, so a layout bound to it refreshes.
 
@@ -291,13 +295,13 @@ Every define a global holds or lists, as plain data. A define has `type`, the na
 
 #### `entries(table)`
 
-The entries of a table, in the order a `for` loop over it visits them. Each is its `key`, a number or a string, and its `value` as a `ValueRef`. An entry with a key of another kind is left out. Nothing is tracked as read.
+A table's own entries, in the order `next` visits them. Each is its `key`, a number or a string, and its `value` as a `ValueRef`. An entry with a key of another kind is left out. Nothing is tracked as read.
 
 - **Returns:** the entries, or `null` for a stale id.
 
 #### `holdRef(ref)`
 
-Keeps the table or function a `ValueRef` names for the caller, so its id stays good across runs even when nothing in the story reaches it. Holds are counted: each is ended by one `releaseRef`. Holding a `value` does nothing.
+Keeps the table or function a `ValueRef` names for the caller, so its id stays good across runs even when nothing in the story reaches it. Holds are counted: each is ended by one `releaseRef`. Holding a `value` does nothing and answers `true`.
 
 - **Returns:** `true`, or `false` for a stale id.
 
@@ -351,7 +355,7 @@ An estimate, in bytes, of what the listed images hold together, counting once wh
 
 #### `history()`
 
-The beat history, oldest first: one record for each beat the story passed in a run that recorded history, the newest `rewindBeats` of them. A record is `image`, the beat's image; `waited`, whether the beat waited for the player; `rewindFloor` and `decisionsFixed`, the two rewind flags a save keeps; and `decisions`, the addresses of the choices taken at the beat.
+The beat history, oldest first: one record for each beat the story passed in a run that recorded history, the newest `rewindBeats` of them. A record is `image`, the beat's image; `waited`, whether the beat waited for the player; `rewindFloor` and `decisionsFixed`, the two rewind flags a save keeps; and `decisions`, the addresses of the choices taken at the beat. No operation sets the two rewind flags: a beat has them when the save it was loaded from held them.
 
 ## Saves
 
@@ -392,7 +396,7 @@ Whether `loadSave` would accept the save, without changing the story.
 
 Replaces the story with a beat of the save: the newest one whose every position the program can place exactly, or failing that the newest it can place at all. The beat history becomes the save's beats up to that one, leaving out any the program cannot place, so nothing after the loaded beat is kept. When the loaded beat is the save's newest and the save recorded a choice taken after it, the VM runs the story to that menu and takes the choice again. A choice recorded after a newer beat than the one loaded is not replayed.
 
-- **Returns:** `report`: `header`; `beats`, how many beats the save holds, and `beat`, which of them was loaded; `exact`; `warnings`; and `chosen`, `"taken"` when a recorded choice was taken again, `"unplaced"` when it could not be placed or its menu no longer offers it, and `null` otherwise. And `issues`, what the story raised while it ran to the menu.
+- **Returns:** `report`: `header`; `beats`, how many beats the save holds, and `beat`, which of them was loaded; `exact`; `warnings`; and `chosen`, `"taken"` when a recorded choice was taken again, `"unplaced"` when it could not be placed or its menu no longer offers it, and `null` otherwise. And `issues`, what the story raised while it ran to the menu. When the choice is not taken, whether the menu no longer offers it or the story raised an error on the way, the story stands at the loaded beat as if the save had recorded no choice.
 - **Fails:** `unreadable`; `newerFormat`; `unplaced`, with `flow`, when no beat of the save can be placed. Each carries a `message`.
 
 ## Save values and starting values
@@ -586,7 +590,7 @@ Declared in `Host.ts`. A VM is constructed with a host and reaches its environme
 | `localOffset(unixTime)` | seconds east of UTC in effect at that time, for `os.date` in local time |
 | `progress(at)` | nothing: it is how the host hears that the VM is still running. The VM calls it once in every 1,024 instructions it executes, whichever operation is running them, with the address of the instruction it is at, or `null` when there is none. A host that reads its own clock there can tell when one operation has run for long, and where |
 
-The VM calls the host only while one of its operations is running the script. A host function returns its answer and calls nothing on the VM.
+The VM calls the host only while the script runs, in the operations [Rules](#rules) lists. A host function returns its answer and calls nothing on the VM.
 
 ## An example
 
@@ -679,17 +683,17 @@ for (;;) {
 
 **Decision:** the VM calls `Host.progress` once in every 1,024 instructions, in every operation that runs the script, with the address it is at. `call`, `callTracked` and the declarations take no limit.
 
-**Reason:** it is `executionWatch.listener` given to the VM that owns it. Today one listener for the whole worker is called by every story in it every 1,024 steps and finds its story by object identity (`ProgramStory.ts:1935-1937`, `installPlayerWorker.ts:944-970`), and the compiler has to switch it off around its own compile. A function of the host belongs to one VM. A binding that runs for a second and returns still completes, which a step limit on a call could not allow, since a call cannot be picked up where it stopped.
+**Reason:** it is `executionWatch.listener` given to the VM that owns it. Today one listener for the whole worker is called by every story in it every 1,024 steps and finds its story by object identity (`ProgramStory.ts:1935-1937`, `installPlayerWorker.ts:944-970`), and the compiler has to switch it off around its own compile. A function of the host belongs to one VM. A binding that runs for a second and returns still completes, which a step limit on a call could not allow, since a call cannot be picked up where it stopped. What to do about one that never returns is decided outside the VM, by whoever owns the thread it runs on: the web player's watchdog declares a hang after three seconds of busy notices (`WorkerWatchdog.ts:7-29`).
 
 **Alternative:** limits on calls and on the declarations, with the caller reading its clock between slices, which cannot tell a long call from a runaway one and ends both.
 
 ### A tracked call passes tables and functions by id
 
-**Decision:** `callTracked` takes `Argument`s and returns `ValueRef`s, in both of which a table or a function is its id, and `entries` reads a table by id. `call` copies. An id is good while the story reaches what it names, until the story next runs when only the caller knows it, and for as long as the caller holds it with `holdRef`.
+**Decision:** `callTracked` takes `Argument`s and returns `ValueRef`s, in both of which a table or a function is its id, and `entries` reads a table by id. `call` copies. An id is good while the story reaches what it names, from the operation that returned it until the script next runs, and for as long as the caller holds it with `holdRef`.
 
 **Reason:** a `for` region of a layout keeps each item of the table it loops over, passes it to the bindings inside the loop and matches items across refreshes by which table each is (`UIModule.ts:5348-5370`). A copy would make every refresh rebuild every iteration, and a handler that changes its item would change a copy. The item can as well be a function, and the table can be one the binding has just built, which nothing in the story reaches. A VM that reclaims what the story no longer reaches needs to be told what a caller still keeps, which a JavaScript reference says today without being asked. A copy is still what a reader with no such need wants, and it is the form a recorded corpus step can hold, since an id means nothing in another VM.
 
-**Alternative:** copies everywhere, with the loop redesigned to address items by path. A table reference inside `Value`, which a map with the same keys could not be told from. An id that keeps its table until the caller releases it, which leaks every table a caller forgets.
+**Alternative:** copies everywhere, with the loop redesigned to address items by path. A table reference inside `Value`, which a map with the same keys could not be told from. An id that keeps its table until the caller releases it, which leaks every table a caller forgets. An id kept until the next `run`, which spares a caller the hold before a second call and lets a layout that refreshes many times on one beat pile up every list its bindings built.
 
 ### The host's own fields are written apart from the story's
 
@@ -993,7 +997,7 @@ None is on the surface, as I-3011 settles.
 | `image.positional.position` | `Standing.restsAfter`, read after `restore`. |
 | `ProgramImages.pristineTable`, `pristineCell` | `imagesSize`. |
 | `ObjectValue.isFrozen` | The `frozen` failure of `setEntry`. |
-| `setBeatFlags` | No counterpart: only tests call it. The script sets a beat's rewind flags through builtins inside the VM, and `history` reads them. |
+| `setBeatFlags` | No counterpart: only tests call it, and nothing else sets a beat's two rewind flags. A save keeps them, so a story that needs a flagged beat loads a save that holds one, and `history` reads them. |
 | `Simulator.saveSnapshot`, `RouteSimulator.decisionsTaken` | `decisionCursors`. |
 | `Simulator.willForceChoice`, `willForceCondition` | No counterpart: the VM takes a verdict that is waiting and stops where none is. |
 | `state.SetCount`, `state.currentTurnIndex` | `applySaveValues` and the preset of `start`. |

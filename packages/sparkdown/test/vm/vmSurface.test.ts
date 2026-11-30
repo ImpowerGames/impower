@@ -471,11 +471,13 @@ export type SurfaceTypes = [
   Not<Extends<"unplaced", FailureKindOf<ReturnType<VmSaves["parseSave"]>>>>,
   Not<Extends<"unplaced", FailureKindOf<ReturnType<VmSaveValues["loadSaveValues"]>>>>,
   Extends<"unplaced", FailureKindOf<ReturnType<VmSaves["loadSave"]>>>,
+  Extends<["game", "ending", "active"], Parameters<VmValues["setHostField"]>[0]>,
+  Not<Extends<["game"], Parameters<VmValues["setHostField"]>[0]>>,
 ];
 
 const allTrue: SurfaceTypes = [
+  true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true,
-  true, true, true, true, true, true, true,
 ];
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "../../../..");

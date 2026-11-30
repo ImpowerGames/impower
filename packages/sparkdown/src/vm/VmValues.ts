@@ -11,6 +11,12 @@ export type SetGlobalFailure =
   | { readonly kind: "unknownGlobal" }
   | { readonly kind: "constant" };
 
+export type HostFieldPath = readonly [
+  global: string,
+  field: string,
+  ...fields: string[],
+];
+
 export type SetHostFieldFailure =
   | { readonly kind: "unknownGlobal" }
   | { readonly kind: "notTable"; readonly depth: number };
@@ -31,7 +37,7 @@ export interface VmValues {
   global(name: string): GlobalRead | Failed<GlobalFailure>;
   setGlobal(name: string, value: Value): Done | Failed<SetGlobalFailure>;
   setHostField(
-    path: readonly string[],
+    path: HostFieldPath,
     value: Value,
   ): Done | Failed<SetHostFieldFailure>;
   defines(): readonly Define[];
