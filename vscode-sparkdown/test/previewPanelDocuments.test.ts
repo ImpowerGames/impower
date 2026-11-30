@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { FakeVscode } from "./fakeVscode";
 
-const state = vi.hoisted(() => ({ vscode: null as unknown as FakeVscode }));
+const state = vi.hoisted(() => ({ vscode: null as unknown as FakeVscode, watchers: [] as unknown[] }));
 
 vi.mock("vscode", async () => {
   const { fakeVscode } = await import("./fakeVscode");
@@ -12,7 +12,7 @@ vi.mock("../src/utils/getWorkspaceFiles", () => ({
   getWorkspaceFiles: async () => [],
 }));
 vi.mock("../src/utils/getWorkspaceFileWatchers", () => ({
-  getWorkspaceFileWatchers: () => [],
+  getWorkspaceFileWatchers: () => state.watchers,
 }));
 
 const load = async () => {
@@ -345,6 +345,49 @@ describe("the Game Preview panel", () => {
       expect(edits).toEqual(second === "kept" ? [first, { uri: two.uri.toString(), line: 1, sourceVersion: 1 }] : [first]);
     } finally {
       finish();
+      configuration.mockRestore();
+      state.vscode.workspace.textDocuments = [];
+      state.vscode.window.activeTextEditor = undefined;
+    }
+  });
+
+  it("drops only a watched-deleted script's command made while a new preview connects", async () => {
+    const { manager, posted, document } = await load();
+    const { editor, Position, Selection } = await import("./fakeVscode");
+    const one = document("file:///project/one.sd", "define one as synth with\n  volume = 0.3\nend\n", 1);
+    const two = document("file:///project/two.sd", "define two as synth with\n  volume = 0.8\nend\n", 1);
+    const selected = new Position(1, 2);
+    const deletions: ((uri: { toString(): string }) => void)[] = [];
+    state.watchers = [{ onDidCreate: () => {}, onDidChange: () => {}, onDidDelete: (listener: (uri: { toString(): string }) => void) => deletions.push(listener) }];
+    state.vscode.workspace.textDocuments = [one, two];
+    const configuration = vi.spyOn(state.vscode.workspace, "getConfiguration").mockReturnValue({ get: () => false });
+    const panel = manager._panel;
+    panel.visible = true;
+    panel.reveal = () => {};
+    manager._panel = undefined;
+    let finish!: () => void;
+    const connecting = new Promise<void>(resolve => { finish = resolve; });
+    manager.sendRequest = async () => { await connecting; return {}; };
+    manager.createPanel = async (_context: unknown, document: unknown) => {
+      manager._panel = panel;
+      await manager.connectAndInitializeWebview(document);
+    };
+    const command = (document: typeof one) => {
+      state.vscode.window.activeTextEditor = editor(document, [new Selection(selected, selected)]);
+      return manager.showPanel({}, document, { uri: document.uri.toString(), line: selected.line, sourceVersion: 1 });
+    };
+    try {
+      const open = command(one);
+      await command(two);
+      expect(deletions).toHaveLength(1);
+      deletions[0]!({ toString: () => one.uri.toString() });
+      finish();
+      await open;
+      const edits = posted.filter(m => m.method === "preview/editSynth").map(m => m.params);
+      expect(edits).toEqual([{ uri: two.uri.toString(), line: 1, sourceVersion: 1 }]);
+    } finally {
+      finish();
+      state.watchers = [];
       configuration.mockRestore();
       state.vscode.workspace.textDocuments = [];
       state.vscode.window.activeTextEditor = undefined;
