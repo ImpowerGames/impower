@@ -1,0 +1,77 @@
+import type { Done, Failed } from "./Failed";
+import type { WatchedCapture } from "./VmDebug";
+import type { ImageId } from "./VmImages";
+
+export interface SaveHeader {
+  readonly format: number;
+  readonly engine: string;
+  readonly engineVersion: string;
+  readonly gameVersion: string;
+}
+
+export interface LoadReport {
+  readonly header: SaveHeader;
+  readonly beat: number;
+  readonly beats: number;
+  readonly exact: boolean;
+  readonly warnings: readonly string[];
+  readonly chosen: "taken" | "unplaced" | null;
+}
+
+export type SaveFailure =
+  | { readonly kind: "unreadable"; readonly message: string }
+  | {
+      readonly kind: "newerFormat";
+      readonly format: number;
+      readonly message: string;
+    }
+  | {
+      readonly kind: "unplaced";
+      readonly flow: string | null;
+      readonly message: string;
+    };
+
+export type SaveWriteFailure = { readonly kind: "noBeatStart" };
+
+export type SaveAtFailure =
+  | { readonly kind: "staleImage" }
+  | { readonly kind: "unrestorable" };
+
+export type SaveHistory = "beat" | "history";
+
+export interface Saved extends Done {
+  readonly save: string;
+  readonly watched: readonly WatchedCapture[];
+}
+
+export interface SavedAt extends Done {
+  readonly save: string;
+}
+
+export interface SaveParsed extends Done {
+  readonly header: SaveHeader;
+}
+
+export interface SaveLoaded extends Done {
+  readonly report: LoadReport;
+}
+
+export interface LoadOptions {
+  readonly watched?: readonly WatchedCapture[];
+}
+
+export interface VmSaves {
+  toSave(gameVersion: string): Saved | Failed<SaveWriteFailure>;
+  toSaveAt(
+    image: ImageId,
+    gameVersion: string,
+    history: SaveHistory,
+  ): SavedAt | Failed<SaveAtFailure>;
+  canSaveAt(image: ImageId): boolean;
+  parseSave(save: string): SaveParsed | Failed<SaveFailure>;
+  checkSave(save: string): Done | Failed<SaveFailure>;
+  loadSave(
+    save: string,
+    options?: LoadOptions,
+  ): SaveLoaded | Failed<SaveFailure>;
+}
