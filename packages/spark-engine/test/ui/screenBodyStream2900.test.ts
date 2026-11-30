@@ -1,10 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { Game } from "../../src/game/core/classes/Game";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
-
-const MAIN = "file:///local/main.sd";
+import { compileUI, createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const story = (screen: string, layout: string) => `define BUNNY as character with
   name = "BUNNY"
@@ -25,73 +21,88 @@ end
 const SCREEN_BODY = story("  stream { dialogue.bubble { text } }", "decoration");
 const IN_LAYOUT = story("", "thread { stream { dialogue.bubble { text } } }");
 
-function compile(source: string) {
-  const compiler = new SparkdownCompiler();
-  compiler.configure({
-    files: [
-      { uri: MAIN, type: "script", name: "main", ext: "sd", text: source, version: 1, languageId: "sparkdown" },
-    ] as never,
-    seedBuiltinsIntoStory: true,
-  });
-  return compiler.compile({ textDocument: { uri: MAIN } }) as unknown as { program: SparkProgram };
+type Harness = ReturnType<typeof createHarness>;
+
+async function settle(h: Harness) {
+  for (let tick = 0; tick < 4; tick += 1) {
+    await flushMicrotasks(10);
+    (h.game as any)._coordinator?.onUpdate({ deltaMS: 1000 });
+  }
+  await flushMicrotasks(10);
 }
 
-function play(source: string) {
-  const game = new Game({
-    now: () => 0,
-    setTimeout: (() => 0) as never,
-    resolve: (path: string) => path,
-    fetch: async () => "",
-    log: () => {},
-    program: compile(source).program,
-  } as never);
-  game.start();
-  for (let i = 0; i < 12 && (game.story.currentText ?? "").trim() !== "hello"; i += 1) {
-    game.clickedToContinue();
+async function play(source: string) {
+  const h = createHarness(source, 0, { autoOpenAll: false });
+  await h.ready;
+  expect(h.errors).toEqual([]);
+  h.game.context.system.previewing = undefined;
+  h.game.start();
+  await settle(h);
+  for (let i = 0; i < 12 && (h.game.story.currentText ?? "").trim() !== "hello"; i += 1) {
+    h.game.clickedToContinue();
+    await settle(h);
   }
-  expect((game.story.currentText ?? "").trim()).toBe("hello");
+  expect((h.game.story.currentText ?? "").trim()).toBe("hello");
+  const ui = h.game.module.ui as any;
   const said = (entry: StreamEntry) => (entry.text["dialogue"] ?? []).map((event) => event.text).join("");
   return {
-    entries: () => (game.module.ui.streams.entries("phone") as StreamEntry[]).map(said),
-    holds: () => game.module.ui.layoutHolds("phone", ["dialogue"]),
+    entries: () => (ui.streams.entries("phone") as StreamEntry[]).map(said),
+    holds: () => ui.layoutHolds("phone", ["dialogue"]) as boolean,
+    mounted: () =>
+      [...ui._mountedLayouts.keys()].filter((name: string) => !["main", "loading", "ending"].includes(name)),
+    shown: (target: string) => (ui._state.text?.[target] ?? []).map((e: any) => e.text ?? "").join(""),
   };
 }
 
+const warnings = (source: string) =>
+  Object.values((compileUI(source).program as any).diagnostics ?? {})
+    .flat()
+    .filter((d: any) => String(d.message?.value ?? d.message).includes("belongs in a layout")) as any[];
+
+const messages = (source: string) => warnings(source).map((d) => String(d.message?.value ?? d.message));
+
+const STREAM_WARNING =
+  "A stream belongs in a layout. A screen's body is shared by its layouts, so a stream here shows no lines.";
+const CAST_WARNING =
+  "A cast belongs in a layout. A screen's body is shared by its layouts, so a cast here shows no pictures or names.";
+
 describe("a stream written in a screen's body (#2900)", () => {
-  test("a stream inside the layout makes an entry for the line", () => {
-    const h = play(IN_LAYOUT);
+  test("a stream inside the layout makes an entry for the line, and no box opens beside it", async () => {
+    const h = await play(IN_LAYOUT);
     expect(h.entries()).toEqual(["hello"]);
+    expect(h.mounted()).toEqual(["phone"]);
   });
 
-  test("a layout of the screen does not count as holding the lines a screen-body stream names", () => {
-    const h = play(SCREEN_BODY);
+  test("a screen-body stream makes no entries and its layout does not hold the line, so the line shows in the dialogue box", async () => {
+    const h = await play(SCREEN_BODY);
     expect(h.entries()).toEqual([]);
     expect(h.holds()).toBe(false);
+    expect(h.mounted()).toEqual(["phone", "dialogue"]);
+    expect(h.shown("dialogue")).toBe("hello");
   });
 
-  const belongs = (source: string) =>
-    Object.values((compile(source).program as any).diagnostics ?? {})
-      .flat()
-      .filter((d: any) => String(d.message?.value ?? d.message).includes("belongs in a layout")) as any[];
-
   test("the editor reports that a stream belongs in a layout, at the stream's name", () => {
-    const found = belongs(SCREEN_BODY);
-    expect(found.map((d) => String(d.message?.value ?? d.message))).toEqual([
-      "A stream belongs in a layout. A screen's body is shared by its layouts, so a stream here shows no lines.",
-    ]);
+    const found = warnings(SCREEN_BODY);
+    expect(messages(SCREEN_BODY)).toEqual([STREAM_WARNING]);
     const line = SCREEN_BODY.split("\n").findIndex((l) => l.includes("stream {"));
     expect(found[0].range.start).toEqual({ line, character: 2 });
     expect(found[0].range.end).toEqual({ line, character: 8 });
   });
 
-  test("a cast in a screen's body, also inside a branch, is reported once", () => {
-    const source = story("  if true then\n    cast { portrait { image } }\n  end", "decoration");
-    expect(belongs(source).map((d) => String(d.message?.value ?? d.message))).toEqual([
-      "A cast belongs in a layout. A screen's body is shared by its layouts, so a cast here shows no pictures or names.",
-    ]);
+  test.each([
+    ["if", "  if true then\n    cast { portrait { image } }\n  end"],
+    ["match", "  match 1 do\n    case 1\n      cast { portrait { image } }\n  end"],
+    ["for", "  for item in { 1, 2 } do\n    cast { portrait { image } }\n  end"],
+  ])("a cast in a screen's body inside %s is reported once", (_kind, body) => {
+    expect(messages(story(body, "decoration"))).toEqual([CAST_WARNING]);
+  });
+
+  test("a stream nested in a screen-body stream's template is reported only as the outer stream", () => {
+    const source = story("  stream { dialogue.bubble { text } stream { action { text } } }", "decoration");
+    expect(messages(source)).toEqual([STREAM_WARNING]);
   });
 
   test("a stream in a layout of the screen is not reported", () => {
-    expect(belongs(IN_LAYOUT)).toEqual([]);
+    expect(warnings(IN_LAYOUT)).toEqual([]);
   });
 });
