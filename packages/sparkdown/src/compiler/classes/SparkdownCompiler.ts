@@ -252,7 +252,7 @@ import { unreachableBranches } from "../utils/unreachableBranches";
 import type { SparkdownCompilerConfig } from "../types/SparkdownCompilerConfig";
 import type { SparkdownCompilerState } from "../types/SparkdownCompilerState";
 import type { ProgramChangeSummary } from "../types/ProgramChangeSummary";
-import type { SparkProgram } from "../types/SparkProgram";
+import type { DefineSite, SparkProgram } from "../types/SparkProgram";
 import type { SparkSelector } from "../types/SparkSelector";
 import { cloneBuiltinStructs } from "../utils/cloneBuiltinStructs";
 import { collectLayerNames } from "../utils/collectLayerNames";
@@ -288,7 +288,7 @@ import {
   characterAliasOwners,
 } from "../utils/characterAliasOwners";
 import { getContextEntry } from "../utils/getContextEntry";
-import { asSynthDeclaration, defineDeclarationAt } from "../utils/synthDeclarationAt";
+import { asSynthDeclaration, defineDeclarationAt, SYNTH_TYPE, type SynthDeclaration } from "../utils/synthDeclarationAt";
 import { invalidSynthField } from "../utils/invalidSynthField";
 import type { InspectSynthParams, InspectSynthResult } from "./messages/InspectSynthMessage";
 import { PICTURE_OWNER_TYPES, picturedCharacters } from "../utils/picturedCharacters";
@@ -317,6 +317,7 @@ import {
 } from "./messages/SelectedCompilerDocumentMessage";
 import type { UpdateCompilerDocumentParams } from "./messages/UpdateCompilerDocumentMessage";
 import type { UpdateCompilerFileParams } from "./messages/UpdateCompilerFileMessage";
+import type { SparkdownDocument } from "./SparkdownDocument";
 import { SparkdownDocumentRegistry } from "./SparkdownDocumentRegistry";
 import { SparkdownFileRegistry } from "./SparkdownFileRegistry";
 import { ChunkStore, type ProgramBuild } from "../../program/ChunkStore";
@@ -1215,26 +1216,11 @@ export class SparkdownCompiler {
       if (!program && selection.parent) needsCompilation?.();
       return null;
     }
-    const start = document.offsetAt(declaration.range.start);
-    const end = document.offsetAt(declaration.range.end);
-    let syntaxError: string | undefined;
-    const syntax = this.documents.annotations(uri).validations.iter(start);
-    while (syntax.value && syntax.from < end) {
-      if (syntax.to >= start && syntax.value.type.severity === "error") {
-        syntaxError = syntax.value.type.message;
-        break;
-      }
-      syntax.next();
-    }
-    if (!program) return { ...declaration, diagnostic: syntaxError };
-    const error = program.diagnostics?.[uri]?.find(({ range, severity }) => {
-      const at = document.offsetAt(range.start);
-      return severity === DiagnosticSeverity.Error && at < end &&
-        Math.max(at, document.offsetAt(range.end)) >= start;
-    })?.message;
+    const ownError = this.defineError(declaration, document, program);
+    if (!program) return { ...declaration, diagnostic: ownError };
     const name = declaration.defaultSynth ? "$default" : declaration.name;
     const projectRevision = program.changes?.id;
-    const diagnosticText = syntaxError ?? (typeof error === "string" ? error : error?.value);
+    const diagnosticText = ownError ?? this.inheritedSynthError(declaration, program);
     const synth = diagnosticText ? undefined
       : resolve ? resolve(program, name) : getContextEntry(program.context, "synth", name);
     const schema = this._config.definitions?.schemas?.["synth"]?.["$schema"];
@@ -1256,6 +1242,45 @@ export class SparkdownCompiler {
       scripts: program.scripts,
       synth: diagnostic ? undefined : synth,
     };
+  }
+
+  private defineError(declaration: SynthDeclaration, document: SparkdownDocument, program?: SparkProgram) {
+    const start = document.offsetAt(declaration.range.start);
+    const end = document.offsetAt(declaration.range.end);
+    const syntax = this.documents.annotations(document.uri).validations.iter(start);
+    while (syntax.value && syntax.from < end) {
+      if (syntax.to >= start && syntax.value.type.severity === "error") {
+        return syntax.value.type.message;
+      }
+      syntax.next();
+    }
+    const error = program?.diagnostics?.[document.uri]?.find(({ range, severity }) => {
+      const at = document.offsetAt(range.start);
+      return severity === DiagnosticSeverity.Error && at < end &&
+        Math.max(at, document.offsetAt(range.end)) >= start;
+    })?.message;
+    return typeof error === "string" ? error : error?.value;
+  }
+
+  private inheritedSynthError(declaration: SynthDeclaration, program: SparkProgram) {
+    for (let name = declaration.parent; name;) {
+      const binding = program.defineBindings?.get(name);
+      const site = name === SYNTH_TYPE ? program.authoredDefaultSynth : binding?.site;
+      if (site) {
+        const document = this.documents.get(site.uri);
+        const tree = document && this.documents.tree(site.uri);
+        const parent = document && tree && defineDeclarationAt(document, tree, site.line);
+        if (document && parent?.name === name) {
+          const error = this.defineError(parent, document, program);
+          if (error) {
+            const source = name === SYNTH_TYPE ? "The default synth" : `Inherited synth ${name}`;
+            return `${source} has an error. ${error}`;
+          }
+        }
+      }
+      name = name === SYNTH_TYPE ? undefined : binding?.parent;
+    }
+    return undefined;
   }
 
   selectDocument(params: SelectCompilerDocumentParams) {
@@ -3659,15 +3684,21 @@ export class SparkdownCompiler {
     this._unsupported = unsupported;
     if (!unsupported) {
       program.chunks = build.root;
-      const defineParents = new Map<string, string>();
+      const defineBindings = new Map<string, { parent: string; site?: DefineSite }>();
       for (const [key, value] of parsedStory.variableDeclarations) {
         const struct = value.structDefinition;
         const parent = struct?.type?.name;
+        const position = struct?.name?.debugMetadata ?? value.identifier?.debugMetadata;
+        const uri = position?.filePath;
+        const site = uri && Object.hasOwn(program.scripts, uri) && position.startLineNumber > 0
+          ? { uri, line: position.startLineNumber - 1 } : undefined;
         if (parent && key === struct.name?.name) {
-          defineParents.set(key, parent);
+          defineBindings.set(key, { parent, site });
+        } else if (site && !struct && value.isDefineDeclaration && value.variableName === SYNTH_TYPE) {
+          program.authoredDefaultSynth = site;
         }
       }
-      program.defineParents = defineParents;
+      program.defineBindings = defineBindings;
       this.maybeReseedBinaryTable();
     }
     profile("end", this._profilerId, "program/chunks", uri);

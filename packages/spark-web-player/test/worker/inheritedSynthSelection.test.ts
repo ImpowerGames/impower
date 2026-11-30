@@ -85,6 +85,75 @@ it("inspects the selected derived definition from the current program and unsave
   }
 }, 120_000);
 
+it("withholds a child's audition while its cross-file ancestor has a pitch syntax error", async () => {
+  const invalid = main.replace("frequency = 330", "frequency : 330");
+  const held = { file: MAIN_URI, line: 1 };
+  const child = { uri: childUri, line: 1 };
+  const player = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text: invalid }, { uri: childUri, text: childText }],
+    startFrom: held,
+  });
+  try {
+    await player.compile();
+    await player.select(held.line);
+    const { compile } = wireSelection(player, held);
+    configureSelection(false);
+    const edit = vi.spyOn(player.controller, "editSynthInPreview");
+    sendProtocolMessage(EditSynthInPreview.notification(child));
+    await edit.mock.results[0]?.value;
+    const blocked = player.controller._synth.state;
+    expect.soft(blocked?.target).toMatchObject({ name: "echo_child", diagnostic: expect.stringContaining("Inherited synth washed has an error") });
+    expect.soft(blocked?.target.synth).toBeUndefined();
+    expect.soft(blocked?.audio).toBeUndefined();
+    expect(await readSelection(player, { uri: childUri, line: 7 })).toMatchObject({
+      name: "calculated", synth: { pitch: { frequency: 880 } },
+    });
+
+    const contentChanges = [{ text: main }];
+    const version = await player.edit(contentChanges);
+    sendProtocolMessage(DidChangeTextDocumentMessage.type.notification({
+      textDocument: { uri: MAIN_URI, version }, contentChanges,
+    }));
+    await compile(MAIN_URI);
+    await vi.waitFor(() => {
+      expect(player.controller._synth.state?.target.diagnostic).toBeUndefined();
+      expect(player.controller._synth.state?.audio?.pitch[0]).toBe(330);
+    });
+    expect(player.controller.getGameState().shownBeatDescription?.words).toBe("The song fades.");
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it("withholds the fallback of a direct synth whose authored default is malformed", async () => {
+  const script = `scene start
+  The bell sounds.
+end
+define synth with
+  pitch = { frequency : 660 }
+end
+define bell as synth with
+  volume = 0.7
+end
+`;
+  const player = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text: script }],
+    startFrom: { file: MAIN_URI, line: 1 },
+  });
+  const inspect = () => player.page.sendRequest(InspectSynthMessage, { uri: MAIN_URI, line: 7 });
+  try {
+    await player.compile();
+    const invalid = (await inspect()).target;
+    expect.soft(invalid?.diagnostic).toContain("The default synth has an error");
+    expect.soft(invalid?.synth).toBeUndefined();
+    await player.edit([{ text: script.replace("frequency :", "frequency =") }]);
+    await player.compile();
+    expect((await inspect()).target).toMatchObject({ name: "bell", synth: { pitch: { frequency: 660 } } });
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
 it("opens a derived synth explicitly after its standalone program is evicted", async () => {
   const palette = "file:///palette/palette.sd";
   const other = ["file:///two/foghorn.sd", "file:///three/ship.sd"];

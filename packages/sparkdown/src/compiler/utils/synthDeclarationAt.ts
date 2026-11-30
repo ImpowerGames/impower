@@ -9,7 +9,7 @@ import { findWithin } from "./declarationOnly";
 import { getContextEntry } from "./getContextEntry";
 import { stringLiteralValue } from "./stringLiteralValue";
 
-const SYNTH_TYPE = "synth";
+export const SYNTH_TYPE = "synth";
 
 export interface SynthDeclaration {
   uri: string;
@@ -19,11 +19,6 @@ export interface SynthDeclaration {
   defaultSynth?: true;
   range: Range;
   property?: string;
-}
-
-interface DefineSelection {
-  declaration: SynthDeclaration;
-  parent?: string;
 }
 
 function readPropertyKey(document: SparkdownDocument, property: SyntaxNode): string | undefined {
@@ -51,13 +46,13 @@ export function defineDeclarationAt(
   document: SparkdownDocument,
   tree: Tree,
   line: number,
-): DefineSelection | null {
+): SynthDeclaration | null {
   if (line < 0 || line >= document.lineCount) return null;
   const from = document.offsetAt({ line, character: 0 });
   const to = line + 1 < document.lineCount
     ? document.offsetAt({ line: line + 1, character: 0 })
     : document.length;
-  let selection: DefineSelection | null = null;
+  let selection: SynthDeclaration | null = null;
   tree.iterate({
     from,
     to,
@@ -79,15 +74,12 @@ export function defineDeclarationAt(
       }
       const parent = type ? document.read(type.from, type.to).trim() : undefined;
       selection = {
+        uri: document.uri,
+        version: document.version,
+        name: defineName,
         parent,
-        declaration: {
-          uri: document.uri,
-          version: document.version,
-          name: defineName,
-          parent,
-          range: { start, end: document.positionAt(node.to) },
-          property,
-        },
+        range: { start, end: document.positionAt(node.to) },
+        property,
       };
       return false;
     },
@@ -96,23 +88,23 @@ export function defineDeclarationAt(
 }
 
 export function asSynthDeclaration(
-  selection: DefineSelection | null,
+  declaration: SynthDeclaration | null,
   program?: SparkProgram,
 ): SynthDeclaration | null {
-  if (!selection) return null;
-  const { declaration, parent } = selection;
+  if (!declaration) return null;
+  const { parent } = declaration;
   if (!parent) return declaration.name === SYNTH_TYPE ? { ...declaration, defaultSynth: true } : null;
   if (parent === SYNTH_TYPE) return declaration;
 
   const definitions = program?.chunks?.tables?.structDefinitions ?? program?.context;
   if (!definitions || !getContextEntry(definitions, parent, declaration.name)) return null;
-  const parents = program?.defineParents;
+  const parents = program?.defineBindings;
   const visited = new Set<string>();
   let type = parent;
   while (type !== SYNTH_TYPE) {
     if (visited.has(type) || getContextEntry(program?.context, type, "$default")) return null;
     visited.add(type);
-    const next = parents?.get(type);
+    const next = parents?.get(type)?.parent;
     if (!next) return null;
     type = next;
   }
