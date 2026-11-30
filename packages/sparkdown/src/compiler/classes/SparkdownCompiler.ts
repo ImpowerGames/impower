@@ -257,6 +257,7 @@ import type { SparkSelector } from "../types/SparkSelector";
 import { cloneBuiltinStructs } from "../utils/cloneBuiltinStructs";
 import { collectLayerNames } from "../utils/collectLayerNames";
 import { layoutStreams } from "../utils/layoutStreams";
+import { variantLayoutClaims, variantLimitSpan } from "../utils/variantLayouts";
 import { LayoutVerb } from "../../../language/sparkdown.layout-verbs";
 import { layoutDirectiveTargetNames } from "../utils/layoutDirectiveTargets";
 import { scopeDefineInstances } from "../utils/scopeDefineInstances";
@@ -414,6 +415,7 @@ const BINARY_TABLE_RESEED_MIN_SLACK = 512;
 
 const LANGUAGE_NAME = GRAMMAR_DEFINITION.name.toLowerCase();
 const BUILTINS_PRELUDE_URI = "file:///__builtins__.sd";
+
 
 let _cachedPrelude: {
   context: Record<string, any>;
@@ -1809,6 +1811,7 @@ export class SparkdownCompiler {
       this.validateCueVariants(program);
       this.validateClearTargets(program);
       this.validateStreamLayouts(program);
+      this.validateVariantLayouts(program);
       this.validateLints(program);
       this.validateTypes(program);
       this.validateStores(program);
@@ -5554,6 +5557,38 @@ export class SparkdownCompiler {
       });
     }
     profile("end", this._profilerId, "validateStreamLayouts", uri);
+  }
+
+  validateVariantLayouts(program: SparkProgram) {
+    const uri = program.uri;
+    profile("start", this._profilerId, "validateVariantLayouts", uri);
+    const warnings: { uri: string; from: number; to: number; value: string }[] = [];
+    for (const claim of variantLayoutClaims(program.sparkle).values()) {
+      const listed = claim.layouts.map((name) => `\`${name}\``);
+      for (const limit of claim.limits) {
+        const span = variantLimitSpan(limit);
+        if (!span?.file || span.file === BUILTINS_PRELUDE_URI) continue;
+        warnings.push({
+          uri: span.file,
+          from: span.from,
+          to: span.to,
+          value: `\`${limit.variant}\` ${limit.kind} lines could open ${listed.slice(0, -1).join(", ")} or ${listed.at(-1)}. Limit only one layout's elements to a variant.`,
+        });
+      }
+    }
+    warnings.sort((a, b) => a.uri.localeCompare(b.uri) || a.from - b.from);
+    for (const warning of warnings) {
+      const doc = this.documents.get(warning.uri);
+      if (!doc) continue;
+      ((program.diagnostics ??= {})[warning.uri] ??= []).push({
+        range: doc.range(warning.from, warning.to),
+        code: "variant-layouts",
+        severity: DiagnosticSeverity.Warning,
+        message: { kind: "markdown", value: warning.value },
+        source: LANGUAGE_NAME,
+      });
+    }
+    profile("end", this._profilerId, "validateVariantLayouts", uri);
   }
 
   validateLints(program: SparkProgram) {

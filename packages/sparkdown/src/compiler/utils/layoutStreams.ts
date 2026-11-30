@@ -1,5 +1,7 @@
 import type { SparkProgram } from "../types/SparkProgram";
-import type { BodyNode, ElementNode, StreamNode } from "../types/SparkleNode";
+import type { ElementNode, StreamNode } from "../types/SparkleNode";
+import { walkLayoutTree } from "./layoutTree";
+import { elementNames, elementVariant, limitsVariant } from "./variantLayouts";
 
 export const TEMPLATED_TAGS: ReadonlySet<string> = new Set(["stream", "cast"]);
 
@@ -11,6 +13,20 @@ export const isStream = (node: ElementNode): node is StreamNode =>
 
 export const isCast = (node: ElementNode): node is StreamNode =>
   isTemplated(node) && node.tag === "cast";
+
+export function chooseTemplate(
+  node: StreamNode,
+  kinds: readonly string[],
+  variant: string | undefined,
+): number {
+  const named = node.templates.flatMap((child, index) =>
+    elementNames(child).some((name) => kinds.includes(name)) ? [{ child, index }] : [],
+  );
+  const limited = variant
+    ? named.find(({ child }) => elementVariant(child) === variant)
+    : undefined;
+  return (limited ?? named.find(({ child }) => !limitsVariant(child)))?.index ?? -1;
+}
 
 export function layoutStreams(
   sparkle: SparkProgram["sparkle"] | undefined,
@@ -31,49 +47,11 @@ function layoutTemplated(
   layoutName: string,
   wanted: (node: ElementNode) => boolean,
 ): StreamNode[] {
-  const layout = sparkle?.layouts?.[layoutName];
-  if (!layout) {
-    return [];
-  }
-  const components = sparkle?.components ?? {};
-  const expanded = new Set<string>();
   const found: StreamNode[] = [];
-  const visit = (nodes: readonly BodyNode[] | undefined): void => {
-    for (const node of nodes ?? []) {
-      switch (node.kind) {
-        case "element": {
-          if (isTemplated(node)) {
-            if (wanted(node)) {
-              found.push(node);
-            }
-            break;
-          }
-          const component = components[node.tag];
-          if (component && !expanded.has(node.tag)) {
-            expanded.add(node.tag);
-            visit(component.children);
-          }
-          visit(node.children);
-          break;
-        }
-        case "if":
-          node.branches.forEach((branch) => visit(branch.children));
-          visit(node.else);
-          break;
-        case "match":
-          node.cases.forEach((c) => visit(c.children));
-          visit(node.else);
-          break;
-        case "for":
-          visit(node.children);
-          visit(node.else);
-          break;
-        case "fill":
-          visit(node.children);
-          break;
-      }
+  walkLayoutTree(sparkle, layoutName, ({ node, template, screen }) => {
+    if (!template && !screen && isTemplated(node) && wanted(node) && !found.includes(node)) {
+      found.push(node);
     }
-  };
-  visit(layout.children);
+  });
   return found;
 }

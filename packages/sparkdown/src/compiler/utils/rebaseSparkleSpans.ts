@@ -1,5 +1,12 @@
+import { propSpan } from "./propSpan";
+
 export function rebaseSparkleSpans(trees: unknown, lines: number, offset: number): void {
   if (lines === 0 && offset === 0) return;
+  const move = (span: { line: number; from: number; to: number }) => {
+    span.line += lines;
+    span.from += offset;
+    span.to += offset;
+  };
   const visit = (value: unknown): void => {
     if (!value || typeof value !== "object") return;
     if (Array.isArray(value)) {
@@ -9,9 +16,11 @@ export function rebaseSparkleSpans(trees: unknown, lines: number, offset: number
     const record = value as Record<string, unknown>;
     const span = record["span"] as { line: number; from: number; to: number } | undefined;
     if (typeof record["exprId"] === "string" && record["exprId"] !== "" && span) {
-      span.line += lines;
-      span.from += offset;
-      span.to += offset;
+      move(span);
+    }
+    const at = propSpan(record);
+    if (at) {
+      move(at);
     }
     for (const key in record) {
       if (key !== "span") visit(record[key]);

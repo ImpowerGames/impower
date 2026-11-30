@@ -37,7 +37,7 @@ import {
   streamSettings,
   type StreamRun,
 } from "../../../core/classes/presenters/streamRuns";
-import { streamKey, streamTemplate } from "../utils/streamTemplate";
+import { lineLabelled, streamKey, streamTemplate } from "../utils/streamTemplate";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
   BOOLEAN_ATTRIBUTES,
@@ -74,6 +74,13 @@ import {
   layoutStreams,
 } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
 import {
+  holdsElement,
+  holdsLine,
+  limitsLine,
+  showsLine,
+} from "@impower/sparkdown/src/compiler/utils/variantLayouts";
+import { foldLayoutTree } from "@impower/sparkdown/src/compiler/utils/layoutTree";
+import {
   AbstractValue,
   BoolValue,
   FloatValue,
@@ -92,6 +99,7 @@ import {
   TEXT_REASONS,
   type TextClearReason,
   type TextReason,
+  type TextReasonRule,
   type TextWriteReason,
 } from "../types/TextReason";
 import type { EventMap } from "../../../core/types/EventMap";
@@ -481,6 +489,9 @@ export interface LineLabels {
   speaker?: string;
 }
 
+const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boolean =>
+  a?.variant === b?.variant && a?.speaker === b?.speaker;
+
 export interface LineText extends LineLabels {
   text: TextState[];
 }
@@ -583,6 +594,7 @@ interface ForRegion {
   elseContent?: ReactiveGroup;
   slots?: SlotMap;
   base?: string;
+  labels?: EntryLabels;
   owner?: ReactiveRegion;
 }
 
@@ -627,6 +639,8 @@ const ENGINE_PROPS: ReadonlySet<string> = new Set(["clear"]);
 
 const CONTENT_TAGS: ReadonlySet<string> = new Set(["text", "stroke", "image", "mask"]);
 
+const holdsContent = (el: Element): boolean => el.name.split(" ").some((c) => CONTENT_TAGS.has(c));
+
 const isEmptyContent = (node: BodyNode): boolean =>
   node.kind === "element" &&
   CONTENT_TAGS.has(node.tag) &&
@@ -652,7 +666,15 @@ interface ReactiveScope {
   casts: MountedCast[];
   slots?: SlotMap;
   base?: string;
+  labels?: EntryLabels;
 }
+
+interface EntryLabels {
+  parent: Element;
+  entry: StreamEntry;
+}
+
+type ScopeContext = Pick<ReactiveScope, "slots" | "base" | "labels">;
 
 interface StreamEntryView {
   group: ReactiveGroup;
@@ -1622,10 +1644,72 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!this.limited(element)) {
       return ownEntry(this._state.text, target);
     }
-    const admitted = (ownEntry(this._state.lineText, target) ?? []).filter((written) =>
-      this.admits(element, written),
+    const current = this._state.line;
+    return (ownEntry(this._state.lineText, target) ?? []).findLast(
+      (written) =>
+        this.admits(element, written) &&
+        (!this._clearMarked.has(element) || sameLabels(written, current)) &&
+        this.lineTargets(target, written).includes(element),
+    )?.text;
+  }
+
+  protected replaceLineText(target: string): void {
+    const current = this._state.line;
+    this.keepLineText(
+      target,
+      (line) => !sameLabels(line, current) && this.lineHeld(target, line, true),
     );
-    return admitted.length > 0 ? admitted.flatMap((written) => written.text) : undefined;
+  }
+
+  protected pruneLineText(): void {
+    const layouts = Object.keys(this._game.program?.sparkle?.layouts ?? {});
+    for (const target of Object.keys(this._state.lineText ?? {})) {
+      this.keepLineText(
+        target,
+        (line) =>
+          this.lineHeld(target, line, false) || !this.lineHeld(target, line, false, layouts),
+      );
+    }
+  }
+
+  protected lineHeld(
+    target: string,
+    line: LineLabels,
+    unmarked: boolean,
+    layouts: readonly string[] = this.openedLayoutsAfter([]),
+  ): boolean {
+    if (target.includes(" ") || !this._game.program?.sparkle?.layouts) {
+      return true;
+    }
+    const sparkle = this._game.program.sparkle;
+    return layouts.some((name) =>
+      foldLayoutTree(
+        sparkle,
+        name,
+        (element) =>
+          limitsLine(element.node) &&
+          !(unmarked && marksClear(element.node)) &&
+          showsLine(element, target, line, { boundShows: true }),
+        "some",
+      ),
+    );
+  }
+
+  protected keepLineText(target: string, keep: (line: LineText) => boolean): void {
+    const saved = this._state.lineText;
+    const written = ownEntry(saved, target);
+    if (!saved || !written) {
+      return;
+    }
+    const kept = written.filter(keep);
+    if (kept.length > 0) {
+      saved[target] = kept;
+    } else {
+      delete saved[target];
+    }
+    if (Object.keys(saved).length === 0) {
+      delete this._state.lineText;
+    }
   }
 
   protected noteLine(): void {
@@ -2311,11 +2395,52 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
+  protected _entryUpdates = new Map<string, { style: Set<string>; attributes: Set<string> }>();
+
+  protected noteEntryUpdate(element: Element, state: ElementState | undefined): void {
+    const style = state?.style ? Object.keys(state.style) : [];
+    const attributes = Object.keys(state?.attributes ?? {}).filter(
+      (name) => name !== PRESENCE_ATTRIBUTE && name !== DISPLAY_TARGET_ATTRIBUTE,
+    );
+    if ((style.length === 0 && attributes.length === 0) || !this.insideStream(element)) {
+      return;
+    }
+    let updated = this._entryUpdates.get(element.id);
+    if (!updated) {
+      updated = { style: new Set(), attributes: new Set() };
+      this._entryUpdates.set(element.id, updated);
+    }
+    style.forEach((key) => updated!.style.add(key));
+    attributes.forEach((name) => updated!.attributes.add(name));
+  }
+
+  protected clearEntryUpdates(
+    element: Element,
+    style: Record<string, string | null>,
+    attributes: Record<string, string | null>,
+  ): void {
+    const updated = this._entryUpdates.get(element.id);
+    if (!updated) {
+      return;
+    }
+    this._entryUpdates.delete(element.id);
+    const restated = (keys: Set<string>, created: Record<string, string | null>) =>
+      Object.fromEntries([...keys].map((key) => [key, ownEntry(created, key) ?? null]));
+    this.updateElement(element, {
+      ...(updated.style.size > 0 ? { style: restated(updated.style, style) } : {}),
+      ...(updated.attributes.size > 0 ? { attributes: restated(updated.attributes, attributes) } : {}),
+    });
+  }
+
   protected updateElement(element: Element, state?: ElementState): void {
     const content = state?.content;
     const style = state?.style;
     this.noteLayoutStyle(style);
-    const attributes = state?.attributes;
+    this.noteEntryUpdate(element, state);
+    const attributes =
+      state?.attributes && Object.hasOwn(state.attributes, "class") && state.attributes["class"] == null
+        ? { ...state.attributes, class: element.name }
+        : state?.attributes;
     const breakpoints = this.breakpoints;
     if (this._refreshing) {
       this._screenEdits += 1;
@@ -3945,7 +4070,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         flex_direction: "column",
       },
     });
-    const scope = this.makeScope({}, undefined, this._roots.get(`screen:${screen.name}`));
+    const scope = this.makeScope({}, { base: this._roots.get(`screen:${screen.name}`) });
     const frame: ScreenFrame = { element, scope, hosts: new WeakSet() };
     scope.slots = new Map([
       [
@@ -4136,7 +4261,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       slot ? this.anchorFor(slot) : null,
     );
     slot?.content.push({ el: uiEl });
-    const scope = this.makeScope({}, undefined, this._roots.get(`layout:${layout.name}`));
+    const scope = this.makeScope({}, { base: this._roots.get(`layout:${layout.name}`) });
     this._mountedLayouts.set(layout.name, {
       element: uiEl,
       scope,
@@ -4150,7 +4275,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return uiEl;
   }
 
-  protected makeScope(env: ReactiveEnv, slots: SlotMap | undefined, base: string | undefined): ReactiveScope {
+  protected makeScope(env: ReactiveEnv, from: ScopeContext = {}): ReactiveScope {
     return {
       env,
       texts: [],
@@ -4160,8 +4285,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       sliderFills: [],
       streams: [],
       casts: [],
-      ...(slots ? { slots } : {}),
-      ...(base !== undefined ? { base } : {}),
+      ...(from.slots ? { slots: from.slots } : {}),
+      ...(from.base !== undefined ? { base: from.base } : {}),
+      ...(from.labels ? { labels: from.labels } : {}),
     };
   }
 
@@ -4380,6 +4506,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
     }
+    const entry = scope.labels?.parent === parent ? scope.labels.entry : undefined;
+    if (entry) {
+      for (const [prop, value] of [["variant", entry.variant], ["speaker", entry.speaker]] as const) {
+        if (value) {
+          attributes[toDataAttributeName(prop)] = value;
+          labels[prop] = value;
+        } else {
+          delete attributes[toDataAttributeName(prop)];
+          delete labels[prop];
+        }
+      }
+    }
     const type = ELEMENT_TAGS[node.tag] ?? "div";
     const el = this.createElement(
       parent,
@@ -4392,6 +4530,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       before,
     );
     this.limit(el, labels);
+    this.clearEntryUpdates(el, style, attributes);
     if (marksClear(node)) {
       this._clearMarked.add(el);
     }
@@ -4962,7 +5101,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       parent,
       node,
       active: -2,
-      scope: this.makeScope(scope.env, scope.slots, scope.base),
+      scope: this.makeScope(scope.env, scope),
       deps: { globals: new Set(), tables: new Set() },
       siblings: [],
       content: [],
@@ -5032,6 +5171,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       siblings: [],
       slots: scope.slots,
       ...(scope.base !== undefined ? { base: scope.base } : {}),
+      ...(scope.labels ? { labels: scope.labels } : {}),
     };
     scope.regions.push(region);
     this.populateFor(region, scope.env, before);
@@ -5064,7 +5204,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!elseChildren || elseChildren.length === 0) {
       return;
     }
-    region.elseScope = this.makeScope(parentEnv, region.slots, region.base);
+    region.elseScope = this.makeScope(parentEnv, region);
     region.elseContent = this.mountChildren(
       region.parent,
       elseChildren,
@@ -5083,7 +5223,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   ): ForIteration {
     const env: ReactiveEnv = { ...parentEnv };
     this.bindLoopVars(region.node.bindings, env, entryKey, value);
-    const scope = this.makeScope(env, region.slots, region.base);
+    const scope = this.makeScope(env, region);
     const content = this.mountChildren(
       region.parent,
       region.node.children,
@@ -5113,12 +5253,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const env: ReactiveEnv = {};
     this.applyComponentParams(comp, node, callerScope.env, env);
     const call = this._nodePaths.get(node);
-    const scope = this.makeScope(
-      env,
-      undefined,
-      callerScope.base !== undefined && call !== undefined ? callBase(callerScope.base, call, comp.name) : undefined,
-    );
-    scope.slots = this.buildSlotMap(node, callerScope);
+    const scope = this.makeScope(env, {
+      slots: this.buildSlotMap(node, callerScope),
+      base: callerScope.base !== undefined && call !== undefined ? callBase(callerScope.base, call, comp.name) : undefined,
+      labels: callerScope.labels,
+    });
     const region: ComponentRegion = {
       kind: "component",
       parent,
@@ -5190,7 +5329,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       region.content = this.mountChildren(
         parent,
         slot.children,
-        slot.scope,
+        scope.labels && slot.scope.labels !== scope.labels
+          ? { ...slot.scope, labels: scope.labels }
+          : slot.scope,
         before,
         region,
       );
@@ -5524,7 +5665,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       region.deps = vs.endReactiveRead();
       if (next !== region.active) {
         this.removeGroup(region.content);
-        region.scope = this.makeScope(region.scope.env, region.scope.slots, region.scope.base);
+        region.scope = this.makeScope(region.scope.env, region.scope);
         region.active = next;
         region.content = this.mountChildren(
           region.parent,
@@ -5776,7 +5917,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           if (marksClear(node)) {
             this._clearOnContinue.add(name);
             this._clearPaths.set(name, [...(this._clearPaths.get(name) ?? []), `${base}${here}`]);
-          } else {
+          } else if (!limitsLine(node)) {
             this._unmarkedKeys.add(name);
           }
         }
@@ -5897,7 +6038,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  protected treeHolds(children: unknown, wanted: Set<string>, outsideCasts = false): boolean {
+  protected treeHolds(children: unknown, wanted: Set<string>): boolean {
     const components = this._game.program?.sparkle?.components ?? {};
     const expanded = new Set<string>();
     const visit = (value: unknown): boolean => {
@@ -5909,9 +6050,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       const node = value as Record<string, any>;
       if (node["kind"] === "element") {
-        if (outsideCasts && isCast(node as ElementNode)) {
-          return false;
-        }
         const names = [node["tag"], node["name"], ...(node["classes"] ?? [])];
         if (names.some((n) => typeof n === "string" && wanted.has(n))) {
           return true;
@@ -5932,21 +6070,62 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return visit(children);
   }
 
-  layoutHolds(layoutName: string, elements: readonly string[], outsideCasts = false): boolean {
+  layoutHoldsLine(layoutName: string, element: string, line: LineLabels): boolean {
+    const sparkle = this._game.program?.sparkle;
+    return sparkle?.layouts
+      ? holdsLine(sparkle, layoutName, element, line, (node) => this.mountedBranch(layoutName, node))
+      : this.layoutHolds(layoutName, [element], true);
+  }
+
+  protected mountedBranch(layoutName: string, node: IfNode | MatchNode | ForNode): number | undefined {
+    const mounted = this._mountedLayouts.get(layoutName);
+    if (!mounted) {
+      return undefined;
+    }
+    const screen = mounted.screen ? this._mountedScreens.get(mounted.screen) : undefined;
+    const chosen = new Set<number>();
+    const visit = (scope: ReactiveScope): void => {
+      for (const region of scope.regions) {
+        if (region.kind === "cond") {
+          if (region.node === node) {
+            chosen.add(region.active);
+          }
+          visit(region.scope);
+        } else if (region.kind === "for") {
+          if (region.node === node) {
+            chosen.add(region.iterations.length > 0 ? 0 : -1);
+          }
+          region.iterations.forEach((iteration) => visit(iteration.scope));
+          if (region.elseScope) {
+            visit(region.elseScope);
+          }
+        } else if (region.kind === "component") {
+          visit(region.scope);
+        }
+      }
+      for (const stream of scope.streams) {
+        stream.entries.forEach((view) => visit(view.scope));
+      }
+      for (const cast of scope.casts) {
+        cast.views.forEach((view) => visit(view.scope));
+      }
+    };
+    visit(mounted.scope);
+    if (screen) {
+      visit(screen.scope);
+    }
+    return chosen.size === 1 ? [...chosen][0] : undefined;
+  }
+
+  layoutHolds(
+    layoutName: string,
+    elements: readonly string[],
+    outsideCasts = false,
+  ): boolean {
     const wanted = new Set(elements);
     const sparkle = this._game.program?.sparkle;
     if (sparkle?.layouts) {
-      const layout = sparkle.layouts[layoutName];
-      if (!layout) {
-        return false;
-      }
-      const screen = layout.screen
-        ? sparkle.screens?.[layout.screen]
-        : undefined;
-      return (
-        this.treeHolds(layout.children, wanted, outsideCasts) ||
-        this.treeHolds(screen?.children, wanted, outsideCasts)
-      );
+      return holdsElement(sparkle, layoutName, wanted, outsideCasts);
     }
     const layout = this.context.layout?.[layoutName];
     if (!layout) {
@@ -6716,6 +6895,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const e of instructions) {
       this.saveLayoutState(e);
     }
+    this.pruneLineText();
     if (instructions.some((e) => !e.auto)) {
       this._screenEdits += 1;
     }
@@ -6839,17 +7019,31 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     await Promise.all([...names].map((name) => this.closeLayout(name, clauses, instant)));
   }
 
-  protected findElements(target: string, writes = false): Element[] {
+  protected writeCandidates(name: string, found: Element[] = []): Element[] {
+    return this._root
+      ? this.searchForAll(this._root, name, found).filter(
+          (el) =>
+            !(
+              this._streamElements.has(el) ||
+              this._castElements.has(el) ||
+              this.insideStream(el) ||
+              this.insideCast(el)
+            ),
+        )
+      : [];
+  }
+
+  protected findElements(
+    target: string,
+    writes = false,
+    admit?: (el: Element) => boolean,
+  ): Element[] {
     const [name, instance] = target.split("#");
     const found: Element[] = [];
     if (this._root && name) {
-      const elements = this.writeTargets(
-        this.searchForAll(this._root, name, found).filter(
-          (el) => !writes || !(this.insideStream(el) || this.insideCast(el)),
-        ),
-        name,
-        writes,
-      );
+      const elements = writes
+        ? this.writeTargets(this.writeCandidates(name, found), name, true, admit)
+        : this.writeTargets(this.searchForAll(this._root, name, found), name, false);
       if (instance) {
         const instanceIndex = Number(instance);
         if (Number.isInteger(instanceIndex) && instanceIndex >= 0) {
@@ -6869,19 +7063,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     matches: Element[],
     name: string,
     writes: boolean,
+    admit?: (el: Element) => boolean,
   ): Element[] {
-    const named = matches.filter((el) => el.name === name);
-    if (named.length > 0) {
-      return named;
+    if (!writes) {
+      const named = matches.filter((el) => el.name === name);
+      return named.length > 0 ? named : matches;
     }
-    return writes
-      ? matches.filter(
-          (el) =>
-            !el.name
-              .split(" ")
-              .some((c) => ["text", "image", "stroke", "mask"].includes(c)),
-        )
-      : matches;
+    const pool = admit ? matches.filter(admit) : matches;
+    const named = pool.filter((el) => el.name === name);
+    return named.length > 0 ? named : pool.filter((el) => !holdsContent(el));
   }
 
   protected searchForAll(
@@ -6984,7 +7174,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   textElements(target: string): Element[] {
-    return this.findElements(target, true);
+    if (target.includes("#")) {
+      return this.findElements(target, true);
+    }
+    const candidates = this.writeCandidates(target);
+    const settled = candidates.some((el) => el.name === target && !this.limited(el));
+    return candidates.filter((el) => el.name === target || (!settled && !holdsContent(el)));
+  }
+
+  protected lineTargets(target: string, line: LineLabels | undefined): Element[] {
+    return target.includes("#")
+      ? this.textElements(target).filter((el) => this.admits(el, line))
+      : this.findElements(target, true, (el) => this.admits(el, line));
   }
 
   elementPath(el: Element): string | undefined {
@@ -7018,10 +7219,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  protected clearReach(target: string, reach: "marked" | "unmarked" | "name"): Element[] {
+  protected clearReach(target: string, reach: TextReasonRule["reach"]): Element[] {
     const elements = this.textElements(target);
     if (reach === "name") {
       return elements;
+    }
+    if (reach === "line") {
+      return elements.filter(
+        (el) =>
+          !this.limited(el) || this._clearMarked.has(el) || this.admits(el, this._state.line),
+      );
     }
     const marked = new Set([...this._clearPaths.values()].flat());
     return elements.filter(
@@ -7032,7 +7239,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected textRestorePlan(): Map<string, Element[]> {
-    const saved = Object.keys(this._state.text ?? {});
+    const texts = this._state.text ?? {};
+    const saved = [...new Set([...Object.keys(texts), ...Object.keys(this._state.lineText ?? {})])];
     const written = this._state.textWritten ?? {};
     const cleared = this._state.textCleared ?? {};
     const elementsOf = new Map(saved.map((target) => [target, this.textElements(target)]));
@@ -7054,7 +7262,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               (el) =>
                 line === newest.get(el) &&
                 line >= emptiedAt(el) &&
-                (!this.limited(el) || this.textFor(target, el) !== undefined),
+                (this.limited(el)
+                  ? this.textFor(target, el) !== undefined
+                  : Object.hasOwn(texts, target)),
             ),
         ];
       }),
@@ -7252,9 +7462,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         await Promise.all(
           targets.map(async (target) => {
             const elements = $.clearReach(target, rule.reach);
-            if (rule.deletesSavedText && (rule.reach === "name" || $.fullyMarked(target))) {
+            if (
+              rule.deletesSavedText &&
+              (rule.reach === "name" || rule.reach === "line" || $.fullyMarked(target))
+            ) {
               delete $._state.text?.[target];
-              delete $._state.lineText?.[target];
+              if (rule.reach === "line") {
+                $.replaceLineText(target);
+              } else if (rule.reach === "marked") {
+                $.keepLineText(target, (line) => $.lineHeld(target, line, true));
+              } else {
+                delete $._state.lineText?.[target];
+              }
               delete $._state.textWritten?.[target];
               this.#presented.delete(target);
             }
@@ -7407,11 +7626,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       async restoreOnto(target: string, elements: Element[]) {
         const state = ownEntry($._state.text, target);
-        if (!state) {
+        const open = state ? elements.filter((el) => !$.limited(el)) : [];
+        const limited = elements.filter((el) => $.limited(el));
+        if (!state && limited.length === 0) {
           return;
         }
-        const open = elements.filter((el) => !$.limited(el));
-        const limited = elements.filter((el) => $.limited(el));
         const presented = this.#presented.get(target);
         const writeOpen = (subset: boolean) =>
           presented && !presented.complete
@@ -7424,7 +7643,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 presented.shown,
                 subset,
               )
-            : this.writeElements(target, open, presented?.sequence ?? state, true, undefined, 0, subset);
+            : this.writeElements(target, open, presented?.sequence ?? state ?? null, true, undefined, 0, subset);
         if (limited.length === 0) {
           await writeOpen(false);
           return;
@@ -7459,9 +7678,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         shown = 0,
       ) {
         const elements = $.textElements(target);
-        const admitted = sequence
-          ? elements.filter((el) => $.admits(el, $._state.line))
-          : elements;
+        const admitted = sequence ? $.lineTargets(target, $._state.line) : elements;
         if (admitted.length === 0 && elements.length > 0) {
           return;
         }
@@ -7472,7 +7689,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           instant,
           time,
           shown,
-          admitted.length < elements.length,
+          elements.some((el) => !admitted.includes(el)),
         );
       }
 
@@ -8813,6 +9030,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return undefined;
         }
         const entry: StreamEntry = { template, text };
+        if (instructions.variant) {
+          entry.variant = instructions.variant;
+        }
+        if (instructions.speaker?.character) {
+          entry.speaker = instructions.speaker.character;
+        }
         const shown = Object.fromEntries(
           Object.entries(instructions.extended ?? {}).filter(
             ([target, count]) => count > 0 && text[target],
@@ -9035,13 +9258,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const view = this.build(mount, entry);
           mount.entries.push(view);
           mount.rendered.push(signatures[i]!);
+          if (i < started) {
+            this.restate(view, null);
+          }
           this.applyStyles(mount, view, i);
           if (entry.carried) {
             this.mark(view, "data-carried", "");
           }
           if (i >= started) {
             view.reserved = true;
-            this.hideReserved(view);
+            this.restate(view, "hidden");
             this.write(mount, i, entry, { complete: true });
             continue;
           }
@@ -9164,19 +9390,23 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return `${mount.key}\n${index}\n${mount.rendered[index]}`;
       }
 
-      protected hideReserved(view: StreamEntryView): void {
+      protected restate(view: StreamEntryView, visibility: "hidden" | null): void {
         for (const root of $.collectNodes(view.group)) {
-          $.updateElement(root, { style: { visibility: "hidden" } });
+          $.updateElement(root, {
+            style: { visibility },
+            attributes: { "data-latest": null },
+          });
+        }
+      }
+
+      protected unhide(view: StreamEntryView): void {
+        for (const root of $.collectNodes(view.group)) {
+          $.updateElement(root, { style: { visibility: null } });
         }
       }
 
       protected showReserved(view: StreamEntryView): void {
-        const roots = $.collectNodes(view.group);
-        const show = () => {
-          for (const root of roots) {
-            $.updateElement(root, { style: { visibility: null } });
-          }
-        };
+        const show = () => this.unhide(view);
         const line = $.composingLine();
         if (!line) {
           show();
@@ -9204,10 +9434,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected build(mount: MountedStream, entry: StreamEntry): StreamEntryView {
-        const scope = $.makeScope(mount.scope.env, mount.scope.slots, mount.scope.base);
+        const scope = $.makeScope(mount.scope.env, {
+          slots: mount.scope.slots,
+          base: mount.scope.base,
+          labels: { parent: mount.element, entry },
+        });
         const template = mount.node.templates[entry.template];
         const group = template
-          ? $.mountChildren(mount.element, [template], scope, null)
+          ? $.mountChildren(mount.element, [lineLabelled(template, entry)], scope, null)
           : [];
         return { group, scope };
       }
@@ -9847,7 +10081,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected build(mount: MountedCast): CastEntryView {
-        const scope = $.makeScope(mount.scope.env, mount.scope.slots, mount.scope.base);
+        const scope = $.makeScope(mount.scope.env, { slots: mount.scope.slots, base: mount.scope.base });
         const group = $.mountChildren(mount.element, mount.node.templates, scope, null);
         return { group, scope, written: new Map(), marks: "" };
       }
