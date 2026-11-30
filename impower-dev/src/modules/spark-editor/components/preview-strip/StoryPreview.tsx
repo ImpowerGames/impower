@@ -16,7 +16,7 @@ import {
 } from "../../workspace/playRefusal";
 import route from "../../workspace/route/RouteStore";
 import { storyScriptOf } from "../../workspace/useActiveEditor";
-import workspace from "../../workspace/WorkspaceStore";
+import workspace, { requestSynthPreview } from "../../workspace/WorkspaceStore";
 import workspaceSettings from "../../workspace/settings/WorkspaceSettings";
 import { playsGame } from "../../workspace/settings/settingsSchema";
 import Preview from "../preview/Preview";
@@ -119,7 +119,7 @@ export default function StoryPreview({
       openLabel={explicitSynth ? "Edit Synth" : undefined}
       onOpen={() => void withWorkspace((win) => {
         if (explicitSynth) {
-          workspace.requestedSynthPreview.value = explicitSynth;
+          requestSynthPreview(explicitSynth);
         }
         win.openFullView();
       })}

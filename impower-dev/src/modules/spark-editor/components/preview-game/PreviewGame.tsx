@@ -64,11 +64,11 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
   const preferences = workspaceSettings.preferences.value;
-  const requestedSynth = workspace.requestedSynthPreview.value;
+  const requestedSynths = workspace.requestedSynthPreviews.value;
   const configureSynthRef = useRef<() => void>();
   useEffect(() => {
     configureSynthRef.current?.();
-  }, [visible, preferences.previewFollowsCursor, preferences.previewPlayInspectorAudio, requestedSynth]);
+  }, [visible, preferences.previewFollowsCursor, preferences.previewPlayInspectorAudio, requestedSynths]);
 
   useEffect(() => {
     let cancelled = false;
@@ -192,10 +192,10 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
             playInspectorAudio: current.previewPlayInspectorAudio,
             ...(editor ? { caret: { uri: editor.uri, line: editor.selectedRange?.end?.line ?? 0 } } : {}),
           }));
-          const requested = workspace.requestedSynthPreview.peek();
-          if (visibleRef.current && requested) {
-            workspace.requestedSynthPreview.value = null;
-            connection.postMessage(EditSynthInPreview.notification(requested));
+          const requested = workspace.requestedSynthPreviews.peek();
+          if (visibleRef.current && requested.length) {
+            workspace.requestedSynthPreviews.value = [];
+            for (const point of requested) connection.postMessage(EditSynthInPreview.notification(point));
           }
         };
         configureSynthRef.current = configureSynth;

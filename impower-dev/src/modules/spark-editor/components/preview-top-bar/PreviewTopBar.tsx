@@ -40,7 +40,7 @@ import {
   type Preferences,
   type PreviewMode,
 } from "../../workspace/settings/settingsSchema";
-import workspace from "../../workspace/WorkspaceStore";
+import workspace, { requestSynthPreview } from "../../workspace/WorkspaceStore";
 import type WorkspaceWindow from "../../workspace/WorkspaceWindow";
 import { AspectRatioSettings } from "../preview-bar";
 import { SavesMenuButton } from "../preview-saves";
@@ -359,7 +359,7 @@ function SettingsMenu({ mode, allowSynth }: { mode: PreviewMode; allowSynth: boo
       >
         {allowSynth && synth ? (
           <DropdownItem onSelect={() => {
-            workspace.requestedSynthPreview.value = synth;
+            requestSynthPreview(synth);
           }}>Edit Synth</DropdownItem>
         ) : null}
         {QUICK_TOGGLES[mode].map((key) => {

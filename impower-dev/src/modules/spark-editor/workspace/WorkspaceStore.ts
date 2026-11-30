@@ -293,7 +293,7 @@ class WorkspaceStore {
 
   readonly previewLine = signal<PreviewLineSnapshot | null>(null);
 
-  readonly requestedSynthPreview = signal<SynthPreviewPoint | null>(null);
+  readonly requestedSynthPreviews = signal<readonly SynthPreviewPoint[]>([]);
   readonly previewInspectingSynth = signal(false);
 
   readonly previewShownBeatDescription = signal<ShownBeatDescription>(null);
@@ -357,5 +357,9 @@ class WorkspaceStore {
 }
 
 const workspace = new WorkspaceStore();
+
+export const requestSynthPreview = (point: SynthPreviewPoint) => {
+  workspace.requestedSynthPreviews.value = [...workspace.requestedSynthPreviews.peek(), point];
+};
 
 export default workspace;

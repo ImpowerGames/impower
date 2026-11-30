@@ -250,6 +250,50 @@ describe("the Game Preview panel", () => {
     }
   });
 
+  it.each(["kept", "replaced"])("delivers every command made while a new preview connects, in order (second line %s)", async (second) => {
+    const { manager, posted, document } = await load();
+    const { editor, Position, Range, Selection } = await import("./fakeVscode");
+    const one = document("file:///project/one.sd", "define one as synth with\n  volume = 0.3\nend\n", 1);
+    const two = document("file:///project/two.sd", "define two as synth with\n  volume = 0.8\nend\n", 1);
+    const selected = new Position(1, 2);
+    state.vscode.workspace.textDocuments = [one, two];
+    const configuration = vi.spyOn(state.vscode.workspace, "getConfiguration").mockReturnValue({ get: () => false });
+    const panel = manager._panel;
+    panel.visible = true;
+    panel.reveal = () => {};
+    manager._panel = undefined;
+    let finish!: () => void;
+    const connecting = new Promise<void>(resolve => { finish = resolve; });
+    manager.sendRequest = async () => { await connecting; return {}; };
+    manager.createPanel = async (_context: unknown, document: unknown) => {
+      manager._panel = panel;
+      await manager.connectAndInitializeWebview(document);
+    };
+    const command = (document: typeof one) => {
+      state.vscode.window.activeTextEditor = editor(document, [new Selection(selected, selected)]);
+      return manager.showPanel({}, document, { uri: document.uri.toString(), line: selected.line, sourceVersion: 1 });
+    };
+    try {
+      const open = command(one);
+      await command(two);
+      if (second === "replaced") {
+        const revised = document(two.uri.toString(), "define two as synth with\n  pitch = { frequency = 440 }\nend\n", 2);
+        state.vscode.workspace.textDocuments = [one, revised];
+        manager.notifyChangedTextDocument(revised, [{ range: new Range(selected, new Position(1, 14)), text: "pitch = { frequency = 440 }" }]);
+      }
+      finish();
+      await open;
+      const edits = posted.filter(m => m.method === "preview/editSynth").map(m => m.params);
+      const first = { uri: one.uri.toString(), line: 1, sourceVersion: 1 };
+      expect(edits).toEqual(second === "kept" ? [first, { uri: two.uri.toString(), line: 1, sourceVersion: 1 }] : [first]);
+    } finally {
+      finish();
+      configuration.mockRestore();
+      state.vscode.workspace.textDocuments = [];
+      state.vscode.window.activeTextEditor = undefined;
+    }
+  });
+
   it("takes previews only while open, connected and not playing", async () => {
     const { manager } = await load();
     manager._connected = true;

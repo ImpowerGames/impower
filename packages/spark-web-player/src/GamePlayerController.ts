@@ -650,14 +650,25 @@ export class GamePlayerController {
 
   private async editSynthInPreview(point: SynthPreviewPoint) {
     if (!this.synthPreviewEligible()) return;
-    const inspecting = await this.inspectStoppedSynth(point, true, () => {
+    await this.compileSynthOwner(point, await this.inspectExplicitSynth(point));
+  }
+
+  private inspectExplicitSynth(point: SynthPreviewPoint) {
+    return this.inspectStoppedSynth(point, true, () => {
       const held = this._previewBeat;
       if (held) {
         this._options ??= {};
         this._options.startFrom = { file: held.uri, line: held.line };
       }
     });
-    if (this._synth.selection === point && typeof inspecting === "object") {
+  }
+
+  private async compileSynthOwner(
+    point: SynthPreviewPoint,
+    inspecting: Awaited<ReturnType<GamePlayerController["inspectStoppedSynth"]>>,
+    compiled?: string,
+  ) {
+    if (this._synth.selection === point && typeof inspecting === "object" && inspecting.compileUri !== compiled) {
       await workspace?.compileTextDocument({ textDocument: { uri: inspecting.compileUri } });
     }
   }
@@ -2263,8 +2274,14 @@ export class GamePlayerController {
     const points = (caret ? [caret] : explicit).filter(point => Object.hasOwn(program.scripts, point.uri));
     if (!points.length) return this.loadProgram(program);
     const accepted = this.acceptProgram(program);
-    await Promise.all(points.map(point => this.inspectStoppedSynth(point, !!explicit.length)));
+    const inspected = await Promise.all(points.map(point =>
+      caret ? this.inspectStoppedSynth(point)
+        : point === this._synth.selection ? this.inspectStoppedSynth(point, true)
+          : this.inspectExplicitSynth(point)));
     if (accepted) await this.loadNewestProgram(program);
+    if (!caret) {
+      await Promise.all(points.map((point, index) => this.compileSynthOwner(point, inspected[index], program.uri)));
+    }
   };
 
   protected handleResizeGame = async (message: ResizeGameMessage.Request) => {

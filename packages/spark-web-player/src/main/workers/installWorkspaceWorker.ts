@@ -179,13 +179,19 @@ export function installWorkspaceWorker(
       await this.compilerReady();
       const version = this._documentVersions.get(params.uri);
       while (this._documentVersions.get(params.uri) === version) {
+        await this._documentUpdates;
         const filesRevision = this._filesRevision;
         await this._fileUpdates;
+        const requested = new Map(this._documentVersions);
         const response = await this.gameLink.request(InspectSynthMessage, params);
         if (this._documentVersions.get(params.uri) !== version || response.rejected) return;
         if (this._filesRevision !== filesRevision) continue;
         const { target } = response;
-        if (target && !this.scriptsCurrent(target.scripts ?? { [target.uri]: target.version })) return;
+        const scripts = target && (target.scripts ?? { [target.uri]: target.version });
+        if (scripts && !this.scriptsCurrent(scripts)) {
+          if (Object.keys(scripts).some(uri => this._documentVersions.get(uri) !== requested.get(uri))) continue;
+          return;
+        }
         return synthLookupResult(response);
       }
       return undefined;
