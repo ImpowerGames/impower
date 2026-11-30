@@ -18,7 +18,7 @@ export const getPreviewLine = (
   line: number,
   synth = asSynthDeclaration(defineDeclarationAt(document, tree, line)),
 ): PreviewLine => {
-  if (synth) return { kind: "synth", name: synth.name };
+  if (synth) return { kind: "synth", name: synth.name, version: synth.version };
   const read = (from: number, to: number) => document.read(from, to);
   const lineAt = (offset: number) => document.positionAt(offset).line;
   const from = document.offsetAt({ line, character: 0 });

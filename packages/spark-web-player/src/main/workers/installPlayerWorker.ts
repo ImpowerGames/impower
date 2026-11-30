@@ -118,6 +118,10 @@ export function installPlayerWorker(connection: MessageConnection) {
           .filter((entry) => !entry.speculative)
           .map((entry) => entry.program);
         if (latestCompile) programs.unshift(latestCompile);
+        const displayed = displayedId && displayable.get(displayedId);
+        if (displayed && !displayed.speculative) programs.unshift(displayed.program);
+        const held = heldId && displayable.get(heldId);
+        if (held && !held.speculative) programs.unshift(held.program);
         let needsCompilation: true | undefined;
         const target = compiler.inspectSynth(message.params, programs, (program, name) => {
           const game = gameState.game;

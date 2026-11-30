@@ -142,9 +142,11 @@ describe("the Game Preview panel", () => {
     expect(posted).toEqual([]);
   });
 
-  it("delivers an explicit synth after the covered preview reports that it is visible", async () => {
+  it.each([false, true])("delivers an explicit synth for the selected revision after reveal (edited: %s)", async (edited) => {
     const { manager, posted, document } = await load();
-    const source = document("file:///project/voice.sd", "define coin as synth with\nend");
+    const { Position, Range } = await import("./fakeVscode");
+    const original = "define coin as synth with\nend";
+    const source = document("file:///project/voice.sd", original, 1);
     const selection = { uri: source.uri.toString(), line: 0 };
     manager._connected = true;
     manager._panel.visible = false;
@@ -155,11 +157,18 @@ describe("the Game Preview panel", () => {
     expect.soft(editMessages()).toEqual([]);
     posted.length = 0;
 
+    if (edited) {
+      const text = "define decoy as synth with\n  pitch = { frequency = 880 }\nend\n";
+      const at = new Position(0, 0);
+      const revised = document(source.uri.toString(), text + original, 2);
+      manager.notifyChangedTextDocument(revised, [{ range: new Range(at, at), text }]);
+      expect(posted.pop()).toMatchObject({ method: "textDocument/didChange", params: { textDocument: { version: 2 } } });
+    }
     manager._panel.visible = true;
     manager.notifySynthPreview();
     manager.notifySynthPreview();
     expect(posted[0]).toMatchObject({ method: "preview/configureSynth", params: { visible: true } });
-    expect(editMessages()).toEqual([expect.objectContaining({ params: selection })]);
+    expect(editMessages()).toEqual(edited ? [] : [expect.objectContaining({ params: { ...selection, sourceVersion: 1 } })]);
   });
 
   it.each(["same", "different"])("retains the active caret in split editors with %s documents", async (mode) => {

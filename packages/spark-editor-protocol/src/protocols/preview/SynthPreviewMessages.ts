@@ -3,6 +3,7 @@ import { MessageProtocolNotificationType } from "../MessageProtocolNotificationT
 export interface SynthPreviewPoint {
   uri: string;
   line: number;
+  sourceVersion?: number;
 }
 
 export const ConfigureSynthPreview = new MessageProtocolNotificationType<

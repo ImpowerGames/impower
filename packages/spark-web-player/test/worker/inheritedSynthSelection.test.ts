@@ -48,6 +48,42 @@ define synth with
 end
 `;
 
+it("keeps a nested synth in the program that owns the held dialogue", async () => {
+  const story = "file:///library/harbor.sd";
+  const nested = "file:///library/instruments/bells.sd";
+  const held = { file: story, line: 1 };
+  const player = await createPlayerHarness({
+    files: [
+      { uri: story, text: "scene harbor\n  The harbor is quiet.\nend\ndefine synth with\n  pitch = { frequency = 777 }\nend\n" },
+      { uri: nested, text: "define bell as synth with\n  volume = 0.7\nend\nscene start\n  The bell rings.\nend\n" },
+    ],
+    startFrom: held,
+  });
+  const compile = async (uri: string) => {
+    const params = await player.page.sendRequest(CompileProgramMessage.type, { textDocument: { uri }, startFrom: held });
+    await player.controller.handleCompiledProgram({ params });
+    return params.program;
+  };
+  try {
+    expect((await compile(story)).scripts).toHaveProperty([nested]);
+    await player.select(held.line, story);
+    player.controller.registerProtocolHandlers();
+    Object.assign(player.workspace, { inspectSynth: (point: Point) => readSelection(player, point) });
+    configureSelection(false);
+    sendProtocolMessage(EditSynthInPreview.notification({ uri: nested, line: 1 }));
+    const inspector = player.controller._synth;
+    await vi.waitFor(() => expect(inspector.state?.audio?.pitch[0]).toBe(777));
+
+    expect((await compile(nested)).scripts).not.toHaveProperty([story]);
+    expect(player.workerState.gameState.game?.context["synth"]?.["bell"]?.pitch?.frequency).toBe(777);
+    expect(player.controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
+    expect(inspector.state?.target.synth).toMatchObject({ pitch: { frequency: 777 } });
+    await vi.waitFor(() => expect(inspector.state?.audio?.pitch[0]).toBe(777));
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
 it("inspects the selected derived definition from the current program and unsaved buffer", async () => {
   const player = await createPlayerHarness({
     files: [{ uri: MAIN_URI, text: main }, { uri: childUri, text: childText }],

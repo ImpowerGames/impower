@@ -52,7 +52,9 @@ export default function StoryPreview({
   const showSynth = canInspectSynth && preferences.previewFollowsCursor;
   const preview = snapshot?.preview;
   const explicitSynth = canInspectSynth && !preferences.previewFollowsCursor &&
-    preview?.kind === "synth" ? snapshot : null;
+    snapshot?.preview.kind === "synth"
+      ? { uri: snapshot.uri, line: snapshot.line, sourceVersion: snapshot.preview.version }
+      : null;
   const copy = stripCopy(
     preview?.kind === "synth" && !showSynth ? workspace.previewShownBeatDescription.value ?? undefined : preview,
     startRefused && !(showSynth && preview?.kind === "synth"),
@@ -117,7 +119,7 @@ export default function StoryPreview({
       openLabel={explicitSynth ? "Edit Synth" : undefined}
       onOpen={() => void withWorkspace((win) => {
         if (explicitSynth) {
-          workspace.requestedSynthPreview.value = { uri: explicitSynth.uri, line: explicitSynth.line };
+          workspace.requestedSynthPreview.value = explicitSynth;
         }
         win.openFullView();
       })}

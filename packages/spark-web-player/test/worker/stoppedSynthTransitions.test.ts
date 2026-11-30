@@ -81,7 +81,7 @@ const wireAdapter = (player: Player, followsCursor: boolean) => {
       textDocument: { uri: MAIN_URI, version }, contentChanges,
     }));
   };
-  return { compile: (uri = MAIN_URI) => compile({ textDocument: { uri } }), show, edit };
+  return { compile: (uri = MAIN_URI) => compile({ textDocument: { uri } }), compileTextDocument: compile, show, edit };
 };
 
 const holdInspection = (player: Player) => {
@@ -202,6 +202,57 @@ it.each(["full", "ranged"])("clears a first explicit request after a %s declarat
   }
 }, 120_000);
 
+it("finishes an initial explicit request after an edit below the selected declaration", async () => {
+  const text = definitions + dialogue;
+  const startFrom = { file: MAIN_URI, line: 7 };
+  const player = await createPlayerHarness({ files: [{ uri: MAIN_URI, text }], startFrom });
+  try {
+    await player.compile();
+    await player.select(startFrom.line);
+    const { edit } = wireAdapter(player, false);
+    const inspection = holdInspection(player);
+    try {
+      sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 4, sourceVersion: 1 }));
+      await inspection.reached;
+      const start = { line: 7, character: 2 };
+      const end = { line: 7, character: "  The harbor is quiet.".length };
+      await edit({ range: { start, end }, text: "The harbor is open." });
+      const params = await player.page.sendRequest(CompileProgramMessage.type, { textDocument: { uri: MAIN_URI }, startFrom });
+      await player.controller.handleCompiledProgram({ params });
+      inspection.release();
+      await vi.waitFor(() => {
+        expect(player.controller._synth.state?.target).toMatchObject({ name: "ripple", version: 2 });
+        expect(player.controller._synth.state?.audio?.pitch[0]).toBe(330);
+      });
+      expect(player.controller.getGameState().shownBeatDescription?.words).toBe("The harbor is open.");
+    } finally {
+      inspection.release();
+      inspection.restore();
+    }
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it("rejects a queued Edit Synth point from a replaced source version", async () => {
+  const player = await openStory();
+  const { edit, compile } = wireAdapter(player, false);
+  const controller = player.controller;
+  try {
+    await edit({ text: dialogue + definitions.slice(0, definitions.indexOf("define ripple")) + decoy });
+    await compile();
+    const inspect = vi.spyOn(controller, "editSynthInPreview");
+    sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 1 }));
+    await inspect.mock.results[0]?.value;
+    expect(controller._synth.state).toBeNull();
+    expect(controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
+    sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 2 }));
+    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(880));
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
 const update = async (player: Player, ...contentChanges: Parameters<Player["edit"]>[0]) => {
   const version = await player.edit(contentChanges);
   const params = { textDocument: { uri: MAIN_URI, version }, contentChanges };
@@ -286,12 +337,12 @@ it.each([{ name: "parent_voice", line: 1 }, { name: "ripple", line: 4 }])(
       expect(program.scripts).not.toHaveProperty([palette]);
       window.requestAnimationFrame ??= (callback) => window.setTimeout(() => callback(performance.now()), 0);
       await player.select(held.line);
-      const { compile } = wire(player, true);
+      const { compileTextDocument } = wireAdapter(player, true);
       expect(await player.controller.startGameAndApp()).toBe(true);
       await player.select(line, palette);
       expect(player.controller.getGameState().inspectingSynth).toBeUndefined();
       await player.controller.stop();
-      expect(compile.mock.calls).toEqual([[{ textDocument: { uri: palette } }]]);
+      expect(compileTextDocument.mock.calls).toEqual([[{ textDocument: { uri: palette } }]]);
       await vi.waitFor(() => {
         expect(player.controller._synth.state?.target).toMatchObject({ name, uri: palette });
         expect(player.controller._synth.state?.audio?.pitch[0]).toBe(330);

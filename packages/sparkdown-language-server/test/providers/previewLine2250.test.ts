@@ -98,15 +98,15 @@ describe("the preview line request", () => {
       SCENE,
     ].join("\n"));
     expect(lines(0)).toEqual({ kind: "setup" });
-    expect(lines(3)).toEqual({ kind: "synth", name: "bell" });
-    expect(lines(5)).toEqual({ kind: "synth", name: "bell" });
+    expect(lines(3)).toEqual({ kind: "synth", name: "bell", version: 1 });
+    expect(lines(5)).toEqual({ kind: "synth", name: "bell", version: 1 });
     expect(lines(9)).toEqual({ kind: "empty" });
   });
 
   test("identifies the default synth declaration", () => {
     const lines = linesOf(`define synth with\n  volume = 0.42\nend\n${SCENE}`);
-    expect(lines(0)).toEqual({ kind: "synth", name: "synth" });
-    expect(lines(1)).toEqual({ kind: "synth", name: "synth" });
+    expect(lines(0)).toEqual({ kind: "synth", name: "synth", version: 1 });
+    expect(lines(1)).toEqual({ kind: "synth", name: "synth", version: 1 });
   });
 
   test("labels the selected declaration using current participating definitions", async () => {
@@ -136,8 +136,8 @@ ${SCENE}`;
       currentProgram: async () => program,
     };
     const preview = (line: number) => answerPreviewLine(source, { textDocument: { uri: URI }, line });
-    expect.soft(await preview(0)).toEqual({ kind: "synth", name: "bell" });
-    expect.soft(await preview(1)).toEqual({ kind: "synth", name: "bell" });
+    expect.soft(await preview(0)).toEqual({ kind: "synth", name: "bell", version: 1 });
+    expect.soft(await preview(1)).toEqual({ kind: "synth", name: "bell", version: 1 });
     expect(await preview(3)).toEqual({ kind: "setup" });
 
     documents.update({
@@ -173,7 +173,7 @@ ${SCENE}`;
       tree: (uri) => documents.tree(uri),
       currentProgram: async () => transported,
     }, { textDocument: { uri: URI }, line: parents.split("\n").length });
-    expect(result).toEqual(synthFirst ? { kind: "synth", name: "ripple" } : { kind: "setup" });
+    expect(result).toEqual(synthFirst ? { kind: "synth", name: "ripple", version: 1 } : { kind: "setup" });
   });
 });
 

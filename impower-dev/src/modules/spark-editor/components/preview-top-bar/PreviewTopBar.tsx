@@ -332,7 +332,10 @@ function AudioMenu() {
 function SettingsMenu({ mode, allowSynth }: { mode: PreviewMode; allowSynth: boolean }) {
   const phone = useLayout() === "phone";
   const { preferences, reducedMotion, setPreference } = useSettings();
-  const synth = workspace.previewLine.value;
+  const selected = workspace.previewLine.value;
+  const synth = selected?.preview.kind === "synth"
+    ? { uri: selected.uri, line: selected.line, sourceVersion: selected.preview.version }
+    : undefined;
   return (
     <DropdownRoot>
       <DropdownTrigger asChild>
@@ -354,9 +357,9 @@ function SettingsMenu({ mode, allowSynth }: { mode: PreviewMode; allowSynth: boo
         opensAt="top"
         class={cn(MENU_WIDTH, SETTINGS_MENU_ROWS)}
       >
-        {allowSynth && synth?.preview.kind === "synth" ? (
+        {allowSynth && synth ? (
           <DropdownItem onSelect={() => {
-            workspace.requestedSynthPreview.value = { uri: synth.uri, line: synth.line };
+            workspace.requestedSynthPreview.value = synth;
           }}>Edit Synth</DropdownItem>
         ) : null}
         {QUICK_TOGGLES[mode].map((key) => {

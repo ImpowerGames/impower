@@ -97,7 +97,7 @@ export class SynthPreviewController {
       if (target === "needs-compilation") return target;
       const held = this.explicitTarget;
       if (!target || (held && (target.name !== held.name || target.parent !== held.parent))) {
-        if (held) {
+        if (explicit) {
           this.point = undefined;
           this.explicit = false;
           this.explicitTarget = undefined;
@@ -158,7 +158,8 @@ export class SynthPreviewController {
   invalidate(uri?: string, changes?: readonly SparkdownDocumentContentChangeEvent[]) {
     const point = this.point;
     if (this.explicit && point && point.uri === uri && changes) {
-      if (!this.explicitTarget) {
+      if (!this.explicitTarget &&
+          changes.some(change => !("range" in change) || change.range.start.line <= point.line)) {
         this.clear();
         return true;
       }
@@ -173,7 +174,7 @@ export class SynthPreviewController {
           line = range.start.line + lines;
         }
       }
-      if (line !== point.line) this.point = { uri: point.uri, line };
+      if (line !== point.line || point.sourceVersion != null) this.point = { uri: point.uri, line };
     }
     const scripts = this.state?.target.scripts;
     if (uri && this.point?.uri !== uri &&

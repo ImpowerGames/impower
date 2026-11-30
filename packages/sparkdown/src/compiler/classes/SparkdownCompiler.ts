@@ -1194,14 +1194,15 @@ export class SparkdownCompiler {
   }
 
   inspectSynth(
-    { uri, line }: InspectSynthParams,
+    { uri, line, sourceVersion }: InspectSynthParams,
     programs: Iterable<SparkProgram>,
     resolve?: (program: SparkProgram, name: string) => Record<string, unknown> | undefined,
     needsCompilation?: () => void,
   ): InspectSynthResult {
     const document = this.documents.get(uri);
-    const tree = document && this.documents.tree(uri);
-    if (!document || !tree) return null;
+    if (!document || (sourceVersion != null && document.version !== sourceVersion)) return null;
+    const tree = this.documents.tree(uri);
+    if (!tree) return null;
     const selection = defineDeclarationAt(document, tree, line);
     if (!selection) return null;
     const program = Array.from(programs).find((candidate) =>

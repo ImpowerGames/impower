@@ -48,12 +48,12 @@ describe("the strip while the player is still resolving", () => {
     h.shown.value = { kind: "action", words: "Third." };
     expect(workspace.previewLine.value?.preview).toEqual({ kind: "action", words: "Third." });
     expect(h.pending.map(({ line }) => line)).toEqual([3]);
-    h.pending[0]!.answer({ kind: "synth", name: "bell" });
+    h.pending[0]!.answer({ kind: "synth", name: "bell", version: 3 });
     await flush();
     expect(workspace.previewLine.value).toEqual({
       uri: URI,
       line: 3,
-      preview: { kind: "synth", name: "bell" },
+      preview: { kind: "synth", name: "bell", version: 3 },
     });
   });
 

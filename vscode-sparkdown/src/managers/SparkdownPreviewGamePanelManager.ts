@@ -280,7 +280,9 @@ export class SparkdownPreviewGamePanelManager {
     explicitSynth?: SynthPreviewPoint,
   ) {
     if (explicitSynth && (this._gameRunning || vscode.debug.activeDebugSession)) return;
-    this._explicitSynth = explicitSynth;
+    this._explicitSynth = explicitSynth && document
+      ? { ...explicitSynth, sourceVersion: document.version }
+      : explicitSynth;
     if (this._panel) {
       const viewColumn = this._viewColumn;
       this._panel.reveal(viewColumn, !!explicitSynth);
@@ -744,12 +746,14 @@ export class SparkdownPreviewGamePanelManager {
   }
 
   notifyClosedTextDocument(document: vscode.TextDocument) {
-    if (this._lastSourceCaret?.uri === document.uri.toString()) this._lastSourceCaret = undefined;
+    const uri = document.uri.toString();
+    if (this._lastSourceCaret?.uri === uri) this._lastSourceCaret = undefined;
+    if (this._explicitSynth?.uri === uri) this._explicitSynth = undefined;
     if (!this.isProjectScript(document)) {
       return;
     }
     this.sendNotification(DidCloseTextDocumentMessage.type, {
-      textDocument: { uri: document.uri.toString() },
+      textDocument: { uri },
     });
   }
 
@@ -771,6 +775,8 @@ export class SparkdownPreviewGamePanelManager {
       uri: document.uri.toString(),
       version: document.version,
     };
+    if (this._explicitSynth?.uri === textDocument.uri &&
+        this._explicitSynth.sourceVersion !== textDocument.version) this._explicitSynth = undefined;
     const contentChanges = changes.map((c) => ({
       range: getServerRange(c.range),
       text: c.text,

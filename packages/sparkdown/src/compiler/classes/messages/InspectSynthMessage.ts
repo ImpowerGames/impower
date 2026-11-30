@@ -4,6 +4,7 @@ import type { SynthDeclaration } from "../../utils/synthDeclarationAt";
 export interface InspectSynthParams {
   uri: string;
   line: number;
+  sourceVersion?: number;
 }
 
 export type InspectSynthResult = (SynthDeclaration & {
