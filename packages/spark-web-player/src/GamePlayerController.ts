@@ -2255,15 +2255,15 @@ export class GamePlayerController {
     message: CompiledProgramMessage.Notification,
   ) => {
     const { program } = message.params;
-    const locked = this._synth.locked;
-    const point = locked ? this._synth.selection
-      : this._synthFollowsCursor ? this._synthCaret ?? this.synthPoint(this._options?.startFrom ?? program.startFrom)
-        : undefined;
-    if (!this.synthPreviewEligible() || !point || !Object.hasOwn(program.scripts, point.uri)) {
-      return this.loadProgram(program);
-    }
+    if (!this.synthPreviewEligible()) return this.loadProgram(program);
+    const explicit = this._synth.explicitSelections;
+    const caret = !explicit.length && this._synthFollowsCursor
+      ? this._synthCaret ?? this.synthPoint(this._options?.startFrom ?? program.startFrom)
+      : undefined;
+    const points = (caret ? [caret] : explicit).filter(point => Object.hasOwn(program.scripts, point.uri));
+    if (!points.length) return this.loadProgram(program);
     const accepted = this.acceptProgram(program);
-    await this.inspectStoppedSynth(point, locked);
+    await Promise.all(points.map(point => this.inspectStoppedSynth(point, !!explicit.length)));
     if (accepted) await this.loadNewestProgram(program);
   };
 

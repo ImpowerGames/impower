@@ -38,7 +38,7 @@ export class SynthPreviewController {
   private point?: SynthPreviewPoint;
   private explicit = false;
   private explicitTarget?: Pick<NonNullable<InspectSynthResult>, "name" | "parent">;
-  private pending?: { point: SynthPreviewPoint; verified: boolean };
+  private pending: { point: SynthPreviewPoint; verified: boolean }[] = [];
   private playInspectorAudio = true;
   private prepared?: { target: string; audio: RenderSynthResult };
   private interrupted = false;
@@ -57,11 +57,13 @@ export class SynthPreviewController {
   }
 
   get selection() {
-    return this.pending?.point ?? this.point;
+    return this.point;
   }
 
-  get locked() {
-    return this.pending != null || this.explicit;
+  get explicitSelections() {
+    const points = this.pending.map(({ point }) => point);
+    if (this.explicit && this.point) points.unshift(this.point);
+    return points;
   }
 
   async select(point: SynthPreviewPoint | undefined, explicit = false, admit?: () => void): Promise<SynthSelectionResult> {
@@ -72,21 +74,26 @@ export class SynthPreviewController {
         point,
         verified: point.sourceVersion == null || point.sourceVersion === this.host.sourceVersion?.(point.uri),
       };
-      this.pending = pending;
+      const previous = this.pending.findIndex(candidate => candidate.point === point);
+      if (previous < 0) this.pending.push(pending);
+      else this.pending[previous] = pending;
       try {
         admitted = await this.host.lookup(point);
       } catch (error) {
-        if (this.pending === pending) {
-          this.pending = undefined;
+        if (this.pending.includes(pending)) {
           console.warn("Could not resolve the selected synth", point, error);
         }
+      }
+      const index = this.pending.indexOf(pending);
+      if (index < 0) return;
+      if (admitted === undefined || !this.host.eligible()) {
+        this.pending.splice(index, 1);
         return;
       }
-      if (this.pending !== pending || !this.host.eligible()) return;
-      this.pending = undefined;
-      if (admitted === undefined) return;
+      this.pending.splice(0, index + 1);
+    } else if (!explicit) {
+      this.pending = [];
     }
-    this.pending = undefined;
     admit?.();
     if (!explicit || point !== this.point) {
       this.explicitTarget = undefined;
@@ -176,15 +183,14 @@ export class SynthPreviewController {
     return undefined;
   }
 
-  refresh() {
-    return this.select(this.selection, this.locked);
-  }
-
   invalidate(uri?: string, changes?: readonly SparkdownDocumentContentChangeEvent[], version?: number) {
-    const pending = this.pending;
-    if (pending && pending.point.uri === uri && changes && version != null) {
-      const next = pending.verified ? advanceUnboundSynthPoint(pending.point, version, changes) : undefined;
-      if (next !== pending.point) this.pending = next ? { ...pending, point: next } : undefined;
+    if (changes && version != null) {
+      this.pending = this.pending.flatMap(candidate => {
+        if (candidate.point.uri !== uri) return [candidate];
+        const point = candidate.verified ? advanceUnboundSynthPoint(candidate.point, version, changes) : undefined;
+        if (!point) return [];
+        return [point === candidate.point ? candidate : { ...candidate, point }];
+      });
     }
     const point = this.point;
     if (this.explicit && point && point.uri === uri && changes) {
@@ -230,7 +236,7 @@ export class SynthPreviewController {
 
   move(point: SynthPreviewPoint) {
     const target = this.state?.target;
-    this.pending = undefined;
+    this.pending = [];
     this.point = point;
     this.explicit = false;
     this.explicitTarget = undefined;
@@ -246,15 +252,15 @@ export class SynthPreviewController {
   }
 
   remove(uri: string) {
-    if (this.pending?.point.uri === uri) this.pending = undefined;
+    this.pending = this.pending.filter(candidate => candidate.point.uri !== uri);
     if (this.point?.uri === uri || this.state?.target.uri === uri) this.clear();
     else if (this.state?.target.scripts && Object.hasOwn(this.state.target.scripts, uri)) this.invalidate(uri);
   }
 
   blur = () => {
     this.cancelAudio();
-    if (this.pending) {
-      this.pending = { ...this.pending };
+    if (this.pending.length) {
+      this.pending = this.pending.map(candidate => ({ ...candidate }));
       this.interrupted = true;
     }
     if (this.replacingTarget || this.rendering === this.request) {
@@ -264,10 +270,13 @@ export class SynthPreviewController {
   };
 
   focus = () => {
-    const selection = this.selection;
-    if (!this.interrupted || !selection) return;
-    if (this.host.resume) this.host.resume(selection, this.locked);
-    else void this.refresh();
+    if (!this.interrupted) return;
+    const explicit = this.explicitSelections;
+    const points = explicit.length ? explicit : this.point ? [this.point] : [];
+    for (const point of points) {
+      if (this.host.resume) this.host.resume(point, !!explicit.length);
+      else void this.select(point, !!explicit.length);
+    }
   };
 
   clear() {
