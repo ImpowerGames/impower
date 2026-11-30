@@ -9,6 +9,8 @@ import { findWithin } from "./declarationOnly";
 import { getContextEntry } from "./getContextEntry";
 import { stringLiteralValue } from "./stringLiteralValue";
 
+const SYNTH_TYPE = "synth";
+
 export interface SynthDeclaration {
   uri: string;
   version: number;
@@ -96,15 +98,15 @@ export function asSynthDeclaration(
 ): SynthDeclaration | null {
   if (!selection) return null;
   const { declaration, parent } = selection;
-  if (!parent) return declaration.name === "synth" ? { ...declaration, defaultSynth: true } : null;
-  if (parent === "synth") return declaration;
+  if (!parent) return declaration.name === SYNTH_TYPE ? { ...declaration, defaultSynth: true } : null;
+  if (parent === SYNTH_TYPE) return declaration;
 
   const definitions = program?.chunks?.tables?.structDefinitions ?? program?.context;
   if (!definitions || !getContextEntry(definitions, parent, declaration.name)) return null;
   const types = Object.keys(definitions);
   const visited = new Set<string>();
   let type = parent;
-  while (type !== "synth") {
+  while (type !== SYNTH_TYPE) {
     if (visited.has(type) || getContextEntry(program?.context, type, "$default")) return null;
     visited.add(type);
     const parents = types.filter((candidate) => getContextEntry(definitions, candidate, type));
