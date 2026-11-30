@@ -1,0 +1,38 @@
+import { describe, expect, test } from "vitest";
+import { accept, completeAt } from "./braceCompletionHarness";
+
+const inLayout = (head: string) => `layout main {\n  stage {\n    ${head}\n  }\n}\n`;
+
+const labels = (source: string) => completeAt(source, undefined, "#").map((i) => i.label);
+
+describe("variant and speaker completion on a layout element (I-2898)", () => {
+  test("# offers clear, variant and speaker", () => {
+    expect(labels(inLayout("dialogue #|"))).toEqual(
+      expect.arrayContaining(["clear", "variant", "speaker"]),
+    );
+  });
+
+  test.each([
+    ["dialogue #var|", "variant"],
+    ["dialogue.bubble #var| { text }", "variant"],
+    ["dialogue #spe|", "speaker"],
+  ])("%s offers %s and accepting replaces only the typed text", (head, prop) => {
+    const source = inLayout(head);
+    const items = completeAt(source, undefined, "#");
+    expect(items.map((i) => i.label)).toEqual([prop]);
+    const result = accept(source, items[0]!);
+    expect(result.text).toBe(source.replace(/#\w*\|/, `#${prop}`));
+  });
+
+  test("outside a layout neither is offered", () => {
+    const found = labels("component card {\n  dialogue #|\n}\n");
+    expect(found).not.toContain("variant");
+    expect(found).not.toContain("speaker");
+  });
+
+  test("inside a value context neither is offered", () => {
+    const found = labels(inLayout('dialogue { text = "a #|" }'));
+    expect(found).not.toContain("variant");
+    expect(found).not.toContain("speaker");
+  });
+});
