@@ -2117,7 +2117,7 @@ const completionsAt = (
         ? CUTSCENE_CLAUSE_KEYWORDS
         : control === "animate"
           ? ["with", ...imageClauses.filter((k) => k !== "with")]
-          : LOAD_CONTROL_KEYWORDS.includes(control)
+          : LOAD_CONTROL_KEYWORDS.includes(control) || control === LayoutVerb.clear
             ? imageClauses.filter((k) => k !== "with")
             : imageClauses;
       addKeywordCompletions(

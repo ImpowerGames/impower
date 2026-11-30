@@ -358,6 +358,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._luauDocumentCompiles.delete(uri);
     if (this._lastPublishedDiagnostics.get(uri)?.owner === LUAU_DOCUMENT_OWNER) {
       this._lastPublishedDiagnostics.delete(uri);
+      this._strippedMessages?.delete(uri);
       this.sendNotification(PublishDiagnosticsNotification.method, {
         uri,
         diagnostics: [],
@@ -757,9 +758,11 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     const startSceneMissingIn = this.startSceneMissingIn(uri, program);
     const projectRoot = this.projectRootOf(uri, program);
     return diagnostics.map((diagnostic) => {
+      const written =
+        typeof diagnostic.message === "string" ? this.writtenMessage(uri, diagnostic.range, diagnostic.message) : undefined;
       const actions = getDiagnosticActions(
         document,
-        diagnostic,
+        written ? { ...diagnostic, message: written } : diagnostic,
         startSceneMissingIn,
         projectRoot,
       );
@@ -945,6 +948,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         diagnostics: [],
       });
       this._lastPublishedDiagnostics.delete(uri);
+      this._strippedMessages?.delete(uri);
     }
   }
 

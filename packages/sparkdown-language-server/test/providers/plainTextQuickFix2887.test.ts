@@ -10,7 +10,7 @@ const DRAFT = "file:///proj/.drafts/draft.sd";
 const NEWLINE = String.fromCharCode(10);
 const scene = (line: string) => ["scene start", `  ${line}`, "  Hello.", "end", ""].join(NEWLINE);
 
-function setup(files: { uri: string; text: string }[], markupMessageSupport: boolean) {
+function setup(files: { uri: string; text: string }[], markupMessageSupport: boolean, codeAction: object | null = {}) {
   const scripts = files.map((file) => ({
     ...file,
     type: "script",
@@ -36,7 +36,9 @@ function setup(files: { uri: string; text: string }[], markupMessageSupport: boo
     _compilesInFlight: 0,
     _openDocuments: new Set(),
     _scriptFilePattern: /[.]sd$/,
-    _clientCapabilities: { textDocument: { codeAction: {}, diagnostic: { markupMessageSupport } } },
+    _clientCapabilities: { textDocument: { ...(codeAction ? { codeAction } : {}), diagnostic: { markupMessageSupport } } },
+    _lastFormattedText: new Map(),
+    _fileChanges: 0,
     compileDocument: async (uri: string) => compiler.compile({ textDocument: { uri } }),
     attachLazyImageData: () => {},
     morphRefs: () => [],
@@ -91,5 +93,36 @@ describe("a client that shows diagnostics as plain text gets the quick fixes mat
     const result = await requested(DRAFT, "[[show portrait hero with fade]]", false);
     expect(result.titles).toEqual(["Write `using fade`"]);
     expect(result.fixed).toBe(scene("[[show portrait hero using fade]]"));
+  });
+
+  test("a plain-text client that asks for no code actions gets the fix carried in the diagnostic", async () => {
+    const quiet = [vi.spyOn(console, "log"), vi.spyOn(console, "warn"), vi.spyOn(console, "error")];
+    quiet.forEach((spy) => spy.mockImplementation(() => {}));
+    const workspace = setup([{ uri: MAIN, text: scene("[[show portrait hero with fade]]") }], false, null);
+    const program = await workspace.compile(MAIN, false);
+    const error = workspace.getDiagnostics(program!, MAIN).find((d) => d.range.start.line === 1 && d.severity === 1);
+    expect(error?.message).toBe("'fade' is a transition: write 'using fade'");
+    expect(((error as { data?: { name: string }[] })?.data ?? []).map((action) => action.name)).toEqual(["Write `using fade`"]);
+  });
+
+  test("deleting a main script drops the record of the scripts it included, so no stale fix is offered", async () => {
+    const quiet = [vi.spyOn(console, "log"), vi.spyOn(console, "warn"), vi.spyOn(console, "error")];
+    quiet.forEach((spy) => spy.mockImplementation(() => {}));
+    const CHAPTER = "file:///proj/chapter.sd";
+    const workspace = setup(
+      [
+        { uri: MAIN, text: ["include chapter.sd", ""].join(NEWLINE) },
+        { uri: CHAPTER, text: scene("[[show portrait hero with fade]]") },
+      ],
+      false,
+    );
+    const program = await workspace.compile(MAIN, false);
+    const published = workspace.getDiagnostics(program!, CHAPTER);
+    (workspace as unknown as { publishDiagnostics: (...args: unknown[]) => void }).publishDiagnostics(CHAPTER, published, MAIN);
+    const sent = JSON.parse(JSON.stringify(published.filter((d) => d.range.start.line === 1 && d.severity === 1)));
+    const request = { textDocument: { uri: CHAPTER }, range: sent[0].range, context: { diagnostics: sent } };
+    expect(workspace.codeActions(request).map((action) => action.title)).toEqual(["Write `using fade`"]);
+    workspace.onDeletedFile({ uri: MAIN, name: "main", ext: "sd", type: "script" });
+    expect(workspace.codeActions(request).map((action) => action.title)).toEqual([]);
   });
 });

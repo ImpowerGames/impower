@@ -30,6 +30,11 @@ describe("completions after `with` list animations only (I-2887)", () => {
     expect(offered).not.toContain("fade");
   });
 
+  it("`[[clear inventory |]]` does not offer `with`, which `clear` would not play", () => {
+    expect(labels("[[clear inventory |]]")).not.toContain("with");
+    expect(labels("[[open inventory |]]")).toContain("with");
+  });
+
   it.each(["[[play intro with |]]", "[[load chapter2 with |]]", "[[clear inventory with |]]"])(
     "%s, which plays no `with`, offers no animation or transition",
     (source) => {

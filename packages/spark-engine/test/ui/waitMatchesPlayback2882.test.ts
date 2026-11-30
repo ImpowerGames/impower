@@ -177,6 +177,11 @@ describe("`wait` holds exactly as long as what a picture line plays (I-2882)", (
     expect(held(beat)).toBe(span(played));
   });
 
+  it("`[[animate backdrop to left over 2s with slow_in wait]]` travels for two seconds beside the animation", async () => {
+    const { played } = await picture("animate backdrop to left over 2s with slow_in");
+    expect(played.filter((a) => a.$name === "travel").map((a) => seconds(a.timing.duration))).toEqual([2]);
+  });
+
   it.each([
     "hide backdrop",
     "show backdrop bg",
