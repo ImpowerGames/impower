@@ -67,10 +67,10 @@ const i32Item: ItemCodec<number> = {
   read: (input) => input.i32(),
 };
 
-const u32Item: ItemCodec<number> = {
+const idItem: ItemCodec<number> = {
   size: 4,
-  write: (out, value) => out.u32(value),
-  read: (input) => input.u32(),
+  write: (out, value) => out.id(value),
+  read: (input) => input.id(),
 };
 
 const arrayOf = <T>(item: ItemCodec<T>): Codec<readonly T[]> => ({
@@ -119,13 +119,13 @@ const keyedOf = <T>(body: Codec<T>): Codec<KeyedSection<T>> => ({
     out.u32(section.removed.length);
     out.u32(section.records.length);
     for (const key of section.removed) {
-      out.u32(key);
+      out.id(key);
     }
     const directory = out.skip(section.records.length * 8);
     section.records.forEach((record, i) => {
       const start = out.length;
       body.write(out, record.value);
-      out.setU32(directory + i * 8, record.key);
+      out.setId(directory + i * 8, record.key);
       out.setU32(directory + i * 8 + 4, out.length - start);
       out.align(BODY_ALIGNMENT);
     });
@@ -134,15 +134,24 @@ const keyedOf = <T>(body: Codec<T>): Codec<KeyedSection<T>> => ({
     const removed = new Array<number>(input.count(4));
     const sizes = new Array<number>(input.count(8));
     for (let i = 0; i < removed.length; i += 1) {
-      removed[i] = input.u32();
+      removed[i] = input.id();
     }
     const keys = new Array<number>(sizes.length);
     for (let i = 0; i < sizes.length; i += 1) {
-      keys[i] = input.u32();
+      keys[i] = input.id();
       sizes[i] = input.u32();
     }
     ascending(input, removed, "the removed key");
     ascending(input, keys, "the key");
+    const set = new Set(keys);
+    for (const key of removed) {
+      if (set.has(key)) {
+        throw new PackedProgramError(
+          "malformed",
+          `${input.what} removes the key ${key} and holds a record for it.`,
+        );
+      }
+    }
     const records = new Array<KeyedRecord<T>>(sizes.length);
     for (let i = 0; i < sizes.length; i += 1) {
       const part = input.part(`${input.what}, entry ${keys[i]}`, sizes[i]!);
@@ -190,7 +199,7 @@ const sequenceBody: Codec<SequenceRecord> = {
     out.text(row.uri);
     out.u32(row.chunks.length);
     row.chunks.forEach((chunk, entry) => {
-      out.u32(chunk);
+      out.id(chunk);
       out.i32(row.lineStarts[entry]!);
     });
   },
@@ -205,7 +214,7 @@ const sequenceBody: Codec<SequenceRecord> = {
     const chunks = new Array<number>(input.count(8));
     const lineStarts = new Array<number>(chunks.length);
     for (let entry = 0; entry < chunks.length; entry += 1) {
-      chunks[entry] = input.u32();
+      chunks[entry] = input.id();
       lineStarts[entry] = input.i32();
     }
     return { flow, kind, owner, block, firstLine, span, uri, chunks, lineStarts };
@@ -245,30 +254,30 @@ const symbolRemaps: Codec<readonly Int32Array[]> = {
 const flowItem: ItemCodec<FlowRecord> = {
   size: 8,
   write(out, flow) {
-    out.u32(flow.symbol);
-    out.u32(flow.sequence);
+    out.id(flow.symbol);
+    out.id(flow.sequence);
   },
-  read: (input) => ({ symbol: input.u32(), sequence: input.u32() }),
+  read: (input) => ({ symbol: input.id(), sequence: input.id() }),
 };
 
-const u32s = arrayOf(u32Item);
+const ids = arrayOf(idItem);
 
 const scriptFlowsItem: ItemCodec<ScriptFlowsRecord> = {
   size: 8,
   write(out, script) {
     out.text(script.uri);
-    u32s.write(out, script.sequences);
+    ids.write(out, script.sequences);
   },
-  read: (input) => ({ uri: input.text(), sequences: u32s.read(input) }),
+  read: (input) => ({ uri: input.text(), sequences: ids.read(input) }),
 };
 
 const declarationsItem: ItemCodec<DeclarationsRecord> = {
   size: 8,
   write(out, script) {
     out.text(script.uri);
-    out.u32(script.sequence);
+    out.id(script.sequence);
   },
-  read: (input) => ({ uri: input.text(), sequence: input.u32() }),
+  read: (input) => ({ uri: input.text(), sequence: input.id() }),
 };
 
 const setOwn = (target: Record<string, unknown>, key: string, value: unknown) => {
@@ -280,15 +289,40 @@ const setOwn = (target: Record<string, unknown>, key: string, value: unknown) =>
   });
 };
 
-const readKey = (input: ByteReader, target: object): string => {
-  const key = input.text();
-  if (Object.hasOwn(target, key)) {
-    throw new PackedProgramError(
-      "malformed",
-      `${input.what} names ${JSON.stringify(key)} twice in one map.`,
-    );
+const WHOLE_NUMBER_KEY = /^(?:0|[1-9][0-9]{0,9})$/;
+const WHOLE_NUMBER_KEY_END = 0xffffffff;
+
+const wholeNumberKey = (key: string): number | undefined => {
+  const number = WHOLE_NUMBER_KEY.test(key) ? Number(key) : WHOLE_NUMBER_KEY_END;
+  return number < WHOLE_NUMBER_KEY_END ? number : undefined;
+};
+
+const readMap = (
+  input: ByteReader,
+  target: Record<string, unknown>,
+  value: (input: ByteReader) => unknown,
+): void => {
+  let last = -1;
+  let named = false;
+  for (let entries = input.count(8); entries > 0; entries -= 1) {
+    const key = input.text();
+    const number = wholeNumberKey(key);
+    if (Object.hasOwn(target, key)) {
+      throw new PackedProgramError(
+        "malformed",
+        `${input.what} names ${JSON.stringify(key)} twice in one map.`,
+      );
+    }
+    if (number !== undefined && (named || number < last)) {
+      throw new PackedProgramError(
+        "malformed",
+        `${input.what} writes the key ${JSON.stringify(key)} out of order, and a map's whole-number keys come first, ascending.`,
+      );
+    }
+    named ||= number === undefined;
+    last = number ?? last;
+    setOwn(target, key, value(input));
   }
-  return key;
 };
 
 const kindOf = (value: unknown): string =>
@@ -362,9 +396,7 @@ const readValue = (input: ByteReader): unknown => {
     }
     case ValueTag.Map: {
       const map: Record<string, unknown> = {};
-      for (let entries = input.count(8); entries > 0; entries -= 1) {
-        setOwn(map, readKey(input, map), readValue(input));
-      }
+      readMap(input, map, readValue);
       return map;
     }
     default:
@@ -392,14 +424,11 @@ const structDefinitions: Codec<StructDefinitionTable> = {
   },
   read(input) {
     const table: StructDefinitionTable = Object.create(null);
-    for (let types = input.count(8); types > 0; types -= 1) {
-      const type = readKey(input, table);
-      const definitions: Record<string, unknown> = Object.create(null);
-      for (let names = input.count(8); names > 0; names -= 1) {
-        setOwn(definitions, readKey(input, definitions), readValue(input));
-      }
-      setOwn(table, type, definitions);
-    }
+    readMap(input, table, (definitions) => {
+      const named: Record<string, unknown> = Object.create(null);
+      readMap(definitions, named, readValue);
+      return named;
+    });
     return table;
   },
 };
@@ -418,7 +447,7 @@ const SECTIONS: { readonly [K in keyof PackedSections]: Codec<PackedSections[K]>
   flows: arrayOf(flowItem),
   scriptFlows: arrayOf(scriptFlowsItem),
   declarations: arrayOf(declarationsItem),
-  initialization: u32s,
+  initialization: ids,
   constantNames: arrayOf(textItem),
   structDefinitions,
 };
@@ -434,7 +463,7 @@ export const encodePacked = (file: PackedUpdate): Uint8Array => {
   out.bytes(MAGIC);
   out.u32(PACKED_PROGRAM_VERSION);
   out.u32(header.generation);
-  out.u32(header.id);
+  out.id(header.id);
   out.i32(header.since);
   out.i32(header.base);
   out.u32(header.counted);
@@ -472,7 +501,7 @@ const readHeader = (input: ByteReader): PackedHeader => {
     );
   }
   const generation = input.u32();
-  const id = input.u32();
+  const id = input.id();
   const since = input.i32();
   const base = input.i32();
   const counted = input.u32();

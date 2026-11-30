@@ -131,13 +131,18 @@ const entryIndex = (arrays: SequenceArrays): Map<number, number> => {
 };
 
 
+export const chunkOf = (
+  arrays: SequenceArrays,
+  id: number,
+): ProgramChunk | undefined => {
+  const entry = entryIndex(arrays).get(id);
+  return entry === undefined ? undefined : arrays.chunks[entry];
+};
+
 export const holdsChunk = (
   arrays: SequenceArrays,
   chunk: ProgramChunk,
-): boolean => {
-  const entry = entryIndex(arrays).get(chunkId(chunk));
-  return entry !== undefined && arrays.chunks[entry] === chunk;
-};
+): boolean => chunkOf(arrays, chunkId(chunk)) === chunk;
 
 export const chunkIn = (
   root: ProgramRoot,

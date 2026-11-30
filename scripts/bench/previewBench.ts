@@ -11,7 +11,7 @@ import { RouteSearchLog } from "../../packages/spark-web-player/src/main/workers
 import { searchRouteFor } from "../../packages/spark-web-player/src/main/workers/searchRouteTo";
 import { workerBeatOnly, type StandingDisplay } from "../../packages/spark-web-player/src/main/workers/classifyDisplay";
 import type { StoredCheckpoint } from "../../packages/spark-engine/src/game/core/classes/CheckpointStore";
-import { MAIN_URI, benchSystem, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats } from "./benchProject";
+import { MAIN_URI, benchSystem, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats, tokenReplacements } from "./benchProject";
 import { totalLength, uncovered } from "./phaseGaps.mjs";
 
 interface BenchConfig {
@@ -269,15 +269,7 @@ async function main() {
   let token = "";
   let options: string[] = [];
   if (!structural) {
-    const wordAt = lineText.indexOf(config.word);
-    if (wordAt < 0) throw new Error(`"${config.word}" is not on line ${config.line}: ${JSON.stringify(lineText)}`);
-    start = wordAt;
-    let end = wordAt + config.word.length;
-    while (start > 0 && /\w/.test(lineText[start - 1]!)) start--;
-    while (end < lineText.length && /\w/.test(lineText[end]!)) end++;
-    token = lineText.slice(start, end);
-    options = config.options.filter((o) => o !== token);
-    if (!options.length) throw new Error(`no replacement for ${token}: pass --options`);
+    ({ start, token, options } = tokenReplacements(lineText, config.line, config.word, config.options));
   } else if (structural.lineText !== lineText) {
     throw new Error(`line ${config.line} changed since the structural edit was made for it: ${JSON.stringify(lineText)}`);
   }

@@ -1,11 +1,23 @@
 import {
   HOST_IS_LITTLE_ENDIAN,
+  MAX_ID,
   QUIET_NAN_HIGH_WORD,
   QUIET_NAN_LOW_WORD,
 } from "./byteLayout";
+import { PackedProgramError } from "./PackedProgramError";
 import { TEXT_ALIGNMENT, TEXT_BYTES_PER_UNIT, encodeText } from "./packedText";
 
 const INITIAL_CAPACITY = 4096;
+
+const within = (value: number, least: number, most: number, what: string): number => {
+  if (!Number.isInteger(value) || value < least || value > most) {
+    throw new PackedProgramError(
+      "unpackable",
+      `A packed program writes ${what} from ${least} to ${most}, and the root holds ${value} for one.`,
+    );
+  }
+  return value;
+};
 
 export class ByteWriter {
   protected _bytes = new Uint8Array(INITIAL_CAPACITY);
@@ -17,13 +29,16 @@ export class ByteWriter {
   }
 
   u32(value: number): void {
-    const at = this.skip(4);
-    this._view.setUint32(at, value, true);
+    this.setU32(this.skip(4), within(value, 0, 0xffffffff, "an unsigned 32-bit count"));
+  }
+
+  id(value: number): void {
+    this.setU32(this.skip(4), within(value, 0, MAX_ID, "an id"));
   }
 
   i32(value: number): void {
     const at = this.skip(4);
-    this._view.setInt32(at, value, true);
+    this._view.setInt32(at, within(value, -MAX_ID - 1, MAX_ID, "a signed 32-bit field"), true);
   }
 
   f64(value: number): void {
@@ -43,6 +58,10 @@ export class ByteWriter {
 
   setU32(at: number, value: number): void {
     this._view.setUint32(at, value, true);
+  }
+
+  setId(at: number, value: number): void {
+    this.setU32(at, within(value, 0, MAX_ID, "an id"));
   }
 
   skip(size: number): number {

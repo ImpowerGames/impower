@@ -67,6 +67,19 @@ export function configurePlayerCompiler(compiler: SparkdownCompiler, files: any[
   } as any);
 }
 
+export function tokenReplacements(lineText: string, line: number, word: string, candidates: readonly string[]) {
+  const wordAt = lineText.indexOf(word);
+  if (wordAt < 0) throw new Error(`"${word}" is not on line ${line}: ${JSON.stringify(lineText)}`);
+  let start = wordAt;
+  let end = wordAt + word.length;
+  while (start > 0 && /\w/.test(lineText[start - 1]!)) start--;
+  while (end < lineText.length && /\w/.test(lineText[end]!)) end++;
+  const token = lineText.slice(start, end);
+  const options = candidates.filter((o) => o !== token);
+  if (!options.length) throw new Error(`no replacement for ${token}: pass --options`);
+  return { start, token, options };
+}
+
 export const benchSystem = {
   now: () => performance.now(),
   setTimeout: (h: any, t?: number, ...a: any[]) => setTimeout(h, t, ...a) as any,

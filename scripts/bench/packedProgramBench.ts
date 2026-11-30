@@ -6,7 +6,7 @@ import { packProgram, packProgramUpdate } from "../../packages/sparkdown/src/pro
 import { decodePacked } from "../../packages/sparkdown/src/program/packedProgramCodec";
 import type { ProgramRoot } from "../../packages/sparkdown/src/program/ProgramRoot";
 import { ProgramStory } from "../../packages/sparkdown/src/program/ProgramStory";
-import { MAIN_URI, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats } from "./benchProject";
+import { MAIN_URI, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats, tokenReplacements } from "./benchProject";
 
 interface PackedBenchConfig {
   project: string;
@@ -35,6 +35,12 @@ function timed<T>(run: () => T): { value: T; ms: number } {
   return { value, ms: performance.now() - t0 };
 }
 
+function plainValue(value: { value?: unknown; valueObject?: unknown } | null | undefined): unknown {
+  return value?.value instanceof Map
+    ? [...value.value].map(([key, entry]) => [key, plainValue(entry)])
+    : (value?.valueObject ?? null);
+}
+
 function transcriptOf(root: ProgramRoot) {
   const story = new ProgramStory(root);
   story.resetSeed = SEED;
@@ -44,18 +50,20 @@ function transcriptOf(root: ProgramRoot) {
     errors.push(`${type}: ${message}`);
   };
   const beats: unknown[] = [];
-  let menus = 0;
+  const menus: unknown[] = [];
   for (;;) {
     while (story.canContinue) {
       const text = story.Continue() ?? "";
-      beats.push([text, [...(story.currentTags ?? [])], story.currentDisplayInstructions.length]);
+      const tables = story.currentDisplayInstructions.map(plainValue);
+      if (text || tables.length > 0) {
+        beats.push([text, [...(story.currentTags ?? [])], tables]);
+      }
     }
-    const choices = story.currentChoices.map((choice) => choice.text);
-    if (choices.length === 0 || menus >= MENU_LIMIT) {
-      return { beats, menus, errors, choices };
+    const choices = story.currentChoices.map((choice) => [choice.index, choice.text, [...(choice.tags ?? [])]]);
+    if (choices.length === 0 || menus.length >= MENU_LIMIT) {
+      return { beats, menus, errors, waiting: choices };
     }
-    beats.push(choices);
-    menus += 1;
+    menus.push([beats.length, choices]);
     story.ChooseChoiceIndex(0);
   }
 }
@@ -66,15 +74,7 @@ function main() {
   if (!mainFile) throw new Error(`${config.project} has no main.sd`);
   const line0 = config.line - 1;
   const lineText: string = mainFile.text.split(/\r?\n/)[line0] ?? "";
-  const wordAt = lineText.indexOf(config.word);
-  if (wordAt < 0) throw new Error(`"${config.word}" is not on line ${config.line}: ${JSON.stringify(lineText)}`);
-  let start = wordAt;
-  let end = wordAt + config.word.length;
-  while (start > 0 && /\w/.test(lineText[start - 1]!)) start--;
-  while (end < lineText.length && /\w/.test(lineText[end]!)) end++;
-  const token = lineText.slice(start, end);
-  const options = config.options.filter((o) => o !== token);
-  if (!options.length) throw new Error(`no replacement for ${token}: pass --options`);
+  const { start, token, options } = tokenReplacements(lineText, config.line, config.word, config.options);
 
   realLog = silenceConsole();
   const compiler = new SparkdownCompiler();
@@ -99,7 +99,7 @@ function main() {
     loadMs: stats(loads.map((l) => l.ms)),
     repacksTheSame: sameBytes(packProgram(loaded), packed),
     beats: played.beats.length,
-    menus: played.menus,
+    menus: played.menus.length,
     playsTheSame: JSON.stringify(transcriptOf(loaded)) === JSON.stringify(played),
   };
 

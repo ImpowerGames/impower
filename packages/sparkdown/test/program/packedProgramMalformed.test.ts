@@ -293,7 +293,83 @@ describe("a malformed packed program is refused with an error that names what is
       (s, header) => {
         s.countIds = { base: 0, items: [header.counted, ...s.countIds.items.slice(1)] };
       },
-      /holds the count id \d+, and it counts \d+ symbols/,
+      /gives a symbol the count id \d+, and the next count id is 0/,
+    ],
+    [
+      "two symbols given one count id",
+      (s) => {
+        s.countIds = { base: 0, items: [0, 0, ...s.countIds.items.slice(2)] };
+      },
+      /gives a symbol the count id 0, and the next count id is 1/,
+    ],
+    [
+      "more symbols counted than have count ids",
+      (_, header) => ({ counted: header.counted + 1 }),
+      /counts \d+ symbols, and its count ids end at \d+/,
+    ],
+    [
+      "a remap to a symbol the next generation does not hold",
+      (s, header) => {
+        s.symbolRemaps = [Int32Array.of(999)];
+        return { generation: header.generation + 1 };
+      },
+      /maps a symbol of generation 0 to symbol 999, and generation 1 holds \d+ symbols/,
+    ],
+    [
+      "a sequence placed in a block its owner does not have",
+      (s) => {
+        s.sequences = {
+          removed: [],
+          records: s.sequences.records.map((record) =>
+            record.value.owner >= 0
+              ? { key: record.key, value: { ...record.value, block: 9 } }
+              : record,
+          ),
+        };
+      },
+      /names block 9 as the place of sequence \d+, and its owner has \d+ blocks/,
+    ],
+    [
+      "a sequence placed in a block with no owner",
+      (s) => {
+        s.sequences = {
+          removed: [],
+          records: s.sequences.records.map((record) =>
+            record.value.owner < 0
+              ? { key: record.key, value: { ...record.value, block: 0 } }
+              : record,
+          ),
+        };
+      },
+      /names block 0 as the place of sequence \d+, and its owner has 0 blocks/,
+    ],
+    [
+      "a definition past the end of its chunk's code",
+      (s) => {
+        s.definitions = {
+          removed: [],
+          records: s.definitions.records.map((record) =>
+            record.value.chunk >= 0
+              ? { key: record.key, value: { ...record.value, offset: 99999 } }
+              : record,
+          ),
+        };
+      },
+      /defines symbol \d+ at offset 99999, and its chunk holds \d+ words of code/,
+    ],
+    [
+      "a definition at an offset in no chunk",
+      (s) => {
+        s.definitions = {
+          removed: [],
+          records: s.definitions.records.map((record) =>
+            record.value.chunk < 0
+              ? { key: record.key, value: { ...record.value, offset: 0 } }
+              : record,
+          ),
+        };
+      },
+      /defines symbol \d+ at offset 0, and its chunk holds 0 words of code/,
     ],
   ];
 
@@ -442,6 +518,79 @@ describe("a malformed packed program is refused with an error that names what is
     );
   });
 
+  test("an id past the largest an id may be, read from a file and written from a root", () => {
+    const { bytes, file } = compiled();
+    const flowsAt = new DataView(bytes.buffer).getUint32(36 + 10 * 8, true);
+    expect(refusal(() => loadProgram(patched(bytes, flowsAt + 4, 0x80000000)))).toMatchObject({
+      problem: "out-of-range",
+      message: expect.stringMatching(/flows section holds the id 2147483648 at byte \d+, and an id is at most 2147483647/),
+    });
+    expect(refusal(() => loadProgram(patched(bytes, 16, 0x80000000)))).toMatchObject({
+      problem: "out-of-range",
+      message: expect.stringContaining("header holds the id 2147483648 at byte 16"),
+    });
+    expect(
+      refusal(() =>
+        changed(file, (s) => {
+          s.flows = [{ symbol: 2 ** 31, sequence: 0 }];
+        }),
+      ),
+    ).toEqual({
+      problem: "unpackable",
+      message: "A packed program writes an id from 0 to 2147483647, and the root holds 2147483648 for one.",
+    });
+    expect(refusal(() => changed(file, () => ({ id: 2 ** 31 })))?.problem).toBe("unpackable");
+    expect(refusal(() => changed(file, () => ({ since: 2 ** 31 })))?.problem).toBe("unpackable");
+  });
+
+  test("a record or a count that needs more bytes than its section holds is malformed, not truncated", () => {
+    const { bytes } = compiled();
+    const view = new DataView(bytes.buffer);
+    const labelsAt = view.getUint32(36 + 6 * 8, true);
+    const records = view.getUint32(labelsAt + 4, true);
+    expect(records).toBeGreaterThan(0);
+    expect(refusal(() => loadProgram(patched(bytes, labelsAt + 8 + records * 8, 100)))).toMatchObject({
+      problem: "malformed",
+      message: expect.stringMatching(/labels section, entry \d+ needs 100 bytes at byte \d+, and \d+ are left/),
+    });
+    const flowsAt = view.getUint32(36 + 10 * 8, true);
+    expect(refusal(() => loadProgram(patched(bytes, flowsAt, 1000000)))).toMatchObject({
+      problem: "malformed",
+      message: expect.stringMatching(/flows section counts 1000000 entries/),
+    });
+  });
+
+  test("a map whose whole-number keys are not first and ascending", () => {
+    const { file } = compiled();
+    const written = (map: Record<string, number>, first: string, second: string) => {
+      const bytes = changed(file, (s) => {
+        s.structDefinitions = { kind: { name: map } };
+      });
+      const view = new DataView(bytes.buffer);
+      const from = view.getUint32(36 + 15 * 8, true);
+      const keyAt = (key: string) => {
+        const text = [1, 0, 0, 0, key.charCodeAt(0), 0, 0, 0];
+        return bytes.findIndex((_, i) => i >= from && text.every((byte, k) => bytes[i + k] === byte)) + 4;
+      };
+      const swapped = bytes.slice();
+      swapped[keyAt(first)] = second.charCodeAt(0);
+      swapped[keyAt(second)] = first.charCodeAt(0);
+      return { bytes, swapped };
+    };
+    const numbered = written({ 1: 7.5, 2: 8.5 }, "1", "2");
+    expect(Object.keys(loadProgram(numbered.bytes).tables!.structDefinitions["kind"]!["name"])).toEqual(["1", "2"]);
+    expect(refusal(() => loadProgram(numbered.swapped))).toMatchObject({
+      problem: "malformed",
+      message: expect.stringContaining('writes the key "1" out of order'),
+    });
+    const mixed = written({ 1: 7.5, b: 8.5 }, "1", "b");
+    expect(Object.keys(loadProgram(mixed.bytes).tables!.structDefinitions["kind"]!["name"])).toEqual(["1", "b"]);
+    expect(refusal(() => loadProgram(mixed.swapped))).toMatchObject({
+      problem: "malformed",
+      message: expect.stringContaining('writes the key "1" out of order'),
+    });
+  });
+
   test("a string that is not UTF-8 and a struct value of no kind", () => {
     const { bytes } = compiled();
     const view = new DataView(bytes.buffer);
@@ -525,7 +674,7 @@ describe("an update is refused where it does not apply", () => {
       ),
     ).toMatchObject({
       problem: "out-of-range",
-      message: expect.stringMatching(/initializes with chunk \d+, and the program holds no such chunk/),
+      message: expect.stringMatching(/names chunk \d+ as an initialization chunk, and the program holds no such chunk/),
     });
   });
 
@@ -556,7 +705,21 @@ describe("an update is refused where it does not apply", () => {
     });
     expect(refusal(() => loadProgramUpdate(loadProgram(packProgram(first)), update))).toMatchObject({
       problem: "out-of-range",
-      message: expect.stringMatching(/counts 0 symbols, and the program it applies to counts \d+/),
+      message: expect.stringMatching(/counts 0 symbols, and its count ids end at \d+/),
+    });
+  });
+
+  test("an update that removes a key and sets it", () => {
+    const { first, second } = pair();
+    const update = decodePacked(packProgramUpdate(second, first));
+    const key = firstKey(decodePacked(packProgram(first)).sections.labels!.records);
+    const bytes = encodePacked({
+      header: update.header,
+      sections: { ...update.sections, labels: { removed: [key], records: [{ key, value: "again" }] } },
+    });
+    expect(refusal(() => loadProgramUpdate(loadProgram(packProgram(first)), bytes))).toEqual({
+      problem: "malformed",
+      message: `The program update's labels section removes the key ${key} and holds a record for it.`,
     });
   });
 
@@ -632,6 +795,25 @@ describe("a root the packed form cannot hold is refused by the packer", () => {
       message:
         "The struct definition character.hero.greet holds a function, which a packed program has no form for.",
     });
+  });
+
+  test("an update is held to the values a program is", () => {
+    const root = editing().compile()!;
+    const holding = (id: number, field: unknown) =>
+      new ProgramRoot({
+        ...root.parts,
+        id,
+        tables: { ...root.tables!, structDefinitions: { kind: { name: { field } } } },
+      });
+    const before = holding(root.id, {});
+    const after = holding(root.id + 1, new Date(0));
+    expect(firstDifference(packProgram(loadProgram(packProgram(before))), packProgram(before))).toBe(-1);
+    expect(refusal(() => packProgram(after))).toEqual({
+      problem: "unpackable",
+      message:
+        "The struct definition kind.name.field holds a Date, which a packed program has no form for.",
+    });
+    expect(refusal(() => packProgramUpdate(after, before))).toEqual(refusal(() => packProgram(after)));
   });
 
   test("an initialization chunk no sequence holds", () => {

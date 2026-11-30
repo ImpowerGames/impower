@@ -84,6 +84,7 @@ import {
   exportOffset,
   exportSymbol,
   referenceTableStart,
+  sameChunks,
   H_REFERENCE_ROWS,
   REFERENCE_ROW_WORDS,
   type ProgramChunk,
@@ -3199,11 +3200,6 @@ export class ChunkStore {
     return this._info.get(chunk)?.defines;
   }
 }
-
-const sameChunks = (
-  a: readonly ProgramChunk[],
-  b: readonly ProgramChunk[],
-): boolean => a.length === b.length && a.every((chunk, i) => chunk === b[i]);
 
 const sameNumbers = (a: readonly number[], b: readonly number[]): boolean =>
   a.length === b.length && a.every((n, i) => n === b[i]);

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
+import type { PackedUpdate } from "../../src/program/packedProgram";
 import { decodePacked, isPackedProgram } from "../../src/program/packedProgramCodec";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { EDIT_CASES, TRANSACTIONS } from "../incremental/editCases";
@@ -21,7 +22,12 @@ class UpdateChain {
   previous: ProgramRoot | undefined;
   loaded: ProgramRoot | undefined;
   applied = 0;
-  sections = new Set<string>();
+  unexpected = 0;
+  updates: PackedUpdate[] = [];
+
+  get sections(): Set<string> {
+    return new Set(this.updates.flatMap((update) => Object.keys(update.sections)));
+  }
 
   follow(root: ProgramRoot | undefined): number {
     if (!root) {
@@ -31,9 +37,13 @@ class UpdateChain {
       this.loaded = loadProgram(packProgram(root));
     } else {
       const update = packProgramUpdate(root, this.previous);
-      for (const name of Object.keys(decodePacked(update).sections)) {
-        this.sections.add(name);
-      }
+      const decoded = decodePacked(update);
+      this.updates.push(decoded);
+      const whole = root.generation !== this.previous.generation;
+      const expected = whole
+        ? isPackedProgram(decoded)
+        : decoded.header.base === this.previous.id;
+      this.unexpected += expected ? 0 : 1;
       this.loaded = loadProgramUpdate(this.loaded, update);
       this.applied += 1;
     }
@@ -61,6 +71,7 @@ describe("an update applied to the previous packed program equals a fresh pack o
   test("after each edit of the incremental parser's edit cases", () => {
     const differing: string[] = [];
     let applied = 0;
+    let unexpected = 0;
     for (const { name, source, steps } of EDIT_CASES) {
       const editing = session(source);
       const chain = new UpdateChain();
@@ -71,8 +82,10 @@ describe("an update applied to the previous packed program equals a fresh pack o
         }
       });
       applied += chain.applied;
+      unexpected += chain.unexpected;
     }
     expect(differing).toEqual([]);
+    expect(unexpected).toBe(0);
     const edits = EDIT_CASES.reduce((count, { steps }) => count + steps.length, 0);
     expect(applied).toBeGreaterThan(edits * 0.8);
   }, 600_000);
@@ -98,6 +111,7 @@ describe("an update applied to the previous packed program equals a fresh pack o
       }
     }
     expect(differing).toEqual([]);
+    expect(chain.unexpected).toBe(0);
     expect(programs).toBeGreaterThan(TRANSACTIONS.length * 0.8);
     expect(chain.applied).toBeGreaterThan(TRANSACTIONS.length * 1.6);
   }, 600_000);
@@ -149,6 +163,7 @@ describe("what an update holds", () => {
       ).toBe(-1);
     }
     expect(chain.applied).toBe(edits.length);
+    expect(chain.unexpected).toBe(0);
     return chain;
   };
 
@@ -190,19 +205,41 @@ describe("what an update holds", () => {
   });
 
   test("a body added and removed adds and removes its sequence", () => {
-    edited([
+    const [added, removed] = edited([
       ["  First line.", "  First line.\n  if hp > 1 then\n    Inner.\n  end"],
       ["  if hp > 1 then\n    Inner.\n  end\n", ""],
-    ]);
+    ]).updates;
+    const body = added!.sections.sequences!.records.find((record) => record.value.owner >= 0)!;
+    expect(added!.sections.chunks!.records.map((record) => record.key)).toContain(body.value.owner);
+    expect(body.value.chunks).toHaveLength(1);
+    expect(removed!.sections.sequences!.removed).toEqual([body.key]);
+    expect(removed!.sections.chunks!.removed).toEqual(
+      expect.arrayContaining([body.value.owner, ...body.value.chunks]),
+    );
   });
 
   test("a label, a function written in a statement and an alternator are symbols an update adds", () => {
-    edited([
+    const [label, inline, alternator, unlabelled] = edited([
       ["  First line.", "  First line.\n  label here"],
       ["  First line.", "  First line.\n  & local f = function(n) return n + 1 end"],
-      ["  First line.", "  First line.\n  {~one|two|three}"],
+      ["  First line.", "  First line.\n  {cycle|\"one\"|\"two\"}"],
       ["  label here\n", ""],
-    ]);
+    ]).updates;
+    const added = [label!, inline!, alternator!].map((update) => {
+      const { symbols, countIds, definitions } = update.sections;
+      expect(countIds!.items).toHaveLength(symbols!.items.length);
+      expect(countIds!.base).toBe(symbols!.base);
+      return {
+        symbol: symbols!.base,
+        named: symbols!.items.map((name) => name.codePointAt(0) !== 0),
+        defined: definitions!.records.map((record) => record.key),
+      };
+    });
+    expect(added.map((update) => update.named)).toEqual([[true], [false], [false]]);
+    expect(added.map((update) => update.defined)).toEqual(added.map((update) => [update.symbol]));
+    expect(inline!.sections.labels!.records.map((record) => record.key)).toEqual([added[1]!.symbol]);
+    expect(unlabelled!.sections.definitions!.removed).toEqual([added[0]!.symbol]);
+    expect(unlabelled!.sections.symbols).toBeUndefined();
   });
 
   test("a compile that makes no program leaves the next update to follow the last program", () => {

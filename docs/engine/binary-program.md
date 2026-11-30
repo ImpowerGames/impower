@@ -578,7 +578,7 @@ A packed program holds what its root holds, which `ProgramRootParts` lists, and 
 
 ### The file
 
-A program and an update share one layout. Every integer is little-endian: `u32` is an unsigned and `i32` a signed 32-bit integer, and `f64` is the eight bytes of an IEEE 754 double, so a number keeps its 64 bits and negative zero and the infinities survive. NaN is one value with one form: a writer writes the quiet NaN `7ff8000000000000` whatever bits its own NaN carries, and a reader refuses any other. A file is a header, a directory and sections.
+A program and an update share one layout. Every integer is little-endian: `u32` is an unsigned and `i32` a signed 32-bit integer, and `f64` is the eight bytes of an IEEE 754 double, so a number keeps its 64 bits and negative zero and the infinities survive. NaN is one value with one form: a writer writes the quiet NaN `7ff8000000000000` whatever bits its own NaN carries, and a reader refuses any other. JavaScript does not promise a NaN's bits, and V8 quiets a signaling NaN and keeps whichever sign its arithmetic produced (`0/0` is `fff8000000000000` there), so the bits a compiler's NaN carries are an accident of the engine that packed it and nothing a second reader could be asked to reproduce. An id, whether a root's, a symbol's, a sequence's or a chunk's, is at most 2,147,483,647 wherever it is written, because the root and the chunks hold ids in signed words: it is an `i32` where -1 may stand for none and a `u32` elsewhere, and a reader refuses one past that bound. A file is a header, a directory and sections.
 
 | Bytes | Field | Holds |
 | --- | --- | --- |
@@ -602,7 +602,7 @@ A text is a `u32` byte length, that many bytes, and zero bytes up to the next mu
 
 A list is `u32` base, `u32` count and then that many items. It is the shape of a table that only grows within a generation. In a program the base is 0. In an update the base is the number of entries the program it applies to holds, and the items are appended after them.
 
-A keyed section is `u32` removed count, `u32` record count, the removed keys as `u32` each in ascending order, a directory of `u32` key and `u32` size per record in ascending key order, and then each record's body in the same order, each followed by zero bytes up to the next multiple of 4. In a program no key is removed. In an update a removed key's record leaves the program, and each record replaces the record of its key or adds one.
+A keyed section is `u32` removed count, `u32` record count, the removed keys as `u32` each in ascending order, a directory of `u32` key and `u32` size per record in ascending key order, and then each record's body in the same order, each followed by zero bytes up to the next multiple of 4. In a program no key is removed. In an update a removed key's record leaves the program, and each record replaces the record of its key or adds one; no key is both removed and given a record.
 
 Every other section is a value, which an update that holds the section replaces whole.
 
@@ -613,8 +613,8 @@ Every other section is a value, which an update that holds the section replaces 
 | 0 | `strings` | list of text | the string table, by string id |
 | 1 | `numbers` | list of `f64` | the number table, by number id. The base and count fill eight bytes, so each number starts at a multiple of 8 |
 | 2 | `symbols` | list of text | each symbol's qualified name, by symbol id. An anonymous symbol's begins with a NUL (section 2) |
-| 3 | `countIds` | list of `i32` | each symbol's count id, or -1 for a symbol that is not counted, one per entry of `symbols` |
-| 4 | `symbolRemaps` | value | `u32` count, which is the generation; then for each earlier generation in order, `u32` length and that many `i32`: the id each of its symbols has in the generation after it, or -1 for a symbol the reseed dropped |
+| 3 | `countIds` | list of `i32` | each symbol's count id, or -1 for a symbol that is not counted, one per entry of `symbols`. The counted symbols take 0, 1, 2 and so on in symbol order, and the header's `counted` is how many there are |
+| 4 | `symbolRemaps` | value | `u32` count, which is the generation; then for each earlier generation in order, `u32` length and that many `i32`: the id each of its symbols has in the generation after it, or -1 for a symbol the reseed dropped. An id there is below the number of symbols that generation holds |
 | 5 | `definitions` | keyed by symbol id | a body of five `i32`: the chunk that exports the symbol or -1, the offset in that chunk or -1, the sequence of a flow or -1, the kind (1 scene, 2 branch, 3 function, 4 label, 5 alternator, 6 choice, -1 none), and the symbol's parent or -1. A symbol with no record is defined nowhere, all five being -1 |
 | 6 | `labels` | keyed by symbol id | a body of one text: the label a frame of the symbol shows where it differs from the symbol's name |
 | 7 | `runFiles` | keyed by symbol id | a body of two texts: the uri and the shown label of the `.luau` file a `run` wrapper's symbol stands for |
@@ -627,7 +627,7 @@ Every other section is a value, which an update that holds the section replaces 
 | 14 | `constantNames` | value | `u32` count, then that many texts |
 | 15 | `structDefinitions` | value | `u32` type count; per type its name as a text and `u32` definition count; per definition its name as a text and one value |
 
-A value in `structDefinitions` is a `u32` kind and what the kind calls for: 0 is nil, 1 false and 2 true, with nothing after; 3 is a number, an `f64`; 4 is a text; 5 is a list, a `u32` count and that many values; 6 is a map, a `u32` count and that many pairs of a text key and a value, in the map's own key order. A struct definition is plain data, and the packer refuses a root whose definition holds anything else.
+A value in `structDefinitions` is a `u32` kind and what the kind calls for: 0 is nil, 1 false and 2 true, with nothing after; 3 is a number, an `f64`; 4 is a text; 5 is a list, a `u32` count and that many values; 6 is a map, a `u32` count and that many pairs of a text key and a value. A map's keys, like the types and a type's definitions, are written in the order a JavaScript object keeps them: the keys that are whole numbers below 4,294,967,295, written without a sign or a leading zero, come first in ascending order, and the rest follow in the order they were added. A reader refuses a map written otherwise or naming a key twice, so two readers that keep the order of the bytes hold the same map. A struct definition is plain data, and the packer refuses a root whose definition holds anything else.
 
 The chunk table of section 1 is not written, because the sequences say it: a chunk is held by the one sequence that lists it. So a file holds each chunk once, every chunk it holds is listed by one sequence, and the reader builds the table from the lists. `scriptFlows` and `declarations` are written although the rows could yield them, because their order is the root's and a reader should not have to derive it.
 
@@ -649,18 +649,18 @@ A reader takes nothing on trust, and each refusal is a `PackedProgramError` whos
 | --- | --- |
 | `not-a-packed-program` | bytes that do not begin with the signature |
 | `unknown-version` | a version other than the reader's |
-| `truncated` | a file that ends inside a field, a count that asks for more bytes than are left, a section that runs past the end of the file |
-| `malformed` | a section placed anywhere but where the one before it ends, padding that is not zero, bytes after the last section, a program without all sixteen sections, keys out of order, a body longer or shorter than its fields, text that is not UTF-8, flags the version does not define, a NaN in another form than the quiet NaN, a key, a script or a constant named twice in one section, a chunk whose words disagree with the counts or the id in its own header, a chunk listed by two sequences or by none, a symbol without a count id, a generation without a remap for each generation before it, constant names or struct definitions where the flags say there are no story tables |
-| `out-of-range` | a symbol id at or past the symbol count, a sequence id or a chunk id the program does not hold, a count id at or past `counted`, a kind that is none of the seven, wherever a section names one: a flow, a script's flows and declarations, the initialization, a definition, a label, a run file, and a sequence's flow, owner and entries; a removed key the program has no record for; and an update that counts fewer symbols than its program |
+| `truncated` | a file that ends inside its header or directory, or before the end of a section its directory places |
+| `malformed` | a section placed anywhere but where the one before it ends, padding that is not zero, bytes after the last section, a program without all sixteen sections, a section, a record or a count that needs more or fewer bytes than its size gives it, keys out of order, a key both removed and given a record, text that is not UTF-8, flags the version does not define, a NaN in another form than the quiet NaN, a map whose whole-number keys are not first and ascending, a key, a script or a constant named twice in one section, a chunk whose words disagree with the counts or the id in its own header, a chunk listed by two sequences or by none, a symbol without a count id, a generation without a remap for each generation before it, constant names or struct definitions where the flags say there are no story tables |
+| `out-of-range` | an id past 2,147,483,647; a symbol id at or past the symbol count, a sequence id or a chunk id the program does not hold, and a kind that is none of the seven, wherever a section names one: a flow, a script's flows and declarations, the initialization, a definition, a label, a run file, and a sequence's flow, owner and entries; a sequence placed in a block its owner's block table does not have, or in a block with no owner; a definition at an offset past its chunk's code, or at an offset with no chunk; a remap to a symbol the next generation does not hold; a count id that is not the next one, and a `counted` that is not their number; and a removed key the program has no record for |
 | `wrong-base` | an update given where a program is read, an update whose base or generation is not the program's, a list whose base is not the number of entries the program holds |
 
 `loadProgram` checks every reference of the program it built, and `loadProgramUpdate` checks them again over the result, so a record the update leaves alone cannot be left naming something the update removed. It also holds an update to its own account of the chunks: a chunk a changed sequence no longer lists must be among the removed keys, and a removed key must be such a chunk. A refused update changes nothing: the loader checks the whole result before it appends to the table its roots share, so the program it was given, and that program's table, are as they were. The bytes may be any view of a buffer, at any offset; the loader copies each chunk's words out of them. What an instruction's operands name inside a chunk's code is the VM's to check when it reads the chunk.
 
-The packer refuses a root the layout cannot hold, with the problem `unpackable`: a struct definition that is not plain data, a chunk that stands in two sequences, and an initialization chunk that no sequence holds.
+The packer refuses a root the layout cannot hold, with the problem `unpackable`: a struct definition that is not plain data, whether the program or an update would carry it, a chunk that stands in two sequences, an initialization chunk that no sequence holds, and an id or a count outside what its field holds.
 
 ### Measured
 
-Taken 2026-11-30 on an Intel i7-9750H, Windows 11, Node 23.6.0, on the Raffles and Bunny project at 6e59c999, in one sitting. Processor load from other sessions read 17 to 91 percent between the runs, so the machine was not idle: read the sizes as exact and the times as bounds. Each time is min / median / max, over 24 samples after 4 warm-up samples for an update and over 9 runs for the whole program.
+Taken 2026-11-30 on an Intel i7-9750H, Windows 11, Node 23.6.0, on the Raffles and Bunny project at 6e59c999, in one sitting. Processor load from other sessions read 26 to 93 percent between the runs, so the machine was not idle: read the sizes as exact and the times as bounds. Each time is min / median / max, over 24 samples after 4 warm-up samples for an update and over 9 runs for the whole program.
 
 ```bash
 node scripts/bench/preview-bench.mjs --project <Raffles and Bunny project> --line 3461 --word concerned --options worried,amused --mode packed --samples 24
@@ -668,26 +668,26 @@ node scripts/bench/preview-bench.mjs --fixture --mode packed --samples 24
 node scripts/bench/preview-bench.mjs --project <Raffles and Bunny project> --line 3461 --word concerned --options worried,amused --mode edit --samples 12
 ```
 
-The `packed` mode compiles the project, packs it, loads it and fails unless the loaded program packs to the same bytes and plays to the same transcript as the program read by reference. It then makes the one-line edit of `--mode edit`, a word on the target line replaced by each option in turn, and for each compile times `packProgramUpdate` against the root before it and `loadProgramUpdate` on the loaded program, and fails unless the result packs to the bytes of a fresh pack.
+The `packed` mode compiles the project, packs it, loads it and fails unless the loaded program packs to the same bytes and plays to the same transcript as the program read by reference: each beat's text, tags and display tables, and each menu's choices, taking the first choice of every menu. It then makes the one-line edit of `--mode edit`, a word on the target line replaced by each option in turn, and for each compile times `packProgramUpdate` against the root before it and `loadProgramUpdate` on the loaded program, and fails unless the result packs to the bytes of a fresh pack.
 
 | | Raffles and Bunny | Preview fixture |
 | --- | --- | --- |
 | The program | 969,268 bytes | 340,772 bytes |
-| Played to the same transcript | 2,823 beats, 5 menus | 761 beats, 1 menu |
-| Pack the program | 3.7 / 4.8 / 14.0 ms | 1.8 / 2.1 / 6.7 ms |
-| Load the program | 9.6 / 12.0 / 17.8 ms | 3.9 / 5.1 / 11.8 ms |
+| Played to the same transcript | 2,812 beats, 5 menus | 758 beats, 1 menu |
+| Pack the program | 4.9 / 6.1 / 14.3 ms | 2.5 / 4.4 / 13.8 ms |
+| Load the program | 10.9 / 13.2 / 23.6 ms | 5.9 / 8.3 / 25.6 ms |
 | An update for the edit | 2,932 bytes | 3,204 to 3,292 bytes |
-| Produce the update | 0.29 / 0.35 / 0.51 ms | 0.21 / 0.26 / 0.59 ms |
-| Apply the update | 0.21 / 0.28 / 0.51 ms | 0.19 / 0.24 / 2.27 ms |
+| Produce the update | 0.30 / 0.38 / 0.78 ms | 0.25 / 0.36 / 0.82 ms |
+| Apply the update | 0.31 / 0.41 / 0.62 ms | 0.24 / 0.40 / 0.84 ms |
 | Updates equal to a fresh pack | 24 of 24 | 24 of 24 |
 
-On the project the update is one chunk and the row of the sequence that holds it, 0.3 percent of the program's bytes. Producing it costs about 3 percent of the `program/chunks` phase that built the root it describes, which the third command measured at 8.2 / 11.4 / 36.6 ms for the same edit. Most of what it costs is not the edit's: the packer compares the two roots' struct definitions value by value, some 4,300 values on this project, since each compile declares them anew, and walks the sequence rows and the definition rows for the ones that differ. Applying is the loader's stand-in for what a VM does with an update: it copies the sequence map, rewrites the rows and chunk table entries the update names, and checks the references of the result.
+On the project the update is one chunk and the row of the sequence that holds it, 0.3 percent of the program's bytes. Producing it costs about 2 percent of the `program/chunks` phase that built the root it describes, which the third command measured at 11.3 / 17.4 / 42.5 ms for the same edit. Most of what it costs is not the edit's: the packer compares the two roots' struct definitions value by value, some 4,300 values on this project, since each compile declares them anew, and walks the sequence rows and the definition rows for the ones that differ. Applying is the loader's stand-in for what a VM does with an update: it copies the sequence map, rewrites the rows and chunk table entries the update names, and checks the references of the result.
 
 **Decision:** one layout for a program and for an update, of a fixed header, a directory and sixteen sections in three shapes; a table that grows is a list an update appends to, a set of records by id is keyed and an update removes and sets records, anything else is replaced whole; every chunk's words unchanged; a reseed sent as a whole program; and a reader that refuses what it cannot vouch for, by name.
 
 **Reason:** the editor sends an update on every compile, and a compile changes a chunk and a row, so the update is those, a few kilobytes produced and applied in a fraction of a millisecond; and a layout with one writer, one reader and no optional part has one form for each program, which is what makes "the update applied equals a fresh pack" a test that can fail.
 
-**Alternative:** the whole program on every compile, which is a megabyte, 5 ms to pack and 12 ms to load on the project; JSON, which cannot hold negative zero, the infinities or NaN, and reads no chunk in place; the chunk table and a string pool written out beside the rows, which give an update more to keep in step and a reader more ways to be handed two answers; sections a reader may skip and a minor version, which let two readers accept one file and disagree on what it holds; UTF-16 text, which round-trips a compiler's strings with no extension and doubles the size of what is almost all ASCII for a VM whose strings are bytes.
+**Alternative:** the whole program on every compile, which is a megabyte, 6 ms to pack and 13 ms to load on the project; JSON, which cannot hold negative zero, the infinities or NaN, and reads no chunk in place; the chunk table and a string pool written out beside the rows, which give an update more to keep in step and a reader more ways to be handed two answers; sections a reader may skip and a minor version, which let two readers accept one file and disagree on what it holds; UTF-16 text, which round-trips a compiler's strings with no extension and doubles the size of what is almost all ASCII for a VM whose strings are bytes.
 
 ## A statement inserted in the middle of a long `then` clause
 

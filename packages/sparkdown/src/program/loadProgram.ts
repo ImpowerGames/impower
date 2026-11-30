@@ -6,16 +6,18 @@ import {
   H_EXPORT_ROWS,
   H_LINE_ROWS,
   H_REFERENCE_ROWS,
+  blockCount,
   chunkId,
   chunkWords,
+  codeWords,
   type ProgramChunk,
 } from "./ProgramChunk";
 import {
   ChunkTable,
   ProgramRoot,
   chunkIn,
+  chunkOf,
   emptyDefinitions,
-  holdsChunk,
   type DefinitionArrays,
   type ProgramRootParts,
   type ProgramStoryTables,
@@ -164,7 +166,7 @@ class ProgramLoad {
       definitions: this.definitions(symbols),
       labels: this.entries("labels", this._was.labels),
       runFiles: this.entries("runFiles", this._was.runFiles),
-      symbolRemaps: this.symbolRemaps(),
+      symbolRemaps: this.symbolRemaps(symbols),
       tables: this.tables(),
     };
     this.checkReferences(parts, symbols);
@@ -231,20 +233,21 @@ class ProgramLoad {
         `adds ${growth.symbols.length} symbols and ${growth.countIds.length} count ids, and every symbol has one count id.`,
       );
     }
-    const { counted } = this._header;
-    if (counted < was.counted) {
-      this.refuse(
-        "out-of-range",
-        `counts ${counted} symbols, and the program it applies to counts ${was.counted}.`,
-      );
-    }
+    let counted = was.counted;
     for (const countId of growth.countIds) {
-      if (countId < -1 || countId >= counted) {
+      if (countId !== -1 && countId !== counted) {
         this.refuse(
           "out-of-range",
-          `holds the count id ${countId}, and it counts ${counted} symbols.`,
+          `gives a symbol the count id ${countId}, and the next count id is ${counted}.`,
         );
       }
+      counted += countId === -1 ? 0 : 1;
+    }
+    if (this._header.counted !== counted) {
+      this.refuse(
+        "out-of-range",
+        `counts ${this._header.counted} symbols, and its count ids end at ${counted}.`,
+      );
     }
     return growth;
   }
@@ -500,11 +503,22 @@ class ProgramLoad {
     return entries;
   }
 
-  protected symbolRemaps(): readonly Int32Array[] {
+  protected symbolRemaps(symbols: number): readonly Int32Array[] {
     const remaps = this._sections.symbolRemaps;
     if (!remaps) {
       return this._was.symbolRemaps;
     }
+    remaps.forEach((remap, from) => {
+      const held = remaps[from + 1]?.length ?? symbols;
+      for (const symbol of remap) {
+        if (symbol < -1 || symbol >= held) {
+          this.refuse(
+            "out-of-range",
+            `maps a symbol of generation ${from} to symbol ${symbol}, and generation ${from + 1} holds ${held} symbols.`,
+          );
+        }
+      }
+    });
     const { generation } = this._header;
     if (remaps.length !== generation) {
       this.refuse(
@@ -553,30 +567,42 @@ class ProgramLoad {
         );
       }
     };
-    const chunk = (id: number, what: string) => {
-      if (id !== -1 && parts.chunkIndex.get(id) < 0) {
+    const chunk = (id: number, what: string): ProgramChunk | undefined => {
+      if (id === -1) {
+        return undefined;
+      }
+      const row = parts.sequences.get(parts.chunkIndex.get(id));
+      const held = row && chunkOf(row.arrays, id);
+      if (!held) {
         this.refuse(
           "out-of-range",
           `names chunk ${id} as ${what}, and the program holds no such chunk.`,
         );
       }
+      return held;
     };
     for (const row of parts.sequences.values()) {
       symbol(row.flow, `the flow of sequence ${row.id}`);
-      chunk(row.owner, `the owner of sequence ${row.id}`);
-      if (!KINDS.has(row.kind) || row.block < -1) {
+      const owner = chunk(row.owner, `the owner of sequence ${row.id}`);
+      const blocks = owner ? blockCount(owner) : 0;
+      if (owner ? row.block < 0 || row.block >= blocks : row.block !== -1) {
         this.refuse(
           "out-of-range",
-          `gives sequence ${row.id} the kind ${row.kind} and the block ${row.block}.`,
+          `names block ${row.block} as the place of sequence ${row.id}, and its owner has ${blocks} blocks.`,
+        );
+      }
+      if (!KINDS.has(row.kind)) {
+        this.refuse(
+          "out-of-range",
+          `gives sequence ${row.id} the kind ${row.kind}, which is no kind of symbol.`,
         );
       }
     }
-    for (const held of parts.initialization) {
-      const row = parts.sequences.get(parts.chunkIndex.get(chunkId(held)));
-      if (!row || !holdsChunk(row.arrays, held)) {
+    for (const run of parts.initialization) {
+      if (chunk(chunkId(run), "an initialization chunk") !== run) {
         this.refuse(
           "out-of-range",
-          `initializes with chunk ${chunkId(held)}, and the program holds no such chunk.`,
+          `initializes with chunk ${chunkId(run)}, and the program holds another chunk of that id.`,
         );
       }
     }
@@ -592,7 +618,15 @@ class ProgramLoad {
     }
     const definitions = parts.definitions;
     for (let id = 0; id < definitions.kind.length; id += 1) {
-      chunk(definitions.chunk[id]!, `the definition of symbol ${id}`);
+      const defining = chunk(definitions.chunk[id]!, `the definition of symbol ${id}`);
+      const offset = definitions.offset[id]!;
+      const words = defining ? codeWords(defining) : 0;
+      if (defining ? offset < 0 || offset > words : offset !== -1) {
+        this.refuse(
+          "out-of-range",
+          `defines symbol ${id} at offset ${offset}, and its chunk holds ${words} words of code.`,
+        );
+      }
       symbol(definitions.parent[id]!, `the parent of symbol ${id}`);
       if (definitions.sequence[id]! !== -1) {
         sequence(definitions.sequence[id]!, `the definition of symbol ${id}`);

@@ -48,6 +48,11 @@ export const codeWords = (chunk: ProgramChunk): number =>
 
 export const chunkId = (chunk: ProgramChunk): number => chunk[H_CHUNK_ID]!;
 
+export const sameChunks = (
+  a: readonly ProgramChunk[],
+  b: readonly ProgramChunk[],
+): boolean => a.length === b.length && a.every((chunk, i) => chunk === b[i]);
+
 export const lineTableStart = (chunk: ProgramChunk): number =>
   HEADER_WORDS + chunk[H_CODE_WORDS]!;
 

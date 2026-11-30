@@ -1,5 +1,5 @@
 import { PackedProgramError } from "./PackedProgramError";
-import { chunkId, type ProgramChunk } from "./ProgramChunk";
+import { chunkId, sameChunks, type ProgramChunk } from "./ProgramChunk";
 import {
   chunkIn,
   emptyDefinitions,
@@ -275,6 +275,11 @@ const sectionsOf = (root: ProgramRoot): PackedSections => {
   };
 };
 
+const isPlain = (value: object): boolean => {
+  const prototype = Object.getPrototypeOf(value);
+  return Array.isArray(value) || prototype === Object.prototype || prototype === null;
+};
+
 const sameValue = (a: unknown, b: unknown): boolean => {
   if (Object.is(a, b)) {
     return true;
@@ -282,7 +287,7 @@ const sameValue = (a: unknown, b: unknown): boolean => {
   if (typeof a !== "object" || typeof b !== "object" || !a || !b) {
     return false;
   }
-  if (Array.isArray(a) !== Array.isArray(b)) {
+  if (!isPlain(a) || !isPlain(b) || Array.isArray(a) !== Array.isArray(b)) {
     return false;
   }
   if (Array.isArray(a) && a.length !== (b as unknown[]).length) {
@@ -302,12 +307,6 @@ const sameValue = (a: unknown, b: unknown): boolean => {
     )
   );
 };
-
-const sameChunks = (
-  chunks: readonly ProgramChunk[],
-  before: readonly ProgramChunk[],
-): boolean =>
-  chunks.length === before.length && chunks.every((chunk, i) => chunk === before[i]);
 
 const appended = <T>(list: ListSection<T>): ListSection<T> | undefined =>
   list.items.length > 0 ? list : undefined;

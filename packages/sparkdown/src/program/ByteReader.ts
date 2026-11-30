@@ -1,9 +1,10 @@
 import {
   HOST_IS_LITTLE_ENDIAN,
+  MAX_ID,
   QUIET_NAN_HIGH_WORD,
   QUIET_NAN_LOW_WORD,
 } from "./byteLayout";
-import { PackedProgramError } from "./PackedProgramError";
+import { PackedProgramError, type PackedProgramProblem } from "./PackedProgramError";
 import { TEXT_ALIGNMENT, decodeText } from "./packedText";
 
 export class ByteReader {
@@ -16,6 +17,7 @@ export class ByteReader {
     readonly what: string,
     start = 0,
     end = _bytes.length,
+    protected _within: ByteReader | null = null,
   ) {
     this._view = new DataView(_bytes.buffer, _bytes.byteOffset, _bytes.byteLength);
     this._at = start;
@@ -36,6 +38,18 @@ export class ByteReader {
 
   i32(): number {
     return this._view.getInt32(this.take(4), true);
+  }
+
+  id(): number {
+    const at = this.take(4);
+    const id = this._view.getUint32(at, true);
+    if (id > MAX_ID) {
+      throw new PackedProgramError(
+        "out-of-range",
+        `${this.what} holds the id ${id} at byte ${at}, and an id is at most ${MAX_ID}.`,
+      );
+    }
+    return id;
   }
 
   f64(): number {
@@ -63,7 +77,7 @@ export class ByteReader {
     const count = this.u32();
     if (count * itemSize > this.remaining) {
       throw new PackedProgramError(
-        "truncated",
+        this.shortfall,
         `${this.what} counts ${count} entries of at least ${itemSize} bytes at byte ${this._at - 4}, and ${this.remaining} bytes are left.`,
       );
     }
@@ -112,7 +126,7 @@ export class ByteReader {
 
   part(what: string, size: number): ByteReader {
     const at = this.take(size);
-    return new ByteReader(this._bytes, what, at, at + size);
+    return new ByteReader(this._bytes, what, at, at + size, this);
   }
 
   finish(): void {
@@ -124,11 +138,15 @@ export class ByteReader {
     }
   }
 
+  protected get shortfall(): PackedProgramProblem {
+    return this._within ? "malformed" : "truncated";
+  }
+
   protected take(size: number): number {
     const at = this._at;
     if (size > this.remaining) {
       throw new PackedProgramError(
-        "truncated",
+        this.shortfall,
         `${this.what} needs ${size} bytes at byte ${at}, and ${this.remaining} are left.`,
       );
     }
