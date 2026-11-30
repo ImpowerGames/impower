@@ -527,6 +527,10 @@ export default class UIManager extends Manager {
 
   override async onInit() {
     await super.onInit();
+    const overlay = this.app.overlay;
+    if (overlay?.parentElement) {
+      MeasureFrame.for(overlay);
+    }
     const morphs = this.morphs;
     if (morphs) {
       morphs.askGame = (key) => this.app.emit(MorphNeedMessage.type.notification({ key }));

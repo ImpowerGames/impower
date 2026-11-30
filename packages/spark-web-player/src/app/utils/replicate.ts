@@ -45,7 +45,11 @@ const FRAME_STYLE: [string, string][] = [
   ["z-index", "-1"],
 ];
 
-const PLACING = "position:absolute !important;margin:0 !important;left:0px !important;top:0px !important;transform:none !important;translate:none !important;rotate:none !important;scale:none !important";
+const BLANK = "<!doctype html><html><head></head><body></body></html>";
+
+const SRCDOC = "about:srcdoc";
+
+const PLACING ="position:absolute !important;margin:0 !important;left:0px !important;top:0px !important;transform:none !important;translate:none !important;rotate:none !important;scale:none !important";
 
 const SIZED = ["flex", "min-width", "max-width", "min-height", "max-height", "aspect-ratio"];
 
@@ -121,6 +125,8 @@ export class MeasureFrame {
 
   protected switched?: { twin: Element; removed: Element[]; added: Element[]; anchor: Element | null };
 
+  protected ready = false;
+
   protected constructor(protected readonly owner: HTMLElement) {
     const page = owner.ownerDocument;
     const element = page.createElement("iframe");
@@ -130,12 +136,31 @@ export class MeasureFrame {
     for (const [name, value] of FRAME_STYLE) {
       element.style.setProperty(name, value, "important");
     }
+    const controlled = !!page.defaultView?.navigator.serviceWorker?.controller;
+    if (controlled) {
+      element.srcdoc = BLANK;
+      const loaded = () => {
+        if (element.contentWindow?.location.href === SRCDOC) {
+          element.removeEventListener("load", loaded);
+          this.prepare();
+        }
+      };
+      element.addEventListener("load", loaded);
+    }
     page.documentElement.append(element);
     this.element = element;
+    if (!controlled) {
+      const doc = this.document;
+      doc.open();
+      doc.write(BLANK);
+      doc.close();
+      this.prepare();
+    }
+  }
+
+  protected prepare() {
     const doc = this.document;
-    doc.open();
-    doc.write("<!doctype html><html><head></head><body></body></html>");
-    doc.close();
+    const page = this.page;
     const view = doc.defaultView;
     const pageView = page.defaultView;
     if (view && pageView) {
@@ -147,6 +172,7 @@ export class MeasureFrame {
     });
     doc.body.style.setProperty("margin", "0");
     doc.documentElement.style.setProperty("overflow", "hidden");
+    this.ready = true;
     this.sync();
   }
 
@@ -159,6 +185,9 @@ export class MeasureFrame {
   }
 
   sync(): void {
+    if (!this.ready) {
+      return;
+    }
     const view = this.page.defaultView;
     if (view) {
       this.element.style.setProperty("width", `${view.innerWidth}px`, "important");
@@ -171,7 +200,7 @@ export class MeasureFrame {
   }
 
   settled(): boolean {
-    return this.loading.size === 0 && (this.document.fonts?.status ?? "loaded") === "loaded";
+    return this.ready && this.loading.size === 0 && (this.document.fonts?.status ?? "loaded") === "loaded";
   }
 
   replicate(root: HTMLElement, options: ReplicaOptions): Replica {
