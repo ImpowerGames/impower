@@ -128,7 +128,7 @@ describe("a tween whose easing overshoots plans and draws poses past its end (#3
     await until(() => ready() && lips().length > 0, "the morph's view");
     const offsets = plannedOffsets(layer());
     expect(Math.max(...offsets)).toBe(1.2);
-    expect(offsets.filter((offset) => offset > 1)).toHaveLength(5);
+    expect(offsets.filter((offset) => offset > 1)).toHaveLength(4);
     const made = poses.rasterized.length;
     playback.advance(0.5);
     expect(offsetOf(lips()[0]!)).toBeCloseTo(1.2, 3);
@@ -146,6 +146,26 @@ describe("a tween whose easing overshoots plans and draws poses past its end (#3
     expect(set.frames.size).toBeLessThanOrEqual(256);
     expect(set.frames.size).toBeGreaterThan(200);
     expect(Math.max(...plannedOffsets(layer()))).toBe(1.2);
+  });
+
+  test("a curve that reaches far past its end keeps a bounded grid across its whole reach and draws its peak", async () => {
+    const { playback, layer, ready, lips } = await played(SWELL.replace("linear(0, 1.2 50%, 1)", "linear(0, 300 50%, 1)"), 1);
+    await until(() => ready() && lips().length > 0, "the morph's view");
+    const offsets = plannedOffsets(layer());
+    expect(offsets.length).toBeLessThanOrEqual(256);
+    expect(Math.max(...offsets)).toBe(300);
+    playback.advance(0.5);
+    expect(offsetOf(lips()[0]!)).toBeCloseTo(300, 3);
+    playback.advance(0.5);
+    expect(numbers(lips()[0]!)).toEqual(numbers(FROWN));
+  });
+
+  test("a curve whose peak is billions past its end plans and plays without failing", async () => {
+    const { playback, layer, ready, lips } = await played(SWELL.replace("linear(0, 1.2 50%, 1)", "linear(0, 5000000000 50%, 1)"), 1);
+    await until(() => ready() && lips().length > 0, "the morph's view");
+    expect(plannedOffsets(layer()).length).toBeLessThanOrEqual(256);
+    playback.advance(1);
+    expect(numbers(lips()[0]!)).toEqual(numbers(FROWN));
   });
 
   test("the grid past the end stays within the frame budget", async () => {

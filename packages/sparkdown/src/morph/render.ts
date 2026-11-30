@@ -427,7 +427,7 @@ export function morphFrameState(artifact: MorphArtifact, poses: Readonly<Record<
             if (!gradient) continue;
             values[name] = `url(#${gradient.id})`;
             const blended = gradientBlendAt(gradient, p);
-            const grows = name === "fill" && t.spread !== undefined && t.spread > 0;
+            const grows = name === "fill" && !over && t.spread !== undefined && t.spread > 0;
             if (grows) alphas.set(gradient.id, blended.stops[0]?.[1][3] ?? 1);
             state.gradients.set(gradient.id, gradientAttributes(grows ? { ...blended, stops: blended.stops.map(([offset, color]) => [offset, opaque(color)]) } : blended));
           }

@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { bakeMorphArtifact } from "../../src/morph/bake";
 import { readColor } from "../../src/morph/color";
-import { morphEasingRange, parseMorphEasing } from "../../src/morph/easing";
+import { morphEasingRange, morphEasingResume, parseMorphEasing } from "../../src/morph/easing";
 import { buildMorphRecipe } from "../../src/morph/recipe";
-import { renderMorphAt } from "../../src/morph/render";
+import { morphFrameState, renderMorphAt } from "../../src/morph/render";
 import { MorphTimeline, morphRandom } from "../../src/morph/timeline";
 import type { MorphArtifact, MorphRecipe, MorphTiming } from "../../src/morph/types";
 import { parse } from "../../src/txml/txml";
-import { blink, portrait } from "./fixtures";
+import { blink, portrait, spreadBlink, spreadPortrait } from "./fixtures";
 
 type Element = { tagName: string; attributes: Record<string, string>; children: unknown[] };
 
@@ -87,6 +87,36 @@ describe("an easing's reach", () => {
     expect(both.min).toBeLessThan(0);
     expect(both.max).toBeGreaterThan(1);
   });
+
+  test("covers the value a `linear()` approaches before a jump at its last stop", () => {
+    expect(morphEasingRange("linear(0, 2 100%, 1 100%)")).toEqual({ min: 0, max: 2 });
+    expect(parseMorphEasing("linear(0, 2 100%, 1 100%)")!(0.75)).toBeCloseTo(1.5, 9);
+  });
+});
+
+describe("where a turned-back change resumes its own play", () => {
+  test("an easing within 0 and 1 resumes at the last moment at or below the offset, as before", () => {
+    expect(morphEasingResume("linear", 0.3).position).toBeCloseTo(0.3, 9);
+    expect(morphEasingResume("linear(0.2, 1)", 0.1)).toEqual({ position: 0, value: 0.2 });
+    expect(morphEasingResume("steps(4, start)", 0)).toEqual({ position: 0, value: 0.25 });
+  });
+
+  test("a peak or trough reached at a single stop is found, so the play does not skip to its end", () => {
+    const deep = "linear(0, -0.5 25%, 1.1 50.01%, 1)";
+    const peak = morphEasingResume(deep, 1.5);
+    expect(peak.position).toBeCloseTo(0.5001, 9);
+    expect(peak.value).toBeCloseTo(1.1, 9);
+    const trough = morphEasingResume("linear(0, -0.4 33.33%, 1)", -1);
+    expect(trough.position).toBeCloseTo(0.3333, 9);
+    expect(trough.value).toBeCloseTo(-0.4, 9);
+  });
+
+  test("a value only approached before a jump resumes where the curve comes nearest to it", () => {
+    const jump = morphEasingResume("linear(0, 2 100%, 1 100%)", 2);
+    expect(jump.position).toBeGreaterThan(0.99);
+    expect(jump.position).toBeLessThan(1);
+    expect(jump.value).toBeGreaterThan(1.99);
+  });
 });
 
 describe("a play's progress follows an easing past its ends", () => {
@@ -150,6 +180,31 @@ describe("`match` drawings carry on past their end shape", () => {
     const fill = /(?:^|;)fill:([^;]+)/.exec(over.attributes["style"] ?? "")?.[1] ?? over.attributes["fill"]!;
     expect(readColor(fill)).toEqual(readColor("#00f"));
     expect(box(over.attributes["d"]!)).toEqual({ left: -2, right: 42, top: -12, bottom: 30 });
+  });
+
+  test("a see-through gradient keeps its own stops past the end, with no spread applied", () => {
+    const artifact = bakeMorphArtifact({
+      source: spreadPortrait(),
+      selection: {},
+      recipes: [spreadBlink({ veiled: { spread: "1px" } }, {}, ["open", "closed"])],
+      key: "spread",
+      variant: "spread",
+    });
+    const node = artifact.parts
+      .filter((p) => p.kind === "live")
+      .flatMap((p) => elements(p.svg))
+      .find((e) => e.attributes["data-name"] === "veiled" && e.attributes["data-morph"])!.attributes["data-morph"]!;
+    const track = artifact.segments[0]!.transitions.find((t) => t.kind === "morph" && (t.from === node || t.to === node))!;
+    if (track.kind !== "morph") throw new Error("not a morph");
+    expect(track.overshoot).toBe(true);
+    const between = morphFrameState(artifact, { eyes: { segment: 0, progress: 0.5 } });
+    expect(between.spread.get(track.draw)).toBe(1);
+    const past = morphFrameState(artifact, { eyes: { segment: 0, progress: 1.2 } });
+    expect(past.shown.has(track.draw)).toBe(true);
+    expect(past.spread.has(track.draw)).toBe(false);
+    expect(past.opacity.get(track.draw)).toBeUndefined();
+    const copy = /^url\(#(.*)\)$/.exec(past.paint.get(track.draw)!["fill"]!)![1]!;
+    for (const stop of past.gradients.get(copy)!.stops) expect(readColor(stop["stop-color"])).toEqual({ kind: "color", color: expect.arrayContaining([0.5]) });
   });
 
   test("`bend` pairs, fades and clip openings hold their ends", () => {

@@ -232,7 +232,7 @@ export const MORPH_TIMING_DEFAULTS = {
 export const MORPH_FIELD_DOCS: Record<string, string> = {
   blend: "How shapes change between poses: `morph` (default), `fade`, `cut` or `scale`.",
   method:
-    "How matched shapes morph: `match` (same nodes in the same order), `bend` (a thin shape with two pointed ends bends while its ends keep their shape) or `trace` (any closed shape). Required wherever `blend = morph` applies.",
+    "How matched shapes morph: `match` (same nodes in the same order, carried past its end shape when the `easing` goes above 1 or below 0), `bend` (a thin shape with two pointed ends bends while its ends keep their shape) or `trace` (any closed shape). Required wherever `blend = morph` applies.",
   fallback:
     "What happens to a shape with no usable morph pair: `fade` (default), `cut` or `scale`.",
   depth:
@@ -264,7 +264,7 @@ export const MORPH_FIELD_DOCS: Record<string, string> = {
   duration: `Seconds one play lasts, at least ${MORPH_MIN_DURATION} (one millisecond). Default 0.25.`,
   delay: "Seconds before the first play. Default 0. Not allowed with `trigger = speech`.",
   easing:
-    "The timing curve over a whole play: a CSS name (`ease-out` by default), `cubic-bezier(…)`, `steps(…)` or `linear(…)`.",
+    "The timing curve over a whole play: a CSS name (`ease-out` by default), `cubic-bezier(…)`, `steps(…)` or `linear(…)`. A `cubic-bezier(…)` or `linear(…)` that goes above 1 or below 0 carries `match` shapes past their end shapes and back; every other shape, fade, colour, opening and moved layer holds its end meanwhile.",
   iterations: "How many plays: a whole number, or `infinite`. `0` disables playback. Default 1. Not allowed with `trigger = speech`.",
   direction: "`normal` (default), `reverse`, `alternate` or `alternate-reverse`.",
   iteration_delay_min:

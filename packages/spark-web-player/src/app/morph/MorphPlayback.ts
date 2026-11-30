@@ -3576,7 +3576,7 @@ export class MorphLayer {
           cutOnly *= cutLooks[i]!;
           return;
         }
-        const tween = gridOffsets(grid, reaches[i]!).length;
+        const tween = gridCount(grid, reaches[i]!);
         combinations *= tween + 1;
         looks *= tween + 1;
       });
@@ -4411,29 +4411,32 @@ function quantizePose(head: PoseHead, grid: number | undefined, reach: MorphEasi
   if (head === REST_POSE || grid === undefined) return head;
   if (!(grid > 0)) return REST_POSE;
   const at = Math.max(reach.min, Math.min(reach.max, head));
-  const { first, last } = gridSpan(grid, reach);
-  const near = Math.min(last, Math.max(first, Math.round(at * grid))) / grid;
+  const near = gridValue(gridIndex(at, grid, reach), grid, reach);
   return gridEnds(grid, reach).reduce((best, end) => (Math.abs(end - at) < Math.abs(best - at) ? end : best), near);
 }
 
 const clamp01 = (offset: number) => Math.max(0, Math.min(1, offset));
 
-const GRID_SLACK = 1e-9;
+function gridIndex(at: number, grid: number, reach: MorphEasingRange): number {
+  return Math.min(grid, Math.max(0, Math.round(((at - reach.min) * grid) / (reach.max - reach.min))));
+}
 
-function gridSpan(grid: number, reach: MorphEasingRange): { first: number; last: number } {
-  return { first: Math.ceil(reach.min * grid - GRID_SLACK), last: Math.floor(reach.max * grid + GRID_SLACK) };
+function gridValue(index: number, grid: number, reach: MorphEasingRange): number {
+  return index === grid ? reach.max : reach.min + (index * (reach.max - reach.min)) / grid;
 }
 
 function gridEnds(grid: number, reach: MorphEasingRange): number[] {
-  const { first, last } = gridSpan(grid, reach);
-  return [reach.min, reach.max].filter((end) => end < first / grid || end > last / grid);
+  return [0, 1].filter((end) => gridValue(gridIndex(end, grid, reach), grid, reach) !== end);
+}
+
+function gridCount(grid: number, reach: MorphEasingRange): number {
+  return grid > 0 ? grid + 1 + gridEnds(grid, reach).length : 0;
 }
 
 function gridOffsets(grid: number, reach: MorphEasingRange): number[] {
   if (!(grid > 0)) return [];
-  const { first, last } = gridSpan(grid, reach);
-  const steps = Array.from({ length: last - first + 1 }, (_, k) => (first + k) / grid);
-  return [...new Set([...steps, ...gridEnds(grid, reach)])].sort((a, b) => a - b);
+  const steps = Array.from({ length: grid + 1 }, (_, index) => gridValue(index, grid, reach));
+  return [...steps, ...gridEnds(grid, reach)].sort((a, b) => a - b);
 }
 
 function playReach(artifact: MorphArtifact, play: MorphPlay, turned: boolean | undefined, resumed: boolean): MorphEasingRange {
