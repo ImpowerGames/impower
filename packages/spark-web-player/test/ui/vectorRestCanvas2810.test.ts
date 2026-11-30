@@ -2255,4 +2255,169 @@ describe("a picture's prepared drawings across ordered moves, restyles, rebuilds
       expect(t.paints.filter((paint) => paint.canvas === canvas).at(-1)?.draws).toContain("raster /src/base.svg 2400x1350 @2400x1350");
     },
   );
+
+  const visit = (delay: string, zoom: number) =>
+    ({
+      control: "animate",
+      travel: { framing: { x: 0, y: 0.5, zoom }, timing: { delay, duration: "1s", easing: "linear" } },
+    }) as WriteImageParams["instructions"][number];
+
+  const layeredKit = (t: Awaited<ReturnType<typeof setup>>) => {
+    const files = ["base.svg", "closed.png", "open.png"].map((name) => ({ src: "/src/" + name, name }));
+    const context = {
+      image: Object.fromEntries(
+        files.map(({ src, name }) => {
+          const key = name.split(".")[0]!;
+          return [key, { $type: "image", $name: key, src, uri: "file:///" + name }];
+        }),
+      ),
+      layered_image: {
+        kit: {
+          $type: "layered_image",
+          $name: "kit",
+          assets: { base: { $name: "base" }, "mouth.closed default": { $name: "closed" }, "mouth.open": { $name: "open" } },
+        },
+      },
+    };
+    const recipe = serializeMorphRecipe(
+      buildMorphRecipe("m", { blend: "cut", keyframes: [{ offset: 0, mouth: { state: "closed" } }, { offset: 1, mouth: { state: "open" } }] } as never),
+    );
+    t.playback.configure({
+      host: createMorphHost({
+        service: new MorphBakeService(),
+        channel: () => ({ recipes: { m: recipe }, variants: {} }),
+        readSource: layeredMorphSource(() => context as never),
+      }),
+    });
+    const write = show("badge", "kit", files.slice(0, 2).map(({ src }) => src), { vector: false });
+    const shown = write.instructions[0]!.content!;
+    shown.srcs.push("/src/top.svg");
+    shown.background = `url("/src/top.svg"), ${shown.background}`;
+    shown.pictures!.push({ ...picture("top", ["/src/top.svg"]), layer: 2 });
+    shown.morph = {
+      plays: [
+        {
+          layer: 0,
+          picture: { span: 2, files },
+          ref: { morphs: ["m"], key: "kit-visits", image: "kit", selection: "{}", groups: ["mouth"] },
+          morph: "m",
+          timing: { duration: 1, delay: 0, easing: "linear", iterations: 1, direction: "normal" } as never,
+          definition: "d",
+        },
+      ],
+      epoch: 0,
+    } as never;
+    return write;
+  };
+
+  const drawAllUntil = async (t: Awaited<ReturnType<typeof setup>>, check: () => boolean, what: string) => {
+    const resolved = new Set<Deferred>();
+    await until(() => {
+      for (const held of t.rasters) {
+        if (resolved.has(held)) continue;
+        drawFrom(held);
+        resolved.add(held);
+      }
+      return check();
+    }, what);
+  };
+
+  const lastLayered = (t: Awaited<ReturnType<typeof setup>>) =>
+    t.paints.filter(({ canvas, draws }) => canvas.isConnected && draws.some((draw) => draw.includes("/src/base.svg"))).at(-1);
+
+  test("a layered canvas rebuilt while the picture is at a box it will visit again keeps the drawing for that later visit", async () => {
+    const t = await setup({ holdRasters: true, timed: true });
+    addStyles(
+      t,
+      '.badge .instance.framed[style*="scale: 1.5"] { width: 640px !important; height: 360px !important; } .badge.blended .instance { background-blend-mode: multiply, normal, normal; }',
+    );
+    const write = layeredKit(t);
+    write.instructions.push(visit("0.45s", 1), visit("1.6s", 1.5), visit("2.45s", 1));
+    t.beat([write], 380);
+    await drawAllUntil(t, () => t.events.includes("applied"), "the show and move beat");
+    const span = t.spanOf("badge")!;
+    await until(() => span.classList.contains("framed"), "the first visit");
+    await flushMicrotasks(20);
+    const first = lastLayered(t)!;
+    expect(first.canvas.parentElement!.style.width).toBe("800px");
+    expect([first.width, first.height]).toEqual([3600, 2025]);
+    t.beat([], 382, badgeClass(t, "badge blended"));
+    await until(() => !first.canvas.isConnected && !!lastLayered(t), "the layered canvas rebuilt at the first visit");
+    await until(() => span.style.getPropertyValue("scale") === "1.5", "the visit to the narrower box");
+    await flushMicrotasks(20);
+    expect([lastLayered(t)!.width, lastLayered(t)!.height]).toEqual([2880, 1620]);
+    await until(() => span.style.getPropertyValue("scale") === "1", "the second visit");
+    await flushMicrotasks(20);
+    const last = lastLayered(t)!;
+    expect(last.canvas.parentElement!.style.width).toBe("800px");
+    expect([last.width, last.height]).toEqual([3600, 2025]);
+  });
+
+  test("a layered picture shown and moved in one write is drawn with the styles its move gives it", async () => {
+    const t = await setup({ holdRasters: true, timed: true });
+    addStyles(t, ".badge .instance.framed { background-size: 75% 75% !important; }");
+    const write = layeredKit(t);
+    write.instructions.push(visit("0.75s", 1));
+    t.beat([write], 384);
+    await drawAllUntil(t, () => t.events.includes("applied"), "the show and move beat");
+    const span = t.spanOf("badge")!;
+    const before = lastLayered(t)!;
+    expect([before.width, before.height]).toEqual([1200, 675]);
+    await until(() => span.classList.contains("framed") && before.canvas.parentElement!.style.width === "600px", "the move to the restyled box");
+    await flushMicrotasks(20);
+    const last = lastLayered(t)!;
+    expect([last.width, last.height]).toEqual([1800, 1013]);
+    expect(last.draws[0]).toMatch(/^raster \/src\/base.svg 1800x1013 /);
+  });
+
+  test("a picture whose move keeps its box but changes its styles is drawn for those styles before the beat fires", async () => {
+    const t = await setup({ holdRasters: true, timed: true });
+    addStyles(t, ".badge .instance.framed { width: 400px !important; height: 225px !important; background-size: 75% 75% !important; }");
+    const write = show("badge", "emblem", ["/src/emblem.svg"]);
+    write.instructions.push(visit("0.65s", 1));
+    t.beat([write], 386);
+    await drawAllUntil(t, () => t.events.includes("applied"), "the show and move beat");
+    const span = t.spanOf("badge")!;
+    const canvas = t.shadowOf("badge")!.querySelector("canvas")!;
+    const drawn = t.rasters.length;
+    await until(() => span.classList.contains("framed"), "the move");
+    await flushMicrotasks(20);
+    expect(t.paints.filter((paint) => paint.canvas === canvas).at(-1)?.draws[0]).toMatch(/^raster \/src\/emblem.svg 900x506 /);
+    expect(t.rasters).toHaveLength(drawn);
+  });
+
+  test("a beat that replaces a pending move does not wait for the drawing it no longer needs", async () => {
+    const options = { holdRasters: false, timed: true };
+    const t = await setup(options);
+    const applied = () => t.events.filter((event) => event === "applied").length;
+    t.beat([show("badge", "emblem", ["/src/emblem.svg"])], 388);
+    await until(() => applied() === 1, "the show beat");
+    options.holdRasters = true;
+    const moving = (delay: string, zoom: number) => ({ target: "badge", instant: false, instructions: [visit(delay, zoom)] }) as WriteImageParams;
+    t.beat([moving("1.7s", 1)], 390);
+    await until(() => t.rasters.some(({ width }) => width === 2400), "the first move's drawing");
+    const obsolete = t.rasters.find(({ width }) => width === 2400)!;
+    const sigil = t.h.overlay.querySelector(".sigil") as HTMLElement & { __sdId?: string };
+    await t.h.ui.onReceiveRequest({
+      jsonrpc: "2.0",
+      id: "apply-waiting-beat",
+      method: "ui/update",
+      params: { element: sigil.__sdId, style: { opacity: "0.5" }, breakpoints: {} },
+    } as never);
+    expect(applied()).toBe(2);
+    t.beat([moving("2.2s", 1.5)], 392);
+    await until(() => t.rasters.some(({ width }) => width === 3600), "the replacing move's drawing");
+    const span = t.spanOf("badge")!;
+    const made = new Set<Deferred>([obsolete]);
+    await until(() => {
+      for (const held of t.rasters) {
+        if (made.has(held)) continue;
+        drawFrom(held);
+        made.add(held);
+      }
+      return applied() === 3 || span.classList.contains("framed");
+    }, "the replacing beat to fire or the replaced move to start");
+    expect(applied()).toBe(3);
+    expect(span.classList.contains("framed")).toBe(false);
+  });
 });
