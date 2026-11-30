@@ -273,30 +273,40 @@ const beginTravel = (
   }
 };
 
-export type TravelPreview = () => () => void;
+export interface TravelPreview {
+  to: PictureView;
+  apply: () => () => void;
+}
 
 export const scheduledTravelPreviews = (el: HTMLElement): TravelPreview[] => {
   const views = (scheduled.get(el) ?? [])
     .map((travel, index) => ({ to: travel.to, at: travel.startsAt(), index }))
     .sort((a, b) => a.at - b.at || a.index - b.index)
     .map(({ to }) => to);
-  return views.map((to) => () => {
-    const view = resting.get(el);
-    const framed = el.classList.contains("framed");
-    const translate = el.style.getPropertyValue("translate") || null;
-    const scale = el.style.getPropertyValue("scale") || null;
-    frameAt(el, to);
-    return () => {
-      if (view) {
-        resting.set(el, view);
-      } else {
-        resting.delete(el);
-      }
-      el.classList.toggle("framed", framed);
-      writePlacement(el, { translate, scale });
-    };
-  });
+  return views.map((to) => ({
+    to,
+    apply: () => {
+      const view = resting.get(el);
+      const framed = el.classList.contains("framed");
+      const translate = el.style.getPropertyValue("translate") || null;
+      const scale = el.style.getPropertyValue("scale") || null;
+      frameAt(el, to);
+      return () => {
+        if (view) {
+          resting.set(el, view);
+        } else {
+          resting.delete(el);
+        }
+        el.classList.toggle("framed", framed);
+        writePlacement(el, { translate, scale });
+      };
+    },
+  }));
 };
+
+export const pendingTravelViews = (el: Element): PictureView[] => (scheduled.get(el) ?? []).map((travel) => travel.to);
+
+export const samePictureView = sameView;
 
 export const travelPicture = (
   el: HTMLElement,
