@@ -786,11 +786,13 @@ for (const [command, blocked] of [
     for (const shell of ["bash", "powershell", undefined]) {
       assert.match(judge(command, shell) ?? "", /npm prefix.*registered checkout.*direct Git Bash: cd/, command);
       assert.match(judge(leadingBoolean, shell) ?? "", /npm prefix.*registered checkout/, "leading Boolean setup keeps its destination check");
+      assert.equal(judge(`npm ci --registry=https://registry.npmjs.org/ --help --prefix='${slash(nested)}'`, shell), null, "npm help accepts an inline registry URL before install");
     }
     fs.writeFileSync(path.join(nestedAdmin, "filer-owner.json"), "{}");
     for (const shell of ["bash", "powershell", undefined]) {
       assert.match(judge(command, shell) ?? "", /owned filing tree/, command);
       assert.match(judge(leadingBoolean, shell) ?? "", /owned filing tree/, "leading Boolean setup keeps its ownership check");
+      assert.match(judge(`${command} --registry=https://registry.npmjs.org/ --help`, shell) ?? "", /owned filing tree/, "registry help keeps its configured path ownership check");
     }
     fs.unlinkSync(path.join(nestedAdmin, "filer-owner.json"));
     for (const shell of ["bash", "powershell", undefined]) {
@@ -809,6 +811,8 @@ for (const [command, blocked] of [
       assert.equal(judge(`${leadingBoolean} --help`, shell), null, "leading Boolean help honors the prefix");
       assert.equal(judge(`npm ci --omit=dev --help --prefix='${slash(nested)}'`, shell), null, "npm help with a value option honors the prefix");
       assert.equal(judge(nativeHelp, shell), null, "installed npm metadata recognizes legacy-bundling help before install");
+      assert.equal(judge(`npm --https-proxy 'http://localhost:3128' ci --help --prefix='${slash(nested)}'`, shell), null, "npm help accepts a separate proxy URL before install");
+      assert.match(judge(`${command} --registry=https://registry.npmjs.org/`, shell) ?? "", /npm prefix.*registered checkout/);
       assert.equal(judge(`npm --legacy-bundling ci --help --prefix='${slash(nested)}'`, shell), null, "installed npm metadata recognizes a leading install option");
       assert.equal(judge(`npm install prefix --help --prefix='${slash(nested)}'`, shell), null, "package named prefix stays a positional operand");
       assert.equal(judge(`npm ci --offline --help --prefix='${slash(nested)}'`, shell), null, "npm offline help honors the prefix");

@@ -117,10 +117,11 @@ function npmOption(text, next, metadata) {
   const equal = text.indexOf("=");
   const flag = equal < 0 ? text : text.slice(0, equal);
   const kind = npmOptionKind(metadata, flag);
-  const valueOption = kind === null ? npmValueOptions.has(flag) : kind === "value";
+  const urlOption = kind === "url";
+  const valueOption = kind === null ? npmValueOptions.has(flag) : kind === "value" || urlOption;
   const booleanOption = (kind === null ? npmBooleanOptions.has(flag) : kind === "boolean") && (equal < 0 || npmBooleanValue.test(text.slice(equal + 1)));
   const consumesNext = equal < 0 && (valueOption ? Boolean(next && !next.startsWith("-")) : booleanOption && npmBooleanValue.test(next ?? ""));
-  return { equal, flag, valueOption, known: valueOption || booleanOption || (equal < 0 && (kind === "standalone" || npmStandaloneOptions.has(text))), consumesNext };
+  return { equal, flag, valueOption, urlOption, known: valueOption || booleanOption || (equal < 0 && (kind === "standalone" || npmStandaloneOptions.has(text))), consumesNext };
 }
 const npmSetupSelectors = new Set(["install", "add", "i", "in", "ins", "inst", "insta", "instal", "isnt", "isnta", "isntal", "isntall", "ci", "clean-install", "ic", "install-clean", "isntall-clean"]);
 const npmSetupSelector = text => npmSetupSelectors.has(text?.toLowerCase());
@@ -135,7 +136,7 @@ function npmSelector(candidates, metadata) {
 }
 const rawCandidate = (token, command) => token ? command.slice(token.start, token.end).replace(/["']/g, "").replace(/\\(.)/g, "$1") : "";
 const encodedLiteral = (token, command) => token && /\$['"]/.test(command.slice(token.start, token.end));
-function literalArguments(tokens, shell, command) {
+function literalArguments(tokens, shell, command, checkPath = true) {
   const values = [];
   for (const token of tokens) {
     let text = token.text;
@@ -154,10 +155,10 @@ function literalArguments(tokens, shell, command) {
         } else text = literal.text;
       }
       const provider = /^(?:Microsoft\.PowerShell\.Core\\)?FileSystem::/i;
-      if (provider.test(text)) {
+      if (checkPath && provider.test(text)) {
         text = text.replace(provider, "");
         if (!path.isAbsolute(text)) values.error = "Provider-qualified path is not absolute";
-      } else if (/^[\w.\\]+::/.test(text) || (/^[A-Za-z][\w]*:/.test(text) && !/^[A-Za-z]:[\/\\]/.test(text))) {
+      } else if (checkPath && (/^[\w.\\]+::/.test(text) || (/^[A-Za-z][\w]*:/.test(text) && !/^[A-Za-z]:[\/\\]/.test(text)))) {
         values.error = "Cleanup/setup drive or provider identity cannot be verified";
       }
     } else {
@@ -202,23 +203,26 @@ function pathArguments(args, shell, command) {
   }
   return paths;
 }
+const literalWebUrl = text => /^https?:\/\//i.test(text) && !/[\s\\`$*?\[<>|&]/.test(text) && URL.canParse(text);
 function npmSetupTargets(args, shell, command, metadata, directories) {
   const targets = [];
   targets.prefixes = new Set();
   let literalUsage = true;
   for (let at = 0; at < args.length; at++) {
-    const token = args[at], { equal, flag, valueOption, consumesNext } = npmOption(token.text, args[at + 1]?.text, metadata);
+    const token = args[at], { equal, flag, valueOption, urlOption, consumesNext } = npmOption(token.text, args[at + 1]?.text, metadata);
+    const webUrl = urlOption && literalWebUrl(equal < 0 ? args[at + 1]?.text : token.text.slice(equal + 1));
     let values;
     if (valueOption) {
       const invalid = npmDestinationOptions.has(flag) ? "npm setup destination is missing or cannot be verified" : "npm option value is missing or cannot be verified";
+      const readValue = operand => literalArguments([operand], shell, command, !webUrl);
       if (equal < 0) {
         if (!consumesNext) { targets.error = invalid; continue; }
-        values = literalArguments([args[++at]], shell, command);
+        values = readValue(args[++at]);
       } else {
         const raw = command.slice(token.start, token.end), prefix = `${flag}=`;
         if (raw.startsWith(prefix)) {
           const valueRaw = raw.slice(prefix.length);
-          values = literalArguments([{ ...token, text: token.text.slice(equal + 1), start: token.start + prefix.length, quoted: /^["']/.test(valueRaw) }], shell, command);
+          values = readValue({ ...token, text: token.text.slice(equal + 1), start: token.start + prefix.length, quoted: /^["']/.test(valueRaw) });
         } else {
           const whole = literalArguments([token], shell, command);
           values = [whole[0]?.slice(equal + 1)];
@@ -234,7 +238,7 @@ function npmSetupTargets(args, shell, command, metadata, directories) {
       if (shell === "bash" && !token.quoted && /[*?\[]/.test(flag)) literalUsage = false;
     }
     if (values.error) targets.error = values.error;
-    targets.push(...values.filter(value => typeof value === "string"));
+    if (!webUrl) targets.push(...values.filter(value => typeof value === "string"));
   }
   if (targets.prefixes.size && !targets.error && literalUsage) {
     const parsed = parseNpm(metadata, args.map(token => token.text));

@@ -64,7 +64,10 @@ export function npmOptionKind(npm, flag) {
   const key = fullName.replace(/^(?:no-)+/, "");
   if (!Object.hasOwn(npm.types, key)) return null;
   const type = npm.types[key];
-  return fullName !== key || type === Boolean || (Array.isArray(type) && type.includes(Boolean)) ? "boolean" : "value";
+  const types = Array.isArray(type) ? type : [type];
+  if (fullName !== key || types.includes(Boolean)) return "boolean";
+  const urlType = npm.typeDefs?.url?.type;
+  return urlType && types.includes(urlType) ? "url" : "value";
 }
 
 export function parseNpm(npm, args) {
