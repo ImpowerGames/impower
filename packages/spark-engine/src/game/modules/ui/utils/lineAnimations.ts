@@ -417,11 +417,19 @@ export const layoutArrivesByStyle = (
 
 export const pictureLineEnd = (context: AnimationContext | undefined, e: ImageInstruction): number => {
   const plays = pictureLineAnimations(context, e, false, { holdOnePass: true });
+  const using: WithInstruction | undefined =
+    e.using && (e.control === "show" || e.control === "hide")
+      ? { name: e.using, after: e.after, ...beatOffset(e), over: e.over, ...(e.ease !== undefined ? { ease: e.ease } : {}) }
+      : undefined;
+  const wholeTransition = using
+    ? (["on_show", "on_hide"] as const).flatMap((arm) => animationDefinition(context, armEvent(context, using, arm), false) ?? [])
+    : [];
   return animationsEnd([
     ...plays.targetAnimations,
     ...plays.enterAnimations,
     ...plays.previousHideAnimations,
     ...plays.exitAnimations,
+    ...wholeTransition,
   ]);
 };
 
