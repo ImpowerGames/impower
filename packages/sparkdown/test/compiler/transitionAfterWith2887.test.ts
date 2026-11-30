@@ -41,7 +41,6 @@ describe("a transition after `with` is an error on its name (I-2887)", () => {
     ["open", "[[open inventory with fade]]", "fade"],
     ["close", "[[close inventory with fade]]", "fade"],
     ["navigate", "[[navigate main to inventory with fade]]", "fade"],
-    ["a line that also has a `using`", "[[show portrait hero using fade over 2s with screenfade]]", "screenfade"],
   ])("on %s: `%s`", (_label, line, name) => {
     expect(issuesOn(line)).toEqual([`error ${name}: \`${name}\` is a transition: write \`using ${name}\``]);
   });
@@ -63,6 +62,16 @@ describe("a transition after `with` is an error on its name (I-2887)", () => {
     expect(issuesOn("[[animate backdrop with screenflash]]").filter((issue) => issue.startsWith("error screenflash:"))).toEqual([
       "error screenflash: `screenflash` is a transition, and this line takes none: name an animation after `with`",
     ]);
+  });
+
+  test("on a line that already has a `using`, it asks to keep one transition", () => {
+    expect(issuesOn("[[show portrait hero using fade over 2s with screenfade]]")).toEqual([
+      "error screenfade: `screenfade` is a transition, and this line already has `using fade`: keep one transition, after `using`",
+    ]);
+  });
+
+  test("an instant `hide` with only a transition after `with` gets the transition error and no warning that the `with` is not seen", () => {
+    expect(issuesOn("[[hide portrait with fade]]")).toEqual(["error fade: `fade` is a transition: write `using fade`"]);
   });
 
   test("on `clear`, which plays no animation, it asks for the clause to be removed", () => {

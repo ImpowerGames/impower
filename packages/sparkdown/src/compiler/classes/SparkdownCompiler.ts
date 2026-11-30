@@ -193,8 +193,11 @@ function unseenHideWithIssues(
       (animation?.keyframes ?? []).some((keyframe: any) => keyframe?.opacity != null)
     );
   };
-  if (owners.withs.some((entry) => setsOpacity(entry.name?.text))) return [];
-  return owners.withs.map((entry) => ({
+  const playing = owners.withs.filter(
+    (entry) => entry.name !== undefined && getContextEntry(context, "animation", entry.name.text) !== undefined,
+  );
+  if (playing.some((entry) => setsOpacity(entry.name?.text))) return [];
+  return playing.map((entry) => ({
     at: { from: entry.word.from, to: entry.name?.to ?? entry.word.to },
     severity: DiagnosticSeverity.Warning,
     message: UNSEEN_HIDE_WITH,
@@ -270,7 +273,7 @@ import type { Reference } from "./annotators/ReferenceAnnotator";
 import { getImageThing } from "../utils/getImageThing";
 import { isLuauName } from "../utils/luauName";
 import { resolveFileUsingImpliedExtension } from "../utils/resolveFileUsingImpliedExtension";
-import { clauseWordKindMessage, transitionWithoutUsingMessage, usingLineMessage } from "../utils/clauseWordKind";
+import { clauseWordKindMessage, transitionBesideUsingMessage, transitionWithoutUsingMessage, usingLineMessage } from "../utils/clauseWordKind";
 import { closeMatch, closeMatchData, type CloseMatchData } from "../utils/closeMatch";
 import { layoutElementNames, layoutNames, showingNames } from "../utils/layoutElementNames";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
@@ -6221,7 +6224,9 @@ export class SparkdownCompiler {
             DiagnosticSeverity.Error,
             reference.otherKind.refusal
               ? transitionWithoutUsingMessage(selector.name, reference.otherKind.refusal)
-              : clauseWordKindMessage(selector.name, reference.otherKind.kind, reference.otherKind.word),
+              : reference.otherKind.beside
+                ? transitionBesideUsingMessage(selector.name, reference.otherKind.beside)
+                : clauseWordKindMessage(selector.name, reference.otherKind.kind, reference.otherKind.word),
           );
         } else {
           const validDescription =

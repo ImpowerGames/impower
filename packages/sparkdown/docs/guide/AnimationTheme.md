@@ -48,7 +48,8 @@ editor's quick fix rewrites the word to `using`. An `animate` that names no
 picture takes no `using`, so there the error asks for an animation instead:
 "`fade` is a transition, and this line takes none: name an animation after
 `with`". `clear` plays no animation at all, so there it says to remove the
-clause.
+clause. A line that already has a `using` takes no second one, so there the
+error asks you to keep one transition, after `using`, and offers no rewrite.
 
 ### Several animations at once
 

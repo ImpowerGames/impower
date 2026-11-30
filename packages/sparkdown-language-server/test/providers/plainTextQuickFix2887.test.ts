@@ -131,6 +131,16 @@ describe("a client that shows diagnostics as plain text gets the quick fixes mat
     expect(workspace.codeActions(request).map((action) => action.title)).toEqual(["Write `using fade`"]);
   });
 
+  test("a pulled diagnostic keeps its fix after another program's view of the file is published", async () => {
+    quiet();
+    const workspace = setup([{ uri: MAIN, text: scene("Hi.") }, { uri: DRAFT, text: scene("[[show portrait hero with fade]]") }], false);
+    const report = (await workspace.pullDocumentDiagnostics({ textDocument: { uri: DRAFT } })) as { items: Published };
+    const request = errorRequest(DRAFT, report.items);
+    const main = await workspace.compile(MAIN, false);
+    publish(workspace, DRAFT, main!, MAIN);
+    expect(workspace.codeActions(request).map((action) => action.title)).toEqual(["Write `using fade`"]);
+  });
+
   test("a plain-text client that asks for no code actions gets the fix carried in the diagnostic", async () => {
     quiet();
     const workspace = setup([{ uri: MAIN, text: scene("[[show portrait hero with fade]]") }], false, null);

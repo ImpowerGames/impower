@@ -1177,7 +1177,15 @@ export abstract class SparkdownWorkspace {
   }
 
   writtenMessage(uri: string, range: Range, message: string): MarkupContent | undefined {
-    return this._strippedMessages?.get(uri)?.get(this.strippedMessageKey(range, message));
+    const key = this.strippedMessageKey(range, message);
+    return (
+      this._strippedMessages?.get(`push ${uri}`)?.get(key) ?? this._strippedMessages?.get(`pull ${uri}`)?.get(key)
+    );
+  }
+
+  protected forgetWrittenMessages(uri: string) {
+    this._strippedMessages?.delete(`push ${uri}`);
+    this._strippedMessages?.delete(`pull ${uri}`);
   }
 
   protected writtenMessagesOf(program: SparkProgram, uri: string): Map<string, MarkupContent> {
@@ -1193,12 +1201,12 @@ export abstract class SparkdownWorkspace {
     return written;
   }
 
-  protected rememberWrittenMessages(program: SparkProgram, uri: string) {
+  protected rememberWrittenMessages(program: SparkProgram, uri: string, delivery: "push" | "pull") {
     const written = this.writtenMessagesOf(program, uri);
     if (written.size > 0) {
-      (this._strippedMessages ??= new Map()).set(uri, written);
+      (this._strippedMessages ??= new Map()).set(`${delivery} ${uri}`, written);
     } else {
-      this._strippedMessages?.delete(uri);
+      this._strippedMessages?.delete(`${delivery} ${uri}`);
     }
   }
 

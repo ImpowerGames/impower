@@ -69,7 +69,7 @@ export interface Reference {
   stylingStringIdentifier?: boolean;
   castTarget?: boolean;
   asset?: { types: string[]; name: string; typed?: boolean };
-  otherKind?: { word: string; kind: string; refusal?: Exclude<UsingRefusal, "sound"> };
+  otherKind?: { word: string; kind: string; refusal?: Exclude<UsingRefusal, "sound">; beside?: string };
   root?: number;
 }
 
@@ -274,11 +274,16 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       }
     }
     const refusal = usingRefusalOf(directive);
+    const writtenUsing = valueOf("using")[0]?.text;
     for (const value of valueOf("with")) {
       if (kind === "load" || kind === "cutscene") shown(value, ["transition", "animation"], "transition or animation");
       else {
         shown(value, ["animation"], "animation", value.text, {
-          otherKind: { word: "using", kind: "transition", ...(refusal && refusal !== "sound" ? { refusal } : {}) },
+          otherKind: {
+            word: "using",
+            kind: "transition",
+            ...(refusal && refusal !== "sound" ? { refusal } : writtenUsing ? { beside: writtenUsing } : {}),
+          },
         });
       }
     }

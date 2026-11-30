@@ -590,7 +590,7 @@ function compilerReadingsOf(text: string, keep: (line: number, from: number) => 
       const named = /^[ \t]+([^ \t\]]+)/.exec(doc.read(end, end + 64))?.[1];
       reading(line).usingLineWiths.push(`${at} ${named ?? ""}`.trim());
     } else if (
-      /^`([^`]+)` is a transition(?:: write `using \1`|, and this line takes none: name an animation after `with`|, and `clear` plays no animation: remove `with \1`)$/.test(
+      /^`([^`]+)` is a transition(?:: write `using \1`|, and this line takes none: name an animation after `with`|, and `clear` plays no animation: remove `with \1`|, and this line already has `using [^`]+`: keep one transition, after `using`)$/.test(
         message,
       )
     ) {

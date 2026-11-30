@@ -95,15 +95,22 @@ describe("the quick fix on a transition after `with` rewrites the word to `using
     expect(getCodeActions(edited, diagnostics)).toEqual([]);
   });
 
-  it("a second `using` made by the fix is reported on the line and nothing else changes", () => {
+  it("offers no rewrite that would make a second `using` on a line that has one", () => {
     const text = scene("[[show portrait hero using fade with screenfade]]");
+    const errors = (compile(text).diagnostics?.[MAIN] ?? []).filter((d) => d.range.start.line === 1 && d.severity === 1);
+    expect(errors.map((d) => (typeof d.message === "string" ? d.message : d.message.value))).toEqual([
+      "`screenfade` is a transition, and this line already has `using fade`: keep one transition, after `using`",
+    ]);
+    expect(getCodeActions(TextDocument.create(MAIN, "sparkdown", 1, text), errors)).toEqual([]);
+  });
+
+  it("after one of two rewrites, the other transition is told the line already has its `using`", () => {
+    const text = scene("[[show portrait hero with fade with screenfade]]");
     const diagnostics = kindErrors(text);
+    expect(diagnostics).toHaveLength(2);
     const document = TextDocument.create(MAIN, "sparkdown", 1, text);
     const fixed = TextDocument.applyEdits(document, getCodeActions(document, diagnostics)[0]!.edit!.changes![MAIN]!);
-    expect(fixed).toBe(scene("[[show portrait hero using fade using screenfade]]"));
-    const messages = (compile(fixed).diagnostics?.[MAIN] ?? [])
-      .filter((d) => d.range.start.line === 1 && d.severity === 1)
-      .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
-    expect(messages).toEqual(["A line takes one `using`\n> e.g. `[[show portrait hero using fade with shake]]`"]);
+    expect(fixed).toBe(scene("[[show portrait hero using fade with screenfade]]"));
+    expect(kindErrors(fixed)).toEqual([]);
   });
 });

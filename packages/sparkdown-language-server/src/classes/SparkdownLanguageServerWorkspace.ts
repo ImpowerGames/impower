@@ -358,7 +358,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._luauDocumentCompiles.delete(uri);
     if (this._lastPublishedDiagnostics.get(uri)?.owner === LUAU_DOCUMENT_OWNER) {
       this._lastPublishedDiagnostics.delete(uri);
-      this._strippedMessages?.delete(uri);
+      this.forgetWrittenMessages(uri);
       this.sendNotification(PublishDiagnosticsNotification.method, {
         uri,
         diagnostics: [],
@@ -601,7 +601,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       return;
     }
     if (program) {
-      this.rememberWrittenMessages(program, uri);
+      this.rememberWrittenMessages(program, uri, "push");
     }
     const version = this._documentVersions.get(uri);
     const fingerprint = JSON.stringify(diagnostics);
@@ -949,7 +949,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._entryPrograms.delete(file.uri);
     this._documents.remove({ textDocument: { uri: file.uri } });
     this._lastFormattedText.delete(file.uri);
-    this._strippedMessages?.delete(file.uri);
+    this.forgetWrittenMessages(file.uri);
     for (const [uri, published] of this._lastPublishedDiagnostics) {
       if (uri !== file.uri && published.owner !== file.uri) continue;
       this.sendNotification(PublishDiagnosticsNotification.method, {
@@ -957,7 +957,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         diagnostics: [],
       });
       this._lastPublishedDiagnostics.delete(uri);
-      this._strippedMessages?.delete(uri);
+      this.forgetWrittenMessages(uri);
     }
   }
 
@@ -997,6 +997,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     const resultId = `${document?.version ?? -1}`;
     if (document && program) {
       const items = this.getDiagnostics(program, uri);
+      this.rememberWrittenMessages(program, uri, "pull");
       return {
         kind: "full",
         resultId,
