@@ -48,6 +48,69 @@ define synth with
 end
 `;
 
+it("auditions the selected declaration when two synth parents define the same name", async () => {
+  const script = `define wood as synth with
+  shape = "sine"
+  pitch = { frequency = 330 }
+end
+define metal as synth with
+  shape = "sine"
+  pitch = { frequency = 880 }
+end
+define bell as wood with
+  volume = 0.3
+end
+define bell as metal with
+  volume = 0.8
+end
+scene start
+  Wood {wood.bell.volume} at {wood.bell.pitch.frequency} Hz. Metal {metal.bell.volume} at {metal.bell.pitch.frequency} Hz.
+end
+`;
+  const held = { file: MAIN_URI, line: 15 };
+  const wood = { uri: MAIN_URI, line: 9 };
+  const metal = { uri: MAIN_URI, line: 12 };
+  const player = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text: script }],
+    startFrom: held,
+  });
+  try {
+    await player.compile();
+    expect.soft(await readSelection(player, wood)).toMatchObject({
+      name: "bell", parent: "wood", synth: { pitch: { frequency: 330 }, volume: 0.3 },
+    });
+    expect.soft(await readSelection(player, metal)).toMatchObject({
+      name: "bell", parent: "metal", synth: { pitch: { frequency: 880 }, volume: 0.8 },
+    });
+    await player.select(held.line);
+    expect(player.controller.getGameState().shownBeatDescription?.words)
+      .toBe("Wood 0.3 at 330 Hz. Metal 0.8 at 880 Hz.");
+    const { compile } = wireSelection(player, held);
+    configureSelection(false);
+    sendProtocolMessage(EditSynthInPreview.notification(wood));
+    const inspector = player.controller._synth;
+    await vi.waitFor(() => expect(inspector.state?.audio?.pitch[0]).toBe(330));
+
+    const contentChanges = [{
+      range: { start: { line: wood.line, character: 14 }, end: { line: wood.line, character: 14 } },
+      text: "5",
+    }];
+    const version = await player.edit(contentChanges);
+    sendProtocolMessage(DidChangeTextDocumentMessage.type.notification({
+      textDocument: { uri: MAIN_URI, version }, contentChanges,
+    }));
+    await compile(MAIN_URI);
+    await vi.waitFor(() => expect(inspector.state?.target.synth).toMatchObject({
+      pitch: { frequency: 330 }, volume: 0.35,
+    }));
+    sendProtocolMessage(EditSynthInPreview.notification(metal));
+    await vi.waitFor(() => expect(inspector.state?.audio?.pitch[0]).toBe(880));
+    expect(inspector.state?.target.synth).toMatchObject({ volume: 0.8 });
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
 it("keeps a nested synth in the program that owns the held dialogue", async () => {
   const story = "file:///library/harbor.sd";
   const nested = "file:///library/instruments/bells.sd";

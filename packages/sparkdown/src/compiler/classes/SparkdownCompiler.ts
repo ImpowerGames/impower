@@ -1196,7 +1196,7 @@ export class SparkdownCompiler {
   inspectSynth(
     { uri, line, sourceVersion }: InspectSynthParams,
     programs: Iterable<SparkProgram>,
-    resolve?: (program: SparkProgram, name: string) => Record<string, unknown> | undefined,
+    resolve?: (program: SparkProgram, binding: string) => Record<string, unknown> | undefined,
     needsCompilation?: () => void,
   ): InspectSynthResult {
     const document = this.documents.get(uri);
@@ -1219,11 +1219,18 @@ export class SparkdownCompiler {
     }
     const ownError = this.defineError(declaration, document, program);
     if (!program) return { ...declaration, diagnostic: ownError };
-    const name = declaration.defaultSynth ? "$default" : declaration.name;
+    const { name, parent, defaultSynth } = declaration;
+    const binding = defaultSynth ? "$default"
+      : [name, `$${parent}_${name}`].find((key) => {
+        const match = program.defineBindings?.get(key);
+        return match?.parent === parent && match?.site?.uri === uri &&
+          match?.site?.line === declaration.range.start.line;
+      });
     const projectRevision = program.changes?.id;
     const diagnosticText = ownError ?? this.inheritedSynthError(declaration, program);
     const synth = diagnosticText ? undefined
-      : resolve ? resolve(program, name) : getContextEntry(program.context, "synth", name);
+      : resolve ? (binding ? resolve(program, binding) : undefined)
+        : getContextEntry(program.context, parent ?? SYNTH_TYPE, defaultSynth ? "$default" : name);
     const schema = this._config.definitions?.schemas?.["synth"]?.["$schema"];
     const strings = {
       shapes: Array.isArray(schema?.shape) ? schema.shape : undefined,
@@ -3693,7 +3700,7 @@ export class SparkdownCompiler {
         const uri = position?.filePath;
         const site = uri && Object.hasOwn(program.scripts, uri) && position.startLineNumber > 0
           ? { uri, line: position.startLineNumber - 1 } : undefined;
-        if (parent && key === struct.name?.name) {
+        if (parent) {
           defineBindings.set(key, { parent, site });
         } else if (site && !struct && value.isDefineDeclaration && value.variableName === SYNTH_TYPE) {
           program.authoredDefaultSynth = site;

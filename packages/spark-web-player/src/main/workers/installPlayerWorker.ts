@@ -10,7 +10,7 @@ import type { StoredCheckpoint } from "@impower/spark-engine/src/game/core/class
 import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEncounteredRuntimeError";
 import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types/DocumentLocation";
 import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
-import { buildDefinesContext } from "@impower/spark-engine/src/game/core/utils/buildContextFromStory";
+import { buildDefinesContext, readRuntimeDefine } from "@impower/spark-engine/src/game/core/utils/buildContextFromStory";
 import type {
   PreviewRoute,
   RoutePin,
@@ -109,7 +109,10 @@ export function installPlayerWorker(connection: MessageConnection) {
     lastDisplayPath: (): DisplayPath | undefined => lastPath,
   };
   let lastHint: PreviewHintState | undefined;
-  const synthContexts = new WeakMap<SparkProgram, ReturnType<typeof buildDefinesContext>>();
+  const synthContexts = new WeakMap<SparkProgram, {
+    story: ProgramStory;
+    defaults: Record<string, unknown> | undefined;
+  }>();
   connection.addEventListener("message", (e: MessageEvent) => {
     const message = e.data;
     if (InspectSynthMessage.isRequest(message)) {
@@ -123,18 +126,22 @@ export function installPlayerWorker(connection: MessageConnection) {
         const held = heldId && displayable.get(heldId);
         if (held && !held.speculative) programs.unshift(held.program);
         let needsCompilation: true | undefined;
-        const target = compiler.inspectSynth(message.params, programs, (program, name) => {
+        const target = compiler.inspectSynth(message.params, programs, (program, binding) => {
           const game = gameState.game;
           if (game?.program === program && game.context["synth"]) {
-            return getContextEntry(game.context, "synth", name);
+            const defaults = getContextEntry(game.context, "synth", "$default");
+            return binding === "$default" ? defaults : readRuntimeDefine(game.story, binding, defaults);
           }
           if (!program.chunks) return undefined;
           let context = synthContexts.get(program);
           if (!context) {
-            context = buildDefinesContext(new ProgramStory(program.chunks), "synth");
+            const story = new ProgramStory(program.chunks);
+            const defaults = getContextEntry(buildDefinesContext(story, "synth"), "synth", "$default");
+            context = { story, defaults };
             synthContexts.set(program, context);
           }
-          return getContextEntry(context, "synth", name);
+          return binding === "$default" ? context.defaults
+            : readRuntimeDefine(context.story, binding, context.defaults);
         }, () => { needsCompilation = true; });
         return { target, needsCompilation };
       });

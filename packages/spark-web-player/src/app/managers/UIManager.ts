@@ -3534,10 +3534,12 @@ export default class UIManager extends Manager {
     check();
   }
 
+  private _tracksPreviewReplays = false;
   private _pendingPreviewReplay?: PreviewReplay;
   private _heldPreviewReplay?: PreviewReplay;
 
   beginPreviewReplay(playId?: number) {
+    this._tracksPreviewReplays = true;
     this.cancelPreviewReplay();
     if (playId != null) this._pendingPreviewReplay = { id: playId };
   }
@@ -3581,7 +3583,7 @@ export default class UIManager extends Manager {
     const replay = params.playId == null ? undefined
       : params.playId === pending?.id ? pending
         : params.playId === held?.id ? held : undefined;
-    if (params.playId != null && !replay) return;
+    if (params.playId != null && this._tracksPreviewReplays && !replay) return;
     const behind = replay && replay === held ? pending?.cutscene : undefined;
     const preserve = replay && replay === pending ? held?.cutscene : undefined;
     if (behind) replay?.cutscene?.end(true);

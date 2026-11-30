@@ -540,7 +540,10 @@ export class Coordinator<G extends Game> {
     if (instructions.load && !simulating && instant && previewing) {
       assets.runLoad(instructions.load);
     }
-    const cutscene = instructions.cutscene?.[0];
+    const movie = instructions.cutscene?.[0];
+    const cutscene = movie && this._playId != null
+      ? { ...movie, playId: this._playId }
+      : movie;
     let cutsceneTriggerId: number | null = null;
 
     const handleFinished = (): void => {
@@ -550,7 +553,7 @@ export class Coordinator<G extends Game> {
 
     if (instant || game.context.system.simulating) {
       if (cutscene && (previewing || simulating)) {
-        game.module.ui.runCutscene(cutscene, this._playId);
+        game.module.ui.runCutscene(cutscene);
       }
       presenter.present();
       handleFinished();
@@ -607,7 +610,7 @@ export class Coordinator<G extends Game> {
         assets.trigger(loadTriggerId);
       }
       if (cutscene) {
-        cutsceneTriggerId = game.module.ui.runCutscene(cutscene, this._playId);
+        cutsceneTriggerId = game.module.ui.runCutscene(cutscene);
         this._cutscenePlaying = true;
       }
       presenter.present(time);

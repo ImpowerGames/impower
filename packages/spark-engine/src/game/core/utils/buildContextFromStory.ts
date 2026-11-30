@@ -1,6 +1,6 @@
 import type { ProgramStory as Story } from "@impower/sparkdown/src/program/ProgramStory";
 import { MORPH_OWN_FIELDS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
-import { applyBuiltinDefaults } from "./applyBuiltinDefaults";
+import { applyBuiltinDefaults, inheritDefaults } from "./applyBuiltinDefaults";
 
 const OWN_FIELDS: Partial<Record<string, ReadonlySet<string>>> = { morph: MORPH_OWN_FIELDS };
 
@@ -153,6 +153,16 @@ export function convertDefine(
   merged["$type"] = metaString(defineTable, DEFINE_PARENT_MARKER);
   merged["$name"] = metaString(defineTable, DEFINE_MARKER);
   return merged;
+}
+
+export function readRuntimeDefine(
+  story: Story,
+  variable: string,
+  defaults: unknown,
+): Record<string, unknown> | undefined {
+  const value = story.state.variablesState.GetVariableWithName(variable);
+  if (!isDefineTable(value)) return undefined;
+  return inheritDefaults(convertDefine(value, story), defaults);
 }
 
 function listAnimationKeyframes(
