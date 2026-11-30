@@ -38,6 +38,10 @@ import {
   type WatchedStory,
 } from "@impower/sparkdown/src/runtime/ExecutionWatch";
 import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSparkdownWorker";
+import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
+import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
+import { RenderSynthMessage } from "./messages/RenderSynthMessage";
 import { profile } from "../../utils/profile";
 import { compiledElsewhere } from "../../utils/compiledElsewhere";
 import { programIdentity } from "../../utils/programIdentity";
@@ -104,6 +108,42 @@ export function installPlayerWorker(connection: MessageConnection) {
   let lastHint: PreviewHintState | undefined;
   connection.addEventListener("message", (e: MessageEvent) => {
     const message = e.data;
+    if (InspectSynthMessage.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        const target = compiler.inspectSynth(message.params);
+        if (!target?.synth) return { target };
+        const game = gameState.game;
+        const synth = game && game.program === displayable.get(canonicalId ?? "")?.program &&
+          game.program.scripts[target.uri] === target.version
+          ? getContextEntry(game.context, "synth", target.name)
+          : undefined;
+        return { target: { ...target, synth: synth ?? target.synth } };
+      });
+      return;
+    }
+    if (RenderSynthMessage.isRequest(message)) {
+      const { synth, sampleRate } = message.params;
+      let buffer: ReturnType<typeof renderSynthOneShot>;
+      try {
+        buffer = renderSynthOneShot(synth, sampleRate);
+      } catch (error) {
+        connection.sendResponse(message, () => { throw error; });
+        return;
+      }
+      const samples = buffer.soundBuffer;
+      const count = Math.min(256, buffer.length);
+      const sampleTrack = (track: Float32Array) =>
+        Array.from({ length: count }, (_, index) =>
+          track[Math.floor(index * (track.length - 1) / Math.max(1, count - 1))] ?? 0,
+        );
+      connection.sendResponse(message, {
+        samples,
+        sampleRate,
+        envelope: sampleTrack(buffer.volumeBuffer),
+        pitch: sampleTrack(buffer.pitchBuffer),
+      }, [samples.buffer]);
+      return;
+    }
     if (!message) {
       return;
     }

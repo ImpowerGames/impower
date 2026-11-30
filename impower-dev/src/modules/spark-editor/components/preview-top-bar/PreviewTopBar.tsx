@@ -61,7 +61,6 @@ type PreviewToggleKey = Extract<
   PreferenceKey,
   | "previewFollowsCursor"
   | "previewAutoPlayBeats"
-  | "previewPlayAudio"
   | "previewIdleAnimations"
   | "previewTypingPauses"
   | "previewScreenplaySync"
@@ -102,10 +101,6 @@ export const PREVIEW_TOGGLES: Record<
     name: "Auto-play beats",
     detail: "When the caret lands on a line, its beat plays once, as it would in the game.",
   },
-  previewPlayAudio: {
-    name: "Play audio",
-    detail: "Beats played in the preview play their sound, as Play From Here would.",
-  },
   previewIdleAnimations: {
     name: "Show idle animations",
     detail:
@@ -135,11 +130,10 @@ export const QUICK_TOGGLES: Record<PreviewMode, PreviewToggleKey[]> = {
   game: [
     "previewFollowsCursor",
     "previewAutoPlayBeats",
-    "previewPlayAudio",
     "previewIdleAnimations",
     "previewTypingPauses",
   ],
-  textstream: ["previewFollowsCursor", "previewAutoPlayBeats", "previewPlayAudio"],
+  textstream: ["previewFollowsCursor", "previewAutoPlayBeats"],
   screenplay: [
     "previewScreenplaySync",
     "screenplayPaper",
@@ -305,9 +299,38 @@ const RADIO_ROW_LIKE_CHECKBOX_ROW = "gap-3 [&>[data-radio-indicator]]:size-[18px
 const SETTINGS_MENU_ROWS =
   "flex flex-col gap-0.5 [&_[role=group]]:flex [&_[role=group]]:flex-col [&_[role=group]]:gap-0.5 [&_[role=separator]]:my-1 [&_[role=separator]]:shrink-0";
 
-function SettingsMenu({ mode }: { mode: PreviewMode }) {
+function AudioMenu() {
+  const { preferences, setPreference } = useSettings();
+  const options = [
+    ["previewPlayAudio", "Play beat audio"],
+    ["previewPlayInspectorAudio", "Play inspector audio"],
+  ] as const;
+  return (
+    <DropdownRoot>
+      <DropdownTrigger asChild>
+        <Button variant="quiet" size="small">Audio</Button>
+      </DropdownTrigger>
+      <DropdownContent align="end" sideOffset={4} elevation="toolbar">
+        {options.map(([key, label]) => (
+          <DropdownCheckboxItem
+            key={key}
+            checked={preferences[key]}
+            onSelect={(event) => event.preventDefault()}
+            onCheckedChange={(checked) => setPreference(key, checked)}
+            class="group gap-2"
+          >
+            <CheckIcon class="invisible group-aria-checked:visible" /><span>{label}</span>
+          </DropdownCheckboxItem>
+        ))}
+      </DropdownContent>
+    </DropdownRoot>
+  );
+}
+
+function SettingsMenu({ mode, allowSynth }: { mode: PreviewMode; allowSynth: boolean }) {
   const phone = useLayout() === "phone";
   const { preferences, reducedMotion, setPreference } = useSettings();
+  const synth = workspace.previewLine.value;
   return (
     <DropdownRoot>
       <DropdownTrigger asChild>
@@ -329,6 +352,11 @@ function SettingsMenu({ mode }: { mode: PreviewMode }) {
         opensAt="top"
         class={cn(MENU_WIDTH, SETTINGS_MENU_ROWS)}
       >
+        {allowSynth && synth?.preview.kind === "synth" ? (
+          <DropdownItem onSelect={() => {
+            workspace.requestedSynthPreview.value = { uri: synth.uri, line: synth.line };
+          }}>Edit Synth</DropdownItem>
+        ) : null}
         {QUICK_TOGGLES[mode].map((key) => {
           const { name, detail } = PREVIEW_TOGGLES[key];
           const locked = lockedPreviewSwitch(preferences, reducedMotion, key);
@@ -454,8 +482,9 @@ export default function PreviewTopBar(_props: PreviewTopBarProps) {
         <SkipButton direction={1} reason={skipRefusal(game, session, 1)} />
       </div>
       <div class="flex items-center gap-1 justify-self-end @max-[360px]:gap-0">
+        {!live && playsGame(mode) && !session.stopped ? <AudioMenu /> : null}
         {playsGame(mode) ? <SavesMenuButton /> : null}
-        <SettingsMenu mode={mode} />
+        <SettingsMenu mode={mode} allowSynth={!live && playsGame(mode) && !session.stopped} />
       </div>
     </div>
   );

@@ -31,6 +31,7 @@ import {
   type SelectCompilerDocumentResult,
 } from "../../compiler/classes/messages/SelectCompilerDocumentMessage";
 import { SelectedCompilerDocumentMessage } from "../../compiler/classes/messages/SelectedCompilerDocumentMessage";
+import { InspectSynthMessage, type InspectSynthParams } from "../../compiler/classes/messages/InspectSynthMessage";
 import { UpdateCompilerDocumentMessage } from "../../compiler/classes/messages/UpdateCompilerDocumentMessage";
 import { UpdateCompilerFileMessage } from "../../compiler/classes/messages/UpdateCompilerFileMessage";
 import type { SparkdownDocumentContentChangeEvent } from "../../compiler/classes/SparkdownDocumentRegistry";
@@ -904,6 +905,15 @@ export abstract class SparkdownWorkspace {
   debouncedCompile = debounce(async (uri: string, force: boolean) => {
     return this.compile(uri, force);
   }, DEBOUNCE_DELAY);
+
+  async inspectSynth(params: InspectSynthParams) {
+    await this._documentUpdates;
+    await this._fileUpdates;
+    await this.compilerReady();
+    const { target } = await this._compilerChannelConnection.sendRequest(InspectSynthMessage, params);
+    const version = this._documentVersions.get(params.uri);
+    return target && (version == null || target.version === version) ? target : null;
+  }
 
   protected _changeCompileDebounceDelay = 50;
   protected debouncesFromEdit = false;

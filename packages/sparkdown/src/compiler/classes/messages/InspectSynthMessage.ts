@@ -1,0 +1,19 @@
+import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
+import type { SynthDeclaration } from "../../utils/synthDeclarationAt";
+
+export interface InspectSynthParams {
+  uri: string;
+  line: number;
+}
+
+export type InspectSynthResult = (SynthDeclaration & {
+  synth?: Record<string, unknown>;
+  diagnostic?: string;
+  projectRevision?: number;
+}) | null;
+
+export const InspectSynthMessage = new MessageProtocolRequestType<
+  "compiler/inspectSynth",
+  InspectSynthParams,
+  { target: InspectSynthResult }
+>("compiler/inspectSynth");

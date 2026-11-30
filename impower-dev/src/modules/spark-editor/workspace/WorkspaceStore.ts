@@ -12,6 +12,7 @@ import type {
 import type { EditorBreakpoint } from "@impower/spark-editor-protocol/src/protocols/editor/SetEditorBreakpointsMessage";
 import type { GameState as PreviewGameState } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
 import type { PreviewLine } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
+import type { SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import type { DebugVariableNode } from "@impower/spark-web-player/src/components/DebugVariables/DebugVariables";
 import type { GameHistory } from "@impower/spark-engine/src/game/core/types/RunHistory";
 import type { DebugProtocol } from "@vscode/debugprotocol";
@@ -291,6 +292,8 @@ class WorkspaceStore {
   readonly outline = signal<OutlineSnapshot | null>(null);
 
   readonly previewLine = signal<PreviewLineSnapshot | null>(null);
+
+  readonly requestedSynthPreview = signal<SynthPreviewPoint | null>(null);
 
   readonly previewShownBeatDescription = signal<ShownBeatDescription>(null);
 

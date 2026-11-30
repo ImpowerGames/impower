@@ -27,7 +27,7 @@ export default class WorkspacePreviewLine {
     this._sources = sources;
     this._disposers = [
       sources.onPublishedDiagnostics(({ uri }) => {
-        if (!this._shown && uri === this._caret?.uri) {
+        if (uri === this._caret?.uri) {
           void this.refresh();
         }
       }),
@@ -57,14 +57,14 @@ export default class WorkspacePreviewLine {
     }
     if (shown) {
       workspace.previewLine.value = { ...caret, preview: shown };
-      return;
     }
     try {
       const preview = await this._sources.getPreviewLine(caret.uri, caret.line);
       if (request !== this._request) {
         return;
       }
-      workspace.previewLine.value = preview ? { ...caret, preview } : null;
+      const current = preview?.kind === "synth" ? preview : shown ?? preview;
+      workspace.previewLine.value = current ? { ...caret, preview: current } : null;
     } catch (err) {
       console.error(err);
     }

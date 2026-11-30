@@ -23,6 +23,20 @@ export const activatePreviewGamePanel = async (
     }),
   );
   context.subscriptions.push(
+    vscode.commands.registerCommand("sparkdown.editSynth", () => {
+      const uri = getActiveSparkdownDocument();
+      const editor = uri ? getEditor(uri) : undefined;
+      if (!editor || !uri) return;
+      return SparkdownPreviewGamePanelManager.instance.showPanel(context, editor.document, {
+        uri: editor.document.uri.toString(),
+        line: editor.selection.active.line,
+      });
+    }),
+    vscode.debug.onDidChangeActiveDebugSession(() =>
+      SparkdownPreviewGamePanelManager.instance.notifySynthPreview(),
+    ),
+  );
+  context.subscriptions.push(
     vscode.commands.registerCommand("sparkdown.game.playAsVisualNovel", () =>
       setPreviewStartingMode("visualNovel"),
     ),

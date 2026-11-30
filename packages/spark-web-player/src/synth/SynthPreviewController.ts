@@ -1,0 +1,201 @@
+import type { SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
+import type { InspectSynthResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import type { RenderSynthResult } from "../main/workers/messages/RenderSynthMessage";
+
+const SAMPLE_RATE = 48_000;
+
+const targetId = ({ uri, version, projectRevision, name, range }: NonNullable<InspectSynthResult>) =>
+  JSON.stringify([uri, version, projectRevision, name, range.start.line, range.start.character]);
+
+export interface SynthPreviewState {
+  target: NonNullable<InspectSynthResult>;
+  audio?: RenderSynthResult;
+  message?: string;
+  explicit: boolean;
+  muted: boolean;
+}
+
+interface SynthPreviewHost {
+  lookup(point: SynthPreviewPoint): Promise<InspectSynthResult | undefined>;
+  render(synth: Synth, sampleRate: number): Promise<RenderSynthResult | undefined>;
+  context(): AudioContext | undefined;
+  eligible(): boolean;
+  change(state: SynthPreviewState | null): void;
+}
+
+export class SynthPreviewController {
+  private request = 0;
+  private audition = 0;
+  private source?: AudioBufferSourceNode;
+  private state: SynthPreviewState | null = null;
+  private point?: SynthPreviewPoint;
+  private explicit = false;
+  private playInspectorAudio = true;
+  private prepared?: { target: string; audio: RenderSynthResult };
+  private interrupted = false;
+
+  constructor(private readonly host: SynthPreviewHost) {}
+
+  private show(state: SynthPreviewState | null) {
+    this.state = state;
+    this.host.change(state);
+  }
+
+  get showing() {
+    return this.state != null;
+  }
+
+  get locked() {
+    return this.explicit;
+  }
+
+  async select(point: SynthPreviewPoint | undefined, explicit = false): Promise<boolean> {
+    this.point = point;
+    this.explicit = explicit;
+    this.interrupted = false;
+    const previous = this.state;
+    this.cancelAudio();
+    const request = ++this.request;
+    if (!point || !this.host.eligible()) {
+      this.prepared = undefined;
+      this.show(null);
+      return false;
+    }
+    if (previous?.target.uri !== point.uri ||
+        point.line < previous.target.range.start.line ||
+        point.line > previous.target.range.end.line) {
+      this.show(null);
+    } else {
+      this.show({ ...previous, audio: undefined, message: undefined, explicit });
+    }
+    const current = () => request === this.request && this.host.eligible();
+    try {
+      const target = await this.host.lookup(point);
+      if (!current()) return false;
+      if (!target) {
+        this.prepared = undefined;
+        this.show(null);
+        return false;
+      }
+      const id = targetId(target);
+      const audio = target.synth && this.prepared?.target === id ? this.prepared.audio : undefined;
+      this.show({
+        target,
+        explicit,
+        muted: !this.playInspectorAudio,
+        message: target.diagnostic,
+        audio,
+      });
+      if (target.synth && !audio) void this.render(target.synth as unknown as Synth, id, current);
+      return true;
+    } catch {
+      if (current() && this.state) {
+        this.show({ ...this.state, message: "Waveform unavailable" });
+      }
+      return false;
+    }
+  }
+
+  private async render(synth: Synth, target: string, current: () => boolean) {
+    try {
+      const audio = await this.host.render(synth, SAMPLE_RATE);
+      if (current() && this.state) {
+        this.prepared = audio ? { target, audio } : undefined;
+        this.show({ ...this.state, audio, message: audio ? undefined : "Waveform unavailable" });
+      }
+    } catch {
+      if (current() && this.state) {
+        this.show({ ...this.state, message: "Waveform unavailable" });
+      }
+    }
+  }
+
+  refresh() {
+    return this.select(this.point, this.explicit);
+  }
+
+  invalidate(uri?: string) {
+    if (uri && this.point?.uri !== uri) return;
+    ++this.request;
+    this.cancelAudio();
+    if (this.state) this.show({ ...this.state, audio: undefined, message: undefined });
+  }
+
+  move(point: SynthPreviewPoint) {
+    const target = this.state?.target;
+    if (!target || target.uri !== point.uri || point.line < target.range.start.line ||
+        point.line > target.range.end.line) {
+      this.clear();
+    } else {
+      this.invalidate();
+    }
+  }
+
+  blur = () => {
+    this.cancelAudio();
+    if (this.point && !this.state?.audio && !this.state?.message) {
+      ++this.request;
+      this.interrupted = true;
+    }
+  };
+
+  focus = () => {
+    if (this.interrupted) void this.refresh();
+  };
+
+  clear() {
+    void this.select(undefined);
+  }
+
+  setAudio(enabled: boolean) {
+    if (this.playInspectorAudio === enabled) return;
+    this.playInspectorAudio = enabled;
+    if (!enabled) this.cancelAudio();
+    if (this.state) this.show({ ...this.state, muted: !enabled });
+  }
+
+  cancelAudio = () => {
+    ++this.audition;
+    const source = this.source;
+    this.source = undefined;
+    if (source) {
+      source.stop();
+      source.disconnect();
+    }
+  };
+
+  play = async () => {
+    const audio = this.state?.audio;
+    if (!audio || !this.playInspectorAudio || !this.host.eligible()) return;
+    const context = this.host.context();
+    if (!context) return;
+    this.cancelAudio();
+    const audition = this.audition;
+    const current = () => audition === this.audition && this.host.eligible();
+    try {
+      if (context.state !== "running") {
+        if (this.state) this.show({ ...this.state, message: "Press Play again to enable audio" });
+        await context.resume();
+      }
+      if (!current() || context.state !== "running") return;
+      const buffer = context.createBuffer(1, audio.samples.length, audio.sampleRate);
+      buffer.copyToChannel(audio.samples, 0);
+      const source = context.createBufferSource();
+      const gain = context.createGain();
+      gain.gain.value = Number(this.state?.target.synth?.["volume"] ?? 1);
+      source.buffer = buffer;
+      source.connect(gain).connect(context.destination);
+      source.onended = () => {
+        if (this.source === source) this.source = undefined;
+        source.disconnect();
+        gain.disconnect();
+      };
+      source.start();
+      this.source = source;
+      if (this.state?.message) this.show({ ...this.state, message: undefined });
+    } catch {
+      if (current() && this.state) this.show({ ...this.state, message: "Press Play again to enable audio" });
+    }
+  };
+}

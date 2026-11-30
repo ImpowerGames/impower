@@ -78,7 +78,7 @@ export default function Preview(_props: PreviewProps) {
         class={playerClass(stageMode, choosing)}
         data-choosing={!playsGame(stageMode) && choosing ? "" : undefined}
       >
-        <PreviewGame />
+        <PreviewGame visible={!inStrip && playsGame(mode) && !workspace.debugSession.value.stopped} />
       </div>
       {stageMode === "screenplay" ? <PreviewScreenplay /> : null}
       {inStrip ? null : <PreviewStatuses mode={mode} />}

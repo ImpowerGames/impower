@@ -35,7 +35,7 @@ export const fillArrayWithTone = (
     if (volume > 0 && synth.envelope.level > 0) {
       synthesizeSound(
         synth,
-        true,
+        tone.extendSustain ?? true,
         true,
         sampleRate,
         startIndex,

@@ -4,6 +4,8 @@ import type {
   PlayerBarView,
 } from "./GamePlayerController";
 import PlayerBar from "./components/PlayerBar/PlayerBar";
+import { SynthInspector } from "./synth/SynthInspector";
+import type { SynthPreviewState } from "./synth/SynthPreviewController";
 import { requestReplayBeat } from "./components/PlayerBar/replayBeat";
 import {
   initialPlayerBarState,
@@ -51,6 +53,7 @@ export default function SparkWebPlayer({
   const saveNoteRef = useRef<HTMLDivElement>(null);
 
   const controllerRef = useRef<GamePlayerControllerType | null>(null);
+  const [synthPreview, setSynthPreview] = useState<SynthPreviewState | null>(null);
   const strip = flag(toolbar) && !flag(hostDisplay);
   const [bar, setBar] = useState<{
     state: PlayerBarState;
@@ -94,7 +97,12 @@ export default function SparkWebPlayer({
           savesMenu: savesMenuRef.current,
           saveNote: saveNoteRef.current,
         },
-        { resizable: !flag(hostDisplay), hosted: flag(hostDisplay), placeholders: flag(placeholders) },
+        {
+          resizable: !flag(hostDisplay),
+          hosted: flag(hostDisplay),
+          placeholders: flag(placeholders),
+          onSynthPreview: setSynthPreview,
+        },
       );
       unsubscribe = controller.subscribeBar((state, view) =>
         setBar({ state, view }),
@@ -118,7 +126,7 @@ export default function SparkWebPlayer({
 
   return (
     <div id="viewport" ref={viewportRef}>
-      <div id="game" ref={gameRef}>
+      <div id="game" ref={gameRef} inert={synthPreview != null}>
         <div id="game-background" ref={gameBackgroundRef} />
         <div id="game-view" ref={gameViewRef} />
         <div id="game-ui" ref={gameUIRef} />
@@ -131,6 +139,13 @@ export default function SparkWebPlayer({
         ) : null}
         {strip ? <div id="saves-menu" ref={savesMenuRef} /> : null}
       </div>
+      {synthPreview ? (
+        <SynthInspector
+          state={synthPreview}
+          onPlay={() => controllerRef.current?.playSynth()}
+          onBack={() => controllerRef.current?.backFromSynth()}
+        />
+      ) : null}
       {strip ? (
         <PlayerBar
           state={bar.state}
@@ -150,6 +165,8 @@ export default function SparkWebPlayer({
           savesButtonRef={savesButtonRef}
           runRefusal={bar.view.runRefusal}
           starting={bar.view.starting}
+          previewAudio={bar.view.previewAudio}
+          onPreviewAudio={(source, enabled) => controllerRef.current?.changePreviewAudio(source, enabled)}
           replayShortcut={replayShortcut || undefined}
           onRun={() => void controllerRef.current?.run()}
           onStop={() => void controllerRef.current?.stop()}

@@ -9,6 +9,7 @@ import { createAspectRatioSync } from "./aspectRatioSync";
 import { showSnackbar } from "../../utils/snackbar";
 import { createPlayerPreferenceSync, playerUrl } from "./playerPreferences";
 import { installPreviewInspector } from "./previewInspect";
+import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 
 const SPARKDOWN_PLAYER_ORIGIN =
   import.meta.env.VITE_SPARKDOWN_PLAYER_ORIGIN || "";
@@ -24,7 +25,7 @@ const PLAYER_TARGET_ORIGIN = SAME_ORIGIN_PREVIEW
     : ""
   : SPARKDOWN_PLAYER_ORIGIN;
 
-export const propDefaults = {};
+export const propDefaults = { visible: true };
 export type PreviewGameProps = Partial<typeof propDefaults>;
 
 const STYLE = `
@@ -41,7 +42,7 @@ const STYLE = `
   }
 `;
 
-export default function PreviewGame(_props: PreviewGameProps) {
+export default function PreviewGame({ visible = true }: PreviewGameProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [playerSrc] = useState(() => playerUrl(PLAYER_SRC));
   const title = useComputed(
@@ -60,6 +61,14 @@ export default function PreviewGame(_props: PreviewGameProps) {
 
   const onLoadRef = useRef<(() => void) | null>(null);
   const loadedBeforeReadyRef = useRef(false);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  const preferences = workspaceSettings.preferences.value;
+  const requestedSynth = workspace.requestedSynthPreview.value;
+  const configureSynthRef = useRef<() => void>();
+  useEffect(() => {
+    configureSynthRef.current?.();
+  }, [visible, preferences.previewFollowsCursor, preferences.previewPlayInspectorAudio, requestedSynth]);
 
   useEffect(() => {
     let cancelled = false;
@@ -172,6 +181,22 @@ export default function PreviewGame(_props: PreviewGameProps) {
           (message) => iframeChannelRef.current?.postMessage(message),
           () => Workspace.window.getRoutePins(),
         );
+        const configureSynth = () => {
+          const current = workspaceSettings.preferences.peek();
+          const connection = iframeChannelRef.current;
+          if (!connection || !initializedRef.current) return;
+          connection.postMessage(ConfigureSynthPreview.notification({
+            visible: visibleRef.current,
+            followsCursor: current.previewFollowsCursor,
+            playInspectorAudio: current.previewPlayInspectorAudio,
+          }));
+          const requested = workspace.requestedSynthPreview.peek();
+          if (visibleRef.current && requested) {
+            workspace.requestedSynthPreview.value = null;
+            connection.postMessage(EditSynthInPreview.notification(requested));
+          }
+        };
+        configureSynthRef.current = configureSynth;
 
         const aspectRatioSync = createAspectRatioSync(
           previewAspectRatioFor(
@@ -312,6 +337,7 @@ export default function PreviewGame(_props: PreviewGameProps) {
           });
           preferences.initialized();
           initializedRef.current = true;
+          configureSynth();
           aspectRatioSync.initialized();
           initializingResolveRef.current?.();
           setupInFlight = false;
@@ -464,6 +490,7 @@ export default function PreviewGame(_props: PreviewGameProps) {
         }
 
         cleanup = () => {
+          configureSynthRef.current = undefined;
           Workspace.window.disconnectPlayer();
           preferences.dispose();
           disposeFollowsCursor();

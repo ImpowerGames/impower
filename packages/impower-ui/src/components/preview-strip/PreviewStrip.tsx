@@ -3,7 +3,7 @@ import { createContext, type ComponentChildren, type JSX } from "preact";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { cn } from "../../utils/cn";
 import { useToastLayer } from "../../utils/toastLayer";
-import { FileIcon, PencilIcon } from "../icon/icons.generated";
+import { FileIcon, PencilIcon, SoundIcon } from "../icon/icons.generated";
 import PlayButton from "../play-button/PlayButton";
 
 export const previewStripVariants = cva(
@@ -68,7 +68,8 @@ export interface PreviewStripStatus {
   onPress: () => void;
 }
 
-export type PreviewStripSymbol = "file" | "pencil";
+const PICTURE_ICONS = { file: FileIcon, pencil: PencilIcon, sound: SoundIcon };
+export type PreviewStripSymbol = keyof typeof PICTURE_ICONS;
 
 export type PreviewStripProps = {
   label: string;
@@ -81,6 +82,7 @@ export type PreviewStripProps = {
   onCollapse?: () => void;
   onCollapsed?: () => void;
   onOpen?: () => void;
+  openLabel?: string;
   onPlay?: () => void;
   playDisabled?: boolean;
   size?: PreviewStripSize;
@@ -104,6 +106,7 @@ export default function PreviewStrip({
   onCollapse,
   onCollapsed,
   onOpen,
+  openLabel = "Open the full preview",
   onPlay,
   playDisabled = false,
   size = "phone",
@@ -115,6 +118,7 @@ export default function PreviewStrip({
   const playRef = useRef<HTMLButtonElement | null>(null);
   const focusPlayRef = useRef(false);
   const open = expanded && !docked;
+  const PictureIcon = symbol ? PICTURE_ICONS[symbol] : undefined;
   const [, setSettled] = useState(0);
   const closingRef = useRef(false);
   const closedRef = useRef(false);
@@ -319,19 +323,19 @@ export default function PreviewStrip({
             <FullContext.Provider value={full}>{picture}</FullContext.Provider>
             <div ref={toastLayer} data-toast-layer class="contents" />
           </dialog>
-          {symbol && !docked ? (
+          {PictureIcon && !docked ? (
             <span
               aria-hidden="true"
               data-preview-strip-symbol={symbol}
               class="absolute inset-0 flex items-center justify-center bg-panel text-accent [&_svg]:size-[30px]"
             >
-              {symbol === "pencil" ? <PencilIcon /> : <FileIcon />}
+              <PictureIcon />
             </span>
           ) : null}
           {onOpen && !open && !docked ? (
             <button
               type="button"
-              aria-label="Open the full preview"
+              aria-label={openLabel}
               data-preview-strip-open=""
               class="absolute inset-0 m-0 cursor-pointer rounded-[7px] border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-accent"
               onClick={() => onOpen()}

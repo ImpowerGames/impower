@@ -82,6 +82,24 @@ describe("the preview line request", () => {
       answerPreviewLine(sourceOf({ [URI]: SCENE }), { textDocument: { uri: OTHER }, line: 1 }),
     ).toBeNull();
   });
+
+  test("identifies a synth on its header and nested fields beside a same-named character", () => {
+    const lines = linesOf([
+      "define bell as character with",
+      '  name = "Bell"',
+      "end",
+      "define bell as synth with",
+      "  pitch = {",
+      "    frequency = 660",
+      "  }",
+      "end",
+      SCENE,
+    ].join("\n"));
+    expect(lines(0)).toEqual({ kind: "setup" });
+    expect(lines(3)).toEqual({ kind: "synth", name: "bell" });
+    expect(lines(5)).toEqual({ kind: "synth", name: "bell" });
+    expect(lines(9)).toEqual({ kind: "empty" });
+  });
 });
 
 describe("the line the strip labels while the game displays nothing", () => {

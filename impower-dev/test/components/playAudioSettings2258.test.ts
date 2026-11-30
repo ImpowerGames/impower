@@ -70,11 +70,11 @@ const setReducedMotion = (matches: boolean) =>
     );
   });
 
-const openSettingsMenu = async () => {
+const openAudioMenu = async () => {
   host = document.body.appendChild(document.createElement("div"));
   await act(async () => render(h(PreviewTopBar, {}), host!));
-  const trigger = host.querySelector<HTMLButtonElement>(
-    '[aria-label="Preview settings"]',
+  const trigger = Array.from(host.querySelectorAll("button")).find(
+    (button) => button.textContent === "Audio",
   )!;
   trigger.focus();
   await act(async () => {
@@ -84,14 +84,14 @@ const openSettingsMenu = async () => {
   });
   await settle(50);
   const menu = document.querySelector<HTMLElement>('[role="menu"]');
-  expect(menu, "the open Preview settings menu").not.toBeNull();
+  expect(menu, "the open Audio menu").not.toBeNull();
   return menu!;
 };
 
 const menuItems = (menu: HTMLElement) =>
   Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')).map(
     (item) => ({
-      name: item.querySelector("strong")?.textContent ?? "",
+      name: item.textContent?.trim() ?? "",
       checked: item.getAttribute("aria-checked") === "true",
       disabled: item.hasAttribute("data-disabled"),
       element: item,
@@ -146,32 +146,34 @@ describe("the Play audio preference (#2258)", () => {
   });
 
   it.each(["game", "textstream"] as const)(
-    "sits in the %s cog menu directly under Auto-play beats, off and enabled, independent of it",
+    "exposes independent beat and synth audition switches in the %s Audio menu",
     async (mode) => {
       workspaceSettings.setPreference("previewMode", mode);
-      const menu = await openSettingsMenu();
-      const names = menuItems(menu).map((item) => item.name);
-      expect(names.indexOf("Play audio")).toBe(names.indexOf("Auto-play beats") + 1);
-      const item = menuItem(menu, "Play audio");
+      const menu = await openAudioMenu();
+      const item = menuItem(menu, "Play beat audio");
       expect(item).toMatchObject({ checked: false, disabled: false });
-      expect(item.element.textContent).toContain(DETAIL);
-      await act(async () => menuItem(menu, "Play audio").element.click());
-      await settle(50);
-      expect(workspaceSettings.preferences.value.previewPlayAudio).toBe(true);
+      expect(menuItem(menu, "Play inspector audio")).toMatchObject({ checked: true, disabled: false });
+      for (const [label, beat, inspector] of [
+        ["Play beat audio", true, true],
+        ["Play inspector audio", true, false],
+        ["Play beat audio", false, false],
+        ["Play inspector audio", false, true],
+      ] as const) {
+        await act(async () => menuItem(menu, label).element.click());
+        expect(workspaceSettings.preferences.value.previewPlayAudio).toBe(beat);
+        expect(workspaceSettings.preferences.value.previewPlayInspectorAudio).toBe(inspector);
+      }
       expect(workspaceSettings.preferences.value.previewAutoPlayBeats).toBe(false);
-      expect(menuItem(menu, "Play audio")).toMatchObject({ checked: true, disabled: false });
-      expect(menuItem(menu, "Auto-play beats")).toMatchObject({ checked: false, disabled: false });
-      expect(menuItems(menu).map((entry) => entry.name)).toEqual(names);
     },
   );
 
   it("stays enabled under reduced motion and while Auto-play beats is on", async () => {
     workspaceSettings.setPreference("previewAutoPlayBeats", true);
-    const menu = await openSettingsMenu();
-    expect(menuItem(menu, "Play audio")).toMatchObject({ checked: false, disabled: false });
+    const menu = await openAudioMenu();
+    expect(menuItem(menu, "Play beat audio")).toMatchObject({ checked: false, disabled: false });
     await setReducedMotion(true);
     await settle(20);
-    expect(menuItem(menu, "Play audio")).toMatchObject({ checked: false, disabled: false });
+    expect(menuItem(menu, "Play beat audio")).toMatchObject({ checked: false, disabled: false });
   });
 
   it("is the same row in the Settings page's Preview section, directly under Auto-play beats", async () => {
@@ -182,7 +184,7 @@ describe("the Play audio preference (#2258)", () => {
     expect(rows.indexOf("preview-previewPlayAudio-control")).toBe(
       rows.indexOf("preview-previewAutoPlayBeats-control") + 1,
     );
-    expect(host!.textContent).toContain("Play audio");
+    expect(host!.textContent).toContain("Play beat audio");
     expect(host!.textContent).toContain(DETAIL);
     expect(switchState("previewPlayAudio")).toEqual({ checked: false, disabled: false });
     await act(async () => switchOf("previewPlayAudio").click());

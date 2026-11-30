@@ -1,6 +1,7 @@
 import type { PreviewLine } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
 import { declares } from "@impower/sparkdown/src/compiler/utils/declarationOnly";
+import { synthDeclarationAt } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
 import type { Tree } from "@lezer/common";
 
 const SETUP = new Set(["FrontMatter", "Include"]);
@@ -16,6 +17,8 @@ export const getPreviewLine = (
   tree: Tree,
   line: number,
 ): PreviewLine => {
+  const synth = synthDeclarationAt(document, tree, line);
+  if (synth) return { kind: "synth", name: synth.name };
   const read = (from: number, to: number) => document.read(from, to);
   const lineAt = (offset: number) => document.positionAt(offset).line;
   const from = document.offsetAt({ line, character: 0 });

@@ -1,0 +1,57 @@
+import type { Tree } from "@lezer/common";
+import type { SparkdownDocument } from "../classes/SparkdownDocument";
+import type { Range } from "../types/SparkDiagnostic";
+import { findWithin } from "./declarationOnly";
+
+export interface SynthDeclaration {
+  uri: string;
+  version: number;
+  name: string;
+  range: Range;
+  property?: string;
+}
+
+export function synthDeclarationAt(
+  document: SparkdownDocument,
+  tree: Tree,
+  line: number,
+): SynthDeclaration | null {
+  if (line < 0 || line >= document.lineCount) return null;
+  const from = document.offsetAt({ line, character: 0 });
+  const to = line + 1 < document.lineCount
+    ? document.offsetAt({ line: line + 1, character: 0 })
+    : document.length;
+  let declaration: SynthDeclaration | null = null;
+  tree.iterate({
+    from,
+    to,
+    enter: ({ name, node }) => {
+      if (name !== "LuauDefine") return;
+      const start = document.positionAt(node.from);
+      const end = document.positionAt(Math.max(node.from, node.to - 1));
+      if (start.line > line || end.line < line) return false;
+      const header = node.getChild("LuauDefine_begin");
+      const type = header && findWithin(header, "LuauDefineParentName");
+      const identifier = header && findWithin(header, "LuauDefineName");
+      if (!type || !identifier || document.read(type.from, type.to).trim() !== "synth") {
+        return false;
+      }
+      const content = node.getChild("LuauDefine_content");
+      let property: string | undefined;
+      for (let child = content?.firstChild; child; child = child.nextSibling) {
+        if (child.name !== "LuauPropertyDefinition" || child.from >= to || child.to <= from) continue;
+        const key = findWithin(child, "LuauDefineKeywordKey") ?? findWithin(child, "LuauVariableName");
+        if (key) property = document.read(key.from, key.to).trim();
+      }
+      declaration = {
+        uri: document.uri,
+        version: document.version,
+        name: document.read(identifier.from, identifier.to).trim(),
+        range: { start, end: document.positionAt(node.to) },
+        property,
+      };
+      return false;
+    },
+  });
+  return declaration;
+}

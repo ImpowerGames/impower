@@ -17,6 +17,8 @@ import {
 import route from "../../workspace/route/RouteStore";
 import { storyScriptOf } from "../../workspace/useActiveEditor";
 import workspace from "../../workspace/WorkspaceStore";
+import workspaceSettings from "../../workspace/settings/WorkspaceSettings";
+import { playsGame } from "../../workspace/settings/settingsSchema";
 import Preview from "../preview/Preview";
 import { FORCED_TEXT, stripCopy, worstProblemOn } from "./stripCopy";
 
@@ -44,7 +46,17 @@ export default function StoryPreview({
   const game = workspace.state.value.preview?.modes?.game;
   const startRefused =
     !game?.running && !game?.starting && !!game?.startRefusal;
-  const copy = stripCopy(snapshot?.preview, startRefused);
+  const preferences = workspaceSettings.preferences.value;
+  const canInspectSynth = playsGame(preferences.previewMode) &&
+    !game?.running && !game?.starting && !workspace.debugSession.value.stopped;
+  const showSynth = canInspectSynth && preferences.previewFollowsCursor;
+  const preview = snapshot?.preview;
+  const explicitSynth = canInspectSynth && !preferences.previewFollowsCursor &&
+    preview?.kind === "synth" ? snapshot : null;
+  const copy = stripCopy(
+    preview?.kind === "synth" && !showSynth ? workspace.previewShownBeatDescription.value ?? undefined : preview,
+    startRefused && !(showSynth && preview?.kind === "synth"),
+  );
   const expanded = !!workspace.state.value.preview?.revealed;
   const problem = snapshot
     ? worstProblemOn(problems.problems.value, snapshot.uri, snapshot.line)
@@ -102,7 +114,13 @@ export default function StoryPreview({
       docked={docked}
       expanded={expanded}
       onPlay={() => void withWorkspace((win) => win.playInFullView())}
-      onOpen={() => void withWorkspace((win) => win.openFullView())}
+      openLabel={explicitSynth ? "Edit Synth" : undefined}
+      onOpen={() => void withWorkspace((win) => {
+        if (explicitSynth) {
+          workspace.requestedSynthPreview.value = { uri: explicitSynth.uri, line: explicitSynth.line };
+        }
+        win.openFullView();
+      })}
       onCollapse={() => void withWorkspace((win) => win.collapsePreviewPane())}
       onCollapsed={() => void withWorkspace((win) => win.finishPreviewCollapse())}
       picture={typeof window === "undefined" ? null : <Preview />}

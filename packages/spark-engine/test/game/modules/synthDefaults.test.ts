@@ -5,6 +5,8 @@ import { applyBuiltinDefaults } from "../../../src/game/core/utils/applyBuiltinD
 import { AudioModule } from "../../../src/game/modules/audio/classes/AudioModule";
 import { preludeContext } from "../../harness/compilePrelude";
 import { InterpreterModule } from "../../../src/game/modules/interpreter/classes/InterpreterModule";
+import { SynthBuffer } from "../../../src/game/modules/audio/classes/helpers/SynthBuffer";
+import { renderSynthOneShot } from "../../../src/game/modules/audio/utils/renderSynthOneShot";
 
 const PRELUDE_SYNTH = preludeContext()["synth"] as Record<string, any>;
 
@@ -90,6 +92,34 @@ describe("partially-authored synth defaults (#268)", () => {
       envelopeDuration(audio.synthFor("custom")!.envelope),
       10,
     );
+  });
+
+  it("auditions the same short engine note and keeps delay after the envelope ends", () => {
+    const rate = 48_000;
+    const short = {
+      ...resolved,
+      shape: "triangle",
+      envelope: {
+        ...resolved.envelope,
+        offset: 0,
+        attack: 0.005,
+        decay: 0,
+        sustain: 0,
+        release: 0.04,
+      },
+    };
+    const note = renderSynthOneShot(short, rate);
+    const natural = new SynthBuffer(short, [{}], rate);
+    expect(note.length).toBe(2160);
+    expect(note.soundBuffer).toEqual(natural.soundBuffer);
+    expect(note.soundBuffer.some((sample) => Math.abs(sample) > 0.05)).toBe(true);
+    const delayed = renderSynthOneShot({
+      ...short,
+      delay: { ...short.delay, on: true, length: 0.06, strength: 0.8, feedback: 0.25 },
+    }, rate);
+    expect(delayed.length).toBeGreaterThan(note.length);
+    expect(delayed.volumeBuffer.subarray(note.length).some((sample) => sample > 0)).toBe(false);
+    expect(delayed.soundBuffer.subarray(note.length).some((sample) => Math.abs(sample) > 0.005)).toBe(true);
   });
 });
 
