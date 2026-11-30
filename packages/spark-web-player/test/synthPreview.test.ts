@@ -622,9 +622,10 @@ end` }],
       expect(controller.getGameState().inspectingSynth).toBeUndefined();
       expect.soft(oldLoop.sounding).toBe(true);
 
-      phase = "followed synth through hide and reopen";
+      phase = "following resumes before the synth lookup completes";
       configure(true, true, 8);
       await inspectReady();
+      phase = "followed synth through hide and reopen";
       configure(false, true, 8);
       expect(oldLoop.sounding).toBe(false);
       configure(true, true, 8);
