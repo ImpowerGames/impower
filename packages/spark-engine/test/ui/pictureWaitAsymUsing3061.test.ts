@@ -11,6 +11,11 @@ const story = (line: string) => `define asym as transition with
   on_hide = animation.fadein
 end
 
+define asymback as transition with
+  on_show = animation.fadein
+  on_hide = animation.blackpulse
+end
+
 scene start
   [[show portrait hero]]
   Hi.
@@ -39,5 +44,9 @@ describe("wait on a picture line with an asymmetric using transition", () => {
 
   it("holds a show for its own longer half", async () => {
     expect(await heldUntil("[[show portrait hero using asym wait]] Bye.")).toBeCloseTo(1.1, 5);
+  });
+
+  it("holds a show on an empty layer for its longer hide half", async () => {
+    expect(await heldUntil("[[show backdrop hero using asymback wait]] Bye.")).toBeCloseTo(1.1, 5);
   });
 });

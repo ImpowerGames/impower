@@ -415,21 +415,23 @@ export const layoutArrivesByStyle = (
   clauses: LayoutClauses[] | undefined,
 ): boolean => !clauses?.some((c) => c.using) && presenceStyleBlocks(context?.style)[direction === "enter" ? "show" : "hide"];
 
+const wholeTransition = (context: AnimationContext | undefined, using: WithInstruction | undefined): Animation[] =>
+  using
+    ? (["on_show", "on_hide"] as const).flatMap((arm) => animationDefinition(context, armEvent(context, using, arm), false) ?? [])
+    : [];
+
 export const pictureLineEnd = (context: AnimationContext | undefined, e: ImageInstruction): number => {
   const plays = pictureLineAnimations(context, e, false, { holdOnePass: true });
   const using: WithInstruction | undefined =
-    e.using && (e.control === "show" || e.control === "hide")
+    e.using && e.control === "hide"
       ? { name: e.using, after: e.after, ...beatOffset(e), over: e.over, ...(e.ease !== undefined ? { ease: e.ease } : {}) }
       : undefined;
-  const wholeTransition = using
-    ? (["on_show", "on_hide"] as const).flatMap((arm) => animationDefinition(context, armEvent(context, using, arm), false) ?? [])
-    : [];
   return animationsEnd([
     ...plays.targetAnimations,
     ...plays.enterAnimations,
     ...plays.previousHideAnimations,
     ...plays.exitAnimations,
-    ...wholeTransition,
+    ...wholeTransition(context, using),
   ]);
 };
 
@@ -447,14 +449,11 @@ export const screenLineEnd = (
           ? ["exit", "enter"]
           : [];
   const using = directions.length ? layoutUsing(clauses) : undefined;
-  const wholeTransition = using
-    ? (["on_show", "on_hide"] as const).flatMap((arm) => animationDefinition(context, armEvent(context, using, arm), false) ?? [])
-    : [];
   return animationsEnd([
     ...directions.flatMap((direction) =>
       layoutAnimations(context, direction, clauses, false, layoutArrivesByStyle(context, direction, clauses)),
     ),
-    ...wholeTransition,
+    ...wholeTransition(context, using),
     ...(directions.length ? layoutTransitionParts(context, clauses, false) : []),
   ]);
 };
