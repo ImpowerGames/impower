@@ -183,7 +183,7 @@ export function SynthInspector({
               values: audio.envelope, min: gainRange[0], max: gainRange[1], label: "Envelope over time",
             } : key === "pitch" && audio ? {
               values: audio.pitch, min: 0, max: 1.1 * Math.max(1, ...audio.pitch), label: "Pitch over time",
-            } : values?.["on"] ? synthParameterPlot(synth, key) : undefined;
+            } : values?.["on"] ? synthParameterPlot(synth, key, audio?.sampleRate) : undefined;
             return (
               <section class="synth-group" key={key} data-synth-group={key}>
                 <h3>{title}{modulation ? <small>{values?.["on"] ? "On" : "Off"}</small> : null}</h3>

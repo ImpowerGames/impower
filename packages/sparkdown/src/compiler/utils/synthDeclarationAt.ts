@@ -1,7 +1,8 @@
-import type { Tree } from "@lezer/common";
+import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SparkdownDocument } from "../classes/SparkdownDocument";
 import type { Range } from "../types/SparkDiagnostic";
 import { findWithin } from "./declarationOnly";
+import { stringLiteralValue } from "./stringLiteralValue";
 
 export interface SynthDeclaration {
   uri: string;
@@ -10,6 +11,26 @@ export interface SynthDeclaration {
   defaultSynth?: true;
   range: Range;
   property?: string;
+}
+
+function readPropertyKey(document: SparkdownDocument, property: SyntaxNode): string | undefined {
+  const content = property.getChild("LuauPropertyDefinition_content") ?? property;
+  const bracket = content.getChild("LuauBracketKeyAssignment");
+  if (bracket) {
+    const index = findWithin(bracket, "LuauTableIndexDeclaration");
+    if (!index) return undefined;
+    const literal = findWithin(index, "LuauDoubleQuotedString") ?? findWithin(index, "LuauSingleQuotedString");
+    if (!literal ||
+        document.read(index.from + 1, index.to - 1).trim() !== document.read(literal.from, literal.to)) {
+      return undefined;
+    }
+    return stringLiteralValue(document.read(literal.from, literal.to), false);
+  }
+  const begin = property.getChild("LuauPropertyDefinition_begin");
+  const assignment = content.getChild("LuauVariableAssignment") ?? content.getChild("LuauPropertyColonAssignment");
+  const key = (begin && findWithin(begin, "LuauDefineKeywordKey")) ??
+    (assignment && findWithin(assignment, "LuauVariableName"));
+  return key ? document.read(key.from, key.to).trim() : undefined;
 }
 
 export function synthDeclarationAt(
@@ -44,8 +65,7 @@ export function synthDeclarationAt(
       let property: string | undefined;
       for (let child = content?.firstChild; child; child = child.nextSibling) {
         if (child.name !== "LuauPropertyDefinition" || child.from >= to || child.to <= from) continue;
-        const key = findWithin(child, "LuauDefineKeywordKey") ?? findWithin(child, "LuauVariableName");
-        if (key) property = document.read(key.from, key.to).trim();
+        property = readPropertyKey(document, child) ?? property;
       }
       declaration = {
         uri: document.uri,

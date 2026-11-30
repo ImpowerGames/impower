@@ -45,7 +45,6 @@ export const schema_synth: Create<Schema<Synth>> = () => ({
     ratio_ramp: [0.01, -1, 1],
     strength: [0.01, 0, 1],
     strength_ramp: [0.01, -1, 1],
-    shape: ["sine", "triangle", "sawtooth", "tangent", "square", "whitenoise"],
   },
   arpeggio: {
     rate: [1, 0, 100],

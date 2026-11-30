@@ -77,7 +77,7 @@ export class SynthPreviewController {
       this.show(null);
       return false;
     }
-    this.replacingTarget ||= previous != null;
+    this.replacingTarget = true;
     if (previous?.target.uri !== point.uri ||
         point.line < previous.target.range.start.line ||
         point.line > previous.target.range.end.line) {
@@ -204,15 +204,17 @@ export class SynthPreviewController {
     const state = this.state;
     let audio = state?.audio;
     if (!state?.target.synth || !audio || !this.playInspectorAudio || !this.host.eligible()) return;
-    const context = this.host.context();
-    if (!context) return;
     this.cancelAudio();
     const audition = this.audition;
     const current = () => audition === this.audition && this.host.eligible();
     try {
+      const context = this.host.context();
+      if (!context) return;
       if (context.state !== "running") {
         if (this.state) this.show({ ...this.state, message: "Press Play again to enable audio" });
-        await context.resume();
+        await context.resume().catch((error) => {
+          if (current()) console.warn("Could not activate audio for the selected synth", state.target, error);
+        });
       }
       if (!current() || context.state !== "running") return;
       if (context.sampleRate && context.sampleRate !== audio.sampleRate) {
@@ -225,17 +227,26 @@ export class SynthPreviewController {
       const gain = context.createGain();
       gain.gain.value = Number(this.state?.target.synth?.["volume"] ?? 1);
       source.buffer = buffer;
-      source.connect(gain).connect(context.destination);
       source.onended = () => {
         if (this.source === source) this.source = undefined;
         source.disconnect();
         gain.disconnect();
       };
-      source.start();
+      try {
+        source.connect(gain).connect(context.destination);
+        source.start();
+      } catch (error) {
+        source.disconnect();
+        gain.disconnect();
+        throw error;
+      }
       this.source = source;
       if (this.state?.message) this.show({ ...this.state, message: undefined });
-    } catch {
-      if (current() && this.state) this.show({ ...this.state, message: "Press Play again to enable audio" });
+    } catch (error) {
+      if (current() && this.state) {
+        console.warn("Could not play the selected synth", state.target, error);
+        this.show({ ...this.state, message: "Audition unavailable" });
+      }
     }
   };
 }

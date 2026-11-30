@@ -1,16 +1,14 @@
 import type { Modulator, Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import {
-  BITCRUSH_BIT_DEPTH,
-  BITCRUSH_CRUSH_EXPONENT,
-  BITSKIP_MIN_PHASE_DELTA,
-  BITSKIP_PHASE_EXPONENT,
   DELAY_DRY_MIX,
   FM_STRENGTH_MULTIPLIER,
   MODULATION_RATES,
+  BitCrushState,
   advanceModulationRate,
   choose,
   distortSample,
   getCycleIndex,
+  getDelayPeriodSamples,
   getOctaveSemitones,
   getReverbTailDuration,
   isChoicesReversed,
@@ -55,7 +53,7 @@ function lfo(label: string, effect: Modulator, group: keyof typeof MODULATION_RA
 
 const viewFrequency = (time: number) => 20 * 1000 ** time;
 
-export function synthParameterPlot(synth: Synth, group: string): ParameterPlot | undefined {
+export function synthParameterPlot(synth: Synth, group: string, sampleRate = 48_000): ParameterPlot | undefined {
   switch (group) {
     case "vibrato": return lfo("Vibrato modulation", synth.vibrato, group);
     case "tremolo": return lfo("Tremolo modulation", synth.tremolo, group);
@@ -106,15 +104,16 @@ export function synthParameterPlot(synth: Synth, group: string): ParameterPlot |
     }
     case "bitcrush": {
       const { crush, crush_ramp, skip, skip_ramp } = synth.bitcrush;
-      let phase = 1;
+      const state = new BitCrushState();
+      let index = 0;
       let held = 0;
       return wave("Bitcrush waveform", sample((time) => {
-        const depth = Math.max(1, Math.round(BITCRUSH_BIT_DEPTH * (1 - unit(crush + crush_ramp * time) ** BITCRUSH_CRUSH_EXPONENT)));
-        const bins = 2 ** (depth - 1);
-        phase += Math.max(BITSKIP_MIN_PHASE_DELTA, (1 - unit(skip + skip_ramp * time)) ** BITSKIP_PHASE_EXPONENT);
-        if (phase >= 1) {
-          phase %= 1;
-          held = Math.round(Math.sin(PI2 * 3 * time) * bins) / bins;
+        const end = Math.max(1, Math.round(time * sampleRate));
+        for (; index < end; index++) {
+          const at = index / sampleRate;
+          held = state.process(
+            Math.sin(PI2 * 3 * at), unit(crush + crush_ramp * at), unit(skip + skip_ramp * at), sampleRate,
+          );
         }
         return held;
       }));
@@ -123,17 +122,16 @@ export function synthParameterPlot(synth: Synth, group: string): ParameterPlot |
       const { length, strength, feedback } = synth.delay;
       const values = sample(() => 0);
       values[0] = DELAY_DRY_MIX;
-      if (length > 0) {
-        for (let echo = 1; echo <= resolution && echo * length <= 1; echo++) {
-          const slot = Math.round(echo * length * resolution);
-          values[slot] = Math.max(values[slot] ?? 0, strength * feedback ** (echo - 1));
-        }
+      const period = getDelayPeriodSamples(length, sampleRate) / sampleRate;
+      for (let echo = 1; echo * period <= 1; echo++) {
+        const slot = Math.round(echo * period * resolution);
+        values[slot] = Math.max(values[slot] ?? 0, strength * feedback ** (echo - 1));
       }
       return response("Delay echoes over one second", values);
     }
     case "reverb": {
       const { mix, damping } = synth.reverb;
-      const decay = getReverbTailDuration(synth, 48_000);
+      const decay = getReverbTailDuration(synth, sampleRate);
       return response("Reverb decay", sample((time) =>
         mix * 10 ** (-3 * time * (1 + damping) / Math.max(0.01, decay)),
       ));

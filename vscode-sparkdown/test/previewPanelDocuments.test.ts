@@ -142,6 +142,24 @@ describe("the Game Preview panel", () => {
     expect(posted).toEqual([]);
   });
 
+  it("retains the selected source when the preview takes focus in a split editor", async () => {
+    const { manager, posted, document } = await load();
+    const { editor, Position, Selection } = await import("./fakeVscode");
+    const coin = editor(document("file:///project/coin.sd", ""), [new Selection(new Position(0, 0), new Position(0, 0))]);
+    const bell = editor(document("file:///project/bell.sd", ""), [new Selection(new Position(0, 0), new Position(2, 4))]);
+    state.vscode.window.visibleTextEditors = [coin, bell];
+    state.vscode.window.activeTextEditor = bell;
+    await manager.notifySelectedEditor(bell.document, bell.selection, true);
+    state.vscode.window.activeTextEditor = undefined;
+    manager._panel.visible = true;
+    manager.notifySynthPreview();
+    expect(posted).toContainEqual(expect.objectContaining({
+      method: "preview/configureSynth",
+      params: expect.objectContaining({ caret: { uri: "file:///project/bell.sd", line: 2 } }),
+    }));
+    state.vscode.window.visibleTextEditors = [];
+  });
+
   it("takes previews only while open, connected and not playing", async () => {
     const { manager } = await load();
     manager._connected = true;

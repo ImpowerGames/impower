@@ -135,7 +135,7 @@ describe("partially-authored synth defaults (#268)", () => {
       ...short,
       delay: { ...short.delay, on: true, length: 0.25, strength: 1, feedback: 0 },
     }, rate);
-    expect(singleEcho.length).toBe(14_160);
+    expect(singleEcho.length).toBe(14_161);
     expect(singleEcho.soundBuffer.subarray(12_000).some((sample) => Math.abs(sample) > 0.005)).toBe(true);
     const echoWithReverb = {
       ...short,
@@ -213,6 +213,7 @@ describe("partially-authored synth defaults (#268)", () => {
     }],
     ["wah-wah", { wahwah: { ...resolved.wahwah, on: true, rate: 1, strength: 1 } }],
     ["zero-length feedback delay", { delay: { ...resolved.delay, on: true, length: 0, strength: 1, feedback: 0.99 } }],
+    ["two-sample feedback delay", { delay: { ...resolved.delay, on: true, length: 0.000021, strength: 1, feedback: 0.99 } }],
     ["bitcrush sample hold", { bitcrush: { ...resolved.bitcrush, on: true, skip: 1, crush: 0 } }],
   ])("keeps the audible tail of %s", (_label, effect) => {
     const rate = 48_000;

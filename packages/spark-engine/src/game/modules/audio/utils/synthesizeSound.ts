@@ -321,7 +321,6 @@ class AllpassFilter {
 class DelayState {
   buffer: Float32Array;
   position: number = 0;
-  time: number = 0;
   sampleRate: number;
 
   constructor(sampleRate: number) {
@@ -341,13 +340,12 @@ class DelayState {
       this.buffer.fill(0);
     }
     this.position = 0;
-    this.time = 0;
   }
 
   process(
     dry: number,
     dryMix: number,
-    delayLength: number,
+    period: number,
     delayStrength: number,
     feedback: number,
   ) {
@@ -358,14 +356,8 @@ class DelayState {
     this.buffer[this.position] = dry + delayed * feedback;
 
     this.position++;
-    if (this.position >= this.buffer.length) {
+    if (this.position >= period) {
       this.position = 0;
-    }
-
-    this.time += 1 / this.sampleRate;
-    if (this.time > delayLength) {
-      this.position = 0;
-      this.time = 0;
     }
     return out;
   }
@@ -593,7 +585,7 @@ class FMState {
   }
 }
 
-class BitCrushState {
+export class BitCrushState {
   skipPhase: number = 1.0;
   skipLastSample: number = 0.0;
 
@@ -890,11 +882,14 @@ const getEnvelopeVolume = (
   return 0;
 };
 
+export const getDelayPeriodSamples = (length: number, sampleRate: number): number =>
+  Math.floor(clamp(length, 0, DELAY_LENGTH_MAX) * sampleRate) + 1;
+
 const getDelayTailDuration = (synth: Synth, sampleRate: number, decay: number): number => {
   if (!synth.delay.on || synth.delay.strength <= 0) {
     return 0;
   }
-  const period = Math.max(1 / sampleRate, synth.delay.length);
+  const period = getDelayPeriodSamples(synth.delay.length, sampleRate) / sampleRate;
   const feedback = Math.abs(synth.delay.feedback);
   if (feedback >= 1) return Infinity;
   if (feedback === 0) return period;
@@ -956,7 +951,7 @@ export const getEffectTailDuration = (
     ? Math.max(0, synth.distortion.edge, synth.distortion.edge_ramp > 0 ? 1 : 0)
     : 0;
   const decay = 4 / distortionExponent(edge);
-  const delayTail = getDelayTailDuration(synth, sampleRate, edge > 0 ? decay : 4);
+  const delayTail = getDelayTailDuration(synth, sampleRate, decay);
   const bitcrushTail = synth.bitcrush.on ? 1 / (BITSKIP_MIN_PHASE_DELTA * 44100) : 0;
   let wahwahTail = 0;
   if (synth.wahwah.on) {
@@ -1164,7 +1159,7 @@ export const fillSoundBuffer = (
   const bitcrush_crush = synth.bitcrush.crush;
   const bitcrush_skip = synth.bitcrush.skip;
   const delay_on = synth.delay.on;
-  const delay_length = synth.delay.length;
+  const delay_period = getDelayPeriodSamples(synth.delay.length, sampleRate);
   const delay_strength = synth.delay.strength;
   const delay_feedback = synth.delay.feedback;
   const reverb = synth.reverb;
@@ -1635,7 +1630,7 @@ export const fillSoundBuffer = (
         sampleValue = currentState.delayState.process(
           sampleValue,
           DELAY_DRY_MIX,
-          delay_length,
+          delay_period,
           delay_strength,
           delay_feedback,
         );
