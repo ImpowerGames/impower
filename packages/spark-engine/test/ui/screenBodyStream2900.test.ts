@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
-import { compileUI, createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { compileUI, createHarness, settle } from "./harness/uiTestHarness";
 
 const story = (screen: string, layout: string) => `define BUNNY as character with
   name = "BUNNY"
@@ -20,16 +20,6 @@ end
 
 const SCREEN_BODY = story("  stream { dialogue.bubble { text } }", "decoration");
 const IN_LAYOUT = story("", "thread { stream { dialogue.bubble { text } } }");
-
-type Harness = ReturnType<typeof createHarness>;
-
-async function settle(h: Harness) {
-  for (let tick = 0; tick < 4; tick += 1) {
-    await flushMicrotasks(10);
-    (h.game as any)._coordinator?.onUpdate({ deltaMS: 1000 });
-  }
-  await flushMicrotasks(10);
-}
 
 async function play(source: string) {
   const h = createHarness(source, 0, { autoOpenAll: false });
@@ -85,6 +75,7 @@ describe("a stream written in a screen's body (#2900)", () => {
     const found = warnings(SCREEN_BODY);
     expect(messages(SCREEN_BODY)).toEqual([STREAM_WARNING]);
     const line = SCREEN_BODY.split("\n").findIndex((l) => l.includes("stream {"));
+    expect(found[0].severity).toBe(2);
     expect(found[0].range.start).toEqual({ line, character: 2 });
     expect(found[0].range.end).toEqual({ line, character: 8 });
   });
@@ -93,8 +84,16 @@ describe("a stream written in a screen's body (#2900)", () => {
     ["if", "  if true then\n    cast { portrait { image } }\n  end"],
     ["match", "  match 1 do\n    case 1\n      cast { portrait { image } }\n  end"],
     ["for", "  for item in { 1, 2 } do\n    cast { portrait { image } }\n  end"],
-  ])("a cast in a screen's body inside %s is reported once", (_kind, body) => {
-    expect(messages(story(body, "decoration"))).toEqual([CAST_WARNING]);
+  ])("a cast in a screen's body inside %s is reported once, at the cast's name", (_kind, body) => {
+    const source = story(body, "decoration");
+    expect(messages(source)).toEqual([CAST_WARNING]);
+    const [found] = warnings(source);
+    const lines = source.split("\n");
+    const line = lines.findIndex((l) => l.includes("cast {"));
+    const character = lines[line]!.indexOf("cast");
+    expect(found.severity).toBe(2);
+    expect(found.range.start).toEqual({ line, character });
+    expect(found.range.end).toEqual({ line, character: character + 4 });
   });
 
   test("a stream nested in a screen-body stream's template is reported only as the outer stream", () => {

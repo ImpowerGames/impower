@@ -456,6 +456,14 @@ export async function flushMicrotasks(rounds = 5): Promise<void> {
   }
 }
 
+export async function settle(h: { game: unknown }): Promise<void> {
+  for (let tick = 0; tick < 4; tick += 1) {
+    await flushMicrotasks(10);
+    (h.game as any)._coordinator?.onUpdate({ deltaMS: 1000 });
+  }
+  await flushMicrotasks(10);
+}
+
 const REGEX_META_RE = /[.*+?^${}()|[\]\\]/g;
 const escapeRegExp = (s: string): string => s.replace(REGEX_META_RE, "\\$&");
 
