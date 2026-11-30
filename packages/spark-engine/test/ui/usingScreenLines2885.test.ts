@@ -517,7 +517,7 @@ layout inventory {
     return { release, restore: () => prepare.mockRestore() };
   };
 
-  test("closing the last open layout of a screen whose sibling is still opening plays the part on the frame that stays", async () => {
+  test("closing the last open layout of a screen whose sibling is still opening plays no part on the frame's layer", async () => {
     const h = createHarness(MENU_FRAME_LAYER, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     const ui: any = h.game.module.ui;
@@ -531,7 +531,7 @@ layout inventory {
       await ui.applyLayoutInstructions([{ control: "close", name: "pause", using: "screenfade", over: 2 }], false);
       await flushMicrotasks(40);
       expect(ui.findIds("screen")).toEqual([layer]);
-      expect(effects(h)).toContainEqual(expect.objectContaining({ name: "blackpulse", element: layer }));
+      expect(effects(h).filter((a) => a.name === "blackpulse")).toEqual([]);
     } finally {
       fonts.release();
       await opening;
@@ -723,63 +723,7 @@ layout settings in menu {
     }
   });
 
-  describe("departingRoots names exactly what each verb's teardown removes", () => {
-    const scenarios: {
-      name: string;
-      open: string[];
-      pending?: string;
-      before?: (ui: any) => Promise<void>;
-      instruction: Record<string, unknown>;
-    }[] = [
-      { name: "close of one layout beside an open sibling", open: ["pause", "settings"], instruction: { control: "close", name: "pause" } },
-      { name: "close of the last open layout of a screen", open: ["pause"], instruction: { control: "close", name: "pause" } },
-      { name: "close of a layout whose sibling is still opening", open: ["pause"], pending: "settings", instruction: { control: "close", name: "pause" } },
-      { name: "close of a layout that is not open", open: ["pause"], instruction: { control: "close", name: "inventory" } },
-      { name: "close of a screen with two open layouts", open: ["pause", "settings"], instruction: { control: "close", name: "menu" } },
-      {
-        name: "close of a screen kept only by a pending open",
-        open: ["pause"],
-        pending: "settings",
-        before: async (ui) => {
-          await ui.closeLayout("pause", undefined, true);
-        },
-        instruction: { control: "close", name: "menu" },
-      },
-      { name: "scoped navigate within a screen", open: ["pause"], instruction: { control: "navigate", name: "settings", screen: "menu" } },
-      { name: "unscoped navigate out of a screen", open: ["pause"], pending: "settings", instruction: { control: "navigate", name: "inventory" } },
-      { name: "unscoped navigate into a screen", open: ["inventory", "pause"], instruction: { control: "navigate", name: "settings" } },
-    ];
-
-    test.each(scenarios)("$name", async ({ open, pending, before, instruction }) => {
-      const h = createHarness(TWO_LAYERS, 0, { reactive: true, autoOpenAll: false });
-      await h.ready;
-      const ui: any = h.game.module.ui;
-      for (const layout of open) {
-        await ui.openLayout(layout, undefined, true);
-      }
-      const fonts = pending ? holdFonts(h, pending) : undefined;
-      const opening = pending ? ui.openLayout(pending, undefined, true) : undefined;
-      try {
-        await flushMicrotasks(40);
-        await before?.(ui);
-        const candidates: any[] = [
-          ...[...ui._mountedLayouts.values()].map((entry: any) => entry.element),
-          ...[...ui._mountedScreens.values()].map((frame: any) => frame.element),
-        ];
-        const predicted = new Set(ui.departingRoots(instruction).map((element: any) => element.id));
-        await ui.applyLayoutInstructions([instruction], true);
-        await flushMicrotasks(40);
-        const removed = new Set(candidates.filter((element) => !ui.attached(element)).map((element) => element.id));
-        expect([...predicted].sort()).toEqual([...removed].sort());
-      } finally {
-        fonts?.release();
-        await opening;
-        fonts?.restore();
-      }
-    });
-  });
-
-  describe("a screen frame being taken away gets no part, and stays until every departure in it ends", () => {
+  describe("a screen frame being taken away gets no part", () => {
     const STYLED_MENU = `layout main {
   textbox {
     dialogue #clear {
@@ -910,47 +854,18 @@ layout inventory {
       expect(ui.findIds("screen")).toEqual([main]);
     });
 
-    test.each(["close", "navigate"])(
-      "`%s` keeps a styled screen's frame until the departure inside it has ended, while a sibling's font wait is cancelled",
-      async (verb) => {
-        const h = createHarness(STYLED_MENU, 0, {
-          reactive: true,
-          autoOpenAll: false,
-          holdPresence: true,
-          holdAnimations: true,
-        });
-        await h.ready;
-        const ui: any = h.game.module.ui;
-        await ui.openLayout("pause", undefined, true);
-        const frame = ui._mountedScreens.get("menu").element.id;
-        const fonts = holdFonts(h, "settings");
-        const opening = ui.openLayout("settings", undefined, true);
-        ui.setMotion(true);
-        expect(ui.moving()).toBe(true);
-        h.reset();
-        const change = ui.applyLayoutInstructions(
-          [{ control: verb, name: verb === "close" ? "menu" : "inventory", with: [{ name: "shake", over: 2 }] }],
-          false,
-        );
-        const destroyedFrame = () => sent(h, "ui/destroy").filter((m: any) => m.params?.element === frame);
-        try {
-          await opening;
-          await flushMicrotasks(40);
-          expect(ui._mountedLayouts.has("settings")).toBe(false);
-          expect(presences(h)).toContain("hide");
-          expect(effects(h).some((a) => a.name === "shake")).toBe(true);
-          expect(destroyedFrame()).toHaveLength(0);
-        } finally {
-          fonts.release();
-          h.releasePresence();
-          h.releaseAnimations();
-          await flushMicrotasks(60);
-          await Promise.all([change, opening]);
-          fonts.restore();
-        }
-        expect(destroyedFrame()).toHaveLength(1);
-      },
-    );
+    test("a part on a layer inside a screen frame the line does not touch does not play", async () => {
+      const h = createHarness(STYLED_MENU, 0, { reactive: true, autoOpenAll: false });
+      await h.ready;
+      const ui: any = h.game.module.ui;
+      await ui.openLayout("pause", undefined, true);
+      const main = mainLayer(ui);
+      expect(menuLayer(ui)).toBeDefined();
+      h.reset();
+      await ui.applyLayoutInstructions([{ control: "open", name: "inventory", using: "screenfade", over: 2 }], false);
+      await flushMicrotasks(40);
+      expect(pulses(h)).toEqual([main]);
+    });
   });
 
   const NAVIGATE = (pauseScreen: boolean) => `layout main {
