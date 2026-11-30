@@ -423,7 +423,7 @@ const wholeTransition = (context: AnimationContext | undefined, using: WithInstr
 export const pictureLineEnd = (context: AnimationContext | undefined, e: ImageInstruction): number => {
   const plays = pictureLineAnimations(context, e, false, { holdOnePass: true });
   const using: WithInstruction | undefined =
-    e.using && e.control === "hide"
+    e.using && (e.control === "show" || e.control === "hide")
       ? { name: e.using, after: e.after, ...beatOffset(e), over: e.over, ...(e.ease !== undefined ? { ease: e.ease } : {}) }
       : undefined;
   return animationsEnd([

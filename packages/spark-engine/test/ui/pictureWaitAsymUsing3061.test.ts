@@ -49,4 +49,12 @@ describe("wait on a picture line with an asymmetric using transition", () => {
   it("holds a show on an empty layer for its longer hide half", async () => {
     expect(await heldUntil("[[show backdrop hero using asymback wait]] Bye.")).toBeCloseTo(1.1, 5);
   });
+
+  it("holds an assetless show for the longer half the line does not play", async () => {
+    expect(await heldUntil("[[show portrait using asymback wait]] Bye.")).toBeCloseTo(1.1, 5);
+  });
+
+  it("holds an assetless show for the line's over plus after", async () => {
+    expect(await heldUntil("[[show portrait using asymback over 2s after 0.25s wait]] Bye.")).toBeCloseTo(2.35, 5);
+  });
 });
