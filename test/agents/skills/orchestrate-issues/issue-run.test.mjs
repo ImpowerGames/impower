@@ -39,6 +39,19 @@ function writerAccountingChecks() {
   const observations = { sessions: { [ids.shared]: { state: "running" }, [ids.other]: { state: "running" } } };
   const plan = (tickets, more = {}) => run.planDispatch({ record: { ...record, tickets }, snapshot: { repository: record.repository, issue: { number: 100, state: "open" }, tickets: [ticket(101), ticket(102), ticket(103)] }, preflights: [{ route: "claude-cli", model: record.writer.model, verdicts: [101, 102, 103].map((number) => ({ ticket: number, effort: "medium", verdict: "available" })) }], freeBytes: 100 * GB, defaults, census: () => [], observations, ...more });
   {
+    const assigned = { ...record, ticketWriters: { 101: { model: "claude-fable-5-2", effort: "xhigh", source: "invocation" } } };
+    const opus = { route: "claude-cli", model: record.writer.model, verdicts: [101, 102, 103].map((number) => ({ ticket: number, effort: "medium", verdict: "available" })) };
+    const fable = { route: "claude-cli", model: "claude-fable-5-2", verdicts: [{ ticket: 101, effort: "xhigh", verdict: "available" }] };
+    const byTicket = (preflights) => Object.fromEntries(plan({}, { record: { ...assigned, tickets: {} }, preflights }).tickets.map((t) => [t.number, t]));
+    const both = byTicket([opus, fable]);
+    assert.deepEqual([both[101].action, both[101].model, both[101].effort], ["dispatch", "claude-fable-5-2", "xhigh"], "an assigned ticket dispatches on its own model and effort");
+    assert.deepEqual([both[102].action, both[102].model, both[102].effort], ["dispatch", record.writer.model, "medium"], "other tickets keep the run's writer at their Effort");
+    const opusOnly = byTicket([opus]);
+    assert.equal(opusOnly[101].action, "blocked-route");
+    assert.match(opusOnly[101].reason, /claude-fable-5-2 at xhigh/, "the run's writer never stands in for an assigned one");
+    assert.equal(plan({}, { record: { ...assigned, tickets: {} }, preflights: [opus, fable] }).ticketWriters[101].model, "claude-fable-5-2");
+  }
+  {
     const redSha = "9842ba8b7".padEnd(40, "0");
     const red = { verdict: "red", head: redSha, run: 41810405236, conclusion: "failure", url: "https://github.com/acme/widgets/actions/runs/41810405236", failedJobs: ["packages (impower-dev)", "test-suite"] };
     const withMain = (mainCi, operations = []) => run.planDispatch({ record: { ...record, tickets: {}, operations }, snapshot: { repository: record.repository, issue: { number: 100, state: "open" }, mainCi, tickets: [ticket(101)] }, preflights: [{ route: "claude-cli", model: record.writer.model, verdicts: [{ ticket: 101, effort: "medium", verdict: "available" }] }], freeBytes: 100 * GB, defaults, census: () => [], observations });
@@ -386,6 +399,17 @@ try {
   assert.deepEqual(run.resolveWriterModel("codex", undefined, defaults), { model: "gpt-6.2-sol", source: "codex orchestrator default" });
   assert.deepEqual(run.resolveWriterModel("claude", "gpt-6.2-astra", defaults), { model: "gpt-6.2-astra", source: "invocation" });
   assert.throws(() => run.resolveWriterModel("claude", "gemini-3", defaults), /no supported writer route/);
+  assert.throws(() => run.resolveWriterModel("claude", "claude-fable-5-2", defaults), /refused/, "a run-wide Fable writer stays refused");
+  const fableAsk = "Use orchestrate-issues for #100. Give #3012 and #3015 Fable writers.";
+  assert.equal(run.resolveTicketWriters(undefined, fableAsk, defaults), undefined);
+  assert.deepEqual(run.resolveTicketWriters(["3012=claude-fable-5-2:xhigh", "#3015=claude-fable-5-2:xhigh"], fableAsk, defaults), { 3012: { model: "claude-fable-5-2", effort: "xhigh", source: "invocation" }, 3015: { model: "claude-fable-5-2", effort: "xhigh", source: "invocation" } });
+  assert.throws(() => run.resolveTicketWriters(["3024=claude-fable-5-2:xhigh"], fableAsk, defaults), /never names #3024/, "a ticket the request does not name gets no assigned writer");
+  assert.throws(() => run.resolveTicketWriters(["301=claude-fable-5-2:xhigh"], fableAsk, defaults), /never names #301/, "a ticket number is matched whole");
+  assert.throws(() => run.resolveTicketWriters(["3012=claude-fable-5-2:ultra"], fableAsk, defaults), /not one claude-fable-5-2 runs at/);
+  assert.throws(() => run.resolveTicketWriters(["3012=gemini-3:high"], fableAsk, defaults), /no supported writer route/);
+  assert.throws(() => run.resolveTicketWriters(["3012=claude-fable-5-2"], fableAsk, defaults), /must be <ticket>=<model>:<effort>/);
+  assert.throws(() => run.resolveTicketWriters(["3012=claude-fable-5-2:xhigh", "3012=claude-opus-5-5:high"], fableAsk, defaults), /names #3012 twice/);
+  assert.deepEqual(run.parseArgs(["init", "--ticket-writer", "1=a:b", "--ticket-writer", "2=c:d"]).options.ticketWriter, ["1=a:b", "2=c:d"]);
   for (const routes of Object.values(defaults.routes)) for (const { route, selfCheck } of routes) { assert.ok(Object.hasOwn(writerRoutes, route), route); assert.ok(selfCheck, route); }
   assert.deepEqual(run.routeOptions("claude-opus-5-5", defaults).map((r) => r.route), ["claude-cli"]);
   assert.deepEqual(run.routeOptions("gpt-6.2-sol", defaults).map((r) => r.route), ["codex-cli", "codex-app"]);
@@ -465,6 +489,18 @@ try {
   }
   assert.equal(later().record.invocation.text, "Use orchestrate-issues for #109.", "a refused request leaves the recorded one");
   assert.equal(later({ invocation: "/orchestrate-issues #I-109" }).record.invocation.text, "/orchestrate-issues #I-109");
+  {
+    const asked = "Use orchestrate-issues for #108; give #3012 a Fable writer.";
+    const fable = { 3012: { model: "claude-fable-5-2", effort: "xhigh", source: "invocation" } };
+    const assigned = (extra) => init({ record: path.join(artifacts, "assigned.json"), issue: 108, invocation: asked, ...extra });
+    const made = assigned({ ticketWriter: ["3012=claude-fable-5-2:xhigh"] }).record;
+    assert.deepEqual([made.ticketWriters, made.writer.model, made.log[0].ticketWriters], [fable, "claude-opus-5-5", fable], "init records the assigned writer beside the run's writer");
+    assert.deepEqual(assigned().record.ticketWriters, fable, "a resume repeating the request keeps the assignment");
+    const moved = assigned({ ticketWriter: ["3012=claude-opus-5-5:xhigh"] }).record;
+    assert.deepEqual([moved.ticketWriters[3012].model, moved.log.at(-1).replaced.ticketWriters], ["claude-opus-5-5", fable], "a resume naming another writer replaces it and logs the old one");
+    assert.equal(assigned({ invocation: "Use orchestrate-issues for #108." }).record.ticketWriters, undefined, "a new request without assignments clears them");
+    assert.throws(() => assigned({ invocation: "Use orchestrate-issues for #108.", ticketWriter: ["3012=claude-fable-5-2:xhigh"] }), /never names #3012/);
+  }
   const second = path.join(artifacts, "second.json");
   assert.throws(() => init({ record: second, coordinator: "local_b" }), /already has coordinator local_a/);
   assert.throws(() => init({ record: second, coordinator: "local_b", takeover: true, observations: { sessions: { local_a: { state: "idle" } } } }), /Takeover refused: .* waiting/);
