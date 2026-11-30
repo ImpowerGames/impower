@@ -2517,12 +2517,14 @@ export class GamePlayerController {
   private setPreviewOutputApp(app: Application | undefined) {
     if (app === this._previewOutputApp) return;
     this._previewOutputApp?.audio?.setOutputOpen(false);
+    this._previewOutputApp?.ui?.clearPreviewReplays();
     this._previewOutputApp = app;
     this._previewBeat = undefined;
     this.updateStoppedPreviewOutput();
   }
 
   private setPreviewOutputIntent(intent: PreviewOutputIntent) {
+    if (intent.kind !== "beat" || intent.destination) this._previewOutputApp?.ui?.cancelPreviewReplay();
     if (intent.kind !== "beat") this._previewOutputApp?.audio?.discardHeldMovies();
     this._previewOutputIntent = intent;
     this.updateStoppedPreviewOutput();
@@ -4228,6 +4230,9 @@ export class GamePlayerController {
     }
     if (intent !== this._previewOutputIntent) return false;
     const displayedApp = this._previewOutputApp;
+    const replay = options?.playId;
+    const ui = displayedApp?.ui;
+    ui?.beginPreviewReplay(intent.kind === "beat" ? replay : undefined);
     displayedApp?.audio?.discardHeldMovies();
     displayedApp?.audio?.setNewSourcesHeld(true);
     if (intent.kind === "beat" && (intent.carry?.program !== program || options?.speculative)) {
@@ -4286,10 +4291,12 @@ export class GamePlayerController {
       this.endBeatPlay(options.playId);
     }
     if (overtaken() || intent !== this._previewOutputIntent) {
+      if (replay != null) ui?.cancelPreviewReplay(replay);
       return false;
     }
     if (!result.displayed) {
       if (intent.kind === "beat") intent.carry = undefined;
+      if (replay != null) ui?.cancelPreviewReplay(replay);
       displayedApp?.audio?.discardHeldMovies();
       this.updateStoppedPreviewOutput();
       return false;
@@ -4302,11 +4309,14 @@ export class GamePlayerController {
     if (!options?.speculative) {
       this.beginPreviewRuntimeRun(program, link, file, line, result.errors ?? []);
     }
+    let accepted = false;
     if (selectionVersion === this._selectionVersion) {
       this._previewPosition = { uri: file, line };
       const destination = intent.kind === "beat" ? intent.destination : undefined;
       if (displayedApp && displayedApp === this._previewOutputApp &&
           (!destination || (destination.uri === file && destination.line === line && !options?.speculative))) {
+        accepted = true;
+        ui?.confirmPreviewDisplay(replay, result.path === "repeat");
         this._previewBeat = { ...this._previewPosition, program, app: displayedApp, confirmed: true };
         if (destination) this.setPreviewOutputIntent({ kind: "beat" });
         else this.updateStoppedPreviewOutput();
@@ -4314,6 +4324,7 @@ export class GamePlayerController {
       this._displayedBeatDescription = result.shownBeatDescription ?? null;
       this.publishGameState();
     }
+    if (!accepted && replay != null) ui?.cancelPreviewReplay(replay);
     return true;
   };
 

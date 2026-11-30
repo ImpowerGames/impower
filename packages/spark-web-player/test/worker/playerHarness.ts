@@ -373,6 +373,7 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
     let resolveInit!: () => void;
     const app = {
       audio,
+      ui,
       initializing: new Promise<void>((resolve) => (resolveInit = resolve)),
       paused: false,
       clock: new Clock(

@@ -103,6 +103,8 @@ export class Coordinator<G extends Game> {
 
   protected _played?: () => void;
 
+  protected _playId?: number;
+
   protected _reportsShown = false;
 
   protected _reportedFinished = false;
@@ -119,6 +121,7 @@ export class Coordinator<G extends Game> {
     options?: {
       settled?: "restored" | "presented";
       played?: () => void;
+      playId?: number;
       held?: boolean;
       still?: boolean;
       whole?: boolean;
@@ -128,6 +131,7 @@ export class Coordinator<G extends Game> {
     this._game = game;
     this._still = Boolean(options?.still);
     this._whole = Boolean(options?.whole);
+    this._playId = options?.playId;
     this._carriedAudio = options?.audio;
     this._instructions = instructions;
     this._reportsShown =
@@ -546,7 +550,7 @@ export class Coordinator<G extends Game> {
 
     if (instant || game.context.system.simulating) {
       if (cutscene && (previewing || simulating)) {
-        game.module.ui.runCutscene(cutscene);
+        game.module.ui.runCutscene(cutscene, this._playId);
       }
       presenter.present();
       handleFinished();
@@ -603,7 +607,7 @@ export class Coordinator<G extends Game> {
         assets.trigger(loadTriggerId);
       }
       if (cutscene) {
-        cutsceneTriggerId = game.module.ui.runCutscene(cutscene);
+        cutsceneTriggerId = game.module.ui.runCutscene(cutscene, this._playId);
         this._cutscenePlaying = true;
       }
       presenter.present(time);

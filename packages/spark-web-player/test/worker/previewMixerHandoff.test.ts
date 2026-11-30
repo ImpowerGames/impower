@@ -89,7 +89,7 @@ const latch = () => {
   return { promise, release };
 };
 
-it("keeps an unaccepted replay movie silent after a synth supersedes its beat", async () => {
+it("retires a superseded replay and keeps an accepted movie until the preview changes beats", async () => {
   const script = [
     "define intro as video with", '  src = "intro.webm"', "end", "scene start",
     "  Harbor still.", "  [[play intro]]", "  After the movie.", "end",
@@ -159,7 +159,10 @@ it("keeps an unaccepted replay movie silent after a synth supersedes its beat", 
     configure(true, false);
     await settle();
     expect(controller.getGameState().shownBeatDescription?.words).toBe("Harbor still.");
-    expect(audio.movieSounding(retired)).toBe(false);
+    expect.soft(currentMovie()).toBeNull();
+    expect.soft(retired.isConnected).toBe(false);
+    expect.soft(retired.paused).toBe(true);
+    expect.soft(retired.hasAttribute("src")).toBe(false);
     await player.tick(100, 12);
     expect(audio.movieSounding(retired)).toBe(false);
 
@@ -170,12 +173,31 @@ it("keeps an unaccepted replay movie silent after a synth supersedes its beat", 
     const accepted = currentMovie()!;
     expect(accepted).not.toBe(retired);
     expect(audio.movieSounding(accepted)).toBe(true);
+    sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 9 }));
+    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(330));
+    expect(audio.movieSounding(accepted)).toBe(false);
+    controller.backFromSynth();
+    expect(currentMovie()).toBe(accepted);
+    expect(audio.movieSounding(accepted)).toBe(true);
     configure(false, false);
     expect(audio.movieSounding(accepted)).toBe(false);
     configure(true, false);
     expect(audio.movieSounding(accepted)).toBe(true);
+    await player.select(4);
+    expect(controller.getGameState().shownBeatDescription?.words).toBe("Harbor still.");
+    expect.soft(currentMovie()).toBeNull();
+    expect.soft(accepted.isConnected).toBe(false);
+    expect.soft(audio.movieSounding(accepted)).toBe(false);
+
+    await player.select(5);
+    await controller.playBeat();
+    await player.tick(100, 2);
+    await vi.waitFor(() => expect(currentMovie()?.paused).toBe(false));
+    const fresh = currentMovie()!;
+    expect(fresh).not.toBe(accepted);
+    expect(audio.movieSounding(fresh)).toBe(true);
     await playAudio(false);
-    expect(audio.movieSounding(accepted)).toBe(false);
+    expect(audio.movieSounding(fresh)).toBe(false);
   } finally {
     display.release();
     inspect.release();
