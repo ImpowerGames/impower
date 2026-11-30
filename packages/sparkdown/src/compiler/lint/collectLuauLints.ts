@@ -1,5 +1,8 @@
 import { Tree, TreeBuffer, type NodeSet, type SyntaxNode } from "@lezer/common";
-import { STDLIB, STDLIB_CONSTANTS } from "../../runtime/StdLib";
+import {
+  STDLIB_CONSTANT_NAMES,
+  STDLIB_SIGNATURES,
+} from "../../runtime/StdLibSignatures";
 import {
   AstExpr,
   AstExprBinary,
@@ -640,7 +643,7 @@ function lintLocalShadows(fn: AstExprFunction, tree: Tree, text: string, offsets
   }
 }
 
-const BUILTIN_GLOBALS = new Set([...Object.keys(STDLIB), ...Object.keys(STDLIB_CONSTANTS)].map((name) => name.split(".")[0]!));
+const BUILTIN_GLOBALS = new Set([...STDLIB_SIGNATURES.keys(), ...STDLIB_CONSTANT_NAMES].map((name) => name.split(".")[0]!));
 
 function flowParameters(tree: Tree, text: string, starts: Set<number>): { from: number; to: number; names: Set<string> }[] {
   const flows: { from: number; to: number; names: Set<string> }[] = [];

@@ -6,10 +6,10 @@ import { Story } from "../Story";
 import { Identifier } from "../Identifier";
 import { asOrNull, filterUndef } from "../../../../../runtime/TypeAssertion";
 import {
+  isStdLibConstantName,
   isStdLibFunctionName,
   isStdLibNamespaceName,
-  lookupStdLibConstant,
-} from "../../../../../runtime/StdLib";
+} from "../../../../../runtime/StdLibSignatures";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
 import { NUMBERED_SYNTHETIC_NAME } from "../../../../../program/ProgramSymbols";
@@ -219,7 +219,7 @@ export class VariableReference extends Expression {
     // function read where no local shadows its library (`table.concat`
     // before `local table`) exists too.
     if (
-      lookupStdLibConstant(pathStr) !== undefined ||
+      isStdLibConstantName(pathStr) ||
       isStdLibFunctionName(pathStr)
     ) {
       return;
