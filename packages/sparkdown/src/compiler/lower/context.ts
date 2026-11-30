@@ -19,6 +19,7 @@ export interface LowerContext {
   filePath?: string;
   chunkFrom?: number;
   sparkleOwner?: string;
+  sparkleInScreen?: boolean;
   config?: CompilationConfig;
   hoistedKnots?: ParsedObject[];
   sparkleLoopVars?: string[];

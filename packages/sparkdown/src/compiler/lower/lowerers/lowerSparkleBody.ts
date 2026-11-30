@@ -720,7 +720,13 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
   }
   const read = readParts(parts, ctx);
   if (TEMPLATED_TAGS.has(tag)) {
+    const inScreen = ctx.sparkleInScreen;
+    if (inScreen && name) {
+      warnAt(name.from, name.to, IN_SCREEN_BODY[tag]!, ctx);
+    }
+    ctx.sparkleInScreen = undefined;
     const sub = buildBlockEntries();
+    ctx.sparkleInScreen = inScreen;
     if (read.content && name) {
       warnAt(name.from, name.to, TEXT_IGNORED[tag]!, ctx);
     }
@@ -764,6 +770,11 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
 const TEXT_IGNORED: Readonly<Record<string, string>> = {
   stream: "A stream shows the lines that go to it, so text written on the stream itself is ignored.",
   cast: "A cast shows the pictures and names that go to it, so text written on the cast itself is ignored.",
+};
+
+const IN_SCREEN_BODY: Readonly<Record<string, string>> = {
+  stream: "A stream belongs in a layout. A screen's body is shared by its layouts, so a stream here shows no lines.",
+  cast: "A cast belongs in a layout. A screen's body is shared by its layouts, so a cast here shows no pictures or names.",
 };
 
 const entryIgnored = (tag: string, word: string) =>
