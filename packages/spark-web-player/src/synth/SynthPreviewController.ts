@@ -19,7 +19,7 @@ export interface SynthPreviewState {
 interface SynthPreviewHost {
   lookup(point: SynthPreviewPoint): Promise<InspectSynthResult | undefined>;
   render(synth: Synth, sampleRate: number): Promise<RenderSynthResult | undefined>;
-  context(): AudioContext | undefined;
+  context(): AudioContext | undefined | Promise<AudioContext | undefined>;
   sampleRate?(): number | undefined;
   eligible(): boolean;
   change(state: SynthPreviewState | null): void;
@@ -208,8 +208,8 @@ export class SynthPreviewController {
     const audition = this.audition;
     const current = () => audition === this.audition && this.host.eligible();
     try {
-      const context = this.host.context();
-      if (!context) return;
+      const context = await this.host.context();
+      if (!current() || !context) return;
       if (context.state !== "running") {
         if (this.state) this.show({ ...this.state, message: "Press Play again to enable audio" });
         await context.resume().catch((error) => {

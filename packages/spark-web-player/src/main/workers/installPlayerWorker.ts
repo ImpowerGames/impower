@@ -39,7 +39,6 @@ import {
 } from "@impower/sparkdown/src/runtime/ExecutionWatch";
 import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSparkdownWorker";
 import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
-import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
 import { RenderSynthMessage } from "./messages/RenderSynthMessage";
 import { profile } from "../../utils/profile";
@@ -115,14 +114,9 @@ export function installPlayerWorker(connection: MessageConnection) {
           .filter((entry) => !entry.speculative)
           .map((entry) => entry.program);
         if (latestCompile) programs.unshift(latestCompile);
-        const target = compiler.inspectSynth(message.params, programs);
-        if (!target?.synth) return { target };
         const game = gameState.game;
-        const synth = game && target.projectRevision != null &&
-          game.program.changes?.id === target.projectRevision
-          ? getContextEntry(game.context, "synth", target.defaultSynth ? "$default" : target.name)
-          : undefined;
-        return { target: { ...target, synth: synth ?? target.synth } };
+        const effective = game ? { projectRevision: game.program.changes?.id, context: game.context } : undefined;
+        return { target: compiler.inspectSynth(message.params, programs, effective) };
       });
       return;
     }

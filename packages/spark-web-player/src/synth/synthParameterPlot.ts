@@ -1,13 +1,14 @@
 import type { Modulator, Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import {
   DELAY_DRY_MIX,
-  FM_STRENGTH_MULTIPLIER,
+  FMState,
   MODULATION_RATES,
   BitCrushState,
   advanceModulationRate,
   choose,
   distortSample,
   getCycleIndex,
+  getDeltaPerSample,
   getDelayPeriodSamples,
   getOctaveSemitones,
   getReverbTailDuration,
@@ -70,13 +71,21 @@ export function synthParameterPlot(synth: Synth, group: string, sampleRate = 48_
       }));
     }
     case "fm": {
+      const state = new FMState();
+      const frequency = 4;
       let carrier = 0;
-      let modulator = 0;
-      const { ratio, ratio_ramp, strength, strength_ramp } = synth.fm;
+      let index = 0;
+      let { ratio, strength } = synth.fm;
+      const ratioDelta = getDeltaPerSample(synth.fm.ratio_ramp, sampleRate);
+      const strengthDelta = getDeltaPerSample(synth.fm.strength_ramp, sampleRate);
       return wave("Frequency modulation", sample((time) => {
-        modulator += 4 * Math.max(0, ratio + ratio_ramp * time) / resolution;
-        const depth = FM_STRENGTH_MULTIPLIER * unit(strength + strength_ramp * time);
-        carrier += 4 * (1 + Math.sin(PI2 * modulator) * depth) / resolution;
+        const end = Math.max(1, Math.round(time * sampleRate));
+        for (; index < end; index++) {
+          const offset = state.process(frequency, ratio, strength, sampleRate);
+          carrier += (frequency + offset) / sampleRate;
+          ratio = Math.max(0, ratio + ratioDelta);
+          strength = unit(strength + strengthDelta);
+        }
         return Math.sin(PI2 * carrier);
       }));
     }

@@ -111,6 +111,7 @@ export const activatePreviewGamePanel = async (
               range,
               change.kind === vscode.TextEditorSelectionChangeKind.Mouse ||
                 change.kind === vscode.TextEditorSelectionChangeKind.Keyboard,
+              editor,
             );
           }
         }

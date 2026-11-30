@@ -725,7 +725,7 @@ export class SparkdownPreviewGamePanelManager {
         !vscode.debug.activeDebugSession &&
         vscode.workspace.getConfiguration("sparkdown.game", document.uri)
           .get<boolean>("previewSynchronizedWithCursor") !== false) {
-      await this.notifySelectedEditor(document, editor.selection, true);
+      await this.notifySelectedEditor(document, editor.selection, true, editor);
     }
   }
 
@@ -796,8 +796,9 @@ export class SparkdownPreviewGamePanelManager {
     document: vscode.TextDocument,
     selectedRange: vscode.Selection,
     userEvent: boolean,
+    editor: vscode.TextEditor,
   ) {
-    if (userEvent || document === vscode.window.activeTextEditor?.document) {
+    if (editor === vscode.window.activeTextEditor) {
       this._lastSourceCaret = { uri: document.uri.toString(), line: selectedRange.active.line };
     }
     this.sendNotification(DidSelectTextDocumentMessage.type, {

@@ -201,7 +201,8 @@ describe("the Game Preview's beat playback settings", () => {
     } as import("vscode").TextDocument;
     for (const active of [end, start]) {
       const selection = { start, end, active } as import("vscode").Selection;
-      await preview.manager.notifySelectedEditor(document, selection, true);
+      const editor = { document, selection } as import("vscode").TextEditor;
+      await preview.manager.notifySelectedEditor(document, selection, true, editor);
       expect(preview.posted.findLast((message) => message.method === "textDocument/didSelect")?.params)
         .toMatchObject({ selectedRange: { start, end }, caret: active });
     }

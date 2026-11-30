@@ -562,7 +562,7 @@ class BandpassFilterState {
   }
 }
 
-class FMState {
+export class FMState {
   angle: number = 0;
 
   reset(): void {
@@ -584,6 +584,9 @@ class FMState {
     );
   }
 }
+
+const bitcrushPhaseStep = (skip: number, sampleRate: number): number =>
+  (BITSKIP_MIN_PHASE_DELTA + Math.pow(1 - skip, BITSKIP_PHASE_EXPONENT)) * (44100 / sampleRate);
 
 export class BitCrushState {
   skipPhase: number = 1.0;
@@ -607,9 +610,7 @@ export class BitCrushState {
     );
     sampleValue = Math.trunc(sampleValue * numOptions) / numOptions;
 
-    this.skipPhase +=
-      (BITSKIP_MIN_PHASE_DELTA + Math.pow(1.0 - skip, BITSKIP_PHASE_EXPONENT)) *
-      (44100 / sampleRate);
+    this.skipPhase += bitcrushPhaseStep(skip, sampleRate);
     if (this.skipPhase > 1.0) {
       this.skipPhase -= 1.0;
       this.skipLastSample = sampleValue;
@@ -952,7 +953,6 @@ export const getEffectTailDuration = (
     : 0;
   const decay = 4 / distortionExponent(edge);
   const delayTail = getDelayTailDuration(synth, sampleRate, decay);
-  const bitcrushTail = synth.bitcrush.on ? 1 / (BITSKIP_MIN_PHASE_DELTA * 44100) : 0;
   let wahwahTail = 0;
   if (synth.wahwah.on) {
     const peakStrength = synth.wahwah.strength_ramp > 0 ? 1 : clamp(synth.wahwah.strength, 0, 1);
@@ -965,6 +965,14 @@ export const getEffectTailDuration = (
       );
       wahwahTail = filterDecayTime(-2 * energy * cosine, 2 * energy - 1, sampleRate, decay);
     }
+  }
+  let bitcrushTail = 0;
+  if (synth.bitcrush.on) {
+    const maxHold = 1 / (BITSKIP_MIN_PHASE_DELTA * 44100);
+    const duration = soundDuration + delayTail + wahwahTail + maxHold;
+    const ramp = synth.bitcrush.skip_ramp;
+    const skip = clamp(synth.bitcrush.skip + (ramp > 0 ? ramp * duration : 0), 0, 1);
+    bitcrushTail = Math.floor(1 / bitcrushPhaseStep(skip, sampleRate)) / sampleRate;
   }
   const upstreamTail = delayTail + bitcrushTail + wahwahTail;
   const inputDuration = soundDuration + upstreamTail;

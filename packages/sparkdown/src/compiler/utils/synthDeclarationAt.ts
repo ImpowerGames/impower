@@ -23,12 +23,12 @@ function readPropertyKey(document: SparkdownDocument, property: SyntaxNode): str
     const index = findWithin(bracket, "LuauTableIndexDeclaration");
     if (!index) return undefined;
     const { expr, errors } = readLuauExpression(containerValueNodes(index), document.getText());
-    if (errors.length || !(expr instanceof AstExprConstantString) || expr.quoteStyle === QuoteStyle.QuotedRaw) return undefined;
+    if (errors.length || !(expr instanceof AstExprConstantString)) return undefined;
     const { begin, end } = expr.location;
     return stringLiteralValue(document.getText({
       start: { line: begin.line, character: begin.column },
       end: { line: end.line, character: end.column },
-    }), false);
+    }), expr.quoteStyle === QuoteStyle.QuotedRaw);
   }
   const begin = property.getChild("LuauPropertyDefinition_begin");
   const assignment = content.getChild("LuauVariableAssignment") ?? content.getChild("LuauPropertyColonAssignment");

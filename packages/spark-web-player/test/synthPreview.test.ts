@@ -6,12 +6,14 @@ import { ConfigureSynthPreview } from "@impower/spark-editor-protocol/src/protoc
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import { SynthBuffer } from "@impower/spark-engine/src/game/modules/audio/classes/helpers/SynthBuffer";
+import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
 import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
 import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectedCompilerDocumentMessage";
 import type { RenderSynthResult } from "../src/main/workers/messages/RenderSynthMessage";
-import { SynthPreviewController } from "../src/synth/SynthPreviewController";
+import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";
+import { GamePlayerController } from "../src/GamePlayerController";
 import { SynthInspector } from "../src/synth/SynthInspector";
 import { synthParameterPlot } from "../src/synth/synthParameterPlot";
 import { createPlayerHarness, MAIN_URI, settle } from "./worker/playerHarness";
@@ -169,6 +171,76 @@ end` }],
     expect(new Set(expected).size).toBe(1);
     expect(held).toEqual(expected);
   });
+
+  it("sizes a short Bitcrush render for the actual Skip hold", () => {
+    const uri = point(0).uri;
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      useBuiltinsPrelude: true, seedBuiltinsIntoStory: true,
+      files: [{ uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown",
+        text: story + `define bell as synth with
+  shape = "sine"
+  envelope = { attack = 0, decay = 0, sustain = 0.01, release = 0, level = 1 }
+  bitcrush = { on = true, crush = 0.25, skip = 0 }
+end` }],
+    });
+    const program = compiler.compile({ textDocument: { uri } }).program;
+    const synth = compiler.inspectSynth(point(3), [program])!.synth as unknown as Synth;
+    const dry = renderSynthOneShot(synth, 44_100).soundBuffer;
+    expect(dry.findLastIndex((value) => value !== 0)).toBeGreaterThan(400);
+    expect(dry).toHaveLength(441);
+    const held = renderSynthOneShot({ ...synth, bitcrush: { ...synth.bitcrush, skip: 0.75 } }, 44_100).soundBuffer;
+    expect(held.slice(441).some((value) => value !== 0)).toBe(true);
+  });
+
+  it("matches the rendered FM wave at the card's reference frequency", () => {
+    const uri = point(0).uri;
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      useBuiltinsPrelude: true, seedBuiltinsIntoStory: true,
+      files: [{ uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown",
+        text: story + `define bell as synth with
+  shape = "sine"
+  pitch = { frequency = 4 }
+  envelope = { attack = 0, decay = 0, sustain = 1, release = 0, level = 1 }
+  fm = { on = true, ratio = 1, strength = 0 }
+end` }],
+    });
+    const program = compiler.compile({ textDocument: { uri } }).program;
+    const synth = compiler.inspectSynth(point(3), [program])!.synth as unknown as Synth;
+    const rate = 44_100;
+    const samples = new SynthBuffer(synth, [{ duration: 1 }], rate).soundBuffer;
+    const graph = synthParameterPlot(synth, "fm", rate)!.values;
+    for (const index of [16, 64, 144, 232]) {
+      expect(graph[index]).toBeCloseTo(samples[Math.round(rate * index / 256) - 1]!, 3);
+    }
+  });
+
+  it.each([
+    ['[ [=[shape]=] ] = "sinse"', "shape", "unsupported oscillator shape"],
+    ['[ [=[pitch]=] ] = { frequency = "oops" }', "pitch", "pitch.frequency expects a finite number."],
+    ['arpeggio = { on = true, direction = "dwon", tones = {0, 12} }', "arpeggio", "Arpeggio direction must be"],
+    ['[ [=[delay]=] ] = { on = true, length = 0.25 }', "delay", undefined],
+  ])("inspects the mounted worker's resolved synth for %s", async (assignment, property, diagnostic) => {
+    const text = story + "define bell as synth with\n  " + assignment + "\nend\n";
+    const player = await createPlayerHarness({ files: [{ uri: MAIN_URI, text }],
+      startFrom: { file: MAIN_URI, line: 1 } });
+    try {
+      await player.compile();
+      await player.select(1);
+      const { target } = await player.page.sendRequest(InspectSynthMessage, { uri: MAIN_URI, line: 4 });
+      if (diagnostic) {
+        expect(target?.diagnostic).toContain(diagnostic);
+        expect(target?.synth).toBeUndefined();
+      } else {
+        expect(target?.diagnostic).toBeUndefined();
+        expect(target?.synth?.["delay"]).toMatchObject({ on: true, length: 0.25 });
+      }
+      expect(target?.property).toBe(property);
+    } finally {
+      player.dispose();
+    }
+  }, 120_000);
 
   it("reports unsupported oscillator values and explains a misplaced base pitch", async () => {
     const uri = point(0).uri;
@@ -372,6 +444,57 @@ end` }],
     }
   }, 120_000);
 
+  it("keeps an unchanged beat audible and leaves through the destination beat's mix", async () => {
+    const text = [
+      "define theme as audio with", '  src = "https://example.com/theme.mp3"', "end",
+      "scene start", "  Quiet before the music.", "  ((play music theme))", "  Music is playing.", "end",
+      "define bell as synth with", "  volume = 0.6", "end",
+    ].join("\n");
+    const output = createStandInAudio();
+    const player = await createPlayerHarness({ files: [{ uri: MAIN_URI, text }],
+      startFrom: { file: MAIN_URI, line: 6 }, manualClock: true, audio: output });
+    try {
+      await player.compile();
+      await player.select(6);
+      player.controller.registerProtocolHandlers();
+      const inspectSynth = vi.fn(async (point: { uri: string; line: number }) =>
+        (await player.page.sendRequest(InspectSynthMessage, point)).target);
+      Object.assign(player.workspace, { inspectSynth });
+      sendProtocolMessage(ConfigureSynthPreview.notification({
+        visible: true, followsCursor: true, playInspectorAudio: true, caret: { uri: MAIN_URI, line: 6 },
+      }));
+      await player.controller.handleSetPlayAudio({
+        jsonrpc: "2.0", method: "preview/setPlayAudio", id: 1, params: { enabled: true },
+      });
+      await vi.waitFor(() => expect(output.sounding()).toEqual(["audio.theme"]));
+      const manager = player.controller._app.audio;
+      const apply = manager.setOutputOpen.bind(manager);
+      const heard: string[][] = [];
+      manager.setOutputOpen = (open: boolean) => {
+        apply(open);
+        heard.push(output.sounding());
+      };
+      const caret = { line: 6, character: 12 };
+      await player.controller.handleSelectedCompilerDocument(
+        SelectedCompilerDocumentMessage.type.notification({
+          textDocument: { uri: MAIN_URI }, selectedRange: { start: caret, end: caret },
+          userEvent: true, docChanged: false,
+        }),
+      );
+      expect.soft(heard.every((mix) => mix.includes("audio.theme"))).toBe(true);
+      await player.select(9);
+      expect(player.controller.getGameState().inspectingSynth).toBe(true);
+      expect(output.sounding()).toEqual([]);
+      heard.length = 0;
+      await player.select(4);
+      expect(player.controller.getGameState().shownBeatDescription?.words).toBe("Quiet before the music.");
+      expect(heard.flat()).not.toContain("audio.theme");
+      expect(output.sounding()).toEqual([]);
+    } finally {
+      player.dispose();
+    }
+  }, 120_000);
+
   it("shows the missing terminator diagnostic and retires the ready audition after a source edit", async () => {
     const source = "scene start\n  A bell.\nend\ndefine bell as synth with\n  shape = \"sine\"\n";
     const uri = point(0).uri;
@@ -567,7 +690,7 @@ end` }],
     await controller.select(point(1));
     expect(context).not.toHaveBeenCalled();
     const audition = controller.play();
-    expect(render.mock.calls.map((call) => call[1])).toEqual([48_000, rate]);
+    await vi.waitFor(() => expect(render.mock.calls.map((call) => call[1])).toEqual([48_000, rate]));
     controller.setAudio(false);
     finish(expected);
     await audition;
@@ -585,13 +708,14 @@ end` }],
     const pending = new Promise<RenderSynthResult>((resolve) => { finish = resolve; });
     const context = vi.fn(() => ({ state: "running", sampleRate: 44_100 }) as AudioContext);
     const change = vi.fn();
+    const render = vi.fn().mockResolvedValueOnce(audio).mockReturnValueOnce(pending).mockResolvedValueOnce(renderCoin);
     const controller = new SynthPreviewController({
       lookup: async ({ line }) => target(line, line === 1 ? "bell" : "coin"),
-      render: vi.fn().mockResolvedValueOnce(audio).mockReturnValueOnce(pending).mockResolvedValueOnce(renderCoin),
-      context, eligible: () => true, change,
+      render, context, eligible: () => true, change,
     });
     await controller.select(point(1));
     const firstPlay = controller.play();
+    await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(2));
     await controller.select(point(5));
     expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
       target: expect.objectContaining({ name: "coin" }), audio: renderCoin,
@@ -626,4 +750,40 @@ end` }],
       warning.mockRestore();
     }
   });
+
+  it("shows an audition error if the host audio context cannot be created", async () => {
+    const player = await createPlayerHarness({
+      files: [{ uri: MAIN_URI, text: story + definition }],
+      startFrom: { file: MAIN_URI, line: 1 },
+    });
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    let state: SynthPreviewState | null = null;
+    try {
+      await player.compile();
+      Object.assign(player.workspace, { inspectSynth: async (point: { uri: string; line: number }) =>
+        (await player.page.sendRequest(InspectSynthMessage, point)).target });
+      const controller = new GamePlayerController(player.controller.host, player.controller.refs, {
+        onSynthPreview(next) { state = next; },
+      }) as any;
+      controller._mounted = true;
+      controller._synthVisible = true;
+      await controller._synth.select({ uri: MAIN_URI, line: 3 });
+      await vi.waitFor(() => expect(state?.audio).toBeDefined());
+      const unavailable = new DOMException("Audio device unavailable", "NotSupportedError");
+      vi.stubGlobal("AudioContext", class { constructor() { throw unavailable; } });
+      const ensure: () => Promise<void> = controller.ensureAudioContext;
+      vi.spyOn(controller, "ensureAudioContext").mockImplementation(() => {
+        const result = ensure();
+        void result.catch(() => {});
+        return result;
+      });
+      await controller._synth.play();
+      expect(state).toMatchObject({ message: "Audition unavailable" });
+      expect(warning).toHaveBeenCalledWith("Could not play the selected synth", expect.anything(), unavailable);
+    } finally {
+      warning.mockRestore();
+      vi.unstubAllGlobals();
+      player.dispose();
+    }
+  }, 120_000);
 });

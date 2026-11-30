@@ -1192,7 +1192,11 @@ export class SparkdownCompiler {
     );
   }
 
-  inspectSynth({ uri, line }: InspectSynthParams, programs: Iterable<SparkProgram>): InspectSynthResult {
+  inspectSynth(
+    { uri, line }: InspectSynthParams,
+    programs: Iterable<SparkProgram>,
+    effective?: { projectRevision: number | undefined; context: SparkProgram["context"] },
+  ): InspectSynthResult {
     const document = this.documents.get(uri);
     const tree = document && this.documents.tree(uri);
     if (!document || !tree) return null;
@@ -1222,11 +1226,18 @@ export class SparkdownCompiler {
       return severity === DiagnosticSeverity.Error && at < end &&
         Math.max(at, document.offsetAt(range.end)) >= start;
     })?.message;
-    const synth = getContextEntry(program.context, "synth", declaration.defaultSynth ? "$default" : declaration.name);
-    const shapeSchema = this._config.definitions?.schemas?.["synth"]?.["$schema"]?.shape;
-    const shapes = Array.isArray(shapeSchema) ? shapeSchema : undefined;
+    const name = declaration.defaultSynth ? "$default" : declaration.name;
+    const projectRevision = program.changes?.id;
+    const resolved = effective && projectRevision != null && effective.projectRevision === projectRevision
+      ? getContextEntry(effective.context, "synth", name) : undefined;
+    const synth = resolved ?? getContextEntry(program.context, "synth", name);
+    const schema = this._config.definitions?.schemas?.["synth"]?.["$schema"];
+    const strings = {
+      shapes: Array.isArray(schema?.shape) ? schema.shape : undefined,
+      directions: Array.isArray(schema?.arpeggio?.direction) ? schema.arpeggio.direction : undefined,
+    };
     const diagnostic = syntaxError ?? (typeof error === "string" ? error : error?.value) ??
-      (synth ? invalidSynthField(synth, getContextEntry(getCompiledPrelude().context, "synth", "$default"), shapes)
+      (synth ? invalidSynthField(synth, getContextEntry(getCompiledPrelude().context, "synth", "$default"), strings)
         : "The synth definition is incomplete.");
     const frequency = synth?.frequency;
     const hint = !diagnostic && declaration.property === "frequency" && typeof frequency === "number" && Number.isFinite(frequency)
@@ -1235,7 +1246,7 @@ export class SparkdownCompiler {
       ...declaration,
       diagnostic,
       hint,
-      projectRevision: program.changes?.id,
+      projectRevision,
       scripts: program.scripts,
       synth: diagnostic ? undefined : synth,
     };

@@ -151,7 +151,8 @@ describe("the Game Preview panel", () => {
     const bell = editor(bellDocument, [new Selection(new Position(0, 0), new Position(2, 4))]);
     state.vscode.window.visibleTextEditors = [coin, bell];
     state.vscode.window.activeTextEditor = bell;
-    await manager.notifySelectedEditor(bell.document, bell.selection, true);
+    await manager.notifySelectedEditor(bell.document, bell.selection, true, bell);
+    await manager.notifySelectedEditor(coin.document, coin.selection, false, coin);
     state.vscode.window.activeTextEditor = undefined;
     manager._panel.visible = true;
     manager.notifySynthPreview();
