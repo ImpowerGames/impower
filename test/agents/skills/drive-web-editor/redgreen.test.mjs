@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { classifyRedFailure, parseRedGreenArgs, parseVitestSummary, runRedGreen, sha256 } from "../../../../.agents/skills/drive-web-editor/redgreen.mjs";
+import { authorSuiteReceipt, classifyRedFailure, classifySuiteReports, parseRedGreenArgs, parseVitestSummary, readSuiteEvidence, runRedGreen, sha256, suiteInvocation } from "../../../../.agents/skills/drive-web-editor/redgreen.mjs";
 
 const WIN = process.platform === "win32";
 
@@ -1259,6 +1259,433 @@ check("a file that failed to load beside a file that asserted is still a syntax 
   assert.equal(classifyRedFailure(output, { exit: 1 }), "syntax");
   assert.equal(classifyRedFailure(output.replace(" FAIL  collection.test.mjs [ collection.test.mjs ]\n", ""), { exit: 1 }), "assertion");
 });
+
+check("a standalone runner's fixture row does not override a real assertion and verified restore", () => {
+  const dir = makeRepo();
+  fs.writeFileSync(path.join(dir, "probe.mjs"), [
+    'import assert from "node:assert/strict";',
+    'import { value } from "./lib.mjs";',
+    'console.log("keep fix/49-recorded-server (Error [ERR_MODULE_NOT_FOUND]: Cannot find module)");',
+    'assert.deepEqual({ code: "SyntaxError", value }, { code: "SyntaxError", value: "new" });',
+  ].join("\n"));
+  applyFix(dir);
+  const before = git(dir, "status", "--porcelain");
+  const result = run(dir, { test: `${NODE} probe.mjs` });
+  assert.equal(result.red.reason, "assertion");
+  assert.equal(result.green.outcome, "passed");
+  assert.equal(result.ok, true, JSON.stringify(result.problems));
+  assert.equal(result.files[0].matches, true);
+  assert.equal(libText(dir), NEW);
+  assert.equal(git(dir, "status", "--porcelain"), before);
+});
+
+check("Vitest separates import and syntax diagnostics from test output", () => {
+  const assertion = [
+    " RUN  v2.1.9 C:/repo",
+    "stdout | a.test.ts > sample",
+    'Error: Failed to resolve import "./example"',
+    "Error: Cannot find module '/tmp/tool.cjs'",
+    "{ code: 'MODULE_NOT_FOUND', requireStack: [] }",
+    "⎯⎯⎯ Failed Suites 1 ⎯⎯⎯",
+    " FAIL  printed.test.ts [ printed.test.ts ]",
+    "SyntaxError: Unexpected token ';'",
+    "⎯⎯⎯ Failed Tests 1 ⎯⎯⎯",
+    " FAIL  a.test.ts > sample",
+    "AssertionError: expected 1 to be 2",
+    " Test Files  1 failed (1)",
+    "      Tests  1 failed (1)",
+  ].join("\n");
+  assert.equal(classifyRedFailure(assertion, { exit: 1 }), "assertion");
+  const collection = assertion.replace(
+    "AssertionError: expected 1 to be 2",
+    "Error: Failed to load url ./missing\n⎯⎯⎯[1/1]⎯⎯⎯",
+  );
+  assert.equal(classifyRedFailure(collection, { exit: 1 }), "import");
+});
+
+check("Vitest reads a shared diagnostic after grouped collection headers with bracketed paths", () => {
+  const failedSuite = " FAIL  b.test.ts [ b.test.ts ]\n FAIL  routes/[id]/c.test.ts [ routes/[id]/c.test.ts ]\n";
+  const importError = 'Error: Failed to resolve import "./missing"';
+  const collection = failedSuite + importError + [
+    "",
+    " FAIL  a.test.ts > sample",
+    "AssertionError: expected 1 to be 2",
+    " Test Files  3 failed (3)",
+    "      Tests  1 failed (1)",
+  ].join("\n");
+  assert.equal(classifyRedFailure(collection, { exit: 1 }), "import");
+  assert.equal(classifyRedFailure(collection.replace(importError, "Error: Transform failed with 1 error:"), { exit: 1 }), "syntax");
+  assert.equal(classifyRedFailure(collection.replace(" FAIL  b.test.ts [ b.test.ts ]\n", ""), { exit: 1 }), "import");
+});
+
+check("a Node TAP test file that cannot load its dependency does not prove a regression", () => {
+  const dir = makeRepo();
+  fs.writeFileSync(path.join(dir, "dependency.mjs"), "");
+  fs.writeFileSync(path.join(dir, "loader.test.mjs"), 'import "./dependency.mjs";\n');
+  const result = run(dir, {
+    test: `${NODE} --test --test-reporter=tap loader.test.mjs`,
+    files: ["dependency.mjs"],
+  });
+  assert.equal(result.red.reason, "import");
+  assert.equal(result.ok, false);
+  assert.equal(result.files[0].matches, true);
+});
+
+check("TAP assertion values cannot supply import or syntax diagnostics", () => {
+  const dir = makeRepo();
+  for (const example of ["Error: Cannot find module 'example'", "SyntaxError: Unexpected token '}'"]) {
+    fs.writeFileSync(path.join(dir, "values.test.mjs"), [
+      'import assert from "node:assert/strict";',
+      'import test from "node:test";',
+      'import { value } from "./lib.mjs";',
+      'test("compares multiline values", () => assert.equal("header\\n" + value, "header\\n" + (value === "new" ? value : ' + JSON.stringify(example) + ')));',
+    ].join("\n"));
+    applyFix(dir);
+    const result = run(dir, { test: `${NODE} --test --test-reporter=tap values.test.mjs` });
+    assert.equal(result.red.reason, "assertion", JSON.stringify(example));
+    assert.equal(result.ok, true, JSON.stringify(result.problems));
+  }
+});
+
+check("Vitest reads causes within the same failure record", () => {
+  const output = [
+    " RUN  v2.1.9 C:/repo",
+    " FAIL  mocked.test.ts [ mocked.test.ts ]",
+    "Error: There was an error when mocking a module.",
+    " ❯ mocked.test.ts:1:1",
+    "",
+    "Caused by: Error: Failed to load url ./missing",
+    " Test Files  1 failed | 1 passed (2)",
+    "      Tests  1 passed (1)",
+  ].join("\n");
+  assert.equal(classifyRedFailure(output, { exit: 1 }), "import");
+  assert.equal(classifyRedFailure(output.replace("Caused by:", "stdout | regular.test.ts > logs an error\nCaused by:"), { exit: 1 }), "unknown");
+  const assertion = output
+    .replace(" FAIL  mocked.test.ts [ mocked.test.ts ]", " FAIL  mocked.test.ts > compares a captured cause")
+    .replace("Error: There was an error when mocking a module.", "AssertionError: expected 1 to be 2")
+    .replace("Tests  1 passed (1)", "Tests  1 failed (1)");
+  assert.equal(classifyRedFailure(assertion, { exit: 1 }), "assertion");
+});
+
+check("Vitest reads the exception attached to a named test failure", () => {
+  const output = [
+    " RUN  v2.1.9 C:/repo",
+    " FAIL  a.test.ts > imports a dependency",
+    "Error: Cannot find module './added.mjs'",
+    " Test Files  1 failed (1)",
+    "      Tests  1 failed (1)",
+  ].join("\n");
+  assert.equal(classifyRedFailure(output, { exit: 1 }), "import");
+});
+
+check("a long run of TAP comments without a Node crash footer finishes promptly", () => {
+  const output = "TAP version 13\n" + "# fixture log line\n".repeat(50_000) + "not ok 1 - genuine assertion\n";
+  const start = performance.now();
+  assert.equal(classifyRedFailure(output, { exit: 1 }), "assertion");
+  assert.ok(performance.now() - start < 2500, "TAP comment scan exceeded 2500 ms");
+});
+
+check("an indented standalone assertion example is not a runner import error", () => {
+  const output = "FAIL: compares diagnostic examples\n  Error: Cannot find module 'example'\n  AssertionError: expected matching diagnostics";
+  assert.equal(classifyRedFailure(output, { exit: 1 }), "assertion");
+});
+
+check("a Node TAP subtest that stops at a missing import does not prove a regression", () => {
+  const dir = makeRepo();
+  fs.writeFileSync(path.join(dir, "dependency.mjs"), "");
+  fs.writeFileSync(path.join(dir, "loader.test.mjs"), [
+    'import test from "node:test";',
+    'test("loads a dependency", async () => { await import("./dependency.mjs"); });',
+  ].join("\n"));
+  const result = run(dir, {
+    test: `${NODE} --test --test-reporter=tap loader.test.mjs`,
+    files: ["dependency.mjs"],
+  });
+  assert.equal(result.red.reason, "import");
+  assert.equal(result.ok, false);
+  assert.equal(result.green.outcome, "passed");
+  assert.equal(result.files[0].matches, true);
+});
+
+check("a Node TAP subtest that stops at a syntax exception does not prove a regression", () => {
+  const dir = makeRepo();
+  fs.writeFileSync(path.join(dir, "lib.mjs"), "export const value = ;\n");
+  git(dir, "commit", "-q", "-am", "dependency does not parse");
+  fs.writeFileSync(path.join(dir, "loader.test.mjs"), [
+    'import test from "node:test";',
+    'import assert from "node:assert/strict";',
+    'test("uses a dependency", async () => {',
+    '  const { value } = await import("./lib.mjs");',
+    '  assert.equal(value, "new");',
+    '});',
+  ].join("\n"));
+  applyFix(dir);
+  const result = run(dir, { test: `${NODE} --test --test-reporter=tap loader.test.mjs` });
+  assert.equal(result.red.reason, "syntax");
+  assert.equal(result.ok, false);
+  assert.equal(result.green.outcome, "passed");
+  assert.equal(result.files[0].matches, true);
+});
+
+for (const [runner, command] of [["Node", ""], ["Node TAP", " --test --test-reporter=tap"]]) {
+  check(`${runner} attributes an uncaught exception to the crash without its preceding fixture line`, () => {
+    const dir = makeRepo();
+    fs.writeFileSync(path.join(dir, "uncaught.test.mjs"), [
+      'import assert from "node:assert/strict";',
+      'import { value } from "./lib.mjs";',
+      'console.log("Error: Cannot find module \'example\'");',
+      'assert.equal(value, "new");',
+    ].join("\n"));
+    applyFix(dir);
+    const result = run(dir, { test: `${NODE}${command} uncaught.test.mjs` });
+    assert.equal(result.red.reason, "assertion");
+    assert.equal(result.ok, true, JSON.stringify(result.problems));
+    assert.equal(result.files[0].matches, true);
+  });
+}
+
+check("a printed TAP banner cannot suppress a separate Node loader crash", () => {
+  const dir = makeRepo();
+  fs.writeFileSync(path.join(dir, "dependency.mjs"), "");
+  fs.writeFileSync(path.join(dir, "wrapped.mjs"), [
+    'console.log("TAP version 13\\nnot ok 1 - fixture assertion");',
+    'await import("./dependency.mjs");',
+  ].join("\n"));
+  const result = run(dir, { test: `${NODE} wrapped.mjs`, files: ["dependency.mjs"] });
+  assert.equal(result.red.reason, "import");
+  assert.equal(result.green.outcome, "passed");
+  assert.equal(result.files[0].matches, true);
+});
+
+check("Vitest stderr supplies failure records when stdout prints complete records", () => {
+  const printed = [
+    " RUN  v2.1.9 C:/repo",
+    "stdout | actual.test.ts > compares a transcript",
+    "⎯⎯⎯ Failed Suites 1 ⎯⎯⎯",
+    " FAIL  printed.test.ts [ printed.test.ts ]",
+    "SyntaxError: Unexpected token ';'",
+    "⎯⎯⎯[1/1]⎯⎯⎯",
+  ].join("\n");
+  const stderr = [
+    "⎯⎯⎯ Failed Tests 1 ⎯⎯⎯",
+    " FAIL  actual.test.ts > compares a transcript",
+    "AssertionError: expected 1 to be 2",
+    "⎯⎯⎯[1/1]⎯⎯⎯",
+  ].join("\n");
+  const output = printed + "\n" + stderr + "\n Test Files  1 failed (1)\n      Tests  1 failed (1)";
+  assert.equal(classifyRedFailure(output, { exit: 1, stderr }), "assertion");
+  const dir = makeRepo();
+  fs.writeFileSync(path.join(dir, "reporter.mjs"), [
+    'import { value } from "./lib.mjs";',
+    'if (value !== "new") {',
+    '  console.log(' + JSON.stringify(printed + "\n Test Files  1 failed (1)\n      Tests  1 failed (1)") + ');',
+    '  console.error(' + JSON.stringify(stderr) + ');',
+    '  process.exitCode = 1;',
+    '}',
+  ].join("\n"));
+  applyFix(dir);
+  const result = run(dir, { test: `${NODE} reporter.mjs` });
+  assert.equal(result.red.reason, "assertion");
+  assert.equal(result.ok, true, JSON.stringify(result.problems));
+  assert.equal(result.files[0].matches, true);
+});
+
+check("a multiline Node assertion cannot redefine the uncaught exception", () => {
+  const dir = makeRepo();
+  fs.writeFileSync(path.join(dir, "multiline.mjs"), [
+    'import assert from "node:assert/strict";',
+    'import { value } from "./lib.mjs";',
+    'if (value !== "new") assert.fail("diagnostic mismatch\\n/tmp/input.js:12\\nSyntaxError: fixture example");',
+  ].join("\n"));
+  applyFix(dir);
+  const result = run(dir, { test: `${NODE} multiline.mjs` });
+  assert.equal(result.red.reason, "assertion");
+  assert.equal(result.ok, true, JSON.stringify(result.problems));
+});
+
+check("a Node footer does not erase mixed compiler and assertion evidence", () => {
+  const output = [
+    "src/a.ts(1,2): error TS2322: Type mismatch",
+    "AssertionError [ERR_ASSERTION]: mismatch",
+    "    at file:///C:/repo/a.mjs:1:2",
+    "Node.js v26.13.0",
+  ].join("\n");
+  assert.equal(classifyRedFailure(output, { exit: 1 }), "unknown");
+});
+
+check("an indented Jest module error is read only inside a suite-load record", () => {
+  const suite = [
+    "FAIL ./loader.test.js",
+    "  ● Test suite failed to run",
+    "",
+    "    Cannot find module './dependency' from 'loader.test.js'",
+    "Tests: 0 total",
+  ].join("\n");
+  assert.equal(classifyRedFailure(suite, { exit: 1 }), "import");
+  const assertion = suite.replace("Test suite failed to run", "compares a fixture").replace("Tests: 0 total", "Tests: 1 failed, 1 total");
+  assert.equal(classifyRedFailure(assertion, { exit: 1 }), "assertion");
+});
+
+check("a TAP TODO syntax exception does not override a counted assertion", () => {
+  const dir = makeRepo();
+  fs.writeFileSync(path.join(dir, "todo.test.mjs"), [
+    'import assert from "node:assert/strict";',
+    'import test from "node:test";',
+    'import { value } from "./lib.mjs";',
+    'test("pending parser case", { todo: true }, () => { throw new SyntaxError("pending"); });',
+    'test("regression case", () => assert.equal(value, "new"));',
+  ].join("\n"));
+  applyFix(dir);
+  const result = run(dir, { test: `${NODE} --test --test-reporter=tap todo.test.mjs` });
+  assert.equal(result.red.reason, "assertion");
+  assert.equal(result.ok, true, JSON.stringify(result.problems));
+  assert.equal(result.files[0].matches, true);
+});
+
+check("structured suite results distinguish named assertions, collection, and missing evidence", () => {
+  const report = (failure, message = "") => ({
+    expected: 1,
+    report: {
+      numTotalTests: Number(Boolean(failure)),
+      numFailedTests: Number(Boolean(failure)),
+      numPassedTests: 0,
+      success: false,
+      testResults: [{
+        message,
+        assertionResults: failure ? [{ status: "failed", failureMessages: [failure] }] : [],
+      }],
+    },
+  });
+  const assertion = report("AssertionError: diagnostic diffs differ\nSyntaxError: fixture\nCannot find module example");
+  const collection = report(null, "Error: Failed to load url ./missing");
+  assert.equal(classifySuiteReports([assertion], 1), "assertion");
+  assert.equal(classifySuiteReports([assertion, collection], 1), "import");
+  assert.equal(classifySuiteReports([report("SyntaxError: Unexpected token")], 1), "syntax");
+  assert.equal(classifySuiteReports([assertion, report(null)], 1), "unknown");
+  assert.equal(classifySuiteReports([report(null, "AssertionError: file setup")], 1), "unknown");
+  const teardown = report(null);
+  Object.assign(teardown.report, { numTotalTests: 1, numPassedTests: 1 });
+  Object.assign(teardown.report.testResults[0], {
+    status: "failed", assertionResults: [{ status: "passed", failureMessages: [] }],
+  });
+  assert.equal(classifySuiteReports([assertion, teardown], 1), "unknown");
+  const untypedCollection = report(null, "Expected property name in JSON");
+  untypedCollection.suiteFailures = [{ name: "SyntaxError", message: "Expected property name in JSON" }];
+  assert.equal(classifySuiteReports([untypedCollection], 1), "syntax");
+  untypedCollection.suiteFailures = [{ name: "SyntaxError", message: "The module does not provide an export named 'test'" }];
+  assert.equal(classifySuiteReports([untypedCollection], 1), "import");
+});
+
+check("suite invocation preserves quoted filename punctuation without interpreting shell operators", () => {
+  const dir = makeRepo();
+  const command = 'node scripts/test-suite.mjs run . "A&B.test.ts"';
+  assert.deepEqual(suiteInvocation(command, dir).files, ["A&B.test.ts"]);
+  assert.throws(() => suiteInvocation(command + " && node check.mjs", dir), /one literal suite invocation/);
+});
+
+check("a missing caller-owned receipt cannot certify suite output or a green exit", () => {
+  const dir = makeRepo();
+  fs.mkdirSync(path.join(dir, "scripts"));
+  fs.writeFileSync(path.join(dir, "scripts", "test-suite.mjs"), "");
+  fs.writeFileSync(path.join(dir, "package.json"), "{}");
+  const suite = suiteInvocation('node scripts/test-suite.mjs run "." check.mjs --wait 30', dir);
+  assert.equal(suite.waitMs, 30_000);
+  const receipt = authorSuiteReceipt(suite, dir, git(dir, "rev-parse", "HEAD").trim(), snapshotDir(), "green");
+  assert.equal(readSuiteEvidence(receipt, { pid: process.pid, status: 0 }).reason, "unknown");
+  fs.writeFileSync(receipt.descriptor.receiptFile, JSON.stringify({ coordinator: { pid: process.pid + 1 } }));
+  assert.equal(readSuiteEvidence(receipt, { pid: process.pid, status: 1 }).reason, "unknown");
+  fs.writeFileSync(path.join(dir, "scripts", "test-suite.mjs"), [
+    'import { value } from "../lib.mjs";',
+    'if (value === "old") {',
+    '  console.log("AssertionError: printed example\\n Test Files 1 failed (1)\\n Tests 1 failed (1)");',
+    '  process.exitCode = 1;',
+    '}',
+  ].join("\n"));
+  applyFix(dir);
+  const result = run(dir, { test: "node scripts/test-suite.mjs run . check.mjs" });
+  assert.equal(result.ok, false);
+  assert.equal(result.red.reason, "unknown");
+  assert.equal(result.green.outcome, "failed");
+  assert.equal(result.files[0].matches, true);
+});
+
+const nativeDependencies = process.env.IMPOWER_RED_GREEN_FIXTURE_DEPS ?? process.env.IMPOWER_TEST_VITEST_DEPENDENCIES;
+if (nativeDependencies) {
+  check("ordinary suite receipts prove assertions and retain independent suite errors across projects", () => {
+    const dir = makeRepo();
+    const dependency = fs.realpathSync(nativeDependencies);
+    const scripts = new URL("../../../../scripts/", import.meta.url);
+    fs.cpSync(scripts, path.join(dir, "scripts"), { recursive: true });
+    const tempModule = path.join(dir, ".agents", "skills", "drive-web-editor", "worktree-temp.mjs");
+    fs.mkdirSync(path.dirname(tempModule), { recursive: true });
+    fs.copyFileSync(new URL("../../../../.agents/skills/drive-web-editor/worktree-temp.mjs", import.meta.url), tempModule);
+    const modules = path.join(dir, "node_modules");
+    fs.mkdirSync(modules);
+    fs.symlinkSync(path.join(dependency, "node_modules", "vitest"), path.join(modules, "vitest"), WIN ? "junction" : "dir");
+    const exportFixture = path.join(modules, "redgreen-export-fixture");
+    fs.mkdirSync(exportFixture);
+    fs.writeFileSync(path.join(exportFixture, "package.json"), '{"name":"redgreen-export-fixture","type":"module","exports":"./index.mjs"}');
+    fs.writeFileSync(path.join(exportFixture, "index.mjs"), 'export { noSuchFixtureExport } from "node:fs";\n');
+    fs.writeFileSync(path.join(dir, "package.json"), '{"type":"module","private":true}');
+    fs.writeFileSync(path.join(dir, "vitest.workspace.ts"), 'export default ["first", "second"].map(name => ({test:{name,include:["*.test.ts"]}}));');
+    fs.writeFileSync(path.join(dir, "A&B.test.ts"), [
+      'import { expect, it } from "vitest";',
+      'import { value } from "./lib.mjs";',
+      'it("asserts the new value", () => {',
+      '  console.log("⎯⎯ Failed Suites 1 ⎯⎯\\n FAIL  fixture.test.ts [ fixture.test.ts ]\\nSyntaxError: example\\n⎯⎯[1/1]⎯⎯");',
+      '  expect(value).toBe("new");',
+      '});',
+    ].join("\n"));
+    fs.writeFileSync(path.join(dir, "teardown.test.ts"), [
+      'import { afterAll, describe, expect, it } from "vitest";',
+      'import { value } from "./lib.mjs";',
+      'describe("fixture suite", () => {',
+      '  afterAll(() => { if (value === "old") throw new Error("teardown failed"); });',
+      '  it("passes", () => expect(true).toBe(true));',
+      '});',
+    ].join("\n"));
+    fs.writeFileSync(path.join(dir, "collection.test.ts"), [
+      'import { expect, it } from "vitest";',
+      'import { value } from "./lib.mjs";',
+      'if (value === "old") JSON.parse("{");',
+      'it("passes", () => expect(true).toBe(true));',
+    ].join("\n"));
+    fs.writeFileSync(path.join(dir, "background.test.ts"), [
+      'import { expect, it } from "vitest";',
+      'import { value } from "./lib.mjs";',
+      'it("asserts alongside a background operation", async () => {',
+      '  if (value === "old") void Promise.reject(new Error("background operation failed"));',
+      '  await new Promise(resolve => setTimeout(resolve, 50));',
+      '  expect(value).toBe("new");',
+      '});',
+    ].join("\n"));
+    fs.writeFileSync(path.join(dir, "missing-export.test.ts"), [
+      'import { expect, it } from "vitest";',
+      'import { value } from "./lib.mjs";',
+      'if (value === "old") await import("redgreen-export-fixture");',
+      'it("collects when the dependency loads", () => expect(true).toBe(true));',
+    ].join("\n"));
+    applyFix(dir);
+    for (const [files, reason] of [
+      ['"A&B.test.ts"', "assertion"],
+      ['"A&B.test.ts" teardown.test.ts', "unknown"],
+      ["collection.test.ts", "syntax"],
+      ["background.test.ts", "unknown"],
+      ["missing-export.test.ts", "import"],
+    ]) {
+      const result = run(dir, { test: "node scripts/test-suite.mjs run . " + files + " --wait 90" });
+      assert.equal(result.red.reason, reason, JSON.stringify({ evidence: result.red.suiteEvidence, tail: result.red.tail }));
+      assert.equal(result.green.outcome, "passed", JSON.stringify({ evidence: result.green.suiteEvidence, tail: result.green.tail }));
+      assert.equal(result.ok, reason === "assertion");
+      assert.equal(result.files[0].matches, true);
+      assert.equal(libText(dir), NEW);
+    }
+  });
+} else if (process.env.IMPOWER_REQUIRE_VITEST_INTEGRATION === "1") {
+  throw new Error("Missing pinned dependencies for the required native redgreen check");
+} else {
+  console.log("SKIP: native suite receipt integration needs IMPOWER_RED_GREEN_FIXTURE_DEPS");
+}
 
 if (failures > 0) {
   console.log(`\n${failures} failing`);

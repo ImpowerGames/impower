@@ -239,6 +239,10 @@ jobs:
           IMPOWER_REQUIRE_VITEST_INTEGRATION: '1'
           IMPOWER_TEST_VITEST_VERSION: ${{ matrix.vitest }}
         run: node scripts/check-agent-tooling.mjs --only test/scripts/test-suite-api-integration.test.mjs
+      - name: Verify redgreen against the installed Vitest version
+        env:
+          IMPOWER_REQUIRE_VITEST_INTEGRATION: '1'
+        run: node scripts/check-agent-tooling.mjs --only test/agents/skills/drive-web-editor/redgreen.test.mjs
       - name: Retain admitted dependency and actual API evidence
         if: always() && env.IMPOWER_TEST_VITEST_DEPENDENCIES != ''
         uses: actions/upload-artifact@v4
