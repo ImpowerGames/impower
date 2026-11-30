@@ -106,10 +106,8 @@ describe("a packed program loads as the program it was packed from", () => {
 });
 
 describe("the packed form of a program's values", () => {
-  const compiled = (): PackedProgram => {
-    const root = editingSession(
-      scriptProject("values", [["main.sd", "scene start\n  Hello.\nend\n"]]),
-    ).compile();
+  const compiled = (source = "scene start\n  Hello.\nend\n"): PackedProgram => {
+    const root = editingSession(scriptProject("values", [["main.sd", source]])).compile();
     const file = decodePacked(packProgram(root!));
     if (!isPackedProgram(file)) {
       throw new Error("A root packs as a program.");
@@ -117,23 +115,26 @@ describe("the packed form of a program's values", () => {
     return file;
   };
 
-  const withAppended = (
+  const withSections = (
     file: PackedProgram,
-    name: "strings" | "numbers",
-    items: readonly (string | number)[],
+    sections: Partial<PackedProgram["sections"]>,
+    header: Partial<PackedProgram["header"]> = {},
   ): Uint8Array =>
     encodePacked({
-      header: file.header,
-      sections: {
-        ...file.sections,
-        [name]: { base: 0, items: [...file.sections[name].items, ...items] },
-      },
+      header: { ...file.header, ...header },
+      sections: { ...file.sections, ...sections },
     });
+
+  const units = (...codes: number[]): string => String.fromCharCode(...codes);
 
   test("a number keeps its 64 bits, so negative zero, the infinities and NaN survive", () => {
     const file = compiled();
     const numbers = [0, -0, NaN, Infinity, -Infinity, 5e-324, 1.7976931348623157e308, 0.1 + 0.2];
-    const root = loadProgram(withAppended(file, "numbers", numbers));
+    const root = loadProgram(
+      withSections(file, {
+        numbers: { base: 0, items: [...file.sections.numbers.items, ...numbers] },
+      }),
+    );
     const loaded = root.table.numbers.slice(-numbers.length);
     expect(loaded.map((n, i) => Object.is(n, numbers[i]))).toEqual(numbers.map(() => true));
     expect(Object.is(root.table.numbers[root.table.numberIds.get(0)!], 0)).toBe(true);
@@ -142,12 +143,40 @@ describe("the packed form of a program's values", () => {
 
   test("a string keeps every code unit, a lone surrogate, a NUL and a leading byte order mark among them", () => {
     const file = compiled();
-    const strings = ["", "\u0000", "\ud800", "a\udc00b", "\udc00\ud800", "﻿marked", "\u{1f600}", "café", "😀\ud83d"];
-    const root = loadProgram(withAppended(file, "strings", strings));
+    const strings = [
+      "",
+      units(0),
+      units(0xd800),
+      units(0x61, 0xdc00, 0x62),
+      units(0xdc00, 0xd800),
+      units(0xfeff, 0x6d),
+      units(0xd83d, 0xde00),
+      units(0x63, 0xe9),
+      units(0xd83d, 0xde00, 0xd83d),
+    ];
+    const root = loadProgram(
+      withSections(file, {
+        strings: { base: 0, items: [...file.sections.strings.items, ...strings] },
+      }),
+    );
     expect(root.table.strings.slice(-strings.length)).toEqual(strings);
     expect(
       decodePacked(packProgram(root)).sections.strings!.items.slice(-strings.length),
     ).toEqual(strings);
+  });
+
+  test("a surrogate pair written as two three-byte forms is refused", () => {
+    const file = compiled();
+    const marker = units(0xd800, 0x23, 0x23, 0x23);
+    const bytes = withSections(file, {
+      strings: { base: 0, items: [...file.sections.strings.items, marker] },
+    });
+    const written = [0xed, 0xa0, 0x80, 0x23, 0x23, 0x23];
+    const at = bytes.findIndex((_, i) => written.every((byte, k) => bytes[i + k] === byte));
+    expect(at).toBeGreaterThan(0);
+    expect(loadProgram(bytes).table.strings.at(-1)).toBe(marker);
+    bytes.set([0xed, 0xb0, 0x80], at + 3);
+    expect(() => loadProgram(bytes)).toThrow(/holds a string at byte \d+ that is not UTF-8/);
   });
 
   test("a program names its sections in the order the format gives them", () => {
@@ -202,5 +231,84 @@ describe("the packed form of a program's values", () => {
     expect(Object.keys(copy).length).toBeGreaterThan(0);
     expect(Object.getPrototypeOf(copy)).toBe(null);
     expect([...loaded.tables!.constantNames]).toEqual([...root!.tables!.constantNames]);
+  });
+
+  test("a struct value of every kind survives, an own key named __proto__ and the numbers JSON cannot hold among them", () => {
+    const file = compiled();
+    const value = JSON.parse('{"__proto__": 1, "b": [], "a": {}}') as Record<string, unknown>;
+    const structDefinitions = {
+      zeta: {
+        every: {
+          nil: null,
+          no: false,
+          yes: true,
+          zero: -0,
+          none: NaN,
+          most: Infinity,
+          text: units(0xd800),
+          list: [1, [2, [3]], {}],
+          map: value,
+          10: "ten",
+          2: "two",
+        },
+        scalar: 7,
+      },
+      alpha: {},
+    };
+    const root = loadProgram(withSections(file, { structDefinitions }, { tables: true }));
+    const loaded = root.tables!.structDefinitions;
+    const every = loaded["zeta"]!["every"];
+    expect(Object.keys(loaded)).toEqual(["zeta", "alpha"]);
+    expect(Object.keys(every)).toEqual(Object.keys(structDefinitions.zeta.every));
+    expect([Object.is(every.zero, -0), Number.isNaN(every.none), every.most]).toEqual([true, true, Infinity]);
+    expect([every.nil, every.no, every.yes, every.text]).toEqual([null, false, true, units(0xd800)]);
+    expect(every.list).toEqual([1, [2, [3]], {}]);
+    expect(Object.keys(every.map)).toEqual(["__proto__", "b", "a"]);
+    expect(Object.getPrototypeOf(every.map)).toBe(Object.prototype);
+    expect(loaded["zeta"]!["scalar"]).toBe(7);
+    expect(firstDifference(packProgram(root), withSections(file, { structDefinitions }, { tables: true }))).toBe(-1);
+  });
+
+  test("the story tables and the entry kind a root holds are the header's flags", () => {
+    const file = compiled();
+    const without = loadProgram(
+      withSections(file, { constantNames: [], structDefinitions: {} }, { tables: false, luauEntry: false }),
+    );
+    expect(without.tables).toBe(null);
+    expect(decodePacked(packProgram(without)).header.tables).toBe(false);
+    const luau = loadProgram(withSections(file, {}, { tables: true, luauEntry: true }));
+    expect(luau.tables!.luauEntry).toBe(true);
+    expect(decodePacked(packProgram(luau)).header.luauEntry).toBe(true);
+    expect(loadProgram(withSections(file, {}, { tables: true, luauEntry: false })).tables!.luauEntry).toBe(false);
+  });
+
+  test("a label and a run file come back under their symbols", () => {
+    const file = compiled();
+    const symbol = file.sections.flows[0]!.symbol;
+    const root = loadProgram(
+      withSections(file, {
+        labels: { removed: [], records: [{ key: symbol, value: "a shown label" }] },
+        runFiles: {
+          removed: [],
+          records: [{ key: symbol, value: { uri: "inmemory://values/run.luau", label: "run.luau" } }],
+        },
+      }),
+    );
+    expect(root.labelOf(symbol)).toBe("a shown label");
+    expect(root.runFileOf(symbol)).toEqual({ uri: "inmemory://values/run.luau", label: "run.luau" });
+    expect(root.shownLabelOf(symbol)).toBe("run.luau");
+    const repacked = decodePacked(packProgram(root)).sections;
+    expect(repacked.labels!.records).toEqual([{ key: symbol, value: "a shown label" }]);
+    expect(repacked.runFiles!.records.map((record) => record.key)).toEqual([symbol]);
+  });
+
+  test.each([
+    ["an empty script", ""],
+    ["a script of declarations alone", "store hp = 1\nconst LIMIT = 2\n"],
+    ["a script of one function", "function f()\n  return 1\nend\n"],
+  ])("%s packs and loads", (_name, source) => {
+    const root = editingSession(scriptProject("small", [["main.sd", source]])).compile();
+    expect(root === undefined).toBe(false);
+    expect(roundTrip(root!)).toEqual(ROUND_TRIPPED);
   });
 });

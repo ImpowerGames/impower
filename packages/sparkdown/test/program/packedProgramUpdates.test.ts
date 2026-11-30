@@ -225,6 +225,25 @@ describe("what an update holds", () => {
     expect(firstDifference(packProgram(loaded), packProgram(third))).toBe(-1);
   });
 
+  test("two updates applied to one loaded program each give their own program", () => {
+    const editing = session(STORY);
+    const first = editing.compile()!;
+    const second = editing.edit([replaceEdit(editing.text, "First line.", "A second line.")])!;
+    const third = editing.edit([replaceEdit(editing.text, "The end of", "A third end of")])!;
+    const loadedFirst = loadProgram(packProgram(first));
+    const loadedSecond = loadProgramUpdate(loadedFirst, packProgramUpdate(second, first));
+    const loadedThird = loadProgramUpdate(loadedFirst, packProgramUpdate(third, first));
+    expect(firstDifference(packProgram(loadedThird), packProgram(third))).toBe(-1);
+    expect(firstDifference(packProgram(loadedSecond), packProgram(second))).toBe(-1);
+    expect(firstDifference(packProgram(loadedFirst), packProgram(first))).toBe(-1);
+    expect(loadedSecond.table.strings === loadedFirst.table.strings).toBe(true);
+    expect(loadedThird.table.strings === loadedFirst.table.strings).toBe(false);
+    expect(loadedThird.table.stringIds.get("A third end of ")).toBe(
+      third.table.stringIds.get("A third end of "),
+    );
+    expect(JSON.stringify(transcriptOf(loadedThird))).toBe(JSON.stringify(transcriptOf(third)));
+  });
+
   test("a preview compile between two programs leaves the update between them whole", () => {
     const editing = session(STORY);
     const chain = new UpdateChain();
