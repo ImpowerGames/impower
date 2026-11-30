@@ -170,6 +170,7 @@ function listAnimationKeyframes(
 
 export function buildDefinesContext(
   story: Story,
+  onlyType?: string,
 ): Record<string, Record<string, unknown>> {
   const context: Record<string, Record<string, unknown>> = {};
   const variablesState = story?.state?.variablesState as AnyVal;
@@ -187,7 +188,7 @@ export function buildDefinesContext(
     const map = asMap(typeTable.value);
     if (!map) continue;
     const typeName = metaString(typeTable, DEFINE_MARKER);
-    if (!typeName) continue;
+    if (!typeName || (onlyType && typeName !== onlyType)) continue;
     if (!metaString(typeTable, DEFINE_PARENT_MARKER)) {
       const defaults = convertDefine(typeTable, story);
       if (Object.keys(defaults).some((k) => !k.startsWith("$"))) {

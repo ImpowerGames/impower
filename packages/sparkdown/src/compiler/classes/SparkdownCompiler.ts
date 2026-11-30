@@ -1195,7 +1195,7 @@ export class SparkdownCompiler {
   inspectSynth(
     { uri, line }: InspectSynthParams,
     programs: Iterable<SparkProgram>,
-    effective?: { projectRevision: number | undefined; context: SparkProgram["context"] },
+    resolve?: (program: SparkProgram, name: string) => Record<string, unknown> | undefined,
   ): InspectSynthResult {
     const document = this.documents.get(uri);
     const tree = document && this.documents.tree(uri);
@@ -1228,15 +1228,15 @@ export class SparkdownCompiler {
     })?.message;
     const name = declaration.defaultSynth ? "$default" : declaration.name;
     const projectRevision = program.changes?.id;
-    const resolved = effective && projectRevision != null && effective.projectRevision === projectRevision
-      ? getContextEntry(effective.context, "synth", name) : undefined;
-    const synth = resolved ?? getContextEntry(program.context, "synth", name);
+    const diagnosticText = syntaxError ?? (typeof error === "string" ? error : error?.value);
+    const synth = diagnosticText ? undefined
+      : resolve ? resolve(program, name) : getContextEntry(program.context, "synth", name);
     const schema = this._config.definitions?.schemas?.["synth"]?.["$schema"];
     const strings = {
       shapes: Array.isArray(schema?.shape) ? schema.shape : undefined,
       directions: Array.isArray(schema?.arpeggio?.direction) ? schema.arpeggio.direction : undefined,
     };
-    const diagnostic = syntaxError ?? (typeof error === "string" ? error : error?.value) ??
+    const diagnostic = diagnosticText ??
       (synth ? invalidSynthField(synth, getContextEntry(getCompiledPrelude().context, "synth", "$default"), strings)
         : "The synth definition is incomplete.");
     const frequency = synth?.frequency;

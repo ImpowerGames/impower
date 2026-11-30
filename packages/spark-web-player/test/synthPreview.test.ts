@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { h } from "preact";
 import { renderToString } from "preact-render-to-string";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import { ConfigureSynthPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import { SynthBuffer } from "@impower/spark-engine/src/game/modules/audio/classes/helpers/SynthBuffer";
@@ -78,6 +78,14 @@ describe("stopped synth preview", () => {
     expect([0, 64, 104, 144, 184, 224].map((at) => steps[at])).toEqual([0, 4, 12, 12, 4, 0]);
     synth.arpeggio.max_notes = 0;
     expect(synthParameterPlot(synth, "arpeggio")).toBeUndefined();
+  });
+
+  it.each([256, 6420])("retains the excursions of a %i Hz Ring oscillator in the card", (rate) => {
+    const synth = {
+      ring: { on: true, rate, rate_ramp: 0, strength: 1, strength_ramp: 0, shape: "sine" },
+    } as Synth;
+    const wave = synthParameterPlot(synth, "ring")!.values;
+    expect(Math.max(...wave) - Math.min(...wave)).toBeGreaterThan(1.9);
   });
 
   it("draws a ramped vibrato and neutral distortion like the engine", () => {
@@ -208,10 +216,13 @@ end` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
     const synth = compiler.inspectSynth(point(3), [program])!.synth as unknown as Synth;
-    const samples = new SynthBuffer(synth, [{ duration: 1 }], rate).soundBuffer;
-    const graph = synthParameterPlot(synth, "fm", rate)!.values;
-    for (const index of [16, 64, 144, 232]) {
-      expect(graph[index]).toBeCloseTo(samples[Math.round(rate * index / 256) - 1]!, 3);
+    for (const strength of [0, 0.5]) {
+      const active = { ...synth, fm: { ...synth.fm, strength } };
+      const samples = new SynthBuffer(active, [{ duration: 1 }], rate).soundBuffer;
+      const graph = synthParameterPlot(active, "fm", rate)!.values;
+      for (const index of [16, 64, 144, 232]) {
+        expect(graph[index], "FM strength " + strength).toBeCloseTo(samples[Math.round(rate * index / 256) - 1]!, 3);
+      }
     }
   });
 
@@ -385,6 +396,43 @@ end` }],
     }
   }, 120_000);
 
+  it("resolves the external synth through Edit Synth without moving the stopped story", async () => {
+    const text = 'scene start\n  Another story.\nend\ndefine coin as synth with\n  [ [=[pitch]=] ] = { frequency = 880 }\nend';
+    const player = await createPlayerHarness({
+      files: [{ uri: MAIN_URI, text: story }, { uri: loose, text }],
+      startFrom: { file: MAIN_URI, line: 1 },
+    });
+    try {
+      await player.compile();
+      await player.select(1);
+      player.controller.registerProtocolHandlers();
+      Object.assign(player.workspace, {
+        inspectSynth: async (at: { uri: string; line: number }) =>
+          (await player.page.sendRequest(InspectSynthMessage, at)).target,
+        compileTextDocument: async (params: { textDocument: { uri: string } }) => {
+          const compiled = await player.page.sendRequest(CompileProgramMessage.type, {
+            ...params, startFrom: { file: MAIN_URI, line: 1 },
+          });
+          await player.controller.handleCompiledProgram({ params: compiled });
+        },
+      });
+      sendProtocolMessage(ConfigureSynthPreview.notification({
+        visible: true, followsCursor: false, playInspectorAudio: true,
+      }));
+      sendProtocolMessage(EditSynthInPreview.notification({ uri: loose, line: 4 }));
+      await vi.waitFor(() => expect(player.controller._synth.state?.audio).toBeDefined());
+      const state = player.controller._synth.state;
+      expect(player.controller.getGameState().shownBeatDescription?.words).toBe("A bell.");
+      expect(state).toMatchObject({
+        explicit: true, target: { name: "coin", synth: { pitch: { frequency: 880 } } },
+      });
+      expect(state.audio.pitch[0]).toBe(880);
+      expect(state.audio.samples.some((sample: number) => sample !== 0)).toBe(true);
+    } finally {
+      player.dispose();
+    }
+  }, 120_000);
+
   it("keeps the beat output gated while a selection moves between synths", async () => {
     let resolveSecond!: (result: ReturnType<typeof target>) => void;
     const second = new Promise<ReturnType<typeof target>>((resolve) => { resolveSecond = resolve; });
@@ -521,6 +569,55 @@ end` }],
       expect(output.sounding()).toEqual([]);
     } finally {
       player.dispose();
+    }
+  }, 120_000);
+
+  it.each(["Run", "dispose"])("keeps a displaced stopped mix closed during %s", async (action) => {
+    const text = [
+      "define theme as audio with", '  src = "https://example.com/theme.mp3"', "end",
+      "scene start", "  ((play music theme))", "  A bell.", "end",
+      "define bell as synth with", "  pitch = { frequency = 880 }", "end",
+    ].join("\n");
+    const output = createStandInAudio();
+    const player = await createPlayerHarness({ files: [{ uri: MAIN_URI, text }],
+      startFrom: { file: MAIN_URI, line: 5 }, manualClock: true, audio: output });
+    let disposed = false;
+    try {
+      await player.compile();
+      await player.select(5);
+      player.controller.registerProtocolHandlers();
+      Object.assign(player.workspace, { inspectSynth: async (at: { uri: string; line: number }) =>
+        (await player.page.sendRequest(InspectSynthMessage, at)).target });
+      sendProtocolMessage(ConfigureSynthPreview.notification({
+        visible: true, followsCursor: false, playInspectorAudio: true,
+      }));
+      await player.controller.handleSetPlayAudio({
+        jsonrpc: "2.0", method: "preview/setPlayAudio", id: 1, params: { enabled: true },
+      });
+      await vi.waitFor(() => expect(output.sounding()).toEqual(["audio.theme"]));
+      sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 8 }));
+      await vi.waitFor(() => expect(player.controller._synth.state?.audio).toBeDefined());
+      expect(output.sounding()).toEqual([]);
+      const previous = output.sourcesOf("audio.theme")[0]!;
+      const mixer = player.controller._app.audio;
+      const apply = mixer.setOutputOpen.bind(mixer);
+      const heard: boolean[] = [];
+      mixer.setOutputOpen = (open: boolean) => {
+        apply(open);
+        heard.push(previous.sounding);
+      };
+      if (action === "Run") {
+        expect(await player.controller.startGameAndApp()).toBe(true);
+      } else {
+        player.dispose();
+        disposed = true;
+        await settle();
+      }
+      expect(heard).not.toContain(true);
+      expect(previous.sounding).toBe(false);
+    } finally {
+      if (!disposed) player.dispose();
+      await settle();
     }
   }, 120_000);
 
@@ -671,7 +768,7 @@ end` }],
     const stop = vi.fn();
     const context = {
       state: "suspended",
-      resume: () => pending,
+      resume: vi.fn(() => pending),
       createBuffer: () => ({ copyToChannel: vi.fn() }),
       createBufferSource: () => ({ start, stop, connect: () => ({ connect: vi.fn() }), disconnect: vi.fn() }),
       createGain: () => ({ gain: { value: 1 }, disconnect: vi.fn() }),
@@ -686,6 +783,7 @@ end` }],
     });
     await controller.select(point(1));
     const audition = controller.play();
+    await vi.waitFor(() => expect(context.resume).toHaveBeenCalledTimes(1));
     controller.setAudio(false);
     context.state = "running";
     resume();
@@ -696,6 +794,29 @@ end` }],
     expect(start).toHaveBeenCalledTimes(1);
     controller.blur();
     expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("retires a pending waveform on blur even when a field hint is visible", async () => {
+    let release!: (result: RenderSynthResult) => void;
+    const pending = new Promise<RenderSynthResult>((resolve) => { release = resolve; });
+    const refreshed = { ...audio, samples: Float32Array.of(0, 0.75, 0) };
+    const render = vi.fn().mockReturnValueOnce(pending).mockResolvedValueOnce(refreshed);
+    const change = vi.fn();
+    const hint = "Set pitch = { frequency = 220 } to change the base pitch.";
+    const controller = new SynthPreviewController({
+      lookup: async () => ({ ...target(1, "bell"), hint }), render,
+      context: vi.fn(), eligible: () => true, change,
+    });
+    await controller.select(point(1));
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ message: hint, audio: undefined }));
+    controller.blur();
+    release(audio);
+    await pending;
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ message: hint, audio: undefined }));
+    controller.focus();
+    await vi.waitFor(() => expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
+      message: hint, audio: refreshed,
+    })));
   });
 
   it("renders at the device rate before the first Play starts and retires a pending rerender on mute", async () => {

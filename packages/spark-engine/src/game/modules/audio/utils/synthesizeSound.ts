@@ -486,6 +486,12 @@ class PassFilterState {
     return (frequency: number) => filterResponse(PI2 * frequency / sampleRate, a1, a2, a1, b1, b2);
   }
 
+  decayTime(sampleRate: number, cutoff: number, resonance: number, decay: number): number {
+    if (this.limitGain(sampleRate, cutoff) !== undefined) return 0;
+    this.tune(sampleRate, cutoff, resonance);
+    return filterDecayTime(this.b1, this.b2, sampleRate, decay);
+  }
+
   process(
     sampleRate: number,
     value: number,
@@ -974,16 +980,13 @@ const passFilterDecayTime = (
   decay: number,
 ): number => {
   if (!filter.on) return 0;
+  const state = new PassFilterState();
   const resonance = "resonance" in filter ? filter.resonance : 0;
   const endCutoff = filter.cutoff + getDeltaPerSample(filter.cutoff_ramp, sampleRate) * sampleRate * inputDuration;
-  const estimate = (cutoff: number) => {
-    if (cutoff <= 0 || cutoff >= sampleRate / 2) return 0;
-    const c = 1 / Math.tan(Math.PI * cutoff / sampleRate);
-    const r = passFilterDamping(resonance);
-    const norm = 1 / (1 + r * c + c * c);
-    return filterDecayTime(2 * (1 - c * c) * norm, (1 - r * c + c * c) * norm, sampleRate, decay);
-  };
-  return Math.max(estimate(filter.cutoff), estimate(endCutoff));
+  return Math.max(
+    state.decayTime(sampleRate, filter.cutoff, resonance, decay),
+    state.decayTime(sampleRate, endCutoff, resonance, decay),
+  );
 };
 
 export const getEffectTailDuration = (

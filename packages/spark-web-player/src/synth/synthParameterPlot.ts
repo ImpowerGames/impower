@@ -41,13 +41,20 @@ function lfo(label: string, effect: Modulator, group: keyof typeof MODULATION_RA
   const oscillator = OSCILLATORS[effect.shape] ?? OSCILLATORS.sine;
   const state = new OscillatorState(randomizer(0));
   const timing = MODULATION_RATES[group];
-  const rateDelta = effect.rate_ramp * timing.rampMultiplier / resolution;
+  const ramp = effect.rate_ramp * timing.rampMultiplier;
+  const maxCycles = resolution / 4;
+  let duration = Math.min(1, maxCycles / Math.max(1, effect.rate));
+  while (duration * advanceModulationRate(effect.rate, ramp * duration, timing) > maxCycles) {
+    duration /= 2;
+  }
+  const step = duration / resolution;
+  const rateDelta = ramp * step;
   let rate = effect.rate;
   let cycles = 0;
   const values = sample((time) => {
-    const value = oscillator(cycles, state) * unit(effect.strength + effect.strength_ramp * time);
+    const value = oscillator(cycles, state) * unit(effect.strength + effect.strength_ramp * time * duration);
     const nextRate = advanceModulationRate(rate, rateDelta, timing);
-    cycles += (Math.max(0, rate) + nextRate) / (2 * resolution);
+    cycles += (Math.max(0, rate) + nextRate) * step / 2;
     rate = nextRate;
     return value;
   });

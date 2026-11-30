@@ -36,6 +36,7 @@ export class SynthPreviewController {
   private prepared?: { target: string; audio: RenderSynthResult };
   private interrupted = false;
   private replacingTarget = false;
+  private rendering?: number;
 
   constructor(private readonly host: SynthPreviewHost) {}
 
@@ -106,7 +107,12 @@ export class SynthPreviewController {
         message: target.diagnostic ?? target.hint,
         audio,
       });
-      if (target.synth && !audio) void this.render(target.synth as unknown as Synth, rate, id, current);
+      if (target.synth && !audio) {
+        this.rendering = request;
+        void this.render(target.synth as unknown as Synth, rate, id, current).finally(() => {
+          if (this.rendering === request) this.rendering = undefined;
+        });
+      }
       return true;
     } catch (error) {
       if (current()) {
@@ -169,7 +175,7 @@ export class SynthPreviewController {
 
   blur = () => {
     this.cancelAudio();
-    if (this.point && !this.state?.audio && !this.state?.message) {
+    if (this.replacingTarget || this.rendering === this.request) {
       ++this.request;
       this.interrupted = true;
     }

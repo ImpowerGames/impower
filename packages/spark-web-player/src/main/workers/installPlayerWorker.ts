@@ -10,6 +10,7 @@ import type { StoredCheckpoint } from "@impower/spark-engine/src/game/core/class
 import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEncounteredRuntimeError";
 import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types/DocumentLocation";
 import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
+import { buildDefinesContext } from "@impower/spark-engine/src/game/core/utils/buildContextFromStory";
 import type {
   PreviewRoute,
   RoutePin,
@@ -33,6 +34,8 @@ import {
 } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
 import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
+import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import {
   executionWatch,
   type WatchedStory,
@@ -106,6 +109,7 @@ export function installPlayerWorker(connection: MessageConnection) {
     lastDisplayPath: (): DisplayPath | undefined => lastPath,
   };
   let lastHint: PreviewHintState | undefined;
+  const synthContexts = new WeakMap<SparkProgram, ReturnType<typeof buildDefinesContext>>();
   connection.addEventListener("message", (e: MessageEvent) => {
     const message = e.data;
     if (InspectSynthMessage.isRequest(message)) {
@@ -114,9 +118,20 @@ export function installPlayerWorker(connection: MessageConnection) {
           .filter((entry) => !entry.speculative)
           .map((entry) => entry.program);
         if (latestCompile) programs.unshift(latestCompile);
-        const game = gameState.game;
-        const effective = game ? { projectRevision: game.program.changes?.id, context: game.context } : undefined;
-        return { target: compiler.inspectSynth(message.params, programs, effective) };
+        const target = compiler.inspectSynth(message.params, programs, (program, name) => {
+          const game = gameState.game;
+          if (game?.program === program && game.context["synth"]) {
+            return getContextEntry(game.context, "synth", name);
+          }
+          if (!program.chunks) return undefined;
+          let context = synthContexts.get(program);
+          if (!context) {
+            context = buildDefinesContext(new ProgramStory(program.chunks), "synth");
+            synthContexts.set(program, context);
+          }
+          return getContextEntry(context, "synth", name);
+        });
+        return { target };
       });
       return;
     }

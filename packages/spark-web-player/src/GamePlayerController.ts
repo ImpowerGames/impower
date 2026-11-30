@@ -2468,6 +2468,7 @@ export class GamePlayerController {
     app?.audio?.setPlaysAudio(this._playAudio);
     app?.audio?.setOutputOpen(
       this._playAudio &&
+        !this._disposed &&
         !this._synth.suppressesBeatAudio &&
         !this._beatTransition &&
         !this._switchingOn &&
@@ -3165,7 +3166,6 @@ export class GamePlayerController {
         owned: this._mounted && !this.playing,
       };
     }
-    this._synth.clear();
     const plays = ++this._plays;
     const owned = () => plays === this._plays && this._mounted && !this.playing;
     const stops = this._stops;
@@ -3238,6 +3238,7 @@ export class GamePlayerController {
     startFrom: { file: string; line: number } | undefined = this._options
       ?.startFrom ?? undefined,
   ): Promise<boolean> {
+    const preview = this.previewApp;
     const save = this._playSave;
     this._playSave = undefined;
     const play: WorkerPlay = {
@@ -3268,6 +3269,8 @@ export class GamePlayerController {
       return false;
     };
     this._startingPlay = true;
+    preview?.audio?.setOutputOpen(false);
+    this._synth.clear();
     try {
       await this.detachWorkerPreview();
       if (!current()) {

@@ -33,13 +33,11 @@ function WavePlot({
   min,
   max,
   label,
-  local = false,
 }: {
   values: ArrayLike<number>;
   min: number;
   max: number;
   label: string;
-  local?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -100,7 +98,7 @@ function WavePlot({
       forcedColors.removeEventListener("change", draw);
     };
   }, [values, min, max]);
-  return <canvas ref={ref} class={local ? "synth-plot-local" : ""} role="img" aria-label={label} />;
+  return <canvas ref={ref} role="img" aria-label={label} />;
 }
 
 const naturalLabel = (key: string) =>
@@ -189,7 +187,7 @@ export function SynthInspector({
                 <h3>{title}{modulation ? <small>{values?.["on"] ? "On" : "Off"}</small> : null}</h3>
                 {!modulation || values?.["on"] ? <div class="synth-group-body">
                   <Fields keys={Object.keys(schema[key] as object)} values={values ?? {}} />
-                  {plot ? <WavePlot local {...plot} /> : null}
+                  {plot ? <WavePlot {...plot} /> : null}
                 </div> : null}
               </section>
             );
