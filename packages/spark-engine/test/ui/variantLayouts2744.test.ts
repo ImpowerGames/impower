@@ -836,4 +836,40 @@ describe("a stream template whose variant is bound (I-2907)", () => {
     expect(shown(h)).toBe("hello");
     expect(entries(h, "phone")).toEqual([]);
   });
+
+  test("is chosen over an unlimited template for a line of the variant its binding holds", async () => {
+    const h = await play(
+      boundPhone("receive").replace(
+        "dialogue.bubble #variant={side} { text }",
+        `dialogue.plain { text }
+    dialogue.bubble #variant={side} { text }`,
+      ),
+    );
+    const [entry] = h.game.module.ui.streams.entries("phone") as StreamEntry[];
+    expect(entry?.template).toBe(1);
+  });
+
+  test("bound to a component parameter makes an entry for a line of the variant its argument holds", async () => {
+    const h = await play(`define bunny as character with
+  name = "BUNNY"
+end
+
+component feed(side) {
+  stream {
+    dialogue.bubble #variant={side} { text }
+  }
+}
+
+layout phone {
+  feed("receive")
+}
+
+scene start
+  [[open phone]]
+  BUNNY [receive]: hello
+end
+`);
+    expect(shown(h)).toBe("hello");
+    expect(entries(h, "phone")).toEqual(["hello"]);
+  });
 });

@@ -1636,9 +1636,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  templateVariant(template: ElementNode): string | undefined {
+  protected templateVariant(template: ElementNode, env: ReactiveEnv): string | undefined {
     const prop = Object.hasOwn(template.props ?? {}, "variant") ? template.props["variant"] : undefined;
-    const value = prop ? this.resolveProp(prop, {}) : undefined;
+    const value = prop ? this.resolveProp(prop, env) : undefined;
     return value == null || value === "" ? undefined : String(value);
   }
 
@@ -9022,6 +9022,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
+      templateFor(node: StreamNode, instructions: Instructions): number {
+        const env =
+          [...this._mounted.values()].flat().find((mount) => mount.node === node)?.scope.env ?? {};
+        return streamTemplate(node, instructions, (child) => $.templateVariant(child, env));
+      }
+
       protected entryFor(
         node: StreamNode,
         instructions: Instructions,
@@ -9031,7 +9037,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             ([target]) => !target.startsWith("choice "),
           ),
         );
-        const template = streamTemplate(node, instructions, (child) => $.templateVariant(child));
+        const template = this.templateFor(node, instructions);
         if (template < 0) {
           return undefined;
         }

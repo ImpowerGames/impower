@@ -1,6 +1,5 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { layoutStreams } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
-import { streamTemplate } from "../../../modules/ui/utils/streamTemplate";
 import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
 import { getTimeValue } from "../../utils/getTimeValue";
@@ -77,7 +76,7 @@ function gatheringsOf(
   const sparkle = game.program?.sparkle;
   const opened = ui.autoLayoutsAfter(events);
   return ui.openedLayoutsAfter(events).flatMap((layout) => {
-    if (!layoutStreams(sparkle, layout).some((node) => streamTemplate(node, routed, (child) => ui.templateVariant(child)) >= 0)) {
+    if (!layoutStreams(sparkle, layout).some((node) => ui.streams.templateFor(node, routed) >= 0)) {
       return [];
     }
     const settings = streamSettings(game, layout);
