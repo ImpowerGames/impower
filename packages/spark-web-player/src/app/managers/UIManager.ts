@@ -6,7 +6,7 @@ import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/clas
 import LayoutMotion, { namesLayoutTransition } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
-import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreview, scheduleTravel, travelAnimations, travelPicture, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
+import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreviews, scheduleTravel, travelAnimations, travelPicture, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
 import {
   createCutsceneElement,
   createVideoElement,
@@ -754,6 +754,7 @@ export default class UIManager extends Manager {
       overlay.__sdBeat = undefined;
       clearTimeout(pending.timer);
       clearTimeout(pending.drawTimer);
+      morphs?.abandonPrepared();
       this._beatMarks.dropped(pending.params);
       for (const op of pending.ops) {
         if (
@@ -985,16 +986,16 @@ export default class UIManager extends Manager {
     }
     const { replica, rehearsed } = rehearsal;
     try {
-      const gauged: [MorphLayer, HTMLElement, number, TravelPreview | undefined][] = [];
+      const gauged: [MorphLayer, HTMLElement, number, TravelPreview[]][] = [];
       for (const layer of shown) {
         const span = replica.of(layer.span);
         if (span?.isConnected && !rehearsed.releases(span)) {
-          gauged.push([layer, span, pictureZoomReach(span), scheduledTravelPreview(span)]);
+          gauged.push([layer, span, pictureZoomReach(span), scheduledTravelPreviews(span)]);
         }
       }
       const mounted = rehearsed.mounts
         .filter((mount) => mount.instruction && mount.span.isConnected && !rehearsed.releases(mount.span))
-        .map((mount) => ({ mount, zoom: pictureZoomReach(mount.span) }));
+        .map((mount) => ({ mount, zoom: pictureZoomReach(mount.span), moves: scheduledTravelPreviews(mount.span) }));
       rehearsal.settle();
       for (const span of [...gauged.map(([, gauge]) => gauge), ...mounted.map(({ mount }) => mount.span)]) {
         rehearsal.reveal(span);
@@ -1003,29 +1004,24 @@ export default class UIManager extends Manager {
       if (!frame!.settled()) {
         return { layers: [], unprepared: draws };
       }
-      const gauges = gauged.map(([layer, span, zoom, later]): [MorphLayer, HTMLElement, PictureGauge["reach"], TravelPreview | undefined] => [
+      const gauges = gauged.map(([layer, span, zoom, moves]): [MorphLayer, HTMLElement, PictureGauge["reach"], TravelPreview[]] => [
         layer,
         span,
         { zoom, scale: rehearsal.scaleOf(span) },
-        later,
+        moves,
       ]);
-      const mounts = mounted.map(({ mount, zoom }) => ({ mount, reach: { zoom, scale: rehearsal.scaleOf(mount.span) } }));
+      const mounts = mounted.map(({ mount, zoom, moves }) => ({ mount, moves, reach: { zoom, scale: rehearsal.scaleOf(mount.span) } }));
       const layers: MorphLayer[] = [];
-      const ahead: [MorphLayer, HTMLElement, PictureGauge["reach"], TravelPreview][] = [];
-      for (const [layer, span, reach, later] of gauges) {
-        if (!layer.prepareLayout(pictureGauge(span, reach), later !== undefined)) {
-          continue;
-        }
-        if (later && !layer.reframing) {
-          ahead.push([layer, span, reach, later]);
-        } else if (!layer.drawn) {
+      for (const [layer, span, reach, moves] of gauges) {
+        if (layer.prepareLayout(pictureGauge(span, reach), moves) && !layer.drawn) {
           layers.push(layer);
         }
       }
-      for (const { mount, reach } of mounts) {
+      for (const { mount, reach, moves } of mounts) {
         const layer = morphs.mount(mount.span, mount.content, mount.background, mount.kind, mount.base, mount.group, mount.pictures, true, {
           reach: { zoom: Math.max(reach.zoom, mount.reach?.zoom ?? 1), scale: Math.max(reach.scale, mount.reach?.scale ?? 1) },
         });
+        layer.prepareHeld(moves);
         let byBase = this._prepared.get(mount.instruction!);
         if (!byBase) {
           byBase = new Map();
@@ -1037,17 +1033,6 @@ export default class UIManager extends Manager {
         }
         byBase.set(mount.base, mount.span);
         layers.push(layer);
-      }
-      for (const [layer, span, reach, preview] of ahead) {
-        const restore = preview();
-        try {
-          layer.prepareLayout(pictureGauge(span, reach));
-        } finally {
-          restore();
-        }
-        if (!layer.drawn) {
-          layers.push(layer);
-        }
       }
       if (mounts.length > 0) {
         this._replica?.dispose();
