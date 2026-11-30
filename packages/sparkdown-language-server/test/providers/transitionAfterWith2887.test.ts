@@ -29,6 +29,15 @@ describe("completions after `with` list animations only (I-2887)", () => {
     expect(offered).toContain("shake");
     expect(offered).not.toContain("fade");
   });
+
+  it.each(["[[play intro with |]]", "[[load chapter2 with |]]", "[[clear inventory with |]]"])(
+    "%s, which plays no `with`, offers no animation or transition",
+    (source) => {
+      const offered = labels(source);
+      expect(offered).not.toContain("shake");
+      expect(offered).not.toContain("fade");
+    },
+  );
 });
 
 const MAIN = "file://proj/main.sd";

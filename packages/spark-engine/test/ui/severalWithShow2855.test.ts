@@ -103,11 +103,11 @@ describe("every `with` on a `show`, `hide` or bare picture line plays together (
     ]);
   });
 
-  it("a transition after `with` plays nothing", async () => {
-    const { instruction } = await played("show portrait hero with fade over 1s with shake over 2s");
+  it.each(["fade", "screenfade"])("a transition after `with` plays nothing: `with %s`", async (transition) => {
+    const { instruction } = await played(`show portrait hero with ${transition} over 1s with shake over 2s`);
     expect(names(instruction.content.enterAnimations).map((a) => a.name)).toEqual(["show", "shake"]);
     expect(names(instruction.content.previousHideAnimations).map((a) => a.name)).toEqual(["hide", "shake"]);
-    expect(instruction.targetAnimations.map((a: any) => a.$name)).toEqual(["show"]);
+    expect(instruction.targetAnimations.map((a: any) => [a.$name, a.arm])).toEqual([["show", undefined]]);
   });
 
   it("a `show` of the layer's current picture plays every `with` on the layer", async () => {
