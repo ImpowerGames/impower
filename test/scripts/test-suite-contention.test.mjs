@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { acquire, acquireWaiting, processIdentity, read, recoverReservations, waitForUnit, withProbeCleanupGuard } from "../../scripts/test-suite-process.mjs";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-bounded-contention-"));
@@ -1245,6 +1246,114 @@ process.send({ file: reservation.file, owner: reservation.record.owner });
   } finally {
     for (const holder of holders) await stop(holder);
   }
+});
+
+if (process.platform === "win32") {
+  await check("bounded admission stops between Windows job proof artifacts", async () => {
+    const root = fs.mkdtempSync(path.join(scratch, "proof-observations-"));
+    const attempt = randomUUID(), token = randomUUID(), directory = path.join(root, attempt);
+    fs.mkdirSync(directory);
+    const proofFile = path.join(directory, "tree-proof.json");
+    const gone = pid => ({ pid, start: "gone" });
+    const record = { version: 2, token, attempt, run: root, phase: "running", owner: gone(800001), child: gone(800002),
+      supervision: { version: 1, platform: "win32", authorizationPhase: "root-started", attemptId: attempt, directory, proofFile,
+        reservationToken: token, launchNonce: randomUUID(), launcher: gone(800003), helper: gone(800004), root: gone(800002) } };
+    const slot = path.join(root, "reservation.json"), bytes = JSON.stringify(record);
+    fs.writeFileSync(slot, bytes);
+    const prepared = path.join(directory, "prepared.json"), request = path.join(directory, "child-request.json");
+    fs.writeFileSync(prepared, "{}");
+    fs.writeFileSync(request, "{}");
+    const clock = boundaryClock(80, 0), observed = [];
+    clock.after("readFileSync", file => {
+      if (file === prepared || file === request) observed.push(file);
+      return file === prepared;
+    });
+    try {
+      const refusal = await acquireWaiting("bounded proof", { ...options(root), waitMs: 80 }).then(
+        () => assert.fail("Incomplete proof must refuse admission"), error => error.message);
+      assert.deepEqual(observed, [prepared]);
+      assert.match(refusal, /identity check pending/);
+      assert.equal(fs.readFileSync(slot, "utf8"), bytes);
+    } finally { clock.restore(); }
+  });
+}
+
+for (const expireOn of ["slot read", "probe open"]) await check(`admission bounds a transient-error diagnostic at ${expireOn}`, async () => {
+  const root = path.join(scratch, `diagnostic-${expireOn}`), config = options(root);
+  const holder = acquire("holder", config), bytes = fs.readFileSync(holder.file);
+  const clock = boundaryClock(80, 0), readFile = fs.readFileSync, open = fs.openSync, sync = fs.fsyncSync;
+  let opened = 0, synced = 0, probeFd;
+  fs.readFileSync = (file, ...args) => {
+    if (file === holder.file) {
+      if (expireOn === "slot read") clock.expire();
+      throw fault("EBUSY");
+    }
+    return readFile(file, ...args);
+  };
+  fs.openSync = (file, ...args) => {
+    const fd = open(file, ...args);
+    if (path.basename(String(file)).startsWith("write-probe-")) {
+      opened++;
+      probeFd = fd;
+      if (expireOn === "probe open") clock.expire();
+    }
+    return fd;
+  };
+  fs.fsyncSync = fd => { if (fd === probeFd) synced++; return sync(fd); };
+  try {
+    const refusal = await acquireWaiting("busy slot", { ...config, waitMs: 80 }).then(
+      () => assert.fail("A busy slot must refuse admission"), error => error.message);
+    assert.equal(opened, expireOn === "slot read" ? 0 : 1);
+    assert.equal(synced, 0);
+    assert.match(refusal, /expired/);
+    assert.deepEqual(readFile(holder.file), bytes);
+    assert.deepEqual(fs.readdirSync(root).filter(name => name.startsWith("write-probe-")), []);
+  } finally {
+    fs.readFileSync = readFile; fs.openSync = open; fs.fsyncSync = sync;
+    clock.restore();
+    holder.release();
+  }
+});
+
+await check("expired units skip memory while zero wait still samples immediately", async () => {
+  const root = path.join(scratch, "unit-memory-cutoff"), config = options(root), holder = acquire("owner", config);
+  let samples = 0;
+  const memory = () => { samples++; return 8192; };
+  try {
+    const refusal = await waitForUnit(holder, { ...config, deadline: Date.now() - 1, memory }).then(
+      () => assert.fail("An expired unit must refuse admission"), error => error.message);
+    assert.equal(samples, 0);
+    assert.match(refusal, /Unit admission deadline/);
+    assert.deepEqual(await waitForUnit(holder, { ...config, memory }), { freeMb: 8192 });
+    assert.equal(samples, 1);
+  } finally { holder.release(); }
+});
+
+await check("a partial queue scan does not report an unproven predecessor", async () => {
+  const root = path.join(scratch, "partial-queue-order"), config = options(root);
+  fs.mkdirSync(root);
+  const queue = new Map();
+  for (const [token, pid, sequence] of [["a-later", 800001, 2], ["b-first", 800002, 1]]) {
+    const file = path.join(root, `waiting-${token}.json`);
+    const bytes = JSON.stringify({ token, run: token, pool: "writer", owner: { pid, start: "live" }, sequence,
+      arrivedAt: "2020-01-01T00:00:00Z" });
+    fs.writeFileSync(file, bytes);
+    queue.set(file, bytes);
+  }
+  const clock = boundaryClock(80, 1), readdir = fs.readdirSync, observations = [];
+  fs.readdirSync = (...args) => readdir(...args).sort();
+  try {
+    await assert.rejects(acquireWaiting("current", { ...config, waitMs: 80,
+      identify: pid => {
+        if (pid === owner.pid) return owner;
+        observations.push(pid);
+        clock.reach();
+        return { pid, start: "live" };
+      },
+    }), /admission wait expired/);
+    assert.deepEqual(observations, [800001]);
+    for (const [file, bytes] of queue) assert.equal(fs.readFileSync(file, "utf8"), bytes);
+  } finally { fs.readdirSync = readdir; clock.restore(); }
 });
 
 assert.equal(cases.length, 0, cases.map(value => value.name).join("; "));
