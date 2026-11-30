@@ -204,10 +204,6 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return this._documents.get(uri);
   }
 
-  documentVersion(uri: string) {
-    return this._documentVersions.get(uri);
-  }
-
   tree(uri: string) {
     return this._documents.tree(uri);
   }

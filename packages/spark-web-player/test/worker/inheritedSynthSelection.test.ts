@@ -5,6 +5,7 @@ import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
 import { ConfigureCompilerMessage } from "@impower/sparkdown/src/compiler/classes/messages/ConfigureCompilerMessage";
 import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerDocumentMessage";
 import { expect, it, vi } from "vitest";
 import type AudioManager from "../../src/app/managers/AudioManager";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
@@ -142,6 +143,61 @@ it("keeps a nested synth in the program that owns the held dialogue", async () =
     expect(player.controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
     expect(inspector.state?.target.synth).toMatchObject({ pitch: { frequency: 777 } });
     await vi.waitFor(() => expect(inspector.state?.audio?.pitch[0]).toBe(777));
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it("keeps a nested synth requested while an edit to its held program's parent compiles", async () => {
+  const story = "file:///library/harbor.sd";
+  const nested = "file:///library/instruments/flute.sd";
+  const held = { file: story, line: 1 };
+  const source = "scene harbor\n  The tune begins.\nend\ndefine reed as synth with\n  pitch = { frequency = 330 }\nend\n";
+  const player = await createPlayerHarness({
+    files: [
+      { uri: story, text: source },
+      { uri: nested, text: "define flute as reed with\n  volume = 0.4\nend\nscene start\n  Music.\nend\n" },
+    ],
+    startFrom: held,
+  });
+  const { controller } = player;
+  const compile = async (uri: string) => {
+    const params = await player.page.sendRequest(CompileProgramMessage.type, { textDocument: { uri }, startFrom: held });
+    await controller.handleCompiledProgram({ params });
+    return params.program;
+  };
+  const compileTextDocument = vi.fn(async ({ textDocument }: { textDocument: { uri: string } }) => {
+    await compile(textDocument.uri);
+  });
+  try {
+    expect((await compile(story)).scripts).toHaveProperty([nested], 1);
+    await player.select(held.line, story);
+    expect((await compile(nested)).scripts).not.toHaveProperty([story]);
+    controller.registerProtocolHandlers();
+    Object.assign(player.workspace, {
+      inspectSynth: (point: Point) => readSelection(player, point),
+      textDocumentVersion: (uri: string) => uri === nested ? 1 : 2,
+      compileTextDocument,
+    });
+    configureSelection(false);
+    const select = vi.spyOn(controller, "editSynthInPreview");
+    const flute = { uri: nested, line: 1, sourceVersion: 1 };
+    sendProtocolMessage(EditSynthInPreview.notification(flute));
+    await select.mock.results[0]?.value;
+    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(330));
+    controller.backFromSynth();
+
+    const edited = {
+      textDocument: { uri: story, version: 2 },
+      contentChanges: [{ text: source.replace("330", "660") }],
+    };
+    await player.page.sendRequest(UpdateCompilerDocumentMessage.type, edited);
+    sendProtocolMessage(DidChangeTextDocumentMessage.type.notification(edited));
+    sendProtocolMessage(EditSynthInPreview.notification(flute));
+    await select.mock.results[1]?.value;
+    expect.soft(compileTextDocument).toHaveBeenCalledWith({ textDocument: { uri: story } });
+    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(660));
+    expect(controller.getGameState().shownBeatDescription?.words).toBe("The tune begins.");
   } finally {
     player.dispose();
   }

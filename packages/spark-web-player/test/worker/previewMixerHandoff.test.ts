@@ -199,7 +199,7 @@ it("retires a superseded replay and keeps an accepted movie until the preview ch
     await player.compile();
     await player.select(4);
     controller.registerProtocolHandlers();
-    Object.assign(player.workspace, { inspectSynth: async (point: { uri: string; line: number }) => {
+    Object.assign(player.workspace, { textDocumentVersion: player.version, inspectSynth: async (point: { uri: string; line: number }) => {
       const result = (await player.page.sendRequest(InspectSynthMessage, point)).target;
       if (point.line === 5) {
         inspected.release();
@@ -252,9 +252,14 @@ it("retires a superseded replay and keeps an accepted movie until the preview ch
     const accepted = currentMovie()!;
     expect(accepted).not.toBe(retired);
     expect(audio.movieSounding(accepted)).toBe(true);
-    sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 9 }));
+    const command = vi.spyOn(controller, "editSynthInPreview");
+    sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 9, sourceVersion: player.version() }));
     await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(330));
     expect(audio.movieSounding(accepted)).toBe(false);
+    sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 5, sourceVersion: player.version() - 1 }));
+    await command.mock.results[1]?.value;
+    expect.soft(controller._synth.state?.target.name).toBe("ripple");
+    expect.soft(audio.movieSounding(accepted), "an obsolete command cannot unmute the held movie").toBe(false);
     controller.backFromSynth();
     expect(currentMovie()).toBe(accepted);
     expect(audio.movieSounding(accepted)).toBe(true);

@@ -649,6 +649,8 @@ export class GamePlayerController {
 
   private async editSynthInPreview(point: SynthPreviewPoint) {
     if (!this.synthPreviewEligible()) return;
+    const version = workspace?.textDocumentVersion?.(point.uri);
+    if (point.sourceVersion != null && version != null && point.sourceVersion !== version) return;
     const held = this._previewBeat;
     if (held) {
       this._options ??= {};
@@ -657,12 +659,18 @@ export class GamePlayerController {
     const inspecting = await this.inspectStoppedSynth(point, true);
     if (this._synth.selection === point &&
         this.synthNeedsCompilation(inspecting)) {
-      await workspace?.compileTextDocument({ textDocument: { uri: point.uri } });
+      await this.compileSynthSource(point.uri);
     }
   }
 
   private synthNeedsCompilation(result: SynthSelectionResult) {
     return result === "needs-compilation" || (result === true && this._synth.awaitingCompilation);
+  }
+
+  private compileSynthSource(sourceUri: string) {
+    const held = this._previewBeat?.program ?? this._program;
+    const uri = held && Object.hasOwn(held.scripts, sourceUri) ? held.uri : sourceUri;
+    return workspace?.compileTextDocument({ textDocument: { uri } });
   }
 
   private followSynthCaret(point: SynthPreviewPoint) {
@@ -1904,7 +1912,8 @@ export class GamePlayerController {
       }
       const needsProgram = this._program && !Object.hasOwn(this._program.scripts, startFrom.file);
       if (!this.playing && (needsProgram || (needsSynth && !programOutdated))) {
-        await workspace?.compileTextDocument({ textDocument });
+        if (needsSynth) await this.compileSynthSource(textDocument.uri);
+        else await workspace?.compileTextDocument({ textDocument });
         return;
       }
       if (this._program && !this.playing && !inspectingSynth) {
@@ -3714,7 +3723,7 @@ export class GamePlayerController {
         this._pendingSynthCaret = undefined;
         this._options ??= {};
         this._options.startFrom = { file: caret.uri, line: caret.line };
-        await workspace?.compileTextDocument({ textDocument: { uri: caret.uri } });
+        await this.compileSynthSource(caret.uri);
         return;
       }
       if (showedSynth) return;

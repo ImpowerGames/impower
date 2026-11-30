@@ -142,10 +142,10 @@ describe("the Game Preview panel", () => {
     expect(posted).toEqual([]);
   });
 
-  it.each([false, true])("delivers an explicit synth for the selected revision after reveal (edited: %s)", async (edited) => {
+  it.each(["none", "before the selection", "below the declaration"])("delivers an explicit synth after reveal (edit: %s)", async (edit) => {
     const { manager, posted, document } = await load();
     const { Position, Range } = await import("./fakeVscode");
-    const original = "define coin as synth with\nend";
+    const original = "define coin as synth with\nend\nscene start\n  The light is on.\nend\n";
     const source = document("file:///project/voice.sd", original, 1);
     const selection = { uri: source.uri.toString(), line: 0 };
     manager._connected = true;
@@ -157,10 +157,12 @@ describe("the Game Preview panel", () => {
     expect.soft(editMessages()).toEqual([]);
     posted.length = 0;
 
-    if (edited) {
-      const text = "define decoy as synth with\n  pitch = { frequency = 880 }\nend\n";
-      const at = new Position(0, 0);
-      const revised = document(source.uri.toString(), text + original, 2);
+    if (edit !== "none") {
+      const replacesSelection = edit === "before the selection";
+      const text = replacesSelection ? "define decoy as synth with\n  pitch = { frequency = 880 }\nend\n" : "Now ";
+      const at = replacesSelection ? new Position(0, 0) : new Position(3, 2);
+      const contents = replacesSelection ? text + original : original.replace("The light", "Now The light");
+      const revised = document(source.uri.toString(), contents, 2);
       manager.notifyChangedTextDocument(revised, [{ range: new Range(at, at), text }]);
       expect(posted.pop()).toMatchObject({ method: "textDocument/didChange", params: { textDocument: { version: 2 } } });
     }
@@ -168,7 +170,9 @@ describe("the Game Preview panel", () => {
     manager.notifySynthPreview();
     manager.notifySynthPreview();
     expect(posted[0]).toMatchObject({ method: "preview/configureSynth", params: { visible: true } });
-    expect(editMessages()).toEqual(edited ? [] : [expect.objectContaining({ params: { ...selection, sourceVersion: 1 } })]);
+    expect(editMessages()).toEqual(edit === "before the selection" ? [] : [
+      expect.objectContaining({ params: { ...selection, sourceVersion: edit === "none" ? 1 : 2 } }),
+    ]);
   });
 
   it.each(["same", "different"])("retains the active caret in split editors with %s documents", async (mode) => {

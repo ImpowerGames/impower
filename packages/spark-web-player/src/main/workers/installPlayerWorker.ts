@@ -119,9 +119,13 @@ export function installPlayerWorker(connection: MessageConnection) {
         const displayed = displayedId && displayable.get(displayedId);
         if (displayed && !displayed.speculative) programs.unshift(displayed.program);
         const held = heldId && displayable.get(heldId);
-        if (held && !held.speculative) programs.unshift(held.program);
+        const owner = held && !held.speculative ? held.program : undefined;
+        if (owner) programs.unshift(owner);
+        const choices = owner && Object.hasOwn(owner.scripts, message.params.uri)
+          ? programs.filter(program => program.uri === owner.uri)
+          : programs;
         let needsCompilation: true | undefined;
-        const target = compiler.inspectSynth(message.params, programs, resolveSynth, () => { needsCompilation = true; });
+        const target = compiler.inspectSynth(message.params, choices, resolveSynth, () => { needsCompilation = true; });
         return { target, needsCompilation };
       });
       return;

@@ -775,8 +775,12 @@ export class SparkdownPreviewGamePanelManager {
       uri: document.uri.toString(),
       version: document.version,
     };
-    if (this._explicitSynth?.uri === textDocument.uri &&
-        this._explicitSynth.sourceVersion !== textDocument.version) this._explicitSynth = undefined;
+    const selected = this._explicitSynth;
+    if (selected?.uri === textDocument.uri && selected.sourceVersion !== textDocument.version) {
+      this._explicitSynth = changes.length && changes.every(change => change.range.start.line > selected.line)
+        ? { ...selected, sourceVersion: textDocument.version }
+        : undefined;
+    }
     const contentChanges = changes.map((c) => ({
       range: getServerRange(c.range),
       text: c.text,

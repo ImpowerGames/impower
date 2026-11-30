@@ -39,6 +39,10 @@ spark-web-player #game-ui {
   pointer-events: none;
 }
 
+spark-web-player #game-ui[inert] {
+  opacity: 0;
+}
+
 spark-web-player .synth-inspector {
   position: absolute;
   inset: 0;

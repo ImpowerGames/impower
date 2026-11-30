@@ -67,10 +67,11 @@ const wireAdapter = (player: Player, followsCursor: boolean) => {
     gameLink: player.link,
     _compilerChannelConnection: player.page,
   });
+  const documentVersion = vi.fn(adapter.textDocumentVersion.bind(adapter));
   Object.assign(player.workspace, {
     inspectSynth: adapter.inspectSynth.bind(adapter),
     selectTextDocument: adapter.selectTextDocument.bind(adapter),
-    textDocumentVersion: adapter.textDocumentVersion.bind(adapter),
+    textDocumentVersion: documentVersion,
   });
   const versions = Reflect.get(adapter, "_documentVersions") as Map<string, number>;
   versions.set(MAIN_URI, 1);
@@ -82,7 +83,7 @@ const wireAdapter = (player: Player, followsCursor: boolean) => {
       textDocument: { uri: MAIN_URI, version }, contentChanges,
     }));
   };
-  return { compile: (uri = MAIN_URI) => compile({ textDocument: { uri } }), compileTextDocument: compile, show, edit };
+  return { compile: (uri = MAIN_URI) => compile({ textDocument: { uri } }), compileTextDocument: compile, show, edit, documentVersion };
 };
 
 const holdInspection = (player: Player) => {
@@ -256,7 +257,8 @@ it("rejects a queued Edit Synth point from a replaced source version", async () 
 
 it("does not retry a stale Edit Synth command after a subsequent disjoint edit", async () => {
   const player = await openStory();
-  const { edit, compile } = wireAdapter(player, false);
+  const { edit, compile, documentVersion } = wireAdapter(player, false);
+  documentVersion.mockReturnValueOnce(undefined);
   const controller = player.controller;
   const command = vi.spyOn(controller, "editSynthInPreview");
   try {
