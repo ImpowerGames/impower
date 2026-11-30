@@ -1,6 +1,9 @@
+import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
+import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
 import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
-import { expect, it } from "vitest";
-import { createPlayerHarness, MAIN_URI } from "./playerHarness";
+import { expect, it, vi } from "vitest";
+import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
 const childUri = "file:///local/palette.sd";
 const main = `scene start
@@ -62,6 +65,71 @@ it("inspects the selected derived definition from the current program and unsave
       scripts: { [MAIN_URI]: version },
       synth: { pitch: { frequency: 440 }, delay: { on: true }, volume: 0.7 },
     });
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it("opens a derived synth explicitly after its standalone program is evicted", async () => {
+  const palette = "file:///palette/palette.sd";
+  const other = ["file:///two/foghorn.sd", "file:///three/ship.sd"];
+  const dialogue = "scene start\n  The harbor is quiet.\nend\n";
+  const paletteText = `define harbor as synth with
+  volume = 0.35
+end
+define bell as harbor with
+  phase = 0.25
+end
+scene start
+  A bell rings.
+end
+`;
+  const held = { file: MAIN_URI, line: 1 };
+  const child = { uri: palette, line: 4 };
+  const player = await createPlayerHarness({
+    files: [
+      { uri: MAIN_URI, text: dialogue },
+      { uri: palette, text: paletteText },
+      ...other.map((uri) => ({ uri, text: dialogue })),
+    ],
+    startFrom: held,
+  });
+  const controller = player.controller;
+  const compile = (uri: string) => player.page.sendRequest(CompileProgramMessage.type, {
+    textDocument: { uri }, startFrom: held,
+  });
+  const inspect = async (point: typeof child) =>
+    (await player.page.sendRequest(InspectSynthMessage, point)).target;
+  const compileTextDocument = vi.fn(async ({ textDocument }: { textDocument: { uri: string } }) => {
+    await controller.handleCompiledProgram({ params: await compile(textDocument.uri) });
+  });
+  try {
+    const { program } = await player.compile();
+    expect(program.scripts).not.toHaveProperty([palette]);
+    await player.select(held.line);
+    Object.assign(player.workspace, { inspectSynth: inspect, compileTextDocument });
+    controller.registerProtocolHandlers();
+    sendProtocolMessage(ConfigureSynthPreview.notification({
+      visible: true, followsCursor: false, playInspectorAudio: true,
+    }));
+
+    const expected = { name: "bell", synth: { volume: 0.35, phase: 0.25 } };
+    await compile(palette);
+    expect(await inspect(child)).toMatchObject(expected);
+    for (const uri of other) await compile(uri);
+    expect(await inspect(child)).toBeNull();
+
+    const edit = vi.spyOn(controller, "editSynthInPreview");
+    sendProtocolMessage(EditSynthInPreview.notification(child));
+    expect(edit).toHaveBeenCalledOnce();
+    await edit.mock.results[0]?.value;
+    expect.soft(compileTextDocument.mock.calls).toEqual([[{ textDocument: { uri: palette } }]]);
+    expect.soft(controller._synth.state).toMatchObject({ explicit: true, target: expected });
+    expect(controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
+    controller.backFromSynth();
+    await settle();
+    expect(controller._synth.state).toBeNull();
+    expect(controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
   } finally {
     player.dispose();
   }

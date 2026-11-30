@@ -654,8 +654,9 @@ export class GamePlayerController {
       this._options ??= {};
       this._options.startFrom = { file: held.uri, line: held.line };
     }
-    if (await this.inspectStoppedSynth(point, true) &&
-        this._synth.selection === point && this._synth.awaitingCompilation) {
+    const inspecting = await this.inspectStoppedSynth(point, true);
+    if (inspecting !== undefined && this._synth.selection === point &&
+        (!inspecting || this._synth.awaitingCompilation)) {
       await workspace?.compileTextDocument({ textDocument: { uri: point.uri } });
     }
   }
