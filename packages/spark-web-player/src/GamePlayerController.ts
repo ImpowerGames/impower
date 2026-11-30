@@ -574,6 +574,7 @@ export class GamePlayerController {
         void this.ensureAudioContext();
         return this._audioContext;
       },
+      sampleRate: () => this._audioContext?.sampleRate,
       eligible: () => this.synthPreviewEligible(),
       change: (state) => {
         if (state) this.cancelLanding();
@@ -1758,6 +1759,7 @@ export class GamePlayerController {
           }));
         }
       }
+      this.openPreviewOutput(this.previewApp);
     });
     p.onNotification(EditSynthInPreview, async ({ params }) => {
       if (this.synthPreviewEligible() && await this._synth.select(params, true) &&
@@ -2440,6 +2442,7 @@ export class GamePlayerController {
       this._playAudio &&
         !this._synth.suppressesBeatAudio &&
         !this._switchingOn &&
+        (!this._synthConfigured || this._synthVisible) &&
         document.visibilityState !== "hidden",
     );
   }

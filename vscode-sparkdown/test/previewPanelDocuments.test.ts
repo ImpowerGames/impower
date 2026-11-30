@@ -6,7 +6,7 @@ const state = vi.hoisted(() => ({ vscode: null as unknown as FakeVscode }));
 vi.mock("vscode", async () => {
   const { fakeVscode } = await import("./fakeVscode");
   state.vscode = fakeVscode();
-  return { ...state.vscode, ViewColumn: { Two: 2 } };
+  return { ...state.vscode, ViewColumn: { Two: 2 }, debug: { activeDebugSession: undefined } };
 });
 vi.mock("../src/utils/getWorkspaceFiles", () => ({
   getWorkspaceFiles: async () => [],
@@ -115,6 +115,31 @@ describe("the Game Preview panel", () => {
         params,
       }),
     ]);
+  });
+
+  it("follows the active editor's retained caret only while the game preview is visible and stopped", async () => {
+    const { manager, posted, document } = await load();
+    const { editor, Position, Selection } = await import("./fakeVscode");
+    const uri = "file:///project/coin.sd";
+    const active = new Position(2, 5);
+    const next = editor(document(uri, "define coin as synth with\n  volume = 0.5\n  pitch = { frequency = 660 }\nend"),
+      [new Selection(new Position(1, 0), active)]);
+    manager._connected = true;
+    manager._panel.visible = true;
+    await manager.notifyChangedActiveEditor(next);
+    expect(posted).toContainEqual(expect.objectContaining({
+      method: "textDocument/didSelect",
+      params: expect.objectContaining({
+        textDocument: { uri }, caret: { line: 2, character: 5 }, userEvent: true,
+      }),
+    }));
+    posted.length = 0;
+    manager._gameRunning = true;
+    await manager.notifyChangedActiveEditor(next);
+    manager._gameRunning = false;
+    manager._panel.visible = false;
+    await manager.notifyChangedActiveEditor(next);
+    expect(posted).toEqual([]);
   });
 
   it("takes previews only while open, connected and not playing", async () => {

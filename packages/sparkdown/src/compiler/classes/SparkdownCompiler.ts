@@ -289,6 +289,7 @@ import {
 } from "../utils/characterAliasOwners";
 import { getContextEntry } from "../utils/getContextEntry";
 import { synthDeclarationAt } from "../utils/synthDeclarationAt";
+import { invalidSynthField } from "../utils/invalidSynthField";
 import type { InspectSynthParams, InspectSynthResult } from "./messages/InspectSynthMessage";
 import { PICTURE_OWNER_TYPES, picturedCharacters } from "../utils/picturedCharacters";
 import { getTypedImageEntry, typedImageTypes } from "../utils/resolveImageReference";
@@ -1222,16 +1223,9 @@ export class SparkdownCompiler {
         Math.max(at, document.offsetAt(range.end)) >= start;
     })?.message;
     const synth = getContextEntry(program.context, "synth", declaration.defaultSynth ? "$default" : declaration.name);
-    const arpeggio = synth?.arpeggio as Record<string, unknown> | undefined;
-    const invalidList = arpeggio?.["on"] && ["tones", "levels", "shapes", "phases"]
-      .find((field) => {
-        const value = arpeggio[field];
-        return value != null && !Array.isArray(value) &&
-          (typeof value !== "object" || Object.keys(value).length > 0);
-      });
     const diagnostic = syntaxError ?? (typeof error === "string" ? error : error?.value) ??
-      (invalidList ? `Arpeggio ${invalidList} expects a list.` : undefined) ??
-      (synth ? undefined : "The synth definition is incomplete.");
+      (synth ? invalidSynthField(synth, getContextEntry(getCompiledPrelude().context, "synth", "$default"))
+        : "The synth definition is incomplete.");
     return {
       ...declaration,
       diagnostic,

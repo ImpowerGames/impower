@@ -6,7 +6,10 @@ import {
   BITSKIP_PHASE_EXPONENT,
   DELAY_DRY_MIX,
   FM_STRENGTH_MULTIPLIER,
+  MODULATION_RATES,
+  advanceModulationRate,
   choose,
+  distortSample,
   getCycleIndex,
   getOctaveSemitones,
   getReverbTailDuration,
@@ -33,12 +36,19 @@ const response = (label: string, values: number[]): ParameterPlot => ({
   label, values, min: 0, max: Math.max(1, ...values),
 });
 
-function lfo(label: string, effect: Modulator): ParameterPlot {
+function lfo(label: string, effect: Modulator, group: keyof typeof MODULATION_RATES): ParameterPlot {
   const oscillator = OSCILLATORS[effect.shape] ?? OSCILLATORS.sine;
   const state = new OscillatorState(randomizer(0));
+  const timing = MODULATION_RATES[group];
+  const rateDelta = effect.rate_ramp * timing.rampMultiplier / resolution;
+  let rate = effect.rate;
+  let cycles = 0;
   const values = sample((time) => {
-    const cycles = effect.rate * time + effect.rate_ramp * time * time / 2;
-    return oscillator(cycles, state) * unit(effect.strength + effect.strength_ramp * time);
+    const value = oscillator(cycles, state) * unit(effect.strength + effect.strength_ramp * time);
+    const nextRate = advanceModulationRate(rate, rateDelta, timing);
+    cycles += (Math.max(0, rate) + nextRate) / (2 * resolution);
+    rate = nextRate;
+    return value;
   });
   return wave(label, values);
 }
@@ -47,10 +57,10 @@ const viewFrequency = (time: number) => 20 * 1000 ** time;
 
 export function synthParameterPlot(synth: Synth, group: string): ParameterPlot | undefined {
   switch (group) {
-    case "vibrato": return lfo("Vibrato modulation", synth.vibrato);
-    case "tremolo": return lfo("Tremolo modulation", synth.tremolo);
-    case "ring": return lfo("Ring modulation", synth.ring);
-    case "wahwah": return lfo("Wah-wah modulation", synth.wahwah);
+    case "vibrato": return lfo("Vibrato modulation", synth.vibrato, group);
+    case "tremolo": return lfo("Tremolo modulation", synth.tremolo, group);
+    case "ring": return lfo("Ring modulation", synth.ring, group);
+    case "wahwah": return lfo("Wah-wah modulation", synth.wahwah, group);
     case "harmonics": {
       const { count, falloff } = synth.harmonics;
       const harmonics = Math.max(1, Math.round(count) + 1);
@@ -90,11 +100,9 @@ export function synthParameterPlot(synth: Synth, group: string): ParameterPlot |
       };
     }
     case "distortion": {
-      const { grit, edge } = synth.distortion;
-      return wave("Distortion transfer curve", sample((time) => {
-        const input = 2 * time - 1;
-        return Math.tanh(input * (1 + 10 * edge)) * (1 - grit) + Math.sign(input) * grit * unit(Math.abs(input) * (1 + 10 * edge));
-      }));
+      return wave("Distortion transfer curve", sample((time) =>
+        distortSample(2 * time - 1, synth.distortion.edge),
+      ));
     }
     case "bitcrush": {
       const { crush, crush_ramp, skip, skip_ramp } = synth.bitcrush;

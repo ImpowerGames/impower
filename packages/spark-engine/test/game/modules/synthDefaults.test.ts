@@ -7,6 +7,8 @@ import { preludeContext } from "../../harness/compilePrelude";
 import { InterpreterModule } from "../../../src/game/modules/interpreter/classes/InterpreterModule";
 import { SynthBuffer } from "../../../src/game/modules/audio/classes/helpers/SynthBuffer";
 import { renderSynthOneShot } from "../../../src/game/modules/audio/utils/renderSynthOneShot";
+import type { Synth } from "../../../src/game/modules/audio/types/Synth";
+import { synthesizeSound } from "../../../src/game/modules/audio/utils/synthesizeSound";
 
 const PRELUDE_SYNTH = preludeContext()["synth"] as Record<string, any>;
 
@@ -45,6 +47,15 @@ class ProbeInterpreterModule extends InterpreterModule {
 
 const envelopeDuration = (e: any) =>
   (e.attack ?? 0) + (e.decay ?? 0) + (e.sustain ?? 0) + (e.release ?? 0);
+
+const peak = (samples: Float32Array) =>
+  samples.reduce((maximum, sample) => Math.max(maximum, Math.abs(sample)), 0);
+
+function renderReference(synth: Synth, duration: number, rate: number): Float32Array {
+  const samples = new Float32Array(Math.round(duration * rate));
+  synthesizeSound(synth, false, true, rate, 0, samples.length, samples);
+  return samples;
+}
 
 describe("partially-authored synth defaults (#268)", () => {
   const game = gameWith({ raffles: PARTIAL_SYNTH });
@@ -137,11 +148,10 @@ describe("partially-authored synth defaults (#268)", () => {
     const game = new SynthBuffer(echoWithReverb, [{}], rate);
     expect(game.length).toBe(combined.length);
     expect(game.soundBuffer.every((sample, index) => sample === combined.soundBuffer[index])).toBe(true);
-    const reference = new SynthBuffer(echoWithReverb, [{ duration: 2, extendSustain: false }], rate);
-    expect(combined.soundBuffer).toEqual(reference.soundBuffer.subarray(0, combined.length));
-    const omittedPeak = reference.soundBuffer.subarray(combined.length)
-      .reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
-    expect(omittedPeak).toBeLessThan(0.001);
+    const reference = renderReference(echoWithReverb, 2, rate);
+    expect(combined.soundBuffer).toEqual(reference.subarray(0, combined.length));
+    expect(peak(combined.soundBuffer.subarray(Math.ceil(0.55 * rate)))).toBeGreaterThan(0.01);
+    expect(peak(reference.subarray(combined.length))).toBeLessThan(0.001);
   });
 
   it("gives an implicit game note and the audition the same authored offset", () => {
@@ -170,17 +180,55 @@ describe("partially-authored synth defaults (#268)", () => {
       bandpass: { on: true, frequency: 220, q: 30 },
     };
     const note = renderSynthOneShot(synth, rate);
-    const reference = new SynthBuffer(synth, [{ duration: 1, extendSustain: false }], rate);
+    const reference = renderReference(synth, 1, rate);
     expect(note.length).toBeLessThan(reference.length);
-    expect(note.soundBuffer).toEqual(reference.soundBuffer.subarray(0, note.length));
+    expect(note.soundBuffer).toEqual(reference.subarray(0, note.length));
     const game = new SynthBuffer(synth, [{}], rate);
     expect(game.length).toBe(note.length);
     expect(game.soundBuffer.every((sample, index) => sample === note.soundBuffer[index])).toBe(true);
     expect(new ProbeInterpreterModule(gameWith({})).durationOf(synth)).toBeCloseTo(0.042);
     expect(note.soundBuffer.slice(2016).some((value) => Math.abs(value) > 0.5)).toBe(true);
-    const omittedPeak = reference.soundBuffer.subarray(note.length)
-      .reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
-    expect(omittedPeak).toBeLessThan(0.001);
+    expect(peak(reference.subarray(note.length))).toBeLessThan(0.001);
+  });
+
+  it("keeps the dry onset with zero sustain gain and the full envelope of a slow note", () => {
+    const pluck = {
+      ...resolved,
+      envelope: { offset: 0, attack: 0.01, decay: 0.035, sustain: 0, release: 0, level: 0 },
+    };
+    expect(peak(renderSynthOneShot(pluck, 48_000).soundBuffer)).toBeGreaterThan(0.1);
+    const slow = {
+      ...resolved,
+      envelope: { offset: 0, attack: 0, decay: 0, sustain: 1, release: 0.2, level: 1 },
+    };
+    const natural = new SynthBuffer(slow, [{ speed: 0.03 }], 8000);
+    expect(natural.length).toBe(320_000);
+    expect(peak(natural.soundBuffer.subarray(240_000))).toBeGreaterThan(0.1);
+  });
+
+  it.each([
+    ["bandpass into distortion", {
+      bandpass: { on: true, frequency: 220, q: 30 },
+      distortion: { ...resolved.distortion, on: true, grit: 0, edge: 1 },
+    }],
+    ["wah-wah", { wahwah: { ...resolved.wahwah, on: true, rate: 1, strength: 1 } }],
+    ["zero-length feedback delay", { delay: { ...resolved.delay, on: true, length: 0, strength: 1, feedback: 0.99 } }],
+    ["bitcrush sample hold", { bitcrush: { ...resolved.bitcrush, on: true, skip: 1, crush: 0 } }],
+  ])("keeps the audible tail of %s", (_label, effect) => {
+    const rate = 48_000;
+    const synth = {
+      ...resolved,
+      ...effect,
+      shape: "sine" as const,
+      pitch: { ...resolved.pitch, frequency: 220 },
+      envelope: { offset: 0, attack: 0.001, decay: 0, sustain: 0.04, release: 0.001, level: 1 },
+    };
+    const natural = renderSynthOneShot(synth, rate);
+    const reference = renderReference(synth, 6, rate);
+    expect(natural.length).toBeGreaterThan(2016);
+    expect(natural.length).toBeLessThan(reference.length);
+    expect(natural.soundBuffer.every((sample, index) => sample === reference[index])).toBe(true);
+    expect(peak(reference.subarray(natural.length))).toBeLessThan(0.001);
   });
 
   it("adds overlapping voices without applying reverb to the same samples twice", () => {

@@ -66,9 +66,9 @@ export const activatePreviewGamePanel = async (
     vscode.window.onDidChangeActiveTextEditor((editor) => {
       if (editor?.document.languageId === "sparkdown") {
         setTimeout(() => {
-          SparkdownPreviewGamePanelManager.instance.notifyChangedActiveEditor(
-            editor,
-          );
+          if (vscode.window.activeTextEditor === editor) {
+            SparkdownPreviewGamePanelManager.instance.notifyChangedActiveEditor(editor);
+          }
         }, 10);
       }
     }),

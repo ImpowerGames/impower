@@ -20,6 +20,7 @@ interface SynthPreviewHost {
   lookup(point: SynthPreviewPoint): Promise<InspectSynthResult | undefined>;
   render(synth: Synth, sampleRate: number): Promise<RenderSynthResult | undefined>;
   context(): AudioContext | undefined;
+  sampleRate?(): number | undefined;
   eligible(): boolean;
   change(state: SynthPreviewState | null): void;
 }
@@ -95,7 +96,9 @@ export class SynthPreviewController {
         return false;
       }
       const id = targetId(target);
-      const audio = target.synth && this.prepared?.target === id ? this.prepared.audio : undefined;
+      const rate = this.host.sampleRate?.() ?? SAMPLE_RATE;
+      const cached = this.prepared?.target === id ? this.prepared.audio : undefined;
+      const audio = target.synth && cached?.sampleRate === rate ? cached : undefined;
       this.show({
         target,
         explicit,
@@ -103,7 +106,7 @@ export class SynthPreviewController {
         message: target.diagnostic,
         audio,
       });
-      if (target.synth && !audio) void this.render(target.synth as unknown as Synth, id, current);
+      if (target.synth && !audio) void this.render(target.synth as unknown as Synth, rate, id, current);
       return true;
     } catch (error) {
       if (current()) {
@@ -115,18 +118,21 @@ export class SynthPreviewController {
     }
   }
 
-  private async render(synth: Synth, target: string, current: () => boolean) {
+  private async render(synth: Synth, sampleRate: number, target: string, current: () => boolean) {
     try {
-      const audio = await this.host.render(synth, SAMPLE_RATE);
+      const audio = await this.host.render(synth, sampleRate);
       if (current() && this.state) {
         this.prepared = audio ? { target, audio } : undefined;
         this.show({ ...this.state, audio, message: audio ? undefined : "Waveform unavailable" });
+        return audio;
       }
-    } catch {
+    } catch (error) {
       if (current() && this.state) {
+        console.warn("Could not render the selected synth", this.state.target, error);
         this.show({ ...this.state, message: "Waveform unavailable" });
       }
     }
+    return undefined;
   }
 
   refresh() {
@@ -195,8 +201,9 @@ export class SynthPreviewController {
   };
 
   play = async () => {
-    const audio = this.state?.audio;
-    if (!audio || !this.playInspectorAudio || !this.host.eligible()) return;
+    const state = this.state;
+    let audio = state?.audio;
+    if (!state?.target.synth || !audio || !this.playInspectorAudio || !this.host.eligible()) return;
     const context = this.host.context();
     if (!context) return;
     this.cancelAudio();
@@ -208,6 +215,10 @@ export class SynthPreviewController {
         await context.resume();
       }
       if (!current() || context.state !== "running") return;
+      if (context.sampleRate && context.sampleRate !== audio.sampleRate) {
+        audio = await this.render(state.target.synth as unknown as Synth, context.sampleRate, targetId(state.target), current);
+        if (!audio || !current()) return;
+      }
       const buffer = context.createBuffer(1, audio.samples.length, audio.sampleRate);
       buffer.copyToChannel(audio.samples, 0);
       const source = context.createBufferSource();

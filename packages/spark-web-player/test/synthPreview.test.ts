@@ -5,6 +5,7 @@ import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocol
 import { ConfigureSynthPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
+import { SynthBuffer } from "@impower/spark-engine/src/game/modules/audio/classes/helpers/SynthBuffer";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
 import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
@@ -14,6 +15,7 @@ import { SynthPreviewController } from "../src/synth/SynthPreviewController";
 import { SynthInspector } from "../src/synth/SynthInspector";
 import { synthParameterPlot } from "../src/synth/synthParameterPlot";
 import { createPlayerHarness, MAIN_URI, settle } from "./worker/playerHarness";
+import { createStandInAudio } from "./worker/standInAudio";
 
 const point = (line: number) => ({ uri: "file:///main.sd", line });
 const target = (line: number, name: string) => ({
@@ -73,6 +75,31 @@ describe("stopped synth preview", () => {
     expect([0, 64, 104, 144, 184, 224].map((at) => steps[at])).toEqual([0, 4, 12, 12, 4, 0]);
     synth.arpeggio.max_notes = 0;
     expect(synthParameterPlot(synth, "arpeggio")).toBeUndefined();
+  });
+
+  it("draws a ramped vibrato and neutral distortion like the engine", () => {
+    const uri = point(0).uri;
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      useBuiltinsPrelude: true, seedBuiltinsIntoStory: true,
+      files: [{ uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown",
+        text: story + `define bell as synth with
+  shape = "sine"
+  pitch = { frequency = 220 }
+  vibrato = { on = true, rate = 1, rate_ramp = 1, shape = "sine", strength = 1 }
+  distortion = { on = true, edge = 0, grit = 0 }
+end` }],
+    });
+    const target = compiler.inspectSynth(point(3), [compiler.compile({ textDocument: { uri } }).program]);
+    const synth = target!.synth as unknown as Synth;
+    const plot = synthParameterPlot(synth, "vibrato")!.values;
+    const track = new SynthBuffer(synth, [{ duration: 1 }], 48_000).pitchBuffer;
+    const upcrossings = (values: ArrayLike<number>, baseline: number) =>
+      Array.from(values).filter((sample, index) =>
+        sample > baseline && (values[index - 1] ?? baseline) <= baseline).length;
+    expect(upcrossings(track, 220)).toBe(18);
+    expect(upcrossings(plot, 0)).toBe(upcrossings(track, 220));
+    expect(synthParameterPlot(synth, "distortion")!.values[192]).toBe(0.5);
   });
 
   it("returns to the current dialogue when cursor following resumes", async () => {
@@ -191,6 +218,47 @@ describe("stopped synth preview", () => {
     }
   });
 
+  it("keeps the previous beat silent when the host hides the synth inspector", async () => {
+    const text = [
+      "define theme as audio with", '  src = "https://example.com/theme.mp3"', "end",
+      "scene start", "  ((play music theme))", "  A bell.", "end", definition,
+    ].join("\n");
+    const output = createStandInAudio();
+    const player = await createPlayerHarness({
+      files: [{ uri: MAIN_URI, text }],
+      startFrom: { file: MAIN_URI, line: 5 },
+      manualClock: true,
+      audio: output,
+    });
+    try {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+      await player.compile();
+      await player.select(5);
+      player.controller.registerProtocolHandlers();
+      Object.assign(player.workspace, {
+        inspectSynth: async (position: { uri: string; line: number }) =>
+          (await player.page.sendRequest(InspectSynthMessage, position)).target,
+      });
+      const configure = (visible: boolean, line: number) =>
+        sendProtocolMessage(ConfigureSynthPreview.notification({
+          visible, followsCursor: true, playInspectorAudio: true, caret: { uri: MAIN_URI, line },
+        }));
+      configure(true, 5);
+      await player.controller.handleSetPlayAudio({
+        jsonrpc: "2.0", method: "preview/setPlayAudio", id: 1, params: { enabled: true },
+      });
+      await vi.waitFor(() => expect(output.sounding()).toEqual(["audio.theme"]));
+      await player.select(7);
+      await vi.waitFor(() => expect(player.controller.getGameState().inspectingSynth).toBe(true));
+      expect(output.sounding()).toEqual([]);
+      configure(false, 7);
+      await vi.waitFor(() => expect(player.controller.getGameState().inspectingSynth).toBeUndefined());
+      expect(output.sounding()).toEqual([]);
+    } finally {
+      player.dispose();
+    }
+  }, 120_000);
+
   it("shows the missing terminator diagnostic and retires the ready audition after a source edit", async () => {
     const source = "scene start\n  A bell.\nend\ndefine bell as synth with\n  shape = \"sine\"\n";
     const uri = point(0).uri;
@@ -286,9 +354,20 @@ describe("stopped synth preview", () => {
     await controller.play();
     expect(context).not.toHaveBeenCalled();
     expect(render).toHaveBeenCalledTimes(1);
-    await update(4, valid);
+    for (const [index, [fields, message]] of [
+      ['arpeggio = { on = true, tones = {"oops"} }', "arpeggio.tones[1] expects a finite number."],
+      ['pitch = { frequency = "oops" }', "pitch.frequency expects a finite number."],
+      ['envelope = { release = "oops" }', "envelope.release expects a finite number."],
+    ].entries()) {
+      await update(4 + index, "  " + fields);
+      expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ message }));
+      await controller.play();
+    }
+    expect(context).not.toHaveBeenCalled();
+    expect(render).toHaveBeenCalledTimes(1);
+    await update(7, valid);
     expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
-      target: expect.objectContaining({ version: 4, name: "bell" }),
+      target: expect.objectContaining({ version: 7, name: "bell" }),
       audio,
     }));
     expect(render).toHaveBeenCalledTimes(2);
@@ -352,5 +431,37 @@ describe("stopped synth preview", () => {
     expect(start).toHaveBeenCalledTimes(1);
     controller.blur();
     expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders at the device rate before the first Play starts and retires a pending rerender on mute", async () => {
+    const start = vi.fn();
+    const copy = vi.fn();
+    const rate = 44_100;
+    const expected = { ...audio, sampleRate: rate, samples: Float32Array.of(0, 0.75, 0) };
+    let finish!: (value: RenderSynthResult) => void;
+    const pending = new Promise<RenderSynthResult>((resolve) => { finish = resolve; });
+    const render = vi.fn().mockResolvedValueOnce(audio).mockReturnValueOnce(pending).mockResolvedValue(expected);
+    const context = vi.fn(() => ({
+      state: "running", sampleRate: rate,
+      createBuffer: () => ({ copyToChannel: copy }),
+      createBufferSource: () => ({ start, connect: () => ({ connect: vi.fn() }) }),
+      createGain: () => ({ gain: { value: 1 } }),
+      destination: {},
+    }) as unknown as AudioContext);
+    const controller = new SynthPreviewController({
+      lookup: async () => target(1, "bell"), render, context, eligible: () => true, change() {},
+    });
+    await controller.select(point(1));
+    expect(context).not.toHaveBeenCalled();
+    const audition = controller.play();
+    expect(render.mock.calls.map((call) => call[1])).toEqual([48_000, rate]);
+    controller.setAudio(false);
+    finish(expected);
+    await audition;
+    expect(start).not.toHaveBeenCalled();
+    controller.setAudio(true);
+    await controller.play();
+    expect(copy).toHaveBeenCalledWith(expected.samples, 0);
+    expect(start).toHaveBeenCalledTimes(1);
   });
 });

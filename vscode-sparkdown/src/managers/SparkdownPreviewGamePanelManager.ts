@@ -713,12 +713,12 @@ export class SparkdownPreviewGamePanelManager {
   }
 
   async notifyChangedActiveEditor(editor: vscode.TextEditor) {
-    if (this._connected) {
-      const document = editor.document;
-      if (document.languageId === "sparkdown") {
-        if (!vscode.debug.activeDebugSession && !this._gameRunning) {
-        }
-      }
+    const document = editor.document;
+    if (this._connected && this._panel?.visible && !this._gameRunning &&
+        document.languageId === "sparkdown" && !vscode.debug.activeDebugSession &&
+        vscode.workspace.getConfiguration("sparkdown.game", document.uri)
+          .get<boolean>("previewSynchronizedWithCursor") !== false) {
+      await this.notifySelectedEditor(document, editor.selection, true);
     }
   }
 

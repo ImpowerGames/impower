@@ -496,6 +496,22 @@ const bandpassTuning = (sampleRate: number, frequency: number, q: number) => {
   return { energy: 1 / (1 + alpha), cosine: Math.cos(omega) };
 };
 
+const wahwahTuning = (
+  sampleRate: number,
+  frequency: number,
+  inputStrength: number,
+  inputBandwidth: number,
+) => {
+  const strength = 1 - inputStrength;
+  const bandwidth = 1 - inputBandwidth;
+  const damping = strength / Math.sqrt(1 - strength * strength);
+  const omega = (frequency * 2 * Math.PI) / sampleRate;
+  return {
+    energy: 1 / (1 + damping * Math.tan(omega / (bandwidth * 2))),
+    cosine: Math.cos(omega),
+  };
+};
+
 class BandpassFilterState {
   x0 = 0;
   x1 = 0;
@@ -534,12 +550,8 @@ class BandpassFilterState {
     inputStrength: number,
     inputBandwidth: number,
   ): number {
-    const strength = 1.0 - inputStrength;
-    const bandwidth = 1.0 - inputBandwidth;
-    const damp = strength / Math.sqrt(1.0 - strength * strength);
-    const wo = (frequency * 2 * Math.PI) / sampleRate;
-    const e = 1.0 / (1.0 + damp * Math.tan(wo / (bandwidth * 2.0)));
-    this.setPoles(e, Math.cos(wo));
+    const { energy, cosine } = wahwahTuning(sampleRate, frequency, inputStrength, inputBandwidth);
+    this.setPoles(energy, cosine);
     return this.apply(input);
   }
 
@@ -878,19 +890,16 @@ const getEnvelopeVolume = (
   return 0;
 };
 
-export const getDelayTailDuration = (synth: Synth): number => {
-  if (
-    !synth.delay.on ||
-    synth.delay.strength <= 0 ||
-    synth.delay.length <= 0
-  ) {
+const getDelayTailDuration = (synth: Synth, sampleRate: number, decay: number): number => {
+  if (!synth.delay.on || synth.delay.strength <= 0) {
     return 0;
   }
-  const feedback = synth.delay.feedback;
+  const period = Math.max(1 / sampleRate, synth.delay.length);
+  const feedback = Math.abs(synth.delay.feedback);
   if (feedback >= 1) return Infinity;
-  if (feedback <= 0) return synth.delay.length;
-  const numLoops = -3 / Math.log10(Math.max(feedback, 0.001));
-  return (1 + numLoops) * synth.delay.length;
+  if (feedback === 0) return period;
+  const numLoops = -decay / Math.log10(feedback);
+  return (1 + numLoops) * period;
 };
 
 export const getReverbTailDuration = (
@@ -912,17 +921,18 @@ export const getReverbTailDuration = (
     allpassDelay / Math.log10(REVERB_ALLPASS_FEEDBACK));
 };
 
-const filterDecayTime = (b1: number, b2: number, sampleRate: number): number => {
+const filterDecayTime = (b1: number, b2: number, sampleRate: number, decay: number): number => {
   const discriminant = b1 * b1 - 4 * b2;
   const radius = discriminant < 0 ? Math.sqrt(b2) : (Math.abs(b1) + Math.sqrt(discriminant)) / 2;
   if (radius >= 1) return Infinity;
-  return (2 + (radius > 0 ? -4 / Math.log10(radius) : 0)) / sampleRate;
+  return (2 + (radius > 0 ? -decay / Math.log10(radius) : 0)) / sampleRate;
 };
 
 const passFilterDecayTime = (
   filter: Synth["highpass"] | Synth["lowpass"],
   sampleRate: number,
   inputDuration: number,
+  decay: number,
 ): number => {
   if (!filter.on) return 0;
   const resonance = "resonance" in filter ? filter.resonance : 0;
@@ -932,7 +942,7 @@ const passFilterDecayTime = (
     const c = 1 / Math.tan(Math.PI * cutoff / sampleRate);
     const r = passFilterDamping(resonance);
     const norm = 1 / (1 + r * c + c * c);
-    return filterDecayTime(2 * (1 - c * c) * norm, (1 - r * c + c * c) * norm, sampleRate);
+    return filterDecayTime(2 * (1 - c * c) * norm, (1 - r * c + c * c) * norm, sampleRate, decay);
   };
   return Math.max(estimate(filter.cutoff), estimate(endCutoff));
 };
@@ -942,19 +952,38 @@ export const getEffectTailDuration = (
   sampleRate: number,
   soundDuration: number,
 ): number => {
-  const delayTailDuration = getDelayTailDuration(synth);
-  const inputDuration = soundDuration + delayTailDuration;
+  const edge = synth.distortion.on
+    ? Math.max(0, synth.distortion.edge, synth.distortion.edge_ramp > 0 ? 1 : 0)
+    : 0;
+  const decay = 4 / distortionExponent(edge);
+  const delayTail = getDelayTailDuration(synth, sampleRate, edge > 0 ? decay : 4);
+  const bitcrushTail = synth.bitcrush.on ? 1 / (BITSKIP_MIN_PHASE_DELTA * 44100) : 0;
+  let wahwahTail = 0;
+  if (synth.wahwah.on) {
+    const peakStrength = synth.wahwah.strength_ramp > 0 ? 1 : clamp(synth.wahwah.strength, 0, 1);
+    if (peakStrength > 0) {
+      const { energy, cosine } = wahwahTuning(
+        sampleRate,
+        (WAHWAH_LFO_CONSTANT - WAHWAH_LFO_COEFFICIENT) ** 2,
+        peakStrength * WAHWAH_STRENGTH_MULTIPLIER,
+        WAHWAH_BANDWIDTH,
+      );
+      wahwahTail = filterDecayTime(-2 * energy * cosine, 2 * energy - 1, sampleRate, decay);
+    }
+  }
+  const upstreamTail = delayTail + bitcrushTail + wahwahTail;
+  const inputDuration = soundDuration + upstreamTail;
   if (!Number.isFinite(inputDuration)) return inputDuration;
   const bandpass = synth.bandpass;
   let filterTail = 0;
   if (bandpass?.on && bandpass.frequency > 0 && bandpass.frequency < sampleRate / 2) {
     const { energy, cosine } = bandpassTuning(sampleRate, bandpass.frequency, bandpass.q);
-    filterTail = filterDecayTime(-2 * energy * cosine, 2 * energy - 1, sampleRate);
+    filterTail = filterDecayTime(-2 * energy * cosine, 2 * energy - 1, sampleRate, decay);
   }
-  filterTail += passFilterDecayTime(synth.lowpass, sampleRate, inputDuration) +
-    passFilterDecayTime(synth.highpass, sampleRate, inputDuration);
+  filterTail += passFilterDecayTime(synth.lowpass, sampleRate, inputDuration, decay) +
+    passFilterDecayTime(synth.highpass, sampleRate, inputDuration, decay);
   const reverbTailDuration = getReverbTailDuration(synth, sampleRate);
-  return delayTailDuration + filterTail + reverbTailDuration;
+  return upstreamTail + filterTail + reverbTailDuration;
 };
 
 export const PITCH_SEMITONES_MULTIPLIER = 160;
@@ -990,6 +1019,22 @@ export const WAHWAH_CONSTANT = 1.0;
 export const WAHWAH_MAX_RATE = 5;
 export const WAHWAH_RATE_FLOOR = 0.1;
 
+export const MODULATION_RATES = {
+  vibrato: { rampMultiplier: VIBRATO_RATE_RAMP_MULTIPLIER, floor: 0, maxRoot: VIBRATO_MAX_RATE },
+  tremolo: { rampMultiplier: TREMOLO_RATE_RAMP_MULTIPLIER, floor: TREMOLO_RATE_FLOOR, maxRoot: TREMOLO_MAX_RATE },
+  ring: { rampMultiplier: RING_RATE_RAMP_MULTIPLIER, floor: RING_RATE_FLOOR, maxRoot: RING_MAX_RATE },
+  wahwah: { rampMultiplier: WAHWAH_RATE_RAMP_MULTIPLIER, floor: WAHWAH_RATE_FLOOR, maxRoot: WAHWAH_MAX_RATE },
+};
+
+export const advanceModulationRate = (
+  rate: number,
+  delta: number,
+  { floor, maxRoot }: (typeof MODULATION_RATES)[keyof typeof MODULATION_RATES],
+): number => {
+  const rampedRoot = clamp(Math.sqrt(Math.max(0, rate - floor)) + delta, 0, maxRoot);
+  return rampedRoot ** 2 + floor;
+};
+
 export const FM_STRENGTH_MULTIPLIER = 0.8;
 export const FM_DEPTH_MULTIPLIER = 300;
 export const FM_DEPTH_OFFSET = 1.0;
@@ -999,6 +1044,11 @@ export const FM_TONE_CONSTANT = 2.0;
 export const DISTORTION_GRIT_MIN = 1;
 export const DISTORTION_GRIT_MAX = 2;
 export const DISTORTION_EDGE_MULTIPLIER = 10;
+
+const distortionExponent = (edge: number): number => 1 / (1 + edge * DISTORTION_EDGE_MULTIPLIER);
+
+export const distortSample = (sample: number, edge: number): number =>
+  edge > 0 ? Math.sign(sample) * Math.pow(Math.abs(sample), distortionExponent(edge)) : sample;
 
 export const DELAY_DRY_MIX = 0.5;
 export const DELAY_LENGTH_MAX = 0.5;
@@ -1142,7 +1192,7 @@ export const fillSoundBuffer = (
   const highpassCutoffDelta = getDeltaPerSample(highpassCutoffRamp, sampleRate);
 
   const vibratoRateRamp =
-    synth.vibrato.rate_ramp * VIBRATO_RATE_RAMP_MULTIPLIER;
+    synth.vibrato.rate_ramp * MODULATION_RATES.vibrato.rampMultiplier;
   const vibratoRateDelta = getDeltaPerSample(vibratoRateRamp, sampleRate);
   const vibratoStrengthDelta = getDeltaPerSample(
     synth.vibrato.strength_ramp,
@@ -1159,21 +1209,21 @@ export const fillSoundBuffer = (
   );
 
   const tremoloRateRamp =
-    synth.tremolo.rate_ramp * TREMOLO_RATE_RAMP_MULTIPLIER;
+    synth.tremolo.rate_ramp * MODULATION_RATES.tremolo.rampMultiplier;
   const tremoloRateDelta = getDeltaPerSample(tremoloRateRamp, sampleRate);
   const tremoloStrengthDelta = getDeltaPerSample(
     synth.tremolo.strength_ramp,
     sampleRate,
   );
 
-  const ringRateRamp = synth.ring.rate_ramp * RING_RATE_RAMP_MULTIPLIER;
+  const ringRateRamp = synth.ring.rate_ramp * MODULATION_RATES.ring.rampMultiplier;
   const ringRateDelta = getDeltaPerSample(ringRateRamp, sampleRate);
   const ringStrengthDelta = getDeltaPerSample(
     synth.ring.strength_ramp,
     sampleRate,
   );
 
-  const wahwahRateRamp = synth.wahwah.rate_ramp * WAHWAH_RATE_RAMP_MULTIPLIER;
+  const wahwahRateRamp = synth.wahwah.rate_ramp * MODULATION_RATES.wahwah.rampMultiplier;
   const wahwahRateDelta = getDeltaPerSample(wahwahRateRamp, sampleRate);
   const wahwahStrengthDelta = getDeltaPerSample(
     synth.wahwah.strength_ramp,
@@ -1616,15 +1666,7 @@ export const fillSoundBuffer = (
       );
     }
 
-    if (distortion_on && distortionEdge > 0) {
-      const compressionFactor =
-        1 / (1 + distortionEdge * DISTORTION_EDGE_MULTIPLIER);
-      if (sampleValue > 0) {
-        sampleValue = Math.pow(sampleValue, compressionFactor);
-      } else {
-        sampleValue = -Math.pow(-sampleValue, compressionFactor);
-      }
-    }
+    if (distortion_on) sampleValue = distortSample(sampleValue, distortionEdge);
 
     sampleValue *= Math.max(0, masterVolume);
     if (volumeBuffer) {
@@ -1655,36 +1697,16 @@ export const fillSoundBuffer = (
     arpeggioRate += arpeggioRateDelta;
 
     vibratoStrength = clamp(vibratoStrength + vibratoStrengthDelta, 0, 1);
-    const vibratoU = clamp(
-      Math.sqrt(vibratoRate) + vibratoRateDelta,
-      0,
-      VIBRATO_MAX_RATE,
-    );
-    vibratoRate = Math.pow(vibratoU, 2);
+    vibratoRate = advanceModulationRate(vibratoRate, vibratoRateDelta, MODULATION_RATES.vibrato);
 
     tremoloStrength = clamp(tremoloStrength + tremoloStrengthDelta, 0, 1);
-    const tremoloU = clamp(
-      Math.sqrt(clamp(tremoloRate - TREMOLO_RATE_FLOOR, 0)) + tremoloRateDelta,
-      0,
-      TREMOLO_MAX_RATE,
-    );
-    tremoloRate = Math.pow(tremoloU, 2) + TREMOLO_RATE_FLOOR;
+    tremoloRate = advanceModulationRate(tremoloRate, tremoloRateDelta, MODULATION_RATES.tremolo);
 
     ringStrength = clamp(ringStrength + ringStrengthDelta, 0, 1);
-    const ringU = clamp(
-      Math.sqrt(clamp(ringRate - RING_RATE_FLOOR, 0)) + ringRateDelta,
-      0,
-      RING_MAX_RATE,
-    );
-    ringRate = Math.pow(ringU, 2) + RING_RATE_FLOOR;
+    ringRate = advanceModulationRate(ringRate, ringRateDelta, MODULATION_RATES.ring);
 
     wahwahStrength = clamp(wahwahStrength + wahwahStrengthDelta, 0, 1);
-    const wahwahU = clamp(
-      Math.sqrt(clamp(wahwahRate - WAHWAH_RATE_FLOOR, 0)) + wahwahRateDelta,
-      0,
-      WAHWAH_MAX_RATE,
-    );
-    wahwahRate = Math.pow(wahwahU, 2) + WAHWAH_RATE_FLOOR;
+    wahwahRate = advanceModulationRate(wahwahRate, wahwahRateDelta, MODULATION_RATES.wahwah);
 
     harmonicsCount += harmonicsNumDelta;
     harmonicsFalloff = clamp(harmonicsFalloff + harmonicsFalloffDelta, 0, 1);

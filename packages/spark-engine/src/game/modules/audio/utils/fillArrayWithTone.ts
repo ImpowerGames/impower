@@ -5,15 +5,15 @@ import { getSynthEnvelopeDuration } from "./getSynthEnvelopeDuration";
 import { getEffectTailDuration, synthesizeSound } from "./synthesizeSound";
 import { transpose } from "./transpose";
 
-const MAX_NATURAL_TONE_SECONDS = 30;
+const MAX_EFFECT_TAIL_SECONDS = 30;
 
 export function getToneRenderWindow(tone: Tone, synth: Synth, sampleRate: number) {
   if (!synth.envelope) throw new TypeError("A rendered synth needs an envelope");
   const speed = tone.speed ?? 1;
   const envelope = (tone.duration ?? getSynthEnvelopeDuration(synth.envelope)) / speed;
   if (tone.duration != null) return { duration: envelope };
-  const tail = getEffectTailDuration(synth, sampleRate, envelope);
-  const duration = Math.min(envelope + tail, MAX_NATURAL_TONE_SECONDS);
+  const tail = Math.min(getEffectTailDuration(synth, sampleRate, envelope), MAX_EFFECT_TAIL_SECONDS);
+  const duration = envelope + tail;
   return { duration, envelopeLimit: tail > 0 ? envelope : undefined };
 }
 
@@ -40,10 +40,10 @@ export const fillArrayWithTone = (
   if (duration) {
     const startIndex = Math.floor(time * sampleRate);
     const endIndex = Math.floor((time + duration) * sampleRate);
-    if (volume > 0 && synth.envelope.level > 0) {
+    if (volume > 0 && (synth.envelope.level > 0 || synth.envelope.attack > 0 || synth.envelope.decay > 0)) {
       synthesizeSound(
         synth,
-        tone.extendSustain ?? true,
+        true,
         true,
         sampleRate,
         startIndex,
