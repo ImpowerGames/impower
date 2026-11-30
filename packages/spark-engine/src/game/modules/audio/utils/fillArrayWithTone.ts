@@ -1,6 +1,7 @@
 import type { Synth } from "../types/Synth";
 import type { Tone } from "../types/Tone";
 import { convertPitchNoteToHertz } from "./convertPitchNoteToHertz";
+import { getSynthEnvelopeDuration } from "./getSynthEnvelopeDuration";
 import { synthesizeSound } from "./synthesizeSound";
 import { transpose } from "./transpose";
 
@@ -13,14 +14,9 @@ export const fillArrayWithTone = (
   pitchBuffer?: Float32Array,
   pitchRange?: [number, number],
 ): void => {
-  const envelopeDuration =
-    synth.envelope.attack +
-    synth.envelope.decay +
-    synth.envelope.sustain +
-    synth.envelope.release;
   const time = tone.time ?? 0;
   const speed = tone.speed ?? 1;
-  const duration = (tone.duration ?? envelopeDuration) / speed;
+  const duration = (tone.duration ?? getSynthEnvelopeDuration(synth.envelope)) / speed;
   const volume = tone.velocity ?? 1;
   const originalPitch =
     convertPitchNoteToHertz(tone.pitch) ?? synth?.pitch?.frequency;

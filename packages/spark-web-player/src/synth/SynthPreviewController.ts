@@ -105,8 +105,9 @@ export class SynthPreviewController {
       });
       if (target.synth && !audio) void this.render(target.synth as unknown as Synth, id, current);
       return true;
-    } catch {
+    } catch (error) {
       if (current()) {
+        console.warn("Could not resolve the selected synth", point, error);
         this.replacingTarget = false;
         this.show(this.state ? { ...this.state, message: "Waveform unavailable" } : null);
       }

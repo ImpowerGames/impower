@@ -1009,7 +1009,7 @@ export abstract class SparkdownWorkspace {
           this._onNextCompiled.set(uri, nextCompiledCallbacks);
         },
       );
-      return program && !this.compiledCurrent(program)
+      return program && !this.scriptsCurrent(program.scripts)
         ? this.compile(uri, false)
         : program;
     }
@@ -1103,8 +1103,8 @@ export abstract class SparkdownWorkspace {
     }
   }
 
-  protected compiledCurrent(program: SparkProgram): boolean {
-    return Object.entries(program.scripts ?? {}).every(([scriptUri, version]) => {
+  protected scriptsCurrent(scripts: SparkProgram["scripts"] = {}): boolean {
+    return Object.entries(scripts).every(([scriptUri, version]) => {
       const current = this._documentVersions.get(scriptUri);
       return current == null || current === version;
     });

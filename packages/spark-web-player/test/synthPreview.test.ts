@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import { h } from "preact";
+import { renderToString } from "preact-render-to-string";
+import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
+import { ConfigureSynthPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
 import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
@@ -6,7 +10,8 @@ import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/clas
 import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectedCompilerDocumentMessage";
 import type { RenderSynthResult } from "../src/main/workers/messages/RenderSynthMessage";
 import { SynthPreviewController } from "../src/synth/SynthPreviewController";
-import { createPlayerHarness, MAIN_URI } from "./worker/playerHarness";
+import { SynthInspector } from "../src/synth/SynthInspector";
+import { createPlayerHarness, MAIN_URI, settle } from "./worker/playerHarness";
 
 const point = (line: number) => ({ uri: "file:///main.sd", line });
 const target = (line: number, name: string) => ({
@@ -34,6 +39,57 @@ const selection = (uri: string, line: number) => SelectedCompilerDocumentMessage
 });
 
 describe("stopped synth preview", () => {
+  it("shows the delay parameters and a local echo graph together", () => {
+    const mark = renderToString(h(SynthInspector, {
+      state: {
+        target: { ...target(1, "bell"), synth: {
+          volume: 0.5, delay: { on: true, length: 0.25, strength: 0.8, feedback: 0.25 },
+        } },
+        audio,
+        explicit: false,
+        muted: false,
+      },
+      onPlay() {},
+      onBack() {},
+    }));
+    const container = document.createElement("div");
+    container.innerHTML = mark;
+    const delay = container.querySelector('[data-synth-group="delay"]')!;
+    expect(delay.textContent).toContain("250 ms");
+    expect(delay.querySelector("canvas")?.getAttribute("aria-label")).toBe("Delay echoes over one second");
+  });
+
+  it("returns to the current dialogue when cursor following resumes", async () => {
+    const player = await createPlayerHarness({
+      files: [{ uri: MAIN_URI, text: "scene start\n  First.\n  Second.\nend\n" + definition }],
+      startFrom: { file: MAIN_URI, line: 1 },
+    });
+    try {
+      await player.compile();
+      player.controller.registerProtocolHandlers();
+      Object.assign(player.workspace, {
+        inspectSynth: async (point: { uri: string; line: number }) =>
+          (await player.page.sendRequest(InspectSynthMessage, point)).target,
+      });
+      const configure = (followsCursor: boolean, line: number) =>
+        sendProtocolMessage(ConfigureSynthPreview.notification({
+          visible: true, followsCursor, playInspectorAudio: true, caret: { uri: MAIN_URI, line },
+        }));
+      configure(true, 4);
+      await vi.waitFor(() => expect(player.controller.getGameState().inspectingSynth).toBe(true));
+      configure(false, 4);
+      configure(true, 2);
+      await vi.waitFor(() => {
+        expect(player.controller.getGameState()).toMatchObject({
+          position: { uri: MAIN_URI, line: 2 },
+          shownBeatDescription: { words: "Second." },
+        });
+      });
+    } finally {
+      player.dispose();
+    }
+  }, 120_000);
+
   it("compiles an external selection and retains its current render across unrelated compiles", async () => {
     const player = await createPlayerHarness({
       files: [
@@ -87,25 +143,36 @@ describe("stopped synth preview", () => {
   it("keeps the beat output gated while a selection moves between synths", async () => {
     let resolveSecond!: (result: ReturnType<typeof target>) => void;
     const second = new Promise<ReturnType<typeof target>>((resolve) => { resolveSecond = resolve; });
-    const gates: boolean[] = [];
-    let controller!: SynthPreviewController;
-    controller = new SynthPreviewController({
-      lookup: async ({ line }) => line === 1 ? target(line, "bell") : second,
-      render: async () => audio,
-      context: () => undefined,
-      eligible: () => true,
-      change: () => gates.push(!controller.suppressesBeatAudio),
+    const player = await createPlayerHarness({
+      files: [{ uri: MAIN_URI, text: story }],
+      startFrom: { file: MAIN_URI, line: 1 },
     });
-    expect(await controller.select(point(1))).toBe(true);
-    gates.length = 0;
-    controller.move(point(5));
-    const loading = controller.select(point(5));
-    expect(gates).toEqual([false, false]);
-    resolveSecond(target(5, "coin"));
-    expect(await loading).toBe(true);
-    expect(gates).not.toContain(true);
-    controller.clear();
-    expect(gates.at(-1)).toBe(true);
+    try {
+      Object.assign(player.workspace, {
+        inspectSynth: async ({ line }: { line: number }) => line === 1 ? target(line, "bell") : second,
+        gameLink: { request: async () => audio },
+      });
+      const output = vi.fn();
+      const controller = player.controller;
+      controller._synthVisible = true;
+      controller._playAudio = true;
+      controller._app = { audio: { setPlaysAudio: vi.fn(), setOutputOpen: output }, destroy: async () => {} };
+      const synth = controller._synth as SynthPreviewController;
+      await synth.select(point(1));
+      await settle();
+      expect(output).toHaveBeenLastCalledWith(false);
+      output.mockClear();
+      synth.move(point(5));
+      const loading = synth.select(point(5));
+      expect(output.mock.calls).toEqual([[false], [false]]);
+      resolveSecond(target(5, "coin"));
+      await loading;
+      expect(output).not.toHaveBeenCalledWith(true);
+      synth.clear();
+      expect(output).toHaveBeenLastCalledWith(true);
+    } finally {
+      player.dispose();
+    }
   });
 
   it("shows the missing terminator diagnostic and retires the ready audition after a source edit", async () => {

@@ -7,6 +7,7 @@
 
 import type { Synth as GameSynth } from "../types/Synth";
 import type { OscillatorType } from "../types/OscillatorType";
+import { getSynthEnvelopeDuration } from "./getSynthEnvelopeDuration";
 
 export type { Direction, Modulator } from "../types/Synth";
 export type { OscillatorType } from "../types/OscillatorType";
@@ -438,6 +439,9 @@ class ReverbState {
   }
 }
 
+const passFilterDamping = (resonance: number): number =>
+  lerp(resonance, Math.SQRT2, Math.SQRT2 * 2, true);
+
 class PassFilterState {
   input: [number, number] = [0, 0];
   output: [number, number, number] = [0, 0, 0];
@@ -464,8 +468,7 @@ class PassFilterState {
     if (cutoff >= sampleRate / 2) {
       return this.highpass ? 0 : value;
     }
-    const min = Math.sqrt(2);
-    const r = lerp(resonance, min, min * 2, true);
+    const r = passFilterDamping(resonance);
     const c = 1 / Math.tan((Math.PI * cutoff) / sampleRate);
     const norm = 1 / (1 + r * c + c * c);
     const a1 = this.highpass ? c * c * norm : norm;
@@ -488,6 +491,12 @@ class PassFilterState {
   }
 }
 
+const bandpassTuning = (sampleRate: number, frequency: number, q: number) => {
+  const omega = PI2 * clamp(frequency / sampleRate, 0, 0.5);
+  const alpha = Math.sin(omega) / (2 * clamp(q, 0.1, 30));
+  return { energy: 1 / (1 + alpha), cosine: Math.cos(omega) };
+};
+
 class BandpassFilterState {
   x0 = 0;
   x1 = 0;
@@ -509,9 +518,8 @@ class BandpassFilterState {
   }
 
   tune(sampleRate: number, frequency: number, q: number): void {
-    const omega = PI2 * clamp(frequency / sampleRate, 0, 0.5);
-    const alpha = Math.sin(omega) / (2 * clamp(q, 0.1, 30));
-    this.setPoles(1 / (1 + alpha), Math.cos(omega));
+    const { energy, cosine } = bandpassTuning(sampleRate, frequency, q);
+    this.setPoles(energy, cosine);
   }
 
   private setPoles(e: number, cosine: number): void {
@@ -904,17 +912,46 @@ export const getReverbTailDuration = (
     allpassDelay / Math.log10(REVERB_ALLPASS_FEEDBACK));
 };
 
-export const getDuration = (synth: Synth, sampleRate: number): number => {
-  const soundDuration =
-    synth.envelope.offset +
-    synth.envelope.attack +
-    synth.envelope.decay +
-    synth.envelope.sustain +
-    synth.envelope.release;
+const filterDecayTime = (b1: number, b2: number, sampleRate: number): number => {
+  const discriminant = b1 * b1 - 4 * b2;
+  const radius = discriminant < 0 ? Math.sqrt(b2) : (Math.abs(b1) + Math.sqrt(discriminant)) / 2;
+  if (radius >= 1) return Infinity;
+  return (2 + (radius > 0 ? -4 / Math.log10(radius) : 0)) / sampleRate;
+};
 
+const passFilterDecayTime = (
+  filter: Synth["highpass"] | Synth["lowpass"],
+  sampleRate: number,
+  inputDuration: number,
+): number => {
+  if (!filter.on) return 0;
+  const resonance = "resonance" in filter ? filter.resonance : 0;
+  const endCutoff = filter.cutoff + getDeltaPerSample(filter.cutoff_ramp, sampleRate) * sampleRate * inputDuration;
+  const estimate = (cutoff: number) => {
+    if (cutoff <= 0 || cutoff >= sampleRate / 2) return 0;
+    const c = 1 / Math.tan(Math.PI * cutoff / sampleRate);
+    const r = passFilterDamping(resonance);
+    const norm = 1 / (1 + r * c + c * c);
+    return filterDecayTime(2 * (1 - c * c) * norm, (1 - r * c + c * c) * norm, sampleRate);
+  };
+  return Math.max(estimate(filter.cutoff), estimate(endCutoff));
+};
+
+export const getDuration = (synth: Synth, sampleRate: number): number => {
+  const soundDuration = getSynthEnvelopeDuration(synth.envelope);
   const delayTailDuration = getDelayTailDuration(synth);
+  const inputDuration = soundDuration + delayTailDuration;
+  if (!Number.isFinite(inputDuration)) return inputDuration;
+  const bandpass = synth.bandpass;
+  let filterTail = 0;
+  if (bandpass?.on && bandpass.frequency > 0 && bandpass.frequency < sampleRate / 2) {
+    const { energy, cosine } = bandpassTuning(sampleRate, bandpass.frequency, bandpass.q);
+    filterTail = filterDecayTime(-2 * energy * cosine, 2 * energy - 1, sampleRate);
+  }
+  filterTail += passFilterDecayTime(synth.lowpass, sampleRate, inputDuration) +
+    passFilterDecayTime(synth.highpass, sampleRate, inputDuration);
   const reverbTailDuration = getReverbTailDuration(synth, sampleRate);
-  return soundDuration + delayTailDuration + reverbTailDuration;
+  return inputDuration + filterTail + reverbTailDuration;
 };
 
 export const PITCH_SEMITONES_MULTIPLIER = 160;

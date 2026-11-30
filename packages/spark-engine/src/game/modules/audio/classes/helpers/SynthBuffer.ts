@@ -1,6 +1,7 @@
 import type { Synth } from "../../types/Synth";
 import type { Tone } from "../../types/Tone";
 import { fillArrayWithTones } from "../../utils/fillArrayWithTones";
+import { getSynthEnvelopeDuration } from "../../utils/getSynthEnvelopeDuration";
 
 export class SynthBuffer {
   protected _tones: Tone[];
@@ -45,11 +46,7 @@ export class SynthBuffer {
             ...tones.map(
               (t) =>
                 (t?.time ?? 0) +
-                (t?.duration ??
-                  (synth?.envelope?.attack ?? 0) +
-                    (synth?.envelope?.decay ?? 0) +
-                    (synth?.envelope?.sustain ?? 0) +
-                    (synth?.envelope?.release ?? 0)) /
+                (t?.duration ?? getSynthEnvelopeDuration(synth?.envelope)) /
                   (t?.speed ?? 1),
             ),
           )

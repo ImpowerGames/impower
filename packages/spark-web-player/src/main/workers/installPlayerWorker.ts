@@ -120,7 +120,7 @@ export function installPlayerWorker(connection: MessageConnection) {
         const game = gameState.game;
         const synth = game && target.projectRevision != null &&
           game.program.changes?.id === target.projectRevision
-          ? getContextEntry(game.context, "synth", target.name)
+          ? getContextEntry(game.context, "synth", target.defaultSynth ? "$default" : target.name)
           : undefined;
         return { target: { ...target, synth: synth ?? target.synth } };
       });

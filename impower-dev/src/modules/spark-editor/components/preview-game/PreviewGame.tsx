@@ -152,7 +152,7 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
           const editor = Workspace.window.getActiveEditorForPane("logic");
           if (!editor) return {};
           const { uri, selectedRange } = editor;
-          const startLine = selectedRange?.start?.line ?? 0;
+          const startLine = selectedRange?.end?.line ?? 0;
           return {
             workspace: Workspace.window.store.project.directory,
             startFrom: { file: uri, line: startLine },
@@ -185,10 +185,12 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
           const current = workspaceSettings.preferences.peek();
           const connection = iframeChannelRef.current;
           if (!connection || !initializedRef.current) return;
+          const editor = Workspace.window.getActiveEditorForPane("logic");
           connection.postMessage(ConfigureSynthPreview.notification({
             visible: visibleRef.current,
             followsCursor: current.previewFollowsCursor,
             playInspectorAudio: current.previewPlayInspectorAudio,
+            ...(editor ? { caret: { uri: editor.uri, line: editor.selectedRange?.end?.line ?? 0 } } : {}),
           }));
           const requested = workspace.requestedSynthPreview.peek();
           if (visibleRef.current && requested) {
@@ -368,10 +370,10 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
               !workspaceSettings.preferences.peek().previewFollowsCursor
             ) {
               heldSelection = message;
-              const { textDocument, selectedRange, userEvent } = message.params;
+              const { textDocument, caret, selectedRange, userEvent } = message.params;
               Workspace.window.syncHeldStart(
                 userEvent
-                  ? { file: textDocument.uri, line: selectedRange.start.line }
+                  ? { file: textDocument.uri, line: (caret ?? selectedRange.start).line }
                   : null,
               );
             } else {

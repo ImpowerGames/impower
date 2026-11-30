@@ -192,6 +192,21 @@ describe("the Game Preview's beat playback settings", () => {
       .toMatchObject({ followsCursor: true, caret: { uri, line: 8 } });
   });
 
+  it("keeps the active endpoint of a selected range for game following", async () => {
+    const preview = await open();
+    const start = { line: 2, character: 0 };
+    const end = { line: 9, character: 3 };
+    const document = {
+      uri: { toString: () => "file:///workspace/main.sd" }, version: 1,
+    } as import("vscode").TextDocument;
+    for (const active of [end, start]) {
+      const selection = { start, end, active } as import("vscode").Selection;
+      await preview.manager.notifySelectedEditor(document, selection, true);
+      expect(preview.posted.findLast((message) => message.method === "textDocument/didSelect")?.params)
+        .toMatchObject({ selectedRange: { start, end }, caret: active });
+    }
+  });
+
   it("declares both settings off by default beside the cursor setting", () => {
     const preview = manifest.contributes.configuration.find(
       (c: { title: string }) => c.title === "Sparkdown Preview",

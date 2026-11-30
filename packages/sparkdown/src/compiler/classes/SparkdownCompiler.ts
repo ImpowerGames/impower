@@ -1212,7 +1212,7 @@ export class SparkdownCompiler {
       return severity === DiagnosticSeverity.Error && at < end &&
         Math.max(at, document.offsetAt(range.end)) >= start;
     })?.message;
-    const synth = getContextEntry(program.context, "synth", declaration.name);
+    const synth = getContextEntry(program.context, "synth", declaration.defaultSynth ? "$default" : declaration.name);
     const diagnostic = (typeof error === "string" ? error : error?.value) ??
       (synth ? undefined : "The synth definition is incomplete.");
     return {

@@ -41,6 +41,7 @@ import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import { beatKindOfTarget } from "../../../core/constants/BEAT_KIND_OF_TARGET";
 import { getNumberValue } from "../../../core/utils/getNumberValue";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
+import { getSynthEnvelopeDuration } from "../../audio/utils/getSynthEnvelopeDuration";
 import { pictureLineEnd, screenLineEnd, withTiming, type AnimationContext } from "../../ui/utils/lineAnimations";
 import type { InterpreterBuiltins } from "../types/InterpreterBuiltins";
 import type { Chunk } from "../types/Chunk";
@@ -797,13 +798,7 @@ export class InterpreterModule extends Module<
   }
 
   protected getMinSynthDuration(synth: { envelope?: Record<string, number> }) {
-    const synthEnvelope = synth?.envelope;
-    return synthEnvelope
-      ? (synthEnvelope["attack"] ?? 0) +
-          (synthEnvelope["decay"] ?? 0) +
-          (synthEnvelope["sustain"] ?? 0) +
-          (synthEnvelope["release"] ?? 0)
-      : 0;
+    return getSynthEnvelopeDuration(synth?.envelope);
   }
 
   protected createImageChunk(imageTagContent: string): Chunk {

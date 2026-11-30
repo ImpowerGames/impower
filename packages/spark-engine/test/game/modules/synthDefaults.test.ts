@@ -140,6 +140,41 @@ describe("partially-authored synth defaults (#268)", () => {
       .reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
     expect(omittedPeak).toBeLessThan(0.001);
   });
+
+  it("gives an implicit game note and the audition the same authored offset", () => {
+    const rate = 48_000;
+    const synth = {
+      ...resolved,
+      shape: "sine" as const,
+      envelope: { offset: 0.1, attack: 0.005, decay: 0, sustain: 0, release: 0.04, level: 1 },
+    };
+    const note = renderSynthOneShot(synth, rate);
+    const game = new SynthBuffer(synth, [{}], rate);
+    expect(note.length).toBe(6960);
+    expect(game.length).toBe(note.length);
+    expect(game.soundBuffer).toEqual(note.soundBuffer);
+    expect(game.soundBuffer.findIndex((value) => Math.abs(value) > 0.001)).toBeGreaterThanOrEqual(4800);
+    expect(new ProbeInterpreterModule(gameWith({})).durationOf(synth)).toBeCloseTo(0.145);
+  });
+
+  it("keeps the audible decay of a resonant filter after a short note", () => {
+    const rate = 48_000;
+    const synth = {
+      ...resolved,
+      shape: "sine" as const,
+      envelope: { offset: 0, attack: 0.001, decay: 0, sustain: 0.04, release: 0.001, level: 1 },
+      pitch: { ...resolved.pitch, frequency: 220 },
+      bandpass: { on: true, frequency: 220, q: 30 },
+    };
+    const note = renderSynthOneShot(synth, rate);
+    const reference = new SynthBuffer(synth, [{ duration: 1, extendSustain: false }], rate);
+    expect(note.length).toBeLessThan(reference.length);
+    expect(note.soundBuffer).toEqual(reference.soundBuffer.subarray(0, note.length));
+    expect(note.soundBuffer.slice(2016).some((value) => Math.abs(value) > 0.5)).toBe(true);
+    const omittedPeak = reference.soundBuffer.subarray(note.length)
+      .reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
+    expect(omittedPeak).toBeLessThan(0.001);
+  });
 });
 
 describe("end-to-end: authored voice through the real compiler (#268)", () => {

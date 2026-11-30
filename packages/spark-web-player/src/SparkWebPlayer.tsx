@@ -126,10 +126,10 @@ export default function SparkWebPlayer({
 
   return (
     <div id="viewport" ref={viewportRef}>
-      <div id="game" ref={gameRef} inert={synthPreview != null}>
-        <div id="game-background" ref={gameBackgroundRef} />
-        <div id="game-view" ref={gameViewRef} />
-        <div id="game-ui" ref={gameUIRef} />
+      <div id="game" ref={gameRef}>
+        <div id="game-background" ref={gameBackgroundRef} inert={synthPreview != null} />
+        <div id="game-view" ref={gameViewRef} inert={synthPreview != null} />
+        <div id="game-ui" ref={gameUIRef} inert={synthPreview != null} />
         {flag(toolbar) ? (
           <div
             id="save-note"
@@ -137,15 +137,15 @@ export default function SparkWebPlayer({
             data-hosted={flag(hostDisplay) ? "" : undefined}
           />
         ) : null}
+        {synthPreview ? (
+          <SynthInspector
+            state={synthPreview}
+            onPlay={() => controllerRef.current?.playSynth()}
+            onBack={() => controllerRef.current?.backFromSynth()}
+          />
+        ) : null}
         {strip ? <div id="saves-menu" ref={savesMenuRef} /> : null}
       </div>
-      {synthPreview ? (
-        <SynthInspector
-          state={synthPreview}
-          onPlay={() => controllerRef.current?.playSynth()}
-          onBack={() => controllerRef.current?.backFromSynth()}
-        />
-      ) : null}
       {strip ? (
         <PlayerBar
           state={bar.state}

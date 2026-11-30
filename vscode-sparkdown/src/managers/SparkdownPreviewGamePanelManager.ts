@@ -786,12 +786,13 @@ export class SparkdownPreviewGamePanelManager {
 
   async notifySelectedEditor(
     document: vscode.TextDocument,
-    selectedRange: vscode.Range,
+    selectedRange: vscode.Selection,
     userEvent: boolean,
   ) {
     this.sendNotification(DidSelectTextDocumentMessage.type, {
       textDocument: { uri: document.uri.toString() },
       selectedRange: getServerRange(selectedRange),
+      caret: { line: selectedRange.active.line, character: selectedRange.active.character },
       userEvent,
       docChanged:
         this._selected?.uri === document.uri.toString() &&

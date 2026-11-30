@@ -50,10 +50,6 @@ spark-web-player .synth-inspector {
   font-size: var(--tab-font-size, 0.875rem);
 }
 
-spark-web-player #viewport:has(> #toolbar) > .synth-inspector {
-  bottom: var(--swp-toolbar-height);
-}
-
 spark-web-player .synth-inspector-header {
   flex: none;
   flex-direction: row;
@@ -223,6 +219,11 @@ spark-web-player .preview-audio-options label {
   gap: 0.375rem;
   align-items: center;
   padding: 0.25rem;
+}
+
+spark-web-player .preview-audio-options label:has(input:focus-visible) {
+  outline: 2px solid var(--swp-focus-color, Highlight);
+  outline-offset: -2px;
 }
 
 spark-web-player *:focus-visible {

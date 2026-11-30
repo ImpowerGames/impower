@@ -1748,13 +1748,15 @@ export class GamePlayerController {
         const point = params.caret ?? this._synthCaret ?? this.synthPoint();
         this._synthCaret = point;
         this._pendingSynthCaret = undefined;
-        void this._synth.select(point).then(async (shown) => {
-          if (!shown || !point || point !== this._synthCaret) return;
-          this.showSynthPosition(point);
-          if (this._synth.awaitingCompilation) {
-            await workspace?.compileTextDocument({ textDocument: { uri: point.uri } });
-          }
-        });
+        if (point && this.synthPreviewEligible()) {
+          const caret = { line: point.line, character: 0 };
+          void this.handleSelectedCompilerDocument(SelectedCompilerDocumentMessage.type.notification({
+            textDocument: { uri: point.uri },
+            selectedRange: { start: caret, end: caret },
+            userEvent: true,
+            docChanged: false,
+          }));
+        }
       }
     });
     p.onNotification(EditSynthInPreview, async ({ params }) => {
@@ -1771,7 +1773,7 @@ export class GamePlayerController {
         if (this._synthFollowsCursor) {
           this._synthCaret = {
             uri: m.params.textDocument.uri,
-            line: m.params.selectedRange.start.line,
+            line: (m.params.caret ?? m.params.selectedRange.start).line,
           };
           this._pendingSynthCaret = this._synthCaret;
           this._synth.move(this._synthCaret);

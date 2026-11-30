@@ -100,6 +100,12 @@ describe("the preview line request", () => {
     expect(lines(5)).toEqual({ kind: "synth", name: "bell" });
     expect(lines(9)).toEqual({ kind: "empty" });
   });
+
+  test("identifies the default synth declaration", () => {
+    const lines = linesOf(`define synth with\n  volume = 0.42\nend\n${SCENE}`);
+    expect(lines(0)).toEqual({ kind: "synth", name: "synth" });
+    expect(lines(1)).toEqual({ kind: "synth", name: "synth" });
+  });
 });
 
 describe("the line the strip labels while the game displays nothing", () => {

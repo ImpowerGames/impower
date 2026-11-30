@@ -7,6 +7,7 @@ export interface SynthDeclaration {
   uri: string;
   version: number;
   name: string;
+  defaultSynth?: true;
   range: Range;
   property?: string;
 }
@@ -33,7 +34,10 @@ export function synthDeclarationAt(
       const header = node.getChild("LuauDefine_begin");
       const type = header && findWithin(header, "LuauDefineParentName");
       const identifier = header && findWithin(header, "LuauDefineName");
-      if (!type || !identifier || document.read(type.from, type.to).trim() !== "synth") {
+      if (!identifier) return false;
+      const synthName = document.read(identifier.from, identifier.to).trim();
+      const defaultSynth = !type && synthName === "synth";
+      if (!defaultSynth && (!type || document.read(type.from, type.to).trim() !== "synth")) {
         return false;
       }
       const content = node.getChild("LuauDefine_content");
@@ -46,7 +50,8 @@ export function synthDeclarationAt(
       declaration = {
         uri: document.uri,
         version: document.version,
-        name: document.read(identifier.from, identifier.to).trim(),
+        name: synthName,
+        ...(defaultSynth ? { defaultSynth: true } : {}),
         range: { start, end: document.positionAt(node.to) },
         property,
       };

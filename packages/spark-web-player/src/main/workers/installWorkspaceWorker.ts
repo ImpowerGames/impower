@@ -180,10 +180,7 @@ export function installWorkspaceWorker(
       await this.compilerReady();
       const { target } = await this.gameLink.request(InspectSynthMessage, params);
       if (!target) return null;
-      const scripts = target.scripts ?? { [target.uri]: target.version };
-      return Object.entries(scripts).every(([uri, version]) =>
-        (this._documentVersions.get(uri) ?? version) === version,
-      ) ? target : null;
+      return this.scriptsCurrent(target.scripts ?? { [target.uri]: target.version }) ? target : null;
     }
 
     override sendRequest<P, M extends string, R>(
@@ -321,7 +318,9 @@ export function installWorkspaceWorker(
       return;
     }
     if (DidSelectTextDocumentMessage.type.is(message)) {
-      await state.workspace.selectTextDocument(message.params);
+      const { caret, ...selection } = message.params;
+      if (caret) selection.selectedRange = { start: caret, end: caret };
+      await state.workspace.selectTextDocument(selection);
       return;
     }
   });

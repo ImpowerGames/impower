@@ -1854,6 +1854,7 @@ export class ScriptEditorController {
         start: convertToPosition(doc, anchor),
         end: convertToPosition(doc, head),
       },
+      caret: convertToPosition(doc, head),
       hasFocus: this._view?.hasFocus,
       docChanged,
       userEvent,

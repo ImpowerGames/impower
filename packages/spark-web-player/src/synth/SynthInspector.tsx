@@ -2,6 +2,7 @@ import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/S
 import { schema_synth } from "@impower/spark-engine/src/game/modules/audio/constructors/schema_synth";
 import { useEffect, useRef } from "preact/hooks";
 import type { SynthPreviewState } from "./SynthPreviewController";
+import { synthParameterPlot } from "./synthParameterPlot";
 
 const SECTIONS = {
   envelope: "Envelope",
@@ -178,19 +179,17 @@ export function SynthInspector({
           {Object.entries(SECTIONS).map(([key, title]) => {
             const values = target.synth?.[key] as Record<string, unknown> | undefined;
             const modulation = key !== "envelope" && key !== "pitch";
-            const track = key === "envelope" ? audio?.envelope : key === "pitch" ? audio?.pitch : undefined;
+            const plot = key === "envelope" && audio ? {
+              values: audio.envelope, min: gainRange[0], max: gainRange[1], label: "Envelope over time",
+            } : key === "pitch" && audio ? {
+              values: audio.pitch, min: 0, max: 1.1 * Math.max(1, ...audio.pitch), label: "Pitch over time",
+            } : values?.["on"] ? synthParameterPlot(synth, key) : undefined;
             return (
               <section class="synth-group" key={key} data-synth-group={key}>
                 <h3>{title}{modulation ? <small>{values?.["on"] ? "On" : "Off"}</small> : null}</h3>
                 {!modulation || values?.["on"] ? <div class="synth-group-body">
                   <Fields keys={Object.keys(schema[key] as object)} values={values ?? {}} />
-                  {track ? <WavePlot
-                    local
-                    values={track}
-                    min={gainRange[0]}
-                    max={key === "pitch" ? 1.1 * Math.max(1, ...track) : gainRange[1]}
-                    label={`${title} over time`}
-                  /> : null}
+                  {plot ? <WavePlot local {...plot} /> : null}
                 </div> : null}
               </section>
             );
