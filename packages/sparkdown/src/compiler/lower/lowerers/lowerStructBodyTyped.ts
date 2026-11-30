@@ -20,6 +20,7 @@ export interface SourceSpan {
 
 export interface StructSource {
   line?: SourceSpan;
+  position?: string;
   keys: Map<string, SourceSpan>;
   values: Map<string, SourceSpan>;
   lines: Map<string, SourceSpan>;
@@ -232,6 +233,7 @@ function keyframesFromPositionKeys(
         keys: new Map(bodySource?.keys),
         lines: new Map(bodySource?.lines),
         line: f.header.node,
+        position: f.header.key,
       };
       frameSource.keys.set("offset", f.header.keyNode);
       frameSource.lines.set("offset", f.header.node);

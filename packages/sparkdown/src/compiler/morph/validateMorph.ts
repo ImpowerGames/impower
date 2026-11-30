@@ -23,8 +23,12 @@ import {
   MORPH_TIMING_DEFAULTS,
   MORPH_SPEECH_EXCLUDED_TIMING,
   MORPH_CHANGE_EXCLUDED_TIMING,
-  MORPH_CHANGE_UNUSED_KEYFRAMES,
+  MORPH_CHANGE_KEYFRAME_MOVEMENT,
+  MORPH_CHANGE_KEYFRAME_POSITIONS,
   MORPH_CHANGE_UNUSED_REPLAY,
+  changeKeyframeEnd,
+  changeKeyframeStates,
+  isChangeMorph,
   MORPH_SPREAD_PROBLEM,
   MORPH_SYNCS,
   MORPH_TIMING_FIELDS,
@@ -718,8 +722,30 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
     : 0;
   const effectiveTrigger = isRecord(effective["timing"]) ? effective["timing"]["trigger"] : undefined;
   if (effectiveTrigger === "change") {
-    if (poseCount > 0) {
-      push(keySpan(own, "keyframes") ?? decl.parent ?? decl.name, "keyframes" in own ? MORPH_CHANGE_UNUSED_KEYFRAMES : `\`keyframes\`, inherited: ${MORPH_CHANGE_UNUSED_KEYFRAMES}`, "warning");
+    const written = Array.isArray(own["keyframes"]);
+    const inheritedFrom = !written && decl.parent && Array.isArray(effectiveKeyframes) && !isChangeMorph(decl.parentEffective) ? decl.parent : null;
+    if (written || inheritedFrom) {
+      const frames = (written ? own["keyframes"] : effectiveKeyframes) as unknown[];
+      const report = (span: Span | undefined | null, message: string) =>
+        inheritedFrom ? push(inheritedFrom, `\`keyframes\`, inherited: ${message}`) : push(span ?? keySpan(own, "keyframes"), message);
+      const ends: Partial<Record<"from" | "to", Record<string, unknown>>> = {};
+      frames.forEach((keyframe, index) => {
+        if (!isRecord(keyframe)) return;
+        const end = changeKeyframeEnd(keyframe, written ? src(keyframe)?.position : undefined, !written);
+        if (end) ends[end] = keyframe;
+        else report(keySpan(keyframe, "offset") ?? src(frames)?.items[index], MORPH_CHANGE_KEYFRAME_POSITIONS);
+        for (const container of Object.values(keyframe)) {
+          if (!isRecord(container)) continue;
+          for (const property of MORPH_LAYER_PROPERTIES) {
+            if (property in container) report(keySpan(container, property), MORPH_CHANGE_KEYFRAME_MOVEMENT);
+          }
+        }
+      });
+      const before = changeKeyframeStates(ends.from);
+      for (const [group, state] of changeKeyframeStates(ends.to)) {
+        if (before.get(group) !== state) continue;
+        report(valueSpan(ends.to![group], "state"), `\`${group}\` is \`${state}\` in both \`from\` and \`to\`, so this names no change.`);
+      }
     }
     if (effective["replay"] !== undefined) {
       push(replaySpan ?? decl.parent ?? decl.name, "replay" in own ? MORPH_CHANGE_UNUSED_REPLAY : `\`replay\`, inherited: ${MORPH_CHANGE_UNUSED_REPLAY}`);
@@ -729,7 +755,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
     const fromParent = decl.parent && !("keyframes" in own) && poseCount > 0;
     push(keySpan(own, "keyframes") ?? (fromParent ? decl.parent : decl.name), fromParent ? `\`keyframes\`, inherited: ${tooFew}` : tooFew);
   }
-  if (Array.isArray(effectiveKeyframes) && effectiveKeyframes.length > 0) {
+  if (effectiveTrigger !== "change" && Array.isArray(effectiveKeyframes) && effectiveKeyframes.length > 0) {
     const ordered = normalizeMorphKeyframes(effectiveKeyframes)
       .map((frame, index) => ({ frame, index }))
       .sort((a, b) => (a.frame["offset"] as number) - (b.frame["offset"] as number) || a.index - b.index);

@@ -1,0 +1,60 @@
+import { buildSVGAttributeVocabulary } from "@impower/sparkdown/src/attributes";
+import { describe, expect, test } from "vitest";
+import { completeAt } from "./braceCompletionHarness";
+
+const BOX = `<svg xmlns="http://www.w3.org/2000/svg">
+<g data-name="rim.dialogue default"><path data-name="edge" d="M0,0 L100,0 L100,50Z"/></g>
+<g data-name="rim.action"><path data-name="edge" d="M0,0 L100,10 L100,40Z"/></g>
+<g data-name="header.off default"><path data-name="wedge" d="M0,0 L10,0 L5,0Z"/></g>
+<g data-name="header.on"><path data-name="wedge" d="M0,0 L10,0 L5,-10Z"/></g>
+</svg>`;
+
+const program = {
+  context: {
+    morph: { $default: {} },
+    image: {
+      box: { $type: "image", $name: "box", uri: "file:///box.svg", attribute_vocabulary: buildSVGAttributeVocabulary(BOX) },
+    },
+  },
+} as any;
+
+const CHANGE = (body: string) => `morph rim_in {
+  method = match
+  keyframes {
+${body}
+  }
+  timing {
+    trigger = change
+    duration = 0.04
+  }
+}
+`;
+
+const labelsAt = (source: string) => completeAt(source, program).map((item) => String(item.label));
+
+describe("completion in a change morph's keyframes (#3063)", () => {
+  test("offers `from` and `to`, then the groups and states the project's pictures draw", () => {
+    expect(labelsAt(CHANGE("    |"))).toEqual(["from", "to"]);
+    const groups = labelsAt(CHANGE("    from { rim { state = dialogue } }\n    to {\n      |\n    }"));
+    expect(groups).toEqual(expect.arrayContaining(["rim", "header"]));
+    expect(groups).not.toContain("offset");
+    expect(labelsAt(CHANGE("    to {\n      rim {\n        |\n      }\n    }"))).toEqual(["state"]);
+    expect(labelsAt(CHANGE("    to {\n      rim {\n        state = |\n      }\n    }"))).toEqual(["dialogue", "action"]);
+    expect(labelsAt(CHANGE("    to {\n      header { state = | }\n    }"))).toEqual(["off", "on"]);
+  });
+
+  test("offers no layer labels and no movement, which a change morph's keyframes refuse", () => {
+    const groups = labelsAt(CHANGE("    to {\n      |\n    }"));
+    expect(groups).not.toContain("edge");
+    expect(groups).not.toContain("wedge");
+    const fields = labelsAt(CHANGE("    to {\n      rim {\n        |\n      }\n    }"));
+    expect(fields).not.toContain("translate");
+    expect(fields).not.toContain("opacity");
+  });
+
+  test("a morph with another trigger keeps its layer labels and movement", () => {
+    const appear = (body: string) => CHANGE(body).replace("trigger = change", "trigger = appear");
+    expect(labelsAt(appear("    to {\n      |\n    }"))).toEqual(expect.arrayContaining(["rim", "edge"]));
+    expect(labelsAt(appear("    to {\n      rim {\n        |\n      }\n    }"))).toContain("translate");
+  });
+});

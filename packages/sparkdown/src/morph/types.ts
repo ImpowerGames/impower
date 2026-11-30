@@ -79,12 +79,14 @@ export interface MorphConditions {
 
 export const MORPH_PICK_NONE = "none";
 
+export type MorphChangePoses = Partial<Record<"from" | "to", Record<string, string>>>;
+
 export interface MorphProgramChannel {
   recipes: Record<string, string>;
   variants: Record<string, MorphRef[]>;
   conditions?: Record<string, MorphConditions>;
   speech?: Record<string, { default?: true }>;
-  change?: Record<string, Record<string, never>>;
+  change?: Record<string, MorphChangePoses>;
   picks?: Record<string, Record<string, MorphRef[]>>;
 }
 

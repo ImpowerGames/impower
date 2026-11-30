@@ -25,6 +25,7 @@ import {
   MORPH_TIMING_FIELDS,
   MORPH_TRIGGERS,
   MORPH_DEFAULT_VALUES,
+  isChangeMorph,
 } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { entryInsideQuote } from "@impower/sparkdown/src/compiler/utils/braceBlocks";
@@ -350,6 +351,12 @@ export function getMorphCompletions(
     });
 
   const [first, second, third, fourth] = path;
+  const changeMorph = () => {
+    for (let line = block.startLine + 1; line < block.endLine; line++) {
+      if (/\btrigger\s*=\s*change\b/.test(getLineText(line))) return true;
+    }
+    return isChangeMorph(compiledAncestor(context, block.name)?.struct);
+  };
   if (path.length === 0) {
     MORPH_ROOT_FIELDS.forEach(addField);
   } else if (first !== undefined && CONDITION_KEYS.has(first) && (path.length === 1 || (path.length === 2 && second === "-"))) {
@@ -386,16 +393,18 @@ export function getMorphCompletions(
     first === "keyframes" &&
     path.length === 2
   ) {
-    if (second === "-") addField("offset");
+    const change = changeMorph();
+    if (second === "-" && !change) addField("offset");
     const groups = new Set(
       (candidates.length > 0 ? candidates : images).flatMap((image) =>
         Object.keys(image.vocabulary.groups),
       ),
     );
     for (const group of groups) addLabel(group, containerSuffix, "attribute group");
-    for (const label of labels) addLabel(label, containerSuffix, "layer label");
+    if (!change) for (const label of labels) addLabel(label, containerSuffix, "layer label");
   } else if (first === "keyframes" && path.length === 3) {
-    MORPH_CONTAINER_FIELDS.forEach(addField);
+    if (changeMorph()) addField("state");
+    else MORPH_CONTAINER_FIELDS.forEach(addField);
   } else if (first === "clips" && (path.length === 1 || (path.length === 2 && second === "-"))) {
     MORPH_CLIP_FIELDS.forEach(addField);
   } else if (

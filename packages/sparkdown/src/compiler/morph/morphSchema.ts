@@ -109,8 +109,45 @@ export const MORPH_CHANGE_EXCLUDED_TIMING = {
   iteration_delay_max: "it plays once each time the options change",
 } as const;
 
-export const MORPH_CHANGE_UNUSED_KEYFRAMES =
-  "`keyframes` is not used by a change morph: it plays from the drawing on screen to the drawing the new options choose. Remove it, or use `trigger = appear`.";
+export const MORPH_CHANGE_KEYFRAME_POSITIONS = "A change morph's keyframes hold only `from` and `to`.";
+
+export const MORPH_CHANGE_KEYFRAME_MOVEMENT = "A change morph's keyframes name states, not movement.";
+
+export type MorphChangeEnd = "from" | "to";
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  value != null && typeof value === "object" && !Array.isArray(value);
+
+export const isChangeMorph = (morph: unknown): boolean =>
+  isPlainRecord(morph) && isPlainRecord(morph["timing"]) && morph["timing"]["trigger"] === "change";
+
+export function changeKeyframeEnd(keyframe: Record<string, unknown>, position: string | undefined, byOffset: boolean): MorphChangeEnd | undefined {
+  if (position === "from" || position === "to") return position;
+  if (!byOffset) return undefined;
+  return keyframe["offset"] === 0 ? "from" : keyframe["offset"] === 1 ? "to" : undefined;
+}
+
+export function changeKeyframeStates(keyframe: Record<string, unknown> | undefined): Map<string, string> {
+  const states = new Map<string, string>();
+  for (const [group, container] of Object.entries(keyframe ?? {})) {
+    if (!isPlainRecord(container) || typeof container["state"] !== "string" || container["state"] === "") continue;
+    const written = container["state"];
+    states.set(group, written.startsWith(`${group}.`) ? written.slice(group.length + 1) : written);
+  }
+  return states;
+}
+
+export function morphChangePoses(morph: Record<string, unknown>): Partial<Record<MorphChangeEnd, Record<string, string>>> {
+  const poses: Partial<Record<MorphChangeEnd, Record<string, string>>> = {};
+  const keyframes = morph["keyframes"];
+  for (const keyframe of Array.isArray(keyframes) ? keyframes : []) {
+    if (!isPlainRecord(keyframe)) continue;
+    const end = changeKeyframeEnd(keyframe, undefined, true);
+    const states = changeKeyframeStates(keyframe);
+    if (end && states.size > 0) poses[end] = Object.fromEntries(states);
+  }
+  return poses;
+}
 
 export const MORPH_CHANGE_UNUSED_REPLAY =
   "`replay` does not apply to a change morph: it plays once, from the old drawing to the new one. Remove it, or use `trigger = appear`.";
