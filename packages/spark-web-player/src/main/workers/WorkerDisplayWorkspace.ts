@@ -1,5 +1,5 @@
 import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types/DocumentLocation";
-import type { InspectSynthParams, InspectSynthResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import type { InspectSynthParams, SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import type { WorkerGameLink } from "./WorkerGameLink";
 
 export interface PreviewPoint {
@@ -15,7 +15,7 @@ export interface WorkerHang {
 
 export interface WorkerDisplayWorkspace {
   gameLink: WorkerGameLink;
-  inspectSynth(params: InspectSynthParams): Promise<InspectSynthResult>;
+  inspectSynth(params: InspectSynthParams): Promise<SynthLookupResult>;
   programHeld(program: string): Promise<void>;
   addWorkerHangListener(listener: (hang: WorkerHang) => void): () => void;
   isSetAside(point: PreviewPoint): boolean;

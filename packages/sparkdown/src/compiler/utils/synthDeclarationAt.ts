@@ -103,15 +103,15 @@ export function asSynthDeclaration(
 
   const definitions = program?.chunks?.tables?.structDefinitions ?? program?.context;
   if (!definitions || !getContextEntry(definitions, parent, declaration.name)) return null;
-  const types = Object.keys(definitions);
+  const parents = program?.defineParents;
   const visited = new Set<string>();
   let type = parent;
   while (type !== SYNTH_TYPE) {
     if (visited.has(type) || getContextEntry(program?.context, type, "$default")) return null;
     visited.add(type);
-    const parents = types.filter((candidate) => getContextEntry(definitions, candidate, type));
-    if (parents.length !== 1) return null;
-    type = parents[0]!;
+    const next = parents?.get(type);
+    if (!next) return null;
+    type = next;
   }
   return declaration;
 }

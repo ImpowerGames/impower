@@ -1,6 +1,6 @@
 import type { SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
-import type { InspectSynthResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import type { InspectSynthResult, SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import type { RenderSynthResult } from "../main/workers/messages/RenderSynthMessage";
 
 const SAMPLE_RATE = 48_000;
@@ -17,7 +17,7 @@ export interface SynthPreviewState {
 }
 
 interface SynthPreviewHost {
-  lookup(point: SynthPreviewPoint): Promise<InspectSynthResult | undefined>;
+  lookup(point: SynthPreviewPoint): Promise<SynthLookupResult>;
   render(synth: Synth, sampleRate: number): Promise<RenderSynthResult | undefined>;
   context(): AudioContext | undefined | Promise<AudioContext | undefined>;
   sampleRate?(): number | undefined;
@@ -62,7 +62,7 @@ export class SynthPreviewController {
     return this.explicit;
   }
 
-  async select(point: SynthPreviewPoint | undefined, explicit = false): Promise<boolean | undefined> {
+  async select(point: SynthPreviewPoint | undefined, explicit = false): Promise<boolean | "needs-compilation" | undefined> {
     this.point = point;
     this.explicit = explicit;
     this.interrupted = false;
@@ -88,6 +88,8 @@ export class SynthPreviewController {
       const target = await this.host.lookup(point);
       if (!current()) return;
       this.replacingTarget = false;
+      if (target === undefined) return;
+      if (target === "needs-compilation") return target;
       if (!target) {
         this.prepared = undefined;
         this.show(null);
@@ -143,7 +145,8 @@ export class SynthPreviewController {
 
   invalidate(uri?: string) {
     const scripts = this.state?.target.scripts;
-    if (uri && this.point?.uri !== uri && scripts && !Object.hasOwn(scripts, uri)) return;
+    if (uri && this.point?.uri !== uri &&
+        (this.replacingTarget || !scripts || !Object.hasOwn(scripts, uri))) return;
     ++this.request;
     this.cancelAudio();
     if (this.state) this.show({ ...this.state, audio: undefined, message: undefined });

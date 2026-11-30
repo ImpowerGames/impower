@@ -118,6 +118,7 @@ export function installPlayerWorker(connection: MessageConnection) {
           .filter((entry) => !entry.speculative)
           .map((entry) => entry.program);
         if (latestCompile) programs.unshift(latestCompile);
+        let needsCompilation: true | undefined;
         const target = compiler.inspectSynth(message.params, programs, (program, name) => {
           const game = gameState.game;
           if (game?.program === program && game.context["synth"]) {
@@ -130,8 +131,8 @@ export function installPlayerWorker(connection: MessageConnection) {
             synthContexts.set(program, context);
           }
           return getContextEntry(context, "synth", name);
-        });
-        return { target };
+        }, () => { needsCompilation = true; });
+        return { target, needsCompilation };
       });
       return;
     }

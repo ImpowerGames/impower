@@ -14,8 +14,10 @@ export type InspectSynthResult = (SynthDeclaration & {
   scripts?: Record<string, number>;
 }) | null;
 
+export type SynthLookupResult = InspectSynthResult | "needs-compilation" | undefined;
+
 export const InspectSynthMessage = new MessageProtocolRequestType<
   "compiler/inspectSynth",
   InspectSynthParams,
-  { target: InspectSynthResult }
+  { target: InspectSynthResult; needsCompilation?: true }
 >("compiler/inspectSynth");

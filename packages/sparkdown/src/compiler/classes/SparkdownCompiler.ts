@@ -1196,6 +1196,7 @@ export class SparkdownCompiler {
     { uri, line }: InspectSynthParams,
     programs: Iterable<SparkProgram>,
     resolve?: (program: SparkProgram, name: string) => Record<string, unknown> | undefined,
+    needsCompilation?: () => void,
   ): InspectSynthResult {
     const document = this.documents.get(uri);
     const tree = document && this.documents.tree(uri);
@@ -1210,7 +1211,10 @@ export class SparkdownCompiler {
       ),
     );
     const declaration = asSynthDeclaration(selection, program);
-    if (!declaration) return null;
+    if (!declaration) {
+      if (!program && selection.parent) needsCompilation?.();
+      return null;
+    }
     const start = document.offsetAt(declaration.range.start);
     const end = document.offsetAt(declaration.range.end);
     let syntaxError: string | undefined;
@@ -3655,6 +3659,15 @@ export class SparkdownCompiler {
     this._unsupported = unsupported;
     if (!unsupported) {
       program.chunks = build.root;
+      const defineParents = new Map<string, string>();
+      for (const [key, value] of parsedStory.variableDeclarations) {
+        const struct = value.structDefinition;
+        const parent = struct?.type?.name;
+        if (parent && key === struct.name?.name) {
+          defineParents.set(key, parent);
+        }
+      }
+      program.defineParents = defineParents;
       this.maybeReseedBinaryTable();
     }
     profile("end", this._profilerId, "program/chunks", uri);

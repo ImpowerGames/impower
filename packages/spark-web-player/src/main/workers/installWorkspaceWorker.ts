@@ -178,9 +178,13 @@ export function installWorkspaceWorker(
       await this._documentUpdates;
       await this._fileUpdates;
       await this.compilerReady();
-      const { target } = await this.gameLink.request(InspectSynthMessage, params);
+      const version = this._documentVersions.get(params.uri);
+      const filesRevision = this._filesRevision;
+      const { target, needsCompilation } = await this.gameLink.request(InspectSynthMessage, params);
+      if (this._documentVersions.get(params.uri) !== version) return undefined;
+      if (needsCompilation || this._filesRevision !== filesRevision) return "needs-compilation" as const;
       if (!target) return null;
-      return this.scriptsCurrent(target.scripts ?? { [target.uri]: target.version }) ? target : null;
+      return this.scriptsCurrent(target.scripts ?? { [target.uri]: target.version }) ? target : undefined;
     }
 
     override sendRequest<P, M extends string, R>(

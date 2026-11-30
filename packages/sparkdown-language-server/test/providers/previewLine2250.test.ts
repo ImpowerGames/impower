@@ -1,5 +1,6 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { ProgramTransportEncoder } from "@impower/sparkdown/src/workspace/utils/programTransport";
 import { describe, expect, test } from "vitest";
 import { answerPreviewLine } from "../../src/utils/providers/answerPreviewLine";
 import { getPreviewLine } from "../../src/utils/providers/getPreviewLine";
@@ -151,6 +152,28 @@ ${SCENE}`;
       contentChanges: [{ text: SCENE }],
     });
     expect(await pending).toBeNull();
+  });
+
+  test.each([true, false])("labels the child using the compiled parent binding (synth first: %s)", async (synthFirst) => {
+    const synth = "define river as synth with\n  pitch = { frequency = 330 }\nend\n";
+    const character = 'define river as character with\n  name = "River"\nend\n';
+    const parents = synthFirst ? synth + character : character + synth;
+    const text = parents + "define ripple as river with\n  volume = 0.73\nend\n" + SCENE;
+    const documents = registryOf({ [URI]: text });
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      useBuiltinsPrelude: true,
+      files: [{ uri: URI, text, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown" }],
+    });
+    const { program } = compiler.compile({ textDocument: { uri: URI } });
+    const transported = structuredClone(new ProgramTransportEncoder().encode(program));
+    expect(transported.chunks).toBeUndefined();
+    const result = await answerPreviewLine({
+      document: (uri) => documents.get(uri),
+      tree: (uri) => documents.tree(uri),
+      currentProgram: async () => transported,
+    }, { textDocument: { uri: URI }, line: parents.split("\n").length });
+    expect(result).toEqual(synthFirst ? { kind: "synth", name: "ripple" } : { kind: "setup" });
   });
 });
 

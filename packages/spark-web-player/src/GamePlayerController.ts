@@ -640,7 +640,7 @@ export class GamePlayerController {
     this.setPreviewOutputIntent(intent);
     const inspecting = await this._synth.select(point, explicit);
     if (intent !== this._previewOutputIntent || inspecting === undefined) return;
-    if (!inspecting) {
+    if (inspecting === false) {
       if (explicit) this.restoreHeldPreviewOutput();
       else this.setPreviewOutputIntent({ kind: "beat", destination: point });
     }
@@ -655,8 +655,8 @@ export class GamePlayerController {
       this._options.startFrom = { file: held.uri, line: held.line };
     }
     const inspecting = await this.inspectStoppedSynth(point, true);
-    if (inspecting !== undefined && this._synth.selection === point &&
-        (!inspecting || this._synth.awaitingCompilation)) {
+    if (this._synth.selection === point &&
+        (inspecting === "needs-compilation" || (inspecting === true && this._synth.awaitingCompilation))) {
       await workspace?.compileTextDocument({ textDocument: { uri: point.uri } });
     }
   }
@@ -1888,15 +1888,16 @@ export class GamePlayerController {
       this._previewPosition = null;
       this.publishGameState();
       let inspectingSynth = false;
+      let needsSynth = false;
       if (follow) {
         const result = await this.inspectStoppedSynth(desired);
         if (result === undefined || landing !== this._landings || desired !== this._synthCaret) return;
-        inspectingSynth = result;
+        inspectingSynth = result === true;
+        needsSynth = result === "needs-compilation" || (inspectingSynth && this._synth.awaitingCompilation);
         if (inspectingSynth) this.showSynthPosition(desired);
       }
       const needsProgram = this._program && !Object.hasOwn(this._program.scripts, startFrom.file);
-      const needsSynth = inspectingSynth && this._synth.awaitingCompilation && !programOutdated;
-      if (!this.playing && (needsProgram || needsSynth)) {
+      if (!this.playing && (needsProgram || (needsSynth && !programOutdated))) {
         await workspace?.compileTextDocument({ textDocument });
         return;
       }

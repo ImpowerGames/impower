@@ -973,6 +973,22 @@ export abstract class SparkdownWorkspace {
     });
   }
 
+  private standaloneRootsFor(uri: string): string[] {
+    const roots: string[] = [];
+    for (const [root, { program }] of this._programStates) {
+      if (program?.uri === root && Object.hasOwn(program.scripts, uri) && this.holdsScript(root)) {
+        roots.push(root);
+      }
+    }
+    return roots;
+  }
+
+  private compileEntryFor(uri: string): string {
+    if (this.getMainScriptUri(uri)) return uri;
+    const roots = this.standaloneRootsFor(uri);
+    return roots.includes(uri) ? uri : roots[0] ?? uri;
+  }
+
   async compile(
     uri: string,
     force: boolean,
@@ -988,7 +1004,7 @@ export abstract class SparkdownWorkspace {
       }
     }
     const state = this.getProgramState(uri);
-    if (!force && !anyDocChanged && state.program) {
+    if (!force && !anyDocChanged && state.program && this.scriptsCurrent(state.program.scripts)) {
       const nextCompiledCallbacks = this._onNextCompiled.get(uri);
       if (nextCompiledCallbacks) {
         this._onNextCompiled.delete(uri);
@@ -1291,9 +1307,10 @@ export abstract class SparkdownWorkspace {
 
   async currentProgram(uri: string): Promise<SparkProgram | undefined> {
     await this._fileUpdates;
+    uri = this.compileEntryFor(uri);
     const revision = this._filesRevision;
     const program = this.program(uri);
-    if (program && this._compiledFilesRevisions.get(uri) === revision) {
+    if (program && this._compiledFilesRevisions.get(uri) === revision && this.scriptsCurrent(program.scripts)) {
       return program;
     }
     const pending = this._currentCompiles.get(uri);
@@ -1374,16 +1391,16 @@ export abstract class SparkdownWorkspace {
     this.updateCompilerDocument(textDocument, contentChanges).catch((e) =>
       console.error(e),
     );
-    this.scheduleChangeCompile(
-      textDocument.uri,
-      this.debouncesFromEdit ? params.changedAt : undefined,
-    );
+    const roots = this.getMainScriptUri(textDocument.uri) ? [] : this.standaloneRootsFor(textDocument.uri);
+    for (const uri of roots.length ? roots : [textDocument.uri]) {
+      this.scheduleChangeCompile(uri, this.debouncesFromEdit ? params.changedAt : undefined);
+    }
     this.onChangeTextDocument(params);
   }
 
   async compileTextDocument(params: { textDocument: { uri: string } }) {
     const { textDocument } = params;
-    this.compile(textDocument.uri, true);
+    this.compile(this.compileEntryFor(textDocument.uri), true);
   }
 
   async selectTextDocument(params: {
