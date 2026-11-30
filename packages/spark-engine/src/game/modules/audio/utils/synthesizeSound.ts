@@ -294,10 +294,11 @@ class CombFilter {
   }
 }
 
+const REVERB_ALLPASS_FEEDBACK = 0.5;
+
 class AllpassFilter {
   buffer: Float32Array;
   bufIdx: number = 0;
-  feedback: number = 0.5;
 
   constructor(size: number) {
     this.buffer = new Float32Array(size);
@@ -311,7 +312,7 @@ class AllpassFilter {
   process(input: number): number {
     const bufOut = this.buffer[this.bufIdx]!;
     const output = -input + bufOut;
-    this.buffer[this.bufIdx] = input + bufOut * this.feedback;
+    this.buffer[this.bufIdx] = input + bufOut * REVERB_ALLPASS_FEEDBACK;
     if (++this.bufIdx >= this.buffer.length) this.bufIdx = 0;
     return output;
   }
@@ -894,13 +895,13 @@ export const getReverbTailDuration = (
 
   const room_size = synth.reverb.room_size;
   const combFeedback = 0.7 + 0.28 * room_size;
-  const effectiveFeedback = combFeedback;
-  const longestCombSamples = Math.floor(1617 * (sampleRate / 44100));
-  const longestCombDelay = longestCombSamples / sampleRate;
-  const reverbTailDuration =
-    (longestCombDelay * -3) / Math.log10(effectiveFeedback);
-
-  return reverbTailDuration;
+  const scale = sampleRate / 44100;
+  const combDelay = Math.floor(REVERB_COMB_SIZES.at(-1)! * scale) / sampleRate;
+  const allpassDelay = REVERB_ALLPASS_SIZES.reduce(
+    (samples, size) => samples + Math.floor(size * scale), 0,
+  ) / sampleRate;
+  return -3 * (combDelay / Math.log10(combFeedback) +
+    allpassDelay / Math.log10(REVERB_ALLPASS_FEEDBACK));
 };
 
 export const getDuration = (synth: Synth, sampleRate: number): number => {
@@ -913,9 +914,7 @@ export const getDuration = (synth: Synth, sampleRate: number): number => {
 
   const delayTailDuration = getDelayTailDuration(synth);
   const reverbTailDuration = getReverbTailDuration(synth, sampleRate);
-  const tailDuration = Math.max(delayTailDuration, reverbTailDuration);
-
-  return soundDuration + tailDuration;
+  return soundDuration + delayTailDuration + reverbTailDuration;
 };
 
 export const PITCH_SEMITONES_MULTIPLIER = 160;

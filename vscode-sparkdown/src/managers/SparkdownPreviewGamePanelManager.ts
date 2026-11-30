@@ -163,10 +163,15 @@ export class SparkdownPreviewGamePanelManager {
 
   notifySynthPreview() {
     const game = vscode.workspace.getConfiguration("sparkdown.game");
+    const active = vscode.window.activeTextEditor;
+    const editor = active?.document.languageId === "sparkdown"
+      ? active
+      : vscode.window.visibleTextEditors?.find(({ document }) => document.languageId === "sparkdown");
     this._panel?.webview.postMessage(ConfigureSynthPreview.notification({
       visible: this._panel.visible && !vscode.debug.activeDebugSession,
       followsCursor: game.get<boolean>("previewSynchronizedWithCursor") !== false,
       playInspectorAudio: game.get<boolean>("previewPlayInspectorAudio") !== false,
+      ...(editor ? { caret: { uri: editor.document.uri.toString(), line: editor.selection.active.line } } : {}),
     }));
   }
 

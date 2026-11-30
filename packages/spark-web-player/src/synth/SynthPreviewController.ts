@@ -34,6 +34,7 @@ export class SynthPreviewController {
   private playInspectorAudio = true;
   private prepared?: { target: string; audio: RenderSynthResult };
   private interrupted = false;
+  private replacingTarget = false;
 
   constructor(private readonly host: SynthPreviewHost) {}
 
@@ -44,6 +45,18 @@ export class SynthPreviewController {
 
   get showing() {
     return this.state != null;
+  }
+
+  get suppressesBeatAudio() {
+    return this.showing || this.replacingTarget;
+  }
+
+  get selection() {
+    return this.point;
+  }
+
+  get awaitingCompilation() {
+    return this.state != null && !this.state.target.scripts;
   }
 
   get locked() {
@@ -58,10 +71,12 @@ export class SynthPreviewController {
     this.cancelAudio();
     const request = ++this.request;
     if (!point || !this.host.eligible()) {
+      this.replacingTarget = false;
       this.prepared = undefined;
       this.show(null);
       return false;
     }
+    this.replacingTarget ||= previous != null;
     if (previous?.target.uri !== point.uri ||
         point.line < previous.target.range.start.line ||
         point.line > previous.target.range.end.line) {
@@ -73,6 +88,7 @@ export class SynthPreviewController {
     try {
       const target = await this.host.lookup(point);
       if (!current()) return false;
+      this.replacingTarget = false;
       if (!target) {
         this.prepared = undefined;
         this.show(null);
@@ -90,8 +106,9 @@ export class SynthPreviewController {
       if (target.synth && !audio) void this.render(target.synth as unknown as Synth, id, current);
       return true;
     } catch {
-      if (current() && this.state) {
-        this.show({ ...this.state, message: "Waveform unavailable" });
+      if (current()) {
+        this.replacingTarget = false;
+        this.show(this.state ? { ...this.state, message: "Waveform unavailable" } : null);
       }
       return false;
     }
@@ -116,7 +133,8 @@ export class SynthPreviewController {
   }
 
   invalidate(uri?: string) {
-    if (uri && this.point?.uri !== uri) return;
+    const scripts = this.state?.target.scripts;
+    if (uri && this.point?.uri !== uri && scripts && !Object.hasOwn(scripts, uri)) return;
     ++this.request;
     this.cancelAudio();
     if (this.state) this.show({ ...this.state, audio: undefined, message: undefined });
@@ -124,12 +142,22 @@ export class SynthPreviewController {
 
   move(point: SynthPreviewPoint) {
     const target = this.state?.target;
+    this.point = point;
+    this.explicit = false;
     if (!target || target.uri !== point.uri || point.line < target.range.start.line ||
         point.line > target.range.end.line) {
-      this.clear();
+      this.replacingTarget ||= this.showing;
+      ++this.request;
+      this.cancelAudio();
+      this.show(null);
     } else {
       this.invalidate();
     }
+  }
+
+  remove(uri: string) {
+    if (this.point?.uri === uri || this.state?.target.uri === uri) this.clear();
+    else if (this.state?.target.scripts && Object.hasOwn(this.state.target.scripts, uri)) this.invalidate(uri);
   }
 
   blur = () => {

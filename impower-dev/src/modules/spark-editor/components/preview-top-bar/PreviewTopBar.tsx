@@ -311,17 +311,19 @@ function AudioMenu() {
         <Button variant="quiet" size="small">Audio</Button>
       </DropdownTrigger>
       <DropdownContent align="end" sideOffset={4} elevation="toolbar">
-        {options.map(([key, label]) => (
-          <DropdownCheckboxItem
-            key={key}
-            checked={preferences[key]}
-            onSelect={(event) => event.preventDefault()}
-            onCheckedChange={(checked) => setPreference(key, checked)}
-            class="group gap-2"
-          >
-            <CheckIcon class="invisible group-aria-checked:visible" /><span>{label}</span>
-          </DropdownCheckboxItem>
-        ))}
+        <div role="group" aria-label="Preview audio">
+          {options.map(([key, label]) => (
+            <DropdownCheckboxItem
+              key={key}
+              checked={preferences[key]}
+              onSelect={(event) => event.preventDefault()}
+              onCheckedChange={(checked) => setPreference(key, checked)}
+              class="group gap-2"
+            >
+              <CheckIcon class="invisible group-aria-checked:visible" /><span>{label}</span>
+            </DropdownCheckboxItem>
+          ))}
+        </div>
       </DropdownContent>
     </DropdownRoot>
   );

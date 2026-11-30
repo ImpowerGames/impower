@@ -909,7 +909,6 @@ export class SparkdownCompiler {
     produced: boolean;
   };
   protected _canonical?: { uri: string; scripts: Record<string, number> };
-  private _inspectableProgram?: { program: SparkProgram; filesEpoch: number };
   protected _previewedSinceCanonical = false;
   protected _lastPreviewVersion = 0;
   protected _builtinStructs: {
@@ -1192,34 +1191,35 @@ export class SparkdownCompiler {
     );
   }
 
-  inspectSynth({ uri, line }: InspectSynthParams): InspectSynthResult {
+  inspectSynth({ uri, line }: InspectSynthParams, programs: Iterable<SparkProgram>): InspectSynthResult {
     const document = this.documents.get(uri);
     const tree = document && this.documents.tree(uri);
     if (!document || !tree) return null;
     const declaration = synthDeclarationAt(document, tree, line);
     if (!declaration) return null;
-    const compiled = this._inspectableProgram;
-    if (!compiled || compiled.filesEpoch !== this._filesEpoch ||
-        compiled.program.scripts[uri] !== document.version ||
-        Object.entries(compiled.program.scripts).some(([script, version]) =>
-          this.documents.get(script)?.version !== version,
-        )) {
-      return declaration;
-    }
+    const program = Array.from(programs).find((candidate) =>
+      candidate.filesEpoch === this._filesEpoch &&
+      candidate.scripts[uri] === document.version &&
+      Object.entries(candidate.scripts).every(([script, version]) =>
+        this.documents.get(script)?.version === version,
+      ),
+    );
+    if (!program) return declaration;
     const start = document.offsetAt(declaration.range.start);
     const end = document.offsetAt(declaration.range.end);
-    const error = compiled.program.diagnostics?.[uri]?.find(({ range, severity }) => {
+    const error = program.diagnostics?.[uri]?.find(({ range, severity }) => {
       const at = document.offsetAt(range.start);
       return severity === DiagnosticSeverity.Error && at < end &&
         Math.max(at, document.offsetAt(range.end)) >= start;
     })?.message;
-    const synth = getContextEntry(compiled.program.context, "synth", declaration.name);
+    const synth = getContextEntry(program.context, "synth", declaration.name);
     const diagnostic = (typeof error === "string" ? error : error?.value) ??
       (synth ? undefined : "The synth definition is incomplete.");
     return {
       ...declaration,
       diagnostic,
-      projectRevision: compiled.program.changes?.id,
+      projectRevision: program.changes?.id,
+      scripts: program.scripts,
       synth: diagnostic ? undefined : synth,
     };
   }
@@ -1291,7 +1291,6 @@ export class SparkdownCompiler {
       program: SparkProgram;
       produced?: boolean;
     } = this.compileStory(params);
-    this._inspectableProgram = { program: result.program, filesEpoch: this._filesEpoch };
     result.produced = !!result.produced;
     const event = result as typeof result & { produced: boolean };
     this._canonical = this._lastCompileResult

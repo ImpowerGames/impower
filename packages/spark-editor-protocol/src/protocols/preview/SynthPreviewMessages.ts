@@ -7,7 +7,7 @@ export interface SynthPreviewPoint {
 
 export const ConfigureSynthPreview = new MessageProtocolNotificationType<
   "preview/configureSynth",
-  { visible: boolean; followsCursor: boolean; playInspectorAudio: boolean }
+  { visible: boolean; followsCursor: boolean; playInspectorAudio: boolean; caret?: SynthPreviewPoint }
 >("preview/configureSynth");
 
 export const EditSynthInPreview = new MessageProtocolNotificationType<

@@ -93,6 +93,7 @@ interface DisplayableProgram {
   id: string;
   program: SparkProgram;
   log: RouteSearchLog;
+  speculative?: true;
 }
 
 type StartPoint = { file: string; line: number; address?: ProgramAddress };
@@ -110,11 +111,15 @@ export function installPlayerWorker(connection: MessageConnection) {
     const message = e.data;
     if (InspectSynthMessage.isRequest(message)) {
       connection.sendResponse(message, () => {
-        const target = compiler.inspectSynth(message.params);
+        const programs = [...displayable.values()].reverse()
+          .filter((entry) => !entry.speculative)
+          .map((entry) => entry.program);
+        if (latestCompile) programs.unshift(latestCompile);
+        const target = compiler.inspectSynth(message.params, programs);
         if (!target?.synth) return { target };
         const game = gameState.game;
-        const synth = game && game.program === displayable.get(canonicalId ?? "")?.program &&
-          game.program.scripts[target.uri] === target.version
+        const synth = game && target.projectRevision != null &&
+          game.program.changes?.id === target.projectRevision
           ? getContextEntry(game.context, "synth", target.name)
           : undefined;
         return { target: { ...target, synth: synth ?? target.synth } };
@@ -197,6 +202,7 @@ export function installPlayerWorker(connection: MessageConnection) {
     });
 
   const displayable = new Map<string, DisplayableProgram>();
+  let latestCompile: SparkProgram | undefined;
   let canonicalId: string | undefined;
   const nameableRealIds: string[] = [];
   const newestSuggestionIds: string[] = [];
@@ -268,6 +274,7 @@ export function installPlayerWorker(connection: MessageConnection) {
   let routingTo: { file: string; line: number } | null = null;
 
   compiler.addEventListener("compiler/didCompile", (params) => {
+    latestCompile = params.program;
     if (params.program.startFrom) {
       compiler.config.startFrom = params.program.startFrom;
     }
@@ -344,6 +351,7 @@ export function installPlayerWorker(connection: MessageConnection) {
       id: programIdentity(params.program)!,
       program: params.program,
       log,
+      speculative: true,
     };
     newestSuggestionIds.push(entry.id);
     if (newestSuggestionIds.length > 2) {

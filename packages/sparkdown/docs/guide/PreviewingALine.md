@@ -26,10 +26,36 @@ Press **Play** in the inspector to hear one note with the synth's envelope and e
 
 ### Design walkthrough
 
-The feature's design record covers the later field edits, synchronized plots,
-playable pitch keys and Randomize actions. Walk through Typewriter's two impacts,
-the Delay group, and native Undo across rolls using the
-[synth inspector walkthrough and interactive prototype](https://github.com/ImpowerGames/impower-internal/issues/2987).
+The following walkthrough records the planned editing and audition behavior for
+the same inspector. The stopped preview described above provides its shared
+header, waveform, effective fields and one-shot Play.
+
+1. Open the Typewriter preset. Wave, Volume and Pitch share one time axis, and
+   zoom or pan moves all three. Wave and Volume show the first impact and the
+   smaller return. In **Envelope points**, change point 7 at 46 ms from 91% to
+   50% to soften the second impact. Selecting the source record reveals its row.
+   Arpeggio steps use the same list layout, with Tone, Level, Phase and Shape
+   fields and controls to reorder steps.
+2. Follow `pitch.frequency` into Pitch. Glide across **Try a note** to audition
+   without touching the script. The octave range stays on the left and the
+   base-pitch action stays on the right. Use the action to write one pitch
+   change. On a voice, hold Play to hear it at the engine's dialogue cadence.
+3. Drag a numeric value in the inspector or the Story script editor. The value
+   and graphs update silently during the drag. Releasing a changed value makes
+   one native edit and one audition if enabled. Escape cancels the gesture.
+   Reset reveals the effective inherited value. For Delay, switching off a
+   locally enabled effect removes its block when the inherited value is off.
+   An inherited-on effect is disabled with a local `on = false`.
+4. Open **Randomize** and press a family more than once. Each roll applies one
+   script edit and, when enabled, auditions that exact sound. Undo and Redo
+   traverse rolls and field edits together. Muted edits and rolls still change
+   the script and update the graphs.
+
+The compact header and the plots stay visible while the fields scroll. Local
+graphs sit beside their group at wider widths and below it on narrower panes.
+Story and VS Code use the same controls and their own theme, canvas colors and
+focus styling. An incomplete definition shows its diagnostic. A superseded
+selection or a stale edit leaves the current source and audition alone.
 
 ## The route button
 

@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
+import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
+import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectedCompilerDocumentMessage";
 import type { RenderSynthResult } from "../src/main/workers/messages/RenderSynthMessage";
 import { SynthPreviewController } from "../src/synth/SynthPreviewController";
+import { createPlayerHarness, MAIN_URI } from "./worker/playerHarness";
 
 const point = (line: number) => ({ uri: "file:///main.sd", line });
 const target = (line: number, name: string) => ({
@@ -18,7 +23,91 @@ const audio: RenderSynthResult = {
   pitch: [440, 440],
 };
 
+const definition = 'define bell as synth with shape = "sine" end';
+const story = "scene start\n  A bell.\nend\n";
+const loose = "file:///other/loose.sd";
+const selection = (uri: string, line: number) => SelectedCompilerDocumentMessage.type.notification({
+  textDocument: { uri },
+  selectedRange: { start: { line, character: 0 }, end: { line, character: 0 } },
+  userEvent: true,
+  docChanged: false,
+});
+
 describe("stopped synth preview", () => {
+  it("compiles an external selection and retains its current render across unrelated compiles", async () => {
+    const player = await createPlayerHarness({
+      files: [
+        { uri: MAIN_URI, text: story + definition },
+        { uri: loose, text: story + definition },
+      ],
+      startFrom: { file: MAIN_URI, line: 1 },
+    });
+    try {
+      await player.compile();
+      const inspect = async (point: { uri: string; line: number }) =>
+        (await player.page.sendRequest(InspectSynthMessage, point)).target;
+      Object.assign(player.workspace, { inspectSynth: inspect });
+      player.controller._synthVisible = true;
+      player.controller._synthFollowsCursor = true;
+      const compileOther = vi.spyOn(player.workspace, "compileTextDocument").mockImplementation(async () => {
+        const result = await player.page.sendRequest(CompileProgramMessage.type, {
+          textDocument: { uri: loose },
+          startFrom: { file: loose, line: 3 },
+        });
+        await player.controller.handleCompiledProgram({ params: result });
+      });
+      await player.controller.handleSelectedCompilerDocument(selection(loose, 3));
+      expect(compileOther).toHaveBeenCalledWith({ textDocument: { uri: loose } });
+      await vi.waitFor(() => {
+        expect(player.controller._synth.state).toMatchObject({
+          target: { uri: loose, name: "bell" },
+          audio: { sampleRate: 48_000 },
+        });
+        expect(player.controller._synth.state.audio.samples.some((sample: number) => sample !== 0)).toBe(true);
+      });
+      const renderer = player.controller._synth.state.audio;
+      const other = await player.page.sendRequest(CompileProgramMessage.type, {
+        textDocument: { uri: MAIN_URI },
+        startFrom: { file: loose, line: 3 },
+      });
+      expect(Object.hasOwn(other.program.scripts, loose)).toBe(false);
+      await player.controller.handleCompiledProgram({ params: other });
+      expect(player.controller._synth.state.audio).toBe(renderer);
+      expect((await inspect({ uri: loose, line: 3 }))?.synth).toMatchObject({ shape: "sine" });
+      await player.controller.handleRemovedCompilerFile(RemovedCompilerFileMessage.type.notification({
+        textDocument: { uri: loose },
+      }));
+      expect(player.controller.getGameState().inspectingSynth).toBeUndefined();
+      expect(player.controller._synth.state).toBeNull();
+    } finally {
+      player.dispose();
+    }
+  }, 120_000);
+
+  it("keeps the beat output gated while a selection moves between synths", async () => {
+    let resolveSecond!: (result: ReturnType<typeof target>) => void;
+    const second = new Promise<ReturnType<typeof target>>((resolve) => { resolveSecond = resolve; });
+    const gates: boolean[] = [];
+    let controller!: SynthPreviewController;
+    controller = new SynthPreviewController({
+      lookup: async ({ line }) => line === 1 ? target(line, "bell") : second,
+      render: async () => audio,
+      context: () => undefined,
+      eligible: () => true,
+      change: () => gates.push(!controller.suppressesBeatAudio),
+    });
+    expect(await controller.select(point(1))).toBe(true);
+    gates.length = 0;
+    controller.move(point(5));
+    const loading = controller.select(point(5));
+    expect(gates).toEqual([false, false]);
+    resolveSecond(target(5, "coin"));
+    expect(await loading).toBe(true);
+    expect(gates).not.toContain(true);
+    controller.clear();
+    expect(gates.at(-1)).toBe(true);
+  });
+
   it("shows the missing terminator diagnostic and retires the ready audition after a source edit", async () => {
     const source = "scene start\n  A bell.\nend\ndefine bell as synth with\n  shape = \"sine\"\n";
     const uri = point(0).uri;
@@ -41,13 +130,13 @@ describe("stopped synth preview", () => {
     const context = vi.fn();
     const render = vi.fn(async () => audio);
     const controller = new SynthPreviewController({
-      lookup: async (point) => compiler.inspectSynth(point),
+      lookup: async (point) => compiler.inspectSynth(point, [program]),
       render,
       context,
       eligible: () => true,
       change,
     });
-    compile();
+    let { program } = compile();
     expect(await controller.select(point(3))).toBe(true);
     expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ audio }));
     compiler.updateDocument({
@@ -55,7 +144,9 @@ describe("stopped synth preview", () => {
       contentChanges: [{ text: source }],
     });
     controller.invalidate(uri);
-    compile();
+    await controller.play();
+    expect(context).not.toHaveBeenCalled();
+    ({ program } = compile());
     expect(await controller.select(point(3))).toBe(true);
     expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
       target: expect.objectContaining({ version: 2 }),
@@ -68,21 +159,26 @@ describe("stopped synth preview", () => {
   it("discards a render that returns after a different caret target has been resolved", async () => {
     let resolveFirst!: (result: RenderSynthResult) => void;
     const firstRender = new Promise<RenderSynthResult>((resolve) => { resolveFirst = resolve; });
+    const nextAudio = { ...audio, samples: Float32Array.of(0.75, 0) };
     const change = vi.fn();
     const context = vi.fn();
     const controller = new SynthPreviewController({
-      lookup: async ({ line }) => line === 1 ? target(line, "bell") : null,
-      render: () => firstRender,
+      lookup: async ({ line }) => target(line, line === 1 ? "bell" : "coin"),
+      render: vi.fn().mockReturnValueOnce(firstRender).mockResolvedValueOnce(nextAudio),
       context,
       eligible: () => true,
       change,
     });
     expect(await controller.select(point(1))).toBe(true);
     controller.move(point(5));
-    expect(await controller.select(point(5))).toBe(false);
+    expect(await controller.select(point(5))).toBe(true);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ audio: nextAudio }));
     resolveFirst(audio);
     await firstRender;
-    expect(change).toHaveBeenLastCalledWith(null);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
+      target: expect.objectContaining({ name: "coin" }),
+      audio: nextAudio,
+    }));
     expect(context).not.toHaveBeenCalled();
   });
 

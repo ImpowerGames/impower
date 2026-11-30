@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
   workspaceSettings: {} as Record<string, unknown>,
+  activeTextEditor: undefined as import("vscode").TextEditor | undefined,
   commands: new Map<string, () => unknown>(),
   configurationListeners: [] as ((change: {
     affectsConfiguration: (section: string) => boolean;
@@ -58,6 +59,7 @@ vi.mock("vscode", async () => {
     debug: { activeDebugSession: undefined, onDidChangeActiveDebugSession: disposable },
     window: {
       ...vscode.window,
+      get activeTextEditor() { return state.activeTextEditor; },
       showErrorMessage: () => Promise.resolve(undefined),
       onDidChangeTextEditorVisibleRanges: disposable,
       registerWebviewPanelSerializer: disposable,
@@ -168,8 +170,26 @@ describe("the Game Preview's beat playback settings", () => {
   beforeEach(() => {
     state.settings = {};
     state.workspaceSettings = {};
+    state.activeTextEditor = undefined;
     state.commands.clear();
     state.configurationListeners = [];
+  });
+
+  it("sends the source caret when cursor following is re-enabled without a selection event", async () => {
+    const preview = await open();
+    state.settings[FOLLOWS_CURSOR] = false;
+    const uri = "file:///workspace/main.sd";
+    const caretAt = (line: number) => ({
+      document: { languageId: "sparkdown", uri: { toString: () => uri } },
+      selection: { active: { line } },
+    }) as import("vscode").TextEditor;
+    state.activeTextEditor = caretAt(2);
+    preview.manager.notifyConfiguredWorkspace();
+    state.activeTextEditor = caretAt(8);
+    state.settings[FOLLOWS_CURSOR] = true;
+    preview.manager.notifyConfiguredWorkspace();
+    expect(preview.posted.findLast((message) => message.method === "preview/configureSynth")?.params)
+      .toMatchObject({ followsCursor: true, caret: { uri, line: 8 } });
   });
 
   it("declares both settings off by default beside the cursor setting", () => {

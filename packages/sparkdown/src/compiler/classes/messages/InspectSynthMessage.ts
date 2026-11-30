@@ -10,6 +10,7 @@ export type InspectSynthResult = (SynthDeclaration & {
   synth?: Record<string, unknown>;
   diagnostic?: string;
   projectRevision?: number;
+  scripts?: Record<string, number>;
 }) | null;
 
 export const InspectSynthMessage = new MessageProtocolRequestType<

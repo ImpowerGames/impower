@@ -126,6 +126,19 @@ describe("partially-authored synth defaults (#268)", () => {
     }, rate);
     expect(singleEcho.length).toBe(14_160);
     expect(singleEcho.soundBuffer.subarray(12_000).some((sample) => Math.abs(sample) > 0.005)).toBe(true);
+    const echoWithReverb = {
+      ...short,
+      shape: "sine" as const,
+      envelope: { ...short.envelope, level: 1 },
+      delay: { ...short.delay, on: true, length: 0.5, strength: 1, feedback: 0 },
+      reverb: { ...short.reverb, on: true, room_size: 0, mix: 1, damping: 0 },
+    };
+    const combined = renderSynthOneShot(echoWithReverb, rate);
+    const reference = new SynthBuffer(echoWithReverb, [{ duration: 2, extendSustain: false }], rate);
+    expect(combined.soundBuffer).toEqual(reference.soundBuffer.subarray(0, combined.length));
+    const omittedPeak = reference.soundBuffer.subarray(combined.length)
+      .reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
+    expect(omittedPeak).toBeLessThan(0.001);
   });
 });
 
