@@ -773,7 +773,6 @@ export class ProgramStory implements StoryEngine {
     const provisional = this.history.provisional;
     const pristine = this._stateIsPristine;
     const chosenAt = this._chosenAt;
-    const chosenAddress = this._chosenAddress;
     const lineChosenAt = this._lineChosenAt;
     const currentBeat = this._currentBeat;
     const currentAtStep = this._currentAtStep;
@@ -786,7 +785,6 @@ export class ProgramStory implements StoryEngine {
       this.history.replace(history, provisional);
       this._stateIsPristine = pristine;
       this._chosenAt = chosenAt;
-      this._chosenAddress = chosenAddress;
       this._lineChosenAt = lineChosenAt;
       this._currentBeat = currentBeat;
       this._currentAtStep = currentAtStep;
