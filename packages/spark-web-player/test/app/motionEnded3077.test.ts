@@ -17,8 +17,21 @@ describe("when the player says a played beat's motion has ended (#3077)", () => 
     expect(animationEnded(running("running", { iterations: 3, currentIteration: 2 }))).toBe(false);
   });
 
-  test("a held animation has not ended, so a paused game keeps the beat playing", () => {
-    expect(animationEnded(running("paused", { iterations: 1, currentIteration: 0 }))).toBe(false);
+  test("a paused animation does not hold the answer, but a paused game does", async () => {
+    expect(animationEnded(running("paused", { iterations: Infinity, currentIteration: 0 }))).toBe(true);
+    let held = true;
+    let frames = 0;
+    await untilMotionEnds(
+      () => held,
+      () => [running("paused", { iterations: 1, currentIteration: 0 })],
+      async () => {
+        frames += 1;
+        if (frames === 4) {
+          held = false;
+        }
+      },
+    );
+    expect(frames).toBe(5);
   });
 
   test("an animation that repeats forever ends after its first pass", () => {

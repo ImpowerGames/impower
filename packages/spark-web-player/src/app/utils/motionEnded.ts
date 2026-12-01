@@ -4,7 +4,7 @@ export interface RunningAnimation {
 }
 
 export const animationEnded = (animation: RunningAnimation): boolean => {
-  if (animation.playState === "finished" || animation.playState === "idle") {
+  if (animation.playState !== "running") {
     return true;
   }
   const timing = animation.effect?.getComputedTiming();
@@ -15,7 +15,7 @@ export const animationEnded = (animation: RunningAnimation): boolean => {
 };
 
 export const untilMotionEnds = async (
-  moving: () => boolean,
+  waiting: () => boolean,
   animations: () => readonly RunningAnimation[],
   nextFrame: () => Promise<unknown>,
   quietFrames = 2,
@@ -23,6 +23,6 @@ export const untilMotionEnds = async (
   let quiet = 0;
   while (quiet < quietFrames) {
     await nextFrame();
-    quiet = !moving() && animations().every(animationEnded) ? quiet + 1 : 0;
+    quiet = !waiting() && animations().every(animationEnded) ? quiet + 1 : 0;
   }
 };

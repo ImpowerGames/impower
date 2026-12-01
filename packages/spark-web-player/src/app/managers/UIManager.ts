@@ -2316,7 +2316,7 @@ export default class UIManager extends Manager {
     const document = this.app.overlay?.ownerDocument ?? globalThis.document;
     const view = document.defaultView ?? globalThis;
     return untilMotionEnds(
-      () => Boolean((this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat),
+      () => this._heldAt != null || Boolean((this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat),
       () => document.getAnimations().filter((animation) => !this._motionBefore.has(animation)),
       () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
     );
