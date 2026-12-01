@@ -273,6 +273,11 @@ const blockStates = (
   return { states, keyframes, ...(trigger === undefined ? {} : { trigger }) };
 };
 
+const morphParent = (declaration: SyntaxNode, read: (from: number, to: number) => string): string | null => {
+  const parentNode = getDescendent("LuauDefineParentName", declaration);
+  return parentNode ? read(parentNode.from, parentNode.to).trim() || null : null;
+};
+
 const isWhitespaceNode = (name?: SparkdownNodeName) =>
   name === "RequiredWhitespace" ||
   name === "OptionalWhitespace" ||
@@ -1790,6 +1795,7 @@ const completionsAt = (
           read,
         ),
         ...blockStates(morphNode, tree, read),
+        parent: morphParent(morphNode, read),
       },
     );
     if (morphCompletions) return morphCompletions;

@@ -223,6 +223,21 @@ morph rim_in as base {
     expect(diagnostics.map((d) => [d.text, d.message])).toEqual([["rim.dialogue", "`rim.dialogue` is not a pose. Write `rim { state = dialogue }`."]]);
   });
 
+  test("a morph that inherits `trigger = change` gets the change morph's mixed-forms errors, not the generic advice", () => {
+    const { diagnostics } = compile(
+      `morph base {\n  method = match\n  timing {\n    trigger = change\n  }\n}\n\nmorph shift as base {\n  keyframes {\n    { rim { state = action } }\n    to { rim { state = dialogue } }\n  }\n}\n`,
+    );
+    expect(diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([["{", "A change morph's keyframes hold only `from` and `to`."]]);
+  });
+
+  test("each position lost to a mixed block is refused too, not only the unpositioned entry", () => {
+    const { diagnostics } = compile(morph("rim_in", "    { rim { state = dialogue } }\n    50% { rim { state = action } }\n"));
+    expect(diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message]).sort()).toEqual([
+      ["50%", "A change morph's keyframes hold only `from` and `to`."],
+      ["{", "A change morph's keyframes hold only `from` and `to`."],
+    ]);
+  });
+
   test("a morph with another trigger keeps the mixed-forms message", () => {
     const appear = compile(`morph rim_in {\n  method = match\n  keyframes {\n    { rim { state = action } }\n    to { rim { state = dialogue } }\n  }\n}\n`);
     expect(appear.diagnostics.map((d) => d.message)).toContain(

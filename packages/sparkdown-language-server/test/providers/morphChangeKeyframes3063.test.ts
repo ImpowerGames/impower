@@ -92,6 +92,25 @@ describe("completion in a change morph's keyframes (#3063)", () => {
     expect(labels).not.toContain("offset");
   });
 
+  test("a morph with no trigger of its own takes it from the parent it names now, not from its last compile", () => {
+    const compiled = {
+      context: {
+        ...program.context,
+        morph: {
+          $default: {},
+          base: { $type: "morph", $name: "base", timing: { trigger: "change" } },
+          ordinary: { $type: "morph", $name: "ordinary", timing: { trigger: "appear" } },
+          shift: { $type: "morph", $name: "shift", timing: { trigger: "change" } },
+        },
+      },
+    } as any;
+    const child = (parent: string) => `morph shift as ${parent} {\n  keyframes {\n    to {\n      |\n    }\n  }\n}\n`;
+    const labels = (source: string) => completeAt(source, compiled).map((item) => String(item.label));
+    expect(labels(child("base"))).toContain("rim");
+    expect(labels(child("base"))).not.toContain("edge");
+    expect(labels(child("ordinary"))).toContain("edge");
+  });
+
   test("reads the trigger the timing block assigns, not a comment that mentions one", () => {
     const commented = CHANGE("    to {\n      rim {\n        |\n      }\n    }").replace("trigger = change", "trigger = appear -- trigger = change");
     expect(labelsAt(commented)).toContain("translate");

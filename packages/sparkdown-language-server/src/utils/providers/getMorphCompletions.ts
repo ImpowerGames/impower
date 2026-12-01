@@ -65,6 +65,7 @@ export interface MorphBraceContext {
   states: { container: string; state: string }[];
   keyframes: boolean;
   trigger?: string;
+  parent?: string | null;
 }
 
 export function getMorphCompletions(
@@ -129,8 +130,11 @@ export function getMorphCompletions(
     }
     ancestor = found.parent ?? struct["$extends"];
   }
-  const changeMorph = () =>
-    braces?.trigger !== undefined ? braces.trigger === "change" : isChangeMorph(compiledAncestor(context, block.name)?.struct);
+  const changeMorph = () => {
+    if (braces?.trigger !== undefined) return braces.trigger === "change";
+    if (braces?.parent !== undefined) return braces.parent !== null && isChangeMorph(compiledAncestor(context, braces.parent)?.struct);
+    return isChangeMorph(compiledAncestor(context, block.name)?.struct);
+  };
   const changeKeyframes = path[0] === "keyframes" && changeMorph();
   const candidates = changeKeyframes
     ? images

@@ -22,6 +22,7 @@ export interface StructSource {
   line?: SourceSpan;
   position?: string;
   dropped?: { key: string; span: SourceSpan; position?: string; group?: true; item?: true }[];
+  mixed?: { span: SourceSpan; headers: { key: string; span: SourceSpan }[] };
   keys: Map<string, SourceSpan>;
   values: Map<string, SourceSpan>;
   lines: Map<string, SourceSpan>;
@@ -181,6 +182,7 @@ function keyframesFromPositionKeys(
   headers: HeaderEntry[],
   hasArrayItems: boolean,
   loose: { key: string; span: SourceSpan }[],
+  value: unknown,
   ctx: LowerContext,
   sink: InkDiagnostic[] | undefined,
   sources?: WeakMap<object, StructSource>,
@@ -190,6 +192,8 @@ function keyframesFromPositionKeys(
 
   if (hasArrayItems) {
     diagnose(sink, ctx, headers[0]!.node, KEYFRAMES_MIXED_PROBLEM);
+    const listSource = value && typeof value === "object" ? sources?.get(value) : undefined;
+    if (listSource) listSource.mixed = { span: headers[0]!.node, headers: headers.map((h) => ({ key: h.key, span: h.keyNode })) };
     return null;
   }
 
@@ -323,6 +327,7 @@ function evaluate(
                 sub.headers,
                 sub.hasArrayItems,
                 sub.loose,
+                sub.value,
                 ctx,
                 sink,
                 options.sources,

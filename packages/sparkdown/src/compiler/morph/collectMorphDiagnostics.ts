@@ -11,7 +11,6 @@ import {
   groupHasState,
   morphImageLabels,
   morphImages,
-  morphRequirements,
 } from "./bindMorph";
 import { ambiguousSpeechMorphs } from "../../morph/channel";
 import type { MorphProgramChannel } from "../../morph/types";
@@ -532,7 +531,8 @@ function coverageIssues(
   },
 ): LocatedMorphIssue[] {
   const issues: LocatedMorphIssue[] = [];
-  const binding = bindMorph(context, effective, images);
+  const change = isChangeMorph(effective);
+  const binding = bindMorph(context, effective, images, { perGroup: change });
   const { sources } = own;
   const src = (obj: unknown): StructSource | undefined =>
     obj && typeof obj === "object" ? sources.get(obj) : undefined;
@@ -567,10 +567,8 @@ function coverageIssues(
     });
   }
 
-  const change = isChangeMorph(effective);
   const groupList = (groups: readonly string[]) => [...new Set(groups)].map((g) => `\`${g}\``).join(" or ");
-  const candidates = change ? changeGroupBindings(context, effective, images).flatMap((each) => each.candidates) : binding.candidates;
-  for (const candidate of candidates) {
+  for (const candidate of binding.candidates) {
     if (candidate.excluded) continue;
     const related = candidate.uri
       ? { uri: candidate.uri, message: `Artwork for \`${candidate.image}\`` }
@@ -603,28 +601,4 @@ function coverageIssues(
     }
   }
   return issues;
-}
-
-function changeGroupBindings(
-  context: Context,
-  effective: Record<string, unknown>,
-  images: ReturnType<typeof morphImages>,
-): ReturnType<typeof bindMorph>[] {
-  const keyframes = Array.isArray(effective["keyframes"]) ? effective["keyframes"] : [];
-  const conditions = {
-    ...(effective["when"] === undefined ? {} : { when: effective["when"] }),
-    ...(effective["unless"] === undefined ? {} : { unless: effective["unless"] }),
-  };
-  return [...morphRequirements(effective).groups.keys()].map((group) =>
-    bindMorph(
-      context,
-      {
-        ...conditions,
-        keyframes: keyframes.map((frame) =>
-          isRecord(frame) && isRecord(frame[group]) ? { offset: frame["offset"], [group]: frame[group] } : { offset: isRecord(frame) ? frame["offset"] : undefined },
-        ),
-      },
-      images,
-    ),
-  );
 }

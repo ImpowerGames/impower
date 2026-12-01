@@ -1,6 +1,7 @@
-import type {
-  SourceSpan,
-  StructSource,
+import {
+  KEYFRAMES_MIXED_PROBLEM,
+  type SourceSpan,
+  type StructSource,
 } from "../lower/lowerers/lowerStructBodyTyped";
 import {
   MORPH_BEEP_EXCLUDED_TIMING,
@@ -504,6 +505,8 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
     } else {
       let previous: { offset: number; span?: SourceSpan } | null = null;
       const changeTrigger = isChangeMorph(decl.effective);
+      const mixed = src(keyframes)?.mixed;
+      if (mixed && !changeTrigger) push(mixed.span, KEYFRAMES_MIXED_PROBLEM);
       const droppedAt = new Set((src(keyframes)?.dropped ?? []).flatMap((entry) => (entry.position ? [entry.position] : [])));
       keyframes.forEach((keyframe, index) => {
         const itemLine = src(keyframes)?.items[index];
@@ -755,6 +758,9 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
       const report = (span: Span | undefined | null, message: string) =>
         inheritedFrom ? push(inheritedFrom, `\`keyframes\`, inherited: ${message}`) : push(span ?? keySpan(own, "keyframes"), message);
       const listSource = written ? src(frames) : supplied?.sources.get(frames);
+      for (const header of listSource?.mixed?.headers ?? []) {
+        if (header.key !== "from" && header.key !== "to") report(header.span, MORPH_CHANGE_KEYFRAME_POSITIONS);
+      }
       for (const { key, span, position, group, item } of listSource?.dropped ?? []) {
         report(
           span,

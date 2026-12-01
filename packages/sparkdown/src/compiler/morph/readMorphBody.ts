@@ -6,7 +6,7 @@ import {
   parseStructBodyTyped,
   type StructSource,
 } from "../lower/lowerers/lowerStructBodyTyped";
-import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS, isChangeMorph } from "./morphSchema";
+import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS } from "./morphSchema";
 
 export interface MorphIssue {
   from: number;
@@ -37,8 +37,7 @@ export function readMorphBody(
     literalListKeys: MORPH_LITERAL_LIST_KEYS,
     sources,
   });
-  const change = isChangeMorph(struct);
-  sink?.push(...lowered.filter((diagnostic) => !(change && diagnostic.message === KEYFRAMES_MIXED_PROBLEM)));
+  sink?.push(...lowered.filter((diagnostic) => diagnostic.message !== KEYFRAMES_MIXED_PROBLEM));
   for (const { container, message } of qualifiedPoseStates(struct)) {
     if (!message) continue;
     const node = sources.get(container)?.values.get("state");
