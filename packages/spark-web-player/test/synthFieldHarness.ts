@@ -1,0 +1,124 @@
+import type { ApplySynthEditParams } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
+import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { vi } from "vitest";
+import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";
+import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";
+
+export const uri = "file:///main.sd";
+export const story = "scene start\n  A coin.\nend\n";
+export const coin = `define coin as synth with
+  envelope = { attack = 0.010, release = 0.080 } -- keep this note
+  delay = { on = true, length = 2 * 0.1 }
+end
+`;
+const resolveSynth = createSynthDefinitionResolver();
+
+const offsetAt = (text: string, { line, character }: { line: number; character: number }) => {
+  let offset = 0;
+  for (let i = 0; i < line; i++) offset = text.indexOf("\n", offset) + 1;
+  return offset + character;
+};
+
+const applyEdits = (text: string, edits: ApplySynthEditParams["edits"]) =>
+  [...edits]
+    .sort((a, b) => offsetAt(text, b.range.start) - offsetAt(text, a.range.start))
+    .reduce((out, { range, newText }) =>
+      out.slice(0, offsetAt(text, range.start)) + newText + out.slice(offsetAt(text, range.end)), text);
+
+export function setup(
+  initial = story + coin,
+  { lateNotice = false, extra = [] as { uri: string; text: string }[], duringApply = () => {} } = {},
+) {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    useBuiltinsPrelude: true,
+    seedBuiltinsIntoStory: true,
+    files: [
+      { uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown", text: initial },
+      ...extra.map((file) => ({
+        uri: file.uri, type: "script", name: file.uri.split("/").pop()!.replace(".sd", ""), ext: "sd", version: 1, languageId: "sparkdown", text: file.text,
+      })),
+    ],
+  });
+  let source = initial;
+  let version = 1;
+  const compile = () => compiler.compile({ textDocument: { uri } }).program;
+  let program = compile();
+  const start = vi.fn();
+  const stop = vi.fn();
+  const played: Float32Array[] = [];
+  const context = {
+    state: "running",
+    sampleRate: 48_000,
+    resume: vi.fn(),
+    createBuffer: () => ({ copyToChannel: (samples: Float32Array) => played.push(samples) }),
+    createBufferSource: () => ({ start, stop, connect: () => ({ connect: vi.fn() }), disconnect: vi.fn() }),
+    createGain: () => ({ gain: { value: 1 }, disconnect: vi.fn() }),
+    destination: {},
+  };
+  const applied: ApplySynthEditParams[] = [];
+  const states: (SynthPreviewState | null)[] = [];
+  const render = vi.fn(async (synth: Synth, sampleRate: number) => {
+    const buffer = renderSynthOneShot(synth, sampleRate);
+    return { samples: buffer.soundBuffer, sampleRate, envelope: [0, 1], pitch: [440, 440] };
+  });
+  const type = (text: string) => {
+    source = text;
+    version += 1;
+    compiler.updateDocument({ textDocument: { uri, version }, contentChanges: [{ text }] });
+    program = compile();
+  };
+  let controller!: SynthPreviewController;
+  controller = new SynthPreviewController({
+    lookup: async (point) => compiler.inspectSynth(point, [program], resolveSynth).target,
+    render,
+    context: () => context as unknown as AudioContext,
+    sampleRate: () => 48_000,
+    eligible: () => true,
+    change: (state) => states.push(state),
+    edit: async (params) => compiler.editSynth(params),
+    apply: async (params) => {
+      applied.push(params);
+      if (params.textDocument.version !== version) return { applied: false };
+      type(applyEdits(source, params.edits));
+      if (!lateNotice) controller.invalidate(uri, [{ text: source }], version);
+      const appliedVersion = version;
+      duringApply();
+      return { applied: true, version: appliedVersion };
+    },
+  });
+  return {
+    controller,
+    applied,
+    start,
+    stop,
+    render,
+    type,
+    text: () => source,
+    state: () => states[states.length - 1] ?? null,
+    played,
+    notice: () => controller.invalidate(uri, [{ text: source }], version),
+  };
+}
+
+const attackOf = (synth: Synth) => synth.envelope.attack;
+
+export function gateRenders(render: ReturnType<typeof setup>["render"]) {
+  const gates = new Map<number, (() => void)[]>();
+  render.mockImplementation(async (synth: Synth, sampleRate: number) => {
+    const attack = attackOf(synth);
+    const waiting = gates.get(attack);
+    if (waiting) await new Promise<void>((resolve) => { waiting.push(resolve); });
+    return { samples: Float32Array.of(attack, synth.pitch.frequency), sampleRate, envelope: [0, 1], pitch: [440, 440] };
+  });
+  return {
+    hold: (attack: number) => gates.set(attack, []),
+    release: (attack: number) => {
+      const waiting = gates.get(attack) ?? [];
+      gates.delete(attack);
+      for (const resolve of waiting) resolve();
+    },
+  };
+}

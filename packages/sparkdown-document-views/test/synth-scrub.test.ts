@@ -139,6 +139,8 @@ it("returns the exact starting value when the pointer is back at its start", () 
   expect(scrubValue(field, 1)).toBe(0.0001);
   expect(scrubValue(field, 2)).toBe(0.0011);
   expect(scrubValue(field, -40)).toBe(0);
+  const precise = { ...field, value: 0.010123456789123, text: "0.010123456789123" };
+  expect(scrubValue(precise, 1)).toBe(0.010123456789123);
 });
 
 it("places the caret without editing on a plain click", async () => {

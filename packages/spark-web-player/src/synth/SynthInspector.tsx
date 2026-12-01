@@ -347,6 +347,9 @@ function NumberField({ path, label, group, spec, base, shown, source, editable, 
             cancel(event.currentTarget);
           }
         }}
+        onPointerDown={() => {
+          gesture.current = null;
+        }}
         onPointerCancel={(event) => cancel(event.currentTarget)}
         onBlur={(event) => {
           if (gesture.current) cancel(event.currentTarget);
@@ -606,4 +609,3 @@ export function SynthInspector({
     </section>
   );
 }
-

@@ -105,10 +105,14 @@ describe("Increase Value and Decrease Value", () => {
   it("refuses to nudge a calculated value instead of nudging its neighbour", async () => {
     const calculatedLines = ["define coin as synth with", "  envelope = { attack = 0.005 * 2, release = 0.080 }", "end", ""];
     const calculated: SynthField = {
-      ...attack,
+      name: "coin",
+      line: 0,
+      path: "envelope.attack",
       range: { start: { line: 1, character: 24 }, end: { line: 1, character: 33 } },
       text: "0.005 * 2",
-      value: Number.NaN,
+      step: 0.001,
+      min: 0,
+      max: 1,
       calculated: true,
     };
     const shifted: SynthField = {

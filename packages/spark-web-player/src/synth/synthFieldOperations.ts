@@ -127,22 +127,27 @@ export function moveEffect(synth: Table, group: string, direction: -1 | 1): Synt
   if (index < 0 || swap < 0 || swap >= chain.length) return undefined;
   const next = [...chain];
   [next[index], next[swap]] = [next[swap]!, next[index]!];
-  const operations: SynthOperation[] = [];
-  const values: SynthDraftValues = {};
+  const orders = new Map<string, number>();
   let previous: [number, number] | undefined;
   for (const effect of next) {
     const effective = orderOf(synth, effect);
     const type = typeOf(effect);
     let order = effective;
     if (previous && !(effective > previous[0] || (effective === previous[0] && type > previous[1]))) {
-      order = type > previous[1] ? previous[0] : Math.floor(previous[0]) + 1;
+      order = type > previous[1] ? previous[0] : previous[0] + 1;
     }
-    if (order !== effective) {
-      operations.push({ kind: "set", path: [effect, "order"], value: order });
-      values[`${effect}.order`] = order;
-    }
+    orders.set(effect, order);
     previous = [order, type];
+  }
+  if ([...orders.values()].some((order) => order !== (order | 0))) {
+    next.forEach((effect, position) => orders.set(effect, position));
+  }
+  const operations: SynthOperation[] = [];
+  const values: SynthDraftValues = {};
+  for (const [effect, order] of orders) {
+    if (order === orderOf(synth, effect)) continue;
+    operations.push({ kind: "set", path: [effect, "order"], value: order });
+    values[`${effect}.order`] = order;
   }
   return { label: `Move ${title(group)} ${direction < 0 ? "earlier" : "later"}`, operations, values };
 }
-

@@ -1,0 +1,176 @@
+import { describe, expect, it, vi } from "vitest";
+import { applySynthValues, effectChain, moveEffect, setField } from "../src/synth/synthFieldOperations";
+import { gateRenders, setup, story, uri } from "./synthFieldHarness";
+
+describe("synth edits against newer script states", () => {
+  it("refuses a release after a parent in another script changed", async () => {
+    const palette = "file:///palette.sd";
+    const parent = "define chip as synth with\n  envelope = { attack = 0.010 }\nend\n";
+    const { controller, applied, state } = setup(story + "define coin as chip with\n  volume = 0.3\nend\n", {
+      extra: [{ uri: palette, text: parent }],
+    });
+    await controller.select({ uri, line: 3 });
+    expect(state()?.target.scripts).toHaveProperty([palette]);
+    controller.draftValues({ "envelope.attack": 0.02 }, true);
+    controller.invalidate(palette, [{ text: parent.replace("0.010", "0.030") }], 2);
+    expect(await controller.commit(setField("envelope.attack", 0.02, 0.001))).toBe(false);
+    expect(state()?.message).toBe("The script changed while you were editing. Nothing was written.");
+    expect(applied).toHaveLength(0);
+  });
+
+  it("renders a release afresh when the rest of the synth changed after its draft rendered", async () => {
+    const { controller, render, played, state, type, text } = setup();
+    await controller.select({ uri, line: 4 });
+    gateRenders(render);
+    controller.draftValues({ "envelope.attack": 0.02 }, true);
+    await vi.waitFor(() => expect(state()?.draft?.audio).toBeDefined());
+    type(text().replace("  delay = {", "  pitch = { frequency = 880 }\n  delay = {"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    await controller.select({ uri, line: 4 });
+    expect(await controller.commit(setField("envelope.attack", 0.02, 0.001))).toBe(true);
+    await vi.waitFor(() => expect(played).toHaveLength(1));
+    expect(played[0]![1]).toBe(880);
+  });
+
+  it("does not play a release that was undone before its acknowledgment arrived", async () => {
+    let undo = () => {};
+    const { controller, start, text } = setup(undefined, { duringApply: () => undo() });
+    await controller.select({ uri, line: 4 });
+    undo = () => controller.invalidate(uri, [{ text: text() }], 3);
+    expect(await controller.commit(setField("envelope.attack", 0.02, 0.001))).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("ignores a script audition for a version older than the one shown", async () => {
+    const { controller, start, type, text } = setup();
+    await controller.select({ uri, line: 4 });
+    type(text().replace("attack = 0.010", "attack = 0.011"));
+    type(text().replace("attack = 0.011", "attack = 0.010"));
+    controller.invalidate(uri, [{ text: text() }], 3);
+    await controller.select({ uri, line: 4 });
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.011, version: 2 });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("renumbers the chain instead of overflowing the engine's order", () => {
+    const full = { tremolo: { order: 2147483647 }, ring: { order: 2147483647 }, wahwah: { order: 2147483647 }, bitcrush: { order: 2147483647 }, delay: { order: 2147483647 } };
+    const change = moveEffect(full, "delay", -1)!;
+    expect(effectChain(applySynthValues(full, undefined, change.values))).toEqual(["tremolo", "ring", "wahwah", "delay", "bitcrush"]);
+  });
+});
+
+describe("synth effect chain", () => {
+  it("orders effects as the engine does, truncating fractional orders", () => {
+    expect(effectChain({ tremolo: { order: 0.8 }, delay: { order: 0.2 } })).toEqual(["tremolo", "delay", "ring", "wahwah", "bitcrush"]);
+    expect(effectChain({ delay: { order: -1 } })).toEqual(["delay", "tremolo", "ring", "wahwah", "bitcrush"]);
+    const change = moveEffect({ tremolo: { order: 0.8 }, delay: { order: 0.2 } }, "delay", -1)!;
+    expect(change.operations.every((operation) => operation.kind === "set" && Number.isInteger(operation.value))).toBe(true);
+    expect(effectChain(applySynthValues({ tremolo: { order: 0.8 }, delay: { order: 0.2 } }, undefined, change.values)))
+      .toEqual(["delay", "tremolo", "ring", "wahwah", "bitcrush"]);
+  });
+});
+
+describe("synth audition races", () => {
+  it("plays the released value even when its draft render was still pending", async () => {
+    const { controller, render, played, state } = setup();
+    await controller.select({ uri, line: 4 });
+    const gates = gateRenders(render);
+    controller.draftValues({ "envelope.attack": 0.02 });
+    await vi.waitFor(() => expect(state()?.draft?.audio).toBeDefined());
+    gates.hold(0.03);
+    controller.draftValues({ "envelope.attack": 0.03 });
+    expect(await controller.commit(setField("envelope.attack", 0.03, 0.001))).toBe(true);
+    gates.release(0.03);
+    await vi.waitFor(() => expect(played).toHaveLength(1));
+    expect(played[0]![0]).toBeCloseTo(0.03);
+  });
+
+  it("drops a pending audition when the edit is undone before it renders", async () => {
+    const { controller, render, start, type, text } = setup();
+    await controller.select({ uri, line: 4 });
+    const gates = gateRenders(render);
+    gates.hold(0.02);
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.02, version: 2 });
+    type(text());
+    controller.invalidate(uri, [{ text: text() }], 3);
+    gates.release(0.02);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("auditions a script edit whose compiled waveform is shown before the audition arrives", async () => {
+    const { controller, start, played, state, type, text } = setup();
+    await controller.select({ uri, line: 4 });
+    type(text().replace("attack = 0.010", "attack = 0.040"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    await controller.select({ uri, line: 4 });
+    await vi.waitFor(() => expect(state()?.audio).toBeDefined());
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.04, version: 2 });
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    expect(played).toHaveLength(1);
+  });
+
+  it("keeps the release audition playing when its own edit recompiles", async () => {
+    const { controller, start, stop } = setup();
+    await controller.select({ uri, line: 4 });
+    expect(await controller.commit(setField("envelope.attack", 0.02, 0.001))).toBe(true);
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    await controller.select({ uri, line: 4 });
+    expect(stop).not.toHaveBeenCalled();
+  });
+
+  it("refuses a drag release after the synth's parent changed on the same line", async () => {
+    const parents = "define chip as synth with\n  envelope = { attack = 0.010 }\nend\ndefine thud as synth with\n  envelope = { attack = 0.010 }\nend\n";
+    const { controller, applied, state, type, text } = setup(story + parents + "define coin as chip with\n  volume = 0.3\nend\n");
+    await controller.select({ uri, line: 9 });
+    expect(state()?.target).toMatchObject({ name: "coin", parent: "chip" });
+    controller.draftValues({ "envelope.attack": 0.05 });
+    type(text().replace("define coin as chip", "define coin as thud"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    await controller.select({ uri, line: 9 });
+    expect(state()?.target.parent).toBe("thud");
+    expect(await controller.commit(setField("envelope.attack", 0.05, 0.001))).toBe(false);
+    expect(applied).toHaveLength(0);
+  });
+});
+
+describe("synth field audition timing", () => {
+  it("still auditions a host edit whose recompiled synth renders first", async () => {
+    const { controller, start, render, state, type, text } = setup();
+    await controller.select({ uri, line: 4 });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const renderNow = render.getMockImplementation()!;
+    render.mockImplementationOnce(async (synth, sampleRate) => {
+      await held;
+      return renderNow(synth, sampleRate);
+    });
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.05, version: 2 });
+    type(text().replace("attack = 0.010", "attack = 0.050"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    await controller.select({ uri, line: 4 });
+    await vi.waitFor(() => expect(state()?.draft).toBeUndefined());
+    expect(start).not.toHaveBeenCalled();
+    release();
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+  });
+
+  it("drops a pending audition when a new drag begins", async () => {
+    const { controller, start, render } = setup();
+    await controller.select({ uri, line: 4 });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const renderNow = render.getMockImplementation()!;
+    render.mockImplementationOnce(async (synth, sampleRate) => {
+      await held;
+      return renderNow(synth, sampleRate);
+    });
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.05, version: 2 });
+    controller.draftValues({ "envelope.attack": 0.06 });
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(start).not.toHaveBeenCalled();
+  });
+});

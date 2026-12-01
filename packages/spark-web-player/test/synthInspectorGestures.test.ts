@@ -88,6 +88,17 @@ it("writes nothing for Escape or a release on the starting value", () => {
   expect(editor.cancelDraft).toHaveBeenCalledTimes(2);
 });
 
+it("starts a fresh drag after a cancelled pointer", () => {
+  const { editor, slider } = mount();
+  drag(slider, "0.02");
+  slider.dispatchEvent(new Event("pointercancel", { bubbles: true }));
+  slider.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  drag(slider, "0.03");
+  slider.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(editor.commit).toHaveBeenCalledTimes(1);
+  expect(editor.commit.mock.calls[0]![0]).toMatchObject({ values: { "envelope.attack": 0.03 } });
+});
+
 it("commits a typed value once when the box changes, not while typing", () => {
   const { editor, box } = mount();
   box.value = "0.0";

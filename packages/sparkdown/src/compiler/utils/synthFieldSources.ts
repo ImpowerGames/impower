@@ -93,8 +93,9 @@ function readValue(document: SparkdownDocument, expr: AstExpr, from: number, to:
       const valueFrom = offsetOf(document, item.value.location.begin);
       const valueTo = offsetOf(document, item.value.location.end);
       const keyStart = offsetOf(document, item.key.location.begin);
+      const scanFrom = entries[entries.length - 1]?.to ?? from + 1;
       const keyFrom = item.kind === TableItemKind.General
-        ? document.getText().lastIndexOf("[", keyStart)
+        ? readLuauTrivia(document.getText(), scanFrom, keyStart).tokens.findLast((token) => token.text === "[")?.from ?? keyStart
         : keyStart;
       entries.push({
         key: item.key.value,
@@ -166,6 +167,9 @@ function collect(document: SparkdownDocument, entries: Entry[], prefix: string, 
   for (const entry of entries) {
     const path = prefix ? `${prefix}.${entry.key}` : entry.key;
     const range = document.range(entry.valueFrom, entry.valueTo);
+    for (const shadowed of Object.keys(into)) {
+      if (shadowed.startsWith(`${path}.`)) delete into[shadowed];
+    }
     if (entry.value.kind === "table") {
       into[path] = { kind: "table", range };
       collect(document, entry.value.entries, path, into);
@@ -289,13 +293,16 @@ function removeEntry(text: string, entries: Entry[], index: number, close?: numb
   if (startsLine && /^\s*$/.test(restOfLine)) {
     const indent = before;
     const replacement = kept.map(({ from, to }) => `${indent}${text.slice(from, to)}\n`).join("");
+    const offLineSeparator: Change[] = separator !== undefined && !separatorOnLine
+      ? [{ from: separator, to: separator + 1, insert: "" }]
+      : [];
     return end < text.length
-      ? [{ from: start, to: end + 1, insert: replacement }]
-      : [{ from: Math.max(0, start - 1), to: end, insert: replacement ? `\n${replacement.trimEnd()}` : "" }];
+      ? [{ from: start, to: end + 1, insert: replacement }, ...offLineSeparator]
+      : [{ from: Math.max(0, start - 1), to: end, insert: replacement ? `\n${replacement.trimEnd()}` : "" }, ...offLineSeparator];
   }
   const last = kept[kept.length - 1];
-  const keptText = kept.map(({ from, to }) => text.slice(from, to)).join(" ") +
-    (last?.line ? `\n${indentAt(text, entry.from)}` : "");
+  const keptText = !last ? "" : kept.map(({ from, to }) => text.slice(from, to)).join(" ") +
+    (last.line ? `\n${indentAt(text, entry.from)}` : " ");
   const spaces = (from: number) => from + text.slice(from).match(/^[ \t]*/)![0].length;
   if (topLevel) return [{ from: entry.from, to: spaces(entry.to), insert: keptText }];
   if (separator !== undefined) {
@@ -430,18 +437,20 @@ export function planSynthEdits(
   };
 }
 
-export interface SynthNumberField {
+interface SynthNumberFieldBase {
   name: string;
   line: number;
   path: string;
   range: Range;
   text: string;
-  value: number;
   step: number;
   min: number;
   max: number;
-  calculated?: true;
 }
+
+export type SynthNumberField =
+  | (SynthNumberFieldBase & { calculated?: undefined; value: number })
+  | (SynthNumberFieldBase & { calculated: true; value?: undefined });
 
 function schemaRange(schema: unknown, path: string): [number, number, number] | undefined {
   let entry = schema;
@@ -472,18 +481,8 @@ export function synthNumberFields(
       const range = schemaRange(schema, path);
       if (!range) continue;
       const [step, min, max] = range;
-      fields.push({
-        name: declaration.name,
-        line,
-        path,
-        range: source.range,
-        text: document.getText(source.range),
-        value: typeof source.value === "number" ? source.value : Number.NaN,
-        step,
-        min,
-        max,
-        ...(calculated ? { calculated: true as const } : {}),
-      });
+      const field = { name: declaration.name, line, path, range: source.range, text: document.getText(source.range), step, min, max };
+      fields.push(typeof source.value === "number" ? { ...field, value: source.value } : { ...field, calculated: true });
     }
   }
   return fields;

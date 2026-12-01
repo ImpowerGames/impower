@@ -5,18 +5,20 @@ export interface SynthFieldsParams {
   textDocument: TextDocumentIdentifier;
 }
 
-export interface SynthField {
+interface SynthFieldBase {
   name: string;
   line: number;
   path: string;
   range: Range;
   text: string;
-  value: number;
   step: number;
   min: number;
   max: number;
-  calculated?: true;
 }
+
+export type SynthField =
+  | (SynthFieldBase & { calculated?: undefined; value: number })
+  | (SynthFieldBase & { calculated: true; value?: undefined });
 
 export type SynthFieldsResult = { version: number; fields: SynthField[] } | null;
 

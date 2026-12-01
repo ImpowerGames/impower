@@ -275,6 +275,32 @@ describe("synth field edits", () => {
     ])).toEqual({ text: signed.replace("- --[[ keep pitch note ]] 0.200", "-0.250"), count: 1 });
   });
 
+  it("finds a bracketed key's opening bracket past a comment that contains one", () => {
+    const keyed = "define coin as synth with\n  envelope = { [--[[ attack [ note ]] \"attack\"] = 0.010, release = 0.080 }\nend\n";
+    expect(edit(keyed, 0, [{ kind: "reset", path: ["envelope", "attack"] }])).toEqual({
+      text: keyed.replace("[--[[ attack [ note ]] \"attack\"] = 0.010, ", "--[[ attack [ note ]] "),
+      count: 1,
+    });
+  });
+
+  it("removes a separator that sits on the next line when resetting a field on its own line", () => {
+    const split = "define coin as synth with\n  envelope = {\n    attack = 0.010\n    , release = 0.080\n  }\nend\n";
+    expect(edit(split, 0, [{ kind: "reset", path: ["envelope", "attack"] }])).toEqual({
+      text: "define coin as synth with\n  envelope = {\n     release = 0.080\n  }\nend\n",
+      count: 2,
+    });
+  });
+
+  it("drops the fields of a group that a later group of the same name replaces", () => {
+    const shadowed = "define coin as synth with\n  envelope = { attack = 0.010 }\n  envelope = { release = 0.080 }\nend\n";
+    const { document, tree } = open(shadowed);
+    const sources = synthFieldSources(document, defineNodeAt(tree, document, 0)!);
+    expect(sources["envelope.attack"]).toBeUndefined();
+    expect(sources["envelope.release"]).toMatchObject({ kind: "literal", value: 0.08 });
+    const schema = { envelope: { attack: [0.001, 0, 1], release: [0.001, 0, 1] } };
+    expect(synthNumberFields(document, tree, undefined, schema).map(({ path }) => path)).toEqual(["envelope.release"]);
+  });
+
   it("edits only the declaration on the requested line when names repeat", () => {
     const twice = `${coin}define coin as synth with\n  envelope = { attack = 0.010 }\nend\n`;
     const result = edit(twice, 12, [{ kind: "set", path: ["envelope", "attack"], value: 0.02, step: 0.001 }]);
