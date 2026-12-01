@@ -161,8 +161,9 @@ test.each(["cubic-bezier(0.25, 1e308, 0.75, 1e308)", "linear(-1e308, 1e308)"])(
   (easing) => {
     expect(easingProblem(easing)).toBeNull();
     const mid = parseMorphEasing(easing)!(0.5);
-    const range = morphEasingRange(easing);
     expect(Number.isFinite(mid)).toBe(true);
+    expect(morphEasingRange).toBeTypeOf("function");
+    const range = morphEasingRange(easing);
     expect(mid).toBeGreaterThanOrEqual(range.min);
     expect(mid).toBeLessThanOrEqual(range.max);
   },

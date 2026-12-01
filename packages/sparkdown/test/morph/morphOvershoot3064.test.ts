@@ -171,12 +171,14 @@ describe("easings with very large finite values", () => {
     const cubic = parseMorphEasing("cubic-bezier(0.25, -1e307, 0.75, 1e307)")!;
     expect(cubic(0.25)).toBeLessThan(-1e306);
     expect(cubic(0.75)).toBeGreaterThan(1e306);
+    expect(morphEasingRange).toBeTypeOf("function");
     expect(morphEasingRange("cubic-bezier(0.25, -1e307, 0.75, 1e307)").min).toBeLessThanOrEqual(cubic(0.25));
     expect(morphEasingRange("cubic-bezier(0.25, -1e307, 0.75, 1e307)").max).toBeGreaterThanOrEqual(cubic(0.75));
   });
 
   test("keep the reach of a `linear()` whose span times its input overflows", () => {
     expect(parseMorphEasing("linear(0 -100%, 1e308 100%)")!(0.5)).toBe(7.5e307);
+    expect(morphEasingRange).toBeTypeOf("function");
     expect(morphEasingRange("linear(0 -100%, 1e308 100%)")).toEqual({ min: 5e307, max: 1e308 });
   });
 
