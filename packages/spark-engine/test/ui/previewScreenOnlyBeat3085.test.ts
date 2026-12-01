@@ -182,6 +182,33 @@ describe("screen lines before the previewed line that are not merged into it (#3
     expect(openNames(navigatedAbove.ui)).toEqual(expect.arrayContaining(["pause", "settings"]));
   });
 
+  test("a screen line joined to the text keeps its layouts ahead of the text line's", async () => {
+    const navigate = scene(["[[open pause]]", "Four. [[navigate menu to settings]]"]);
+    const replayed = await preview(navigate, "Four.", true);
+    expect(Object.keys(replayed.held?.layout ?? {})).toEqual(["pause", "settings"]);
+    const still = await preview(navigate, "Four.", false);
+    expect(openNames(still.ui)).toContain("settings");
+    expect(openNames(still.ui)).not.toContain("pause");
+  });
+
+  test("a screen line is replayed with a text line that changes the same layout right after it", async () => {
+    const reopened = await preview(scene(["[[open hud using fade over 1.5s]]", "Four. [[open hud]]"]), "Four.", true);
+    expect(reopened.held?.layout?.["hud"]).toEqual([
+      expect.objectContaining({ control: "open", using: "fade", over: 1.5 }),
+      expect.objectContaining({ control: "open" }),
+    ]);
+    expect(hudFades(reopened.h)).toEqual(["1.5s"]);
+  });
+
+  test("a layout named like an object property is joined by its own name only", async () => {
+    const source = scene(["[[open constructor using fade over 1.5s]]", "Four. [[open hud]]"]).replace(
+      "scene start",
+      'layout constructor {\n  text "Constructor"\n}\n\nscene start',
+    );
+    const replayed = await preview(source, "Four.", true);
+    expect(Object.keys(replayed.held?.layout ?? {})).toEqual(["constructor", "hud"]);
+  });
+
   test("a screen line above a text line that also plays a cutscene is replayed with the text", async () => {
     const withCutscene = await preview(scene(["[[open hud using fade over 1.5s]]", "Four. [[play intro]]"]), "Four.", true);
     expect(withCutscene.held?.layout?.["hud"]).toEqual(opened);

@@ -3972,18 +3972,17 @@ export class Game<T extends M = {}> {
     const interpreter = this.module.interpreter;
     const queued = interpreter.queuedBeats;
     const beat = queued[0];
-    if (
+    const joined =
       beat?.text &&
       !beat.load?.length &&
       !beat.cutscene?.length &&
-      !screenLine.image &&
-      !screenLine.audio &&
-      Object.keys(screenLine.layout ?? {}).every((key) => !beat.layout?.[key]) &&
       this._startAddress != null &&
       this._runtimeState.pathsExecutedThisFrame.has(this._startAddress)
-    ) {
+        ? interpreter.joinLayoutBefore(beat, screenLine)
+        : undefined;
+    if (joined) {
       interpreter.flush();
-      interpreter.requeue(interpreter.mergeBefore(beat, screenLine));
+      interpreter.requeue(joined);
       return;
     }
     interpreter.requeue(screenLine);

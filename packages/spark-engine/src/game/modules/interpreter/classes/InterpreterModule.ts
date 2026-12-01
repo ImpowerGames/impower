@@ -279,14 +279,28 @@ export class InterpreterModule extends Module<
     }
   }
 
-  mergeBefore(beat: Instructions, earlier: Instructions): Instructions {
-    const merged = structuredClone(beat);
-    this.merge(merged, earlier, true);
-    if (earlier.text && merged.text) merged.text = { ...earlier.text, ...merged.text };
-    if (earlier.image && merged.image) merged.image = { ...earlier.image, ...merged.image };
-    if (earlier.audio && merged.audio) merged.audio = { ...earlier.audio, ...merged.audio };
-    if (earlier.layout && merged.layout) merged.layout = { ...earlier.layout, ...merged.layout };
-    return merged;
+  joinLayoutBefore(
+    beat: Instructions,
+    earlier: Instructions,
+  ): Instructions | undefined {
+    const { layout, end, kind, source, ...rest } = earlier;
+    if (!layout || Object.keys(rest).length > 0) {
+      return undefined;
+    }
+    const earlierKeys = Object.keys(layout);
+    const laterKeys = Object.keys(beat.layout ?? {});
+    const shared = earlierKeys.filter((key) => laterKeys.includes(key));
+    if (
+      shared.length > 1 ||
+      (shared.length === 1 &&
+        (earlierKeys.at(-1) !== shared[0] || laterKeys[0] !== shared[0]))
+    ) {
+      return undefined;
+    }
+    const joined = structuredClone(beat);
+    this.merge(joined, { layout, end }, true);
+    joined.layout = { ...layout, ...joined.layout };
+    return joined;
   }
 
   protected loadBeat(load: LoadInstruction[]): Instructions {
