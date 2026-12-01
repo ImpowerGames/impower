@@ -34,7 +34,7 @@ export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, posi
     return null;
   }
   const prop = readStylePictureProp(host.node, (from, to) => document.read(from, to));
-  if (prop?.name !== "image" || offset < prop.key.from || offset > prop.key.to || !stack.some((node) => KEY_NODES.has(node.name))) {
+  if (prop?.property !== "image" || offset < prop.key.from || offset > prop.key.to || !stack.some((node) => KEY_NODES.has(node.name))) {
     return null;
   }
   return {

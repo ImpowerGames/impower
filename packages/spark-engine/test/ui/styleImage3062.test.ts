@@ -67,24 +67,29 @@ const writes = (h: UIHarness) =>
 
 const shown = (write: any): string | undefined => write?.params.instructions[0]?.content?.imageNames;
 
-const boxId = (h: UIHarness): string => {
+const idsOf = (h: UIHarness, name: string): string[] => {
   const ui: any = h.game.module.ui;
-  const found: any[] = [];
+  const found: string[] = [];
   const visit = (el: any) => {
-    if (el.name.split(" ").includes("box")) {
-      found.push(el);
+    if (el.name.split(" ").includes(name)) {
+      found.push(el.id);
     }
     el.children.forEach(visit);
   };
   visit(ui._root);
+  return found;
+};
+
+const boxId = (h: UIHarness): string => {
+  const found = idsOf(h, "box");
   if (found.length !== 1) {
     throw new Error(`expected one box, found ${found.length}`);
   }
-  return found[0].id;
+  return found[0]!;
 };
 
-const report = async (h: UIHarness, image: string) => {
-  h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: boxId(h), image } } as any);
+const report = async (h: UIHarness, image: string, element = boxId(h)) => {
+  h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element, image } } as any);
   await flushMicrotasks(20);
 };
 
@@ -95,7 +100,7 @@ const live = (game: any) => {
 
 const syncs = (h: UIHarness) => wire(h.messages).filter((m: any) => m?.method === "ui/style-images");
 
-async function displayLive(h: UIHarness, answer: Record<string, string> = {}) {
+async function displayLive(h: UIHarness, answer?: string) {
   const beat = h.nextBeat();
   if (!beat) {
     throw new Error("the scene has no more beats");
@@ -107,12 +112,11 @@ async function displayLive(h: UIHarness, answer: Record<string, string> = {}) {
     for (const request of syncs(h)) {
       if ("id" in request && !answered.has(request.id)) {
         answered.add(request.id);
-        const id = boxId(h);
         h.game.connection.receive({
           jsonrpc: "2.0",
           id: request.id,
           method: request.method,
-          result: Object.fromEntries(Object.entries(answer).map(([, image]) => [id, image])),
+          result: answer === undefined ? {} : Object.fromEntries(request.params.elements.map((id: string) => [id, answer])),
         } as any);
       }
     }
@@ -121,8 +125,8 @@ async function displayLive(h: UIHarness, answer: Record<string, string> = {}) {
   await flushMicrotasks(30);
 }
 
-async function start(opts: Parameters<typeof createHarness>[2] = {}) {
-  const h = createHarness(SCENE, 0, { reactive: true, autoOpenAll: false, beforeConnect: live, assets: ASSETS, ...opts });
+async function start(opts: Parameters<typeof createHarness>[2] = {}, source = SCENE) {
+  const h = createHarness(source, 0, { reactive: true, autoOpenAll: false, beforeConnect: live, assets: ASSETS, ...opts });
   await h.ready;
   await flushMicrotasks(10);
   h.jumpToFlow("start");
@@ -198,7 +202,7 @@ describe("a style's `image` (#3062)", () => {
     await displayLive(h);
     await displayLive(h);
     h.reset();
-    await displayLive(h, { box: "ui_box:shape.action" });
+    await displayLive(h, "ui_box:shape.action");
     const [sync] = syncs(h);
     expect(sync.params.elements).toEqual([boxId(h)]);
     const [bend] = writes(h);
@@ -236,7 +240,8 @@ describe("a style's `image` (#3062)", () => {
     await report(original, "ui_box");
     await displayLive(original);
     const state = (original.game.module.ui as any)._state;
-    expect(state.styleImage).toEqual({ box: { wrote: "ui_box", held: true } });
+    expect(state.styleImage.box.held).toBe(true);
+    expect(Object.values(state.styleImage.box.wrote)).toEqual(["ui_box"]);
     const checkpoint = original.game.save();
 
     const h = createHarness(SCENE, 0, { reactive: true, autoOpenAll: false, assets: ASSETS, loadCheckpoint: checkpoint });
@@ -248,5 +253,35 @@ describe("a style's `image` (#3062)", () => {
     expect(writes(h)).toEqual([]);
     await report(h, "ui_box:shape.action");
     expect(writes(h).map(shown)).toEqual(["ui_box:shape.action"]);
+  });
+
+  test("an element whose picture is set only inline reports and is written", async () => {
+    const source = SCENE.replace("    box { image }\n", "    box { image }\n    tray #image=ui_box:header.on { image }\n");
+    const h = await start({}, source);
+    await displayLive(h);
+    h.reset();
+    const [tray] = idsOf(h, "tray");
+    await report(h, "ui_box:header.on", tray);
+    const written = wire(h.messages).filter(
+      (m: any) => m?.method === "ui/write-image" && m.params.target === "tray" && m.params.instructions.length > 0,
+    );
+    expect(written.map(shown)).toEqual(["ui_box:header.on"]);
+  });
+
+  test("two elements of one name each bend when a tested condition changes", async () => {
+    const source = SCENE.replace("    box { image }\n", "    box { image }\n    box { image }\n");
+    const h = await start({}, source);
+    await displayLive(h);
+    const boxes = idsOf(h, "box");
+    expect(boxes).toHaveLength(2);
+    for (const id of boxes) {
+      await report(h, "ui_box", id);
+    }
+    await displayLive(h);
+    await displayLive(h);
+    h.reset();
+    await displayLive(h, "ui_box:shape.action");
+    const bends = writes(h).filter((m: any) => m.params.bends);
+    expect(bends.map((m: any) => [m.params.elements, shown(m)])).toEqual(boxes.map((id) => [[id], "ui_box:shape.action"]));
   });
 });

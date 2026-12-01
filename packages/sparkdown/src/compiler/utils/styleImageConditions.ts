@@ -17,6 +17,27 @@ const ELEMENT_WORD = /[_\p{L}][\p{L}\p{N}_-]*/gu;
 
 export const selectorNames = (key: string): string[] => [...key.replace(NOT_ELEMENT, " ").matchAll(ELEMENT_WORD)].map((m) => m[0]);
 
+export const collectInlineImages = (trees: readonly unknown[]): Set<string> => {
+  const names = new Set<string>();
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
+    if (!value || typeof value !== "object") return;
+    const node = value as Record<string, unknown>;
+    const props = node["props"];
+    if (node["kind"] === "element" && typeof node["tag"] === "string" && props && typeof props === "object" && "image" in props) {
+      names.add(node["tag"]);
+    }
+    for (const v of Object.values(node)) {
+      if (v !== null && typeof v === "object") visit(v);
+    }
+  };
+  visit(trees);
+  return names;
+};
+
 export const collectStyleImages = (styles: Record<string, unknown> | undefined): Record<string, StyleImageConditions> => {
   const found: Record<string, StyleImageConditions> = {};
   for (const [name, style] of Object.entries(styles ?? {})) {

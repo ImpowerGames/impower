@@ -6,7 +6,7 @@ import { selectorNames } from "./styleImageConditions";
 export type StylePictureName = "image" | "background-image";
 
 export interface StylePictureProp {
-  name: StylePictureName;
+  property: StylePictureName;
   key: { from: number; to: number };
   value?: { text: string; from: number; to: number };
   bound?: { from: number; to: number };
@@ -70,7 +70,7 @@ export const readStylePictureProp = (
     if (!PICTURE_PROPS.has(name)) return undefined;
     const valueNode = childNamed(node, "LuauStructBlockProperty_c3");
     return {
-      name: name as StylePictureName,
+      property: name as StylePictureName,
       key: { from: keyNode.from, to: keyNode.to },
       ...(valueNode && valueNode.to > valueNode.from ? { value: pictureValue(read, valueNode.from, valueNode.to) } : {}),
       inline: false,
@@ -84,7 +84,7 @@ export const readStylePictureProp = (
     const bound = firstDescendantIn(node, BOUND_VALUES);
     const literal = firstDescendantIn(node, new Set(["InlinePropLiteralValue"]));
     return {
-      name: name as StylePictureName,
+      property: name as StylePictureName,
       key: { from: keyNode.from, to: keyNode.to },
       ...(bound ? { bound: { from: bound.from, to: bound.to } } : {}),
       ...(!bound && literal ? { value: pictureValue(read, literal.from, literal.to) } : {}),

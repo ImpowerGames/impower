@@ -278,7 +278,7 @@ import { resolveFileUsingImpliedExtension } from "../utils/resolveFileUsingImpli
 import { clauseWordKindMessage, usingLineMessage } from "../utils/clauseWordKind";
 import { closeMatch, closeMatchData, type CloseMatchData } from "../utils/closeMatch";
 import { imageHolders, layoutElementNames, layoutNames, showingNames } from "../utils/layoutElementNames";
-import { collectStyleImages } from "../utils/styleImageConditions";
+import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
 import { readStylePictureProp, stylePictureTarget } from "../utils/stylePictureProp";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
 import { selectorRefusalAt } from "../utils/selectorRefusal";
@@ -5463,6 +5463,11 @@ export class SparkdownCompiler {
 
   populateStyleImages(program: SparkProgram) {
     const found = collectStyleImages(program.context?.["style"]);
+    const sparkle = program.sparkle;
+    const inline = collectInlineImages([sparkle?.layouts, sparkle?.screens, sparkle?.components]);
+    for (const name of inline) {
+      found[name] ??= {};
+    }
     if (Object.keys(found).length > 0) {
       program.styleImages = found;
     } else {
@@ -5485,7 +5490,7 @@ export class SparkdownCompiler {
             return undefined;
           }
           const prop = readStylePictureProp(node.node, read);
-          if (prop?.name !== "image") {
+          if (prop?.property !== "image") {
             return false;
           }
           const target = stylePictureTarget(node.node, read);

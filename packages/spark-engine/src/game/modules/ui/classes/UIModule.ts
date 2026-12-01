@@ -516,9 +516,10 @@ export interface OpenLayout {
 }
 
 export interface StyleImageState {
-  wrote?: string;
+  wrote?: Record<string, string>;
   held?: true;
   due?: true;
+  done?: string[];
 }
 
 export interface UIState {
@@ -1882,6 +1883,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ) {
         delete entry.held;
         entry.due = true;
+        delete entry.done;
       }
     }
     return affected;
@@ -1892,6 +1894,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const entry = ((this._state.styleImage ??= {})[target] ??= {});
       entry.held = true;
       delete entry.due;
+      delete entry.done;
     }
   }
 
@@ -1923,21 +1926,26 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._styleImageSeen.add(element);
     const appeared = first && !this._styleImageRestored.has(element);
     const target = this.styleImageTarget(element);
+    const path = this.elementPath(element) ?? element.id;
     if (entry.held && !this._state.image?.[target]) {
       delete entry.held;
       entry.due = true;
+      delete entry.done;
     }
-    const writes = entry.held
-      ? entry.wrote !== undefined && picture !== entry.wrote
-      : Boolean(entry.due) || picture !== entry.wrote || appeared;
+    const wrote = entry.wrote?.[path];
+    const due = Boolean(entry.due) && !entry.done?.includes(path);
+    const writes = entry.held ? wrote !== undefined && picture !== wrote : due || picture !== wrote || appeared;
     if (!writes) {
-      entry.wrote ??= picture;
+      if (wrote === undefined) {
+        (entry.wrote ??= {})[path] = picture;
+      }
       return undefined;
     }
-    for (const key of Object.keys(entry) as (keyof StyleImageState)[]) {
-      delete entry[key];
+    delete entry.held;
+    if (entry.due) {
+      (entry.done ??= []).push(path);
     }
-    entry.wrote = picture;
+    (entry.wrote ??= {})[path] = picture;
     const instant = first || settled || !this.moving();
     return this.image.writeStyle(target, element, picture && picture !== "none" ? picture : undefined, instant, !instant);
   }

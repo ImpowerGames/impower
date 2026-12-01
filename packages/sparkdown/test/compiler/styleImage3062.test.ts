@@ -113,6 +113,15 @@ style plain {
     });
   });
 
+  test("lists an element whose picture is set only inline, with no conditions", () => {
+    const { program } = compile(`${SCREEN}
+layout menu {
+  confirm #image=ui_box:header.on { image }
+}
+`);
+    expect(program.styleImages).toEqual({ confirm: {} });
+  });
+
   test("reports an option the picture does not draw, and a name that is no picture, as a script line does", () => {
     const { diagnostics } = compile(`${SCREEN}
 style box {

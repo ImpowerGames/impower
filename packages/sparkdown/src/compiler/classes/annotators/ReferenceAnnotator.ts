@@ -602,7 +602,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
   ): Range<SparkdownAnnotation<Reference>>[] {
     if (nodeRef.name === "LuauStructBlockProperty" || nodeRef.name === "LuauSparklePropAttribute") {
       const prop = readStylePictureProp(nodeRef.node, (from, to) => this.read(from, to));
-      const value = prop?.name === "image" ? prop.value : undefined;
+      const value = prop?.property === "image" ? prop.value : undefined;
       if (value && value.text && value.text !== "none") {
         const { base } = pictureNameParts(value.text);
         const shown = (from: number, to: number, types: string[], name: string) =>
