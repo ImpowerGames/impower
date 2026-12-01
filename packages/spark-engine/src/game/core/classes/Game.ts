@@ -3972,10 +3972,16 @@ export class Game<T extends M = {}> {
     const interpreter = this.module.interpreter;
     const queued = interpreter.queuedBeats;
     const beat = queued[0];
+    const above = screenLine.source;
+    const below = beat?.source;
     const joined =
       beat?.text &&
       !beat.load?.length &&
       !beat.cutscene?.length &&
+      above != null &&
+      below != null &&
+      above[0] === below[0] &&
+      above[3] + 1 === below[1] &&
       this._startAddress != null &&
       this._runtimeState.pathsExecutedThisFrame.has(this._startAddress)
         ? interpreter.joinLayoutBefore(beat, screenLine)

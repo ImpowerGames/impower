@@ -215,6 +215,17 @@ describe("screen lines before the previewed line that are not merged into it (#3
     expect(hudFades(withCutscene.h)).toEqual(["1.5s"]);
   });
 
+  test("a screen line reached through a divert or an assignment before the text is not replayed with it", async () => {
+    const diverted = scene(["[[open hud using fade over 1.5s]]", "-> next", "branch next", "  Four.", "end"]);
+    const viaDivert = await preview(diverted, "Four.", true);
+    expect(viaDivert.held?.layout).toBeUndefined();
+    expect(hudFades(viaDivert.h)).toEqual([]);
+    const assigned = `store x = 0\n${scene(["[[open hud using fade over 1.5s]]", "& x = 1", "Four."])}`;
+    const viaAssignment = await preview(assigned, "Four.", true);
+    expect(viaAssignment.held?.layout).toBeUndefined();
+    expect(hudFades(viaAssignment.h)).toEqual([]);
+  });
+
   test("replaying a screen line holds only its own change, not the screen line above it", async () => {
     const second = await preview(scene(["[[open pause]]", "[[open settings]]", "After."]), "[[open settings]]", true);
     expect(Object.keys(second.held?.layout ?? {})).toEqual(["settings"]);
