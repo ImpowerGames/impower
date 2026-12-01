@@ -151,6 +151,24 @@ describe("Replay beat plays a styled arrival (#3088)", () => {
     expect(player.overlay.textContent).toContain("Styled");
   }, 120_000);
 
+  it("settles a click during the departure on the beat's end frame", async () => {
+    const player = await stillAt(SWAPS, "Arrive.");
+    const started = holdTransitions(player);
+    await replay(player);
+    expect(seen(started)).toEqual(["hide Outgoing"]);
+    player.workerState.gameState.game!.connection.receive({
+      jsonrpc: "2.0",
+      method: "event",
+      params: { type: "pointerdown", button: 0 },
+    } as any);
+    await settle(20);
+    await player.tick(100, 6);
+    expect(beatPlaying(player)).toBe(false);
+    expect(player.overlay.textContent).toContain("Styled");
+    expect(player.overlay.textContent).not.toContain("Outgoing");
+    expect(player.overlay.querySelectorAll("[data-presence]")).toHaveLength(0);
+  }, 120_000);
+
   it("lets a layout the beat closes leave before the one it opens arrives, as Play From Here does", async () => {
     const replayed = await stillAt(SWAPS, "Arrive.");
     const replayStarted = holdTransitions(replayed);
