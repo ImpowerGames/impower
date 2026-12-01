@@ -119,18 +119,18 @@ import type { Animation } from "../types/Animation";
 import { keyframeScale } from "../utils/keyframeScale";
 import {
   animationDefinition,
-  beatAnimationsEnd,
+  beatOffset,
   layoutAnimation,
   layoutAnimations,
   heldPose,
   layoutArrivesByStyle,
   layoutTransitionParts,
   pictureLineAnimations,
-  layoutLineClauses,
   pictureLineEnd,
   timingFunction,
-  travels,
+  writtenPictureEnd,
   withEntries,
+  withTiming,
   type AnimationContext,
   type AnimationEvent,
   type LayoutClauses,
@@ -2176,14 +2176,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     transfer?: ArrayBuffer[],
   ): Promise<R> {
     this._uiOps += 1;
+    this.noteBeatMotion(msg);
     const c = this._compose;
     if (c) {
       const captured = this.capture(c, msg);
       if (captured) {
-        return (await captured.result) as R;
+        return (await this.awaitBeatMotion(msg, Promise.resolve(captured.result))) as R;
       }
     }
-    return super.emit(msg, transfer);
+    return this.awaitBeatMotion(msg, super.emit(msg, transfer));
   }
 
   override async emitSettled<M extends string, P, R>(
@@ -2191,14 +2192,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     transfer?: ArrayBuffer[],
   ): Promise<R | undefined> {
     this._uiOps += 1;
+    this.noteBeatMotion(msg);
     const c = this._compose;
     if (c) {
       const captured = this.capture(c, msg);
       if (captured) {
-        return this.settled(msg.method, Promise.resolve(captured.result as R));
+        return this.settled(msg.method, this.awaitBeatMotion(msg, Promise.resolve(captured.result as R)));
       }
     }
-    return super.emitSettled(msg, transfer);
+    return this.awaitBeatMotion(msg, super.emitSettled(msg, transfer));
   }
 
   protected capture(
@@ -2715,6 +2717,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (typeof params?.time === "number") {
         params.time += shift;
       }
+      this.noteBeatMotion(message);
     }
     if (shift !== 0) {
       this.text.retime(line.time, time);
@@ -3627,8 +3630,52 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _beatPlaying = false;
 
+  protected _beatMotion: { endsAt: number; pending: number } | null = null;
+
   setBeatPlaying(playing: boolean) {
     this._beatPlaying = playing;
+    this._beatMotion = playing ? { endsAt: 0, pending: 0 } : null;
+  }
+
+  beatMotionEnded(): boolean {
+    const motion = this._beatMotion;
+    return !motion || (motion.pending === 0 && this.context.system.now() >= motion.endsAt);
+  }
+
+  protected noteBeatMotion(msg: IMessage): void {
+    const motion = this._beatMotion;
+    if (!motion) {
+      return;
+    }
+    if (BeatMessage.type.isNotification(msg as any)) {
+      for (const inner of (msg as ReturnType<typeof BeatMessage.type.notification>).params.messages) {
+        this.noteBeatMotion(inner);
+      }
+      return;
+    }
+    if (WriteImageMessage.type.isRequest(msg as any)) {
+      const params = (msg as ReturnType<typeof WriteImageMessage.type.request>).params;
+      if (!params.instant && typeof params.time === "number") {
+        motion.endsAt = Math.max(motion.endsAt, params.time + writtenPictureEnd(params.instructions) * 1000);
+      }
+    }
+  }
+
+  protected awaitBeatMotion<T>(msg: IMessage, answer: Promise<T>): Promise<T> {
+    const motion = this._beatMotion;
+    if (
+      motion &&
+      (AnimateElementsMessage.type.isRequest(msg as any) ||
+        PresenceElementsMessage.type.isRequest(msg as any) ||
+        LayoutMotionMessage.type.isRequest(msg as any))
+    ) {
+      motion.pending += 1;
+      const done = () => {
+        motion.pending -= 1;
+      };
+      answer.then(done, done);
+    }
+    return answer;
   }
 
   protected showsMovieStill(): boolean {
@@ -6198,24 +6245,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return Boolean(e.with?.length || e.after || e.over) || pictureLineEnd(this.context as AnimationContext, e) > 0;
   }
 
-  beatAnimationsEnd(instructions: Pick<Instructions, "image" | "layout">): number {
-    const screens = Object.entries(instructions.layout ?? {}).flatMap(([name, events]) => {
-      let open = this._mountedLayouts.has(name);
-      return events.filter((e) => {
-        if (e.control === LayoutVerb.open) {
-          const opens = !open;
-          open = true;
-          return opens;
-        }
-        if (e.control === LayoutVerb.close) {
-          const closes = open;
-          open = false;
-          return closes;
-        }
-        return true;
-      });
-    });
-    return beatAnimationsEnd(this.context as AnimationContext, Object.values(instructions.image ?? {}).flat(), screens);
+  beatOffset(timed: { afterIsBeatOffset?: true }): { afterIsBeatOffset?: true } {
+    return beatOffset(timed);
+  }
+
+  withTiming(entry: WithInstruction): Omit<AnimationEvent, "name"> {
+    return withTiming(entry);
   }
 
   async openLayout(
@@ -7018,7 +7053,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return done;
     };
     const runOwn = (e: LayoutInstruction): Promise<void> => {
-      const clauses = layoutLineClauses(e);
+      const entries = this.withEntries(e);
+      const clauses: LayoutClauses[] = [
+        { ...(e.using ? { using: e.using } : {}), after: e.after, ...this.beatOffset(e), over: e.over, ease: e.ease },
+        ...entries.map((entry) => ({ with: entry.name, ...this.withTiming(entry) })),
+      ];
       const { parts, ridesArrival } =
         e.control === LayoutVerb.clear
           ? { parts: [], ridesArrival: false }
@@ -8201,7 +8240,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           view = this.nextView(e, view);
           const framing = view.framing;
           const out: WriteImageInstruction = { control: e.control };
-          if (travels(e) && view.picture) {
+          if (e.control === "animate" && e.to && view.picture && !e.assets?.length) {
             const destination = instant ? framing : $.getFraming(e.to);
             out.travel = {
               ...(destination ? { framing: destination } : {}),

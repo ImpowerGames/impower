@@ -1,9 +1,9 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { PICTURE_ELEMENT_NAME, sameTargetElement } from "@impower/sparkdown/src/compiler/utils/elementMatch";
-import type { ImageInstruction, LayoutInstruction, WithInstruction } from "../../../core/types/Instruction";
+import type { ImageInstruction, WithInstruction } from "../../../core/types/Instruction";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
 import { presenceStyleBlocks } from "../../../core/utils/presenceStyleBlocks";
-import type { LineAnimation } from "../classes/messages/WriteImageMessage";
+import type { LineAnimation, WriteImageInstruction } from "../classes/messages/WriteImageMessage";
 import type { Animation } from "../types/Animation";
 import type { Ease } from "../types/Ease";
 
@@ -445,32 +445,25 @@ export const screenLineEnd = (
   ]);
 };
 
-export const layoutLineClauses = (e: LayoutInstruction): LayoutClauses[] => [
-  { ...(e.using ? { using: e.using } : {}), after: e.after, ...beatOffset(e), over: e.over, ease: e.ease },
-  ...withEntries(e).map((entry) => ({ with: entry.name, ...withTiming(entry) })),
-];
-
-export const travels = (e: ImageInstruction): e is ImageInstruction & { to: string } =>
-  e.control === "animate" && Boolean(e.to) && !e.assets?.length;
-
-export const beatAnimationsEnd = (
-  context: AnimationContext | undefined,
-  pictures: readonly ImageInstruction[],
-  screens: readonly LayoutInstruction[],
-): number =>
-  Math.max(
-    0,
-    ...pictures.map((e) =>
-      Math.max(travels(e) ? (e.after ?? 0) + (e.over ?? 0) : 0, pictureLineEnd(context, e)),
-    ),
-    ...screens.map((e) => screenLineEnd(context, e.control, layoutLineClauses(e))),
-  );
-
 const activeEnd = (animation: Animation): number => {
   const iterations = Number(animation.timing?.iterations ?? 1);
   const passes = Number.isFinite(iterations) && iterations > 0 ? iterations : 1;
   return (getTimeValue(animation.timing?.delay) ?? 0) + (getTimeValue(animation.timing?.duration) ?? 0) * passes;
 };
+
+export const writtenPictureEnd = (instructions: readonly WriteImageInstruction[]): number =>
+  Math.max(
+    0,
+    ...instructions.flatMap((i) => [
+      ...(i.travel ? [(getTimeValue(i.travel.timing.delay) ?? 0) + (getTimeValue(i.travel.timing.duration) ?? 0)] : []),
+      ...[
+        ...(i.targetAnimations ?? []),
+        ...(i.content?.enterAnimations ?? []),
+        ...(i.content?.exitAnimations ?? []),
+        ...(i.content?.previousHideAnimations ?? []),
+      ].map(activeEnd),
+    ]),
+  );
 
 export const animationsEnd = (animations: readonly Animation[]): number =>
   Math.max(

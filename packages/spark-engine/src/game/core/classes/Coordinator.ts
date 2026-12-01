@@ -103,10 +103,6 @@ export class Coordinator<G extends Game> {
 
   protected _played?: () => void;
 
-  protected _playElapsedMS = 0;
-
-  protected _playEndMS = 0;
-
   protected _reportsShown = false;
 
   protected _reportedFinished = false;
@@ -211,7 +207,7 @@ export class Coordinator<G extends Game> {
       this._elapsedMS += time.deltaMS;
     }
     if (this._plays) {
-      if (this._finishedExecution && this._playElapsedMS >= this._playEndMS) {
+      if (this._finishedExecution && this._game.module.ui.beatMotionEnded()) {
         this.settle();
       }
       return;
@@ -568,9 +564,6 @@ export class Coordinator<G extends Game> {
     let beatTime: number | undefined;
     const totalDurationMS = (instructions.end ?? 0) * 1000;
     const atOnce = Boolean(instructions.onward) && totalDurationMS === 0;
-    if (this._plays) {
-      this._playEndMS = game.module.ui.beatAnimationsEnd(instructions) * 1000;
-    }
     const start = (time?: number, sound = true) => {
       if (started) {
         return;
@@ -600,7 +593,6 @@ export class Coordinator<G extends Game> {
       }
       ready = true;
       this._startedExecution = true;
-      this._playElapsedMS = -BEAT_LEAD_MS;
       const time = game.context.system.now() + BEAT_LEAD_MS;
       beatTime = time;
       const line = game.module.ui.beginLine(time);
@@ -636,7 +628,7 @@ export class Coordinator<G extends Game> {
     const handleTick = (deltaMS: number): void => {
       if (!ready) {
         becomeReady();
-      } else {
+      } else if (started && !finished) {
         const sinceReady =
           readyBetweenTicksAt == null
             ? deltaMS
@@ -646,10 +638,7 @@ export class Coordinator<G extends Game> {
                   (game.clock?.speed ?? 1),
               );
         readyBetweenTicksAt = null;
-        this._playElapsedMS += sinceReady;
-        if (started && !finished) {
-          elapsedMS += sinceReady;
-        }
+        elapsedMS += sinceReady;
       }
       if (ready && !finished) {
         if (
