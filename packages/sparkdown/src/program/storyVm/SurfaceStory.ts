@@ -6,7 +6,7 @@ import { Void } from "../../runtime/Void";
 import type { DeclarationDiagnostic, Diagnostic } from "../../vm";
 import { addressOf } from "../ProgramChunk";
 import type { ProgramImage } from "../ProgramImages";
-import { readSave } from "../ProgramSave";
+import { readSave, readSaveValues, type SavedFrameScopes } from "../ProgramSave";
 import { ProgramStory } from "../ProgramStory";
 
 interface DeclarationTag {
@@ -111,22 +111,42 @@ export class SurfaceStory extends ProgramStory {
 
   checkLoad(json: string): void {
     const state = this.state;
-    const held = state.beatImage;
     const onBeginLoad = state.onBeginLoad;
+    state.onBeginLoad = () => {};
+    try {
+      this.rollingBack(() => readSave(state, json, (symbol) => this.symbolValue(symbol)), false);
+    } finally {
+      state.onBeginLoad = onBeginLoad;
+    }
+  }
+
+  override loadSaveValues(json: string): SavedFrameScopes[] {
+    return this.rollingBack(
+      () => readSaveValues(this.state, json, (symbol) => this.symbolValue(symbol)),
+      true,
+    );
+  }
+
+  protected rollingBack<T>(work: () => T, keepOnSuccess: boolean): T {
+    const state = this.state;
+    const held = state.beatImage;
     const currentBeat = this._currentBeat;
     const currentAtStep = this._currentAtStep;
     const ending = this._ending;
-    const before = this.capture();
-    state.onBeginLoad = () => {};
+    const base = this.stillImage() ?? this.capture();
+    let kept = false;
     try {
-      readSave(state, json, (symbol) => this.symbolValue(symbol));
+      const result = work();
+      kept = keepOnSuccess;
+      return result;
     } finally {
-      state.onBeginLoad = onBeginLoad;
-      this.restoreInPlace(before);
-      state.beatImage = held;
-      this._currentBeat = currentBeat;
-      this._currentAtStep = currentAtStep;
-      this._ending = ending;
+      if (!kept) {
+        this.restoreInPlace(base);
+        state.beatImage = held;
+        this._currentBeat = currentBeat;
+        this._currentAtStep = currentAtStep;
+        this._ending = ending;
+      }
     }
   }
 

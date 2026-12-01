@@ -446,6 +446,7 @@ export class StoryVm implements Vm {
     this.operate(() => {
       this._story.CancelAsyncContinue();
       this._story.ResetCallstack();
+      this._story.state.beatImage = null;
       this._beforeLine = false;
     });
   }
@@ -575,8 +576,13 @@ export class StoryVm implements Vm {
 
   captureBeat(kind: SnapshotKind): SnapshotId {
     return this.operate(() => {
-      const pause = this._story.state.beatImage === null ? this.pauseNow() : null;
-      const image = this.keepingHostFields(() => this._story.captureBeat(kind === "keyframe"));
+      const story = this._story;
+      const pause = story.state.beatImage === null ? this.pauseNow() : null;
+      const beat = this.keepingHostFields(() => story.captureBeat(kind === "keyframe"));
+      const image =
+        this._snapshots.known(beat) && this._snapshots.pauseOf(beat) !== pause
+          ? story.capture(kind === "keyframe")
+          : beat;
       return this._snapshots.own(image, pause);
     });
   }
@@ -726,7 +732,7 @@ export class StoryVm implements Vm {
         return header;
       }
       try {
-        this._story.checkLoad(save);
+        this.keepingHostFields(() => this._story.checkLoad(save));
         return DONE;
       } catch (error) {
         return fail(refusalOf(error));
@@ -741,6 +747,11 @@ export class StoryVm implements Vm {
         return header;
       }
       const story = this._story;
+      try {
+        this.keepingHostFields(() => story.checkLoad(save));
+      } catch (error) {
+        return fail(refusalOf(error));
+      }
       let cells: ReadonlyMap<number, VariablePointerValue> | null = null;
       let chose: MenuTaken | null = null;
       story.state.cellsRead = (read) => {
@@ -796,7 +807,7 @@ export class StoryVm implements Vm {
       const story = this._story;
       let frames: ReturnType<SurfaceStory["loadSaveValues"]>;
       try {
-        frames = story.loadSaveValues(save);
+        frames = this.keepingHostFields(() => story.loadSaveValues(save), true);
       } catch (error) {
         const failure = refusalOf(error);
         return fail(
@@ -1070,18 +1081,23 @@ export class StoryVm implements Vm {
     this._untouched = true;
   }
 
-  protected keepingHostFields<T>(work: () => T): T {
+  protected keepingHostFields<T>(work: () => T, onlyOnFailure = false): T {
     const live: [HostTable, string, AbstractValue | null][] = [];
     for (const [map, fields] of this._hostFields) {
       for (const field of fields.keys()) {
         live.push([map, field, map.get(field) ?? null]);
       }
     }
+    let succeeded = false;
     try {
-      return work();
+      const result = work();
+      succeeded = true;
+      return result;
     } finally {
-      for (const [map, field, value] of live) {
-        writeHostField(map, field, value);
+      if (!succeeded || !onlyOnFailure) {
+        for (const [map, field, value] of live) {
+          writeHostField(map, field, value);
+        }
       }
     }
   }
@@ -1247,7 +1263,7 @@ export class StoryVm implements Vm {
     if (!this._story.HasFunction(name)) {
       return { kind: "unknownFunction" };
     }
-    return this.status() === "paused" ? { kind: "paused" } : null;
+    return this._story.asyncContinueComplete ? null : { kind: "paused" };
   }
 
   protected evaluate(

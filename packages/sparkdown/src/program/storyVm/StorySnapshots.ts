@@ -51,6 +51,10 @@ export class StorySnapshots {
     return this._owned.get(id) ?? this._images.get(id)?.deref() ?? null;
   }
 
+  known(image: ProgramImage): boolean {
+    return this._ids.has(image);
+  }
+
   pauseOf(image: ProgramImage): Pause | null {
     return this._pauses.get(image) ?? null;
   }

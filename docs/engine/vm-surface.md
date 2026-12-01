@@ -48,7 +48,7 @@ Every operation is synchronous, so outside a host function no run or call is eve
 
 `start`, `reset`, `restore`, `loadSnapshot`, `loadSave`, `loadSaveValues`, `setProgram` and `end` may be called in any status. They abandon a paused line and a showing menu.
 
-The script runs only inside `run`, `call` and `callTracked`; inside the operations that run the declarations, which are `createVm`, `sibling`, `reset`, `start` with a preset when it resets the story, and `setProgram` when the declarations do not carry; and inside `loadSave` when it takes a recorded choice again. `saveValues` may also run the declarations once per program, on a story of the VM's own that no caller sees, to learn the declared stores and their fields; nothing it runs reaches the caller's story. Every other operation reads and writes a table's own entries and runs no metamethod.
+The script runs only inside `run`, `call` and `callTracked`; inside the operations that run the declarations, which are `createVm`, `sibling`, `reset`, `start` with a preset when it resets the story, and `setProgram` when the declarations do not carry; and inside `loadSave` when it takes a recorded choice again. The operations that read a program's save-value keys, which are `saveValues`, `applySaveValues`, `savedKey`, `placeSavedKey` and `start` with a preset, may also run the declarations on stories of the VM's own that no caller sees, the first time any of them reads that program's keys, to learn the declared stores and their fields; nothing they run reaches the caller's story. Every other operation reads and writes a table's own entries and runs no metamethod.
 
 A VM holds more than its story. The table says what each operation that replaces the story does to the rest:
 
@@ -117,7 +117,7 @@ Unlike a `Value`, a literal keeps a number key apart from a string key and keeps
 
 ### Keys in the current VM
 
-A VM is not required to tell a number key from a string key of the same text. The current VM stores every key of a table as text, so a table there has one entry for `1` and `"1"`. It copies a table out by these rules with its keys as it holds them: keys `"1"` to `"n"` make a list. In a `Literal` it gives a key whose text is a number as a number, and a literal that writes both the number and the string writes one entry, the later value winning. The rule above about two keys of the same text binds a VM that holds both. The difference between the two VMs is one of those the exemption list of I-3011 carries.
+A VM is not required to tell a number key from a string key of the same text. The current VM stores every key of a table as text, so a table there has one entry for `1` and `"1"`. It copies a table out by these rules with its keys as it holds them: keys `"1"` to `"n"` make a list. In a `Literal` it gives a key whose text is a number as a number, and a literal that writes both the number and the string writes one entry, the later value winning. It stores a key that is a table or a library function as text of the form `__tableid:<n>` or `__stdlibfn:<name>`, so a string key of exactly that form is taken for such a key and left out of a copy and of `entries`. The rule above about two keys of the same text binds a VM that holds both. The difference between the two VMs is one of those the exemption list of I-3011 carries.
 
 ## Program
 

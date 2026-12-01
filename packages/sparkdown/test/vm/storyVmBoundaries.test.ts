@@ -220,6 +220,8 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
       "__tableid:author-key",
       "normal",
     ]);
+    expect(vm.setGlobal("hud", { "__tableid:1": 7, normal: 2 })).toEqual({ ok: true });
+    expect(vm.global("hud")).toEqual({ ok: true, value: { normal: 2 } });
   });
 
   test("names an instruction only by the address of its first word", () => {
@@ -234,5 +236,86 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
     const saved = vm.savedInstruction(at)!;
     expect(vm.placeSavedInstruction(saved.replace(/"o":\d+/, '"o":1'))).toBeNull();
     expect(vm.placeSavedInstruction(saved)).toBe(at);
+    const form = JSON.parse(saved);
+    form.l[0][0] = "not a block";
+    expect(vm.placeSavedInstruction(JSON.stringify(form))).toBeNull();
+  });
+
+  test("writes a save and a keyframe of a paused line without erasing the host's fields", () => {
+    const { vm } = vmOf(script("store hud = {coins = 2}", "scene start", "  First {1 + 1} line.", "end"));
+    vm.run({ steps: 1 });
+    expect(vm.setEntry(tableOf(vm, "hud"), "coins", 9)).toEqual({ ok: true });
+    expect(vm.setHostField(["hud", "loading"], true)).toEqual({ ok: true });
+    expect(vm.toSave("").ok).toBe(true);
+    expect(vm.global("hud")).toEqual({ ok: true, value: { coins: 9, loading: true } });
+    expect(vm.captureBeat("keyframe")).toBeGreaterThan(0);
+    expect(vm.global("hud")).toEqual({ ok: true, value: { coins: 9, loading: true } });
+  });
+
+  test("checks and refuses saves without erasing the host's fields or replacing the held snapshot", () => {
+    const story = script("store hud = {coins = 2}", "scene start", "  Hello.", "  Again.", "  Bye.", "end");
+    const { vm } = vmOf(story);
+    expect(vm.setEntry(tableOf(vm, "hud"), "coins", 9)).toEqual({ ok: true });
+    vm.run();
+    vm.run();
+    const saved = vm.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    expect(vm.setHostField(["hud", "loading"], true)).toEqual({ ok: true });
+    const beat = vm.captureBeat("keyframe");
+    expect(vm.checkSave(saved.save)).toEqual({ ok: true });
+    expect(vm.global("hud")).toEqual({ ok: true, value: { coins: 9, loading: true } });
+    expect(vm.captureBeat("keyframe")).toBe(beat);
+
+    const save = JSON.parse(saved.save);
+    expect(save.beats.length).toBeGreaterThan(1);
+    for (const written of save.beats.slice(1)) {
+      written.cells = [5];
+    }
+    const broken = JSON.stringify(save);
+    expect(vm.checkSave(broken).ok).toBe(false);
+    expect(vm.loadSave(broken).ok).toBe(false);
+    expect(vm.loadSaveValues(broken).ok).toBe(false);
+    expect(vm.global("hud")).toEqual({ ok: true, value: { coins: 9, loading: true } });
+    expect(vm.captureBeat("keyframe")).toBe(beat);
+    expect(runToStop(vm).texts).toEqual(["Bye."]);
+  });
+
+  test("ends a paused line so that a save or a capture holds the stopped story", () => {
+    const { vm } = vmOf(script("scene start", "  First {1 + 1} line.", "end"));
+    vm.run({ steps: 1 });
+    const before = vm.captureBeat("delta");
+    vm.end();
+    const ended = vm.captureBeat("delta");
+    expect(ended).not.toBe(before);
+    expect(vm.restore(ended)).toEqual({ ok: true });
+    expect(vm.standing().status).toBe("stopped");
+    const saved = vm.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    const other = vm.sibling(fixedHost()).vm;
+    expect(other.loadSave(saved.save).ok).toBe(true);
+    expect(other.standing().status).toBe("stopped");
+  });
+
+  test("keeps a ready snapshot ready when a later capture is taken before a line", () => {
+    const { vm } = vmOf(script("scene start", "  Hello.", "end"));
+    const ready = vm.captureBeat("keyframe");
+    expect(vm.run({ within: "elsewhere" }).stop.kind).toBe("left");
+    const outside = vm.captureBeat("keyframe");
+    expect(outside).not.toBe(ready);
+    expect(vm.restore(ready)).toEqual({ ok: true });
+    expect(vm.standing().status).toBe("ready");
+    expect(vm.restore(outside)).toEqual({ ok: true });
+    expect(vm.standing().status).toBe("paused");
+  });
+
+  test("calls a function while the story stands paused before a line", () => {
+    const { vm } = vmOf(
+      script("scene start", "  Hello.", "end", "", "function answer()", "  return 42", "end"),
+    );
+    expect(vm.run({ within: "elsewhere" }).stop.kind).toBe("left");
+    expect(vm.call("answer", [])).toMatchObject({ ok: true, values: [42] });
+    expect(vm.callTracked("answer", [])).toMatchObject({ ok: true, values: [{ kind: "value", value: 42 }] });
+    vm.run({ steps: 1 });
+    expect(vm.call("answer", [])).toEqual({ ok: false, failure: { kind: "paused" } });
   });
 });

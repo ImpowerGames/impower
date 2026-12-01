@@ -2480,6 +2480,8 @@ export const placeDurableAddress = (
     const [block, entry] = form.l[i]!;
     if (i > 0) {
       sequence = chunk ? root.body(chunk, block) : undefined;
+    } else if (block !== sequence?.block) {
+      return undefined;
     }
     chunk = sequence?.arrays.chunks[entry];
     if (!chunk) {
