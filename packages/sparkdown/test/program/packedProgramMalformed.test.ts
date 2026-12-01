@@ -921,6 +921,28 @@ describe("a program whose sections give one fact two ways is refused where they 
     expect(file.sections.initialization.length).toBeGreaterThan(1);
   });
 
+  test("a script's flows are held to their order and not to where they start: lines below 0 load as written", () => {
+    const { file } = compiled();
+    const flows = new Set(file.sections.scriptFlows.flatMap((script) => script.sequences));
+    const shifted = changed(file, (s) => {
+      s.sequences = {
+        removed: [],
+        records: s.sequences.records.map((record) =>
+          flows.has(record.key)
+            ? { key: record.key, value: { ...record.value, firstLine: record.value.firstLine - 1000 } }
+            : record,
+        ),
+      };
+    });
+    const loaded = loadProgram(shifted);
+    expect([...loaded.sequences()].filter((row) => flows.has(row.id)).map((row) => row.firstLine)).toEqual(
+      file.sections.sequences.records
+        .filter((record) => flows.has(record.key))
+        .map((record) => record.value.firstLine - 1000),
+    );
+    expect(firstDifference(packProgram(loaded), shifted)).toBe(-1);
+  });
+
   test("an update that empties the initialization of a program with declarations", () => {
     const { root, file } = compiled();
     const update = encodePacked({

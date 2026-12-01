@@ -737,7 +737,7 @@ class ProgramLoad {
           : `the top-level sequence of flow ${row.flow} in ${row.uri}`;
     const listed = new Set<number>();
     for (const [uri, ids] of parts.scriptFlows) {
-      let line = 0;
+      let line = Number.NEGATIVE_INFINITY;
       for (const id of ids) {
         const row = sequences.get(id)!;
         if (row.owner !== -1 || row.flow === -1 || row.uri !== uri || listed.has(id)) {
