@@ -5289,14 +5289,8 @@ export class SparkdownCompiler {
       const doc = this.documents.get(scriptUri);
       if (!list || !doc) continue;
       const range = doc.range(from, to);
-      const same = (a: { line: number; character: number }, b: { line: number; character: number }) => a.line === b.line && a.character === b.character;
       program.diagnostics![scriptUri] = list.filter(
-        (d) =>
-          !(
-            (typeof d.message === "string" ? d.message : d.message.value) === KEYFRAMES_MIXED_PROBLEM &&
-            same(d.range.start, range.start) &&
-            same(d.range.end, range.end)
-          ),
+        (d) => !((typeof d.message === "string" ? d.message : d.message.value) === KEYFRAMES_MIXED_PROBLEM && rangesEqual(d.range, range)),
       );
     }
     for (const [scriptUri, issues] of issuesByUri) {

@@ -257,13 +257,13 @@ const blockStates = (
           if (name === "trigger" && path?.length === 1 && container === "timing") trigger = value;
         }
       } else {
-        if (child.name === "LuauStructBlock" && !keyframes) {
+        if (child.name === "LuauStructBlock") {
           const key = structBlockKeyNode(child);
           const token = key && structKeyToken(key);
-          keyframes =
-            !!token &&
-            read(token.from, token.to).trim() === "keyframes" &&
-            !braceBlockPathAt(tree, child.from, read)?.path.length;
+          const word = token ? read(token.from, token.to).trim() : "";
+          const topLevel = !braceBlockPathAt(tree, child.from, read)?.path.length;
+          if (topLevel && word === "keyframes") keyframes = true;
+          if (topLevel && word === "timing") trigger = undefined;
         }
         walk(child);
       }

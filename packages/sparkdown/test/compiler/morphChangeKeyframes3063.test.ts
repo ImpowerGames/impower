@@ -263,6 +263,33 @@ morph rim_in as base {
     expect(generic(`morph base {\n  method = match\n${mixed}  timing {\n    trigger = change\n  }\n}\n`)).toEqual([]);
   });
 
+  test("in one compile, only the change morph's own mixed block loses the mixed-forms message", () => {
+    const mixed = "  keyframes {\n    {\n      offset = 0\n      rim { state = dialogue }\n    }\n    to { rim { state = action } }\n  }\n";
+    const source = `morph plain {\n  method = match\n${mixed}}\n\nmorph shift {\n  method = match\n${mixed}  timing {\n    trigger = change\n  }\n}\n\n${SCENE}`;
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      files: [
+        { uri: URI, type: "script", name: "main", ext: "sd", text: source, version: 1, languageId: "sparkdown" },
+        { uri: "file:///box.svg", type: "image", name: "box", ext: "svg", data: BOX },
+      ],
+    } as any);
+    const program = compiler.compile({ textDocument: { uri: URI } }).program;
+    const lines = source.split("\n");
+    const plainTo = lines.findIndex((line, index) => index < lines.indexOf("morph shift {") && line.trim().startsWith("to {"));
+    const mixedLines = (program.diagnostics?.[URI] ?? [])
+      .filter((d) => (typeof d.message === "string" ? d.message : d.message.value).startsWith("Keyframe positions and list entries cannot be mixed"))
+      .map((d) => d.range.start.line);
+    expect(mixedLines).toEqual([plainTo]);
+  });
+
+  test("a loose assignment in a mixed change block is reported as well as the unpositioned entry", () => {
+    const { diagnostics } = compile(morph("shift", "    {\n      offset = 0\n      rim { state = dialogue }\n    }\n    offset = 0.25\n    to { rim { state = action } }\n"));
+    expect(diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message]).sort()).toEqual([
+      ["offset = 0.25", "`offset` is not a keyframe. Write each keyframe as a position holding its pose, such as `from { eyes { state = closed } }`."],
+      ["offset", "A change morph's keyframes hold only `from` and `to`."],
+    ]);
+  });
+
   test("a change morph's `rest` takes no part in which pictures its changes can move", () => {
     const { program, diagnostics } = compile(
       morph("rim_change", "    from { rim { state = dialogue } }\n    to { rim { state = action } }\n").replace("  timing {", "  rest { rim { state = decorative } }\n  timing {"),

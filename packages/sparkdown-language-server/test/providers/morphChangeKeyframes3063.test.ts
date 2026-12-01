@@ -138,6 +138,14 @@ describe("completion in a change morph's keyframes (#3063)", () => {
     expect(offersEdge(child("missing"))).toBe(true);
   });
 
+  test("a later `timing` block replaces an earlier one's trigger, as the compiler does", () => {
+    const config = { definitions: { builtins: { morph: {} } } };
+    const twoTimings = (name: string) => `morph ${name} {\n  timing {\n    trigger = change\n  }\n  timing {\n    duration = 0.08\n  }\n`;
+    const offersEdge = (source: string) => complete(source, { program, config }).labels.includes("edge");
+    expect(offersEdge(`${twoTimings("base")}}\n\nmorph shift as base {\n  keyframes {\n    to {\n      @0\n    }\n  }\n}\n`)).toBe(true);
+    expect(offersEdge(`${twoTimings("shift")}  keyframes {\n    to {\n      @0\n    }\n  }\n}\n`)).toBe(true);
+  });
+
   test("reads the trigger the timing block assigns, not a comment that mentions one", () => {
     const commented = CHANGE("    to {\n      rim {\n        |\n      }\n    }").replace("trigger = change", "trigger = appear -- trigger = change");
     expect(labelsAt(commented)).toContain("translate");

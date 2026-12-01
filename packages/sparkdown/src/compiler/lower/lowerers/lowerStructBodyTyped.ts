@@ -198,6 +198,7 @@ function keyframesFromPositionKeys(
         headers: headers.map((h) => ({ key: h.key, span: h.keyNode })),
         ...(positioned ? { reported: true as const } : {}),
       };
+      if (loose.length) listSource.dropped = [...loose];
     }
     return null;
   }
