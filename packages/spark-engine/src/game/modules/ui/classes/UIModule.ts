@@ -118,7 +118,6 @@ import { BEAT_LEAD_MS } from "../../../core/utils/sharedClock";
 import type { Animation } from "../types/Animation";
 import { keyframeScale } from "../utils/keyframeScale";
 import {
-  activeEnd,
   animationDefinition,
   beatOffset,
   layoutAnimation,
@@ -128,9 +127,7 @@ import {
   layoutTransitionParts,
   pictureLineAnimations,
   pictureLineEnd,
-  repeatsForever,
   timingFunction,
-  writtenPictureEnd,
   withEntries,
   withTiming,
   type AnimationContext,
@@ -215,6 +212,14 @@ import {
   LayoutMotionMessage,
   type LayoutMotionMessageMap,
 } from "./messages/LayoutMotionMessage";
+import {
+  MotionBeginMessage,
+  type MotionBeginMessageMap,
+} from "./messages/MotionBeginMessage";
+import {
+  MotionEndedMessage,
+  type MotionEndedMessageMap,
+} from "./messages/MotionEndedMessage";
 import {
   PresenceElementsMessage,
   type PresenceElementsMessageMap,
@@ -447,11 +452,6 @@ interface LineWait {
 
 const namesLayout = (value: string): boolean =>
   /(^|[\s,])layout([\s,]|$)/.test(value);
-
-const isMotionRequest = (msg: IMessage): boolean =>
-  AnimateElementsMessage.type.isRequest(msg as any) ||
-  PresenceElementsMessage.type.isRequest(msg as any) ||
-  LayoutMotionMessage.type.isRequest(msg as any);
 
 const moved = (result: unknown): boolean =>
   result instanceof Set
@@ -827,6 +827,8 @@ export type UIMessageMap = AnimateElementsMessageMap &
   PlayCutsceneMessageMap &
   PresenceElementsMessageMap &
   LayoutMotionMessageMap &
+  MotionBeginMessageMap &
+  MotionEndedMessageMap &
   SetThemeMessageMap &
   ShowingMessageMap &
   SkipCutsceneMessageMap &
@@ -2183,15 +2185,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     transfer?: ArrayBuffer[],
   ): Promise<R> {
     this._uiOps += 1;
-    this.noteBeatMotion(msg);
     const c = this._compose;
     if (c) {
       const captured = this.capture(c, msg);
       if (captured) {
-        return (await this.awaitBeatMotion(msg, Promise.resolve(captured.result))) as R;
+        return (await captured.result) as R;
       }
     }
-    return this.awaitBeatMotion(msg, super.emit(msg, transfer));
+    return super.emit(msg, transfer);
   }
 
   override async emitSettled<M extends string, P, R>(
@@ -2199,15 +2200,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     transfer?: ArrayBuffer[],
   ): Promise<R | undefined> {
     this._uiOps += 1;
-    this.noteBeatMotion(msg);
     const c = this._compose;
     if (c) {
       const captured = this.capture(c, msg);
       if (captured) {
-        return this.settled(msg.method, this.awaitBeatMotion(msg, Promise.resolve(captured.result as R)));
+        return this.settled(msg.method, Promise.resolve(captured.result as R));
       }
     }
-    return this.awaitBeatMotion(msg, super.emitSettled(msg, transfer));
+    return super.emitSettled(msg, transfer);
   }
 
   protected capture(
@@ -2236,7 +2236,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       return { result: params.target };
     }
-    if (isMotionRequest(msg)) {
+    if (
+      AnimateElementsMessage.type.isRequest(msg as any) ||
+      PresenceElementsMessage.type.isRequest(msg as any) ||
+      LayoutMotionMessage.type.isRequest(msg as any)
+    ) {
       c.messages.push(structuredClone(msg));
       c.expected.push((msg as RequestMessage).id);
       return {
@@ -2720,7 +2724,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (typeof params?.time === "number") {
         params.time += shift;
       }
-      this.noteBeatMotion(message);
     }
     if (shift !== 0) {
       this.text.retime(line.time, time);
@@ -3633,58 +3636,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _beatPlaying = false;
 
-  protected _beatMotion: { endsAt: number; pending: number } | null = null;
-
   setBeatPlaying(playing: boolean) {
     this._beatPlaying = playing;
-    this._beatMotion = playing ? { endsAt: 0, pending: 0 } : null;
-  }
-
-  beatMotionEnded(): boolean {
-    const motion = this._beatMotion;
-    return !motion || (motion.pending === 0 && this.context.system.now() >= motion.endsAt);
-  }
-
-  protected noteBeatMotion(msg: IMessage): void {
-    const motion = this._beatMotion;
-    if (!motion) {
-      return;
-    }
-    if (BeatMessage.type.isNotification(msg as any)) {
-      for (const inner of (msg as ReturnType<typeof BeatMessage.type.notification>).params.messages) {
-        this.noteBeatMotion(inner);
-      }
-      return;
-    }
-    if (WriteImageMessage.type.isRequest(msg as any)) {
-      const params = (msg as ReturnType<typeof WriteImageMessage.type.request>).params;
-      if (!params.instant && typeof params.time === "number") {
-        motion.endsAt = Math.max(motion.endsAt, params.time + writtenPictureEnd(params.instructions) * 1000);
-      }
+    if (playing) {
+      void this.emit(MotionBeginMessage.type.notification({}));
     }
   }
 
-  protected awaitBeatMotion<T>(msg: IMessage, answer: Promise<T>): Promise<T> {
-    const motion = this._beatMotion;
-    if (!motion || !isMotionRequest(msg)) {
-      return answer;
-    }
-    const animations = AnimateElementsMessage.type.isRequest(msg as any)
-      ? (msg as ReturnType<typeof AnimateElementsMessage.type.request>).params.effects.flatMap((e) => e.animations)
-      : [];
-    if (animations.some(repeatsForever)) {
-      motion.endsAt = Math.max(
-        motion.endsAt,
-        this.context.system.now() + Math.max(0, ...animations.map(activeEnd)) * 1000,
-      );
-      return answer;
-    }
-    motion.pending += 1;
-    const done = () => {
-      motion.pending -= 1;
-    };
-    answer.then(done, done);
-    return answer;
+  async motionEnded(): Promise<void> {
+    await this.emitSettled(MotionEndedMessage.type.request({}));
   }
 
   protected showsMovieStill(): boolean {

@@ -103,6 +103,8 @@ export class Coordinator<G extends Game> {
 
   protected _played?: () => void;
 
+  protected _motionEnded?: boolean;
+
   protected _reportsShown = false;
 
   protected _reportedFinished = false;
@@ -207,7 +209,13 @@ export class Coordinator<G extends Game> {
       this._elapsedMS += time.deltaMS;
     }
     if (this._plays) {
-      if (this._finishedExecution && this._game.module.ui.beatMotionEnded()) {
+      if (this._finishedExecution && this._motionEnded === undefined) {
+        this._motionEnded = false;
+        void this._game.module.ui.motionEnded().then(() => {
+          this._motionEnded = true;
+        });
+      }
+      if (this._motionEnded) {
         this.settle();
       }
       return;

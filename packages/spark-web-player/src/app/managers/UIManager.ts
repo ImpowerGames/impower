@@ -29,6 +29,9 @@ import { MoveElementMessage } from "../../../../spark-engine/src/game/modules/ui
 import { ObserveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/ObserveElementMessage";
 import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
 import { LayoutMotionMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/LayoutMotionMessage";
+import { MotionBeginMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionBeginMessage";
+import { MotionEndedMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionEndedMessage";
+import { untilMotionEnds } from "../utils/motionEnded";
 import {
   type PlayCutsceneParams,
   PlayCutsceneMessage,
@@ -460,6 +463,8 @@ export default class UIManager extends Manager {
   protected _hold = new AnimationHold();
 
   protected _layoutMotion = new LayoutMotion(this._hold);
+
+  protected _motionBefore = new WeakSet<globalThis.Animation>();
   protected _presence = new PresencePlayer(
     this._hold,
     () =>
@@ -2002,6 +2007,10 @@ export default class UIManager extends Manager {
   }
 
   override async onReceiveRequest(msg: RequestMessage) {
+    if (MotionEndedMessage.type.isRequest(msg)) {
+      await this.motionEnded();
+      return MotionEndedMessage.type.result(null);
+    }
     if (HALTS_DRAWING_AHEAD.has(msg.method)) {
       this._drawAhead.halt();
     } else if (INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
@@ -2303,7 +2312,22 @@ export default class UIManager extends Manager {
     return undefined;
   }
 
+  protected motionEnded(): Promise<void> {
+    const document = this.app.overlay?.ownerDocument ?? globalThis.document;
+    const view = document.defaultView ?? globalThis;
+    return untilMotionEnds(
+      () => Boolean((this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat),
+      () => document.getAnimations().filter((animation) => !this._motionBefore.has(animation)),
+      () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
+    );
+  }
+
   override onReceiveNotification(msg: NotificationMessage) {
+    if (MotionBeginMessage.type.isNotification(msg)) {
+      const document = this.app.overlay?.ownerDocument ?? globalThis.document;
+      this._motionBefore = new WeakSet(document.getAnimations());
+      return;
+    }
     if (HALTS_DRAWING_AHEAD.has(msg.method)) {
       this._drawAhead.halt();
     } else if (INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
