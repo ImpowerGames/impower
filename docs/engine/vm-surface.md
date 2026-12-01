@@ -4,7 +4,7 @@ One `Vm` over a program is the only way anything outside the story VM reaches it
 
 The declarations are in `packages/sparkdown/src/vm`, one file per group of this document, and they import nothing from `src/program` or `src/runtime`. The adapter over `ProgramStory` (I-3013) implements them first, and the wasm layer of the Rust VM (I-3032) exports the same typings, so replacing one implementation with the other changes no caller. `packages/sparkdown/test/vm/vmSurface.test.ts` holds this document to the declarations: every operation of `Vm` has an entry here, every entry names an operation that exists and each failure it can return, and every row of the mapping says where its member goes.
 
-[What the corpus settles](#what-the-corpus-settles) names the four areas in which this document states the main rule and leaves the unusual situations to recorded cases. [Decisions](#decisions) records each point this document settles, with its reason and the alternative it was chosen over. [Mapping](#mapping) takes every member of the current VM that code outside it uses to an operation here, a lookup on the compile side's program root, or the reason it has no counterpart.
+[What the corpus settles](#what-the-corpus-settles) names the five areas in which this document states the main rule and leaves the unusual situations to recorded cases. [Decisions](#decisions) records each point this document settles, with its reason and the alternative it was chosen over. [Mapping](#mapping) takes every member of the current VM that code outside it uses to an operation here, a lookup on the compile side's program root, or the reason it has no counterpart.
 
 ## Terms
 
@@ -66,7 +66,7 @@ The changed set and the write summary record what the story and the caller write
 
 ## What the corpus settles
 
-This document states the contract a caller depends on: the operations, what goes into each and what comes back, the ids, the failures, when a run stops and the limits a caller sets. In four areas it states the main rule and stops there. What the VM does in the unusual situations of those areas is the behaviour of the whole machine at once, and the reference for it is the corpus, the recorded cases of I-3024 to I-3026: each case records what the current VM does, step by step through this surface, and a VM that replays the cases and matches them is right.
+This document states the contract a caller depends on: the operations, what goes into each and what comes back, the ids, the failures, when a run stops and the limits a caller sets. In five areas it states the main rule and stops there. What the VM does in the unusual situations of those areas is the behaviour of the whole machine at once, and the reference for it is the corpus, the recorded cases of I-3024 to I-3026: each case records what the current VM does, step by step through this surface, and a VM that replays the cases and matches them is right.
 
 | Area | Main rule under | Settled by the corpus |
 | --- | --- | --- |
@@ -74,6 +74,7 @@ This document states the contract a caller depends on: the operations, what goes
 | Script that a library function runs | `run`, [Debug](#debug), [Search](#search) | what is seen of a watch, a decision site and a verdict inside one |
 | What a program update does to what the VM holds | `setProgram`, `restore` | each case in which the declarations run again; what of a snapshot, a record or a count survives into another version of the program |
 | The VM's own fixed limits | `run`, `capture`, [Literal](#literal) | where each limit falls, and what the script sees when it is reached |
+| What a start, a preset and a first run count | [Terms](#terms), `createVm`, `reset`, `start` | which visits a start and a story's first run count, and when; how many turns old the script reads a count after a start, one that a preset set among them |
 
 Where a case and a rule of this document differ, one of them is wrong: the rule is corrected, or the case goes on the exemption list of I-3011 as a difference of the current VM that another VM need not share.
 
@@ -170,17 +171,17 @@ Returns the story to what construction gives: the declarations run again, and th
 
 #### `start(target, preset?)`
 
-Places the story at a target with an empty call stack and leaves it `ready`. It is the one way to move the story from outside, and no operation moves it while keeping its call stack. A start begins a new turn, and placing the story then counts a visit to the scene it lands in, and to the branch when it lands in one. A label's own visit is counted by the label's instruction when the story runs it, so a story placed at a label has not counted that visit before its next run.
+Places the story at a target with an empty call stack and leaves it `ready`. It is the one way to move the story from outside, and no operation moves it while keeping its call stack. Placing the story begins a new turn.
 
-A story that construction or `reset` left at its beginning needs no start: a run plays it from there, and no turn has then begun. The run first counts a visit to the beginning, when the beginning has none. So the script's turn count is one less on the first line of a story played that way than after a `start` at the beginning, and a caller chooses between the two by calling `start` or not.
+A story that construction or `reset` left at its beginning needs no start: a run plays it from there, and no turn has then begun. A caller chooses between the two by calling `start` or not. Which visits a start and a story's first run count, and when, is for [the corpus](#what-the-corpus-settles).
 
 `target` is one of:
 
-- `{ kind: "beginning" }`: the program's beginning. A program that has none leaves the story `stopped`, and the start then begins no turn.
+- `{ kind: "beginning" }`: the program's beginning. A program that has none leaves the story `stopped`.
 - `{ kind: "flow", name, args? }`: the scene, branch, label or function with that qualified name, entered with `args` as its arguments.
 - `{ kind: "address", address, args? }`: the instruction at `address`. `args`, when given, are bound in order to the parameters of the innermost scene or branch the address stands in.
 
-Without `preset`, the globals, counts and seed stay as they are. With one, the story starts from its declared values under the preset's seed: `preset.values` are applied to them, and then the story is placed. A preset takes `store:`, `visits:` and `place:` values, each applied as `applySaveValues` applies it, and a value under any other key is skipped. One thing differs from `applySaveValues`: a store's own value is applied before the values of its fields, whatever order the preset gives them, so a field's value is not overwritten by its store's. The values are applied before the start begins its turn and places the story. So a count the preset marks as visited is one turn old once the story is placed, until a visit counts it again on the new turn, as the placement does for the scene and the branch it lands in and the next run does for a label the story is placed at.
+Without `preset`, the globals, counts and seed stay as they are. With one, the story starts from its declared values under the preset's seed: `preset.values` are applied to them, and then the story is placed. A preset takes `store:`, `visits:` and `place:` values, each applied as `applySaveValues` applies it, and a value under any other key is skipped. One thing differs from `applySaveValues`: a store's own value is applied before the values of its fields, whatever order the preset gives them, so a field's value is not overwritten by its store's. The values are applied before the start begins its turn and places the story. How many turns old the script then reads a count the preset set is for [the corpus](#what-the-corpus-settles).
 
 An untouched story (see [`standing`](#standing)) keeps the values its declarations gave it, and the declarations do not run again: it takes the preset's seed as it stands, unless the seed differs and the declarations drew from the random generator, when they run again under the new seed. Any other story is first reset as `reset(preset.seed)` does. So an initializer that reads the clock keeps its value across every start that does not run the declarations again.
 
@@ -688,7 +689,7 @@ for (;;) {
 
 ### The corpus settles the unusual cases
 
-**Decision:** this document states the contract a caller depends on. In the four areas that [What the corpus settles](#what-the-corpus-settles) names, it states the main rule and leaves the unusual situations to the recorded cases of I-3024 to I-3026. The maintainer decided it in I-3070.
+**Decision:** this document states the contract a caller depends on. In the five areas that [What the corpus settles](#what-the-corpus-settles) names, it states the main rule and leaves the unusual situations to the recorded cases of I-3024 to I-3026. The maintainer decided it in I-3070 for the first four, and checkpoint decision a1fac874 on I-3012 applies that answer to the fifth, what a start, a preset and a first run count.
 
 **Reason:** in those areas what the VM does at the edges is the product of several mechanisms at once, so prose that states all of it is as long as the code and wrong wherever the two differ. A recorded case is taken from the VM itself and cannot drift from it, and I-3011 already judges any VM by replaying the corpus.
 
@@ -714,7 +715,7 @@ for (;;) {
 
 **Decision:** construction, `reset` and `setProgram` leave the story at its beginning, `ready`, with no turn begun. `start` moves it, always with an empty call stack, and begins a turn.
 
-**Reason:** the script can tell the two apart, and callers do both today. `count.turns` is 0 on the first line of a story run from where construction left it, which is how the game plays a story that has no start address (`Game.ts:2644-2652`), and 1 on the first line after a start at the beginning, which is how the planner and a preview from an address begin (`planRoute.ts:1481`, `Game.ts:4129-4144`). With the story left at its beginning, a caller says which it means by calling `start` or not.
+**Reason:** the script reads how many turns have begun, so it can tell the two apart, and callers do both today. The game runs a constructed story from where it stands when it has no start address (`Game.ts:2644-2652`), and the planner and a preview from an address start it (`planRoute.ts:1481`, `Game.ts:4129-4144`). With the story left at its beginning, a caller says which it means by calling `start` or not.
 
 **Alternative:** a constructed story `stopped` until `start` places it, with a flag on `start` for whether a turn begins, which makes every caller state what two of them care about.
 
