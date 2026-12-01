@@ -90,6 +90,18 @@ describe("the story VM's running operations over ProgramStory", () => {
     expect(runToStop(vm).last.stop.kind).toBe("choices");
   });
 
+  test("begins a turn at every start, whatever its target", () => {
+    const { vm } = vmOf(script("scene start", "  Turn {count.turns()}.", "end"));
+    const at = vm.standing().at!;
+    const turnAfter = (target: Parameters<typeof vm.start>[0]) => {
+      expect(vm.start(target).ok).toBe(true);
+      return runToStop(vm).texts[0];
+    };
+    expect(turnAfter({ kind: "flow", name: "start" })).toBe("Turn 1.");
+    expect(turnAfter({ kind: "address", address: at })).toBe("Turn 2.");
+    expect(turnAfter({ kind: "beginning" })).toBe("Turn 3.");
+  });
+
   test("starts from a preset's values under its seed and lists what it skipped", () => {
     const { vm } = vmOf(MENU);
     const started = vm.start(

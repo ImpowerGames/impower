@@ -127,13 +127,37 @@ export class SurfaceStory extends ProgramStory {
     );
   }
 
+  protected _holding = false;
+  protected _hiddenBase: ProgramImage | null = null;
+
+  beginLine(): void {
+    this._holding = true;
+    try {
+      this.ContinueAsync();
+    } finally {
+      this._holding = false;
+    }
+  }
+
+  override Step(): void {
+    if (!this._holding) {
+      super.Step();
+    }
+  }
+
+  override capture(keyframe = false): ProgramImage {
+    const hidden = this._hiddenBase !== null && this._tracker.base === this._hiddenBase;
+    return super.capture(keyframe || hidden);
+  }
+
   protected rollingBack<T>(work: () => T, keepOnSuccess: boolean): T {
     const state = this.state;
     const held = state.beatImage;
     const currentBeat = this._currentBeat;
     const currentAtStep = this._currentAtStep;
     const ending = this._ending;
-    const base = this.stillImage() ?? this.capture();
+    const still = this.stillImage();
+    const base = still ?? this.capture(true);
     let kept = false;
     try {
       const result = work();
@@ -142,6 +166,7 @@ export class SurfaceStory extends ProgramStory {
     } finally {
       if (!kept) {
         this.restoreInPlace(base);
+        this._hiddenBase = still ? this._hiddenBase : base;
         state.beatImage = held;
         this._currentBeat = currentBeat;
         this._currentAtStep = currentAtStep;

@@ -307,11 +307,12 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
     expect(other.standing().status).toBe("stopped");
   });
 
-  test("keeps a ready snapshot ready when a later capture is taken before a line", () => {
+  test("keeps a ready snapshot ready and captures a left stop as paused inside its line", () => {
     const { vm } = vmOf(script("scene start", "  Hello.", "end"));
     const ready = vm.captureBeat("keyframe");
     expect(vm.run({ within: "elsewhere" }).stop.kind).toBe("left");
-    const outside = vm.captureBeat("keyframe");
+    expect(vm.captureBeat("keyframe")).toBe(ready);
+    const outside = vm.capture("keyframe");
     expect(outside).not.toBe(ready);
     expect(vm.restore(ready)).toEqual({ ok: true });
     expect(vm.standing().status).toBe("ready");
@@ -319,14 +320,108 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
     expect(vm.standing().status).toBe("paused");
   });
 
-  test("calls a function while the story stands paused before a line", () => {
+  test("declines a call once a run has left the scene, since the story then stands inside its line", () => {
     const { vm } = vmOf(
       script("scene start", "  Hello.", "end", "", "function answer()", "  return 42", "end"),
     );
-    expect(vm.run({ within: "elsewhere" }).stop.kind).toBe("left");
     expect(vm.call("answer", [])).toMatchObject({ ok: true, values: [42] });
-    expect(vm.callTracked("answer", [])).toMatchObject({ ok: true, values: [{ kind: "value", value: 42 }] });
-    vm.run({ steps: 1 });
+    expect(vm.run({ within: "elsewhere" }).stop.kind).toBe("left");
     expect(vm.call("answer", [])).toEqual({ ok: false, failure: { kind: "paused" } });
+    expect(vm.callTracked("answer", [])).toEqual({ ok: false, failure: { kind: "paused" } });
+  });
+
+  test("restores a beat capture taken after a left stop to the start of its beat", () => {
+    const { vm } = vmOf(script("scene start", "  First {1 + 1} line.", "end"));
+    const first = vm.standing().at;
+    expect(vm.run({ within: "elsewhere" }).stop.kind).toBe("left");
+    vm.capture("keyframe");
+    vm.run({ steps: 2 });
+    const beat = vm.captureBeat("delta");
+    expect(vm.restore(beat)).toEqual({ ok: true });
+    expect(vm.standing()).toMatchObject({ status: "ready", at: first });
+    expect(runToStop(vm).texts).toEqual(["First 2 line."]);
+  });
+
+  test("keeps the site of a showing menu when a function is called", () => {
+    const { vm } = vmOf(
+      script(
+        "scene start",
+        "  choose",
+        "    * Pay",
+        "      Paid.",
+        "    * Leave",
+        "      Left.",
+        "  end",
+        "end",
+        "",
+        "function answer()",
+        "  local total = 0",
+        "  for i = 1, 3 do",
+        "    total = total + i",
+        "  end",
+        "  return 42",
+        "end",
+      ),
+    );
+    const menu = runToStop(vm).last.stop;
+    if (menu.kind !== "choices") throw new Error("no menu");
+    expect(vm.call("answer", [])).toMatchObject({ ok: true, values: [42] });
+    expect(vm.run().stop).toMatchObject({ kind: "choices", site: menu.site });
+    vm.extendDecisions([{ kind: "choice", site: menu.site, choice: menu.choices[1]!.address }]);
+    expect(vm.run().stop).toMatchObject({ kind: "chose", index: 1 });
+  });
+
+  test("writes through the exact key an entry gave", () => {
+    const { vm } = vmOf(script("store bag = {}", "scene start", "  Hello.", "end"));
+    expect(vm.setGlobal("bag", { "01": "leading", "1": "canonical" })).toEqual({ ok: true });
+    const bag = tableOf(vm, "bag");
+    const leading = vm.entries(bag)!.find((entry) => entry.value.kind === "value" && entry.value.value === "leading")!;
+    expect(leading.key).toBe("01");
+    expect(vm.setEntry(bag, leading.key, "changed")).toEqual({ ok: true });
+    expect(vm.global("bag")).toEqual({ ok: true, value: { "01": "changed", "1": "canonical" } });
+  });
+
+  test("copies a map that only names a closure field as a map", () => {
+    const { vm } = vmOf(script("store bag = {}", "scene start", "  Hello.", "end"));
+    expect(vm.setGlobal("bag", { __closure_fn: "author data", n: 5 })).toEqual({ ok: true });
+    expect(vm.global("bag")).toEqual({ ok: true, value: { __closure_fn: "author data", n: 5 } });
+  });
+
+  test("reads a save header whose versions are not text as unreadable", () => {
+    const { vm } = vmOf(script("scene start", "  Hello.", "end"));
+    const odd = '{"engine":"program","format":1,"gameVersion":{"toString":0}}';
+    expect(vm.parseSave(odd)).toMatchObject({ ok: false, failure: { kind: "unreadable" } });
+    expect(vm.checkSave(odd)).toMatchObject({ ok: false, failure: { kind: "unreadable" } });
+    expect(vm.loadSave(odd)).toMatchObject({ ok: false, failure: { kind: "unreadable" } });
+    expect(vm.loadSaveValues(odd)).toMatchObject({ ok: false, failure: { kind: "unreadable" } });
+  });
+
+  test("captures a keyframe first after checking a save on a story never captured", () => {
+    const story = script("store gold = 1", "scene start", "  Hello.", "end");
+    const writer = vmOf(story).vm;
+    writer.run();
+    const saved = writer.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    const { vm } = vmOf(story);
+    expect(vm.checkSave(saved.save)).toEqual({ ok: true });
+    expect(vm.snapshotNeeds(vm.capture("delta"))).toEqual([]);
+  });
+
+  test("counts in a run only the draws its own story made", () => {
+    const inner = vmOf(script("scene start", "  Hello.", "end", "", "function roll()", "  return math.random(1, 6)", "end")).vm;
+    let innerDraws = 0;
+    const { vm } = vmOf(
+      script("scene start", "  {spin()}", "end", "", "function spin()", "  for i = 1, 2000 do", "  end", "end"),
+      {},
+      fixedHost({
+        progress: () => {
+          const rolled = inner.call("roll", []);
+          innerDraws += rolled.ok ? rolled.draws : 0;
+        },
+      }),
+    );
+    const run = vm.run();
+    expect(innerDraws).toBeGreaterThan(0);
+    expect(run.draws).toBe(0);
   });
 });
