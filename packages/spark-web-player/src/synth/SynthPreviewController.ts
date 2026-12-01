@@ -39,12 +39,12 @@ export interface SynthPreviewState {
 const targetKey = ({ uri, name, parent, range }: NonNullable<InspectSynthResult>) =>
   JSON.stringify([uri, name, parent ?? null, range.start.line]);
 
-const shiftLine = (line: number, changes: readonly SparkdownDocumentContentChangeEvent[]) => {
+const shiftLine = (line: number, changes: readonly SparkdownDocumentContentChangeEvent[], wholeLine = false) => {
   for (const change of changes) {
     if (!("range" in change) || change.range.start.line > line) continue;
     const { range } = change;
     const lines = change.text.split(/\r\n|\r|\n/).length - 1;
-    if (range.end.line < line || (range.end.line === line && range.end.character === 0)) {
+    if (range.end.line < line || (range.end.line === line && (wholeLine || range.end.character === 0))) {
       line += lines - (range.end.line - range.start.line);
     } else if (range.start.line < line) {
       line = range.start.line + lines;
@@ -740,7 +740,7 @@ export class SynthPreviewController {
     }
     const span = this.span;
     if (changes && span && span.uri === uri) {
-      this.span = { uri: span.uri, start: shiftLine(span.start, changes), end: shiftLine(span.end, changes) };
+      this.span = { uri: span.uri, start: shiftLine(span.start, changes), end: shiftLine(span.end, changes, true) };
     }
     const scripts = this.state?.target.scripts;
     if (uri && this.point?.uri !== uri &&

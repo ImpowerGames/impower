@@ -252,6 +252,26 @@ end
     }));
   });
 
+  it("keeps the inspector when an unfinished paste lands before an indented end", async () => {
+    const text = 'define bell as synth with\n  shape = "sine"\n  volume = 0.4\n  end\n\nscene start\n  Hello there.\nend\n';
+    const { compiler, controller, change } = setup("synth", text);
+    await controller.select({ uri, line: 2 });
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ name: "bell", synth: expect.any(Object) }) }));
+    const paste = {
+      range: { start: { line: 3, character: 2 }, end: { line: 3, character: 2 } },
+      text: "phase = 0.25\n  pan =\n  ",
+    };
+    compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges: [paste] });
+    change.mockClear();
+    controller.invalidate(uri, [paste], 2);
+    controller.move({ uri, line: 5 });
+    await controller.select({ uri, line: 5 });
+    expect(change).not.toHaveBeenCalledWith(null);
+    const shown = change.mock.lastCall?.[0] as SynthPreviewState;
+    expect(shown.target).toMatchObject({ name: "bell", diagnostic: expect.any(String) });
+    expect(shown.target.synth).toBeUndefined();
+  });
+
   it("leaves the game preview in place when the caret enters a declaration whose parent does not resolve", async () => {
     const { controller, change } = setup("tonre");
     await controller.select(caret);
