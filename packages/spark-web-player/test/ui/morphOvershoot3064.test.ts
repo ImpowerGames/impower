@@ -164,8 +164,17 @@ describe("a tween whose easing overshoots plans and draws poses past its end (#3
     const { playback, layer, ready, lips } = await played(SWELL.replace("linear(0, 1.2 50%, 1)", "linear(0, 5000000000 50%, 1)"), 1);
     await until(() => ready() && lips().length > 0, "the morph's view");
     expect(plannedOffsets(layer()).length).toBeLessThanOrEqual(256);
-    playback.advance(1);
+    playback.advance(0.5);
+    expect(offsetOf(lips()[0]!) / 5000000000).toBeCloseTo(1, 6);
+    playback.advance(0.5);
     expect(numbers(lips()[0]!)).toEqual(numbers(FROWN));
+  });
+
+  test("an easing within 0 and 1 whose stops list an unreached value keeps its ordinary grid", async () => {
+    const { playback, ready, lips } = await played(SWELL.replace("linear(0, 1.2 50%, 1)", "linear(0, 0 50%, 100 50%, 0 50%, 1)"), 1);
+    await until(() => ready() && lips().length > 0, "the morph's view");
+    playback.advance(0.875);
+    expect(offsetOf(lips()[0]!)).toBeCloseTo(0.75, 3);
   });
 
   test("the grid past the end stays within the frame budget", async () => {
@@ -179,6 +188,19 @@ describe("a tween whose easing overshoots plans and draws poses past its end (#3
 });
 
 describe("a change that reverses an overshooting change (#3064)", () => {
+  test("keeps exactly the frame the turned-back change drew when it is reversed between grid steps", async () => {
+    const { playback, shadow, ready, lips, next } = await played(CHANGE, 2);
+    await until(() => ready() && lips().length > 0, "the first change's view");
+    playback.advance(0.15);
+    const before = lips()[0]!;
+    expect(offsetOf(before)).toBeGreaterThan(0.6);
+    expect(offsetOf(before)).toBeLessThan(0.8);
+    const interrupted = shadow();
+    await next();
+    await until(() => shadow() !== interrupted && ready() && lips().length > 0, "the turning change's view");
+    expect(lips()[0]).toBe(before);
+  });
+
   test("resumes from the frame on screen, which its own play draws, and draws no frame outside both plays", async () => {
     const { playback, shadow, ready, lips, next, layer } = await played(CHANGE, 2);
     await until(() => ready() && lips().length > 0, "the first change's view");

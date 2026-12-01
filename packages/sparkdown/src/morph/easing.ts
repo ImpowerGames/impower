@@ -154,10 +154,11 @@ function linearStops(args: string[]): Curve | undefined {
     if (b.input === a.input) return x < b.input ? a.output : b.output;
     return a.output + ((b.output - a.output) * (x - a.input)) / (b.input - a.input);
   };
+  const inside = placed.filter((point) => point.input > 0 && point.input <= 1);
   return byInput(
     ease,
     placed.map((point) => point.input),
-    placed.filter((point) => point.input > 0 && point.input <= 1).map((point) => point.output),
+    inside.flatMap((point, i) => (i > 0 && inside[i - 1]!.input === point.input ? [] : [point.output, ease(point.input)])),
   );
 }
 
@@ -224,7 +225,8 @@ export function morphEasingResume(text: string, offset: number): { position: num
   const above = target > 1;
   const beyond = (position: number) => (above ? ease(position) >= target : ease(position) <= target);
   const uniform = Array.from({ length: RESUME_STEPS + 1 }, (_, i) => i / RESUME_STEPS);
-  const places = [...new Set([...uniform, ...turns.filter((x) => x > 0 && x < 1)])].sort((a, b) => a - b);
+  const stops = turns.filter((x) => x > 0 && x <= 1);
+  const places = [...new Set([...uniform, ...stops.filter((x) => x < 1), ...stops.map(previousDouble)])].sort((a, b) => a - b);
   let found = -1;
   for (let i = places.length - 1; i >= 0; i -= 1) {
     if (beyond(places[i]!)) {

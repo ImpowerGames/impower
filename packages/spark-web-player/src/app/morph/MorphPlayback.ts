@@ -670,7 +670,6 @@ interface PoseOwner {
   slot: MorphArtifactSlot;
   plays: { play: MorphPlay; occurrence?: Occurrence }[];
   turned?: boolean;
-  resume?: number;
   poses?: PoseFrames;
 }
 
@@ -3549,7 +3548,7 @@ export class MorphLayer {
     const plays = owner.plays.map(({ play }) => play);
     const rate = Number.isFinite(this.playback.frameRate) && this.playback.frameRate > 0 ? this.playback.frameRate : 0;
     const cut = plays.map((play) => cutMorph(artifact, play));
-    const reaches = plays.map((play) => playReach(artifact, play, owner.turned, owner.resume !== undefined));
+    const reaches = plays.map((play) => playReach(artifact, play, owner.turned));
     const full = plays.map((play, i) => {
       if (cut[i]) return undefined;
       const jumps = morphEasingJumps(play.timing.easing);
@@ -4408,7 +4407,8 @@ function poseOffsets(plays: readonly MorphPlay[], heads: readonly PoseHead[]): R
 }
 
 function quantizePose(head: PoseHead, grid: number | undefined, reach: MorphEasingRange): PoseHead {
-  if (head === REST_POSE || grid === undefined) return head;
+  if (head === REST_POSE) return head;
+  if (grid === undefined) return clamp01(head);
   if (!(grid > 0)) return REST_POSE;
   const at = Math.max(reach.min, Math.min(reach.max, head));
   const near = gridValue(gridIndex(at, grid, reach), grid, reach);
@@ -4430,7 +4430,7 @@ function gridEnds(grid: number, reach: MorphEasingRange): number[] {
 }
 
 function gridCount(grid: number, reach: MorphEasingRange): number {
-  return grid > 0 ? grid + 1 + gridEnds(grid, reach).length : 0;
+  return grid > 0 ? grid + 1 + (reach.min === 0 && reach.max === 1 ? 0 : 2) : 0;
 }
 
 function gridOffsets(grid: number, reach: MorphEasingRange): number[] {
@@ -4439,13 +4439,14 @@ function gridOffsets(grid: number, reach: MorphEasingRange): number[] {
   return [...steps, ...gridEnds(grid, reach)].sort((a, b) => a - b);
 }
 
-function playReach(artifact: MorphArtifact, play: MorphPlay, turned: boolean | undefined, resumed: boolean): MorphEasingRange {
+function playReach(artifact: MorphArtifact, play: MorphPlay, turned: boolean | undefined): MorphEasingRange {
   const groups = morphGroups(artifact, play.morph);
   const overshoots = artifact.segments.some((segment) => groups.has(segment.group) && segment.transitions.some((t) => t.kind === "morph" && t.overshoot));
   if (!overshoots) return { min: 0, max: 1 };
   const range = morphEasingRange(play.timing.easing);
-  const min = Math.min(0, range.min, resumed ? 1 - range.max : 0);
-  const max = Math.max(1, range.max, resumed ? 1 - range.min : 1);
+  const change = play.timing.trigger === "change";
+  const min = Math.min(0, range.min, change ? 1 - range.max : 0);
+  const max = Math.max(1, range.max, change ? 1 - range.min : 1);
   return turned ? { min: 1 - max, max: 1 - min } : { min, max };
 }
 

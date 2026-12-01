@@ -92,6 +92,10 @@ describe("an easing's reach", () => {
     expect(morphEasingRange("linear(0, 2 100%, 1 100%)")).toEqual({ min: 0, max: 2 });
     expect(parseMorphEasing("linear(0, 2 100%, 1 100%)")!(0.75)).toBeCloseTo(1.5, 9);
   });
+
+  test("leaves out a `linear()` stop the curve neither reaches nor approaches", () => {
+    expect(morphEasingRange("linear(0, 0 50%, 100 50%, 0 50%, 1)")).toEqual({ min: 0, max: 1 });
+  });
 });
 
 describe("where a turned-back change resumes its own play", () => {
@@ -109,6 +113,15 @@ describe("where a turned-back change resumes its own play", () => {
     const trough = morphEasingResume("linear(0, -0.4 33.33%, 1)", -1);
     expect(trough.position).toBeCloseTo(0.3333, 9);
     expect(trough.value).toBeCloseTo(-0.4, 9);
+  });
+
+  test("a value reached on a narrow ramp just before a jump is found there", () => {
+    const ramp = "linear(0, -0.5 25%, 0 50.01%, 2 50.02%, 0 50.02%, 1)";
+    expect(parseMorphEasing(ramp)!(0.50018)).toBeCloseTo(1.6, 6);
+    const resume = morphEasingResume(ramp, 1.5);
+    expect(resume.position).toBeCloseTo(0.5002, 9);
+    expect(resume.position).toBeLessThan(0.5002);
+    expect(resume.value).toBeCloseTo(2, 6);
   });
 
   test("a value only approached before a jump resumes where the curve comes nearest to it", () => {
@@ -172,6 +185,46 @@ describe("`match` drawings carry on past their end shape", () => {
     expect(box(armAt(there, 1.2).attributes["d"]!)).toEqual({ left: 28, right: 40, top: 28, bottom: 124 });
     expect(box(armAt(there, -0.2).attributes["d"]!)).toEqual({ left: 14, right: 26, top: 84, bottom: 110 });
     expect(armAt(there, 0.5).attributes["d"]).toBe(WIDE);
+  });
+
+  test("a group whose outer poses sit inside the play holds them to the play's ends, then carries on along its outer segments", () => {
+    const LOW = "M10,20H30V40H10Z";
+    const HIGH = "M10,10H30V30H10Z";
+    const recipe = buildMorphRecipe("reach", {
+      blend: "morph",
+      method: "match",
+      fallback: "fade",
+      keyframes: [
+        { offset: 0.2, arm: { state: "low" } },
+        { offset: 0.5, arm: { state: "high" } },
+        { offset: 0.8, arm: { state: "low" } },
+      ],
+    });
+    const held = bake(ARM({ low: LOW, high: HIGH }), recipe);
+    for (const offset of [0, 0.1, 0.2, 0.8, 0.9, 1]) expect(armAt(held, offset).attributes["d"], String(offset)).toBe(LOW);
+    expect(box(armAt(held, 1.1).attributes["d"]!)).toEqual({ left: 10, right: 30, top: 23.333, bottom: 43.333 });
+    expect(box(armAt(held, -0.1).attributes["d"]!)).toEqual({ left: 10, right: 30, top: 23.333, bottom: 43.333 });
+  });
+
+  test("a `paints` colour on a partner's own arrival drawing holds past the end", () => {
+    const source = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<g data-name="arm.low default"><path data-name="mark" d="M10,20H30V40H10Z" fill="#345"/></g>
+<g data-name="arm.high"><path data-name="anchor" d="M10,10H30V30H10Z" fill="#345"/></g>
+</svg>`;
+    const recipe = buildMorphRecipe("arrival", {
+      method: "match",
+      layers: { mark: { partner: ["anchor"] } },
+      keyframes: [{ offset: 0, arm: { state: "high" } }, { offset: 1, arm: { state: "low" } }],
+      paints: [{ targets: ["mark"], state: "arm.low", fill: "#ff0000", span: "25%" }],
+    });
+    const artifact = bakeMorphArtifact({ key: "arrival", source, selection: {}, recipes: [recipe] });
+    expect(artifact.status).toBe("live");
+    expect(artifact.diagnostics).toEqual([]);
+    expect(artifact.segments[0]!.transitions).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "morph", partner: true, overshoot: true })]));
+    const mark = (offset: number) => elements(renderMorphAt(artifact, offset)).filter((e) => e.attributes["data-name"] === "mark" && !/display:none/.test(e.attributes["style"] ?? ""));
+    expect(mark(1).map((e) => e.attributes["style"])).toEqual([expect.stringContaining("fill:rgba(255,0,0,1)")]);
+    expect(mark(1.1).map((e) => e.attributes["style"])).toEqual([expect.stringContaining("fill:rgba(255,0,0,1)")]);
+    expect(mark(1.1)[0]!.attributes["d"]).not.toBe(mark(1)[0]!.attributes["d"]);
   });
 
   test("a colour holds its end while its shape carries on", () => {

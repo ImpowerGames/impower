@@ -36,8 +36,7 @@ export function sampleAt(samples: number[][], ref: Pick<MorphGeometryRef, "rever
   return a.map((v, k) => v + (b[k]! - v) * f);
 }
 
-export function sampleBeyond(samples: number[][], ref: Pick<MorphGeometryRef, "reversed">, progress: number): number[] {
-  if (progress >= 0 && progress <= 1) return sampleAt(samples, ref, progress);
+function sampleBeyond(samples: number[][], ref: Pick<MorphGeometryRef, "reversed">, progress: number): number[] {
   const first = samples[0]!;
   const last = samples[samples.length - 1]!;
   const [start, end] = ref.reversed ? [last, first] : [first, last];
@@ -305,10 +304,13 @@ export function morphPosesAt(artifact: MorphArtifact, offset: number | Readonly<
     if (!pose) {
       const held = entries.filter((e) => e.offset <= at).pop() ?? entries[0];
       pose = { state: held?.state ?? "", ...(last === undefined ? {} : { last }) };
-    } else if (driven !== at && "segment" in pose) {
-      const segment = artifact.segments[pose.segment]!;
-      const span = segment.to.offset - segment.from.offset;
-      if (span > 0) pose = { segment: pose.segment, progress: (driven - segment.from.offset) / span };
+    }
+    if (driven > 1 || driven < 0) {
+      const indices = artifact.segments.flatMap((segment, index) => (segment.group === group ? [index] : []));
+      const index = driven > 1 ? indices[indices.length - 1] : indices[0];
+      const segment = index === undefined ? undefined : artifact.segments[index];
+      const span = segment ? segment.to.offset - segment.from.offset : 0;
+      if (index !== undefined && span > 0) pose = { segment: index, progress: driven > 1 ? 1 + (driven - 1) / span : driven / span };
     }
     poses[group] = pose;
   }
@@ -558,11 +560,7 @@ function paintPose(artifact: MorphArtifact, entry: MorphPaintPose, pose: MorphGr
   const after = new Set(own(states, segment.to.state) ?? []);
   const switched = new Set(Object.values(states).flat());
   const posed = new Set(own(states, entry.state) ?? []);
-  const drawing = new Set(
-    segment.transitions.flatMap((t) =>
-      past ? (t.kind === "morph" && t.overshoot ? [t.draw] : []) : p > 0 && p < 1 && (t.kind === "morph" || t.kind === "scale") ? [t.draw] : [],
-    ),
-  );
+  const drawing = new Set(p > 0 && p < 1 ? segment.transitions.flatMap((t) => (t.kind === "morph" || t.kind === "scale" ? [t.draw] : [])) : []);
   for (const [node, base] of Object.entries(entry.nodes)) {
     if (drawing.has(node)) continue;
     const both = !switched.has(node) || (before.has(node) && after.has(node)) || !posed.has(node);
@@ -573,9 +571,18 @@ function paintPose(artifact: MorphArtifact, entry: MorphPaintPose, pose: MorphGr
     if (posed.has(t.node)) write(t.draw, undefined, 1);
     else write(t.draw, entry.nodes[t.node], w);
   }
-  if (!past && (p <= 0 || p >= 1)) return;
+  if (past) {
+    for (const t of segment.transitions) {
+      if (t.kind !== "morph" || !t.overshoot || t.draw in entry.nodes) continue;
+      const end = pose.progress > 1 ? t.to : t.from;
+      if (!(end in entry.nodes)) continue;
+      const both = !switched.has(end) || (before.has(end) && after.has(end)) || !posed.has(end);
+      write(t.draw, entry.nodes[end], both ? w : 1);
+    }
+  }
+  if (p <= 0 || p >= 1) return;
   for (const track of entry.tracks) {
-    if (track.segment !== pose.segment || (past && !drawing.has(track.draw))) continue;
+    if (track.segment !== pose.segment) continue;
     const base: MorphPaintBase = {};
     for (const [name] of colors) {
       const ends = track.ends[name];
