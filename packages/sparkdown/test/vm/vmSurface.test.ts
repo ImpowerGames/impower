@@ -652,22 +652,66 @@ const typesAfter = (
         : [];
     });
 
+const NO_LITERAL_OK = "(a result whose ok is not true or false)";
+
+const NO_REQUIRED_FAILURE = "(a declined result with no required failure)";
+
 const NO_REQUIRED_KIND = "(a failure with no required kind)";
 
 const NOT_A_LITERAL_KIND = "(a kind that is not a string literal)";
 
-const failuresOf = (surface: Surface, type: ts.Type): string[] =>
-  typesAfter(surface, [type], "failure")
-    .flatMap(partsOf)
-    .flatMap((failure) => {
-      const kind = failure.getProperty("kind");
-      if (!kind || kind.flags & ts.SymbolFlags.Optional) {
-        return [NO_REQUIRED_KIND];
-      }
-      return partsOf(
-        surface.checker.getTypeOfSymbolAtLocation(kind, surface.at),
-      ).map((part) => (part.isStringLiteral() ? part.value : NOT_A_LITERAL_KIND));
+const answersOf = (type: ts.Type): ts.Type[] => {
+  const signatures = type.getCallSignatures();
+  return (
+    signatures.length > 0
+      ? signatures.map((signature) => signature.getReturnType())
+      : [type]
+  ).flatMap(partsOf);
+};
+
+const requiredTypeOf = (
+  surface: Surface,
+  owner: ts.Type,
+  name: string,
+): ts.Type | undefined => {
+  const property = owner.getProperty(name);
+  return property && !(property.flags & ts.SymbolFlags.Optional)
+    ? surface.checker.getTypeOfSymbolAtLocation(property, surface.at)
+    : undefined;
+};
+
+const failuresOf = (surface: Surface, type: ts.Type): string[] => {
+  const answers = answersOf(type);
+  if (
+    !answers.some(
+      (answer) => answer.getProperty("ok") || answer.getProperty("failure"),
+    )
+  ) {
+    return [];
+  }
+  return answers.flatMap((answer) => {
+    const ok = requiredTypeOf(surface, answer, "ok");
+    const said = ok ? surface.checker.typeToString(ok) : "";
+    if (said === "true") {
+      return [];
+    }
+    if (said !== "false") {
+      return [NO_LITERAL_OK];
+    }
+    const failure = requiredTypeOf(surface, answer, "failure");
+    if (!failure) {
+      return [NO_REQUIRED_FAILURE];
+    }
+    return partsOf(failure).flatMap((variant) => {
+      const kind = requiredTypeOf(surface, variant, "kind");
+      return kind
+        ? partsOf(kind).map((part) =>
+            part.isStringLiteral() ? part.value : NOT_A_LITERAL_KIND,
+          )
+        : [NO_REQUIRED_KIND];
     });
+  });
+};
 
 const membersOf = (name: string): Member[] => {
   const surface = surfaceTypes();
