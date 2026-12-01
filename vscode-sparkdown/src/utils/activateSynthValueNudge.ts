@@ -1,3 +1,4 @@
+import type { AuditionSynthParams } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import {
   SynthFieldsMessage,
   type SynthField,
@@ -28,7 +29,7 @@ export async function nudgeSynthValue(
   editor: vscode.TextEditor,
   direction: 1 | -1,
   request: (uri: string) => Promise<SynthFieldsResult>,
-  audition: (params: { uri: string; line: number; path: string; value: number; version: number }) => void,
+  audition: (params: AuditionSynthParams) => void,
 ): Promise<boolean> {
   const { document } = editor;
   if (document.languageId !== "sparkdown") return false;
@@ -57,7 +58,7 @@ export async function nudgeSynthValue(
   if (document.getText(range) !== field.text) return false;
   const applied = await editor.edit((builder) => builder.replace(range, formatSynthNumber(value, field.step, field.text)));
   if (!applied) return false;
-  audition({ uri, line: field.range.start.line, path: field.path, value, version: document.version });
+  audition({ uri, line: field.range.start.line, version: document.version });
   return true;
 }
 
@@ -66,8 +67,8 @@ export function activateSynthValueNudge(context: vscode.ExtensionContext) {
     const client = await SparkProgramManager.instance.languageClientReady;
     return client.sendRequest<SynthFieldsResult>(SynthFieldsMessage.method, { textDocument: { uri } });
   };
-  const audition = (params: { uri: string; line: number; path: string; value: number; version: number }) =>
-    SparkdownPreviewGamePanelManager.instance.auditionSynthField(params);
+  const audition = (params: AuditionSynthParams) =>
+    SparkdownPreviewGamePanelManager.instance.auditionSynth(params);
   context.subscriptions.push(
     vscode.commands.registerTextEditorCommand("sparkdown.increaseValue", (editor) =>
       nudgeSynthValue(editor, 1, request, audition)),

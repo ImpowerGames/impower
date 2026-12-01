@@ -47,7 +47,7 @@ import {
   renameSymbol,
 } from "@impower/codemirror-vscode-lsp-client/src";
 import { endsDialogueBlock } from "@impower/sparkdown/src/compiler/utils/endsDialogueBlock";
-import { AuditionSynthField, DraftSynthField } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { AuditionSynth, DraftSynthField } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import type { SynthScrubEvent } from "../../cm-synth-scrub/synthScrub";
 import { showLineProblems } from "../../cm-problem-marks/problemMarks";
 import { TextDocumentSaveReason } from "@impower/spark-editor-protocol/src/enums/TextDocumentSaveReason";
@@ -902,7 +902,7 @@ export class ScriptEditorController {
     const { uri, line, path } = event;
     sendProtocolMessage(
       event.kind === "commit"
-        ? AuditionSynthField.notification({ uri, line, path, value: event.value, version: event.version })
+        ? AuditionSynth.request({ uri, line, version: event.version })
         : DraftSynthField.notification({ uri, line, path, value: event.kind === "draft" ? event.value : null }),
       this.host,
     );

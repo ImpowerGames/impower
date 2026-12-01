@@ -19,7 +19,7 @@ import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src
 import {
   ChangePreviewAudioPreference,
   ApplySynthEdit,
-  AuditionSynthField,
+  AuditionSynth,
   ConfigureSynthPreview,
   DraftSynthField,
   EditSynthInPreview,
@@ -598,6 +598,7 @@ export class GamePlayerController {
       edit: (params) => workspace?.editSynth?.(params) ??
         Promise.resolve({ refused: "The script is not available." }),
       apply: (params) => this.requestHost(ApplySynthEdit, params),
+      audition: (edit) => workspace?.auditionSynth?.(edit) ?? Promise.resolve({ outcome: "rejected" as const }),
       resume: (point, explicit) => {
         if (explicit) void this.editSynthInPreview(point);
         else if (this._synthFollowsCursor) this.followSynthCaret(point);
@@ -1829,7 +1830,11 @@ export class GamePlayerController {
     });
     p.onNotification(EditSynthInPreview, ({ params }) => this.editSynthInPreview(params));
     p.onNotification(DraftSynthField, ({ params }) => this._synth.draftField(params));
-    p.onNotification(AuditionSynthField, ({ params }) => this._synth.auditionField(params));
+    p.onRequest(
+      AuditionSynth,
+      async (message) => AuditionSynth.response(message.id, { outcome: await this._synth.auditionField(message.params) }),
+      this.host,
+    );
     p.onNotification(DidChangeTextDocumentMessage.type, ({ params }) => {
       if (this._synth.invalidate(params.textDocument.uri, params.contentChanges, params.textDocument.version)) {
         this.restoreHeldPreviewOutput();
@@ -2268,7 +2273,6 @@ export class GamePlayerController {
     message: CompiledProgramMessage.Notification,
   ) => {
     const { program, sources } = message.params;
-    this._synth.programCompiled();
     if (!this.synthPreviewEligible()) return this.loadProgram(program);
     const explicit = this._synth.explicitSelections;
     const caret = !explicit.length && this._synthFollowsCursor

@@ -17,6 +17,8 @@ import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/clas
 import type { SelectCompilerDocumentResult } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { getSharedAssetCache } from "../assets/sharedAssetCache";
+import { resolveSynthAudition, type SynthAuditionEdit, type SynthAuditionResolution } from "../../synth/resolveSynthAudition";
+import { RenderSynthMessage } from "./messages/RenderSynthMessage";
 import { applyPreviewHint } from "../utils/previewHint";
 import type { WorkerBusyParams } from "./messages/WorkerBusyMessage";
 import { PreviewHintMessage } from "./messages/PreviewHintMessage";
@@ -33,6 +35,8 @@ import { WorkerWatchdog } from "./WorkerWatchdog";
 import WORKSPACE_INLINE_WORKER_STRING from "./workspace.worker";
 
 const ASSET_FILE_TYPES = new Set(["image", "audio", "font", "video"]);
+
+const AUDITION_WAIT_MS = 3000;
 
 export function installWorkspaceWorker(
   connection: MessageConnection,
@@ -57,6 +61,8 @@ export function installWorkspaceWorker(
     protected _hangListeners = new Set<(hang: WorkerHang) => void>();
 
     protected _documentsRevision = 0;
+
+    protected _changeWaiters = new Set<() => void>();
 
     protected _setAside = new SetAsidePoints(() =>
       SetAsidePoints.revision(this._documentsRevision, this.filesRevision),
@@ -121,6 +127,7 @@ export function installWorkspaceWorker(
 
     override onChangeTextDocument() {
       this._documentsRevision += 1;
+      for (const wake of [...this._changeWaiters]) wake();
     }
 
     override async changeTextDocument(
@@ -211,6 +218,30 @@ export function installWorkspaceWorker(
         return { refused: "The script changed before the edit could be applied." };
       }
       return this.gameLink.request(EditSynthMessage, params);
+    }
+
+    auditionSynth(edit: SynthAuditionEdit): Promise<SynthAuditionResolution> {
+      return resolveSynthAudition({
+        version: (uri) => this.synthSourceVersion(uri),
+        generation: (uri) => this.sourceGeneration(uri),
+        scriptsCurrent: (scripts) => this.scriptsCurrent(scripts),
+        settled: async () => {
+          await this._documentUpdates;
+          await this.compilerReady();
+        },
+        changed: () => new Promise<void>((resolve) => {
+          const wake = () => {
+            clearTimeout(timer);
+            this._changeWaiters.delete(wake);
+            resolve();
+          };
+          const timer = setTimeout(wake, AUDITION_WAIT_MS);
+          this._changeWaiters.add(wake);
+        }),
+        inspect: (params) => this.inspectSynth(params),
+        compile: (uri) => this.compile(this.compileEntryFor(uri), false),
+        render: (synth, sampleRate) => this.gameLink.request(RenderSynthMessage, { synth, sampleRate }),
+      }, edit);
     }
 
     override sendRequest<P, M extends string, R>(

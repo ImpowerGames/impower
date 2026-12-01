@@ -85,10 +85,19 @@ export const DraftSynthField = new MessageProtocolNotificationType<
   SynthFieldPoint & { value: number | null }
 >("preview/draftSynthField");
 
-export const AuditionSynthField = new MessageProtocolNotificationType<
-  "preview/auditionSynthField",
-  SynthFieldPoint & { value: number; version: number }
->("preview/auditionSynthField");
+export interface AuditionSynthParams {
+  uri: string;
+  line: number;
+  version: number;
+}
+
+export type SynthAuditionOutcome = "played" | "superseded" | "rejected";
+
+export const AuditionSynth = new MessageProtocolRequestType<
+  "preview/auditionSynth",
+  AuditionSynthParams,
+  { outcome: SynthAuditionOutcome }
+>("preview/auditionSynth");
 
 export interface ApplySynthEditParams {
   label: string;

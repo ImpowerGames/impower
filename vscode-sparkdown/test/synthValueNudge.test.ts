@@ -76,7 +76,7 @@ describe("Increase Value and Decrease Value", () => {
     const request = vi.fn(async () => ({ version: 3, fields: [attack, release] }));
     expect(await nudgeSynthValue(editor, 1, request, audition)).toBe(true);
     expect(edits.map(({ text }) => text)).toEqual(["0.011"]);
-    expect(auditions).toEqual([{ uri, line: 1, path: "envelope.attack", value: 0.011, version: 4 }]);
+    expect(auditions).toEqual([{ uri, line: 1, version: 4 }]);
     const lower = setup({ line: 1, character: 43 });
     expect(await nudgeSynthValue(lower.editor, -1, request, lower.audition)).toBe(true);
     expect(lower.edits.map(({ text }) => text)).toEqual(["0.079"]);

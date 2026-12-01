@@ -1010,7 +1010,7 @@ export abstract class SparkdownWorkspace {
     return roots;
   }
 
-  private compileEntryFor(uri: string): string {
+  protected compileEntryFor(uri: string): string {
     if (this.getMainScriptUri(uri)) return uri;
     const roots = this.standaloneRootsFor(uri);
     return roots.includes(uri) ? uri : roots[0] ?? uri;

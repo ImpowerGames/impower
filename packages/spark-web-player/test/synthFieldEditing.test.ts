@@ -118,21 +118,23 @@ describe("synth field editing", () => {
     expect(effectChain(state()!.target.synth!)).toEqual(["tremolo", "ring", "wahwah", "delay", "bitcrush"]);
   });
 
-  it("auditions a script editor release once only for the shown synth", async () => {
-    const { controller, start, state } = setup();
+  it("drafts a script editor scrub only for the shown synth and auditions its release once", async () => {
+    const { controller, start, state, type, text } = setup();
     await controller.select({ uri, line: 4 });
     controller.draftField({ uri, line: 99, path: "envelope.attack", value: 0.05 });
     expect(state()?.draft).toBeUndefined();
     controller.draftField({ uri, line: 4, path: "envelope.attack", value: 0.05 });
     await vi.waitFor(() => expect(state()?.draft?.audio).toBeDefined());
     expect(start).not.toHaveBeenCalled();
-    controller.auditionField({ uri, line: 99, path: "envelope.attack", value: 0.05, version: 2 });
+    expect(await controller.auditionField({ uri, line: 99, version: 1 })).toBe("rejected");
     expect(start).not.toHaveBeenCalled();
     expect(state()?.draft).toBeUndefined();
-    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.05, version: 2 });
-    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
-    controller.invalidate(uri, [{ text: "" }], 2);
-    expect(state()?.draft?.synth).toMatchObject({ envelope: { attack: 0.05 } });
+    controller.draftField({ uri, line: 4, path: "envelope.attack", value: 0.05 });
+    type(text().replace("attack = 0.010", "attack = 0.050"));
+    const outcome = controller.auditionField({ uri, line: 4, version: 2 });
+    expect(state()?.draft).toMatchObject({ committed: true, synth: { envelope: { attack: 0.05 } } });
+    expect(await outcome).toBe("played");
+    expect(start).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -216,13 +218,16 @@ describe("synth gestures and auditions across hosts", () => {
     expect(applied).toHaveLength(0);
   });
 
-  it("auditions a second script nudge with the first nudge's value still applied", async () => {
-    const { controller, render, start } = setup();
+  it("auditions the second of two quick script nudges with both values applied", async () => {
+    const { controller, render, start, type, text } = setup(undefined, { autoCompile: false });
     await controller.select({ uri, line: 4 });
-    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.011, version: 2 });
-    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
-    controller.auditionField({ uri, line: 4, path: "envelope.release", value: 0.081, version: 3 });
-    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
+    type(text().replace("attack = 0.010", "attack = 0.011"));
+    const first = controller.auditionField({ uri, line: 4, version: 2 });
+    type(text().replace("release = 0.080", "release = 0.081"));
+    const second = controller.auditionField({ uri, line: 4, version: 3 });
+    expect(await first).toBe("superseded");
+    expect(await second).toBe("played");
+    expect(start).toHaveBeenCalledTimes(1);
     const last = render.mock.calls[render.mock.calls.length - 1]![0] as Synth;
     expect(last.envelope).toMatchObject({ attack: 0.011, release: 0.081 });
   });

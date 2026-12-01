@@ -2,9 +2,11 @@ import type { ApplySynthEditParams } from "@impower/spark-editor-protocol/src/pr
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { synthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { vi } from "vitest";
 import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";
 import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";
+import { resolveSynthAudition, type SynthAuditionSource } from "../src/synth/resolveSynthAudition";
 
 export const uri = "file:///main.sd";
 export const story = "scene start\n  A coin.\nend\n";
@@ -35,7 +37,8 @@ export function setup(
     duringApply = () => {},
     duringEdit = (() => {}) as () => void | Promise<void>,
     generation = undefined as (() => number) | undefined,
-    compiling = (() => false) as () => boolean,
+    autoCompile = true,
+    eligible = (() => true) as () => boolean,
   } = {},
 ) {
   const compiler = new SparkdownCompiler();
@@ -71,29 +74,55 @@ export function setup(
     const buffer = renderSynthOneShot(synth, sampleRate);
     return { samples: buffer.soundBuffer, sampleRate, envelope: [0, 1], pitch: [440, 440] };
   });
+  const changeWaiters = new Set<() => void>();
+  const changed = () => {
+    for (const wake of [...changeWaiters]) wake();
+  };
+  const compiles = vi.fn(() => {
+    program = compile();
+  });
   const type = (text: string) => {
     source = text;
     version += 1;
     compiler.updateDocument({ textDocument: { uri, version }, contentChanges: [{ text }] });
-    program = compile();
+    if (autoCompile) program = compile();
+    changed();
   };
   const versions = new Map(extra.map((file) => [file.uri, 1]));
   const retype = (other: string, text: string, next = (versions.get(other) ?? 1) + 1) => {
     versions.set(other, next);
     compiler.updateDocument({ textDocument: { uri: other, version: next }, contentChanges: [{ text }] });
-    program = compile();
+    if (autoCompile) program = compile();
+    changed();
     return next;
+  };
+  const versionOf = (script: string) => (script === uri ? version : versions.get(script));
+  const auditionSource: SynthAuditionSource = {
+    version: versionOf,
+    generation: () => generation?.(),
+    scriptsCurrent: (scripts) => Object.entries(scripts).every(([script, at]) => versionOf(script) === at),
+    settled: async () => {},
+    changed: () => new Promise<void>((resolve) => {
+      const wake = () => {
+        clearTimeout(timer);
+        changeWaiters.delete(wake);
+        resolve();
+      };
+      const timer = setTimeout(wake, 200);
+      changeWaiters.add(wake);
+    }),
+    inspect: async (params) => synthLookupResult(compiler.inspectSynth(params, [program], resolveSynth)),
+    compile: async () => compiles(),
+    render: (synth, sampleRate) => render(synth, sampleRate),
   };
   let controller!: SynthPreviewController;
   controller = new SynthPreviewController({
-    lookup: async (point) => {
-      const { target } = compiler.inspectSynth(point, [program], resolveSynth);
-      return target && compiling() ? { target: { ...target, synth: undefined }, compileUri: uri } : target;
-    },
+    lookup: async (point) => synthLookupResult(compiler.inspectSynth(point, [program], resolveSynth)),
     render,
     context: () => context as unknown as AudioContext,
     sampleRate: () => 48_000,
-    eligible: () => true,
+    eligible,
+    audition: (edit) => resolveSynthAudition(auditionSource, edit),
     change: (state) => states.push(state),
     edit: async (params) => {
       const planned = compiler.editSynth(params);
@@ -120,6 +149,7 @@ export function setup(
     render,
     type,
     retype,
+    compiles,
     text: () => source,
     state: () => states[states.length - 1] ?? null,
     played,

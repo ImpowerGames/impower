@@ -15,7 +15,8 @@ import {
   queueSynthPoint,
   SynthSourceGenerations,
   ApplySynthEdit,
-  AuditionSynthField,
+  AuditionSynth,
+  type AuditionSynthParams,
   ChangePreviewAudioPreference,
   ConfigureSynthPreview,
   EditSynthInPreview,
@@ -197,10 +198,10 @@ export class SparkdownPreviewGamePanelManager {
     }
   }
 
-  auditionSynthField(params: { uri: string; line: number; path: string; value: number; version: number }) {
+  auditionSynth(params: AuditionSynthParams) {
     const panel = this._panel;
     if (!panel || !this._connected || this._gameRunning) return;
-    panel.webview.postMessage(AuditionSynthField.notification(params));
+    panel.webview.postMessage(AuditionSynth.request(params));
   }
 
   protected async applySynthEdit(params: ApplySynthEditParams): Promise<{ applied: boolean; version?: number }> {
