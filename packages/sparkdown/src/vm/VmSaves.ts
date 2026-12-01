@@ -2,6 +2,7 @@ import type { Done, Failed } from "./Failed";
 import type { Issue } from "./Issue";
 import type { WatchedCapture } from "./VmDebug";
 import type { ImageId } from "./VmImages";
+import type { MenuTaken } from "./VmRunning";
 
 export interface SaveHeader {
   readonly format: number;
@@ -58,6 +59,7 @@ export interface SaveParsed extends Done {
 
 export interface SaveLoaded extends Done {
   readonly report: LoadReport;
+  readonly chose: MenuTaken | null;
   readonly issues: readonly Issue[];
 }
 

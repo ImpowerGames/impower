@@ -57,21 +57,20 @@ export interface RunOptions {
   readonly within?: string;
 }
 
+export interface Menu {
+  readonly site: ProgramAddress;
+  readonly caption: Beat | null;
+  readonly choices: readonly Choice[];
+}
+
+export interface MenuTaken extends Menu {
+  readonly index: number;
+}
+
 export type Stop =
   | { readonly kind: "beat"; readonly beat: Beat }
-  | {
-      readonly kind: "choices";
-      readonly site: ProgramAddress;
-      readonly caption: Beat | null;
-      readonly choices: readonly Choice[];
-    }
-  | {
-      readonly kind: "chose";
-      readonly site: ProgramAddress;
-      readonly caption: Beat | null;
-      readonly choices: readonly Choice[];
-      readonly index: number;
-    }
+  | ({ readonly kind: "choices" } & Menu)
+  | ({ readonly kind: "chose" } & MenuTaken)
   | {
       readonly kind: "ended";
       readonly ending: Ending | null;
@@ -93,6 +92,7 @@ export type Stop =
 
 export interface Standing {
   readonly status: "ready" | "paused" | "choosing" | "stopped";
+  readonly untouched: boolean;
   readonly at: ProgramAddress | null;
   readonly previous: ProgramAddress | null;
   readonly restsAfter: ProgramAddress | null;
@@ -121,17 +121,25 @@ export type ChooseFailure =
   | { readonly kind: "noMenu" }
   | { readonly kind: "noSuchChoice"; readonly choices: number };
 
-export interface Called extends Done {
-  readonly values: readonly Value[];
+export interface CallRecord {
   readonly issues: readonly Issue[];
+  readonly conditions: readonly ConditionTaken[];
   readonly draws: number;
   readonly ambientReads: number;
+}
+
+export interface Called extends Done, CallRecord {
+  readonly values: readonly Value[];
+}
+
+export interface CallRaised extends CallRecord {
+  readonly kind: "raised";
 }
 
 export type CallFailure =
   | { readonly kind: "unknownFunction" }
   | { readonly kind: "paused" }
-  | { readonly kind: "raised"; readonly issues: readonly Issue[] };
+  | CallRaised;
 
 export interface VmRunning {
   reset(seed?: number): Declared;

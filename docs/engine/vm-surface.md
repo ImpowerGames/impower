@@ -46,7 +46,7 @@ Every operation is synchronous, so outside a host function no run or call is eve
 
 `start`, `reset`, `restore`, `loadImage`, `loadSave`, `loadSaveValues`, `setProgram` and `end` may be called in any status. They abandon a paused line and a showing menu.
 
-The script runs only inside `run`, `call` and `callTracked`; inside the operations that run the declarations, which are `createVm`, `sibling`, `reset`, `start` with a preset, and `setProgram` when the declarations do not carry; and inside `loadSave` when it takes a recorded choice again. Every other operation reads and writes a table's own entries and runs no metamethod.
+The script runs only inside `run`, `call` and `callTracked`; inside the operations that run the declarations, which are `createVm`, `sibling`, `reset`, `start` with a preset when it resets the story, and `setProgram` when the declarations do not carry; and inside `loadSave` when it takes a recorded choice again. Every other operation reads and writes a table's own entries and runs no metamethod.
 
 A VM holds more than its story. The table says what each operation that replaces the story does to the rest:
 
@@ -54,7 +54,7 @@ A VM holds more than its story. The table says what each operation that replaces
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `reset` | emptied | kept | stale | kept | kept | off | emptied |
 | `start` | kept | kept | kept | kept | kept | kept | kept |
-| `start` with a preset | emptied | kept | stale | kept | kept | off | emptied |
+| `start` with a preset, when it resets the story | emptied | kept | stale | kept | kept | off | emptied |
 | `restore` | cut back to the image's beat | kept | kept, for what the image holds | kept | kept | kept | kept |
 | `loadImage` | replaced by the image's beat | kept | kept, for what the image holds | kept | kept | kept | kept |
 | `loadSave` | replaced by the save's beats | kept | stale | kept | kept | kept | kept |
@@ -87,7 +87,7 @@ A value copied out of the VM follows these rules:
 - A table with at least one entry, whose keys are exactly the whole numbers from 1 to n, copies as a list of n values.
 - Any other table, the empty table included, copies as a map. An entry is kept when its key is a string, a number or a boolean. A number or boolean key becomes the text `tostring` gives it. When two keys give the same text, the string key's entry is kept.
 - A copy holds a table's own entries. Its metatable, and what `__index` would supply, are not copied.
-- A table met again inside its own copy is not copied a second time. Nor is anything with no plain form: a function, or a reference to a scene or label. Such a value is `null` where it is an element of a list, is left out where it is an entry of a map, and is nil on its own.
+- A table met again inside its own copy is not copied a second time. Nor is anything with no plain form: a function, or a reference to a scene or label. Such a value is `null` where it is an element of a list, is left out where it is an entry of a map, and is nil on its own. One case differs: a reference to a scene or label that a call returns as its own result comes back as text (see [`call`](#callname-args)).
 - A table reached twice without containing itself is copied at each place.
 
 A value copied in becomes: nil, a boolean, a number or a string as it is; for a list, a table with keys 1 to n; for a map, a table with its string keys. A `null` element of a list, and a `null` entry of a map, make no entry.
@@ -176,7 +176,9 @@ Places the story at a target with an empty call stack and leaves it `ready`. Thi
 - `{ kind: "flow", name, args? }`: the scene, branch, label or function with that qualified name, entered with `args` as its arguments.
 - `{ kind: "address", address, args? }`: the instruction at `address`. `args`, when given, are bound in order to the parameters of the innermost scene or branch the address stands in.
 
-Without `preset`, the globals, counts and seed stay as they are. With one, the story is first reset as `reset(preset.seed)` does, then `preset.values` are applied as `applySaveValues` applies them, then the story is placed. A `seed` or `local:` key among those values is skipped.
+Without `preset`, the globals, counts and seed stay as they are. With one, the story starts from its declared values under the preset's seed: `preset.values` are applied to them as `applySaveValues` applies them, and then the story is placed. A `seed` or `local:` key among those values is skipped.
+
+An untouched story (see [`standing`](#standing)) keeps the values its declarations gave it, and the declarations do not run again: it takes the preset's seed as it stands, unless the seed differs and the declarations drew from the random generator, when they run again under the new seed. Any other story is first reset as `reset(preset.seed)` does. So an initializer that reads the clock gives one value to every search that starts from a story no run has touched.
 
 - **Returns:** `issues`, what the declarations raised when a preset reset the story, and `skipped`, the preset values that were not applied, in the order given.
 - **Fails:** `unknownFlow`, `unknownAddress`.
@@ -263,8 +265,8 @@ Whether `name` is the qualified name of a function or scene that `call` can run.
 
 Runs the function or scene `name` to its return, on top of whatever the story is doing, and returns what it returned. Each argument is copied in. Text and display tables the call writes are discarded, and the story's own line and position are as they were. A call runs to its end: it takes no limit, and the host's `progress` is how a caller notices one that runs long.
 
-- **Returns:** `values`, a copy of every value returned; `issues`, the warnings raised; `draws` and `ambientReads`, as for a run.
-- **Fails:** `unknownFunction`; `paused`, when the story is inside a line; `raised`, with `issues`, the warnings and last the error.
+- **Returns:** `values`, a copy of every value returned; `issues`, the warnings raised; `conditions`, `draws` and `ambientReads`, as for a run. A reference to a scene or label returned as a value of its own comes back as text, `-> ` followed by its qualified name, where one inside a returned table is left out as the copy rules say.
+- **Fails:** `unknownFunction`; `paused`, when the story is inside a line; `raised`, with `issues`, the warnings and last the error, and with `conditions`, `draws` and `ambientReads`, what the call did before the error.
 - **After `raised`:** the story is `stopped`, as after an error in a run, and what the call wrote stays written.
 
 #### `standing()`
@@ -274,6 +276,7 @@ Where the story stands.
 | Field | Holds |
 | --- | --- |
 | `status` | `stopped`, `ready`, `paused` or `choosing` |
+| `untouched` | whether the declarations have just run, by `createVm`, `sibling`, `reset` or a `setProgram` that ran them again, and the story has not been started, run, called, restored or loaded since. A write does not change it, and a story whose declarations `setProgram` carried is not untouched |
 | `at` | the instruction the next run executes first, or `null` when the story is `stopped` or `choosing` or stands at the end of a body |
 | `previous` | the instruction executed last, or `null` when the story has executed none since it was last placed or stopped |
 | `restsAfter` | when the story stands at the start of a statement that follows another in the same body, the address of that earlier statement; otherwise `null` |
@@ -417,7 +420,7 @@ Whether `loadSave` would accept the save, without changing the story.
 
 Replaces the story with a beat of the save: the newest one whose every position the program can place exactly, or failing that the newest it can place at all. The beat history becomes the save's beats up to that one, leaving out any the program cannot place, so nothing after the loaded beat is kept. When the loaded beat is the save's newest and the save recorded a choice taken after it, the VM runs the story to that menu and takes the choice again. A choice recorded after a newer beat than the one loaded is not replayed. Which beat an edited program places a save at is recorded case by case by [the corpus](#what-the-corpus-settles).
 
-- **Returns:** `report`: `header`; `beats`, how many beats the save holds, and `beat`, which of them was loaded; `exact`; `warnings`, in the order raised; and `chosen`, `"taken"` when a recorded choice was taken again, `"unplaced"` when it could not be placed or its menu no longer offers it, and `null` otherwise. And `issues`, what the story raised while it ran to the menu. When the choice is not taken, whether the menu no longer offers it or the story raised an error on the way, the story stands at the loaded beat as if the save had recorded no choice.
+- **Returns:** `report`: `header`; `beats`, how many beats the save holds, and `beat`, which of them was loaded; `exact`; `warnings`, in the order raised; and `chosen`, `"taken"` when a recorded choice was taken again, `"unplaced"` when it could not be placed or its menu no longer offers it, and `null` otherwise. And `chose`, the menu the load ran to and the choice it took again, as a `chose` stop carries them (`site`, `caption`, `choices` and `index`), or `null` when it took none; a caller that records the menus a story passed records this one. And `issues`, what the story raised while it ran to the menu. When the choice is not taken, whether the menu no longer offers it or the story raised an error on the way, the story stands at the loaded beat as if the save had recorded no choice.
 - **Fails:** `unreadable`; `newerFormat`; `unplaced`, with `flow`, when no beat of the save can be placed. Each carries a `message`.
 
 ## Save values and starting values
@@ -590,8 +593,8 @@ Declared in `VmReactive.ts`.
 
 Runs a function as `call` does, with two differences. Tables and functions cross by id: an `Argument` may pass one the VM holds, and one returned comes back as its id, not as a copy. And the result says what the call read.
 
-- **Returns:** `values`, each a `ValueRef`; `reads`, the names of the globals and the ids of the tables the call read, empty while change tracking is off; `issues`, `draws` and `ambientReads`, as `call`.
-- **Fails:** `unknownFunction`, `paused` and `raised`, each as `call` fails with it; and `staleArgument`, with the `index` of the first argument whose id is stale. Nothing has run then.
+- **Returns:** `values`, each a `ValueRef`; `reads`, the names of the globals and the ids of the tables the call read, empty while change tracking is off; `issues`, `conditions`, `draws` and `ambientReads`, as `call`. A reference to a scene or label returned as a value of its own comes back as text, as `call` gives it.
+- **Fails:** `unknownFunction`, `paused` and `raised`, each as `call` fails with it; and `staleArgument`, with the `index` of the first argument whose id is stale. Nothing has run then. A `raised` failure carries `reads` as well, what the call read before the error, so a caller evaluates the binding again when one of them changes.
 
 A caller that evaluates several bindings for one element makes one tracked call for each and joins their reads.
 
@@ -710,7 +713,7 @@ for (;;) {
 
 **Reason:** stepping in the debugger and searching in turns both need to stop and go on. Whether a budget means a runaway story is the engine's judgement, with its own message and its own ending. A library function that has called a comparator cannot be left half run and picked up later: in the current VM the comparator runs inside the instruction that called `table.sort` (`ProgramStory.ts:1241-1310`), and a VM that could pause there would have to keep every library function's progress. So the place a run stops is the same in every VM, and a recorded run stops where a replayed one does. Today the game gives each instruction its whole remaining budget and ends the story when one overruns it (`Game.ts:3816-3854`), which is what `callbackSteps` keeps.
 
-**Alternative:** a limit that ends the story, which would leave stepping without a way to run one instruction. A pause wherever the count is reached, which no VM whose library functions are ordinary functions can honour. The current VM's fixed stop at 100,000 instructions for one call back as the guard (`ProgramStory.ts:1285-1295`), which `pcall` catches, so that a runaway inside a protected call goes on, and which no caller can raise for a callback that is long and finite.
+**Alternative:** a limit that ends the story, which would leave stepping without a way to run one instruction. A pause wherever the count is reached, which no VM whose library functions are ordinary functions can honour. A fixed limit of the VM's own on one call back as the guard, which a caller can neither raise for a callback that is long and finite nor rely on where the script can catch the error it raises.
 
 ### A long operation is noticed through the host
 
@@ -800,7 +803,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `CancelAsyncContinue` | No counterpart: nothing is in progress between two operations, and the operations that replace the story abandon a paused line. |
 | `continueShowedSomething` | The `stop`: a `beat` with text or a display table, or `choices`. |
 | `ResetState` | `reset`. |
-| `stateIsPristine` | No counterpart: a caller resets when it needs a fresh story, and how cheaply an untouched VM resets is the VM's concern. |
+| `stateIsPristine` | `Standing.untouched`, and `start` with a preset, which keeps an untouched story's declared values. |
 | `stepCount` | `RunResult.steps`. |
 | `stepLimit` | `RunOptions.steps` and `RunOptions.callbackSteps`, and the `stepLimit` stop in place of `StepLimitExceeded`. |
 | `currentStyledText` | `Beat.styledText`. |
@@ -823,8 +826,8 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `onExecute` | `RunResult.executed`. |
 | `executedLog` | `RunResult.executed`, and `RunOptions.breakpoints` for the scan the game makes of it. |
 | `beatLog` | `RunResult.beatAddresses`. |
-| `onMakeChoice` | The `chose` stop for a choice a verdict took. A caller knows a choice it made with `choose`. |
-| `onEvaluateCondition` | `RunResult.conditions`. |
+| `onMakeChoice` | The `chose` stop for a choice a verdict took, and `SaveLoaded.chose` for one a load took again. A caller knows a choice it made with `choose`. |
+| `onEvaluateCondition` | `RunResult.conditions`, and `CallRecord.conditions` for a call. |
 | `simulator` | `setDecisions`, `extendDecisions`. |
 | `pauseBeforeEvaluatingConditions` | `RunOptions.decisions`. |
 | `pausedBeforeCondition` | `site` of a `decision` stop. |

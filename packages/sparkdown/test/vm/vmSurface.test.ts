@@ -136,6 +136,13 @@ const play = (
 
 const unreachable = (stop: never): never => stop;
 
+const freshStart = (vm: VmRunning, seed: number): boolean => {
+  if (!vm.standing().untouched) {
+    vm.reset(seed);
+  }
+  return vm.start({ kind: "beginning" }).ok;
+};
+
 const greet = (vm: VmRunning, name: string): Value => {
   if (!vm.hasFunction("greet") || vm.standing().status === "paused") {
     return null;
@@ -210,9 +217,12 @@ const saveAndLoad = (vm: VmSaves, gameVersion: string): string | null => {
     return loaded.failure.message;
   }
   const raised = loaded.issues.map((issue) => issue.message);
-  return loaded.report.exact && raised.length === 0
+  const retaken = loaded.chose
+    ? [`took ${loaded.chose.choices[loaded.chose.index]?.text ?? ""}`]
+    : [];
+  return loaded.report.exact && raised.length === 0 && retaken.length === 0
     ? null
-    : [...loaded.report.warnings, ...raised].join("\n");
+    : [...loaded.report.warnings, ...raised, ...retaken].join("\n");
 };
 
 const headerOf = (vm: VmSaves, save: string): string => {
@@ -405,9 +415,18 @@ const renderList = (
   const pending = vm.takeChanges();
   const list = vm.callTracked(listBinding, [{ kind: "value", value: event }]);
   if (!list.ok) {
-    return list.failure.kind === "staleArgument" && list.failure.index === 0
-      ? { texts: [], reads: { globals: [], tables: [] } }
-      : null;
+    vm.restoreChanges(pending);
+    switch (list.failure.kind) {
+      case "raised":
+        return { texts: [], reads: list.failure.reads };
+      case "staleArgument":
+        return {
+          texts: [`argument ${list.failure.index} is stale`],
+          reads: { globals: [], tables: [] },
+        };
+      default:
+        return null;
+    }
   }
   const first: ValueRef | undefined = list.values[0];
   const items =
@@ -434,7 +453,7 @@ const renderList = (
 const callers = {
   Host: [fixedHost],
   VmProgram: [firstDeclarationIssue, updateProgram],
-  VmRunning: [play, greet],
+  VmRunning: [play, freshStart, greet],
   VmValues: [showLoading, definedNames, scoreOf],
   VmImages: [checkpoint, rewindOneBeat],
   VmSaves: [saveAndLoad, headerOf, checkpointSave],
@@ -450,10 +469,15 @@ type Extends<A, B> = [A] extends [B] ? true : false;
 
 type Not<A extends boolean> = A extends true ? false : true;
 
-type FailureKindOf<Result> =
-  Extract<Result, { ok: false }> extends { failure: { kind: infer Kind } }
-    ? Kind
+type FailureOf<Result> =
+  Extract<Result, { ok: false }> extends { failure: infer Failure }
+    ? Failure
     : never;
+
+type FailureKindOf<Result> =
+  FailureOf<Result> extends { kind: infer Kind } ? Kind : never;
+
+type RaisedBy<Result> = Extract<FailureOf<Result>, { kind: "raised" }>;
 
 export type SurfaceTypes = [
   Extends<Vm, VmRunning & VmSaves & VmDebug & VmSearch & VmReactive>,
@@ -473,11 +497,14 @@ export type SurfaceTypes = [
   Extends<"unplaced", FailureKindOf<ReturnType<VmSaves["loadSave"]>>>,
   Extends<["game", "ending", "active"], Parameters<VmValues["setHostField"]>[0]>,
   Not<Extends<["game"], Parameters<VmValues["setHostField"]>[0]>>,
+  Extends<RaisedBy<ReturnType<VmReactive["callTracked"]>>, { reads: Deps }>,
+  Not<Extends<RaisedBy<ReturnType<VmRunning["call"]>>, { reads: Deps }>>,
+  Extends<Extract<Stop, { kind: "chose" }>, { index: number; site: number }>,
 ];
 
 const allTrue: SurfaceTypes = [
-  true, true, true, true, true, true, true, true, true,
-  true, true, true, true, true, true, true, true,
+  true, true, true, true, true, true, true, true, true, true,
+  true, true, true, true, true, true, true, true, true, true,
 ];
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -697,7 +724,7 @@ const tableOf = (section: string): MappingTable => {
     if (!line.startsWith("|")) {
       continue;
     }
-    const cells = /^\| ([^|]+) \| (.+) \|$/.exec(line);
+    const cells = /^\| ([^|]+) \| ([^|]+) \|$/.exec(line);
     if (!cells) {
       malformed.push(line);
     } else if (!/^-+$/.test(cells[1]!) && cells[2] !== "Goes to") {
