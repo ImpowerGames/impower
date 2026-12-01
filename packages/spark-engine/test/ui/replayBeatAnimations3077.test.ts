@@ -92,6 +92,14 @@ describe("Replay beat runs each animation of the beat with its own timing (#3077
       (m) => m?.method === "ui/write-image" && m.params.target === "portrait" && !m.params.instant,
     );
     expect(timedWrite).toBeGreaterThan(begin);
+    const durations = wire(h.messages)
+      [timedWrite].params.instructions.flatMap((i: any) => [
+        ...(i.content?.enterAnimations ?? []),
+        ...(i.targetAnimations ?? []),
+      ])
+      .map((a: any) => [a.$name, a.timing?.duration]);
+    expect(durations).toContainEqual(["shake", "300ms"]);
+    expect(durations.map(([, duration]: [string, string]) => duration)).toContain("2s");
     expect(sent(h, ENDED)).toEqual([]);
   });
 

@@ -464,7 +464,10 @@ export default class UIManager extends Manager {
 
   protected _layoutMotion = new LayoutMotion(this._hold);
 
-  protected _motion: { before: WeakSet<globalThis.Animation> } = { before: new WeakSet() };
+  protected _motion: { before: WeakSet<globalThis.Animation>; elements: Set<string> } = {
+    before: new WeakSet(),
+    elements: new Set(),
+  };
   protected _presence = new PresencePlayer(
     this._hold,
     () =>
@@ -484,11 +487,7 @@ export default class UIManager extends Manager {
   protected _drawAhead = new DrawAhead({
     overlay: () => this.app.overlay ?? undefined,
     morphs: () => this.morphs,
-    busy: () =>
-      this._waitingBeats.length > 0 ||
-      this._applying > 0 ||
-      !!this._veil ||
-      !!(this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat,
+    busy: () => this.busy(),
     seconds: () => this.drawSeconds(),
     box: (picture) =>
       [
@@ -735,7 +734,7 @@ export default class UIManager extends Manager {
   }
 
   override onDispose() {
-    this._motion = { before: new WeakSet() };
+    this._motion = { before: new WeakSet(), elements: new Set() };
     this._drawAhead.dispose();
     this.endSpeech();
     this._layoutMotion.settle();
@@ -876,6 +875,15 @@ export default class UIManager extends Manager {
     this._beatMarks.received(params);
     this._waitingBeats.push(params);
     this.drainWaiting();
+  }
+
+  protected busy(): boolean {
+    return (
+      this._waitingBeats.length > 0 ||
+      this._applying > 0 ||
+      !!this._veil ||
+      !!(this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat
+    );
   }
 
   protected drawingPending(): boolean {
@@ -2012,6 +2020,7 @@ export default class UIManager extends Manager {
       await this.motionEnded();
       return MotionEndedMessage.type.result(null);
     }
+    this.noteMotionElements(msg);
     if (HALTS_DRAWING_AHEAD.has(msg.method)) {
       this._drawAhead.halt();
     } else if (INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
@@ -2313,15 +2322,32 @@ export default class UIManager extends Manager {
     return undefined;
   }
 
-  protected gameAnimations(): globalThis.Animation[] {
-    const overlay = this.app.overlay;
-    if (!overlay) {
+  protected animationsWithin(roots: readonly Element[]): globalThis.Animation[] {
+    const document = this.app.overlay?.ownerDocument;
+    if (!document || roots.length === 0) {
       return [];
     }
-    return overlay.ownerDocument.getAnimations().filter((animation) => {
+    return document.getAnimations().filter((animation) => {
       const target = (animation.effect as KeyframeEffect | null)?.target;
-      return target != null && overlay.contains(target);
+      return target != null && roots.some((root) => root.contains(target));
     });
+  }
+
+  protected noteMotionElements(msg: IMessage): void {
+    const params = (msg as { params?: { element?: unknown; elements?: unknown; effects?: unknown } }).params;
+    if (!params) {
+      return;
+    }
+    const ids = [
+      params.element,
+      ...(Array.isArray(params.elements) ? params.elements : []),
+      ...(Array.isArray(params.effects) ? params.effects.map((effect) => effect?.element) : []),
+    ];
+    for (const id of ids) {
+      if (typeof id === "string" && id) {
+        this._motion.elements.add(id);
+      }
+    }
   }
 
   protected motionEnded(): Promise<void> {
@@ -2329,17 +2355,25 @@ export default class UIManager extends Manager {
     const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
     return untilMotionEnds(
       () => this._motion !== motion,
-      () => this._heldAt != null || Boolean((this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat),
-      () => this.gameAnimations().filter((animation) => !motion.before.has(animation)),
+      () => this._heldAt != null || this.busy(),
+      () =>
+        this.animationsWithin(
+          [...motion.elements].flatMap((id) => this.getElement(id) ?? []),
+        ).filter((animation) => !motion.before.has(animation)),
       () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
     );
   }
 
   override onReceiveNotification(msg: NotificationMessage) {
     if (MotionBeginMessage.type.isNotification(msg)) {
-      this._motion = { before: new WeakSet(this.gameAnimations()) };
+      const overlay = this.app.overlay;
+      this._motion = {
+        before: new WeakSet(overlay ? this.animationsWithin([overlay]) : []),
+        elements: new Set(),
+      };
       return;
     }
+    this.noteMotionElements(msg);
     if (HALTS_DRAWING_AHEAD.has(msg.method)) {
       this._drawAhead.halt();
     } else if (INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {

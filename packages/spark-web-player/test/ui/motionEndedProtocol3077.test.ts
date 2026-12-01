@@ -21,7 +21,38 @@ interface FakeAnimation {
   effect: { target: Element; getComputedTiming(): { iterations: number; currentIteration: number } };
 }
 
-async function player() {
+class VeiledPlayer extends UIManager {
+  protected override prepareDrawing() {
+    return { layers: [], unprepared: true };
+  }
+
+  protected override veilMade() {
+    const lift = () => {
+      this._veil = undefined;
+      this.drainWaiting();
+    };
+    this._veil = { lift, overdue: lift };
+  }
+}
+
+const composed = (name: string, time?: number) => ({
+  ...BeatMessage.type.notification({
+    ...(time != null ? { time } : {}),
+    messages: [
+      CreateElementMessage.type.request({
+        parent: null,
+        element: name,
+        type: "div",
+        name,
+        attributes: { id: name },
+        breakpoints: {},
+      }),
+    ],
+  }),
+  epoch: 1,
+});
+
+async function player(Manager: typeof UIManager = UIManager) {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const { win, overlay, restore } = installJSDOM();
   cleanups.push(restore, () => win.close());
@@ -32,18 +63,23 @@ async function player() {
     return frames.length;
   };
   win.document.getAnimations = () => animations;
-  const inGame = win.document.createElement("div");
-  overlay.append(inGame);
-  const animation = (playState = "running", target: Element = inGame): FakeAnimation => ({
+  const animation = (target: Element, playState = "running"): FakeAnimation => ({
     playState,
     effect: { target, getComputedTiming: () => ({ iterations: 1, currentIteration: 0 }) },
   });
-  const manager = new UIManager(createStubApp(overlay, () => {}));
+  const manager = new Manager(createStubApp(overlay, () => {}));
   await manager.onInit();
   const reply = vi.fn();
   const router = new MessageRouter(() => [manager], reply);
   const begin = (epoch = 1) => router.receive({ ...MotionBeginMessage.type.notification({}), epoch });
   const ask = (epoch = 1) => router.receive({ ...MotionEndedMessage.type.request({}), epoch });
+  const show = async (name: string) => {
+    router.receive(composed(name));
+    await flushMicrotasks(20);
+    const element = overlay.querySelector(`#${name}`);
+    expect(element).not.toBeNull();
+    return element!;
+  };
   const tick = async (count = 1) => {
     for (let frame = 0; frame < count; frame += 1) {
       for (const callback of frames.splice(0)) {
@@ -52,16 +88,18 @@ async function player() {
       await flushMicrotasks(20);
     }
   };
-  return { manager, router, begin, ask, tick, frames, animations, animation, overlay, win, reply };
+  return { manager, router, begin, ask, show, tick, frames, animations, animation, overlay, win, reply };
 }
 
 describe("the player answers ui/motion-ended for a replayed beat (#3077)", () => {
-  test("it ignores motion running before the play and waits for each animation started since", async () => {
+  test("it waits for each animation the replay starts, not one already running", async () => {
     const p = await player();
-    p.animations.push(p.animation());
+    const portrait = await p.show("portrait");
+    p.animations.push(p.animation(portrait));
     p.begin();
-    const fade = p.animation();
-    const shake = p.animation();
+    await p.show("portrait");
+    const fade = p.animation(portrait);
+    const shake = p.animation(portrait);
     p.animations.push(fade, shake);
     p.ask();
     await p.tick(3);
@@ -78,22 +116,7 @@ describe("the player answers ui/motion-ended for a replayed beat (#3077)", () =>
   test("it waits for a composed beat it has been sent but not yet shown", async () => {
     const p = await player();
     p.begin();
-    p.router.receive({
-      ...BeatMessage.type.notification({
-        time: 500,
-        messages: [
-          CreateElementMessage.type.request({
-            parent: null,
-            element: "timed",
-            type: "div",
-            name: "timed",
-            attributes: { id: "timed" },
-            breakpoints: {},
-          }),
-        ],
-      }),
-      epoch: 1,
-    });
+    p.router.receive(composed("timed", 500));
     expect(p.overlay.querySelector("#timed")).toBeNull();
     p.ask();
     await p.tick(3);
@@ -105,12 +128,26 @@ describe("the player answers ui/motion-ended for a replayed beat (#3077)", () =>
     expect(p.reply).toHaveBeenCalledTimes(1);
   });
 
-  test("motion outside the game, such as a save note beside it, does not hold the answer", async () => {
+  test("it waits for replay output queued behind a picture still being drawn", async () => {
+    const p = await player(VeiledPlayer);
+    p.router.receive(composed("still-with-undrawn-picture"));
+    expect(p.overlay.querySelector("#still-with-undrawn-picture")).not.toBeNull();
+    p.begin();
+    p.router.receive(composed("replay-output"));
+    p.ask();
+    await p.tick(3);
+    expect(p.overlay.querySelector("#replay-output")).toBeNull();
+    expect(p.reply).not.toHaveBeenCalled();
+  });
+
+  test("motion the replay did not start does not hold the answer", async () => {
     const p = await player();
     const saveNote = p.win.document.createElement("div");
     p.overlay.after(saveNote);
+    const widget = p.win.document.createElement("button");
+    p.overlay.append(widget);
     p.begin();
-    p.animations.push(p.animation("running", saveNote));
+    p.animations.push(p.animation(saveNote), p.animation(widget));
     p.ask();
     await p.tick(3);
     expect(p.reply).toHaveBeenCalledTimes(1);
@@ -119,12 +156,12 @@ describe("the player answers ui/motion-ended for a replayed beat (#3077)", () =>
   test("a new play ends the wait of the play it replaces", async () => {
     const p = await player();
     p.begin();
-    p.animations.push(p.animation());
+    p.animations.push(p.animation(await p.show("first")));
     p.ask();
     await p.tick(1);
-    p.begin(2);
-    p.animations.push(p.animation());
-    p.ask(2);
+    p.begin();
+    p.animations.push(p.animation(await p.show("second")));
+    p.ask();
     await p.tick(3);
     expect(p.frames).toHaveLength(1);
   });
