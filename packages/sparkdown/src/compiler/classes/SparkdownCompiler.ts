@@ -5666,8 +5666,11 @@ export class SparkdownCompiler {
     const found = collectStyleImages(program.context?.["style"]);
     const sparkle = program.sparkle;
     const inline = collectInlineImages([sparkle?.layouts, sparkle?.screens, sparkle?.components]);
-    for (const name of inline) {
-      (found[name] ??= {}).always = true;
+    for (const [name, shows] of inline) {
+      const conditions = (found[name] ??= {});
+      if (shows) {
+        conditions.always = true;
+      }
     }
     if (Object.keys(found).length > 0) {
       program.styleImages = found;

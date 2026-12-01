@@ -1,5 +1,6 @@
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { readSparkleSelector, type SparkleSelectorReading } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { formatStyleSubject, type StyleSubject, type StyleSubjectCombinator } from "./styleSubject";
 
 export interface StyleImageConditions {
   showing?: string[];
@@ -17,8 +18,6 @@ const isConditionKind = (state: string): state is ConditionKind => (CONDITION_KI
 const NAME_TOKEN = /@[\p{L}_-]+|#[^\s>+~.:#]*|::?[\p{L}_-]+/gu;
 
 const ELEMENT_WORDS = /[_\p{L}][\p{L}\p{N}_-]*/gu;
-
-const SEPARATOR = /^(?:\s*[>+~]\s*|\s+)$/;
 
 const withoutGroups = (text: string): string => {
   let out = "";
@@ -39,55 +38,32 @@ const withoutGroups = (text: string): string => {
   return out;
 };
 
-type Arm = { key: string } | { self: string[] } | { star: { anchor?: string; direct: boolean } };
-
 const wordsOf = (compound: string): string[] => compound.match(ELEMENT_WORDS) ?? [];
 
-const armOf = (item: string): Arm => {
-  const pieces = withoutGroups(item)
-    .replace(NAME_TOKEN, "")
-    .trim()
-    .split(/(\s*[>+~]\s*|\s+)/)
-    .filter((piece) => piece !== "");
-  let previous: string | undefined;
-  let last: string | undefined;
-  let between = "";
-  let pending = "";
-  for (const piece of pieces) {
-    if (SEPARATOR.test(piece)) {
-      pending += piece;
-      continue;
+const resolveItem = (item: string, outer: StyleSubject): StyleSubject => {
+  const pieces = withoutGroups(item).replace(NAME_TOKEN, "").trim().split(/\s*([>+~])\s*/);
+  const first = pieces[0] ?? "";
+  if (pieces.slice(2).some((piece, index) => index % 2 === 0 && piece.includes("&"))) {
+    return outer;
+  }
+  const self = first === "" || first.includes("&");
+  const compounds = outer.compounds.map((compound) => [...compound]);
+  const combinators = [...outer.combinators];
+  if (self) {
+    const last = compounds[compounds.length - 1]!;
+    for (const word of wordsOf(first)) {
+      if (!last.includes(word)) last.push(word);
     }
-    previous = last;
-    between = pending;
-    pending = "";
-    last = piece;
+  } else {
+    combinators.push(" ");
+    compounds.push(first.includes("*") ? [] : wordsOf(first));
   }
-  if (last === undefined) return { self: [] };
-  const words = wordsOf(last);
-  if (last.startsWith("&")) return { self: words };
-  if (words.length > 0) return { key: words.join(".") };
-  if (!last.includes("*")) return { self: [] };
-  const anchor = previous && !previous.startsWith("&") ? wordsOf(previous).join(".") : "";
-  return { star: { ...(anchor ? { anchor } : {}), direct: between.includes(">") } };
-};
-
-const armsOf = (reading: SparkleSelectorReading): Arm[] => reading.items.map(armOf);
-
-const informative = (arm: Arm): boolean => !("self" in arm) || arm.self.length > 0;
-
-export const isUniversalSubject = (subject: string): boolean => subject.endsWith("*");
-
-const resolveArm = (arm: Arm, outer: () => string[]): string[] => {
-  if ("key" in arm) return [arm.key];
-  if ("self" in arm) {
-    return outer().map((subject) =>
-      arm.self.length > 0 && !isUniversalSubject(subject) ? [subject, ...arm.self].join(".") : subject,
-    );
+  for (let i = 1; i + 1 < pieces.length; i += 2) {
+    combinators.push(pieces[i] as StyleSubjectCombinator);
+    const piece = pieces[i + 1]!;
+    compounds.push(piece.includes("*") ? [] : wordsOf(piece));
   }
-  const join = arm.star.direct ? " > *" : " *";
-  if (arm.star.anchor) return [`${arm.star.anchor}${join}`];
-  return outer().map((subject) => (isUniversalSubject(subject) ? subject : `${subject}${join}`));
+  return { compounds, combinators };
 };
 
 export const readSelectorPath = (keys: readonly string[]): SparkleSelectorReading[] | undefined => {
@@ -100,26 +76,52 @@ export const readSelectorPath = (keys: readonly string[]): SparkleSelectorReadin
   return readings;
 };
 
-const lastInformative = (readings: readonly SparkleSelectorReading[]): number => {
-  let at = readings.length - 1;
-  while (at >= 0 && !armsOf(readings[at]!).some(informative)) at -= 1;
-  return at;
+interface SubjectPath {
+  subject: StyleSubject;
+  tested: { state: string; name: string }[];
+  conditional: boolean;
+}
+
+const itemConditional = (item: string): boolean => /[:[]/.test(item);
+
+const followPaths = (readings: readonly SparkleSelectorReading[], name: string): SubjectPath[] => {
+  let paths: SubjectPath[] = [{ subject: { compounds: [[name]], combinators: [] }, tested: [], conditional: false }];
+  for (const reading of readings) {
+    paths = paths.flatMap((path) =>
+      reading.items.map((item, index) => {
+        const states = reading.gameWideStates.filter((state) => state.item === index);
+        return {
+          subject: resolveItem(item, path.subject),
+          tested: [...path.tested, ...states],
+          conditional: path.conditional || reading.atRules.length > 0 || states.length > 0 || itemConditional(item),
+        };
+      }),
+    );
+  }
+  return paths;
 };
 
-export const subjectsAlong = (readings: readonly SparkleSelectorReading[], name: string): string[] => {
-  const at = lastInformative(readings);
-  if (at < 0) return [name];
-  const outer = () => subjectsAlong(readings.slice(0, at), name);
-  return [...new Set(armsOf(readings[at]!).flatMap((arm) => resolveArm(arm, outer)))];
+export const subjectsAlong = (readings: readonly SparkleSelectorReading[], name: string): string[] => [
+  ...new Set(followPaths(readings, name).map((path) => formatStyleSubject(path.subject))),
+];
+
+const inlinePicture = (value: unknown): string | undefined => {
+  if (!value || typeof value !== "object") {
+    return undefined;
+  }
+  const prop = value as { kind?: unknown; value?: unknown; content?: unknown };
+  if (prop.kind === "literal") {
+    return String(prop.value).trim();
+  }
+  if (prop.kind === "content" && Array.isArray(prop.content)) {
+    const parts = prop.content as { kind?: unknown; text?: unknown }[];
+    return parts.every((part) => part.kind === "literal") ? parts.map((part) => String(part.text)).join("").trim() : undefined;
+  }
+  return undefined;
 };
 
-const conditional = (reading: SparkleSelectorReading): boolean =>
-  reading.gameWideStates.length > 0 ||
-  reading.atRules.length > 0 ||
-  reading.items.some((item) => withoutGroups(item).includes(":"));
-
-export const collectInlineImages = (trees: readonly unknown[]): Set<string> => {
-  const names = new Set<string>();
+export const collectInlineImages = (trees: readonly unknown[]): Map<string, boolean> => {
+  const names = new Map<string, boolean>();
   const visit = (value: unknown): void => {
     if (Array.isArray(value)) {
       value.forEach(visit);
@@ -129,7 +131,9 @@ export const collectInlineImages = (trees: readonly unknown[]): Set<string> => {
     const node = value as Record<string, unknown>;
     const props = node["props"];
     if (node["kind"] === "element" && typeof node["tag"] === "string" && props && typeof props === "object" && "image" in props) {
-      names.add(node["tag"]);
+      const shown = inlinePicture((props as Record<string, unknown>)["image"]);
+      const shows = shown !== undefined && shown !== "" && shown !== "none";
+      names.set(node["tag"], (names.get(node["tag"]) ?? false) || shows);
     }
     for (const v of Object.values(node)) {
       if (v !== null && typeof v === "object") visit(v);
@@ -160,22 +164,14 @@ export const collectStyleImages = (styles: Record<string, unknown> | undefined):
             visit(value as Record<string, unknown>, [...readings, reading]);
           }
         } else if (getSparklePropertyName(key) === "image") {
-          const at = lastInformative(readings);
-          const outer = () => subjectsAlong(readings.slice(0, Math.max(at, 0)), name);
-          const shared = readings.flatMap((reading, index) => (index === at ? [] : reading.gameWideStates));
-          const arms: Arm[] = at >= 0 ? armsOf(readings[at]!) : [{ self: [] }];
-          const armStates = at >= 0 ? readings[at]!.gameWideStates : [];
-          const always = String(value).trim() !== "none" && !readings.some(conditional);
-          arms.forEach((arm, item) => {
-            const tested = [...shared, ...armStates.filter((state) => state.item === item)];
-            for (const target of resolveArm(arm, outer)) {
-              const entry = subjectEntry(target);
-              entry.always ||= always;
-              for (const { state, name: condition } of tested) {
-                if (isConditionKind(state)) entry[state].add(condition);
-              }
+          const shows = String(value).trim() !== "none";
+          for (const path of followPaths(readings, name)) {
+            const entry = subjectEntry(formatStyleSubject(path.subject));
+            entry.always ||= shows && !path.conditional;
+            for (const { state, name: condition } of path.tested) {
+              if (isConditionKind(state)) entry[state].add(condition);
             }
-          });
+          }
         }
       }
     };
