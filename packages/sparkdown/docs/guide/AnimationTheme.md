@@ -251,8 +251,9 @@ layout's `@initial`, `@show` and `@hide` blocks, or of the built-in `show` and
 `hide` on a layout with none, for that one change, and every `with` plays beside
 it. `[[open panel with shake]]` plays the panel's styled arrival and the shake
 together; `[[open panel using fade]]` fades it in instead of its styled arrival.
-On `navigate`, the departing half plays before the arriving half, `over` times
-each half, and `wait` holds until both have ended. See [Screens & Navigation](./Screens.md#64-transitions).
+On `navigate`, the departing half plays before the arriving half, each lasting
+as long as the stretched transition makes it, so `using fade over 2s` takes 4
+seconds in all, and `wait` holds until both have ended. See [Screens & Navigation](./Screens.md#64-transitions).
 
 Pan and zoom are framings, not animations: see [Framings](./Framings.md). An
 animation is for an effect that plays and returns to rest, such as `shake`. A

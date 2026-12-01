@@ -145,17 +145,22 @@ describe("in play, a screen line's `wait` holds until the motion it plays has en
   });
 
   test("when the line does not own its motion, a `navigate … wait` holds for its halves playing together", async () => {
-    const { requested, continuedAt } = await play(
+    const { played, continuedAt } = await play(
       "[[navigate menu to settings using fade over 2s wait]]",
       ["pause"],
       30,
       false,
       true,
     );
-    expect(requested).toBe(2);
+    expect(played.map((p) => p.names).sort()).toEqual([["fadein"], ["fadeout"]]);
+    const [first, second] = played;
+    expect(second!.sentAt).toBe(first!.sentAt);
+    expect(second!.sentAt).toBeLessThan(first!.answeredAt!);
+    const ended = Math.max(...played.map((p) => p.answeredAt!));
+    expect(ended - first!.sentAt).toBeGreaterThanOrEqual(2000);
     expect(continuedAt).not.toBeNull();
-    expect(continuedAt!).toBeGreaterThanOrEqual(2000);
-    expect(continuedAt!).toBeLessThanOrEqual(2300);
+    expect(continuedAt!).toBeGreaterThanOrEqual(ended - STEP);
+    expect(continuedAt!).toBeLessThanOrEqual(ended + 300);
   });
 
   test("the departing half plays and ends before the arriving half starts", async () => {
