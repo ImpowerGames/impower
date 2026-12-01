@@ -540,14 +540,6 @@ const groupsOfVm = (): string[] =>
     .flatMap((declared) => declared.heritageClauses ?? [])
     .flatMap((clause) => clause.types.map((type) => type.expression.getText()));
 
-const operationsOf = (name: string): string[] =>
-  surfaceFiles()
-    .flatMap((file) => interfacesOf(sourceOf(file)))
-    .filter((declared) => declared.name.text === name)
-    .flatMap((declared) => declared.members)
-    .filter(ts.isMethodSignature)
-    .map((member) => member.name.getText());
-
 interface Surface {
   readonly checker: ts.TypeChecker;
   readonly at: ts.Node;
@@ -1043,7 +1035,10 @@ describe("the story VM's surface", () => {
     expect(operations.length).toBeGreaterThan(0);
     expect(members.filter((member) => !member.method)).toEqual([]);
     expect([...operations].sort()).toEqual(
-      groupsOfVm().flatMap(operationsOf).sort(),
+      groupsOfVm()
+        .flatMap(membersOf)
+        .map((member) => member.name)
+        .sort(),
     );
     expect([...specified].sort()).toEqual([...operations, "createVm"].sort());
     const createVm = surface?.types.get("CreateVm");

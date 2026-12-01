@@ -10,7 +10,8 @@ The declarations are in `packages/sparkdown/src/vm`, one file per group of this 
 
 - Program: a compiled story. On this surface it is the packed program of `docs/engine/binary-program.md`, and an update is the packed form of what one compile changed.
 - Address: a `ProgramAddress`, the chunk id times 2^21 plus an offset in the chunk. It names one instruction. Where a line of source runs, and what line an address is on, are questions for the compile side's program root, not for the VM.
-- Story: what a VM holds for its program: where it stands, its call stack, globals, tables, visit counts, random seed and the output of the line it is writing.
+- Story: what a VM holds for its program: where it stands, its call stack, globals, tables, visit counts, turn count, random seed and the output of the line it is writing.
+- Turn: the story counts its turns, and the script reads the count and how many turns ago a scene was last visited. A turn begins each time the story is started and each time a choice of a menu is taken, by `choose` or by a menu verdict. A jump the script makes begins none, and neither does a choice the story takes by itself with no menu showing.
 - Line and beat: a line is what the story writes up to a line end. A beat is what one finished line shows: its text, styled text, tags and display tables.
 - Menu: the choices showing while the story waits for one to be taken.
 - Decision site: a conditional jump or a choice that the compiler marked as a decision. Its address names it.
@@ -108,7 +109,7 @@ Outside these cases an id may be stale. When a VM reclaims what nothing reaches 
 
 ### Literal
 
-A `Literal` is a value a person reads and edits: a save's values, starting values, a value typed into the debugger. It is nil, a boolean, a number, a string, or a `LiteralTable`, whose `entries` are in order and each either `{ value }`, which takes the next whole-number key from 1, or `{ key, value }` with a key of any kind but nil. A table read out has `partial` set when it holds entries with no literal form, which are left out; a literal written in ignores `partial`. A function, a reference to a scene or label and a table that has a metatable have no literal form. Neither has a table nested deeper than the VM reads, a fixed limit of the VM, which is also what ends the reading of a table that contains itself.
+A `Literal` is a value a person reads and edits: a save's values, starting values, a value typed into the debugger. It is nil, a boolean, a number, a string, or a `LiteralTable`, whose `entries` are in order and each either `{ value }`, which takes the next whole-number key from 1, or `{ key, value }` with a key of any kind but nil. No table holds a key that is NaN, so an entry with that key makes no entry when a literal is written in. A table read out has `partial` set when it holds entries with no literal form, which are left out; a literal written in ignores `partial`. A function, a reference to a scene or label and a table that has a metatable have no literal form. Neither has a table nested deeper than the VM reads, a fixed limit of the VM, which is also what ends the reading of a table that contains itself.
 
 Unlike a `Value`, a literal keeps a number key apart from a string key and keeps the order of its entries. It is the same type as `Literal` in `packages/sparkdown/src/program/startingValueLiterals.ts`, declared here because this module imports nothing from `src/program`, and `vmSurface.test.ts` holds each assignable to the other. That file's `parseLiteral` and `formatLiteral` turn a literal from and into the text an editor shows. That text is not the VM's concern.
 
@@ -168,7 +169,7 @@ Returns the story to what construction gives: the declarations run again, every 
 
 #### `start(target, preset?)`
 
-Places the story at a target with an empty call stack and leaves it `ready`. This is the one way to begin running, and no operation moves the story while keeping its call stack. Entering the target counts as a visit to it, as a jump there from the story would.
+Places the story at a target with an empty call stack and leaves it `ready`. This is the one way to begin running, and no operation moves the story while keeping its call stack. A start begins a new turn, and entering the target then counts as a visit to it, as a jump there from the story would.
 
 `target` is one of:
 
@@ -176,7 +177,7 @@ Places the story at a target with an empty call stack and leaves it `ready`. Thi
 - `{ kind: "flow", name, args? }`: the scene, branch, label or function with that qualified name, entered with `args` as its arguments.
 - `{ kind: "address", address, args? }`: the instruction at `address`. `args`, when given, are bound in order to the parameters of the innermost scene or branch the address stands in.
 
-Without `preset`, the globals, counts and seed stay as they are. With one, the story starts from its declared values under the preset's seed: `preset.values` are applied to them as `applySaveValues` applies them, and then the story is placed. A `seed` or `local:` key among those values is skipped.
+Without `preset`, the globals, counts and seed stay as they are. With one, the story starts from its declared values under the preset's seed: `preset.values` are applied to them, and then the story is placed. A preset takes `store:`, `visits:` and `place:` values, each applied as `applySaveValues` applies it, and a value under any other key is skipped. One thing differs from `applySaveValues`: a store's own value is applied before the values of its fields, whatever order the preset gives them, so a field's value is not overwritten by its store's. The values are applied before the start begins its turn, so a count the preset marks as visited is one turn old when the story first reads it.
 
 An untouched story (see [`standing`](#standing)) keeps the values its declarations gave it, and the declarations do not run again: it takes the preset's seed as it stands, unless the seed differs and the declarations drew from the random generator, when they run again under the new seed. Any other story is first reset as `reset(preset.seed)` does. So an initializer that reads the clock gives one value to every search that starts from a story no run has touched.
 
@@ -203,7 +204,7 @@ Runs the story until it stops, and says why.
 | `decisions` | `"take"` | `"pause"` stops the run with `decision` before a decision site that has no condition verdict waiting; see [Search](#search) |
 | `within` | none | the name of a scene; the run stops with `left` before an instruction that stands in another scene, while no frame and no waiting thread on the call stack stands in the named one and the flow the instruction is in is not a function |
 
-`steps` and `callDepth` are whole numbers of 1 or more, and a run given a smaller one stops at once with that limit as its stop. `callbackSteps` is a whole number of 0 or more; at 0 a library function that calls back into the script ends the story.
+`steps` and `callDepth` are whole numbers, and one below 1 is taken as 1, so a run on a `ready` or `paused` story executes at least one instruction. `callbackSteps` is a whole number of 0 or more; at 0 a library function that calls back into the script ends the story.
 
 A run stops only between two instructions of the story's own code. A library function that calls back into the script, such as `table.sort` with a comparator, `pcall` with a function, or an operator with a metamethod, runs as part of the one instruction that called it, and a run cannot pause inside it. The instructions it executes count towards `steps`. A breakpoint among them is reported when the library function returns, and a watch is compared then, across the whole instruction (see [Debug](#debug)). `callbackSteps` is the guard against one that never returns: an instruction that goes on to execute one instruction more than that inside its library functions ends the story with an error that `pcall` does not catch, and the stop is `ended` with `"error"`.
 
@@ -245,11 +246,11 @@ The rest of the result:
 | `draws` | how many times the run drew from the story's random generator |
 | `ambientReads` | how many times the run read something the story does not hold, so that running the same story again could answer differently: the host's time, and the identity `tostring` prints for a table or a function |
 
-A run on a `stopped` story returns `ended` and executes nothing. A run on a `choosing` story returns the menu again, or `chose` when a menu verdict is now waiting at its site.
+A run on a `stopped` story returns `ended` and executes nothing. A run on a `choosing` story returns the menu again, or `chose` when a menu verdict is now waiting at its site. Both answer so whatever limits the run was given, since no instruction is executed.
 
 #### `choose(index)`
 
-Takes the choice at `index` of the menu showing and leaves the story `ready`. The next run goes on in the choice's body. When the start of the menu's beat is kept, its record on the beat history gains the choice's address in `decisions`.
+Takes the choice at `index` of the menu showing, begins a new turn and leaves the story `ready`. The next run goes on in the choice's body. When the start of the menu's beat is kept, its record on the beat history gains the choice's address in `decisions`.
 
 - **Fails:** `noMenu`, when the story is not `choosing`; `noSuchChoice`, with `choices`, how many the menu holds.
 
@@ -528,7 +529,7 @@ Assigns a global, or the innermost local of that name in a frame.
 
 Writes one entry of a table. A nil value removes it. The write is seen as `setGlobal`'s is.
 
-- **Fails:** `staleTable`; `frozen`.
+- **Fails:** `staleTable`; `frozen`; `nanKey`, when `key` is NaN, which no table holds.
 
 ## Search
 
@@ -536,7 +537,7 @@ Declared in `VmSearch.ts`. The route planner and the game's route replay force d
 
 - Every verdict is keyed by the address of its decision site, and a site's verdicts are consumed in the order given.
 - A condition verdict is `{ kind: "condition", site, value }`. When the story evaluates the condition at a site with a verdict waiting, the condition takes the verdict's value.
-- A menu verdict is `{ kind: "choice", site, choice }`, where `site` is the menu's site and `choice` is the address of the choice to take. Whenever a menu is showing and a verdict is waiting at its site, the VM consumes the verdict and takes the choice with that address, the first in the menu's order when several share it, and the run stops with `chose`. When the menu shows no choice with that address, the verdict is consumed all the same and the menu waits.
+- A menu verdict is `{ kind: "choice", site, choice }`, where `site` is the menu's site and `choice` is the address of the choice to take. Whenever a menu is showing and a verdict is waiting at its site, the VM consumes the verdict and takes the choice with that address as `choose` would, the first in the menu's order when several share it, and the run stops with `chose`. When the menu shows no choice with that address, the verdict is consumed all the same and the menu waits.
 - A run with `decisions: "pause"` stops before a decision site that has no condition verdict waiting, and takes every other decision without stopping.
 - A decision site met inside a library function, in the script it calls back, cannot pause the run, which stops only between instructions of the story's own code. What becomes of its condition and of a verdict waiting for it is for [the corpus](#what-the-corpus-settles).
 

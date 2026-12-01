@@ -46,7 +46,8 @@ export type SetVariableFailure =
 
 export type SetEntryFailure =
   | { readonly kind: "staleTable" }
-  | { readonly kind: "frozen" };
+  | { readonly kind: "frozen" }
+  | { readonly kind: "nanKey" };
 
 export interface VmDebug {
   setWatches(watches: readonly Watch[]): void;
