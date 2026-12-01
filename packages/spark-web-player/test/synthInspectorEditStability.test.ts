@@ -179,6 +179,7 @@ end
     const change = vi.fn();
     const controller = new SynthPreviewController({
       lookup: async (position) => compiler.inspectSynth(position, [compiler.compile({ textDocument: { uri } }).program], resolveSynth).target,
+      sourceVersion: (script) => compiler.documents.get(script)?.version,
       render: vi.fn(async () => audio), context: vi.fn(), eligible: () => true, change,
     });
     return { compiler, controller, change };
@@ -270,6 +271,57 @@ end
     controller.move(caret, true);
     await controller.select(caret);
     expect(change).toHaveBeenLastCalledWith(null);
+  });
+
+  const edit = async (
+    { compiler, controller, change }: ReturnType<typeof setup>,
+    contentChanges: { range: { start: { line: number; character: number }; end: { line: number; character: number } }; text: string }[],
+    line: number,
+  ) => {
+    compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges });
+    change.mockClear();
+    controller.invalidate(uri, contentChanges, 2);
+    controller.move({ uri, line }, true);
+    await controller.select({ uri, line });
+    return change;
+  };
+  const at = (line: number, character: number) => ({ line, character });
+
+  it("keeps the inspector through a batch of changes that moves the declaration and its end", async () => {
+    const env = setup("tone");
+    await env.controller.select({ uri, line: 6 });
+    const change = await edit(env, [
+      { range: { start: at(4, 0), end: at(4, 0) }, text: "\n" },
+      { range: { start: at(8, 0), end: at(8, 0) }, text: "  envelope = { attack = 0.01 }\n" },
+    ], 9);
+    expect(change).not.toHaveBeenCalledWith(null);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
+      target: expect.objectContaining({ name: "bell", synth: expect.objectContaining({ envelope: expect.objectContaining({ attack: 0.01 }) }) }),
+    }));
+  });
+
+  it("keeps the inspector when a replacement spans the declaration's end", async () => {
+    const env = setup("tone");
+    await env.controller.select({ uri, line: 6 });
+    const change = await edit(env, [
+      { range: { start: at(6, 29), end: at(8, 0) }, text: "\n  envelope = { attack = 0.01 }\n  phase = 0.25\nend\n" },
+    ], 9);
+    expect(change).not.toHaveBeenCalledWith(null);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
+      target: expect.objectContaining({ name: "bell", synth: expect.objectContaining({ phase: 0.25 }) }),
+    }));
+  });
+
+  it("keeps the inspector when another declaration is pasted before its header", async () => {
+    const env = setup("tone");
+    await env.controller.select({ uri, line: 6 });
+    const change = await edit(env, [
+      { range: { start: at(5, 0), end: at(5, 0) }, text: "define gong as synth with\n  volume = 0.2\nend\n\n" },
+    ], 10);
+    expect(change).not.toHaveBeenCalledWith(null);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
+      target: expect.objectContaining({ name: "bell", ordinal: 0, synth: expect.objectContaining({ pitch: expect.objectContaining({ frequency: 660 }) }) }),
+    }));
   });
 
   it("keeps the inspector when an unfinished paste lands before an indented end", async () => {

@@ -40,46 +40,10 @@ export interface SynthPreviewState {
 const targetKey = ({ uri, name, parent, range }: NonNullable<InspectSynthResult>) =>
   JSON.stringify([uri, name, parent ?? null, range.start.line]);
 
-const shiftLine = (line: number, changes: readonly SparkdownDocumentContentChangeEvent[]) => {
-  for (const change of changes) {
-    if (!("range" in change) || change.range.start.line > line) continue;
-    const { range } = change;
-    const lines = change.text.split(/\r\n|\r|\n/).length - 1;
-    if (range.end.line < line || (range.end.line === line && range.end.character === 0)) {
-      line += lines - (range.end.line - range.start.line);
-    } else if (range.start.line < line) {
-      line = range.start.line + lines;
-    }
-  }
-  return line;
-};
-
-const shiftPosition = (position: { line: number; character: number }, changes: readonly SparkdownDocumentContentChangeEvent[]) => {
-  let { line, character } = position;
-  for (const change of changes) {
-    if (!("range" in change)) continue;
-    const { start, end } = change.range;
-    if (start.line > line || (start.line === line && start.character >= character)) continue;
-    const inserted = change.text.split(/\r\n|\r|\n/);
-    const added = inserted.length - 1;
-    const reach = added ? inserted[added]!.length : start.character + change.text.length;
-    if (end.line < line) {
-      line += added - (end.line - start.line);
-    } else if (end.line === line && end.character <= character) {
-      character = reach + character - end.character;
-      line = start.line + added;
-    } else {
-      character = reach;
-      line = start.line + added;
-    }
-  }
-  return { line, character };
-};
-
-export type SynthDeclarationIdentity =Pick<NonNullable<InspectSynthResult>, "uri" | "name">;
+export type SynthDeclarationIdentity = Pick<NonNullable<InspectSynthResult>, "uri" | "name" | "ordinal">;
 
 export const sameSynthDeclaration = (a: SynthDeclarationIdentity, b: SynthDeclarationIdentity) =>
-  a.uri === b.uri && a.name === b.name;
+  a.uri === b.uri && a.name === b.name && (a.ordinal ?? 0) === (b.ordinal ?? 0);
 
 interface DraftRecord extends SynthDraft {
   key: string;
@@ -154,19 +118,20 @@ export class SynthPreviewController {
   private auditioning?: { uri: string; version: number; scripts?: Readonly<Record<string, number>>; playing: boolean; cancel(): void };
   private removed?: { key: string; version?: number; group: string; values: SynthDraftValues };
   private gestureStart?: { key: string; base: Record<string, string> };
-  private span?: { uri: string; start: number; end: { line: number; character: number } };
   private editedPoint?: SynthPreviewPoint;
 
   constructor(private readonly host: SynthPreviewHost) {}
 
   private covers(point: SynthPreviewPoint) {
-    const span = this.span;
-    return span != null && span.uri === point.uri && point.line >= span.start && point.line <= span.end.line;
+    const target = this.state?.target;
+    if (!target || target.uri !== point.uri) return false;
+    const version = this.host.sourceVersion?.(point.uri);
+    if (version != null && version !== target.version) return true;
+    return point.line >= target.range.start.line && point.line <= target.range.end.line;
   }
 
   private show(state: SynthPreviewState | null) {
     this.state = state;
-    if (!state) this.span = undefined;
     const draft = this.draftRecord;
     if (draft && (!state || draft.key !== targetKey(state.target) ||
         (draft.committed && state.target.version > draft.version && (state.audio || !state.target.synth)))) {
@@ -683,7 +648,6 @@ export class SynthPreviewController {
         line: point.line,
         edited: this.editedPoint?.uri === point.uri && this.editedPoint.line === point.line,
       });
-      this.span = { uri: target.uri, start: target.range.start.line, end: target.range.end };
       if (target.synth && !audio) {
         this.rendering = request;
         void this.render(target.synth as unknown as Synth, rate, id, current).finally(() => {
@@ -756,16 +720,22 @@ export class SynthPreviewController {
         }
         this.point = next;
       } else {
-        const line = shiftLine(point.line, changes);
+        let line = point.line;
+        for (const change of changes) {
+          if (!("range" in change) || change.range.start.line > line) continue;
+          const { range } = change;
+          const lines = change.text.split(/\r\n|\r|\n/).length - 1;
+          if (range.end.line < line || (range.end.line === line && range.end.character === 0)) {
+            line += lines - (range.end.line - range.start.line);
+          } else if (range.start.line < line) {
+            line = range.start.line + lines;
+          }
+        }
         const sourceVersion = point.sourceVersion == null ? undefined : version;
         if (line !== point.line || sourceVersion !== point.sourceVersion) {
           this.point = { uri: point.uri, line, sourceVersion };
         }
       }
-    }
-    const span = this.span;
-    if (changes && span && span.uri === uri) {
-      this.span = { uri: span.uri, start: shiftLine(span.start, changes), end: shiftPosition(span.end, changes) };
     }
     const scripts = this.state?.target.scripts;
     if (uri && this.point?.uri !== uri &&

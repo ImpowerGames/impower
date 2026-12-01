@@ -15,6 +15,7 @@ export interface SynthDeclaration {
   uri: string;
   version: number;
   name: string;
+  ordinal?: number;
   parent?: string;
   defaultSynth?: true;
   range: Range;
@@ -77,6 +78,7 @@ export function defineDeclarationAt(
         uri: document.uri,
         version: document.version,
         name: defineName,
+        ordinal: sameNamedBefore(document, tree, defineName, node.from),
         parent,
         range: { start, end: document.positionAt(node.to) },
         property,
@@ -85,6 +87,22 @@ export function defineDeclarationAt(
     },
   });
   return selection;
+}
+
+function sameNamedBefore(document: SparkdownDocument, tree: Tree, name: string, before: number) {
+  let count = 0;
+  tree.iterate({
+    to: before,
+    enter: ({ name: kind, node }) => {
+      if (node.from >= before) return false;
+      if (kind !== "LuauDefine") return;
+      const header = node.getChild("LuauDefine_begin");
+      const identifier = header && findWithin(header, "LuauDefineName");
+      if (identifier && document.read(identifier.from, identifier.to).trim() === name) count++;
+      return false;
+    },
+  });
+  return count;
 }
 
 export function declarationKind(
