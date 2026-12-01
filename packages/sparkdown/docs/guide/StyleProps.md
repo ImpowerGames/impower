@@ -477,6 +477,10 @@ A script line may still show a picture in an element whose style sets `image`, s
 
 A condition that changes puts the style's picture back even when it is the picture the style showed before the line, so the editor's preview of a line shows what play shows. `[[hide box]]` hides the picture until the style next writes. A save, a checkpoint and a step back keep which picture each element shows and which one its style last wrote.
 
+Each element keeps the script's picture on its own. A condition puts the style's picture back only in the elements whose own style tests it, so in `box.left` and `box.right` with styles of their own, `@showing(hud)` in the left one's style ends the script's picture in the left box and leaves it in the right one. `[[show box#0 ui_box:shape.torn]]` holds the first box only.
+
+The editor's preview of a line replays the story without drawing any style, so it counts an element whose style sets a picture under no condition or state as showing while its layout is open. A `@showing` that holds only because a picture chosen under a condition or state is showing, such as one under `@hovered`, is not seen while the preview replays, and the preview can then differ from play.
+
 ### Warnings
 
 - An option the picture does not draw, or a name that is no picture, gets the warning a script line gets.

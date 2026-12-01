@@ -929,6 +929,7 @@ export const writeSparkleSelectorChecked = (
 export interface SparkleSelectorReading {
   items: string[];
   gameWideStates: GameWideState[];
+  atRules: string[];
   afterCombinator: boolean;
   refused: boolean;
 }
@@ -938,8 +939,14 @@ export const readSparkleSelector = (selector: string, afterCombinator = false): 
   const written = writer.write();
   const after = afterCombinator || writer.leftFirstCompound;
   return writer.refusals.length > 0
-    ? { items: [], gameWideStates: [], afterCombinator: after, refused: true }
-    : { items: splitTopLevelCommas(written), gameWideStates: writer.gameWideStates, afterCombinator: after, refused: false };
+    ? { items: [], gameWideStates: [], atRules: [], afterCombinator: after, refused: true }
+    : {
+        items: splitTopLevelCommas(written),
+        gameWideStates: writer.gameWideStates,
+        atRules: writer.atRules,
+        afterCombinator: after,
+        refused: false,
+      };
 };
 
 export const writeSparkleSelector = (selector: string, options: SparkleSelectorOptions): string => {

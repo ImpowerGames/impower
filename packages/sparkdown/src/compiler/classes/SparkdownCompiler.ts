@@ -301,7 +301,7 @@ import {
   usingRefusalOf,
 } from "../utils/clauseWordKind";
 import { closeMatch, closeMatchData, type CloseMatchData } from "../utils/closeMatch";
-import { imageHolders, layoutElementNames, layoutNames, showingNames } from "../utils/layoutElementNames";
+import { imageHolders, layoutElementNames, layoutNames, showingNames, subjectHolds } from "../utils/layoutElementNames";
 import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
 import { readStylePictureProp, stylePictureTargets } from "../utils/stylePictureProp";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
@@ -5627,7 +5627,7 @@ export class SparkdownCompiler {
     const sparkle = program.sparkle;
     const inline = collectInlineImages([sparkle?.layouts, sparkle?.screens, sparkle?.components]);
     for (const name of inline) {
-      found[name] ??= {};
+      (found[name] ??= {}).always = true;
     }
     if (Object.keys(found).length > 0) {
       program.styleImages = found;
@@ -5654,7 +5654,7 @@ export class SparkdownCompiler {
           if (prop?.property !== "image") {
             return false;
           }
-          for (const target of stylePictureTargets(node.node, read).filter((name) => holders.get(name) === false)) {
+          for (const target of stylePictureTargets(node.node, read).filter((subject) => subjectHolds(holders, subject) === false)) {
             ((program.diagnostics ??= {})[scriptUri] ??= []).push({
               range: doc.range(prop.key.from, prop.key.to),
               code: "style-image-holder",

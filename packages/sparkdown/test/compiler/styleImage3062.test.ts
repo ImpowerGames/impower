@@ -108,7 +108,7 @@ style plain {
 }
 `);
     expect(program.styleImages).toEqual({
-      box: { showing: ["action", "display"], variant: ["whisper"] },
+      box: { showing: ["action", "display"], variant: ["whisper"], always: true },
     });
   });
 
@@ -129,7 +129,7 @@ style frame {
   tray { image = ui_box }
 }
 `);
-    expect(program.styleImages).toEqual({ box: { showing: ["hud"] }, tray: {} });
+    expect(program.styleImages).toEqual({ box: { showing: ["hud"], always: true }, tray: { always: true } });
   });
 
   test("gives each arm of a grouped selector only its own conditions", () => {
@@ -272,6 +272,51 @@ style box {
     expect(diagnostics.filter((d) => d.message.includes("has no `image`"))).toEqual([]);
   });
 
+  test("lists each class of an element name with its own conditions", () => {
+    const { program } = compile(`screen textbox {
+  frame {
+    box.left { image }
+    box.right { image }
+    slot
+  }
+}
+
+style frame {
+  box.left {
+    @showing(hud) { image = ui_box:shape.action }
+  }
+  box.right { image = ui_box }
+}
+`);
+    expect(program.styleImages).toEqual({ "box.left": { showing: ["hud"] }, "box.right": { always: true } });
+  });
+
+  test("lists the children a `> *` block reaches under its element, and warns when none holds an `image`", () => {
+    const style = `style frame {
+  > * { image = ui_box }
+}
+`;
+    const held = compile(`screen textbox {
+  frame {
+    box { image }
+  }
+  slot
+}
+
+${style}`);
+    expect(held.program.styleImages).toEqual({ "frame > *": { always: true } });
+    expect(held.diagnostics).toEqual([]);
+    const empty = compile(`screen textbox {
+  frame {
+    box
+  }
+  slot
+}
+
+${style}`);
+    expect(empty.diagnostics).toEqual([{ message: "`frame > *` has no `image` to show a picture in.", text: "image" }]);
+  });
+
   test("reads a compound selector's element, not its class", () => {
     const { program, diagnostics } = compile(`screen textbox {
   frame {
@@ -285,8 +330,8 @@ style frame {
   > box.raised { image = ui_box }
 }
 `);
-    expect(program.styleImages).toEqual({ box: {} });
-    expect(diagnostics).toEqual([{ message: "`box` has no `image` to show a picture in.", text: "image" }]);
+    expect(program.styleImages).toEqual({ "box.raised": { always: true } });
+    expect(diagnostics).toEqual([{ message: "`box.raised` has no `image` to show a picture in.", text: "image" }]);
   });
 
   test("finds the `image` a loop places directly in the element", () => {
@@ -320,7 +365,7 @@ style frame {
   box, tray, badge { image = ui_box }
 }
 `);
-    expect(program.styleImages).toEqual({ badge: {}, box: {}, tray: {} });
+    expect(program.styleImages).toEqual({ badge: { always: true }, box: { always: true }, tray: { always: true } });
     expect(diagnostics).toEqual([{ message: "`badge` has no `image` to show a picture in.", text: "image" }]);
   });
 
@@ -330,7 +375,7 @@ layout menu {
   confirm #image=ui_box:header.on { image }
 }
 `);
-    expect(program.styleImages).toEqual({ confirm: {} });
+    expect(program.styleImages).toEqual({ confirm: { always: true } });
   });
 
   test("reports an option the picture does not draw, and a name that is no picture, as a script line does", () => {

@@ -144,7 +144,7 @@ async function opened() {
 describe("a style's `image` (#3062)", () => {
   test("the program lists the conditions each style's `image` blocks test", async () => {
     const h = await start();
-    expect(h.game.program?.styleImages).toEqual({ box: { showing: ["action"] } });
+    expect(h.game.program?.styleImages).toEqual({ box: { showing: ["action"], always: true } });
   });
 
   test("a reported value writes the picture to the element, at once when the element first reports", async () => {
@@ -241,8 +241,9 @@ describe("a style's `image` (#3062)", () => {
     await report(original, "ui_box");
     await displayLive(original);
     const state = (original.game.module.ui as any)._state;
-    expect(state.styleImage.box.held).toBe(true);
-    expect(Object.values(state.styleImage.box.wrote)).toEqual(["ui_box"]);
+    const [box] = idsOf(original, "box");
+    expect(state.styleImage[box!].held).toBe(true);
+    expect(state.styleImage[box!].wrote).toBe("ui_box");
     const checkpoint = original.game.save();
 
     const h = createHarness(SCENE, 0, { reactive: true, autoOpenAll: false, assets: ASSETS, loadCheckpoint: checkpoint });
@@ -301,7 +302,9 @@ describe("a style's `image` (#3062)", () => {
       await report(h, "ui_box:shape.action");
     }
     expect(writes(h)).toHaveLength(6);
-    expect((h.game.module.ui as any)._state.styleImage.box.done).toHaveLength(1);
+    const records = (h.game.module.ui as any)._state.styleImage;
+    expect(Object.keys(records)).toEqual([boxId(h)]);
+    expect(records[boxId(h)].due).toBeUndefined();
   });
 
   test("a click that settles a line whose bend is still current draws the bent picture at once", async () => {
@@ -337,7 +340,7 @@ describe("a style's `image` (#3062)", () => {
       "scene start\n  HERO [quiet]:\n    Hello.\n  HERO [none]:\n    Again.\n  HERO:\n    Unlabelled.\nend\n",
     );
     const h = await start({}, source);
-    expect(h.game.program?.styleImages).toEqual({ box: { variant: ["none"] } });
+    expect(h.game.program?.styleImages).toEqual({ box: { variant: ["none"], always: true } });
     await displayLive(h);
     await report(h, "ui_box");
     h.reset();
@@ -480,7 +483,7 @@ end
 `;
     const h = createHarness(source, 0, { assets: plain(["first", "second"]), autoOpenAll: false, reactive: true });
     await h.ready;
-    expect(h.game.program?.styleImages).toEqual({ box: { showing: ["hud"] }, tray: {} });
+    expect(h.game.program?.styleImages).toEqual({ box: { showing: ["hud"], always: true }, tray: { always: true } });
     const [tray] = idsOf(h, "tray");
     await report(h, "first", tray);
     h.jumpToFlow("start");
@@ -671,7 +674,7 @@ end
 `;
     const h = createHarness(source, 0, options);
     await h.ready;
-    expect(h.game.program?.styleImages).toEqual({ box: { showing: ["hud"] }, tray: { showing: ["menu"] } });
+    expect(h.game.program?.styleImages).toEqual({ box: { showing: ["hud"] }, tray: { showing: ["menu"], always: true } });
     const [tray] = idsOf(h, "tray");
     await report(h, "first", tray);
     h.jumpToFlow("start");
@@ -861,9 +864,9 @@ describe("a style's `image` beside script pictures, clears and loops, through a 
     const [box] = idsOf(h, "box");
     await report(h, "raised", box);
     expect(ids.size).toBeGreaterThan(1);
-    const entry = (h.game.module.ui as any)._state.styleImage.box;
-    expect(Object.keys(entry.wrote)).toEqual([box]);
-    expect(Object.keys(entry.shows)).toEqual([box]);
+    const records = (h.game.module.ui as any)._state.styleImage;
+    expect(Object.keys(records)).toEqual([box]);
+    expect(records[box!].wrote).toBe("raised");
   });
 
   test("two elements one loop builds keep their own pictures through a load", async () => {
@@ -876,5 +879,141 @@ describe("a style's `image` beside script pictures, clears and loops, through a 
     expect(pictures(h)).toEqual(["raised", "resting"]);
     const restored = await open(text, h.game.save());
     expect(pictures(restored)).toEqual(["raised", "resting"]);
+  });
+});
+
+describe("a style's `image` kept per element (#3062)", () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>';
+  const assets = ["resting", "raised", "scripted"].map((name) => ({ uri: `inmemory:///${name}.svg`, type: "image", name, ext: "svg", data: svg })) as any[];
+  const options = { assets, reactive: true, autoOpenAll: false };
+
+  const drawn = (h: UIHarness, target: string, ids: readonly string[]): string[] => {
+    const seen = new Map<string, string>();
+    for (const message of wire(h.messages)) {
+      if (message?.method !== "ui/write-image" || message.params.target !== target) continue;
+      const instructions = message.params.instructions ?? [];
+      const name = instructions.findLast((entry: any) => entry.content?.imageNames)?.content?.imageNames;
+      if (!name && instructions.length > 0) continue;
+      for (const id of message.params.elements ?? ids) seen.set(id, name ?? "");
+    }
+    return ids.map((id) => seen.get(id) ?? "");
+  };
+
+  test("a condition one class of a name tests releases only that class's script picture, through a reconnect", async () => {
+    const source = `layout main {
+  box.left { image }
+  box.right { image }
+}
+
+layout hud { side { text "HUD" } }
+
+style left {
+  image = resting
+  @showing(hud) { image = raised }
+}
+
+style right {
+  image = resting
+}
+
+scene start
+  [[show box scripted]] First.
+  [[open hud]] Open the HUD.
+end
+`;
+    const h = createHarness(source, 0, options);
+    await h.ready;
+    await flushMicrotasks(25);
+    expect(h.game.program?.styleImages).toEqual({ left: { showing: ["hud"], always: true }, right: { always: true } });
+    const ids = idsOf(h, "box");
+    const [left, right] = ids;
+    await report(h, "resting", left);
+    await report(h, "resting", right);
+    h.jumpToFlow("start");
+    await h.display(h.nextBeat()!, true);
+    await flushMicrotasks(25);
+    expect(drawn(h, "box", ids)).toEqual(["scripted", "scripted"]);
+    await h.display(h.nextBeat()!, true);
+    await flushMicrotasks(25);
+    expect(h.game.module.ui.showingNames()).toContain("hud");
+    await report(h, "raised", left);
+    await report(h, "resting", right);
+    expect(drawn(h, "box", ids)).toEqual(["raised", "scripted"]);
+    h.reset();
+    await h.reconnect();
+    await flushMicrotasks(30);
+    await report(h, "raised", left);
+    await report(h, "resting", right);
+    expect(drawn(h, "box", ids)).toEqual(["raised", "scripted"]);
+  });
+
+  test("a preview counts an element whose style always sets a picture as showing while its layout is open", async () => {
+    const source = `layout main {
+  box { image }
+}
+
+layout hud {
+  badge { image }
+}
+
+style box {
+  image = resting
+  @showing(badge) { image = raised }
+}
+
+style badge {
+  image = resting
+}
+
+scene start
+  [[show box scripted]] First.
+  [[open hud]] Open the HUD.
+  [[close hud]] Close the HUD.
+  Last cue.
+end
+`;
+    const line = source.split("\n").findIndex((row) => row.includes("Last cue."));
+    const h = createHarness(source, line, { ...options, connect: false });
+    h.game.setStartFrom({ file: MAIN_URI, line });
+    h.game.simulate();
+    expect(h.game.simulation).toBe("success");
+    await h.reconnect();
+    await h.preview(line);
+    await flushMicrotasks(25);
+    const [box] = idsOf(h, "box");
+    h.reset();
+    await report(h, "resting", box);
+    expect(drawn(h, "box", [box!])).toEqual(["resting"]);
+  });
+
+  test("an element a `> *` block reaches is watched and drawn, and its siblings elsewhere are not", async () => {
+    const source = `layout main {
+  frame {
+    box { image }
+  }
+  tray { image }
+}
+
+style frame {
+  > * { image = resting }
+}
+
+scene start
+  Hello.
+end
+`;
+    const h = createHarness(source, 0, options);
+    await h.ready;
+    await flushMicrotasks(25);
+    expect(h.game.program?.styleImages).toEqual({ "frame > *": { always: true } });
+    const [box] = idsOf(h, "box");
+    const [tray] = idsOf(h, "tray");
+    const created = (id: string) =>
+      wire(h.messages).find((m: any) => m?.method === "ui/create" && m.params.element === id)?.params.attributes ?? {};
+    expect(created(box!)).toHaveProperty("data-style-image");
+    expect(created(tray!)).not.toHaveProperty("data-style-image");
+    h.reset();
+    await report(h, "resting", box);
+    expect(drawn(h, "box", [box!])).toEqual(["resting"]);
   });
 });

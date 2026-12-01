@@ -78,8 +78,24 @@ const directChildElements = (children: readonly BodyNode[] | undefined): Element
     }
   });
 
-export const imageHolders = (program: SparkProgram | undefined): Map<string, boolean> => {
-  const holders = new Map<string, boolean>();
+export interface ImageHolderEntry {
+  words: string[];
+  parent?: string[];
+  ancestors: string[][];
+  holds: boolean;
+}
+
+export const subjectHolds = (holders: readonly ImageHolderEntry[], subject: string): boolean | undefined => {
+  const star = /^(.*?)\s*(>?)\s*\*$/.exec(subject);
+  const has = (words: readonly string[] | undefined, key: string) => Boolean(words) && key.split(".").every((part) => words!.includes(part));
+  const matching = star
+    ? holders.filter((holder) => (star[2] ? has(holder.parent, star[1]!) : holder.ancestors.some((words) => has(words, star[1]!))))
+    : holders.filter((holder) => has(holder.words, subject));
+  return matching.length === 0 ? undefined : matching.some((holder) => holder.holds);
+};
+
+export const imageHolders = (program: SparkProgram | undefined): ImageHolderEntry[] => {
+  const holders: ImageHolderEntry[] = [];
   const components = program?.sparkle?.components ?? {};
   const componentOf = (tag: unknown, seen: Set<string>): Record<string, unknown> | undefined => {
     const component = typeof tag === "string" && !seen.has(tag) ? (components as Record<string, unknown>)[tag] : undefined;
@@ -97,25 +113,25 @@ export const imageHolders = (program: SparkProgram | undefined): Map<string, boo
     const component = componentOf(tag, seen);
     return component ? holdsImage(component, new Set([...seen, tag as string])) : false;
   };
-  const visit = (value: unknown): void => {
+  const visit = (value: unknown, ancestors: string[][]): void => {
     if (Array.isArray(value)) {
-      value.forEach(visit);
+      value.forEach((item) => visit(item, ancestors));
       return;
     }
     if (!value || typeof value !== "object") return;
     const node = value as Record<string, unknown>;
+    let inside = ancestors;
     if (node["kind"] === "element") {
-      const holds = holdsImage(node, new Set());
-      for (const word of elementWords(node)) {
-        holders.set(word, holders.get(word) === true || holds);
-      }
+      const words = elementWords(node);
+      holders.push({ words, ...(ancestors.length > 0 ? { parent: ancestors.at(-1)! } : {}), ancestors, holds: holdsImage(node, new Set()) });
+      inside = [...ancestors, words];
     }
     for (const v of Object.values(node)) {
-      if (v !== null && typeof v === "object") visit(v);
+      if (v !== null && typeof v === "object") visit(v, inside);
     }
   };
   for (const kind of ["layouts", "screens", "components"] as const) {
-    visit(Object.values(program?.sparkle?.[kind] ?? {}));
+    visit(Object.values(program?.sparkle?.[kind] ?? {}), []);
   }
   return holders;
 };

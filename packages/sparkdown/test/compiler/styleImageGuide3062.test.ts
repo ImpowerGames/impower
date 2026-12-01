@@ -44,14 +44,14 @@ describe("the guide's `image` examples (#3062)", () => {
   test("the text box in Styling compiles, and its style tests `@showing(action)`", () => {
     const program = compile(box!);
     expect(program.diagnostics?.[URI] ?? []).toEqual([]);
-    expect(program.styleImages).toEqual({ box: { showing: ["action"] } });
+    expect(program.styleImages).toEqual({ box: { showing: ["action"], always: true } });
     expect(program.morphs?.change).toEqual({ box_shape: {} });
   });
 
   test("the button in Styling compiles, with a named look for each state", () => {
     const program = compile(button!);
     expect(program.diagnostics?.[URI] ?? []).toEqual([]);
-    expect(program.styleImages).toEqual({ confirm: {} });
+    expect(program.styleImages).toEqual({ confirm: { always: true } });
     expect(Object.keys(program.context?.["filtered_image"] ?? {})).toEqual(
       expect.arrayContaining(["ui_button:pose.raised", "ui_button:pose.pressed"]),
     );
@@ -62,7 +62,7 @@ describe("the guide's `image` examples (#3062)", () => {
     expect(screens).toHaveLength(1);
     const program = compile(screens[0]!);
     expect(program.diagnostics?.[URI] ?? []).toEqual([]);
-    expect(program.styleImages).toEqual({ box: { showing: ["action"] } });
+    expect(program.styleImages).toEqual({ box: { showing: ["action"], always: true } });
   });
 
   test("Portraits and Portrait Morphs point to it", () => {
