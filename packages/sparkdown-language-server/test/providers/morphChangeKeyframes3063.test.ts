@@ -43,6 +43,18 @@ describe("completion in a change morph's keyframes (#3063)", () => {
     expect(labelsAt(CHANGE("    to {\n      header { state = | }\n    }"))).toEqual(["off", "on"]);
   });
 
+  test("offers no `offset` in an unpositioned entry of a change morph's keyframes, which another trigger offers", () => {
+    expect(labelsAt(CHANGE("    {\n      |\n    }"))).not.toContain("offset");
+    expect(labelsAt(CHANGE("    { | }"))).not.toContain("offset");
+    const appear = CHANGE("    {\n      |\n    }").replace("trigger = change", "trigger = appear");
+    expect(labelsAt(appear)).toContain("offset");
+  });
+
+  test("reads the trigger the timing block assigns, not a comment that mentions one", () => {
+    const commented = CHANGE("    to {\n      rim {\n        |\n      }\n    }").replace("trigger = change", "trigger = appear -- trigger = change");
+    expect(labelsAt(commented)).toContain("translate");
+  });
+
   test("offers no layer labels and no movement, which a change morph's keyframes refuse", () => {
     const groups = labelsAt(CHANGE("    to {\n      |\n    }"));
     expect(groups).not.toContain("edge");

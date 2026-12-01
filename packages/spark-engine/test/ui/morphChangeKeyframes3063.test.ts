@@ -104,6 +104,14 @@ describe("a change morph's keyframes name the change it plays on (#3063)", () =>
     expect(warnings).toEqual([expect.stringContaining("`rim_snap`, `rim_to_action` share group `rim`")]);
   });
 
+  test("a tie on one group cuts that group only, while a morph that alone names another changing group still plays", async () => {
+    const warnings: string[] = [];
+    const twin = RIM_TO_ACTION.replace("morph rim_to_action", "morph rim_snap");
+    const [, changed] = await writes(source([RIM_TO_ACTION, twin, WEDGE_UP], ["rim.dialogue:header.off", "rim.action:header.on"]), 2, warnings);
+    expect(played(changed)).toEqual([["wedge_up", 0.2, [{ header: "off" }, { header: "on" }]]]);
+    expect(warnings).toEqual([expect.stringContaining("`rim_snap`, `rim_to_action` share group `rim`")]);
+  });
+
   test("`when` is judged on the new look, so a less specific morph takes the group when a more specific one is excluded", async () => {
     const gated = RIM_IN.replace("  method = match\n", "  method = match\n  when = header.on\n");
     const looks = ["rim.dialogue:header.off", "rim.action:header.off"];

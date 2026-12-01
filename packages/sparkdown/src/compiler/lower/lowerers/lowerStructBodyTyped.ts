@@ -170,6 +170,7 @@ function diagnose(
 function keyframesFromPositionKeys(
   headers: HeaderEntry[],
   hasArrayItems: boolean,
+  lines: Map<string, SourceSpan>,
   ctx: LowerContext,
   sink: InkDiagnostic[] | undefined,
   sources?: WeakMap<object, StructSource>,
@@ -185,6 +186,17 @@ function keyframesFromPositionKeys(
       "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`from { … }`, `40% { … }`, `to { … }`) or every keyframe as a `{ … }` entry with an `offset`.",
     );
     return null;
+  }
+
+  const positions = new Set(headers.map((h) => h.key));
+  for (const [key, node] of lines) {
+    if (positions.has(key)) continue;
+    diagnose(
+      sink,
+      ctx,
+      node,
+      `\`${key}\` is not a keyframe. Write each keyframe as a position holding its pose, such as \`from { eyes { state = closed } }\`.`,
+    );
   }
 
   const seen = new Set<number>();
@@ -217,6 +229,14 @@ function keyframesFromPositionKeys(
       body && typeof body === "object" && !Array.isArray(body)
         ? (body as Record<string, unknown>)
         : {};
+    if ("offset" in props) {
+      diagnose(
+        sink,
+        ctx,
+        sources?.get(props)?.lines.get("offset") ?? h.node,
+        `A keyframe written as \`${h.key}\` takes its offset from that position. Remove \`offset\`.`,
+      );
+    }
     frames.push({ offset, frame: { ...props, offset }, header: h });
   }
 
@@ -257,6 +277,7 @@ function evaluate(
   value: Record<string, unknown> | unknown[];
   headers: HeaderEntry[];
   hasArrayItems: boolean;
+  lines: Map<string, SourceSpan>;
 } {
   const obj: Record<string, unknown> = {};
   const headers: HeaderEntry[] = [];
@@ -299,6 +320,7 @@ function evaluate(
             ? keyframesFromPositionKeys(
                 sub.headers,
                 sub.hasArrayItems,
+                sub.lines,
                 ctx,
                 sink,
                 options.sources,
@@ -346,7 +368,7 @@ function evaluate(
   }
   const value = arr ?? obj;
   options.sources?.set(value, source);
-  return { value, headers, hasArrayItems: arr != null };
+  return { value, headers, hasArrayItems: arr != null, lines: source.lines };
 }
 
 export function parseStructBodyTyped(

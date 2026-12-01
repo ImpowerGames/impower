@@ -269,6 +269,7 @@ export function morphRefsForStruct(
   struct: any,
   pick?: string,
   from?: ShownBefore,
+  onShared?: (shared: ChangeShare[]) => void,
 ): MorphRef[] {
   const refs = lookRefsForStruct(context, channel, struct, pick);
   if (from === undefined || !context || !channel?.change || refs.length > 1) return refs;
@@ -280,7 +281,8 @@ export function morphRefsForStruct(
   const members = refs[0] ? refMembers(channel, refs[0]) : [];
   const driven = new Set(members.flatMap((member) => member.groups));
   const changes = changeMembers(context, channel, struct.$name, resolved, from, driven);
-  return changes.length ? makeRefs(context, [...members, ...changes], image.$name, image, resolved.selection) : refs;
+  if (changes.shared.length) onShared?.(changes.shared);
+  return changes.members.length ? makeRefs(context, [...members, ...changes.members], image.$name, image, resolved.selection) : refs;
 }
 
 function refMembers(channel: MorphProgramChannel, ref: MorphRef): MorphMember[] {
@@ -299,10 +301,11 @@ function changeMembers(
   resolved: ReturnType<typeof resolveImageAttributes>,
   from: ShownBefore,
   driven: ReadonlySet<string>,
-): MorphMember[] {
+): { members: MorphMember[]; shared: ChangeShare[] } {
+  const none = { members: [], shared: [] };
   const before = resolveImageAttributes(context, from.struct, { visibility: false });
   const vocabulary = resolved.vocabulary!;
-  if (before.image !== resolved.image) return [];
+  if (before.image !== resolved.image) return none;
   const was = shownLook(context, channel, from.struct, morphRestPose, from.pick)?.shown ?? before.selection;
   const moves: ChangeMove[] = [];
   for (const group of Object.keys(vocabulary.groups).sort()) {
@@ -311,7 +314,7 @@ function changeMembers(
     const now = lookChoices(vocabulary, resolved.selection, group);
     if (old.length === 1 && now.length === 1 && old[0] !== now[0]) moves.push({ group, from: old[0]!, to: now[0]! });
   }
-  if (moves.length === 0) return [];
+  if (moves.length === 0) return none;
   const changeMember = (morph: string, moved: readonly ChangeMove[]): MorphMember | undefined => {
     const recipe = parsedRecipe(own(channel.recipes, morph) ?? "");
     if (!recipe) return undefined;
@@ -326,18 +329,33 @@ function changeMembers(
     if (!entry || bindVariant(vocabulary, name, resolved.selection, entry.requirements).status !== "active") return undefined;
     return { recipe: entry.recipe, text, groups: entry.groups, change: true as const };
   };
-  const eligible = Object.keys(channel.change ?? {})
-    .sort()
-    .filter((morph) => changeMember(morph, moves));
+  const morphs = Object.keys(channel.change ?? {}).sort();
   const taken = new Map<string, ChangeMove[]>();
+  const shared = new Map<string, ChangeShare>();
   for (const move of moves) {
-    const ranked = eligible.map((morph) => ({ morph, rank: changeRank(own(channel.change, morph) ?? {}, move) })).filter(({ rank }) => rank >= 0);
+    const ranked = morphs
+      .map((morph) => ({ morph, rank: changeRank(own(channel.change, morph) ?? {}, move) }))
+      .filter(({ morph, rank }) => rank >= 0 && changeMember(morph, [move]));
     const best = Math.max(-1, ...ranked.map(({ rank }) => rank));
-    for (const { morph, rank } of ranked) {
-      if (rank === best) taken.set(morph, [...(taken.get(morph) ?? []), move]);
+    const winners = ranked.filter(({ rank }) => rank === best).map(({ morph }) => morph);
+    if (winners.length === 1) {
+      taken.set(winners[0]!, [...(taken.get(winners[0]!) ?? []), move]);
+    } else if (winners.length > 1) {
+      const key = winners.join("\n");
+      const share = shared.get(key) ?? { morphs: winners, groups: [] };
+      share.groups.push(move.group);
+      shared.set(key, share);
     }
   }
-  return [...taken].flatMap(([morph, moved]) => changeMember(morph, moved) ?? []);
+  return {
+    members: [...taken].flatMap(([morph, moved]) => changeMember(morph, moved) ?? []),
+    shared: [...shared.values()],
+  };
+}
+
+export interface ChangeShare {
+  morphs: string[];
+  groups: string[];
 }
 
 interface ChangeMove {

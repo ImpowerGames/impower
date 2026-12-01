@@ -97,6 +97,40 @@ describe("a change morph's keyframes name the change it plays on (#3063)", () =>
     expect(entries.diagnostics.filter((d) => d.severity === 1)[0]!.text).toBe("offset");
   });
 
+  test("refuses an assignment beside the positions and an `offset` inside one, which the positions would otherwise drop", () => {
+    const assigned = compile(morph("rim_in", "    from = rim.dialogue\n    to { rim { state = action } }\n"));
+    expect(assigned.diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([
+      ["from = rim.dialogue", "`from` is not a keyframe. Write each keyframe as a position holding its pose, such as `from { eyes { state = closed } }`."],
+    ]);
+    const offset = compile(morph("rim_in", "    from {\n      offset = 0.5\n      rim { state = dialogue }\n    }\n    to { rim { state = action } }\n"));
+    expect(offset.diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([
+      ["offset = 0.5", "A keyframe written as `from` takes its offset from that position. Remove `offset`."],
+    ]);
+  });
+
+  test("refuses keyframes inherited from a parent that writes them at percentages or offsets, and accepts `from` and `to`", () => {
+    const parent = (keyframes: string) => `morph base {
+  method = match
+  keyframes {
+${keyframes}  }
+  timing {
+    duration = 0.04
+  }
+}
+
+morph rim_in as base {
+  timing {
+    trigger = change
+  }
+}
+`;
+    const errors = (text: string) => compile(text).diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message]);
+    const refused = ["base", "`keyframes`, inherited: A change morph's keyframes hold only `from` and `to`."];
+    expect(errors(parent("    0% { rim { state = dialogue } }\n    100% { rim { state = action } }\n"))).toEqual([refused, refused]);
+    expect(errors(parent("    {\n      offset = 0\n      rim { state = dialogue }\n    }\n    {\n      offset = 1\n      rim { state = action }\n    }\n"))).toEqual([refused, refused]);
+    expect(errors(parent("    from { rim { state = dialogue } }\n    to { rim { state = action } }\n"))).toEqual([]);
+  });
+
   test("refuses a layer movement in a change morph's keyframes", () => {
     const { diagnostics } = compile(morph("rim_in", "    from { rim { state = dialogue } }\n    to {\n      rim { state = action }\n      edge { translate = 0 8px }\n      wedge { opacity = 0 }\n    }\n"));
     expect(diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([

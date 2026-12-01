@@ -64,6 +64,7 @@ export interface MorphBraceContext {
   entry: string | null;
   states: { container: string; state: string }[];
   keyframes: boolean;
+  trigger?: string;
 }
 
 export function getMorphCompletions(
@@ -351,12 +352,8 @@ export function getMorphCompletions(
     });
 
   const [first, second, third, fourth] = path;
-  const changeMorph = () => {
-    for (let line = block.startLine + 1; line < block.endLine; line++) {
-      if (/\btrigger\s*=\s*change\b/.test(getLineText(line))) return true;
-    }
-    return isChangeMorph(compiledAncestor(context, block.name)?.struct);
-  };
+  const changeMorph = () =>
+    braces?.trigger !== undefined ? braces.trigger === "change" : isChangeMorph(compiledAncestor(context, block.name)?.struct);
   if (path.length === 0) {
     MORPH_ROOT_FIELDS.forEach(addField);
   } else if (first !== undefined && CONDITION_KEYS.has(first) && (path.length === 1 || (path.length === 2 && second === "-"))) {

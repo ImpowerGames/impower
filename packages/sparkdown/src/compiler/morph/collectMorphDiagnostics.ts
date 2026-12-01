@@ -207,6 +207,9 @@ export function collectMorphIssues(
     const parentEffective = ancestors[0]?.written
       ? effectiveMorph(base, ancestors.slice(1), ancestors[0].struct, inherit)
       : null;
+    const keyframesLayer = ancestors.find((layer) => Object.hasOwn(layer.struct, "keyframes"));
+    const keyframesSupplier = keyframesLayer?.written ? morphs.find((m) => m.name === keyframesLayer.name && m.own.struct === keyframesLayer.struct) : undefined;
+    const suppliedFrames = keyframesSupplier?.own.struct["keyframes"];
     const issues = [
       ...validateWithUnwrittenParents(
         {
@@ -217,6 +220,9 @@ export function collectMorphIssues(
           effective,
           parentEffective,
           timingWritten: writtenTimingFields(ancestors, morph.own.struct, declared),
+          ...(keyframesSupplier && Array.isArray(suppliedFrames)
+            ? { inheritedKeyframes: { frames: suppliedFrames, sources: keyframesSupplier.own.sources } }
+            : {}),
         },
         ancestors,
         parentSpan ?? nameSpan,

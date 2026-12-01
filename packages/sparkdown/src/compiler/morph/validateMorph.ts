@@ -329,6 +329,7 @@ export interface MorphDeclaration {
   effective: Record<string, unknown>;
   parentEffective: Record<string, unknown> | null;
   timingWritten: ReadonlySet<string>;
+  inheritedKeyframes?: { frames: readonly unknown[]; sources: WeakMap<object, StructSource> };
 }
 
 export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
@@ -725,13 +726,15 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
     const written = Array.isArray(own["keyframes"]);
     const inheritedFrom = !written && decl.parent && Array.isArray(effectiveKeyframes) && !isChangeMorph(decl.parentEffective) ? decl.parent : null;
     if (written || inheritedFrom) {
-      const frames = (written ? own["keyframes"] : effectiveKeyframes) as unknown[];
+      const supplied = written ? undefined : decl.inheritedKeyframes;
+      const frames = (written ? own["keyframes"] : (supplied?.frames ?? effectiveKeyframes)) as unknown[];
+      const positionOf = (keyframe: object) => (written ? src(keyframe)?.position : supplied?.sources.get(keyframe)?.position);
       const report = (span: Span | undefined | null, message: string) =>
         inheritedFrom ? push(inheritedFrom, `\`keyframes\`, inherited: ${message}`) : push(span ?? keySpan(own, "keyframes"), message);
       const ends: Partial<Record<"from" | "to", Record<string, unknown>>> = {};
       frames.forEach((keyframe, index) => {
         if (!isRecord(keyframe)) return;
-        const end = changeKeyframeEnd(keyframe, written ? src(keyframe)?.position : undefined, !written);
+        const end = changeKeyframeEnd(keyframe, positionOf(keyframe), !written && !supplied);
         if (end) ends[end] = keyframe;
         else report(keySpan(keyframe, "offset") ?? src(frames)?.items[index], MORPH_CHANGE_KEYFRAME_POSITIONS);
         for (const container of Object.values(keyframe)) {

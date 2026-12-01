@@ -2,12 +2,12 @@ import { describe, expect, test } from "vitest";
 import { changeKeyframeEnd, isChangeMorph, morphChangePoses } from "../../src/compiler/morph/morphSchema";
 
 describe("the change a change morph's keyframes name (#3063)", () => {
-  test("`from` is the keyframe at offset 0 and `to` the one at offset 1, each read as group states", () => {
+  test("`from` is the keyframe at offset 0 and `to` the one at offset 1, each read as group states (`readMorphBody` has already written each state without its group)", () => {
     expect(
       morphChangePoses({
         keyframes: [
           { offset: 0, rim: { state: "dialogue" } },
-          { offset: 1, rim: { state: "rim.action" }, header: { state: "on" } },
+          { offset: 1, rim: { state: "action" }, header: { state: "on" } },
         ],
       }),
     ).toEqual({ from: { rim: "dialogue" }, to: { rim: "action", header: "on" } });

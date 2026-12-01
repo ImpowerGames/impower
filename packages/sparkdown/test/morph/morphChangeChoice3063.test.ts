@@ -1,0 +1,68 @@
+import { describe, expect, test } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import type { File } from "../../src/compiler/types/File";
+import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
+import { buildMorphChannel, morphRefsForStruct, type ChangeShare } from "../../src/morph/channel";
+
+const MAIN = "file:///proj/main.sd";
+const asset = (path: string): File => ({
+  uri: `file:///proj/assets/${path}`,
+  type: "image",
+  name: path.split("/").at(-1)!.split(".")[0]!,
+  ext: SparkdownWorkspace.prototype.getFileExtension(`file:///proj/assets/${path}`),
+  src: `/local/assets/${path}`,
+});
+
+const BOX = [
+  "box/40 rim.dialogue default.png",
+  "box/40 rim.action.png",
+  "box/30 header.off default.png",
+  "box/30 header.on.png",
+  "box/20 badge/10 header.off.png",
+];
+
+const context = (() => {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [{ uri: MAIN, name: "main", type: "script", ext: "sd", text: "", languageId: "sparkdown", version: 1 }, ...BOX.map(asset)] as never,
+  });
+  return compiler.compile({ textDocument: { uri: MAIN } }).program!.context as any;
+})();
+
+const look = (...attributes: string[]) => ({ $type: "filtered_image", $name: "box", image: { $type: "layered_image", $name: "box" }, attributes });
+
+const change = (keyframes: Record<string, unknown>[]) => ({ method: "match", keyframes, timing: { trigger: "change" } });
+const RIM_IN = change([
+  { offset: 0, rim: { state: "dialogue" } },
+  { offset: 1, rim: { state: "action" } },
+]);
+const LIFT = change([{ offset: 1, header: { state: "on" } }]);
+
+const refsOf = (morphs: Record<string, Record<string, unknown>>, shared: ChangeShare[] = []) => {
+  const channel = buildMorphChannel(context, new Map(Object.entries(morphs)));
+  return morphRefsForStruct(context, channel, look("rim.action", "header.on"), undefined, { struct: look("rim.dialogue", "header.off") }, (found) =>
+    shared.push(...found),
+  );
+};
+
+const played = (morphs: Record<string, Record<string, unknown>>, shared: ChangeShare[] = []) =>
+  refsOf(morphs, shared)
+    .flatMap((ref) => ref.morphs)
+    .sort();
+
+describe("choosing a change morph for each changed group (#3063)", () => {
+  test("a morph with no keyframes moves the rim alone, since the `badge` folder draws `header.off` with no `header.on`", () => {
+    expect(context.layered_image?.box).toBeDefined();
+    expect(refsOf({ any: change([]) }).map((ref) => [ref.morphs, ref.groups])).toEqual([[["any"], ["rim"]]]);
+  });
+
+  test("a morph is judged on the group it would move, so the rim plays though no morph can pair the header", () => {
+    expect(played({ rim_in: RIM_IN, lift: LIFT })).toEqual(["rim_in"]);
+  });
+
+  test("two equally specific morphs for one group report it and leave it to cut", () => {
+    const shared: ChangeShare[] = [];
+    expect(played({ rim_in: RIM_IN, rim_twin: RIM_IN }, shared)).toEqual([]);
+    expect(shared).toEqual([{ morphs: ["rim_in", "rim_twin"], groups: ["rim"] }]);
+  });
+});

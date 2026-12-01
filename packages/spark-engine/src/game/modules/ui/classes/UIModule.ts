@@ -13,6 +13,7 @@ import { PICTURE_ELEMENT_NAME } from "@impower/sparkdown/src/compiler/utils/elem
 import type { ImageLayer } from "@impower/sparkdown/src/compiler/utils/resolveImageLayers";
 import { resolveImageReference } from "@impower/sparkdown/src/compiler/utils/resolveImageReference";
 import { sortFilteredName } from "@impower/sparkdown/src/compiler/utils/sortFilteredName";
+import type { ChangeShare } from "@impower/sparkdown/src/morph/channel";
 import { resolvePictureLook, shownImageLayers, type PictureLook } from "@impower/sparkdown/src/morph/look";
 import { morphOverlaps, morphRestPose, parseMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
 import { readMorphReplay } from "@impower/sparkdown/src/compiler/morph/morphSchema";
@@ -3513,6 +3514,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (look.conflict === "overlap") {
         this.reportMorphConflict(imageName, look.refs);
       }
+      for (const share of look.shared ?? []) {
+        this.reportMorphShare(imageName, share);
+      }
       if (look.plays) {
         if (count > 0) {
           const files = look.artwork!.files.map((file, index) => {
@@ -3691,6 +3695,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     });
     this._game.log(
       `\`${image}\` stays still: ${quote(names)} play on it, and ${shares.join("; ")}. Morphs play together on one image only where they drive different groups, move different labels and name different clip labels.`,
+      "warning",
+    );
+  }
+
+  protected reportMorphShare(image: string, share: ChangeShare) {
+    const key = `${image}\n${share.morphs.join("\n")}\n${share.groups.join("\n")}`;
+    if (this._morphConflicts.has(key)) {
+      return;
+    }
+    this._morphConflicts.add(key);
+    const quote = (list: string[]) => list.map((n) => `\`${n}\``).join(", ");
+    this._game.log(
+      `\`${image}\` cuts ${share.groups.length > 1 ? "groups" : "group"} ${quote(share.groups)} on this change: ${quote(share.morphs)} share ${share.groups.length > 1 ? "groups" : "group"} ${quote(share.groups)}, and none of them names the change more exactly than the others. A change morph plays on a group only when it is the one most specific change morph for that group's change.`,
       "warning",
     );
   }

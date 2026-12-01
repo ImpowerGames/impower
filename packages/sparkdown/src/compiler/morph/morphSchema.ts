@@ -131,8 +131,7 @@ export function changeKeyframeStates(keyframe: Record<string, unknown> | undefin
   const states = new Map<string, string>();
   for (const [group, container] of Object.entries(keyframe ?? {})) {
     if (!isPlainRecord(container) || typeof container["state"] !== "string" || container["state"] === "") continue;
-    const written = container["state"];
-    states.set(group, written.startsWith(`${group}.`) ? written.slice(group.length + 1) : written);
+    states.set(group, container["state"]);
   }
   return states;
 }

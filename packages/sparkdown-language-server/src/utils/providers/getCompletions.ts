@@ -240,17 +240,21 @@ const blockStates = (
   declaration: SyntaxNode,
   tree: Tree,
   read: (from: number, to: number) => string,
-): { states: { container: string; state: string }[]; keyframes: boolean } => {
+): { states: { container: string; state: string }[]; keyframes: boolean; trigger?: string } => {
   const states: { container: string; state: string }[] = [];
   let keyframes = false;
+  let trigger: string | undefined;
   const walk = (node: SyntaxNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       if (child.name === "LuauStructBlockProperty") {
         const key = getDescendent("DeclarationScalarPropertyKey", child);
-        if (key && key.to <= child.to && read(key.from, key.to).trim() === "state") {
-          const container = braceBlockPathAt(tree, child.from, read)?.path.at(-1);
-          const value = /=\s*"?([^\s";{}]*)/.exec(read(key.to, child.to))?.[1] ?? "";
-          if (container) states.push({ container, state: value });
+        const name = key && key.to <= child.to ? read(key.from, key.to).trim() : "";
+        if (name === "state" || name === "trigger") {
+          const path = braceBlockPathAt(tree, child.from, read)?.path;
+          const value = /=\s*"?([^\s";{}]*)/.exec(read(key!.to, child.to))?.[1] ?? "";
+          const container = path?.at(-1);
+          if (name === "state" && container) states.push({ container, state: value });
+          if (name === "trigger" && path?.length === 1 && container === "timing") trigger = value;
         }
       } else {
         if (child.name === "LuauStructBlock" && !keyframes) {
@@ -266,7 +270,7 @@ const blockStates = (
     }
   };
   walk(declaration);
-  return { states, keyframes };
+  return { states, keyframes, ...(trigger === undefined ? {} : { trigger }) };
 };
 
 const isWhitespaceNode = (name?: SparkdownNodeName) =>
