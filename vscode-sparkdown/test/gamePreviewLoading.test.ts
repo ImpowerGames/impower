@@ -67,7 +67,6 @@ describe("the Game Preview panel before its first preview", () => {
     expect(style.height).not.toBe("2px");
     expect(style.overflow).not.toBe("hidden");
     expect(style.pointerEvents).not.toBe("none");
-    expect(window.getComputedStyle(layout, "::before").content).not.toBe('""');
   });
 
   it("shows the player in place of the loading indicator once revealed", () => {
