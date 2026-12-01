@@ -78,7 +78,7 @@ export interface SparkProgram {
   };
   sceneAssets?: { [flowName: string]: SceneAssets };
   imageThings?: { [imageName: string]: string };
-  styleImages?: { [styleName: string]: StyleImageConditions };
+  styleImages?: { [elementName: string]: StyleImageConditions };
   version?: number;
   filesEpoch?: number;
   summary?: true;

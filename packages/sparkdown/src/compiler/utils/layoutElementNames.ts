@@ -67,11 +67,16 @@ const directChildElements = (children: unknown): Record<string, unknown>[] => {
     const node = child as Record<string, unknown>;
     if (node["kind"] === "element") return [node];
     const nested: unknown[] = [];
-    for (const key of ["children", "else", "branches", "cases", "default"]) {
+    for (const key of ["children", "else", "default"]) {
+      const value = node[key];
+      if (Array.isArray(value)) nested.push(...value);
+    }
+    for (const key of ["branches", "cases"]) {
       const value = node[key];
       if (Array.isArray(value)) {
-        for (const item of value) {
-          nested.push(...(item && typeof item === "object" && "children" in item ? (item as { children: unknown[] }).children : [item]));
+        for (const arm of value) {
+          const children = arm && typeof arm === "object" ? (arm as { children?: unknown }).children : undefined;
+          if (Array.isArray(children)) nested.push(...children);
         }
       }
     }

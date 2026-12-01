@@ -123,6 +123,7 @@ async function displayLive(h: UIHarness, answer?: string) {
     coordinator.onUpdate({ deltaMS: 100 } as Clock);
   }
   await flushMicrotasks(30);
+  return coordinator;
 }
 
 async function start(opts: Parameters<typeof createHarness>[2] = {}, source = SCENE) {
@@ -299,6 +300,38 @@ describe("a style's `image` (#3062)", () => {
     expect(state.done ?? []).toHaveLength(new Set(state.done ?? []).size);
     expect((state.done ?? []).length).toBeLessThanOrEqual(1);
   });
+
+  test("a hover while a line's bend is still drawing stays after a click settles the line", async () => {
+    const h = await opened();
+    await report(h, "ui_box");
+    await displayLive(h);
+    await displayLive(h);
+    const coordinator = await displayLive(h, "ui_box:shape.action");
+    expect(writes(h).filter((m: any) => m.params.bends).map(shown)).toEqual(["ui_box:shape.action"]);
+    await report(h, "ui_box:header.on");
+    h.reset();
+    (coordinator as any).showWhole();
+    await flushMicrotasks(40);
+    expect(writes(h).map(shown)).not.toContain("ui_box:shape.action");
+  });
+
+  test("`@variant(none)` tests the label `none`, as the stylesheet does", async () => {
+    const source = SCENE.replace("@showing(action)", "@variant(none)").replace(
+      /scene start[\s\S]*$/,
+      "scene start\n  HERO [quiet]:\n    Hello.\n  HERO [none]:\n    Again.\n  HERO:\n    Unlabelled.\nend\n",
+    );
+    const h = await start({}, source);
+    expect(h.game.program?.styleImages).toEqual({ box: { variant: ["none"] } });
+    await displayLive(h);
+    await report(h, "ui_box");
+    h.reset();
+    await displayLive(h, "ui_box:shape.action");
+    expect(syncs(h)).toHaveLength(1);
+    expect(writes(h).map(shown)).toEqual(["ui_box:shape.action"]);
+    h.reset();
+    await displayLive(h, "ui_box");
+    expect(syncs(h)).toHaveLength(1);
+  });
 });
 
 describe("a style's `image` through a save, a load and a preview (#3062)", () => {
@@ -338,19 +371,110 @@ end
     await flushMicrotasks(10);
     const restored = idsOf(h, "box");
     const shownOn = new Map<string, string>();
-    const apply = () => {
-      for (const { elements, picture } of pictures(h.messages)) {
-        for (const id of elements ?? restored) {
-          shownOn.set(id, picture);
-        }
+    for (const { elements, picture } of pictures(h.messages)) {
+      for (const id of elements ?? restored) {
+        shownOn.set(id, picture);
       }
-      h.reset();
-    };
-    apply();
+    }
+    expect(restored.map((id) => shownOn.get(id))).toEqual(["first", "second"]);
+    h.reset();
     await report(h, "first", restored[0]);
     await report(h, "second", restored[1]);
-    apply();
-    expect(restored.map((id) => shownOn.get(id))).toEqual(["first", "second"]);
+    expect(pictures(h.messages)).toEqual([]);
+  });
+
+  test("two elements of one name that first report the same picture both draw it", async () => {
+    const source = `layout main {
+  box { image }
+  box { image }
+}
+
+style box {
+  image = first
+  @showing(action) { image = none }
+}
+
+scene start
+  Hello.
+end
+`;
+    const h = createHarness(source, 0, { assets: plain(["first"]), autoOpenAll: false, reactive: true });
+    await h.ready;
+    const boxes = idsOf(h, "box");
+    expect(boxes).toHaveLength(2);
+    h.reset();
+    for (const id of boxes) {
+      await report(h, "first", id);
+    }
+    expect(pictures(h.messages)).toEqual(boxes.map((id) => ({ elements: [id], picture: "first" })));
+  });
+
+  test("two elements of one name showing different pictures are each cleared", async () => {
+    const source = `layout main {
+  box { image }
+  box { image }
+}
+
+style box {
+  image = first
+  @hovered { image = second }
+}
+
+scene start
+  Hello.
+end
+`;
+    const h = createHarness(source, 0, { assets: plain(["first", "second"]), autoOpenAll: false, reactive: true });
+    await h.ready;
+    const boxes = idsOf(h, "box");
+    await report(h, "first", boxes[0]);
+    await report(h, "second", boxes[1]);
+    h.reset();
+    for (const id of boxes) {
+      await report(h, "none", id);
+    }
+    expect(pictures(h.messages)).toEqual(boxes.map((id) => ({ elements: [id], picture: "" })));
+    expect((h.game.module.ui as any)._state.image?.box).toBeUndefined();
+  });
+
+  test("a condition a sibling's picture tests leaves a script picture held", async () => {
+    const source = `layout main {
+  frame {
+    box { image }
+    tray { image }
+  }
+}
+
+layout hud {
+  badge { text "HUD" }
+}
+
+style frame {
+  box {
+    image = first
+    @showing(hud) { image = second }
+  }
+  tray { image = first }
+}
+
+scene start
+  [[show tray second]] First cue.
+  [[open hud]] The HUD opens.
+end
+`;
+    const h = createHarness(source, 0, { assets: plain(["first", "second"]), autoOpenAll: false, reactive: true });
+    await h.ready;
+    expect(h.game.program?.styleImages).toEqual({ box: { showing: ["hud"] }, tray: {} });
+    const [tray] = idsOf(h, "tray");
+    await report(h, "first", tray);
+    h.jumpToFlow("start");
+    await h.display(h.nextBeat()!, true);
+    expect(pictures(h.messages, "tray").at(-1)?.picture).toBe("second");
+    h.reset();
+    await h.display(h.nextBeat()!, true);
+    expect(h.game.module.ui.showingNames()).toContain("hud");
+    await report(h, "first", tray);
+    expect(pictures(h.messages, "tray")).toEqual([]);
   });
 
   test("an empty first report after a load clears a picture its style no longer sets", async () => {

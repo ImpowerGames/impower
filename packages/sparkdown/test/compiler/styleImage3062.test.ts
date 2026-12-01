@@ -108,9 +108,45 @@ style plain {
 }
 `);
     expect(program.styleImages).toEqual({
-      box: { showing: ["action"], variant: ["whisper"] },
-      frame: { showing: ["display"], reaches: ["box"] },
+      box: { showing: ["action", "display"], variant: ["whisper"] },
     });
+  });
+
+  test("lists each subject's own conditions, so a sibling's condition is not its own", () => {
+    const { program } = compile(`screen textbox {
+  frame {
+    box { image }
+    tray { image }
+    slot
+  }
+}
+
+style frame {
+  box {
+    image = ui_box
+    @showing(hud) { image = ui_box:shape.action }
+  }
+  tray { image = ui_box }
+}
+`);
+    expect(program.styleImages).toEqual({ box: { showing: ["hud"] }, tray: {} });
+  });
+
+  test("finds the `image` a loop places directly in the element", () => {
+    const { diagnostics } = compile(`screen textbox {
+  box {
+    for item in bag do
+      image
+    end
+    slot
+  }
+}
+
+style box {
+  image = ui_box
+}
+`);
+    expect(diagnostics.filter((d) => d.message.includes("has no `image`"))).toEqual([]);
   });
 
   test("lists every subject of a grouped nested selector, and warns for each that holds no `image`", () => {
@@ -127,7 +163,7 @@ style frame {
   box, tray, badge { image = ui_box }
 }
 `);
-    expect(program.styleImages).toEqual({ frame: { reaches: ["badge", "box", "tray"] } });
+    expect(program.styleImages).toEqual({ badge: {}, box: {}, tray: {} });
     expect(diagnostics).toEqual([{ message: "`badge` has no `image` to show a picture in.", text: "image" }]);
   });
 

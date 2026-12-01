@@ -32,6 +32,11 @@ export const GAME_WIDE_STATES: ReadonlyMap<string, { name: RegExp; root: (name: 
   [SPEAKER_STATE, { name: DEFINE_NAME, root: (name: string) => `[${LINE_SPEAKER_ATTRIBUTE}="${name}"]` }],
 ]);
 
+export interface GameWideState {
+  state: string;
+  name: string;
+}
+
 export interface SelectorRefusal {
   kind: "game-wide" | "at-rule-list" | "query-list" | "escape";
   state: string;
@@ -277,6 +282,8 @@ class SparkleSelectorWriter {
 
   readonly roots: string[] = [];
 
+  readonly gameWideStates: GameWideState[] = [];
+
   atRules: string[] = [];
 
   readonly refusals: SelectorRefusal[] = [];
@@ -390,6 +397,7 @@ class SparkleSelectorWriter {
       return written;
     }
     this.roots[this.item] = (this.roots[this.item] ?? "") + rule.root(name);
+    this.gameWideStates.push({ state, name });
     return "";
   }
 
@@ -913,6 +921,12 @@ export const writeSparkleSelectorChecked = (
     refusals: [],
     afterCombinator,
   };
+};
+
+export const sparkleSelectorGameWideStates = (selector: string): GameWideState[] => {
+  const writer = new SparkleSelectorWriter(selector, { breakpoints: {}, colorScheme: "attribute" });
+  writer.write();
+  return writer.refusals.length > 0 ? [] : writer.gameWideStates;
 };
 
 export const writeSparkleSelector = (selector: string, options: SparkleSelectorOptions): string => {
