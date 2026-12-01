@@ -15,6 +15,7 @@ export interface SynthDeclaration {
   uri: string;
   version: number;
   name: string;
+  declarationId?: number;
   parent?: string;
   defaultSynth?: true;
   range: Range;
@@ -85,6 +86,26 @@ export function defineDeclarationAt(
     },
   });
   return selection;
+}
+
+export function mapDeclarationStart(
+  position: { line: number; character: number },
+  change: { range?: { start: { line: number; character: number }; end: { line: number; character: number } }; text: string },
+): { line: number; character: number } | null {
+  if (!change.range) return null;
+  const { start, end } = change.range;
+  const before = (a: { line: number; character: number }, b: { line: number; character: number }) =>
+    a.line < b.line || (a.line === b.line && a.character <= b.character);
+  if (!before(end, position)) {
+    return before(start, position) ? null : position;
+  }
+  const inserted = change.text.split(/\r\n|\r|\n/);
+  const added = inserted.length - 1;
+  if (end.line !== position.line) {
+    return { line: position.line + added - (end.line - start.line), character: position.character };
+  }
+  const reach = added ? inserted[added]!.length : start.character + change.text.length;
+  return { line: start.line + added, character: reach + position.character - end.character };
 }
 
 export function declarationKind(

@@ -313,7 +313,7 @@ import {
   characterAliasOwners,
 } from "../utils/characterAliasOwners";
 import { getContextEntry } from "../utils/getContextEntry";
-import { asSynthDeclaration, declarationKind, defineDeclarationAt, SYNTH_TYPE, type SynthDeclaration } from "../utils/synthDeclarationAt";
+import { asSynthDeclaration, declarationKind, defineDeclarationAt, SYNTH_TYPE, type SynthDeclaration, mapDeclarationStart } from "../utils/synthDeclarationAt";
 import { invalidSynthField } from "../utils/invalidSynthField";
 import { defineNodeAt, planSynthEdits, synthFieldSources, type SynthEditResult } from "../utils/synthFieldSources";
 import type { EditSynthParams } from "./messages/EditSynthMessage";
@@ -886,6 +886,8 @@ export class SparkdownCompiler {
   protected _renamedNames: ParsedObject[] = [];
   protected _namesRolledBack: ParsedObject[] = [];
   protected _previewUndo?: (() => void)[];
+  protected _synthDeclarationIds = new Map<string, { line: number; character: number; id: number }[]>();
+  protected _nextSynthDeclarationId = 0;
   protected _memoHost: StatementMemoHost = {
     enabled: true,
     serving: true,
@@ -1120,6 +1122,7 @@ export class SparkdownCompiler {
 
   addFile(params: AddCompilerFileParams) {
     this._filesEpoch++;
+    this._synthDeclarationIds.delete(params.file.uri);
     const result = this.files.add(params);
     const file = params.file;
     if (
@@ -1144,6 +1147,9 @@ export class SparkdownCompiler {
 
   updateFile(params: UpdateCompilerFileParams) {
     this._filesEpoch++;
+    if (this.documents.get(params.file.uri)?.getText() !== (params.file.text || "")) {
+      this._synthDeclarationIds.delete(params.file.uri);
+    }
     const file = params.file;
     if (
       file.type === "script" &&
@@ -1169,8 +1175,31 @@ export class SparkdownCompiler {
     const applied = this.documents.update(params);
     if (applied) {
       this.noteDocumentEdits(params.textDocument.uri, params.contentChanges);
+      this.mapSynthDeclarationIds(params.textDocument.uri, params.contentChanges);
     }
     return applied;
+  }
+
+  protected mapSynthDeclarationIds(uri: string, contentChanges: readonly TextDocumentContentChangeEvent[]) {
+    const known = this._synthDeclarationIds.get(uri);
+    if (!known) return;
+    const mapped = known.flatMap((entry) => {
+      let position: { line: number; character: number } | null = entry;
+      for (const change of contentChanges) {
+        position = position && mapDeclarationStart(position, change);
+      }
+      return position ? [{ ...position, id: entry.id }] : [];
+    });
+    this._synthDeclarationIds.set(uri, mapped);
+  }
+
+  protected synthDeclarationId(uri: string, start: { line: number; character: number }, allocate: boolean) {
+    const known = this._synthDeclarationIds.get(uri) ?? [];
+    const entry = known.find((candidate) => candidate.line === start.line && candidate.character === start.character);
+    if (entry || !allocate) return entry?.id;
+    const id = ++this._nextSynthDeclarationId;
+    this._synthDeclarationIds.set(uri, [...known, { ...start, id }]);
+    return id;
   }
 
   protected noteDocumentEdits(
@@ -1194,6 +1223,7 @@ export class SparkdownCompiler {
     this.files.remove(params);
     const file = params.file;
     this._lastRootBlocksByUri?.delete(file.uri);
+    this._synthDeclarationIds.delete(file.uri);
     const removed = this.documents.remove({ textDocument: { uri: file.uri } });
     this._events[RemovedCompilerFileMessage.method].forEach((l) => {
       l?.({ textDocument: { uri: file.uri } });
@@ -1222,6 +1252,26 @@ export class SparkdownCompiler {
   }
 
   inspectSynth(
+    params: InspectSynthParams,
+    programs: Iterable<SparkProgram>,
+    resolve: (program: SparkProgram, binding: string) => Record<string, unknown> | undefined,
+  ): InspectSynthResponse {
+    const response = this.resolveSynthTarget(params, programs, resolve);
+    const { uri, line } = params;
+    if (response.target) {
+      return { ...response, target: { ...response.target, declarationId: this.synthDeclarationId(uri, response.target.range.start, true) } };
+    }
+    if (response.rejected || response.compileUri) return response;
+    const document = this.documents.get(uri);
+    const tree = this.documents.tree(uri);
+    const found = document && tree ? defineDeclarationAt(document, tree, line) : null;
+    if (!found || found.parent != null || found.name === SYNTH_TYPE) return response;
+    const declarationId = this.synthDeclarationId(uri, found.range.start, false);
+    if (declarationId == null) return response;
+    return { target: { ...found, declarationId, diagnostic: "The synth definition is incomplete.", unresolved: true } };
+  }
+
+  private resolveSynthTarget(
     { uri, line, sourceVersion }: InspectSynthParams,
     programs: Iterable<SparkProgram>,
     resolve: (program: SparkProgram, binding: string) => Record<string, unknown> | undefined,
@@ -1248,7 +1298,13 @@ export class SparkdownCompiler {
     const declaration = asSynthDeclaration(selection, program);
     if (!declaration) {
       const missing = !program || !defines(program);
-      return selection.parent && missing && (!program || (resolving && resolving !== program)) ? { target: null, compileUri } : { target: null };
+      if (selection.parent && missing && (!program || (resolving && resolving !== program))) return { target: null, compileUri };
+      if (selection.parent && missing && program) {
+        const diagnostic = this.defineError(selection, document, program)?.message ??
+          `The parent "${selection.parent}" does not resolve to a synth.`;
+        return { target: { ...selection, diagnostic, unresolved: true } };
+      }
+      return { target: null };
     }
     const ownError = this.defineError(declaration, document, program)?.message;
     if (!program) return { target: { ...declaration, diagnostic: ownError }, compileUri };
