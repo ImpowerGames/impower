@@ -335,9 +335,6 @@ function paintFormProblems(entry: Record<string, unknown>): { field: string; mes
   return problems;
 }
 
-export const morphUnassignedProblem = ({ field, value }: { field: string; value: string }): string =>
-  `\`${field}\` needs \`=\` before its value: \`${field} = ${value}\`.`;
-
 export interface MorphDeclaration {
   name: Span;
   parent: Span | null;
@@ -456,14 +453,10 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
   }
 
   const timing = own["timing"];
-  const unassignedTrigger = (src(timing)?.unassigned ?? []).some((entry) => entry.field === "trigger");
   if (timing !== undefined) {
     if (!isRecord(timing)) {
       push(valueSpan(own, "timing"), "`timing` is a block of fields: `timing { duration = 0.25 }`.");
     } else {
-      for (const entry of src(timing)?.unassigned ?? []) {
-        push(entry.span, has(MORPH_TIMING_FIELDS, entry.field) ? morphUnassignedProblem(entry) : `Unknown morph field \`${entry.field}\`.`);
-      }
       checkFields(timing, "timing");
       checkTiming(timing, (field, message) =>
         push(valueSpan(timing, field), message),
@@ -803,7 +796,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
     if (effective["replay"] !== undefined) {
       push(replaySpan ?? decl.parent ?? decl.name, "replay" in own ? MORPH_CHANGE_UNUSED_REPLAY : `\`replay\`, inherited: ${MORPH_CHANGE_UNUSED_REPLAY}`);
     }
-  } else if (poseCount < 2 && !unassignedTrigger) {
+  } else if (poseCount < 2) {
     const tooFew = "A morph needs at least two keyframes to move between.";
     const fromParent = decl.parent && !("keyframes" in own) && poseCount > 0;
     push(keySpan(own, "keyframes") ?? (fromParent ? decl.parent : decl.name), fromParent ? `\`keyframes\`, inherited: ${tooFew}` : tooFew);

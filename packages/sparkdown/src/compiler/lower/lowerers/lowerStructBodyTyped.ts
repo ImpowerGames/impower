@@ -28,23 +28,13 @@ export interface StructSource {
   lines: Map<string, SourceSpan>;
   items: SourceSpan[];
   itemValues: (SourceSpan | null)[];
-  unassigned?: UnassignedField[];
-}
-
-export interface UnassignedField {
-  field: string;
-  value: string;
-  span: SourceSpan;
 }
 
 export interface TypedStructBodyOptions {
   literalKeys?: ReadonlySet<string>;
   literalListKeys?: ReadonlySet<string>;
   sources?: WeakMap<object, StructSource>;
-  unassignedIn?: string;
 }
-
-const UNASSIGNED_FIELD_START = /^[A-Za-z_]\w*[ \t]+\S/;
 
 function newSource(line?: SourceSpan): StructSource {
   return {
@@ -295,7 +285,6 @@ function evaluate(
   options: TypedStructBodyOptions = {},
   containerKey = "",
   containerLine?: SourceSpan,
-  depth = 0,
 ): {
   value: Record<string, unknown> | unknown[];
   headers: HeaderEntry[];
@@ -307,30 +296,15 @@ function evaluate(
   const loose: { key: string; span: SourceSpan }[] = [];
   const source = newSource(containerLine);
   const literalItems = options.literalListKeys?.has(containerKey) ?? false;
-  const readsUnassigned = depth === 1 && options.unassignedIn !== undefined && containerKey === options.unassignedIn;
-  const unassigned: SourceSpan[] = [];
   let arr: unknown[] | null = null;
   for (const entry of entries) {
     const shape = entry.shape;
     const line = entry.line;
 
-    if (readsUnassigned && entry.kind === "item" && !entry.children) {
-      const last = unassigned.at(-1);
-      const gap = last ? ctx.read(last.to, line.from) : "";
-      if (last && /^[ \t]*,[ \t]*$/.test(gap)) {
-        last.to = line.to;
-        continue;
-      }
-      if (UNASSIGNED_FIELD_START.test(ctx.read(line.from, line.to).trim())) {
-        unassigned.push({ from: line.from, to: line.to });
-        continue;
-      }
-    }
-
     if (entry.kind === "item") {
       arr = arr ?? [];
       if (entry.children) {
-        const sub = evaluate(entry.children, ctx, sink, options, "", line, depth + 1);
+        const sub = evaluate(entry.children, ctx, sink, options, "", line);
         arr.push(sub.value);
         source.items.push(line);
         source.itemValues.push(null);
@@ -353,7 +327,7 @@ function evaluate(
       const key = headerKey(entry, ctx);
       const keyNode = headerKeyNode(entry);
       if (entry.children) {
-        const sub = evaluate(entry.children, ctx, sink, options, key, line, depth + 1);
+        const sub = evaluate(entry.children, ctx, sink, options, key, line);
         const keyed =
           key === KEYFRAMES_KEY
             ? keyframesFromPositionKeys(
@@ -407,14 +381,6 @@ function evaluate(
       source.lines.set(text, line);
       loose.push({ key: text, span: line });
     }
-  }
-  if (unassigned.length > 0) {
-    source.unassigned = unassigned.map((span) => {
-      const text = ctx.read(span.from, span.to).trim();
-      const field = /^[A-Za-z_]\w*/.exec(text)![0];
-      const start = span.from + ctx.read(span.from, span.to).indexOf(field);
-      return { field, value: text.slice(field.length).trim(), span: { from: start, to: start + text.length } };
-    });
   }
   const value = arr ?? obj;
   options.sources?.set(value, source);

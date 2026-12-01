@@ -15,29 +15,11 @@ import {
 import { ambiguousSpeechMorphs } from "../../morph/channel";
 import type { MorphProgramChannel } from "../../morph/types";
 import { isChangeMorph, parseMorphQualifiedState, withoutMorphOwnFields } from "./morphSchema";
-import { UNCLOSED_FUNCTION_PARAMETERS, UNCLOSED_FUNCTION_PARAMETERS_BEFORE_SEMICOLON } from "../lower/utils/unclosedFunctionParameters";
 import { plainPoseStates, poseStateProblems, readMorphBody, type MorphIssue } from "./readMorphBody";
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
 
 type Context = { [type: string]: { [name: string]: any } };
 
-export interface WithdrawnDiagnostic {
-  uri: string;
-  from: number;
-  to: number;
-  messages?: readonly string[];
-}
-
-const UNCLOSED_PARAMETER_MESSAGES = [UNCLOSED_FUNCTION_PARAMETERS, UNCLOSED_FUNCTION_PARAMETERS_BEFORE_SEMICOLON];
-
-const parenthesesBalanced = (text: string): boolean => {
-  let depth = 0;
-  for (const char of text) {
-    if (char === "(") depth++;
-    else if (char === ")" && --depth < 0) return false;
-  }
-  return depth === 0;
-};
 export interface LocatedMorphIssue extends MorphIssue {
   related?: { uri: string; message: string };
 }
@@ -194,7 +176,7 @@ export function collectMorphIssues(
   inherit: (base: any, override: any) => any,
   declared: Context,
   channel?: MorphProgramChannel,
-  withdrawn?: WithdrawnDiagnostic[],
+  withdrawn?: { uri: string; from: number; to: number }[],
 ): Map<string, LocatedMorphIssue[]> {
   const result = new Map<string, LocatedMorphIssue[]>();
   const morphs = readWrittenMorphs(scripts);
@@ -222,11 +204,6 @@ export function collectMorphIssues(
     const ownKeyframes = morph.own.struct["keyframes"];
     const mixed = Array.isArray(ownKeyframes) ? morph.own.sources.get(ownKeyframes)?.mixed : undefined;
     if (mixed?.reported && isChangeMorph(effective)) withdrawn?.push({ uri: morph.uri, from: mixed.span.from, to: mixed.span.to });
-    const ownTiming = morph.own.struct["timing"];
-    const unassigned = ownTiming && typeof ownTiming === "object" ? morph.own.sources.get(ownTiming)?.unassigned : undefined;
-    for (const { value, span } of unassigned ?? []) {
-      if (parenthesesBalanced(value)) withdrawn?.push({ uri: morph.uri, from: span.from, to: span.to, messages: UNCLOSED_PARAMETER_MESSAGES });
-    }
     const nameSpan = morph.nameNode ?? {
       from: morph.node.from,
       to: morph.node.from + "morph".length,

@@ -34,7 +34,6 @@ export function readMorphBody(
     literalKeys: MORPH_LITERAL_KEYS,
     literalListKeys: MORPH_LITERAL_LIST_KEYS,
     sources,
-    unassignedIn: "timing",
   });
   for (const { container, message } of qualifiedPoseStates(struct)) {
     if (!message) continue;
