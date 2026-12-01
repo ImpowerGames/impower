@@ -399,8 +399,8 @@ export function getMorphCompletions(
         Object.keys(image.vocabulary.groups),
       ),
     );
-    for (const group of groups) addLabel(group, containerSuffix, "attribute group");
-    if (!changeKeyframes) for (const label of labels) addLabel(label, containerSuffix, "layer label");
+    for (const group of groups) if (group !== "offset") addLabel(group, containerSuffix, "attribute group");
+    if (!changeKeyframes) for (const label of labels) if (label !== "offset") addLabel(label, containerSuffix, "layer label");
   } else if (first === "keyframes" && path.length === 3) {
     if (changeKeyframes) addField("state");
     else MORPH_CONTAINER_FIELDS.forEach(addField);

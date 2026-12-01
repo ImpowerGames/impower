@@ -73,6 +73,25 @@ describe("completion in a change morph's keyframes (#3063)", () => {
     ]);
   });
 
+  test("offers no group named `offset` in a pose, where a keyframe's `offset` is its position", () => {
+    const withOffset = {
+      context: {
+        morph: { $default: {} },
+        image: {
+          box: {
+            $type: "image",
+            $name: "box",
+            uri: "file:///box.svg",
+            attribute_vocabulary: buildSVGAttributeVocabulary(BOX.replaceAll("header.", "offset.")),
+          },
+        },
+      },
+    } as any;
+    const labels = completeAt(CHANGE("    to {\n      |\n    }"), withOffset).map((item) => String(item.label));
+    expect(labels).toContain("rim");
+    expect(labels).not.toContain("offset");
+  });
+
   test("reads the trigger the timing block assigns, not a comment that mentions one", () => {
     const commented = CHANGE("    to {\n      rim {\n        |\n      }\n    }").replace("trigger = change", "trigger = appear -- trigger = change");
     expect(labelsAt(commented)).toContain("translate");

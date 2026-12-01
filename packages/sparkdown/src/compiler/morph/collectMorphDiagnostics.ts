@@ -11,6 +11,7 @@ import {
   groupHasState,
   morphImageLabels,
   morphImages,
+  morphRequirements,
 } from "./bindMorph";
 import { ambiguousSpeechMorphs } from "../../morph/channel";
 import type { MorphProgramChannel } from "../../morph/types";
@@ -184,6 +185,7 @@ export function collectMorphIssues(
   const written = new Map<string, Record<string, unknown>>();
   const parents = new Map<string, string>();
   const parentSpans = new Map<WrittenMorph, SourceSpan>();
+  const writtenBodies = new Map(morphs.map((morph) => [morph.own.struct, morph]));
   for (const morph of morphs) {
     const parentNode = getDescendent("LuauDefineParentName", morph.node);
     if (parentNode) parentSpans.set(morph, parentNode);
@@ -208,7 +210,7 @@ export function collectMorphIssues(
       ? effectiveMorph(base, ancestors.slice(1), ancestors[0].struct, inherit)
       : null;
     const keyframesLayer = ancestors.find((layer) => Object.hasOwn(layer.struct, "keyframes"));
-    const keyframesSupplier = keyframesLayer?.written ? morphs.find((m) => m.name === keyframesLayer.name && m.own.struct === keyframesLayer.struct) : undefined;
+    const keyframesSupplier = keyframesLayer?.written ? writtenBodies.get(keyframesLayer.struct) : undefined;
     const suppliedFrames = keyframesSupplier?.own.struct["keyframes"];
     const issues = [
       ...validateWithUnwrittenParents(
@@ -567,7 +569,8 @@ function coverageIssues(
 
   const change = isChangeMorph(effective);
   const groupList = (groups: readonly string[]) => [...new Set(groups)].map((g) => `\`${g}\``).join(" or ");
-  for (const candidate of binding.candidates) {
+  const candidates = change ? changeGroupBindings(context, effective, images).flatMap((each) => each.candidates) : binding.candidates;
+  for (const candidate of candidates) {
     if (candidate.excluded) continue;
     const related = candidate.uri
       ? { uri: candidate.uri, message: `Artwork for \`${candidate.image}\`` }
@@ -600,4 +603,28 @@ function coverageIssues(
     }
   }
   return issues;
+}
+
+function changeGroupBindings(
+  context: Context,
+  effective: Record<string, unknown>,
+  images: ReturnType<typeof morphImages>,
+): ReturnType<typeof bindMorph>[] {
+  const keyframes = Array.isArray(effective["keyframes"]) ? effective["keyframes"] : [];
+  const conditions = {
+    ...(effective["when"] === undefined ? {} : { when: effective["when"] }),
+    ...(effective["unless"] === undefined ? {} : { unless: effective["unless"] }),
+  };
+  return [...morphRequirements(effective).groups.keys()].map((group) =>
+    bindMorph(
+      context,
+      {
+        ...conditions,
+        keyframes: keyframes.map((frame) =>
+          isRecord(frame) && isRecord(frame[group]) ? { offset: frame["offset"], [group]: frame[group] } : { offset: isRecord(frame) ? frame["offset"] : undefined },
+        ),
+      },
+      images,
+    ),
+  );
 }

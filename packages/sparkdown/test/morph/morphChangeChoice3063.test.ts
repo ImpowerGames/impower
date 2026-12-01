@@ -85,6 +85,34 @@ describe("choosing a change morph for each changed group (#3063)", () => {
     expect(messages.filter((message) => message.includes("does not apply"))).toEqual([]);
   });
 
+  test("a folder that cannot pair a group is reported for that group whether or not the morph also names a group drawn only elsewhere", () => {
+    const messages = (extraGroup: boolean) => {
+      const text = `morph shift {
+  method = match
+  keyframes {
+    from { rim { state = dialogue } }
+    to {
+      rim { state = action }
+${extraGroup ? "      header { state = on }\n" : ""}    }
+  }
+  timing {
+    trigger = change
+  }
+}
+`;
+      const paths = ["box/40 rim.dialogue default.png", "box/40 rim.action.png", "box/20 badge/10 rim.dialogue.png", "other/40 header.on.png"];
+      const compiler = new SparkdownCompiler();
+      compiler.configure({
+        files: [{ uri: MAIN, name: "main", type: "script", ext: "sd", text, languageId: "sparkdown", version: 1 }, ...paths.map(asset)] as never,
+      });
+      const program = compiler.compile({ textDocument: { uri: MAIN } }).program!;
+      return (program.diagnostics?.[MAIN] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    };
+    const badFolder = expect.stringMatching(/cannot move `rim` on `box`.*badge.*rim\.action/);
+    expect(messages(false)).toEqual(expect.arrayContaining([badFolder]));
+    expect(messages(true)).toEqual(expect.arrayContaining([badFolder]));
+  });
+
   test("two equally specific morphs for one group report it and leave it to cut", () => {
     const shared: ChangeShare[] = [];
     expect(played({ rim_in: RIM_IN, rim_twin: RIM_IN }, shared)).toEqual([]);
