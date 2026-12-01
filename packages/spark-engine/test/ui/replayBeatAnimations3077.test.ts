@@ -99,9 +99,9 @@ describe("Replay beat runs each animation of the beat with its own timing (#3077
     const { h, advance } = await replay("One.");
     expect(h.game.playingBeat).toBe(true);
     await advance(BEAT_LEAD_MS + 3000);
-    expect(sent(h, ENDED)).toHaveLength(1);
     expect(h.game.playingBeat).toBe(true);
     expect(settled(h)).toBe(false);
+    expect(sent(h, ENDED)).toHaveLength(1);
     expect(h.releaseMotionEnded()).toBe(1);
     await flushMicrotasks(10);
     await advance(20);
