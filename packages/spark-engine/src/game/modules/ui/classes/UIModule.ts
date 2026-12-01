@@ -2752,7 +2752,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       !this._game.replaying &&
       !this.context?.system?.simulating &&
       this.context?.system?.transitions !== false &&
-      this._compose?.kind !== "display"
+      (this._compose?.kind !== "display" || this._beatPlaying)
     );
   }
 
