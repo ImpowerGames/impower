@@ -1,0 +1,179 @@
+import { tableFromPairs } from "../../runtime/evaluation";
+import type { InkObject } from "../../runtime/Object";
+import { stdLibMarkerMapName } from "../../runtime/StdLibMarker";
+import {
+  AbstractValue,
+  BoolValue,
+  FloatValue,
+  IntValue,
+  MultiValue,
+  NullValue,
+  ObjectValue,
+  StringValue,
+  SymbolValue,
+  Value as StoryValue,
+} from "../../runtime/Value";
+import type { Argument, Scalar, Value, ValueMap, ValueRef } from "../../vm";
+import type { StoryFunction, StoryRefs } from "./StoryRefs";
+
+const KEYED_BY_REFERENCE = /^__(tableid|stdlibfn):/;
+
+export const isStoryFunction = (value: unknown): value is StoryFunction =>
+  value instanceof SymbolValue ||
+  (value instanceof ObjectValue &&
+    value.value !== null &&
+    (value.value.has("__closure_fn") || stdLibMarkerMapName(value.value) !== null));
+
+export const isStoryTable = (value: unknown): value is ObjectValue =>
+  value instanceof ObjectValue && value.value !== null && !isStoryFunction(value);
+
+const single = (value: InkObject | null | undefined): InkObject | null | undefined =>
+  value instanceof MultiValue ? (value.values[0] ?? null) : value;
+
+export const scalarOf = (value: InkObject | null | undefined): Scalar | undefined => {
+  const one = single(value);
+  if (one == null || one instanceof NullValue || !(one instanceof StoryValue)) {
+    return one == null || one instanceof NullValue ? null : undefined;
+  }
+  if (
+    one instanceof BoolValue ||
+    one instanceof IntValue ||
+    one instanceof FloatValue ||
+    one instanceof StringValue
+  ) {
+    return one.value;
+  }
+  return undefined;
+};
+
+const isList = (map: Map<string, unknown>): boolean => {
+  if (map.size === 0) {
+    return false;
+  }
+  for (let i = 1; i <= map.size; i += 1) {
+    if (!map.has(String(i))) {
+      return false;
+    }
+  }
+  return true;
+};
+
+const copyEntry = (value: InkObject | undefined, path: Set<ObjectValue>): Value | undefined => {
+  const one = single(value);
+  return one instanceof ObjectValue && path.has(one) ? undefined : copyOutOrUndefined(one, path);
+};
+
+const copyMap = (
+  table: ObjectValue,
+  path: Set<ObjectValue>,
+  keep: (field: InkObject) => boolean,
+): ValueMap => {
+  const copy: Record<string, Value> = {};
+  for (const [key, value] of table.value as Map<string, InkObject>) {
+    if (KEYED_BY_REFERENCE.test(key) || !keep(value)) {
+      continue;
+    }
+    const field = copyEntry(value, path);
+    if (field !== undefined) {
+      copy[key] = field;
+    }
+  }
+  return copy;
+};
+
+const copyTable = (table: ObjectValue, within: Set<ObjectValue>): Value => {
+  const map = table.value as Map<string, InkObject>;
+  const path = new Set(within).add(table);
+  if (isList(map)) {
+    const list: Value[] = [];
+    for (let i = 1; i <= map.size; i += 1) {
+      list.push(copyEntry(map.get(String(i)), path) ?? null);
+    }
+    return list;
+  }
+  return copyMap(table, path, () => true);
+};
+
+export const copyFields = (table: ObjectValue, keep: (field: InkObject) => boolean): ValueMap =>
+  copyMap(table, new Set([table]), keep);
+
+const copyOutOrUndefined = (
+  value: InkObject | null | undefined,
+  within: Set<ObjectValue>,
+): Value | undefined => {
+  const one = single(value);
+  if (isStoryTable(one)) {
+    return copyTable(one, within);
+  }
+  return scalarOf(one);
+};
+
+export const copyOut = (value: InkObject | null | undefined): Value =>
+  copyOutOrUndefined(value, new Set()) ?? null;
+
+export const copyReturned = (value: InkObject | null | undefined): Value => {
+  const one = single(value);
+  return one instanceof SymbolValue ? `-> ${one.valueObject}` : copyOut(one);
+};
+
+export const copyIn = (value: Value): AbstractValue => {
+  if (value === null) {
+    return new NullValue();
+  }
+  if (Array.isArray(value)) {
+    const pairs: AbstractValue[] = [];
+    value.forEach((item, i) => {
+      if (item !== null) {
+        pairs.push(new IntValue(i + 1), copyIn(item));
+      }
+    });
+    return tableFromPairs(pairs, 0);
+  }
+  if (typeof value === "object") {
+    const pairs: AbstractValue[] = [];
+    for (const [key, item] of Object.entries(value as ValueMap)) {
+      if (item !== null) {
+        pairs.push(new StringValue(key), copyIn(item));
+      }
+    }
+    return tableFromPairs(pairs, 0);
+  }
+  return StoryValue.Create(value) as AbstractValue;
+};
+
+export const refOut = (value: InkObject | null | undefined, refs: StoryRefs): ValueRef => {
+  const one = single(value);
+  if (isStoryFunction(one)) {
+    return { kind: "function", function: refs.functionId(one) };
+  }
+  if (isStoryTable(one)) {
+    return { kind: "table", table: refs.tableId(one) };
+  }
+  return { kind: "value", value: scalarOf(one) ?? null };
+};
+
+export const refReturned = (value: InkObject | null | undefined, refs: StoryRefs): ValueRef => {
+  const one = single(value);
+  return one instanceof SymbolValue
+    ? { kind: "value", value: `-> ${one.valueObject}` }
+    : refOut(one, refs);
+};
+
+export interface RefTargets {
+  table(id: number): ObjectValue | null;
+  storyFunction(id: number): StoryFunction | null;
+}
+
+export const argumentIn = (argument: Argument, targets: RefTargets): AbstractValue | null => {
+  switch (argument.kind) {
+    case "value":
+      return copyIn(argument.value);
+    case "table":
+      return targets.table(argument.table);
+    case "function":
+      return targets.storyFunction(argument.function);
+  }
+};
+
+export const keyText = (key: string | number): string =>
+  typeof key === "string" ? key : String(StoryValue.Create(key));

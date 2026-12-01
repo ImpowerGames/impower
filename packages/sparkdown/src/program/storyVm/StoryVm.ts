@@ -1,0 +1,1509 @@
+import { TOP_LEVEL_START, type ProgramAddress } from "../../compiler/types/ProgramAddress";
+import { ambientReads } from "../../runtime/AmbientReads";
+import { executionWatch } from "../../runtime/ExecutionWatch";
+import type { InkObject } from "../../runtime/Object";
+import { PRNG } from "../../runtime/PRNG";
+import { SimpleJson } from "../../runtime/SimpleJson";
+import { StepLimitExceeded } from "../../runtime/StoryException";
+import { storyDraws } from "../../runtime/StoryRandom";
+import { NullValue, ObjectValue, VariablePointerValue } from "../../runtime/Value";
+import type { VariableBinding } from "../../runtime/VariablesState";
+import type {
+  Argument,
+  BeatRecord,
+  Break,
+  CallFailure,
+  Called,
+  ChooseFailure,
+  Choice,
+  ConditionTaken,
+  Beat,
+  DecisionCursors,
+  DeclarationDiagnostic,
+  Declared,
+  Define,
+  Deps,
+  Diagnostic,
+  Done,
+  Failed,
+  Frame,
+  GlobalFailure,
+  GlobalRead,
+  Host,
+  HostFieldPath,
+  Literal,
+  LoadOptions,
+  LoadSnapshotFailure,
+  MenuTaken,
+  ProgramSet,
+  ProgramUpdate,
+  RestoreFailure,
+  RunOptions,
+  RunResult,
+  SaveAtFailure,
+  SavedAt,
+  Saved,
+  SaveFailure,
+  SaveHeader,
+  SaveHistory,
+  SaveLoaded,
+  SaveParsed,
+  SaveReadFailure,
+  SaveValue,
+  SaveValues,
+  SaveWriteFailure,
+  SetEntryFailure,
+  SetGlobalFailure,
+  SetHostFieldFailure,
+  SetVariableFailure,
+  SnapshotId,
+  SnapshotKind,
+  SnapshotPlacement,
+  Standing,
+  StartFailure,
+  Started,
+  StartPreset,
+  StartTarget,
+  Stop,
+  TableEntry,
+  ThreadInfo,
+  TrackedCall,
+  TrackedCallFailure,
+  Tracking,
+  UpdateFailure,
+  Value,
+  ValueRef,
+  ValuesApplied,
+  Variable,
+  VariableScope,
+  Verdict,
+  Vm,
+  VmCreated,
+  VmOptions,
+  Watch,
+  WriteSummary,
+} from "../../vm";
+import {
+  HEADER_WORDS,
+  addressOf,
+  chunkId,
+  chunkOfAddress,
+  codeWords,
+  offsetOfAddress,
+  type ProgramChunk,
+} from "../ProgramChunk";
+import { imageDigest, type ProgramImage } from "../ProgramImages";
+import { Op, opOf } from "../ProgramInstructions";
+import type { ProgramRoot } from "../ProgramRoot";
+import {
+  BEAT_DECISIONS_FIXED,
+  BEAT_REWIND_FLOOR,
+  BEAT_WAITED,
+  SAVE_FORMAT,
+  SaveRefused,
+  durableAddress,
+  placeDurableAddress,
+  placeStatement,
+  statementSave,
+} from "../ProgramSave";
+import type { ProgramPosition } from "../ProgramStoryState";
+import { SymbolKind, UNDEFINED_KIND } from "../ProgramSymbols";
+import { applyStartValues, bindStartArguments, valueOfLiteral } from "../startingValues";
+import { framesOf, setVariableIn, threadsOf, variablesOf } from "./debugView";
+import { DecisionScript } from "./DecisionScript";
+import { snapshotsSize } from "./snapshotSize";
+import { definesOf } from "./storyDefines";
+import { StoryRefs, type TableMap } from "./StoryRefs";
+import {
+  applySaveValuesTo,
+  placedKeyOf,
+  presetPlan,
+  saveValuesOf,
+  savedKeyOf,
+  type LoadedFrames,
+} from "./storySaveValues";
+import { StorySnapshots } from "./StorySnapshots";
+import {
+  argumentIn,
+  copyIn,
+  copyOut,
+  copyReturned,
+  isStoryTable,
+  keyText,
+  refOut,
+  refReturned,
+  type RefTargets,
+} from "./storyValues";
+import { StoryWatches } from "./StoryWatches";
+import { SurfaceStory } from "./SurfaceStory";
+
+const DEFAULT_REWIND_BEATS = 128;
+const DEFAULT_SAVE_HISTORY = 16;
+const NUMBER_KEY = /^-?\d+(\.\d+)?$/;
+const KEYED_BY_REFERENCE = /^__(tableid|stdlibfn):/;
+
+interface WriteTracking {
+  readonly globals: Set<string>;
+  calls: number;
+  random: string;
+}
+
+interface Counters {
+  readonly draws: number;
+  readonly ambientReads: number;
+}
+
+const wholeAtLeast = (value: number | undefined, least: number): number =>
+  value === undefined ? Infinity : Math.max(least, Math.floor(value));
+
+const countersNow = (): Counters => ({
+  draws: storyDraws.count,
+  ambientReads: ambientReads.count,
+});
+
+const countedSince = (before: Counters): Counters => ({
+  draws: storyDraws.count - before.draws,
+  ambientReads: ambientReads.count - before.ambientReads,
+});
+
+const seedFrom = (unixTime: number): number =>
+  new PRNG(Math.floor(unixTime * 1000)).next() % 100;
+
+const fail = <Failure>(failure: Failure): Failed<Failure> => ({ ok: false, failure });
+
+const DONE: Done = { ok: true };
+
+const withProgress = <T>(host: Host, story: () => object | null, work: () => T): T => {
+  const outer = executionWatch.listener;
+  executionWatch.listener = (running) => {
+    const own = story();
+    if (own === null ? running instanceof SurfaceStory : running === own) {
+      const at = (running as SurfaceStory).previousAddress;
+      host.progress(at >= 0 ? at : null);
+    }
+    outer?.(running);
+  };
+  try {
+    return work();
+  } finally {
+    executionWatch.listener = outer;
+  }
+};
+
+const saveHeaderOf = (save: string): SaveParsed | Failed<SaveReadFailure> => {
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = SimpleJson.TextToDictionary(save) as Record<string, unknown>;
+  } catch {
+    return fail({ kind: "unreadable", message: "The save is not readable text." });
+  }
+  if (parsed?.["engine"] !== "program") {
+    return fail({ kind: "unreadable", message: "The save was not written by the program engine." });
+  }
+  const format = Number(parsed["format"]);
+  if (!Number.isInteger(format) || format < 1) {
+    return fail({ kind: "unreadable", message: "The save names no format version." });
+  }
+  if (format > SAVE_FORMAT) {
+    return fail({
+      kind: "newerFormat",
+      format,
+      message: `The save is of format version ${format}, newer than this engine reads (${SAVE_FORMAT}).`,
+    });
+  }
+  const header: SaveHeader = {
+    format,
+    engine: String(parsed["engine"]),
+    engineVersion: String(parsed["engineVersion"] ?? ""),
+    gameVersion: String(parsed["gameVersion"] ?? ""),
+  };
+  return { ok: true, header };
+};
+
+const refusalOf = (error: unknown): SaveFailure => {
+  if (error instanceof SaveRefused) {
+    return { kind: "unplaced", flow: error.flow, message: error.message };
+  }
+  if (error instanceof Error) {
+    return { kind: "unreadable", message: error.message };
+  }
+  throw error;
+};
+
+const constructStory = (
+  root: ProgramRoot,
+  host: Host,
+  options: VmOptions,
+  carried: Pick<SurfaceStory, "images" | "history"> | null,
+  declarations: ReturnType<SurfaceStory["declarationsFor"]>,
+): { story: SurfaceStory; diagnostics: DeclarationDiagnostic[] } => {
+  const story = withProgress(
+    host,
+    () => null,
+    () =>
+      new SurfaceStory(root, {
+        rewindBeats: options.rewindBeats ?? DEFAULT_REWIND_BEATS,
+        saveHistory: options.saveHistory ?? DEFAULT_SAVE_HISTORY,
+        ...(carried ? { images: carried.images, history: carried.history } : {}),
+        ...(declarations ? { declarations } : {}),
+      }),
+  );
+  story.collapseWhitespace = options.collapseWhitespace ?? true;
+  story.processEscapes = options.processEscapes ?? true;
+  story.keepBeatImages = true;
+  let diagnostics = story.takeDeclarationDiagnostics();
+  const seed = seedFrom(host.unixTime());
+  const state = story.state;
+  if (declarations || state.previousRandom === 0) {
+    state.storySeed = seed;
+  } else if (state.storySeed !== seed) {
+    withProgress(host, () => story, () => story.reseed(seed));
+    diagnostics = story.takeDeclarationDiagnostics();
+  }
+  return { story, diagnostics };
+};
+
+export interface StoryVmCreated extends VmCreated {
+  readonly vm: StoryVm;
+}
+
+export const createStoryVm = (
+  root: ProgramRoot,
+  host: Host,
+  options: VmOptions = {},
+): StoryVmCreated => {
+  const { story, diagnostics } = constructStory(root, host, options, null, null);
+  return { ok: true, vm: new StoryVm(story, host, options), diagnostics };
+};
+
+export class StoryVm implements Vm {
+  protected _story: SurfaceStory;
+  protected _attached: SurfaceStory["state"] | null = null;
+  protected _busy = false;
+  protected _untouched = true;
+  protected _loaded: LoadedFrames | null = null;
+  protected _writes: WriteTracking | null = null;
+  protected _changes = false;
+  protected readonly _refs = new StoryRefs();
+  protected readonly _snapshots = new StorySnapshots();
+  protected readonly _decisions = new DecisionScript();
+  protected readonly _watches = new StoryWatches();
+  protected readonly _targets: RefTargets = {
+    table: (id) => this.tableOf(id),
+    storyFunction: (id) => this._refs.storyFunction(id),
+  };
+
+  constructor(
+    story: SurfaceStory,
+    protected readonly _host: Host,
+    protected readonly _options: VmOptions,
+  ) {
+    this._story = story;
+    story.simulator = this._decisions;
+    this.attach();
+  }
+
+  setProgramRoot(root: ProgramRoot): ProgramSet {
+    return this.operate(() => {
+      const previous = this._story;
+      const declarations = previous.declarationsFor(root);
+      const { story, diagnostics } = constructStory(
+        root,
+        this._host,
+        this._options,
+        previous,
+        declarations,
+      );
+      story.simulator = this._decisions;
+      this._story = story;
+      this._loaded = null;
+      this._untouched = declarations === null;
+      if (declarations === null) {
+        this._refs.invalidate();
+      }
+      return {
+        ok: true,
+        declarations: declarations === null ? "rerun" : "carried",
+        diagnostics,
+      };
+    });
+  }
+
+  setProgram(_update: ProgramUpdate): ProgramSet | Failed<UpdateFailure> {
+    return this.operate(() =>
+      fail({
+        kind: "malformed",
+        message:
+          "This VM is handed its program by reference until programs have a packed form; give it the next program with setProgramRoot.",
+      }),
+    );
+  }
+
+  sibling(host: Host, options?: VmOptions): StoryVmCreated {
+    return this.operate(() => createStoryVm(this._story.root, host, options ?? this._options));
+  }
+
+  reset(seed?: number): Declared {
+    return this.operate(() => {
+      const story = this._story;
+      story.resetSeed = seed === undefined ? seedFrom(this._host.unixTime()) : Math.floor(seed);
+      this.script(() => story.ResetState());
+      this.replaced();
+      return { diagnostics: story.takeDeclarationDiagnostics() };
+    });
+  }
+
+  start(target: StartTarget, preset?: StartPreset): Started | Failed<StartFailure> {
+    return this.operate(() => {
+      const refused = this.refusedTarget(target);
+      if (refused) {
+        return fail(refused);
+      }
+      const story = this._story;
+      story.CancelAsyncContinue();
+      let diagnostics: DeclarationDiagnostic[] = [];
+      let skipped: Started["skipped"] = [];
+      if (preset) {
+        const seed = Math.floor(preset.seed);
+        const state = story.state;
+        const keepsDeclared =
+          this._untouched && (state.storySeed === seed || state.previousRandom === 0);
+        if (keepsDeclared) {
+          state.storySeed = seed;
+        } else {
+          story.resetSeed = seed;
+          this.script(() => story.ResetState());
+          this.replaced();
+          diagnostics = story.takeDeclarationDiagnostics();
+        }
+        const planned = presetPlan(story, preset);
+        skipped = planned.skipped;
+        applyStartValues(story, planned.plan);
+      }
+      this.place(target);
+      this._loaded = null;
+      this._untouched = false;
+      return { ok: true, diagnostics, skipped };
+    });
+  }
+
+  run(options: RunOptions = {}): RunResult {
+    return this.operate(() => {
+      this._refs.forgetRecent();
+      this._untouched = false;
+      const before = countersNow();
+      const run = this.script(() => this.runStory(options));
+      return { ...run, ...countedSince(before) };
+    });
+  }
+
+  choose(index: number): Done | Failed<ChooseFailure> {
+    return this.operate(() => {
+      if (this.status() !== "choosing") {
+        return fail({ kind: "noMenu" });
+      }
+      const choices = this._story.currentChoices.length;
+      if (!Number.isInteger(index) || index < 0 || index >= choices) {
+        return fail({ kind: "noSuchChoice", choices });
+      }
+      this._story.ChooseChoiceIndex(index);
+      this._untouched = false;
+      return DONE;
+    });
+  }
+
+  end(): void {
+    this.operate(() => {
+      this._story.CancelAsyncContinue();
+      this._story.state.ForceEnd();
+    });
+  }
+
+  hasFunction(name: string): boolean {
+    return this.operate(() => this._story.HasFunction(name));
+  }
+
+  call(name: string, args: readonly Value[]): Called | Failed<CallFailure> {
+    return this.operate(() => {
+      const refused = this.refusedCall(name);
+      if (refused) {
+        return fail(refused);
+      }
+      const evaluated = this.evaluate(name, args.map(copyIn), false);
+      const record = {
+        diagnostics: evaluated.diagnostics,
+        conditions: evaluated.conditions,
+        ...evaluated.counted,
+      };
+      if (evaluated.raised) {
+        return fail({ kind: "raised", ...record });
+      }
+      return { ok: true, values: evaluated.returned.map(copyReturned), ...record };
+    });
+  }
+
+  standing(): Standing {
+    return this.operate(() => this.standingNow());
+  }
+
+  stack(): readonly ProgramAddress[] {
+    return this.operate(() => {
+      const state = this._story.state;
+      const addresses: ProgramAddress[] = [];
+      const add = (position: ProgramPosition | null | undefined) => {
+        const chunk = position?.sequence.arrays.chunks[position.entry];
+        if (position && chunk) {
+          addresses.push(addressOf(chunkId(chunk), position.offset));
+        }
+      };
+      const threads = state.callStack._threads;
+      threads.forEach((thread, i) => {
+        for (const element of thread.callstack) {
+          add(state.frameOf(element)?.returnTo);
+        }
+        if (i < threads.length - 1) {
+          add(state.resumeOf(thread));
+        }
+      });
+      const at = this.at();
+      if (at !== null) {
+        addresses.push(at);
+      }
+      return addresses;
+    });
+  }
+
+  global(name: string): GlobalRead | Failed<GlobalFailure> {
+    return this.operate(() => {
+      const variables = this._story.state.variablesState;
+      if (!variables.GlobalVariableExistsWithName(name)) {
+        return fail({ kind: "unknownGlobal" });
+      }
+      return { ok: true, value: copyOut(variables.GetVariableWithName(name)) };
+    });
+  }
+
+  setGlobal(name: string, value: Value): Done | Failed<SetGlobalFailure> {
+    return this.operate(() => {
+      const variables = this._story.state.variablesState;
+      if (!variables.GlobalVariableExistsWithName(name)) {
+        return fail({ kind: "unknownGlobal" });
+      }
+      if (variables.constantNames.has(name)) {
+        return fail({ kind: "constant" });
+      }
+      variables.SetGlobal(name, copyIn(value));
+      this._untouched = false;
+      return DONE;
+    });
+  }
+
+  setHostField(path: HostFieldPath, value: Value): Done | Failed<SetHostFieldFailure> {
+    return this.operate(() => {
+      const variables = this._story.state.variablesState;
+      if (!variables.GlobalVariableExistsWithName(path[0])) {
+        return fail({ kind: "unknownGlobal" });
+      }
+      let table: InkObject | null | undefined = this.resolved(variables.GetVariableWithName(path[0]));
+      for (let depth = 0; depth < path.length - 1; depth += 1) {
+        if (!isStoryTable(table)) {
+          return fail({ kind: "notTable", depth });
+        }
+        if (depth < path.length - 2) {
+          table = table.value!.get(path[depth + 1]!);
+        }
+      }
+      const map = (table as ObjectValue).value!;
+      const field = path[path.length - 1]!;
+      if (value === null) {
+        map.delete(field);
+      } else {
+        map.set(field, copyIn(value));
+      }
+      variables.recordReactiveTableChange(map);
+      return DONE;
+    });
+  }
+
+  defines(): readonly Define[] {
+    return this.operate(() => definesOf(this._story));
+  }
+
+  entries(table: number): readonly TableEntry[] | null {
+    return this.operate(() => {
+      const map = this._refs.map(table) as Map<string, InkObject> | null;
+      if (!map) {
+        return null;
+      }
+      const entries: TableEntry[] = [];
+      for (const [key, value] of map) {
+        if (!KEYED_BY_REFERENCE.test(key)) {
+          entries.push({
+            key: NUMBER_KEY.test(key) ? Number(key) : key,
+            value: refOut(value, this._refs),
+          });
+        }
+      }
+      return entries;
+    });
+  }
+
+  holdRef(ref: ValueRef): boolean {
+    return this.operate(() => this._refs.hold(ref));
+  }
+
+  releaseRef(ref: ValueRef): void {
+    this.operate(() => this._refs.release(ref));
+  }
+
+  capture(kind: SnapshotKind): SnapshotId {
+    return this.operate(() => {
+      const paused = this.status() === "paused";
+      return this._snapshots.own(this._story.capture(kind === "keyframe"), paused);
+    });
+  }
+
+  captureBeat(kind: SnapshotKind): SnapshotId {
+    return this.operate(() => {
+      const paused = this.status() === "paused" && this._story.state.beatImage === null;
+      return this._snapshots.own(this._story.captureBeat(kind === "keyframe"), paused);
+    });
+  }
+
+  canRestore(snapshot: SnapshotId, placement?: SnapshotPlacement): boolean {
+    return this.operate(() => {
+      const image = this._snapshots.image(snapshot);
+      return image !== null && this.restorable(image, placement);
+    });
+  }
+
+  restore(snapshot: SnapshotId, placement?: SnapshotPlacement): Done | Failed<RestoreFailure> {
+    return this.operate(() => {
+      const story = this._story;
+      const image = this._snapshots.image(snapshot);
+      if (!image) {
+        return fail({ kind: "staleSnapshot" });
+      }
+      if (!this.restorable(image, placement)) {
+        return fail({ kind: "unplaced", flow: null });
+      }
+      story.CancelAsyncContinue();
+      if (!story.restore(image, placement !== "exact")) {
+        return fail({ kind: "unplaced", flow: null });
+      }
+      if (this._snapshots.capturedPaused(image)) {
+        story.resumeLine();
+      }
+      this._loaded = null;
+      this._untouched = false;
+      return DONE;
+    });
+  }
+
+  loadSnapshot(snapshot: SnapshotId): Done | Failed<LoadSnapshotFailure> {
+    return this.operate(() => {
+      const story = this._story;
+      const image = this._snapshots.image(snapshot);
+      if (!image) {
+        return fail({ kind: "staleSnapshot" });
+      }
+      const engine = image.engine as Partial<SurfaceStory>;
+      if (image.afterChoice || engine.root !== story.root || !story.canRestore(image, false)) {
+        return fail({ kind: "unloadable" });
+      }
+      story.CancelAsyncContinue();
+      if (!story.loadImage(image)) {
+        return fail({ kind: "unloadable" });
+      }
+      this._loaded = null;
+      this._untouched = false;
+      return DONE;
+    });
+  }
+
+  releaseSnapshot(snapshot: SnapshotId): void {
+    this.operate(() =>
+      this._snapshots.release(
+        snapshot,
+        this._story.history.records.map((record) => record.image),
+      ),
+    );
+  }
+
+  snapshotNeeds(snapshot: SnapshotId): readonly SnapshotId[] | null {
+    return this.operate(() => this._snapshots.needs(snapshot));
+  }
+
+  snapshotsSize(snapshots: readonly SnapshotId[]): number | null {
+    return this.operate(() => {
+      const images: ProgramImage[] = [];
+      for (const id of snapshots) {
+        const image = this._snapshots.image(id);
+        if (!image) {
+          return null;
+        }
+        images.push(image);
+      }
+      return snapshotsSize(this._story.images, images);
+    });
+  }
+
+  history(): readonly BeatRecord[] {
+    return this.operate(() =>
+      this._story.history.records.map((record) => ({
+        snapshot: this._snapshots.idOf(record.image),
+        waited: (record.flags & BEAT_WAITED) !== 0,
+        rewindFloor: (record.flags & BEAT_REWIND_FLOOR) !== 0,
+        decisionsFixed: (record.flags & BEAT_DECISIONS_FIXED) !== 0,
+        decisions: [...record.decisions],
+      })),
+    );
+  }
+
+  toSave(gameVersion: string): Saved | Failed<SaveWriteFailure> {
+    return this.operate(() => {
+      const story = this._story;
+      const status = this.status();
+      if ((status === "paused" || status === "choosing") && story.state.beatImage === null) {
+        return fail({ kind: "noBeatStart" });
+      }
+      let cells: ReadonlyMap<VariablePointerValue, number> = new Map();
+      story.state.cellsWritten = (written) => {
+        cells = new Map(written);
+      };
+      try {
+        const save = story.toSave(gameVersion);
+        return { ok: true, save, watched: this._watches.captured(cells) };
+      } finally {
+        story.state.cellsWritten = null;
+      }
+    });
+  }
+
+  toSaveAt(
+    snapshot: SnapshotId,
+    gameVersion: string,
+    history: SaveHistory,
+  ): SavedAt | Failed<SaveAtFailure> {
+    return this.operate(() => {
+      const image = this._snapshots.image(snapshot);
+      if (!image) {
+        return fail({ kind: "staleSnapshot" });
+      }
+      const save = this.savableAt(image)
+        ? this._story.saveOfImage(image, gameVersion, history === "history")
+        : null;
+      return save === null ? fail({ kind: "unrestorable" }) : { ok: true, save };
+    });
+  }
+
+  canSaveAt(snapshot: SnapshotId): boolean {
+    return this.operate(() => {
+      const image = this._snapshots.image(snapshot);
+      return image !== null && this.savableAt(image);
+    });
+  }
+
+  parseSave(save: string): SaveParsed | Failed<SaveReadFailure> {
+    return this.operate(() => saveHeaderOf(save));
+  }
+
+  checkSave(save: string): Done | Failed<SaveFailure> {
+    return this.operate(() => {
+      const header = saveHeaderOf(save);
+      if (!header.ok) {
+        return header;
+      }
+      try {
+        this._story.checkSave(save);
+        return DONE;
+      } catch (error) {
+        return fail(refusalOf(error));
+      }
+    });
+  }
+
+  loadSave(save: string, options: LoadOptions = {}): SaveLoaded | Failed<SaveFailure> {
+    return this.operate(() => {
+      const header = saveHeaderOf(save);
+      if (!header.ok) {
+        return header;
+      }
+      const story = this._story;
+      let cells: ReadonlyMap<number, VariablePointerValue> | null = null;
+      let chose: MenuTaken | null = null;
+      story.state.cellsRead = (read) => {
+        cells = new Map(read);
+      };
+      story.onMakeChoice = (choice) => {
+        const choices = this.choices();
+        const index = story.currentChoices.indexOf(choice);
+        chose = { ...this.menu(choices), index };
+      };
+      try {
+        this.script(() => story.loadSave(save));
+      } catch (error) {
+        return fail(refusalOf(error));
+      } finally {
+        story.state.cellsRead = null;
+        story.onMakeChoice = null;
+      }
+      this._refs.invalidate();
+      this._loaded = null;
+      this._untouched = false;
+      this._watches.followLoaded(options.watched ?? [], cells, story);
+      const report = story.loadedSaveReport!;
+      return {
+        ok: true,
+        report: { header: header.header, ...report, warnings: [...report.warnings] },
+        chose,
+        diagnostics: story.takeDiagnostics(),
+      };
+    });
+  }
+
+  saveValues(): SaveValues {
+    return this.operate(() => saveValuesOf(this._story, this._loaded));
+  }
+
+  applySaveValues(changes: readonly SaveValue[]): ValuesApplied {
+    return this.operate(() => {
+      const applied = applySaveValuesTo(this._story, changes, this._loaded);
+      if (applied.skipped.length < changes.length) {
+        this._untouched = false;
+      }
+      return applied;
+    });
+  }
+
+  loadSaveValues(save: string): Done | Failed<SaveReadFailure> {
+    return this.operate(() => {
+      const header = saveHeaderOf(save);
+      if (!header.ok) {
+        return header;
+      }
+      const story = this._story;
+      let frames: ReturnType<SurfaceStory["loadSaveValues"]>;
+      try {
+        frames = story.loadSaveValues(save);
+      } catch (error) {
+        const failure = refusalOf(error);
+        return fail(
+          failure.kind === "unplaced" ? { kind: "unreadable", message: failure.message } : failure,
+        );
+      }
+      story.CancelAsyncContinue();
+      story.state.ForceEnd();
+      this._refs.invalidate();
+      this._loaded = { frames, edits: [] };
+      this._untouched = false;
+      return DONE;
+    });
+  }
+
+  savedKey(key: string): string | null {
+    return this.operate(() => savedKeyOf(this._story, key));
+  }
+
+  placeSavedKey(key: string): string | null {
+    return this.operate(() => placedKeyOf(this._story, key));
+  }
+
+  savedInstruction(address: ProgramAddress): string | null {
+    return this.operate(() => durableAddress(this._story.root, address) ?? null);
+  }
+
+  placeSavedInstruction(saved: string): ProgramAddress | null {
+    return this.operate(() => placeDurableAddress(this._story.root, saved) ?? null);
+  }
+
+  savedStatement(address: ProgramAddress): string | null {
+    return this.operate(() => statementSave(this._story.root, address) ?? null);
+  }
+
+  placeSavedStatement(saved: string): ProgramAddress | null {
+    return this.operate(() => placeStatement(this._story.root, saved) ?? null);
+  }
+
+  setWatches(watches: readonly Watch[]): void {
+    this.operate(() => this._watches.set(watches, this._story));
+  }
+
+  threads(): readonly ThreadInfo[] {
+    return this.operate(() => threadsOf(this._story));
+  }
+
+  frames(thread: number): readonly Frame[] | null {
+    return this.operate(() => framesOf(this._story, thread));
+  }
+
+  variables(scope: VariableScope): readonly Variable[] | null {
+    return this.operate(() => variablesOf(this._story, scope, this._refs));
+  }
+
+  setVariable(
+    scope: VariableScope,
+    name: string,
+    value: Literal,
+  ): Done | Failed<SetVariableFailure> {
+    return this.operate(() => {
+      const set = setVariableIn(this._story, scope, name, value);
+      if (set.ok) {
+        this._untouched = false;
+      }
+      return set;
+    });
+  }
+
+  setEntry(table: number, key: string | number, value: Literal): Done | Failed<SetEntryFailure> {
+    return this.operate(() => {
+      const target = this.tableOf(table);
+      if (!target) {
+        return fail({ kind: "staleTable" });
+      }
+      if (target.isFrozen) {
+        return fail({ kind: "frozen" });
+      }
+      if (typeof key === "number" && Number.isNaN(key)) {
+        return fail({ kind: "nanKey" });
+      }
+      const variables = this._story.state.variablesState;
+      const map = target.value!;
+      const written = valueOfLiteral(value);
+      variables.WriteBarrier(target);
+      if (written instanceof NullValue) {
+        map.delete(keyText(key));
+      } else {
+        map.set(keyText(key), written);
+      }
+      variables.recordReactiveTableChange(map);
+      this._untouched = false;
+      return DONE;
+    });
+  }
+
+  setDecisions(verdicts: readonly Verdict[]): void {
+    this.operate(() => this._decisions.set(verdicts));
+  }
+
+  extendDecisions(verdicts: readonly Verdict[]): void {
+    this.operate(() => this._decisions.extend(verdicts));
+  }
+
+  decisionCursors(): DecisionCursors {
+    return this.operate(() => this._decisions.cursors());
+  }
+
+  snapshotDigest(snapshot: SnapshotId): string | null {
+    return this.operate(() => {
+      const image = this._snapshots.image(snapshot);
+      return image ? imageDigest(image) : null;
+    });
+  }
+
+  trackWrites(tracking: Tracking): void {
+    this.operate(() => {
+      const state = this._story.state;
+      const variables = state.variablesState;
+      if (tracking === "off") {
+        this.stopWriteTracking();
+        return;
+      }
+      if (this._writes) {
+        return;
+      }
+      variables.TakeWrites();
+      variables.trackWrites = true;
+      state.visitLog = [];
+      this._writes = {
+        globals: new Set(),
+        calls: this._story.callsMade,
+        random: this.randomState(),
+      };
+    });
+  }
+
+  takeWriteSummary(): WriteSummary {
+    return this.operate(() => {
+      const tracking = this._writes;
+      if (!tracking) {
+        return { globals: [], tables: [], captures: 0, visits: [], calls: 0, random: false };
+      }
+      const story = this._story;
+      const state = story.state;
+      const writes = state.variablesState.TakeWrites();
+      const visits = state.visitLog ?? [];
+      state.visitLog = [];
+      const random = this.randomState();
+      const summary: WriteSummary = {
+        globals: [...tracking.globals],
+        tables: [...writes.tables].map((table) => this._refs.tableId(table)),
+        captures: writes.cells.size,
+        visits,
+        calls: story.callsMade - tracking.calls,
+        random: random !== tracking.random,
+      };
+      tracking.globals.clear();
+      tracking.calls = story.callsMade;
+      tracking.random = random;
+      return summary;
+    });
+  }
+
+  trackChanges(tracking: Tracking): void {
+    this.operate(() => {
+      const variables = this._story.state.variablesState;
+      this._changes = tracking === "on";
+      variables.reactiveDepsEnabled = this._changes;
+      if (!this._changes) {
+        variables.takeReactiveChanges();
+      }
+    });
+  }
+
+  callTracked(name: string, args: readonly Argument[]): TrackedCall | Failed<TrackedCallFailure> {
+    return this.operate(() => {
+      const refused = this.refusedCall(name);
+      if (refused) {
+        return fail(refused);
+      }
+      const values: InkObject[] = [];
+      for (let index = 0; index < args.length; index += 1) {
+        const value = argumentIn(args[index]!, this._targets);
+        if (!value) {
+          return fail({ kind: "staleArgument", index });
+        }
+        values.push(value);
+      }
+      const evaluated = this.evaluate(name, values, true);
+      const record = {
+        diagnostics: evaluated.diagnostics,
+        conditions: evaluated.conditions,
+        reads: evaluated.reads,
+        ...evaluated.counted,
+      };
+      if (evaluated.raised) {
+        return fail({ kind: "raised", ...record });
+      }
+      return {
+        ok: true,
+        values: evaluated.returned.map((value) => refReturned(value, this._refs)),
+        ...record,
+      };
+    });
+  }
+
+  takeChanges(): Deps {
+    return this.operate(() => this.depsOf(this._story.state.variablesState.takeReactiveChanges()));
+  }
+
+  restoreChanges(changes: Deps): void {
+    this.operate(() => {
+      const tables = new Set<object>();
+      for (const id of changes.tables) {
+        const map = this._refs.map(id);
+        if (map) {
+          tables.add(map);
+        }
+      }
+      this._story.state.variablesState.restoreReactiveChanges({
+        globals: new Set(changes.globals),
+        tables,
+      });
+    });
+  }
+
+  protected operate<T>(work: () => T): T {
+    if (this._busy) {
+      throw new Error("A host function called the story VM that is calling it, and a VM is not re-entrant.");
+    }
+    this._busy = true;
+    try {
+      this.attach();
+      return work();
+    } finally {
+      this.attach();
+      this._busy = false;
+    }
+  }
+
+  protected script<T>(work: () => T): T {
+    return withProgress(this._host, () => this._story, work);
+  }
+
+  protected attach(): void {
+    const state = this._story.state;
+    if (state === this._attached) {
+      return;
+    }
+    this._attached = state;
+    const variables = state.variablesState;
+    variables.writeWatch = this.noteWrite;
+    variables.reactiveDepsEnabled = this._changes;
+    variables.trackWrites = false;
+    state.visitLog = null;
+    this._writes = null;
+  }
+
+  protected readonly noteWrite = (binding: VariableBinding, name: string): void => {
+    this._watches.noteWrite(binding, name);
+    if (binding === null) {
+      this._writes?.globals.add(name);
+    }
+  };
+
+  protected replaced(): void {
+    this.attach();
+    this._refs.invalidate();
+    this._loaded = null;
+    this._untouched = true;
+  }
+
+  protected stopWriteTracking(): void {
+    const state = this._story.state;
+    state.variablesState.TakeWrites();
+    state.variablesState.trackWrites = false;
+    state.visitLog = null;
+    this._writes = null;
+  }
+
+  protected randomState(): string {
+    const state = this._story.state;
+    return `${state.storySeed}:${state.previousRandom}`;
+  }
+
+  protected status(): Standing["status"] {
+    const story = this._story;
+    const state = story.state;
+    if (!state.canContinue) {
+      return state.generatedChoices.length > 0 ? "choosing" : "stopped";
+    }
+    return story.asyncContinueComplete ? "ready" : "paused";
+  }
+
+  protected at(): ProgramAddress | null {
+    const status = this.status();
+    const position = this._story.state.position;
+    if (!position || status === "stopped" || status === "choosing") {
+      return null;
+    }
+    const chunks = position.sequence.arrays.chunks;
+    let entry = position.entry;
+    let offset = position.offset;
+    while (entry < chunks.length && offset >= codeWords(chunks[entry]!)) {
+      entry += 1;
+      offset = 0;
+    }
+    return entry < chunks.length ? addressOf(chunkId(chunks[entry]!), offset) : null;
+  }
+
+  protected standingNow(): Standing {
+    const state = this._story.state;
+    const position = state.position;
+    const before =
+      position && position.offset === 0 && position.entry > 0
+        ? position.sequence.arrays.chunks[position.entry - 1]
+        : undefined;
+    return {
+      status: this.status(),
+      untouched: this._untouched,
+      at: this.at(),
+      previous: state.previousAddress >= 0 ? state.previousAddress : null,
+      restsAfter: before ? addressOf(chunkId(before), 0) : null,
+      callDepth: state.callstackDepth,
+    };
+  }
+
+  protected refusedTarget(target: StartTarget): StartFailure | null {
+    const root = this._story.root;
+    if (target.kind === "flow") {
+      const symbol = root.table.symbolIds.get(target.name);
+      const kind = symbol === undefined ? UNDEFINED_KIND : root.kindOf(symbol);
+      const placed =
+        symbol !== undefined &&
+        kind !== UNDEFINED_KIND &&
+        kind !== SymbolKind.Alternator &&
+        root.place(symbol) !== undefined;
+      return placed ? null : { kind: "unknownFlow", name: target.name };
+    }
+    if (target.kind === "address") {
+      const address = target.address;
+      const at = Number.isInteger(address) ? root.position(chunkOfAddress(address)) : undefined;
+      const chunk = at?.sequence.arrays.chunks[at.entry];
+      return chunk && offsetOfAddress(address) < Math.max(1, codeWords(chunk))
+        ? null
+        : { kind: "unknownAddress", address };
+    }
+    return null;
+  }
+
+  protected place(target: StartTarget): void {
+    const story = this._story;
+    if (target.kind === "beginning") {
+      story.ChooseStart();
+      return;
+    }
+    const args = target.args ?? [];
+    if (target.kind === "flow") {
+      story.ChoosePathString(target.name, true, args.map(valueOfLiteral));
+      return;
+    }
+    story.ChooseAddress(target.address);
+    const root = story.root;
+    const flow = root.flowAt(target.address);
+    if (args.length > 0 && flow && flow.flow >= 0) {
+      bindStartArguments(story, {
+        from: root.table.symbols[flow.flow]!,
+        seed: story.state.storySeed,
+        stores: [],
+        counts: [],
+        args: [...args],
+      });
+    }
+  }
+
+  protected refusedCall(name: string): { kind: "unknownFunction" } | { kind: "paused" } | null {
+    if (!this._story.HasFunction(name)) {
+      return { kind: "unknownFunction" };
+    }
+    return this.status() === "paused" ? { kind: "paused" } : null;
+  }
+
+  protected evaluate(
+    name: string,
+    args: InkObject[],
+    tracked: boolean,
+  ): {
+    returned: InkObject[];
+    raised: boolean;
+    diagnostics: Diagnostic[];
+    conditions: ConditionTaken[];
+    reads: Deps;
+    counted: Counters;
+  } {
+    const story = this._story;
+    const variables = story.state.variablesState;
+    const conditions = this.recordConditions();
+    const reading = tracked && this._changes;
+    const before = countersNow();
+    this._refs.forgetRecent();
+    this._untouched = false;
+    if (reading) {
+      variables.beginReactiveRead();
+    }
+    let returned: InkObject[] = [];
+    let thrown: unknown = null;
+    try {
+      this.script(() => story.EvaluateFunction(name, args));
+      returned = story.takeReturned();
+    } catch (error) {
+      thrown = error;
+    } finally {
+      story.onEvaluateCondition = null;
+    }
+    const reads = reading ? this.depsOf(variables.endReactiveRead()) : { globals: [], tables: [] };
+    const diagnostics = story.takeDiagnostics();
+    const raised = diagnostics.some((diagnostic) => diagnostic.severity === "error");
+    if (thrown !== null && !raised) {
+      throw thrown;
+    }
+    return { returned, raised, diagnostics, conditions, reads, counted: countedSince(before) };
+  }
+
+  protected recordConditions(): ConditionTaken[] {
+    const story = this._story;
+    const conditions: ConditionTaken[] = [];
+    story.onEvaluateCondition = (value) => {
+      conditions.push({ site: story.state.previousAddress, value });
+    };
+    return conditions;
+  }
+
+  protected depsOf(read: { globals: Set<string>; tables: Set<object> }): Deps {
+    return {
+      globals: [...read.globals],
+      tables: [...read.tables].map((map) => this._refs.mapId(map as TableMap)),
+    };
+  }
+
+  protected resolved(value: InkObject | null): InkObject | null {
+    return value instanceof VariablePointerValue
+      ? this._story.state.variablesState.ValueAtVariablePointer(value)
+      : value;
+  }
+
+  protected tableOf(id: number): ObjectValue | null {
+    const known = this._refs.table(id);
+    if (known) {
+      return known;
+    }
+    const map = this._refs.map(id);
+    const found = map ? this.findTable(map) : null;
+    if (found) {
+      this._refs.knowTable(found);
+    }
+    return found;
+  }
+
+  protected findTable(map: TableMap): ObjectValue | null {
+    const state = this._story.state;
+    const pending: unknown[] = [...state.variablesState.globalEntries.values()];
+    for (const thread of state.callStack._threads) {
+      for (const element of thread.callstack) {
+        for (const scope of element.temporaryScopes) {
+          pending.push(...scope.values());
+        }
+      }
+    }
+    const seen = new Set<unknown>();
+    while (pending.length > 0) {
+      const value = pending.pop();
+      if (seen.has(value)) {
+        continue;
+      }
+      seen.add(value);
+      if (value instanceof VariablePointerValue && value.isClosed) {
+        pending.push(value.closedValue);
+      } else if (value instanceof ObjectValue && value.value) {
+        if (value.value === map) {
+          return value;
+        }
+        pending.push(...value.value.values());
+        if (value.metatable) {
+          pending.push(value.metatable);
+        }
+      }
+    }
+    return null;
+  }
+
+  protected restorable(image: ProgramImage, placement: SnapshotPlacement | undefined): boolean {
+    return image.images === this._story.images && this._story.canRestore(image, placement !== "exact");
+  }
+
+  protected savableAt(image: ProgramImage): boolean {
+    return this.restorable(image.afterChoice?.menu ?? image, "translated");
+  }
+
+  protected beat(): Beat {
+    const state = this._story.state;
+    return {
+      text: state.currentText ?? "",
+      styledText: state.currentStyledText ?? "",
+      tags: [...state.currentTags],
+      display: state.currentDisplayInstructions.map((table) => copyOut(table)),
+    };
+  }
+
+  protected shownBeat(): Beat | null {
+    const beat = this.beat();
+    return beat.text !== "" || beat.display.length > 0 ? beat : null;
+  }
+
+  protected choices(): Choice[] {
+    return this._story.currentChoices.map((choice, index) => ({
+      index,
+      address: Number(choice.sourcePath),
+      text: choice.text,
+      styledText: choice.styledText ?? choice.text,
+      tags: [...(choice.tags ?? [])],
+    }));
+  }
+
+  protected menuSite(): ProgramAddress {
+    const story = this._story;
+    return story.state.previousAddress >= 0
+      ? (story.lastRunAddress() ?? story.state.previousAddress)
+      : TOP_LEVEL_START;
+  }
+
+  protected menu(choices: readonly Choice[]): Omit<MenuTaken, "index"> {
+    return { site: this.menuSite(), caption: this.shownBeat(), choices };
+  }
+
+  protected menuStop(): Stop {
+    const menu = this.menu(this.choices());
+    const chosen = this._decisions.takeChoice(menu.site);
+    const index = chosen === null ? -1 : menu.choices.findIndex((choice) => choice.address === chosen);
+    if (index >= 0) {
+      this._story.ChooseChoiceIndex(index);
+      return { kind: "chose", ...menu, index };
+    }
+    return { kind: "choices", ...menu };
+  }
+
+  protected endedStop(): Stop {
+    const story = this._story;
+    const ending = story.ending;
+    const previous = story.state.previousAddress;
+    return {
+      kind: "ended",
+      ending,
+      last: this.shownBeat(),
+      address:
+        ending === "fin"
+          ? story.endedAt
+          : ending === "out"
+            ? (story.tunnelEndedAt ?? (previous >= 0 ? previous : null))
+            : null,
+      tunnelReturn: story.tunnelEndedAt !== null,
+    };
+  }
+
+  protected decisionStop(site: ProgramAddress): Stop {
+    const story = this._story;
+    const at = story.root.position(chunkOfAddress(site));
+    const chunk: ProgramChunk | undefined = at?.sequence.arrays.chunks[at.entry];
+    const word = chunk?.[HEADER_WORDS + offsetOfAddress(site)];
+    return {
+      kind: "decision",
+      site,
+      on: word !== undefined && opOf(word) === Op.Choice ? "choice" : "jump",
+      value: story.pausedConditionValue,
+      raised: story.state.generatedChoices.map((choice) => Number(choice.sourcePath)),
+    };
+  }
+
+  protected leftScene(within: string): string | null {
+    const story = this._story;
+    const root = story.root;
+    const position = story.state.position;
+    if (!position) {
+      return null;
+    }
+    const scene = root.sceneOf(position.sequence);
+    if (scene === undefined || scene === within) {
+      return null;
+    }
+    let flow = position.sequence;
+    while (flow.owner >= 0) {
+      const owner = root.position(flow.owner)?.sequence;
+      if (!owner) {
+        break;
+      }
+      flow = owner;
+    }
+    if (flow.kind === SymbolKind.Function) {
+      return null;
+    }
+    const stack = this.stack();
+    return stack.some((address) => root.sceneAt(address) === within) ? null : scene;
+  }
+
+  protected runStory(options: RunOptions): Omit<RunResult, "draws" | "ambientReads"> {
+    const story = this._story;
+    const state = story.state;
+    const stepLimit = wholeAtLeast(options.steps, 1);
+    const depthLimit = wholeAtLeast(options.callDepth, 1);
+    const callbackSteps =
+      options.callbackSteps === undefined ? null : Math.max(0, Math.floor(options.callbackSteps));
+    const breakpoints = new Set(options.breakpoints ?? []);
+    const checkWatches = options.watches === "check" && this._watches.size > 0;
+    const executed: ProgramAddress[] = [];
+    const beatAddresses: ProgramAddress[] = [];
+    const stepLog: ProgramAddress[] = [];
+    const extra: Diagnostic[] = [];
+    const conditions = this.recordConditions();
+    let breaks: Break[] = [];
+    story.keepBeatImages = (options.history ?? "record") === "record";
+    story.endsTunnelAtBase = options.tunnelAtBase === "end";
+    story.tunnelEndedAt = null;
+    story.pauseBeforeEvaluatingConditions = options.decisions === "pause";
+    story.executedLog = breakpoints.size > 0 || options.recordExecuted ? stepLog : null;
+    story.beatLog = options.recordBeatAddresses ? beatAddresses : null;
+    const firstStep = story.stepCount;
+    let stop: Stop | null = null;
+    try {
+      const status = this.status();
+      if (status === "stopped") {
+        stop = { kind: "ended", ending: null, last: null, address: null, tunnelReturn: false };
+      } else if (status === "choosing") {
+        stop = this.menuStop();
+      } else if (checkWatches) {
+        this._watches.locate(story);
+      }
+      while (!stop) {
+        if (options.within !== undefined) {
+          const scene = this.leftScene(options.within);
+          if (scene !== null) {
+            stop = { kind: "left", scene };
+            break;
+          }
+        }
+        const stepBefore = story.stepCount;
+        stepLog.length = 0;
+        breaks = [];
+        story.stepLimit = callbackSteps === null ? null : stepBefore + 1 + callbackSteps;
+        try {
+          story.ContinueAsync();
+        } catch (error) {
+          if (!(error instanceof StepLimitExceeded)) {
+            throw error;
+          }
+          extra.push(this.overrun(callbackSteps!));
+        } finally {
+          story.stepLimit = null;
+        }
+        if (options.recordExecuted) {
+          executed.push(...stepLog);
+        }
+        if (story.pausedBeforeCondition !== null && story.stepCount === stepBefore) {
+          stop = this.decisionStop(story.pausedBeforeCondition);
+          break;
+        }
+        for (const address of stepLog) {
+          if (breakpoints.has(address)) {
+            breaks.push({ kind: "address", address });
+          }
+        }
+        if (checkWatches) {
+          for (const watch of this._watches.hits(story)) {
+            breaks.push({ kind: "write", watch });
+          }
+        }
+        if (!state.canContinue) {
+          stop = state.generatedChoices.length > 0 ? this.menuStop() : this.endedStop();
+        } else if (story.asyncContinueComplete) {
+          stop = { kind: "beat", beat: this.beat() };
+        } else if (breaks.length > 0) {
+          stop = { kind: "breakpoint" };
+        } else if (state.callstackDepth > depthLimit) {
+          stop = { kind: "depthLimit" };
+        } else if (story.stepCount - firstStep >= stepLimit) {
+          stop = { kind: "stepLimit" };
+        }
+      }
+    } finally {
+      story.keepBeatImages = true;
+      story.endsTunnelAtBase = false;
+      story.pauseBeforeEvaluatingConditions = false;
+      story.executedLog = null;
+      story.beatLog = null;
+      story.onEvaluateCondition = null;
+    }
+    return {
+      stop,
+      standing: this.standingNow(),
+      steps: story.stepCount - firstStep,
+      diagnostics: [...story.takeDiagnostics(), ...extra],
+      breaks,
+      conditions,
+      executed,
+      beatAddresses,
+    };
+  }
+
+  protected overrun(callbackSteps: number): Diagnostic {
+    const story = this._story;
+    const previous = story.state.previousAddress;
+    story.CancelAsyncContinue();
+    story.state.ForceEnd();
+    story.ending = "error";
+    return {
+      severity: "error",
+      message: `A library function ran more than ${callbackSteps} instructions of the script it called back.`,
+      address: previous >= 0 ? previous : null,
+    };
+  }
+}
+

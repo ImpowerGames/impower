@@ -8,6 +8,8 @@ import {
 } from "../src/runtime/StdLibSignatures";
 import type { ProgramRoot } from "../src/program/ProgramRoot";
 import { ProgramStory } from "../src/program/ProgramStory";
+import { createStoryVm, type StoryVmCreated } from "../src/program/storyVm/StoryVm";
+import type { Host, VmOptions } from "../src/vm";
 
 const TEST_EXTERNAL = "__test_external";
 
@@ -81,4 +83,24 @@ export function testStory(root: ProgramRoot | undefined): TestStory {
     throw new Error("The compile built no statement chunks, so there is no story to run.");
   }
   return new TestProgramStory(root);
+}
+
+export const fixedHost = (host: Partial<Host> = {}): Host => ({
+  log: () => {},
+  unixTime: () => 0,
+  clock: () => 0,
+  localOffset: () => 0,
+  progress: () => {},
+  ...host,
+});
+
+export function testVm(
+  root: ProgramRoot | undefined,
+  options: VmOptions = {},
+  host: Host = fixedHost(),
+): StoryVmCreated {
+  if (!root) {
+    throw new Error("The compile built no statement chunks, so there is no story to run.");
+  }
+  return createStoryVm(root, host, options);
 }

@@ -1,0 +1,61 @@
+import { ObjectValue, StringValue, VariablePointerValue } from "../../runtime/Value";
+import type { Define, ValueMap } from "../../vm";
+import type { ProgramStory } from "../ProgramStory";
+import { copyFields } from "./storyValues";
+
+const DEFINE_MARKER = "__define";
+const DEFINE_PARENT_MARKER = "__defineParent";
+const INDEX_MARKER = "__index";
+const MAX_LEVELS = 64;
+
+const metaText = (table: ObjectValue, key: string): string | null => {
+  const entry = table.metatable?.value?.get(key);
+  return entry instanceof StringValue ? entry.value : null;
+};
+
+const isDefine = (value: unknown): value is ObjectValue =>
+  value instanceof ObjectValue && metaText(value, DEFINE_MARKER) !== null;
+
+const levelsOf = (define: ObjectValue): ValueMap[] => {
+  const levels: ValueMap[] = [];
+  let level: ObjectValue | null = define;
+  while (level?.value && levels.length < MAX_LEVELS) {
+    levels.push(copyFields(level, (field) => !isDefine(field)));
+    const index: unknown = level.metatable?.value?.get(INDEX_MARKER);
+    level = index instanceof ObjectValue ? index : null;
+  }
+  return levels;
+};
+
+export const definesOf = (story: ProgramStory): Define[] => {
+  const variables = story.state.variablesState;
+  const order: ObjectValue[] = [];
+  const within = new Map<ObjectValue, Set<string>>();
+  const list = (define: ObjectValue): void => {
+    if (!within.has(define)) {
+      within.set(define, new Set());
+      order.push(define);
+    }
+  };
+  for (const name of variables.globalEntries.keys()) {
+    const held = variables.GetVariableWithName(name);
+    const value = held instanceof VariablePointerValue ? variables.ValueAtVariablePointer(held) : held;
+    if (!isDefine(value)) {
+      continue;
+    }
+    list(value);
+    const lister = metaText(value, DEFINE_MARKER)!;
+    for (const member of value.value?.values() ?? []) {
+      if (isDefine(member)) {
+        list(member);
+        within.get(member)!.add(lister);
+      }
+    }
+  }
+  return order.map((define) => ({
+    type: metaText(define, DEFINE_PARENT_MARKER),
+    name: metaText(define, DEFINE_MARKER)!,
+    within: [...within.get(define)!],
+    levels: levelsOf(define),
+  }));
+};

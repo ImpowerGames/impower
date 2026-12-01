@@ -1,0 +1,100 @@
+import { describe, expect, test } from "vitest";
+import { MAIN_URI } from "../program/programHarness";
+import { runToStop, script, vmOf } from "./storyVmHarness";
+
+const STORY = script(
+  "store gold = 1",
+  "store bag = {coins = 2}",
+  "scene start",
+  "  -> shop",
+  "end",
+  "scene shop",
+  "  local price = 3",
+  "  Shop.",
+  "  choose",
+  "    * Buy",
+  "      Bought.",
+  "    + Look",
+  "      Looked.",
+  "  end",
+  "  -> shop",
+  "end",
+);
+
+describe("the story VM's save value operations over ProgramStory", () => {
+  test("lists the seed, the stores, their fields and the visits under the editor's keys", () => {
+    const { vm } = vmOf(STORY);
+    const { values } = vm.saveValues();
+    expect(values).toContainEqual({ key: "store:gold", value: 1 });
+    expect(values).toContainEqual({ key: "store:bag.coins", value: 2 });
+    expect(values).toContainEqual({ key: "visits:shop", value: 0 });
+    expect(values.some((value) => value.key === "seed")).toBe(true);
+  });
+
+  test("applies changes under those keys and lists the ones it skipped", () => {
+    const { vm } = vmOf(STORY);
+    const applied = vm.applySaveValues([
+      { key: "store:gold", value: 5 },
+      { key: "store:bag.coins", value: 9 },
+      { key: "visits:shop", value: 2 },
+      { key: "seed", value: 1.5 },
+      { key: "store:nothing", value: 1 },
+      { key: "visits:shop", value: -1 },
+    ]);
+    expect(applied.skipped).toEqual([
+      { key: "seed", reason: "wrongType" },
+      { key: "store:nothing", reason: "unknownKey" },
+      { key: "visits:shop", reason: "wrongType" },
+    ]);
+    expect(vm.global("gold")).toEqual({ ok: true, value: 5 });
+    expect(vm.global("bag")).toEqual({ ok: true, value: { coins: 9 } });
+    expect(vm.saveValues().values).toContainEqual({ key: "visits:shop", value: 2 });
+    expect(vm.standing().untouched).toBe(false);
+  });
+
+  test("lists the frames of the story and changes a local in them", () => {
+    const { vm } = vmOf(STORY);
+    const holdsPrice = () =>
+      vm.saveValues().frames.findIndex((frame) => frame.scopes.flat().some((local) => local.name === "price"));
+    while (holdsPrice() < 0) {
+      vm.run({ steps: 1 });
+    }
+    const frame = holdsPrice();
+    expect(vm.saveValues().frames[frame]!.address).toBe(vm.standing().at);
+    expect(vm.applySaveValues([{ key: `local:${frame}:price`, value: 7 }]).skipped).toEqual([]);
+    expect(vm.saveValues().frames[frame]!.scopes.flat()).toContainEqual({ name: "price", value: 7 });
+    expect(vm.applySaveValues([{ key: `local:${frame}:nothing`, value: 7 }]).skipped).toEqual([
+      { key: `local:${frame}:nothing`, reason: "unknownKey" },
+    ]);
+  });
+
+  test("loads only the values of a save, keeping its frames for listing", () => {
+    const { vm } = vmOf(STORY);
+    vm.setGlobal("gold", 8);
+    runToStop(vm);
+    const saved = vm.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    const other = vmOf(STORY).vm;
+    expect(other.loadSaveValues(saved.save)).toEqual({ ok: true });
+    expect(other.standing().status).toBe("stopped");
+    expect(other.global("gold")).toEqual({ ok: true, value: 8 });
+    const { frames } = other.saveValues();
+    expect(frames.length).toBeGreaterThan(0);
+    expect(frames.every((frame) => frame.address === null)).toBe(true);
+    expect(other.loadSaveValues("{}")).toMatchObject({ ok: false, failure: { kind: "unreadable" } });
+  });
+
+  test("turns the key of a once-only option into its saved form and back", () => {
+    const { vm } = vmOf(STORY);
+    runToStop(vm);
+    vm.choose(0);
+    runToStop(vm);
+    const place = vm.saveValues().values.find((value) => value.key.startsWith("place:"));
+    expect(place?.key.endsWith(MAIN_URI)).toBe(true);
+    const form = vm.savedKey(place!.key);
+    expect(form?.startsWith("form:")).toBe(true);
+    expect(vm.placeSavedKey(form!)).toBe(place!.key);
+    expect(vm.savedKey("store:gold")).toBeNull();
+    expect(vm.placeSavedKey("form:{}")).toBeNull();
+  });
+});

@@ -2507,20 +2507,27 @@ export const statementSave = (root: ProgramRoot, address: number): string | unde
   return JSON.stringify({ st, listings: forms.listings(), parts: forms.parts() });
 };
 
-export const placesStatement = (root: ProgramRoot, saved: string): boolean => {
+const statementPlacement = (root: ProgramRoot, saved: string): StatementPlacement | undefined => {
   let form: { st?: SavedStatement; listings?: SavedListing[]; parts?: SavedParts[] };
   try {
     form = JSON.parse(saved);
   } catch {
-    return false;
+    return undefined;
   }
   if (!form?.st) {
-    return false;
+    return undefined;
   }
-  return (
-    new FormPlacer(root, form.listings ?? [], form.parts ?? []).placeStatement(form.st) !==
-    undefined
-  );
+  return new FormPlacer(root, form.listings ?? [], form.parts ?? []).placeStatement(form.st)
+    ?.placed;
+};
+
+export const placesStatement = (root: ProgramRoot, saved: string): boolean =>
+  statementPlacement(root, saved) !== undefined;
+
+export const placeStatement = (root: ProgramRoot, saved: string): number | undefined => {
+  const placed = statementPlacement(root, saved);
+  const chunk = placed?.sequence.arrays.chunks[placed.entry];
+  return chunk ? addressOf(chunkId(chunk), 0) : undefined;
 };
 
 export const countsSave = (

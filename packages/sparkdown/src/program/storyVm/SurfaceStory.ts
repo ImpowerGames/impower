@@ -1,0 +1,117 @@
+import type { RaisedError } from "../../runtime/Error";
+import type { InkObject } from "../../runtime/Object";
+import { PushPopType } from "../../runtime/PushPop";
+import { MultiValue } from "../../runtime/Value";
+import { Void } from "../../runtime/Void";
+import type { DeclarationDiagnostic, Diagnostic } from "../../vm";
+import { addressOf } from "../ProgramChunk";
+import { ProgramStory } from "../ProgramStory";
+
+interface DeclarationTag {
+  readonly declaration: number;
+  readonly global: number;
+}
+
+const pendingDiagnostics = new WeakMap<SurfaceStory, Diagnostic[]>();
+
+const declarationTags = new WeakMap<RaisedError, DeclarationTag>();
+
+const diagnosticOf = (
+  severity: Diagnostic["severity"],
+  text: string,
+  raised: RaisedError | undefined,
+): Diagnostic => {
+  const diagnostic: Diagnostic = {
+    severity,
+    message: raised?.message ?? text,
+    address: raised?.address ?? null,
+  };
+  const tag = raised ? declarationTags.get(raised) : undefined;
+  return tag ? ({ ...diagnostic, ...tag } satisfies DeclarationDiagnostic) : diagnostic;
+};
+
+export class SurfaceStory extends ProgramStory {
+  protected _returned: InkObject[] = [];
+
+  override AddError(
+    message: string,
+    isWarning = false,
+    useEndLineNumber = false,
+    raisedAddress: number | null = null,
+  ): void {
+    const declaration = this._declarationRunning;
+    const global = this._declarationGlobals;
+    super.AddError(message, isWarning, useEndLineNumber, raisedAddress);
+    if (declaration === null) {
+      return;
+    }
+    const state = this.state;
+    const count = (isWarning ? state.currentWarnings : state.currentErrors)?.length ?? 0;
+    const raised = (isWarning ? state.raisedWarnings : state.raisedErrors)[count - 1];
+    if (raised) {
+      declarationTags.set(raised, { declaration: addressOf(declaration, 0), global });
+    }
+  }
+
+  protected override reportErrors(): void {
+    const state = this.state;
+    if (!state.hasError && !state.hasWarning) {
+      return;
+    }
+    let pending = pendingDiagnostics.get(this);
+    if (!pending) {
+      pending = [];
+      pendingDiagnostics.set(this, pending);
+    }
+    const warnings = state.currentWarnings ?? [];
+    const errors = state.currentErrors ?? [];
+    warnings.forEach((text, i) => pending.push(diagnosticOf("warning", text, state.raisedWarnings[i])));
+    errors.forEach((text, i) => pending.push(diagnosticOf("error", text, state.raisedErrors[i])));
+    this.ResetErrors();
+  }
+
+  takeDiagnostics(): Diagnostic[] {
+    this.reportErrors();
+    const pending = pendingDiagnostics.get(this) ?? [];
+    pendingDiagnostics.delete(this);
+    return pending;
+  }
+
+  takeDeclarationDiagnostics(): DeclarationDiagnostic[] {
+    return this.takeDiagnostics().filter(
+      (diagnostic): diagnostic is DeclarationDiagnostic => "declaration" in diagnostic,
+    );
+  }
+
+  protected override completeFunctionEvaluation(): unknown {
+    const state = this.state;
+    const element = state.callStack.currentElement;
+    this._returned =
+      element?.type === PushPopType.FunctionEvaluationFromGame
+        ? state.evaluationStack
+            .slice(element.evaluationStackHeightWhenPushed)
+            .flatMap((value) => (value instanceof MultiValue ? value.values : [value]))
+            .filter((value) => !(value instanceof Void))
+        : [];
+    return super.completeFunctionEvaluation();
+  }
+
+  takeReturned(): InkObject[] {
+    const returned = this._returned;
+    this._returned = [];
+    return returned;
+  }
+
+  reseed(seed: number): void {
+    this.resetSeed = seed;
+    this.resetState();
+  }
+
+  lastRunAddress(): number | undefined {
+    return this.runningAddress();
+  }
+
+  resumeLine(): void {
+    this._asyncContinueActive = true;
+  }
+}

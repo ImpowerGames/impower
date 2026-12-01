@@ -5,11 +5,14 @@ import { SparkdownCompiler } from "../../packages/sparkdown/src/compiler/classes
 import { ProgramStory } from "../../packages/sparkdown/src/program/ProgramStory";
 import type { ProgramRoot } from "../../packages/sparkdown/src/program/ProgramRoot";
 import { codeWords } from "../../packages/sparkdown/src/program/ProgramChunk";
+import { createStoryVm } from "../../packages/sparkdown/src/program/storyVm/StoryVm";
+import { copyOut } from "../../packages/sparkdown/src/program/storyVm/storyValues";
+import type { Beat, Host, Value } from "../../packages/sparkdown/src/vm";
 import { MAIN_URI, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats } from "./benchProject";
 
 interface ProgramBenchConfig {
   project: string;
-  candidate: "program-step" | "program-line";
+  candidate: "program-step" | "program-line" | "surface-run";
   samples: number;
   warmup: number;
   json?: string;
@@ -21,7 +24,7 @@ if (!config?.project) throw new Error("run through scripts/bench/engine-bench.mj
 const SCENE = "MAIN";
 const NOOP = () => {};
 
-type Line = [text: string, tags: string[], display: [string, unknown][][]];
+type Line = [text: string, tags: string[], display: Value[]];
 
 interface Run {
   steps: number;
@@ -34,7 +37,7 @@ interface Engine {
   stepCount: number;
   currentText: string | null;
   currentTags: string[];
-  currentDisplayInstructions: { value: Map<string, { value?: unknown }> | null }[];
+  currentDisplayInstructions: Parameters<typeof copyOut>[0][];
   onError: unknown;
   ResetState(): void;
   ChoosePathString(path: string): void;
@@ -47,9 +50,7 @@ function candidate(story: Engine, perStep: boolean) {
   const take = (): Line => [
     story.currentText ?? "",
     [...story.currentTags],
-    story.currentDisplayInstructions.map((table) =>
-      [...(table.value ?? [])].map(([key, v]): [string, unknown] => [key, v?.value]),
-    ),
+    story.currentDisplayInstructions.map(copyOut),
   ];
   return {
     prepare() {
@@ -75,6 +76,41 @@ function candidate(story: Engine, perStep: boolean) {
   };
 }
 
+const QUIET_HOST: Host = {
+  log: NOOP,
+  unixTime: () => 0,
+  clock: () => 0,
+  localOffset: () => 0,
+  progress: NOOP,
+};
+
+function surfaceCandidate(root: ProgramRoot) {
+  const { vm } = createStoryVm(root, QUIET_HOST, { processEscapes: true, collapseWhitespace: true });
+  const lineOf = (beat: Beat): Line => [beat.text, [...beat.tags], [...beat.display]];
+  return {
+    prepare() {
+      vm.reset();
+      vm.start({ kind: "flow", name: SCENE });
+    },
+    run(): Run {
+      const lines: Line[] = [];
+      let steps = 0;
+      for (;;) {
+        const { stop, steps: ran } = vm.run({ history: "skip" });
+        steps += ran;
+        if (stop.kind === "beat") {
+          lines.push(lineOf(stop.beat));
+        } else if (stop.kind === "ended") {
+          if (stop.last) lines.push(lineOf(stop.last));
+          return { steps, lines };
+        } else {
+          throw new Error(`the surface run stopped at ${stop.kind}`);
+        }
+      }
+    },
+  };
+}
+
 const instructionsOf = (root: ProgramRoot): number =>
   root
     .flowNamed(SCENE)!
@@ -89,9 +125,11 @@ function main() {
   const cold: any = compiler.compile({ textDocument: { uri: MAIN_URI }, startFrom } as any);
   const program = cold.program;
   if (!program.chunks) throw new Error("the project did not compile");
-  const story = new ProgramStory(program.chunks) as unknown as Engine;
   const instructions = instructionsOf(program.chunks);
-  const bench = candidate(story, drive === "step");
+  const bench =
+    drive === "run"
+      ? surfaceCandidate(program.chunks)
+      : candidate(new ProgramStory(program.chunks) as unknown as Engine, drive === "step");
   const totals: number[] = [];
   let last: Run = { steps: 0, lines: [] };
   for (let i = 0; i < config.warmup + config.samples; i++) {
