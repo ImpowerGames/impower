@@ -4,6 +4,8 @@ export const SHOWING_ATTRIBUTE = "data-showing";
 
 export const PRESENCE_ATTRIBUTE = "data-presence";
 
+export const STYLE_IMAGE_ATTRIBUTE = "data-style-image";
+
 export const PRESENCE_STATES = ["initial", "show", "hide"] as const;
 
 export type Presence = (typeof PRESENCE_STATES)[number];

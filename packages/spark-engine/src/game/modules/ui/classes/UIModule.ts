@@ -47,6 +47,7 @@ import {
   isAttributeProp,
   isReservedAttribute,
   PRESENCE_ATTRIBUTE,
+  STYLE_IMAGE_ATTRIBUTE,
   toDataAttributeName,
   WIDGET_CONTROL_ATTRIBUTE,
 } from "@impower/sparkdown/src/compiler/constants/dataAttributeProps";
@@ -2623,7 +2624,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const content = state?.content;
     const style = state?.style;
     this.noteLayoutStyle(style);
-    const attributes = state?.attributes;
+    const attributes =
+      name && this.stylesFor(name.split(" ")).length > 0
+        ? { ...state?.attributes, [STYLE_IMAGE_ATTRIBUTE]: "" }
+        : state?.attributes;
     const breakpoints = this.breakpoints;
     const el = new Element(parent, id, type, name, before);
     this.noteElementShowing(el, state);

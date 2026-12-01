@@ -35,6 +35,10 @@ style tray {
   image = ui_box:header.on
 }
 
+style plain {
+  @hovered { image = ui_box }
+}
+
 scene start
   HERO:
     Hello.
@@ -135,6 +139,17 @@ describe("the player reports a style's `image` (#3062)", () => {
     reports.length = 0;
     await read(h);
     expect(reports).toEqual([]);
+  });
+
+  test("watches only the elements whose picture a style or an inline prop sets", async () => {
+    const watched = async (source: string) => {
+      const h = createDOMHarness(source, 0, { files: FILES, autoOpenAll: false });
+      await h.ready;
+      await flushMicrotasks(10);
+      return [...(h.ui as any)._imageHolders].map((holder: HTMLElement) => holder.classList[0]).sort();
+    };
+    expect(await watched(SOURCE)).toEqual(["box", "label", "plain", "tray"]);
+    expect(await watched(`layout main {\n  box { image }\n  other { image }\n}\n\nstyle box {\n  opacity = 0.5\n}\n\nscene start\n  Hello.\nend\n`)).toEqual([]);
   });
 
   test("an element with no content still reports", async () => {

@@ -66,7 +66,7 @@ import {
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SpeechMessage";
 import type { ThemeVariables } from "../../../../sparkle-style-transformer/src/types/themeVariables";
 import { escapeCssIdentifier } from "../../../../sparkle-style-transformer/src/utils/themeVariableName";
-import { PRESENCE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { getCssEquivalent } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { readCssPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import { answeredInBeat } from "../utils/answeredInBeat";
@@ -2237,7 +2237,7 @@ export default class UIManager extends Manager {
           }
         }
         this._placeCursor.set(parent, el);
-        if (el.classList.contains("image")) {
+        if (el.classList.contains("image") && parent.hasAttribute(STYLE_IMAGE_ATTRIBUTE)) {
           this.holdImage(parent);
         }
       }
