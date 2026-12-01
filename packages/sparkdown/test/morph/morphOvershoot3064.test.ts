@@ -164,6 +164,15 @@ describe("a play's progress follows an easing past its ends", () => {
     expect(offsetAt(back, 1.5)).toBe(0);
   });
 
+  test("a play whose easing ends past 1 holds its end pose once it finishes", () => {
+    const ending = new MorphTimeline(timing("linear(0, 1.5 50%, 1.2)", { duration: 0.5, trigger: "change" }), morphRandom("s"));
+    expect(offsetAt(ending, 0.25)).toBeCloseTo(1.5, 9);
+    expect(offsetAt(ending, 0.4)).toBeGreaterThan(1.2);
+    expect(ending.at(1)).toEqual({ phase: "done", play: 0, offset: 1 });
+    const gapped = new MorphTimeline(timing("linear(0, 1.5 50%, 1.2)", { iterations: 2, iteration_delay_min: 1, iteration_delay_max: 1 }), morphRandom("s"));
+    expect(gapped.at(1.5)).toEqual({ phase: "between", play: 0, offset: 1 });
+  });
+
   test("the rim's easing swells past its end shape and settles on it", () => {
     const rim = new MorphTimeline(timing("cubic-bezier(0.541, 1.65, 0.609, 1.65)", { duration: 0.08 }), morphRandom("s"));
     let peak = 0;

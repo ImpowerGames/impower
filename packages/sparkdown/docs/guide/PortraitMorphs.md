@@ -606,7 +606,7 @@ morph rim_out {
 }
 ```
 
-A rim that returns to its dialogue shape under this morph swells past that shape and settles back onto it. Past the end of the play a morph continues the segment that reaches its last pose, and before the start the segment that leaves its first; a last pose written before `100%` holds until the end of the play and then carries on the same way. Pairs morphed with `bend` or `trace`, fades, cuts, scales, colours, gradients, clip openings, `spread` and moved layers hold their end while the easing is past it.
+A rim that returns to its dialogue shape under this morph swells past that shape and settles back onto it. Past the end of the play a morph continues the segment that reaches its last pose, and before the start the segment that leaves its first; a last pose written before `100%` holds until the end of the play and then carries on the same way. A curve whose last value is above 1 or below 0, such as `linear(0, 1.5 50%, 1.2)`, still settles on the end drawing when the play finishes. Pairs morphed with `bend` or `trace`, fades, cuts, scales, colours, gradients, clip openings, `spread` and moved layers hold their end while the easing is past it.
 
 ### Playing on a change
 

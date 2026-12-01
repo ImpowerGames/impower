@@ -4430,7 +4430,7 @@ function gridEnds(grid: number, reach: MorphEasingRange): number[] {
 }
 
 function gridCount(grid: number, reach: MorphEasingRange): number {
-  return grid > 0 ? grid + 1 + (reach.min === 0 && reach.max === 1 ? 0 : 2) : 0;
+  return grid > 0 ? grid + 1 + (reach.min < 0 ? 1 : 0) + (reach.max > 1 ? 1 : 0) : 0;
 }
 
 function gridOffsets(grid: number, reach: MorphEasingRange): number[] {

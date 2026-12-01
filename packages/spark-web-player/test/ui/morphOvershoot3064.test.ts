@@ -177,6 +177,14 @@ describe("a tween whose easing overshoots plans and draws poses past its end (#3
     expect(offsetOf(lips()[0]!)).toBeCloseTo(0.75, 3);
   });
 
+  test("a one-sided overshoot with room for three poses still draws its peak", async () => {
+    const { playback, layer, ready, lips } = await played(SWELL, 1, (bytes) => 3 * bytes);
+    await until(() => ready() && lips().length > 0, "the morph's view");
+    expect(Math.max(...plannedOffsets(layer()))).toBe(1.2);
+    playback.advance(0.5);
+    expect(offsetOf(lips()[0]!)).toBeCloseTo(1.2, 3);
+  });
+
   test("the grid past the end stays within the frame budget", async () => {
     const { layer, ready, lips } = await played(SWELL, 1, (bytes) => 12 * bytes);
     await until(() => ready() && lips().length > 0, "the morph's view");
@@ -184,6 +192,17 @@ describe("a tween whose easing overshoots plans and draws poses past its end (#3
     expect(offsets.length).toBeLessThanOrEqual(12);
     expect(offsets.length).toBeGreaterThan(6);
     expect(Math.max(...offsets)).toBeGreaterThan(1);
+  });
+});
+
+describe("a change whose easing ends past 1 (#3064)", () => {
+  test("swells past its end and settles on the end drawing", async () => {
+    const { playback, ready, lips } = await played(CHANGE.replace("linear(0, 1.2 50%, 1)", "linear(0, 1.5 50%, 1.2)"), 2);
+    await until(() => ready() && lips().length > 0, "the change's view");
+    playback.advance(0.25);
+    expect(offsetOf(lips()[0]!)).toBeCloseTo(1.5, 3);
+    playback.advance(0.5);
+    expect(numbers(lips()[0]!)).toEqual(numbers(FROWN));
   });
 });
 
