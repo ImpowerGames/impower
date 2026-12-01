@@ -322,6 +322,42 @@ export const TAIL_REWRITE_THEN_GROW: EditCase = {
   ],
 };
 
+const dialogueLine = (number: number, text: string): EditStep => (s) =>
+  replaceEdit(s, `dialogue line number ${number}`, text);
+
+export const ABANDONED_PARSE: EditCase = {
+  name: "the edit of a parse abandoned midway",
+  source: BRANCH_SOURCE,
+  steps: [dialogueLine(20, "dialogue line number XX")],
+};
+
+export const AFTER_AN_ABANDONED_PARSE: EditCase = {
+  name: "the edit parsed after another's parse was abandoned",
+  source: BRANCH_SOURCE,
+  steps: [dialogueLine(30, "dialogue line number YY")],
+};
+
+export const BRANCH_A: EditCase = {
+  name: "one branch off a tree, edited again",
+  source: BRANCH_SOURCE,
+  steps: [
+    dialogueLine(15, "branch A line"),
+    (s) => replaceEdit(s, "branch A line", "branch A line more"),
+  ],
+};
+
+export const BRANCH_B: EditCase = {
+  name: "another branch off the same tree",
+  source: BRANCH_SOURCE,
+  steps: [dialogueLine(25, "branch B line")],
+};
+
+export const ABANDONED_BEFORE_A_TAIL_REWRITE: EditCase = {
+  name: "the edit abandoned before a tail rewrite",
+  source: BRANCH_SOURCE,
+  steps: [dialogueLine(10, "dialogue line number QQ")],
+};
+
 export const TRAILING_WHITESPACE_RESTART: EditCase = {
   name: "trailing whitespace after a top-level end",
   source: "while x do\n  foo()\nend  \nAn action line here.\nAnother action line.\n",
@@ -613,24 +649,44 @@ const MIDDLE_ROOM = ROOM_SCENES / 2;
 export const ROOM_CUE_AT = ROOMS.indexOf(`    SPEAKER_${MIDDLE_ROOM}_${ROOM_CUES / 2}:`);
 export const ROOM_TYPED_AT = ROOMS.indexOf(`Line ${MIDDLE_ROOM} number ${ROOM_CUES / 2}.`) + 4;
 
+const typedInRoom = (insert: string, after = 0): EditStep => () => ({
+  from: ROOM_TYPED_AT + after,
+  to: ROOM_TYPED_AT + after,
+  insert,
+});
+
+export const ROOM_TYPED: EditCase = {
+  name: "a character typed in the middle scene of many",
+  source: ROOMS,
+  steps: [typedInRoom("x")],
+};
+
+export const ROOM_DISCARDED: EditCase = {
+  name: "text typed in a state that is then discarded",
+  source: ROOMS,
+  steps: [typedInRoom("discarded")],
+};
+
+export const ROOM_CUE_THEN_TYPED: EditCase = {
+  name: "a cue inserted in the middle scene of many, then typed after",
+  source: ROOMS,
+  steps: [
+    () => ({ from: ROOM_CUE_AT, to: ROOM_CUE_AT, insert: CUE }),
+    typedInRoom("y", CUE.length),
+  ],
+};
+
+export const ROOM_TYPED_FROM_A_STALE_BASE: EditCase = {
+  name: "a character typed from a base two states back",
+  source: ROOMS,
+  steps: [typedInRoom("z")],
+};
+
 export const ROOM_EDITS: EditCase[] = [
-  {
-    name: "a character typed in the middle scene of many",
-    source: ROOMS,
-    steps: [() => ({ from: ROOM_TYPED_AT, to: ROOM_TYPED_AT, insert: "x" })],
-  },
-  {
-    name: "a cue inserted in the middle scene of many, then typed after",
-    source: ROOMS,
-    steps: [
-      () => ({ from: ROOM_CUE_AT, to: ROOM_CUE_AT, insert: CUE }),
-      () => ({
-        from: ROOM_TYPED_AT + CUE.length,
-        to: ROOM_TYPED_AT + CUE.length,
-        insert: "y",
-      }),
-    ],
-  },
+  ROOM_TYPED,
+  ROOM_DISCARDED,
+  ROOM_CUE_THEN_TYPED,
+  ROOM_TYPED_FROM_A_STALE_BASE,
 ];
 
 export const COUPLED_SCREENPLAY = coupledScreenplay();
@@ -705,6 +761,11 @@ export const EDIT_CASES: EditCase[] = [
   })),
   WARMED_BACKSPACE,
   TAIL_REWRITE_THEN_GROW,
+  ABANDONED_PARSE,
+  AFTER_AN_ABANDONED_PARSE,
+  BRANCH_A,
+  BRANCH_B,
+  ABANDONED_BEFORE_A_TAIL_REWRITE,
   TRAILING_WHITESPACE_RESTART,
   BLANK_LINE_RESTART,
   ...READ_PAST_LINE_CASES,

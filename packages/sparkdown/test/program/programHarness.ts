@@ -132,15 +132,19 @@ export function programSession(
       return compile().chunks!;
     },
     reseed() {
-      const compiler = c.compiler as any;
-      const table = compiler._binaryTable;
-      const grown = table.strings.length * 2 + 600;
-      for (let i = 0; i < grown; i += 1) {
-        table.strings.push(`unused ${i}`);
-      }
-      compiler.maybeReseedBinaryTable();
+      reseedBinaryTable(c.compiler);
     },
   };
+}
+
+export function reseedBinaryTable(compiler: SparkdownCompiler): void {
+  const internals = compiler as any;
+  const table = internals._binaryTable;
+  const grown = table.strings.length * 2 + 600;
+  for (let i = 0; i < grown; i += 1) {
+    table.strings.push(`unused ${i}`);
+  }
+  internals.maybeReseedBinaryTable();
 }
 
 export interface Beat {

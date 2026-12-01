@@ -3,7 +3,7 @@ import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
 import type { PackedUpdate } from "../../src/program/packedProgram";
 import { decodePacked, isPackedProgram } from "../../src/program/packedProgramCodec";
-import type { ProgramRoot } from "../../src/program/ProgramRoot";
+import { ProgramRoot, type ProgramRootParts } from "../../src/program/ProgramRoot";
 import { EDIT_CASES, TRANSACTIONS } from "../incremental/editCases";
 import { type Edit, replaceEdit } from "../incremental/incremental";
 import {
@@ -14,8 +14,9 @@ import {
   transcriptOf,
   type EditingSession,
 } from "./packedProgramHarness";
+import { reseedBinaryTable } from "./programHarness";
 
-const session = (source: string): EditingSession =>
+const session =(source: string): EditingSession =>
   editingSession(scriptProject("updates", [["main.sd", source]]));
 
 class UpdateChain {
@@ -261,7 +262,12 @@ describe("what an update holds", () => {
     const first = editing.compile()!;
     editing.edit([replaceEdit(editing.text, "First line.", "Second line.")]);
     const third = editing.edit([replaceEdit(editing.text, "store hp = 100", "store hp = 7")])!;
-    const loaded = loadProgramUpdate(loadProgram(packProgram(first)), packProgramUpdate(third, first));
+    const update = packProgramUpdate(third, first);
+    expect(decodePacked(update).header).toMatchObject({ id: third.id, base: first.id });
+    expect(Object.keys(decodePacked(update).sections)).toEqual(
+      expect.arrayContaining(["strings", "sequences", "chunks", "initialization"]),
+    );
+    const loaded = loadProgramUpdate(loadProgram(packProgram(first)), update);
     expect(firstDifference(packProgram(loaded), packProgram(third))).toBe(-1);
   });
 
@@ -328,32 +334,31 @@ describe("what an update holds", () => {
     const at = editing.text.indexOf("First line.");
     const before = editing.text.slice(0, at).split("\n");
     const start = { line: before.length - 1, character: before.at(-1)!.length };
-    quietly(() =>
+    const uri = "inmemory://updates/main.sd";
+    const held = chain.previous!.table.extent.strings;
+    const previewed = quietly(() =>
       editing.compiler.previewCompile({
-        textDocument: { uri: "inmemory://updates/main.sd", version: 2 },
+        textDocument: { uri, version: editing.compiler.documents.get(uri)!.version },
         contentChanges: [{ range: { start, end: start }, text: "A previewed string. " }],
-        root: { uri: "inmemory://updates/main.sd" },
-        startFrom: { file: "inmemory://updates/main.sd", line: start.line },
+        root: { uri },
+        startFrom: { file: uri, line: start.line },
       } as never),
     );
+    expect(previewed.outdated).toBeUndefined();
+    expect(previewed.program?.chunks?.id).toBeGreaterThan(chain.previous!.id);
+    const previewedStrings = chain.previous!.table.strings.slice(held);
+    expect(previewedStrings.join("\n")).toContain("A previewed string.");
     expect(
       chain.follow(editing.edit([replaceEdit(editing.text, "First line.", "A committed string.")])),
     ).toBe(-1);
     expect(chain.loaded!.table.strings).toContain("A committed string.");
+    expect(chain.loaded!.table.strings).toEqual(expect.arrayContaining(previewedStrings));
   });
 
   test("a program of a later table generation arrives as a whole program", () => {
     const editing = session(STORY);
     const first = editing.compile()!;
-    const compiler = editing.compiler as unknown as {
-      _binaryTable: { strings: string[] };
-      maybeReseedBinaryTable(): void;
-    };
-    const unused = compiler._binaryTable.strings.length * 2 + 600;
-    for (let i = 0; i < unused; i += 1) {
-      compiler._binaryTable.strings.push(`unused ${i}`);
-    }
-    compiler.maybeReseedBinaryTable();
+    reseedBinaryTable(editing.compiler);
     const second = editing.edit([replaceEdit(editing.text, "First line.", "Another line.")])!;
     expect(second.generation).toBe(first.generation + 1);
     const update = packProgramUpdate(second, first);
@@ -363,6 +368,85 @@ describe("what an update holds", () => {
     expect(loaded.symbolFrom(first.flowNamed("start")!.flow, first.generation)).toBe(
       second.flowNamed("start")!.flow,
     );
+  });
+
+  type VariedPart = Exclude<
+    keyof ProgramRootParts,
+    "table" | "generation" | "sequences" | "chunkIndex"
+  >;
+
+  const VARIED: {
+    [K in VariedPart]: readonly ((parts: ProgramRootParts) => ProgramRootParts[K])[];
+  } = {
+    id: [(parts) => parts.id + 7],
+    since: [(parts) => parts.since + 1],
+    flows: [(parts) => new Map([...parts.flows].reverse())],
+    scriptFlows: [
+      (parts) => new Map([...parts.scriptFlows].map(([uri, ids]) => [uri, [...ids].reverse()])),
+    ],
+    declarations: [() => new Map()],
+    initialization: [() => []],
+    definitions: [
+      (parts) => {
+        const parent = parts.definitions.parent.slice();
+        const last = parent.length - 1;
+        parent[last] = parent[last] === 0 ? -1 : 0;
+        return { ...parts.definitions, parent };
+      },
+    ],
+    labels: [(parts) => new Map([...parts.labels, [0, "another label"]])],
+    runFiles: [
+      (parts) =>
+        new Map([...parts.runFiles, [0, { uri: "inmemory://updates/other.sd", label: "other" }]]),
+    ],
+    symbolRemaps: [
+      (parts) => parts.symbolRemaps.map((remap) => remap.map(() => -1)),
+      (parts) => parts.symbolRemaps.map((remap) => remap.slice()),
+    ],
+    tables: [() => null, (parts) => ({ ...parts.tables!, luauEntry: !parts.tables!.luauEntry })],
+  };
+
+  test("each part of a root that differs from the root before is carried by the update", () => {
+    const editing = session(STORY);
+    const first = editing.compile()!;
+    reseedBinaryTable(editing.compiler);
+    const base = editing.edit([replaceEdit(editing.text, "First line.", "Another line.")])!;
+    expect(base.parts.symbolRemaps).toHaveLength(1);
+    const whole = packProgram(base);
+    const carried: Record<string, string[][]> = {};
+    for (const part of Object.keys(VARIED) as VariedPart[]) {
+      carried[part] = VARIED[part].map((vary) => {
+        const next = new ProgramRoot({ ...base.parts, id: base.id + 1, [part]: vary(base.parts) });
+        const update = packProgramUpdate(next, base);
+        const decoded = decodePacked(update);
+        expect(decoded.header.base, part).toBe(base.id);
+        const loaded = loadProgramUpdate(loadProgram(whole), update);
+        expect(firstDifference(packProgram(loaded), packProgram(next)), part).toBe(-1);
+        return Object.keys(decoded.sections);
+      });
+    }
+    expect(carried).toEqual({
+      id: [[]],
+      since: [[]],
+      flows: [["flows"]],
+      scriptFlows: [["scriptFlows"]],
+      declarations: [["declarations"]],
+      initialization: [["initialization"]],
+      definitions: [["definitions"]],
+      labels: [["labels"]],
+      runFiles: [["runFiles"]],
+      symbolRemaps: [["symbolRemaps"], []],
+      tables: [["constantNames", "structDefinitions"], []],
+    });
+    const start = first.flowNamed("start")!.flow;
+    const dropped = new ProgramRoot({
+      ...base.parts,
+      id: base.id + 1,
+      symbolRemaps: VARIED.symbolRemaps[0]!(base.parts),
+    });
+    const loaded = loadProgramUpdate(loadProgram(whole), packProgramUpdate(dropped, base));
+    expect(base.symbolFrom(start, first.generation)).toBe(base.flowNamed("start")!.flow);
+    expect(loaded.symbolFrom(start, first.generation)).toBeUndefined();
   });
 
   test("a program of another compiler arrives as a whole program", () => {

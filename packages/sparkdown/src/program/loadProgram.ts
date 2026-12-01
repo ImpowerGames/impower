@@ -397,6 +397,12 @@ class ProgramLoad {
           `defines symbol ${key} as kind ${value.kind}, which is no kind of symbol.`,
         );
       }
+      if (fields.every((field) => value[field] === blank[field][0])) {
+        this.refuse(
+          "malformed",
+          `gives symbol ${key} a definition that defines nothing, and a symbol that is not defined has no record.`,
+        );
+      }
       for (const field of fields) {
         definitions[field][symbol(key)] = value[field];
       }

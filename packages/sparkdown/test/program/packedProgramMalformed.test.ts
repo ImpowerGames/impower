@@ -5,6 +5,7 @@ import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
 import type { PackedHeader, PackedProgram, PackedSections } from "../../src/program/packedProgram";
 import { decodePacked, encodePacked, isPackedProgram } from "../../src/program/packedProgramCodec";
 import { ProgramRoot } from "../../src/program/ProgramRoot";
+import { UNDEFINED_KIND } from "../../src/program/ProgramSymbols";
 import { replaceEdit } from "../incremental/incremental";
 import { editingSession, firstDifference, scriptProject } from "./packedProgramHarness";
 
@@ -464,6 +465,15 @@ describe("a malformed packed program is refused with an error that names what is
       /header says the program has no story tables/,
     ],
     [
+      "a definition record that defines nothing",
+      (s) => {
+        const [first, ...rest] = s.definitions.records;
+        const nothing = { chunk: -1, offset: -1, sequence: -1, kind: UNDEFINED_KIND, parent: -1 };
+        s.definitions = { removed: [], records: [{ key: first!.key, value: nothing }, ...rest] };
+      },
+      /gives symbol \d+ a definition that defines nothing/,
+    ],
+    [
       "fewer symbol remaps than generations",
       (_, header) => ({ generation: header.generation + 1 }),
       /is of generation \d+ and holds \d+ symbol remaps/,
@@ -825,5 +835,92 @@ describe("a root the packed form cannot hold is refused by the packer", () => {
       problem: "unpackable",
       message: expect.stringContaining("initializes with chunk 99999, which none of its sequences holds"),
     });
+  });
+});
+
+describe("a file the reader accepts has one form", () => {
+  const WORDS = [0, 1, 2, 0x7fffffff, 0x80000000, 0xffffffff];
+  const CHANGES = 6000;
+
+  const changedWords = function* (bytes: Uint8Array, seed: number) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let state = seed;
+    const next = () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state >>> 8;
+    };
+    for (let i = 0; i < CHANGES; i += 1) {
+      const at = (next() % (bytes.length / 4)) * 4;
+      const was = view.getUint32(at, true);
+      const pick = next() % (WORDS.length + 2);
+      const word = pick < WORDS.length ? WORDS[pick]! : was + (pick === WORDS.length ? 1 : -1);
+      yield { name: `word ${at / 4} set to ${word >>> 0}`, file: patched(bytes, at, word >>> 0) };
+    }
+  };
+
+  const accepted = <T>(load: () => T): T | undefined => {
+    try {
+      return load();
+    } catch (error) {
+      if (error instanceof PackedProgramError && error.problem !== "unpackable") {
+        return undefined;
+      }
+      throw error;
+    }
+  };
+
+  test("a program with any one word changed is refused or is the program the writer writes", () => {
+    const { bytes } = compiled();
+    const rewritten: string[] = [];
+    let programs = 0;
+    for (const { name, file } of changedWords(bytes, 3015)) {
+      const loaded = accepted(() => loadProgram(file));
+      if (loaded) {
+        programs += 1;
+        if (firstDifference(packProgram(loaded), file) >= 0) {
+          rewritten.push(name);
+        }
+      }
+    }
+    expect(rewritten).toEqual([]);
+    expect(programs).toBeGreaterThan(CHANGES / 10);
+    expect(programs).toBeLessThan(CHANGES);
+  });
+
+  test("an update with any one word changed is refused or gives a program the reader accepts", () => {
+    const session = editing();
+    const first = session.compile()!;
+    const second = session.edit([
+      replaceEdit(
+        session.text,
+        "function double(n)",
+        "scene extra\n  Extra line.\n  label here\nend\n\nfunction double(n)",
+      ),
+      replaceEdit(session.text, "store hp = 100", "store hp = 250"),
+      replaceEdit(session.text, 'name = "Hero"', 'name = "Heroine"'),
+    ])!;
+    const update = packProgramUpdate(second, first);
+    expect(Object.keys(decodePacked(update).sections).length).toBeGreaterThan(8);
+    const before = packProgram(first);
+    const unread: string[] = [];
+    let programs = 0;
+    let base = loadProgram(before);
+    for (const { name, file } of changedWords(update, 3011)) {
+      const loaded = accepted(() => loadProgramUpdate(base, file));
+      if (loaded) {
+        programs += 1;
+        const whole = packProgram(loaded);
+        if (firstDifference(packProgram(loadProgram(whole)), whole) >= 0) {
+          unread.push(name);
+        }
+        if (firstDifference(packProgram(base), before) >= 0) {
+          unread.push(`${name} changed its base`);
+        }
+        base = loadProgram(before);
+      }
+    }
+    expect(unread).toEqual([]);
+    expect(programs).toBeGreaterThan(CHANGES / 10);
+    expect(programs).toBeLessThan(CHANGES);
   });
 });

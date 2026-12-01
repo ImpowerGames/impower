@@ -63,6 +63,18 @@ const continues = (
   table.extent.numbers >= before.extent.numbers &&
   table.extent.symbols >= before.extent.symbols;
 
+const remapsOf = (parts: ProgramRootParts): Int32Array[] =>
+  Array.from(
+    { length: parts.generation },
+    (_, generation) => parts.symbolRemaps[generation] ?? NO_REMAP,
+  );
+
+const sameRemap = (a: Int32Array, b: Int32Array): boolean =>
+  a === b || (a.length === b.length && a.every((symbol, i) => symbol === b[i]));
+
+const sameRemaps = (a: readonly Int32Array[], b: readonly Int32Array[]): boolean =>
+  a.length === b.length && a.every((remap, i) => sameRemap(remap, b[i]!));
+
 const byKey = (a: KeyedRecord<unknown>, b: KeyedRecord<unknown>) => a.key - b.key;
 
 const ascending = (a: number, b: number) => a - b;
@@ -258,10 +270,7 @@ const sectionsOf = (root: ProgramRoot): PackedSections => {
     numbers: from(table.numbers, 0, table.extent.numbers),
     symbols: from(table.symbols, 0, table.extent.symbols),
     countIds: countIdsFrom(table, 0),
-    symbolRemaps: Array.from(
-      { length: parts.generation },
-      (_, generation) => parts.symbolRemaps[generation] ?? NO_REMAP,
-    ),
+    symbolRemaps: remapsOf(parts),
     definitions: changedDefinitions(parts.definitions, emptyDefinitions()),
     labels: changedEntries(parts.labels, new Map(), sameText),
     runFiles: changedEntries(parts.runFiles, new Map(), sameRunFile),
@@ -326,11 +335,13 @@ const changedSections = (
   const { table } = parts;
   const held = before.table.extent;
   const { sequences, chunks } = changedSequences(root, previous);
+  const remaps = remapsOf(parts);
   return {
     strings: appended(from(table.strings, held.strings, table.extent.strings)),
     numbers: appended(from(table.numbers, held.numbers, table.extent.numbers)),
     symbols: appended(from(table.symbols, held.symbols, table.extent.symbols)),
     countIds: appended(countIdsFrom(table, held.symbols)),
+    symbolRemaps: sameRemaps(remaps, remapsOf(before)) ? undefined : remaps,
     definitions: changedKeys(changedDefinitions(parts.definitions, before.definitions)),
     labels: changedKeys(changedEntries(parts.labels, before.labels, sameText)),
     runFiles: changedKeys(changedEntries(parts.runFiles, before.runFiles, sameRunFile)),

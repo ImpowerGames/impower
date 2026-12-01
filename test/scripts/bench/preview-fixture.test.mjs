@@ -482,13 +482,14 @@ if (!esbuildInstalled) {
     }
   });
 
-  await check("the packed report round-trips the fixture's program and every update for the one-line edit, a line added above the script and an edited define", () => {
+  await check("the packed report round-trips the fixture's program and every update for the one-line edit, a line added above the script and an edited define, and one replacement alternates with the word it replaced", () => {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-packed-"));
     try {
       const json = path.join(scratch, "report");
-      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "packed", "--samples", "3", "--warmup", "1", "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "packed", "--options", "hero_angry", "--samples", "3", "--warmup", "1", "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
       assert.equal(run.status, 0, run.stdout + run.stderr);
       assert.match(run.stdout, /mode packed: line \d+ .*, replacing hero_concerned/);
+      assert.match(run.stdout, /of the 13 made, warm-ups included, 0 differ from a fresh pack and 0 hold nothing/);
       assert.match(run.stdout, /the one-line edit: holding the sections .*; applied to the previous program, 3 of 3 equal a fresh pack/);
       assert.match(run.stdout, /a line added above the script and taken out again: holding the sections sequences; applied to the previous program, 3 of 3 equal a fresh pack/);
       assert.match(run.stdout, /a define added above the script, its value edited: holding the sections .*structDefinitions; applied to the previous program, 3 of 3 equal a fresh pack/);
@@ -496,7 +497,11 @@ if (!esbuildInstalled) {
       assert.equal(report.program.sections, 16);
       assert.ok(report.program.bytes > 10000 && report.program.repacksTheSame && report.program.playsTheSame, JSON.stringify(report.program));
       assert.ok(report.program.beats > 100, `${report.program.beats} beats`);
+      assert.deepEqual(report.followed, { updates: 13, unequalToAFreshPack: 0, holdingNothing: 0 });
+      assert.deepEqual(report.options, ["hero_angry", "hero_concerned"]);
       const { edit, shift, define } = report.updates;
+      assert.deepEqual(edit.perSample.map((sample) => sample.text), ["hero_concerned", "hero_angry", "hero_concerned"]);
+      assert.ok(edit.perSample.every((sample) => sample.sections.includes("chunks")), JSON.stringify(edit.perSample.map((sample) => sample.sections)));
       for (const update of [edit, shift, define]) {
         assert.equal(update.matchingAFreshPack, 3);
         assert.equal(update.perSample.length, 3);

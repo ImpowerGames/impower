@@ -139,6 +139,7 @@ function main() {
   };
 
   let version = 1;
+  const followed: UpdateSample[] = [];
   const updated = (change: Change): UpdateSample => {
     version += 1;
     compiler.updateDocument({ textDocument: { uri: MAIN_URI, version }, contentChanges: [change] } as any);
@@ -148,7 +149,7 @@ function main() {
     const applied = timed(() => loadProgramUpdate(before, produced.value));
     loaded = applied.value;
     previous = root;
-    return {
+    const sample = {
       text: change.text,
       bytes: produced.value.length,
       sections: Object.keys(decodePacked(produced.value).sections),
@@ -156,6 +157,8 @@ function main() {
       applyMs: applied.ms,
       matchesAFreshPack: sameBytes(packProgram(loaded), packProgram(root)),
     };
+    followed.push(sample);
+    return sample;
   };
   const sampled = (changeOf: (sample: number) => Change): UpdateSample[] =>
     Array.from({ length: config.warmup + config.samples }, (_, i) => updated(changeOf(i))).slice(config.warmup);
@@ -176,7 +179,7 @@ function main() {
     ),
   );
 
-  const added = updated({ range: { start: TOP, end: TOP }, text: `${DEFINE_OPENING}0${DEFINE_CLOSING}` });
+  updated({ range: { start: TOP, end: TOP }, text: `${DEFINE_OPENING}0${DEFINE_CLOSING}` });
   let value = "0";
   const define = summaryOf(
     sampled((i) => {
@@ -197,6 +200,11 @@ function main() {
     samples: config.samples,
     program,
     updates: { edit, shift, define },
+    followed: {
+      updates: followed.length,
+      unequalToAFreshPack: followed.filter((update) => !update.matchesAFreshPack).length,
+      holdingNothing: followed.filter((update) => update.sections.length === 0).length,
+    },
   };
   if (config.json) fs.writeFileSync(config.json, JSON.stringify(report, null, 2));
   const row = (label: string, s: { min: number; median: number; max: number }, digits: number) =>
@@ -214,7 +222,7 @@ function main() {
     [
       `mode packed: line ${report.line} ${JSON.stringify(lineText)}, replacing ${token}`,
       `the program: ${program.bytes} bytes in ${program.sections} sections; loaded, it packs to the same bytes: ${program.repacksTheSame}; it plays ${program.beats} beats and ${program.menus} menus to the same transcript as the program read by reference: ${program.playsTheSame}`,
-      `updates: ${report.samples} samples of each edit after ${report.warmup} warm-up`,
+      `updates: ${report.samples} samples of each edit after ${report.warmup} warm-up; of the ${report.followed.updates} made, warm-ups included, ${report.followed.unequalToAFreshPack} differ from a fresh pack and ${report.followed.holdingNothing} hold nothing`,
       `the one-line edit: ${holding(edit)}`,
       `a line added above the script and taken out again: ${holding(shift)}`,
       `a define added above the script, its value edited: ${holding(define)}`,
@@ -227,9 +235,12 @@ function main() {
       ...rows("an update for an edited define", define),
     ].join("\n"),
   );
-  const matching = [edit, shift, define].every((update) => update.matchingAFreshPack === report.samples);
-  if (!program.repacksTheSame || !program.playsTheSame || !added.matchesAFreshPack || !matching) {
+  const { unequalToAFreshPack, holdingNothing } = report.followed;
+  if (!program.repacksTheSame || !program.playsTheSame || unequalToAFreshPack > 0) {
     throw new Error("the packed program did not round-trip");
+  }
+  if (holdingNothing > 0) {
+    throw new Error(`${holdingNothing} of the edits changed nothing in the program, so their updates time nothing`);
   }
 }
 
