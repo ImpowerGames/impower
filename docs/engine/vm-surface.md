@@ -124,7 +124,7 @@ Declared in `VmProgram.ts`.
 
 #### `createVm(program, host, options?)`
 
-Constructs a VM. It is the `CreateVm` function each implementation exports, not an operation of `Vm`. It reads and checks the packed program, links every library function the program names, and runs the declarations, which give the globals their first values.
+Constructs a VM. It is the `CreateVm` function each implementation exports, not an operation of `Vm`. It reads and checks the packed program, links every library function the program names, and runs the declarations, which give the globals their first values. A program compiled from a Luau script runs none of them (see [Terms](#terms)).
 
 - **Returns:** `vm`, and `diagnostics`, what the declarations raised.
 - **Fails:** `malformed`, when the bytes are not a packed program this VM reads; `unknownFunction`, when the program names a library function the VM does not have. Each carries a `message`.
@@ -170,7 +170,7 @@ Returns the story to what construction gives: the declarations run again, and th
 
 #### `start(target, preset?)`
 
-Places the story at a target with an empty call stack and leaves it `ready`. It is the one way to move the story from outside, and no operation moves it while keeping its call stack. A start begins a new turn, and placing the story then counts a visit to the scene it lands in and to the branch it lands in, if any. A label's own visit is counted by the label's instruction when the story runs it, so a story placed at a label has not counted that visit before its next run.
+Places the story at a target with an empty call stack and leaves it `ready`. It is the one way to move the story from outside, and no operation moves it while keeping its call stack. A start begins a new turn, and placing the story then counts a visit to the scene it lands in, and to the branch when it lands in one. A label's own visit is counted by the label's instruction when the story runs it, so a story placed at a label has not counted that visit before its next run.
 
 A story that construction or `reset` left at its beginning needs no start: a run plays it from there, and no turn has then begun. The run first counts a visit to the beginning, when the beginning has none. So the script's turn count is one less on the first line of a story played that way than after a `start` at the beginning, and a caller chooses between the two by calling `start` or not.
 
@@ -182,7 +182,7 @@ A story that construction or `reset` left at its beginning needs no start: a run
 
 Without `preset`, the globals, counts and seed stay as they are. With one, the story starts from its declared values under the preset's seed: `preset.values` are applied to them, and then the story is placed. A preset takes `store:`, `visits:` and `place:` values, each applied as `applySaveValues` applies it, and a value under any other key is skipped. One thing differs from `applySaveValues`: a store's own value is applied before the values of its fields, whatever order the preset gives them, so a field's value is not overwritten by its store's. The values are applied before the start begins its turn and places the story. So a count the preset marks as visited is one turn old once the story is placed, until a visit counts it again on the new turn, as the placement does for the scene and the branch it lands in and the next run does for a label the story is placed at.
 
-An untouched story (see [`standing`](#standing)) keeps the values its declarations gave it, and the declarations do not run again: it takes the preset's seed as it stands, unless the seed differs and the declarations drew from the random generator, when they run again under the new seed. Any other story is first reset as `reset(preset.seed)` does. So an initializer that reads the clock gives one value to every search that starts from an untouched story.
+An untouched story (see [`standing`](#standing)) keeps the values its declarations gave it, and the declarations do not run again: it takes the preset's seed as it stands, unless the seed differs and the declarations drew from the random generator, when they run again under the new seed. Any other story is first reset as `reset(preset.seed)` does. So an initializer that reads the clock keeps its value across every start that does not run the declarations again.
 
 - **Returns:** `diagnostics`, what the declarations raised when a preset reset the story, and `skipped`, the preset values that were not applied, in the order given.
 - **Fails:** `unknownFlow`, `unknownAddress`.
