@@ -455,7 +455,19 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
   const timing = own["timing"];
   if (timing !== undefined) {
     if (!isRecord(timing)) {
-      push(valueSpan(own, "timing"), "`timing` is a block of fields: `timing { duration = 0.25 }`.");
+      const items = Array.isArray(timing) ? timing : [];
+      const spans = src(timing)?.items ?? [];
+      const unassigned = items.map((item, i) => {
+        const match = typeof item === "string" ? /^([A-Za-z_]\w*)\s+(\S.*)$/.exec(item.trim()) : null;
+        return match && has(MORPH_TIMING_FIELDS, match[1]) && spans[i] ? { field: match[1]!, value: match[2]!, span: spans[i]! } : undefined;
+      });
+      if (unassigned.length > 0 && unassigned.every((entry) => entry !== undefined)) {
+        for (const entry of unassigned) {
+          push(entry!.span, `\`${entry!.field}\` needs \`=\` before its value: \`${entry!.field} = ${entry!.value}\`.`);
+        }
+      } else {
+        push(valueSpan(own, "timing"), "`timing` is a block of fields: `timing { duration = 0.25 }`.");
+      }
     } else {
       checkFields(timing, "timing");
       checkTiming(timing, (field, message) =>

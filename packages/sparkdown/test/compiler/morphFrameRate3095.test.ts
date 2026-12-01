@@ -96,9 +96,14 @@ describe("a morph's own `frame_rate` in `timing` (#3095)", () => {
     expect((found[0] as any).range).toEqual({ start: { line: 5, character: 4 }, end: { line: 5, character: 4 + PROJECT_SETTING.length } });
   });
 
-  test("`frame_rate 120` with no `=` is reported and does not compile as a rate", () => {
+  test("`frame_rate 120` with no `=` is reported on its own line, saying to write `=`", () => {
     const { program, messages } = compile(morph("    frame_rate 120\n"));
-    expect(messages.length).toBeGreaterThan(0);
+    const found = Object.values(program.diagnostics ?? {})
+      .flat()
+      .filter((d: any) => (typeof d.message === "string" ? d.message : d.message?.value) === "`frame_rate` needs `=` before its value: `frame_rate = 120`.");
+    expect(found, messages.join("\n")).toHaveLength(1);
+    expect((found[0] as any).range.start.line).toBe(5);
+    expect(messages.filter((message) => message.startsWith("`timing` is a block of fields"))).toEqual([]);
     expect(program.context.morph.rim_in.timing?.frame_rate).not.toBe(120);
   });
 
