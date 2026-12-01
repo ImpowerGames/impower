@@ -69,6 +69,7 @@ import { escapeCssIdentifier } from "../../../../sparkle-style-transformer/src/u
 import { PRESENCE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { getCssEquivalent } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { readCssPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
+import { answeredInBeat } from "../utils/answeredInBeat";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
@@ -790,7 +791,7 @@ export default class UIManager extends Manager {
       if (!asked && this._styleImagesAsked.has(id)) {
         continue;
       }
-      if (picture !== (last ?? "")) {
+      if (last === undefined || picture !== last) {
         shown.__sdStyleImage = picture;
         this.app.emit(StyleImageMessage.type.notification({ element: id, image: picture }));
       }
@@ -875,15 +876,7 @@ export default class UIManager extends Manager {
       morphs?.abandonPrepared();
       this._beatMarks.dropped(pending.params);
       for (const op of pending.ops) {
-        if (
-          AnimateElementsMessage.type.isRequest(op as RequestMessage) ||
-          PresenceElementsMessage.type.isRequest(op as RequestMessage) ||
-          LayoutMotionMessage.type.isRequest(op as RequestMessage) ||
-          StyleImagesMessage.type.isRequest(op as RequestMessage) ||
-          (WriteImageMessage.type.isRequest(op as RequestMessage) &&
-            ((op as ReturnType<typeof WriteImageMessage.type.request>).params.reportsExit ||
-              (op as ReturnType<typeof WriteImageMessage.type.request>).params.bends))
-        ) {
+        if (answeredInBeat(op)) {
           this.app.answer(
             op as RequestMessage,
             Promise.reject(new Error("the beat was called off")),
@@ -1655,13 +1648,7 @@ export default class UIManager extends Manager {
   }
 
   protected settleRequest(request: RequestMessage, done: Promise<unknown>) {
-    if (
-      AnimateElementsMessage.type.isRequest(request) ||
-      PresenceElementsMessage.type.isRequest(request) ||
-      LayoutMotionMessage.type.isRequest(request) ||
-      StyleImagesMessage.type.isRequest(request) ||
-      (WriteImageMessage.type.isRequest(request) && (request.params.reportsExit || request.params.bends))
-    ) {
+    if (answeredInBeat(request)) {
       this.app.answer(request, done);
     } else {
       done.catch((error) => {
@@ -4065,6 +4052,16 @@ class BeatRehearsal extends UIManager {
 
   override get morphs(): MorphPlayback | undefined {
     return this.rehearsed as unknown as MorphPlayback;
+  }
+
+  protected override holdImage() {}
+
+  protected override answerStyleImages(): Promise<Record<string, string>> {
+    return Promise.resolve({});
+  }
+
+  protected override bendEnded(): Promise<void> {
+    return Promise.resolve();
   }
 
   scaleOf(span: Element): number {

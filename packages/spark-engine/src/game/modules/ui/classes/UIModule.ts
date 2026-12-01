@@ -1845,7 +1845,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (keys.size === 0) {
       return truth;
     }
-    const claims = [...keys].some((key) => key.startsWith("showing:")) ? this.showingClaims() : undefined;
+    const claims = [...keys].some((key) => key.startsWith("showing:")) ? this.styleShowingNames() : undefined;
     const line = this._state.line;
     for (const key of keys) {
       const [kind, name] = key.split(/:(.*)/s) as [string, string];
@@ -1857,6 +1857,30 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     return truth;
+  }
+
+  protected styleShowingNames(): Set<string> {
+    const names = new Set(this.showingClaims().keys());
+    if (!this.context?.system?.simulating) {
+      return names;
+    }
+    for (const open of this._state.layout ?? []) {
+      names.add(open.name);
+      if (open.screen) {
+        names.add(open.screen);
+      }
+    }
+    for (const [target, written] of Object.entries(this._state.text ?? {})) {
+      if (written?.some((state) => state.text)) {
+        names.add(target.split(" ")[0] ?? target);
+      }
+    }
+    for (const [target, events] of Object.entries(this._state.image ?? {})) {
+      if (this.pictureShown(events)) {
+        names.add(target.split(" ")[0] ?? target);
+      }
+    }
+    return names;
   }
 
   protected noteStyleConditions(): Element[] {
@@ -1934,7 +1958,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const wrote = entry.wrote?.[path];
     const due = Boolean(entry.due) && !entry.done?.includes(path);
-    const writes = entry.held ? wrote !== undefined && picture !== wrote : due || picture !== wrote || appeared;
+    const restored = first && !appeared;
+    const shown = restored ? (this.image.shown(target)?.assets[0] ?? "") : undefined;
+    const writes = entry.held
+      ? wrote !== undefined && picture !== wrote
+      : due || appeared || (restored ? (picture === "none" ? "" : picture) !== shown : picture !== wrote);
     if (!writes) {
       if (wrote === undefined) {
         (entry.wrote ??= {})[path] = picture;
@@ -1942,7 +1970,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return undefined;
     }
     delete entry.held;
-    if (entry.due) {
+    if (entry.due && !entry.done?.includes(path)) {
       (entry.done ??= []).push(path);
     }
     (entry.wrote ??= {})[path] = picture;

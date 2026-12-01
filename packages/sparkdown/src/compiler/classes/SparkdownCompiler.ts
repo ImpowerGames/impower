@@ -279,7 +279,7 @@ import { clauseWordKindMessage, usingLineMessage } from "../utils/clauseWordKind
 import { closeMatch, closeMatchData, type CloseMatchData } from "../utils/closeMatch";
 import { imageHolders, layoutElementNames, layoutNames, showingNames } from "../utils/layoutElementNames";
 import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
-import { readStylePictureProp, stylePictureTarget } from "../utils/stylePictureProp";
+import { readStylePictureProp, stylePictureTargets } from "../utils/stylePictureProp";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
 import { selectorRefusalAt } from "../utils/selectorRefusal";
 import { cueVariant } from "../utils/readCue";
@@ -5493,8 +5493,7 @@ export class SparkdownCompiler {
           if (prop?.property !== "image") {
             return false;
           }
-          const target = stylePictureTarget(node.node, read);
-          if (target && holders.get(target) === false) {
+          for (const target of stylePictureTargets(node.node, read).filter((name) => holders.get(name) === false)) {
             ((program.diagnostics ??= {})[scriptUri] ??= []).push({
               range: doc.range(prop.key.from, prop.key.to),
               code: "style-image-holder",

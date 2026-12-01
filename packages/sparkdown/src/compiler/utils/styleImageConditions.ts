@@ -15,7 +15,19 @@ const NOT_ELEMENT = /@[\p{L}_-]+(?:\([^()]*\))?|#[^\s>+~,]*|\[[^\]]*\]|::?[\p{L}
 
 const ELEMENT_WORD = /[_\p{L}][\p{L}\p{N}_-]*/gu;
 
-export const selectorNames = (key: string): string[] => [...key.replace(NOT_ELEMENT, " ").matchAll(ELEMENT_WORD)].map((m) => m[0]);
+export const selectorSubjects = (key: string): string[] =>
+  key
+    .replace(NOT_ELEMENT, " ")
+    .split(",")
+    .flatMap((part) => [...part.matchAll(ELEMENT_WORD)].map((m) => m[0]).slice(-1));
+
+export const pathSubjects = (path: readonly string[]): string[] => {
+  for (let index = path.length - 1; index >= 0; index -= 1) {
+    const subjects = selectorSubjects(path[index]!);
+    if (subjects.length > 0) return subjects;
+  }
+  return [];
+};
 
 export const collectInlineImages = (trees: readonly unknown[]): Set<string> => {
   const names = new Set<string>();
@@ -61,8 +73,7 @@ export const collectStyleImages = (styles: Record<string, unknown> | undefined):
               for (const v of values) (match[1] === "variant" ? variant : speaker).add(v);
             }
           }
-          const nested = path.flatMap(selectorNames);
-          for (const word of nested.slice(-1)) reaches.add(word);
+          for (const subject of pathSubjects(path)) reaches.add(subject);
         }
       }
     };

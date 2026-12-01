@@ -22,6 +22,7 @@ layout main {
   box { image }
   tray { image }
   label #image=ui_box:shape.action { image }
+  plain { image }
 }
 
 style box {
@@ -118,10 +119,20 @@ describe("the player reports a style's `image` (#3062)", () => {
     expect(named(h, reports).sort()).toEqual([
       ["box", "ui_box"],
       ["label", "ui_box:shape.action"],
+      ["plain", ""],
       ["tray", "ui_box:header.on"],
     ]);
     reports.length = 0;
     await read(h);
+    await read(h);
+    expect(reports).toEqual([]);
+  });
+
+  test("an element whose style sets no picture reports the empty value once, so a restored picture can be cleared", async () => {
+    const { h, reports } = await open();
+    await read(h);
+    expect(named(h, reports).filter(([name]) => name === "plain")).toEqual([["plain", ""]]);
+    reports.length = 0;
     await read(h);
     expect(reports).toEqual([]);
   });
@@ -281,5 +292,65 @@ end
     expect(bend?.params.instructions[0].content.imageNames).toBe("ui_box:shape.action");
     expect(bend?.params.instructions[0].content.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
     expect(h.overlay.querySelector(".action")?.textContent).toContain("The door opens.");
+  });
+
+  test("releases the line's text only after the player finishes the bend", async () => {
+    const sent: any[] = [];
+    const h = createDOMHarness(LIVE, 0, {
+      files: FILES,
+      autoOpenAll: false,
+      reactive: true,
+      afterEachMessage: (message) => sent.push(message),
+    });
+    await h.ready;
+    await flushMicrotasks(10);
+    const view = h.overlay.ownerDocument.defaultView!;
+    const computed = view.getComputedStyle.bind(view);
+    view.getComputedStyle = ((el: Element) =>
+      new Proxy(computed(el), {
+        get(target, key) {
+          if (key === "getPropertyValue") {
+            return (name: string) => (name === "--image" ? cascaded(el) : target.getPropertyValue(name));
+          }
+          return Reflect.get(target, key);
+        },
+      })) as typeof view.getComputedStyle;
+    (h.game.context.system as any).composeBeats = true;
+    (h.game.context.system as any).previewing = undefined;
+    h.jumpTo("start");
+    await step(h);
+    await read(h);
+    await flushMicrotasks(20);
+    let finishBend!: () => void;
+    const bend = new Promise<void>((resolve) => {
+      finishBend = resolve;
+    });
+    const wait = vi.spyOn(MorphPlayback.for(h.overlay), "after").mockReturnValue(bend);
+    sent.length = 0;
+    const beat = h.nextBeat();
+    expect(beat).toBeDefined();
+    const line = new Coordinator(h.game, beat!);
+    const tick = async () => {
+      for (let i = 0; i < 15; i += 1) {
+        line.onUpdate({ deltaMS: 50 } as Clock);
+        await flushMicrotasks(40);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    };
+    const inner = (messages: any[]): any[] =>
+      messages.flatMap((m) => (Array.isArray(m?.params?.messages) ? inner(m.params.messages) : [m]));
+    const textWrites = () =>
+      inner(sent).filter((m) => m?.method === "ui/write-text" && m.params.target === "action" && m.params.instructions.length);
+    try {
+      await tick();
+      expect(wait).toHaveBeenCalledTimes(1);
+      expect(textWrites().map((m) => Boolean(m.params.held))).toEqual([true]);
+      finishBend();
+      await tick();
+      expect(textWrites().some((m) => !m.params.held)).toBe(true);
+    } finally {
+      finishBend();
+      wait.mockRestore();
+    }
   });
 });

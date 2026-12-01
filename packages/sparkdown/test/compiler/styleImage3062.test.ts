@@ -113,6 +113,24 @@ style plain {
     });
   });
 
+  test("lists every subject of a grouped nested selector, and warns for each that holds no `image`", () => {
+    const { program, diagnostics } = compile(`screen textbox {
+  frame {
+    box { image }
+    tray { image }
+    badge
+    slot
+  }
+}
+
+style frame {
+  box, tray, badge { image = ui_box }
+}
+`);
+    expect(program.styleImages).toEqual({ frame: { reaches: ["badge", "box", "tray"] } });
+    expect(diagnostics).toEqual([{ message: "`badge` has no `image` to show a picture in.", text: "image" }]);
+  });
+
   test("lists an element whose picture is set only inline, with no conditions", () => {
     const { program } = compile(`${SCREEN}
 layout menu {

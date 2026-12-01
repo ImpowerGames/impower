@@ -284,4 +284,134 @@ describe("a style's `image` (#3062)", () => {
     const bends = writes(h).filter((m: any) => m.params.bends);
     expect(bends.map((m: any) => [m.params.elements, shown(m)])).toEqual(boxes.map((id) => [[id], "ui_box:shape.action"]));
   });
+
+  test("hovering back and forth after a condition change rewrites each element without growing the saved state", async () => {
+    const h = await opened();
+    await report(h, "ui_box");
+    await displayLive(h);
+    await displayLive(h);
+    await displayLive(h, "ui_box:shape.action");
+    for (let hover = 0; hover < 3; hover += 1) {
+      await report(h, "ui_box:header.on");
+      await report(h, "ui_box:shape.action");
+    }
+    const state = (h.game.module.ui as any)._state.styleImage.box;
+    expect(state.done ?? []).toHaveLength(new Set(state.done ?? []).size);
+    expect((state.done ?? []).length).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("a style's `image` through a save, a load and a preview (#3062)", () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>';
+  const plain = (names: string[]) => names.map((name) => ({ uri: `inmemory:///${name}.svg`, type: "image", name, ext: "svg", data: svg })) as any[];
+
+  const pictures = (messages: any[], target = "box"): { elements?: string[]; picture: string }[] =>
+    wire(messages).flatMap((message: any) =>
+      message?.method === "ui/write-image" && message.params.target === target
+        ? message.params.instructions.length === 0
+          ? [{ elements: message.params.elements, picture: "" }]
+          : message.params.instructions.flatMap((entry: any) =>
+              entry.content?.imageNames ? [{ elements: message.params.elements, picture: entry.content.imageNames }] : [],
+            )
+        : [],
+    );
+
+  test("two elements of one name keep their own pictures through a save and a load", async () => {
+    const source = `layout main {
+  box #image=first { image }
+  box #image=second { image }
+}
+
+scene start
+  Hello.
+end
+`;
+    const options = { assets: plain(["first", "second"]), autoOpenAll: false, reactive: true };
+    const original = createHarness(source, 0, options);
+    await original.ready;
+    const ids = idsOf(original, "box");
+    await report(original, "first", ids[0]);
+    await report(original, "second", ids[1]);
+
+    const h = createHarness(source, 0, { ...options, loadCheckpoint: original.game.save() });
+    await h.ready;
+    await flushMicrotasks(10);
+    const restored = idsOf(h, "box");
+    const shownOn = new Map<string, string>();
+    const apply = () => {
+      for (const { elements, picture } of pictures(h.messages)) {
+        for (const id of elements ?? restored) {
+          shownOn.set(id, picture);
+        }
+      }
+      h.reset();
+    };
+    apply();
+    await report(h, "first", restored[0]);
+    await report(h, "second", restored[1]);
+    apply();
+    expect(restored.map((id) => shownOn.get(id))).toEqual(["first", "second"]);
+  });
+
+  test("an empty first report after a load clears a picture its style no longer sets", async () => {
+    const source = `layout main {
+  box { image }
+}
+
+style box {
+  @hovered { image = first }
+}
+
+scene start
+  Hello.
+end
+`;
+    const options = { assets: plain(["first"]), autoOpenAll: false, reactive: true };
+    const original = createHarness(source, 0, options);
+    await original.ready;
+    await report(original, "first");
+
+    const h = createHarness(source, 0, { ...options, loadCheckpoint: original.game.save() });
+    await h.ready;
+    await flushMicrotasks(10);
+    expect(pictures(h.messages).at(-1)?.picture).toBe("first");
+    h.reset();
+    await report(h, "");
+    expect(pictures(h.messages).map(({ picture }) => picture)).toEqual([""]);
+  });
+
+  test("a preview replays a showing condition that turns on and back off", async () => {
+    const source = `layout main {
+  box { image }
+}
+
+layout hud {
+  badge { text "HUD" }
+}
+
+style box {
+  image = first
+  @showing(hud) { image = while_open }
+}
+
+scene start
+  [[show box second]] Initial cue.
+  [[open hud]] The HUD opens.
+  [[close hud]] The HUD closes.
+  Last cue.
+end
+`;
+    const line = source.split("\n").findIndex((text) => text.includes("Last cue."));
+    const h = createHarness(source, line, { connect: false, autoOpenAll: false, assets: plain(["first", "second", "while_open"]) });
+    h.game.setStartFrom({ file: MAIN_URI, line });
+    h.game.simulate();
+    expect(h.game.simulation).toBe("success");
+    await h.reconnect();
+    await h.preview(line);
+    await flushMicrotasks(30);
+    const displayed = pictures(h.messages);
+    h.reset();
+    await report(h, "first", h.game.module.ui.findIds("box")[0]);
+    expect([...displayed, ...pictures(h.messages)].at(-1)?.picture).toBe("first");
+  });
 });
