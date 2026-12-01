@@ -127,6 +127,30 @@ export function stopColor(doc: ArtDocument, stop: Element): MorphColor | undefin
 const sameColor = (a: MorphColor | "none" | undefined, b: MorphColor | "none" | undefined) =>
   a === b || (Array.isArray(a) && Array.isArray(b) && a.every((v, i) => v === b[i]));
 
+function paintEndHolds(home: EffectivePaint, end: EffectivePaint, recorded: MorphPaint | undefined, gradients: { fill?: boolean; stroke?: boolean }): boolean {
+  for (const name of ["fill", "stroke"] as const) {
+    if (gradients[name] || recorded?.[name]) continue;
+    if (!sameColor(home[name], end[name]) || home.server[name] !== end.server[name]) return false;
+  }
+  for (const name of ["fill-opacity", "stroke-opacity", "opacity"] as const) {
+    if (recorded?.[name]) continue;
+    if (home[name] !== end[name]) return false;
+  }
+  return true;
+}
+
+export function overshootSides(
+  home: EffectivePaint,
+  from: EffectivePaint,
+  to: EffectivePaint,
+  recorded: MorphPaint | undefined,
+  gradients: { fill?: boolean; stroke?: boolean } = {},
+): true | "above" | "below" | undefined {
+  const above = paintEndHolds(home, to, recorded, gradients);
+  const below = paintEndHolds(home, from, recorded, gradients);
+  return above && below ? true : above ? "above" : below ? "below" : undefined;
+}
+
 export function paintBlend(
   from: EffectivePaint,
   to: EffectivePaint,

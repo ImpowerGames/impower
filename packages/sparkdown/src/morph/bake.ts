@@ -33,7 +33,7 @@ import { gradientCopy, gradientNumbers, gradientsMatch, readGradient } from "./g
 import { hashText } from "./hash";
 import { own, table } from "./own";
 import { contourOverlapsItself } from "./contour";
-import { effectivePaint, fillRule, paintBlend, type EffectivePaint } from "./paint";
+import { effectivePaint, fillRule, overshootSides, paintBlend, type EffectivePaint } from "./paint";
 import { MORPH_MOTION_WRAPPER_STYLE } from "./motion";
 import { morphRestPose, recipeAsMorph } from "./recipe";
 import { APERTURE_REACH, APERTURE_REACH_ID_SUFFIX, spreadStroke } from "./render";
@@ -1309,6 +1309,7 @@ export function* bakeSteps(
         const ref = addFrames(cacheKey, morph, space, reversed);
         const { gradients, matched } = gradientBlends(from, to, home, draw, space);
         const paint = paintBlend(paintOf(from), paintOf(to), paintOf(home), matched);
+        const sides = method === "match" ? overshootSides(paintOf(home), paintOf(from), paintOf(to), paint, matched) : undefined;
         const spread = takeSpread(from, [from, to], [home], { frames: [{ ref, leaf: home }] });
         spreadOn(draw, spread);
         transitions.push({
@@ -1321,7 +1322,7 @@ export function* bakeSteps(
           ...(paint ? { paint } : {}),
           ...(gradients.fill || gradients.stroke ? { gradients } : {}),
           ...(spread ? { spread } : {}),
-          ...(method === "match" ? { overshoot: true as const } : {}),
+          ...(sides ? { overshoot: sides } : {}),
         });
         for (const [clipIndex, clip] of groupClips) {
           if (!clip.between.includes(from.label)) continue;
@@ -1416,6 +1417,7 @@ export function* bakeSteps(
           const named = "own" in to && to.own !== leaf ? to.own : undefined;
           const blended = named ? gradientBlends(leaf, named, leaf, draw, space) : undefined;
           const paint = named ? paintBlend(paintOf(leaf), paintOf(named), paintOf(leaf), blended!.matched) : undefined;
+          const sides = method !== "match" ? undefined : named ? overshootSides(paintOf(leaf), paintOf(leaf), paintOf(named), paint, blended!.matched) : true;
           const gradients = blended?.gradients;
           const spread = spreadHere([{ ref, leaf }]);
           spreadOn(draw, spread);
@@ -1430,7 +1432,7 @@ export function* bakeSteps(
             ...(gradients?.fill || gradients?.stroke ? { gradients } : {}),
             partner: true,
             ...(spread ? { spread } : {}),
-            ...(method === "match" ? { overshoot: true as const } : {}),
+            ...(sides ? { overshoot: sides } : {}),
           });
           carry(from, draw, carryFrom);
           carry(to, draw, carryTo);

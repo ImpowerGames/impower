@@ -7,7 +7,7 @@ import { morphFrameState, renderMorphAt } from "../../src/morph/render";
 import { MorphTimeline, morphRandom } from "../../src/morph/timeline";
 import type { MorphArtifact, MorphRecipe, MorphTiming } from "../../src/morph/types";
 import { parse } from "../../src/txml/txml";
-import { blink, portrait, spreadBlink, spreadPortrait } from "./fixtures";
+import { blink, gradientPortrait, paintBlink, portrait, spreadBlink, spreadPortrait } from "./fixtures";
 
 type Element = { tagName: string; attributes: Record<string, string>; children: unknown[] };
 
@@ -94,6 +94,14 @@ describe("an easing's reach", () => {
     expect(parseMorphEasing("linear(0, 2 100%, 1 100%)")!(0.75)).toBeCloseTo(1.5, 9);
   });
 
+  test("keeps a `cubic-bezier()` peak whose turning-point arithmetic overflows", () => {
+    expect(morphEasingRange).toBeTypeOf("function");
+    const easing = "cubic-bezier(0.25, 1e155, 0.75, 2e155)";
+    const middle = parseMorphEasing(easing)!(0.5);
+    expect(Number.isFinite(middle)).toBe(true);
+    expect(morphEasingRange(easing).max).toBeGreaterThanOrEqual(middle);
+  });
+
   test("leaves out a `linear()` stop the curve neither reaches nor approaches", () => {
     expect(morphEasingRange).toBeTypeOf("function");
     expect(morphEasingRange("linear(0, 0 50%, 100 50%, 0 50%, 1)")).toEqual({ min: 0, max: 1 });
@@ -127,6 +135,13 @@ describe("where a turned-back change resumes its own play", () => {
     expect(resume.position).toBeCloseTo(0.5002, 9);
     expect(resume.position).toBeLessThan(0.5002);
     expect(resume.value).toBeCloseTo(2, 6);
+  });
+
+  test("an offset only the end of the play reaches resumes from the start, so the play has its duration to settle", () => {
+    expect(morphEasingResume).toBeTypeOf("function");
+    expect(morphEasingResume("linear(0, -0.4 50%, 1)", 1.4)).toEqual({ position: 0, value: 0 });
+    expect(morphEasingResume("linear(0, 1.4 50%, -0.2)", -0.4)).toEqual({ position: 0, value: 0 });
+    expect(morphEasingResume("linear(0, 1.4 50%, -0.2)", 1).position).toBe(1);
   });
 
   test("a value only approached before a jump resumes where the curve comes nearest to it", () => {
@@ -181,6 +196,16 @@ describe("a play's progress follows an easing past its ends", () => {
     expect(reversed.at(2)).toEqual({ phase: "done", play: 0, offset: 0 });
     const short = new MorphTimeline(timing("linear(0, 0.8)"), morphRandom("s"));
     expect(short.at(2)).toEqual({ phase: "done", play: 0, offset: 0.8 });
+  });
+
+  test("an overshooting curve whose last value lies within 0 and 1 still settles on the end of its direction", () => {
+    const settle = new MorphTimeline(timing("linear(0, 1.5 50%, 0.8)", { duration: 0.5, trigger: "change" }), morphRandom("s"));
+    expect(offsetAt(settle, 0.25)).toBeCloseTo(1.5, 9);
+    expect(settle.at(1)).toEqual({ phase: "done", play: 0, offset: 1 });
+    for (const [direction, end] of [["reverse", 0], ["alternate", 1], ["alternate-reverse", 0]] as const) {
+      const gaps = new MorphTimeline(timing("linear(0.2, 1.4 50%, 0.8)", { direction, iterations: 2, iteration_delay_min: 1, iteration_delay_max: 1 }), morphRandom("s"));
+      expect(gaps.at(1.5), direction).toEqual({ phase: "between", play: 0, offset: end });
+    }
   });
 
   test("the rim's easing swells past its end shape and settles on it", () => {
@@ -283,6 +308,22 @@ describe("`match` drawings carry on past their end shape", () => {
     expect(past.opacity.get(track.draw)).toBeUndefined();
     const copy = /^url\(#(.*)\)$/.exec(past.paint.get(track.draw)!["fill"]!)![1]!;
     for (const stop of past.gradients.get(copy)!.stops) expect(readColor(stop["stop-color"])).toEqual({ kind: "color", color: expect.arrayContaining([0.5]) });
+  });
+
+  test("a pair whose fills the morph cannot blend carries on past the end whose paint its moving drawing shows, and holds the other end", () => {
+    const patch = (artifact: MorphArtifact, offset: number) =>
+      elements(renderMorphAt(artifact, offset)).filter((e) => e.attributes["data-name"] === "patch" && !/display:none/.test(e.attributes["style"] ?? ""));
+    const fillOf = (e: Element) => /(?:^|;)fill:([^;]+)/.exec(e.attributes["style"] ?? "")?.[1] ?? e.attributes["fill"];
+    const resting = bakeMorphArtifact({ source: gradientPortrait(), selection: {}, recipes: [paintBlink({}, ["open", "closed"])], key: "patch-rest" });
+    expect(resting.status).toBe("live");
+    expect(patch(resting, 1).map(fillOf)).toEqual(["#0f0"]);
+    expect(patch(resting, 1.2).map(fillOf)).toEqual(["#0f0"]);
+    expect(patch(resting, 1.2)[0]!.attributes["d"]).not.toBe(patch(resting, 1)[0]!.attributes["d"]);
+    const opened = bakeMorphArtifact({ source: gradientPortrait(), selection: {}, recipes: [paintBlink({ depth: "eyes.open" }, ["open", "closed"])], key: "patch-open" });
+    expect(opened.status).toBe("live");
+    expect(patch(opened, 1.2).map((e) => [e.attributes["d"], fillOf(e)])).toEqual(patch(opened, 1).map((e) => [e.attributes["d"], fillOf(e)]));
+    expect(patch(opened, 1.2).map(fillOf)).toEqual(["#0f0"]);
+    expect(patch(opened, -0.2)[0]!.attributes["d"]).not.toBe(patch(opened, 0)[0]!.attributes["d"]);
   });
 
   test("`bend` pairs, fades and clip openings hold their ends", () => {

@@ -89,13 +89,16 @@ function cubicBezier(x1: number, y1: number, x2: number, y2: number): Curve {
     return t;
   };
   const [qa, qb, qc] = [3 * ay, 2 * by, cy];
-  const roots = (() => {
+  const quadratic = (qa: number, qb: number, qc: number): number[] | undefined => {
     if (qa === 0) return qb === 0 ? [] : [-qc / qb];
     const d = qb * qb - 4 * qa * qc;
+    if (!Number.isFinite(d)) return undefined;
     if (d < 0) return [];
     const q = -0.5 * (qb + (qb < 0 ? -1 : 1) * Math.sqrt(d));
     return q === 0 ? [0] : [q / qa, qc / q];
-  })();
+  };
+  const scale = Math.max(Math.abs(qa), Math.abs(qb), Math.abs(qc)) || 1;
+  const roots = quadratic(qa, qb, qc) ?? quadratic(qa / scale, qb / scale, qc / scale) ?? [];
   return {
     ease: (x) => (x <= 0 ? 0 : x >= 1 ? 1 : sampleY(solve(x))),
     reach: (position) => sampleX(firstAtOrPast((t) => sampleY(t) >= position, roots)),
@@ -221,6 +224,11 @@ function lastAtOrBelow(ease: MorphEasing, offset: number): { position: number; v
 export function morphEasingResume(text: string, offset: number): { position: number; value: number } {
   const { ease, range, turns } = curve(text) ?? linear;
   if (range.min >= 0 && range.max <= 1) return lastAtOrBelow(ease, offset);
+  const found = resumeBeyond(ease, range, turns, offset);
+  return found.position >= 1 && offset !== 1 ? { position: 0, value: ease(0) } : found;
+}
+
+function resumeBeyond(ease: MorphEasing, range: MorphEasingRange, turns: readonly number[], offset: number): { position: number; value: number } {
   const target = Math.max(range.min, Math.min(range.max, offset));
   const above = target > 1;
   const beyond = (position: number) => (above ? ease(position) >= target : ease(position) <= target);

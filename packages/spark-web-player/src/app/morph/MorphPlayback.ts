@@ -644,7 +644,7 @@ interface PoseSet {
   width: number;
   height: number;
   grids: (number | undefined)[];
-  reaches: MorphEasingRange[];
+  reaches: PoseReach[];
   cut: Set<string>;
   keys: Map<string, string>;
   frames: Map<string, PoseFrame>;
@@ -3612,7 +3612,7 @@ export class MorphLayer {
     cut: boolean[],
     size: { width: number; height: number },
     grids: (number | undefined)[],
-    reaches: MorphEasingRange[],
+    reaches: PoseReach[],
     cutOptions: number[][],
     rest: string,
   ): PoseSet {
@@ -4406,7 +4406,7 @@ function poseOffsets(plays: readonly MorphPlay[], heads: readonly PoseHead[]): R
   return Object.keys(offsets).length ? offsets : undefined;
 }
 
-function quantizePose(head: PoseHead, grid: number | undefined, reach: MorphEasingRange): PoseHead {
+function quantizePose(head: PoseHead, grid: number | undefined, reach: PoseReach): PoseHead {
   if (head === REST_POSE) return head;
   if (grid === undefined) return clamp01(head);
   if (!(grid > 0)) return REST_POSE;
@@ -4428,28 +4428,38 @@ function gridValue(index: number, grid: number, reach: MorphEasingRange): number
   return reach.min * (1 - share) + reach.max * share;
 }
 
-function gridEnds(grid: number, reach: MorphEasingRange): number[] {
-  return [0, 1].filter((end) => gridValue(gridIndex(end, grid, reach), grid, reach) !== end);
+interface PoseReach {
+  min: number;
+  max: number;
+  marks: number[];
 }
 
-function gridCount(grid: number, reach: MorphEasingRange): number {
-  return grid > 0 ? grid + 1 + (reach.min < 0 ? 1 : 0) + (reach.max > 1 ? 1 : 0) : 0;
+function gridEnds(grid: number, reach: PoseReach): number[] {
+  return reach.marks.filter((mark) => gridValue(gridIndex(mark, grid, reach), grid, reach) !== mark);
 }
 
-function gridOffsets(grid: number, reach: MorphEasingRange): number[] {
+function gridCount(grid: number, reach: PoseReach): number {
+  return grid > 0 ? grid + 1 + reach.marks.length : 0;
+}
+
+function gridOffsets(grid: number, reach: PoseReach): number[] {
   if (!(grid > 0)) return [];
   const steps = Array.from({ length: grid + 1 }, (_, index) => gridValue(index, grid, reach));
   return [...steps, ...gridEnds(grid, reach)].sort((a, b) => a - b);
 }
 
-function playReach(artifact: MorphArtifact, play: MorphPlay): MorphEasingRange {
+function reachOf(min: number, max: number, marks: number[]): PoseReach {
+  return { min, max, marks: [...new Set(marks)].filter((mark) => mark > min && mark < max) };
+}
+
+function playReach(artifact: MorphArtifact, play: MorphPlay): PoseReach {
   const groups = morphGroups(artifact, play.morph);
   const overshoots = artifact.segments.some((segment) => groups.has(segment.group) && segment.transitions.some((t) => t.kind === "morph" && t.overshoot));
-  if (!overshoots) return { min: 0, max: 1 };
+  if (!overshoots) return { min: 0, max: 1, marks: [] };
   const range = morphEasingRange(play.timing.easing);
-  if (play.timing.trigger !== "change") return { min: Math.min(0, range.min), max: Math.max(1, range.max) };
+  if (play.timing.trigger !== "change") return reachOf(Math.min(0, range.min), Math.max(1, range.max), [0, 1]);
   const min = Math.min(0, range.min, 1 - range.max);
-  return { min, max: Math.max(1 - min, range.max) };
+  return reachOf(min, Math.max(1 - min, range.max), [0, 1, range.min, range.max, 1 - range.min, 1 - range.max]);
 }
 
 function onScreen(image: ImageState, morph: string): number | undefined {

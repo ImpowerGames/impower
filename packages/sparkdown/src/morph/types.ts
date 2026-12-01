@@ -153,7 +153,7 @@ export type MorphTransition =
       gradients?: { fill?: MorphGradientBlend; stroke?: MorphGradientBlend };
       partner?: true;
       spread?: number;
-      overshoot?: true;
+      overshoot?: true | "above" | "below";
     }
   | { kind: "fade"; from?: string; to?: string; spread?: number }
   | { kind: "cut"; from?: string; to?: string }

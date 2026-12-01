@@ -344,6 +344,7 @@ export function morphFrameState(artifact: MorphArtifact, poses: Readonly<Record<
     masks: new Map(),
   };
   const { shown, hidden, geometry, opacity, spread } = state;
+  const overshot = new Set<string>();
   const alphas = new Map<string, number>();
   const show = (node: string | undefined) => {
     if (!node) return;
@@ -399,6 +400,7 @@ export function morphFrameState(artifact: MorphArtifact, poses: Readonly<Record<
     const p = clamp01(pose.progress);
     const past = pose.progress < 0 || pose.progress > 1;
     const beyond = new Map<string, string>();
+    const side = pose.progress > 1 ? "above" : "below";
     const before = new Set(own(states, segment.from.state) ?? []);
     const after = new Set(own(states, segment.to.state) ?? []);
     for (const node of new Set(Object.values(states).flat())) {
@@ -407,7 +409,9 @@ export function morphFrameState(artifact: MorphArtifact, poses: Readonly<Record<
     for (const t of segment.transitions) {
       switch (t.kind) {
         case "morph": {
-          const over = past && !!t.overshoot;
+          const frames = artifact.frames[t.frames.index]!;
+          const extended = past && (t.overshoot === true || t.overshoot === side) ? sampleBeyond(frames.frames, t.frames, pose.progress) : undefined;
+          const over = !!extended && extended.every(Number.isFinite);
           if (p >= 1 && !over) {
             show(t.to);
             break;
@@ -417,8 +421,10 @@ export function morphFrameState(artifact: MorphArtifact, poses: Readonly<Record<
             break;
           }
           show(t.draw);
-          const frames = artifact.frames[t.frames.index]!;
-          if (over) beyond.set(t.draw, framePathData(frames, sampleBeyond(frames.frames, t.frames, pose.progress)));
+          if (over) {
+            beyond.set(t.draw, framePathData(frames, extended!));
+            overshot.add(t.draw);
+          }
           else {
             spreadAt(t.draw, t.spread);
             geometry.set(t.draw, framePathData(frames, sampleAt(frames.frames, t.frames, p)));
@@ -488,7 +494,7 @@ export function morphFrameState(artifact: MorphArtifact, poses: Readonly<Record<
     holdApertures(artifact, group, pose.segment, writeClip);
     for (const clip of segment.clips) writeClip(clip.clip, clip.loops, p, clip.reach);
   }
-  for (const entry of artifact.paints ?? []) paintPose(artifact, entry, own(poses, entry.group), state);
+  for (const entry of artifact.paints ?? []) paintPose(artifact, entry, own(poses, entry.group), state, overshot);
   for (const [node, amount] of spread) {
     const record = own(artifact.spreads ?? {}, node);
     if (!shown.has(node) || hidden.has(node) || !record) continue;
@@ -523,7 +529,7 @@ export function morphFrameState(artifact: MorphArtifact, poses: Readonly<Record<
   return state;
 }
 
-function paintPose(artifact: MorphArtifact, entry: MorphPaintPose, pose: MorphGroupPose | undefined, state: MorphFrameState) {
+function paintPose(artifact: MorphArtifact, entry: MorphPaintPose, pose: MorphGroupPose | undefined, state: MorphFrameState, overshot: ReadonlySet<string>) {
   if (!pose) return;
   const colors: ["fill" | "stroke", MorphColor][] = [];
   if (entry.fill) colors.push(["fill", entry.fill]);
@@ -573,7 +579,7 @@ function paintPose(artifact: MorphArtifact, entry: MorphPaintPose, pose: MorphGr
   }
   if (past) {
     for (const t of segment.transitions) {
-      if (t.kind !== "morph" || !t.overshoot || t.draw in entry.nodes) continue;
+      if (t.kind !== "morph" || !overshot.has(t.draw) || t.draw in entry.nodes) continue;
       const end = pose.progress > 1 ? t.to : t.from;
       if (!(end in entry.nodes)) continue;
       const both = !switched.has(end) || (before.has(end) && after.has(end)) || !posed.has(end);
