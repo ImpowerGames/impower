@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
@@ -11,20 +11,25 @@ import {
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const RUNTIME_TESTS = join(HERE, "..", "runtime");
-const PART_FILE = /^packedRuntimeTests\.(\d+)of(\d+)\.test\.ts$/;
+const PART_FILE = /^packedRuntimeFixtures\.(\d+)of(\d+)\.test\.ts$/;
+const PLAYS_A_FIXTURE = /\bmakeRuntimeStoryFrom(?:File|Directory)\b/;
 const PROBE_URI = "inmemory:///main.sd";
 
-export const runtimeTestFiles = (): string[] =>
+export const runtimeFixtureTestFiles = (): string[] =>
   readdirSync(RUNTIME_TESTS)
-    .filter((name) => name.endsWith(".test.ts"))
+    .filter(
+      (name) =>
+        name.endsWith(".test.ts") &&
+        PLAYS_A_FIXTURE.test(readFileSync(join(RUNTIME_TESTS, name), "utf8")),
+    )
     .sort();
 
-export const runRuntimeTestsOnPackedPrograms = async (
+export const runRuntimeFixtureTestsOnPackedPrograms = async (
   partFileUrl: string,
 ): Promise<void> => {
   const named = PART_FILE.exec(basename(fileURLToPath(partFileUrl)));
   if (!named) {
-    throw new Error(`${partFileUrl} is not named packedRuntimeTests.<part>of<parts>.test.ts.`);
+    throw new Error(`${partFileUrl} is not named packedRuntimeFixtures.<part>of<parts>.test.ts.`);
   }
   const part = Number(named[1]);
   const parts = Number(named[2]);
@@ -36,7 +41,7 @@ export const runRuntimeTestsOnPackedPrograms = async (
   const expected = Array.from({ length: parts }, (_, i) => `${i + 1}of${parts}`).sort();
   if (present.join() !== expected.join()) {
     throw new Error(
-      `The runtime tests run on packed programs in ${parts} parts, and the part files present are ${present.join(", ")}.`,
+      `The runtime fixture tests run on packed programs in ${parts} parts, and the part files present are ${present.join(", ")}.`,
     );
   }
   runStoriesFromPackedPrograms();
@@ -61,7 +66,7 @@ export const runRuntimeTestsOnPackedPrograms = async (
     expect(Buffer.from(packProgram(story.root)).equals(packProgram(root))).toBe(true);
     expect(story.ContinueMaximally()).toBe("Hello.\n");
   });
-  const files = runtimeTestFiles().filter((_, index) => index % parts === part - 1);
+  const files = runtimeFixtureTestFiles().filter((_, index) => index % parts === part - 1);
   expect(files.length).toBeGreaterThan(0);
   for (const file of files) {
     await import(`../runtime/${file}`);
