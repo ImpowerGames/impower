@@ -53,6 +53,23 @@ describe("the Game Preview panel before its first preview", () => {
     expect(loading?.getAttribute("aria-label")).toBe("Loading Game Preview");
   });
 
+  it("leaves the game's own loading layout unstyled by the panel's indicator", () => {
+    const window = panelPage();
+    const document = window.document;
+    document.body.classList.add("ready");
+    const player = document.querySelector("spark-web-player")!;
+    player.innerHTML =
+      '<div id="game"><div id="game-ui"><div class="layouts"><div class="loading"><div class="text">LOADMARK</div></div></div></div></div>';
+    const layout = player.querySelector(".loading")!;
+    const style = window.getComputedStyle(layout);
+
+    expect(shown(window as any, layout)).toBe(true);
+    expect(style.height).not.toBe("2px");
+    expect(style.overflow).not.toBe("hidden");
+    expect(style.pointerEvents).not.toBe("none");
+    expect(window.getComputedStyle(layout, "::before").content).not.toBe('""');
+  });
+
   it("shows the player in place of the loading indicator once revealed", () => {
     const window = panelPage();
     const document = window.document;
