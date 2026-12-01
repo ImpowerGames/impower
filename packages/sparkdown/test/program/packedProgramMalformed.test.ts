@@ -1690,6 +1690,35 @@ describe("an update's records replace the program's by key, whatever else the up
     expect(written.sections.chunks!.records.map((held) => held.key)).toEqual([record.key]);
   });
 
+  test("an update holds nothing for a row and its chunks held again as other objects of the same content", () => {
+    const root = editing().compile()!;
+    const held = [...root.sequences()].find(
+      (row) => row.owner === -1 && row.flow !== -1 && row.arrays.chunks.length > 1,
+    )!;
+    const again = {
+      ...held,
+      arrays: {
+        chunks: held.arrays.chunks.map((chunk) => chunk.slice()),
+        lineStarts: [...held.arrays.lineStarts],
+      },
+    };
+    const next = new ProgramRoot({
+      ...root.parts,
+      id: root.id + 1,
+      since: root.id,
+      sequences: new Map(
+        [...root.parts.sequences].map(([id, row]) => [id, id === again.id ? again : row]),
+      ),
+    });
+    expect(next.sequence(again.id)).not.toBe(held);
+    expect(next.sequence(again.id)!.arrays.chunks[0]).not.toBe(held.arrays.chunks[0]);
+    const update = packProgramUpdate(next, root);
+    expect(decodePacked(update).header.base).toBe(root.id);
+    expect(Object.keys(decodePacked(update).sections)).toEqual([]);
+    const applied = loadProgramUpdate(loadProgram(packProgram(root)), update);
+    expect(firstDifference(packProgram(applied), packProgram(next))).toBe(-1);
+  });
+
   test("a chunk's record for a chunk that no sequence of the result lists", () => {
     const { root, file } = compiled();
     const stray = file.sections.chunks.records[0]!.value.slice();
