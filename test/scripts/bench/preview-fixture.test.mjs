@@ -482,22 +482,33 @@ if (!esbuildInstalled) {
     }
   });
 
-  await check("the packed report round-trips the fixture's program and every update for the one-line edit", () => {
+  await check("the packed report round-trips the fixture's program and every update for the one-line edit, a line added above the script and an edited define", () => {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-packed-"));
     try {
       const json = path.join(scratch, "report");
       const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "packed", "--samples", "3", "--warmup", "1", "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
       assert.equal(run.status, 0, run.stdout + run.stderr);
       assert.match(run.stdout, /mode packed: line \d+ .*, replacing hero_concerned/);
-      assert.match(run.stdout, /applied to the previous program, 3 of 3 equal a fresh pack/);
+      assert.match(run.stdout, /the one-line edit: holding the sections .*; applied to the previous program, 3 of 3 equal a fresh pack/);
+      assert.match(run.stdout, /a line added above the script and taken out again: holding the sections sequences; applied to the previous program, 3 of 3 equal a fresh pack/);
+      assert.match(run.stdout, /a define added above the script, its value edited: holding the sections .*structDefinitions; applied to the previous program, 3 of 3 equal a fresh pack/);
       const report = JSON.parse(fs.readFileSync(`${json}.packed.json`, "utf8"));
       assert.equal(report.program.sections, 16);
       assert.ok(report.program.bytes > 10000 && report.program.repacksTheSame && report.program.playsTheSame, JSON.stringify(report.program));
       assert.ok(report.program.beats > 100, `${report.program.beats} beats`);
-      assert.equal(report.update.matchingAFreshPack, 3);
-      assert.ok(report.update.bytes.max < report.program.bytes / 10, `${report.update.bytes.max} bytes of ${report.program.bytes}`);
-      assert.ok(report.update.sections.includes("chunks") && report.update.sections.includes("sequences"), report.update.sections.join(", "));
-      assert.ok(report.update.produceMs.median > 0 && report.update.applyMs.median > 0);
+      const { edit, shift, define } = report.updates;
+      for (const update of [edit, shift, define]) {
+        assert.equal(update.matchingAFreshPack, 3);
+        assert.equal(update.perSample.length, 3);
+        assert.ok(update.produceMs.median > 0 && update.applyMs.median > 0);
+      }
+      for (const update of [edit, shift]) {
+        assert.ok(update.bytes.max < report.program.bytes / 10, `${update.bytes.max} bytes of ${report.program.bytes}`);
+      }
+      assert.ok(edit.sections.includes("chunks") && edit.sections.includes("sequences"), edit.sections.join(", "));
+      assert.deepEqual(shift.sections, ["sequences"]);
+      assert.ok(define.sections.includes("structDefinitions"), define.sections.join(", "));
+      assert.ok(define.bytes.max < report.program.bytes / 2, `${define.bytes.max} bytes of ${report.program.bytes}`);
     } finally {
       fs.rmSync(scratch, { recursive: true, force: true });
     }

@@ -18,6 +18,25 @@ interface PackedBenchConfig {
   json?: string;
 }
 
+interface Position {
+  line: number;
+  character: number;
+}
+
+interface Change {
+  range: { start: Position; end: Position };
+  text: string;
+}
+
+interface UpdateSample {
+  text: string;
+  bytes: number;
+  sections: string[];
+  produceMs: number;
+  applyMs: number;
+  matchesAFreshPack: boolean;
+}
+
 const config: PackedBenchConfig = JSON.parse(process.argv[2] ?? "null");
 if (!config?.project) throw new Error("run through scripts/bench/preview-bench.mjs --mode packed");
 
@@ -26,6 +45,11 @@ let realLog = console.log;
 const WHOLE_SAMPLES = 9;
 const MENU_LIMIT = 64;
 const SEED = 7;
+const TOP: Position = { line: 0, character: 0 };
+const DEFINE_FIELD = '  name = "';
+const DEFINE_OPENING = `define packed_bench_probe as character with\n${DEFINE_FIELD}`;
+const DEFINE_CLOSING = '"\nend\n';
+const DEFINE_VALUE: Position = { line: 1, character: DEFINE_FIELD.length };
 
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && Buffer.compare(a, b) === 0;
 
@@ -68,6 +92,17 @@ function transcriptOf(root: ProgramRoot) {
   }
 }
 
+function summaryOf(samples: UpdateSample[]) {
+  return {
+    bytes: stats(samples.map((s) => s.bytes)),
+    produceMs: stats(samples.map((s) => s.produceMs)),
+    applyMs: stats(samples.map((s) => s.applyMs)),
+    sections: [...new Set(samples.flatMap((s) => s.sections))],
+    matchingAFreshPack: samples.filter((s) => s.matchesAFreshPack).length,
+    perSample: samples,
+  };
+}
+
 function main() {
   const files = loadProjectFiles(config.project);
   const mainFile = files.find((f) => f.uri === MAIN_URI);
@@ -103,33 +138,53 @@ function main() {
     playsTheSame: JSON.stringify(transcriptOf(loaded)) === JSON.stringify(played),
   };
 
-  const samples: { option: string; bytes: number; sections: string[]; produceMs: number; applyMs: number; matchesAFreshPack: boolean }[] = [];
   let version = 1;
-  let current = token;
-  for (let i = 0; i < config.warmup + config.samples; i++) {
-    const option = options[i % options.length]!;
+  const updated = (change: Change): UpdateSample => {
     version += 1;
-    compiler.updateDocument({
-      textDocument: { uri: MAIN_URI, version },
-      contentChanges: [{ range: { start: { line: line0, character: start }, end: { line: line0, character: start + current.length } }, text: option }],
-    } as any);
-    current = option;
+    compiler.updateDocument({ textDocument: { uri: MAIN_URI, version }, contentChanges: [change] } as any);
     const root = compile();
     const produced = timed(() => packProgramUpdate(root, previous));
     const before = loaded;
     const applied = timed(() => loadProgramUpdate(before, produced.value));
     loaded = applied.value;
     previous = root;
-    if (i < config.warmup) continue;
-    samples.push({
-      option,
+    return {
+      text: change.text,
       bytes: produced.value.length,
       sections: Object.keys(decodePacked(produced.value).sections),
       produceMs: produced.ms,
       applyMs: applied.ms,
       matchesAFreshPack: sameBytes(packProgram(loaded), packProgram(root)),
-    });
-  }
+    };
+  };
+  const sampled = (changeOf: (sample: number) => Change): UpdateSample[] =>
+    Array.from({ length: config.warmup + config.samples }, (_, i) => updated(changeOf(i))).slice(config.warmup);
+
+  let current = token;
+  const edit = summaryOf(
+    sampled((i) => {
+      const end = { line: line0, character: start + current.length };
+      current = options[i % options.length]!;
+      return { range: { start: { line: line0, character: start }, end }, text: current };
+    }),
+  );
+  const shift = summaryOf(
+    sampled((i) =>
+      i % 2 === 0
+        ? { range: { start: TOP, end: TOP }, text: "\n" }
+        : { range: { start: TOP, end: { line: 1, character: 0 } }, text: "" },
+    ),
+  );
+
+  const added = updated({ range: { start: TOP, end: TOP }, text: `${DEFINE_OPENING}0${DEFINE_CLOSING}` });
+  let value = "0";
+  const define = summaryOf(
+    sampled((i) => {
+      const end = { line: DEFINE_VALUE.line, character: DEFINE_VALUE.character + value.length };
+      value = `${i + 1}`;
+      return { range: { start: DEFINE_VALUE, end }, text: value };
+    }),
+  );
 
   const report = {
     mode: "packed",
@@ -139,37 +194,41 @@ function main() {
     token,
     options,
     warmup: config.warmup,
-    samples: samples.length,
+    samples: config.samples,
     program,
-    update: {
-      bytes: stats(samples.map((s) => s.bytes)),
-      produceMs: stats(samples.map((s) => s.produceMs)),
-      applyMs: stats(samples.map((s) => s.applyMs)),
-      sections: [...new Set(samples.flatMap((s) => s.sections))],
-      matchingAFreshPack: samples.filter((s) => s.matchesAFreshPack).length,
-    },
-    perSample: samples,
+    updates: { edit, shift, define },
   };
   if (config.json) fs.writeFileSync(config.json, JSON.stringify(report, null, 2));
   const row = (label: string, s: { min: number; median: number; max: number }, digits: number) =>
-    `  ${label.padEnd(40)} ${s.min.toFixed(digits).padStart(9)} ${s.median.toFixed(digits).padStart(9)} ${s.max.toFixed(digits).padStart(9)}`;
+    `  ${label.padEnd(48)} ${s.min.toFixed(digits).padStart(9)} ${s.median.toFixed(digits).padStart(9)} ${s.max.toFixed(digits).padStart(9)}`;
+  const rows = (title: string, update: typeof edit) => [
+    "",
+    `  ${title.padEnd(48)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
+    row("bytes", update.bytes, 0),
+    row("produce (ms)", update.produceMs, 3),
+    row("apply (ms)", update.applyMs, 3),
+  ];
+  const holding = (update: typeof edit) =>
+    `holding the sections ${update.sections.join(", ") || "none"}; applied to the previous program, ${update.matchingAFreshPack} of ${report.samples} equal a fresh pack`;
   realLog(
     [
       `mode packed: line ${report.line} ${JSON.stringify(lineText)}, replacing ${token}`,
       `the program: ${program.bytes} bytes in ${program.sections} sections; loaded, it packs to the same bytes: ${program.repacksTheSame}; it plays ${program.beats} beats and ${program.menus} menus to the same transcript as the program read by reference: ${program.playsTheSame}`,
-      `updates: ${report.samples} samples after ${report.warmup} warm-up, holding the sections ${report.update.sections.join(", ") || "none"}; applied to the previous program, ${report.update.matchingAFreshPack} of ${report.samples} equal a fresh pack`,
+      `updates: ${report.samples} samples of each edit after ${report.warmup} warm-up`,
+      `the one-line edit: ${holding(edit)}`,
+      `a line added above the script and taken out again: ${holding(shift)}`,
+      `a define added above the script, its value edited: ${holding(define)}`,
       "",
-      `  ${"the whole program".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
+      `  ${"the whole program".padEnd(48)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
       row("pack (ms)", program.packMs, 3),
       row("load (ms)", program.loadMs, 3),
-      "",
-      `  ${"an update for the one-line edit".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
-      row("bytes", report.update.bytes, 0),
-      row("produce (ms)", report.update.produceMs, 3),
-      row("apply (ms)", report.update.applyMs, 3),
+      ...rows("an update for the one-line edit", edit),
+      ...rows("an update for a line added above the script", shift),
+      ...rows("an update for an edited define", define),
     ].join("\n"),
   );
-  if (!program.repacksTheSame || !program.playsTheSame || report.update.matchingAFreshPack !== report.samples) {
+  const matching = [edit, shift, define].every((update) => update.matchingAFreshPack === report.samples);
+  if (!program.repacksTheSame || !program.playsTheSame || !added.matchesAFreshPack || !matching) {
     throw new Error("the packed program did not round-trip");
   }
 }

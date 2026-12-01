@@ -1,3 +1,4 @@
+import { LoadedTable, type TableGrowth } from "./LoadedTable";
 import { PackedProgramError, type PackedProgramProblem } from "./PackedProgramError";
 import {
   HEADER_WORDS,
@@ -24,7 +25,6 @@ import {
   type SequenceRow,
 } from "./ProgramRoot";
 import { SymbolKind, UNDEFINED_KIND, type SequenceKind } from "./ProgramSymbols";
-import type { ProgramTableSnapshot } from "./ProgramTable";
 import type {
   KeyedSection,
   ListSection,
@@ -69,18 +69,7 @@ const KINDS: ReadonlySet<number> = new Set([
 ]);
 
 const emptyParts = (): ProgramRootParts => ({
-  table: {
-    strings: [],
-    stringIds: new Map(),
-    numbers: [],
-    numberIds: new Map(),
-    symbols: [],
-    symbolIds: new Map(),
-    countIds: [],
-    counted: 0,
-    generation: 0,
-    extent: { strings: 0, numbers: 0, symbols: 0 },
-  },
+  table: new LoadedTable(),
   id: -1,
   since: -1,
   generation: 0,
@@ -96,35 +85,6 @@ const emptyParts = (): ProgramRootParts => ({
   symbolRemaps: [],
   tables: null,
 });
-
-const firstIds = <T>(
-  items: readonly T[],
-  from: number,
-  ids: Map<T, number>,
-  indexed: (item: T) => boolean = () => true,
-): void => {
-  for (let id = from; id < items.length; id += 1) {
-    const item = items[id]!;
-    if (indexed(item) && !ids.has(item)) {
-      ids.set(item, id);
-    }
-  }
-};
-
-const notNegativeZero = (value: number): boolean => !Object.is(value, -0);
-
-const extend = <T>(items: T[], added: readonly T[]): void => {
-  for (const item of added) {
-    items.push(item);
-  }
-};
-
-interface TableGrowth {
-  readonly strings: readonly string[];
-  readonly numbers: readonly number[];
-  readonly symbols: readonly string[];
-  readonly countIds: readonly number[];
-}
 
 class ProgramLoad {
   protected _was: ProgramRootParts;
@@ -170,7 +130,9 @@ class ProgramLoad {
       tables: this.tables(),
     };
     this.checkReferences(parts, symbols);
-    return new ProgramRoot({ ...parts, table: this.grownTable(growth) });
+    const { counted, generation } = this._header;
+    const table = LoadedTable.grownFrom(this._was.table, growth, counted, generation);
+    return new ProgramRoot({ ...parts, table });
   }
 
   protected refuse(problem: PackedProgramProblem, message: string): never {
@@ -250,44 +212,6 @@ class ProgramLoad {
       );
     }
     return growth;
-  }
-
-  protected grownTable(growth: TableGrowth): ProgramTableSnapshot {
-    const was = this._was.table;
-    const { extent } = was;
-    const atTip =
-      was.strings.length === extent.strings &&
-      was.numbers.length === extent.numbers &&
-      was.symbols.length === extent.symbols &&
-      was.countIds.length === extent.symbols;
-    const table = atTip
-      ? was
-      : {
-          strings: was.strings.slice(0, extent.strings),
-          stringIds: new Map<string, number>(),
-          numbers: was.numbers.slice(0, extent.numbers),
-          numberIds: new Map<number, number>(),
-          symbols: was.symbols.slice(0, extent.symbols),
-          symbolIds: new Map<string, number>(),
-          countIds: was.countIds.slice(0, extent.symbols),
-        };
-    extend(table.strings, growth.strings);
-    extend(table.numbers, growth.numbers);
-    extend(table.symbols, growth.symbols);
-    extend(table.countIds, growth.countIds);
-    firstIds(table.strings, atTip ? extent.strings : 0, table.stringIds);
-    firstIds(table.numbers, atTip ? extent.numbers : 0, table.numberIds, notNegativeZero);
-    firstIds(table.symbols, atTip ? extent.symbols : 0, table.symbolIds);
-    return {
-      ...table,
-      counted: this._header.counted,
-      generation: this._header.generation,
-      extent: {
-        strings: table.strings.length,
-        numbers: table.numbers.length,
-        symbols: table.symbols.length,
-      },
-    };
   }
 
   protected chunkBefore(id: number): ProgramChunk | undefined {

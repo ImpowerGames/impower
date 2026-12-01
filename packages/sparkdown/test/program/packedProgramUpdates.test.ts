@@ -284,6 +284,43 @@ describe("what an update holds", () => {
     expect(JSON.stringify(transcriptOf(loadedThird))).toBe(JSON.stringify(transcriptOf(third)));
   });
 
+  test("an update applies to the root a compiler built, and the compiler's table is left as it was", () => {
+    const editing = session(STORY);
+    const first = editing.compile()!;
+    const twin = session(STORY);
+    const twinFirst = twin.compile()!;
+    const twinSecond = twin.edit([replaceEdit(twin.text, "Strong.", "Weak.")])!;
+    const twinThird = twin.edit([replaceEdit(twin.text, "First line.", "A line of the twin.")])!;
+    const held = (root: ProgramRoot) => [
+      root.table.strings.length,
+      root.table.numbers.length,
+      root.table.symbols.length,
+      root.table.countIds.length,
+    ];
+    const before = held(first);
+    const { extent } = first.table;
+    expect(before).toEqual([extent.strings, extent.numbers, extent.symbols, extent.symbols]);
+    expect(firstDifference(packProgram(first), packProgram(twinFirst))).toBe(-1);
+    const unchanged = packProgramUpdate(twinSecond, twinFirst);
+    expect(decodePacked(unchanged).sections.strings).toBeUndefined();
+    const loadedSecond = loadProgramUpdate(first, unchanged);
+    const loadedThird = loadProgramUpdate(loadedSecond, packProgramUpdate(twinThird, twinSecond));
+    const direct = loadProgramUpdate(first, packProgramUpdate(twinThird, twinFirst));
+    expect(firstDifference(packProgram(loadedSecond), packProgram(twinSecond))).toBe(-1);
+    expect(firstDifference(packProgram(loadedThird), packProgram(twinThird))).toBe(-1);
+    expect(firstDifference(packProgram(direct), packProgram(twinThird))).toBe(-1);
+    expect(held(first)).toEqual(before);
+    const second = editing.edit([replaceEdit(editing.text, "First line.", "A line of its own.")])!;
+    expect(second.table.strings[before[0]!]).toBe("A line of its own.");
+    expect(firstDifference(packProgram(loadProgram(packProgram(second))), packProgram(second))).toBe(-1);
+    expect(
+      firstDifference(
+        packProgram(loadProgramUpdate(first, packProgramUpdate(second, first))),
+        packProgram(second),
+      ),
+    ).toBe(-1);
+  });
+
   test("a preview compile between two programs leaves the update between them whole", () => {
     const editing = session(STORY);
     const chain = new UpdateChain();
