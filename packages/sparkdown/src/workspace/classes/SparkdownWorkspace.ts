@@ -1183,9 +1183,13 @@ export abstract class SparkdownWorkspace {
     );
   }
 
-  protected forgetWrittenMessages(uri: string) {
-    this._strippedMessages?.delete(`push ${uri}`);
-    this._strippedMessages?.delete(`pull ${uri}`);
+  protected forgetWrittenMessages(uri: string, delivery?: "push" | "pull") {
+    if (delivery !== "pull") {
+      this._strippedMessages?.delete(`push ${uri}`);
+    }
+    if (delivery !== "push") {
+      this._strippedMessages?.delete(`pull ${uri}`);
+    }
   }
 
   protected writtenMessagesOf(program: SparkProgram, uri: string): Map<string, MarkupContent> {

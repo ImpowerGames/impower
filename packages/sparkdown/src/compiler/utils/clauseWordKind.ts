@@ -27,7 +27,7 @@ export const animationOnClearMessage = (name: string): string =>
   `\`${name}\` is an animation, and \`clear\` plays no animation: remove \`with ${name}\``;
 
 export const transitionBesideUsingMessage = (name: string, written: string): string =>
-  `\`${name}\` is a transition, and this line already has \`using ${written}\`: keep one transition, after \`using\``;
+  `\`${name}\` is a transition, and this line already has \`${written ? `using ${written}` : "using"}\`: keep one transition, after \`using\``;
 
 export const transitionWithoutUsingMessage = (name: string, refusal: Exclude<UsingRefusal, "sound">): string =>
   refusal === "clear"

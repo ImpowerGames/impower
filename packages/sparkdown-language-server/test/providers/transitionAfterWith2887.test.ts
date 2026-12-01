@@ -104,6 +104,18 @@ describe("the quick fix on a transition after `with` rewrites the word to `using
     expect(getCodeActions(TextDocument.create(MAIN, "sparkdown", 1, text), errors)).toEqual([]);
   });
 
+  it.each([
+    ["[[show portrait hero with fade using]]", "`fade` is a transition"],
+    ["[[clear inventory using shake]]", "`shake` is an animation"],
+  ])("offers no rewrite on `%s`, where it would make a clause the line refuses", (line, start) => {
+    const text = scene(line);
+    const diagnostics = (compile(text).diagnostics?.[MAIN] ?? []).filter((d) => d.range.start.line === 1);
+    const document = TextDocument.create(MAIN, "sparkdown", 1, text);
+    expect(getCodeActions(document, diagnostics).map((action) => action.title).filter((title) => title.startsWith("Write"))).toEqual([]);
+    const messages = diagnostics.map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    expect(messages.filter((message) => message.startsWith(start) && message.includes(": write"))).toEqual([]);
+  });
+
   it("after one of two rewrites, the other transition is told the line already has its `using`", () => {
     const text = scene("[[show portrait hero with fade with screenfade]]");
     const diagnostics = kindErrors(text);

@@ -6250,7 +6250,7 @@ export class SparkdownCompiler {
             DiagnosticSeverity.Error,
             reference.otherKind.refusal
               ? transitionWithoutUsingMessage(selector.name, reference.otherKind.refusal)
-              : reference.otherKind.beside
+              : reference.otherKind.beside !== undefined
                 ? transitionBesideUsingMessage(selector.name, reference.otherKind.beside)
                 : clauseWordKindMessage(selector.name, reference.otherKind.kind, reference.otherKind.word),
           );

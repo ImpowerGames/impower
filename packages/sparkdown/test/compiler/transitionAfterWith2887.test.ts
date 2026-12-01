@@ -70,6 +70,16 @@ describe("a transition after `with` is an error on its name (I-2887)", () => {
     ]);
   });
 
+  test("a line with an unfinished `using` already has one, so a transition after `with` asks to keep one", () => {
+    expect(issuesOn("[[show portrait hero with fade using]]").filter((issue) => issue.startsWith("error fade:"))).toEqual([
+      "error fade: `fade` is a transition, and this line already has `using`: keep one transition, after `using`",
+    ]);
+  });
+
+  test("an animation after `using` on `clear` gets no rewrite to `with`, which `clear` would refuse", () => {
+    expect(issuesOn("[[clear inventory using shake]]").filter((issue) => issue.startsWith("error shake:"))).toEqual([]);
+  });
+
   test("an instant `hide` with only a transition after `with` gets the transition error and no warning that the `with` is not seen", () => {
     expect(issuesOn("[[hide portrait with fade]]")).toEqual(["error fade: `fade` is a transition: write `using fade`"]);
   });

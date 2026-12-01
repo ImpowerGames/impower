@@ -274,7 +274,8 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       }
     }
     const refusal = usingRefusalOf(directive);
-    const writtenUsing = valueOf("using")[0]?.text;
+    const usingClause = owned.find((clause) => clause.word.text === "using");
+    const writtenUsing = usingClause ? (usingClause.value?.text ?? "") : undefined;
     for (const value of valueOf("with")) {
       if (kind === "load" || kind === "cutscene") shown(value, ["transition", "animation"], "transition or animation");
       else {
@@ -282,13 +283,18 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
           otherKind: {
             word: "using",
             kind: "transition",
-            ...(refusal && refusal !== "sound" ? { refusal } : writtenUsing ? { beside: writtenUsing } : {}),
+            ...(refusal && refusal !== "sound"
+              ? { refusal }
+              : writtenUsing !== undefined
+                ? { beside: writtenUsing }
+                : {}),
           },
         });
       }
     }
     for (const value of valueOf("using")) {
-      shown(value, ["transition"], "transition", value.text, { otherKind: { word: "with", kind: "animation" } });
+      if (refusal === "clear") shown(value, ["transition", "animation"], "transition or animation");
+      else shown(value, ["transition"], "transition", value.text, { otherKind: { word: "with", kind: "animation" } });
     }
     for (const value of valueOf("ease")) shown(value, ["ease"], "ease");
     if (kind === "image") {

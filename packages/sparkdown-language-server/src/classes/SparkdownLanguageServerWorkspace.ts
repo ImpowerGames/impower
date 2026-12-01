@@ -358,7 +358,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._luauDocumentCompiles.delete(uri);
     if (this._lastPublishedDiagnostics.get(uri)?.owner === LUAU_DOCUMENT_OWNER) {
       this._lastPublishedDiagnostics.delete(uri);
-      this.forgetWrittenMessages(uri);
+      this.forgetWrittenMessages(uri, "push");
       this.sendNotification(PublishDiagnosticsNotification.method, {
         uri,
         diagnostics: [],
@@ -957,7 +957,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         diagnostics: [],
       });
       this._lastPublishedDiagnostics.delete(uri);
-      this.forgetWrittenMessages(uri);
+      this.forgetWrittenMessages(uri, "push");
     }
   }
 
