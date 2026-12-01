@@ -103,13 +103,8 @@ export function drawPosesOnCanvases(
   options: {
     files?: { uri?: string; name?: string; ext?: string; data?: unknown }[];
     text?: (src: string) => string | undefined;
-    frameRate?: number;
   } = {},
 ): CanvasPoses {
-  if (options.frameRate !== undefined) {
-    const rate = options.frameRate;
-    Object.defineProperty(playback, "frameRate", { configurable: true, get: () => rate, set: () => {} });
-  }
   Object.defineProperty(playback, "frameBudget", { configurable: true, get: () => () => Infinity, set: () => {} });
   const paints: CanvasPoses["paints"] = [];
   const rasterized: CanvasPoses["rasterized"] = [];

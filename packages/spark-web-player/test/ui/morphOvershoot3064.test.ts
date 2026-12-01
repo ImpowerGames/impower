@@ -96,7 +96,7 @@ async function played(source: string, beats: number, budget?: (poses: number) =>
   unlayOut = layOutPictures(h.overlay.ownerDocument);
   const playback = MorphPlayback.for(h.overlay);
   playback.configure({ host: inProcessHost(() => h.game.program), seed: "test", requestFrame: () => 0, cancelFrame: () => {} });
-  const poses = drawPosesOnCanvases(playback, { files: FILES, frameRate: 24 });
+  const poses = drawPosesOnCanvases(playback, { files: FILES });
   if (budget) Object.defineProperty(playback, "frameBudget", { configurable: true, get: () => () => budget(400 * 300 * 4), set: () => {} });
   await h.ready;
   h.jumpTo("start");

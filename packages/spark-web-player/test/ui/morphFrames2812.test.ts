@@ -322,14 +322,9 @@ describe("a drawn portrait's morphs play from frames drawn before the beat fires
     expect(t.reports).toHaveBeenCalledWith({ image: "nova", file: "nova.svg", reason: "undrawn" });
   });
 
-  test("an enormous `morph_frame_rate` plans a bounded grid and still plays", async () => {
+  test("an enormous `frame_rate` plans a bounded grid and still plays", async () => {
     const t = await setup(TWEEN);
-    t.h.ui.onReceiveNotification({
-      jsonrpc: "2.0",
-      method: "assets/configure",
-      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 8, restoreTimeout: 2, morphFrameRate: 4294967296 },
-    } as never);
-    t.beat([show([play("nova-huge-rate", ["blink"], "blink", loop({ duration: 1, iteration_delay_min: 0, iteration_delay_max: 0 }))])], 50);
+    t.beat([show([play("nova-huge-rate", ["blink"], "blink", loop({ duration: 1, frame_rate: 4294967296, iteration_delay_min: 0, iteration_delay_max: 0 }))])], 50);
     await until(() => t.events.includes("applied"), "the beat");
     const set = t.layer().images[0].poses.sets[0];
     expect(set.grids[0]).toBeGreaterThan(0);
@@ -340,25 +335,19 @@ describe("a drawn portrait's morphs play from frames drawn before the beat fires
 
 const TWEEN = { blink: blink({ clips: [] }) };
 
-describe("a drawn portrait's smooth tween plays from frames drawn at `morph_frame_rate` (#2812)", () => {
+describe("a drawn portrait's smooth tween plays from frames drawn at its morph's `frame_rate` (#2812, #3095)", () => {
   const frames = async (rate: number | undefined, easing: string) => {
     const t = await setup(TWEEN);
-    if (rate !== undefined) {
-      t.h.ui.onReceiveNotification({
-        jsonrpc: "2.0",
-        method: "assets/configure",
-        params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 8, restoreTimeout: 2, morphFrameRate: rate },
-      } as never);
-    }
-    t.beat([show([play(`nova-tween-${rate}-${easing}`, ["blink"], "blink", loop({ duration: 1, easing, iteration_delay_min: 0, iteration_delay_max: 0 }))])]);
+    const timing = loop({ duration: 1, easing, iteration_delay_min: 0, iteration_delay_max: 0, ...(rate === undefined ? {} : { frame_rate: rate }) });
+    t.beat([show([play(`nova-tween-${rate}-${easing}`, ["blink"], "blink", timing)])]);
     await until(() => t.events.includes("applied"), "the beat");
     const applied = t.events.indexOf("applied");
     return { t, drawn: t.events.slice(0, applied).filter((event) => event.startsWith("rest") || event.startsWith("pose")).length };
   };
 
-  test("a tween of one second at the default rate has 24 frames drawn before the beat is applied", async () => {
+  test("a tween of one second with no `frame_rate` has 60 frames drawn before the beat is applied", async () => {
     const { t, drawn } = await frames(undefined, "linear");
-    expect(drawn).toBe(24);
+    expect(drawn).toBe(60);
     const made = t.rasterized.length;
     const pixels = new Set(t.rasterized.map((entry) => entry.image));
     const seen = new Set<Drawn>();
@@ -377,15 +366,12 @@ describe("a drawn portrait's smooth tween plays from frames drawn at `morph_fram
     expect((await frames(undefined, "steps(4)")).drawn).toBe(4);
   });
 
-  test("`morph_frame_rate = 12` gives twelve", async () => {
+  test("`frame_rate = 12` gives twelve", async () => {
     expect((await frames(12, "linear")).drawn).toBe(12);
   });
 
-  test("`morph_frame_rate = 0` holds a smooth tween at its rest pose, and a `steps(4)` tween keeps its four", async () => {
-    expect((await frames(0, "linear")).drawn).toBe(1);
-    cleanup?.();
-    cleanup = undefined;
-    expect((await frames(0, "steps(4)")).drawn).toBe(4);
+  test("a `steps(4)` tween keeps its four whatever its `frame_rate`", async () => {
+    expect((await frames(120, "steps(4)")).drawn).toBe(4);
   });
 });
 
@@ -451,7 +437,7 @@ describe("a morph that moves a labelled layer plays from drawn frames like any t
         };
       },
     });
-    t.beat([show([play("nova-motion", ["blink"], "blink", loop({ duration: 1, iteration_delay_min: 0, iteration_delay_max: 0 }), { motion })])]);
+    t.beat([show([play("nova-motion", ["blink"], "blink", loop({ duration: 1, frame_rate: 24, iteration_delay_min: 0, iteration_delay_max: 0 }), { motion })])]);
     await until(() => t.events.includes("applied"), "the beat");
     const sampled = (markup: string) => /--sampled:([0-9.e-]+)/.exec(new DOMParser().parseFromString(markup, "image/svg+xml").querySelector('[data-morph-motion="nose"]')?.getAttribute("style") ?? "")?.[1];
     const poses = t.rasterized.filter((entry) => entry.text !== undefined);

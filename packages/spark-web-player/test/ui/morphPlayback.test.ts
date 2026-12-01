@@ -20,6 +20,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const TIMING = `  timing {
     duration = 0.25
+    frame_rate = 80
     easing = linear
     iterations = infinite
   }
@@ -170,7 +171,7 @@ function pictured(env: { overlay: HTMLElement; restore: () => void }, playback: 
     unlayOut();
     env.restore();
   };
-  drawPosesOnCanvases(playback, { text: (src) => (src === "bunny.svg" ? ART : undefined), frameRate: 80 });
+  drawPosesOnCanvases(playback, { text: (src) => (src === "bunny.svg" ? ART : undefined) });
   const span = () => {
     const el = env.overlay.ownerDocument.createElement("span");
     el.className = "portrait";
@@ -185,14 +186,14 @@ const framed = (offsets: Record<string, number>, grids: Record<string, number>) 
 
 const PAIR_GRIDS = { blink: 5, talk: 8 };
 
-function canvased(h: { overlay: HTMLElement }, playback: MorphPlayback, files: Record<string, unknown>[], frameRate: number) {
+function canvased(h: { overlay: HTMLElement }, playback: MorphPlayback, files: Record<string, unknown>[]) {
   const unlayOut = layOutPictures(h.overlay.ownerDocument);
   const before = restore;
   restore = () => {
     unlayOut();
     before?.();
   };
-  const poses = drawPosesOnCanvases(playback, { files: files as never, frameRate });
+  const poses = drawPosesOnCanvases(playback, { files: files as never });
   const art = () => (playback as any).layers.values().next().value.images[0].slot.artifact as MorphArtifact;
   return { poses, art, shown: () => poses.shownDoc(shadowOf(portraitSpan(h.overlay)), art()) };
 }
@@ -230,7 +231,7 @@ describe("morph playback in the page", () => {
     const frames = manualFrames();
     const playback = MorphPlayback.for(h.overlay);
     playback.configure({ host: inProcessHost(() => h.game.program), seed: "test", ...frames });
-    const poses = drawPosesOnCanvases(playback, { files, frameRate: 80 });
+    const poses = drawPosesOnCanvases(playback, { files });
     await h.ready;
     await h.preview(lineOf(source, "First line."));
     await flushMicrotasks(10);
@@ -310,7 +311,7 @@ describe("morph playback in the page", () => {
     const h = createDOMHarness(SOURCE, 0, { files: FILES });
     restore = layOutPictures(h.overlay.ownerDocument);
     const playback = MorphPlayback.for(h.overlay);
-    const poses = drawPosesOnCanvases(playback, { files: FILES, frameRate: 80 });
+    const poses = drawPosesOnCanvases(playback, { files: FILES });
     await h.ready;
     await h.preview(lineOf(SOURCE, "First line."));
     await flushMicrotasks(10);
@@ -656,7 +657,7 @@ ${TIMING}  clips {
 describe("morph layers", () => {
   const recipeText = serializeMorphRecipe(blink());
   const ref = (key: string, image = "bunny"): MorphRef => ({ morphs: ["blink"], key, image, selection: "{}", groups: ["eyes"] });
-  const timing: MorphTiming = { duration: 0.25, delay: 0, easing: "linear", iterations: "infinite", direction: "normal" };
+  const timing: MorphTiming = { duration: 0.25, delay: 0, easing: "linear", frame_rate: 80, iterations: "infinite", direction: "normal" };
   const BG = 'url("bunny.svg")';
   const content = (overrides: Partial<MorphImageContent["plays"][number]> = {}, epoch = 0): MorphImageContent => ({
     plays: [{ layer: 0, ref: ref("k1"), morph: "blink", timing, definition: "d1", ...overrides }],
@@ -676,7 +677,7 @@ describe("morph layers", () => {
       readSource: async () => ({ text: ART }),
     });
     const playback = new MorphPlayback(env.overlay, { host: bake, seed: "s", requestFrame: () => 0, cancelFrame: () => {} });
-    const poses = drawPosesOnCanvases(playback, { text: (src) => (src === "bunny.svg" ? ART : undefined), frameRate: 80 });
+    const poses = drawPosesOnCanvases(playback, { text: (src) => (src === "bunny.svg" ? ART : undefined) });
     const span = () => {
       const el = env.overlay.ownerDocument.createElement("span");
       el.className = "portrait";
@@ -787,7 +788,7 @@ describe("morph layers", () => {
 describe("morph lifecycle at the page's boundaries", () => {
   const recipeText = serializeMorphRecipe(blink());
   const ref: MorphRef = { morphs: ["blink"], key: "k1", image: "bunny", selection: "{}", groups: ["eyes"] };
-  const timing: MorphTiming = { duration: 0.25, delay: 0.7, easing: "linear", iterations: "infinite", direction: "normal" };
+  const timing: MorphTiming = { duration: 0.25, delay: 0.7, easing: "linear", frame_rate: 80, iterations: "infinite", direction: "normal" };
   const content: MorphImageContent = { plays: [{ layer: 0, ref, morph: "blink", timing, definition: "d1" }], epoch: 0 };
   const BG = 'url("bunny.svg")';
   const bakingHost = () =>
@@ -853,7 +854,7 @@ describe("morph lifecycle at the page's boundaries", () => {
 describe("drawing presentation", () => {
   const recipeText = serializeMorphRecipe(blink());
   const ref: MorphRef = { morphs: ["blink"], key: "k1", image: "bunny", selection: "{}", groups: ["eyes"] };
-  const timing: MorphTiming = { duration: 0.25, delay: 0, easing: "linear", iterations: "infinite", direction: "normal" };
+  const timing: MorphTiming = { duration: 0.25, delay: 0, easing: "linear", frame_rate: 80, iterations: "infinite", direction: "normal" };
   const content: MorphImageContent = { plays: [{ layer: 0, ref, morph: "blink", timing, definition: "d1" }], epoch: 0 };
 
   test("an inline artifact the page let go is asked for again when a layer needs it", async () => {
@@ -957,11 +958,12 @@ describe("background fit", () => {
 describe("two morphs on one portrait", () => {
   const TALK_TIMING = `  timing {
     duration = 0.4
+    frame_rate = 20
     easing = linear
     iterations = infinite
   }
 `;
-  const PAIR_SOURCE = `${blinkScript(TIMING)}
+  const PAIR_SOURCE = `${blinkScript(TIMING.replace("frame_rate = 80", "frame_rate = 20"))}
 ${talkScript(TALK_TIMING)}
 
 
@@ -978,7 +980,7 @@ end
     const frames = manualFrames();
     const playback = MorphPlayback.for(h.overlay);
     playback.configure({ host: inProcessHost(() => h.game.program), seed: "test", ...frames });
-    const { shown } = canvased(h, playback, PAIR_FILES, 20);
+    const { shown } = canvased(h, playback, PAIR_FILES);
     await h.ready;
     await h.preview(lineOf(PAIR_SOURCE, "First line."));
     await flushMicrotasks(10);
@@ -1064,11 +1066,12 @@ scene start
     First line.
 end
 `;
+  const BLINK_AT_20 = TIMING.replace("frame_rate = 80", "frame_rate = 20");
   const rows: [string, string][] = [
-    ["a speech morph", `${blinkScript(TIMING)}\n${talkScript(SPEECH_TIMING)}${scene}`],
+    ["a speech morph", `${blinkScript(BLINK_AT_20)}\n${talkScript(SPEECH_TIMING)}${scene}`],
     [
       "a child of a speech morph",
-      `${blinkScript(TIMING)}\n${talkScript(`  when = eyes.closed\n${SPEECH_TIMING}`, "speaking")}\nmorph talk as speaking {\n  when = eyes.open\n}\n${scene}`,
+      `${blinkScript(BLINK_AT_20)}\n${talkScript(`  when = eyes.closed\n${SPEECH_TIMING}`, "speaking")}\nmorph talk as speaking {\n  when = eyes.open\n}\n${scene}`,
     ],
   ];
   const files = [{ uri: "inmemory:///bunny.svg", type: "image", name: "bunny", ext: "svg", data: talkingPortrait({ dx: 0, dy: 0 }) }];
@@ -1078,7 +1081,7 @@ end
     const frames = manualFrames();
     const playback = MorphPlayback.for(h.overlay);
     playback.configure({ host: inProcessHost(() => h.game.program), seed: "test", ...frames });
-    const { shown } = canvased(h, playback, files, 20);
+    const { shown } = canvased(h, playback, files);
     await h.ready;
     await h.preview(lineOf(source, "First line."));
     await flushMicrotasks(10);
@@ -1112,6 +1115,7 @@ describe("a speech morph while its character speaks (#2111)", () => {
   const SPEECH_TIMING = `  timing {
     trigger = speech
     duration = 0.1
+    frame_rate = 100
     easing = linear
   }
 `;
@@ -1144,7 +1148,7 @@ end
     const h = createDOMHarness(source, 0, { files });
     const playback = MorphPlayback.for(h.overlay);
     playback.configure({ host: inProcessHost(() => h.game.program), seed: "test", ...manualFrames() });
-    const { poses } = canvased(h, playback, files, 100);
+    const { poses } = canvased(h, playback, files);
     await h.ready;
     await h.preview(lineOf(source, "First line."));
     await flushMicrotasks(10);
@@ -1335,7 +1339,7 @@ end
     const h = createDOMHarness(source, 0, { files: [art("face")] });
     const playback = MorphPlayback.for(h.overlay);
     playback.configure({ host: inProcessHost(() => h.game.program), seed: "test", ...manualFrames() });
-    canvased(h, playback, [art("face")], 100);
+    canvased(h, playback, [art("face")]);
     await h.ready;
     const shown = () =>
       [...(playback as any).layers].filter((layer: any) => layer.live).flatMap((layer: any) => layer.images.flatMap((image: any) => image.plays.map((p: any) => p.occurrence)));
@@ -1361,7 +1365,7 @@ end
       const h = createDOMHarness(source, 0, { files: [art("mia@night"), art("mia@day")] });
       const playback = MorphPlayback.for(h.overlay);
       playback.configure({ host: inProcessHost(() => h.game.program), seed: "test", ...manualFrames() });
-      const { poses } = canvased(h, playback, [art("mia@night"), art("mia@day")], 100);
+      const { poses } = canvased(h, playback, [art("mia@night"), art("mia@day")]);
       await h.ready;
       await h.preview(lineOf(source, "First line."));
       await flushMicrotasks(10);
@@ -1512,7 +1516,7 @@ describe("layer motion on the morph's clock", () => {
     before?.(h.overlay.ownerDocument.defaultView);
     const playback = MorphPlayback.for(h.overlay);
     playback.configure({ host: inProcessHost(() => h.game.program), seed: "test", ...manualFrames(), ...(recorder ? { animate: recorder.animate } : {}) });
-    canvased(h, playback, FILES, 80);
+    canvased(h, playback, FILES);
     await h.ready;
     await h.preview(lineOf(source, "First line."));
     await flushMicrotasks(10);
@@ -1552,7 +1556,7 @@ describe("layer motion on the morph's clock", () => {
     const animate: MorphMotionAnimator = () => ({ sample: (offset) => samples.push(offset), cancel: () => {}, commit: () => {} });
     const playback = MorphPlayback.for(h.overlay);
     playback.configure({ host: inProcessHost(() => h.game.program), seed: "test", ...manualFrames(), animate });
-    const { poses, art, shown } = canvased(h, playback, FILES, 80);
+    const { poses, art, shown } = canvased(h, playback, FILES);
     await h.ready;
     await h.preview(lineOf(source, "First line."));
     await flushMicrotasks(10);
@@ -1656,7 +1660,7 @@ end
     const h = createDOMHarness(source, 0, { files });
     const playback = MorphPlayback.for(h.overlay);
     playback.configure({ host: inProcessHost(() => h.game.program), seed: "test", ...manualFrames() });
-    const { shown } = canvased(h, playback, files, 100);
+    const { shown } = canvased(h, playback, files);
     await h.ready;
     playback.setEnabled(false);
     const line = lineOf(source, "A long line");
@@ -1693,7 +1697,7 @@ end
     const h = createDOMHarness(source, 0, { files });
     const playback = MorphPlayback.for(h.overlay);
     playback.configure({ host: inProcessHost(() => h.game.program), seed: "test", ...manualFrames() });
-    const { shown } = canvased(h, playback, files, 100);
+    const { shown } = canvased(h, playback, files);
     await h.ready;
     const line = lineOf(source, "A long line");
     await h.preview(line);

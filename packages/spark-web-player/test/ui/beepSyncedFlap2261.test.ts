@@ -51,6 +51,7 @@ const timingOf = (sync: string) => `  timing {
     trigger = speech
     sync = ${sync}
     duration = 0.16
+    frame_rate = 100
     easing = linear
   }
 `;
@@ -75,7 +76,7 @@ async function speaking(sync = "beep") {
   unlayOut = layOutPictures(h.overlay.ownerDocument);
   const playback = MorphPlayback.for(h.overlay);
   playback.configure({ host: inProcessHost(() => h.game.program), seed: "test", ...manualFrames() });
-  const poses = drawPosesOnCanvases(playback, { files, frameRate: 100 });
+  const poses = drawPosesOnCanvases(playback, { files });
   await h.ready;
   await h.preview(lineOf(source, "First line."));
   await flushMicrotasks(10);

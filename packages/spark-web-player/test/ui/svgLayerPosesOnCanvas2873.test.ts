@@ -594,7 +594,7 @@ describe("an SVG layer with its own morphs inside a picture its own morph drives
         ref: { morphs: ["blink"], key, image: "nova", selection: "{}", groups: ["eyes"] },
         morph: "blink",
         owner: "nova",
-        timing: { ...loop(), duration: 1, iteration_delay_min: 0, iteration_delay_max: 0 } as MorphTiming,
+        timing: { ...loop(), duration: 1, frame_rate: 12, iteration_delay_min: 0, iteration_delay_max: 0 } as MorphTiming,
         definition: "glide",
       },
     ];
@@ -602,7 +602,6 @@ describe("an SVG layer with its own morphs inside a picture its own morph drives
     const doubled = `${BOX.width * 2}x${BOX.height * 2}`;
     for (const prepared of [false, true]) {
       const t = await setup({ ...RECIPES, blink: blink({ clips: [] }) });
-      t.playback.frameRate = 12;
       t.playback.frameBudget = () => 32 * frame;
       t.beat([twinShow(`nova-twin-budget-${prepared}`, tween)], 26);
       await until(() => t.events.includes("applied"), "the beat");

@@ -26,6 +26,7 @@ const SOURCE = `morph bend {
   timing {
     trigger = change
     duration = 0.5
+    frame_rate = 512
     easing = linear
   }
 }
@@ -89,7 +90,7 @@ async function played(beatCount: number, instant: (index: number) => boolean = (
       }
     : inner;
   playback.configure({ host, seed: "test", requestFrame: () => 0, cancelFrame: () => {} });
-  const poses = drawPosesOnCanvases(playback, { files, frameRate: 512 });
+  const poses = drawPosesOnCanvases(playback, { files });
   await h.ready;
   h.jumpTo("start");
   for (let index = 0; index < beatCount; index++) {

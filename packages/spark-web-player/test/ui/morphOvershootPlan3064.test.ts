@@ -70,7 +70,7 @@ end
     requestFrame: () => 0,
     cancelFrame: () => {},
   });
-  const canvases = drawPosesOnCanvases(playback, { files: art, frameRate: 24 });
+  const canvases = drawPosesOnCanvases(playback, { files: art });
   await harness.ready;
   harness.jumpTo("start");
 

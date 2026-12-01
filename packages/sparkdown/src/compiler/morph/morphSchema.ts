@@ -1,4 +1,4 @@
-import type { MorphReplay } from "../../morph/types";
+import { MORPH_DEFAULT_FRAME_RATE, type MorphReplay } from "../../morph/types";
 
 export const MORPH_BLENDS =["morph", "fade", "cut", "scale"] as const;
 export const MORPH_FALLBACKS = ["fade", "cut", "scale"] as const;
@@ -180,6 +180,7 @@ export const MORPH_TIMING_FIELDS = [
   "duration",
   "delay",
   "easing",
+  "frame_rate",
   "iterations",
   "direction",
   "iteration_delay_min",
@@ -277,6 +278,7 @@ export const MORPH_TIMING_DEFAULTS = {
   duration: 0.25,
   delay: 0,
   easing: "ease-out",
+  frame_rate: MORPH_DEFAULT_FRAME_RATE,
   iterations: 1,
   direction: "normal",
 } as const;
@@ -317,6 +319,7 @@ export const MORPH_FIELD_DOCS: Record<string, string> = {
   delay: "Seconds before the first play. Default 0. Not allowed with `trigger = speech`.",
   easing:
     "The timing curve over a whole play: a CSS name (`ease-out` by default), `cubic-bezier(…)`, `steps(…)` or `linear(…)`. A `cubic-bezier(…)` or `linear(…)` that goes above 1 or below 0 carries `match` shapes past their end shapes and back; every other shape, fade, colour, opening and moved layer holds its end meanwhile.",
+  frame_rate: `Frames a second this morph's poses are drawn at before its line shows: a number greater than 0. Default ${MORPH_DEFAULT_FRAME_RATE}. A morph whose \`easing\` is \`steps(…)\` draws one pose a step instead.`,
   iterations: "How many plays: a whole number, or `infinite`. `0` disables playback. Default 1. Not allowed with `trigger = speech`.",
   direction: "`normal` (default), `reverse`, `alternate` or `alternate-reverse`.",
   iteration_delay_min:

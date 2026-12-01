@@ -588,6 +588,7 @@ Timing is set in `timing { … }`. Every value is optional:
 | `iteration_delay_max` | none | Longest such time. |
 | `direction` | `normal` | `normal`, `reverse`, `alternate` or `alternate-reverse`, as in CSS. A morph with a set number of plays stops on the pose its final play ends at. |
 | `easing` | `ease-out` | The timing curve over a whole play: a CSS name, `cubic-bezier(…)`, `steps(…)` or `linear(…)`. A `cubic-bezier(…)` or `linear(…)` that goes above 1 or below 0 carries `match` pairs past their end drawings; everything else holds its end meanwhile. |
+| `frame_rate` | `60` | Frames a second the morph's poses are [drawn at before its line shows](./Portraits.md#how-pictures-are-drawn-before-a-line-shows): a number greater than 0. A short morph needs a high rate to show any pose between its ends; a `0.04`-second morph shows one pose between its ends at `60` and none at `24`. A `steps(…)` easing draws one pose a step instead. |
 
 `iteration_delay_min` and `iteration_delay_max` are written together. Each gap is drawn independently and evenly between them, so a blink with `2` and `6` never settles into a rhythm. Without them, plays follow each other with no gap.
 
