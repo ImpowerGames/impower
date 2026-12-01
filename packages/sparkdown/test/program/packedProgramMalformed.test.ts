@@ -1570,12 +1570,18 @@ describe("a root the packed form cannot hold is refused by the packer", () => {
       JSON.stringify(value()),
     );
     expect(firstDifference(packProgram(loaded), packProgram(twice))).toBe(-1);
+    const copied = structuredClone(value());
+    expect(copied.first).not.toBe(shared);
+    expect(copied.second[1]).toBe(copied.first);
     const again = new ProgramRoot({
       ...twice.parts,
       id: twice.id + 1,
-      tables: { ...twice.tables!, structDefinitions: { kind: { name: value() } } },
+      tables: { ...twice.tables!, structDefinitions: { kind: { name: copied } } },
     });
     expect(decodePacked(packProgramUpdate(again, twice)).sections.structDefinitions).toBeUndefined();
+    expect(
+      decodePacked(packProgramUpdate(twice, again)).sections.structDefinitions,
+    ).toBeUndefined();
   });
 
   test("a struct value nests as deep as it is written, deeper than a call stack, in a program and in an update", () => {
