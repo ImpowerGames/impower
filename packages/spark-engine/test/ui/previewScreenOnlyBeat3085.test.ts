@@ -108,3 +108,71 @@ describe("Replay beat plays a screen line written before the text (#3085)", () =
     expect(own.held?.text).toBeUndefined();
   });
 });
+
+const MENUS = `screen menu {
+}
+layout pause in menu {
+  text "Pause"
+}
+layout settings in menu {
+  text "Settings"
+}
+layout hud {
+  text "HUD"
+}
+define intro as video with
+  src = "intro.webm"
+end
+`;
+
+const scene = (lines: string[]) =>
+  [MENUS, "scene start", ...lines.map((line) => "  " + line), "end", ""].join("\n");
+
+const openNames = (ui: unknown) =>
+  ((ui as { layout?: { name: string }[] }).layout ?? []).map(({ name }) => name).sort();
+
+describe("screen lines before the previewed line that are not merged into it (#3085)", () => {
+  const navigated = scene([
+    "[[open pause]]",
+    "[[navigate menu to settings]]",
+    "[[open pause]]",
+    "Four.",
+    "Five.",
+  ]);
+
+  test("screen lines keep their order: a layout reopened after a navigate stays open", async () => {
+    const four = await preview(navigated, "Four.", true);
+    expect(Object.keys(four.held?.layout ?? {})).toEqual(["pause"]);
+    const still = await preview(navigated, "Four.", false);
+    expect(openNames(still.ui)).toEqual(expect.arrayContaining(["pause", "settings"]));
+  });
+
+  test("a checkpoint saved for a later line keeps a layout reopened after a navigate", async () => {
+    const line = lineOf(navigated, "Five.");
+    const h = createHarness(navigated, line, { connect: false, reactive: true, autoOpenAll: false });
+    h.game.setStartFrom({ file: MAIN_URI, line });
+    h.game.simulate();
+    expect(h.game.simulation).toBe("success");
+    const restored = createHarness(navigated, 0, {
+      autoOpenAll: false,
+      reactive: true,
+      loadCheckpoint: h.game.save(),
+    });
+    await restored.ready;
+    expect(openNames(JSON.parse(JSON.stringify(restored.game.module.ui.state)))).toEqual(
+      expect.arrayContaining(["pause", "settings"]),
+    );
+  });
+
+  test("a cutscene line keeps its own preview, with the screen line above it already shown", async () => {
+    const cutscene = await preview(scene(["[[open hud]]", "[[play intro]]", "After."]), "[[play intro]]", false);
+    expect(cutscene.held?.cutscene).toEqual([expect.objectContaining({ name: "intro" })]);
+    expect(cutscene.held?.layout).toBeUndefined();
+    expect(openNames(cutscene.ui)).toContain("hud");
+  });
+
+  test("replaying a screen line holds only its own change, not the screen line above it", async () => {
+    const second = await preview(scene(["[[open pause]]", "[[open settings]]", "After."]), "[[open settings]]", true);
+    expect(Object.keys(second.held?.layout ?? {})).toEqual(["settings"]);
+  });
+});

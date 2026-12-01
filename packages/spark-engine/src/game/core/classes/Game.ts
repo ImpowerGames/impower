@@ -3745,6 +3745,7 @@ export class Game<T extends M = {}> {
           this._startAddress != null &&
           this._runtimeState.pathsExecutedThisFrame.has(this._startAddress)
         ) {
+          this.showSimulatedScreenLine();
           this.endTargetWatch();
           this.checkpoint();
           this._simulation = "success";
@@ -3878,12 +3879,18 @@ export class Game<T extends M = {}> {
           this._story.asyncContinueComplete &&
           this._story.continueShowedSomething
         ) {
+          const screenLine = this.simulationCarriesScreenLine()
+            ? this.module.interpreter.flush()
+            : undefined;
           this.module.interpreter.queue(
             this._story.currentDisplayInstructions,
             this._story.currentChoices.map((c) => c.styledText),
             this._story.currentStyledText || "",
             location,
           );
+          if (screenLine) {
+            this.placeSimulatedScreenLine(screenLine);
+          }
         }
 
         if (this._simulation !== "simulating") {
@@ -3957,6 +3964,44 @@ export class Game<T extends M = {}> {
       !beat.cutscene?.length &&
       !beat.choices?.length
     );
+  }
+
+  protected _simulatedScreenLine: Instructions | null = null;
+
+  protected placeSimulatedScreenLine(screenLine: Instructions): void {
+    const interpreter = this.module.interpreter;
+    const queued = interpreter.queuedBeats;
+    const beat = queued[0];
+    if (
+      queued.length === 1 &&
+      beat?.text &&
+      !beat.load?.length &&
+      !beat.cutscene?.length &&
+      this._startAddress != null &&
+      this._runtimeState.pathsExecutedThisFrame.has(this._startAddress)
+    ) {
+      const combined = structuredClone(screenLine);
+      interpreter.merge(combined, beat);
+      const merged: Instructions = { ...beat, end: combined.end };
+      if (combined.text) merged.text = combined.text;
+      if (combined.image) merged.image = combined.image;
+      if (combined.imageOrder) merged.imageOrder = combined.imageOrder;
+      if (combined.audio) merged.audio = combined.audio;
+      if (combined.layout) merged.layout = combined.layout;
+      interpreter.flush();
+      interpreter.requeue(merged);
+      return;
+    }
+    interpreter.requeue(screenLine);
+    this._simulatedScreenLine = screenLine;
+  }
+
+  protected showSimulatedScreenLine(): void {
+    const screenLine = this._simulatedScreenLine;
+    this._simulatedScreenLine = null;
+    if (screenLine && this.module.interpreter.nextBeat === screenLine) {
+      this.showBeat(this.flushBeat() ?? null, "playing");
+    }
   }
 
   protected flushBeat(): Instructions | undefined {
