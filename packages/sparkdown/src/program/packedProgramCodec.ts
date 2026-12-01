@@ -7,9 +7,6 @@ import type { RunFile } from "./ProgramRoot";
 import {
   NO_BASE,
   PACKED_PROGRAM_VERSION,
-  type DeclarationsRecord,
-  type DefinitionRecord,
-  type FlowRecord,
   type KeyedRecord,
   type KeyedSection,
   type ListSection,
@@ -17,7 +14,6 @@ import {
   type PackedProgram,
   type PackedSections,
   type PackedUpdate,
-  type ScriptFlowsRecord,
   type SequenceRecord,
 } from "./packedProgram";
 
@@ -163,23 +159,6 @@ const keyedOf = <T>(body: Codec<T>): Codec<KeyedSection<T>> => ({
   },
 });
 
-const definitionBody: Codec<DefinitionRecord> = {
-  write(out, row) {
-    out.i32(row.chunk);
-    out.i32(row.offset);
-    out.i32(row.sequence);
-    out.i32(row.kind);
-    out.i32(row.parent);
-  },
-  read: (input) => ({
-    chunk: input.i32(),
-    offset: input.i32(),
-    sequence: input.i32(),
-    kind: input.i32(),
-    parent: input.i32(),
-  }),
-};
-
 const runFileBody: Codec<RunFile> = {
   write(out, file) {
     out.text(file.uri);
@@ -251,34 +230,7 @@ const symbolRemaps: Codec<readonly Int32Array[]> = {
   },
 };
 
-const flowItem: ItemCodec<FlowRecord> = {
-  size: 8,
-  write(out, flow) {
-    out.id(flow.symbol);
-    out.id(flow.sequence);
-  },
-  read: (input) => ({ symbol: input.id(), sequence: input.id() }),
-};
-
 const ids = arrayOf(idItem);
-
-const scriptFlowsItem: ItemCodec<ScriptFlowsRecord> = {
-  size: 8,
-  write(out, script) {
-    out.text(script.uri);
-    ids.write(out, script.sequences);
-  },
-  read: (input) => ({ uri: input.text(), sequences: ids.read(input) }),
-};
-
-const declarationsItem: ItemCodec<DeclarationsRecord> = {
-  size: 8,
-  write(out, script) {
-    out.text(script.uri);
-    out.id(script.sequence);
-  },
-  read: (input) => ({ uri: input.text(), sequence: input.id() }),
-};
 
 const setOwn = (target: Record<string, unknown>, key: string, value: unknown) => {
   Object.defineProperty(target, key, {
@@ -536,14 +488,12 @@ const SECTIONS: { readonly [K in keyof PackedSections]: Codec<PackedSections[K]>
   symbols: listOf(textItem),
   countIds: listOf(i32Item),
   symbolRemaps,
-  definitions: keyedOf(definitionBody),
+  kinds: keyedOf(i32Item),
   labels: keyedOf(textItem),
   runFiles: keyedOf(runFileBody),
   sequences: keyedOf(sequenceBody),
   chunks: keyedOf(chunkBody),
-  flows: arrayOf(flowItem),
-  scriptFlows: arrayOf(scriptFlowsItem),
-  declarations: arrayOf(declarationsItem),
+  flowOrder: ids,
   initialization: ids,
   constantNames: arrayOf(textItem),
   structDefinitions,

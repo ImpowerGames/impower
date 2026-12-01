@@ -3,17 +3,15 @@ import { PackedProgramError } from "./PackedProgramError";
 import { chunkId, sameChunks, type ProgramChunk } from "./ProgramChunk";
 import {
   chunkIn,
-  emptyDefinitions,
-  type DefinitionArrays,
   type ProgramRoot,
   type ProgramRootParts,
   type RunFile,
   type SequenceRow,
 } from "./ProgramRoot";
+import { UNDEFINED_KIND } from "./ProgramSymbols";
 import type { ProgramTableSnapshot } from "./ProgramTable";
 import {
   NO_BASE,
-  type DefinitionRecord,
   type KeyedRecord,
   type KeyedSection,
   type ListSection,
@@ -114,49 +112,39 @@ const countIdsFrom = (table: ProgramTableSnapshot, base: number): ListSection<nu
   ),
 });
 
-const definitionAt = (
-  definitions: DefinitionArrays,
-  symbol: number,
-): DefinitionRecord =>
-  symbol < definitions.kind.length
-    ? {
-        chunk: definitions.chunk[symbol]!,
-        offset: definitions.offset[symbol]!,
-        sequence: definitions.sequence[symbol]!,
-        kind: definitions.kind[symbol]!,
-        parent: definitions.parent[symbol]!,
-      }
-    : UNDEFINED_DEFINITION;
+const storedKind = (parts: ProgramRootParts, symbol: number): number =>
+  symbol < parts.definitions.kind.length && !parts.flows.has(symbol)
+    ? parts.definitions.kind[symbol]!
+    : UNDEFINED_KIND;
 
-const UNDEFINED_DEFINITION = definitionAt(emptyDefinitions(1), 0);
-
-const sameDefinition = (a: DefinitionRecord, b: DefinitionRecord): boolean =>
-  a.chunk === b.chunk &&
-  a.offset === b.offset &&
-  a.sequence === b.sequence &&
-  a.kind === b.kind &&
-  a.parent === b.parent;
-
-const changedDefinitions = (
-  definitions: DefinitionArrays,
-  before: DefinitionArrays,
-): KeyedSection<DefinitionRecord> => {
+const changedKinds = (
+  parts: ProgramRootParts,
+  before: ProgramRootParts | undefined,
+): KeyedSection<number> => {
   const removed: number[] = [];
-  const records: KeyedRecord<DefinitionRecord>[] = [];
-  const symbols = Math.max(definitions.kind.length, before.kind.length);
+  const records: KeyedRecord<number>[] = [];
+  const symbols = Math.max(
+    parts.definitions.kind.length,
+    before?.definitions.kind.length ?? 0,
+  );
   for (let symbol = 0; symbol < symbols; symbol += 1) {
-    const value = definitionAt(definitions, symbol);
-    if (sameDefinition(value, definitionAt(before, symbol))) {
+    const kind = storedKind(parts, symbol);
+    if (kind === (before ? storedKind(before, symbol) : UNDEFINED_KIND)) {
       continue;
     }
-    if (sameDefinition(value, UNDEFINED_DEFINITION)) {
+    if (kind === UNDEFINED_KIND) {
       removed.push(symbol);
     } else {
-      records.push({ key: symbol, value });
+      records.push({ key: symbol, value: kind });
     }
   }
   return { removed, records };
 };
+
+const flowOrderOf = (parts: ProgramRootParts): number[] => [...parts.flows.values()];
+
+const sameIds = (a: readonly number[], b: readonly number[]): boolean =>
+  a.length === b.length && a.every((id, i) => id === b[i]);
 
 const changedEntries = <T>(
   entries: ReadonlyMap<number, T>,
@@ -275,15 +263,6 @@ const initializationOf = (root: ProgramRoot): number[] =>
     return id;
   });
 
-const flowRecords = (parts: ProgramRootParts) =>
-  [...parts.flows].map(([symbol, sequence]) => ({ symbol, sequence }));
-
-const scriptFlowRecords = (parts: ProgramRootParts) =>
-  [...parts.scriptFlows].map(([uri, sequences]) => ({ uri, sequences }));
-
-const declarationRecords = (parts: ProgramRootParts) =>
-  [...parts.declarations].map(([uri, sequence]) => ({ uri, sequence }));
-
 const constantNamesOf = (parts: ProgramRootParts): string[] => [
   ...(parts.tables?.constantNames ?? []),
 ];
@@ -300,13 +279,11 @@ const sectionsOf = (root: ProgramRoot): PackedSections => {
     symbols: from(table.symbols, 0, table.extent.symbols),
     countIds: countIdsFrom(table, 0),
     symbolRemaps: remapsOf(parts),
-    definitions: changedDefinitions(parts.definitions, emptyDefinitions()),
+    kinds: changedKinds(parts, undefined),
     labels: changedEntries(parts.labels, new Map(), sameText),
     runFiles: changedEntries(parts.runFiles, new Map(), sameRunFile),
     ...changedSequences(root, undefined),
-    flows: flowRecords(parts),
-    scriptFlows: scriptFlowRecords(parts),
-    declarations: declarationRecords(parts),
+    flowOrder: flowOrderOf(parts),
     initialization: initializationOf(root),
     constantNames: constantNamesOf(parts),
     structDefinitions: structDefinitionsOf(parts),
@@ -388,6 +365,7 @@ const changedSections = (
   const held = before.table.extent;
   const { sequences, chunks } = changedSequences(root, previous);
   const remaps = remapsOf(parts);
+  const flowOrder = flowOrderOf(parts);
   const initialization = initializationOf(root);
   return {
     strings: appended(from(table.strings, held.strings, table.extent.strings)),
@@ -395,14 +373,12 @@ const changedSections = (
     symbols: appended(from(table.symbols, held.symbols, table.extent.symbols)),
     countIds: appended(countIdsFrom(table, held.symbols)),
     symbolRemaps: sameRemaps(remaps, remapsOf(before)) ? undefined : remaps,
-    definitions: changedKeys(changedDefinitions(parts.definitions, before.definitions)),
+    kinds: changedKeys(changedKinds(parts, before)),
     labels: changedKeys(changedEntries(parts.labels, before.labels, sameText)),
     runFiles: changedKeys(changedEntries(parts.runFiles, before.runFiles, sameRunFile)),
     sequences: changedKeys(sequences),
     chunks: changedKeys(chunks),
-    flows: changed(flowRecords(parts), flowRecords(before)),
-    scriptFlows: changed(scriptFlowRecords(parts), scriptFlowRecords(before)),
-    declarations: changed(declarationRecords(parts), declarationRecords(before)),
+    flowOrder: sameIds(flowOrder, flowOrderOf(before)) ? undefined : flowOrder,
     initialization: sameChunks(root.initialization, previous.initialization)
       ? undefined
       : initialization,

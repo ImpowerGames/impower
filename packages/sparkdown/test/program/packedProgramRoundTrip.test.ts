@@ -10,6 +10,8 @@ import {
   isPackedProgram,
 } from "../../src/program/packedProgramCodec";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
+import { SymbolKind } from "../../src/program/ProgramSymbols";
+import { derivedParts, sameDerivedParts } from "./derivedParts";
 import { describeRoot } from "./describeRoot";
 import {
   editingSession,
@@ -46,11 +48,12 @@ const roundTrip = (root: ProgramRoot, played = transcriptOf(root)) => {
   return {
     repacked: firstDifference(packProgram(loaded), packed),
     described: describeRoot(loaded).join("\n") === describeRoot(root).join("\n"),
+    rebuilt: sameDerivedParts(loaded, root),
     played: JSON.stringify(transcriptOf(loaded)) === JSON.stringify(played),
   };
 };
 
-const ROUND_TRIPPED = { repacked: -1, described: true, played: true };
+const ROUND_TRIPPED = { repacked: -1, described: true, rebuilt: true, played: true };
 
 const benchFixtureProject = (): ScriptProject =>
   scriptProject(
@@ -155,6 +158,102 @@ describe("a packed program loads as the program it was packed from", () => {
     });
     expect(shows(transcript)).toBe(true);
     expect(roundTrip(root!)).toEqual(ROUND_TRIPPED);
+  });
+});
+
+describe("what a packed program does not hold is rebuilt from what it does", () => {
+  const SOURCE = [
+    "store hp = 3",
+    "scene start",
+    "  branch inner",
+    "    Inside.",
+    "  end",
+    "  label here",
+    "  & local twice = function(n) return n * 2 end",
+    "  {cycle|\"one\"|\"two\"}",
+    "  choose",
+    "    * Go",
+    "      Gone.",
+    "  end",
+    "  -> finale",
+    "end",
+    "scene finale",
+    "  The end.",
+    "end",
+    "function double(n)",
+    "  return n * 2",
+    "end",
+    "",
+  ].join("\n");
+
+  test("the flows by symbol, each script's flows, the declarations and every definition come back as the compiler built them", () => {
+    const root = editingSession(scriptProject("rebuilt", [["main.sd", SOURCE]])).compile()!;
+    const file = decodePacked(packProgram(root));
+    const loaded = loadProgram(packProgram(root));
+    const built = derivedParts(root);
+    expect(derivedParts(loaded)).toEqual(built);
+    const symbol = (name: string) => root.table.symbolIds.get(name)!;
+    const { definitions } = built;
+    expect(built.flows.map(([flow]) => root.table.symbols[flow])).toEqual(
+      expect.arrayContaining(["start", "start.inner", "finale", "double"]),
+    );
+    expect(built.scriptFlows).toHaveLength(1);
+    expect(built.declarations).toHaveLength(1);
+    expect(definitions.parent[symbol("start.inner")]).toBe(symbol("start"));
+    expect(definitions.kind[symbol("start.inner")]).toBe(SymbolKind.Branch);
+    expect(definitions.sequence[symbol("finale")]).toBeGreaterThanOrEqual(0);
+    const here = symbol("start.here");
+    expect([definitions.kind[here], definitions.chunk[here]! >= 0, definitions.offset[here]! >= 0]).toEqual([
+      SymbolKind.Label,
+      true,
+      true,
+    ]);
+    const kinds = new Map(file.sections.kinds!.records.map((record) => [record.key, record.value]));
+    expect([...new Set(kinds.values())].sort()).toEqual([
+      SymbolKind.Function,
+      SymbolKind.Label,
+      SymbolKind.Alternator,
+      SymbolKind.Choice,
+    ]);
+    expect(built.flows.some(([flow]) => kinds.has(flow))).toBe(false);
+    expect(file.sections.flowOrder).toEqual(built.flows.map(([, sequence]) => sequence));
+  });
+
+  test("a branch's parent is the scene its name puts it in, and a branch outside any scene has none", () => {
+    const source = [
+      "branch starx",
+      "  Aside.",
+      "end",
+      "scene star",
+      "  Hall.",
+      "  branch inner",
+      "    Inside.",
+      "  end",
+      "end",
+      "",
+    ].join("\n");
+    const root = editingSession(scriptProject("parents", [["main.sd", source]])).compile()!;
+    const symbol = (name: string) => root.table.symbolIds.get(name)!;
+    const parents = (program: ProgramRoot) =>
+      ["starx", "star", "star.inner"].map((name) => program.parentOf(symbol(name)));
+    expect(parents(root)).toEqual([-1, -1, symbol("star")]);
+    expect(parents(loadProgram(packProgram(root)))).toEqual([-1, -1, symbol("star")]);
+    const file = decodePacked(packProgram(root));
+    const withoutItsScene = encodePacked({
+      header: file.header,
+      sections: {
+        ...file.sections,
+        sequences: {
+          removed: [],
+          records: file.sections.sequences!.records.map((record) =>
+            record.value.owner === -1 && record.value.flow === symbol("star")
+              ? { key: record.key, value: { ...record.value, kind: SymbolKind.Function } }
+              : record,
+          ),
+        },
+      },
+    });
+    expect(parents(loadProgram(withoutItsScene))).toEqual([-1, -1, -1]);
   });
 });
 
@@ -272,14 +371,12 @@ describe("the packed form of a program's values", () => {
       "symbols",
       "countIds",
       "symbolRemaps",
-      "definitions",
+      "kinds",
       "labels",
       "runFiles",
       "sequences",
       "chunks",
-      "flows",
-      "scriptFlows",
-      "declarations",
+      "flowOrder",
       "initialization",
       "constantNames",
       "structDefinitions",
@@ -370,7 +467,7 @@ describe("the packed form of a program's values", () => {
 
   test("a label and a run file come back under their symbols", () => {
     const file = compiled();
-    const symbol = file.sections.flows[0]!.symbol;
+    const symbol = file.sections.sequences.records.find((record) => record.value.flow >= 0)!.value.flow;
     const root = loadProgram(
       withSections(file, {
         labels: { removed: [], records: [{ key: symbol, value: "a shown label" }] },

@@ -6,6 +6,7 @@ import { packProgram, packProgramUpdate } from "../../packages/sparkdown/src/pro
 import { decodePacked } from "../../packages/sparkdown/src/program/packedProgramCodec";
 import type { ProgramRoot } from "../../packages/sparkdown/src/program/ProgramRoot";
 import { ProgramStory } from "../../packages/sparkdown/src/program/ProgramStory";
+import { sameDerivedParts } from "../../packages/sparkdown/test/program/derivedParts";
 import { storyRun } from "../../packages/sparkdown/test/program/storyRun";
 import { MAIN_URI, committedReplacements, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats, tokenReplacements } from "./benchProject";
 
@@ -36,6 +37,7 @@ interface UpdateSample {
   produceMs: number;
   applyMs: number;
   matchesAFreshPack: boolean;
+  rebuiltAsCompiled: boolean;
 }
 
 const config: PackedBenchConfig = JSON.parse(process.argv[2] ?? "null");
@@ -109,6 +111,7 @@ function main() {
     packMs: stats(packs.map((p) => p.ms)),
     loadMs: stats(loads.map((l) => l.ms)),
     repacksTheSame: sameBytes(packProgram(loaded), packed),
+    rebuiltAsCompiled: sameDerivedParts(loaded, previous),
     beats: played.beats.length,
     menus: played.menus.length,
     playsTheSame: JSON.stringify(transcriptOf(loaded)) === JSON.stringify(played),
@@ -132,6 +135,7 @@ function main() {
       produceMs: produced.ms,
       applyMs: applied.ms,
       matchesAFreshPack: sameBytes(packProgram(loaded), packProgram(root)),
+      rebuiltAsCompiled: sameDerivedParts(loaded, root),
     };
     followed.push(sample);
     return sample;
@@ -179,6 +183,7 @@ function main() {
     followed: {
       updates: followed.length,
       unequalToAFreshPack: followed.filter((update) => !update.matchesAFreshPack).length,
+      rebuiltOtherwise: followed.filter((update) => !update.rebuiltAsCompiled).length,
       holdingNothing: followed.filter((update) => update.sections.length === 0).length,
     },
   };
@@ -197,8 +202,8 @@ function main() {
   realLog(
     [
       `mode packed: line ${report.line} ${JSON.stringify(lineText)}, replacing ${token}`,
-      `the program: ${program.bytes} bytes in ${program.sections} sections; loaded, it packs to the same bytes: ${program.repacksTheSame}; it plays ${program.beats} beats and ${program.menus} menus to the same transcript as the program read by reference: ${program.playsTheSame}`,
-      `updates: ${report.samples} samples of each edit after ${report.warmup} warm-up; of the ${report.followed.updates} made, warm-ups included, ${report.followed.unequalToAFreshPack} differ from a fresh pack and ${report.followed.holdingNothing} hold nothing`,
+      `the program: ${program.bytes} bytes in ${program.sections} sections; loaded, it packs to the same bytes: ${program.repacksTheSame}; the parts the file does not hold are rebuilt as the compiler built them: ${program.rebuiltAsCompiled}; it plays ${program.beats} beats and ${program.menus} menus to the same transcript as the program read by reference: ${program.playsTheSame}`,
+      `updates: ${report.samples} samples of each edit after ${report.warmup} warm-up; of the ${report.followed.updates} made, warm-ups included, ${report.followed.unequalToAFreshPack} differ from a fresh pack, ${report.followed.rebuiltOtherwise} rebuild a part otherwise than the compiler built it and ${report.followed.holdingNothing} hold nothing`,
       `the one-line edit: ${holding(edit)}`,
       `a line added above the script and taken out again: ${holding(shift)}`,
       `a define added above the script, its value edited: ${holding(define)}`,
@@ -211,9 +216,12 @@ function main() {
       ...rows("an update for an edited define", define),
     ].join("\n"),
   );
-  const { unequalToAFreshPack, holdingNothing } = report.followed;
+  const { unequalToAFreshPack, rebuiltOtherwise, holdingNothing } = report.followed;
   if (!program.repacksTheSame || !program.playsTheSame || unequalToAFreshPack > 0) {
     throw new Error("the packed program did not round-trip");
+  }
+  if (!program.rebuiltAsCompiled || rebuiltOtherwise > 0) {
+    throw new Error("a loaded program's rebuilt parts are not the compiler's");
   }
   if (holdingNothing > 0) {
     throw new Error(`${holdingNothing} of the edits changed nothing in the program, so their updates time nothing`);

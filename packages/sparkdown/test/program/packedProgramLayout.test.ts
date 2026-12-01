@@ -47,7 +47,7 @@ const keyed = (removed: number[], records: KeyedEntry[]): Uint8Array =>
   );
 
 const HEADER_BYTES = 36;
-const SECTIONS = 16;
+const SECTIONS = 14;
 
 const file = (header: Uint8Array, sections: (Uint8Array | undefined)[]): Uint8Array => {
   expect(header).toHaveLength(HEADER_BYTES);
@@ -70,7 +70,10 @@ const file = (header: Uint8Array, sections: (Uint8Array | undefined)[]): Uint8Ar
 
 const NONE = -1;
 const SCENE = 1;
+const BRANCH = 2;
 const LABEL = 4;
+const ALTERNATOR = 5;
+const CHOICE = 6;
 const NO_TABLES = 0;
 const TABLES = 1;
 const LUAU_ENTRY = 2;
@@ -85,17 +88,20 @@ const MAP = 6;
 
 const MAIN = "file:///main.sd";
 
-const VERSION = 1;
-const GENERATION = 2;
+const VERSION = 2;
+const GENERATION = 1;
 const ROOT = 9;
 const SINCE = 5;
 const COUNTED = 4;
 
+const SPARE = 0;
 const HERE = 1;
+const OTHER = 2;
 const START = 3;
-const LAST = 4;
+const SIDE = 4;
 
 const DECLARATIONS = 2;
+const SIDE_SEQUENCE = 3;
 const START_SEQUENCE = 4;
 const BODY_SEQUENCE = 7;
 
@@ -135,24 +141,35 @@ const program = (flags: number): Uint8Array =>
     [
       joined(u32(0, 2), text("hi"), text("there")),
       joined(u32(0, 1), f64(1.5)),
-      joined(u32(0, 5), text("spare"), text("start.here"), text("other"), text("start"), text("last")),
+      joined(
+        u32(0, 5),
+        text("spare"),
+        text("start.here"),
+        text("other"),
+        text("start"),
+        text("start.side"),
+      ),
       u32(0, 5, NONE, 0, 1, 2, 3),
-      u32(2, 3, 1, NONE, 0, 2, 4, 2),
+      u32(1, 3, 1, NONE, 0),
       keyed(
         [],
         [
-          { key: HERE, body: u32(6, 2, NONE, LABEL, START) },
-          { key: START, body: u32(NONE, NONE, START_SEQUENCE, SCENE, NONE) },
+          { key: HERE, body: u32(LABEL) },
+          { key: OTHER, body: u32(CHOICE) },
         ],
       ),
       keyed([], [{ key: START, body: text("Start") }]),
-      keyed([], [{ key: LAST, body: joined(text("file:///run.luau"), text("run")) }]),
+      keyed([], [{ key: SIDE, body: joined(text("file:///run.luau"), text("run")) }]),
       keyed(
         [],
         [
           {
             key: DECLARATIONS,
             body: joined(u32(NONE, NONE, NONE, NONE, 0, 1), text(MAIN), u32(1), u32(5, 0)),
+          },
+          {
+            key: SIDE_SEQUENCE,
+            body: joined(u32(SIDE, BRANCH, NONE, NONE, 12, 1), text(MAIN), u32(0)),
           },
           {
             key: START_SEQUENCE,
@@ -173,9 +190,7 @@ const program = (flags: number): Uint8Array =>
           { key: 9, body: u32(...BODY_CHUNK) },
         ],
       ),
-      u32(1, START, START_SEQUENCE),
-      joined(u32(1), text(MAIN), u32(1, START_SEQUENCE)),
-      joined(u32(1), text(MAIN), u32(DECLARATIONS)),
+      u32(2, START_SEQUENCE, SIDE_SEQUENCE),
       u32(1, 5),
       (flags & TABLES) === 0 ? u32(0) : joined(u32(1), text("LIMIT")),
       (flags & TABLES) === 0
@@ -218,10 +233,8 @@ const UPDATE = file(
     undefined,
     undefined,
     undefined,
-    undefined,
+    keyed([OTHER], [{ key: SPARE, body: u32(ALTERNATOR) }]),
     keyed([START], [{ key: HERE, body: text("Here") }]),
-    undefined,
-    undefined,
     undefined,
     undefined,
     undefined,
@@ -232,9 +245,14 @@ const UPDATE = file(
   ],
 );
 
+const definitionsOf = (root: ReturnType<typeof loadProgram>) =>
+  Object.fromEntries(
+    Object.entries(root.parts.definitions).map(([field, column]) => [field, [...column]]),
+  );
+
 describe("a packed program written out by hand from section 11 of the format's description", () => {
-  test("loads as the program its bytes spell out", () => {
-    expect(PROGRAM).toHaveLength(1260);
+  test("loads as the program its bytes spell out, with the parts the file does not hold rebuilt from its rows and chunks", () => {
+    expect(PROGRAM).toHaveLength(1204);
     const root = loadProgram(PROGRAM);
     const { parts } = root;
     expect({
@@ -262,19 +280,19 @@ describe("a packed program written out by hand from section 11 of the format's d
       generation: GENERATION,
       strings: ["hi", "there"],
       numbers: [1.5],
-      symbols: ["spare", "start.here", "other", "start", "last"],
+      symbols: ["spare", "start.here", "other", "start", "start.side"],
       countIds: [NONE, 0, 1, 2, 3],
       counted: COUNTED,
-      remaps: [
-        [1, NONE, 0],
-        [4, 2],
+      remaps: [[1, NONE, 0]],
+      flows: [
+        [START, START_SEQUENCE],
+        [SIDE, SIDE_SEQUENCE],
       ],
-      flows: [[START, START_SEQUENCE]],
-      scriptFlows: [[MAIN, [START_SEQUENCE]]],
+      scriptFlows: [[MAIN, [START_SEQUENCE, SIDE_SEQUENCE]]],
       declarations: [[MAIN, DECLARATIONS]],
       initialization: [DECLARATION_CHUNK],
       labels: [[START, "Start"]],
-      runFiles: [[LAST, { uri: "file:///run.luau", label: "run" }]],
+      runFiles: [[SIDE, { uri: "file:///run.luau", label: "run" }]],
       constantNames: ["LIMIT"],
       luauEntry: true,
       structDefinitions: '{"character":{"hero":{"name":"Hero","tags":[null,true,false,2.5]}}}',
@@ -297,6 +315,17 @@ describe("a packed program written out by hand from section 11 of the format's d
         block: NONE,
         uri: MAIN,
         firstLine: 0,
+        span: 1,
+      },
+      {
+        id: SIDE_SEQUENCE,
+        arrays: { chunks: [], lineStarts: [] },
+        flow: SIDE,
+        kind: BRANCH,
+        owner: NONE,
+        block: NONE,
+        uri: MAIN,
+        firstLine: 12,
         span: 1,
       },
       {
@@ -323,16 +352,12 @@ describe("a packed program written out by hand from section 11 of the format's d
       },
     ]);
     expect(root.initialization[0]).toBe(root.sequence(DECLARATIONS)!.arrays.chunks[0]);
-    expect(
-      Object.fromEntries(
-        Object.entries(parts.definitions).map(([field, column]) => [field, [...column]]),
-      ),
-    ).toEqual({
+    expect(definitionsOf(root)).toEqual({
       chunk: [NONE, 6, NONE, NONE, NONE],
       offset: [NONE, 2, NONE, NONE, NONE],
-      sequence: [NONE, NONE, NONE, START_SEQUENCE, NONE],
-      kind: [NONE, LABEL, NONE, SCENE, NONE],
-      parent: [NONE, START, NONE, NONE, NONE],
+      sequence: [NONE, NONE, NONE, START_SEQUENCE, SIDE_SEQUENCE],
+      kind: [NONE, LABEL, CHOICE, SCENE, BRANCH],
+      parent: [NONE, NONE, NONE, NONE, START],
     });
   });
 
@@ -354,7 +379,7 @@ describe("a packed program written out by hand from section 11 of the format's d
   });
 
   test("takes an update written out the same way, which is what the packer writes between the two", () => {
-    expect(UPDATE).toHaveLength(244);
+    expect(UPDATE).toHaveLength(252);
     const base = loadProgram(PROGRAM);
     const next = loadProgramUpdate(base, UPDATE);
     expect({
@@ -365,6 +390,8 @@ describe("a packed program written out by hand from section 11 of the format's d
       labels: [...next.parts.labels],
       constantNames: [...next.parts.tables!.constantNames],
       runFiles: [...next.parts.runFiles],
+      kinds: definitionsOf(next)["kind"],
+      flows: [...next.parts.flows],
     }).toEqual({
       id: NEXT_ROOT,
       since: NEXT_SINCE,
@@ -372,7 +399,12 @@ describe("a packed program written out by hand from section 11 of the format's d
       strings: ["hi", "there", "yo"],
       labels: [[HERE, "Here"]],
       constantNames: ["LIMIT", "FLOOR"],
-      runFiles: [[LAST, { uri: "file:///run.luau", label: "run" }]],
+      runFiles: [[SIDE, { uri: "file:///run.luau", label: "run" }]],
+      kinds: [ALTERNATOR, LABEL, NONE, SCENE, BRANCH],
+      flows: [
+        [START, START_SEQUENCE],
+        [SIDE, SIDE_SEQUENCE],
+      ],
     });
     expect(firstDifference(packProgramUpdate(next, base), UPDATE)).toBe(-1);
     expect(next.sequence(START_SEQUENCE)).toBe(base.sequence(START_SEQUENCE));

@@ -2,7 +2,7 @@ import type { StructDefinitionTable } from "../runtime/StructDefinition";
 import type { ProgramChunk } from "./ProgramChunk";
 import type { RunFile } from "./ProgramRoot";
 
-export const PACKED_PROGRAM_VERSION = 1;
+export const PACKED_PROGRAM_VERSION = 2;
 
 export const NO_BASE = -1;
 
@@ -31,14 +31,6 @@ export interface KeyedSection<T> {
   readonly records: readonly KeyedRecord<T>[];
 }
 
-export interface DefinitionRecord {
-  readonly chunk: number;
-  readonly offset: number;
-  readonly sequence: number;
-  readonly kind: number;
-  readonly parent: number;
-}
-
 export interface SequenceRecord {
   readonly flow: number;
   readonly kind: number;
@@ -51,35 +43,18 @@ export interface SequenceRecord {
   readonly lineStarts: readonly number[];
 }
 
-export interface FlowRecord {
-  readonly symbol: number;
-  readonly sequence: number;
-}
-
-export interface ScriptFlowsRecord {
-  readonly uri: string;
-  readonly sequences: readonly number[];
-}
-
-export interface DeclarationsRecord {
-  readonly uri: string;
-  readonly sequence: number;
-}
-
 export interface PackedSections {
   readonly strings: ListSection<string>;
   readonly numbers: ListSection<number>;
   readonly symbols: ListSection<string>;
   readonly countIds: ListSection<number>;
   readonly symbolRemaps: readonly Int32Array[];
-  readonly definitions: KeyedSection<DefinitionRecord>;
+  readonly kinds: KeyedSection<number>;
   readonly labels: KeyedSection<string>;
   readonly runFiles: KeyedSection<RunFile>;
   readonly sequences: KeyedSection<SequenceRecord>;
   readonly chunks: KeyedSection<ProgramChunk>;
-  readonly flows: readonly FlowRecord[];
-  readonly scriptFlows: readonly ScriptFlowsRecord[];
-  readonly declarations: readonly DeclarationsRecord[];
+  readonly flowOrder: readonly number[];
   readonly initialization: readonly number[];
   readonly constantNames: readonly string[];
   readonly structDefinitions: StructDefinitionTable;

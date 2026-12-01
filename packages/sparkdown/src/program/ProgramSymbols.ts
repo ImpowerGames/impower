@@ -48,6 +48,14 @@ export const internSymbol = (
   return id;
 };
 
+export const enclosingScene = (
+  branch: string,
+  symbolNamed: (name: string) => number | undefined,
+): number | undefined => {
+  const dot = branch.lastIndexOf(".");
+  return dot < 0 ? undefined : symbolNamed(branch.slice(0, dot));
+};
+
 export const snapshotTable = (table: ProgramTable): ProgramTableSnapshot => ({
   ...table,
   extent: {

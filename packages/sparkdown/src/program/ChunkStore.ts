@@ -60,6 +60,7 @@ import { Op, opOf } from "./ProgramInstructions";
 import { alignParts, recordChunkParts, type HandedOn } from "./chunkParts";
 import {
   anonymousSymbol,
+  enclosingScene,
   internSymbol,
   isAnonymousSymbol,
   NUMBERED_SYNTHETIC_NAME,
@@ -1014,9 +1015,7 @@ export class ChunkStore {
     flows.forEach((flow, f) => {
       const symbol = symbols[f]!;
       if (flow.kind === SymbolKind.Branch) {
-        const scene = this.table.symbolIds.get(
-          flow.name.slice(0, flow.name.lastIndexOf(".")),
-        );
+        const scene = enclosingScene(flow.name, (name) => this.table.symbolIds.get(name));
         if (scene !== undefined && flowKinds.get(scene) === SymbolKind.Scene) {
           defs.parent[symbol] = scene;
         }
@@ -2428,9 +2427,7 @@ export class ChunkStore {
     flows.forEach((flow, f) => {
       const symbol = symbols[f]!;
       if (flow.kind === SymbolKind.Branch) {
-        const scene = this.table.symbolIds.get(
-          flow.name.slice(0, flow.name.lastIndexOf(".")),
-        );
+        const scene = enclosingScene(flow.name, (name) => this.table.symbolIds.get(name));
         if (scene !== undefined && flowKinds.get(scene) === SymbolKind.Scene) {
           defs.parent[symbol] = scene;
         }

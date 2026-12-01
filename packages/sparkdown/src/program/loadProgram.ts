@@ -36,7 +36,12 @@ import {
   type ProgramStoryTables,
   type SequenceRow,
 } from "./ProgramRoot";
-import { SymbolKind, UNDEFINED_KIND, type SequenceKind } from "./ProgramSymbols";
+import {
+  SymbolKind,
+  UNDEFINED_KIND,
+  enclosingScene,
+  type SequenceKind,
+} from "./ProgramSymbols";
 import type {
   KeyedSection,
   ListSection,
@@ -75,10 +80,39 @@ export const loadProgramUpdate = (
   return new ProgramLoad(previous, file).root();
 };
 
-const KINDS: ReadonlySet<number> = new Set([
+const FLOW_KINDS: ReadonlySet<number> = new Set([
+  SymbolKind.Scene,
+  SymbolKind.Branch,
+  SymbolKind.Function,
+]);
+
+const STORED_KINDS: ReadonlySet<number> = new Set([
+  SymbolKind.Function,
+  SymbolKind.Label,
+  SymbolKind.Alternator,
+  SymbolKind.Choice,
+]);
+
+const NO_KIND: ReadonlySet<number> = new Set([UNDEFINED_KIND]);
+
+const BODY_KINDS: ReadonlySet<number> = new Set([
   UNDEFINED_KIND,
   ...Object.values(SymbolKind),
 ]);
+
+const kindsOf = (row: SequenceRow): { kinds: ReadonlySet<number>; rule: string } =>
+  row.owner !== -1
+    ? { kinds: BODY_KINDS, rule: "which is no kind of symbol" }
+    : row.flow === -1
+      ? { kinds: NO_KIND, rule: "and a script's declarations have no kind" }
+      : { kinds: FLOW_KINDS, rule: "and a flow is a scene, a branch or a function" };
+
+const placeOf = (row: SequenceRow): string =>
+  row.owner !== -1
+    ? `the body of block ${row.block} of chunk ${row.owner}`
+    : row.flow === -1
+      ? `the declarations of ${row.uri}`
+      : `the top-level sequence of flow ${row.flow} in ${row.uri}`;
 
 const emptyParts = (): ProgramRootParts => ({
   table: new LoadedTable(),
@@ -125,23 +159,28 @@ class ProgramLoad {
     const growth = this.tableGrowth();
     const symbols = this._was.table.extent.symbols + growth.symbols.length;
     const { sequences, chunkIndex } = this.sequences();
+    const stored = {
+      sequences,
+      chunkIndex,
+      initialization: this.initialization(),
+      labels: this.entries("labels", this._was.labels),
+      runFiles: this.entries("runFiles", this._was.runFiles),
+    };
+    this.checkReferences(stored, symbols);
+    this.checkInitialization(sequences, stored.initialization);
+    const flows = this.flows(sequences);
     const parts: Omit<ProgramRootParts, "table"> = {
+      ...stored,
       id: this._header.id,
       since: this._header.since,
       generation: this._header.generation,
-      sequences,
-      chunkIndex,
-      flows: this.flows(),
-      scriptFlows: this.scriptFlows(),
-      declarations: this.declarations(),
-      initialization: this.initialization(),
-      definitions: this.definitions(symbols),
-      labels: this.entries("labels", this._was.labels),
-      runFiles: this.entries("runFiles", this._was.runFiles),
+      flows,
+      scriptFlows: this.scriptFlows(flows, sequences),
+      declarations: this.declarations(sequences),
+      definitions: this.definitions(flows, sequences, symbols, growth.symbols),
       symbolRemaps: this.symbolRemaps(symbols),
       tables: this.tables(),
     };
-    this.checkReferences(parts, symbols);
     const { counted, generation } = this._header;
     const table = LoadedTable.grownFrom(this._was.table, growth, counted, generation);
     return new ProgramRoot({ ...parts, table });
@@ -446,36 +485,88 @@ class ProgramLoad {
     }
   }
 
-  protected flows(): ProgramRootParts["flows"] {
-    const records = this._sections.flows;
-    return records
-      ? this.unique("flows", records.map((flow) => [flow.symbol, flow.sequence]))
-      : this._was.flows;
-  }
-
-  protected scriptFlows(): ProgramRootParts["scriptFlows"] {
-    const records = this._sections.scriptFlows;
-    return records
-      ? this.unique("scriptFlows", records.map((script) => [script.uri, script.sequences]))
-      : this._was.scriptFlows;
-  }
-
-  protected declarations(): ProgramRootParts["declarations"] {
-    const records = this._sections.declarations;
-    return records
-      ? this.unique("declarations", records.map((script) => [script.uri, script.sequence]))
-      : this._was.declarations;
-  }
-
-  protected unique<K, V>(
-    name: keyof PackedSections,
-    entries: readonly (readonly [K, V])[],
-  ): Map<K, V> {
-    const map = new Map(entries);
-    if (map.size !== entries.length) {
-      this.refuse("malformed", `names one key twice in its ${name} section.`);
+  protected flows(sequences: ReadonlyMap<number, SequenceRow>): Map<number, number> {
+    const order = this._sections.flowOrder ?? this._was.flows.values();
+    const flows = new Map<number, number>();
+    for (const id of order) {
+      const row = sequences.get(id);
+      if (!row) {
+        this.refuse(
+          "out-of-range",
+          `names sequence ${id} as a flow, and the program holds no such sequence.`,
+        );
+      }
+      if (row.owner !== -1 || row.flow === -1) {
+        this.refuse(
+          "malformed",
+          `lists sequence ${id} among its flows, and that sequence is ${placeOf(row)}.`,
+        );
+      }
+      const held = flows.get(row.flow);
+      if (held !== undefined) {
+        this.refuse(
+          "malformed",
+          held === id
+            ? `lists sequence ${id} twice among its flows.`
+            : `holds sequences ${held} and ${id} as the top-level sequence of flow ${row.flow}, and a flow has one.`,
+        );
+      }
+      flows.set(row.flow, id);
     }
-    return map;
+    for (const row of sequences.values()) {
+      if (row.owner !== -1 || row.flow === -1 || flows.get(row.flow) === row.id) {
+        continue;
+      }
+      const held = flows.get(row.flow);
+      this.refuse(
+        "malformed",
+        held === undefined
+          ? `holds sequence ${row.id} as the top-level sequence of flow ${row.flow}, and its flows do not list it.`
+          : `holds sequences ${held} and ${row.id} as the top-level sequence of flow ${row.flow}, and a flow has one.`,
+      );
+    }
+    return flows;
+  }
+
+  protected scriptFlows(
+    flows: ReadonlyMap<number, number>,
+    sequences: ReadonlyMap<number, SequenceRow>,
+  ): Map<string, number[]> {
+    const scripts = new Map<string, number[]>();
+    for (const id of flows.values()) {
+      const { uri } = sequences.get(id)!;
+      const listed = scripts.get(uri);
+      if (listed) {
+        listed.push(id);
+      } else {
+        scripts.set(uri, [id]);
+      }
+    }
+    for (const ids of scripts.values()) {
+      ids.sort((a, b) => sequences.get(a)!.firstLine - sequences.get(b)!.firstLine);
+    }
+    return scripts;
+  }
+
+  protected declarations(sequences: ReadonlyMap<number, SequenceRow>): Map<string, number> {
+    const rows: SequenceRow[] = [];
+    for (const row of sequences.values()) {
+      if (row.owner === -1 && row.flow === -1) {
+        rows.push(row);
+      }
+    }
+    const declarations = new Map<string, number>();
+    for (const row of rows.sort((a, b) => a.id - b.id)) {
+      const held = declarations.get(row.uri);
+      if (held !== undefined) {
+        this.refuse(
+          "malformed",
+          `holds sequences ${held} and ${row.id} as the declarations of ${row.uri}, and a script has one.`,
+        );
+      }
+      declarations.set(row.uri, row.id);
+    }
+    return declarations;
   }
 
   protected initialization(): readonly ProgramChunk[] {
@@ -498,56 +589,143 @@ class ProgramLoad {
     });
   }
 
-  protected definitions(symbols: number): DefinitionArrays {
-    const was = this._was.definitions;
-    const section = this._sections.definitions;
-    if (!section && was.kind.length === symbols) {
-      return was;
-    }
+  protected definitions(
+    flows: ReadonlyMap<number, number>,
+    sequences: ReadonlyMap<number, SequenceRow>,
+    symbols: number,
+    added: readonly string[],
+  ): DefinitionArrays {
     const definitions = emptyDefinitions(symbols);
-    const fields = Object.keys(definitions) as (keyof DefinitionArrays)[];
-    for (const field of fields) {
-      definitions[field].set(was[field].subarray(0, symbols));
+    for (const [flow, id] of flows) {
+      definitions.sequence[flow] = id;
+      definitions.kind[flow] = sequences.get(id)!.kind;
+    }
+    this.defineParents(definitions, flows, sequences, added);
+    this.defineExports(definitions, sequences, symbols);
+    this.defineKinds(definitions, flows, symbols);
+    return definitions;
+  }
+
+  protected defineParents(
+    definitions: DefinitionArrays,
+    flows: ReadonlyMap<number, number>,
+    sequences: ReadonlyMap<number, SequenceRow>,
+    added: readonly string[],
+  ): void {
+    const { extent, symbols: names, symbolIds } = this._was.table;
+    let addedIds: Map<string, number> | undefined;
+    const symbolNamed = (name: string): number | undefined => {
+      const held = symbolIds.get(name);
+      if (held !== undefined && held < extent.symbols) {
+        return held;
+      }
+      addedIds ??= new Map(added.map((text, i) => [text, extent.symbols + i]));
+      return addedIds.get(name);
+    };
+    for (const [flow, id] of flows) {
+      if (sequences.get(id)!.kind !== SymbolKind.Branch) {
+        continue;
+      }
+      const name = flow < extent.symbols ? names[flow]! : added[flow - extent.symbols]!;
+      const scene = enclosingScene(name, symbolNamed);
+      const sceneRow = scene === undefined ? undefined : sequences.get(flows.get(scene) ?? -1);
+      if (scene !== undefined && sceneRow?.kind === SymbolKind.Scene) {
+        definitions.parent[flow] = scene;
+      }
+    }
+  }
+
+  protected defineExports(
+    definitions: DefinitionArrays,
+    sequences: ReadonlyMap<number, SequenceRow>,
+    symbols: number,
+  ): void {
+    const held = (symbol: number, chunk: ProgramChunk, verb: string) => {
+      if (symbol < 0 || symbol >= symbols) {
+        this.refuse(
+          "out-of-range",
+          `holds chunk ${chunkId(chunk)}, which ${verb} symbol ${symbol}, and the program holds ${symbols} symbols.`,
+        );
+      }
+    };
+    for (const row of sequences.values()) {
+      for (const chunk of row.arrays.chunks) {
+        const id = chunkId(chunk);
+        for (let r = 0; r < exportCount(chunk); r += 1) {
+          const symbol = exportSymbol(chunk, r);
+          held(symbol, chunk, "exports");
+          const defining = definitions.chunk[symbol]!;
+          if (defining !== -1 && defining !== id) {
+            this.refuse(
+              "malformed",
+              `holds chunks ${defining} and ${id}, which both export symbol ${symbol}, and one chunk defines a symbol.`,
+            );
+          }
+          definitions.chunk[symbol] = id;
+          definitions.offset[symbol] = exportOffset(chunk, r);
+        }
+        for (let r = 0; r < chunk[H_REFERENCE_ROWS]!; r += 1) {
+          held(chunk[referenceTableStart(chunk) + r * REFERENCE_ROW_WORDS]!, chunk, "refers to");
+        }
+      }
+    }
+  }
+
+  protected defineKinds(
+    definitions: DefinitionArrays,
+    flows: ReadonlyMap<number, number>,
+    symbols: number,
+  ): void {
+    const was = this._was;
+    const section = this._sections.kinds;
+    const stored = new Int8Array(symbols).fill(UNDEFINED_KIND);
+    const kept = Math.min(was.definitions.kind.length, symbols);
+    for (let symbol = 0; symbol < kept; symbol += 1) {
+      const kind = was.definitions.kind[symbol]!;
+      if (kind !== UNDEFINED_KIND && !was.flows.has(symbol)) {
+        stored[symbol] = kind;
+      }
     }
     const symbol = (key: number): number => {
       if (key >= symbols) {
         this.refuse(
           "out-of-range",
-          `defines symbol ${key}, and the program holds ${symbols} symbols.`,
+          `gives a kind to symbol ${key}, and the program holds ${symbols} symbols.`,
         );
       }
       return key;
     };
-    const blank = emptyDefinitions(1);
     for (const key of section?.removed ?? []) {
-      if (fields.every((field) => definitions[field][symbol(key)] === blank[field][0])) {
+      if (stored[symbol(key)] === UNDEFINED_KIND) {
         this.refuse(
           "out-of-range",
-          `removes the definition of symbol ${key}, which the program does not define.`,
+          `removes the kind of symbol ${key}, which the program gives none.`,
         );
       }
-      for (const field of fields) {
-        definitions[field][key] = blank[field][0]!;
-      }
+      stored[key] = UNDEFINED_KIND;
     }
     for (const { key, value } of section?.records ?? []) {
-      if (!KINDS.has(value.kind)) {
+      if (!STORED_KINDS.has(value)) {
         this.refuse(
           "out-of-range",
-          `defines symbol ${key} as kind ${value.kind}, which is no kind of symbol.`,
+          `gives symbol ${key} the kind ${value}, and the kind a program holds for a symbol is a function's, a label's, an alternator's or a choice's.`,
         );
       }
-      if (fields.every((field) => value[field] === blank[field][0])) {
+      stored[symbol(key)] = value;
+    }
+    for (let id = 0; id < symbols; id += 1) {
+      const kind = stored[id]!;
+      if (kind === UNDEFINED_KIND) {
+        continue;
+      }
+      if (flows.has(id)) {
         this.refuse(
           "malformed",
-          `gives symbol ${key} a definition that defines nothing, and a symbol that is not defined has no record.`,
+          `gives symbol ${id} the kind ${kind}, and the symbol is a flow, whose kind its sequence gives.`,
         );
       }
-      for (const field of fields) {
-        definitions[field][symbol(key)] = value[field];
-      }
+      definitions.kind[id] = kind;
     }
-    return definitions;
   }
 
   protected entries<T>(
@@ -659,20 +837,18 @@ class ProgramLoad {
     }
   }
 
-  protected checkReferences(parts: Omit<ProgramRootParts, "table">, symbols: number): void {
+  protected checkReferences(
+    parts: Pick<
+      ProgramRootParts,
+      "sequences" | "chunkIndex" | "initialization" | "labels" | "runFiles"
+    >,
+    symbols: number,
+  ): void {
     const symbol = (id: number, what: string) => {
       if (id < -1 || id >= symbols) {
         this.refuse(
           "out-of-range",
           `names symbol ${id} as ${what}, and the program holds ${symbols} symbols.`,
-        );
-      }
-    };
-    const sequence = (id: number, what: string) => {
-      if (!parts.sequences.has(id)) {
-        this.refuse(
-          "out-of-range",
-          `names sequence ${id} as ${what}, and the program holds no such sequence.`,
         );
       }
     };
@@ -700,10 +876,11 @@ class ProgramLoad {
           `names block ${row.block} as the place of sequence ${row.id}, and its owner has ${blocks} blocks.`,
         );
       }
-      if (!KINDS.has(row.kind)) {
+      const { kinds, rule } = kindsOf(row);
+      if (!kinds.has(row.kind)) {
         this.refuse(
           "out-of-range",
-          `gives sequence ${row.id} the kind ${row.kind}, which is no kind of symbol.`,
+          `gives sequence ${row.id} the kind ${row.kind}, ${rule}.`,
         );
       }
     }
@@ -716,84 +893,18 @@ class ProgramLoad {
         );
       }
     }
-    for (const [flow, id] of parts.flows) {
-      symbol(flow, "a flow");
-      sequence(id, `the sequence of flow ${flow}`);
-    }
-    for (const [uri, ids] of parts.scriptFlows) {
-      ids.forEach((id) => sequence(id, `a flow of ${uri}`));
-    }
-    for (const [uri, id] of parts.declarations) {
-      sequence(id, `the declarations of ${uri}`);
-    }
-    const definitions = parts.definitions;
-    for (let id = 0; id < definitions.kind.length; id += 1) {
-      const defining = chunk(definitions.chunk[id]!, `the definition of symbol ${id}`);
-      const offset = definitions.offset[id]!;
-      const words = defining ? codeWords(defining) : 0;
-      if (defining ? offset < 0 || offset > words : offset !== -1) {
-        this.refuse(
-          "out-of-range",
-          `defines symbol ${id} at offset ${offset}, and its chunk holds ${words} words of code.`,
-        );
-      }
-      symbol(definitions.parent[id]!, `the parent of symbol ${id}`);
-      if (definitions.sequence[id]! !== -1) {
-        sequence(definitions.sequence[id]!, `the definition of symbol ${id}`);
-      }
-    }
     for (const id of parts.labels.keys()) {
       symbol(id, "a labelled symbol");
     }
     for (const id of parts.runFiles.keys()) {
       symbol(id, "a run file's symbol");
     }
-    this.checkAgreement(parts, symbols);
   }
 
-  protected checkAgreement(parts: Omit<ProgramRootParts, "table">, symbols: number): void {
-    const { sequences, definitions } = parts;
-    const disagrees = (message: string): never => this.refuse("malformed", message);
-    const placeOf = (row: SequenceRow): string =>
-      row.owner !== -1
-        ? `the body of block ${row.block} of chunk ${row.owner}`
-        : row.flow === -1
-          ? `the declarations of ${row.uri}`
-          : `the top-level sequence of flow ${row.flow} in ${row.uri}`;
-    const place = new Map<number, number>();
-    for (const id of parts.flows.values()) {
-      place.set(id, place.size);
-    }
-    const listed = new Set<number>();
-    for (const [uri, ids] of parts.scriptFlows) {
-      let before: SequenceRow | undefined;
-      for (const id of ids) {
-        const row = sequences.get(id)!;
-        if (row.owner !== -1 || row.flow === -1 || row.uri !== uri || listed.has(id)) {
-          disagrees(
-            listed.has(id)
-              ? `lists sequence ${id} twice among its scripts' flows.`
-              : `lists sequence ${id} among the flows of ${uri}, and that sequence is ${placeOf(row)}.`,
-          );
-        }
-        if (before && row.firstLine < before.firstLine) {
-          disagrees(
-            `lists sequence ${id}, which starts on line ${row.firstLine}, among the flows of ${uri} after one that starts on line ${before.firstLine}, and a script's flows are in the order of their first lines.`,
-          );
-        }
-        if (
-          before &&
-          row.firstLine === before.firstLine &&
-          (place.get(id) ?? Infinity) < (place.get(before.id) ?? -Infinity)
-        ) {
-          disagrees(
-            `lists sequence ${id} among the flows of ${uri} after sequence ${before.id}, which starts on the same line ${row.firstLine}, and flows that start on one line are in the order the flows section gives them.`,
-          );
-        }
-        before = row;
-        listed.add(id);
-      }
-    }
+  protected checkInitialization(
+    sequences: ReadonlyMap<number, SequenceRow>,
+    initialization: readonly ProgramChunk[],
+  ): void {
     const declared = new Set<number>();
     for (const row of sequences.values()) {
       if (row.owner === -1 && row.flow === -1) {
@@ -803,10 +914,11 @@ class ProgramLoad {
       }
     }
     const initialized = new Set<number>();
-    for (const chunk of parts.initialization) {
+    for (const chunk of initialization) {
       const id = chunkId(chunk);
       if (!declared.has(id) || initialized.has(id)) {
-        disagrees(
+        this.refuse(
+          "malformed",
           initialized.has(id)
             ? `initializes with chunk ${id} twice.`
             : `initializes with chunk ${id}, which no script's declarations hold.`,
@@ -816,106 +928,9 @@ class ProgramLoad {
     }
     for (const id of declared) {
       if (!initialized.has(id)) {
-        disagrees(
+        this.refuse(
+          "malformed",
           `holds chunk ${id} in a script's declarations, and its initialization does not run it.`,
-        );
-      }
-    }
-    const exported = new Set<number>();
-    for (const row of sequences.values()) {
-      if (row.owner === -1 && row.flow === -1) {
-        const declared = parts.declarations.get(row.uri);
-        if (declared !== row.id) {
-          disagrees(
-            `holds sequence ${row.id} as the declarations of ${row.uri}, and gives that script ${declared === undefined ? "no declarations" : `the declarations sequence ${declared}`}.`,
-          );
-        }
-      } else if (row.owner === -1) {
-        const flowed = parts.flows.get(row.flow);
-        if (flowed !== row.id) {
-          disagrees(
-            `holds sequence ${row.id} as the top-level sequence of flow ${row.flow}, and gives that flow ${flowed === undefined ? "no sequence" : `sequence ${flowed}`}.`,
-          );
-        }
-        if (
-          definitions.sequence[row.flow] !== row.id ||
-          definitions.kind[row.flow] !== row.kind
-        ) {
-          disagrees(
-            `defines symbol ${row.flow} as kind ${definitions.kind[row.flow]} in sequence ${definitions.sequence[row.flow]}, and the flow's top-level sequence is ${row.id}, of kind ${row.kind}.`,
-          );
-        }
-        if (!listed.has(row.id)) {
-          disagrees(
-            `holds sequence ${row.id} as a flow of ${row.uri}, and that script's flows do not list it.`,
-          );
-        }
-      }
-      for (const chunk of row.arrays.chunks) {
-        const exportRows = exportCount(chunk);
-        for (let r = 0; r < exportRows; r += 1) {
-          const exports = exportSymbol(chunk, r);
-          const offset = exportOffset(chunk, r);
-          if (exports < 0 || exports >= symbols) {
-            this.refuse(
-              "out-of-range",
-              `holds chunk ${chunkId(chunk)}, which exports symbol ${exports}, and the program holds ${symbols} symbols.`,
-            );
-          }
-          let last = true;
-          for (let later = r + 1; later < exportRows; later += 1) {
-            last &&= exportSymbol(chunk, later) !== exports;
-          }
-          if (
-            definitions.chunk[exports] !== chunkId(chunk) ||
-            (last && definitions.offset[exports] !== offset)
-          ) {
-            disagrees(
-              `holds chunk ${chunkId(chunk)}, which exports symbol ${exports} at offset ${offset}, and ${
-                definitions.chunk[exports] === -1
-                  ? "the symbol is defined in no chunk"
-                  : `the symbol is defined in chunk ${definitions.chunk[exports]} at offset ${definitions.offset[exports]}`
-              }.`,
-            );
-          }
-          exported.add(exports);
-        }
-        for (let r = 0; r < chunk[H_REFERENCE_ROWS]!; r += 1) {
-          const refers = chunk[referenceTableStart(chunk) + r * REFERENCE_ROW_WORDS]!;
-          if (refers < 0 || refers >= symbols) {
-            this.refuse(
-              "out-of-range",
-              `holds chunk ${chunkId(chunk)}, which refers to symbol ${refers}, and the program holds ${symbols} symbols.`,
-            );
-          }
-        }
-      }
-    }
-    for (const [flow, id] of parts.flows) {
-      const row = sequences.get(id)!;
-      if (row.owner !== -1 || row.flow !== flow) {
-        disagrees(`gives flow ${flow} the sequence ${id}, and that sequence is ${placeOf(row)}.`);
-      }
-    }
-    for (const [uri, id] of parts.declarations) {
-      const row = sequences.get(id)!;
-      if (row.owner !== -1 || row.flow !== -1 || row.uri !== uri) {
-        disagrees(
-          `gives ${uri} the declarations sequence ${id}, and that sequence is ${placeOf(row)}.`,
-        );
-      }
-    }
-    for (let id = 0; id < definitions.kind.length; id += 1) {
-      const defined = definitions.sequence[id]!;
-      const row = defined === -1 ? undefined : sequences.get(defined)!;
-      if (row && (row.owner !== -1 || row.flow !== id)) {
-        disagrees(
-          `defines symbol ${id} in sequence ${defined}, and that sequence is ${placeOf(row)}.`,
-        );
-      }
-      if (definitions.chunk[id] !== -1 && !exported.has(id)) {
-        disagrees(
-          `defines symbol ${id} in chunk ${definitions.chunk[id]} at offset ${definitions.offset[id]}, and that chunk does not export it.`,
         );
       }
     }

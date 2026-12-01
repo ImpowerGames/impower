@@ -24,7 +24,7 @@ import {
   referenceTableStart,
 } from "../../src/program/ProgramChunk";
 import { ProgramRoot } from "../../src/program/ProgramRoot";
-import { UNDEFINED_KIND } from "../../src/program/ProgramSymbols";
+import { SymbolKind, UNDEFINED_KIND } from "../../src/program/ProgramSymbols";
 import { replaceEdit } from "../incremental/incremental";
 import { editingSession, firstDifference, scriptProject } from "./packedProgramHarness";
 
@@ -35,6 +35,7 @@ end
 
 scene start
   First line.
+  label here
   if hp > 1 then
     Strong.
   end
@@ -107,11 +108,13 @@ describe("a malformed packed program is refused with an error that names what is
 
   test("a version the reader does not know", () => {
     const { bytes } = compiled();
-    expect(refusal(() => loadProgram(patched(bytes, 8, 2)))).toEqual({
-      problem: "unknown-version",
-      message:
-        "The packed program is written in version 2 of the format, and this reader reads version 1.",
-    });
+    expect(new DataView(bytes.buffer).getUint32(8, true)).toBe(2);
+    for (const version of [1, 3]) {
+      expect(refusal(() => loadProgram(patched(bytes, 8, version)))).toEqual({
+        problem: "unknown-version",
+        message: `The packed program is written in version ${version} of the format, and this reader reads version 2.`,
+      });
+    }
   });
 
   test("a program cut short at any byte", () => {
@@ -143,34 +146,27 @@ describe("a malformed packed program is refused with an error that names what is
     });
   });
 
+  const withKind = (
+    s: Sections,
+    placed: (value: Sections["sequences"]["records"][number]["value"]) => boolean,
+    kind: number,
+  ): Sections["sequences"] => {
+    const at = s.sequences.records.findIndex((record) => placed(record.value));
+    return {
+      removed: [],
+      records: s.sequences.records.map((record, i) =>
+        i === at ? { key: record.key, value: { ...record.value, kind } } : record,
+      ),
+    };
+  };
+
   const OUT_OF_RANGE: [string, (sections: Sections, header: PackedHeader) => Partial<PackedHeader> | void, RegExp][] = [
     [
-      "a flow whose symbol the program does not hold",
+      "a flow that is no sequence",
       (s) => {
-        s.flows = [{ symbol: 999, sequence: s.flows[0]!.sequence }, ...s.flows.slice(1)];
+        s.flowOrder = [999, ...s.flowOrder.slice(1)];
       },
-      /names symbol 999 as a flow, and the program holds \d+ symbols/,
-    ],
-    [
-      "a flow whose sequence the program does not hold",
-      (s) => {
-        s.flows = [{ symbol: s.flows[0]!.symbol, sequence: 999 }, ...s.flows.slice(1)];
-      },
-      /names sequence 999 as the sequence of flow \d+/,
-    ],
-    [
-      "a script's flow that is no sequence",
-      (s) => {
-        s.scriptFlows = [{ uri: s.scriptFlows[0]!.uri, sequences: [999] }];
-      },
-      /names sequence 999 as a flow of inmemory:/,
-    ],
-    [
-      "a script's declarations that are no sequence",
-      (s) => {
-        s.declarations = [{ uri: s.declarations[0]!.uri, sequence: 999 }];
-      },
-      /names sequence 999 as the declarations of inmemory:/,
+      /names sequence 999 as a flow, and the program holds no such sequence/,
     ],
     [
       "a sequence that lists a chunk the program does not hold",
@@ -209,15 +205,32 @@ describe("a malformed packed program is refused with an error that names what is
       /names chunk 99999 as the owner of sequence \d+/,
     ],
     [
-      "a sequence of a kind no symbol has",
+      "a body of a kind no symbol has",
       (s) => {
-        const [first, ...rest] = s.sequences.records;
-        s.sequences = {
-          removed: [],
-          records: [{ key: first!.key, value: { ...first!.value, kind: 9 } }, ...rest],
-        };
+        s.sequences = withKind(s, (value) => value.owner !== -1, 9);
       },
-      /gives sequence \d+ the kind 9/,
+      /gives sequence \d+ the kind 9, which is no kind of symbol/,
+    ],
+    [
+      "a flow of a label's kind",
+      (s) => {
+        s.sequences = withKind(s, (value) => value.owner === -1 && value.flow !== -1, SymbolKind.Label);
+      },
+      /gives sequence \d+ the kind 4, and a flow is a scene, a branch or a function/,
+    ],
+    [
+      "a flow of no kind",
+      (s) => {
+        s.sequences = withKind(s, (value) => value.owner === -1 && value.flow !== -1, UNDEFINED_KIND);
+      },
+      /gives sequence \d+ the kind -1, and a flow is a scene, a branch or a function/,
+    ],
+    [
+      "a script's declarations of a scene's kind",
+      (s) => {
+        s.sequences = withKind(s, (value) => value.owner === -1 && value.flow === -1, SymbolKind.Scene);
+      },
+      /gives sequence \d+ the kind 1, and a script's declarations have no kind/,
     ],
     [
       "an initialization chunk the program does not hold",
@@ -227,69 +240,31 @@ describe("a malformed packed program is refused with an error that names what is
       /initializes with chunk 99999/,
     ],
     [
-      "a definition of a symbol past the symbol table",
+      "a kind for a symbol past the symbol table",
       (s) => {
-        s.definitions = {
-          removed: [],
-          records: [
-            ...s.definitions.records,
-            { key: 999, value: { chunk: -1, offset: -1, sequence: -1, kind: 1, parent: -1 } },
-          ],
-        };
+        s.kinds = { removed: [], records: [...s.kinds.records, { key: 999, value: 4 }] };
       },
-      /defines symbol 999, and the program holds \d+ symbols/,
+      /gives a kind to symbol 999, and the program holds \d+ symbols/,
     ],
+    ...[77, UNDEFINED_KIND, SymbolKind.Scene, SymbolKind.Branch].map(
+      (kind): (typeof OUT_OF_RANGE)[number] => [
+        `the kind ${kind} held for a symbol`,
+        (s) => {
+          const [first, ...rest] = s.kinds.records;
+          s.kinds = { removed: [], records: [{ key: first!.key, value: kind }, ...rest] };
+        },
+        new RegExp(
+          `gives symbol \\d+ the kind ${kind}, and the kind a program holds for a symbol is a function's, a label's, an alternator's or a choice's`,
+        ),
+      ],
+    ),
     [
-      "a definition in a chunk the program does not hold",
+      "a kind removed that the program does not give",
       (s) => {
-        const [first, ...rest] = s.definitions.records;
-        s.definitions = {
-          removed: [],
-          records: [{ key: first!.key, value: { ...first!.value, chunk: 99999 } }, ...rest],
-        };
+        const [first, ...rest] = s.kinds.records;
+        s.kinds = { removed: [first!.key], records: rest };
       },
-      /names chunk 99999 as the definition of symbol \d+/,
-    ],
-    [
-      "a definition in a sequence the program does not hold",
-      (s) => {
-        const [first, ...rest] = s.definitions.records;
-        s.definitions = {
-          removed: [],
-          records: [{ key: first!.key, value: { ...first!.value, sequence: 999 } }, ...rest],
-        };
-      },
-      /names sequence 999 as the definition of symbol \d+/,
-    ],
-    [
-      "a definition whose parent is no symbol",
-      (s) => {
-        const [first, ...rest] = s.definitions.records;
-        s.definitions = {
-          removed: [],
-          records: [{ key: first!.key, value: { ...first!.value, parent: 999 } }, ...rest],
-        };
-      },
-      /names symbol 999 as the parent of symbol \d+/,
-    ],
-    [
-      "a definition of a kind no symbol has",
-      (s) => {
-        const [first, ...rest] = s.definitions.records;
-        s.definitions = {
-          removed: [],
-          records: [{ key: first!.key, value: { ...first!.value, kind: 77 } }, ...rest],
-        };
-      },
-      /defines symbol \d+ as kind 77/,
-    ],
-    [
-      "a definition removed that the program does not hold",
-      (s) => {
-        const [first, ...rest] = s.definitions.records;
-        s.definitions = { removed: [first!.key], records: rest };
-      },
-      /removes the definition of symbol \d+, which the program does not define/,
+      /removes the kind of symbol \d+, which the program gives none/,
     ],
     [
       "a label for a symbol past the symbol table",
@@ -362,34 +337,6 @@ describe("a malformed packed program is refused with an error that names what is
         };
       },
       /names block 0 as the place of sequence \d+, and its owner has 0 blocks/,
-    ],
-    [
-      "a definition past the end of its chunk's code",
-      (s) => {
-        s.definitions = {
-          removed: [],
-          records: s.definitions.records.map((record) =>
-            record.value.chunk >= 0
-              ? { key: record.key, value: { ...record.value, offset: 99999 } }
-              : record,
-          ),
-        };
-      },
-      /defines symbol \d+ at offset 99999, and its chunk holds \d+ words of code/,
-    ],
-    [
-      "a definition at an offset in no chunk",
-      (s) => {
-        s.definitions = {
-          removed: [],
-          records: s.definitions.records.map((record) =>
-            record.value.chunk < 0
-              ? { key: record.key, value: { ...record.value, offset: 0 } }
-              : record,
-          ),
-        };
-      },
-      /defines symbol \d+ at offset 0, and its chunk holds 0 words of code/,
     ],
   ];
 
@@ -487,11 +434,11 @@ describe("a malformed packed program is refused with an error that names what is
       /holds "start" twice among its symbols, and a table holds an entry once/,
     ],
     [
-      "a flow named twice",
+      "a flow listed twice",
       (s) => {
-        s.flows = [s.flows[0]!, ...s.flows];
+        s.flowOrder = [s.flowOrder[0]!, ...s.flowOrder];
       },
-      /names one key twice in its flows section/,
+      /lists sequence \d+ twice among its flows/,
     ],
     [
       "a constant named twice",
@@ -504,15 +451,6 @@ describe("a malformed packed program is refused with an error that names what is
       "story tables the header says the program lacks",
       () => ({ tables: false }),
       /header says the program has no story tables/,
-    ],
-    [
-      "a definition record that defines nothing",
-      (s) => {
-        const [first, ...rest] = s.definitions.records;
-        const nothing = { chunk: -1, offset: -1, sequence: -1, kind: UNDEFINED_KIND, parent: -1 };
-        s.definitions = { removed: [], records: [{ key: first!.key, value: nothing }, ...rest] };
-      },
-      /gives symbol \d+ a definition that defines nothing/,
     ],
     [
       "fewer symbol remaps than generations",
@@ -572,7 +510,7 @@ describe("a malformed packed program is refused with an error that names what is
     const stringsAt = view.getUint32(directory, true);
     const numbersAt = view.getUint32(directory + 8, true);
     expect(stringsAt % 8).toBe(0);
-    expect(stringsAt).toBeGreaterThan(directory + 16 * 8);
+    expect(stringsAt).toBeGreaterThan(directory + 14 * 8);
     const padded = bytes.slice();
     padded[stringsAt - 1] = 1;
     expect(refusal(() => loadProgram(padded))?.message).toContain(
@@ -594,10 +532,10 @@ describe("a malformed packed program is refused with an error that names what is
 
   test("an id past the largest an id may be, read from a file and written from a root", () => {
     const { bytes, file } = compiled();
-    const flowsAt = new DataView(bytes.buffer).getUint32(36 + 10 * 8, true);
-    expect(refusal(() => loadProgram(patched(bytes, flowsAt + 4, 0x80000000)))).toMatchObject({
+    const flowOrderAt = new DataView(bytes.buffer).getUint32(36 + 10 * 8, true);
+    expect(refusal(() => loadProgram(patched(bytes, flowOrderAt + 4, 0x80000000)))).toMatchObject({
       problem: "out-of-range",
-      message: expect.stringMatching(/flows section holds the id 2147483648 at byte \d+, and an id is at most 2147483647/),
+      message: expect.stringMatching(/flowOrder section holds the id 2147483648 at byte \d+, and an id is at most 2147483647/),
     });
     expect(refusal(() => loadProgram(patched(bytes, 16, 0x80000000)))).toMatchObject({
       problem: "out-of-range",
@@ -606,7 +544,7 @@ describe("a malformed packed program is refused with an error that names what is
     expect(
       refusal(() =>
         changed(file, (s) => {
-          s.flows = [{ symbol: 2 ** 31, sequence: 0 }];
+          s.flowOrder = [2 ** 31];
         }),
       ),
     ).toEqual({
@@ -649,10 +587,10 @@ describe("a malformed packed program is refused with an error that names what is
       problem: "malformed",
       message: expect.stringMatching(/labels section, entry \d+ needs 100 bytes at byte \d+, and \d+ are left/),
     });
-    const flowsAt = view.getUint32(36 + 10 * 8, true);
-    expect(refusal(() => loadProgram(patched(bytes, flowsAt, 1000000)))).toMatchObject({
+    const flowOrderAt = view.getUint32(36 + 10 * 8, true);
+    expect(refusal(() => loadProgram(patched(bytes, flowOrderAt, 1000000)))).toMatchObject({
       problem: "malformed",
-      message: expect.stringMatching(/flows section counts 1000000 entries/),
+      message: expect.stringMatching(/flowOrder section counts 1000000 entries/),
     });
   });
 
@@ -663,7 +601,7 @@ describe("a malformed packed program is refused with an error that names what is
         s.structDefinitions = { kind: { name: map } };
       });
       const view = new DataView(bytes.buffer);
-      const from = view.getUint32(36 + 15 * 8, true);
+      const from = view.getUint32(36 + 13 * 8, true);
       const keyAt = (key: string) => {
         const text = [1, 0, 0, 0, key.charCodeAt(0), 0, 0, 0];
         return bytes.findIndex((_, i) => i >= from && text.every((byte, k) => bytes[i + k] === byte)) + 4;
@@ -699,8 +637,8 @@ describe("a malformed packed program is refused with an error that names what is
       problem: "malformed",
       message: expect.stringContaining("is not UTF-8"),
     });
-    const structsAt = view.getUint32(36 + 15 * 8, true);
-    const structsSize = view.getUint32(36 + 15 * 8 + 4, true);
+    const structsAt = view.getUint32(36 + 13 * 8, true);
+    const structsSize = view.getUint32(36 + 13 * 8 + 4, true);
     const kinds: number[] = [];
     for (let at = structsAt; at + 4 <= structsAt + structsSize; at += 4) {
       if (view.getUint32(at, true) === 4) {
@@ -714,169 +652,77 @@ describe("a malformed packed program is refused with an error that names what is
   });
 });
 
-describe("a program whose sections give one fact two ways is refused where they disagree", () => {
-  const withSymbol = (s: Sections): number => {
-    s.symbols = { base: 0, items: [...s.symbols.items, "another"] };
-    s.countIds = { base: 0, items: [...s.countIds.items, -1] };
-    return s.symbols.items.length - 1;
+describe("a program whose stored orders and kinds do not fit its rows is refused", () => {
+  const topLevel = (s: Sections, flow: boolean) =>
+    s.sequences.records.find(
+      (record) => record.value.owner === -1 && (record.value.flow !== -1) === flow,
+    )!;
+
+  const withSequence = (s: Sections, like: Sections["sequences"]["records"][number]): number => {
+    const key = Math.max(...s.sequences.records.map((record) => record.key)) + 1;
+    s.sequences = {
+      removed: [],
+      records: [...s.sequences.records, { key, value: { ...like.value, chunks: [], lineStarts: [] } }],
+    };
+    return key;
   };
 
-  const DISAGREEING: [string, (sections: Sections) => void, RegExp][] = [
+  const UNFITTING: [string, (sections: Sections) => void, RegExp][] = [
     [
-      "two flows given each other's sequences",
+      "a flow left out of the order of the flows",
       (s) => {
-        const [first, second, ...rest] = s.flows;
-        s.flows = [
-          { symbol: first!.symbol, sequence: second!.sequence },
-          { symbol: second!.symbol, sequence: first!.sequence },
-          ...rest,
-        ];
+        s.flowOrder = s.flowOrder.slice(1);
       },
-      /holds sequence \d+ as the top-level sequence of flow \d+, and gives that flow sequence \d+/,
+      /holds sequence \d+ as the top-level sequence of flow \d+, and its flows do not list it/,
     ],
     [
-      "a flow left out of the flows",
+      "a body listed among the flows",
       (s) => {
-        s.flows = s.flows.slice(1);
+        const body = s.sequences.records.find((record) => record.value.owner !== -1)!;
+        s.flowOrder = [...s.flowOrder, body.key];
       },
-      /holds sequence \d+ as the top-level sequence of flow \d+, and gives that flow no sequence/,
+      /lists sequence \d+ among its flows, and that sequence is the body of block \d+ of chunk \d+/,
     ],
     [
-      "a flow's sequence given to a second symbol",
+      "a script's declarations listed among the flows",
       (s) => {
-        s.flows = [...s.flows, { symbol: withSymbol(s), sequence: s.flows[0]!.sequence }];
+        s.flowOrder = [...s.flowOrder, topLevel(s, false).key];
       },
-      /gives flow \d+ the sequence \d+, and that sequence is the top-level sequence of flow \d+ in /,
+      /lists sequence \d+ among its flows, and that sequence is the declarations of \S+\.$/,
     ],
     [
-      "a flow defined as another kind than its sequence",
+      "two top-level sequences of one flow, both listed",
       (s) => {
-        const flow = s.flows[0]!.symbol;
-        s.definitions = {
+        s.flowOrder = [...s.flowOrder, withSequence(s, topLevel(s, true))];
+      },
+      /holds sequences \d+ and \d+ as the top-level sequence of flow \d+, and a flow has one/,
+    ],
+    [
+      "two top-level sequences of one flow, one listed",
+      (s) => {
+        withSequence(s, topLevel(s, true));
+      },
+      /holds sequences \d+ and \d+ as the top-level sequence of flow \d+, and a flow has one/,
+    ],
+    [
+      "two declaration sequences of one script",
+      (s) => {
+        withSequence(s, topLevel(s, false));
+      },
+      /holds sequences \d+ and \d+ as the declarations of \S+, and a script has one/,
+    ],
+    [
+      "a kind given to a symbol that is a flow",
+      (s) => {
+        s.kinds = {
           removed: [],
-          records: s.definitions.records.map((record) =>
-            record.key === flow
-              ? { key: flow, value: { ...record.value, kind: record.value.kind === 3 ? 1 : 3 } }
-              : record,
-          ),
+          records: [
+            ...s.kinds.records,
+            { key: topLevel(s, true).value.flow, value: SymbolKind.Function },
+          ].sort((a, b) => a.key - b.key),
         };
       },
-      /defines symbol \d+ as kind \d+ in sequence \d+, and the flow's top-level sequence is \d+, of kind \d+/,
-    ],
-    [
-      "a second symbol defined in a flow's sequence",
-      (s) => {
-        const value = { chunk: -1, offset: -1, sequence: s.flows[0]!.sequence, kind: 1, parent: -1 };
-        s.definitions = {
-          removed: [],
-          records: [...s.definitions.records, { key: withSymbol(s), value }],
-        };
-      },
-      /defines symbol \d+ in sequence \d+, and that sequence is the top-level sequence of flow \d+ in /,
-    ],
-    [
-      "a flow its script does not list",
-      (s) => {
-        s.scriptFlows = s.scriptFlows.map(({ uri, sequences }) => ({
-          uri,
-          sequences: sequences.slice(1),
-        }));
-      },
-      /holds sequence \d+ as a flow of \S+, and that script's flows do not list it/,
-    ],
-    [
-      "a flow listed under another script",
-      (s) => {
-        const [first, ...rest] = s.scriptFlows;
-        s.scriptFlows = [
-          { uri: first!.uri, sequences: first!.sequences.slice(1) },
-          ...rest,
-          { uri: "inmemory://malformed/other.sd", sequences: first!.sequences.slice(0, 1) },
-        ];
-      },
-      /lists sequence \d+ among the flows of inmemory:\/\/malformed\/other\.sd, and that sequence is the top-level sequence of flow \d+ in /,
-    ],
-    [
-      "a flow listed twice",
-      (s) => {
-        const [first, ...rest] = s.scriptFlows;
-        s.scriptFlows = [
-          { uri: first!.uri, sequences: [first!.sequences[0]!, ...first!.sequences] },
-          ...rest,
-        ];
-      },
-      /lists sequence \d+ twice among its scripts' flows/,
-    ],
-    [
-      "declarations their script does not name",
-      (s) => {
-        s.declarations = [];
-      },
-      /holds sequence \d+ as the declarations of \S+, and gives that script no declarations/,
-    ],
-    [
-      "a script's declarations given a flow's sequence",
-      (s) => {
-        const [first, ...rest] = s.declarations;
-        s.declarations = [{ uri: first!.uri, sequence: s.flows[0]!.sequence }, ...rest];
-      },
-      /holds sequence \d+ as the declarations of \S+, and gives that script the declarations sequence \d+/,
-    ],
-    [
-      "a definition at another offset than its chunk exports the symbol at",
-      (s) => {
-        const moved = s.definitions.records.find((record) => record.value.chunk >= 0)!;
-        const code = s.chunks.records.find((record) => record.key === moved.value.chunk)!.value[0]!;
-        const offset = moved.value.offset < code ? moved.value.offset + 1 : moved.value.offset - 1;
-        s.definitions = {
-          removed: [],
-          records: s.definitions.records.map((record) =>
-            record === moved ? { key: moved.key, value: { ...moved.value, offset } } : record,
-          ),
-        };
-      },
-      /holds chunk \d+, which exports symbol \d+ at offset \d+, and the symbol is defined in chunk \d+ at offset \d+/,
-    ],
-    [
-      "an exported symbol whose definition names no chunk",
-      (s) => {
-        const exported = s.definitions.records.find((record) => record.value.chunk >= 0)!;
-        s.definitions = {
-          removed: [],
-          records: s.definitions.records.map((record) =>
-            record === exported
-              ? { key: record.key, value: { ...record.value, chunk: -1, offset: -1 } }
-              : record,
-          ),
-        };
-      },
-      /holds chunk \d+, which exports symbol \d+ at offset \d+, and the symbol is defined in no chunk/,
-    ],
-    [
-      "a symbol defined in a chunk that does not export it",
-      (s) => {
-        const chunk = s.chunks.records[0]!.key;
-        const elsewhere = s.definitions.records.find((record) => record.value.chunk === -1)!;
-        s.definitions = {
-          removed: [],
-          records: s.definitions.records.map((record) =>
-            record === elsewhere
-              ? { key: record.key, value: { ...record.value, chunk, offset: 0 } }
-              : record,
-          ),
-        };
-      },
-      /defines symbol \d+ in chunk \d+ at offset 0, and that chunk does not export it/,
-    ],
-    [
-      "a script's flows out of the order of their first lines",
-      (s) => {
-        s.scriptFlows = s.scriptFlows.map(({ uri, sequences }) => ({
-          uri,
-          sequences: [...sequences].reverse(),
-        }));
-      },
-      /lists sequence \d+, which starts on line \d+, among the flows of \S+ after one that starts on line \d+, and a script's flows are in the order of their first lines/,
+      /gives symbol \d+ the kind 3, and the symbol is a flow, whose kind its sequence gives/,
     ],
     [
       "an initialization that runs none of the declarations",
@@ -902,14 +748,13 @@ describe("a program whose sections give one fact two ways is refused where they 
     [
       "an initialization that runs a chunk of a flow",
       (s) => {
-        const flow = s.sequences.records.find((record) => record.value.flow !== -1)!;
-        s.initialization = [...s.initialization, flow.value.chunks[0]!];
+        s.initialization = [...s.initialization, topLevel(s, true).value.chunks[0]!];
       },
       /initializes with chunk \d+, which no script's declarations hold/,
     ],
   ];
 
-  test.each(DISAGREEING)("%s", (_name, change, message) => {
+  test.each(UNFITTING)("%s", (_name, change, message) => {
     const { file } = compiled();
     expect(refusal(() => loadProgram(changed(file, change)))).toEqual({
       problem: "malformed",
@@ -917,15 +762,54 @@ describe("a program whose sections give one fact two ways is refused where they 
     });
   });
 
-  test("the program these are made from holds several flows and several declarations", () => {
+  test("the program these are made from holds several flows, several declarations, a body and a kind", () => {
     const { file } = compiled();
-    expect(file.sections.scriptFlows.map((script) => script.sequences.length)).toEqual([3]);
+    expect(file.sections.flowOrder).toHaveLength(3);
     expect(file.sections.initialization.length).toBeGreaterThan(1);
+    expect(file.sections.sequences.records.some((record) => record.value.owner !== -1)).toBe(true);
+    expect(file.sections.kinds.records.map((record) => record.value)).toEqual([SymbolKind.Label]);
   });
 
-  test("a script's flows are held to their order and not to where they start: lines below 0 load as written", () => {
+  test("the flows may stand in any order, and each script's flows are rebuilt by first line, flows of one line as the order has them", () => {
+    const { root, file } = compiled();
+    const [first, second, third] = file.sections.flowOrder as [number, number, number];
+    const lineOf = (id: number) =>
+      file.sections.sequences.records.find((record) => record.key === id)!.value.firstLine;
+    expect([lineOf(first) < lineOf(second), lineOf(second) < lineOf(third)]).toEqual([true, true]);
+    const [uri] = [...root.parts.scriptFlows.keys()];
+    const loadedWith = (order: number[], onOneLine: boolean) =>
+      loadProgram(
+        changed(file, (s) => {
+          s.flowOrder = order;
+          s.sequences = {
+            removed: [],
+            records: s.sequences.records.map((record) =>
+              onOneLine && record.key === second
+                ? { key: record.key, value: { ...record.value, firstLine: lineOf(first) } }
+                : record,
+            ),
+          };
+        }),
+      );
+    const rebuilt = (order: number[], onOneLine: boolean) => {
+      const loaded = loadedWith(order, onOneLine);
+      return {
+        flows: [...loaded.parts.flows.values()],
+        script: [...loaded.parts.scriptFlows],
+      };
+    };
+    expect(rebuilt([third, second, first], false)).toEqual({
+      flows: [third, second, first],
+      script: [[uri, [first, second, third]]],
+    });
+    expect(rebuilt([first, second, third], true).script).toEqual([[uri, [first, second, third]]]);
+    expect(rebuilt([second, first, third], true).script).toEqual([[uri, [second, first, third]]]);
+    expect(rebuilt([third, second, first], true).script).toEqual([[uri, [second, first, third]]]);
+  });
+
+  test("a sequence's first line is taken as written, below 0 too", () => {
     const { file } = compiled();
-    const flows = new Set(file.sections.scriptFlows.flatMap((script) => script.sequences));
+    const flows = new Set(file.sections.flowOrder);
     const shifted = changed(file, (s) => {
       s.sequences = {
         removed: [],
@@ -945,31 +829,25 @@ describe("a program whose sections give one fact two ways is refused where they 
     expect(firstDifference(packProgram(loaded), shifted)).toBe(-1);
   });
 
-  test("flows that start on one line are held to the order the flows section gives them", () => {
+  test("a body's own flow and kind are taken as written", () => {
     const { file } = compiled();
-    const { uri, sequences } = file.sections.scriptFlows[0]!;
-    const [first, second] = sequences;
-    const inFlows = file.sections.flows.map((flow) => flow.sequence);
-    expect(inFlows.indexOf(first!)).toBeLessThan(inFlows.indexOf(second!));
-    const line = file.sections.sequences.records.find((record) => record.key === first)!.value
-      .firstLine;
-    const onOneLine = (order: number[]) =>
-      changed(file, (s) => {
-        s.sequences = {
-          removed: [],
-          records: s.sequences.records.map((record) =>
-            record.key === second
-              ? { key: record.key, value: { ...record.value, firstLine: line } }
-              : record,
-          ),
-        };
-        s.scriptFlows = [{ uri, sequences: [...order, ...sequences.slice(2)] }];
-      });
-    expect(refusal(() => loadProgram(onOneLine([first!, second!])))).toBe(null);
-    expect(refusal(() => loadProgram(onOneLine([second!, first!])))).toEqual({
-      problem: "malformed",
-      message: `The packed program lists sequence ${first} among the flows of ${uri} after sequence ${second}, which starts on the same line ${line}, and flows that start on one line are in the order the flows section gives them.`,
+    const bodies = file.sections.sequences.records.filter((record) => record.value.owner !== -1);
+    expect(bodies.length).toBeGreaterThan(0);
+    const rewritten = changed(file, (s) => {
+      s.sequences = {
+        removed: [],
+        records: s.sequences.records.map((record) =>
+          record.value.owner === -1
+            ? record
+            : { key: record.key, value: { ...record.value, flow: -1, kind: SymbolKind.Choice } },
+        ),
+      };
     });
+    const loaded = loadProgram(rewritten);
+    expect(
+      [...loaded.sequences()].filter((row) => row.owner !== -1).map((row) => [row.flow, row.kind]),
+    ).toEqual(bodies.map(() => [-1, SymbolKind.Choice]));
+    expect(firstDifference(packProgram(loaded), rewritten)).toBe(-1);
   });
 
   const TWICE_LABELLED = `scene start
@@ -982,7 +860,7 @@ describe("a program whose sections give one fact two ways is refused where they 
 end
 `;
 
-  test("a chunk that exports one symbol at two offsets is held to the last of them", () => {
+  test("a chunk that exports one symbol at two offsets defines it at the last of them", () => {
     const root = editingSession(scriptProject("labels", [["main.sd", TWICE_LABELLED]])).compile()!;
     const file = decodePacked(packProgram(root));
     if (!isPackedProgram(file)) {
@@ -995,30 +873,30 @@ end
     const [symbol, first, again, last] = exporting.value.subarray(at, at + 2 * EXPORT_ROW_WORDS);
     expect(again).toBe(symbol);
     expect(first).not.toBe(last);
-    const defined = file.sections.definitions.records.find((record) => record.key === symbol)!;
-    expect(defined.value).toMatchObject({ chunk: exporting.key, offset: last });
-    expect(refusal(() => loadProgram(encodePacked(file)))).toBe(null);
-    const atTheFirst = changed(file, (s) => {
-      s.definitions = {
+    const place = (program: ProgramRoot) => [
+      program.parts.definitions.chunk[symbol!],
+      program.parts.definitions.offset[symbol!],
+    ];
+    expect(place(root)).toEqual([exporting.key, last]);
+    expect(place(loadProgram(encodePacked(file)))).toEqual([exporting.key, last]);
+    const exchanged = changed(file, (s) => {
+      const words = exporting.value.slice();
+      words[at + 1] = last!;
+      words[at + 3] = first!;
+      s.chunks = {
         removed: [],
-        records: s.definitions.records.map((record) =>
-          record.key === symbol
-            ? { key: record.key, value: { ...record.value, offset: first! } }
-            : record,
+        records: s.chunks.records.map((record) =>
+          record.key === exporting.key ? { key: record.key, value: words } : record,
         ),
       };
     });
-    expect(refusal(() => loadProgram(atTheFirst))).toEqual({
-      problem: "malformed",
-      message: `The packed program holds chunk ${exporting.key}, which exports symbol ${symbol} at offset ${last}, and the symbol is defined in chunk ${exporting.key} at offset ${first}.`,
-    });
+    expect(place(loadProgram(exchanged))).toEqual([exporting.key, first]);
   });
 
   test("a symbol that two chunks export", () => {
     const { file } = compiled();
     const exporting = file.sections.chunks.records.find(({ value }) => value[H_EXPORT_ROWS]! > 0)!;
     const symbol = exporting.value[exportTableStart(exporting.value)]!;
-    const defined = file.sections.definitions.records.find((record) => record.key === symbol)!;
     const other = file.sections.chunks.records.find(
       ({ key, value }) => key !== exporting.key && value[H_EXPORT_ROWS] === 0,
     )!;
@@ -1036,9 +914,35 @@ end
         ),
       };
     });
+    const refused = refusal(() => loadProgram(bytes));
+    expect(refused?.problem).toBe("malformed");
+    const named = /^The packed program holds chunks (\d+) and (\d+), which both export symbol (\d+), and one chunk defines a symbol\.$/.exec(
+      refused!.message,
+    )!;
+    expect([Number(named[1]), Number(named[2])].sort((a, b) => a - b)).toEqual(
+      [exporting.key, other.key].sort((a, b) => a - b),
+    );
+    expect(Number(named[3])).toBe(symbol);
+  });
+
+  test("a chunk that exports a symbol the program does not hold", () => {
+    const { file } = compiled();
+    const bytes = changed(file, (s) => {
+      const exporting = s.chunks.records.find((record) => record.value[H_EXPORT_ROWS]! > 0)!;
+      const words = exporting.value.slice();
+      words[exportTableStart(words)] = 999;
+      s.chunks = {
+        removed: [],
+        records: s.chunks.records.map((record) =>
+          record === exporting ? { key: record.key, value: words } : record,
+        ),
+      };
+    });
     expect(refusal(() => loadProgram(bytes))).toEqual({
-      problem: "malformed",
-      message: `The packed program holds chunk ${other.key}, which exports symbol ${symbol} at offset 0, and the symbol is defined in chunk ${defined.value.chunk} at offset ${defined.value.offset}.`,
+      problem: "out-of-range",
+      message: expect.stringMatching(
+        /holds chunk \d+, which exports symbol 999, and the program holds \d+ symbols/,
+      ),
     });
   });
 
@@ -1056,29 +960,43 @@ end
     });
   });
 
-  test("a chunk that exports a symbol the program does not hold", () => {
-    const { file } = compiled();
-    const CODE_WORDS = 0;
-    const LINE_ROWS = 1;
-    const EXPORT_ROWS = 2;
-    const LINE_ROW_WORDS = 6;
-    const HEADER_WORDS = 10;
-    const bytes = changed(file, (s) => {
-      const exporting = s.chunks.records.find((record) => record.value[EXPORT_ROWS]! > 0)!;
-      const words = exporting.value.slice();
-      words[HEADER_WORDS + words[CODE_WORDS]! + words[LINE_ROWS]! * LINE_ROW_WORDS] = 999;
-      s.chunks = {
-        removed: [],
-        records: s.chunks.records.map((record) =>
-          record === exporting ? { key: record.key, value: words } : record,
-        ),
-      };
+  test("an update that removes a flow's sequence and keeps the order that lists it, and one that turns a labelled symbol's kind into a flow's", () => {
+    const { root, file } = compiled();
+    const loaded = () => loadProgram(packProgram(root));
+    const header = { ...file.header, id: root.id + 1, since: root.id, base: root.id };
+    const owners = new Set(file.sections.sequences.records.map((record) => record.value.owner));
+    const gone = file.sections.sequences.records.find(
+      (record) =>
+        file.sections.flowOrder.includes(record.key) &&
+        record.value.chunks.every((chunk) => !owners.has(chunk)),
+    )!;
+    const removing = encodePacked({
+      header,
+      sections: {
+        sequences: { removed: [gone.key], records: [] },
+        chunks: { removed: [...gone.value.chunks].sort((a, b) => a - b), records: [] },
+      },
     });
-    expect(refusal(() => loadProgram(bytes))).toEqual({
+    expect(refusal(() => loadProgramUpdate(loaded(), removing))).toEqual({
       problem: "out-of-range",
-      message: expect.stringMatching(
-        /holds chunk \d+, which exports symbol 999, and the program holds \d+ symbols/,
-      ),
+      message: `The program update names sequence ${gone.key} as a flow, and the program holds no such sequence.`,
+    });
+    const labelled = file.sections.kinds.records[0]!.key;
+    const first = file.sections.sequences.records.find(
+      (record) => record.key === file.sections.flowOrder[0],
+    )!;
+    const reflowed = encodePacked({
+      header,
+      sections: {
+        sequences: {
+          removed: [],
+          records: [{ key: first.key, value: { ...first.value, flow: labelled } }],
+        },
+      },
+    });
+    expect(refusal(() => loadProgramUpdate(loaded(), reflowed))).toEqual({
+      problem: "malformed",
+      message: `The program update gives symbol ${labelled} the kind ${SymbolKind.Label}, and the symbol is a flow, whose kind its sequence gives.`,
     });
   });
 });
@@ -1509,7 +1427,7 @@ describe("an update is refused where it does not apply", () => {
     const added = update.sections.strings!.items[0]!;
     const refused = encodePacked({
       header: update.header,
-      sections: { ...update.sections, flows: [{ symbol: 0, sequence: 99999 }] },
+      sections: { ...update.sections, flowOrder: [99999] },
     });
     expect(refusal(() => loadProgramUpdate(loaded, refused))?.problem).toBe("out-of-range");
     expect(loaded.table.strings).toEqual(strings);

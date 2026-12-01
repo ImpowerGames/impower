@@ -5,8 +5,10 @@ import type { PackedUpdate } from "../../src/program/packedProgram";
 import { decodePacked, isPackedProgram } from "../../src/program/packedProgramCodec";
 import { exportCount, exportSymbol } from "../../src/program/ProgramChunk";
 import { ProgramRoot, type ProgramRootParts } from "../../src/program/ProgramRoot";
+import { SymbolKind } from "../../src/program/ProgramSymbols";
 import { EDIT_CASES, TRANSACTIONS } from "../incremental/editCases";
 import { type Edit, replaceEdit } from "../incremental/incremental";
+import { derivedParts, sameDerivedParts } from "./derivedParts";
 import {
   editingSession,
   firstDifference,
@@ -25,6 +27,7 @@ class UpdateChain {
   loaded: ProgramRoot | undefined;
   applied = 0;
   unexpected = 0;
+  rebuiltOtherwise = 0;
   updates: PackedUpdate[] = [];
 
   get sections(): Set<string> {
@@ -47,6 +50,7 @@ class UpdateChain {
       this.applied += 1;
     }
     this.previous = root;
+    this.rebuiltOtherwise += sameDerivedParts(this.loaded, root) ? 0 : 1;
     return firstDifference(packProgram(this.loaded), packProgram(root));
   }
 }
@@ -87,6 +91,7 @@ describe("an update applied to the previous packed program equals a fresh pack o
     const withoutProgram: string[] = [];
     let applied = 0;
     let unexpected = 0;
+    let rebuiltOtherwise = 0;
     for (const { name, source, steps } of EDIT_CASES) {
       const editing = session(source);
       const chain = new UpdateChain();
@@ -106,10 +111,12 @@ describe("an update applied to the previous packed program equals a fresh pack o
       });
       applied += chain.applied;
       unexpected += chain.unexpected;
+      rebuiltOtherwise += chain.rebuiltOtherwise;
     }
     expect(withoutProgram).toEqual([]);
     expect(differing).toEqual([]);
     expect(unexpected).toBe(0);
+    expect(rebuiltOtherwise).toBe(0);
     expect(applied).toBe(EDIT_CASES.reduce((count, { steps }) => count + steps.length, 0));
     expect(applied).toBe(164);
   }, 600_000);
@@ -138,6 +145,7 @@ describe("an update applied to the previous packed program equals a fresh pack o
     expect(withoutProgram).toEqual(COMPILES_WITHOUT_A_PROGRAM);
     expect(differing).toEqual([]);
     expect(chain.unexpected).toBe(0);
+    expect(chain.rebuiltOtherwise).toBe(0);
     expect(chain.applied).toBe(TRANSACTIONS.length * 2 - COMPILES_WITHOUT_A_PROGRAM.length);
     expect(chain.applied).toBe(996);
   }, 600_000);
@@ -190,6 +198,7 @@ describe("what an update holds", () => {
     }
     expect(chain.applied).toBe(edits.length);
     expect(chain.unexpected).toBe(0);
+    expect(chain.rebuiltOtherwise).toBe(0);
     return chain;
   };
 
@@ -275,15 +284,17 @@ describe("what an update holds", () => {
     ).toContain("constantNames");
   });
 
-  test("a scene added, renamed and removed replaces the flows and the definitions", () => {
+  test("a scene added, renamed and removed replaces the order of the flows and adds its symbols", () => {
     const chain = edited([
       ["function double(n)", "scene extra\n  Extra line.\nend\n\nfunction double(n)"],
       ["scene extra", "scene extras"],
       ["scene extras\n  Extra line.\nend\n\n", ""],
     ]);
     expect([...chain.sections]).toEqual(
-      expect.arrayContaining(["flows", "scriptFlows", "definitions", "symbols", "countIds"]),
+      expect.arrayContaining(["flowOrder", "sequences", "chunks", "symbols", "countIds"]),
     );
+    expect([...chain.sections]).not.toContain("kinds");
+    expect(chain.updates.map((update) => update.sections.flowOrder?.length)).toEqual([4, 4, 3]);
   });
 
   test("a body added and removed adds and removes its sequence", () => {
@@ -308,19 +319,25 @@ describe("what an update holds", () => {
       ["  label here\n", ""],
     ]).updates;
     const added = [label!, inline!, alternator!].map((update) => {
-      const { symbols, countIds, definitions } = update.sections;
+      const { symbols, countIds, kinds } = update.sections;
       expect(countIds!.items).toHaveLength(symbols!.items.length);
       expect(countIds!.base).toBe(symbols!.base);
       return {
         symbol: symbols!.base,
         named: symbols!.items.map((name) => name.codePointAt(0) !== 0),
-        defined: definitions!.records.map((record) => record.key),
+        defined: kinds!.records.map((record) => record.key),
+        kinds: kinds!.records.map((record) => record.value),
       };
     });
     expect(added.map((update) => update.named)).toEqual([[true], [false], [false]]);
     expect(added.map((update) => update.defined)).toEqual(added.map((update) => [update.symbol]));
+    expect(added.map((update) => update.kinds)).toEqual([
+      [SymbolKind.Label],
+      [SymbolKind.Function],
+      [SymbolKind.Alternator],
+    ]);
     expect(inline!.sections.labels!.records.map((record) => record.key)).toEqual([added[1]!.symbol]);
-    expect(unlabelled!.sections.definitions!.removed).toEqual([added[0]!.symbol]);
+    expect(unlabelled!.sections.kinds!.removed).toEqual([added[0]!.symbol]);
     expect(unlabelled!.sections.symbols).toBeUndefined();
   });
 
@@ -467,6 +484,11 @@ describe("what an update holds", () => {
     initialization: [(parts) => [...parts.initialization].reverse()],
     definitions: [
       (parts) => {
+        const kind = parts.definitions.kind.slice();
+        kind[kind.indexOf(SymbolKind.Choice)] = SymbolKind.Alternator;
+        return { ...parts.definitions, kind };
+      },
+      (parts) => {
         const parent = parts.definitions.parent.slice();
         const last = parent.length - 1;
         parent[last] = parent[last] === 0 ? -1 : 0;
@@ -492,7 +514,7 @@ scene more
 end
 `;
 
-  test("each part of a root that differs from the root before is carried by the update", () => {
+  test("each part of a root that differs from the root before is carried by the update where the file holds it, and rebuilt where it does not", () => {
     const editing = editingSession(
       scriptProject("updates", [
         ["main.sd", STORY],
@@ -505,9 +527,12 @@ end
     expect(base.parts.symbolRemaps).toHaveLength(1);
     expect(base.parts.scriptFlows.size).toBe(2);
     expect(base.parts.initialization.length).toBeGreaterThan(1);
+    expect(base.parts.definitions.kind).toContain(SymbolKind.Choice);
     const whole = packProgram(base);
     const carried: Record<string, string[][]> = {};
+    const rebuiltAsTheBase: Record<string, boolean[]> = {};
     for (const part of Object.keys(VARIED) as VariedPart[]) {
+      rebuiltAsTheBase[part] = [];
       carried[part] = VARIED[part].map((vary) => {
         const next = new ProgramRoot({ ...base.parts, id: base.id + 1, [part]: vary(base.parts) });
         const update = packProgramUpdate(next, base);
@@ -515,22 +540,37 @@ end
         expect(decoded.header.base, part).toBe(base.id);
         const loaded = loadProgramUpdate(loadProgram(whole), update);
         expect(firstDifference(packProgram(loaded), packProgram(next)), part).toBe(-1);
+        rebuiltAsTheBase[part]!.push(sameDerivedParts(loaded, base));
         return Object.keys(decoded.sections);
       });
     }
     expect(carried).toEqual({
       id: [[]],
       since: [[]],
-      flows: [["flows"]],
-      scriptFlows: [["scriptFlows"]],
-      declarations: [["declarations"]],
+      flows: [["flowOrder"]],
+      scriptFlows: [[]],
+      declarations: [[]],
       initialization: [["initialization"]],
-      definitions: [["definitions"]],
+      definitions: [["kinds"], []],
       labels: [["labels"]],
       runFiles: [["runFiles"]],
       symbolRemaps: [["symbolRemaps"], []],
       tables: [["constantNames", "structDefinitions"], []],
     });
+    expect(rebuiltAsTheBase).toEqual({
+      id: [true],
+      since: [true],
+      flows: [false],
+      scriptFlows: [true],
+      declarations: [true],
+      initialization: [true],
+      definitions: [false, true],
+      labels: [true],
+      runFiles: [true],
+      symbolRemaps: [true, true],
+      tables: [true, true],
+    });
+    expect(derivedParts(loadProgram(whole))).toEqual(derivedParts(base));
     const start = first.flowNamed("start")!.flow;
     const dropped = new ProgramRoot({
       ...base.parts,
