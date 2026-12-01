@@ -378,7 +378,7 @@ scene start
 end
 ```
 
-`using` takes the place of the layout's own motion for that one change: a layout that opens plays the transition's `on_show` animation and one that closes its `on_hide` animation, and the `@initial`, `@show` and `@hide` blocks are not used. The `over`, `after` and `ease` written before the first `with`, or after `using`, time it: `over` stretches the whole transition to that length. On `navigate`, the layouts that close play their half first and the layout that opens plays its half after them, and `over` times each half. With none of them, the transition plays its declared timing. A line takes one `using`, written anywhere on it; a second is reported.
+`using` takes the place of the layout's own motion for that one change: a layout that opens plays the transition's `on_show` animation and one that closes its `on_hide` animation, and the `@initial`, `@show` and `@hide` blocks are not used. The `over`, `after` and `ease` written before the first `with`, or after `using`, time it: `over` stretches the whole transition to that length: its longest part takes that length and the others keep their share of it, so `using screenfade over 2s` pulses the screen for 2 seconds and plays each half for 1 second. On `navigate`, the layouts that close play their half first and the layout that opens plays its half after them, and `over` times each half. With none of them, the transition plays its declared timing. A line takes one `using`, written anywhere on it; a second is reported.
 
 A transition's other parts, such as the `screen` pulse of `screenfade`, play on the layer each part names, but only on a layer outside every screen and outside the layouts the line opens or closes: a layer inside a screen, whether written in its body (`screen menu { … }`) or in a layout shown in it (`layout pause in menu`), never gets a part, and neither does a layer inside a layout the line opens or closes. Layers in `main`, such as its `screen` layer, do. They start with the line's first half (on `navigate`, with the layout that leaves) and run beside both halves, so `[[navigate menu to settings using screenfade]]` pulses `main`'s `screen` layer while the pages change.
 
@@ -397,7 +397,7 @@ end
 
 The first line shakes the inventory while it arrives by its `@show` block, or by the built-in `show` when its styles have none. Once it has closed, the next `open` fades it in over 0.3 seconds while it shakes for half a second. An `open` of a layout that is already open changes nothing and plays nothing. On `navigate`, the layout that opens and every layout that closes each get their half of the transition and play every `with`.
 
-`wait` holds the story until the last of them has ended: the `using` transition, counted as its `after` plus its length (its longest part, or the line's `over`), and every `with`, each counted the same way. The motion of the `@show` and `@hide` blocks is not counted. On `navigate`, the departing half and the arriving half are counted one after the other, and a transition's other parts are counted from the start of the line:
+`wait` holds the story until the motion the line plays has ended: the layouts that close and open, by their `@show` and `@hide` blocks or by the `using` transition, the transition's other parts, and every `with`, each with its `after`. What comes after the line, its text, pictures and sounds, starts once that motion has ended, as [Styling](./StyleProps.md#appearing-and-leaving) describes, so `wait` adds nothing after it. On `navigate`, the departing half plays and then the arriving half:
 
 ```sparkdown
 scene start
@@ -405,7 +405,7 @@ scene start
 end
 ```
 
-The page open in `menu` fades out over 2 seconds, then the `settings` page fades in over 2 seconds, so the line waits 4 seconds. A layout that closes is removed once its departure and its last `with` have ended.
+The page open in `menu` fades out over 2 seconds, then the `settings` page fades in over 2 seconds, so the line waits 4 seconds. A `navigate` into a screen with nothing open plays only its arriving half and waits 2 seconds. A screen line with nothing to play, such as an `open` of a layout that is already open, or any screen line when the game plays no transitions, continues at once. A layout that closes is removed once its departure and its last `with` have ended.
 
 ---
 

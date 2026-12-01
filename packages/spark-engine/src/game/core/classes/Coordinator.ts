@@ -62,9 +62,6 @@ const finishesPlay = (params: Event): boolean => {
   return params.type === "keydown" && isAdvanceKey(params);
 };
 
-const timedByEnd = (instructions: Instructions): boolean =>
-  !instructions.text && !instructions.choices?.length && !instructions.audio;
-
 export class Coordinator<G extends Game> {
   protected _game: G;
 
@@ -378,7 +375,7 @@ export class Coordinator<G extends Game> {
     if (this._finishedExecution && this._timeTypedMS < 0) {
       this._timeTypedMS = this._elapsedMS;
     }
-    if (timedByEnd(instructions)) {
+    if (!instructions.text && !waitingForChoice && !instructions.audio) {
       const totalDurationMS = (instructions.end ?? 0) * 1000;
       if (this._elapsedMS - (this._lineStartedMS ?? 0) >= totalDurationMS) {
         return 1;
@@ -565,7 +562,6 @@ export class Coordinator<G extends Game> {
     let readyBetweenTicksAt: number | null = null;
     let finished = false;
     let beatTime: number | undefined;
-    let readyElapsedMS = 0;
     const totalDurationMS = (instructions.end ?? 0) * 1000;
     const atOnce = Boolean(instructions.onward) && totalDurationMS === 0;
     const start = (time?: number, sound = true) => {
@@ -573,14 +569,13 @@ export class Coordinator<G extends Game> {
         return;
       }
       started = true;
-      const fromLine = time != null && beatTime != null && time !== beatTime && timedByEnd(instructions);
-      this._lineStartedMS = time === beatTime ? 0 : fromLine ? readyElapsedMS : this._elapsedMS;
+      this._lineStartedMS = time === beatTime ? 0 : this._elapsedMS;
       const now = game.context.system.now();
       const at = time ?? now + BEAT_LEAD_MS;
       if (sound) {
         game.module.audio.triggerAll(audioTriggerIds, at);
       }
-      elapsedMS = -((fromLine ? beatTime! : at) - now + game.module.audio.outputLatency * 1000);
+      elapsedMS = -(at - now + game.module.audio.outputLatency * 1000);
     };
     const becomeReady = (): boolean => {
       if (pendingLoad) {
@@ -600,7 +595,6 @@ export class Coordinator<G extends Game> {
       this._startedExecution = true;
       const time = game.context.system.now() + BEAT_LEAD_MS;
       beatTime = time;
-      readyElapsedMS = this._elapsedMS;
       const line = game.module.ui.beginLine(time);
       if (assetTriggerId != null) {
         assets.trigger(assetTriggerId);

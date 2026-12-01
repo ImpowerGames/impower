@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { seconds, wire } from "./harness/wireMessages";
 
 const DECLARATIONS = `define animation with
   show = { timing = { delay = 0.5 } }
@@ -44,15 +45,7 @@ const PRESENCE_STYLE = `style bag {
 
 const ART: File = { uri: "inmemory:///bg.png", type: "image", name: "bg", ext: "png", src: "/file:/proj/bg.png?v=1" };
 
-const wire = (messages: any[]): any[] =>
-  messages.flatMap((m) =>
-    (m.method === "ui/beat" || m.method === "ui/batch") && Array.isArray(m.params?.messages) ? wire(m.params.messages) : [m],
-  );
-
 const held = (beat: any): number => (Object.values(beat.text ?? {}).flat()[0] as { after?: number } | undefined)?.after ?? 0;
-
-const seconds = (value: unknown): number =>
-  typeof value === "number" ? value : parseFloat(String(value ?? "0")) / (String(value).endsWith("ms") ? 1000 : 1);
 
 const span = (played: any[]): number =>
   Math.max(0, ...played.map((a) => seconds(a.timing.delay) + seconds(a.timing.duration)));
@@ -74,17 +67,11 @@ async function screen(verb: string, effect: string, styled = false) {
   h.reset();
   await ui.applyLayoutInstructions(beat.layout!["inventory"]!, false);
   await flushMicrotasks(50);
-  const effects = wire(h.messages)
+  const played = wire(h.messages)
     .filter((m) => m.method === "ui/animate")
-    .flatMap((m) => m.params?.effects ?? []);
-  const played = effects.flatMap((e: any) => e.animations ?? []);
-  const departing = (e: any) => String(e.element).includes("-other-");
-  const lasts =
-    verb === "navigate"
-      ? span(effects.filter(departing).flatMap((e: any) => e.animations ?? [])) +
-        span(effects.filter((e: any) => !departing(e)).flatMap((e: any) => e.animations ?? []))
-      : span(played);
-  return { beat, played, lasts };
+    .flatMap((m) => m.params?.effects ?? [])
+    .flatMap((e: any) => e.animations ?? []);
+  return { beat, played };
 }
 
 const FADING_LAYER = `define backdrop as typewriter with
@@ -128,8 +115,8 @@ describe("`wait` holds exactly as long as what a screen line plays (I-2882)", ()
     ["open", ""],
     ["close", ""],
   ])("`[[%s inventory %s wait]]`", async (verb, effect) => {
-    const { beat, lasts } = await screen(verb, effect);
-    expect(held(beat)).toBe(lasts);
+    const { beat, played } = await screen(verb, effect);
+    expect(held(beat)).toBe(span(played));
   });
 
   it.each([
@@ -144,20 +131,20 @@ describe("`wait` holds exactly as long as what a screen line plays (I-2882)", ()
   it.each(["open", "close", "navigate"])(
     "`[[%s inventory wait]]` with presence styles plays no default animation and holds for none",
     async (verb) => {
-      const { beat, played, lasts } = await screen(verb, "", true);
+      const { beat, played } = await screen(verb, "", true);
       expect(played.map((a) => a.$name)).not.toContain("show");
       expect(played.map((a) => a.$name)).not.toContain("hide");
       expect(held(beat)).toBe(0);
-      expect(held(beat)).toBe(lasts);
+      expect(held(beat)).toBe(span(played));
     },
   );
 
   it.each(["using mixed over 2s", "using only_in", "with late_out"])(
     "`[[navigate to inventory %s wait]]` with presence styles holds for what it plays",
     async (effect) => {
-      const { beat, played, lasts } = await screen("navigate", effect, true);
+      const { beat, played } = await screen("navigate", effect, true);
       expect(played.length).toBeGreaterThan(0);
-      expect(held(beat)).toBe(lasts);
+      expect(held(beat)).toBe(span(played));
     },
   );
 });
