@@ -24,7 +24,7 @@ import {
   type PreviewLineParams,
 } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
 import { SynthFieldsMessage, type SynthFieldsParams, type SynthFieldsResult } from "@impower/spark-editor-protocol/src/protocols/textDocument/SynthFieldsMessage";
-import { synthNumberFields } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
+import { getSynthFields } from "./utils/providers/getSynthFields";
 import { SparkdownLanguageServerWorkspace } from "./classes/SparkdownLanguageServerWorkspace";
 import { createImageCompositeOptions } from "./utils/providers/imagePreviewOptions";
 import { getVariantPicture, type ImageVariant } from "./utils/providers/getVariantPicture";
@@ -467,19 +467,9 @@ try {
       params,
     ),
   );
-  connection.onRequest(SynthFieldsMessage.method, (params: SynthFieldsParams): SynthFieldsResult => {
-    const uri = params.textDocument.uri;
-    const document = workspace.document(uri);
-    const tree = workspace.tree(uri);
-    if (!document || !tree) return null;
-    const schema = workspace.compilerConfig?.definitions?.schemas?.["synth"]?.["$schema"];
-    return {
-      version: document.version,
-      fields: profiled("lsp: synthFields", uri, () =>
-        synthNumberFields(document, tree, workspace.program(uri), schema),
-      ),
-    };
-  });
+  connection.onRequest(SynthFieldsMessage.method, (params: SynthFieldsParams): Promise<SynthFieldsResult> =>
+    profiled("lsp: synthFields", params.textDocument.uri, () => getSynthFields(workspace, params.textDocument.uri)),
+  );
   connection.onRequest(
     "sparkdown/addressAt",
     async (params: { uri: string; line: number; query?: AddressQuery }) => {
