@@ -98,7 +98,7 @@ const head = "85c2ec9b2930617de3da95c4e78da826498855c4";
 const thread = { repo: "ImpowerGames/impower-internal", number: 1091, issueUrl: "https://api.github.com/repos/ImpowerGames/impower-internal/issues/1091" };
 const goodComment = (t, id) => ({ id, issue_url: t.issueUrl, body: `Report for ${head}` });
 
-const fixture = (name, { thread, coordinator = launcherGone, state, planName = "plan.json", session: withSession = true, startedIdentity = upChild, downPids = [stopped.pid], datedAt = recordedAt, alsoBlockedBy = null, stateChecked = true, stateRow = {} } = {}) => {
+const fixture = (name, { thread, coordinator = launcherGone, state, planName = "plan.json", session: withSession = true, startedIdentity = upChild, downPids = [stopped.pid], datedAt = recordedAt, alsoBlockedBy = null, stateChecked = true, stateRow = {}, probeCleanup = "removed" } = {}) => {
   const launchDir = path.join(scratch, name, "round-1", "launch-ax-1");
   const execution = path.join(launchDir, "handoff-0-review", "execution-x");
   const session = path.join(execution, "editor-author-x");
@@ -130,7 +130,11 @@ const fixture = (name, { thread, coordinator = launcherGone, state, planName = "
     { time: at(37), event: "running", index: 0, step: "review-ax", pid: 1, head },
     { time: at(43), event: "exited", index: 0, step: "review-ax", code: 0, signal: null, executionDrained: false },
     ...(stateChecked ? [{ time: at(43), event: "review-state-checked", index: 0, step: "review-ax", headUnchanged: true, changedPaths: 0, installChanges: [], ...stateRow }] : []),
-    { time: at(43), event: "probe-checkouts-removed", index: 0, step: "review-ax" },
+    {
+      removed: { time: at(43), event: "probe-checkouts-removed", index: 0, step: "review-ax" },
+      failed: { time: at(43), event: "probe-cleanup-failed", index: 0, step: "review-ax", directory: execution, reason: "Reservation transaction unavailable at guard.json: EEXIST", recoveryCommand: "node scripts/reviewer-probe-cleanup.mjs" },
+      skipped: { time: at(43), event: "probe-cleanup-skipped", index: 0, step: "review-ax", directory: execution, skipped: true },
+    }[probeCleanup],
     { time: at(43), event: "blocked", reason: `Editor shutdown unverified; preserve ${session} and inspect ${path.join(session, "down.log")}${alsoBlockedBy ? `; ${alsoBlockedBy}` : ""}` },
   ];
   fs.writeFileSync(journal, rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
@@ -318,6 +322,22 @@ assert.deepEqual([completed.time, completed.reviewerId, completed.commentIds, co
 assert.deepEqual(roundState(readJournals(reviewed.jobDir)).blockers, [], "the round completes and nothing blocks the checkpoint");
 await refusedUnchanged(reviewed.journal, () => confirm(reviewed.journal), /already confirmed/, "a finished journal");
 console.log("PASS: a clean review blocked only by its drain completes once the drain is confirmed and its report verifies");
+
+for (const probeCleanup of ["failed", "skipped"]) {
+  const cleanup = fixture(`launch-probe-${probeCleanup}`, { probeCleanup });
+  const holder = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore", windowsHide: true });
+  try {
+    const started = path.join(cleanup.session, "attempt.started.json");
+    fs.writeFileSync(started, JSON.stringify({ phase: "running", pid: holder.pid, identity: processIdentity(holder.pid) }));
+    await refusedUnchanged(cleanup.journal, () => confirmWith(cleanup.journal, { census: quietCensus, env }), new RegExp(`PID ${holder.pid}.*recorded in .*attempt\\.started\\.json, is still running`), `a probe cleanup ${probeCleanup} with a recorded process still running`);
+    fs.rmSync(started);
+  } finally { holder.kill(); }
+  await new Promise((resolve) => (holder.exitCode !== null || holder.signalCode !== null ? resolve() : holder.once("exit", resolve)));
+  const confirmed = await confirmWith(cleanup.journal, { census: quietCensus, env });
+  assert.equal(confirmed.confirmed.event, "execution-drained", `a probe cleanup ${probeCleanup} does not hold the drain confirmation`);
+  assert.equal(journalRows(cleanup.journal).filter((row) => row.event === "execution-drained").length, 1);
+}
+console.log("PASS: a failed or skipped probe cleanup leaves the drain confirmable and a live recorded process still refuses it");
 
 const stateUnchecked = fixture("launch-unchecked", { thread, stateChecked: false });
 const historical = await confirmWith(stateUnchecked.journal, { census: quietCensus, readComment: goodComment });
