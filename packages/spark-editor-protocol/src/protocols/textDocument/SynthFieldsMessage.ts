@@ -15,6 +15,7 @@ export interface SynthField {
   step: number;
   min: number;
   max: number;
+  calculated?: true;
 }
 
 export type SynthFieldsResult = { version: number; fields: SynthField[] } | null;

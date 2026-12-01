@@ -59,6 +59,7 @@ type Value =
 interface Body {
   define: SyntaxNode;
   headerEnd: number;
+  end?: number;
   entries: Entry[];
 }
 
@@ -151,7 +152,9 @@ function readBody(document: SparkdownDocument, define: SyntaxNode): Body {
     const entry = propertyEntry(document, child);
     if (entry) entries.push(entry);
   }
-  return { define, headerEnd: header?.to ?? define.from, entries };
+  const closing = define.getChild("LuauDefine_end");
+  const end = closing ? findWithin(closing, "LuauEndKeyword")?.from : undefined;
+  return { define, headerEnd: header?.to ?? define.from, end, entries };
 }
 
 function collect(document: SparkdownDocument, entries: Entry[], prefix: string, into: SynthFieldSources) {
@@ -205,69 +208,82 @@ function describe(path: readonly string[]) {
   return path.join(".");
 }
 
+function propertyIndent(text: string, body: Body) {
+  const first = body.entries[0];
+  if (first && /^[ \t]*$/.test(text.slice(lineStart(text, first.from), first.from))) return indentAt(text, first.from);
+  return indentAt(text, body.define.from) + "  ";
+}
+
 function insertEntry(
   text: string,
-  container: { entries: Entry[]; open?: number; close?: number; headerEnd?: number },
+  container: Located,
   key: string,
   value: string,
-): Change {
+): Change[] {
   const last = container.entries[container.entries.length - 1];
-  if (container.headerEnd !== undefined) {
-    if (last) {
-      return { from: lineEnd(text, last.to), to: lineEnd(text, last.to), insert: `\n${indentAt(text, container.entries[0]!.from)}${key} = ${value}` };
+  const body = container.body;
+  if (body) {
+    const indent = propertyIndent(text, body);
+    const anchor = last ? last.to : body.headerEnd;
+    const eol = lineEnd(text, anchor);
+    if (body.end !== undefined && body.end >= anchor && body.end < eol) {
+      return [{ from: anchor, to: body.end, insert: `\n${indent}${key} = ${value}\n${indentAt(text, body.define.from)}` }];
     }
-    const indent = indentAt(text, lineStart(text, container.headerEnd)) + "  ";
-    const at = lineEnd(text, container.headerEnd);
-    return { from: at, to: at, insert: `\n${indent}${key} = ${value}` };
+    return [{ from: eol, to: eol, insert: `\n${indent}${key} = ${value}` }];
   }
   const open = container.open!;
   const close = container.close!;
-  if (!last) return { from: open, to: close + 1, insert: `{ ${key} = ${value} }` };
-  const between = text.slice(last.to, close);
-  const separator = between.match(/^\s*[,;]/)?.[0];
-  const after = last.to + (separator?.length ?? 0);
-  if (text.slice(after, close).includes("\n")) {
-    const indent = indentAt(text, last.from);
-    return { from: after, to: after, insert: `${separator ? "" : ","}\n${indent}${key} = ${value}${separator ? separator.trim() : ""}` };
+  if (!last) {
+    if (/^\s*$/.test(text.slice(open + 1, close))) return [{ from: open, to: close + 1, insert: `{ ${key} = ${value} }` }];
+    return [{ from: open + 1, to: open + 1, insert: ` ${key} = ${value}` }];
   }
-  return { from: last.to, to: last.to, insert: `, ${key} = ${value}` };
+  const separator = text.slice(last.to, close).match(/^[ \t]*[,;]/)?.[0];
+  const after = last.to + (separator?.length ?? 0);
+  if (!text.slice(after, close).includes("\n")) {
+    return [{ from: last.to, to: last.to, insert: `, ${key} = ${value}` }];
+  }
+  const at = Math.min(lineEnd(text, after), close);
+  const item = { from: at, to: at, insert: `\n${indentAt(text, last.from)}${key} = ${value}${separator ? separator.trim() : ""}` };
+  return separator ? [item] : [{ from: last.to, to: last.to, insert: "," }, item];
 }
 
-function removeEntry(text: string, entries: Entry[], index: number, topLevel: boolean): Change {
+function removeEntry(text: string, entries: Entry[], index: number, topLevel: boolean): Change[] {
   const entry = entries[index]!;
   const start = lineStart(text, entry.from);
   const end = lineEnd(text, entry.to);
   const before = text.slice(start, entry.from);
   const rest = text.slice(entry.to, end);
-  const restSeparator = rest.match(/^\s*[,;]?\s*/)![0];
-  const comment = rest.slice(restSeparator.length);
-  if (/^\s*$/.test(before) && !comment) {
-    if (topLevel || entries.length > 1) {
-      const removeTo = end < text.length ? end + 1 : end;
-      const removeFrom = end < text.length ? start : Math.max(0, start - 1);
-      return { from: removeFrom, to: removeTo, insert: "" };
-    }
+  const separator = rest.match(/^[ \t]*[,;]/)?.[0] ?? "";
+  const afterSeparator = rest.slice(separator.length);
+  if (/^[ \t]*$/.test(before) && /^\s*$/.test(afterSeparator)) {
+    return end < text.length
+      ? [{ from: start, to: end + 1, insert: "" }]
+      : [{ from: Math.max(0, start - 1), to: end, insert: "" }];
   }
-  if (topLevel) return { from: entry.from, to: entry.to + (rest.match(/^\s*/)![0].length), insert: "" };
-  const next = entries[index + 1];
-  const separatorAfter = rest.match(/^\s*[,;]\s*/)?.[0];
-  if (separatorAfter && next) return { from: entry.from, to: next.from, insert: "" };
+  const spaces = (from: number) => from + text.slice(from).match(/^[ \t]*/)![0].length;
+  if (topLevel) return [{ from: entry.from, to: spaces(entry.to), insert: "" }];
+  if (separator) return [{ from: entry.from, to: spaces(entry.to + separator.length), insert: "" }];
   const previous = entries[index - 1];
-  if (previous) return { from: previous.to, to: entry.to, insert: "" };
-  return { from: entry.from, to: entry.to + (separatorAfter?.trimEnd().length ?? 0), insert: "" };
+  if (!previous) return [{ from: entry.from, to: entry.to, insert: "" }];
+  const previousSeparator = text.slice(previous.to).match(/^[ \t]*[,;]/)?.[0];
+  const changes: Change[] = previousSeparator
+    ? [{ from: previous.to, to: previous.to + previousSeparator.length, insert: "" }]
+    : [];
+  const leading = before.match(/[ \t]*$/)![0].length;
+  changes.push({ from: /^[ \t]*$/.test(before) ? start : entry.from - leading, to: entry.to, insert: "" });
+  return changes;
 }
 
 interface Located {
   entries: Entry[];
-  topLevel: boolean;
   open?: number;
   close?: number;
-  headerEnd?: number;
+  body?: Body;
 }
 
-function planSet(document: SparkdownDocument, body: Body, op: Extract<SynthOperation, { kind: "set" }>): Change | string {
+function planSet(document: SparkdownDocument, body: Body, op: Extract<SynthOperation, { kind: "set" }>): Change[] | string {
   const text = document.getText();
-  let container: Located = { entries: body.entries, topLevel: true, headerEnd: body.headerEnd };
+  let container: Located = { entries: body.entries, body };
   for (let depth = 0; depth < op.path.length; depth++) {
     const key = op.path[depth]!;
     const entry = container.entries.find((candidate) => candidate.key === key);
@@ -281,13 +297,13 @@ function planSet(document: SparkdownDocument, body: Body, op: Extract<SynthOpera
         return `${describe(op.path)} is calculated on line ${document.positionAt(entry.valueFrom).line + 1}. Edit it in the script.`;
       }
       const insert = valueText(op.value, op.step, entry.value.text);
-      if (insert === entry.value.text) return { from: entry.valueFrom, to: entry.valueFrom, insert: "" };
-      return { from: entry.valueFrom, to: entry.valueTo, insert };
+      if (insert === entry.value.text) return [];
+      return [{ from: entry.valueFrom, to: entry.valueTo, insert }];
     }
     if (entry.value.kind !== "table") {
       return `${describe(op.path.slice(0, depth + 1))} is calculated on line ${document.positionAt(entry.valueFrom).line + 1}. Edit it in the script.`;
     }
-    container = { entries: entry.value.entries, topLevel: false, open: entry.value.open, close: entry.value.close };
+    container = { entries: entry.value.entries, open: entry.value.open, close: entry.value.close };
   }
   return "Nothing to change.";
 }
@@ -295,7 +311,7 @@ function planSet(document: SparkdownDocument, body: Body, op: Extract<SynthOpera
 function planReset(document: SparkdownDocument, body: Body, path: readonly string[]): Change[] | string {
   const text = document.getText();
   if (path.length === 0) {
-    return body.entries.map((_, index) => removeEntry(text, body.entries, index, true));
+    return body.entries.flatMap((_, index) => removeEntry(text, body.entries, index, true));
   }
   let entries = body.entries;
   const chain: { entries: Entry[]; index: number; topLevel: boolean }[] = [];
@@ -311,9 +327,16 @@ function planReset(document: SparkdownDocument, body: Body, path: readonly strin
     entries = entry.value.entries;
   }
   let level = chain.length - 1;
-  while (level > 0 && chain[level]!.entries.length === 1) level -= 1;
+  while (level > 0 && chain[level]!.entries.length === 1) {
+    const parent = chain[level - 1]!;
+    const table = parent.entries[parent.index]!.value;
+    const only = chain[level]!.entries[0]!;
+    if (table.kind !== "table" ||
+        /--/.test(text.slice(table.open + 1, only.from) + text.slice(only.to, table.close))) break;
+    level -= 1;
+  }
   const { entries: siblings, index, topLevel } = chain[level]!;
-  return [removeEntry(text, siblings, index, topLevel)];
+  return removeEntry(text, siblings, index, topLevel);
 }
 
 export function planSynthEdits(
@@ -360,6 +383,7 @@ export interface SynthNumberField {
   step: number;
   min: number;
   max: number;
+  calculated?: true;
 }
 
 function schemaRange(schema: unknown, path: string): [number, number, number] | undefined {
@@ -386,7 +410,8 @@ export function synthNumberFields(
     const declaration = asSynthDeclaration(defineDeclarationAt(document, tree, line), program);
     if (!declaration || declaration.range.start.line !== line) continue;
     for (const [path, source] of Object.entries(synthFieldSources(document, node))) {
-      if (source.kind !== "literal" || typeof source.value !== "number") continue;
+      const calculated = source.kind === "expression";
+      if (!calculated && (source.kind !== "literal" || typeof source.value !== "number")) continue;
       const range = schemaRange(schema, path);
       if (!range) continue;
       const [step, min, max] = range;
@@ -396,10 +421,11 @@ export function synthNumberFields(
         path,
         range: source.range,
         text: document.getText(source.range),
-        value: source.value,
+        value: typeof source.value === "number" ? source.value : Number.NaN,
         step,
         min,
         max,
+        ...(calculated ? { calculated: true as const } : {}),
       });
     }
   }

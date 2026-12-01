@@ -40,14 +40,14 @@ const release: SynthField = {
   value: 0.08,
 };
 
-const setup = (caret: { line: number; character: number }, version = 3) => {
+const setup = (caret: { line: number; character: number }, version = 3, text = lines) => {
   const edits: { range: unknown; text: string }[] = [];
   const document = {
     uri: { toString: () => uri },
     languageId: "sparkdown",
     version,
     getText: (range: { start: { line: number; character: number }; end: { character: number } }) =>
-      lines[range.start.line]!.slice(range.start.character, range.end.character),
+      text[range.start.line]!.slice(range.start.character, range.end.character),
   };
   const editor = {
     document,
@@ -85,8 +85,13 @@ describe("Increase Value and Decrease Value", () => {
   it("writes and plays nothing for a stale answer, a bound or a cursor away from a value", async () => {
     const stale = setup({ line: 1, character: 26 });
     expect(await nudgeSynthValue(stale.editor, 1, async () => ({ version: 2, fields: [attack] }), stale.audition)).toBe(false);
-    const bound = setup({ line: 1, character: 26 });
-    expect(await nudgeSynthValue(bound.editor, -1, async () => ({ version: 3, fields: [{ ...attack, value: 0, text: "0" }] }), bound.audition)).toBe(false);
+    const zero = ["define coin as synth with", "  envelope = { attack = 0, release = 0.080 }", "end", ""];
+    const atZero: SynthField = { ...attack, range: { start: { line: 1, character: 24 }, end: { line: 1, character: 25 } }, text: "0", value: 0 };
+    const bound = setup({ line: 1, character: 24 }, 3, zero);
+    expect(await nudgeSynthValue(bound.editor, -1, async () => ({ version: 3, fields: [atZero] }), bound.audition)).toBe(false);
+    const raised = setup({ line: 1, character: 24 }, 3, zero);
+    expect(await nudgeSynthValue(raised.editor, 1, async () => ({ version: 3, fields: [atZero] }), raised.audition)).toBe(true);
+    expect(raised.edits.map(({ text }) => text)).toEqual(["0.001"]);
     const away = setup({ line: 0, character: 3 });
     expect(await nudgeSynthValue(away.editor, 1, async () => ({ version: 3, fields: [attack] }), away.audition)).toBe(false);
     expect([...stale.edits, ...bound.edits, ...away.edits]).toEqual([]);
@@ -95,5 +100,26 @@ describe("Increase Value and Decrease Value", () => {
       "The script changed before the value could be nudged.",
       "Place the cursor on a synth value to nudge it.",
     ]);
+  });
+
+  it("refuses to nudge a calculated value instead of nudging its neighbour", async () => {
+    const calculatedLines = ["define coin as synth with", "  envelope = { attack = 0.005 * 2, release = 0.080 }", "end", ""];
+    const calculated: SynthField = {
+      ...attack,
+      range: { start: { line: 1, character: 24 }, end: { line: 1, character: 33 } },
+      text: "0.005 * 2",
+      value: Number.NaN,
+      calculated: true,
+    };
+    const shifted: SynthField = {
+      ...release,
+      range: { start: { line: 1, character: 45 }, end: { line: 1, character: 50 } },
+    };
+    const { editor, edits, auditions, audition } = setup({ line: 1, character: 28 }, 3, calculatedLines);
+    expect(synthFieldAt([calculated, shifted], { line: 1, character: 28 })).toBe(calculated);
+    expect(await nudgeSynthValue(editor, 1, async () => ({ version: 3, fields: [calculated, shifted] }), audition)).toBe(false);
+    expect(edits).toEqual([]);
+    expect(auditions).toEqual([]);
+    expect(status.messages.at(-1)).toBe("This synth value is calculated. Edit it in the script.");
   });
 });

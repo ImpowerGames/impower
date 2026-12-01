@@ -44,6 +44,10 @@ export async function nudgeSynthValue(
     vscode.window.setStatusBarMessage("Place the cursor on a synth value to nudge it.", 2500);
     return false;
   }
+  if (field.calculated) {
+    vscode.window.setStatusBarMessage("This synth value is calculated. Edit it in the script.", 2500);
+    return false;
+  }
   const value = nudgeSynthNumber(field.value, direction, [field.step, field.min, field.max]);
   if (value === field.value) return false;
   const range = new vscode.Range(

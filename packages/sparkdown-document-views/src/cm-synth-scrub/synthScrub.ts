@@ -107,6 +107,7 @@ export function scrubValue(field: ScrubField, deltaX: number): number {
 
 const toScrubFields = (plugin: LSPPlugin, view: EditorView, fields: readonly SynthField[]) =>
   fields.flatMap((field): ScrubField[] => {
+    if (field.calculated) return [];
     const from = plugin.fromPosition(field.range.start, view.state.doc);
     const to = plugin.fromPosition(field.range.end, view.state.doc);
     if (from == null || to == null || view.state.doc.sliceString(from, to) !== field.text) return [];
@@ -178,6 +179,10 @@ function startScrub(
   const startX = event.clientX;
   const startY = event.clientY;
   const line = view.state.doc.lineAt(field.from).number - 1;
+  view.dispatch({ selection: { anchor: pos }, userEvent: "select.pointer" });
+  view.focus();
+  const version = getDocumentVersion(view.state);
+  const unchanged = () => getDocumentVersion(view.state) === version;
   let mode: "pending" | "scrub" | "select" = "pending";
   let value = field.value;
   let finished = false;
@@ -222,7 +227,7 @@ function startScrub(
     const next = scrubValue(field, dx);
     if (next === value && view.state.field(scrubField).draft.size) return;
     value = next;
-    if (view.state.doc.sliceString(field.from, field.to) !== field.text) {
+    if (!unchanged()) {
       cancel();
       return;
     }
@@ -232,16 +237,10 @@ function startScrub(
   const onUp = (up: MouseEvent) => {
     if (finished) return;
     stop();
-    if (mode === "pending") {
-      view.dispatch({ selection: { anchor: pos }, userEvent: "select.pointer" });
-      view.focus();
-      return;
-    }
-    if (mode === "select") return;
+    if (mode !== "scrub") return;
     up.preventDefault();
     clearDraft();
-    if (value === field.value || view.state.readOnly ||
-        view.state.doc.sliceString(field.from, field.to) !== field.text) {
+    if (value === field.value || view.state.readOnly || !unchanged()) {
       report({ kind: "cancel", uri, line, path: field.path });
       return;
     }

@@ -1,7 +1,7 @@
 import { advanceUnboundSynthPoint, type ApplySynthEditParams, type SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import type { EditSynthParams } from "@impower/sparkdown/src/compiler/classes/messages/EditSynthMessage";
 import type { SynthEditResult, SynthOperation } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
-import { applySynthValues, type SynthDraftValues } from "./synthFieldOperations";
+import { applySynthValues, valueAt, type SynthDraftValues } from "./synthFieldOperations";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import type { InspectSynthResult, SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
@@ -102,6 +102,7 @@ export class SynthPreviewController {
   private applying?: string;
   private ownEdit?: { uri: string; version?: number };
   private removed?: { key: string; version?: number; group: string; values: SynthDraftValues };
+  private gestureStart?: { key: string; base: Record<string, string> };
 
   constructor(private readonly host: SynthPreviewHost) {}
 
@@ -126,11 +127,23 @@ export class SynthPreviewController {
     return this.draftRecord;
   }
 
+  private shownBase(target: NonNullable<InspectSynthResult>) {
+    const draft = this.draftRecord;
+    return draft?.committed && draft.key === targetKey(target) ? draft.synth : target.synth;
+  }
+
   draftValues(values: SynthDraftValues) {
     ++this.auditions;
     const target = this.state?.target;
     if (!target?.synth || target.diagnostic) return;
     const key = targetKey(target);
+    if (this.gestureStart?.key !== key) {
+      const base = this.shownBase(target);
+      this.gestureStart = {
+        key,
+        base: Object.fromEntries(Object.keys(values).map((path) => [path, JSON.stringify(valueAt(base, path)) ?? ""])),
+      };
+    }
     const previous = this.draftRecord?.key === key ? this.draftRecord : undefined;
     const synth = applySynthValues(target.synth, target.inherited, values);
     const render = ++this.draftRenders;
@@ -147,6 +160,7 @@ export class SynthPreviewController {
   cancelDraft() {
     ++this.gestures;
     ++this.auditions;
+    this.gestureStart = undefined;
     if (!this.draftRecord || this.draftRecord.committed) return;
     this.draftRecord = undefined;
     this.refresh();
@@ -156,6 +170,8 @@ export class SynthPreviewController {
     const target = this.state?.target;
     if (!target?.synth || target.diagnostic || !this.host.edit || !this.host.apply) return false;
     const key = targetKey(target);
+    const started = this.gestureStart;
+    this.gestureStart = undefined;
     const gesture = ++this.gestures;
     const current = () => gesture === this.gestures && this.state != null && targetKey(this.state.target) === key;
     const refuse = (message: string) => {
@@ -164,6 +180,12 @@ export class SynthPreviewController {
       if (this.state) this.show({ ...this.state, message });
       return false;
     };
+    if (started) {
+      const base = this.shownBase(target);
+      const moved = started.key !== key || Object.entries(started.base)
+        .some(([path, value]) => (JSON.stringify(valueAt(base, path)) ?? "") !== value);
+      if (moved) return refuse("The synth changed during the drag. Nothing was written.");
+    }
     let planned: SynthEditResult;
     try {
       planned = await this.host.edit({
@@ -232,6 +254,7 @@ export class SynthPreviewController {
   auditionField({ uri, line, path, value, version }: { uri: string; line: number; path: string; value: number; version: number }) {
     const target = this.state?.target;
     ++this.gestures;
+    this.gestureStart = undefined;
     if (!target?.synth || target.diagnostic || target.uri !== uri ||
         line < target.range.start.line || line > target.range.end.line) {
       this.cancelDraft();

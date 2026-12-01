@@ -5,6 +5,7 @@ import {
   formatSynthNumber,
   planSynthEdits,
   synthFieldSources,
+  synthNumberFields,
   type SynthOperation,
 } from "../../src/compiler/utils/synthFieldSources";
 
@@ -151,6 +152,55 @@ describe("synth field edits", () => {
     });
   });
 
+  it("keeps a comment in an empty table when adding its first field", () => {
+    const noted = "define coin as synth with\n  envelope = { -- tune later\n  }\nend\n";
+    expect(edit(noted, 0, [{ kind: "set", path: ["envelope", "attack"], value: 0.02, step: 0.001 }])).toEqual({
+      text: "define coin as synth with\n  envelope = { attack = 0.02 -- tune later\n  }\nend\n",
+      count: 1,
+    });
+  });
+
+  it("keeps a comment line between table items when resetting the item before it", () => {
+    const noted = "define coin as synth with\n  envelope = { attack = 0.010,\n    -- release is tuned by ear\n    release = 0.080 }\nend\n";
+    expect(edit(noted, 0, [{ kind: "reset", path: ["envelope", "attack"] }])).toEqual({
+      text: noted.replace("attack = 0.010,", ""),
+      count: 1,
+    });
+    expect(edit(noted, 0, [{ kind: "reset", path: ["envelope", "release"] }])).toEqual({
+      text: noted.replace("attack = 0.010,", "attack = 0.010").replace("    release = 0.080 }", " }"),
+      count: 2,
+    });
+  });
+
+  it("keeps a group whose only remaining field sits beside a comment", () => {
+    const noted = "define coin as synth with\n  envelope = {\n    -- slow swell\n    attack = 0.5\n  }\nend\n";
+    expect(edit(noted, 0, [{ kind: "reset", path: ["envelope", "attack"] }])).toEqual({
+      text: "define coin as synth with\n  envelope = {\n    -- slow swell\n  }\nend\n",
+      count: 1,
+    });
+  });
+
+  it("adds a field after a table item's trailing comment rather than before it", () => {
+    const result = edit(coin, 3, [{ kind: "set", path: ["pitch", "frequency_torque"], value: 0.1, step: 0.001 }]);
+    expect(result).toEqual({
+      text: coin.replace("frequency_ramp = -0.2\n", "frequency_ramp = -0.2,\n    frequency_torque = 0.1\n"),
+      count: 1,
+    });
+    const commented = coin.replace("frequency_ramp = -0.2\n", "frequency_ramp = -0.2 -- falls\n");
+    expect(edit(commented, 3, [{ kind: "set", path: ["pitch", "frequency_torque"], value: 0.1, step: 0.001 }])).toEqual({
+      text: commented.replace("frequency_ramp = -0.2 -- falls\n", "frequency_ramp = -0.2, -- falls\n    frequency_torque = 0.1\n"),
+      count: 2,
+    });
+  });
+
+  it("adds a missing group inside a definition written on one line", () => {
+    const one = "define coin as synth with envelope = { attack = 0.010 } end\n";
+    expect(edit(one, 0, [{ kind: "set", path: ["vibrato", "on"], value: true }])).toEqual({
+      text: "define coin as synth with envelope = { attack = 0.010 }\n  vibrato = { on = true }\nend\n",
+      count: 1,
+    });
+  });
+
   it("edits only the declaration on the requested line when names repeat", () => {
     const twice = `${coin}define coin as synth with\n  envelope = { attack = 0.010 }\nend\n`;
     const result = edit(twice, 12, [{ kind: "set", path: ["envelope", "attack"], value: 0.02, step: 0.001 }]);
@@ -158,6 +208,26 @@ describe("synth field edits", () => {
       text: `${coin}define coin as synth with\n  envelope = { attack = 0.020 }\nend\n`,
       count: 1,
     });
+  });
+});
+
+describe("synth number fields", () => {
+  it("lists authored numbers with their schema bounds and flags calculated ones", () => {
+    const { document, tree } = open(coin);
+    const schema = {
+      envelope: { attack: [0.001, 0, 1], release: [0.001, 0, 1] },
+      pitch: { frequency: [55, 0, 14080], frequency_ramp: [0.001, -1, 1] },
+      delay: { length: [0.000001, 0, 0.5] },
+    };
+    const fields = synthNumberFields(document, tree, undefined, schema);
+    expect(fields.map(({ path, text, line, calculated }) => [path, text, line, calculated ?? false])).toEqual([
+      ["envelope.attack", "0.010", 3, false],
+      ["envelope.release", "0.080", 3, false],
+      ["pitch.frequency", "660", 3, false],
+      ["pitch.frequency_ramp", "-0.2", 3, false],
+      ["delay.length", "2 * 0.1", 3, true],
+    ]);
+    expect(fields[0]).toMatchObject({ value: 0.01, step: 0.001, min: 0, max: 1 });
   });
 });
 

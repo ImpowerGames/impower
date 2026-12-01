@@ -224,6 +224,58 @@ describe("synth field editing", () => {
   });
 });
 
+describe("synth gestures against a changing script", () => {
+  it("refuses a drag release after the dragged value changed in the script", async () => {
+    const { controller, applied, start, state, type, text } = setup();
+    await controller.select({ uri, line: 4 });
+    controller.draftValues({ "envelope.attack": 0.05 });
+    type(text().replace("attack = 0.010", "attack = 0.020"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    await controller.select({ uri, line: 4 });
+    controller.draftValues({ "envelope.attack": 0.06 });
+    expect(await controller.commit(setField("envelope.attack", 0.06, 0.001))).toBe(false);
+    expect(state()?.message).toBe("The synth changed during the drag. Nothing was written.");
+    expect(text()).toContain("attack = 0.020");
+    expect(applied).toHaveLength(0);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("refuses a drag release after the dragged synth was renamed", async () => {
+    const { controller, applied, state, type, text } = setup();
+    await controller.select({ uri, line: 4 });
+    controller.draftValues({ "envelope.attack": 0.05 });
+    type(text().replace("define coin", "define bell"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    await controller.select({ uri, line: 4 });
+    expect(state()?.target.name).toBe("bell");
+    expect(await controller.commit(setField("envelope.attack", 0.05, 0.001))).toBe(false);
+    expect(applied).toHaveLength(0);
+  });
+
+  it("still writes a drag after an unrelated edit elsewhere in the script", async () => {
+    const { controller, applied, type, text } = setup();
+    await controller.select({ uri, line: 4 });
+    controller.draftValues({ "envelope.attack": 0.05 });
+    type(text().replace("A coin.", "A shiny coin."));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    await controller.select({ uri, line: 4 });
+    expect(await controller.commit(setField("envelope.attack", 0.05, 0.001))).toBe(true);
+    expect(applied).toHaveLength(1);
+    expect(text()).toContain("attack = 0.050");
+  });
+
+  it("enables an effect inside a definition written on one line", async () => {
+    const { controller, state, text } = setup(story + "define coin as synth with envelope = { attack = 0.010 } end\n");
+    await controller.select({ uri, line: 3 });
+    const target = state()!.target;
+    expect(await controller.commit(switchModulator("vibrato", true, target.inherited, target.fields))).toBe(true);
+    await controller.select({ uri, line: 3 });
+    expect(state()?.target.diagnostic).toBeUndefined();
+    expect(state()?.target.synth).toMatchObject({ vibrato: { on: true }, envelope: { attack: 0.01 } });
+    expect(text().trimEnd().endsWith("end")).toBe(true);
+  });
+});
+
 describe("synth field audition timing", () => {
   it("still auditions a host edit whose recompiled synth renders first", async () => {
     const { controller, start, render, state, type, text } = setup();
