@@ -1,7 +1,6 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { PICTURE_ELEMENT_NAME, sameTargetElement } from "@impower/sparkdown/src/compiler/utils/elementMatch";
 import type { ImageInstruction, LayoutInstruction, WithInstruction } from "../../../core/types/Instruction";
-import type { Instructions } from "../../../core/types/Instructions";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
 import { presenceStyleBlocks } from "../../../core/utils/presenceStyleBlocks";
 import type { LineAnimation } from "../classes/messages/WriteImageMessage";
@@ -451,18 +450,20 @@ export const layoutLineClauses = (e: LayoutInstruction): LayoutClauses[] => [
   ...withEntries(e).map((entry) => ({ with: entry.name, ...withTiming(entry) })),
 ];
 
+export const travels = (e: ImageInstruction): e is ImageInstruction & { to: string } =>
+  e.control === "animate" && Boolean(e.to) && !e.assets?.length;
+
 export const beatAnimationsEnd = (
   context: AnimationContext | undefined,
-  instructions: Pick<Instructions, "image" | "layout">,
+  pictures: readonly ImageInstruction[],
+  screens: readonly LayoutInstruction[],
 ): number =>
   Math.max(
     0,
-    ...Object.values(instructions.image ?? {})
-      .flat()
-      .map((e) => pictureLineEnd(context, e)),
-    ...Object.values(instructions.layout ?? {})
-      .flat()
-      .map((e) => screenLineEnd(context, e.control, layoutLineClauses(e))),
+    ...pictures.map((e) =>
+      Math.max(travels(e) ? (e.after ?? 0) + (e.over ?? 0) : 0, pictureLineEnd(context, e)),
+    ),
+    ...screens.map((e) => screenLineEnd(context, e.control, layoutLineClauses(e))),
   );
 
 const activeEnd = (animation: Animation): number => {

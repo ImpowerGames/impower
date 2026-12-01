@@ -600,6 +600,7 @@ export class Coordinator<G extends Game> {
       }
       ready = true;
       this._startedExecution = true;
+      this._playElapsedMS = -BEAT_LEAD_MS;
       const time = game.context.system.now() + BEAT_LEAD_MS;
       beatTime = time;
       const line = game.module.ui.beginLine(time);
@@ -635,7 +636,7 @@ export class Coordinator<G extends Game> {
     const handleTick = (deltaMS: number): void => {
       if (!ready) {
         becomeReady();
-      } else if (started) {
+      } else {
         const sinceReady =
           readyBetweenTicksAt == null
             ? deltaMS
@@ -645,8 +646,10 @@ export class Coordinator<G extends Game> {
                   (game.clock?.speed ?? 1),
               );
         readyBetweenTicksAt = null;
-        elapsedMS += sinceReady;
-        this._playElapsedMS = elapsedMS;
+        this._playElapsedMS += sinceReady;
+        if (started && !finished) {
+          elapsedMS += sinceReady;
+        }
       }
       if (ready && !finished) {
         if (

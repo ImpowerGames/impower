@@ -129,6 +129,7 @@ import {
   layoutLineClauses,
   pictureLineEnd,
   timingFunction,
+  travels,
   withEntries,
   type AnimationContext,
   type AnimationEvent,
@@ -6198,7 +6199,23 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   beatAnimationsEnd(instructions: Pick<Instructions, "image" | "layout">): number {
-    return beatAnimationsEnd(this.context as AnimationContext, instructions);
+    const screens = Object.entries(instructions.layout ?? {}).flatMap(([name, events]) => {
+      let open = this._mountedLayouts.has(name);
+      return events.filter((e) => {
+        if (e.control === LayoutVerb.open) {
+          const opens = !open;
+          open = true;
+          return opens;
+        }
+        if (e.control === LayoutVerb.close) {
+          const closes = open;
+          open = false;
+          return closes;
+        }
+        return true;
+      });
+    });
+    return beatAnimationsEnd(this.context as AnimationContext, Object.values(instructions.image ?? {}).flat(), screens);
   }
 
   async openLayout(
@@ -8184,7 +8201,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           view = this.nextView(e, view);
           const framing = view.framing;
           const out: WriteImageInstruction = { control: e.control };
-          if (e.control === "animate" && e.to && view.picture && !e.assets?.length) {
+          if (travels(e) && view.picture) {
             const destination = instant ? framing : $.getFraming(e.to);
             out.travel = {
               ...(destination ? { framing: destination } : {}),
