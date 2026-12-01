@@ -478,17 +478,21 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
 
   test("runs the declarations once at construction, under the host's seed", () => {
     const logged = vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.useFakeTimers({ toFake: ["Date"] });
     try {
       const story = script("store draw = math.random(1, 1000000)", "store shown = log(draw)", "scene start", "  Hi.", "end");
       const root = rootOf(story);
       logged.mockClear();
+      vi.setSystemTime(1_000);
       const first = testVm(root, {}, fixedHost({ unixTime: () => 1_700_000_000 })).vm;
       expect(logged).toHaveBeenCalledTimes(1);
       logged.mockClear();
+      vi.setSystemTime(2_000_000_000_000);
       const second = testVm(root, {}, fixedHost({ unixTime: () => 1_700_000_000 })).vm;
       expect(logged).toHaveBeenCalledTimes(1);
       expect(second.global("draw")).toEqual(first.global("draw"));
     } finally {
+      vi.useRealTimers();
       logged.mockRestore();
     }
   });

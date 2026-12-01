@@ -53,9 +53,7 @@ export class StorySnapshots {
   }
 
   image(id: SnapshotId): ProgramImage | null {
-    if (this._released.has(id)) {
-      this.freeReleased();
-    }
+    this.forgetIfReleased(id);
     return this._owned.get(id) ?? this._images.get(id)?.deref() ?? null;
   }
 
@@ -76,26 +74,26 @@ export class StorySnapshots {
     if (this._owned.delete(id)) {
       this._released.add(id);
     }
-    if (this._released.has(id)) {
-      this.freeReleased();
+    this.forgetIfReleased(id);
+  }
+
+  protected forgetIfReleased(id: SnapshotId): void {
+    if (!this._released.has(id)) {
+      return;
+    }
+    const image = this._images.get(id)?.deref();
+    if (image && this.needed().has(image)) {
+      return;
+    }
+    this._released.delete(id);
+    this._images.delete(id);
+    if (image) {
+      this._ids.delete(image);
     }
   }
 
-  protected freeReleased(): void {
-    const needed = this.needed(this.recorded());
-    for (const released of this._released) {
-      const image = this._images.get(released)?.deref();
-      if (!image || !needed.has(image)) {
-        this._released.delete(released);
-        this._images.delete(released);
-        if (image) {
-          this._ids.delete(image);
-        }
-      }
-    }
-  }
-
-  protected needed(recorded: readonly ProgramImage[]): Set<ProgramImage> {
+  protected needed(): Set<ProgramImage> {
+    const recorded = this.recorded();
     const needed = new Set<ProgramImage>(recorded);
     const pending = [...recorded, ...this._owned.values()];
     while (pending.length > 0) {
@@ -113,6 +111,7 @@ export class StorySnapshots {
     for (const [id, ref] of this._images) {
       if (!ref.deref() && !this._owned.has(id)) {
         this._images.delete(id);
+        this._released.delete(id);
       }
     }
   }
