@@ -656,12 +656,19 @@ const membersOf = (name: string): Member[] => {
   });
 };
 
+const SCRIPT_LIBRARY_NAMES: readonly string[] = ["debug.info", "debug.traceback"];
+
+const QUALIFIED_NAME = /^[A-Za-z_]\w*(\(\))?(\.[A-Za-z_]\w*(\(\))?)+$/;
+
 const resolves = (surface: Surface, name: string): boolean | undefined => {
   const [head = "", ...rest] = name.replace(/\(.*?\)/g, "").split(".");
   const named = surface.types.get(head);
   const vm = surface.types.get("Vm");
   const start = named ? [named] : vm ? typesAfter(surface, [vm], head) : [];
   if (start.length === 0) {
+    if (QUALIFIED_NAME.test(name)) {
+      return SCRIPT_LIBRARY_NAMES.includes(name) ? undefined : false;
+    }
     return rest.length === 0 && surface.names.has(head) ? true : undefined;
   }
   return (
@@ -997,6 +1004,7 @@ describe("the story VM's surface", () => {
   });
 
   test("is specified operation by operation", () => {
+    expect(surfaceFiles()).toContain("Vm.ts");
     const text = specification();
     const specified = [...text.matchAll(/^#### `([A-Za-z]+)\(/gm)].map(
       (match) => match[1]!,

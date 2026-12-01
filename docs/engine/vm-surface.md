@@ -331,7 +331,7 @@ Captures the story as it stands, in any status, and returns the image's id. A `k
 
 Captures the beat the story is in. While the story is `paused` or `choosing` in a beat whose start is kept (see [`run`](#runoptions)), that is the state the beat began in, so restoring it runs the beat again. Otherwise it is the story as it stands. When nothing has changed since the image it last returned, it returns that id again. `keyframe` asks for the same state as a keyframe and returns a new id when the image held was a delta.
 
-An image it returns right after `choose`, before the story runs again, remembers the menu's image and the choice taken, provided the start of the menu's beat was kept. This document calls such an image one after a choice. When no start was kept there is no menu image to remember, and the image is an ordinary one of the story as it stands.
+An image it returns right after `choose`, before the story runs again, remembers the menu's image and the choice taken, provided the start of the menu's beat was kept. This document calls such an image one after a choice. When no start was kept there is no menu image to remember, and the image is an ordinary one of the story as it stands. While the line that follows the choice is in progress, `captureBeat` gives that line's start like any other beat's, which is the image after the choice when that image was captured before the line began and an ordinary image otherwise; `toSave` is what holds the menu and the choice through that line.
 
 #### `canRestore(image, placement?)`
 
@@ -375,7 +375,7 @@ Declared in `VmSaves.ts`. A save is text. Saves are compared by what they load, 
 
 #### `toSave(gameVersion)`
 
-Writes a save of the story: the newest `saveHistory` records of the beat history, each with its positions in the saved form. While the story is `paused` or `choosing`, the save holds the beat it is in from that beat's start. Right after `choose`, before the story runs again, the save holds the menu's beat with the choice taken, which `loadSave` takes again, provided the start of the menu's beat was kept; otherwise it holds the story as it stands and records no choice.
+Writes a save of the story: the newest `saveHistory` records of the beat history, each with its positions in the saved form. While the story is `paused` or `choosing`, the save holds the beat it is in from that beat's start. From `choose` until the line that follows it ends, and likewise from the restore of an image after a choice, the save holds the menu's beat with the choice taken, which `loadSave` takes again, provided the start of the menu's beat was kept. That covers a story `paused` inside the first line of the choice's body, where the save does not hold that line's start: a load asks the menu again whether it still offers the choice, and a save of the line's start would go on in a body the program may no longer reach. When the start of the menu's beat was not kept, the save records no choice: right after `choose` it holds the story as it stands, and inside the line that follows, that line's start.
 
 - **Returns:** `save`, and `watched`, for [watches that follow captured variables](#debug), in the order of the watch list.
 - **Fails:** `noBeatStart`, when the story is `paused` or `choosing` in a beat whose start is not kept: the run that began the beat skipped history, whichever run went on with it, or the story was restored or loaded into the beat and no recording run has begun from there (see [`run`](#runoptions)).
@@ -767,7 +767,7 @@ for (;;) {
 
 ## Mapping
 
-Each table takes one list of the inventory in I-3011 in that list's order. A row's second cell says where the member goes in one of three ways. It names what serves the member, and the first name it gives is one the declarations hold. Or it begins "Program root", which means a lookup on the compile side's program root, taken by the caller from the compiled program and never from the VM. Or it begins "No counterpart:" and gives the reason.
+Each table takes one list of the inventory in I-3011 in that list's order. A row's second cell says where the member goes in one of three ways. It names what serves the member, and the first name it gives is one the declarations hold. In any of the three, a qualified name such as `RunResult.executed` is one the declarations hold, member by member, unless it names a function of the script's own library. Or it begins "Program root", which means a lookup on the compile side's program root, taken by the caller from the compiled program and never from the VM. Or it begins "No counterpart:" and gives the reason.
 
 ### Members of `StoryEngine` used outside the VM
 
