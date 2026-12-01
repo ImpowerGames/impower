@@ -460,11 +460,15 @@ export function SynthInspector({
 }) {
   const fieldsRef = useRef<HTMLDivElement>(null);
   const held = useRef<HeldSynth>({ declaration: state.target });
+  const revealed = useRef<string>();
   const { target, draft } = state;
   const fresh = draft?.audio ?? state.audio;
-  held.current = sameSynthDeclaration(held.current.declaration, target)
-    ? { ...held.current, declaration: target }
-    : { declaration: target };
+  if (sameSynthDeclaration(held.current.declaration, target)) {
+    held.current = { ...held.current, declaration: target };
+  } else {
+    held.current = { declaration: target };
+    revealed.current = undefined;
+  }
   if (target.synth) held.current = { ...held.current, synth: target.synth, fields: target.fields };
   if (fresh) held.current.audio = fresh;
   const pending = !target.synth;
@@ -477,11 +481,19 @@ export function SynthInspector({
   const noEditor: SynthEditor = { beginGesture() {}, draftValues() {}, cancelDraft() {}, commit: async () => false, restorable: () => undefined };
   const edit = editor ?? noEditor;
   useEffect(() => {
-    if (!target.property || !fieldsRef.current) return;
-    const section = GROUPS[0]!.fields.some(({ key }) => key === target.property) ? "general" : target.property;
+    const property = target.property;
+    if (!property) {
+      revealed.current = undefined;
+      return;
+    }
+    if (!fieldsRef.current) return;
+    const section = GROUPS[0]!.fields.some(({ key }) => key === property) ? "general" : property;
+    if (section === revealed.current) return;
     const group = Array.from(fieldsRef.current.querySelectorAll<HTMLElement>("[data-synth-group]"))
       .find((element) => element.dataset["synthGroup"] === section);
-    if (group) fieldsRef.current.scrollTop = group.offsetTop;
+    if (!group) return;
+    revealed.current = section;
+    fieldsRef.current.scrollTop = group.offsetTop;
   }, [target.uri, target.name, target.property, base != null]);
   const chain = shown ? effectChain(shown) : [...REORDERABLE_EFFECTS];
   const ordered = [
@@ -500,12 +512,10 @@ export function SynthInspector({
         {state.explicit ? <button type="button" onClick={onBack}>Back to Game Preview</button> : null}
       </header>
       <figure class="synth-wave" data-stale={fresh ? undefined : ""}>
-        <figcaption>
-          <span>Wave</span>
-          <span class="synth-status" role="status" title={status}>{status ?? ""}</span>
-        </figcaption>
+        <figcaption>Wave</figcaption>
         <div class="synth-wave-plot">
           {audio ? <WavePlot values={audio.samples} min={waveformRange[0]} max={waveformRange[1]} label="Waveform" /> : null}
+          <p class="synth-status" role="status">{status ?? ""}</p>
         </div>
         <div class="synth-time-axis">
           <span>0 ms</span>

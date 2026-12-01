@@ -108,17 +108,33 @@ describe("synth inspector while its definition is edited", () => {
     expect(after.status).toBe("");
   });
 
-  it("keeps the cards through a rename but not for another declaration on the same line", () => {
+  it("keeps the cards through a parent edit but not for another declaration on the same line", () => {
     const before = show(ready(1));
-    const renamed = show({ target: { ...declaration, name: "bel", version: 2 }, explicit: false, muted: false });
-    expect(renamed.groups).toEqual(before.groups);
-    expect(renamed.canvas).not.toBeNull();
-    const other = show({
-      target: { ...declaration, name: "gong", parent: "gongish", version: 3, diagnostic: "unknown", unresolved: true },
+    const reparented = show({
+      target: { ...declaration, parent: "tonre", version: 2, diagnostic: "unknown", unresolved: true },
       message: "unknown", explicit: false, muted: false,
     });
+    expect(reparented.groups).toEqual(before.groups);
+    expect(reparented.canvas).not.toBeNull();
+    show(ready(3));
+    const other = show({ target: { ...declaration, name: "gong", version: 4, diagnostic: "invalid" }, message: "invalid", explicit: false, muted: false });
     expect(other.groups).toHaveLength(0);
     expect(other.canvas).toBeNull();
+  });
+
+  it("keeps the author's scroll when the property under the caret is retyped in place", () => {
+    const onDelay = (version: number, property?: string): SynthPreviewState => ({ ...ready(version), target: { ...ready(version).target, property } });
+    show(onDelay(1, "delay"));
+    const fields = container!.querySelector<HTMLElement>(".synth-inspector-fields")!;
+    const delay = container!.querySelector<HTMLElement>('[data-synth-group="delay"]')!;
+    Object.defineProperty(delay, "offsetTop", { configurable: true, value: 420 });
+    fields.scrollTop = 700;
+    show({ target: { ...declaration, version: 2, property: "dela" }, explicit: false, muted: false });
+    show(onDelay(3, "delay"));
+    expect(fields.scrollTop).toBe(700);
+    show(onDelay(3));
+    show(onDelay(3, "delay"));
+    expect(fields.scrollTop).toBe(420);
   });
 
   it("gives the wave box the same parts before the first waveform is ready", () => {

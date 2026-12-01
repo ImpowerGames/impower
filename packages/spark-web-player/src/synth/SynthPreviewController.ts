@@ -38,10 +38,10 @@ export interface SynthPreviewState {
 const targetKey = ({ uri, name, parent, range }: NonNullable<InspectSynthResult>) =>
   JSON.stringify([uri, name, parent ?? null, range.start.line]);
 
-export type SynthDeclarationIdentity = Pick<NonNullable<InspectSynthResult>, "uri" | "name" | "parent" | "range">;
+export type SynthDeclarationIdentity = Pick<NonNullable<InspectSynthResult>, "uri" | "name">;
 
 export const sameSynthDeclaration = (a: SynthDeclarationIdentity, b: SynthDeclarationIdentity) =>
-  a.uri === b.uri && (a.name === b.name || (a.range.start.line === b.range.start.line && a.parent === b.parent));
+  a.uri === b.uri && a.name === b.name;
 
 interface DraftRecord extends SynthDraft {
   key: string;
