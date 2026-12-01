@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";
 import { SynthInspector } from "../src/synth/SynthInspector";
 import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";
-import { effectChain, moveEffect, resetField, setField, switchModulator } from "../src/synth/synthFieldOperations";
+import { applySynthValues, effectChain, moveEffect, resetField, setField, switchModulator } from "../src/synth/synthFieldOperations";
 
 const uri = "file:///main.sd";
 const story = "scene start\n  A coin.\nend\n";
@@ -44,11 +44,12 @@ function setup(initial = story + coin) {
   let program = compile();
   const start = vi.fn();
   const stop = vi.fn();
+  const played: Float32Array[] = [];
   const context = {
     state: "running",
     sampleRate: 48_000,
     resume: vi.fn(),
-    createBuffer: () => ({ copyToChannel: vi.fn() }),
+    createBuffer: () => ({ copyToChannel: (samples: Float32Array) => played.push(samples) }),
     createBufferSource: () => ({ start, stop, connect: () => ({ connect: vi.fn() }), disconnect: vi.fn() }),
     createGain: () => ({ gain: { value: 1 }, disconnect: vi.fn() }),
     destination: {},
@@ -91,6 +92,7 @@ function setup(initial = story + coin) {
     type,
     text: () => source,
     state: () => states[states.length - 1] ?? null,
+    played,
   };
 }
 
@@ -287,6 +289,101 @@ describe("synth gestures against a changing script", () => {
     expect(state()?.target.diagnostic).toBeUndefined();
     expect(state()?.target.synth).toMatchObject({ vibrato: { on: true }, envelope: { attack: 0.01 } });
     expect(text().trimEnd().endsWith("end")).toBe(true);
+  });
+});
+
+const attackOf = (synth: Synth) => synth.envelope.attack;
+
+function gateRenders(render: ReturnType<typeof setup>["render"]) {
+  const gates = new Map<number, (() => void)[]>();
+  render.mockImplementation(async (synth: Synth, sampleRate: number) => {
+    const attack = attackOf(synth);
+    const waiting = gates.get(attack);
+    if (waiting) await new Promise<void>((resolve) => { waiting.push(resolve); });
+    return { samples: Float32Array.of(attack), sampleRate, envelope: [0, 1], pitch: [440, 440] };
+  });
+  return {
+    hold: (attack: number) => gates.set(attack, []),
+    release: (attack: number) => {
+      const waiting = gates.get(attack) ?? [];
+      gates.delete(attack);
+      for (const resolve of waiting) resolve();
+    },
+  };
+}
+
+describe("synth effect chain", () => {
+  it("orders effects as the engine does, truncating fractional orders", () => {
+    expect(effectChain({ tremolo: { order: 0.8 }, delay: { order: 0.2 } })).toEqual(["tremolo", "delay", "ring", "wahwah", "bitcrush"]);
+    expect(effectChain({ delay: { order: -1 } })).toEqual(["delay", "tremolo", "ring", "wahwah", "bitcrush"]);
+    const change = moveEffect({ tremolo: { order: 0.8 }, delay: { order: 0.2 } }, "delay", -1)!;
+    expect(change.operations.every((operation) => operation.kind === "set" && Number.isInteger(operation.value))).toBe(true);
+    expect(effectChain(applySynthValues({ tremolo: { order: 0.8 }, delay: { order: 0.2 } }, undefined, change.values)))
+      .toEqual(["delay", "tremolo", "ring", "wahwah", "bitcrush"]);
+  });
+});
+
+describe("synth audition races", () => {
+  it("plays the released value even when its draft render was still pending", async () => {
+    const { controller, render, played, state } = setup();
+    await controller.select({ uri, line: 4 });
+    const gates = gateRenders(render);
+    controller.draftValues({ "envelope.attack": 0.02 });
+    await vi.waitFor(() => expect(state()?.draft?.audio).toBeDefined());
+    gates.hold(0.03);
+    controller.draftValues({ "envelope.attack": 0.03 });
+    expect(await controller.commit(setField("envelope.attack", 0.03, 0.001))).toBe(true);
+    gates.release(0.03);
+    await vi.waitFor(() => expect(played).toHaveLength(1));
+    expect(played[0]![0]).toBeCloseTo(0.03);
+  });
+
+  it("drops a pending audition when the edit is undone before it renders", async () => {
+    const { controller, render, start, type, text } = setup();
+    await controller.select({ uri, line: 4 });
+    const gates = gateRenders(render);
+    gates.hold(0.02);
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.02, version: 2 });
+    type(text());
+    controller.invalidate(uri, [{ text: text() }], 3);
+    gates.release(0.02);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("auditions a script edit whose compiled waveform is shown before the audition arrives", async () => {
+    const { controller, start, played, state, type, text } = setup();
+    await controller.select({ uri, line: 4 });
+    type(text().replace("attack = 0.010", "attack = 0.040"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    await controller.select({ uri, line: 4 });
+    await vi.waitFor(() => expect(state()?.audio).toBeDefined());
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.04, version: 2 });
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    expect(played).toHaveLength(1);
+  });
+
+  it("keeps the release audition playing when its own edit recompiles", async () => {
+    const { controller, start, stop } = setup();
+    await controller.select({ uri, line: 4 });
+    expect(await controller.commit(setField("envelope.attack", 0.02, 0.001))).toBe(true);
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    await controller.select({ uri, line: 4 });
+    expect(stop).not.toHaveBeenCalled();
+  });
+
+  it("refuses a drag release after the synth's parent changed on the same line", async () => {
+    const parents = "define chip as synth with\n  envelope = { attack = 0.010 }\nend\ndefine thud as synth with\n  envelope = { attack = 0.010 }\nend\n";
+    const { controller, applied, state, type, text } = setup(story + parents + "define coin as chip with\n  volume = 0.3\nend\n");
+    await controller.select({ uri, line: 9 });
+    expect(state()?.target).toMatchObject({ name: "coin", parent: "chip" });
+    controller.draftValues({ "envelope.attack": 0.05 });
+    type(text().replace("define coin as chip", "define coin as thud"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    await controller.select({ uri, line: 9 });
+    expect(state()?.target.parent).toBe("thud");
+    expect(await controller.commit(setField("envelope.attack", 0.05, 0.001))).toBe(false);
+    expect(applied).toHaveLength(0);
   });
 });
 

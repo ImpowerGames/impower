@@ -136,7 +136,7 @@ describe("synth field edits", () => {
 
   it("resets the whole synth while keeping comments", () => {
     expect(edit(coin, 3, [{ kind: "reset", path: [] }])).toEqual({
-      text: "scene start\n  Coin.\nend\ndefine coin as synth with\n  -- bright\nend\n",
+      text: "scene start\n  Coin.\nend\ndefine coin as synth with\n  -- bright\n  -- base\nend\n",
       count: 4,
     });
   });
@@ -197,6 +197,54 @@ describe("synth field edits", () => {
     const one = "define coin as synth with envelope = { attack = 0.010 } end\n";
     expect(edit(one, 0, [{ kind: "set", path: ["vibrato", "on"], value: true }])).toEqual({
       text: "define coin as synth with envelope = { attack = 0.010 }\n  vibrato = { on = true }\nend\n",
+      count: 1,
+    });
+  });
+
+  it("removes a field's separator past a block comment and keeps the comment", () => {
+    const noted = "define coin as synth with\n  envelope = { attack = 0.010 --[[ Keep this note ]], release = 0.080 }\nend\n";
+    expect(edit(noted, 0, [{ kind: "reset", path: ["envelope", "attack"] }])).toEqual({
+      text: "define coin as synth with\n  envelope = {  --[[ Keep this note ]] release = 0.080 }\nend\n",
+      count: 2,
+    });
+  });
+
+  it("keeps comments inside a group and a synth that are reset", () => {
+    const noted = "define coin as synth with\n  envelope = {\n    -- Keep the attack note\n    attack = 0.5\n  }\n  volume = 0.3 --[[ quiet ]]\nend\n";
+    expect(edit(noted, 0, [{ kind: "reset", path: ["envelope"] }])).toEqual({
+      text: "define coin as synth with\n  -- Keep the attack note\n  volume = 0.3 --[[ quiet ]]\nend\n",
+      count: 1,
+    });
+    expect(edit(noted, 0, [{ kind: "reset", path: [] }])).toEqual({
+      text: "define coin as synth with\n  -- Keep the attack note\n  --[[ quiet ]]\nend\n",
+      count: 2,
+    });
+  });
+
+  it("edits the last of repeated keys and resets them all", () => {
+    const twice = "define coin as synth with\n  envelope = { attack = 0.010, attack = 0.020, release = 0.080 }\nend\n";
+    const { document, tree } = open(twice);
+    expect(synthFieldSources(document, defineNodeAt(tree, document, 0)!)["envelope.attack"]).toMatchObject({ value: 0.02 });
+    expect(edit(twice, 0, [{ kind: "set", path: ["envelope", "attack"], value: 0.03, step: 0.001 }])).toEqual({
+      text: twice.replace("attack = 0.020", "attack = 0.030"),
+      count: 1,
+    });
+    expect(edit(twice, 0, [{ kind: "reset", path: ["envelope", "attack"] }])).toEqual({
+      text: twice.replace("attack = 0.010, attack = 0.020, ", ""),
+      count: 1,
+    });
+  });
+
+  it("maps and edits a field written with a bracketed string key", () => {
+    const keyed = "define coin as synth with\n  envelope = { [\"attack\"] = 0.010, release = 0.080 }\nend\n";
+    const { document, tree } = open(keyed);
+    expect(synthFieldSources(document, defineNodeAt(tree, document, 0)!)["envelope.attack"]).toMatchObject({ kind: "literal", value: 0.01 });
+    expect(edit(keyed, 0, [{ kind: "set", path: ["envelope", "attack"], value: 0.02, step: 0.001 }])).toEqual({
+      text: keyed.replace("0.010", "0.020"),
+      count: 1,
+    });
+    expect(edit(keyed, 0, [{ kind: "reset", path: ["envelope", "attack"] }])).toEqual({
+      text: keyed.replace("[\"attack\"] = 0.010, ", ""),
       count: 1,
     });
   });

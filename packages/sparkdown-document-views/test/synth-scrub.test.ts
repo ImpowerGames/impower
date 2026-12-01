@@ -36,6 +36,13 @@ const { versioning } = await import("@impower/codemirror-vscode-lsp-client/src")
 const { synthScrubbing } = await import("../src/cm-synth-scrub/synthScrub");
 type Event = Parameters<Parameters<typeof synthScrubbing>[0]>[0];
 
+Range.prototype.getClientRects ??= function () {
+  return [] as unknown as DOMRectList;
+};
+Range.prototype.getBoundingClientRect ??= function () {
+  return new DOMRect();
+};
+
 const views: EditorView[] = [];
 afterEach(() => {
   for (const view of views.splice(0)) view.destroy();
@@ -104,6 +111,17 @@ it("writes nothing when the script changes during the drag", async () => {
   release(140);
   expect(view.state.doc.toString()).toBe(source.replace("coin", "bell"));
   expect(events.some((event) => event.kind === "commit")).toBe(false);
+});
+
+it("does not scrub a number whose field list predates an edit", async () => {
+  const { view, events } = await open(0);
+  const line = source.indexOf("  envelope");
+  view.dispatch({ changes: { from: line, insert: "--" } });
+  press(view);
+  move(120);
+  release(120);
+  expect(events).toEqual([]);
+  expect(view.state.doc.toString()).toBe(source.slice(0, line) + "--" + source.slice(line));
 });
 
 it("places the caret without editing on a plain click", async () => {

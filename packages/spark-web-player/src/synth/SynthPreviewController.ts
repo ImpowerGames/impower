@@ -28,14 +28,17 @@ export interface SynthPreviewState {
   draft?: SynthDraft;
 }
 
-const targetKey = ({ uri, name, range }: NonNullable<InspectSynthResult>) =>
-  JSON.stringify([uri, name, range.start.line]);
+const targetKey = ({ uri, name, parent, range }: NonNullable<InspectSynthResult>) =>
+  JSON.stringify([uri, name, parent ?? null, range.start.line]);
 
 interface DraftRecord extends SynthDraft {
   key: string;
   render: number;
   version: number;
+  audioFor?: string;
 }
+
+const valuesKey = (values: SynthDraftValues) => JSON.stringify(values);
 
 export type SynthSelectionResult = boolean | { compileUri: string; showing: boolean; point: SynthPreviewPoint } | undefined;
 
@@ -148,12 +151,15 @@ export class SynthPreviewController {
     const previous = this.draftRecord?.key === key ? this.draftRecord : undefined;
     const synth = applySynthValues(target.synth, target.inherited, values);
     const render = ++this.draftRenders;
-    this.draftRecord = { key, values, synth, audio: previous?.audio, committed: false, render, version: target.version };
+    this.draftRecord = {
+      key, values, synth, audio: previous?.audio, audioFor: previous?.audioFor, committed: false, render, version: target.version,
+    };
     this.refresh();
     const rate = this.host.sampleRate?.() ?? SAMPLE_RATE;
     void this.host.render(synth as unknown as Synth, rate).then((audio) => {
       if (this.draftRecord?.render !== render || !audio) return;
       this.draftRecord.audio = audio;
+      this.draftRecord.audioFor = valuesKey(values);
       this.refresh();
     }, (error) => console.warn("Could not render the synth draft", error));
   }
@@ -235,12 +241,13 @@ export class SynthPreviewController {
     } : undefined;
     const synth = applySynthValues(target.synth, target.inherited, change.values);
     const previous = this.draftRecord?.key === key ? this.draftRecord : undefined;
-    const reuse = previous && JSON.stringify(previous.values) === JSON.stringify(change.values) ? previous.audio : undefined;
+    const reuse = previous?.audioFor === valuesKey(change.values) ? previous.audio : undefined;
     this.draftRecord = {
-      key, values: change.values, synth, audio: reuse, committed: true, render: ++this.draftRenders, version: target.version,
+      key, values: change.values, synth, audio: reuse, audioFor: reuse ? previous?.audioFor : undefined, committed: true,
+      render: ++this.draftRenders, version: target.version,
     };
     this.refresh();
-    if (current()) void this.auditionDraft(synth, reuse);
+    if (current()) void this.auditionDraft(key, change.values, synth, reuse);
     return true;
   }
 
@@ -266,10 +273,13 @@ export class SynthPreviewController {
     const values = { [path]: value };
     const synth = applySynthValues(target.synth, target.inherited, values);
     const previous = this.draftRecord?.key === key ? this.draftRecord : undefined;
-    const reuse = previous && JSON.stringify(previous.values) === JSON.stringify(values) ? previous.audio : undefined;
-    this.draftRecord = { key, values, synth, audio: reuse, committed: true, render: ++this.draftRenders, version: version - 1 };
+    const reuse = previous?.audioFor === valuesKey(values) ? previous.audio : undefined;
+    this.draftRecord = {
+      key, values, synth, audio: reuse, audioFor: reuse ? previous?.audioFor : undefined, committed: true,
+      render: ++this.draftRenders, version: version - 1,
+    };
     this.refresh();
-    void this.auditionDraft(synth, reuse);
+    void this.auditionDraft(key, values, synth, reuse);
   }
 
   draftField({ uri, line, path, value }: { uri: string; line: number; path: string; value: number | null }) {
@@ -281,10 +291,9 @@ export class SynthPreviewController {
     this.draftValues({ [path]: value });
   }
 
-  private async auditionDraft(synth: Record<string, unknown>, audio?: RenderSynthResult) {
+  private async auditionDraft(key: string, values: SynthDraftValues, synth: Record<string, unknown>, audio?: RenderSynthResult) {
     const draft = this.draftRecord;
     const sequence = ++this.auditions;
-    const key = draft?.key;
     const current = () => sequence === this.auditions && this.state != null && targetKey(this.state.target) === key;
     const rate = this.host.sampleRate?.() ?? SAMPLE_RATE;
     let rendered = audio;
@@ -297,6 +306,7 @@ export class SynthPreviewController {
       }
       if (draft && this.draftRecord === draft && rendered) {
         draft.audio = rendered;
+        draft.audioFor = valuesKey(values);
         this.refresh();
       }
     }
@@ -478,9 +488,9 @@ export class SynthPreviewController {
     this.explicit = explicit;
     this.interrupted = false;
     const previous = this.state;
-    this.cancelAudio();
     const request = ++this.request;
     if (!point || !this.host.eligible()) {
+      this.cancelAudio();
       this.replacingTarget = false;
       this.prepared = undefined;
       this.show(null);
@@ -490,6 +500,7 @@ export class SynthPreviewController {
     if (previous?.target.uri !== point.uri ||
         point.line < previous.target.range.start.line ||
         point.line > previous.target.range.end.line) {
+      this.cancelAudio();
       this.show(null);
     } else {
       this.show({ ...previous, audio: undefined, message: undefined, explicit });
@@ -708,6 +719,7 @@ export class SynthPreviewController {
 
   cancelAudio = () => {
     ++this.audition;
+    ++this.auditions;
     const source = this.source;
     this.source = undefined;
     if (source) {

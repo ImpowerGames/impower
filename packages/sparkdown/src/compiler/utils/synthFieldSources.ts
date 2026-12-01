@@ -87,12 +87,15 @@ function readValue(document: SparkdownDocument, expr: AstExpr, from: number, to:
   if (expr instanceof AstExprTable) {
     const entries: Entry[] = [];
     for (const item of expr.items) {
-      if (item.kind !== TableItemKind.Record || !(item.key instanceof AstExprConstantString)) {
+      if (item.kind === TableItemKind.List || !(item.key instanceof AstExprConstantString)) {
         return { kind: "expression" };
       }
       const valueFrom = offsetOf(document, item.value.location.begin);
       const valueTo = offsetOf(document, item.value.location.end);
-      const keyFrom = offsetOf(document, item.key.location.begin);
+      const keyStart = offsetOf(document, item.key.location.begin);
+      const keyFrom = item.kind === TableItemKind.General
+        ? document.getText().lastIndexOf("[", keyStart)
+        : keyStart;
       entries.push({
         key: item.key.value,
         from: Math.min(keyFrom, valueFrom),
@@ -247,30 +250,116 @@ function insertEntry(
   return separator ? [item] : [{ from: last.to, to: last.to, insert: "," }, item];
 }
 
-function removeEntry(text: string, entries: Entry[], index: number, topLevel: boolean): Change[] {
+interface Comment {
+  from: number;
+  to: number;
+  line: boolean;
+}
+
+function longBracketLevel(text: string, at: number): number | undefined {
+  if (text[at] !== "[") return undefined;
+  let i = at + 1;
+  while (text[i] === "=") i += 1;
+  return text[i] === "[" ? i - at - 1 : undefined;
+}
+
+function longBracketEnd(text: string, at: number, level: number, limit: number) {
+  const close = `]${"=".repeat(level)}]`;
+  const end = text.indexOf(close, at + level + 2);
+  return end < 0 || end + close.length > limit ? limit : end + close.length;
+}
+
+function commentsIn(text: string, from: number, to: number): Comment[] {
+  const comments: Comment[] = [];
+  let i = from;
+  while (i < to) {
+    const c = text[i]!;
+    if (c === "\"" || c === "'" || c === "`") {
+      i += 1;
+      while (i < to && text[i] !== c) i += text[i] === "\\" ? 2 : 1;
+      i += 1;
+      continue;
+    }
+    const level = longBracketLevel(text, i);
+    if (level !== undefined) {
+      i = longBracketEnd(text, i, level, to);
+      continue;
+    }
+    if (c === "-" && text[i + 1] === "-") {
+      const start = i;
+      const blockLevel = longBracketLevel(text, i + 2);
+      if (blockLevel !== undefined) {
+        i = longBracketEnd(text, i + 2, blockLevel, to);
+        comments.push({ from: start, to: i, line: false });
+        continue;
+      }
+      const eol = text.indexOf("\n", i);
+      i = eol < 0 || eol > to ? to : eol;
+      comments.push({ from: start, to: i, line: true });
+      continue;
+    }
+    i += 1;
+  }
+  return comments;
+}
+
+function separatorAfter(text: string, from: number, limit: number): number | undefined {
+  const comments = commentsIn(text, from, limit);
+  let i = from;
+  while (i < limit) {
+    const comment = comments.find((candidate) => candidate.from === i);
+    if (comment) {
+      i = comment.to;
+      continue;
+    }
+    const c = text[i]!;
+    if (c === "," || c === ";") return i;
+    if (!/\s/.test(c)) return undefined;
+    i += 1;
+  }
+  return undefined;
+}
+
+function removeEntry(text: string, entries: Entry[], index: number, close?: number): Change[] {
+  const topLevel = close === undefined;
   const entry = entries[index]!;
+  const next = entries[index + 1];
   const start = lineStart(text, entry.from);
   const end = lineEnd(text, entry.to);
   const before = text.slice(start, entry.from);
-  const rest = text.slice(entry.to, end);
-  const separator = rest.match(/^[ \t]*[,;]/)?.[0] ?? "";
-  const afterSeparator = rest.slice(separator.length);
-  if (/^[ \t]*$/.test(before) && /^\s*$/.test(afterSeparator)) {
+  const startsLine = /^[ \t]*$/.test(before);
+  const kept = commentsIn(text, entry.from, entry.to);
+  const separator = topLevel ? undefined : separatorAfter(text, entry.to, next ? next.from : close);
+  const separatorOnLine = separator !== undefined && separator < end;
+  const restOfLine = separatorOnLine
+    ? text.slice(entry.to, separator) + text.slice(separator + 1, end)
+    : text.slice(entry.to, end);
+  if (startsLine && /^\s*$/.test(restOfLine)) {
+    const indent = before;
+    const replacement = kept.map(({ from, to }) => `${indent}${text.slice(from, to)}\n`).join("");
     return end < text.length
-      ? [{ from: start, to: end + 1, insert: "" }]
-      : [{ from: Math.max(0, start - 1), to: end, insert: "" }];
+      ? [{ from: start, to: end + 1, insert: replacement }]
+      : [{ from: Math.max(0, start - 1), to: end, insert: replacement ? `\n${replacement.trimEnd()}` : "" }];
   }
+  const last = kept[kept.length - 1];
+  const keptText = kept.map(({ from, to }) => text.slice(from, to)).join(" ") +
+    (last?.line ? `\n${indentAt(text, entry.from)}` : "");
   const spaces = (from: number) => from + text.slice(from).match(/^[ \t]*/)![0].length;
-  if (topLevel) return [{ from: entry.from, to: spaces(entry.to), insert: "" }];
-  if (separator) return [{ from: entry.from, to: spaces(entry.to + separator.length), insert: "" }];
+  if (topLevel) return [{ from: entry.from, to: spaces(entry.to), insert: keptText }];
+  if (separator !== undefined) {
+    if (/^[ \t]*$/.test(text.slice(entry.to, separator))) {
+      return [{ from: entry.from, to: spaces(separator + 1), insert: keptText }];
+    }
+    return [{ from: entry.from, to: entry.to, insert: keptText }, { from: separator, to: separator + 1, insert: "" }];
+  }
   const previous = entries[index - 1];
-  if (!previous) return [{ from: entry.from, to: entry.to, insert: "" }];
-  const previousSeparator = text.slice(previous.to).match(/^[ \t]*[,;]/)?.[0];
-  const changes: Change[] = previousSeparator
-    ? [{ from: previous.to, to: previous.to + previousSeparator.length, insert: "" }]
-    : [];
+  if (!previous) return [{ from: entry.from, to: entry.to, insert: keptText }];
+  const previousSeparator = separatorAfter(text, previous.to, entry.from);
+  const changes: Change[] = previousSeparator === undefined
+    ? []
+    : [{ from: previousSeparator, to: previousSeparator + 1, insert: "" }];
   const leading = before.match(/[ \t]*$/)![0].length;
-  changes.push({ from: /^[ \t]*$/.test(before) ? start : entry.from - leading, to: entry.to, insert: "" });
+  changes.push({ from: startsLine ? start : entry.from - leading, to: entry.to, insert: keptText });
   return changes;
 }
 
@@ -281,12 +370,19 @@ interface Located {
   body?: Body;
 }
 
+const lastIndexOfKey = (entries: Entry[], key: string) => {
+  for (let index = entries.length - 1; index >= 0; index--) {
+    if (entries[index]!.key === key) return index;
+  }
+  return -1;
+};
+
 function planSet(document: SparkdownDocument, body: Body, op: Extract<SynthOperation, { kind: "set" }>): Change[] | string {
   const text = document.getText();
   let container: Located = { entries: body.entries, body };
   for (let depth = 0; depth < op.path.length; depth++) {
     const key = op.path[depth]!;
-    const entry = container.entries.find((candidate) => candidate.key === key);
+    const entry = container.entries[lastIndexOfKey(container.entries, key)];
     const remaining = op.path.slice(depth + 1);
     if (!entry) {
       const value = nestedText(remaining, valueText(op.value, op.step));
@@ -311,32 +407,37 @@ function planSet(document: SparkdownDocument, body: Body, op: Extract<SynthOpera
 function planReset(document: SparkdownDocument, body: Body, path: readonly string[]): Change[] | string {
   const text = document.getText();
   if (path.length === 0) {
-    return body.entries.flatMap((_, index) => removeEntry(text, body.entries, index, true));
+    return body.entries.flatMap((_, index) => removeEntry(text, body.entries, index));
   }
   let entries = body.entries;
-  const chain: { entries: Entry[]; index: number; topLevel: boolean }[] = [];
+  let close: number | undefined;
+  const chain: { entries: Entry[]; key: string; close?: number }[] = [];
   for (let depth = 0; depth < path.length; depth++) {
-    const index = entries.findIndex((candidate) => candidate.key === path[depth]);
+    const key = path[depth]!;
+    const index = lastIndexOfKey(entries, key);
     if (index < 0) return [];
-    chain.push({ entries, index, topLevel: depth === 0 });
+    chain.push({ entries, key, close });
     const entry = entries[index]!;
     if (depth === path.length - 1) break;
     if (entry.value.kind !== "table") {
       return `${describe(path.slice(0, depth + 1))} is calculated on line ${document.positionAt(entry.valueFrom).line + 1}. Edit it in the script.`;
     }
     entries = entry.value.entries;
+    close = entry.value.close;
   }
   let level = chain.length - 1;
-  while (level > 0 && chain[level]!.entries.length === 1) {
+  while (level > 0 && chain[level]!.entries.every((entry) => entry.key === chain[level]!.key)) {
     const parent = chain[level - 1]!;
-    const table = parent.entries[parent.index]!.value;
-    const only = chain[level]!.entries[0]!;
-    if (table.kind !== "table" ||
-        /--/.test(text.slice(table.open + 1, only.from) + text.slice(only.to, table.close))) break;
+    const table = parent.entries[lastIndexOfKey(parent.entries, parent.key)]!.value;
+    if (table.kind !== "table") break;
+    const inside = chain[level]!.entries;
+    const between = commentsIn(text, table.open + 1, table.close)
+      .some((comment) => inside.every((entry) => comment.to <= entry.from || comment.from >= entry.to));
+    if (between) break;
     level -= 1;
   }
-  const { entries: siblings, index, topLevel } = chain[level]!;
-  return removeEntry(text, siblings, index, topLevel);
+  const { entries: siblings, key, close: scope } = chain[level]!;
+  return siblings.flatMap((entry, index) => (entry.key === key ? removeEntry(text, siblings, index, scope) : []));
 }
 
 export function planSynthEdits(
@@ -358,6 +459,10 @@ export function planSynthEdits(
   const merged: Change[] = [];
   for (const change of changes) {
     const previous = merged[merged.length - 1];
+    if (previous && !change.insert && !previous.insert && previous.from < previous.to && change.from <= previous.to) {
+      previous.to = Math.max(previous.to, change.to);
+      continue;
+    }
     if (previous && change.from < previous.to) {
       if (change.to <= previous.to && !change.insert) continue;
       return { refused: "These changes overlap in the script." };

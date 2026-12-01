@@ -1,3 +1,4 @@
+import { EFFECT, EffectChainState } from "@impower/spark-engine/src/game/modules/audio/utils/synthesizeSound";
 import type { SynthFieldSources, SynthFieldValue, SynthOperation } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
 
 export type SynthDraftValues = Record<string, SynthFieldValue | undefined>;
@@ -94,15 +95,29 @@ export function switchModulator(
   return { label, operations: [{ kind: "set", path: [group, "on"], value: false }], values: { [`${group}.on`]: false } };
 }
 
-const typeOf = (group: string) => REORDERABLE_EFFECTS.indexOf(group as (typeof REORDERABLE_EFFECTS)[number]);
-
-const orderOf = (synth: Table, group: string) => {
-  const order = valueAt(synth, `${group}.order`);
-  return typeof order === "number" && Number.isFinite(order) ? order : typeOf(group);
+const EFFECT_TYPES: Record<(typeof REORDERABLE_EFFECTS)[number], number> = {
+  tremolo: EFFECT.TREMOLO,
+  ring: EFFECT.RING,
+  wahwah: EFFECT.WAHWAH,
+  bitcrush: EFFECT.BITCRUSH,
+  delay: EFFECT.DELAY,
 };
 
+const typeOf = (group: string) => EFFECT_TYPES[group as (typeof REORDERABLE_EFFECTS)[number]];
+
+const authoredOrder = (synth: Table, group: string) => {
+  const order = valueAt(synth, `${group}.order`);
+  return typeof order === "number" && Number.isFinite(order) ? order : undefined;
+};
+
+const orderOf = (synth: Table, group: string) => (authoredOrder(synth, group) ?? typeOf(group)) | 0;
+
 export function effectChain(synth: Table): string[] {
-  return [...REORDERABLE_EFFECTS].sort((a, b) => orderOf(synth, a) - orderOf(synth, b) || typeOf(a) - typeOf(b));
+  const chain = new EffectChainState();
+  for (const group of REORDERABLE_EFFECTS) chain.addEffect(typeOf(group), authoredOrder(synth, group));
+  chain.orderEffects();
+  return Array.from(chain.effectChain.subarray(0, chain.effectChainLength),
+    (type) => REORDERABLE_EFFECTS.find((group) => typeOf(group) === type)!);
 }
 
 export function moveEffect(synth: Table, group: string, direction: -1 | 1): SynthChange | undefined {

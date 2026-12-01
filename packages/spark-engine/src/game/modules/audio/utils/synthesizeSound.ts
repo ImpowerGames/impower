@@ -668,7 +668,7 @@ export class BitCrushState {
   }
 }
 
-class EffectChainState {
+export class EffectChainState {
   effectChain: Int32Array = new Int32Array(NUM_REORDERABLE_EFFECTS);
   effectChainOrders: Int32Array = new Int32Array(NUM_REORDERABLE_EFFECTS);
   effectChainLength: number = 0;

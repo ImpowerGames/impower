@@ -34,7 +34,7 @@ const PIXELS_PER_STEP = 2;
 const DRAG_THRESHOLD = 3;
 const REFRESH_DELAY = 250;
 
-const setFields = StateEffect.define<ScrubField[]>();
+const setFields = StateEffect.define<{ fields: ScrubField[]; version: number }>();
 const setDraft = StateEffect.define<{ from: number; to: number; text: string } | null>();
 
 class DraftWidget extends WidgetType {
@@ -62,14 +62,15 @@ const valueMark = Decoration.mark({ class: VALUE_CLASS });
 
 interface ScrubState {
   fields: ScrubField[];
+  version: number;
   marks: DecorationSet;
   draft: DecorationSet;
 }
 
 const scrubField = StateField.define<ScrubState>({
-  create: () => ({ fields: [], marks: Decoration.none, draft: Decoration.none }),
+  create: () => ({ fields: [], version: -1, marks: Decoration.none, draft: Decoration.none }),
   update(value, tr) {
-    let { fields, marks, draft } = value;
+    let { fields, version, marks, draft } = value;
     if (tr.docChanged) {
       fields = fields
         .map((field) => ({ ...field, from: tr.changes.mapPos(field.from, 1), to: tr.changes.mapPos(field.to, -1) }))
@@ -79,7 +80,8 @@ const scrubField = StateField.define<ScrubState>({
     }
     for (const effect of tr.effects) {
       if (effect.is(setFields)) {
-        fields = effect.value;
+        fields = effect.value.fields;
+        version = effect.value.version;
         marks = Decoration.set(fields.map((field) => valueMark.range(field.from, field.to)), true);
       } else if (effect.is(setDraft)) {
         draft = effect.value
@@ -87,7 +89,7 @@ const scrubField = StateField.define<ScrubState>({
           : Decoration.none;
       }
     }
-    return { fields, marks, draft };
+    return { fields, version, marks, draft };
   },
   provide: (field) => [
     EditorView.decorations.from(field, (value) => value.marks),
@@ -96,7 +98,9 @@ const scrubField = StateField.define<ScrubState>({
 });
 
 export function synthFieldAt(view: EditorView, pos: number): ScrubField | undefined {
-  return view.state.field(scrubField, false)?.fields.find((field) => field.from <= pos && pos < field.to);
+  const state = view.state.field(scrubField, false);
+  if (!state || state.version !== getDocumentVersion(view.state)) return undefined;
+  return state.fields.find((field) => field.from <= pos && pos < field.to);
 }
 
 export function scrubValue(field: ScrubField, deltaX: number): number {
@@ -157,7 +161,7 @@ const fetcher = ViewPlugin.fromClass(
         if (getDocumentVersion(this.view.state) === version && this.attempts++ < 8) this.schedule(REFRESH_DELAY);
         return;
       }
-      this.view.dispatch({ effects: setFields.of(toScrubFields(plugin, this.view, result.fields)) });
+      this.view.dispatch({ effects: setFields.of({ fields: toScrubFields(plugin, this.view, result.fields), version }) });
     }
 
     destroy() {
