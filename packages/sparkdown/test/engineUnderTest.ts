@@ -1,6 +1,11 @@
 import { SparkdownCompiler } from "../src/compiler/classes/SparkdownCompiler";
 import type { SparkdownCompilerConfig } from "../src/compiler/types/SparkdownCompilerConfig";
 import { STDLIB, type StdLibEntry } from "../src/runtime/StdLib";
+import {
+  STDLIB_SIGNATURES,
+  VARIADIC_ARITY,
+  type StdLibSignature,
+} from "../src/runtime/StdLibSignatures";
 import type { ProgramRoot } from "../src/program/ProgramRoot";
 import { ProgramStory } from "../src/program/ProgramStory";
 
@@ -29,9 +34,14 @@ export class TestProgramStory extends ProgramStory {
   }
 }
 
-if (!STDLIB[TEST_EXTERNAL]) {
-  STDLIB[TEST_EXTERNAL] = {
-    arity: -1,
+if (!STDLIB.has(TEST_EXTERNAL)) {
+  const signature: StdLibSignature = { arity: VARIADIC_ARITY };
+  (STDLIB_SIGNATURES as Map<string, StdLibSignature>).set(
+    TEST_EXTERNAL,
+    signature,
+  );
+  (STDLIB as Map<string, StdLibEntry>).set(TEST_EXTERNAL, {
+    ...signature,
     fn: (story: any, [name, ...args]: any[]) => {
       const external = (story as Partial<TestProgramStory>).externals?.get(
         name?.value,
@@ -44,7 +54,7 @@ if (!STDLIB[TEST_EXTERNAL]) {
       const result = external!(...args.map((arg) => arg?.valueObject ?? null));
       return result == null ? undefined : result;
     },
-  } as StdLibEntry;
+  });
 }
 
 class ProgramEngineCompiler extends SparkdownCompiler {
