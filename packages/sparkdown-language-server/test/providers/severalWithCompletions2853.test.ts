@@ -14,9 +14,9 @@ describe("a picture or screen line offers `with` again, and each `with` its own 
   it.each([
     "[[animate portrait with shake |]]",
     "[[animate portrait with shake over 1s |]]",
-    "[[show portrait bunny with fade |]]",
-    "[[portrait bunny with fade |]]",
-    "[[open menu with fade |]]",
+    "[[show portrait bunny with shake |]]",
+    "[[portrait bunny with shake |]]",
+    "[[open menu with shake |]]",
     "[[animate portrait with shake w|]]",
   ])("`%s` offers `with`", (source) => {
     expect(labels(source)).toContain("with");

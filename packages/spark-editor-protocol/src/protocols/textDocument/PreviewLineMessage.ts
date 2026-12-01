@@ -5,7 +5,7 @@ import { MessageProtocolRequestType } from "../MessageProtocolRequestType";
 
 export type PreviewLineMethod = typeof PreviewLineMessage.method;
 
-export type PreviewLine = { kind: "setup" } | { kind: "empty" };
+export type PreviewLine = { kind: "setup" } | { kind: "empty" } | { kind: "synth"; name: string; version: number };
 
 export interface PreviewLineParams {
   textDocument: TextDocumentIdentifier;

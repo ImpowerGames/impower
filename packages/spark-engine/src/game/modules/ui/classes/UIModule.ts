@@ -13,6 +13,7 @@ import { PICTURE_ELEMENT_NAME } from "@impower/sparkdown/src/compiler/utils/elem
 import type { ImageLayer } from "@impower/sparkdown/src/compiler/utils/resolveImageLayers";
 import { resolveImageReference } from "@impower/sparkdown/src/compiler/utils/resolveImageReference";
 import { sortFilteredName } from "@impower/sparkdown/src/compiler/utils/sortFilteredName";
+import type { ChangeShare } from "@impower/sparkdown/src/morph/channel";
 import { resolvePictureLook, shownImageLayers, type PictureLook } from "@impower/sparkdown/src/morph/look";
 import { morphOverlaps, morphRestPose, parseMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
 import { readMorphReplay } from "@impower/sparkdown/src/compiler/morph/morphSchema";
@@ -119,14 +120,12 @@ import type { Animation } from "../types/Animation";
 import { keyframeScale } from "../utils/keyframeScale";
 import {
   animationDefinition,
-  armEvent,
   beatOffset,
   layoutAnimation,
   layoutAnimations,
   heldPose,
   layoutArrivesByStyle,
   layoutTransitionParts,
-  namesTransition,
   pictureLineAnimations,
   pictureLineEnd,
   timingFunction,
@@ -3513,6 +3512,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (look.conflict === "overlap") {
         this.reportMorphConflict(imageName, look.refs);
       }
+      for (const share of look.shared ?? []) {
+        this.reportMorphShare(imageName, share);
+      }
       if (look.plays) {
         if (count > 0) {
           const files = look.artwork!.files.map((file, index) => {
@@ -3691,6 +3693,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     });
     this._game.log(
       `\`${image}\` stays still: ${quote(names)} play on it, and ${shares.join("; ")}. Morphs play together on one image only where they drive different groups, move different labels and name different clip labels.`,
+      "warning",
+    );
+  }
+
+  protected reportMorphShare(image: string, share: ChangeShare) {
+    const key = JSON.stringify(["share", image, share.morphs, share.groups]);
+    if (this._morphConflicts.has(key)) {
+      return;
+    }
+    this._morphConflicts.add(key);
+    const quote = (list: string[]) => list.map((n) => `\`${n}\``).join(", ");
+    this._game.log(
+      `\`${image}\` cuts ${share.groups.length > 1 ? "groups" : "group"} ${quote(share.groups)} on this change: ${quote(share.morphs)} share ${share.groups.length > 1 ? "groups" : "group"} ${quote(share.groups)}, and none of them names the change more exactly than the others. A change morph plays on a group only when it is the one most specific change morph for that group's change.`,
       "warning",
     );
   }
@@ -6195,10 +6210,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return withEntries(e);
   }
 
-  armEvent(entry: WithInstruction, arm: "on_show" | "on_hide"): AnimationEvent {
-    return armEvent(this.context as AnimationContext, entry, arm);
-  }
-
   timedPicture(e: ImageInstruction): boolean {
     return Boolean(e.with?.length || e.after || e.over) || pictureLineEnd(this.context as AnimationContext, e) > 0;
   }
@@ -6707,7 +6718,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  runCutscene(cutscene: CutsceneInstruction): number {
+  runCutscene(cutscene: CutsceneInstruction & { playId?: number }): number {
     const id = this.nextTriggerId();
     const src = this.getVideoSrcByName(cutscene.name);
     if (!src) {
@@ -6733,11 +6744,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       loop: Boolean(cutscene.loop),
       muted: Boolean(cutscene.mute),
       ...this.getMovieMixer(),
+      ...(cutscene.playId != null ? { playId: cutscene.playId } : {}),
     };
     if (cutscene.using) {
       params.with = cutscene.using;
       if (!still) {
-        const clauses = { with: cutscene.using };
+        const clauses = { using: cutscene.using };
         const enter = this.resolveLayoutAnimation("enter", clauses, false);
         const exit = this.resolveLayoutAnimation("exit", clauses, false);
         if (enter) {
@@ -9859,7 +9871,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const sequence = sequences.get(entry) ?? [];
           let written = event;
           const entries = $.withEntries(event);
-          const posing = entries.some((w) => !namesTransition(context, w));
+          const posing = entries.some((w) => Boolean(context?.animation?.[w.name]));
           if (event.control === "show" && event.assets?.length && (!event.at || !posing)) {
             const resolved = $.image.recorded(structuredClone(entry.image?.[target] ?? []), sequence);
             const shown = $.pictureShown(resolved)

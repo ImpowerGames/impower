@@ -48,16 +48,16 @@ async function play(line: string) {
   return { layer: moving(".portrait"), arm: moving(".screen") };
 }
 
-describe("a transition's other arms start with the other `with` clauses on an `animate` line (I-2853)", () => {
-  test.each(["", " P"])("`[[animate portrait%s with screenflash over 1s with shake over 2s]]`", async (picture) => {
-    const { layer, arm } = await play(`[[animate portrait${picture} with screenflash over 1s with shake over 2s once]]`);
+describe("a transition's other arms start with the `with` clauses on an `animate` line (I-2853)", () => {
+  test("`[[animate portrait P using screenflash over 1s with shake over 2s once]]`", async () => {
+    const { layer, arm } = await play("[[animate portrait P using screenflash over 1s with shake over 2s once]]");
     expect(layer).toContainEqual({ start: 100, duration: 2000 });
     expect(layer.every((motion) => motion.start === 100)).toBe(true);
     expect(arm).toEqual([{ start: 100, duration: 1000 }]);
   });
 
-  test.each(["", " P"])("a lone transition arm still starts with the line: `[[animate portrait%s with screenflash over 1s]]`", async (picture) => {
-    const { arm } = await play(`[[animate portrait${picture} with screenflash over 1s]]`);
+  test("a lone transition arm still starts with the line: `[[animate portrait P using screenflash over 1s]]`", async () => {
+    const { arm } = await play("[[animate portrait P using screenflash over 1s]]");
     expect(arm).toEqual([{ start: 100, duration: 1000 }]);
   });
 });

@@ -140,6 +140,7 @@ import {
 } from "@impower/spark-editor-protocol/src/protocols/preview/SelectedPreviewMessage";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import { DidOpenTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidOpenTextDocumentMessage";
+import { DidCloseTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidCloseTextDocumentMessage";
 import { DidSaveTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidSaveTextDocumentMessage";
 import { DidSelectTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidSelectTextDocumentMessage";
 import { PreviewCompletionMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewCompletionMessage";
@@ -383,6 +384,7 @@ export class ScriptEditorController {
     if (this._view && this._textDocument) {
       this._historyCache.save(this._textDocument.uri, this._view.state);
     }
+    this.announceClosed(window);
     this._historyCache.holdOpen(this, undefined);
     if (this._textDocument) {
       if (this._editing) {
@@ -1484,6 +1486,7 @@ export class ScriptEditorController {
       this._loaded = false;
       this._focusWhenLoaded = false;
       this._gotoLineInputFocused = false;
+      this.announceClosed(this.host);
       this._textDocument = textDocument;
       const editorContainer = this.refs.editor;
       if (editorContainer) {
@@ -1783,10 +1786,20 @@ export class ScriptEditorController {
       }
     }
     this.applyRouteMarks();
+    this._announcedOpen = textDocument.uri;
     sendProtocolMessage(
       DidOpenTextDocumentMessage.type.notification({ textDocument }),
       this.host,
     );
+  }
+
+  protected _announcedOpen?: string;
+
+  protected announceClosed(target: EventTarget) {
+    const uri = this._announcedOpen;
+    if (!uri) return;
+    this._announcedOpen = undefined;
+    sendProtocolMessage(DidCloseTextDocumentMessage.type.notification({ textDocument: { uri } }), target);
   }
 
   protected bindPanelInput(
@@ -1854,6 +1867,7 @@ export class ScriptEditorController {
         start: convertToPosition(doc, anchor),
         end: convertToPosition(doc, head),
       },
+      caret: convertToPosition(doc, head),
       hasFocus: this._view?.hasFocus,
       docChanged,
       userEvent,

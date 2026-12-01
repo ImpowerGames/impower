@@ -47,10 +47,10 @@ describe("layout lifecycle directive validation ([[open/close LAYOUT]])", () => 
 
   test("open/close inherit the with/over/after/wait clauses cleanly", () => {
     expect(
-      diagnosticsFor(LAYOUT + inStart("[[open hud with fade over 1s after 0.2s]]")),
+      diagnosticsFor(LAYOUT + inStart("[[open hud using fade over 1s after 0.2s]]")),
     ).toEqual([]);
     expect(
-      diagnosticsFor(LAYOUT + inStart("[[close hud with fade over 0.5s wait]]")),
+      diagnosticsFor(LAYOUT + inStart("[[close hud using fade over 0.5s wait]]")),
     ).toEqual([]);
   });
 
@@ -91,7 +91,7 @@ describe("screen navigation directive validation ([[navigate SCREEN to LAYOUT]])
 
   test("clauses after the destination validate cleanly", () => {
     expect(
-      diagnosticsFor(MENU + inStart("[[navigate menu to settings with fade over 1s]]")),
+      diagnosticsFor(MENU + inStart("[[navigate menu to settings using fade over 1s]]")),
     ).toEqual([]);
   });
 

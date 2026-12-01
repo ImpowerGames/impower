@@ -1,9 +1,38 @@
+import { LayoutVerb } from "../../../language/sparkdown.layout-verbs";
+
 const article = (kind: string): string => (/^[aeiou]/.test(kind) ? "an" : "a");
 
 const CLAUSE_WORD_SWAPS: Readonly<Record<string, string>> = { with: "using", using: "with" };
 
+export type UsingRefusal = "sound" | "clear" | "animate";
+
+export const usingRefusalOf = (directive: {
+  bracket: string;
+  kind: string;
+  control?: { text: string };
+  names: readonly unknown[];
+}): UsingRefusal | undefined =>
+  directive.bracket === "audio"
+    ? "sound"
+    : directive.kind === "layout" && directive.control?.text === LayoutVerb.clear
+      ? "clear"
+      : directive.control?.text === "animate" && directive.names.length === 0
+        ? "animate"
+        : undefined;
+
 export const clauseWordKindMessage = (name: string, kind: string, word: string): string =>
   `\`${name}\` is ${article(kind)} ${kind}: write \`${word} ${name}\``;
+
+export const animationOnClearMessage = (name: string): string =>
+  `\`${name}\` is an animation, and \`clear\` plays no animation: remove \`with ${name}\``;
+
+export const transitionBesideUsingMessage = (name: string, written: string): string =>
+  `\`${name}\` is a transition, and this line already has \`${written ? `using ${written}` : "using"}\`: keep one transition, after \`using\``;
+
+export const transitionWithoutUsingMessage = (name: string, refusal: Exclude<UsingRefusal, "sound">): string =>
+  refusal === "clear"
+    ? `\`${name}\` is a transition, and \`clear\` plays no animation: remove \`with ${name}\``
+    : `\`${name}\` is a transition, and this line takes none: name an animation after \`with\``;
 
 const CLAUSE_WORD_KIND_MESSAGE = /^`([^`]+)` is an? [_a-z]+: write `([a-z]+) \1`$/;
 

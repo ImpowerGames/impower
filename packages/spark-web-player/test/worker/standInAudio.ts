@@ -4,13 +4,36 @@ import { AudioClock } from "../../src/app/AudioClock";
 import AudioManager from "../../src/app/managers/AudioManager";
 
 class StandInParam {
-  constructor(public value: number) {}
-  cancelScheduledValues() {}
+  private target?: { initial: number; value: number; time: number; constant: number };
+
+  constructor(private level: number, private now?: () => number) {}
+
+  get value() {
+    const target = this.target;
+    if (!target || !this.now) return this.level;
+    const elapsed = Math.max(0, this.now() - target.time);
+    return target.value + (target.initial - target.value) * Math.exp(-elapsed / target.constant);
+  }
+
+  set value(value: number) {
+    this.level = value;
+    this.target = undefined;
+  }
+
+  cancelScheduledValues(time: number) {
+    if (this.target && this.target.time >= time) this.target = undefined;
+  }
+
   setValueAtTime(value: number) {
     this.value = value;
   }
-  setTargetAtTime(value: number) {
-    this.value = value;
+
+  setTargetAtTime(value: number, time: number, constant: number) {
+    if (this.now && constant > 0) {
+      this.target = { initial: this.value, value, time, constant };
+    } else {
+      this.value = value;
+    }
   }
 }
 
@@ -120,7 +143,7 @@ export interface StandInAudio {
 }
 
 export function createStandInAudio(
-  options: { running?: boolean; timed?: boolean; synthesises?: boolean } = {},
+  options: { running?: boolean; timed?: boolean; synthesises?: boolean; fadeTails?: boolean } = {},
 ): StandInAudio {
   let clockNow: (() => number) | undefined;
   const sources: StandInSource[] = [];
@@ -130,7 +153,7 @@ export function createStandInAudio(
   const destination = new StandInNode();
   const gainNode = () => {
     const node = new StandInNode();
-    node.gain = new StandInParam(1);
+    node.gain = new StandInParam(1, options.fadeTails ? () => context.currentTime : undefined);
     return node;
   };
   const context = {

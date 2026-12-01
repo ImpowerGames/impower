@@ -35,11 +35,14 @@ import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
 import type { MorphBakeDiagnostic, MorphRef } from "@impower/sparkdown/src/morph/types";
 import COMPILER_INLINE_WORKER_STRING from "@impower/sparkdown/src/worker/sparkdown.worker";
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
-import { getDiagnosticActions } from "../utils/providers/getCodeActions";
+import { getCodeActions, getDiagnosticActions, type ActionableDiagnostic } from "../utils/providers/getCodeActions";
 import { diffDirtyRange } from "../utils/providers/getFormatDirtyRange";
 import { getTodoNotes } from "../utils/providers/getTodoNotes";
 import {
+  type CodeAction,
+  type CodeActionParams,
   type Connection,
+  type Diagnostic,
   Disposable,
   type DocumentDiagnosticParams,
   type DocumentDiagnosticReport,
@@ -355,6 +358,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._luauDocumentCompiles.delete(uri);
     if (this._lastPublishedDiagnostics.get(uri)?.owner === LUAU_DOCUMENT_OWNER) {
       this._lastPublishedDiagnostics.delete(uri);
+      this.forgetWrittenMessages(uri, "push");
       this.sendNotification(PublishDiagnosticsNotification.method, {
         uri,
         diagnostics: [],
@@ -395,6 +399,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       uri,
       this.getDiagnostics(result.program, uri),
       LUAU_DOCUMENT_OWNER,
+      result.program,
     );
   }
 
@@ -542,7 +547,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
           ])
           .filter((uri): uri is string => !!uri),
       );
-      for (const uri of uris) this.publishDiagnostics(uri, this.getDiagnostics(program, uri), owner);
+      for (const uri of uris) this.publishDiagnostics(uri, this.getDiagnostics(program, uri), owner, program);
     });
   }
 
@@ -585,6 +590,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     uri: string,
     diagnostics: ReturnType<SparkdownWorkspace["getDiagnostics"]>,
     owner: string | undefined,
+    program?: SparkProgram,
   ) {
     const last = this._lastPublishedDiagnostics.get(uri);
     if (
@@ -593,6 +599,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       this.textDocumentIsOpen(uri)
     ) {
       return;
+    }
+    if (program) {
+      this.rememberWrittenMessages(program, uri, "push");
     }
     const version = this._documentVersions.get(uri);
     const fingerprint = JSON.stringify(diagnostics);
@@ -671,6 +680,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         uri,
         this.getDiagnostics(program, uri),
         owner ?? program.uri ?? entryUri,
+        program,
       );
     }
   }
@@ -719,6 +729,31 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return projectRootUri(program?.uri ?? uri);
   }
 
+  codeActions(params: CodeActionParams): CodeAction[] {
+    const uri = params.textDocument.uri;
+    const sent = new Map<object, Diagnostic>();
+    const diagnostics = params.context.diagnostics.map((diagnostic) => {
+      const written = this.writtenMessage(uri, diagnostic.range, diagnostic.message);
+      if (!written) {
+        return diagnostic;
+      }
+      const restored: ActionableDiagnostic = { ...diagnostic, message: written };
+      sent.set(restored, diagnostic);
+      return restored;
+    });
+    const actions = getCodeActions(
+      this.document(uri),
+      diagnostics,
+      this.startSceneMissingIn(uri),
+      this.projectRootOf(uri),
+    );
+    return actions.map((action) =>
+      action.diagnostics
+        ? { ...action, diagnostics: action.diagnostics.map((diagnostic) => sent.get(diagnostic) ?? diagnostic) }
+        : action,
+    );
+  }
+
   protected withDiagnosticActions<
     T extends ReturnType<SparkdownWorkspace["getDiagnostics"]>[number],
   >(diagnostics: T[], uri: string, program: SparkProgram): T[] {
@@ -728,10 +763,15 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
     const startSceneMissingIn = this.startSceneMissingIn(uri, program);
     const projectRoot = this.projectRootOf(uri, program);
+    const writtenMessages = this.writtenMessagesOf(program, uri);
     return diagnostics.map((diagnostic) => {
+      const written =
+        typeof diagnostic.message === "string"
+          ? writtenMessages.get(this.strippedMessageKey(diagnostic.range, diagnostic.message))
+          : undefined;
       const actions = getDiagnosticActions(
         document,
-        diagnostic,
+        written ? { ...diagnostic, message: written } : diagnostic,
         startSceneMissingIn,
         projectRoot,
       );
@@ -818,7 +858,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       ) {
         continue;
       }
-      this.publishDiagnostics(uri, this.getDiagnostics(params.program, uri), owner);
+      this.publishDiagnostics(uri, this.getDiagnostics(params.program, uri), owner, params.program);
     }
     this.bakeProgramMorphs(params.program, owner);
     this.requestRefresh(FoldingRangeRefreshRequest.method);
@@ -827,6 +867,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected requestRefresh(method: string) {
     Promise.resolve(this.sendRequest(method, {})).catch(() => {});
+  }
+
+  protected override openDocumentText(uri: string) {
+    return this._documents.get(uri)?.getText();
   }
 
   override onCreatedFile(file: {
@@ -909,6 +953,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._entryPrograms.delete(file.uri);
     this._documents.remove({ textDocument: { uri: file.uri } });
     this._lastFormattedText.delete(file.uri);
+    this.forgetWrittenMessages(file.uri);
     for (const [uri, published] of this._lastPublishedDiagnostics) {
       if (uri !== file.uri && published.owner !== file.uri) continue;
       this.sendNotification(PublishDiagnosticsNotification.method, {
@@ -916,6 +961,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         diagnostics: [],
       });
       this._lastPublishedDiagnostics.delete(uri);
+      this.forgetWrittenMessages(uri, "push");
     }
   }
 
@@ -955,6 +1001,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     const resultId = `${document?.version ?? -1}`;
     if (document && program) {
       const items = this.getDiagnostics(program, uri);
+      this.rememberWrittenMessages(program, uri, "pull");
       return {
         kind: "full",
         resultId,

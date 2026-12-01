@@ -108,7 +108,7 @@ end
 scene flash
   [[show backdrop BG at right]]
   Placed.
-  [[animate backdrop to left over 4s with screenflash]]
+  [[animate backdrop to left over 4s with whitepulse]]
   Travelling in a flash.
 end
 
@@ -393,18 +393,17 @@ describe("a layer's picture travels to a framing (I-2481)", () => {
     expect(keyframesOf(running[0]!)).toEqual([QUARTER_TO_LEFT, RIGHT]);
   });
 
-  test("a transition on the same line as a to plays with the travel, not after it", async () => {
+  test("an animation on the same line as a to plays with the travel, not after it", async () => {
     const h = await start("flash");
     await play(h, true);
     await play(h, false);
-    const [backdrop] = pictureEls(h.overlay, "backdrop");
-    const [travel] = travelsOf(backdrop!);
+    const [travel] = pictureEls(h.overlay, "backdrop").flatMap(travelsOf);
     expect(travel).toBeDefined();
-    const screen = h.overlay.querySelector(".screen");
-    const flashes = animations.filter((a) => a.effect.target === screen);
-    expect(flashes.length).toBeGreaterThan(0);
-    for (const flash of flashes) {
-      expect(flash.startTime).toBe(travel!.startTime);
+    const layer = h.overlay.querySelector(".backdrop");
+    const pulses = animations.filter((a) => a.effect.target === layer && Number(a.effect.timing.duration) > 0);
+    expect(pulses.length).toBeGreaterThan(0);
+    for (const pulse of pulses) {
+      expect(pulse.startTime).toBe(travel!.startTime);
     }
   });
 

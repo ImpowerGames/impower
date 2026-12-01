@@ -5650,7 +5650,7 @@ export class Game<T extends M = {}> {
       this._coordinator = new Coordinator(
         this,
         instructions,
-        playId != null ? { played: () => this.beatPlayed() } : undefined,
+        playId != null ? { playId, played: () => this.beatPlayed() } : undefined,
       );
       if (playId != null) {
         this._beatPlay = { id: playId, coordinator: this._coordinator };

@@ -20,6 +20,7 @@ type PreviewSwitchKey =
   | "previewFollowsCursor"
   | "previewAutoPlayBeats"
   | "previewPlayAudio"
+  | "previewPlayInspectorAudio"
   | "previewIdleAnimations"
   | "previewTypingPauses"
   | "previewScreenplaySync";
@@ -39,8 +40,13 @@ const PREVIEW_SWITCHES: readonly { key: PreviewSwitchKey; name: string; detail: 
   },
   {
     key: "previewPlayAudio",
-    name: "Play audio",
+    name: "Play beat audio",
     detail: "Beats played in the preview play their sound, as Play From Here would.",
+  },
+  {
+    key: "previewPlayInspectorAudio",
+    name: "Play inspector audio",
+    detail: "Hear the synth when you press Play in its inspector.",
   },
   {
     key: "previewIdleAnimations",

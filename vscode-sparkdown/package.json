@@ -40,6 +40,7 @@
     "onCommand:sparkdown:exportjson",
     "onCommand:sparkdown.previewScreenplay",
     "onCommand:sparkdown.previewGame",
+    "onCommand:sparkdown.editSynth",
     "onView:sparkdown-cheatsheet",
     "onWebviewPanel:sparkdown-preview-screenplay",
     "onWebviewPanel:sparkdown-preview-game",
@@ -553,6 +554,12 @@
         "icon": "$(game)"
       },
       {
+        "command": "sparkdown.editSynth",
+        "title": "Edit Synth",
+        "category": "Sparkdown",
+        "enablement": "editorLangId == sparkdown"
+      },
+      {
         "command": "sparkdown.previewScreenplay",
         "when": "editorLangId == sparkdown",
         "title": "Preview Screenplay",
@@ -807,6 +814,11 @@
             "type": "boolean",
             "default": false,
             "description": "Beats played in the preview play their sound, as Play From Here would. The Game Preview can stay silent until you first click or press a key in it."
+          },
+          "sparkdown.game.previewPlayInspectorAudio": {
+            "type": "boolean",
+            "default": true,
+            "description": "Allow Play in the stopped Game Preview synth inspector to audition the synth."
           },
           "sparkdown.game.previewStartingMode": {
             "type": "string",

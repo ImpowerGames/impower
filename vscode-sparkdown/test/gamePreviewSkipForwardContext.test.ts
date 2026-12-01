@@ -26,6 +26,7 @@ vi.mock("vscode", async () => {
     },
     debug: {
       activeDebugSession: undefined,
+      onDidChangeActiveDebugSession: () => disposable,
       onDidTerminateDebugSession: (listener: () => void) => {
         state.terminate.push(listener);
         return disposable;
@@ -107,6 +108,7 @@ const open = async () => {
       },
     },
     onDidDispose: () => ({ dispose: () => {} }),
+    onDidChangeViewState: () => ({ dispose: () => {} }),
   };
   await manager.initializePanel(panel as any, context, undefined);
   const send = (method: string, params: unknown) =>

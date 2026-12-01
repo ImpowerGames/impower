@@ -14,6 +14,7 @@ interface AudioInstance {
   disposedAt?: number;
   queueCreatedAt?: number;
   willDisconnect?: boolean;
+  outputHeld?: boolean;
   scheduled?: Map<number, number>;
   ended: Promise<AudioInstance>;
   onEnded: (value: AudioInstance | PromiseLike<AudioInstance>) => void;
@@ -36,6 +37,7 @@ export default class AudioPlayer {
   }
 
   protected _instances: AudioInstance[] = [];
+  private _newSourcesHeld = false;
   public get instances() {
     return this._instances;
   }
@@ -166,6 +168,20 @@ export default class AudioPlayer {
     [...this._instances].forEach((instance) => this._dispose(instance));
   }
 
+  setNewSourcesHeld(held: boolean) {
+    if (held === this._newSourcesHeld) return;
+    this._newSourcesHeld = held;
+    if (held) return;
+    const now = this._audioContext.currentTime;
+    for (const instance of [...this._instances]) {
+      if (!instance.outputHeld) continue;
+      if (!this.finishDueStop(instance, now)) {
+        instance.gainNode.connect(this._volumeNode);
+        instance.outputHeld = false;
+      }
+    }
+  }
+
   protected _dispose(instance: AudioInstance) {
     instance.disposedAt = this._audioContext.currentTime;
     instance.queueCreatedAt = undefined;
@@ -197,11 +213,12 @@ export default class AudioPlayer {
       gainNode: gainNode,
       sourceNode: sourceNode,
       startedAt: when,
+      outputHeld: this._newSourcesHeld,
     } as AudioInstance;
     instance.ended = new Promise<AudioInstance>((resolve) => {
       instance.onEnded = resolve;
     });
-    gainNode.connect(this._volumeNode);
+    if (!instance.outputHeld) gainNode.connect(this._volumeNode);
     sourceNode.detune.value = this._pitchBend * 100;
     sourceNode.loop = this._loop;
     sourceNode.buffer = this._audioBuffer;
@@ -317,6 +334,20 @@ export default class AudioPlayer {
       this._fade(instance, when, 0, fadeDuration, true, true);
     }
     return [...this._instances];
+  }
+
+  finishDueStops(when: number): void {
+    for (const instance of [...this._instances]) {
+      this.finishDueStop(instance, when);
+    }
+  }
+
+  private finishDueStop(instance: AudioInstance, when: number) {
+    if (!instance.willDisconnect || instance.stoppedAt == null || instance.stoppedAt > when) return false;
+    this._cancelScheduledCallbacks(instance);
+    instance.queueCreatedAt = undefined;
+    this._disconnect(instance);
+    return true;
   }
 
   fade(

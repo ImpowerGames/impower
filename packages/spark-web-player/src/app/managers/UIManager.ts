@@ -143,11 +143,17 @@ type OverlayWithShowing = HTMLElement & { __sdShowing?: Map<string, number> };
 
 interface Cutscene {
   element: HTMLElement;
+  video: HTMLVideoElement;
   end: (immediate?: boolean) => void;
   previewEpoch?: number;
 }
 
 type OverlayWithCutscene = HTMLElement & { __sdCutscene?: Cutscene };
+
+interface PreviewReplay {
+  id: number;
+  cutscene?: Cutscene;
+}
 
 interface ImageEffect {
   element: HTMLElement;
@@ -742,6 +748,7 @@ export default class UIManager extends Manager {
     this._elements.clear();
     this._disposed = true;
     this._unsettledMovies.clear();
+    this.clearPreviewReplays();
     this.endCutscene(true);
     for (const video of this.movies()) {
       video.pause();
@@ -3517,6 +3524,43 @@ export default class UIManager extends Manager {
     check();
   }
 
+  private _tracksPreviewReplays = false;
+  private _pendingPreviewReplay?: PreviewReplay;
+  private _heldPreviewReplay?: PreviewReplay;
+
+  beginPreviewReplay(playId?: number) {
+    this._tracksPreviewReplays = true;
+    this.cancelPreviewReplay();
+    if (playId != null) this._pendingPreviewReplay = { id: playId };
+  }
+
+  cancelPreviewReplay(playId = this._pendingPreviewReplay?.id) {
+    const pending = this._pendingPreviewReplay;
+    if (!pending || pending.id !== playId) return;
+    this._pendingPreviewReplay = undefined;
+    pending.cutscene?.end(true);
+  }
+
+  confirmPreviewDisplay(playId: number | undefined, repeating: boolean) {
+    const previous = this._heldPreviewReplay;
+    if (playId != null) {
+      const pending = this._pendingPreviewReplay;
+      if (pending?.id !== playId) return;
+      this._pendingPreviewReplay = undefined;
+      this._heldPreviewReplay = pending;
+      if (pending.cutscene) this.app.audio?.confirmPreviewMovie(pending.cutscene.video);
+    } else {
+      if (repeating) return;
+      this._heldPreviewReplay = undefined;
+    }
+    previous?.cutscene?.end(true);
+  }
+
+  clearPreviewReplays() {
+    this.cancelPreviewReplay();
+    this.confirmPreviewDisplay(undefined, false);
+  }
+
   protected async playCutscene(
     params: PlayCutsceneParams,
     epoch?: number,
@@ -3525,7 +3569,16 @@ export default class UIManager extends Manager {
     if (!overlay || this._disposed) {
       return;
     }
-    this.endCutscene(true);
+    const pending = this._pendingPreviewReplay;
+    const held = this._heldPreviewReplay;
+    const replay = params.playId == null ? undefined
+      : params.playId === pending?.id ? pending
+        : params.playId === held?.id ? held : undefined;
+    if (params.playId != null && this._tracksPreviewReplays && !replay) return;
+    const behind = replay && replay === held ? pending?.cutscene : undefined;
+    const preserve = replay && replay === pending ? held?.cutscene : undefined;
+    if (behind) replay?.cutscene?.end(true);
+    else if (!preserve || overlay.__sdCutscene !== preserve) this.endCutscene(true);
     const element = createCutsceneElement(overlay, {
       src: this.getVideoSrc(params.src),
       fileSrc: params.src,
@@ -3533,19 +3586,31 @@ export default class UIManager extends Manager {
       muted: params.muted,
       preview: params.preview,
     });
+    if (behind) overlay.insertBefore(element, behind.element);
+    const show = (cutscene: Cutscene) => {
+      if (replay) replay.cutscene = cutscene;
+      if (replay && replay === this._heldPreviewReplay) this.app.audio?.confirmPreviewMovie(cutscene.video);
+      if (!behind) overlay.__sdCutscene = cutscene;
+    };
+    const release = (cutscene: Cutscene) => {
+      if (replay?.cutscene === cutscene) replay.cutscene = undefined;
+      if (overlay.__sdCutscene === cutscene) {
+        overlay.__sdCutscene = this._heldPreviewReplay?.cutscene;
+      }
+      if (element.isConnected) {
+        this.releaseMovies(element);
+        element.remove();
+      }
+    };
     const video = element.querySelector("video") as HTMLVideoElement;
     if (params.preview) {
-      overlay.__sdCutscene = {
+      const cutscene: Cutscene = {
         element,
+        video,
         previewEpoch: epoch ?? 0,
-        end: () => {
-          if (overlay.__sdCutscene?.element === element) {
-            delete overlay.__sdCutscene;
-          }
-          this.releaseMovies(element);
-          element.remove();
-        },
+        end: () => release(cutscene),
       };
+      show(cutscene);
       return;
     }
     (video as any).__sdMixer = {
@@ -3588,12 +3653,12 @@ export default class UIManager extends Manager {
       end();
     };
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button === 0) {
+      if (e.button === 0 && overlay.__sdCutscene === cutscene) {
         skip(e);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isAdvanceKey(e)) {
+      if (isAdvanceKey(e) && overlay.__sdCutscene === cutscene) {
         skip(e);
       }
     };
@@ -3603,20 +3668,14 @@ export default class UIManager extends Manager {
       }
     };
     const win = overlay.ownerDocument.defaultView;
-    const cutscene: Cutscene = { element, end };
+    const cutscene: Cutscene = { element, video, end };
     const remove = () => {
       element.removeEventListener("pointerdown", onPointerDown);
       win?.removeEventListener("keydown", onKeyDown, true);
       video.removeEventListener("ended", onEnded);
-      if (overlay.__sdCutscene === cutscene) {
-        delete overlay.__sdCutscene;
-      }
-      if (element.isConnected) {
-        this.releaseMovies(element);
-        element.remove();
-      }
+      release(cutscene);
     };
-    overlay.__sdCutscene = cutscene;
+    show(cutscene);
     element.addEventListener("pointerdown", onPointerDown);
     win?.addEventListener("keydown", onKeyDown, true);
     video.addEventListener("ended", onEnded);

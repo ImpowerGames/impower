@@ -1,5 +1,5 @@
 scene downtown
-  [[show backdrop ext_downtown_main_street with fade over 1]]
+  [[show backdrop ext_downtown_main_street using fade over 1]]
   $: EXT. DOWNTOWN - MAIN STREET - DAY
 
   Saturday crowds drift past the shops. The diner's neon sign is switched off.
@@ -17,7 +17,7 @@ scene downtown
   end
 
   branch fountain
-    [[show backdrop ext_downtown_fountain with fade over 1]]
+    [[show backdrop ext_downtown_fountain using fade over 1]]
     $: EXT. DOWNTOWN - PARK - DAY
 
     A busker packs up a battered guitar beside the fountain.
@@ -39,7 +39,7 @@ scene downtown
   end
 
   branch alley
-    [[show backdrop ext_downtown_alley with fade over 1]]
+    [[show backdrop ext_downtown_alley using fade over 1]]
     $: EXT. DOWNTOWN - ALLEY - DAY
 
     // This sound has not been recorded yet, so the editor warns about it.
@@ -56,7 +56,7 @@ scene downtown
   end
 
   branch compare_notes
-    [[show backdrop ext_downtown_park_cafe with fade over 1]]
+    [[show backdrop ext_downtown_park_cafe using fade over 1]]
     $: EXT. DOWNTOWN - PARK CAFE - AFTERNOON
 
     IMANI:

@@ -23,7 +23,10 @@ define movie as channel with
   mixer = "film"
 end
 
-
+define spinning as transition with
+  on_hide = animation.spin
+  on_show = animation.spin
+end
 
 scene start
   [[play intro]]
@@ -41,7 +44,7 @@ scene faded
 end
 
 scene spun
-  [[play intro using spin]]
+  [[play intro using spinning]]
   After the spin.
 end
 `;

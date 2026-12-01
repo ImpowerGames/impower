@@ -27,13 +27,13 @@ const unclosed = (text: string) => {
 
 describe("an opener with no closer in its part of the line is text, and warns that the directive is not closed (I-2337)", () => {
   test.each([
-    ["at a display line's end", "  [[mia with fade", ["warning:2:[["]],
+    ["at a display line's end", "  [[mia with shake", ["warning:2:[["]],
     ["after words at a display line's end", "  Hello ((play music theme", ["warning:8:(("]],
     ["after a closed directive", "  Hello [[mia]] and [[bunny", ["warning:20:[["]],
     ["at a choice bracket", "    + Go ((a [x] b)) now", ["warning:9:(("]],
     ["inside the choice brackets", "    + Go [((play music] now", ["warning:10:(("]],
-    ["at a choice line's end after the brackets", "    + Go [x] [[mia with fade", ["warning:13:[["]],
-    ["at a divert", "    + Go [x] [[mia with fade -> next", ["warning:13:[["]],
+    ["at a choice line's end after the brackets", "    + Go [x] [[mia with shake", ["warning:13:[["]],
+    ["at a divert", "    + Go [x] [[mia with shake -> next", ["warning:13:[["]],
     ["in a run of openers", "    + Go (((a [x] b)) now", ["warning:9:(("]],
     ["right after a choice's opening bracket", "    + Go [[[a b] now", ["warning:10:[["]],
     ["right after an escaped bracket", "  Go \\[[[a", ["warning:7:[["]],
@@ -43,10 +43,10 @@ describe("an opener with no closer in its part of the line is text, and warns th
   });
 
   test.each([
-    ["a closed directive", "  [[mia with fade]]"],
+    ["a closed directive", "  [[mia with shake]]"],
     ["a closed directive in a choice", "    + Go [x] ((play music theme)) now"],
-    ["an escaped opener", "  \\[[mia with fade"],
-    ["an opener in raw text", "  `[[mia with fade`"],
+    ["an escaped opener", "  \\[[mia with shake"],
+    ["an opener in raw text", "  `[[mia with shake`"],
     ["a single bracket", "  Go (left) or [right"],
   ])("%s does not warn: `%s`", (_label, line) => {
     const text = line.trimStart().startsWith("+") ? script(line) : displayScript(line);

@@ -21,9 +21,36 @@ scene start
 end
 ```
 
-Built-in animations: `fade`, `slide`, `shake`,
-`wavy`, `wave`, `spin`, `bounce`, and `ping`, plus the structural
-`show` / `hide`.
+Built-in animations, which follow `with`:
+
+- Movement: `shake`, `shaking`, `shaky`, `shiver`, `shivering`, `spin`,
+  `bounce`, `wave`, `wavy` and `ping`.
+- Fades and flashes: `fadein`, `fadeout`, `pulse`, `blackin`, `blackout`,
+  `blackpulse`, `whitein`, `whiteout`, `whitepulse`, `waitin` and `waitout`.
+- The structural `show` and `hide`: a `show` or `hide` line plays them as its
+  own motion unless it names a transition with `using` (see
+  [The line's own motion beside every `with`](#the-lines-own-motion-beside-every-with)).
+- For the built-in components: `tooltip_slide`, `tooltip_caret_slide` and
+  `progress_indeterminate`.
+
+Built-in transitions, which follow `using`:
+
+- `fade` fades the arriving picture in with `fadein` and the leaving one out
+  with `fadeout`.
+- `screenfade` pulses the screen black with `blackpulse` while the pictures
+  change.
+- `screenflash` pulses the screen white with `whitepulse` while the pictures
+  change.
+
+Each word takes only its own kind. A transition written after `with` is
+reported on its name: "`fade` is a transition: write `using fade`". The
+editor's quick fix rewrites the word to `using`. An `animate` that names no
+picture takes no `using`, so there the error asks for an animation instead:
+"`fade` is a transition, and this line takes none: name an animation after
+`with`". `clear` plays no animation at all, so a `with` there is reported
+whether it names a transition or an animation, and the error says to remove
+the clause. A line that already has a `using` takes no second one, so there the
+error asks you to keep one transition, after `using`, and offers no rewrite.
 
 ### Several animations at once
 
@@ -88,9 +115,7 @@ time.
 
 `loop` after a `with` repeats that animation without end, and `once` plays it
 through one time, whatever its definition says. One definition then serves a
-single play and a continuous one: `with shake` and `with shake loop`. On a
-`with` that names a transition, they apply to every animation the transition
-runs.
+single play and a continuous one: `with shake` and `with shake loop`.
 
 `wait` holds the story until the last of them has ended: the line's own motion
 and every `with`, each counted as its `after` plus its length, with a declared
@@ -153,11 +178,8 @@ end
   the layer, however many there are; `using` is how the added picture arrives.
 
 A `with` on a `show` plays on both pictures: the one arriving and the one it
-replaces. A `with` that names a transition gives the arriving picture its
-`on_show` animation and the picture leaving its `on_hide` animation, stretched
-to that `with`'s `over`, and its other parts, such as the `screen` pulse of
-`screenfade`, play on their own layers. Because the `with` wins on opacity while
-it runs, `[[show portrait hero with fade]]` still fades.
+replaces. To fade one picture in and the other out, name a transition with
+`using` instead: see [Arriving and leaving with `using`](#arriving-and-leaving-with-using).
 
 An instant hide takes effect at once. When a `with` on the leaving picture
 changes the same property of the same element as the hide, such as the opacity
@@ -229,7 +251,9 @@ layout's `@initial`, `@show` and `@hide` blocks, or of the built-in `show` and
 `hide` on a layout with none, for that one change, and every `with` plays beside
 it. `[[open panel with shake]]` plays the panel's styled arrival and the shake
 together; `[[open panel using fade]]` fades it in instead of its styled arrival.
-See [Screens & Navigation](./Screens.md#64-transitions).
+On `navigate`, the departing half plays before the arriving half, each lasting
+as long as the stretched transition makes it, so `using fade over 2s` takes 4
+seconds in all, and `wait` holds until both have ended. See [Screens & Navigation](./Screens.md#64-transitions).
 
 Pan and zoom are framings, not animations: see [Framings](./Framings.md). An
 animation is for an effect that plays and returns to rest, such as `shake`. A
