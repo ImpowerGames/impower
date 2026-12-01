@@ -1976,7 +1976,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const open = this._compose;
     if (
       open &&
-      (open.kind === "display" ||
+      ((open.kind === "display" && !(open.ending && this._beatPlaying)) ||
         !open.ending ||
         (open.line === this._line && open.line?.presenting))
     ) {
