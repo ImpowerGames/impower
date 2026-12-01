@@ -15,13 +15,14 @@ export const animationEnded = (animation: RunningAnimation): boolean => {
 };
 
 export const untilMotionEnds = async (
+  stopped: () => boolean,
   waiting: () => boolean,
   animations: () => readonly RunningAnimation[],
   nextFrame: () => Promise<unknown>,
   quietFrames = 2,
 ): Promise<void> => {
   let quiet = 0;
-  while (quiet < quietFrames) {
+  while (quiet < quietFrames && !stopped()) {
     await nextFrame();
     quiet = !waiting() && animations().every(animationEnded) ? quiet + 1 : 0;
   }

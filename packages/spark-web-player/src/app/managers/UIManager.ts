@@ -464,7 +464,7 @@ export default class UIManager extends Manager {
 
   protected _layoutMotion = new LayoutMotion(this._hold);
 
-  protected _motionBefore = new WeakSet<globalThis.Animation>();
+  protected _motion: { before: WeakSet<globalThis.Animation> } = { before: new WeakSet() };
   protected _presence = new PresencePlayer(
     this._hold,
     () =>
@@ -735,6 +735,7 @@ export default class UIManager extends Manager {
   }
 
   override onDispose() {
+    this._motion = { before: new WeakSet() };
     this._drawAhead.dispose();
     this.endSpeech();
     this._layoutMotion.settle();
@@ -2312,20 +2313,31 @@ export default class UIManager extends Manager {
     return undefined;
   }
 
+  protected gameAnimations(): globalThis.Animation[] {
+    const overlay = this.app.overlay;
+    if (!overlay) {
+      return [];
+    }
+    return overlay.ownerDocument.getAnimations().filter((animation) => {
+      const target = (animation.effect as KeyframeEffect | null)?.target;
+      return target != null && overlay.contains(target);
+    });
+  }
+
   protected motionEnded(): Promise<void> {
-    const document = this.app.overlay?.ownerDocument ?? globalThis.document;
-    const view = document.defaultView ?? globalThis;
+    const motion = this._motion;
+    const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
     return untilMotionEnds(
+      () => this._motion !== motion,
       () => this._heldAt != null || Boolean((this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat),
-      () => document.getAnimations().filter((animation) => !this._motionBefore.has(animation)),
+      () => this.gameAnimations().filter((animation) => !motion.before.has(animation)),
       () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
     );
   }
 
   override onReceiveNotification(msg: NotificationMessage) {
     if (MotionBeginMessage.type.isNotification(msg)) {
-      const document = this.app.overlay?.ownerDocument ?? globalThis.document;
-      this._motionBefore = new WeakSet(document.getAnimations());
+      this._motion = { before: new WeakSet(this.gameAnimations()) };
       return;
     }
     if (HALTS_DRAWING_AHEAD.has(msg.method)) {
