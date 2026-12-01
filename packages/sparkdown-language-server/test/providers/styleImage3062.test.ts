@@ -97,6 +97,8 @@ describe("editor help for a style's `image` (#3062)", () => {
     expect(labels(`${HEAD}style box {\n  image = ui_box:shape.@0\n}\n`, ".").sort()).toEqual(["action", "dialogue"]);
     expect(labels(`${HEAD}style box {\n  @showing(action) { image = ui_box:shape.action:@0 }\n}\n`, ":").sort()).toEqual(["header"]);
     expect(labels(`layout main {\n  box #image=ui_box:@0 { image }\n}\n`, ":").sort()).toEqual(["action", "dialogue", "header", "shape"]);
+    expect(labels(`${HEAD}style box {\n  image = ui_box : shape.@0\n}\n`, ".").sort()).toEqual(["action", "dialogue"]);
+    expect(labels(`${HEAD}style box {\n  image = ui_box : shape.action : @0\n}\n`, ":").sort()).toEqual(["header"]);
   });
 
   test("describes the property on hover, and its value shows the picture as its options choose it", async () => {

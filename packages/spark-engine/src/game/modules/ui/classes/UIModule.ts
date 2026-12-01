@@ -2028,6 +2028,23 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.styleImageElements().filter((element) => this.styleImageTarget(element) === target);
   }
 
+  protected pruneStyleImageRecords(entry: StyleImageState, target: string): void {
+    const live = new Set(this.styleImageHolders(target).map((element) => this.styleImageKey(element)));
+    for (const records of [entry.wrote, entry.shows]) {
+      for (const key of Object.keys(records ?? {})) {
+        if (!live.has(key)) {
+          delete records![key];
+        }
+      }
+    }
+    if (entry.done) {
+      entry.done = entry.done.filter((key) => live.has(key));
+    }
+    if (entry.released) {
+      entry.released = entry.released.filter((key) => live.has(key));
+    }
+  }
+
   protected pinStyleImageShows(entry: StyleImageState, target: string): void {
     const current = this._state.image?.[target] ?? [];
     for (const element of this.styleImageHolders(target)) {
@@ -2132,6 +2149,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (drawn) {
       this.refillClearedPicture(element);
     }
+    this.pruneStyleImageRecords(entry, target);
     this.pinStyleImageShows(entry, target);
     const after = drawn ? this.image.recorded([], [{ control: "show", assets: [drawn], speaker: "" }]) : [];
     entry.shows![key] = after;

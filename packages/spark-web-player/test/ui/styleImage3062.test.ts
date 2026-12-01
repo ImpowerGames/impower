@@ -197,23 +197,33 @@ describe("the player reports a style's `image` (#3062)", () => {
     expect(named(h, reports)).toContainEqual(["tray", "ui_box:header.on"]);
   });
 
-  test("a condition on the game's root that changes the value is reported, and so is a hover", async () => {
+  test("a condition on the game's root that changes the value is reported, and so is a hover, on the next frame", async () => {
     const { h, reports } = await open();
-    await read(h);
+    const view = h.overlay.ownerDocument.defaultView as any;
+    const frames: (() => void)[] = [];
+    view.requestAnimationFrame = (callback: () => void) => frames.push(callback);
+    (h.ui as any).watchStyleImages();
+    const frame = async () => {
+      frames.splice(0).forEach((callback) => callback());
+      await flushMicrotasks(10);
+    };
+    await frame();
+    expect(named(h, reports)).toContainEqual(["box", "ui_box"]);
     reports.length = 0;
     (h.ui as any).applyShowing({ changes: { action: 1 } });
-    await read(h);
+    expect(reports).toEqual([]);
+    await frame();
     expect(named(h, reports)).toEqual([["box", "ui_box:shape.action"]]);
     reports.length = 0;
-    await read(h);
+    await frame();
     expect(reports).toEqual([]);
     const box = element(h, "box");
     box.dispatchEvent(new (box.ownerDocument.defaultView!.MouseEvent)("mouseover", { bubbles: true }));
-    await read(h);
+    await frame();
     expect(named(h, reports)).toEqual([["box", "ui_box:header.on"]]);
     reports.length = 0;
     box.dispatchEvent(new (box.ownerDocument.defaultView!.MouseEvent)("mouseout", { bubbles: true }));
-    await read(h);
+    await frame();
     expect(named(h, reports)).toEqual([["box", "ui_box:shape.action"]]);
   });
 

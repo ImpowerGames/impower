@@ -43,7 +43,9 @@ export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, posi
   };
 };
 
-const VALUE_BEFORE = /(?:^|[\s{;])(#?)image\s*=\s*"?([^\s"{};=]*)$/;
+const VALUE_BEFORE = /(?:^|[\s{;])(#?)image\s*=\s*"?((?:[^\s"{};=:]+|\s*:\s*)*)$/;
+
+const OPTION_COLON = /\s*:\s*/g;
 
 const NAME_WITH_OPTIONS = /^([\p{L}_][\p{L}\p{N}_]*(?:@[\p{L}\p{N}_]+)*)((?::[\p{L}\p{N}_.-]*)+)$/u;
 
@@ -81,7 +83,7 @@ export interface PictureAttributeRequest {
 }
 
 export const pictureAttributeRequest = (typing: StylePictureTyping): PictureAttributeRequest | undefined => {
-  const match = NAME_WITH_OPTIONS.exec(typing.typed);
+  const match = NAME_WITH_OPTIONS.exec(typing.typed.replace(OPTION_COLON, ":"));
   if (!match) {
     return undefined;
   }

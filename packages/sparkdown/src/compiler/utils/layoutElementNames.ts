@@ -81,15 +81,21 @@ const directChildElements = (children: readonly BodyNode[] | undefined): Element
 export const imageHolders = (program: SparkProgram | undefined): Map<string, boolean> => {
   const holders = new Map<string, boolean>();
   const components = program?.sparkle?.components ?? {};
-  const holdsImage = (node: Record<string, unknown>, seen: Set<string>): boolean => {
-    const children = Array.isArray(node["children"]) ? (node["children"] as BodyNode[]) : undefined;
-    if (directChildElements(children).some((child) => elementWords(child as unknown as Record<string, unknown>).includes("image"))) return true;
-    const tag = node["tag"];
+  const componentOf = (tag: unknown, seen: Set<string>): Record<string, unknown> | undefined => {
     const component = typeof tag === "string" && !seen.has(tag) ? (components as Record<string, unknown>)[tag] : undefined;
-    if (component && typeof component === "object") {
-      return holdsImage(component as Record<string, unknown>, new Set([...seen, tag as string]));
-    }
-    return false;
+    return component && typeof component === "object" ? (component as Record<string, unknown>) : undefined;
+  };
+  const placesImage = (children: unknown, seen: Set<string>): boolean =>
+    directChildElements(Array.isArray(children) ? (children as BodyNode[]) : undefined).some((child) => {
+      if (elementWords(child as unknown as Record<string, unknown>).includes("image")) return true;
+      const component = componentOf(child.tag, seen);
+      return component ? placesImage(component["children"], new Set([...seen, child.tag])) : false;
+    });
+  const holdsImage = (node: Record<string, unknown>, seen: Set<string>): boolean => {
+    if (placesImage(node["children"], seen)) return true;
+    const tag = node["tag"];
+    const component = componentOf(tag, seen);
+    return component ? holdsImage(component, new Set([...seen, tag as string])) : false;
   };
   const visit = (value: unknown): void => {
     if (Array.isArray(value)) {

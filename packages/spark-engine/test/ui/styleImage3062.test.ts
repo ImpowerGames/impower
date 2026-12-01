@@ -830,6 +830,29 @@ describe("a style's `image` beside script pictures, clears and loops, through a 
     expect(pictures(h, ["", ""])[0]).toBe("resting");
   });
 
+  test("an element a branch removes and builds again leaves no records behind", async () => {
+    const text = `store shown = true\n\nlayout main {\n  frame {\n    if shown then\n      box { image }\n    end\n  }\n}\n\nstyle box {\n  image = resting\n  @hovered { image = raised }\n}\n\nscene start\n  Hello.\nend\n`;
+    const h = await open(text);
+    const ids = new Set<string>();
+    for (let pass = 0; pass < 3; pass += 1) {
+      const [box] = idsOf(h, "box");
+      ids.add(box!);
+      await report(h, pass % 2 ? "raised" : "resting", box);
+      (h.game.story as any).variablesState.$("shown", false);
+      h.game.module.ui.refreshLayouts();
+      await flushMicrotasks(10);
+      (h.game.story as any).variablesState.$("shown", true);
+      h.game.module.ui.refreshLayouts();
+      await flushMicrotasks(10);
+    }
+    const [box] = idsOf(h, "box");
+    await report(h, "raised", box);
+    expect(ids.size).toBeGreaterThan(1);
+    const entry = (h.game.module.ui as any)._state.styleImage.box;
+    expect(Object.keys(entry.wrote)).toEqual([box]);
+    expect(Object.keys(entry.shows)).toEqual([box]);
+  });
+
   test("two elements one loop builds keep their own pictures through a load", async () => {
     const text = `layout main {\n  for item in { 1, 2 } do\n    box { image }\n  end\n}\n\nstyle box {\n  image = resting\n  @hovered { image = raised }\n}\n\nscene start\n  Hello.\nend\n`;
     const h = await open(text);

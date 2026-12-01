@@ -253,6 +253,25 @@ style frame {
     expect(program.styleImages).toEqual({ badge: {} });
   });
 
+  test("finds the `image` a component places in the element", () => {
+    const { diagnostics } = compile(`component picture_part {
+  image
+}
+
+screen textbox {
+  box {
+    picture_part
+  }
+  slot
+}
+
+style box {
+  image = ui_box
+}
+`);
+    expect(diagnostics.filter((d) => d.message.includes("has no `image`"))).toEqual([]);
+  });
+
   test("reads a compound selector's element, not its class", () => {
     const { program, diagnostics } = compile(`screen textbox {
   frame {
