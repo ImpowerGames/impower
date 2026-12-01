@@ -4,13 +4,12 @@ One `Vm` over a program is the only way anything outside the story VM reaches it
 
 The declarations are in `packages/sparkdown/src/vm`, one file per group of this document, and they import nothing from `src/program` or `src/runtime`. The adapter over `ProgramStory` (I-3013) implements them first, and the wasm layer of the Rust VM (I-3032) exports the same typings, so replacing one implementation with the other changes no caller. `packages/sparkdown/test/vm/vmSurface.test.ts` holds this document to the declarations: every operation of `Vm` has an entry here, every entry names an operation that exists and each failure it can return, and every row of the mapping says where its member goes.
 
-[Decisions](#decisions) records each point this document settles, with its reason and the alternative it was chosen over. [Mapping](#mapping) takes every member of the current VM that code outside it uses to an operation here, a lookup on the compile side's program root, or the reason it has no counterpart.
+[What the corpus settles](#what-the-corpus-settles) names the four areas in which this document states the main rule and leaves the unusual situations to recorded cases. [Decisions](#decisions) records each point this document settles, with its reason and the alternative it was chosen over. [Mapping](#mapping) takes every member of the current VM that code outside it uses to an operation here, a lookup on the compile side's program root, or the reason it has no counterpart.
 
 ## Terms
 
 - Program: a compiled story. On this surface it is the packed program of `docs/engine/binary-program.md`, and an update is the packed form of what one compile changed.
 - Address: a `ProgramAddress`, the chunk id times 2^21 plus an offset in the chunk. It names one instruction. Where a line of source runs, and what line an address is on, are questions for the compile side's program root, not for the VM.
-- Generation: the versions of a program that number its symbols the same way. A compile that reseeds the program's table starts a new one (`docs/engine/binary-program.md`).
 - Story: what a VM holds for its program: where it stands, its call stack, globals, tables, visit counts, random seed and the output of the line it is writing.
 - Line and beat: a line is what the story writes up to a line end. A beat is what one finished line shows: its text, styled text, tags and display tables.
 - Menu: the choices showing while the story waits for one to be taken.
@@ -34,7 +33,7 @@ Every operation follows three conventions for its answer:
 
 Names follow one pattern. A reader is named for what it answers (`global`, `frames`, `history`), a writer begins with `set`, and a yes-or-no question begins with `can` or `has`.
 
-A list in a result is in the order its entry gives, and two VMs give the same list. Seven results are sets instead, which hold each member once in no order a caller may rely on: the `reads` of a tracked call, the changed set, the `globals` and `tables` of a write summary, the ids `imageNeeds` gives, the `within` of a define, the `values` of `saveValues`, which hold one entry for a key, and the `conditions` and `choices` of `decisionCursors`, which hold one entry for a site.
+A list in a result is in the order its entry gives. Where an entry gives none, the order is the one the current VM gives, which the corpus records and every VM keeps. Seven results are sets instead, which hold each member once in no order a caller may rely on: the `reads` of a tracked call, the changed set, the `globals` and `tables` of a write summary, the ids `imageNeeds` gives, the `within` of a define, the `values` of `saveValues`, which hold one entry for a key, and the `conditions` and `choices` of `decisionCursors`, which hold one entry for a site.
 
 Every operation is synchronous, so outside a host function no run or call is ever in progress, and any operation may be called. What the story is doing decides which operations decline, and `standing().status` says what it is doing:
 
@@ -62,6 +61,19 @@ A VM holds more than its story. The table says what each operation that replaces
 | `setProgram` | kept | kept | kept when the declarations carry, else stale | kept | kept | off | emptied |
 
 The changed set and the write summary record what the story and the caller write. They are not told what a restore, a load or a reset changed, so a caller that shows values reads them again after one.
+
+## What the corpus settles
+
+This document states the contract a caller depends on: the operations, what goes into each and what comes back, the ids, the failures, when a run stops and the limits a caller sets. In four areas it states the main rule and stops there. What the VM does in the unusual situations of those areas is the behaviour of the whole machine at once, and the reference for it is the corpus, the recorded cases of I-3024 to I-3026: each case records what the current VM does, step by step through this surface, and a VM that replays the cases and matches them is right.
+
+| Area | Main rule under | Settled by the corpus |
+| --- | --- | --- |
+| The beat history, and saves and images around a choice | `run`, `captureBeat`, `history`, `toSave`, `loadSave` | which points become records, and which record is newest, after a restore, a load, a write between beats or a run without history; what a save or an image holds around a choice outside the ordinary run of play; which beat an edited program places a save at |
+| Script that a library function runs | `run`, [Debug](#debug), [Search](#search) | what is seen of a watch, a decision site and a verdict inside one |
+| What a program update does to what the VM holds | `setProgram`, `restore` | each case in which the declarations run again; what of an image, a record or a count survives into another version of the program |
+| The VM's own fixed limits | `run`, `capture`, [Literal](#literal) | where each limit falls, and what the script sees when it is reached |
+
+Where a case and a rule of this document differ, one of them is wrong: the rule is corrected, or the case goes on the exemption list of I-3011 as a difference of the current VM that another VM need not share.
 
 ## Values
 
@@ -96,7 +108,7 @@ Outside these cases an id may be stale. When a VM reclaims what nothing reaches 
 
 ### Literal
 
-A `Literal` is a value a person reads and edits: a save's values, starting values, a value typed into the debugger. It is nil, a boolean, a number, a string, or a `LiteralTable`, whose `entries` are in order and each either `{ value }`, which takes the next whole-number key from 1, or `{ key, value }` with a key of any kind but nil. A table read out has `partial` set when it holds entries with no literal form, which are left out; a literal written in ignores `partial`. Four things have no literal form: a function, a reference to a scene or label, a table that has a metatable, and a table that lies inside eight others of the value being read, which is also what ends the reading of a table that contains itself.
+A `Literal` is a value a person reads and edits: a save's values, starting values, a value typed into the debugger. It is nil, a boolean, a number, a string, or a `LiteralTable`, whose `entries` are in order and each either `{ value }`, which takes the next whole-number key from 1, or `{ key, value }` with a key of any kind but nil. A table read out has `partial` set when it holds entries with no literal form, which are left out; a literal written in ignores `partial`. A function, a reference to a scene or label and a table that has a metatable have no literal form. Neither has a table nested deeper than the VM reads, a fixed limit of the VM, which is also what ends the reading of a table that contains itself.
 
 Unlike a `Value`, a literal keeps a number key apart from a string key and keeps the order of its entries. It is the same type as `Literal` in `packages/sparkdown/src/program/startingValueLiterals.ts`, declared here because this module imports nothing from `src/program`, and `vmSurface.test.ts` holds each assignable to the other. That file's `parseLiteral` and `formatLiteral` turn a literal from and into the text an editor shows. That text is not the VM's concern.
 
@@ -131,8 +143,8 @@ A declaration issue is an `Issue` with two more fields: `declaration`, the addre
 
 Replaces the program with its next version. `update` is the packed update that turns the program the VM holds into the new one.
 
-- **Does:** leaves the story as `reset` leaves it, with one difference. When the declarations carry, every global keeps the value it has and the declarations do not run. They carry when the update changes no declaration and no constant, the declarations last ran without an issue, and no constant's table has been written since.
-- **Keeps:** the images and the beat history. A position in either that the new program no longer holds as it was is placed by its saved form when it is restored. A record's `decisions` are carried to the new program's addresses, and a choice the new program no longer holds is dropped from them.
+- **Does:** leaves the story as `reset` leaves it, with one difference. When the declarations carry, every global keeps the value it has and the declarations do not run. The VM decides whether they carry and says which happened in its answer. They carry when the update changes no declaration and no constant and nothing else stands in the way, and what else can is for [the corpus](#what-the-corpus-settles).
+- **Keeps:** the images and the beat history. A position in either that the new program no longer holds as it was is placed by its saved form when it is restored. What else of an image, a record or a count survives into the new program is for the corpus.
 - **Returns:** `declarations`, `"carried"` or `"rerun"`, and `issues`, what the declarations raised when they ran again.
 - **Fails:** `malformed` and `unknownFunction`, as `createVm`; `wrongBase`, when the update was not made from the program this VM holds.
 
@@ -180,7 +192,7 @@ Runs the story until it stops, and says why.
 | `steps` | no limit | the run stops with `stepLimit` once it has executed this many instructions |
 | `callbackSteps` | no limit | the most instructions that one instruction of the story's own code may execute inside the library functions it calls, in the script they call back; passing it ends the story with an error |
 | `callDepth` | no limit | the run stops with `depthLimit` once an instruction leaves the call stack deeper than this |
-| `history` | `"record"` | `"record"` keeps the start of a beat the run begins, which `captureBeat` and `toSave` give while the story is inside the beat, and puts on the beat history the point a beat begins from and the point a line ends at; `"skip"` does none of it. The rules are below |
+| `history` | `"record"` | `"record"` keeps the start of the beat a run begins, which `captureBeat` and `toSave` give while the story is inside the beat, and records on the beat history the points the story rests at; `"skip"` does neither |
 | `tunnelAtBase` | `"error"` | what a tunnel return does when no caller is left on the stack: `"error"` raises an error, `"end"` ends the story, as a story started in the middle of a tunnel's body needs |
 | `recordExecuted` | `false` | fills `executed` |
 | `recordBeatAddresses` | `false` | fills `beatAddresses` |
@@ -193,12 +205,9 @@ Runs the story until it stops, and says why.
 
 A run stops only between two instructions of the story's own code. A library function that calls back into the script, such as `table.sort` with a comparator, `pcall` with a function, or an operator with a metamethod, runs as part of the one instruction that called it, and a run cannot pause inside it. The instructions it executes count towards `steps`. A breakpoint among them is reported when the library function returns, and a watch is compared then, across the whole instruction (see [Debug](#debug)). `callbackSteps` is the guard against one that never returns: an instruction that goes on to execute one instruction more than that inside its library functions ends the story with an error that `pcall` does not catch, and the stop is `ended` with `"error"`.
 
-The current VM has a limit of its own besides: it stops any one call back into the script at 100,000 instructions, whatever `callbackSteps` allows, with an error raised in the script, which `pcall` catches like any other. A VM is not required to have that limit, and the difference is one of those the exemption list of I-3011 carries.
+A VM may have a fixed limit of its own on one call back into the script besides. The current VM has one, and where it falls and what the script sees there are for [the corpus](#what-the-corpus-settles).
 
-A run begins a beat when it starts from a `ready` story, and when it starts from a `paused` story that a restore or a load left there. A run that starts from a story an earlier run left `paused` goes on with the beat that run was in. What `history` does is decided by the run in which each thing happens:
-
-- The run that begins a beat decides whether the beat's start is kept. Under `"record"` it is kept, and the point the beat begins from goes on the beat history. A beat begun under `"skip"` has no start kept, whichever run goes on with it, and a start that is kept stays kept under a later `"skip"`. It is kept until the beat's line ends, or, when the line ends in a menu, until a choice is taken. Replacing the story drops it.
-- The run that ends a line decides whether the point the story then rests at goes on the beat history. A line that ends in a menu adds no point while its beat's start is kept, since that start already stands for the menu's beat.
+The game runs with `history: "record"` and a search with `"skip"`. Under `"record"` the start of a beat is kept from the run that begins the beat until its line ends, or, when the line ends in a menu, until a choice is taken. A beat that a run begins under `"skip"` has no start kept. What is kept and recorded when the option changes between two runs of one line, or when a run goes on from inside a line that a restore or a load put the story in, is for [the corpus](#what-the-corpus-settles).
 
 The result's `stop` is one of:
 
@@ -228,9 +237,9 @@ The rest of the result:
 | `steps` | how many instructions the run executed |
 | `issues` | the errors and warnings the run raised, in order, each with its `message` and the `address` of the instruction that raised it, when one did. An error ends the story, so the stop is `ended` with `"error"` |
 | `breaks` | the breakpoints and watches the last instruction hit: `{ kind: "address", address }` for each breakpoint, in the order their instructions ran, and then `{ kind: "write", watch }` for each watch, in the order of the watch list. Empty unless the run asked for them |
-| `conditions` | each decision condition the run evaluated, in order: its `site` and the `value` it took, natural or forced. A choice's condition is listed whether or not it is marked a decision, a jump's only when it is. One evaluated inside a library function is listed with the rest |
+| `conditions` | each decision condition the run evaluated, in order: its `site` and the `value` it took, natural or forced. A choice's condition is listed whether or not it is marked a decision, a jump's only when it is |
 | `executed` | every address the run executed, in order |
-| `beatAddresses` | the addresses the run executed, each listed once its line is settled: one that is not held back as it executes, and one that is when it is settled. An instruction the story runs after a line end, while it finds out whether the next line joins it, is held back until that is known. When the next line joins, it is listed with the beat it joined, and when it does not, with the beat that follows, in whichever run settles it and only when that run fills the list; a run that does not fill the list drops what it settles. What is held back is part of the story, so an image holds it and a restore gives it back, except a restore into another generation of the program, which drops it |
+| `beatAddresses` | the addresses the run executed, each listed once its line is settled. An instruction the story runs after a line end, while it finds out whether the next line joins it, is held back until that is known: when the next line joins, it is listed with the beat it joined, and when it does not, with the beat that follows, by the run that settles it. What is held back is part of the story, so an image holds it |
 | `draws` | how many times the run drew from the story's random generator |
 | `ambientReads` | how many times the run read something the story does not hold, so that running the same story again could answer differently: the host's time, and the identity `tostring` prints for a table or a function |
 
@@ -301,7 +310,7 @@ The write is the host's and not the story's. No image records it, so restoring a
 
 #### `defines()`
 
-Every define a global holds or lists, as plain data. A define has `type`, the name of the type it is an instance of, or `null` for a type's own table; `name`; `within`, the names of the defines whose tables list it, a set, which holds its type and every type above that unless the script changed a listing; and `levels`, its own fields first and then the fields of each table it inherits from, nearest first. A level is a copy of that table's fields, leaving out the fields that hold another define. The engine lists a define under each name in `within` and merges the levels, because how they merge depends on the engine's schema. Defines come in the order a walk of the globals meets them: the globals in the order the program declares them, and the defines a table lists in the order `next` visits them, each define once, where it is first met.
+Every define a global holds or lists, as plain data. A define has `type`, the name of the type it is an instance of, or `null` for a type's own table; `name`; `within`, the names of the defines whose tables list it, a set, which holds its type and every type above that unless the script changed a listing; and `levels`, its own fields first and then the fields of each table it inherits from, nearest first. A level is a copy of that table's fields, leaving out the fields that hold another define. The engine lists a define under each name in `within` and merges the levels, because how they merge depends on the engine's schema.
 
 #### `entries(table)`
 
@@ -331,7 +340,7 @@ Captures the story as it stands, in any status, and returns the image's id. A `k
 
 Captures the beat the story is in. While the story is `paused` or `choosing` in a beat whose start is kept (see [`run`](#runoptions)), that is the state the beat began in, so restoring it runs the beat again. Otherwise it is the story as it stands. When nothing has changed since the image it last returned, it returns that id again. `keyframe` asks for the same state as a keyframe and returns a new id when the image held was a delta.
 
-An image it returns right after `choose`, before the story runs again, remembers the menu's image and the choice taken, provided the start of the menu's beat was kept. This document calls such an image one after a choice. When no start was kept there is no menu image to remember, and the image is an ordinary one of the story as it stands. While the line that follows the choice is in progress, `captureBeat` gives that line's start like any other beat's, which is the image after the choice when that image was captured before the line began and an ordinary image otherwise; `toSave` is what holds the menu and the choice through that line.
+An image it returns right after `choose` remembers the menu's image and the choice taken, when the story recorded history. This document calls such an image one after a choice, and `imageNeeds` tells one by naming the menu's image. Which images are ones after a choice in other situations is for [the corpus](#what-the-corpus-settles).
 
 #### `canRestore(image, placement?)`
 
@@ -339,7 +348,7 @@ Whether `restore` with the same arguments would succeed now. `false` for a stale
 
 #### `restore(image, placement?)`
 
-Puts the story back as the image holds it, in the status it was captured in. Tables are restored in place, so a table id the image's story held still names its table. `placement` is `"translated"` by default: a position the program no longer holds as it was when captured is placed by its saved form. `"exact"` restores only when every position is still held as captured. A restore into another generation of the program than the image was captured in keeps the story's values and positions and drops what names instructions of the old one: `standing().previous` is `null` after it, and what the image held back for `beatAddresses` is gone.
+Puts the story back as the image holds it, in the status it was captured in. Tables are restored in place, so a table id the image's story held still names its table. `placement` is `"translated"` by default: a position the program no longer holds as it was when captured is placed by its saved form. `"exact"` restores only when every position is still held as captured. What a restore into another version of the program keeps besides the story's values and positions is for [the corpus](#what-the-corpus-settles).
 
 - **Fails:** `staleImage`; `unplaced`, with `flow`, the flow of the position that has no place, when the VM can name it.
 
@@ -367,7 +376,7 @@ An estimate, in bytes, of what the listed images hold together, counting once wh
 
 #### `history()`
 
-The beat history, oldest first, the newest `rewindBeats` records of it. Each record is a point at which a recording run began a beat or ended a line (see [`run`](#runoptions)). The newest record is either open or closed. It is open after a line end recorded it, and after `loadImage`, or a `loadSave` that took no choice again, left it. While it is open, a point recorded takes its place in the record and adds none, so the record follows the story through whatever moves it between beats. It is closed by a recording run that begins a beat, by `restore`, and by a `loadSave` that takes a recorded choice again, and the next point recorded after that is a new record, so the point a rewind returns to is not lost. A point at which the story is exactly as the newest record holds it adds no record in either case. A record is `image`, which restores the story to the point; `waited`, whether the record was made at a line end, where the story rested, as against a point a beat only began from, such as the one right after a choice; `rewindFloor` and `decisionsFixed`, the two rewind flags a save keeps; and `decisions`, the addresses of the choices taken from the menu of the beat that began there, in the order taken. No operation sets the two rewind flags: a record has them when the save it was loaded from held them.
+The beat history, oldest first, the newest `rewindBeats` records of it: the points a rewind can return to. Under `history: "record"` it gains the point the story is first run from, the point each line ends at, and the point right after each choice; a line that ends in a menu adds none, since the start of its beat stands for the menu. A record is `image`, which restores the story to the point; `waited`, whether the record was made at a line end, where the story rested, as against a point a beat only began from, such as the one right after a choice; `rewindFloor` and `decisionsFixed`, the two rewind flags a save keeps; and `decisions`, the addresses of the choices taken from the menu of the beat that began there, in the order taken. No operation sets the two rewind flags: a record has them when the save it was loaded from held them. Which points become records, and which record is newest, when the story is restored, loaded, written to between beats or run without history, is for [the corpus](#what-the-corpus-settles).
 
 ## Saves
 
@@ -375,14 +384,14 @@ Declared in `VmSaves.ts`. A save is text. Saves are compared by what they load, 
 
 #### `toSave(gameVersion)`
 
-Writes a save of the story: the newest `saveHistory` records of the beat history, each with its positions in the saved form. While the story is `paused` or `choosing`, the save holds the beat it is in from that beat's start. From `choose` until the line that follows it ends, and likewise from the restore of an image after a choice, the save holds the menu's beat with the choice taken, which `loadSave` takes again, provided the start of the menu's beat was kept. That covers a story `paused` inside the first line of the choice's body, where the save does not hold that line's start: a load asks the menu again whether it still offers the choice, and a save of the line's start would go on in a body the program may no longer reach. When the start of the menu's beat was not kept, the save records no choice: right after `choose` it holds the story as it stands, and inside the line that follows, that line's start.
+Writes a save of the story: the newest `saveHistory` records of the beat history, each with its positions in the saved form. While the story is `paused` or `choosing`, the save holds the beat it is in from that beat's start. After a choice is taken, the save holds the menu's beat with the choice taken, which `loadSave` takes again, so that a program whose menu no longer offers the choice finds that out at the menu. How long after the choice that holds, and what a save holds when the menu's beat had no start kept, are for [the corpus](#what-the-corpus-settles).
 
 - **Returns:** `save`, and `watched`, for [watches that follow captured variables](#debug), in the order of the watch list.
-- **Fails:** `noBeatStart`, when the story is `paused` or `choosing` in a beat whose start is not kept: the run that began the beat skipped history, whichever run went on with it, or the story was restored or loaded into the beat and no recording run has begun from there (see [`run`](#runoptions)).
+- **Fails:** `noBeatStart`, when the story is `paused` or `choosing` in a beat whose start is not kept, as after a run that skipped history (see [`run`](#runoptions)).
 
 #### `toSaveAt(image, gameVersion, history)`
 
-Writes a save of the beat an image holds and leaves the story as it stands. `history` is `"beat"` for that beat alone or `"history"` for the beat history up to it. For an image after a choice, the save holds the menu's beat with the choice taken, which `loadSave` takes again. Any other image saves as the beat it holds and records no choice, the image of a story that chose from a menu whose beat had no start kept included.
+Writes a save of the beat an image holds and leaves the story as it stands. `history` is `"beat"` for that beat alone or `"history"` for the beat history up to it. For an image after a choice, the save holds the menu's beat with the choice taken, which `loadSave` takes again.
 
 - **Returns:** `save`.
 - **Fails:** `staleImage`; `unrestorable`, when the image cannot be restored in the program the VM holds.
@@ -406,7 +415,7 @@ Whether `loadSave` would accept the save, without changing the story.
 
 #### `loadSave(save, options?)`
 
-Replaces the story with a beat of the save: the newest one whose every position the program can place exactly, or failing that the newest it can place at all. The beat history becomes the save's beats up to that one, leaving out any the program cannot place, so nothing after the loaded beat is kept. When the loaded beat is the save's newest and the save recorded a choice taken after it, the VM runs the story to that menu and takes the choice again. A choice recorded after a newer beat than the one loaded is not replayed.
+Replaces the story with a beat of the save: the newest one whose every position the program can place exactly, or failing that the newest it can place at all. The beat history becomes the save's beats up to that one, leaving out any the program cannot place, so nothing after the loaded beat is kept. When the loaded beat is the save's newest and the save recorded a choice taken after it, the VM runs the story to that menu and takes the choice again. A choice recorded after a newer beat than the one loaded is not replayed. Which beat an edited program places a save at is recorded case by case by [the corpus](#what-the-corpus-settles).
 
 - **Returns:** `report`: `header`; `beats`, how many beats the save holds, and `beat`, which of them was loaded; `exact`; `warnings`, in the order raised; and `chosen`, `"taken"` when a recorded choice was taken again, `"unplaced"` when it could not be placed or its menu no longer offers it, and `null` otherwise. And `issues`, what the story raised while it ran to the menu. When the choice is not taken, whether the menu no longer offers it or the story raised an error on the way, the story stands at the loaded beat as if the save had recorded no choice.
 - **Fails:** `unreadable`; `newerFormat`; `unplaced`, with `flow`, when no beat of the save can be placed. Each carries a `message`.
@@ -429,7 +438,7 @@ Declared in `VmSaveValues.ts`. These operations name a value by the key the edit
 
 Lists what the story holds.
 
-- **Returns:** `values`: the `seed`; a `store:` value for every store that has a literal form, with one for each field of a table store and each stored field of a define instance; a `visits:` value for every scene, branch and label; and a `place:` value for every once-only option and alternator visited at least once. And `frames`, the frames of the current thread, outermost first. A frame is `flow`, the flow it stands in; `address`, where it stands or resumes; `scopes`, outermost first, each a list of locals in the order declared, with `name` and `value`, the value absent when the local holds something with no literal form; `scopeFlows`, the flow whose parameters each scope after the first holds; and `links`, each local that is bound by reference to a local of another frame, with that `frame` and `scope`, in the order of the locals.
+- **Returns:** `values`: the `seed`; a `store:` value for every store that has a literal form, with one for each field of a table store and each stored field of a define instance; a `visits:` value for every scene, branch and label; and a `place:` value for every once-only option and alternator visited at least once. And `frames`, the frames of the current thread, outermost first. A frame is `flow`, the flow it stands in; `address`, where it stands or resumes; `scopes`, outermost first, each a list of locals with `name` and `value`, the value absent when the local holds something with no literal form; `scopeFlows`, the flow whose parameters each scope after the first holds; and `links`, each local that is bound by reference to a local of another frame, with that `frame` and `scope`.
 
 After `loadSaveValues`, `frames` are the frames the save wrote, each with an `address` of `null`.
 
@@ -480,7 +489,7 @@ Declared in `VmDebug.ts`. A debugged run is an ordinary `run` that asks for `bre
 A breakpoint and a watch are reported after an instruction of the story's own code has run.
 
 - A breakpoint is hit when that instruction, or one a library function executed for it, is at a breakpoint's address.
-- A watch is hit when the instruction, or the script a library function ran for it, assigned the variable the watch follows, unless the variable holds after the instruction the very table or function it held before it. Assigning a nil, boolean, number or string is a hit whatever the value, one equal to the value before included. Changing a table's fields assigns nothing to the variable and is no hit, and neither is a callback that assigns another table and then puts the first one back.
+- A watch is hit when the instruction assigned the variable the watch follows, unless the variable holds after the instruction the very table or function it held before it. Assigning a nil, boolean, number or string is a hit whatever the value, one equal to the value before included. Changing a table's fields assigns nothing to the variable and is no hit. An assignment the script makes inside a library function counts for the instruction that called the function, and what more is seen of it there is for [the corpus](#what-the-corpus-settles).
 
 #### `setWatches(watches)`
 
@@ -502,7 +511,7 @@ The frames of a thread, outermost first. A frame is `kind`, `"function"`, `"tunn
 
 #### `variables(scope)`
 
-The variables of `{ kind: "globals" }`, every global, or of `{ kind: "frame", thread, frame }`, the locals of one frame, where `frame` is its place in `frames(thread)`. Globals are listed in the order the program declares them. Locals are listed innermost scope first, in the order declared within a scope, and each name once. Names the compiler made are left out, and a local bound by reference shows the value it refers to. Each variable is its `name` and its `value` as a `ValueRef`; `entries` opens a table.
+The variables of `{ kind: "globals" }`, every global, or of `{ kind: "frame", thread, frame }`, the locals of one frame, where `frame` is its place in `frames(thread)`. Locals are listed innermost scope first and each name once. Names the compiler made are left out, and a local bound by reference shows the value it refers to. Each variable is its `name` and its `value` as a `ValueRef`; `entries` opens a table.
 
 - **Returns:** the variables, or `null` when there is no such frame.
 
@@ -526,7 +535,7 @@ Declared in `VmSearch.ts`. The route planner and the game's route replay force d
 - A condition verdict is `{ kind: "condition", site, value }`. When the story evaluates the condition at a site with a verdict waiting, the condition takes the verdict's value.
 - A menu verdict is `{ kind: "choice", site, choice }`, where `site` is the menu's site and `choice` is the address of the choice to take. Whenever a menu is showing and a verdict is waiting at its site, the VM consumes the verdict and takes the choice with that address, the first in the menu's order when several share it, and the run stops with `chose`. When the menu shows no choice with that address, the verdict is consumed all the same and the menu waits.
 - A run with `decisions: "pause"` stops before a decision site that has no condition verdict waiting, and takes every other decision without stopping.
-- A decision site met inside a library function, in the script it calls back, cannot pause the run, which stops only between instructions of the story's own code. Its condition takes a waiting verdict or, with none waiting, its own value, and it is listed in `conditions` like any other. A search that wants the other branch finds the site there and runs again from its image with a verdict for it.
+- A decision site met inside a library function, in the script it calls back, cannot pause the run, which stops only between instructions of the story's own code. What becomes of its condition and of a verdict waiting for it is for [the corpus](#what-the-corpus-settles).
 
 The script is not part of the story. An image and a save do not hold it, and restoring does not move its cursors.
 
@@ -565,7 +574,7 @@ Returns what the story did since tracking began or the summary was last taken, i
 | `globals` | the names of the globals assigned, each once |
 | `tables` | the ids of the tables written |
 | `captures` | how many captured variables were written |
-| `visits` | the visit counters counted, in order, one entry for each visit. A number names one counter of the program, and names the same one in every version of the program of the same generation |
+| `visits` | the visit counters counted, in order, one entry for each visit. A number names one counter of the program the VM holds |
 | `calls` | how many calls the story made, to script functions and to library functions other than operators and text builtins |
 | `random` | whether the state of the random generator changed, by a draw or by a new seed |
 
@@ -670,6 +679,14 @@ for (;;) {
 **Reason:** the ending the engine shows is not always one the VM produced. The engine ends a story itself when a step budget is spent or the call stack passes its depth limit (`Game.ts:3701-3710`, `Game.ts:2177-2190`), and it already stores the ending in its own save data: both writes after a load take the value from there and never from the VM's save (`Game.ts:3382`, `Game.ts:3494`). The VM keeps only what it can observe.
 
 **Alternative:** an ending held in every image and save, which changes the save format for a value the engine already stores and still cannot hold an ending the engine declared. An ending setter, which makes the VM a place to keep a value it never reads.
+
+### The corpus settles the unusual cases
+
+**Decision:** this document states the contract a caller depends on. In the four areas that [What the corpus settles](#what-the-corpus-settles) names, it states the main rule and leaves the unusual situations to the recorded cases of I-3024 to I-3026. The maintainer decided it in I-3070.
+
+**Reason:** in those areas what the VM does at the edges is the product of several mechanisms at once, so prose that states all of it is as long as the code and wrong wherever the two differ. A recorded case is taken from the VM itself and cannot drift from it, and I-3011 already judges any VM by replaying the corpus.
+
+**Alternative:** stating every unusual situation in prose. Leaving the unusual situations out with no reference named for them, which gives the Rust VM nothing to be held to there.
 
 ### Failures are values
 
