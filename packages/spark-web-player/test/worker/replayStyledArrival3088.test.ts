@@ -66,35 +66,78 @@ interface Transition {
   end: () => void;
 }
 
-const authoredDuration = (element: Element, presence: string): number | null => {
+interface ClassRule {
+  base: Record<string, string>;
+  states: Record<string, Record<string, string>>;
+}
+
+const declarations = (text: string): Record<string, string> =>
+  Object.fromEntries(
+    text
+      .split(";")
+      .map((declaration) => declaration.trim())
+      .filter((declaration) => declaration.includes(":"))
+      .map((declaration) => {
+        const colon = declaration.indexOf(":");
+        return [declaration.slice(0, colon).trim(), declaration.slice(colon + 1).trim()];
+      }),
+  );
+
+const classRule = (css: string, name: string): ClassRule | null => {
+  const start = css.indexOf(`#game .${name} {`);
+  if (start < 0) {
+    return null;
+  }
+  const states: Record<string, Record<string, string>> = {};
+  let own = "";
+  let nested = "";
+  let selector = "";
+  let depth = 1;
+  for (let i = css.indexOf("{", start) + 1; i < css.length && depth > 0; i += 1) {
+    const c = css[i]!;
+    if (c === "{") {
+      depth += 1;
+      if (depth === 2) {
+        const cut = own.lastIndexOf(";") + 1;
+        selector = own.slice(cut);
+        own = own.slice(0, cut);
+        nested = "";
+        continue;
+      }
+    } else if (c === "}") {
+      depth -= 1;
+      if (depth === 1) {
+        const state = /data-presence="(\w+)"/.exec(selector)?.[1];
+        if (state) {
+          states[state] = declarations(nested);
+        }
+        continue;
+      }
+    }
+    if (depth === 1) {
+      own += c;
+    } else if (depth > 1) {
+      nested += c;
+    }
+  }
+  return { base: declarations(own), states };
+};
+
+const authoredTransition = (element: Element, presence: string): number | null => {
   const css = [...element.ownerDocument.querySelectorAll("style")].map((style) => style.textContent ?? "").join("\n");
   const classes = new Set([element, ...element.querySelectorAll("*")].flatMap((e) => [...e.classList]));
   for (const name of classes) {
-    const start = css.indexOf(`#game .${name} {`);
-    if (start < 0) {
+    const rule = classRule(css, name);
+    const moving = rule?.states[presence];
+    const duration = /^([\d.]+)(ms|s)$/.exec(moving?.["transition-duration"] ?? "");
+    if (!rule || !moving || !duration) {
       continue;
     }
-    let depth = 0;
-    let end = css.length;
-    for (let i = css.indexOf("{", start); i < css.length; i += 1) {
-      if (css[i] === "{") {
-        depth += 1;
-      } else if (css[i] === "}") {
-        depth -= 1;
-        if (depth === 0) {
-          end = i;
-          break;
-        }
-      }
-    }
-    const block = css.slice(start, end);
-    const state = block.indexOf(`[data-presence="${presence}"]`);
-    if (state < 0) {
-      continue;
-    }
-    const body = block.slice(block.indexOf("{", state), block.indexOf("}", state));
-    const duration = /transition-duration:\s*([\d.]+)(ms|s)\b/.exec(body);
-    if (duration) {
+    const changed = presence === "show" ? (rule.states["initial"] ?? {}) : moving;
+    const changes = Object.entries(changed).some(
+      ([property, value]) => !property.startsWith("transition") && rule.base[property] !== value,
+    );
+    if (changes) {
       return Number(duration[1]) * (duration[2] === "s" ? 1000 : 1);
     }
   }
@@ -111,7 +154,7 @@ const holdTransitions = (player: Harness): Transition[] => {
     if ((presence !== "show" && presence !== "hide") || (text !== "Styled" && text !== "Outgoing")) {
       return [];
     }
-    const duration = authoredDuration(this, presence);
+    const duration = authoredTransition(this, presence);
     if (!duration) {
       return [];
     }
