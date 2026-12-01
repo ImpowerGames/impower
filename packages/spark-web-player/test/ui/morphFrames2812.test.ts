@@ -327,7 +327,7 @@ describe("a drawn portrait's morphs play from frames drawn before the beat fires
     t.beat([show([play("nova-huge-rate", ["blink"], "blink", loop({ duration: 1, frame_rate: 4294967296, iteration_delay_min: 0, iteration_delay_max: 0 }))])], 50);
     await until(() => t.events.includes("applied"), "the beat");
     const set = t.layer().images[0].poses.sets[0];
-    expect(set.grids[0]).toBeGreaterThan(0);
+    expect(set.grids[0]).toBeGreaterThan(60);
     expect(set.grids[0]).toBeLessThanOrEqual(256);
     expect(t.rasterized.filter((entry) => entry.text !== undefined).length).toBeLessThanOrEqual(256);
   });

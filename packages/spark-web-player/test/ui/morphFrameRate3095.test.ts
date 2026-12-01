@@ -26,24 +26,29 @@ const plan = (timing: Timing) => {
       owner: { plays: { play: { morph: string; timing: Timing } }[] },
       artifact: MorphArtifact,
       size: { width: number; height: number },
-    ): { grids: number[] };
+    ): { grids: number[]; frames: Map<string, { offsets: Record<string, number> }> };
   };
-  return subject.planPoses({ plays: [{ play: { morph: "rim_in", timing } }] }, artifact, { width: 1, height: 1 }).grids[0];
+  const set = subject.planPoses({ plays: [{ play: { morph: "rim_in", timing } }] }, artifact, { width: 1, height: 1 });
+  const between = [...set.frames.values()]
+    .map((frame) => frame.offsets["rim_in"]!)
+    .filter((offset) => offset > 0 && offset < 1)
+    .sort((a, b) => a - b);
+  return { grid: set.grids[0], between };
 };
 
 const fast = { duration: 0.04, trigger: "change" as const, easing: "linear" };
 
 describe("a morph's poses are planned at its own `frame_rate` (#3095)", () => {
   test("a 0.04 s change morph with no `frame_rate` is planned at 60, with a pose between its ends", () => {
-    expect(plan(fast)).toBe(2);
+    expect(plan(fast)).toEqual({ grid: 2, between: [0.5] });
   });
 
   test("`frame_rate = 120` plans the same morph at 120 frames a second", () => {
-    expect(plan({ ...fast, frame_rate: 120 })).toBe(5);
+    expect(plan({ ...fast, frame_rate: 120 })).toEqual({ grid: 5, between: [0.2, 0.4, 0.6, 0.8] });
   });
 
   test("`frame_rate = 24` leaves the same morph with no pose between its ends", () => {
-    expect(plan({ ...fast, frame_rate: 24 })).toBe(1);
+    expect(plan({ ...fast, frame_rate: 24 })).toEqual({ grid: 1, between: [] });
   });
 
   test("two morphs on one portrait each keep their own rate", () => {
