@@ -73,6 +73,8 @@ end
   const coordinator: any = new Coordinator(h.game, beat as any);
   const due = new Map<number, number>();
   const answered = new Set<number>();
+  const played: { names: string[]; sentAt: number; answeredAt?: number }[] = [];
+  const records = new Map<number, (typeof played)[number]>();
   let continuedAt: number | null = null;
   let motionEndedAt = 0;
   for (let step = 0; step < ticks && (runAll || continuedAt == null); step += 1) {
@@ -80,11 +82,18 @@ end
       const held = m?.method === "ui/animate" || (m?.method === "ui/write-image" && m.params?.reportsExit);
       if (held && "id" in m && !due.has(m.id)) {
         due.set(m.id, clock.now + lasts(m.params) * 1000);
+        const record = {
+          names: (m.params?.effects ?? []).flatMap((e: any) => (e.animations ?? []).map((a: any) => a.$name)),
+          sentAt: clock.now,
+        };
+        records.set(m.id, record);
+        played.push(record);
       }
     }
     for (const [id, at] of due) {
       if (!answered.has(id) && clock.now >= at) {
         answered.add(id);
+        records.get(id)!.answeredAt = clock.now;
         motionEndedAt = Math.max(motionEndedAt, clock.now);
         h.game.connection.receive({ jsonrpc: "2.0", id, result: [0] } as any);
       }
@@ -106,7 +115,7 @@ end
       )
     : null;
   ui.setMotion(false);
-  return { requested: due.size, motionEndedAt, continuedAt, firstLetterAt };
+  return { requested: due.size, played, motionEndedAt, continuedAt, firstLetterAt };
 }
 
 describe("in play, a screen line's `wait` holds until the motion it plays has ended (I-2909)", () => {
@@ -149,9 +158,58 @@ describe("in play, a screen line's `wait` holds until the motion it plays has en
     expect(continuedAt!).toBeLessThanOrEqual(2300);
   });
 
-  test("the departing half plays before the arriving half", async () => {
-    const { motionEndedAt } = await play("[[navigate menu to settings using fade over 2s wait]]", ["pause"]);
-    expect(motionEndedAt).toBeGreaterThanOrEqual(4000);
+  test("the departing half plays and ends before the arriving half starts", async () => {
+    const { played } = await play("[[navigate menu to settings using fade over 2s wait]]", ["pause"]);
+    expect(played.map((p) => p.names)).toEqual([["fadeout"], ["fadein"]]);
+    const [departing, arriving] = played;
+    expect(departing!.answeredAt).toBeGreaterThanOrEqual(2000);
+    expect(arriving!.sentAt).toBeGreaterThanOrEqual(departing!.answeredAt!);
+    expect(arriving!.answeredAt).toBeGreaterThanOrEqual(arriving!.sentAt + 2000);
+  });
+
+  test("a textless screen line with `wait` closes a text box that opened by itself", async () => {
+    const h = createHarness(`layout note {
+  paper {
+    note {
+      text
+    }
+  }
+}
+layout panel {
+  text "Panel"
+}
+
+scene start
+  @note: Before.
+  [[open panel using fade over 2s wait]]
+  @note: After.
+end
+`, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      holdAnimations: true,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+      },
+    });
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    const ui: any = h.game.module.ui;
+    h.jumpToFlow("start");
+    new Coordinator(h.game, h.nextBeat()! as any);
+    await flushMicrotasks(40);
+    expect(ui.findIds("note")).toHaveLength(1);
+    const line = h.nextBeat()!;
+    expect(line.text).toBeUndefined();
+    h.reset();
+    new Coordinator(h.game, line as any);
+    await flushMicrotasks(40);
+    for (const m of wire(h.messages).filter((m: any) => m?.method === "ui/animate")) {
+      h.game.connection.receive({ jsonrpc: "2.0", id: m.id, result: [0] } as any);
+    }
+    await flushMicrotasks(40);
+    expect(ui.findIds("note")).toEqual([]);
   });
 
   test("text after a `navigate … wait` starts typing when the switch has ended", async () => {
