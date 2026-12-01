@@ -11,10 +11,13 @@ import { ChangeStartingValuesMessage } from "@impower/spark-editor-protocol/src/
 import { ConnectedPreviewMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ConnectedPreviewMessage";
 import {
   advanceQueuedSynthPoints,
-  dropQueuedSynthPoints,
+  currentQueuedSynthPoints,
+  queueSynthPoint,
+  SynthSourceGenerations,
   ChangePreviewAudioPreference,
   ConfigureSynthPreview,
   EditSynthInPreview,
+  type QueuedSynthPoint,
   type SynthPreviewPoint,
 } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import { DeleteSavesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/DeleteSavesMessage";
@@ -161,7 +164,8 @@ export class SparkdownPreviewGamePanelManager {
   protected _listeners = new Set<(message: any) => void>();
 
   protected _gameRunning = false;
-  protected _explicitSynths: SynthPreviewPoint[] = [];
+  protected _explicitSynths: QueuedSynthPoint[] = [];
+  protected _sourceGenerations = new SynthSourceGenerations();
   protected _lastSourceCaret?: SynthPreviewPoint;
 
   notifySynthPreview() {
@@ -184,7 +188,7 @@ export class SparkdownPreviewGamePanelManager {
       ...(caret ? { caret } : {}),
     }));
     if (visible && this._connected && !this._gameRunning) {
-      const queued = this._explicitSynths;
+      const queued = currentQueuedSynthPoints(this._explicitSynths, this._sourceGenerations);
       this._explicitSynths = [];
       for (const point of queued) panel.webview.postMessage(EditSynthInPreview.notification(point));
     }
@@ -284,9 +288,9 @@ export class SparkdownPreviewGamePanelManager {
   ) {
     if (explicitSynth && (this._gameRunning || vscode.debug.activeDebugSession)) return;
     if (!explicitSynth) this._explicitSynths = [];
-    else this._explicitSynths.push(explicitSynth.sourceVersion == null && document
+    else this._explicitSynths = queueSynthPoint(this._explicitSynths, explicitSynth.sourceVersion == null && document
       ? { ...explicitSynth, sourceVersion: document.version }
-      : explicitSynth);
+      : explicitSynth, this._sourceGenerations);
     if (this._panel) {
       const viewColumn = this._viewColumn;
       this._panel.reveal(viewColumn, !!explicitSynth);
@@ -683,8 +687,10 @@ export class SparkdownPreviewGamePanelManager {
     this._fileWatchersRegistered = true;
     const notify = (type: FileChangeType, fileUri: vscode.Uri) => {
       this._workspaceFilesStale = true;
-      if (type === FileChangeType.Deleted) {
-        this._explicitSynths = dropQueuedSynthPoints(this._explicitSynths, [fileUri.toString()]);
+      const uri = fileUri.toString();
+      if (type !== FileChangeType.Changed ||
+          !vscode.workspace.textDocuments.some((document) => document.uri.toString() === uri)) {
+        this._sourceGenerations.replace(uri);
       }
       this.sendNotification(DidChangeWatchedFilesMessage.type, {
         changes: [{ type, uri: fileUri.toString() }],
@@ -755,7 +761,7 @@ export class SparkdownPreviewGamePanelManager {
   notifyClosedTextDocument(document: vscode.TextDocument) {
     const uri = document.uri.toString();
     if (this._lastSourceCaret?.uri === uri) this._lastSourceCaret = undefined;
-    this._explicitSynths = dropQueuedSynthPoints(this._explicitSynths, [uri]);
+    this._sourceGenerations.replace(uri);
     if (!this.isProjectScript(document)) {
       return;
     }

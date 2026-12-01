@@ -23,6 +23,7 @@ export type SynthCommandState = "pending" | "admitted" | "rejected" | "retired";
 
 export interface SynthCommandView {
   readonly point: Readonly<SynthPreviewPoint>;
+  readonly generation?: number;
   readonly verified: boolean;
   readonly state: SynthCommandState;
   readonly attempt: number;
@@ -45,6 +46,7 @@ interface SynthCommand extends SynthCommandView {
 interface SynthPreviewHost {
   lookup(point: SynthPreviewPoint): Promise<SynthLookupResult>;
   sourceVersion?(uri: string): number | undefined;
+  sourceGeneration?(uri: string): number | undefined;
   render(synth: Synth, sampleRate: number): Promise<RenderSynthResult | undefined>;
   context(): AudioContext | undefined | Promise<AudioContext | undefined>;
   sampleRate?(): number | undefined;
@@ -63,7 +65,8 @@ export class SynthPreviewController {
   private explicitTarget?: Pick<NonNullable<InspectSynthResult>, "name" | "parent">;
   private readonly pendingCommands: SynthCommand[] = [];
   private readonly admitting = new Set<SynthCommand>();
-  private readonly compiledRevisions = new Map<string, number>();
+  private readonly compiledRevisions = new Map<string, { generation?: number; version: number }>();
+  private shownGeneration?: number;
   private playInspectorAudio = true;
   private prepared?: { target: string; audio: RenderSynthResult };
   private interrupted = false;
@@ -103,6 +106,7 @@ export class SynthPreviewController {
         const ahead = point.sourceVersion != null && known != null && point.sourceVersion > known;
         const command: SynthCommand = {
           point,
+          generation: this.host.sourceGeneration?.(point.uri),
           verified: point.sourceVersion == null || point.sourceVersion === known || ahead,
           state: "pending",
           attempt: 0,
@@ -113,7 +117,7 @@ export class SynthPreviewController {
           settle,
         };
         this.pendingCommands.push(command);
-        if (ahead && (this.compiledRevisions.get(point.uri) ?? -1) < point.sourceVersion!) {
+        if (ahead && !this.compiledAt(command)) {
           command.parked = "source";
         } else {
           this.attempt(command);
@@ -124,15 +128,39 @@ export class SynthPreviewController {
     return this.display(point, explicit, undefined, admit);
   }
 
-  async compiled(scripts: Readonly<Record<string, number>>) {
+  private replaced(command: SynthCommand) {
+    return command.generation !== this.host.sourceGeneration?.(command.point.uri);
+  }
+
+  private compiledAt(command: SynthCommand) {
+    const { uri, sourceVersion } = command.point;
+    const compiled = this.compiledRevisions.get(uri);
+    return compiled != null && sourceVersion != null && compiled.generation === command.generation && compiled.version >= sourceVersion;
+  }
+
+  private retireReplaced() {
+    for (const command of [...this.pendingCommands]) {
+      if (this.replaced(command)) this.end(command, "retired");
+    }
+  }
+
+  async compiled(scripts: Readonly<Record<string, number>>, sources?: Readonly<Record<string, number>>) {
+    this.retireReplaced();
+    const generationOf = (uri: string) =>
+      sources ? (Object.hasOwn(sources, uri) ? sources[uri] : null) : this.host.sourceGeneration?.(uri);
     for (const [uri, version] of Object.entries(scripts)) {
-      this.compiledRevisions.set(uri, Math.max(version, this.compiledRevisions.get(uri) ?? version));
+      const generation = generationOf(uri);
+      if (generation === null) continue;
+      const previous = this.compiledRevisions.get(uri);
+      if (!previous || (generation ?? 0) > (previous.generation ?? 0) ||
+          (generation === previous.generation && version > previous.version)) {
+        this.compiledRevisions.set(uri, { generation, version });
+      }
     }
     for (const command of [...this.pendingCommands]) {
       const { uri, sourceVersion } = command.point;
       if (command.parked !== "source" || !Object.hasOwn(scripts, uri)) continue;
-      if (scripts[uri] === sourceVersion) this.attempt(command);
-      else if (sourceVersion != null && scripts[uri]! > sourceVersion) this.end(command, "retired");
+      if (generationOf(uri) === command.generation && scripts[uri] === sourceVersion) this.attempt(command);
     }
     for (;;) {
       const waiting = [...this.pendingCommands.filter(command => command.parked == null), ...this.admitting]
@@ -167,6 +195,10 @@ export class SynthPreviewController {
       }
     }
     if (command.state !== "pending" || command.attempt !== attempt) return;
+    if (this.replaced(command)) {
+      this.end(command, "retired");
+      return;
+    }
     if (command.interrupted || !this.host.eligible()) {
       command.parked = "window";
       this.touch(command);
@@ -175,10 +207,6 @@ export class SynthPreviewController {
     if (result === undefined) {
       const { uri, sourceVersion } = command.point;
       if (!failed && command.verified && sourceVersion != null && sourceVersion !== this.host.sourceVersion?.(uri)) {
-        if ((this.compiledRevisions.get(uri) ?? -1) > sourceVersion) {
-          this.end(command, "retired");
-          return;
-        }
         command.parked = "source";
         this.touch(command);
         return;
@@ -190,6 +218,7 @@ export class SynthPreviewController {
     for (const older of this.pendingCommands.slice(0, index)) this.end(older, "retired");
     this.pendingCommands.splice(this.pendingCommands.indexOf(command), 1);
     command.state = "admitted";
+    this.shownGeneration = command.generation;
     this.admitting.add(command);
     try {
       command.settle(await this.display(command.point, true, result, command.admit));
@@ -247,7 +276,7 @@ export class SynthPreviewController {
       if (!current()) return;
       this.replacingTarget = false;
       if (result === undefined) {
-        if (explicit && point.sourceVersion != null && point.sourceVersion !== this.host.sourceVersion?.(point.uri)) {
+        if (explicit && this.shownGeneration !== this.host.sourceGeneration?.(point.uri)) {
           this.point = undefined;
           this.explicit = false;
           this.explicitTarget = undefined;
@@ -320,12 +349,12 @@ export class SynthPreviewController {
     if (changes && version != null) {
       for (const command of [...this.pendingCommands]) {
         if (command.point.uri !== uri) continue;
-        const next = command.verified ? advanceUnboundSynthPoint(command.point, version, changes) : undefined;
+        const next = command.verified && !this.replaced(command) ? advanceUnboundSynthPoint(command.point, version, changes) : undefined;
         if (!next) {
           this.end(command, "retired");
         } else if (next !== command.point) {
           command.point = next;
-          if (next.sourceVersion != null && (this.compiledRevisions.get(uri!) ?? -1) >= next.sourceVersion) {
+          if (this.compiledAt(command)) {
             this.attempt(command);
           } else {
             command.attempt += 1;
@@ -395,7 +424,6 @@ export class SynthPreviewController {
   }
 
   remove(uri: string) {
-    this.compiledRevisions.delete(uri);
     for (const command of [...this.pendingCommands]) {
       if (command.point.uri === uri) this.end(command, "retired");
     }

@@ -310,21 +310,16 @@ export function installWorkspaceWorker(
     }
     if (DidChangeWatchedFilesMessage.type.is(message)) {
       const { changes } = message.params;
-      await Promise.all(
-        changes
-          .filter((change) => change.type == FileChangeType.Deleted)
-          .map((change) => state.workspace.deleteFile(change.uri)),
-      );
-      await Promise.all(
-        changes
-          .filter((change) => change.type == FileChangeType.Created)
-          .map((change) => state.workspace.createFile(change.uri)),
-      );
-      await Promise.all(
-        changes
-          .filter((change) => change.type == FileChangeType.Changed)
-          .map((change) => state.workspace.changeFile(change.uri)),
-      );
+      const deleting = changes
+        .filter((change) => change.type == FileChangeType.Deleted)
+        .map((change) => state.workspace.deleteFile(change.uri));
+      const creating = changes
+        .filter((change) => change.type == FileChangeType.Created)
+        .map((change) => state.workspace.createFile(change.uri));
+      const changing = changes
+        .filter((change) => change.type == FileChangeType.Changed)
+        .map((change) => state.workspace.changeFile(change.uri));
+      await Promise.all([...deleting, ...creating, ...changing]);
       return;
     }
     if (DidOpenTextDocumentMessage.type.is(message)) {

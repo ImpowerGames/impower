@@ -13,9 +13,17 @@ import type { EditorBreakpoint } from "@impower/spark-editor-protocol/src/protoc
 import type { GameState as PreviewGameState } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
 import type { PreviewLine } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
 import { MessageProtocol } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import { advanceQueuedSynthPoints, dropQueuedSynthPoints, type SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import {
+  advanceQueuedSynthPoints,
+  currentQueuedSynthPoints,
+  queueSynthPoint,
+  SynthSourceGenerations,
+  type QueuedSynthPoint,
+  type SynthPreviewPoint,
+} from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import type { FileChangeType } from "@impower/spark-editor-protocol/src/enums/FileChangeType";
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
+import { DidCreateFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidCreateFilesMessage";
 import { DidDeleteFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidDeleteFilesMessage";
 import { DidRenameFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidRenameFilesMessage";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
@@ -299,7 +307,7 @@ class WorkspaceStore {
 
   readonly previewLine = signal<PreviewLineSnapshot | null>(null);
 
-  readonly requestedSynthPreviews = signal<readonly SynthPreviewPoint[]>([]);
+  readonly requestedSynthPreviews = signal<readonly QueuedSynthPoint[]>([]);
   readonly previewInspectingSynth = signal(false);
 
   readonly previewShownBeatDescription = signal<ShownBeatDescription>(null);
@@ -364,26 +372,36 @@ class WorkspaceStore {
 
 const workspace = new WorkspaceStore();
 
+const synthSourceGenerations = new SynthSourceGenerations();
+
 export const requestSynthPreview = (point: SynthPreviewPoint) => {
-  workspace.requestedSynthPreviews.value = [...workspace.requestedSynthPreviews.peek(), point];
+  workspace.requestedSynthPreviews.value = queueSynthPoint(workspace.requestedSynthPreviews.peek(), point, synthSourceGenerations);
 };
 
+export const takeRequestedSynthPreviews = () => {
+  const requested = workspace.requestedSynthPreviews.peek();
+  if (requested.length) workspace.requestedSynthPreviews.value = [];
+  return currentQueuedSynthPoints(requested, synthSourceGenerations);
+};
+
+const replacedChanges: readonly number[] = [
+  1 satisfies typeof FileChangeType.Created,
+  3 satisfies typeof FileChangeType.Deleted,
+];
+
 export const advanceRequestedSynthPreviews = (message: unknown) => {
-  const removed = DidDeleteFilesMessage.type.isNotification(message) ? message.params.files.map(({ uri }) => uri)
-    : DidRenameFilesMessage.type.isNotification(message) ? message.params.files.map(({ oldUri }) => oldUri)
+  const replaced = DidCreateFilesMessage.type.isNotification(message) || DidDeleteFilesMessage.type.isNotification(message)
+    ? message.params.files.map(({ uri }) => uri)
+    : DidRenameFilesMessage.type.isNotification(message)
+      ? message.params.files.flatMap(({ oldUri, newUri }) => [oldUri, newUri])
       : DidChangeWatchedFilesMessage.type.isNotification(message)
-        ? message.params.changes.filter(({ type }) => type === (3 satisfies typeof FileChangeType.Deleted)).map(({ uri }) => uri)
+        ? message.params.changes.filter(({ type }) => replacedChanges.includes(type)).map(({ uri }) => uri)
         : [];
-  if (removed.length) {
-    const requested = workspace.requestedSynthPreviews.peek();
-    const remaining = dropQueuedSynthPoints(requested, removed);
-    if (remaining.length !== requested.length) workspace.requestedSynthPreviews.value = remaining;
-    return;
-  }
+  synthSourceGenerations.replace(...replaced);
   if (!DidChangeTextDocumentMessage.type.isNotification(message)) return;
   const { textDocument, contentChanges } = message.params;
   const requested = workspace.requestedSynthPreviews.peek();
-  if (!requested.some((point) => point.uri === textDocument.uri)) return;
+  if (!requested.some(({ point }) => point.uri === textDocument.uri)) return;
   workspace.requestedSynthPreviews.value = advanceQueuedSynthPoints(requested, textDocument, contentChanges);
 };
 

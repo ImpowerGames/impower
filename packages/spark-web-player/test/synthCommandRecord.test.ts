@@ -23,10 +23,12 @@ const flush = async () => {
 const open = () => {
   const lookups: { point: SynthPreviewPoint; resolve: (result: SynthLookupResult) => void }[] = [];
   const versions = new Map([[MAIN, 1], [PALETTE, 1]]);
+  const generations = new Map<string, number>();
   const resume = vi.fn();
   const controller = new SynthPreviewController({
     lookup: (point) => new Promise((resolve) => lookups.push({ point: { ...point }, resolve })),
     sourceVersion: (uri) => versions.get(uri),
+    sourceGeneration: (uri) => generations.get(uri) ?? 0,
     render: async () => audio,
     context: () => undefined,
     eligible: () => true,
@@ -58,7 +60,11 @@ const open = () => {
     controller.invalidate(uri, changes, version);
   };
   const advanceHostOnly = (uri: string) => versions.set(uri, versions.get(uri)! + 1);
-  return { controller, lookups, command, answer, answerUndefined, edit, advanceHostOnly, resume, versions, order };
+  const replace = (uri: string, version: number) => {
+    generations.set(uri, (generations.get(uri) ?? 0) + 1);
+    versions.set(uri, version);
+  };
+  return { controller, lookups, command, answer, answerUndefined, edit, advanceHostOnly, replace, resume, versions, generations, order };
 };
 
 type Fixture = ReturnType<typeof open>;
@@ -340,15 +346,20 @@ describe("an author synth command record", () => {
     expect(main.record.state).toBe("admitted");
   });
 
-  it("retires a command parked behind a revision it never saw once a newer revision compiles", async () => {
+  it("keeps a command parked behind its own edit through a compile of that edit, and re-runs it when the edit's notice arrives", async () => {
     const f = open();
     const main = f.command(2);
     f.advanceHostOnly(MAIN);
     await f.answerUndefined(0);
     expect(main.record.parked).toBe("source");
     await f.controller.compiled({ [MAIN]: 2 });
+    expect(main.record).toMatchObject({ state: "pending", parked: "source" });
+    expect(f.lookups).toHaveLength(1);
+    f.controller.invalidate(MAIN, [at(9)], 2);
+    expect(f.lookups).toHaveLength(2);
+    await f.answer(1);
     await main.settled;
-    expect(main.record.state).toBe("retired");
+    expect(main.record.state).toBe("admitted");
   });
 
   it("re-runs at once when its edit arrives after the compile that carries that revision", async () => {
@@ -364,12 +375,123 @@ describe("an author synth command record", () => {
     expect(main.record.state).toBe("admitted");
   });
 
-  it("does not advance a command across a revision it missed", async () => {
-    const f = open();
-    const main = f.command(2);
-    f.controller.invalidate(MAIN, [at(9)], 3);
-    await main.settled;
-    expect(main.record.state).toBe("retired");
+  describe("across a source generation", () => {
+    it("retires at its reply when its script was replaced without an edit notice", async () => {
+      const f = open();
+      const main = f.command(2);
+      f.replace(MAIN, 2);
+      await f.answer(0);
+      await main.settled;
+      expect(main.record.state).toBe("retired");
+      expect(f.controller.selection).toBeUndefined();
+    });
+
+    it("retires at the next compile when its script was replaced while it waited behind its own edit", async () => {
+      const f = open();
+      const main = f.command(2);
+      f.advanceHostOnly(MAIN);
+      await f.answerUndefined(0);
+      expect(main.record.parked).toBe("source");
+      f.replace(MAIN, 3);
+      await f.controller.compiled({ [MAIN]: 3 });
+      await main.settled;
+      expect(main.record.state).toBe("retired");
+      expect(f.lookups).toHaveLength(1);
+    });
+
+    it("retires a late reply that arrives after a compile of the replaced script, without holding that compile", async () => {
+      const f = open();
+      const main = f.command(2);
+      f.replace(MAIN, 2);
+      await f.controller.compiled({ [MAIN]: 2 });
+      expect(main.record.state).toBe("retired");
+      await f.answer(0);
+      expect(f.controller.selection).toBeUndefined();
+      expect(f.controller.showing).toBe(false);
+    });
+
+    it("retires at its reply when its script was renamed away before the deletion notice", async () => {
+      const f = open();
+      const main = f.command(2);
+      f.replace(MAIN, 1);
+      await f.answer(0);
+      await main.settled;
+      expect(main.record.state).toBe("retired");
+      f.controller.remove(MAIN);
+      const renamed = f.command(2, PALETTE);
+      await f.answer(1);
+      await renamed.settled;
+      expect(renamed.record.state).toBe("admitted");
+    });
+
+    it("waits for the recreated script's own compile instead of a higher revision compiled before the deletion", async () => {
+      const f = open();
+      f.edit(MAIN, at(9));
+      f.edit(MAIN, at(9));
+      await f.controller.compiled({ [MAIN]: 3 });
+      f.replace(MAIN, 3);
+      f.controller.remove(MAIN);
+      f.replace(MAIN, 1);
+      const recreated = f.command(2);
+      expect(recreated.record).toMatchObject({ generation: 2, point: { sourceVersion: 1 } });
+      f.edit(MAIN, at(9));
+      expect(recreated.record).toMatchObject({ state: "pending", parked: "source", point: { sourceVersion: 2 } });
+      expect(f.lookups).toHaveLength(1);
+      const compiling = f.controller.compiled({ [MAIN]: 2 });
+      expect(f.lookups).toHaveLength(2);
+      await f.answer(1, "oboe");
+      await compiling;
+      await recreated.settled;
+      expect(recreated.record.state).toBe("admitted");
+    });
+
+    it("waits through a compile stamped with an older generation, or with none while the script updates", async () => {
+      const f = open();
+      f.replace(MAIN, 1);
+      const main = f.command(2, MAIN, 2);
+      expect(main.record).toMatchObject({ parked: "source", generation: 1 });
+      await f.controller.compiled({ [MAIN]: 2 }, { [MAIN]: 0 });
+      expect(f.lookups).toHaveLength(0);
+      await f.controller.compiled({ [MAIN]: 2 }, {});
+      expect(f.lookups).toHaveLength(0);
+      const compiling = f.controller.compiled({ [MAIN]: 2 }, { [MAIN]: 1 });
+      expect(f.lookups).toHaveLength(1);
+      await f.answer(0);
+      await compiling;
+      expect(main.record.state).toBe("admitted");
+    });
+  });
+
+  describe("the shown explicit synth when a refresh finds no declaration", () => {
+    const shown = async () => {
+      const f = open();
+      const main = f.command(2);
+      await f.answer(0);
+      await main.settled;
+      expect(f.controller.showing).toBe(true);
+      return f;
+    };
+    const refresh = async (f: Fixture) => {
+      const refreshing = f.controller.select(f.controller.selection, true);
+      await f.answerUndefined(f.lookups.length - 1);
+      return refreshing;
+    };
+
+    it("stays shown through a transient revision mismatch while an edit's notice is on its way", async () => {
+      const f = await shown();
+      f.advanceHostOnly(MAIN);
+      expect(await refresh(f)).toBeUndefined();
+      expect(f.controller.showing).toBe(true);
+      expect(f.controller.selection).toMatchObject({ uri: MAIN, line: 2 });
+    });
+
+    it("clears once its script was replaced", async () => {
+      const f = await shown();
+      f.replace(MAIN, 2);
+      expect(await refresh(f)).toBe(false);
+      expect(f.controller.showing).toBe(false);
+      expect(f.controller.selection).toBeUndefined();
+    });
   });
 
   it("holds a command made against a revision the player has not seen yet until that revision compiles", async () => {

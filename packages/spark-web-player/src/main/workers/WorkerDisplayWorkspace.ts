@@ -17,6 +17,7 @@ export interface WorkerDisplayWorkspace {
   gameLink: WorkerGameLink;
   inspectSynth(params: InspectSynthParams): Promise<SynthLookupResult>;
   synthSourceVersion(uri: string): number | undefined;
+  sourceGeneration(uri: string): number;
   programHeld(program: string): Promise<void>;
   addWorkerHangListener(listener: (hang: WorkerHang) => void): () => void;
   isSetAside(point: PreviewPoint): boolean;

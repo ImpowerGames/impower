@@ -175,8 +175,9 @@ it.each([
     { uri: voices, line: 4, sourceVersion: 1 },
   ];
   for (const point of queued) requestSynthPreview(point);
+  const before = workspace.requestedSynthPreviews.peek();
   const params = { textDocument: { uri: voices, version: 2 }, contentChanges };
   sendProtocolMessage(DidChangeTextDocumentMessage.type.notification(params));
-  expect(workspace.requestedSynthPreviews.value).toEqual(advanceQueuedSynthPoints(queued, params.textDocument, params.contentChanges));
-  expect(workspace.requestedSynthPreviews.value).not.toEqual(queued);
+  expect(workspace.requestedSynthPreviews.value).toEqual(advanceQueuedSynthPoints(before, params.textDocument, params.contentChanges));
+  expect(workspace.requestedSynthPreviews.value.map(({ point }) => point)).not.toEqual(queued);
 });

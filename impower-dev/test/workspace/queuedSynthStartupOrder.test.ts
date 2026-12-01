@@ -64,7 +64,7 @@ it("sends buffered document changes before an Edit Synth relying on their revisi
     sendProtocolMessage(DidChangeTextDocumentMessage.type.notification({
       textDocument: { uri, version: 2 }, contentChanges: [{ range: { start: at, end: at }, text: "\n" }],
     }));
-    expect(store.requestedSynthPreviews.peek()[0]?.sourceVersion).toBe(2);
+    expect(store.requestedSynthPreviews.peek()[0]?.point.sourceVersion).toBe(2);
     f.release!();
     await vi.waitFor(() => expect(f.wire.some(m => m.method === "textDocument/didChange")).toBe(true));
     const delivery = f.wire.filter(m => ["textDocument/didChange", "preview/editSynth"].includes(m.method))

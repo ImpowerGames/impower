@@ -58,6 +58,7 @@ const wireAdapter = (player: Player, followsCursor: boolean) => {
     inspectSynth: adapter.inspectSynth.bind(adapter),
     selectTextDocument: adapter.selectTextDocument.bind(adapter),
     synthSourceVersion: documentVersion,
+    sourceGeneration: adapter.sourceGeneration.bind(adapter),
   });
   versions.set(MAIN_URI, 1);
   versions.set(palette, 1);

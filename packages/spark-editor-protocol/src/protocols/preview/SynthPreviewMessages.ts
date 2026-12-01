@@ -12,27 +12,55 @@ export function advanceUnboundSynthPoint(
   version: number,
   changes: readonly TextDocumentContentChangeEvent[],
 ): SynthPreviewPoint | undefined {
-  if (point.sourceVersion === version) return point;
-  if ((point.sourceVersion != null && version !== point.sourceVersion + 1) ||
-      !changes.length ||
+  if (point.sourceVersion != null && version <= point.sourceVersion) return point;
+  if (!changes.length ||
       changes.some(change => !("range" in change) || change.range.start.line <= point.line)) return;
   return point.sourceVersion == null ? point : { ...point, sourceVersion: version };
 }
 
+export class SynthSourceGenerations {
+  private readonly generations = new Map<string, number>();
+
+  of(uri: string) {
+    return this.generations.get(uri) ?? 0;
+  }
+
+  replace(...uris: readonly string[]) {
+    for (const uri of uris) this.generations.set(uri, this.of(uri) + 1);
+  }
+}
+
+export interface QueuedSynthPoint {
+  readonly point: SynthPreviewPoint;
+  readonly generation: number;
+}
+
+export function queueSynthPoint(
+  queue: readonly QueuedSynthPoint[],
+  point: SynthPreviewPoint,
+  generations: SynthSourceGenerations,
+): QueuedSynthPoint[] {
+  return [...queue, { point, generation: generations.of(point.uri) }];
+}
+
 export function advanceQueuedSynthPoints(
-  points: readonly SynthPreviewPoint[],
+  queue: readonly QueuedSynthPoint[],
   textDocument: { uri: string; version: number },
   changes: readonly TextDocumentContentChangeEvent[],
-): SynthPreviewPoint[] {
-  return points.flatMap((point) => {
-    if (point.uri !== textDocument.uri) return [point];
-    const next = advanceUnboundSynthPoint(point, textDocument.version, changes);
-    return next ? [next] : [];
+): QueuedSynthPoint[] {
+  return queue.flatMap((queued) => {
+    if (queued.point.uri !== textDocument.uri) return [queued];
+    const next = advanceUnboundSynthPoint(queued.point, textDocument.version, changes);
+    if (!next) return [];
+    return next === queued.point ? [queued] : [{ point: next, generation: queued.generation }];
   });
 }
 
-export function dropQueuedSynthPoints(points: readonly SynthPreviewPoint[], uris: readonly string[]): SynthPreviewPoint[] {
-  return points.filter((point) => !uris.includes(point.uri));
+export function currentQueuedSynthPoints(
+  queue: readonly QueuedSynthPoint[],
+  generations: SynthSourceGenerations,
+): SynthPreviewPoint[] {
+  return queue.filter(({ point, generation }) => generation === generations.of(point.uri)).map(({ point }) => point);
 }
 
 export const ConfigureSynthPreview = new MessageProtocolNotificationType<

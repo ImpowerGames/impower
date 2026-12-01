@@ -582,6 +582,7 @@ export class GamePlayerController {
     this._synth = new SynthPreviewController({
       lookup: (point) => workspace?.inspectSynth?.(point) ?? Promise.resolve(null),
       sourceVersion: (uri) => workspace?.synthSourceVersion?.(uri),
+      sourceGeneration: (uri) => workspace?.sourceGeneration?.(uri),
       render: (synth, sampleRate) =>
         workspace?.gameLink?.request(RenderSynthMessage, { synth, sampleRate }) ??
         Promise.resolve(undefined),
@@ -2254,7 +2255,7 @@ export class GamePlayerController {
   protected handleCompiledProgram = async (
     message: CompiledProgramMessage.Notification,
   ) => {
-    const { program } = message.params;
+    const { program, sources } = message.params;
     if (!this.synthPreviewEligible()) return this.loadProgram(program);
     const explicit = this._synth.explicitSelections;
     const caret = !explicit.length && this._synthFollowsCursor
@@ -2263,7 +2264,7 @@ export class GamePlayerController {
     const points = (caret ? [caret] : explicit).filter(point => Object.hasOwn(program.scripts, point.uri));
     if (!points.length) return this.loadProgram(program);
     const accepted = this.acceptProgram(program);
-    if (!caret) await this._synth.compiled(program.scripts);
+    if (!caret) await this._synth.compiled(program.scripts, sources);
     const shown = caret ?? (this._synth.selection && points.includes(this._synth.selection) ? this._synth.selection : undefined);
     const refreshed = shown ? await this.inspectStoppedSynth(shown, !caret) : undefined;
     if (accepted) await this.loadNewestProgram(program);

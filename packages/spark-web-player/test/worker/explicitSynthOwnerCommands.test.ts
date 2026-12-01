@@ -36,6 +36,7 @@ const openLibrary = async () => {
   Object.assign(player.workspace, {
     inspectSynth: adapter.inspectSynth.bind(adapter),
     synthSourceVersion: adapter.synthSourceVersion.bind(adapter),
+    sourceGeneration: adapter.sourceGeneration.bind(adapter),
     compileTextDocument: async ({ textDocument }: { textDocument: { uri: string } }) => {
       compiled.push(textDocument.uri);
       await compile(textDocument.uri);

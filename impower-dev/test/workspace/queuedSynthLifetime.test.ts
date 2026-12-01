@@ -3,6 +3,7 @@ import { act } from "preact/test-utils";
 import { expect, it, vi } from "vitest";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
+import { DidRenameFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidRenameFilesMessage";
 import { FileChangeType } from "@impower/spark-editor-protocol/src/enums/FileChangeType";
 
 const f = vi.hoisted(() => ({
@@ -82,9 +83,28 @@ it("forgets only the deleted script when its URI is reused before the preview's 
     sendProtocolMessage(DidChangeWatchedFilesMessage.type.notification({ changes: [{ uri, type: FileChangeType.Deleted }] }));
     f.files[uri] = { uri, text: "define oboe as synth with\n  volume = 1\nend\n", version: 1 };
     sendProtocolMessage(DidChangeWatchedFilesMessage.type.notification({ changes: [{ uri, type: FileChangeType.Created }] }));
+    const oboe = { uri, line: 0, sourceVersion: 1 };
+    s.requestSynthPreview(oboe);
     await s.mount(0);
     f.replies[0]!();
-    await vi.waitFor(() => expect(edits().length).toBeGreaterThan(0));
-    expect(edits()).toEqual([[0, kept]]);
+    await vi.waitFor(() => expect(edits().length).toBeGreaterThan(1));
+    expect(edits()).toEqual([[0, kept], [0, oboe]]);
+  } finally { await s.cleanup(); }
+}, 30000);
+
+it("forgets a renamed script's queued command and delivers one made in the renamed script", async () => {
+  const s = await setup();
+  const renamed = "file://a/renamed.sd";
+  const kept = { uri: "file://a/other.sd", line: 0, sourceVersion: 1 };
+  try {
+    s.requestSynthPreview(point);
+    s.requestSynthPreview(kept);
+    sendProtocolMessage(DidRenameFilesMessage.type.notification({ files: [{ oldUri: uri, newUri: renamed }] }));
+    const moved = { uri: renamed, line: 1, sourceVersion: 1 };
+    s.requestSynthPreview(moved);
+    await s.mount(0);
+    f.replies[0]!();
+    await vi.waitFor(() => expect(edits().length).toBeGreaterThan(1));
+    expect(edits()).toEqual([[0, kept], [0, moved]]);
   } finally { await s.cleanup(); }
 }, 30000);

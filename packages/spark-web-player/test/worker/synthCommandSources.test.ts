@@ -2,6 +2,8 @@ import { expect, it, vi } from "vitest";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
+import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
+import { FileChangeType } from "@impower/spark-editor-protocol/src/enums/FileChangeType";
 import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerDocumentMessage";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
 import { createPlayerHarness, LoopbackConnection, settle } from "./playerHarness";
@@ -15,8 +17,11 @@ const startFrom = { file: root, line: 1 };
 const mainText = "scene start\n  Ships wait.\nend\ndefine reed as synth with\n  pitch = { frequency = 320 }\nend\n";
 const childText = "define flute as reed with\n  volume = 0.7\nend\n";
 
-async function open() {
-  const player = await createPlayerHarness({ files: [{ uri: root, text: mainText }, { uri: child, text: childText }], startFrom });
+const harbor = "file:///library/voices/harbor.sd";
+const harborText = "scene harbor\n  Gulls.\nend\ndefine reed as synth with\n  pitch = { frequency = 440 }\nend\n";
+
+async function open(extra: { uri: string; text: string }[] = []) {
+  const player = await createPlayerHarness({ files: [{ uri: root, text: mainText }, { uri: child, text: childText }, ...extra], startFrom });
   window.requestAnimationFrame ??= cb => window.setTimeout(() => cb(performance.now()), 0);
   const c = player.controller;
   const raw = (uri: string) => player.page.sendRequest(CompileProgramMessage.type, { textDocument: { uri }, startFrom });
@@ -27,13 +32,15 @@ async function open() {
   }
   expect((await compile(root)).scripts[child]).toBe(1);
   await player.select(1, root);
-  const { adapter, versions } = installWorkspaceAdapter(player, new LoopbackConnection());
+  const connection = new LoopbackConnection();
+  const { adapter, versions } = installWorkspaceAdapter(player, connection);
   versions.set(root, 1);
   versions.set(child, 1);
   adapter.loadConfiguration({ scriptFiles: "**/*.sd" });
   Reflect.get(adapter, "markProjectLoaded").call(adapter);
   Object.assign(player.workspace, {
     inspectSynth: adapter.inspectSynth.bind(adapter), synthSourceVersion: adapter.synthSourceVersion.bind(adapter),
+    sourceGeneration: adapter.sourceGeneration.bind(adapter),
     compileTextDocument: ({ textDocument }: { textDocument: { uri: string } }) => compile(textDocument.uri),
   });
   const disk = (text: string, version: number) => Object.assign(adapter, {
@@ -48,8 +55,45 @@ async function open() {
   const press = () => sendProtocolMessage(EditSynthInPreview.notification({ uri: child, line: 1, sourceVersion: 1 }));
   const pitch = () => c._synth.state?.audio?.pitch[0];
   const label = () => c._synth.state?.target.name;
-  return { player, c, raw, compile, adapter, disk, follow, press, pitch, label };
+  return { player, c, raw, compile, adapter, connection, disk, follow, press, pitch, label };
 }
+
+it("counts every replacement in one watched-file message before the next message is handled", async () => {
+  const f = await open();
+  try {
+    f.disk(childText.replace("flute", "oboe"), 1);
+    const seen: number[] = [];
+    f.connection.addEventListener("message", () => { seen.push(f.adapter.sourceGeneration(child)); });
+    const host = new LoopbackConnection();
+    host.peer = f.connection;
+    host.postMessage(DidChangeWatchedFilesMessage.type.notification({
+      changes: [{ uri: child, type: FileChangeType.Deleted }, { uri: child, type: FileChangeType.Created }],
+    }));
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    expect(seen).toEqual([2]);
+    await settle(60);
+  } finally { f.player.dispose(); }
+}, 30000);
+
+it("resolves the child through the held owner when two current owners resolve its parent differently", async () => {
+  const f = await open([{ uri: harbor, text: harborText }]);
+  const inspected = vi.spyOn(f.player.workspace as unknown as { inspectSynth: (point: unknown) => Promise<unknown> }, "inspectSynth");
+  try {
+    expect(Object.keys((await f.raw(harbor)).program.scripts).sort()).toEqual([harbor, child]);
+    expect((await f.compile(root)).scripts).toHaveProperty([harbor], 1);
+    f.press();
+    await vi.waitFor(() => expect(f.pitch()).toBe(320));
+    const before = inspected.mock.calls.length;
+    await f.compile(harbor);
+    await settle(60);
+    expect(inspected.mock.calls.length).toBeGreaterThan(before);
+    expect(f.pitch()).toBe(320);
+    await f.player.select(1, harbor);
+    await f.compile(harbor);
+    await vi.waitFor(() => expect(f.pitch()).toBe(440));
+    expect(f.label()).toBe("flute");
+  } finally { f.player.dispose(); }
+}, 30000);
 
 
 it("a deleted file's higher compiled revision cannot admit a lookup early after the path is reused", async () => {

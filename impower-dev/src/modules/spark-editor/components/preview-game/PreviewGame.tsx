@@ -1,6 +1,6 @@
 import { useComputed } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
-import workspace from "../../workspace/WorkspaceStore";
+import workspace, { takeRequestedSynthPreviews } from "../../workspace/WorkspaceStore";
 import { WorkspaceConstants } from "../../workspace/WorkspaceConstants";
 import workspaceSettings from "../../workspace/settings/WorkspaceSettings";
 import workspaceShortcuts from "../../workspace/shortcuts/WorkspaceShortcuts";
@@ -184,10 +184,8 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
         );
         const sendRequestedSynths = () => {
           const connection = iframeChannelRef.current;
-          const requested = workspace.requestedSynthPreviews.peek();
-          if (!connection || !initializedRef.current || !visibleRef.current || !requested.length) return;
-          workspace.requestedSynthPreviews.value = [];
-          for (const point of requested) connection.postMessage(EditSynthInPreview.notification(point));
+          if (!connection || !initializedRef.current || !visibleRef.current || !workspace.requestedSynthPreviews.peek().length) return;
+          for (const point of takeRequestedSynthPreviews()) connection.postMessage(EditSynthInPreview.notification(point));
         };
         const configureSynth = (sendRequested = true) => {
           const current = workspaceSettings.preferences.peek();

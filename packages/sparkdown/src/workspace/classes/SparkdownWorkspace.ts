@@ -143,6 +143,16 @@ export abstract class SparkdownWorkspace {
 
   protected _documentVersions = new Map<string, number>();
 
+  protected _sourceGenerations = new Map<string, number>();
+
+  sourceGeneration(uri: string) {
+    return this._sourceGenerations.get(uri) ?? 0;
+  }
+
+  protected replaceSource(uri: string) {
+    this._sourceGenerations.set(uri, this.sourceGeneration(uri) + 1);
+  }
+
   protected _documentSelected?: {
     file: string;
     line: number;
@@ -1214,18 +1224,25 @@ export abstract class SparkdownWorkspace {
     const filesRevision = this._fileUpdatesByUri.size ? undefined : this._filesRevision;
     const startFrom = this.compileStartFrom();
     this._lastCompileStartFrom = startFrom;
-    const result = await this._compilerChannelConnection.sendRequest(
-      CompileProgramMessage.type,
-      {
-        textDocument: { uri },
-        startFrom,
-      },
-    );
+    const generations = new Map(this._sourceGenerations);
+    const updating = new Set(this._fileUpdatesByUri.keys());
+    const result: CompileProgramResult & Pick<CompiledProgramParams, "sources"> =
+      await this._compilerChannelConnection.sendRequest(
+        CompileProgramMessage.type,
+        {
+          textDocument: { uri },
+          startFrom,
+        },
+      );
     if (!result.program?.summary) {
       this._programTransport.decode(result.program);
     }
     this._compiledFilesRevisions.set(uri, filesRevision);
-    return result;
+    const scripts = Object.keys(result.program?.scripts ?? {}).filter((script) => !updating.has(script));
+    return {
+      ...result,
+      sources: Object.fromEntries(scripts.map((script) => [script, generations.get(script) ?? 0])),
+    };
   }
 
   locatorOf(program: SparkProgram): AsyncProgramLocator {
@@ -1452,6 +1469,7 @@ export abstract class SparkdownWorkspace {
   }
 
   async createFile(uri: string) {
+    this.replaceSource(uri);
     const file = await this.trackFileUpdate(uri, async () => {
       await this.projectLoaded();
       if (this.getFileType(uri) === "script") {
@@ -1490,6 +1508,7 @@ export abstract class SparkdownWorkspace {
     if (this._projectLoaded && !this.changesFromFile(uri)) {
       return this._watchedFiles.get(uri);
     }
+    this.replaceSource(uri);
     const file = await this.trackFileUpdate(uri, async () => {
       if (!this._projectLoaded) {
         await this.projectLoaded();
@@ -1526,6 +1545,7 @@ export abstract class SparkdownWorkspace {
   }
 
   async deleteFile(uri: string) {
+    this.replaceSource(uri);
     const deletedFile = await this.trackFileUpdate(uri, async () => {
       await this.projectLoaded();
       const deletedFile = this._watchedFiles.get(uri);

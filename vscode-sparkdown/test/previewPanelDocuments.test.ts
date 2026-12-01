@@ -291,13 +291,14 @@ describe("the Game Preview panel", () => {
         : [{ range: new Range(new Position(0, 0), new Position(7, 0)), text: "define replaced as synth with\nend\n" }];
       const revised = document(uri, text, 2);
       state.vscode.workspace.textDocuments = [revised, other];
+      const before = manager._explicitSynths;
       manager.notifyChangedTextDocument(revised, changes);
       finish();
       await open;
-      const expected = advanceQueuedSynthPoints(queued, { uri, version: 2 }, changes.map(({ range, text }) => ({
+      const expected = advanceQueuedSynthPoints(before, { uri, version: 2 }, changes.map(({ range, text }) => ({
         range: { start: { line: range.start.line, character: range.start.character }, end: { line: range.end.line, character: range.end.character } },
         text,
-      })));
+      }))).map(({ point }) => point);
       expect(posted.filter(m => m.method === "preview/editSynth").map(m => m.params)).toEqual(expected);
     } finally {
       finish();
@@ -351,14 +352,20 @@ describe("the Game Preview panel", () => {
     }
   });
 
-  it("drops only a watched-deleted script's command made while a new preview connects", async () => {
+  it.each(["deleted", "renamed", "deleted and recreated"])("drops only a watched %s script's command made while a new preview connects", async (change) => {
     const { manager, posted, document } = await load();
     const { editor, Position, Selection } = await import("./fakeVscode");
     const one = document("file:///project/one.sd", "define one as synth with\n  volume = 0.3\nend\n", 1);
     const two = document("file:///project/two.sd", "define two as synth with\n  volume = 0.8\nend\n", 1);
     const selected = new Position(1, 2);
-    const deletions: ((uri: { toString(): string }) => void)[] = [];
-    state.watchers = [{ onDidCreate: () => {}, onDidChange: () => {}, onDidDelete: (listener: (uri: { toString(): string }) => void) => deletions.push(listener) }];
+    type Listener = (uri: { toString(): string }) => void;
+    const deletions: Listener[] = [];
+    const creations: Listener[] = [];
+    state.watchers = [{
+      onDidCreate: (listener: Listener) => creations.push(listener),
+      onDidChange: () => {},
+      onDidDelete: (listener: Listener) => deletions.push(listener),
+    }];
     state.vscode.workspace.textDocuments = [one, two];
     const configuration = vi.spyOn(state.vscode.workspace, "getConfiguration").mockReturnValue({ get: () => false });
     const panel = manager._panel;
@@ -381,10 +388,23 @@ describe("the Game Preview panel", () => {
       await command(two);
       expect(deletions).toHaveLength(1);
       deletions[0]!({ toString: () => one.uri.toString() });
+      const replacement = change === "renamed"
+        ? document("file:///project/renamed.sd", "define one as synth with\n  volume = 0.3\nend\n", 1)
+        : change === "deleted and recreated"
+          ? document(one.uri.toString(), "define oboe as synth with\n  volume = 1\nend\n", 1)
+          : undefined;
+      if (replacement) {
+        creations[0]!({ toString: () => replacement.uri.toString() });
+        state.vscode.workspace.textDocuments = [replacement, two];
+        await command(replacement);
+      }
       finish();
       await open;
       const edits = posted.filter(m => m.method === "preview/editSynth").map(m => m.params);
-      expect(edits).toEqual([{ uri: two.uri.toString(), line: 1, sourceVersion: 1 }]);
+      expect(edits).toEqual([
+        { uri: two.uri.toString(), line: 1, sourceVersion: 1 },
+        ...(replacement ? [{ uri: replacement.uri.toString(), line: 1, sourceVersion: 1 }] : []),
+      ]);
     } finally {
       finish();
       state.watchers = [];

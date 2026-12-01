@@ -32,6 +32,7 @@ it("preserves a verified-by-compiler selection on the first edit after a file sn
   Object.assign(player.workspace, {
     inspectSynth: adapter.inspectSynth.bind(adapter),
     synthSourceVersion: adapter.synthSourceVersion.bind(adapter),
+    sourceGeneration: adapter.sourceGeneration.bind(adapter),
     compileTextDocument: adapter.compileTextDocument.bind(adapter),
   });
   c.registerProtocolHandlers();

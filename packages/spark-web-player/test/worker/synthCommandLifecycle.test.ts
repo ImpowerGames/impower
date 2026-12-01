@@ -43,6 +43,7 @@ async function open() {
   Object.assign(player.workspace, {
     inspectSynth: adapter.inspectSynth.bind(adapter),
     synthSourceVersion: adapter.synthSourceVersion.bind(adapter),
+    sourceGeneration: adapter.sourceGeneration.bind(adapter),
     compileTextDocument: ({textDocument}: {textDocument: {uri: string}}) => compile(textDocument.uri),
   });
   controller.registerProtocolHandlers();
@@ -174,7 +175,7 @@ it("keeps the load behind the one in-flight lookup across blur and focus, withou
   }
 }, 30000);
 
-it("retires rather than strands a parked command when a newer revision compiles before its edit notice", async () => {
+it("re-runs rather than strands a parked command when its own edit compiles before the edit's notice", async () => {
   const f = await open();
   const held = holdInspection(f.player);
   try {
@@ -187,12 +188,12 @@ it("retires rather than strands a parked command when a newer revision compiles 
     expect(record).toMatchObject({ state: "pending", parked: "source" });
     const program = await f.compile();
     expect(program.scripts[child]).toBe(2);
-    expect(record.state).toBe("retired");
+    expect(record).toMatchObject({ state: "pending", parked: "source" });
     f.notice(below(2));
-    await f.compile();
+    await vi.waitFor(() => expect(record.state).toBe("admitted"));
     await settle();
     expect(f.controller._synth.commands).toEqual([]);
-    expect(f.target()).toBeUndefined();
+    expect(f.target()).toBe("flute");
   } finally {
     held.restore();
     f.player.dispose();
@@ -341,15 +342,11 @@ it("recompiles the held owner when an admitted child's only watched-file refresh
     });
     const requestOwner = vi.spyOn(f.player.workspace, "compileTextDocument");
     await f.adapter.compile(child, true);
-    const prev = Reflect.get(f.adapter, "_lastCompiledUri");
-    expect(prev).toBe(child);
+    expect(Reflect.get(f.adapter, "_lastCompiledUri")).toBe(child);
     await f.adapter.changeFile(owner);
-    await settle(40);
-    const lookup = await f.adapter.inspectSynth({uri: child, line: 1, sourceVersion: 1});
-    const afterWatch = { lastCompile: prev, lookup, name: f.target(), pitch: f.audio(), requests: requestOwner.mock.calls };
-    await f.compile(owner);
-    await vi.waitFor(() => expect(f.audio()).toBe(690));
-    expect(afterWatch.pitch).toBe(690);
+    await vi.waitFor(() => expect(f.audio()).toBe(690), { timeout: 8000 });
+    expect(f.target()).toBe("flute");
+    expect(requestOwner).toHaveBeenCalledWith({ textDocument: { uri: owner } });
   } finally {
     f.player.dispose();
   }
