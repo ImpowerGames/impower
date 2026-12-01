@@ -147,6 +147,7 @@ describe("the player answers ui/motion-ended for a replayed beat (#3077)", () =>
     const widget = p.win.document.createElement("button");
     p.overlay.append(widget);
     p.begin();
+    await p.show("replay-line");
     p.animations.push(p.animation(saveNote), p.animation(widget));
     p.ask();
     await p.tick(3);
