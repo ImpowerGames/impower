@@ -13,6 +13,9 @@ import {
   chunkId,
   chunkWords,
   codeWords,
+  exportCount,
+  exportOffset,
+  exportSymbol,
   type ProgramChunk,
 } from "./ProgramChunk";
 import {
@@ -657,6 +660,119 @@ class ProgramLoad {
     }
     for (const id of parts.runFiles.keys()) {
       symbol(id, "a run file's symbol");
+    }
+    this.checkAgreement(parts, symbols);
+  }
+
+  protected checkAgreement(parts: Omit<ProgramRootParts, "table">, symbols: number): void {
+    const { sequences, definitions } = parts;
+    const disagrees = (message: string): never => this.refuse("malformed", message);
+    const placeOf = (row: SequenceRow): string =>
+      row.owner !== -1
+        ? `the body of block ${row.block} of chunk ${row.owner}`
+        : row.flow === -1
+          ? `the declarations of ${row.uri}`
+          : `the top-level sequence of flow ${row.flow} in ${row.uri}`;
+    const listed = new Set<number>();
+    for (const [uri, ids] of parts.scriptFlows) {
+      for (const id of ids) {
+        const row = sequences.get(id)!;
+        if (row.owner !== -1 || row.flow === -1 || row.uri !== uri || listed.has(id)) {
+          disagrees(
+            listed.has(id)
+              ? `lists sequence ${id} twice among its scripts' flows.`
+              : `lists sequence ${id} among the flows of ${uri}, and that sequence is ${placeOf(row)}.`,
+          );
+        }
+        listed.add(id);
+      }
+    }
+    const exported = new Set<number>();
+    for (const row of sequences.values()) {
+      if (row.owner === -1 && row.flow === -1) {
+        const declared = parts.declarations.get(row.uri);
+        if (declared !== row.id) {
+          disagrees(
+            `holds sequence ${row.id} as the declarations of ${row.uri}, and gives that script ${declared === undefined ? "no declarations" : `the declarations sequence ${declared}`}.`,
+          );
+        }
+      } else if (row.owner === -1) {
+        const flowed = parts.flows.get(row.flow);
+        if (flowed !== row.id) {
+          disagrees(
+            `holds sequence ${row.id} as the top-level sequence of flow ${row.flow}, and gives that flow ${flowed === undefined ? "no sequence" : `sequence ${flowed}`}.`,
+          );
+        }
+        if (
+          definitions.sequence[row.flow] !== row.id ||
+          definitions.kind[row.flow] !== row.kind
+        ) {
+          disagrees(
+            `defines symbol ${row.flow} as kind ${definitions.kind[row.flow]} in sequence ${definitions.sequence[row.flow]}, and the flow's top-level sequence is ${row.id}, of kind ${row.kind}.`,
+          );
+        }
+        if (!listed.has(row.id)) {
+          disagrees(
+            `holds sequence ${row.id} as a flow of ${row.uri}, and that script's flows do not list it.`,
+          );
+        }
+      }
+      for (const chunk of row.arrays.chunks) {
+        for (let r = 0; r < exportCount(chunk); r += 1) {
+          const exports = exportSymbol(chunk, r);
+          const offset = exportOffset(chunk, r);
+          if (exports < 0 || exports >= symbols) {
+            this.refuse(
+              "out-of-range",
+              `holds chunk ${chunkId(chunk)}, which exports symbol ${exports}, and the program holds ${symbols} symbols.`,
+            );
+          }
+          if (
+            definitions.chunk[exports] !== chunkId(chunk) ||
+            definitions.offset[exports] !== offset ||
+            exported.has(exports)
+          ) {
+            disagrees(
+              `holds chunk ${chunkId(chunk)}, which exports symbol ${exports} at offset ${offset}, and ${
+                exported.has(exports)
+                  ? "the symbol is exported twice"
+                  : definitions.chunk[exports] === -1
+                    ? "the symbol is defined in no chunk"
+                    : `the symbol is defined in chunk ${definitions.chunk[exports]} at offset ${definitions.offset[exports]}`
+              }.`,
+            );
+          }
+          exported.add(exports);
+        }
+      }
+    }
+    for (const [flow, id] of parts.flows) {
+      const row = sequences.get(id)!;
+      if (row.owner !== -1 || row.flow !== flow) {
+        disagrees(`gives flow ${flow} the sequence ${id}, and that sequence is ${placeOf(row)}.`);
+      }
+    }
+    for (const [uri, id] of parts.declarations) {
+      const row = sequences.get(id)!;
+      if (row.owner !== -1 || row.flow !== -1 || row.uri !== uri) {
+        disagrees(
+          `gives ${uri} the declarations sequence ${id}, and that sequence is ${placeOf(row)}.`,
+        );
+      }
+    }
+    for (let id = 0; id < definitions.kind.length; id += 1) {
+      const defined = definitions.sequence[id]!;
+      const row = defined === -1 ? undefined : sequences.get(defined)!;
+      if (row && (row.owner !== -1 || row.flow !== id)) {
+        disagrees(
+          `defines symbol ${id} in sequence ${defined}, and that sequence is ${placeOf(row)}.`,
+        );
+      }
+      if (definitions.chunk[id] !== -1 && !exported.has(id)) {
+        disagrees(
+          `defines symbol ${id} in chunk ${definitions.chunk[id]} at offset ${definitions.offset[id]}, and that chunk does not export it.`,
+        );
+      }
     }
   }
 }

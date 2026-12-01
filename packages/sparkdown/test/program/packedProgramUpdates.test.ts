@@ -384,7 +384,7 @@ describe("what an update holds", () => {
     scriptFlows: [
       (parts) => new Map([...parts.scriptFlows].map(([uri, ids]) => [uri, [...ids].reverse()])),
     ],
-    declarations: [() => new Map()],
+    declarations: [(parts) => new Map([...parts.declarations].reverse())],
     initialization: [() => []],
     definitions: [
       (parts) => {
@@ -406,8 +406,20 @@ describe("what an update holds", () => {
     tables: [() => null, (parts) => ({ ...parts.tables!, luauEntry: !parts.tables!.luauEntry })],
   };
 
+  const SECOND_SCRIPT = `store extra = 1
+
+scene more
+  More.
+end
+`;
+
   test("each part of a root that differs from the root before is carried by the update", () => {
-    const editing = session(STORY);
+    const editing = editingSession(
+      scriptProject("updates", [
+        ["main.sd", STORY],
+        ["extra.sd", SECOND_SCRIPT],
+      ]),
+    );
     const first = editing.compile()!;
     reseedBinaryTable(editing.compiler);
     const base = editing.edit([replaceEdit(editing.text, "First line.", "Another line.")])!;

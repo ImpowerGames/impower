@@ -695,6 +695,197 @@ describe("a malformed packed program is refused with an error that names what is
   });
 });
 
+describe("a program whose sections give one fact two ways is refused where they disagree", () => {
+  const withSymbol = (s: Sections): number => {
+    s.symbols = { base: 0, items: [...s.symbols.items, "another"] };
+    s.countIds = { base: 0, items: [...s.countIds.items, -1] };
+    return s.symbols.items.length - 1;
+  };
+
+  const DISAGREEING: [string, (sections: Sections) => void, RegExp][] = [
+    [
+      "two flows given each other's sequences",
+      (s) => {
+        const [first, second, ...rest] = s.flows;
+        s.flows = [
+          { symbol: first!.symbol, sequence: second!.sequence },
+          { symbol: second!.symbol, sequence: first!.sequence },
+          ...rest,
+        ];
+      },
+      /holds sequence \d+ as the top-level sequence of flow \d+, and gives that flow sequence \d+/,
+    ],
+    [
+      "a flow left out of the flows",
+      (s) => {
+        s.flows = s.flows.slice(1);
+      },
+      /holds sequence \d+ as the top-level sequence of flow \d+, and gives that flow no sequence/,
+    ],
+    [
+      "a flow's sequence given to a second symbol",
+      (s) => {
+        s.flows = [...s.flows, { symbol: withSymbol(s), sequence: s.flows[0]!.sequence }];
+      },
+      /gives flow \d+ the sequence \d+, and that sequence is the top-level sequence of flow \d+ in /,
+    ],
+    [
+      "a flow defined as another kind than its sequence",
+      (s) => {
+        const flow = s.flows[0]!.symbol;
+        s.definitions = {
+          removed: [],
+          records: s.definitions.records.map((record) =>
+            record.key === flow
+              ? { key: flow, value: { ...record.value, kind: record.value.kind === 3 ? 1 : 3 } }
+              : record,
+          ),
+        };
+      },
+      /defines symbol \d+ as kind \d+ in sequence \d+, and the flow's top-level sequence is \d+, of kind \d+/,
+    ],
+    [
+      "a second symbol defined in a flow's sequence",
+      (s) => {
+        const value = { chunk: -1, offset: -1, sequence: s.flows[0]!.sequence, kind: 1, parent: -1 };
+        s.definitions = {
+          removed: [],
+          records: [...s.definitions.records, { key: withSymbol(s), value }],
+        };
+      },
+      /defines symbol \d+ in sequence \d+, and that sequence is the top-level sequence of flow \d+ in /,
+    ],
+    [
+      "a flow its script does not list",
+      (s) => {
+        s.scriptFlows = s.scriptFlows.map(({ uri, sequences }) => ({
+          uri,
+          sequences: sequences.slice(1),
+        }));
+      },
+      /holds sequence \d+ as a flow of \S+, and that script's flows do not list it/,
+    ],
+    [
+      "a flow listed under another script",
+      (s) => {
+        const [first, ...rest] = s.scriptFlows;
+        s.scriptFlows = [
+          { uri: first!.uri, sequences: first!.sequences.slice(1) },
+          ...rest,
+          { uri: "inmemory://malformed/other.sd", sequences: first!.sequences.slice(0, 1) },
+        ];
+      },
+      /lists sequence \d+ among the flows of inmemory:\/\/malformed\/other\.sd, and that sequence is the top-level sequence of flow \d+ in /,
+    ],
+    [
+      "a flow listed twice",
+      (s) => {
+        const [first, ...rest] = s.scriptFlows;
+        s.scriptFlows = [
+          { uri: first!.uri, sequences: [first!.sequences[0]!, ...first!.sequences] },
+          ...rest,
+        ];
+      },
+      /lists sequence \d+ twice among its scripts' flows/,
+    ],
+    [
+      "declarations their script does not name",
+      (s) => {
+        s.declarations = [];
+      },
+      /holds sequence \d+ as the declarations of \S+, and gives that script no declarations/,
+    ],
+    [
+      "a script's declarations given a flow's sequence",
+      (s) => {
+        const [first, ...rest] = s.declarations;
+        s.declarations = [{ uri: first!.uri, sequence: s.flows[0]!.sequence }, ...rest];
+      },
+      /holds sequence \d+ as the declarations of \S+, and gives that script the declarations sequence \d+/,
+    ],
+    [
+      "a definition at another offset than its chunk exports the symbol at",
+      (s) => {
+        const moved = s.definitions.records.find((record) => record.value.chunk >= 0)!;
+        const code = s.chunks.records.find((record) => record.key === moved.value.chunk)!.value[0]!;
+        const offset = moved.value.offset < code ? moved.value.offset + 1 : moved.value.offset - 1;
+        s.definitions = {
+          removed: [],
+          records: s.definitions.records.map((record) =>
+            record === moved ? { key: moved.key, value: { ...moved.value, offset } } : record,
+          ),
+        };
+      },
+      /holds chunk \d+, which exports symbol \d+ at offset \d+, and the symbol is defined in chunk \d+ at offset \d+/,
+    ],
+    [
+      "an exported symbol whose definition names no chunk",
+      (s) => {
+        const exported = s.definitions.records.find((record) => record.value.chunk >= 0)!;
+        s.definitions = {
+          removed: [],
+          records: s.definitions.records.map((record) =>
+            record === exported
+              ? { key: record.key, value: { ...record.value, chunk: -1, offset: -1 } }
+              : record,
+          ),
+        };
+      },
+      /holds chunk \d+, which exports symbol \d+ at offset \d+, and the symbol is defined in no chunk/,
+    ],
+    [
+      "a symbol defined in a chunk that does not export it",
+      (s) => {
+        const chunk = s.chunks.records[0]!.key;
+        const elsewhere = s.definitions.records.find((record) => record.value.chunk === -1)!;
+        s.definitions = {
+          removed: [],
+          records: s.definitions.records.map((record) =>
+            record === elsewhere
+              ? { key: record.key, value: { ...record.value, chunk, offset: 0 } }
+              : record,
+          ),
+        };
+      },
+      /defines symbol \d+ in chunk \d+ at offset 0, and that chunk does not export it/,
+    ],
+  ];
+
+  test.each(DISAGREEING)("%s", (_name, change, message) => {
+    const { file } = compiled();
+    expect(refusal(() => loadProgram(changed(file, change)))).toEqual({
+      problem: "malformed",
+      message: expect.stringMatching(message),
+    });
+  });
+
+  test("a chunk that exports a symbol the program does not hold", () => {
+    const { file } = compiled();
+    const CODE_WORDS = 0;
+    const LINE_ROWS = 1;
+    const EXPORT_ROWS = 2;
+    const LINE_ROW_WORDS = 6;
+    const HEADER_WORDS = 10;
+    const bytes = changed(file, (s) => {
+      const exporting = s.chunks.records.find((record) => record.value[EXPORT_ROWS]! > 0)!;
+      const words = exporting.value.slice();
+      words[HEADER_WORDS + words[CODE_WORDS]! + words[LINE_ROWS]! * LINE_ROW_WORDS] = 999;
+      s.chunks = {
+        removed: [],
+        records: s.chunks.records.map((record) =>
+          record === exporting ? { key: record.key, value: words } : record,
+        ),
+      };
+    });
+    expect(refusal(() => loadProgram(bytes))).toEqual({
+      problem: "out-of-range",
+      message: expect.stringMatching(
+        /holds chunk \d+, which exports symbol 999, and the program holds \d+ symbols/,
+      ),
+    });
+  });
+});
+
 describe("a block's body is refused unless the program holds it where the block names it", () => {
   const BRANCHING = `scene start
   if true then
