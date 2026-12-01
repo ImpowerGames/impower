@@ -38,6 +38,11 @@ export interface SynthPreviewState {
 const targetKey = ({ uri, name, parent, range }: NonNullable<InspectSynthResult>) =>
   JSON.stringify([uri, name, parent ?? null, range.start.line]);
 
+export type SynthDeclarationIdentity = Pick<NonNullable<InspectSynthResult>, "uri" | "name" | "parent" | "range">;
+
+export const sameSynthDeclaration = (a: SynthDeclarationIdentity, b: SynthDeclarationIdentity) =>
+  a.uri === b.uri && (a.name === b.name || (a.range.start.line === b.range.start.line && a.parent === b.parent));
+
 interface DraftRecord extends SynthDraft {
   key: string;
   render: number;
@@ -606,7 +611,7 @@ export class SynthPreviewController {
       if (compile && !target) return { compileUri: compile.compileUri, showing: false, point };
       const held = this.explicitTarget;
       const unresolved = target?.unresolved === true;
-      if (!target || (unresolved && !this.state) ||
+      if (!target || (unresolved && !(this.state && sameSynthDeclaration(this.state.target, target))) ||
           (!unresolved && held && (target.name !== held.name || target.parent !== held.parent))) {
         if (explicit) {
           this.point = undefined;
@@ -618,7 +623,7 @@ export class SynthPreviewController {
         return false;
       }
       if (explicit) {
-        this.explicitTarget = { name: target.name, parent: target.parent };
+        if (!unresolved) this.explicitTarget = { name: target.name, parent: target.parent };
         this.shownGeneration = generation;
       }
       const id = targetId(target);

@@ -98,6 +98,7 @@ describe("synth inspector while its definition is edited", () => {
     const invalid = show({ target: { ...declaration, version: 3, diagnostic: message }, message, explicit: false, muted: false });
     expect(invalid.groups).toEqual(before.groups);
     expect(invalid.wave).toEqual(before.wave);
+    expect(invalid.canvas).not.toBeNull();
     expect(invalid.status).toBe(message);
     expect(invalid.volume.disabled).toBe(true);
 
@@ -105,6 +106,19 @@ describe("synth inspector while its definition is edited", () => {
     expect(after.groups).toEqual(before.groups);
     expect(after.volume.disabled).toBe(false);
     expect(after.status).toBe("");
+  });
+
+  it("keeps the cards through a rename but not for another declaration on the same line", () => {
+    const before = show(ready(1));
+    const renamed = show({ target: { ...declaration, name: "bel", version: 2 }, explicit: false, muted: false });
+    expect(renamed.groups).toEqual(before.groups);
+    expect(renamed.canvas).not.toBeNull();
+    const other = show({
+      target: { ...declaration, name: "gong", parent: "gongish", version: 3, diagnostic: "unknown", unresolved: true },
+      message: "unknown", explicit: false, muted: false,
+    });
+    expect(other.groups).toHaveLength(0);
+    expect(other.canvas).toBeNull();
   });
 
   it("gives the wave box the same parts before the first waveform is ready", () => {
@@ -132,12 +146,12 @@ scene start
   Hello there.
 end
 `;
-  const setup = (parent: string) => {
+  const setup = (parent: string, text = source(parent)) => {
     const compiler = new SparkdownCompiler();
     compiler.configure({
       useBuiltinsPrelude: true, seedBuiltinsIntoStory: true,
       definitions: { schemas: DEFAULT_SCHEMA_DEFINITIONS },
-      files: [{ uri, type: "script", name: "main", ext: "sd", text: source(parent), version: 1, languageId: "sparkdown" }],
+      files: [{ uri, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
     });
     const change = vi.fn();
     const controller = new SynthPreviewController({
@@ -165,6 +179,35 @@ end
     controller.invalidate(uri);
     await controller.select(caret);
     expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ parent: "tone", synth: expect.any(Object) }) }));
+  });
+
+  it("keeps an inspector opened with Edit Synth through a parent typo and its correction", async () => {
+    const { compiler, controller, change } = setup("tone");
+    await controller.select(caret, true);
+    expect(controller.showing).toBe(true);
+    compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges: [{ text: source("tonre") }] });
+    controller.invalidate(uri);
+    await controller.select(controller.selection, true);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ parent: "tonre", unresolved: true }) }));
+    compiler.updateDocument({ textDocument: { uri, version: 3 }, contentChanges: [{ text: source("tone") }] });
+    controller.invalidate(uri);
+    await controller.select(controller.selection, true);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ parent: "tone", synth: expect.any(Object) }) }));
+    expect(controller.showing).toBe(true);
+  });
+
+  it("drops the inspector when another declaration with an unresolved parent moves under the caret", async () => {
+    const tone = 'define tone as synth with\n  shape = "sine"\n  volume = 0.3\nend\n\n';
+    const bell = "define bell as tone with\n  pitch = { frequency = 660 }\nend\n\n";
+    const gong = "define gong as gongish with\n  volume = 0.2\nend\n\n";
+    const scene = "scene start\n  Hello there.\nend\n";
+    const { compiler, controller, change } = setup("tone", tone + bell + gong + scene);
+    await controller.select({ uri, line: 6 });
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ name: "bell", synth: expect.any(Object) }) }));
+    compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges: [{ text: tone + gong + scene }] });
+    controller.invalidate(uri);
+    await controller.select({ uri, line: 6 });
+    expect(change).toHaveBeenLastCalledWith(null);
   });
 
   it("leaves the game preview in place when the caret enters a declaration whose parent does not resolve", async () => {

@@ -124,6 +124,10 @@ spark-web-player .synth-wave-plot {
   height: clamp(2.5rem, 10cqw, 5.5rem);
 }
 
+spark-web-player .synth-wave-plot canvas {
+  height: 100%;
+}
+
 spark-web-player .synth-time-axis {
   flex-direction: row;
   justify-content: space-between;

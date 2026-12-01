@@ -2,7 +2,7 @@ import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/S
 import { schema_synth } from "@impower/spark-engine/src/game/modules/audio/constructors/schema_synth";
 import type { SynthFieldSource, SynthFieldSources } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
 import { useEffect, useRef } from "preact/hooks";
-import type { SynthPreviewState } from "./SynthPreviewController";
+import { sameSynthDeclaration, type SynthDeclarationIdentity, type SynthPreviewState } from "./SynthPreviewController";
 import {
   effectChain,
   moveEffect,
@@ -26,7 +26,7 @@ export interface SynthEditor {
 }
 
 interface HeldSynth {
-  uri: string;
+  declaration: SynthDeclarationIdentity;
   synth?: Record<string, unknown>;
   fields?: SynthFieldSources;
   audio?: SynthPreviewState["audio"];
@@ -459,10 +459,12 @@ export function SynthInspector({
   onBack: () => void;
 }) {
   const fieldsRef = useRef<HTMLDivElement>(null);
-  const held = useRef<HeldSynth>({ uri: state.target.uri });
+  const held = useRef<HeldSynth>({ declaration: state.target });
   const { target, draft } = state;
   const fresh = draft?.audio ?? state.audio;
-  if (held.current.uri !== target.uri) held.current = { uri: target.uri };
+  held.current = sameSynthDeclaration(held.current.declaration, target)
+    ? { ...held.current, declaration: target }
+    : { declaration: target };
   if (target.synth) held.current = { ...held.current, synth: target.synth, fields: target.fields };
   if (fresh) held.current.audio = fresh;
   const pending = !target.synth;
