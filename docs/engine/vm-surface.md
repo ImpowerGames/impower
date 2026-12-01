@@ -314,6 +314,8 @@ Writes one field of a table in which the host publishes its own state to the scr
 
 The write is the host's and not the story's. No snapshot records it, so restoring a snapshot does not undo it, the write summary does not count it, and a frozen table takes it. The changed set does record the table, so a layout bound to it refreshes.
 
+The current VM differs. It copies a table into a snapshot or a save whole, so a snapshot or save it takes holds a host field's value as it stood. On the VM that wrote the field, the adapter writes the host's live value back after every restore and after every save checked, written or refused, so none of them undoes it there. A `loadSave` or `loadSaveValues` that succeeds replaces the story's tables, and the loaded tables hold the value the save held until the host writes the field again. The difference is one the exemption list of I-3011 carries: the current VM cannot tell the host's field from the story's when it copies a table without a change to how it copies images, which the adapter does not make.
+
 - **Fails:** `unknownGlobal`; `notTable`, with `depth`, how many names of the path led to a table before one did not.
 
 #### `defines()`
