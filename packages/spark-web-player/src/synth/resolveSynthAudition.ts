@@ -5,9 +5,8 @@ import type { RenderSynthResult } from "../main/workers/messages/RenderSynthMess
 export interface SynthAuditionSource {
   version(uri: string): number | undefined;
   generation(uri: string): number | undefined;
-  scriptsCurrent(scripts: Readonly<Record<string, number>>): boolean;
   settled(): Promise<void>;
-  changed(): Promise<void>;
+  reached(uri: string, version: number, generation: number | undefined): Promise<void>;
   inspect(params: InspectSynthParams): Promise<SynthLookupResult>;
   compile(uri: string): Promise<unknown>;
   render(synth: Synth, sampleRate: number): Promise<RenderSynthResult | undefined>;
@@ -22,10 +21,13 @@ export interface SynthAuditionEdit {
 }
 
 export type SynthAuditionResolution =
-  | { outcome: "ready"; synth: Record<string, unknown>; audio: RenderSynthResult }
+  | { outcome: "ready"; synth: Record<string, unknown>; audio: RenderSynthResult; scripts: Record<string, number> }
   | { outcome: "superseded" | "rejected" };
 
 const ATTEMPTS = 4;
+
+export const scriptsAt = (source: Pick<SynthAuditionSource, "version">, scripts: Readonly<Record<string, number>>) =>
+  Object.entries(scripts).every(([uri, version]) => source.version(uri) === version);
 
 export async function resolveSynthAudition(
   source: SynthAuditionSource,
@@ -35,16 +37,20 @@ export async function resolveSynthAudition(
   const moved = () =>
     source.generation(uri) !== edit.generation || (source.version(uri) ?? Number.NEGATIVE_INFINITY) > version;
   const current = () => source.generation(uri) === edit.generation && source.version(uri) === version;
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+  await source.settled();
+  if (!moved() && !current()) {
+    await source.reached(uri, version, edit.generation);
     await source.settled();
+  }
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     if (moved()) return { outcome: "superseded" };
-    if (!current()) {
-      await source.changed();
-      continue;
-    }
+    if (!current()) return { outcome: "rejected" };
     const result = await source.inspect({ uri, line, sourceVersion: version });
     if (moved()) return { outcome: "superseded" };
-    if (result === undefined) continue;
+    if (result === undefined) {
+      await source.settled();
+      continue;
+    }
     const compiling = result !== null && "compileUri" in result ? result : undefined;
     const target: InspectSynthResult = compiling ? compiling.target : (result as InspectSynthResult);
     if (compiling && !target?.diagnostic) {
@@ -54,9 +60,10 @@ export async function resolveSynthAudition(
     if (!target?.synth || target.diagnostic || target.uri !== uri || target.version !== version) {
       return { outcome: "rejected" };
     }
+    const scripts = target.scripts ?? { [uri]: version };
     const audio = await source.render(target.synth as unknown as Synth, edit.sampleRate);
-    if (!current() || !source.scriptsCurrent(target.scripts ?? { [uri]: version })) return { outcome: "superseded" };
-    return audio ? { outcome: "ready", synth: target.synth, audio } : { outcome: "rejected" };
+    if (!current() || !scriptsAt(source, scripts)) return { outcome: "superseded" };
+    return audio ? { outcome: "ready", synth: target.synth, audio, scripts } : { outcome: "rejected" };
   }
   return { outcome: moved() ? "superseded" : "rejected" };
 }

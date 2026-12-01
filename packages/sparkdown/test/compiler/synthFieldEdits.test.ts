@@ -96,6 +96,11 @@ describe("synth field edits", () => {
       text: bare.replace("--[[ attack note ]] }", "--[[ attack note ]], release = 0.08 }"),
       count: 1,
     });
+    const afterComma = "define coin as synth with\n  envelope = { attack = 0.01, --[[ attack note ]] }\nend\n";
+    expect(edit(afterComma, 0, [{ kind: "set", path: ["envelope", "release"], value: 0.08, step: 0.001 }])).toEqual({
+      text: afterComma.replace("--[[ attack note ]] }", "--[[ attack note ]] release = 0.08, }"),
+      count: 1,
+    });
   });
 
   it("adds an inherited field to a multi-line table on its own line", () => {

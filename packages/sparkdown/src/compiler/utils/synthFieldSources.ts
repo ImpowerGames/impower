@@ -254,7 +254,8 @@ function insertEntry(
   const afterSeparator = separator === undefined ? last.to : separator + 1;
   if (!text.slice(afterSeparator, close).includes("\n")) {
     if (separator !== undefined) {
-      return [{ from: afterSeparator, to: afterSeparator, insert: ` ${key} = ${value}${text[separator]}` }];
+      const after = afterTrailingComments(text, afterSeparator, close);
+      return [{ from: after, to: after, insert: ` ${key} = ${value}${text[separator]}` }];
     }
     const end = afterTrailingComments(text, last.to, close);
     return [{ from: end, to: end, insert: `, ${key} = ${value}` }];

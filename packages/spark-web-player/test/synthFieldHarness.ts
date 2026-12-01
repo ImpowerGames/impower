@@ -39,6 +39,7 @@ export function setup(
     generation = undefined as (() => number) | undefined,
     autoCompile = true,
     eligible = (() => true) as () => boolean,
+    activation = undefined as Promise<void> | undefined,
   } = {},
 ) {
   const compiler = new SparkdownCompiler();
@@ -60,9 +61,12 @@ export function setup(
   const stop = vi.fn();
   const played: Float32Array[] = [];
   const context = {
-    state: "running",
+    state: activation ? "suspended" : "running",
     sampleRate: 48_000,
-    resume: vi.fn(),
+    resume: vi.fn(async () => {
+      await activation;
+      context.state = "running";
+    }),
     createBuffer: () => ({ copyToChannel: (samples: Float32Array) => played.push(samples) }),
     createBufferSource: () => ({ start, stop, connect: () => ({ connect: vi.fn() }), disconnect: vi.fn() }),
     createGain: () => ({ gain: { value: 1 }, disconnect: vi.fn() }),
@@ -96,19 +100,30 @@ export function setup(
     changed();
     return next;
   };
+  const drop = (other: string) => {
+    versions.delete(other);
+    changed();
+  };
   const versionOf = (script: string) => (script === uri ? version : versions.get(script));
   const auditionSource: SynthAuditionSource = {
     version: versionOf,
     generation: () => generation?.(),
-    scriptsCurrent: (scripts) => Object.entries(scripts).every(([script, at]) => versionOf(script) === at),
     settled: async () => {},
-    changed: () => new Promise<void>((resolve) => {
-      const wake = () => {
+    reached: (script, at, expected) => new Promise<void>((resolve) => {
+      const arrived = () => generation?.() !== expected || (versionOf(script) ?? Number.NEGATIVE_INFINITY) >= at;
+      if (arrived()) {
+        resolve();
+        return;
+      }
+      const done = () => {
         clearTimeout(timer);
         changeWaiters.delete(wake);
         resolve();
       };
-      const timer = setTimeout(wake, 200);
+      const wake = () => {
+        if (arrived()) done();
+      };
+      const timer = setTimeout(done, 500);
       changeWaiters.add(wake);
     }),
     inspect: async (params) => synthLookupResult(compiler.inspectSynth(params, [program], resolveSynth)),
@@ -149,6 +164,8 @@ export function setup(
     render,
     type,
     retype,
+    drop,
+    resume: context.resume,
     compiles,
     text: () => source,
     state: () => states[states.length - 1] ?? null,

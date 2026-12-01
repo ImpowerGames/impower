@@ -27,6 +27,7 @@ import {
 } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import { SynthPreviewController, type SynthPreviewState } from "./synth/SynthPreviewController";
 import { RenderSynthMessage } from "./main/workers/messages/RenderSynthMessage";
+import { sharedRenders } from "./synth/sharedRenders";
 import { GameStateMessage, DidChangeGameStateMessage, type CompletionPreviewStatus, type GameState } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
 import {
   PreviewCompletionMessage,
@@ -566,6 +567,8 @@ export class GamePlayerController {
   private _playInspectorAudio = true;
   private _synthConfigured = false;
   private readonly _synth: SynthPreviewController;
+  private readonly _renderSynth = sharedRenders((synth, sampleRate) =>
+    workspace?.gameLink?.request(RenderSynthMessage, { synth, sampleRate }) ?? Promise.resolve(undefined));
 
   constructor(
     host: HTMLElement,
@@ -586,9 +589,7 @@ export class GamePlayerController {
       lookup: (point) => workspace?.inspectSynth?.(point) ?? Promise.resolve(null),
       sourceVersion: (uri) => workspace?.synthSourceVersion?.(uri),
       sourceGeneration: (uri) => workspace?.sourceGeneration?.(uri),
-      render: (synth, sampleRate) =>
-        workspace?.gameLink?.request(RenderSynthMessage, { synth, sampleRate }) ??
-        Promise.resolve(undefined),
+      render: (synth, sampleRate) => this._renderSynth(synth, sampleRate),
       context: async () => {
         await this.ensureAudioContext();
         return this._audioContext;
@@ -598,7 +599,7 @@ export class GamePlayerController {
       edit: (params) => workspace?.editSynth?.(params) ??
         Promise.resolve({ refused: "The script is not available." }),
       apply: (params) => this.requestHost(ApplySynthEdit, params),
-      audition: (edit) => workspace?.auditionSynth?.(edit) ?? Promise.resolve({ outcome: "rejected" as const }),
+      audition: (edit) => workspace?.auditionSynth?.(edit, this._renderSynth) ?? Promise.resolve({ outcome: "rejected" as const }),
       resume: (point, explicit) => {
         if (explicit) void this.editSynthInPreview(point);
         else if (this._synthFollowsCursor) this.followSynthCaret(point);

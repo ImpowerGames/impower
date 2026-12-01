@@ -12,7 +12,7 @@ import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/S
 import type { InspectSynthResult, SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
 import type { RenderSynthResult } from "../main/workers/messages/RenderSynthMessage";
-import type { SynthAuditionEdit, SynthAuditionResolution } from "./resolveSynthAudition";
+import { scriptsAt, type SynthAuditionEdit, type SynthAuditionResolution } from "./resolveSynthAudition";
 
 const SAMPLE_RATE = 48_000;
 
@@ -108,7 +108,7 @@ export class SynthPreviewController {
   private draftRenders = 0;
   private gestures = 0;
   private auditionRequests = 0;
-  private auditioning?: { uri: string; version: number };
+  private auditioning?: { uri: string; version: number; scripts?: Readonly<Record<string, number>>; playing: boolean; cancel(): void };
   private removed?: { key: string; version?: number; group: string; values: SynthDraftValues };
   private gestureStart?: { key: string; base: Record<string, string> };
 
@@ -176,8 +176,15 @@ export class SynthPreviewController {
     return undefined;
   }
 
-  draftValues(values: SynthDraftValues, begin?: boolean) {
+  private supersedeAuditions() {
     ++this.auditionRequests;
+    const bound = this.auditioning;
+    if (bound && !bound.playing) this.auditioning = undefined;
+    bound?.cancel();
+  }
+
+  draftValues(values: SynthDraftValues, begin?: boolean) {
+    this.supersedeAuditions();
     const target = this.state?.target;
     if (!target?.synth || target.diagnostic) return;
     const key = targetKey(target);
@@ -206,7 +213,7 @@ export class SynthPreviewController {
 
   cancelDraft() {
     ++this.gestures;
-    ++this.auditionRequests;
+    this.supersedeAuditions();
     this.gestureStart = undefined;
     if (!this.draftRecord || this.draftRecord.committed) return;
     this.draftRecord = undefined;
@@ -220,7 +227,7 @@ export class SynthPreviewController {
     const started = this.gestureStart;
     this.gestureStart = undefined;
     const gesture = ++this.gestures;
-    ++this.auditionRequests;
+    this.supersedeAuditions();
     const current = () => gesture === this.gestures && this.state != null && targetKey(this.state.target) === key;
     const refuse = (message: string) => {
       if (!current()) return false;
@@ -317,31 +324,47 @@ export class SynthPreviewController {
   }
 
   async auditionAt({ uri, line, version }: AuditionSynthParams): Promise<SynthAuditionOutcome> {
-    const request = ++this.auditionRequests;
-    if (!this.host.audition || !this.playInspectorAudio || !this.host.eligible()) return "rejected";
+    this.supersedeAuditions();
+    const request = this.auditionRequests;
+    const audition = this.host.audition;
+    if (!audition || !this.playInspectorAudio || !this.host.eligible()) return "rejected";
     const generation = this.host.sourceGeneration?.(uri);
-    const unchanged = () => this.host.eligible() && this.host.sourceGeneration?.(uri) === generation &&
-      (this.host.sourceVersion?.(uri) ?? version) === version;
-    const live = () => request === this.auditionRequests && unchanged();
-    const bound = { uri, version };
+    let cancel!: () => void;
+    const cancelled = new Promise<"superseded">((resolve) => {
+      cancel = () => resolve("superseded");
+    });
+    const bound: NonNullable<SynthPreviewController["auditioning"]> = { uri, version, playing: false, cancel };
     this.auditioning = bound;
     const release = () => {
       if (this.auditioning === bound) this.auditioning = undefined;
     };
-    let resolved: SynthAuditionResolution;
-    try {
-      resolved = await this.host.audition({
-        uri, line, version, generation, sampleRate: this.host.sampleRate?.() ?? SAMPLE_RATE,
+    const live = () => request === this.auditionRequests && this.auditioning === bound && this.host.eligible() &&
+      this.host.sourceGeneration?.(uri) === generation && (this.host.sourceVersion?.(uri) ?? version) === version &&
+      (!bound.scripts || scriptsAt({ version: (script) => this.host.sourceVersion?.(script) }, bound.scripts));
+    const resolving = audition({ uri, line, version, generation, sampleRate: this.host.sampleRate?.() ?? SAMPLE_RATE })
+      .catch((error): SynthAuditionResolution => {
+        console.warn("Could not audition the synth edit", error);
+        return { outcome: "rejected" };
       });
-    } catch (error) {
-      console.warn("Could not audition the synth edit", error);
-      resolved = { outcome: "rejected" };
-    }
-    if (resolved.outcome !== "ready" || !live()) {
+    const resolved = await Promise.race([resolving, cancelled]);
+    if (resolved === "superseded" || resolved.outcome !== "ready") {
       release();
-      return resolved.outcome === "ready" ? "superseded" : resolved.outcome;
+      return resolved === "superseded" ? resolved : resolved.outcome;
     }
-    const played = await this.start(resolved.synth, resolved.audio, () => this.auditioning === bound && unchanged(), bound);
+    bound.scripts = resolved.scripts;
+    if (!live()) {
+      release();
+      return "superseded";
+    }
+    const played = await Promise.race([
+      this.start(resolved.synth, resolved.audio, live, {
+        started: () => {
+          bound.playing = true;
+        },
+        ended: release,
+      }),
+      cancelled.then(() => false),
+    ]);
     if (!played) release();
     return played ? "played" : "superseded";
   }
@@ -627,6 +650,10 @@ export class SynthPreviewController {
   }
 
   invalidate(uri?: string, changes?: readonly SparkdownDocumentContentChangeEvent[], version?: number) {
+    const bound = this.auditioning;
+    if (bound && uri && (uri === bound.uri ? version !== bound.version : bound.scripts != null && Object.hasOwn(bound.scripts, uri))) {
+      this.cancelAudio();
+    }
     if (changes && version != null) {
       for (const command of [...this.pendingCommands]) {
         if (command.point.uri !== uri) continue;
@@ -682,8 +709,7 @@ export class SynthPreviewController {
     if (uri && this.point?.uri !== uri &&
         (this.replacingTarget || !scripts || !Object.hasOwn(scripts, uri))) return false;
     ++this.request;
-    const auditioning = this.auditioning;
-    if (!uri || !auditioning || auditioning.uri !== uri || auditioning.version !== version) this.cancelAudio(!uri);
+    if (!this.auditioning) this.cancelAudio(!uri);
     if (this.state) this.show({ ...this.state, audio: undefined, message: undefined });
     return false;
   }
@@ -749,21 +775,28 @@ export class SynthPreviewController {
 
   cancelAudio = (retarget = false) => {
     if (retarget && this.auditioning) return;
+    const bound = this.auditioning;
     this.auditioning = undefined;
-    ++this.audition;
     ++this.auditionRequests;
+    bound?.cancel();
+    this.stopPlayback();
+  };
+
+  private stopPlayback() {
+    ++this.audition;
     const source = this.source;
     this.source = undefined;
     if (source) {
       source.stop();
       source.disconnect();
     }
-  };
+  }
 
   play = async () => {
     const state = this.state;
     const draft = this.draftRecord;
     if (!state?.target.synth) return;
+    this.cancelAudio();
     if (draft) {
       await this.start(draft.synth, draft.audio);
       return;
@@ -775,12 +808,11 @@ export class SynthPreviewController {
     synth: Record<string, unknown>,
     prepared?: RenderSynthResult,
     still: () => boolean = () => true,
-    bound?: { uri: string; version: number },
+    hooks: { started?(): void; ended?(): void } = {},
   ): Promise<boolean> {
     const state = this.state;
     if (!this.playInspectorAudio || !this.host.eligible()) return false;
-    this.cancelAudio();
-    this.auditioning = bound;
+    this.stopPlayback();
     const audition = this.audition;
     const current = () => audition === this.audition && this.host.eligible() && still();
     try {
@@ -807,10 +839,8 @@ export class SynthPreviewController {
       gain.gain.value = Number(synth["volume"] ?? 1);
       source.buffer = buffer;
       source.onended = () => {
-        if (this.source === source) {
-          this.source = undefined;
-          if (this.auditioning === bound) this.auditioning = undefined;
-        }
+        if (this.source === source) this.source = undefined;
+        hooks.ended?.();
         source.disconnect();
         gain.disconnect();
       };
@@ -823,6 +853,7 @@ export class SynthPreviewController {
         throw error;
       }
       this.source = source;
+      hooks.started?.();
       if (this.state?.message !== this.state?.target.hint && this.state) {
         this.show({ ...this.state, message: this.state.target.hint });
       }

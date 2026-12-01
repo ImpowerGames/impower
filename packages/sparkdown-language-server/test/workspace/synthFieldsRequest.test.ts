@@ -56,6 +56,17 @@ describe("listing a script's synth numbers", () => {
     ]);
   });
 
+  test("lists a child in a script outside the main program", async () => {
+    const scratch = "file:///project/.scratch/palette.sd";
+    const ws = await setup({ [MAIN]: SCENE, [scratch]: BASE + DING });
+    const result = await quietly(() => getSynthFields(ws, scratch));
+    expect(paths(result)).toEqual([
+      "base envelope.attack 0.020",
+      "base envelope.release 0.080",
+      "ding envelope.release 0.050",
+    ]);
+  });
+
   test("lists a child in a script that is not the compile entry", async () => {
     const ws = await setup({ [MAIN]: SCENE, [PALETTE]: BASE + DING });
     const result = await quietly(() => getSynthFields(ws, PALETTE));

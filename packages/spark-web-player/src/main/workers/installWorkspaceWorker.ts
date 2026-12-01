@@ -18,7 +18,8 @@ import type { SelectCompilerDocumentResult } from "@impower/sparkdown/src/compil
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { getSharedAssetCache } from "../assets/sharedAssetCache";
 import { resolveSynthAudition, type SynthAuditionEdit, type SynthAuditionResolution } from "../../synth/resolveSynthAudition";
-import { RenderSynthMessage } from "./messages/RenderSynthMessage";
+import { RenderSynthMessage, type RenderSynthResult } from "./messages/RenderSynthMessage";
+import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import { applyPreviewHint } from "../utils/previewHint";
 import type { WorkerBusyParams } from "./messages/WorkerBusyMessage";
 import { PreviewHintMessage } from "./messages/PreviewHintMessage";
@@ -220,27 +221,39 @@ export function installWorkspaceWorker(
       return this.gameLink.request(EditSynthMessage, params);
     }
 
-    auditionSynth(edit: SynthAuditionEdit): Promise<SynthAuditionResolution> {
+    auditionSynth(
+      edit: SynthAuditionEdit,
+      render: (synth: Synth, sampleRate: number) => Promise<RenderSynthResult | undefined> = (synth, sampleRate) =>
+        this.gameLink.request(RenderSynthMessage, { synth, sampleRate }),
+    ): Promise<SynthAuditionResolution> {
       return resolveSynthAudition({
         version: (uri) => this.synthSourceVersion(uri),
         generation: (uri) => this.sourceGeneration(uri),
-        scriptsCurrent: (scripts) => this.scriptsCurrent(scripts),
         settled: async () => {
           await this._documentUpdates;
           await this.compilerReady();
         },
-        changed: () => new Promise<void>((resolve) => {
-          const wake = () => {
+        reached: (uri, version, generation) => new Promise<void>((resolve) => {
+          const arrived = () =>
+            this.sourceGeneration(uri) !== generation || (this.synthSourceVersion(uri) ?? Number.NEGATIVE_INFINITY) >= version;
+          if (arrived()) {
+            resolve();
+            return;
+          }
+          const done = () => {
             clearTimeout(timer);
             this._changeWaiters.delete(wake);
             resolve();
           };
-          const timer = setTimeout(wake, AUDITION_WAIT_MS);
+          const wake = () => {
+            if (arrived()) done();
+          };
+          const timer = setTimeout(done, AUDITION_WAIT_MS);
           this._changeWaiters.add(wake);
         }),
         inspect: (params) => this.inspectSynth(params),
         compile: (uri) => this.compile(this.compileEntryFor(uri), false),
-        render: (synth, sampleRate) => this.gameLink.request(RenderSynthMessage, { synth, sampleRate }),
+        render,
       }, edit);
     }
 

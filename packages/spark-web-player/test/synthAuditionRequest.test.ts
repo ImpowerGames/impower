@@ -1,31 +1,31 @@
 import type { InspectSynthResult, SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { describe, expect, it, vi } from "vitest";
 import { resolveSynthAudition, type SynthAuditionSource } from "../src/synth/resolveSynthAudition";
+import { sharedRenders } from "../src/synth/sharedRenders";
 import { coin, gateRenders, setup, story, uri } from "./synthFieldHarness";
 
 const audio = { samples: Float32Array.of(0.04), sampleRate: 48_000, envelope: [0, 1], pitch: [440, 440] };
-
-const compiled = (version: number, extra: Partial<NonNullable<InspectSynthResult>> = {}) => ({
-  uri,
-  version,
-  name: "coin",
-  parent: "synth",
-  range: { start: { line: 3, character: 0 }, end: { line: 6, character: 3 } },
-  synth: { envelope: { attack: 0.04 } },
-  scripts: { [uri]: version },
-  ...extra,
-}) as NonNullable<InspectSynthResult>;
+const parentUri = "file:///palette.sd";
 
 function scripted(overrides: Partial<SynthAuditionSource> = {}) {
-  const doc = { version: 2, generation: 1, dependencies: true };
+  const doc: { version: number; generation: number; parent: number | undefined } = { version: 2, generation: 1, parent: 1 };
+  const compiled = (version: number, extra: Partial<NonNullable<InspectSynthResult>> = {}) => ({
+    uri,
+    version,
+    name: "coin",
+    parent: "synth",
+    range: { start: { line: 3, character: 0 }, end: { line: 6, character: 3 } },
+    synth: { envelope: { attack: 0.04 } },
+    scripts: { [uri]: version, [parentUri]: 1 },
+    ...extra,
+  }) as NonNullable<InspectSynthResult>;
   const calls: string[] = [];
   const source: SynthAuditionSource = {
-    version: () => doc.version,
+    version: (script) => (script === uri ? doc.version : script === parentUri ? doc.parent : undefined),
     generation: () => doc.generation,
-    scriptsCurrent: (scripts) => doc.dependencies && scripts[uri] === doc.version,
     settled: async () => {},
-    changed: async () => {
-      calls.push("changed");
+    reached: async () => {
+      calls.push("reached");
     },
     inspect: async (): Promise<SynthLookupResult> => {
       calls.push("inspect");
@@ -40,64 +40,64 @@ function scripted(overrides: Partial<SynthAuditionSource> = {}) {
     },
     ...overrides,
   };
-  return { doc, calls, source };
+  return { doc, calls, source, compiled };
 }
 
 const edit = { uri, line: 4, version: 2, generation: 1, sampleRate: 48_000 };
 
 describe("resolving a synth audition at an exact script version", () => {
-  it("renders an edit whose version has compiled", async () => {
+  it("renders an edit whose version has compiled and reports the scripts it depends on", async () => {
     const { source, calls } = scripted();
-    expect(await resolveSynthAudition(source, edit)).toMatchObject({ outcome: "ready", audio });
+    expect(await resolveSynthAudition(source, edit)).toMatchObject({ outcome: "ready", audio, scripts: { [uri]: 2, [parentUri]: 1 } });
     expect(calls).toEqual(["inspect", "render"]);
   });
 
   it("compiles an edit that has not compiled yet, then renders it", async () => {
     let compiledYet = false;
-    const { source, calls } = scripted({
+    const fake = scripted({
       inspect: async () => {
-        calls.push("inspect");
-        return compiledYet ? compiled(2) : { target: { ...compiled(2), synth: undefined }, compileUri: uri };
+        fake.calls.push("inspect");
+        return compiledYet ? fake.compiled(2) : { target: { ...fake.compiled(2), synth: undefined }, compileUri: uri };
       },
       compile: async () => {
-        calls.push("compile");
+        fake.calls.push("compile");
         compiledYet = true;
       },
     });
-    expect(await resolveSynthAudition(source, edit)).toMatchObject({ outcome: "ready" });
-    expect(calls).toEqual(["inspect", "compile", "inspect", "render"]);
+    expect(await resolveSynthAudition(fake.source, edit)).toMatchObject({ outcome: "ready" });
+    expect(fake.calls).toEqual(["inspect", "compile", "inspect", "render"]);
   });
 
-  it("waits for an edit the workspace has not received yet", async () => {
-    const { source, doc, calls } = scripted({
-      changed: async () => {
-        calls.push("changed");
-        doc.version = 2;
+  it("waits once for an edit the workspace has not received yet", async () => {
+    const fake = scripted({
+      reached: async () => {
+        fake.calls.push("reached");
+        fake.doc.version = 2;
       },
     });
-    doc.version = 1;
-    expect(await resolveSynthAudition(source, edit)).toMatchObject({ outcome: "ready" });
-    expect(calls).toEqual(["changed", "inspect", "render"]);
+    fake.doc.version = 1;
+    expect(await resolveSynthAudition(fake.source, edit)).toMatchObject({ outcome: "ready" });
+    expect(fake.calls).toEqual(["reached", "inspect", "render"]);
   });
 
   it("supersedes an edit undone while its sound renders", async () => {
-    const { source, doc } = scripted({
+    const fake = scripted({
       render: async () => {
-        doc.version = 3;
+        fake.doc.version = 3;
         return audio;
       },
     });
-    expect(await resolveSynthAudition(source, edit)).toEqual({ outcome: "superseded" });
+    expect(await resolveSynthAudition(fake.source, edit)).toEqual({ outcome: "superseded" });
   });
 
   it("supersedes an edit whose script is reopened while it is inspected", async () => {
-    const { source, doc } = scripted({
+    const fake = scripted({
       inspect: async () => {
-        doc.generation = 2;
-        return compiled(2);
+        fake.doc.generation = 2;
+        return fake.compiled(2);
       },
     });
-    expect(await resolveSynthAudition(source, edit)).toEqual({ outcome: "superseded" });
+    expect(await resolveSynthAudition(fake.source, edit)).toEqual({ outcome: "superseded" });
   });
 
   it("supersedes an edit that a newer version replaced before it was inspected", async () => {
@@ -107,24 +107,53 @@ describe("resolving a synth audition at an exact script version", () => {
     expect(calls).toEqual([]);
   });
 
-  it("supersedes an edit whose parent changed while its sound rendered", async () => {
-    const { source, doc } = scripted({
+  it("supersedes an edit whose parent changes or is deleted while its sound renders", async () => {
+    const changed = scripted({
       render: async () => {
-        doc.dependencies = false;
+        changed.doc.parent = 2;
         return audio;
       },
     });
-    expect(await resolveSynthAudition(source, edit)).toEqual({ outcome: "superseded" });
+    expect(await resolveSynthAudition(changed.source, edit)).toEqual({ outcome: "superseded" });
+    const deleted = scripted({
+      render: async () => {
+        deleted.doc.parent = undefined;
+        return audio;
+      },
+    });
+    expect(await resolveSynthAudition(deleted.source, edit)).toEqual({ outcome: "superseded" });
   });
 
   it("rejects a line with no synth, a synth with a diagnostic and an edit that never arrives", async () => {
     expect(await resolveSynthAudition(scripted({ inspect: async () => null }).source, edit)).toEqual({ outcome: "rejected" });
-    const broken = scripted({ inspect: async () => compiled(2, { diagnostic: "The synth definition is incomplete.", synth: undefined }) });
+    const broken = scripted();
+    broken.source.inspect = async () => broken.compiled(2, { diagnostic: "The synth definition is incomplete.", synth: undefined });
     expect(await resolveSynthAudition(broken.source, edit)).toEqual({ outcome: "rejected" });
     const late = scripted();
     late.doc.version = 1;
     expect(await resolveSynthAudition(late.source, edit)).toEqual({ outcome: "rejected" });
-    expect(late.calls.filter((call) => call === "changed")).toHaveLength(4);
+    expect(late.calls).toEqual(["reached"]);
+  });
+});
+
+describe("sharing synth renders", () => {
+  it("renders the same synth at the same rate once while it is in flight", async () => {
+    let finish!: () => void;
+    const render = vi.fn(async (_synth: unknown, sampleRate: number) => {
+      await new Promise<void>((resolve) => { finish = resolve; });
+      return sampleRate;
+    });
+    const shared = sharedRenders(render);
+    const synth = { envelope: { attack: 0.04 } } as never;
+    const first = shared(synth, 48_000);
+    const second = shared({ envelope: { attack: 0.04 } } as never, 48_000);
+    expect(render).toHaveBeenCalledTimes(1);
+    finish();
+    expect(await Promise.all([first, second])).toEqual([48_000, 48_000]);
+    const later = shared(synth, 48_000);
+    finish();
+    await later;
+    expect(render).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -221,7 +250,7 @@ describe("synth audition requests in the preview", () => {
     hidden.type(hidden.text().replace("attack = 0.010", "attack = 0.040"));
     gates.hold(0.04);
     const outcome = hidden.controller.auditionField({ uri, line: 4, version: 2 });
-    await vi.waitFor(() => expect(hidden.render).toHaveBeenCalled());
+    await vi.waitFor(() => expect(hidden.render.mock.calls.some(([synth]) => synth.envelope.attack === 0.04)).toBe(true));
     eligible = false;
     gates.release(0.04);
     expect(await outcome).toBe("superseded");
@@ -233,7 +262,7 @@ describe("synth audition requests in the preview", () => {
     run.type(run.text().replace("attack = 0.010", "attack = 0.040"));
     runGates.hold(0.04);
     const running = run.controller.auditionField({ uri, line: 4, version: 2 });
-    await vi.waitFor(() => expect(run.render).toHaveBeenCalled());
+    await vi.waitFor(() => expect(run.render.mock.calls.some(([synth]) => synth.envelope.attack === 0.04)).toBe(true));
     run.controller.clear();
     runGates.release(0.04);
     expect(await running).toBe("superseded");
@@ -276,6 +305,79 @@ describe("synth audition requests in the preview", () => {
     await controller.select({ uri, line: 8 });
     expect(start).toHaveBeenCalledTimes(1);
     expect(state()?.target.name).toBe("bell");
+  });
+
+  it("does not play an edit whose parent changes while audio activates", async () => {
+    const palette = "file:///palette.sd";
+    const parent = "define plink as synth with\n  envelope = { attack = 0.010 }\nend\n";
+    let activate!: () => void;
+    const activation = new Promise<void>((resolve) => { activate = resolve; });
+    const { controller, start, resume, type, text, retype } = setup(story + "define coin as plink with\n  volume = 0.3\nend\n", {
+      extra: [{ uri: palette, text: parent }],
+      activation,
+    });
+    await controller.select({ uri, line: 3 });
+    type(text().replace("volume = 0.3", "volume = 0.4"));
+    const outcome = controller.auditionField({ uri, line: 3, version: 2 });
+    await vi.waitFor(() => expect(resume).toHaveBeenCalled());
+    retype(palette, parent.replace("0.010", "0.030"));
+    activate();
+    expect(await outcome).toBe("superseded");
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("settles an edit as superseded when a new drag begins or audio is muted while audio activates", async () => {
+    let activate!: () => void;
+    const activation = new Promise<void>((resolve) => { activate = resolve; });
+    const { controller, start, resume, type, text } = setup(undefined, { activation });
+    await controller.select({ uri, line: 4 });
+    type(text().replace("attack = 0.010", "attack = 0.040"));
+    const dragged = controller.auditionField({ uri, line: 4, version: 2 });
+    await vi.waitFor(() => expect(resume).toHaveBeenCalledTimes(1));
+    controller.draftValues({ "envelope.attack": 0.05 }, true);
+    expect(await Promise.race([dragged, new Promise((resolve) => setTimeout(() => resolve("pending"), 300))])).toBe("superseded");
+    controller.cancelDraft();
+    type(text().replace("attack = 0.040", "attack = 0.050"));
+    const muted = controller.auditionField({ uri, line: 4, version: 3 });
+    await vi.waitFor(() => expect(resume).toHaveBeenCalledTimes(2));
+    controller.setAudio(false);
+    expect(await Promise.race([muted, new Promise((resolve) => setTimeout(() => resolve("pending"), 300))])).toBe("superseded");
+    activate();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("keeps an audition when a script it does not depend on is announced while it renders", async () => {
+    const other = "file:///other.sd";
+    const bell = "define bell as synth with\n  envelope = { attack = 0.020 }\nend\n";
+    const { controller, render, start, type, text } = setup(undefined, { extra: [{ uri: other, text: bell }] });
+    const gates = gateRenders(render);
+    await controller.select({ uri: other, line: 1 });
+    type(text().replace("attack = 0.010", "attack = 0.040"));
+    gates.hold(0.04);
+    const outcome = controller.auditionField({ uri, line: 4, version: 2 });
+    await vi.waitFor(() => expect(render.mock.calls.some(([synth]) => synth.envelope.attack === 0.04)).toBe(true));
+    controller.invalidate(other, [{ text: bell }], 2);
+    gates.release(0.04);
+    expect(await outcome).toBe("played");
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it("plays an edit that arrives after unrelated changes to other scripts", async () => {
+    const other = "file:///other.sd";
+    const { controller, start, played, render, type, text, retype } = setup(undefined, { extra: [{ uri: other, text: story }] });
+    gateRenders(render);
+    await controller.select({ uri, line: 4 });
+    const outcome = controller.auditionField({ uri, line: 4, version: 2 });
+    for (let change = 0; change < 3; change++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      retype(other, `${story}-- ${change}\n`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    type(text().replace("attack = 0.010", "attack = 0.040"));
+    expect(await outcome).toBe("played");
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(played[0]![0]).toBeCloseTo(0.04, 5);
   });
 
   it("keeps a quick scrub's audition playing when the inspector then shows its synth", async () => {

@@ -3,10 +3,10 @@ import { synthNumberFields } from "@impower/sparkdown/src/compiler/utils/synthFi
 import type { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";
 
 export const getSynthFields = async (
-  workspace: Pick<SparkdownLanguageServerWorkspace, "currentProgram" | "getMainScriptUri" | "document" | "tree" | "compilerConfig">,
+  workspace: Pick<SparkdownLanguageServerWorkspace, "currentProgram" | "document" | "tree" | "compilerConfig">,
   uri: string,
 ): Promise<SynthFieldsResult> => {
-  const program = await workspace.currentProgram(workspace.getMainScriptUri(uri) ?? uri);
+  const program = await workspace.currentProgram(uri);
   const document = workspace.document(uri);
   const tree = workspace.tree(uri);
   if (!document || !tree) return null;
