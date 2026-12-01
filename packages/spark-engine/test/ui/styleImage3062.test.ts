@@ -1,0 +1,252 @@
+import { describe, expect, test } from "vitest";
+import type { Clock } from "../../src/game/core/classes/Clock";
+import { Coordinator } from "../../src/game/core/classes/Coordinator";
+import { createHarness, flushMicrotasks, MAIN_URI, type UIHarness } from "./harness/uiTestHarness";
+
+const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+<g data-name="shape.dialogue default"><path data-name="rim" d="M0,0 L100,0 L100,100 L0,100Z" fill="#000"/></g>
+<g data-name="shape.action"><path data-name="rim" d="M10,10 L90,10 L90,90 L10,90Z" fill="#000"/></g>
+<g data-name="header.on"><path data-name="wedge" d="M0,0 L10,0 L5,5Z" fill="#000"/></g>
+</svg>`;
+
+const ASSETS = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }] as any[];
+
+const DEFS = `define HERO as character with
+  name = "HERO"
+end
+
+define ui as config with
+  layouts_initial = { "textbox" }
+end
+
+screen textbox {
+  textbox {
+    box { image }
+    textbox_content {
+      slot
+    }
+  }
+}
+
+style box {
+  image = ui_box
+  @showing(action) { image = ui_box:shape.action }
+}
+
+morph bend {
+  method = match
+  timing {
+    trigger = change
+    duration = 0.08
+  }
+}
+`;
+
+const SCENE = `${DEFS}
+scene start
+  HERO:
+    Hello.
+  [[show box ui_box:header.on]]
+  HERO:
+    Again.
+  HERO:
+    Once more.
+  The door opens.
+end
+`;
+
+const wire = (messages: any[]): any[] =>
+  messages.flatMap((m: any) =>
+    (m?.method === "ui/batch" || m?.method === "ui/beat") && Array.isArray(m.params?.messages) ? wire(m.params.messages) : [m],
+  );
+
+const writes = (h: UIHarness) =>
+  wire(h.messages).filter(
+    (m: any) => m?.method === "ui/write-image" && m.params.target === "box" && m.params.instructions.length > 0,
+  );
+
+const shown = (write: any): string | undefined => write?.params.instructions[0]?.content?.imageNames;
+
+const boxId = (h: UIHarness): string => {
+  const ui: any = h.game.module.ui;
+  const found: any[] = [];
+  const visit = (el: any) => {
+    if (el.name.split(" ").includes("box")) {
+      found.push(el);
+    }
+    el.children.forEach(visit);
+  };
+  visit(ui._root);
+  if (found.length !== 1) {
+    throw new Error(`expected one box, found ${found.length}`);
+  }
+  return found[0].id;
+};
+
+const report = async (h: UIHarness, image: string) => {
+  h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: boxId(h), image } } as any);
+  await flushMicrotasks(20);
+};
+
+const live = (game: any) => {
+  game.context.system.previewing = undefined;
+  game.context.system.composeBeats = true;
+};
+
+const syncs = (h: UIHarness) => wire(h.messages).filter((m: any) => m?.method === "ui/style-images");
+
+async function displayLive(h: UIHarness, answer: Record<string, string> = {}) {
+  const beat = h.nextBeat();
+  if (!beat) {
+    throw new Error("the scene has no more beats");
+  }
+  const coordinator = new Coordinator(h.game, beat);
+  const answered = new Set<unknown>();
+  for (let i = 0; i < 10; i += 1) {
+    await flushMicrotasks(20);
+    for (const request of syncs(h)) {
+      if ("id" in request && !answered.has(request.id)) {
+        answered.add(request.id);
+        const id = boxId(h);
+        h.game.connection.receive({
+          jsonrpc: "2.0",
+          id: request.id,
+          method: request.method,
+          result: Object.fromEntries(Object.entries(answer).map(([, image]) => [id, image])),
+        } as any);
+      }
+    }
+    coordinator.onUpdate({ deltaMS: 100 } as Clock);
+  }
+  await flushMicrotasks(30);
+}
+
+async function start(opts: Parameters<typeof createHarness>[2] = {}) {
+  const h = createHarness(SCENE, 0, { reactive: true, autoOpenAll: false, beforeConnect: live, assets: ASSETS, ...opts });
+  await h.ready;
+  await flushMicrotasks(10);
+  h.jumpToFlow("start");
+  return h;
+}
+
+async function opened() {
+  const h = await start();
+  await displayLive(h);
+  h.reset();
+  return h;
+}
+
+describe("a style's `image` (#3062)", () => {
+  test("the program lists the conditions each style's `image` blocks test", async () => {
+    const h = await start();
+    expect(h.game.program?.styleImages).toEqual({ box: { showing: ["action"] } });
+  });
+
+  test("a reported value writes the picture to the element, at once when the element first reports", async () => {
+    const h = await opened();
+    await report(h, "ui_box");
+    const [write] = writes(h);
+    expect(shown(write)).toBe("ui_box");
+    expect(write.params.instant).toBe(true);
+    expect(write.params.instructions[0].content.morph).toBeUndefined();
+  });
+
+  test("a report that changes only options carries a change recipe, and an instant show carries none", async () => {
+    const h = await opened();
+    await report(h, "ui_box");
+    h.game.module.ui.setMotion(true);
+    h.reset();
+    await report(h, "ui_box:shape.action");
+    const [changed] = writes(h);
+    expect(shown(changed)).toBe("ui_box:shape.action");
+    expect(changed.params.instant).toBe(false);
+    expect(changed.params.instructions[0].content.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
+    h.game.module.ui.setMotion(false);
+    h.reset();
+    await report(h, "ui_box");
+    const [instant] = writes(h);
+    expect(shown(instant)).toBe("ui_box");
+    expect(instant.params.instant).toBe(true);
+    expect(instant.params.instructions[0].content.morph).toBeUndefined();
+  });
+
+  test("a report of the value already written writes nothing", async () => {
+    const h = await opened();
+    await report(h, "ui_box");
+    h.reset();
+    await report(h, "ui_box");
+    expect(writes(h)).toEqual([]);
+  });
+
+  test("a script line's picture stays until another value is reported", async () => {
+    const h = await opened();
+    await report(h, "ui_box");
+    await displayLive(h);
+    expect(shown(writes(h).at(-1))).toBe("ui_box:header.on");
+    h.reset();
+    await report(h, "ui_box");
+    await displayLive(h);
+    await report(h, "ui_box");
+    expect(writes(h)).toEqual([]);
+    await report(h, "ui_box:shape.action");
+    expect(writes(h).map(shown)).toEqual(["ui_box:shape.action"]);
+  });
+
+  test("a script line's picture gives way when a condition the style's `image` blocks test changes, and the line waits for the bend", async () => {
+    const h = await opened();
+    await report(h, "ui_box");
+    await displayLive(h);
+    await displayLive(h);
+    h.reset();
+    await displayLive(h, { box: "ui_box:shape.action" });
+    const [sync] = syncs(h);
+    expect(sync.params.elements).toEqual([boxId(h)]);
+    const [bend] = writes(h);
+    expect(shown(bend)).toBe("ui_box:shape.action");
+    expect(bend.params.bends).toBe(true);
+    expect(bend.params.instructions[0].content.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
+  });
+
+  test("a preview replayed with no player attached shows what play shows", async () => {
+    const preview = async (text: string) => {
+      const line = SCENE.split("\n").findIndex((source) => source.includes(text));
+      const h = createHarness(SCENE, line, { reactive: true, autoOpenAll: false, connect: false, assets: ASSETS });
+      h.game.setStartFrom({ file: MAIN_URI, line });
+      h.game.simulate();
+      expect(h.game.simulation).toBe("success");
+      await h.reconnect();
+      await flushMicrotasks(10);
+      await h.preview(line);
+      await flushMicrotasks(30);
+      h.reset();
+      return h;
+    };
+    const kept = await preview("Once more.");
+    await report(kept, "ui_box");
+    expect(writes(kept)).toEqual([]);
+    const replaced = await preview("The door opens.");
+    await report(replaced, "ui_box:shape.action");
+    const [write] = writes(replaced);
+    expect(shown(write)).toBe("ui_box:shape.action");
+    expect(write.params.instant).toBe(true);
+  });
+
+  test("a save and a restore keep the picture shown and the one the style last wrote, and the first matching report writes nothing", async () => {
+    const original = await opened();
+    await report(original, "ui_box");
+    await displayLive(original);
+    const state = (original.game.module.ui as any)._state;
+    expect(state.styleImage).toEqual({ box: { wrote: "ui_box", held: true } });
+    const checkpoint = original.game.save();
+
+    const h = createHarness(SCENE, 0, { reactive: true, autoOpenAll: false, assets: ASSETS, loadCheckpoint: checkpoint });
+    await h.ready;
+    await flushMicrotasks(10);
+    expect(shown(writes(h).at(-1))).toBe("ui_box:header.on");
+    h.reset();
+    await report(h, "ui_box");
+    expect(writes(h)).toEqual([]);
+    await report(h, "ui_box:shape.action");
+    expect(writes(h).map(shown)).toEqual(["ui_box:shape.action"]);
+  });
+});

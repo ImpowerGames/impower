@@ -3,6 +3,7 @@ import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator } from "../SparkdownAnnotator";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
 import { readSourceDirective } from "../../utils/readDirective";
+import { readStylePictureProp } from "../../utils/stylePictureProp";
 
 export class ImplicitAnnotator extends SparkdownAnnotator<
   SparkdownAnnotation<string>
@@ -17,6 +18,12 @@ export class ImplicitAnnotator extends SparkdownAnnotator<
         if (name.text.includes(":")) {
           annotations.push(SparkdownAnnotation.mark("filtered_image").range(name.from, name.to));
         }
+      }
+    }
+    if (nodeRef.name === "LuauStructBlockProperty" || nodeRef.name === "LuauSparklePropAttribute") {
+      const prop = readStylePictureProp(nodeRef.node, (from, to) => this.read(from, to));
+      if (prop?.name === "image" && prop.value?.text.includes(":")) {
+        annotations.push(SparkdownAnnotation.mark("filtered_image").range(prop.value.from, prop.value.to));
       }
     }
     return annotations;

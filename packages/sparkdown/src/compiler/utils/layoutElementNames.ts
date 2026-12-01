@@ -55,7 +55,66 @@ export const layoutElementNames = (program: SparkProgram | undefined): LayoutEle
   return { named, classed, content };
 };
 
-export const layoutNames = (program: SparkProgram | undefined): Set<string> =>
+const elementWords = (node: Record<string, unknown>): string[] =>
+  [node["tag"], node["name"], ...(Array.isArray(node["classes"]) ? node["classes"] : [])].filter(
+    (word): word is string => typeof word === "string" && word.length > 0,
+  );
+
+const directChildElements = (children: unknown): Record<string, unknown>[] => {
+  if (!Array.isArray(children)) return [];
+  return children.flatMap((child) => {
+    if (!child || typeof child !== "object") return [];
+    const node = child as Record<string, unknown>;
+    if (node["kind"] === "element") return [node];
+    const nested: unknown[] = [];
+    for (const key of ["children", "else", "branches", "cases", "default"]) {
+      const value = node[key];
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          nested.push(...(item && typeof item === "object" && "children" in item ? (item as { children: unknown[] }).children : [item]));
+        }
+      }
+    }
+    return directChildElements(nested);
+  });
+};
+
+export const imageHolders = (program: SparkProgram | undefined): Map<string, boolean> => {
+  const holders = new Map<string, boolean>();
+  const components = program?.sparkle?.components ?? {};
+  const holdsImage = (node: Record<string, unknown>, seen: Set<string>): boolean => {
+    if (directChildElements(node["children"]).some((child) => elementWords(child).includes("image"))) return true;
+    const tag = node["tag"];
+    const component = typeof tag === "string" && !seen.has(tag) ? (components as Record<string, unknown>)[tag] : undefined;
+    if (component && typeof component === "object") {
+      return holdsImage(component as Record<string, unknown>, new Set([...seen, tag as string]));
+    }
+    return false;
+  };
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
+    if (!value || typeof value !== "object") return;
+    const node = value as Record<string, unknown>;
+    if (node["kind"] === "element") {
+      const holds = holdsImage(node, new Set());
+      for (const word of elementWords(node)) {
+        holders.set(word, holders.get(word) === true || holds);
+      }
+    }
+    for (const v of Object.values(node)) {
+      if (v !== null && typeof v === "object") visit(v);
+    }
+  };
+  for (const kind of ["layouts", "screens", "components"] as const) {
+    visit(Object.values(program?.sparkle?.[kind] ?? {}));
+  }
+  return holders;
+};
+
+export const layoutNames =(program: SparkProgram | undefined): Set<string> =>
   new Set(
     [...Object.keys(program?.sparkle?.layouts ?? {}), ...Object.keys(program?.context?.["layout"] ?? {})].filter(
       (name) => !name.startsWith("$"),

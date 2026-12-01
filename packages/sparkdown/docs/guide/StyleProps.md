@@ -412,6 +412,77 @@ among its siblings.
 > - `auto 100%` contains the image vertically (useful if the image will be panned left or right)
 > - `100% auto` contains the image horizontally (useful if the image will be panned up or down)
 
+A background is drawn still, and takes no options. To choose a layered picture's options, and to let it bend when they change, set [`image`](#image).
+
+---
+
+## Image
+
+`image` sets the picture an element shows in its `image`, the same place where a script line's `[[show box ui_box:shape.action]]` shows one. The element needs an `image` inside it.
+
+```sparkdown
+screen textbox {
+  frame {
+    box { image }
+    slot
+  }
+}
+
+style box {
+  image = ui_box
+  @showing(action) { image = ui_box:shape.action }
+}
+
+morph box_shape {
+  method = match
+  timing {
+    trigger = change
+    duration = 0.08
+  }
+}
+```
+
+`ui_box` is one layered picture whose `shape` group draws `dialogue`, its default, and `action`. While an action line shows, the box bends to its action shape, and it bends back when a dialogue line follows. The script writes nothing for the box.
+
+- The value is a picture written as a script line writes it: its name, then a colon and an option for each thing to set, such as `ui_box:shape.action:header.on`. A [named look](./Portraits.md#named-looks) works too, and `none` shows no picture.
+- `image` may be written wherever a style property may be: as the style's own property, under any condition or state, under `#variant=` and `#speaker=`, in a nested selector, and inline on an element as `#image=ui_box:shape.action`. The last block that holds wins. A bound value, `#image={…}`, is not read, and the editor warns "`image` takes a written picture, not a bound value."
+- The picture is drawn the way a script line's picture is, so the morphs that fit it play on it. A looping morph plays from the moment the picture appears, and a [change morph](./PortraitMorphs.md#playing-on-a-change) plays when the value changes to other options of the same picture. A change to a different picture replaces the old one at once, and a picture that appears shows its state with no motion. When no block that holds sets `image`, the element shows no picture.
+- A line waits for the bend it causes. Elements that leave go, the box bends while the elements that stay move, elements that arrive play their arrival, and then the line's text starts. One click during the wait finishes the bend and the text together.
+- The editor preview on a line, a step back, a loaded save, skipping and the click that finishes a line show the style's picture at once, with no bend.
+
+Because any condition or state may choose the picture, the same property serves art outside the text box. This button bends to its raised shape while the pointer is over it, and to its pressed shape while it is held:
+
+```sparkdown
+layout menu {
+  confirm {
+    image
+    text "Start"
+  }
+}
+
+style confirm {
+  image = ui_button
+  @hovered { image = ui_button:pose.raised }
+  @pressed { image = ui_button:pose.pressed }
+}
+```
+
+### A script line and a style on one element
+
+A script line may still show a picture in an element whose style sets `image`, such as `[[show box ui_box:shape.torn]]`. Its picture replaces the style's, with a change morph where the picture is the same, and stays until the style next writes. The style writes:
+
+- when the element appears;
+- each time a `@showing`, `@variant` or `@speaker` condition that one of its `image` blocks tests starts or stops holding;
+- each time the picture its blocks choose changes for another reason, such as a hover or a change of screen size.
+
+A condition that changes puts the style's picture back even when it is the picture the style showed before the line, so the editor's preview of a line shows what play shows. `[[hide box]]` hides the picture until the style next writes. A save, a checkpoint and a step back keep which picture each element shows and which one its style last wrote.
+
+### Warnings
+
+- An option the picture does not draw, or a name that is no picture, gets the warning a script line gets.
+- `image` in a style whose elements hold no `image`: "`box` has no `image` to show a picture in."
+- `background-image` written with options: "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options."
+
 ---
 
 ## Effects

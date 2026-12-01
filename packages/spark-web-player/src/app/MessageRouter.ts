@@ -14,6 +14,7 @@ import { BatchElementsMessage } from "../../../spark-engine/src/game/modules/ui/
 import { BeatMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
 import { PresenceElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
 import { LayoutMotionMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/LayoutMotionMessage";
+import { StyleImagesMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/StyleImagesMessage";
 import {
   WriteImageMessage,
   type WriteImageParams,
@@ -39,8 +40,12 @@ function carriedRequests(message: Message): RequestMessage[] {
         AnimateElementsMessage.type.isRequest(op as RequestMessage) ||
         PresenceElementsMessage.type.isRequest(op as RequestMessage) ||
         LayoutMotionMessage.type.isRequest(op as RequestMessage) ||
+        StyleImagesMessage.type.isRequest(op as RequestMessage) ||
         (WriteImageMessage.type.isRequest(op as RequestMessage) &&
-          Boolean((op as RequestMessage<string, WriteImageParams>).params.reportsExit)),
+          Boolean(
+            (op as RequestMessage<string, WriteImageParams>).params.reportsExit ||
+              (op as RequestMessage<string, WriteImageParams>).params.bends,
+          )),
     );
 }
 

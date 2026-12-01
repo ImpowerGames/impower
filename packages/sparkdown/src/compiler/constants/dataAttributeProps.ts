@@ -12,6 +12,7 @@ export const ARIA_ATTRIBUTE_ALIASES: ReadonlyMap<string, string> = new Map([
 
 export const CUSTOM_PROPERTY_ALIASES: ReadonlyMap<string, string> = new Map([
   ["spinner-color", "--spinner-color"],
+  ["image", "--image"],
 ]);
 
 export const isAliasedAttributeProp = (prop: string): boolean =>

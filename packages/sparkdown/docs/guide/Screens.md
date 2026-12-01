@@ -339,6 +339,32 @@ layout settings in menu {
 
 Here `panel` and its `header` stay on screen while the menu moves between `home` and `settings`, and each page's button appears inside `panel`, below the header. With no `slot`, the layout is placed after the screen's own elements. A screen with an empty body has no elements of its own and only groups its layouts.
 
+A screen's own elements can hold a picture that changes with the kind of line showing. This text box is drawn as one layered picture, `ui_box`, and its style chooses the picture's shape for an action line:
+
+```sparkdown
+screen textbox {
+  frame {
+    box { image }
+    slot
+  }
+}
+
+style box {
+  image = ui_box
+  @showing(action) { image = ui_box:shape.action }
+}
+
+morph box_shape {
+  method = match
+  timing {
+    trigger = change
+    duration = 0.08
+  }
+}
+```
+
+The box bends to its action shape while an action line shows and back when a dialogue line follows, and each line's text waits for the bend. [The `image` property](./StyleProps.md#image) describes the values it takes and how it shares the box with a script line's picture.
+
 The screen's root element is named after the screen, so `style menu { … }` styles it, unless the body holds an element of that name, in which case the root is named `screen_menu`. A layout's root follows the same rule with `layout_`, and a layout or screen named after a kind of text such as `title` or `heading` always takes the prefixed root, `layout_title` or `screen_heading`, so `style title { … }` styles the title text and `style layout_title { … }` styles the root. Checkpoints and saves restore a screen's elements with its open layout.
 
 Move to a layout within a screen with **`[[navigate <screen> to <layout>]]`** — this is full-screen routing: it replaces whatever that screen was showing.

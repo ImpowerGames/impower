@@ -1,6 +1,7 @@
 import type { MorphProgramChannel } from "../../morph/types";
 import type { ProgramRoot } from "../../program/ProgramRoot";
 import { type File } from "./File";
+import type { StyleImageConditions } from "../utils/styleImageConditions";
 import type { ProgramChangeSummary } from "./ProgramChangeSummary";
 import { type SceneAssets } from "./SceneAssets";
 import type { Range,SparkDiagnostic } from "./SparkDiagnostic";
@@ -77,6 +78,7 @@ export interface SparkProgram {
   };
   sceneAssets?: { [flowName: string]: SceneAssets };
   imageThings?: { [imageName: string]: string };
+  styleImages?: { [styleName: string]: StyleImageConditions };
   version?: number;
   filesEpoch?: number;
   summary?: true;

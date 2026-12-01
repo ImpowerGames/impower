@@ -72,6 +72,7 @@ import {
 } from "../annotations/getDeclarationScopes";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
 import { getLayoutPropCompletions } from "./clearPropHelp";
+import { getStylePictureNameCompletions, pictureAttributeRequest, stylePictureTypingAt } from "./styleImageHelp";
 import { getMorphCompletions } from "./getMorphCompletions";
 import {
   ALTERNATOR_KEYWORDS,
@@ -1838,6 +1839,38 @@ const completionsAt = (
       }
       return buildCompletions();
     }
+  }
+
+  const pictureTyping = stylePictureTypingAt(
+    leftStack,
+    read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset),
+    documentCursorOffset,
+  );
+  if (program?.context && pictureTyping) {
+    const request = pictureAttributeRequest(pictureTyping);
+    if (request) {
+      const image =
+        program.context["filtered_image"]?.[request.name] ??
+        program.context["layered_image"]?.[request.name] ??
+        program.context["image"]?.[request.name];
+      const vocabulary = resolveImageAttributes(program.context, image, { visibility: false }).vocabulary;
+      if (vocabulary) {
+        for (const choice of attributeCompletionChoices(vocabulary, request.current, request.written)) {
+          completions.set(choice.label, attributeCompletionItem(
+            choice,
+            `${request.name} attribute`,
+            document.range(request.start + choice.offset, documentCursorOffset),
+            (attribute) => ({ type: "filtered_image", name: request.name,
+              filtered: { image: request.name, attributes: [...request.written, attribute] } }),
+          ));
+        }
+      }
+      return buildCompletions();
+    }
+    for (const item of getStylePictureNameCompletions(program, pictureTyping, (from, to) => document.range(from, to), documentCursorOffset)) {
+      completions.set(String(item.label), item);
+    }
+    return buildCompletions();
   }
 
   const quotedAttribute = leftStack.find((node) =>

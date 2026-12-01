@@ -1240,6 +1240,7 @@ export class MorphPlayback {
 
   protected animatingChanged(was: boolean) {
     if (this.animating === was) return;
+    if (!this.animating) this.wakeWaiters(true);
     this.restartAll();
     for (const layer of this.layers) layer.showStill();
     this.render();
@@ -1283,6 +1284,24 @@ export class MorphPlayback {
     if (!Number.isFinite(seconds) || seconds <= 0 || this.paused) return;
     this.time += seconds;
     this.render();
+    this.wakeWaiters();
+  }
+
+  protected waiters: { at: number; resolve: () => void }[] = [];
+
+  after(seconds: number): Promise<void> {
+    if (!(seconds > 0) || !this.animating) return Promise.resolve();
+    return new Promise((resolve) => {
+      this.waiters.push({ at: this.time + seconds, resolve });
+      this.schedule();
+    });
+  }
+
+  protected wakeWaiters(all = false) {
+    if (this.waiters.length === 0) return;
+    const due = this.waiters.filter((waiter) => all || waiter.at <= this.time);
+    this.waiters = this.waiters.filter((waiter) => !due.includes(waiter));
+    for (const waiter of due) waiter.resolve();
   }
 
   setPaused(paused: boolean) {

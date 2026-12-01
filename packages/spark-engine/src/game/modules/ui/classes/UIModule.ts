@@ -214,6 +214,9 @@ import {
   LayoutMotionMessage,
   type LayoutMotionMessageMap,
 } from "./messages/LayoutMotionMessage";
+import { StyleImageMessage, type StyleImageMessageMap, type StyleImageParams } from "./messages/StyleImageMessage";
+import type { StyleImageConditions } from "@impower/sparkdown/src/compiler/utils/styleImageConditions";
+import { StyleImagesMessage, type StyleImagesMessageMap } from "./messages/StyleImagesMessage";
 import {
   PresenceElementsMessage,
   type PresenceElementsMessageMap,
@@ -444,6 +447,14 @@ interface LineWait {
   resolve: (time: number | null) => void;
 }
 
+interface StyleBend {
+  line: LineWait;
+  elements: Set<Element>;
+  queued: Map<Element, string>;
+  pending: Map<Element, string>;
+  settled: boolean;
+}
+
 const namesLayout = (value: string): boolean =>
   /(^|[\s,])layout([\s,]|$)/.test(value);
 
@@ -504,6 +515,12 @@ export interface OpenLayout {
   auto?: true;
 }
 
+export interface StyleImageState {
+  wrote?: string;
+  held?: true;
+  due?: true;
+}
+
 export interface UIState {
   text?: Record<string, TextState[]>;
   lineText?: Record<string, LineText[]>;
@@ -513,6 +530,8 @@ export interface UIState {
   textCleared?: Record<string, number>;
   pictureCleared?: string[];
   image?: Record<string, ImageState[]>;
+  styleImage?: Record<string, StyleImageState>;
+  styleConditions?: Record<string, boolean>;
   style?: Record<string, Record<string, string | null>>;
   attributes?: Record<string, Record<string, string | null>>;
   layout?: OpenLayout[];
@@ -821,6 +840,8 @@ export type UIMessageMap = AnimateElementsMessageMap &
   PlayCutsceneMessageMap &
   PresenceElementsMessageMap &
   LayoutMotionMessageMap &
+  StyleImageMessageMap &
+  StyleImagesMessageMap &
   SetThemeMessageMap &
   ShowingMessageMap &
   SkipCutsceneMessageMap &
@@ -1393,6 +1414,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._standing = undefined;
     this._restoredEdits = undefined;
     this._reconcileLayouts = false;
+    this._styleImageSeen = new WeakSet();
+    this._styleImageRestored = new WeakSet();
+    this._bend = undefined;
     this._tree = undefined;
     this._building = {
       build: ++this._treeBuilds,
@@ -1454,7 +1478,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.text.change("connect reset", transientTargets),
       this.text.change("unwritten slot", emptySlots),
       this.clearTransientPictures(transientTargets),
-      this.image.clearAll(emptySlots.filter((target) => !this._clearOnContinue.has(target))),
+      this.image.clearAll(
+        emptySlots.filter((target) => !this._clearOnContinue.has(target) && this.textElements(target).length > 0),
+      ),
     ]);
   }
 
@@ -1516,6 +1542,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.page.restore();
     this.streams.restore();
     this.casts.restore();
+    this.noteRestoredStyleImages();
     await Promise.all(tasks);
   }
 
@@ -1589,6 +1616,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   line(instructions: Instructions): void {
+    this.noteStyleConditions();
     const targets = Object.keys(instructions.text ?? {});
     if (!targets.some((target) => !instructions.choices?.includes(target))) {
       return;
@@ -1741,6 +1769,240 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this._lineSent = key;
     this._uiBatch.push(ShowingMessage.type.notification({ changes: {}, line: marks }));
+  }
+
+  protected _styleImageSeen = new WeakSet<Element>();
+
+  protected _styleImageRestored = new WeakSet<Element>();
+
+  protected _bend?: StyleBend;
+
+  protected stylesFor(words: readonly string[]): StyleImageConditions[] {
+    const styles = this._game.program?.styleImages;
+    if (!styles) {
+      return [];
+    }
+    return Object.entries(styles).flatMap(([name, conditions]) =>
+      words.includes(name) || conditions.reaches?.some((word) => words.includes(word)) ? [conditions] : [],
+    );
+  }
+
+  protected styleImagesOf(element: Element): StyleImageConditions[] {
+    return this.stylesFor(element.name.split(" "));
+  }
+
+  protected targetStyleImages(target: string): StyleImageConditions[] {
+    return [
+      ...this.stylesFor(target.split(" ")),
+      ...this.textElements(target).flatMap((element) => (this.holdsStyleImage(element) ? this.styleImagesOf(element) : [])),
+    ];
+  }
+
+  protected holdsStyleImage(element: Element): boolean {
+    return this.getContentElements(element, "image").length > 0 && this.styleImagesOf(element).length > 0;
+  }
+
+  protected styleImageElements(): Element[] {
+    const found: Element[] = [];
+    if (!this._game.program?.styleImages) {
+      return found;
+    }
+    const visit = (element: Element) => {
+      if (this.holdsStyleImage(element)) {
+        found.push(element);
+      }
+      for (const child of element.children) {
+        visit(child);
+      }
+    };
+    if (this._root) {
+      visit(this._root);
+    }
+    return found;
+  }
+
+  protected styleImageTarget(element: Element): string {
+    return element.name.split(" ")[0] || element.name;
+  }
+
+  protected styleImageEntry(element: Element): StyleImageState {
+    const saved = (this._state.styleImage ??= {});
+    return (saved[this.styleImageTarget(element)] ??= {});
+  }
+
+  protected styleConditionKeys(conditions: StyleImageConditions): string[] {
+    return [
+      ...(conditions.showing ?? []).map((name) => `showing:${name}`),
+      ...(conditions.variant ?? []).map((name) => `variant:${name}`),
+      ...(conditions.speaker ?? []).map((name) => `speaker:${name}`),
+    ];
+  }
+
+  protected styleConditionTruth(): Record<string, boolean> {
+    const truth: Record<string, boolean> = {};
+    const keys = new Set(Object.values(this._game.program?.styleImages ?? {}).flatMap((c) => this.styleConditionKeys(c)));
+    if (keys.size === 0) {
+      return truth;
+    }
+    const claims = [...keys].some((key) => key.startsWith("showing:")) ? this.showingClaims() : undefined;
+    const line = this._state.line;
+    for (const key of keys) {
+      const [kind, name] = key.split(/:(.*)/s) as [string, string];
+      if (kind === "showing") {
+        truth[key] = Boolean(claims?.has(name));
+      } else {
+        const label = kind === "variant" ? line?.variant : line?.speaker;
+        truth[key] = name === "none" ? !label : label === name;
+      }
+    }
+    return truth;
+  }
+
+  protected noteStyleConditions(): Element[] {
+    if (!this._game.program?.styleImages) {
+      return [];
+    }
+    const now = this.styleConditionTruth();
+    const before = this._state.styleConditions;
+    this._state.styleConditions = now;
+    if (!before) {
+      return [];
+    }
+    const changed = new Set(Object.keys(now).filter((key) => now[key] !== (before[key] ?? false)));
+    if (changed.size === 0) {
+      return [];
+    }
+    const affected = this.styleImageElements().filter((element) =>
+      this.styleImagesOf(element).some((conditions) => this.styleConditionKeys(conditions).some((key) => changed.has(key))),
+    );
+    for (const [target, entry] of Object.entries(this._state.styleImage ?? {})) {
+      if (
+        entry.held &&
+        this.targetStyleImages(target).some((conditions) => this.styleConditionKeys(conditions).some((key) => changed.has(key)))
+      ) {
+        delete entry.held;
+        entry.due = true;
+      }
+    }
+    return affected;
+  }
+
+  holdStyleImages(target: string): void {
+    if (this.targetStyleImages(target).length > 0) {
+      const entry = ((this._state.styleImage ??= {})[target] ??= {});
+      entry.held = true;
+      delete entry.due;
+    }
+  }
+
+  protected findElementById(id: string): Element | undefined {
+    let node = this._root;
+    while (node && node.id !== id) {
+      node = node.children.find((child) => id === child.id || id.startsWith(`${child.id}-`));
+    }
+    return node;
+  }
+
+  protected receiveStyleImage(params: StyleImageParams): void {
+    const element = this.findElementById(params.element);
+    if (!element || !this.holdsStyleImage(element)) {
+      return;
+    }
+    const bend = this._bend;
+    if (bend && bend.elements.has(element)) {
+      bend.queued.set(element, params.image);
+      return;
+    }
+    void this.applyStyleImage(element, params.image);
+  }
+
+  protected applyStyleImage(element: Element, picture: string, settled = false): Promise<void> | undefined {
+    this.noteStyleConditions();
+    const entry = this.styleImageEntry(element);
+    const first = !this._styleImageSeen.has(element);
+    this._styleImageSeen.add(element);
+    const appeared = first && !this._styleImageRestored.has(element);
+    const target = this.styleImageTarget(element);
+    if (entry.held && !this._state.image?.[target]) {
+      delete entry.held;
+      entry.due = true;
+    }
+    const writes = entry.held
+      ? entry.wrote !== undefined && picture !== entry.wrote
+      : Boolean(entry.due) || picture !== entry.wrote || appeared;
+    if (!writes) {
+      entry.wrote ??= picture;
+      return undefined;
+    }
+    for (const key of Object.keys(entry) as (keyof StyleImageState)[]) {
+      delete entry[key];
+    }
+    entry.wrote = picture;
+    const instant = first || settled || !this.moving();
+    return this.image.writeStyle(target, element, picture && picture !== "none" ? picture : undefined, instant, !instant);
+  }
+
+  protected ownStyleBend(line: LineWait, elements: Element[], phase: MotionPhase): void {
+    const bend: StyleBend = { line, elements: new Set(elements), queued: new Map(), pending: new Map(), settled: false };
+    this._bend = bend;
+    const release = () => {
+      if (this._bend === bend) {
+        this._bend = undefined;
+      }
+    };
+    this.own(line, {
+      phase,
+      start: () => {
+        this.flushUIBatch();
+        return this.emitSettled(StyleImagesMessage.type.request({ elements: elements.map((element) => element.id) })).then(
+          (values) => this.endStyleBend(bend, values ?? {}),
+        );
+      },
+      finish: release,
+      settle: () => {
+        bend.settled = true;
+        release();
+        for (const [element, picture] of bend.pending) {
+          this.writeStyleImageNow(element, picture);
+        }
+        bend.pending.clear();
+      },
+    });
+  }
+
+  protected writeStyleImageNow(element: Element, picture: string): void {
+    const target = this.styleImageTarget(element);
+    void this.image.writeStyle(target, element, picture && picture !== "none" ? picture : undefined, true, false);
+  }
+
+  protected async endStyleBend(bend: StyleBend, values: Record<string, string>): Promise<string[]> {
+    if (this._bend === bend) {
+      this._bend = undefined;
+    }
+    const writes: Promise<string>[] = [];
+    for (const element of bend.elements) {
+      const picture = Object.hasOwn(values, element.id) ? values[element.id] : bend.queued.get(element);
+      if (picture === undefined || !this.attached(element)) {
+        continue;
+      }
+      const settled = bend.settled || this._line !== bend.line;
+      const written = this.applyStyleImage(element, picture, settled);
+      if (written) {
+        if (!settled) {
+          bend.pending.set(element, picture);
+        }
+        writes.push(written.then(() => element.id));
+      }
+    }
+    const done = await Promise.all(writes);
+    bend.pending.clear();
+    return done;
+  }
+
+  protected noteRestoredStyleImages(): void {
+    for (const element of this.styleImageElements()) {
+      this._styleImageRestored.add(element);
+    }
   }
 
   protected pictureShown(events: ImageState[] | undefined): boolean {
@@ -2044,6 +2306,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     const line = this.lineOf(c);
+    const bending = this.noteStyleConditions();
+    if (line && bending.length > 0 && this.moving()) {
+      this.ownStyleBend(line, bending, line.motions.some((m) => m.removes) ? "move" : "leave");
+    }
     if (line) {
       if (this.transitionsLayout()) {
         this.ownLayoutMotion(line, "leave");
@@ -2090,6 +2356,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     } else if (line) {
       this.endLine(line, line.time);
     }
+  }
+
+  protected emitBend<M extends string, P, R>(request: RequestMessage<M, P, R>): Promise<R | undefined> {
+    this._uiOps += 1;
+    const answered = this._game.connection.expect(request) as Promise<R>;
+    void super.emit(BeatMessage.type.notification({ messages: [request] }));
+    return this.settled(request.method, answered);
   }
 
   protected heldWrite(
@@ -2231,7 +2504,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (
       AnimateElementsMessage.type.isRequest(msg as any) ||
       PresenceElementsMessage.type.isRequest(msg as any) ||
-      LayoutMotionMessage.type.isRequest(msg as any)
+      LayoutMotionMessage.type.isRequest(msg as any) ||
+      StyleImagesMessage.type.isRequest(msg as any)
     ) {
       c.messages.push(structuredClone(msg));
       c.expected.push((msg as RequestMessage).id);
@@ -8317,6 +8591,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         view?: PictureView,
         exits = false,
         elements?: Element[],
+        bends = false,
       ) {
         const targetEls = elements ?? $.textElements(target);
         if (instant) {
@@ -8394,6 +8669,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               ? { elements: writing.map((el) => el.id) }
               : {}),
             ...(exit ? { reportsExit: true } : {}),
+            ...(bends && !instant ? { bends: true } : {}),
           }),
           !instant &&
             (writing.some((el) => !arriving.includes(el)) ||
@@ -8401,7 +8677,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 sequence?.some((e) => e.control === "animate" || timed(e)),
               )),
         );
-        const written = $.emitSettled(request);
+        const written = request.params.bends && !$._compose ? $.emitBend(request) : $.emitSettled(request);
         if (exit) {
           const report = $._exitReports.get(request);
           void (report ? $.settled(request.method, report) : written).then(() =>
@@ -8485,6 +8761,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.pictureShown($._state.image?.[target]) ||
           $.exiting(target) ||
           sequence.some((e) => e.control === "show" && e.assets?.length);
+        $.holdStyleImages(target);
         this.saveState(target, sequence);
         if ($._state.pictureCleared) {
           const refilled = new Set($.markedPaths(target));
@@ -8502,6 +8779,25 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             view,
             onScreen && !$.pictureShown($._state.image?.[target]),
           );
+        }
+      }
+
+      async writeStyle(target: string, element: Element, picture: string | undefined, instant: boolean, bends: boolean) {
+        if (!picture) {
+          if (!$.pictureShown($._state.image?.[target])) {
+            return;
+          }
+          this.saveState(target, null);
+          if (!$.context?.system?.simulating) {
+            await this.applyChanges(target, null, true, undefined, undefined, false, [element]);
+          }
+          return;
+        }
+        const view = this.viewAfter($._state.image?.[target] ?? []);
+        const sequence: ImageInstruction[] = [{ control: "show", assets: [picture], speaker: "" }];
+        this.saveState(target, sequence);
+        if (!$.context?.system?.simulating) {
+          await this.applyChanges(target, sequence, instant, undefined, view, false, [element], bends);
         }
       }
     }
@@ -10409,6 +10705,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     if (MorphStillMessage.type.isNotification(msg)) {
       this.reportMorphStill(msg.params);
+      return;
+    }
+    if (StyleImageMessage.type.isNotification(msg)) {
+      this.receiveStyleImage(msg.params);
       return;
     }
     if (EventMessage.type.isNotification(msg)) {

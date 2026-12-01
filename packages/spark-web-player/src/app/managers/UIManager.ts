@@ -29,6 +29,8 @@ import { MoveElementMessage } from "../../../../spark-engine/src/game/modules/ui
 import { ObserveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/ObserveElementMessage";
 import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
 import { LayoutMotionMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/LayoutMotionMessage";
+import { StyleImageMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
+import { StyleImagesMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImagesMessage";
 import {
   type PlayCutsceneParams,
   PlayCutsceneMessage,
@@ -66,6 +68,7 @@ import type { ThemeVariables } from "../../../../sparkle-style-transformer/src/t
 import { escapeCssIdentifier } from "../../../../sparkle-style-transformer/src/utils/themeVariableName";
 import { PRESENCE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { getCssEquivalent } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
+import { readCssPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
@@ -154,6 +157,18 @@ interface ImageEffect {
   animations: Animation[];
   after?: AnimationPlayer;
 }
+
+const registerStyleImageProperty = (view: (Window & typeof globalThis) | null | undefined) => {
+  const css = view?.CSS as { registerProperty?: (definition: { name: string; syntax: string; inherits: boolean }) => void } | undefined;
+  if (typeof css?.registerProperty !== "function") {
+    return;
+  }
+  try {
+    css.registerProperty({ name: "--image", syntax: "*", inherits: false });
+  } catch {
+    return;
+  }
+};
 
 const COMMIT_WAIT_LIMIT_MS = 1_000;
 
@@ -531,6 +546,7 @@ export default class UIManager extends Manager {
     if (overlay?.parentElement) {
       MeasureFrame.for(overlay);
     }
+    registerStyleImageProperty(overlay?.ownerDocument.defaultView);
     const morphs = this.morphs;
     if (morphs) {
       morphs.askGame = (key) => this.app.emit(MorphNeedMessage.type.notification({ key }));
@@ -548,6 +564,9 @@ export default class UIManager extends Manager {
   }
 
   beginReconcilePass(content = false) {
+    for (const holder of this._imageHolders) {
+      delete (holder as HTMLElement & { __sdStyleImage?: string }).__sdStyleImage;
+    }
     this._staleIds.clear();
     this._staleImageTargets.clear();
     this._staleTextTargets.clear();
@@ -696,6 +715,100 @@ export default class UIManager extends Manager {
     this.settleMovies();
   }
 
+  protected _imageHolders = new Set<HTMLElement>();
+
+  protected _styleImagesAsked = new Map<string, number>();
+
+  protected _styleImagesFrame?: { view: Window; handle: number };
+
+  protected holdImage(holder: HTMLElement) {
+    this._imageHolders.add(holder);
+    this.watchStyleImages();
+  }
+
+  protected watchStyleImages() {
+    if (this._styleImagesFrame || this._imageHolders.size === 0 || this._disposed) {
+      return;
+    }
+    const view = this.app.overlay?.ownerDocument.defaultView;
+    if (!view?.requestAnimationFrame) {
+      return;
+    }
+    const handle = view.requestAnimationFrame(() => {
+      this._styleImagesFrame = undefined;
+      this.readStyleImages();
+      this.watchStyleImages();
+    });
+    this._styleImagesFrame = { view, handle };
+  }
+
+  protected unwatchStyleImages() {
+    const frame = this._styleImagesFrame;
+    this._styleImagesFrame = undefined;
+    frame?.view.cancelAnimationFrame(frame.handle);
+  }
+
+  protected async answerStyleImages(elements: readonly string[]): Promise<Record<string, string>> {
+    for (const id of elements) {
+      this._styleImagesAsked.set(id, (this._styleImagesAsked.get(id) ?? 0) + 1);
+    }
+    try {
+      await this.nextFrame();
+      return this.readStyleImages(new Set(elements));
+    } finally {
+      for (const id of elements) {
+        const count = (this._styleImagesAsked.get(id) ?? 1) - 1;
+        if (count > 0) {
+          this._styleImagesAsked.set(id, count);
+        } else {
+          this._styleImagesAsked.delete(id);
+        }
+      }
+    }
+  }
+
+  protected readStyleImages(asked?: ReadonlySet<string>): Record<string, string> {
+    const values: Record<string, string> = {};
+    for (const holder of this._imageHolders) {
+      const id = (holder as { __sdId?: unknown }).__sdId;
+      if (typeof id !== "string" || this._elements.get(id) !== holder) {
+        this._imageHolders.delete(holder);
+        continue;
+      }
+      if (!holder.isConnected) {
+        continue;
+      }
+      const view = holder.ownerDocument.defaultView;
+      const picture = view ? readCssPictureName(view.getComputedStyle(holder).getPropertyValue("--image")) : "";
+      const shown = holder as HTMLElement & { __sdStyleImage?: string };
+      const last = shown.__sdStyleImage;
+      if (asked?.has(id)) {
+        values[id] = picture;
+        shown.__sdStyleImage = picture;
+        continue;
+      }
+      if (!asked && this._styleImagesAsked.has(id)) {
+        continue;
+      }
+      if (picture !== (last ?? "")) {
+        shown.__sdStyleImage = picture;
+        this.app.emit(StyleImageMessage.type.notification({ element: id, image: picture }));
+      }
+    }
+    return values;
+  }
+
+  protected nextFrame(): Promise<void> {
+    const view = this.app.overlay?.ownerDocument.defaultView;
+    return new Promise((resolve) => {
+      if (view?.requestAnimationFrame) {
+        view.requestAnimationFrame(() => resolve());
+      } else {
+        setTimeout(resolve, 16);
+      }
+    });
+  }
+
   override onPause() {
     if (this._heldAt == null) {
       this._heldAt = this.documentNow();
@@ -730,6 +843,7 @@ export default class UIManager extends Manager {
   }
 
   override onDispose() {
+    this.unwatchStyleImages();
     this._drawAhead.dispose();
     this.endSpeech();
     this._layoutMotion.settle();
@@ -765,8 +879,10 @@ export default class UIManager extends Manager {
           AnimateElementsMessage.type.isRequest(op as RequestMessage) ||
           PresenceElementsMessage.type.isRequest(op as RequestMessage) ||
           LayoutMotionMessage.type.isRequest(op as RequestMessage) ||
+          StyleImagesMessage.type.isRequest(op as RequestMessage) ||
           (WriteImageMessage.type.isRequest(op as RequestMessage) &&
-            (op as ReturnType<typeof WriteImageMessage.type.request>).params.reportsExit)
+            ((op as ReturnType<typeof WriteImageMessage.type.request>).params.reportsExit ||
+              (op as ReturnType<typeof WriteImageMessage.type.request>).params.bends))
         ) {
           this.app.answer(
             op as RequestMessage,
@@ -1543,7 +1659,8 @@ export default class UIManager extends Manager {
       AnimateElementsMessage.type.isRequest(request) ||
       PresenceElementsMessage.type.isRequest(request) ||
       LayoutMotionMessage.type.isRequest(request) ||
-      (WriteImageMessage.type.isRequest(request) && request.params.reportsExit)
+      StyleImagesMessage.type.isRequest(request) ||
+      (WriteImageMessage.type.isRequest(request) && (request.params.reportsExit || request.params.bends))
     ) {
       this.app.answer(request, done);
     } else {
@@ -2131,6 +2248,9 @@ export default class UIManager extends Manager {
           }
         }
         this._placeCursor.set(parent, el);
+        if (el.classList.contains("image")) {
+          this.holdImage(parent);
+        }
       }
       return CreateElementMessage.type.result(params.element);
     }
@@ -2233,6 +2353,7 @@ export default class UIManager extends Manager {
         params.elements,
         decision,
         params.reportsExit,
+        params.bends,
       );
       return WriteImageMessage.type.result(params.target);
     }
@@ -2277,6 +2398,9 @@ export default class UIManager extends Manager {
           return typeof id === "string" ? [id] : [];
         }),
       );
+    }
+    if (StyleImagesMessage.type.isRequest(msg)) {
+      return StyleImagesMessage.type.result(await this.answerStyleImages(msg.params.elements));
     }
     if (PresenceElementsMessage.type.isRequest(msg)) {
       const played: string[] = [];
@@ -3052,6 +3176,7 @@ export default class UIManager extends Manager {
     elements?: string[],
     decision?: WriteDecision,
     reportsExit?: boolean,
+    bends?: boolean,
   ) {
     const targetEls = this.writeTargets(target, elements);
     for (const el of targetEls) {
@@ -3455,6 +3580,9 @@ export default class UIManager extends Manager {
     const removed = Promise.all([played, ...removals]);
     if (!reportsExit) {
       await removed;
+      if (bends) {
+        await this.bendEnded(instructions);
+      }
       return;
     }
     const shown = targetEls.flatMap((targetEl) =>
@@ -3467,6 +3595,19 @@ export default class UIManager extends Manager {
       console.error("a hidden picture could not be removed", error);
     });
     await Promise.race([removed, whenUnseen(shown, removed)]);
+  }
+
+  protected bendEnded(instructions: WriteImageInstruction[]): Promise<void> {
+    const span = Math.max(
+      0,
+      ...instructions.flatMap((instruction) =>
+        (instruction.content?.morph?.plays ?? [])
+          .filter((play) => play.timing.trigger === "change")
+          .map((play) => Math.max(0, play.timing.delay || 0) + Math.max(0, play.timing.duration || 0)),
+      ),
+    );
+    const morphs = this.morphs;
+    return span > 0 && morphs ? morphs.after(span) : Promise.resolve();
   }
 
   protected freezeWhenExitStarts(
