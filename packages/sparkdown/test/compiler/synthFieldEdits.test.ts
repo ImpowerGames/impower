@@ -85,6 +85,19 @@ describe("synth field edits", () => {
     expect(result).toEqual({ text: coin.replace("release = 0.080 }", "release = 0.080, decay = 0.02 }"), count: 1 });
   });
 
+  it("adds an inline field after the last item's comment and separator", () => {
+    const noted = "define coin as synth with\n  envelope = { attack = 0.01 --[[ attack note ]], }\nend\n";
+    expect(edit(noted, 0, [{ kind: "set", path: ["envelope", "release"], value: 0.08, step: 0.001 }])).toEqual({
+      text: noted.replace("--[[ attack note ]], }", "--[[ attack note ]], release = 0.08, }"),
+      count: 1,
+    });
+    const bare = "define coin as synth with\n  envelope = { attack = 0.01 --[[ attack note ]] }\nend\n";
+    expect(edit(bare, 0, [{ kind: "set", path: ["envelope", "release"], value: 0.08, step: 0.001 }])).toEqual({
+      text: bare.replace("--[[ attack note ]] }", "--[[ attack note ]], release = 0.08 }"),
+      count: 1,
+    });
+  });
+
   it("adds an inherited field to a multi-line table on its own line", () => {
     const result = edit(coin, 3, [{ kind: "set", path: ["pitch", "frequency_jerk"], value: 0.5, step: 0.001 }]);
     expect(result).toEqual({

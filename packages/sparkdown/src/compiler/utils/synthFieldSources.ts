@@ -253,7 +253,11 @@ function insertEntry(
   const separator = separatorAfter(text, last.to, close);
   const afterSeparator = separator === undefined ? last.to : separator + 1;
   if (!text.slice(afterSeparator, close).includes("\n")) {
-    return [{ from: last.to, to: last.to, insert: `, ${key} = ${value}` }];
+    if (separator !== undefined) {
+      return [{ from: afterSeparator, to: afterSeparator, insert: ` ${key} = ${value}${text[separator]}` }];
+    }
+    const end = afterTrailingComments(text, last.to, close);
+    return [{ from: end, to: end, insert: `, ${key} = ${value}` }];
   }
   const at = Math.min(lineEnd(text, afterTrailingComments(text, afterSeparator, close)), close);
   const item = { from: at, to: at, insert: `\n${indentAt(text, last.from)}${key} = ${value}${separator === undefined ? "" : text[separator]}` };

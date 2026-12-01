@@ -123,6 +123,79 @@ describe("synth edits against newer script states", () => {
     expect(stop).not.toHaveBeenCalled();
   });
 
+  it("does not play an unshown audition that is undone while its sound renders", async () => {
+    const other = "file:///other.sd";
+    const { controller, render, start, type, text } = setup(undefined, { extra: [{ uri: other, text: story }] });
+    const gates = gateRenders(render);
+    await controller.select({ uri: other, line: 1 });
+    gates.hold(0.04);
+    type(text().replace("attack = 0.010", "attack = 0.040"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.04, version: 2 });
+    await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
+    type(text().replace("attack = 0.040", "attack = 0.010"));
+    controller.invalidate(uri, [{ text: text() }], 3);
+    gates.release(0.04);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("auditions a nudge when its compile completes with no synth shown", async () => {
+    let compiling = false;
+    const other = "file:///other.sd";
+    const { controller, start, type, text } = setup(undefined, { extra: [{ uri: other, text: story }], compiling: () => compiling });
+    await controller.select({ uri: other, line: 1 });
+    compiling = true;
+    type(text().replace("attack = 0.010", "attack = 0.040"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.04, version: 2 });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(start).not.toHaveBeenCalled();
+    compiling = false;
+    controller.programCompiled();
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+  });
+
+  it("renders a quick scrub's sound once when the inspector shows its synth at the same time", async () => {
+    let compiling = false;
+    const { controller, render, start, type, text } = setup(undefined, { compiling: () => compiling });
+    const gates = gateRenders(render);
+    await controller.select({ uri, line: 1 });
+    controller.move({ uri, line: 4 });
+    compiling = true;
+    type(text().replace("attack = 0.010", "attack = 0.040"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.04, version: 2 });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    compiling = false;
+    gates.hold(0.04);
+    await controller.select({ uri, line: 4 });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    gates.release(0.04);
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    expect(render.mock.calls.filter(([synth]) => synth.envelope.attack === 0.04)).toHaveLength(1);
+  });
+
+  it("stops the audio when a reopened parent changes below an earlier own-edit version", async () => {
+    let generation = 1;
+    const palette = "file:///palette.sd";
+    const parent = "define chip as synth with\n  envelope = { attack = 0.010 }\nend\n";
+    const { controller, start, stop, state, retype } = setup(story + "define coin as chip with\n  volume = 0.3\nend\n", {
+      extra: [{ uri: palette, text: parent }],
+      generation: () => generation,
+    });
+    controller.auditionField({ uri: palette, line: 1, path: "envelope.attack", value: 0.01, version: 8 });
+    generation = 2;
+    retype(palette, parent, 1);
+    await controller.select({ uri, line: 3 });
+    await vi.waitFor(() => expect(state()?.audio).toBeDefined());
+    await controller.play();
+    expect(start).toHaveBeenCalledTimes(1);
+    const next = retype(palette, parent.replace("0.010", "0.035"));
+    controller.invalidate(palette, [{ text: "" }], next);
+    expect(stop).toHaveBeenCalled();
+  });
+
   it("does not play a nudge on a synth the preview is not showing once it was undone", async () => {
     const other = "file:///other.sd";
     const { controller, start, type, text } = setup(undefined, { extra: [{ uri: other, text: story }] });

@@ -2268,6 +2268,7 @@ export class GamePlayerController {
     message: CompiledProgramMessage.Notification,
   ) => {
     const { program, sources } = message.params;
+    this._synth.programCompiled();
     if (!this.synthPreviewEligible()) return this.loadProgram(program);
     const explicit = this._synth.explicitSelections;
     const caret = !explicit.length && this._synthFollowsCursor

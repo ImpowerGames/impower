@@ -1,11 +1,7 @@
 import { ApplyEditorEditMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ApplyEditorEditMessage";
-import {
-  onProtocolMessage,
-  sendProtocolMessage,
-} from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
+import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import type { ApplySynthEditParams } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
-
-const EDITOR_TIMEOUT = 3000;
+import { awaitEditorEdit } from "./applyEditorEdit";
 
 export const applySynthEdit = (
   { label, textDocument, edits }: ApplySynthEditParams,
@@ -18,25 +14,11 @@ export const applySynthEdit = (
     versions: { [uri]: version },
   });
   return new Promise((resolve) => {
-    const finish = (result: { applied: boolean; version?: number }) => {
-      clearTimeout(timer);
-      stop();
-      resolve(result);
-    };
-    const timer = setTimeout(() => finish({ applied: false }), EDITOR_TIMEOUT);
-    const stop = onProtocolMessage(
-      {
-        is: (m: unknown): m is ApplyEditorEditMessage.Response =>
-          ApplyEditorEditMessage.type.isResponse(m, request.id),
-      },
-      (message) => {
-        const result = "result" in message ? message.result : undefined;
-        if (result?.applied.includes(uri)) {
-          finish({ applied: true, version: result.versions?.[uri] });
-        } else if (result?.refused?.includes(uri)) {
-          finish({ applied: false });
-        }
-      },
+    awaitEditorEdit(
+      request,
+      uri,
+      (result) =>
+        resolve(result?.applied.includes(uri) ? { applied: true, version: result.versions?.[uri] } : { applied: false }),
       target,
     );
     sendProtocolMessage(request, target);

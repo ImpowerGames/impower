@@ -93,6 +93,7 @@ export class SynthPreviewController {
   private shownGeneration?: number;
   private playInspectorAudio = true;
   private prepared?: { target: string; audio: RenderSynthResult };
+  private waveform?: { target: string; promise: Promise<RenderSynthResult | undefined> };
   private interrupted = false;
   private replacingTarget = false;
   private rendering?: number;
@@ -346,10 +347,11 @@ export class SynthPreviewController {
 
   private async auditionUnshown(edit: { uri: string; line: number; version: number; generation?: number }) {
     const sequence = ++this.unshownAuditions;
-    const valid = () => sequence === this.unshownAuditions && this.host.eligible() &&
+    const unchanged = () => this.host.eligible() &&
       this.host.sourceGeneration?.(edit.uri) === edit.generation &&
       (this.host.sourceVersion?.(edit.uri) ?? edit.version) === edit.version &&
       this.noticedVersion(edit.uri) <= edit.version;
+    const valid = () => sequence === this.unshownAuditions && unchanged();
     for (let attempt = 0; attempt < 5; attempt++) {
       let result: SynthLookupResult;
       try {
@@ -362,7 +364,9 @@ export class SynthPreviewController {
       const found = result && "compileUri" in result ? result.target : result;
       if (found && (found.uri !== edit.uri || found.version > edit.version || found.diagnostic)) return;
       if (found?.synth && found.version === edit.version) {
-        const playing = this.start(found.synth);
+        const shown = await this.shownAudio(targetId(found));
+        if (!valid()) return;
+        const playing = this.start(found.synth, shown, unchanged);
         this.unshownPlayback = true;
         await playing;
         return;
@@ -380,6 +384,20 @@ export class SynthPreviewController {
 
   private wakeWaiters() {
     for (const wake of [...this.noticeWaiters]) wake();
+  }
+
+  programCompiled() {
+    this.wakeWaiters();
+  }
+
+  private async shownAudio(target: string) {
+    if (this.prepared?.target === target) return this.prepared.audio;
+    if (this.waveform?.target !== target) return undefined;
+    try {
+      return await this.waveform.promise;
+    } catch {
+      return undefined;
+    }
   }
 
   draftField({ uri, line, path, value }: { uri: string; line: number; path: string; value: number | null }) {
@@ -673,7 +691,9 @@ export class SynthPreviewController {
 
   private async render(synth: Synth, sampleRate: number, target: string, current: () => boolean) {
     try {
-      const audio = await this.host.render(synth, sampleRate);
+      const promise = this.host.render(synth, sampleRate);
+      this.waveform = { target, promise };
+      const audio = await promise;
       if (current() && this.state) {
         this.prepared = audio ? { target, audio } : undefined;
         this.show({ ...this.state, audio, message: audio ? this.state.target.hint : "Waveform unavailable" });
@@ -853,12 +873,12 @@ export class SynthPreviewController {
     if (state.audio) await this.start(state.target.synth, state.audio);
   };
 
-  private async start(synth: Record<string, unknown>, prepared?: RenderSynthResult) {
+  private async start(synth: Record<string, unknown>, prepared?: RenderSynthResult, still: () => boolean = () => true) {
     const state = this.state;
     if (!this.playInspectorAudio || !this.host.eligible()) return;
     this.cancelAudio();
     const audition = this.audition;
-    const current = () => audition === this.audition && this.host.eligible();
+    const current = () => audition === this.audition && this.host.eligible() && still();
     try {
       const context = await this.host.context();
       if (!current() || !context) return;
