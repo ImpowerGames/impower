@@ -68,17 +68,17 @@ const copyMap = (
   path: Set<ObjectValue>,
   keep: (field: InkObject) => boolean,
 ): ValueMap => {
-  const copy: Record<string, Value> = {};
+  const fields: [string, Value][] = [];
   for (const [key, value] of table.value as Map<string, InkObject>) {
     if (KEYED_BY_REFERENCE.test(key) || !keep(value)) {
       continue;
     }
     const field = copyEntry(value, path);
     if (field !== undefined) {
-      copy[key] = field;
+      fields.push([key, field]);
     }
   }
-  return copy;
+  return Object.fromEntries(fields);
 };
 
 const copyTable = (table: ObjectValue, within: Set<ObjectValue>): Value => {

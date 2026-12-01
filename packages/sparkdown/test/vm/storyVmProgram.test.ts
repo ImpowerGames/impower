@@ -90,9 +90,12 @@ describe("the story VM's program operations over ProgramStory", () => {
       {},
       fixedHost({ progress: (at) => heard.push(at) }),
     );
-    vm.run();
-    expect(heard.length).toBeGreaterThan(0);
-    expect(heard.every((at) => at === null || at >= 0)).toBe(true);
+    heard.length = 0;
+    const { steps } = vm.run();
+    expect(steps).toBeGreaterThan(4 * 1024);
+    expect(heard.length).toBeGreaterThanOrEqual(Math.floor(steps / 1024));
+    expect(heard.length).toBeLessThanOrEqual(Math.floor(steps / 1024) + 1);
+    expect(heard.every((at) => at !== null && at >= 0)).toBe(true);
   });
 
   test("throws when a host function calls the VM that is calling it", () => {

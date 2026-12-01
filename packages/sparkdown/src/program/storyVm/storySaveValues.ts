@@ -1,5 +1,5 @@
 import type { InkObject } from "../../runtime/Object";
-import { ObjectValue } from "../../runtime/Value";
+import { NullValue, ObjectValue, type AbstractValue } from "../../runtime/Value";
 import type {
   FrameLink,
   Literal,
@@ -25,11 +25,12 @@ import {
   readStoryValues,
   savedFrameValues,
 } from "../saveValues";
-import { SEED_KEY, formatLiteral, parseLiteral, type StartingValueSet } from "../startingValueLiterals";
+import { SEED_KEY, formatLiteral, parseLiteral } from "../startingValueLiterals";
+import { readSavedForm } from "./savedForms";
 import {
   fieldOf,
   startingValueTargets,
-  type StartPlan,
+  valueOfLiteral,
   type StartingValueSource,
 } from "../startingValues";
 
@@ -76,7 +77,7 @@ const storeTable = (story: ProgramStory, path: readonly string[]): ObjectValue |
 
 const countOf = (story: ProgramStory, key: string): number | undefined =>
   isFormKey(key)
-    ? countOfFormKey(story.root, key)
+    ? (readSavedForm(() => countOfFormKey(story.root, key)) ?? undefined)
     : startingValueTargets(story, sourceOf(story.root)).counts.get(key);
 
 const liveLocalExists = (story: ProgramStory, frame: number, name: string): boolean =>
@@ -106,9 +107,7 @@ const skipReason = (
   }
   if (key.startsWith("store:")) {
     const path = startingValueTargets(story, sourceOf(story.root)).stores.get(key);
-    return path && (path.length === 1 || storeTable(story, path.slice(0, -1)))
-      ? null
-      : "unknownKey";
+    return path && storeWritable(story, path) ? null : "unknownKey";
   }
   const local = readLocalKey(key);
   if (!local) {
@@ -120,13 +119,34 @@ const skipReason = (
   return exists ? null : "unknownKey";
 };
 
+const storeWritable = (story: ProgramStory, path: readonly string[]): boolean =>
+  path.length === 1 || storeTable(story, path.slice(0, -1)) !== null;
+
+const writeStore = (story: ProgramStory, path: readonly string[], literal: Literal): void => {
+  const variables = story.state.variablesState;
+  const value = valueOfLiteral(literal);
+  if (path.length === 1) {
+    variables.SetGlobal(path[0]!, value);
+    return;
+  }
+  const table = storeTable(story, path.slice(0, -1))!;
+  const map = table.value as Map<string, AbstractValue>;
+  variables.WriteBarrier(table);
+  if (value instanceof NullValue) {
+    map.delete(path.at(-1)!);
+  } else {
+    map.set(path.at(-1)!, value);
+  }
+  variables.recordReactiveTableChange(map);
+};
+
 export const applySaveValuesTo = (
   story: ProgramStory,
   changes: readonly SaveValue[],
   loaded: LoadedFrames | null,
 ): ValuesApplied => {
   const skipped: SkippedValue[] = [];
-  const applied: StartingValueSet = {};
+  const source = sourceOf(story.root);
   for (const change of changes) {
     const reason = skipReason(story, change, loaded);
     if (reason) {
@@ -134,39 +154,50 @@ export const applySaveValuesTo = (
       continue;
     }
     const text = formatLiteral(change.value);
-    if (loaded && readLocalKey(change.key)) {
+    const store = startingValueTargets(story, source).stores.get(change.key);
+    if (store) {
+      writeStore(story, store, change.value);
+    } else if (loaded && readLocalKey(change.key)) {
       loaded.edits.push([change.key, text]);
     } else {
-      applied[change.key] = text;
+      applySaveValueChanges(story, source, { [change.key]: text });
     }
   }
-  applySaveValueChanges(story, sourceOf(story.root), applied);
   return { skipped };
 };
 
-export const presetPlan = (
-  story: ProgramStory,
-  preset: StartPreset,
-): { plan: StartPlan; skipped: SkippedValue[] } => {
-  const plan: StartPlan = { from: "", seed: preset.seed, stores: [], counts: [] };
-  const skipped: SkippedValue[] = [];
+export const applyPreset = (story: ProgramStory, preset: StartPreset): SkippedValue[] => {
   const targets = startingValueTargets(story, sourceOf(story.root));
-  for (const { key, value } of preset.values) {
+  const skipped: (SkippedValue & { readonly at: number })[] = [];
+  const stores: { readonly at: number; readonly path: string[]; readonly value: Literal }[] = [];
+  const counts: [count: number, visits: number][] = [];
+  preset.values.forEach(({ key, value }, at) => {
     const path = key.startsWith("store:") ? targets.stores.get(key) : undefined;
     const count =
       key.startsWith("visits:") || key.startsWith("place:") ? targets.counts.get(key) : undefined;
     if (path) {
-      plan.stores.push([path, value]);
+      stores.push({ at, path, value });
     } else if (count === undefined) {
-      skipped.push({ key, reason: "unknownKey" });
+      skipped.push({ at, key, reason: "unknownKey" });
     } else if (isWholeCount(value)) {
-      plan.counts.push([count, value as number]);
+      counts.push([count, value as number]);
     } else {
-      skipped.push({ key, reason: "wrongType" });
+      skipped.push({ at, key, reason: "wrongType" });
+    }
+  });
+  stores.sort((a, b) => a.path.length - b.path.length);
+  for (const { at, path, value } of stores) {
+    if (storeWritable(story, path)) {
+      writeStore(story, path, value);
+    } else {
+      skipped.push({ at, key: preset.values[at]!.key, reason: "unknownKey" });
     }
   }
-  plan.stores.sort((a, b) => a[0].length - b[0].length);
-  return { plan, skipped };
+  const state = story.state;
+  for (const [count, visits] of counts) {
+    state.SetCount(count, visits, visits > 0 ? state.currentTurnIndex : null);
+  }
+  return skipped.sort((a, b) => a.at - b.at).map(({ key, reason }) => ({ key, reason }));
 };
 
 const literalOf = (text: string): Literal | undefined => {
@@ -236,8 +267,8 @@ export const placedKeyOf = (story: ProgramStory, key: string): string | null => 
   if (!isFormKey(key)) {
     return null;
   }
-  const count = countOfFormKey(story.root, key);
-  if (count === undefined) {
+  const count = readSavedForm(() => countOfFormKey(story.root, key));
+  if (count === null) {
     return null;
   }
   for (const [placed, id] of startingValueTargets(story, sourceOf(story.root)).counts) {

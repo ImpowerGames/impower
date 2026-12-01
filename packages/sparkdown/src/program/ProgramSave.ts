@@ -2424,7 +2424,7 @@ export const durableAddress = (
 ): string | undefined => {
   const at = root.position(chunkOfAddress(address));
   const chunk = at?.sequence.arrays.chunks[at.entry];
-  if (!at || !chunk) {
+  if (!at || !chunk || offsetOfAddress(address) >= codeWords(chunk)) {
     return undefined;
   }
   const levels: [number, number][] = [];

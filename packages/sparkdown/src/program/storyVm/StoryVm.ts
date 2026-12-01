@@ -6,7 +6,12 @@ import { PRNG } from "../../runtime/PRNG";
 import { SimpleJson } from "../../runtime/SimpleJson";
 import { StepLimitExceeded } from "../../runtime/StoryException";
 import { storyDraws } from "../../runtime/StoryRandom";
-import { NullValue, ObjectValue, VariablePointerValue } from "../../runtime/Value";
+import {
+  type AbstractValue,
+  NullValue,
+  ObjectValue,
+  VariablePointerValue,
+} from "../../runtime/Value";
 import type { VariableBinding } from "../../runtime/VariablesState";
 import type {
   Argument,
@@ -108,20 +113,21 @@ import {
 } from "../ProgramSave";
 import type { ProgramPosition } from "../ProgramStoryState";
 import { SymbolKind, UNDEFINED_KIND } from "../ProgramSymbols";
-import { applyStartValues, bindStartArguments, valueOfLiteral } from "../startingValues";
+import { bindStartArguments, valueOfLiteral } from "../startingValues";
 import { framesOf, setVariableIn, threadsOf, variablesOf } from "./debugView";
 import { DecisionScript } from "./DecisionScript";
 import { snapshotsSize } from "./snapshotSize";
 import { definesOf } from "./storyDefines";
 import { StoryRefs, type TableMap } from "./StoryRefs";
 import {
+  applyPreset,
   applySaveValuesTo,
   placedKeyOf,
-  presetPlan,
   saveValuesOf,
   savedKeyOf,
   type LoadedFrames,
 } from "./storySaveValues";
+import { readSavedForm } from "./savedForms";
 import { StorySnapshots } from "./StorySnapshots";
 import {
   argumentIn,
@@ -200,7 +206,8 @@ const saveHeaderOf = (save: string): SaveParsed | Failed<SaveReadFailure> => {
   if (parsed?.["engine"] !== "program") {
     return fail({ kind: "unreadable", message: "The save was not written by the program engine." });
   }
-  const format = Number(parsed["format"]);
+  const written = parsed["format"];
+  const format = typeof written === "number" || typeof written === "string" ? Number(written) : Number.NaN;
   if (!Number.isInteger(format) || format < 1) {
     return fail({ kind: "unreadable", message: "The save names no format version." });
   }
@@ -218,6 +225,26 @@ const saveHeaderOf = (save: string): SaveParsed | Failed<SaveReadFailure> => {
     gameVersion: String(parsed["gameVersion"] ?? ""),
   };
   return { ok: true, header };
+};
+
+type HostTable = Map<string, AbstractValue>;
+
+const writeHostField = (map: HostTable, field: string, value: AbstractValue | null): void => {
+  if (value === null) {
+    map.delete(field);
+  } else {
+    map.set(field, value);
+  }
+};
+
+const unplacedFlowOf = (image: ProgramImage): string | null => {
+  const root = (image.engine as Partial<SurfaceStory>).root;
+  const at = image.positional.position;
+  let row = at && root ? root.sequence(at.sequence) : undefined;
+  while (row && row.owner >= 0) {
+    row = root!.position(row.owner)?.sequence;
+  }
+  return row && row.flow >= 0 ? (root!.table.symbols[row.flow] ?? null) : null;
 };
 
 const refusalOf = (error: unknown): SaveFailure => {
@@ -288,6 +315,7 @@ export class StoryVm implements Vm {
   protected readonly _snapshots = new StorySnapshots();
   protected readonly _decisions = new DecisionScript();
   protected readonly _watches = new StoryWatches();
+  protected readonly _hostFields = new Map<HostTable, Map<string, AbstractValue | null>>();
   protected readonly _targets: RefTargets = {
     table: (id) => this.tableOf(id),
     storyFunction: (id) => this._refs.storyFunction(id),
@@ -319,7 +347,7 @@ export class StoryVm implements Vm {
       this._loaded = null;
       this._untouched = declarations === null;
       if (declarations === null) {
-        this._refs.invalidate();
+        this.tablesReplaced();
       }
       return {
         ok: true,
@@ -376,9 +404,7 @@ export class StoryVm implements Vm {
           this.replaced();
           diagnostics = story.takeDeclarationDiagnostics();
         }
-        const planned = presetPlan(story, preset);
-        skipped = planned.skipped;
-        applyStartValues(story, planned.plan);
+        skipped = applyPreset(story, preset);
       }
       this.place(target);
       this._loaded = null;
@@ -447,30 +473,7 @@ export class StoryVm implements Vm {
   }
 
   stack(): readonly ProgramAddress[] {
-    return this.operate(() => {
-      const state = this._story.state;
-      const addresses: ProgramAddress[] = [];
-      const add = (position: ProgramPosition | null | undefined) => {
-        const chunk = position?.sequence.arrays.chunks[position.entry];
-        if (position && chunk) {
-          addresses.push(addressOf(chunkId(chunk), position.offset));
-        }
-      };
-      const threads = state.callStack._threads;
-      threads.forEach((thread, i) => {
-        for (const element of thread.callstack) {
-          add(state.frameOf(element)?.returnTo);
-        }
-        if (i < threads.length - 1) {
-          add(state.resumeOf(thread));
-        }
-      });
-      const at = this.at();
-      if (at !== null) {
-        addresses.push(at);
-      }
-      return addresses;
-    });
+    return this.operate(() => this.stackNow());
   }
 
   global(name: string): GlobalRead | Failed<GlobalFailure> {
@@ -515,11 +518,14 @@ export class StoryVm implements Vm {
       }
       const map = (table as ObjectValue).value!;
       const field = path[path.length - 1]!;
-      if (value === null) {
-        map.delete(field);
-      } else {
-        map.set(field, copyIn(value));
+      const written = value === null ? null : copyIn(value);
+      let fields = this._hostFields.get(map);
+      if (!fields) {
+        fields = new Map();
+        this._hostFields.set(map, fields);
       }
+      fields.set(field, written);
+      writeHostField(map, field, written);
       variables.recordReactiveTableChange(map);
       return DONE;
     });
@@ -585,16 +591,13 @@ export class StoryVm implements Vm {
         return fail({ kind: "staleSnapshot" });
       }
       if (!this.restorable(image, placement)) {
-        return fail({ kind: "unplaced", flow: null });
+        return fail({ kind: "unplaced", flow: unplacedFlowOf(image) });
       }
       story.CancelAsyncContinue();
       if (!story.restore(image, placement !== "exact")) {
-        return fail({ kind: "unplaced", flow: null });
+        return fail({ kind: "unplaced", flow: unplacedFlowOf(image) });
       }
-      if (this._snapshots.capturedPaused(image)) {
-        story.resumeLine();
-      }
-      this._loaded = null;
+      this.restored(image);
       this._untouched = false;
       return DONE;
     });
@@ -615,7 +618,7 @@ export class StoryVm implements Vm {
       if (!story.loadImage(image)) {
         return fail({ kind: "unloadable" });
       }
-      this._loaded = null;
+      this.restored(image);
       this._untouched = false;
       return DONE;
     });
@@ -748,8 +751,7 @@ export class StoryVm implements Vm {
         story.state.cellsRead = null;
         story.onMakeChoice = null;
       }
-      this._refs.invalidate();
-      this._loaded = null;
+      this.tablesReplaced();
       this._untouched = false;
       this._watches.followLoaded(options.watched ?? [], cells, story);
       const report = story.loadedSaveReport!;
@@ -794,7 +796,7 @@ export class StoryVm implements Vm {
       }
       story.CancelAsyncContinue();
       story.state.ForceEnd();
-      this._refs.invalidate();
+      this.tablesReplaced();
       this._loaded = { frames, edits: [] };
       this._untouched = false;
       return DONE;
@@ -814,7 +816,7 @@ export class StoryVm implements Vm {
   }
 
   placeSavedInstruction(saved: string): ProgramAddress | null {
-    return this.operate(() => placeDurableAddress(this._story.root, saved) ?? null);
+    return this.operate(() => readSavedForm(() => placeDurableAddress(this._story.root, saved)));
   }
 
   savedStatement(address: ProgramAddress): string | null {
@@ -822,7 +824,7 @@ export class StoryVm implements Vm {
   }
 
   placeSavedStatement(saved: string): ProgramAddress | null {
-    return this.operate(() => placeStatement(this._story.root, saved) ?? null);
+    return this.operate(() => readSavedForm(() => placeStatement(this._story.root, saved)));
   }
 
   setWatches(watches: readonly Watch[]): void {
@@ -1054,9 +1056,26 @@ export class StoryVm implements Vm {
 
   protected replaced(): void {
     this.attach();
-    this._refs.invalidate();
-    this._loaded = null;
+    this.tablesReplaced();
     this._untouched = true;
+  }
+
+  protected tablesReplaced(): void {
+    this._refs.invalidate();
+    this._hostFields.clear();
+    this._loaded = null;
+  }
+
+  protected restored(image: ProgramImage): void {
+    if (this._snapshots.capturedPaused(image)) {
+      this._story.resumeLine();
+    }
+    for (const [map, fields] of this._hostFields) {
+      for (const [field, value] of fields) {
+        writeHostField(map, field, value);
+      }
+    }
+    this._loaded = null;
   }
 
   protected stopWriteTracking(): void {
@@ -1095,6 +1114,31 @@ export class StoryVm implements Vm {
       offset = 0;
     }
     return entry < chunks.length ? addressOf(chunkId(chunks[entry]!), offset) : null;
+  }
+
+  protected stackNow(): ProgramAddress[] {
+    const state = this._story.state;
+    const addresses: ProgramAddress[] = [];
+    const add = (position: ProgramPosition | null | undefined) => {
+      const chunk = position?.sequence.arrays.chunks[position.entry];
+      if (position && chunk) {
+        addresses.push(addressOf(chunkId(chunk), position.offset));
+      }
+    };
+    const threads = state.callStack._threads;
+    threads.forEach((thread, i) => {
+      for (const element of thread.callstack) {
+        add(state.frameOf(element)?.returnTo);
+      }
+      if (i < threads.length - 1) {
+        add(state.resumeOf(thread));
+      }
+    });
+    const at = this.at();
+    if (at !== null) {
+      addresses.push(at);
+    }
+    return addresses;
   }
 
   protected standingNow(): Standing {
@@ -1386,7 +1430,7 @@ export class StoryVm implements Vm {
     if (flow.kind === SymbolKind.Function) {
       return null;
     }
-    const stack = this.stack();
+    const stack = this.stackNow();
     return stack.some((address) => root.sceneAt(address) === within) ? null : scene;
   }
 

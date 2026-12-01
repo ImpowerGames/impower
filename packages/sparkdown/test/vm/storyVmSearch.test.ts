@@ -92,5 +92,11 @@ describe("the story VM's search operations over ProgramStory", () => {
     expect(vm.snapshotDigest(first)).toBe(vm.snapshotDigest(same));
     expect(vm.snapshotDigest(first)).not.toBe(vm.snapshotDigest(changed));
     expect(vm.snapshotDigest(-1)).toBeNull();
+
+    vm.setGlobal("n", 0);
+    const zero = vm.capture("delta");
+    vm.setGlobal("n", -0);
+    const negative = vm.capture("delta");
+    expect(vm.snapshotDigest(zero)).not.toBe(vm.snapshotDigest(negative));
   });
 });

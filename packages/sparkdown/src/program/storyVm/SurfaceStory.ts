@@ -5,6 +5,7 @@ import { MultiValue } from "../../runtime/Value";
 import { Void } from "../../runtime/Void";
 import type { DeclarationDiagnostic, Diagnostic } from "../../vm";
 import { addressOf } from "../ProgramChunk";
+import type { ProgramImage } from "../ProgramImages";
 import { ProgramStory } from "../ProgramStory";
 
 interface DeclarationTag {
@@ -100,6 +101,11 @@ export class SurfaceStory extends ProgramStory {
     const returned = this._returned;
     this._returned = [];
     return returned;
+  }
+
+  override captureBeat(keyframe = false): ProgramImage {
+    const held = this.state.beatImage ?? this.stillImage();
+    return super.captureBeat(keyframe && held?.keyframe !== held);
   }
 
   reseed(seed: number): void {
