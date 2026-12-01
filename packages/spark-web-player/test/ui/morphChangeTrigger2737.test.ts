@@ -119,8 +119,9 @@ async function played(beatCount: number, instant: (index: number) => boolean = (
 
 describe("a `trigger = change` morph in the player (#2737)", () => {
   test("bends the drawing on screen into the drawing the new options choose over its duration", async () => {
-    const { playback, posed, lips } = await played(2);
-    await until(() => posed(), "the change morph's view");
+    const { playback, ready, lips } = await played(2);
+    await until(() => ready(), "the change morph's view");
+    playback.advance(0);
     const start = numbers(lips()[0]!);
     expect(start).toEqual(numbers(SMILE));
     playback.advance(0.25);
@@ -140,7 +141,7 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
   test("starts from the drawing on screen once its pair is baked, however long the bake took", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
-    const { playback, span, posed, lips, written } = await played(2, undefined, gate);
+    const { playback, span, posed, ready, lips, written } = await played(2, undefined, gate);
     await flushMicrotasks(20);
     expect(span()).not.toBeNull();
     expect(written().morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
@@ -149,7 +150,8 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
     expect(layer.drawn).toBe(false);
     expect(posed()).toBe(false);
     release();
-    await until(() => posed(), "the change morph's view");
+    await until(() => ready(), "the change morph's view");
+    playback.advance(0);
     expect(numbers(lips()[0]!)).toEqual(numbers(SMILE));
     playback.advance(0.5);
     expect(numbers(lips()[0]!)).toEqual(numbers(FROWN));
@@ -168,6 +170,7 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
     );
     const { playback, shadow, ready, lips, written, next } = await played(2, undefined, undefined, source);
     await until(() => ready(), "the first change's view");
+    playback.advance(0);
     playback.advance(after);
     const between = numbers(lips()[0]!);
     expect(between).not.toEqual(numbers(SMILE));
@@ -176,6 +179,7 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
     await next();
     expect(written().morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
     await until(() => shadow() !== interrupted && ready() && lips().length > 0, "the interrupting change's view");
+    playback.advance(0);
     const first = numbers(lips()[0]!);
     expect(first).toHaveLength(between.length);
     first.forEach((value, i) => expect(value).toBeCloseTo(between[i]!, 0));
@@ -192,10 +196,12 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
     );
     const { playback, shadow, ready, lips, next } = await played(2, undefined, undefined, source);
     await until(() => ready(), "the first change's view");
+    playback.advance(0);
     playback.advance(0.25);
     const interrupted = shadow();
     await next();
     await until(() => shadow() !== interrupted && ready() && lips().length > 0, "the interrupting change's view");
+    playback.advance(0);
     playback.advance(0.1);
     playback.setEnabled(false);
     expect(numbers(lips()[0]!)).toEqual(numbers(SMILE));
@@ -215,12 +221,14 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
     );
     const { playback, shadow, ready, lips, next } = await played(2, undefined, undefined, source);
     await until(() => ready(), "the first change's view");
+    playback.advance(0);
     playback.advance(after);
     const between = numbers(lips()[0]!);
     expect(between[1]).toBeCloseTo(shown, 1);
     const interrupted = shadow();
     await next();
     await until(() => shadow() !== interrupted && ready() && lips().length > 0, "the interrupting change's view");
+    playback.advance(0);
     numbers(lips()[0]!).forEach((value, i) => expect(value).toBeCloseTo(between[i]!, 0));
     playback.advance(0.15);
     numbers(lips()[0]!).forEach((value, i) => expect(value).toBeCloseTo(between[i]!, 0));
@@ -237,16 +245,19 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
     );
     const { playback, shadow, ready, lips, next } = await played(2, undefined, undefined, source);
     await until(() => ready(), "the first change's view");
+    playback.advance(0);
     playback.advance(0.25);
     let interrupted = shadow();
     await next();
     await until(() => shadow() !== interrupted && ready() && lips().length > 0, "the second change's view");
+    playback.advance(0);
     playback.advance(0.1);
     const between = numbers(lips()[0]!);
     expect(between[1]).toBeCloseTo(53, 1);
     interrupted = shadow();
     await next();
     await until(() => shadow() !== interrupted && ready() && lips().length > 0, "the third change's view");
+    playback.advance(0);
     numbers(lips()[0]!).forEach((value, i) => expect(value).toBeCloseTo(between[i]!, 0));
     playback.advance(0.35);
     expect(numbers(lips()[0]!)).toEqual(numbers(FROWN));
@@ -262,11 +273,13 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
     );
     const { playback, shadow, ready, lips, next } = await played(2, undefined, undefined, source);
     await until(() => ready(), "the first change's view");
+    playback.advance(0);
     playback.advance(after);
     const between = numbers(lips()[0]!);
     const interrupted = shadow();
     await next();
     await until(() => shadow() !== interrupted && ready() && lips().length > 0, "the interrupting change's view");
+    playback.advance(0);
     numbers(lips()[0]!).forEach((value, i) => expect(value).toBeCloseTo(between[i]!, 0));
     playback.advance(1);
     expect(numbers(lips()[0]!)).toEqual(numbers(SMILE));
@@ -284,11 +297,13 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
     );
     const { playback, shadow, ready, lips, next } = await played(2, undefined, undefined, source);
     await until(() => ready(), "the first change's view");
+    playback.advance(0);
     playback.advance(after);
     const between = numbers(lips()[0]!);
     const interrupted = shadow();
     await next();
     await until(() => shadow() !== interrupted && ready() && lips().length > 0, "the interrupting change's view");
+    playback.advance(0);
     let last = numbers(lips()[0]!);
     last.forEach((value, i) => expect(value).toBeCloseTo(between[i]!, 0));
     for (let tick = 0; tick < 5; tick++) {
@@ -308,10 +323,12 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
     );
     const { playback, shadow, ready, lips, next } = await played(2, undefined, undefined, source);
     await until(() => ready(), "the first change's view");
+    playback.advance(0);
     playback.advance(0.01);
     let interrupted = shadow();
     await next();
     await until(() => shadow() !== interrupted && ready() && lips().length > 0, "the second change's view");
+    playback.advance(0);
     playback.advance(0.05);
     const before = numbers(lips()[0]!);
     expect(before).not.toEqual(numbers(SMILE));
@@ -319,6 +336,7 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
       interrupted = shadow();
       await next();
       await until(() => shadow() !== interrupted && ready() && lips().length > 0, `the ${which} change's view`);
+      playback.advance(0);
       numbers(lips()[0]!).forEach((value, i) => expect(value).toBeCloseTo(before[i]!, 0));
     }
     playback.advance(1);
@@ -332,11 +350,13 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
     );
     const { playback, shadow, ready, lips, nextTwo } = await played(2, undefined, undefined, source);
     await until(() => ready(), "the first change's view");
+    playback.advance(0);
     playback.advance(0.25);
     const between = numbers(lips()[0]!);
     const interrupted = shadow();
     await nextTwo();
     await until(() => shadow() !== interrupted && ready() && lips().length > 0, "the last change's view");
+    playback.advance(0);
     numbers(lips()[0]!).forEach((value, i) => expect(value).toBeCloseTo(between[i]!, 0));
     playback.advance(0.25);
     expect(numbers(lips()[0]!)).toEqual(numbers(FROWN));
@@ -358,11 +378,13 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
       FILES[1]!,
     ]);
     await until(() => ready(), "the first change's view");
+    playback.advance(0);
     playback.advance(0.25);
     const interrupted = shadow();
     await next();
     expect(written().morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
     await until(() => shadow() !== interrupted && ready() && lips().length > 0, "the interrupting change's view");
+    playback.advance(0);
     expect(numbers(lips()[0]!)).toEqual(numbers(FROWN));
     playback.advance(0.5);
     expect(numbers(lips()[0]!)).toEqual(numbers(FLAT));

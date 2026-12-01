@@ -572,6 +572,7 @@ export interface Occurrence {
   users: number;
   preempted: number;
   preemptedAt: number;
+  unpainted?: boolean;
   resume?: { offset: number; skip: number; from: number; hull?: MorphEasingRange };
 }
 
@@ -1280,9 +1281,26 @@ export class MorphPlayback {
   }
 
   advance(seconds: number) {
-    if (!Number.isFinite(seconds) || seconds <= 0 || this.paused) return;
+    if (!Number.isFinite(seconds) || seconds < 0 || this.paused) return;
     this.time += seconds;
+    const unpainted = this.holdUnpainted();
+    if (!unpainted && seconds === 0) return;
     this.render();
+    if (unpainted) for (const layer of this.layers) layer.paintedChanges();
+  }
+
+  protected holdUnpainted(): boolean {
+    let held = false;
+    for (const occurrence of this.occurrences.values()) {
+      if (!occurrence.unpainted || occurrence.preempted) continue;
+      occurrence.start = this.time;
+      held = true;
+    }
+    return held;
+  }
+
+  painted(occurrence: Occurrence) {
+    if (!occurrence.preempted) delete occurrence.unpainted;
   }
 
   setPaused(paused: boolean) {
@@ -1310,6 +1328,7 @@ export class MorphPlayback {
 
   startChange(occurrence: Occurrence, offset?: number) {
     this.restart(occurrence);
+    occurrence.unpainted = true;
     if (offset === undefined || !Number.isFinite(offset)) return;
     const reach = morphEasingRange(occurrence.timing.easing);
     const overshoots = reach.min < 0 || reach.max > 1;
@@ -1348,7 +1367,7 @@ export class MorphPlayback {
       const seconds = now / 1000;
       const last = this.frameTime;
       this.frameTime = seconds;
-      if (last !== undefined && !this.clockOwner && !this.paused) this.advance(Math.max(0, seconds - last));
+      if (!this.clockOwner && !this.paused) this.advance(last === undefined ? 0 : Math.max(0, seconds - last));
       this.schedule();
     });
   }
@@ -2616,6 +2635,11 @@ export class MorphLayer {
     this.build();
     this.showStill();
     this.playback.track(this);
+  }
+
+  paintedChanges() {
+    if (!this.images.some((image) => image.plays.some(({ occurrence }) => occurrence?.unpainted)) || !this.drawn) return;
+    for (const image of this.images) for (const { occurrence } of image.plays) if (occurrence) this.playback.painted(occurrence);
   }
 
   protected startChanges() {

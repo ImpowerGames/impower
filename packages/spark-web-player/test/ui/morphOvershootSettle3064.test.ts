@@ -57,7 +57,10 @@ async function player(easing: string) {
     const last = shadow();
     await display();
     for (let attempt = 0; attempt < 1000; attempt += 1) {
-      if (shadow() !== last && path() !== undefined) return;
+      if (shadow() !== last && path() !== undefined) {
+        playback.advance(0);
+        return;
+      }
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
     throw new Error("Replacement portrait did not draw");
