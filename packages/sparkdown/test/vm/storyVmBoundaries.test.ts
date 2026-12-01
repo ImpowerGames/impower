@@ -242,42 +242,53 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
   });
 
   test("writes a save and a keyframe of a paused line without erasing the host's fields", () => {
-    const { vm } = vmOf(script("store hud = {coins = 2}", "scene start", "  First {1 + 1} line.", "end"));
-    vm.run({ steps: 1 });
-    expect(vm.setEntry(tableOf(vm, "hud"), "coins", 9)).toEqual({ ok: true });
-    expect(vm.setHostField(["hud", "loading"], true)).toEqual({ ok: true });
-    expect(vm.toSave("").ok).toBe(true);
-    expect(vm.global("hud")).toEqual({ ok: true, value: { coins: 9, loading: true } });
-    expect(vm.captureBeat("keyframe")).toBeGreaterThan(0);
-    expect(vm.global("hud")).toEqual({ ok: true, value: { coins: 9, loading: true } });
+    const paused = () => {
+      const { vm } = vmOf(script("store hud = {coins = 2}", "scene start", "  Hello.", "end"));
+      const hud = tableOf(vm, "hud");
+      vm.capture("keyframe");
+      expect(vm.setEntry(hud, "coins", 5)).toEqual({ ok: true });
+      expect(vm.run({ steps: 1 }).stop.kind).toBe("stepLimit");
+      expect(vm.snapshotNeeds(vm.captureBeat("delta"))!.length).toBeGreaterThan(0);
+      expect(vm.setEntry(hud, "coins", 9)).toEqual({ ok: true });
+      vm.capture("delta");
+      expect(vm.setHostField(["hud", "loading"], true)).toEqual({ ok: true });
+      return vm;
+    };
+    const saving = paused();
+    expect(saving.toSave("").ok).toBe(true);
+    expect(saving.global("hud")).toEqual({ ok: true, value: { coins: 9, loading: true } });
+    const promoting = paused();
+    expect(promoting.snapshotNeeds(promoting.captureBeat("keyframe"))).toEqual([]);
+    expect(promoting.global("hud")).toEqual({ ok: true, value: { coins: 9, loading: true } });
   });
 
   test("checks and refuses saves without erasing the host's fields or replacing the held snapshot", () => {
-    const story = script("store hud = {coins = 2}", "scene start", "  Hello.", "  Again.", "  Bye.", "end");
-    const { vm } = vmOf(story);
-    expect(vm.setEntry(tableOf(vm, "hud"), "coins", 9)).toEqual({ ok: true });
-    vm.run();
-    vm.run();
-    const saved = vm.toSave("");
-    if (!saved.ok) throw new Error("no save");
-    expect(vm.setHostField(["hud", "loading"], true)).toEqual({ ok: true });
-    const beat = vm.captureBeat("keyframe");
-    expect(vm.checkSave(saved.save)).toEqual({ ok: true });
-    expect(vm.global("hud")).toEqual({ ok: true, value: { coins: 9, loading: true } });
-    expect(vm.captureBeat("keyframe")).toBe(beat);
+    const marked = () => {
+      const { vm } = vmOf(script("store hud = {coins = 2}", "scene start", "  Hello.", "end"));
+      vm.capture("keyframe");
+      expect(vm.setEntry(tableOf(vm, "hud"), "coins", 9)).toEqual({ ok: true });
+      vm.capture("delta");
+      const saved = vm.toSave("");
+      if (!saved.ok) throw new Error("no save");
+      const beat = vm.captureBeat("keyframe");
+      expect(vm.setHostField(["hud", "loading"], true)).toEqual({ ok: true });
+      return { vm, save: saved.save, beat };
+    };
+    const checked = marked();
+    expect(JSON.parse(checked.save).beats[0].variablesState.hud.anchor).toBeTypeOf("string");
+    expect(checked.vm.checkSave(checked.save)).toEqual({ ok: true });
+    expect(checked.vm.global("hud")).toEqual({ ok: true, value: { coins: 9, loading: true } });
+    expect(checked.vm.captureBeat("keyframe")).toBe(checked.beat);
 
-    const save = JSON.parse(saved.save);
-    expect(save.beats.length).toBeGreaterThan(1);
-    for (const written of save.beats.slice(1)) {
-      written.cells = [5];
+    for (const operation of ["checkSave", "loadSave", "loadSaveValues"] as const) {
+      const { vm, save, beat } = marked();
+      const written = JSON.parse(save);
+      written.beats[0].variablesState.hud = { ...written.beats[0].variablesState.hud, obj: { coins: 50 }, mt: null };
+      expect(vm[operation](JSON.stringify(written)).ok).toBe(false);
+      expect(vm.global("hud")).toEqual({ ok: true, value: { coins: 9, loading: true } });
+      expect(vm.captureBeat("keyframe")).toBe(beat);
+      expect(runToStop(vm).texts).toEqual(["Hello."]);
     }
-    const broken = JSON.stringify(save);
-    expect(vm.checkSave(broken).ok).toBe(false);
-    expect(vm.loadSave(broken).ok).toBe(false);
-    expect(vm.loadSaveValues(broken).ok).toBe(false);
-    expect(vm.global("hud")).toEqual({ ok: true, value: { coins: 9, loading: true } });
-    expect(vm.captureBeat("keyframe")).toBe(beat);
-    expect(runToStop(vm).texts).toEqual(["Bye."]);
   });
 
   test("ends a paused line so that a save or a capture holds the stopped story", () => {
