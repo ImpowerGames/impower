@@ -911,8 +911,8 @@ None is on the surface, as I-3011 settles.
 | `cellsWritten` | `watched` of `toSave`'s answer. |
 | `beatImage` | `Standing.status`: a save or a beat capture gives the beat's start while the story is `paused` or `choosing` in a beat whose start is kept. |
 | `position` | `Standing.at`, and the program root's `sceneAt` for the scene. |
-| `LoadJson` | No counterpart: no product code calls it, and images and saves restore a story. |
-| `toJson` | No counterpart: no product code calls it, and images and saves capture a story. |
+| `LoadJson` | No counterpart: the planner reaches it only with its image snapshots turned off, which only a test does through the planner's `stateImages` option, and `restore` puts a search's story back. |
+| `toJson` | No counterpart: the planner reaches it only with its image snapshots turned off, which only a test does, and `capture` with `imageDigest` gives a search its state and its key. |
 | `ResetErrors` | No counterpart: issues belong to the result of the operation that raised them. |
 | `generatedChoices` | `raised` of a `decision` stop. |
 
