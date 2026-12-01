@@ -29,10 +29,13 @@ import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { ErrorType } from "../../../runtime/Error";
 import {
-  isBuiltinMethod,
   lookupStdLibConstant,
   METHOD_PREFIX,
 } from "../../../runtime/StdLib";
+import {
+  isBuiltinMethod,
+  lookupGlobalStdLibBuiltin,
+} from "../../../runtime/StdLibSignatures";
 import {
   AstExpr,
   AstExprBinary,
@@ -84,7 +87,6 @@ import {
   type LuauSource,
 } from "../utils/luauAst";
 import { reportValueInVain } from "../utils/lineContinuation";
-import { lookupGlobalStdLibBuiltin } from "../../../runtime/StdLib";
 import { mapStdLibCallToBuiltin } from "../utils/stdlibMapping";
 import { validateStdLibDeprecation } from "../utils/validateStdLibDeprecation";
 import {
@@ -466,7 +468,7 @@ function lowerCall(
     const callee = lowerExpression(func, source, ctx);
     return callee ? new CallValueExpression(callee, args) : null;
   }
-  if (callsLocal(name, args.length, offsetAt(call.location.begin, ctx), ctx)) {
+  if (callsLocal(name, offsetAt(call.location.begin, ctx), ctx)) {
     return new CallValueExpression(
       new VariableReference([new Identifier(name)]),
       args,
@@ -484,13 +486,12 @@ function lowerCall(
 
 function callsLocal(
   name: string,
-  argCount: number,
   at: number,
   ctx: LowerContext,
 ): boolean {
   if (resolveCallableBinding(name, ctx) === "local") return true;
   return (
-    lookupGlobalStdLibBuiltin(name, argCount) !== null &&
+    lookupGlobalStdLibBuiltin(name) !== null &&
     localHidesStdLib(name, ctx, at)
   );
 }
@@ -608,7 +609,7 @@ function coerceFunctionCallShorthand(
     const path = expr.pathIdentifiers;
     if (path.length === 1 && path[0]?.name) {
       const nameStr = path[0].name;
-      if (callsLocal(nameStr, 0, range.from, ctx)) {
+      if (callsLocal(nameStr, range.from, ctx)) {
         return new CallValueExpression(
           new VariableReference([new Identifier(nameStr)]),
           [],

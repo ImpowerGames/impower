@@ -7,22 +7,6 @@ import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimat
 const source = `define P as image with
   src = "https://example.com/p.png"
 end
-animation grow {
-  target = layer.self
-  keyframes {
-    { transform = "scale(1)" }
-    { transform = "scale(2)" }
-  }
-  timing {
-    duration = "1s"
-  }
-}
-define portraitgrow as transition with
-  portrait = animation.grow
-end
-define portraitspin as transition with
-  portrait = animation.spin
-end
 layout main {
   stage {
     portrait { image }
@@ -126,20 +110,9 @@ describe("the movement of one line's animations on one element adds up (I-2854)"
   });
 
   test.each([
-    "[[animate portrait with grow with portraitgrow]]",
-    "[[animate portrait with portraitgrow with grow]]",
-  ])("%s: a transition arm on the layer adds to the layer's own animation", async (line) => {
-    const { effects } = await play(line);
-    expect(effects.map(({ sets, composite, start }) => ({ sets, composite, start }))).toEqual([
-      { sets: ["transform"], composite: "replace", start: 100 },
-      { sets: ["transform"], composite: "add", start: 100 },
-    ]);
-  });
-
-  test.each([
-    ["[[animate portrait with shake over 2s with portraitspin over 2s]]", ["translate(", "rotate("]],
-    ["[[animate portrait with portraitspin over 2s with shake over 2s]]", ["rotate(", "translate("]],
-  ])("%s: a direct animation and a transition arm on the layer combine in written order (I-2870)", async (line, order) => {
+    ["[[animate portrait with shake over 2s with spin over 2s]]", ["translate(", "rotate("]],
+    ["[[animate portrait with spin over 2s with shake over 2s]]", ["rotate(", "translate("]],
+  ])("%s: two animations on the layer combine in written order (I-2870)", async (line, order) => {
     const { effects } = await play(line);
     expect(effects.map(({ sets, composite, start }) => ({ sets, composite, start }))).toEqual([
       { sets: ["transform"], composite: "replace", start: 100 },

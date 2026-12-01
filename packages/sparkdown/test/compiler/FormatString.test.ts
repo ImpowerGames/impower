@@ -102,7 +102,7 @@ const story = {
 
 function rejects(name: string, args: unknown[], rejection: RegExp): boolean {
   try {
-    (STDLIB[name]!.fn as (story: unknown, args: unknown[]) => unknown)(story, args);
+    (STDLIB.get(name)!.fn as (story: unknown, args: unknown[]) => unknown)(story, args);
     return false;
   } catch (e) {
     if (!(e instanceof Rejected)) throw e;

@@ -78,7 +78,7 @@ import {
   alternatorKeywordDocumentation,
   alternatorOptionStartAt,
 } from "./alternatorKeywordHelp";
-import { isLayoutVerb, LAYOUT_VERBS } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { isLayoutVerb, LAYOUT_VERBS, LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { layoutDirectiveTargetNames } from "@impower/sparkdown/src/compiler/utils/layoutDirectiveTargets";
 import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
@@ -113,6 +113,9 @@ const BRACKET_CONTROL_KEYWORDS = [
 const LOAD_CONTROL_KEYWORDS: string[] =
   GRAMMAR_DEFINITION.variables.LOAD_CONTROL_KEYWORDS || [];
 const CUTSCENE_CLAUSE_KEYWORDS = ["loop", "mute", "using"];
+
+const playsWith = (control: string): boolean =>
+  !MOVIE_CONTROL_KEYWORDS.includes(control) && !LOAD_CONTROL_KEYWORDS.includes(control) && control !== LayoutVerb.clear;
 
 const IMAGE_CLAUSE_KEYWORDS =
   GRAMMAR_DEFINITION.variables.IMAGE_CLAUSE_KEYWORDS || [];
@@ -2100,6 +2103,7 @@ const completionsAt = (
       );
     const takesUsing = (control: string) => {
       if (control === "" || control === "show" || control === "hide" || LOAD_CONTROL_KEYWORDS.includes(control)) return true;
+      if (isLayoutVerb(control)) return control !== LayoutVerb.clear;
       const command = leftStack.find((n) => n.type.name === "ImageCommand");
       return (
         control === "animate" &&
@@ -2116,7 +2120,7 @@ const completionsAt = (
         ? CUTSCENE_CLAUSE_KEYWORDS
         : control === "animate"
           ? ["with", ...imageClauses.filter((k) => k !== "with")]
-          : LOAD_CONTROL_KEYWORDS.includes(control)
+          : !playsWith(control)
             ? imageClauses.filter((k) => k !== "with")
             : imageClauses;
       addKeywordCompletions(
@@ -2276,13 +2280,9 @@ const completionsAt = (
         addMorphPickCompletions(completions, program, reading.names.map((name) => name.text));
       } else if (keyword === "with") {
         const control = reading.control?.text ?? "";
-        const types =
-          control === "animate"
-            ? ["animation"]
-            : control === "show" || MOVIE_CONTROL_KEYWORDS.includes(control)
-              ? ["transition"]
-              : ["transition", "animation"];
-        addStructReferenceCompletions(completions, program, types);
+        if (playsWith(control)) {
+          addStructReferenceCompletions(completions, program, ["animation"]);
+        }
       } else if (keyword === "using") {
         addStructReferenceCompletions(completions, program, ["transition"]);
       } else if (keyword === "ease") {

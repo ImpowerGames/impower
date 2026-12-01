@@ -9,9 +9,9 @@ scene start
   ((play music theme to 0.5 with echo))
   ((play music theme loop with over))
   [[mia-morph]]
-  [[mia-morph with fade]]
+  [[mia-morph with spin]]
   [[mia # note morph none]]
   ((theme wait garbage))
-  [[mia:mouth.morph with fade]]
+  [[mia:mouth.morph with spin]]
   [[mia:mouth.morph]]
 end

@@ -517,7 +517,7 @@ sparkdown [0..413]
  │   │       │               │       └─ AssetCommandValueClause_c3 [295..299]
  │   │       │               │           └─ AssetCommandClauseValue [295..299]
  │   │       │               │               └─ AssetCommandClauseValue_c1 [295..299]
- │   │       │               │                   └─ NameValue [295..299]: "fade"
+ │   │       │               │                   └─ NameValue [295..299]: "spin"
  │   │       │               ├─ AssetCommandNamesFirst_c3 299
  │   │       │               └─ AssetCommandNamesFirst_c4 299
  │   │       └─ ImageCommand_end [299..301]
@@ -650,7 +650,7 @@ sparkdown [0..413]
  │   │       │               │       └─ AssetCommandValueClause_c3 [380..384]
  │   │       │               │           └─ AssetCommandClauseValue [380..384]
  │   │       │               │               └─ AssetCommandClauseValue_c1 [380..384]
- │   │       │               │                   └─ NameValue [380..384]: "fade"
+ │   │       │               │                   └─ NameValue [380..384]: "spin"
  │   │       │               ├─ AssetCommandNamesFirst_c3 384
  │   │       │               └─ AssetCommandNamesFirst_c4 384
  │   │       └─ ImageCommand_end [384..386]

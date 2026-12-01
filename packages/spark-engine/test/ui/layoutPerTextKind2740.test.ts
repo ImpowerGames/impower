@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { createHarness, flushMicrotasks, settle } from "./harness/uiTestHarness";
 
 const DEFS = `define MARA as character with
   name = "MARA"
@@ -60,14 +60,6 @@ async function play(source: string, opts?: Parameters<typeof createHarness>[2]) 
   h.game.start();
   await settle(h);
   return h;
-}
-
-async function settle(h: Harness) {
-  for (let tick = 0; tick < 4; tick += 1) {
-    await flushMicrotasks(10);
-    (h.game as any)._coordinator?.onUpdate({ deltaMS: 1000 });
-  }
-  await flushMicrotasks(10);
 }
 
 async function click(h: Harness) {

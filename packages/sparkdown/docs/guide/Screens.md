@@ -312,7 +312,7 @@ Layouts join the screen with `in <screen>`, and referencing a screen you never d
 
 ### The screen's own elements and `slot`
 
-A screen's body holds elements that its layouts share. They stay on screen while any of the screen's layouts is open: they appear when the first one opens, stay the same elements while `navigate` swaps one layout for another, and leave when none is open. A frame, a heading or a backdrop written here keeps its place across the swap instead of being rebuilt with every page. A text or picture part here follows [`#clear`](./Structure.md#clear-content-that-lasts-one-line) as a layout's does.
+A screen's body holds elements that its layouts share. They stay on screen while any of the screen's layouts is open: they appear when the first one opens, stay the same elements while `navigate` swaps one layout for another, and leave when none is open. A frame, a heading or a backdrop written here keeps its place across the swap instead of being rebuilt with every page. A text or picture part here follows [`#clear`](./Structure.md#clear-content-that-lasts-one-line) as a layout's does. A [stream](./Streams.md) or a cast belongs in a layout: one written in the screen's body shows nothing, and the editor warns "A stream belongs in a layout." or "A cast belongs in a layout."
 
 The open layout is placed where the body writes `slot`, the same word a component uses for its caller's content, so a shared frame can wrap the layout and fit it:
 
@@ -359,35 +359,45 @@ scene menus
 
 ## 6.4 Transitions
 
-`open`, `close`, and `navigate` all take the same optional clauses, so views can
-fade, slide, and time their entrance:
+A layout arrives and leaves by its own motion: the `@initial`, `@show` and `@hide` blocks of its styles, or the built-in `show` and `hide` when it has none. `open`, `close` and `navigate` take the same optional clauses to change or add to that motion:
 
-| Clause             | Meaning                                       |
-| :----------------- | :-------------------------------------------- |
-| `with <animation>` | the transition to play (e.g. `with fade`)     |
-| `over <time>`      | how long it takes (`over 1s`, `over 300ms`)   |
-| `after <time>`     | delay before it starts (`after 0.2s`)         |
-| `ease <ease>`      | the easing curve (`ease ease_out`)            |
-| `wait`             | block the story until the transition finishes |
-
-```sparkdown
-scene start
-  [[open inventory with fade over 0.3s]]
-  [[close inventory with fade over 0.2s wait]]
-  [[navigate menu to settings with slide over 0.25s ease ease_out]]
-end
-```
-
-A line can name several `with` clauses, and they all play at once. Each `with` takes the `over`, `after` and `ease` written after it, and plays as it would if it were the line's only `with`: a transition plays its show half on a layout that opens and its hide half on one that closes, and an animation plays as written. On `navigate`, the layout that opens and every layout that closes each play every clause.
+| Clause                | Meaning                                                              |
+| :-------------------- | :------------------------------------------------------------------- |
+| `using <transition>`  | arrive or leave by this transition instead (e.g. `using fade`)       |
+| `with <animation>`    | an animation that plays beside the arrival or departure              |
+| `over <time>`         | how long the line's own motion takes (`over 1s`, `over 300ms`)       |
+| `after <time>`        | delay before the line's own motion starts (`after 0.2s`)             |
+| `ease <ease>`         | the easing curve of the line's own motion (`ease ease_out`)          |
+| `wait`                | block the story until everything on the line has finished           |
 
 ```sparkdown
 scene start
-  [[open inventory with fade over 0.3s with shake over 0.5s]]
-  [[close inventory with fade over 0.2s with shake over 0.2s wait]]
+  [[open inventory using fade over 0.3s]]
+  [[close inventory using fade over 0.2s wait]]
+  [[navigate menu to settings using fade over 0.25s ease ease_out]]
 end
 ```
 
-`wait` holds the story until the longest clause has finished, counting its `after`, and a layout that closes is removed once its last clause ends. Any `with` on the line replaces the layout's `@show` and `@hide` style blocks for that change.
+`using` takes the place of the layout's own motion for that one change: a layout that opens plays the transition's `on_show` animation and one that closes its `on_hide` animation, and the `@initial`, `@show` and `@hide` blocks are not used. The `over`, `after` and `ease` written before the first `with`, or after `using`, time it: `over` stretches the whole transition to that length. With none of them, the transition plays its declared timing. A line takes one `using`, written anywhere on it; a second is reported.
+
+A transition's other parts, such as the `screen` pulse of `screenfade`, play on the layer each part names, but only on a layer outside every screen and outside the layouts the line opens or closes: a layer inside a screen, whether written in its body (`screen menu { … }`) or in a layout shown in it (`layout pause in menu`), never gets a part, and neither does a layer inside a layout the line opens or closes. Layers in `main`, such as its `screen` layer, do. They start with the line's first half (on `navigate`, with the layout that leaves) and run beside both halves, so `[[navigate menu to settings using screenfade]]` pulses `main`'s `screen` layer while the pages change.
+
+Each `with` names an animation that starts with the line and plays beside the layout's own arrival or departure, whether that comes from its styles, from the built-in `show` and `hide`, or from `using`. A line can name several, and they all play at once. Each `with` takes the `over`, `after` and `ease` written after it; what it leaves out comes from the animation's own declaration.
+
+A transition written after `with` is reported on its name: "`fade` is a transition: write `using fade`". The editor's quick fix rewrites the word to `using`.
+
+```sparkdown
+scene start
+  [[open inventory with shake]]
+  [[close inventory]]
+  [[open inventory using fade over 0.3s with shake over 0.5s]]
+  [[close inventory using fade over 0.2s with shake over 0.2s wait]]
+end
+```
+
+The first line shakes the inventory while it arrives by its `@show` block, or by the built-in `show` when its styles have none. Once it has closed, the next `open` fades it in over 0.3 seconds while it shakes for half a second. An `open` of a layout that is already open changes nothing and plays nothing. On `navigate`, the layout that opens and every layout that closes each get their half of the transition and play every `with`.
+
+`wait` holds the story until the last of them has ended: the `using` transition, counted as its `after` plus its length (its longest part, or the line's `over`), and every `with`, each counted the same way. The motion of the `@show` and `@hide` blocks is not counted. A layout that closes is removed once its departure and its last `with` have ended.
 
 ---
 

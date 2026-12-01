@@ -261,25 +261,6 @@ end
     expect(h.poses()).toEqual({ mia: ["flip"] });
   });
 
-  test("a picture brought in with a transition keeps the pose", () => {
-    const h = play(
-      PLAIN,
-      `scene start
-  [[mia@happy with crouch]]
-  MIA: One.
-  [[mia@sad with fade]]
-  MIA: Two.
-  [[mia@angry]]
-  MIA: Three.
-end
-`,
-    );
-    h.tapTo("Two.");
-    expect(h.poses()).toEqual({ mia: ["fade", "crouch"] });
-    h.tapTo("Three.");
-    expect(h.poses()).toEqual({ mia: ["crouch"] });
-  });
-
   test("a picture brought in using a transition keeps the pose", () => {
     const h = play(
       PLAIN,
@@ -295,6 +276,25 @@ end
     );
     h.tapTo("Two.");
     expect(h.poses()).toEqual({ mia: ["crouch"] });
+    h.tapTo("Three.");
+    expect(h.poses()).toEqual({ mia: ["crouch"] });
+  });
+
+  test("a transition after `with`, which names no animation, leaves the pose held (I-2887)", () => {
+    const h = play(
+      PLAIN,
+      `scene start
+  [[mia@happy with crouch]]
+  MIA: One.
+  [[mia@sad with fade]]
+  MIA: Two.
+  [[mia@angry]]
+  MIA: Three.
+end
+`,
+    );
+    h.tapTo("Two.");
+    expect(h.poses()).toEqual({ mia: ["fade", "crouch"] });
     h.tapTo("Three.");
     expect(h.poses()).toEqual({ mia: ["crouch"] });
   });
@@ -586,7 +586,7 @@ scene start
   MIA: Lowered.
   [[mia@sad]]
   MIA: Sad and lowered.
-  [[mia@sad with fade]]
+  [[mia@sad using fade]]
   MIA: Faded and lowered.
   [[mia@angry with shake]]
   MIA: Shaken.

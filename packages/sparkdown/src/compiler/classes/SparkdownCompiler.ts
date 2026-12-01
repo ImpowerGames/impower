@@ -42,7 +42,7 @@ import { withMessageLines } from "../typecheck/messageLines";
 import { Mode } from "../typecheck/Module";
 import { SparkdownTypechecker } from "../typecheck/SparkdownTypechecker";
 import { configTypecheckSetting, frontMatterTypecheckSetting, unknownModeMessage } from "../typecheck/typecheckSettings";
-import { STDLIB } from "../../runtime/StdLib";
+import { STDLIB_SIGNATURES } from "../../runtime/StdLibSignatures";
 import { executionWatch } from "../../runtime/ExecutionWatch";
 import { fontFileNameOf } from "../../attributes/fontFileName";
 import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
@@ -166,6 +166,24 @@ function spokenVariantAt(tree: { resolveInner(pos: number, side?: -1 | 0 | 1): S
   return undefined;
 }
 
+function clearWithIssues(
+  directive: SourceDirective,
+  program: SparkProgram,
+): { at: { from: number; to: number }; severity: DiagnosticSeverity; message: string }[] {
+  if (usingRefusalOf(directive) !== "clear") return [];
+  return directive.clauses.flatMap((clause) =>
+    clause.word.text === "with" && clause.value && getContextEntry(program.context, "animation", clause.value.text) !== undefined
+      ? [
+          {
+            at: { from: clause.value.from, to: clause.value.to },
+            severity: DiagnosticSeverity.Error,
+            message: animationOnClearMessage(clause.value.text),
+          },
+        ]
+      : [],
+  );
+}
+
 function unseenHideWithIssues(
   directive: SourceDirective,
   program: SparkProgram,
@@ -184,22 +202,20 @@ function unseenHideWithIssues(
     getContextEntry(context, "typewriter", directive.target?.text ?? "") ??
     getContextEntry(context, "typewriter", "$default");
   if (!zero(typewriter?.fade_duration)) return [];
-  const leavingAnimation = (name: string) => {
-    const transition = getContextEntry(context, "transition", name);
-    const armed = transition?.on_hide;
-    return getContextEntry(context, "animation", transition ? (typeof armed === "string" ? armed : armed?.$name) ?? "hide" : name);
-  };
   const layer = directive.target?.text ?? "";
   const elementName = directive.names.length > 0 ? PICTURE_ELEMENT_NAME : (layoutElementName(program, layer) ?? layer);
   const setsOpacity = (name: string | undefined) => {
-    const animation = name === undefined ? undefined : leavingAnimation(name);
+    const animation = name === undefined ? undefined : getContextEntry(context, "animation", name);
     return (
       sameTargetElement(elementName, animation?.target?.$name, hide.target?.$name) &&
       (animation?.keyframes ?? []).some((keyframe: any) => keyframe?.opacity != null)
     );
   };
-  if (owners.withs.some((entry) => setsOpacity(entry.name?.text))) return [];
-  return owners.withs.map((entry) => ({
+  const playing = owners.withs.filter(
+    (entry) => entry.name !== undefined && getContextEntry(context, "animation", entry.name.text) !== undefined,
+  );
+  if (playing.some((entry) => setsOpacity(entry.name?.text))) return [];
+  return playing.map((entry) => ({
     at: { from: entry.word.from, to: entry.name?.to ?? entry.word.to },
     severity: DiagnosticSeverity.Warning,
     message: UNSEEN_HIDE_WITH,
@@ -275,7 +291,14 @@ import type { Reference } from "./annotators/ReferenceAnnotator";
 import { getImageThing } from "../utils/getImageThing";
 import { isLuauName } from "../utils/luauName";
 import { resolveFileUsingImpliedExtension } from "../utils/resolveFileUsingImpliedExtension";
-import { clauseWordKindMessage, usingLineMessage } from "../utils/clauseWordKind";
+import {
+  animationOnClearMessage,
+  clauseWordKindMessage,
+  transitionBesideUsingMessage,
+  transitionWithoutUsingMessage,
+  usingLineMessage,
+  usingRefusalOf,
+} from "../utils/clauseWordKind";
 import { closeMatch, closeMatchData, type CloseMatchData } from "../utils/closeMatch";
 import { layoutElementNames, layoutNames, showingNames } from "../utils/layoutElementNames";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
@@ -5069,6 +5092,7 @@ export class SparkdownCompiler {
           ...usingLineIssues(directive, (name) => getContextEntry(program.context, "transition", name) !== undefined).map(
             (issue) => ({ ...issue, keyword: issue.at }),
           ),
+          ...clearWithIssues(directive, program).map((issue) => ({ ...issue, keyword: issue.at })),
           ...unseenHideWithIssues(
             directive,
             program,
@@ -5834,7 +5858,7 @@ export class SparkdownCompiler {
       ...Object.keys(program.sceneLocations ?? {}),
       ...Object.keys(program.knotLocations ?? {}),
     );
-    for (const key of Object.keys(STDLIB)) names.push(key.split(".")[0]!);
+    for (const key of STDLIB_SIGNATURES.keys()) names.push(key.split(".")[0]!);
     return names.filter(isLuauName);
   }
 
@@ -6224,7 +6248,11 @@ export class SparkdownCompiler {
         ) {
           report(
             DiagnosticSeverity.Error,
-            clauseWordKindMessage(selector.name, reference.otherKind.kind, reference.otherKind.word),
+            reference.otherKind.refusal
+              ? transitionWithoutUsingMessage(selector.name, reference.otherKind.refusal)
+              : reference.otherKind.beside !== undefined
+                ? transitionBesideUsingMessage(selector.name, reference.otherKind.beside)
+                : clauseWordKindMessage(selector.name, reference.otherKind.kind, reference.otherKind.word),
           );
         } else {
           const validDescription =

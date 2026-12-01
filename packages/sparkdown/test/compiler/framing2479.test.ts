@@ -129,7 +129,7 @@ describe("the at and to clauses (I-2479)", () => {
 
   test("a name after at or to that is not a framing is reported as an unknown name after with is", () => {
     const withMessage = diagnosticsOf("[[show backdrop bg with nowhere]]")[0]!;
-    expect(withMessage).toEqual([2, 1, "nowhere", "Cannot find transition or animation named `nowhere`"]);
+    expect(withMessage).toEqual([2, 1, "nowhere", "Cannot find animation named `nowhere`"]);
     expect(diagnosticsOf("[[show backdrop bg at nowhere]]", "[[animate backdrop to elsewhere]]")).toEqual([
       [2, 1, "nowhere", "Cannot find framing named `nowhere`"],
       [2, 2, "elsewhere", "Cannot find framing named `elsewhere`"],
