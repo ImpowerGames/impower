@@ -720,7 +720,7 @@ export default class UIManager extends Manager {
 
   protected _styleImagesAsked = new Map<string, number>();
 
-  protected _styleImagesFrame?: { view: Window; handle: number };
+  protected _styleImagesFrame?: object;
 
   protected holdImage(holder: HTMLElement) {
     this._imageHolders.add(holder);
@@ -735,18 +735,20 @@ export default class UIManager extends Manager {
     if (!view?.requestAnimationFrame) {
       return;
     }
-    const handle = view.requestAnimationFrame(() => {
+    const frame = {};
+    this._styleImagesFrame = frame;
+    view.requestAnimationFrame(() => {
+      if (this._styleImagesFrame !== frame) {
+        return;
+      }
       this._styleImagesFrame = undefined;
       this.readStyleImages();
       this.watchStyleImages();
     });
-    this._styleImagesFrame = { view, handle };
   }
 
   protected unwatchStyleImages() {
-    const frame = this._styleImagesFrame;
     this._styleImagesFrame = undefined;
-    frame?.view.cancelAnimationFrame(frame.handle);
   }
 
   protected async answerStyleImages(elements: readonly string[]): Promise<Record<string, string>> {
