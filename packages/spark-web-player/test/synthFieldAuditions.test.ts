@@ -18,6 +18,18 @@ describe("synth edits against newer script states", () => {
     expect(applied).toHaveLength(0);
   });
 
+  it("refuses a release after a parent's script was deleted", async () => {
+    const parent = "define plink as synth with\n  envelope = { attack = 0.010 }\nend\n";
+    const { controller, applied, state, drop } = setup(child, { extra: [{ uri: palette, text: parent }] });
+    await controller.select({ uri, line: 3 });
+    controller.draftValues({ "volume": 0.4 }, true);
+    drop(palette);
+    controller.remove(palette);
+    expect(await controller.commit(setField("volume", 0.4, 0.01))).toBe(false);
+    expect(applied).toHaveLength(0);
+    expect(state()?.message).toBe("The script changed while you were editing. Nothing was written.");
+  });
+
   it("refuses a release when a parent in another script changes while the edit is planned", async () => {
     const parent = "define plink as synth with\n  envelope = { attack = 0.010 }\nend\n";
     let change = () => {};

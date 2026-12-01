@@ -18,6 +18,7 @@ import { synthParameterPlot } from "./synthParameterPlot";
 import { WavePlot } from "./WavePlot";
 
 export interface SynthEditor {
+  beginGesture(paths: readonly string[]): void;
   draftValues(values: SynthDraftValues, begin?: boolean): void;
   cancelDraft(): void;
   commit(change: SynthChange): Promise<boolean>;
@@ -348,7 +349,8 @@ function NumberField({ path, label, group, spec, base, shown, source, editable, 
           }
         }}
         onPointerDown={() => {
-          gesture.current = null;
+          gesture.current = { cancelled: false };
+          editor.beginGesture([path]);
         }}
         onPointerCancel={(event) => cancel(event.currentTarget)}
         onBlur={(event) => {
@@ -452,7 +454,7 @@ export function SynthInspector({
   const shown = (draft?.synth ?? base) as Record<string, unknown> | undefined;
   const fields = target.fields;
   const editable = editor != null && fields != null && !target.diagnostic;
-  const noEditor: SynthEditor = { draftValues() {}, cancelDraft() {}, commit: async () => false, restorable: () => undefined };
+  const noEditor: SynthEditor = { beginGesture() {}, draftValues() {}, cancelDraft() {}, commit: async () => false, restorable: () => undefined };
   const edit = editor ?? noEditor;
   useEffect(() => {
     if (!target.property || !fieldsRef.current) return;
@@ -497,6 +499,7 @@ export function SynthInspector({
             const switchable = !general && key !== "envelope" && key !== "pitch";
             const on = !switchable || valueAt(shown, `${key}.on`) === true;
             const groupSource = general ? undefined : fields?.[key];
+            const onSource = switchable ? fields?.[`${key}.on`] : undefined;
             const groupLocal = general ? specs.some(({ key: field }) => fields?.[field]) : groupSource != null;
             const position = chain.indexOf(key);
             const move = (direction: -1 | 1) => {
@@ -526,7 +529,7 @@ export function SynthInspector({
                       class="synth-switch"
                       aria-checked={on}
                       aria-label={title}
-                      disabled={!editable || groupSource?.kind === "expression"}
+                      disabled={!editable || groupSource?.kind === "expression" || onSource?.kind === "expression"}
                       onClick={toggle}
                     >
                       <span class="synth-switch-thumb" />
@@ -566,6 +569,7 @@ export function SynthInspector({
                     <ResetIcon />
                   </button>
                 </header>
+                {onSource?.kind === "expression" ? <small class="synth-field-note">{calculatedNote(onSource)}</small> : null}
                 {on ? (
                   <div class="synth-group-body">
                     <div class="synth-fields">

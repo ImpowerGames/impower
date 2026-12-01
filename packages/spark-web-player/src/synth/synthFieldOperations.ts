@@ -89,7 +89,7 @@ export function switchModulator(
     }
     return { label, operations: [{ kind: "set", path: [group, "on"], value: true }], values: { [`${group}.on`]: true } };
   }
-  if (!inheritedOn && local) {
+  if (!inheritedOn && local && fields?.[`${group}.on`]?.kind !== "expression") {
     return { label, operations: [{ kind: "reset", path: [group] }], values: { [group]: undefined } };
   }
   return { label, operations: [{ kind: "set", path: [group, "on"], value: false }], values: { [`${group}.on`]: false } };

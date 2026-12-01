@@ -166,6 +166,38 @@ describe("synth gestures against a changing script", () => {
     expect(applied).toHaveLength(0);
   });
 
+  it("refuses a drag release after the synth was renamed between the press and the first movement", async () => {
+    const { controller, applied, state, type, text } = setup();
+    await controller.select({ uri, line: 4 });
+    controller.beginGesture(["envelope.attack"]);
+    type(text().replace("define coin", "define bell"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    await controller.select({ uri, line: 4 });
+    expect(state()?.target.name).toBe("bell");
+    controller.draftValues({ "envelope.attack": 0.05 }, false);
+    expect(await controller.commit(setField("envelope.attack", 0.05, 0.001))).toBe(false);
+    expect(applied).toHaveLength(0);
+  });
+
+  it("keeps a calculated effect switch and its block when the switch would remove them", async () => {
+    const calculated = story + "define coin as synth with\n  delay = { on = 1 < 2, length = 0.1 }\nend\n";
+    const { controller, applied, state, text } = setup(calculated);
+    await controller.select({ uri, line: 4 });
+    const target = state()!.target;
+    expect(target.fields?.["delay.on"]?.kind).toBe("expression");
+    const editor = { beginGesture() {}, draftValues() {}, cancelDraft() {}, commit: async () => false, restorable: () => undefined };
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(h(SynthInspector, { state: state()!, editor, onPlay() {}, onBack() {} }));
+    const group = container.querySelector('[data-synth-group="delay"]')!;
+    expect(group.querySelector('[role="switch"]')?.hasAttribute("disabled")).toBe(true);
+    expect(group.querySelector(".synth-field-note")?.textContent).toBe("Calculated on line 5. Edit it in the script.");
+    const change = switchModulator("delay", false, target.inherited, target.fields);
+    expect(change.operations).toEqual([{ kind: "set", path: ["delay", "on"], value: false }]);
+    expect(await controller.commit(change)).toBe(false);
+    expect(applied).toHaveLength(0);
+    expect(text()).toBe(calculated);
+  });
+
   it("still writes a drag after an unrelated edit elsewhere in the script", async () => {
     const { controller, applied, type, text } = setup();
     await controller.select({ uri, line: 4 });
@@ -246,7 +278,7 @@ describe("synth inspector fields", () => {
   it("marks inherited, local and calculated fields and shows absent modulators switched off", async () => {
     const { controller, state } = setup();
     await controller.select({ uri, line: 4 });
-    const editor = { draftValues() {}, cancelDraft() {}, commit: async () => false, restorable: () => undefined };
+    const editor = { beginGesture() {}, draftValues() {}, cancelDraft() {}, commit: async () => false, restorable: () => undefined };
     const container = document.createElement("div");
     container.innerHTML = renderToString(h(SynthInspector, { state: state()!, editor, onPlay() {}, onBack() {} }));
     const field = (path: string) => container.querySelector(`[data-synth-field="${path}"]`)!;

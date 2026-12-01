@@ -153,8 +153,7 @@ export class SynthPreviewController {
   private dependenciesCurrent(target: NonNullable<InspectSynthResult>) {
     return Object.entries(target.scripts ?? {}).every(([uri, version]) => {
       if (uri === target.uri) return true;
-      const current = this.host.sourceVersion?.(uri);
-      return current === undefined || current === version;
+      return !this.host.sourceVersion || this.host.sourceVersion(uri) === version;
     });
   }
 
@@ -181,6 +180,20 @@ export class SynthPreviewController {
     const bound = this.auditioning;
     if (bound && !bound.playing) this.auditioning = undefined;
     bound?.cancel();
+  }
+
+  beginGesture(paths: readonly string[]) {
+    this.supersedeAuditions();
+    const target = this.state?.target;
+    if (!target?.synth || target.diagnostic) {
+      this.gestureStart = undefined;
+      return;
+    }
+    const base = this.shownBase(target);
+    this.gestureStart = {
+      key: targetKey(target),
+      base: Object.fromEntries(paths.map((path) => [path, JSON.stringify(valueAt(base, path)) ?? ""])),
+    };
   }
 
   draftValues(values: SynthDraftValues, begin?: boolean) {
@@ -543,6 +556,7 @@ export class SynthPreviewController {
     explicit: boolean,
     admitted: SynthLookupResult,
     admit?: (point: SynthPreviewPoint) => void,
+    retarget = false,
   ): Promise<SynthSelectionResult> {
     if (point) admit?.(point);
     if (!explicit || point !== this.point) {
@@ -554,7 +568,7 @@ export class SynthPreviewController {
     const previous = this.state;
     const request = ++this.request;
     if (!point || !this.host.eligible()) {
-      this.cancelAudio();
+      this.cancelAudio(retarget && this.host.eligible());
       this.replacingTarget = false;
       this.prepared = undefined;
       this.show(null);
@@ -732,11 +746,13 @@ export class SynthPreviewController {
   }
 
   remove(uri: string) {
+    const bound = this.auditioning;
+    if (bound && (bound.uri === uri || (bound.scripts != null && Object.hasOwn(bound.scripts, uri)))) this.cancelAudio();
     for (const command of [...this.pendingCommands]) {
       if (command.point.uri === uri && this.replaced(command)) this.end(command, "retired");
     }
     if (this.point?.uri === uri || this.state?.target.uri === uri) {
-      void this.display(undefined, false, undefined);
+      void this.display(undefined, false, undefined, undefined, true);
     } else if (this.state?.target.scripts && Object.hasOwn(this.state.target.scripts, uri)) {
       this.invalidate(uri);
     }

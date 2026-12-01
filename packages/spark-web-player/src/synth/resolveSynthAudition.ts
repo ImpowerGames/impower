@@ -26,7 +26,34 @@ export type SynthAuditionResolution =
 
 const ATTEMPTS = 4;
 
-export const scriptsAt = (source: Pick<SynthAuditionSource, "version">, scripts: Readonly<Record<string, number>>) =>
+export function waitForVersion(
+  source: Pick<SynthAuditionSource, "version" | "generation">,
+  subscribe: (wake: () => void) => () => void,
+  edit: { uri: string; version: number; generation: number | undefined },
+  timeoutMs: number,
+): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const arrived = () =>
+      source.generation(edit.uri) !== edit.generation ||
+      (source.version(edit.uri) ?? Number.NEGATIVE_INFINITY) >= edit.version;
+    if (arrived()) {
+      resolve();
+      return;
+    }
+    let unsubscribe = () => {};
+    const done = () => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve();
+    };
+    const timer = setTimeout(done, timeoutMs);
+    unsubscribe = subscribe(() => {
+      if (arrived()) done();
+    });
+  });
+}
+
+export const scriptsAt =(source: Pick<SynthAuditionSource, "version">, scripts: Readonly<Record<string, number>>) =>
   Object.entries(scripts).every(([uri, version]) => source.version(uri) === version);
 
 export async function resolveSynthAudition(

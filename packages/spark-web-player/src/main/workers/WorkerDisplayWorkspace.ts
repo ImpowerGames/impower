@@ -24,7 +24,7 @@ export interface WorkerDisplayWorkspace {
   editSynth(params: EditSynthParams): Promise<SynthEditResult>;
   auditionSynth(
     edit: SynthAuditionEdit,
-    render?: (synth: Synth, sampleRate: number) => Promise<RenderSynthResult | undefined>,
+    render: (synth: Synth, sampleRate: number) => Promise<RenderSynthResult | undefined>,
   ): Promise<SynthAuditionResolution>;
   synthSourceVersion(uri: string): number | undefined;
   sourceGeneration(uri: string): number;

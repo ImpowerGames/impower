@@ -363,6 +363,37 @@ describe("synth audition requests in the preview", () => {
     expect(start).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps an audition when the preview's pinned script is removed while it renders", async () => {
+    const other = "file:///other.sd";
+    const bell = "define bell as synth with\n  envelope = { attack = 0.020 }\nend\n";
+    const { controller, render, start, type, text } = setup(undefined, { extra: [{ uri: other, text: bell }] });
+    const gates = gateRenders(render);
+    await controller.select({ uri: other, line: 1 });
+    type(text().replace("attack = 0.010", "attack = 0.040"));
+    gates.hold(0.04);
+    const outcome = controller.auditionField({ uri, line: 4, version: 2 });
+    await vi.waitFor(() => expect(render.mock.calls.some(([synth]) => synth.envelope.attack === 0.04)).toBe(true));
+    controller.remove(other);
+    gates.release(0.04);
+    expect(await outcome).toBe("played");
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops a playing audition when a script it depends on is removed", async () => {
+    const palette = "file:///palette.sd";
+    const parent = "define plink as synth with\n  envelope = { attack = 0.010 }\nend\n";
+    const { controller, start, stop, type, text, drop } = setup(story + "define coin as plink with\n  volume = 0.3\nend\n", {
+      extra: [{ uri: palette, text: parent }],
+    });
+    await controller.select({ uri, line: 1 });
+    type(text().replace("volume = 0.3", "volume = 0.4"));
+    expect(await controller.auditionField({ uri, line: 3, version: 2 })).toBe("played");
+    expect(start).toHaveBeenCalledTimes(1);
+    drop(palette);
+    controller.remove(palette);
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
   it("plays an edit that arrives after unrelated changes to other scripts", async () => {
     const other = "file:///other.sd";
     const { controller, start, played, render, type, text, retype } = setup(undefined, { extra: [{ uri: other, text: story }] });

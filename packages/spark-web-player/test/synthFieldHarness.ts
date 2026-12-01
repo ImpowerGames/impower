@@ -6,7 +6,7 @@ import { synthLookupResult } from "@impower/sparkdown/src/compiler/classes/messa
 import { vi } from "vitest";
 import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";
 import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";
-import { resolveSynthAudition, type SynthAuditionSource } from "../src/synth/resolveSynthAudition";
+import { resolveSynthAudition, waitForVersion, type SynthAuditionSource } from "../src/synth/resolveSynthAudition";
 
 export const uri = "file:///main.sd";
 export const story = "scene start\n  A coin.\nend\n";
@@ -109,23 +109,15 @@ export function setup(
     version: versionOf,
     generation: () => generation?.(),
     settled: async () => {},
-    reached: (script, at, expected) => new Promise<void>((resolve) => {
-      const arrived = () => generation?.() !== expected || (versionOf(script) ?? Number.NEGATIVE_INFINITY) >= at;
-      if (arrived()) {
-        resolve();
-        return;
-      }
-      const done = () => {
-        clearTimeout(timer);
-        changeWaiters.delete(wake);
-        resolve();
-      };
-      const wake = () => {
-        if (arrived()) done();
-      };
-      const timer = setTimeout(done, 500);
-      changeWaiters.add(wake);
-    }),
+    reached: (script, at, expected) => waitForVersion(
+      { version: versionOf, generation: () => generation?.() },
+      (wake) => {
+        changeWaiters.add(wake);
+        return () => changeWaiters.delete(wake);
+      },
+      { uri: script, version: at, generation: expected },
+      500,
+    ),
     inspect: async (params) => synthLookupResult(compiler.inspectSynth(params, [program], resolveSynth)),
     compile: async () => compiles(),
     render: (synth, sampleRate) => render(synth, sampleRate),

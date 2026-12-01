@@ -17,8 +17,8 @@ import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/clas
 import type { SelectCompilerDocumentResult } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { getSharedAssetCache } from "../assets/sharedAssetCache";
-import { resolveSynthAudition, type SynthAuditionEdit, type SynthAuditionResolution } from "../../synth/resolveSynthAudition";
-import { RenderSynthMessage, type RenderSynthResult } from "./messages/RenderSynthMessage";
+import { resolveSynthAudition, waitForVersion, type SynthAuditionEdit, type SynthAuditionResolution } from "../../synth/resolveSynthAudition";
+import type { RenderSynthResult } from "./messages/RenderSynthMessage";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import { applyPreviewHint } from "../utils/previewHint";
 import type { WorkerBusyParams } from "./messages/WorkerBusyMessage";
@@ -223,34 +223,22 @@ export function installWorkspaceWorker(
 
     auditionSynth(
       edit: SynthAuditionEdit,
-      render: (synth: Synth, sampleRate: number) => Promise<RenderSynthResult | undefined> = (synth, sampleRate) =>
-        this.gameLink.request(RenderSynthMessage, { synth, sampleRate }),
+      render: (synth: Synth, sampleRate: number) => Promise<RenderSynthResult | undefined>,
     ): Promise<SynthAuditionResolution> {
+      const versions = {
+        version: (uri: string) => this.synthSourceVersion(uri),
+        generation: (uri: string) => this.sourceGeneration(uri),
+      };
       return resolveSynthAudition({
-        version: (uri) => this.synthSourceVersion(uri),
-        generation: (uri) => this.sourceGeneration(uri),
+        ...versions,
         settled: async () => {
           await this._documentUpdates;
           await this.compilerReady();
         },
-        reached: (uri, version, generation) => new Promise<void>((resolve) => {
-          const arrived = () =>
-            this.sourceGeneration(uri) !== generation || (this.synthSourceVersion(uri) ?? Number.NEGATIVE_INFINITY) >= version;
-          if (arrived()) {
-            resolve();
-            return;
-          }
-          const done = () => {
-            clearTimeout(timer);
-            this._changeWaiters.delete(wake);
-            resolve();
-          };
-          const wake = () => {
-            if (arrived()) done();
-          };
-          const timer = setTimeout(done, AUDITION_WAIT_MS);
+        reached: (uri, version, generation) => waitForVersion(versions, (wake) => {
           this._changeWaiters.add(wake);
-        }),
+          return () => this._changeWaiters.delete(wake);
+        }, { uri, version, generation }, AUDITION_WAIT_MS),
         inspect: (params) => this.inspectSynth(params),
         compile: (uri) => this.compile(this.compileEntryFor(uri), false),
         render,
