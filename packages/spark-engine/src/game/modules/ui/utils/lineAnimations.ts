@@ -435,14 +435,14 @@ export const screenLineEnd = (
         : control === LayoutVerb.navigate
           ? ["exit", "enter"]
           : [];
+  const halfEnd = (direction: "enter" | "exit"): number =>
+    animationsEnd(layoutAnimations(context, direction, clauses, false, layoutArrivesByStyle(context, direction, clauses)));
+  const partsEnd = directions.length ? animationsEnd(layoutTransitionParts(context, clauses, false)) : 0;
+  if (control === LayoutVerb.navigate) {
+    return Math.max(halfEnd("exit") + halfEnd("enter"), partsEnd);
+  }
   const using = directions.length ? layoutUsing(clauses) : undefined;
-  return animationsEnd([
-    ...directions.flatMap((direction) =>
-      layoutAnimations(context, direction, clauses, false, layoutArrivesByStyle(context, direction, clauses)),
-    ),
-    ...wholeTransition(context, using),
-    ...(directions.length ? layoutTransitionParts(context, clauses, false) : []),
-  ]);
+  return Math.max(...directions.map(halfEnd), animationsEnd(wholeTransition(context, using)), partsEnd);
 };
 
 const activeEnd = (animation: Animation): number => {

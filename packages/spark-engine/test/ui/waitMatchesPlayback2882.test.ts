@@ -74,11 +74,17 @@ async function screen(verb: string, effect: string, styled = false) {
   h.reset();
   await ui.applyLayoutInstructions(beat.layout!["inventory"]!, false);
   await flushMicrotasks(50);
-  const played = wire(h.messages)
+  const effects = wire(h.messages)
     .filter((m) => m.method === "ui/animate")
-    .flatMap((m) => m.params?.effects ?? [])
-    .flatMap((e: any) => e.animations ?? []);
-  return { beat, played };
+    .flatMap((m) => m.params?.effects ?? []);
+  const played = effects.flatMap((e: any) => e.animations ?? []);
+  const departing = (e: any) => String(e.element).includes("-other-");
+  const lasts =
+    verb === "navigate"
+      ? span(effects.filter(departing).flatMap((e: any) => e.animations ?? [])) +
+        span(effects.filter((e: any) => !departing(e)).flatMap((e: any) => e.animations ?? []))
+      : span(played);
+  return { beat, played, lasts };
 }
 
 const FADING_LAYER = `define backdrop as typewriter with
@@ -122,8 +128,8 @@ describe("`wait` holds exactly as long as what a screen line plays (I-2882)", ()
     ["open", ""],
     ["close", ""],
   ])("`[[%s inventory %s wait]]`", async (verb, effect) => {
-    const { beat, played } = await screen(verb, effect);
-    expect(held(beat)).toBe(span(played));
+    const { beat, lasts } = await screen(verb, effect);
+    expect(held(beat)).toBe(lasts);
   });
 
   it.each([
@@ -138,20 +144,20 @@ describe("`wait` holds exactly as long as what a screen line plays (I-2882)", ()
   it.each(["open", "close", "navigate"])(
     "`[[%s inventory wait]]` with presence styles plays no default animation and holds for none",
     async (verb) => {
-      const { beat, played } = await screen(verb, "", true);
+      const { beat, played, lasts } = await screen(verb, "", true);
       expect(played.map((a) => a.$name)).not.toContain("show");
       expect(played.map((a) => a.$name)).not.toContain("hide");
       expect(held(beat)).toBe(0);
-      expect(held(beat)).toBe(span(played));
+      expect(held(beat)).toBe(lasts);
     },
   );
 
   it.each(["using mixed over 2s", "using only_in", "with late_out"])(
     "`[[navigate to inventory %s wait]]` with presence styles holds for what it plays",
     async (effect) => {
-      const { beat, played } = await screen("navigate", effect, true);
+      const { beat, played, lasts } = await screen("navigate", effect, true);
       expect(played.length).toBeGreaterThan(0);
-      expect(held(beat)).toBe(span(played));
+      expect(held(beat)).toBe(lasts);
     },
   );
 });
