@@ -405,7 +405,7 @@ scene start
 end
 ```
 
-The page open in `menu` fades out over 2 seconds, then the `settings` page fades in over 2 seconds, so the line waits 4 seconds. A `navigate` into a screen with nothing open plays only its arriving half and waits 2 seconds. A screen line with nothing to play, such as an `open` of a layout that is already open, or any screen line when the game plays no transitions, continues at once. A layout that closes is removed once its departure and its last `with` have ended.
+The page open in `menu` fades out over 2 seconds, then the `settings` page fades in over 2 seconds, so the line waits 4 seconds. A `navigate` into a screen with nothing open plays only its arriving half and waits 2 seconds. A screen line with nothing to play, such as an `open` of a layout that is already open, continues at once. A layout that closes is removed once its departure and its last `with` have ended.
 
 ---
 

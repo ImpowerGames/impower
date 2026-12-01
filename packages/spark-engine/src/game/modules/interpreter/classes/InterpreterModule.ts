@@ -867,7 +867,8 @@ export class InterpreterModule extends Module<
   }
 
   protected applyScreenWaitDuration(screenChunk: Chunk): void {
-    if (screenChunk.clauses?.wait && !this.context?.system?.composeBeats) {
+    const system = this.context?.system;
+    if (screenChunk.clauses?.wait && !(system?.composeBeats && system.transitions !== false)) {
       screenChunk.duration += this.screenHold(screenChunk);
     }
   }

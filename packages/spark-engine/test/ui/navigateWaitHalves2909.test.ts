@@ -39,7 +39,7 @@ const lasts = (value: unknown): number => {
 
 const STEP = 100;
 
-async function play(line: string, shown: string[], ticks = 120, transitions = true) {
+async function play(line: string, shown: string[], ticks = 120, transitions = true, runAll = false) {
   const h = createHarness(`${SOURCE}
 scene start
   ${line}
@@ -75,7 +75,7 @@ end
   const answered = new Set<number>();
   let continuedAt: number | null = null;
   let motionEndedAt = 0;
-  for (let step = 0; step < ticks && continuedAt == null; step += 1) {
+  for (let step = 0; step < ticks && (runAll || continuedAt == null); step += 1) {
     for (const m of wire(h.messages)) {
       const held = m?.method === "ui/animate" || (m?.method === "ui/write-image" && m.params?.reportsExit);
       if (held && "id" in m && !due.has(m.id)) {
@@ -93,7 +93,7 @@ end
     clock.now += STEP;
     coordinator._onTick?.(STEP);
     coordinator._elapsedMS += STEP;
-    if (coordinator.shouldContinue() === 1) {
+    if (continuedAt == null && coordinator.shouldContinue() === 1) {
       continuedAt = clock.now;
     }
   }
@@ -128,12 +128,25 @@ describe("in play, a screen line's `wait` holds until the motion it plays has en
   test.each([
     ["a `navigate` whose destination is already showing", "[[navigate menu to settings using fade over 2s wait]]", ["settings"], true],
     ["an `open` of a layout already open", "[[open pause using fade over 2s wait]]", ["pause"], true],
-    ["a `navigate` when the game plays no transitions", "[[navigate menu to settings using fade over 2s wait]]", ["pause"], false],
   ] as const)("%s plays nothing and continues at once", async (_, line, shown, transitions) => {
-    const { requested, continuedAt } = await play(line, [...shown], 120, transitions);
+    const { requested, continuedAt } = await play(line, [...shown], 30, transitions, true);
     expect(requested).toBe(0);
     expect(continuedAt).not.toBeNull();
     expect(continuedAt!).toBeLessThanOrEqual(300);
+  });
+
+  test("when the line does not own its motion, a `navigate … wait` holds for its halves playing together", async () => {
+    const { requested, continuedAt } = await play(
+      "[[navigate menu to settings using fade over 2s wait]]",
+      ["pause"],
+      30,
+      false,
+      true,
+    );
+    expect(requested).toBe(2);
+    expect(continuedAt).not.toBeNull();
+    expect(continuedAt!).toBeGreaterThanOrEqual(2000);
+    expect(continuedAt!).toBeLessThanOrEqual(2300);
   });
 
   test("the departing half plays before the arriving half", async () => {
