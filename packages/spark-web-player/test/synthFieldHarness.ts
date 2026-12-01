@@ -33,8 +33,9 @@ export function setup(
     lateNotice = false,
     extra = [] as { uri: string; text: string }[],
     duringApply = () => {},
-    duringEdit = () => {},
+    duringEdit = (() => {}) as () => void | Promise<void>,
     generation = undefined as (() => number) | undefined,
+    compiling = (() => false) as () => boolean,
   } = {},
 ) {
   const compiler = new SparkdownCompiler();
@@ -76,9 +77,19 @@ export function setup(
     compiler.updateDocument({ textDocument: { uri, version }, contentChanges: [{ text }] });
     program = compile();
   };
+  const versions = new Map(extra.map((file) => [file.uri, 1]));
+  const retype = (other: string, text: string, next = (versions.get(other) ?? 1) + 1) => {
+    versions.set(other, next);
+    compiler.updateDocument({ textDocument: { uri: other, version: next }, contentChanges: [{ text }] });
+    program = compile();
+    return next;
+  };
   let controller!: SynthPreviewController;
   controller = new SynthPreviewController({
-    lookup: async (point) => compiler.inspectSynth(point, [program], resolveSynth).target,
+    lookup: async (point) => {
+      const { target } = compiler.inspectSynth(point, [program], resolveSynth);
+      return target && compiling() ? { target: { ...target, synth: undefined }, compileUri: uri } : target;
+    },
     render,
     context: () => context as unknown as AudioContext,
     sampleRate: () => 48_000,
@@ -86,9 +97,10 @@ export function setup(
     change: (state) => states.push(state),
     edit: async (params) => {
       const planned = compiler.editSynth(params);
-      duringEdit();
+      await duringEdit();
       return planned;
     },
+    sourceVersion: (script) => (script === uri ? version : versions.get(script)),
     ...(generation ? { sourceGeneration: () => generation() } : {}),
     apply: async (params) => {
       applied.push(params);
@@ -107,6 +119,7 @@ export function setup(
     stop,
     render,
     type,
+    retype,
     text: () => source,
     state: () => states[states.length - 1] ?? null,
     played,

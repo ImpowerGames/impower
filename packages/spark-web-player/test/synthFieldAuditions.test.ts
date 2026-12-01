@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { applySynthValues, effectChain, moveEffect, setField } from "../src/synth/synthFieldOperations";
-import { gateRenders, setup, story, uri } from "./synthFieldHarness";
+import { applySynthValues, effectChain, moveEffect, setField, switchModulator } from "../src/synth/synthFieldOperations";
+import { coin, gateRenders, setup, story, uri } from "./synthFieldHarness";
 
 describe("synth edits against newer script states", () => {
   it("refuses a release after a parent in another script changed", async () => {
@@ -71,7 +71,7 @@ describe("synth edits against newer script states", () => {
   });
 
   it("auditions a quick scrub once when its synth is shown after the release", async () => {
-    const { controller, render, start, played, state, type, text } = setup();
+    const { controller, render, start, stop, played, state, type, text } = setup();
     gateRenders(render);
     await controller.select({ uri, line: 1 });
     expect(state()).toBeNull();
@@ -85,10 +85,11 @@ describe("synth edits against newer script states", () => {
     await controller.select({ uri, line: 4 });
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(start).toHaveBeenCalledTimes(1);
+    expect(stop).not.toHaveBeenCalled();
   });
 
   it("auditions a quick scrub released while the synth's lookup is still running", async () => {
-    const { controller, render, start, played, type, text } = setup();
+    const { controller, render, start, stop, played, type, text } = setup();
     gateRenders(render);
     await controller.select({ uri, line: 1 });
     controller.move({ uri, line: 4 });
@@ -100,6 +101,96 @@ describe("synth edits against newer script states", () => {
     await controller.select({ uri, line: 4 });
     await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
     expect(played[0]![0]).toBeCloseTo(0.04, 5);
+    expect(stop).not.toHaveBeenCalled();
+  });
+
+  it("auditions a quick scrub once its recompiled synth is ready", async () => {
+    let compiling = false;
+    const { controller, render, start, stop, played, type, text } = setup(undefined, { compiling: () => compiling });
+    gateRenders(render);
+    await controller.select({ uri, line: 1 });
+    controller.move({ uri, line: 4 });
+    compiling = true;
+    type(text().replace("attack = 0.010", "attack = 0.040"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.04, version: 2 });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(start).not.toHaveBeenCalled();
+    compiling = false;
+    await controller.select({ uri, line: 4 });
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    expect(played[0]![0]).toBeCloseTo(0.04, 5);
+    expect(stop).not.toHaveBeenCalled();
+  });
+
+  it("does not play a nudge on a synth the preview is not showing once it was undone", async () => {
+    const other = "file:///other.sd";
+    const { controller, start, type, text } = setup(undefined, { extra: [{ uri: other, text: story }] });
+    await controller.select({ uri: other, line: 1 });
+    type(text().replace("attack = 0.010", "attack = 0.040"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.04, version: 2 });
+    type(text().replace("attack = 0.040", "attack = 0.010"));
+    controller.invalidate(uri, [{ text: text() }], 3);
+    await controller.select({ uri, line: 4 });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("auditions a nudge on another synth while the preview stays on the one it shows", async () => {
+    const bell = "define bell as synth with\n  envelope = { attack = 0.020 }\nend\n";
+    const { controller, render, start, played, state, type, text } = setup(story + coin + bell);
+    gateRenders(render);
+    await controller.select({ uri, line: 8 });
+    expect(state()?.target.name).toBe("bell");
+    type(text().replace("attack = 0.010", "attack = 0.040"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.04, version: 2 });
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    expect(played[0]![0]).toBeCloseTo(0.04, 5);
+    await controller.select({ uri, line: 8 });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(state()?.target.name).toBe("bell");
+  });
+
+  it("refuses a switch when the parent changes and the synth is shown again while the edit is planned", async () => {
+    const palette = "file:///palette.sd";
+    const parent = "define chip as synth with\n  volume = 0.3\nend\n";
+    let during = async () => {};
+    const { controller, applied, state, retype } = setup(story + "define coin as chip with\n  delay = { on = true }\nend\n", {
+      extra: [{ uri: palette, text: parent }],
+      duringEdit: () => during(),
+    });
+    await controller.select({ uri, line: 3 });
+    const target = state()!.target;
+    during = async () => {
+      const next = retype(palette, parent.replace("volume = 0.3", "volume = 0.3\n  delay = { on = true }"));
+      controller.invalidate(palette, [{ text: "" }], next);
+      await controller.select({ uri, line: 3 });
+    };
+    expect(await controller.commit(switchModulator("delay", false, target.inherited, target.fields))).toBe(false);
+    expect(state()?.message).toBe("The script changed while you were editing. Nothing was written.");
+    expect(applied).toHaveLength(0);
+  });
+
+  it("treats a reopened parent's change as stale even below an earlier own-edit version", async () => {
+    let generation = 1;
+    const palette = "file:///palette.sd";
+    const parent = "define chip as synth with\n  envelope = { attack = 0.010 }\nend\n";
+    const { controller, applied, retype } = setup(story + "define coin as chip with\n  volume = 0.3\nend\n", {
+      extra: [{ uri: palette, text: parent }],
+      generation: () => generation,
+    });
+    controller.auditionField({ uri: palette, line: 1, path: "envelope.attack", value: 0.01, version: 8 });
+    generation = 2;
+    retype(palette, parent, 1);
+    await controller.select({ uri, line: 3 });
+    controller.draftValues({ "envelope.attack": 0.02 }, true);
+    const next = retype(palette, parent.replace("0.010", "0.035"));
+    controller.invalidate(palette, [{ text: "" }], next);
+    expect(await controller.commit(setField("envelope.attack", 0.02, 0.001))).toBe(false);
+    expect(applied).toHaveLength(0);
   });
 
   it("auditions a script edit in a reopened script whose versions start again", async () => {
