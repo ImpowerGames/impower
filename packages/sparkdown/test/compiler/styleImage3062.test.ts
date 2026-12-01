@@ -151,18 +151,44 @@ style frame {
     expect(program.styleImages).toEqual({ box: { showing: ["hud"] }, tray: { showing: ["menu"] } });
   });
 
-  test("lists the style's own element for an `image` set only inside a media query", () => {
-    const { program, diagnostics } = compile(`screen textbox {
+  test("lists the style's own element for an `image` set only inside a media query, and warns for it alone", () => {
+    const style = `style box {
+  @media (min-width: 1px) { image = ui_box }
+}
+`;
+    const held = compile(`screen textbox {
   box { image }
+  px
   slot
 }
 
-style box {
-  @media (min-width: 1px) { image = ui_box }
+${style}`);
+    expect(held.diagnostics).toEqual([]);
+    expect(held.program.styleImages).toEqual({ box: {} });
+    const empty = compile(`screen textbox {
+  box
+  slot
+}
+
+${style}`);
+    expect(empty.diagnostics).toEqual([{ message: "`box` has no `image` to show a picture in.", text: "image" }]);
+  });
+
+  test("reads a compound selector's element, not its class", () => {
+    const { program, diagnostics } = compile(`screen textbox {
+  frame {
+    box.raised
+    tray.raised { image }
+    slot
+  }
+}
+
+style frame {
+  > box.raised { image = ui_box }
 }
 `);
-    expect(diagnostics).toEqual([]);
     expect(program.styleImages).toEqual({ box: {} });
+    expect(diagnostics).toEqual([{ message: "`box` has no `image` to show a picture in.", text: "image" }]);
   });
 
   test("finds the `image` a loop places directly in the element", () => {

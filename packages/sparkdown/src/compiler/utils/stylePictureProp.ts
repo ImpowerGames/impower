@@ -109,7 +109,7 @@ export const stylePictureTargets = (node: SyntaxNode, read: (from: number, to: n
   return [];
 };
 
-const PICTURE_BASE =/^[\p{L}_][\p{L}\p{N}_~-]*$/u;
+const PICTURE_BASE = /^[\p{L}_][\p{L}\p{N}_~-]*$/u;
 
 const PICTURE_OPTION = /^[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)?$/u;
 

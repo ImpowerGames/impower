@@ -15,10 +15,17 @@ const isConditionKind = (state: string): state is ConditionKind => (CONDITION_KI
 
 const NOT_ELEMENT = /@[\p{L}_-]+(?:\([^()]*\))?|#[^\s>+~,]*|\[[^\]]*\]|::?[\p{L}_-]+(?:\([^()]*\))?/gu;
 
-const ELEMENT_WORD = /[_\p{L}][\p{L}\p{N}_-]*/gu;
+const ELEMENT_WORD = /[_\p{L}][\p{L}\p{N}_-]*/u;
+
+const COMBINATOR = /[\s>+~]+/;
+
+const compoundSubject = (compound: string | undefined): string | undefined =>
+  compound === undefined || compound.startsWith("&") ? undefined : compound.match(ELEMENT_WORD)?.[0];
 
 export const selectorArms = (key: string): (string | undefined)[] =>
-  readSparkleSelector(key).items.map((item) => [...item.replace(NOT_ELEMENT, " ").matchAll(ELEMENT_WORD)].at(-1)?.[0]);
+  readSparkleSelector(key).items.map((item) =>
+    compoundSubject(item.replace(NOT_ELEMENT, "").split(COMBINATOR).filter(Boolean).at(-1)),
+  );
 
 export const selectorSubjects = (key: string): string[] =>
   selectorArms(key).filter((subject): subject is string => subject !== undefined);

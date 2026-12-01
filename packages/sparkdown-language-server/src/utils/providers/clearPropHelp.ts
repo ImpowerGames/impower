@@ -27,7 +27,7 @@ const NAME_AFTER_CURSOR = /^[A-Za-z0-9_-]*/;
 
 const SPARKLE_BODIES = new Set(["LuauLayout", "LuauScreen", "LuauComponent"]);
 
-const VALUE_CONTEXT =/Closure|Interpolat|CallArguments|Parens|Expression|String/;
+const VALUE_CONTEXT = /Closure|Interpolat|CallArguments|Parens|Expression|String/;
 
 const VARIANTS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Variants.md";
