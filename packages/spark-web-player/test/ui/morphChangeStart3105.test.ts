@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { createMorphHost, inlineMorphSource } from "@impower/sparkdown/src/morph/hosts";
 import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
-import { MorphPlayback } from "../../src/app/morph/MorphPlayback";
+import { MorphPlayback, type MorphLayer, type PictureBitmap } from "../../src/app/morph/MorphPlayback";
 import { drawPosesOnCanvases, layOutPictures } from "./canvasPoses";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
@@ -16,6 +16,7 @@ const box = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" width
 </svg>`;
 
 const FILES = [{ uri: "inmemory:///box.svg", type: "image", name: "box", ext: "svg", data: box }];
+const SLOW = "inmemory:///slow.svg";
 
 const SOURCE = `morph rim_bend {
   method = match
@@ -51,9 +52,10 @@ let unlayOut: (() => void) | undefined;
 afterEach(() => {
   unlayOut?.();
   unlayOut = undefined;
+  vi.restoreAllMocks();
 });
 
-async function changed() {
+async function changed(options: { slowSibling?: boolean } = {}) {
   const h = createDOMHarness(SOURCE, 0, { files: FILES });
   unlayOut = layOutPictures(h.overlay.ownerDocument);
   const playback = MorphPlayback.for(h.overlay);
@@ -73,25 +75,52 @@ async function changed() {
       frame = undefined;
     },
   });
+  if (options.slowSibling) {
+    const picture = playback.picture.bind(playback);
+    const pending = new Promise<PictureBitmap | undefined>(() => {});
+    vi.spyOn(playback, "picture").mockImplementation((src) => (src === SLOW ? pending : picture(src)));
+    const mount = playback.mount.bind(playback);
+    vi.spyOn(playback, "mount").mockImplementation((span, content, background, kind, base, group, pictures, held, ahead) => {
+      if (kind !== "background" || !content.plays.some((play) => play.timing.trigger === "change")) {
+        return mount(span, content, background, kind, base, group, pictures, held, ahead);
+      }
+      return mount(span, content, `url("${SLOW}"), ${background}`, kind, base, group, [
+        ...(pictures ?? []),
+        { vector: true, layer: 1, span: 1, files: [{ src: SLOW, name: "slow.svg" }] },
+      ], held, ahead);
+    });
+  }
   const poses = drawPosesOnCanvases(playback, { files: FILES });
   await h.ready;
   h.jumpTo("start");
   await h.display(h.nextBeat()!, false);
   await flushMicrotasks(10);
-  const span = () => h.overlay.querySelector(".portrait .image > .instance") as (HTMLElement & { __sdMorph?: { drawn: boolean } }) | null;
+  const span = () => h.overlay.querySelector(".portrait .image > .instance") as (HTMLElement & { __sdMorph?: MorphLayer }) | null;
+  const first = span();
   const shadow = () => span()?.querySelector(":scope > span.morph")?.shadowRoot ?? null;
   const edge = () =>
     Array.from(poses.shownDoc(shadow()).querySelectorAll("path"))
       .filter((el) => !/display:\s*none/.test(el.closest("[style*='display']")?.getAttribute("style") ?? el.getAttribute("style") ?? ""))
       .map((el) => top(el.getAttribute("d") ?? ""))[0];
-  const ready = () => !!span()?.__sdMorph?.drawn && !!poses.shownText(shadow())?.includes("data-morph");
+  const posed = () => span() !== first && !!poses.shownText(shadow())?.includes("data-morph");
+  const ready = () => posed() && !!span()?.__sdMorph?.drawn;
   const tick = (now: number) => {
     const run = frame;
     frame = undefined;
     run?.(now * 1000);
   };
-  return { h, playback, edge, ready, tick, running: () => !!frame };
+  const portrait = () => h.overlay.querySelector(".portrait") as HTMLElement;
+  return { h, playback, edge, posed, ready, tick, running: () => !!frame, layer: () => span()?.__sdMorph, portrait };
 }
+
+const samples = (step: () => void, read: () => number | undefined, count = 4) => {
+  const painted: (number | undefined)[] = [];
+  for (let i = 0; i < count; i++) {
+    step();
+    painted.push(read());
+  }
+  return painted;
+};
 
 describe("a change morph's play starts at the first frame it paints (#3105)", () => {
   test("under the player's clock, the first frame after the change paints the start pose and a later frame the pose between", async () => {
@@ -100,12 +129,7 @@ describe("a change morph's play starts at the first frame it paints (#3105)", ()
     await h.display(h.nextBeat()!, false);
     await flushMicrotasks(10);
     await until(ready, "the change morph's view");
-    const painted: number[] = [];
-    for (let i = 0; i < 4; i++) {
-      playback.advance(FRAME);
-      painted.push(edge()!);
-    }
-    expect(painted).toEqual([40, 70, 100, 100]);
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
   });
 
   test("under the playback's own animation frames, a change whose poses finish drawing between frames starts at the next frame", async () => {
@@ -119,11 +143,50 @@ describe("a change morph's play starts at the first frame it paints (#3105)", ()
       return false;
     }, "the change morph's view");
     expect(running()).toBe(true);
-    const painted: number[] = [];
-    for (let i = 0; i < 4; i++) {
-      tick((now += FRAME));
-      painted.push(edge()!);
-    }
-    expect(painted).toEqual([40, 70, 100, 100]);
+    expect(samples(() => tick((now += FRAME)), edge)).toEqual([40, 70, 100, 100]);
+  });
+
+  test("under the playback's own animation frames, a change ready before the loop's first frame starts on that frame", async () => {
+    const { h, edge, ready, tick, running } = await changed();
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(ready, "the change morph's view");
+    expect(running()).toBe(true);
+    let now = 0;
+    expect(samples(() => tick((now += FRAME)), edge)).toEqual([40, 70, 100, 100]);
+  });
+
+  test("a change whose own poses are shown keeps playing while another picture on its layer is still loading", async () => {
+    const { h, playback, edge, posed, layer } = await changed({ slowSibling: true });
+    playback.attachClock(h);
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(posed, "the change morph's view");
+    expect(layer()?.drawn).toBe(false);
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
+  });
+
+  test("a change drawn behind a hidden beat starts at the first frame after the beat is shown", async () => {
+    const { h, playback, edge, ready, portrait } = await changed();
+    playback.attachClock(h);
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(ready, "the change morph's view");
+    portrait().style.setProperty("visibility", "hidden", "important");
+    expect(samples(() => playback.advance(FRAME), edge, 6)).toEqual([40, 40, 40, 40, 40, 40]);
+    portrait().style.removeProperty("visibility");
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
+  });
+
+  test("a change preempted before its first frame starts at the first frame after it is released", async () => {
+    const { h, playback, edge, ready } = await changed();
+    playback.attachClock(h);
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(ready, "the change morph's view");
+    const resume = playback.preempt(playback.occurrenceKeys[0]!);
+    playback.advance(1);
+    resume();
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
   });
 });

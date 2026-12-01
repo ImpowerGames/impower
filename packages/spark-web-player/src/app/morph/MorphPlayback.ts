@@ -2638,8 +2638,29 @@ export class MorphLayer {
   }
 
   paintedChanges() {
-    if (!this.images.some((image) => image.plays.some(({ occurrence }) => occurrence?.unpainted)) || !this.drawn) return;
-    for (const image of this.images) for (const { occurrence } of image.plays) if (occurrence) this.playback.painted(occurrence);
+    if (this.frozen || this.disposed) return;
+    const waiting = this.images.filter((image) => image.plays.some(({ occurrence }) => occurrence?.unpainted));
+    if (waiting.length === 0 || this.hidden()) return;
+    for (const image of waiting) {
+      if (!this.changeShown(image)) continue;
+      for (const { occurrence } of image.plays) if (occurrence) this.playback.painted(occurrence);
+    }
+  }
+
+  protected hidden(): boolean {
+    const view = this.span.ownerDocument.defaultView;
+    return !this.span.isConnected || (!!view && view.getComputedStyle(this.span).visibility === "hidden");
+  }
+
+  protected changeShown(image: ImageState): boolean {
+    const poses = image.poses;
+    if (poses) {
+      const showing = !!poses.showing && !poses.showing.released;
+      if (showing && (poses.still ? !!poses.still.canvases?.some((view) => view.painted !== undefined) : image.canvas?.painted !== undefined)) return true;
+    } else if (image.canvas?.painted !== undefined) {
+      return true;
+    }
+    return this.drawn;
   }
 
   protected startChanges() {
