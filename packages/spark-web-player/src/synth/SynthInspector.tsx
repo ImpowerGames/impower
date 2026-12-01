@@ -279,7 +279,7 @@ function NumberField({ path, label, group, spec, base, shown, source, editable, 
   const display = (value: unknown) =>
     typeof value === "number" && Number.isFinite(value) ? clean(value * scale, Math.max(displayDigits, 6)) : "";
   const stored = (value: number) => clean(value / scale, digitsOf(step) + 2);
-  const gesture = useRef<{ cancelled: boolean } | null>(null);
+  const gesture = useRef<{ cancelled: boolean; moved: boolean } | null>(null);
   const id = `synth-field-${path.replace(".", "-")}`;
   const readOnly = !editable || source?.kind === "expression";
   const baseValue = typeof base === "number" ? base : undefined;
@@ -292,8 +292,9 @@ function NumberField({ path, label, group, spec, base, shown, source, editable, 
   const onSliderInput = (event: Event) => {
     const input = event.currentTarget as HTMLInputElement;
     const begin = gesture.current == null;
-    gesture.current ??= { cancelled: false };
+    gesture.current ??= { cancelled: false, moved: false };
     if (gesture.current.cancelled) return;
+    gesture.current.moved = true;
     editor.draftValues({ [path]: stored(Number(input.value)) }, begin);
   };
   const onSliderChange = (event: Event) => {
@@ -349,8 +350,11 @@ function NumberField({ path, label, group, spec, base, shown, source, editable, 
           }
         }}
         onPointerDown={() => {
-          gesture.current = { cancelled: false };
+          gesture.current = { cancelled: false, moved: false };
           editor.beginGesture([path]);
+        }}
+        onPointerUp={() => {
+          if (gesture.current && !gesture.current.moved && !gesture.current.cancelled) gesture.current = null;
         }}
         onPointerCancel={(event) => cancel(event.currentTarget)}
         onBlur={(event) => {

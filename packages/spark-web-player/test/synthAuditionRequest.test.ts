@@ -1,6 +1,6 @@
 import type { InspectSynthResult, SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { describe, expect, it, vi } from "vitest";
-import { resolveSynthAudition, type SynthAuditionSource } from "../src/synth/resolveSynthAudition";
+import { resolveSynthAudition, waitForVersion, type SynthAuditionSource } from "../src/synth/resolveSynthAudition";
 import { sharedRenders } from "../src/synth/sharedRenders";
 import { coin, gateRenders, setup, story, uri } from "./synthFieldHarness";
 
@@ -133,6 +133,33 @@ describe("resolving a synth audition at an exact script version", () => {
     late.doc.version = 1;
     expect(await resolveSynthAudition(late.source, edit)).toEqual({ outcome: "rejected" });
     expect(late.calls).toEqual(["reached"]);
+  });
+});
+
+describe("waiting for an edit's version", () => {
+  it("gives up after its bound and stops listening when the version never arrives", async () => {
+    const unsubscribe = vi.fn();
+    const subscribe = vi.fn(() => unsubscribe);
+    const startedAt = Date.now();
+    await waitForVersion({ version: () => 1, generation: () => 1 }, subscribe, { uri, version: 2, generation: 1 }, 60);
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(50);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns as soon as the version arrives and stops listening", async () => {
+    const doc = { version: 1 };
+    let wake!: () => void;
+    const unsubscribe = vi.fn();
+    const waiting = waitForVersion({ version: () => doc.version, generation: () => 1 }, (listener) => {
+      wake = listener;
+      return unsubscribe;
+    }, { uri, version: 2, generation: 1 }, 5000);
+    wake();
+    doc.version = 2;
+    wake();
+    await waiting;
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -392,6 +419,36 @@ describe("synth audition requests in the preview", () => {
     drop(palette);
     controller.remove(palette);
     expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects an edit that never arrives once the wait's bound has passed", async () => {
+    const { controller, start } = setup();
+    await controller.select({ uri, line: 4 });
+    const startedAt = Date.now();
+    expect(await controller.auditionField({ uri, line: 4, version: 2 })).toBe("rejected");
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(450);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("stops a playing audition as soon as the next audition is requested", async () => {
+    const other = "file:///other.sd";
+    const bell = "define bell as synth with\n  envelope = { attack = 0.030 }\nend\n";
+    const { controller, render, start, stop, type, text, retype } = setup(undefined, { extra: [{ uri: other, text: bell }] });
+    const gates = gateRenders(render);
+    await controller.select({ uri, line: 4 });
+    const original = text();
+    type(original.replace("attack = 0.010", "attack = 0.040"));
+    expect(await controller.auditionField({ uri, line: 4, version: 2 })).toBe("played");
+    expect(start).toHaveBeenCalledTimes(1);
+    retype(other, bell.replace("0.030", "0.035"));
+    gates.hold(0.035);
+    const next = controller.auditionField({ uri: other, line: 1, version: 2 });
+    expect(stop).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(render.mock.calls.some(([synth]) => synth.envelope.attack === 0.035)).toBe(true));
+    expect(stop).toHaveBeenCalledTimes(1);
+    gates.release(0.035);
+    expect(await next).toBe("played");
+    expect(start).toHaveBeenCalledTimes(2);
   });
 
   it("plays an edit that arrives after unrelated changes to other scripts", async () => {

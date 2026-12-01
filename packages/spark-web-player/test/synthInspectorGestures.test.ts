@@ -117,6 +117,14 @@ it("begins a slider gesture on the press and continues it on the first movement"
   expect(editor.draftValues).toHaveBeenCalledWith({ "envelope.attack": 0.02 }, false);
 });
 
+it("closes a slider press released without movement, so the next keyboard step begins afresh", () => {
+  const { editor, slider } = mount();
+  slider.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  slider.dispatchEvent(new Event("pointerup", { bubbles: true }));
+  drag(slider, "0.011");
+  expect(editor.draftValues).toHaveBeenCalledWith({ "envelope.attack": 0.011 }, true);
+});
+
 it("commits a typed value once when the box changes, not while typing", () => {
   const { editor, box } = mount();
   box.value = "0.0";

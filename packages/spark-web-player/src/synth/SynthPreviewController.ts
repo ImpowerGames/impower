@@ -337,7 +337,7 @@ export class SynthPreviewController {
   }
 
   async auditionAt({ uri, line, version }: AuditionSynthParams): Promise<SynthAuditionOutcome> {
-    this.supersedeAuditions();
+    this.cancelAudio();
     const request = this.auditionRequests;
     const audition = this.host.audition;
     if (!audition || !this.playInspectorAudio || !this.host.eligible()) return "rejected";
