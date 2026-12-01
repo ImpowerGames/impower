@@ -443,7 +443,29 @@ describe("a malformed packed program is refused with an error that names what is
       (s) => {
         s.strings = { base: 3, items: s.strings.items };
       },
-      /appends its strings to 3 entries, and the program holds 0/,
+      /starts its strings at entry 3, and a program's lists start at entry 0/,
+    ],
+    [
+      "a string held twice",
+      (s) => {
+        s.strings = { base: 0, items: [...s.strings.items, s.strings.items[0]!] };
+      },
+      /holds ".*" twice among its strings, and a table holds an entry once/,
+    ],
+    [
+      "a number held twice",
+      (s) => {
+        s.numbers = { base: 0, items: [0, -0, 1.5, -0] };
+      },
+      /holds -0 twice among its numbers, and a table holds an entry once/,
+    ],
+    [
+      "a symbol named twice",
+      (s) => {
+        s.symbols = { base: 0, items: [...s.symbols.items, s.symbols.items[0]!] };
+        s.countIds = { base: 0, items: [...s.countIds.items, -1] };
+      },
+      /holds "start" twice among its symbols, and a table holds an entry once/,
     ],
     [
       "a flow named twice",
@@ -482,9 +504,32 @@ describe("a malformed packed program is refused with an error that names what is
 
   test.each(MALFORMED)("a program at odds with itself: %s", (_name, change, message) => {
     const { file } = compiled();
-    expect(refusal(() => loadProgram(changed(file, change)))).toMatchObject({
-      problem: expect.stringMatching(/^(malformed|wrong-base)$/),
+    expect(refusal(() => loadProgram(changed(file, change)))).toEqual({
+      problem: "malformed",
       message: expect.stringMatching(message),
+    });
+  });
+
+  test("numbers that differ only in their sign bit are two entries, and a NaN is one", () => {
+    const { file } = compiled();
+    const numbers = [0, -0, NaN, 1.5];
+    const loaded = loadProgram(
+      changed(file, (s) => {
+        s.numbers = { base: 0, items: numbers };
+      }),
+    );
+    expect(loaded.table.numbers.map((n, i) => Object.is(n, numbers[i]))).toEqual([true, true, true, true]);
+    expect(
+      refusal(() =>
+        loadProgram(
+          changed(file, (s) => {
+            s.numbers = { base: 0, items: [NaN, 2.5, NaN] };
+          }),
+        ),
+      ),
+    ).toEqual({
+      problem: "malformed",
+      message: "The packed program holds NaN twice among its numbers, and a table holds an entry once.",
     });
   });
 
@@ -551,6 +596,28 @@ describe("a malformed packed program is refused with an error that names what is
     });
     expect(refusal(() => changed(file, () => ({ id: 2 ** 31 })))?.problem).toBe("unpackable");
     expect(refusal(() => changed(file, () => ({ since: 2 ** 31 })))?.problem).toBe("unpackable");
+  });
+
+  test("a root named by an id below -1, read from a file and written from a root", () => {
+    const { root, bytes, file } = compiled();
+    const SINCE = 20;
+    const BASE = 24;
+    for (const at of [SINCE, BASE]) {
+      expect(refusal(() => loadProgram(patched(bytes, at, 0xfffffffe)))).toEqual({
+        problem: "out-of-range",
+        message: `The packed program's header holds the id 4294967294 at byte ${at}, and an id is at most 2147483647, or -1 for none.`,
+      });
+    }
+    const written = {
+      problem: "unpackable",
+      message:
+        "A packed program writes an id, or -1 for none, from -1 to 2147483647, and the root holds -2 for one.",
+    };
+    expect(refusal(() => changed(file, () => ({ since: -2 })))).toEqual(written);
+    const before = new ProgramRoot({ ...root.parts, since: -2 });
+    expect(refusal(() => packProgram(before))).toEqual(written);
+    expect(refusal(() => packProgramUpdate(new ProgramRoot({ ...before.parts, id: root.id + 1 }), root))).toEqual(written);
+    expect(decodePacked(changed(file, () => ({ since: -1 }))).header.since).toBe(-1);
   });
 
   test("a record or a count that needs more bytes than its section holds is malformed, not truncated", () => {
@@ -628,6 +695,100 @@ describe("a malformed packed program is refused with an error that names what is
   });
 });
 
+describe("a block's body is refused unless the program holds it where the block names it", () => {
+  const BRANCHING = `scene start
+  if true then
+    Yes.
+  else
+    No.
+  end
+  Done.
+end
+`;
+
+  const branching = () => {
+    const root = editingSession(scriptProject("blocks", [["main.sd", BRANCHING]])).compile()!;
+    const file = decodePacked(packProgram(root));
+    if (!isPackedProgram(file)) {
+      throw new Error("A root packs as a program.");
+    }
+    const bodies = file.sections.sequences.records.filter((record) => record.value.owner >= 0);
+    expect(bodies.map((body) => body.value.block).sort()).toEqual([0, 1]);
+    expect(new Set(bodies.map((body) => body.value.owner)).size).toBe(1);
+    return { root, file, bodies };
+  };
+
+  test("a block whose body the program does not hold, in a program and after an update", () => {
+    const { root, file, bodies } = branching();
+    const gone = bodies[0]!;
+    const chunks = [...gone.value.chunks].sort((a, b) => a - b);
+    const named = `names sequence ${gone.key} as the body of block ${gone.value.block} of chunk ${gone.value.owner}, and the program holds no such sequence.`;
+    const without = changed(file, (s) => {
+      s.sequences = {
+        removed: [],
+        records: s.sequences.records.filter((record) => record.key !== gone.key),
+      };
+      s.chunks = {
+        removed: [],
+        records: s.chunks.records.filter((record) => !chunks.includes(record.key)),
+      };
+    });
+    expect(refusal(() => loadProgram(without))).toEqual({
+      problem: "out-of-range",
+      message: `The packed program ${named}`,
+    });
+    const update = encodePacked({
+      header: { ...file.header, id: root.id + 1, since: root.id, base: root.id },
+      sections: {
+        sequences: { removed: [gone.key], records: [] },
+        chunks: { removed: chunks, records: [] },
+      },
+    });
+    expect(refusal(() => loadProgramUpdate(loadProgram(packProgram(root)), update))).toEqual({
+      problem: "out-of-range",
+      message: `The program update ${named}`,
+    });
+  });
+
+  test("two bodies that each say they are the other's block", () => {
+    const { file } = branching();
+    const swapped = changed(file, (s) => {
+      s.sequences = {
+        removed: [],
+        records: s.sequences.records.map((record) =>
+          record.value.owner >= 0
+            ? { key: record.key, value: { ...record.value, block: 1 - record.value.block } }
+            : record,
+        ),
+      };
+    });
+    expect(refusal(() => loadProgram(swapped))).toEqual({
+      problem: "malformed",
+      message: expect.stringMatching(
+        /names sequence \d+ as the body of block 0 of chunk \d+, and that sequence is placed in block 1 of chunk \d+/,
+      ),
+    });
+  });
+
+  test("a sequence placed in a block whose body is another sequence", () => {
+    const { file, bodies } = branching();
+    const key = Math.max(...file.sections.sequences.records.map((record) => record.key)) + 1;
+    const extra = changed(file, (s) => {
+      s.sequences = {
+        removed: [],
+        records: [
+          ...s.sequences.records,
+          { key, value: { ...bodies[0]!.value, chunks: [], lineStarts: [] } },
+        ],
+      };
+    });
+    expect(refusal(() => loadProgram(extra))).toEqual({
+      problem: "malformed",
+      message: `The packed program places sequence ${key} in block ${bodies[0]!.value.block} of chunk ${bodies[0]!.value.owner}, and no block that a top-level sequence reaches names it as its body.`,
+    });
+  });
+});
+
 describe("an update is refused where it does not apply", () => {
   const pair = () => {
     const session = editing();
@@ -665,6 +826,24 @@ describe("an update is refused where it does not apply", () => {
     expect(refusal(() => loadProgramUpdate(loadProgram(packProgram(first)), shifted))).toMatchObject({
       problem: "wrong-base",
       message: expect.stringMatching(/appends its strings to \d+ entries, and the program holds \d+/),
+    });
+  });
+
+  test("an update that adds a string the program already holds", () => {
+    const { first, second } = pair();
+    const update = decodePacked(packProgramUpdate(second, first));
+    const strings = update.sections.strings!;
+    const held = first.table.strings[0]!;
+    const repeated = encodePacked({
+      header: update.header,
+      sections: {
+        ...update.sections,
+        strings: { base: strings.base, items: [held, ...strings.items.slice(1)] },
+      },
+    });
+    expect(refusal(() => loadProgramUpdate(loadProgram(packProgram(first)), repeated))).toEqual({
+      problem: "malformed",
+      message: `The program update holds ${JSON.stringify(held)} twice among its strings, and a table holds an entry once.`,
     });
   });
 
@@ -824,6 +1003,77 @@ describe("a root the packed form cannot hold is refused by the packer", () => {
         "The struct definition kind.name.field holds a Date, which a packed program has no form for.",
     });
     expect(refusal(() => packProgramUpdate(after, before))).toEqual(refusal(() => packProgram(after)));
+  });
+
+  const holding = (root: ProgramRoot, value: unknown) =>
+    new ProgramRoot({
+      ...root.parts,
+      id: root.id + 1,
+      tables: { ...root.tables!, structDefinitions: { kind: { name: value } } },
+    });
+
+  const nested = (depth: number, innermost: unknown): unknown =>
+    depth === 0 ? innermost : [nested(depth - 1, innermost)];
+
+  test("a struct definition that holds itself, in a program and in an update", () => {
+    const root = editing().compile()!;
+    const cycle: Record<string, unknown[]> = { inner: [] };
+    cycle["inner"]!.push(cycle);
+    const refused = refusal(() => packProgram(holding(root, cycle)));
+    expect(refused).toEqual({
+      problem: "unpackable",
+      message:
+        "The struct definition kind.name.inner.0 holds itself, which a packed program has no form for.",
+    });
+    expect(refusal(() => packProgramUpdate(holding(root, cycle), root))).toEqual(refused);
+  });
+
+  test("a struct value nested past the depth a value may be, written from a root and read from a file", () => {
+    const root = editing().compile()!;
+    const MARKER = 1234.5;
+    const deepest = packProgram(holding(root, nested(64, MARKER)));
+    expect(firstDifference(packProgram(loadProgram(deepest)), deepest)).toBe(-1);
+    const deeper = refusal(() => packProgram(holding(root, nested(65, MARKER))));
+    expect(deeper).toEqual({
+      problem: "unpackable",
+      message: expect.stringMatching(
+        /^The struct definition kind\.name(\.0){64} is a list or a map inside 64 others, and a packed program nests them 64 deep\.$/,
+      ),
+    });
+    expect(refusal(() => packProgramUpdate(holding(root, nested(65, MARKER)), root))).toEqual(deeper);
+    const NUMBER = 3;
+    const LIST = 5;
+    const TRUE = 2;
+    const view = new DataView(deepest.buffer);
+    const at = Array.from({ length: deepest.length / 4 - 2 }, (_, word) => word * 4).find(
+      (offset) => view.getUint32(offset, true) === NUMBER && view.getFloat64(offset + 4, true) === MARKER,
+    )!;
+    expect(at).toBeGreaterThan(0);
+    const listInItsPlace = patched(patched(patched(deepest, at, LIST), at + 4, 1), at + 8, TRUE);
+    expect(refusal(() => loadProgram(listInItsPlace))).toEqual({
+      problem: "malformed",
+      message: `The packed program's structDefinitions section holds a list or a map inside 64 others at byte ${at}, and a value nests them 64 deep.`,
+    });
+  });
+
+  test("a chunk that stands in two sequences, in a program and in an update", () => {
+    const root = editing().compile()!;
+    const [held] = root.sequences();
+    const twice = { ...held!, id: Math.max(...root.parts.sequences.keys()) + 1 };
+    const next = new ProgramRoot({
+      ...root.parts,
+      id: root.id + 1,
+      sequences: new Map([...root.parts.sequences, [twice.id, twice]]),
+    });
+    const refused = refusal(() => packProgram(next));
+    expect(refused).toEqual({
+      problem: "unpackable",
+      message: expect.stringMatching(
+        /^Chunk \d+ stands in two sequences of root \d+, and a packed program holds a chunk once\.$/,
+      ),
+    });
+    expect(refused?.message).toContain(`of root ${next.id},`);
+    expect(refusal(() => packProgramUpdate(next, root))).toEqual(refused);
   });
 
   test("an initialization chunk no sequence holds", () => {

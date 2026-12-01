@@ -1,6 +1,7 @@
 import {
   HOST_IS_LITTLE_ENDIAN,
   MAX_ID,
+  NO_ID,
   QUIET_NAN_HIGH_WORD,
   QUIET_NAN_LOW_WORD,
 } from "./byteLayout";
@@ -47,6 +48,18 @@ export class ByteReader {
       throw new PackedProgramError(
         "out-of-range",
         `${this.what} holds the id ${id} at byte ${at}, and an id is at most ${MAX_ID}.`,
+      );
+    }
+    return id;
+  }
+
+  idOrNone(): number {
+    const at = this.take(4);
+    const id = this._view.getInt32(at, true);
+    if (id < NO_ID) {
+      throw new PackedProgramError(
+        "out-of-range",
+        `${this.what} holds the id ${id >>> 0} at byte ${at}, and an id is at most ${MAX_ID}, or -1 for none.`,
       );
     }
     return id;

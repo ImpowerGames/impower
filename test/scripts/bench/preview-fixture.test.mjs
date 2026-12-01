@@ -111,6 +111,10 @@ await check("the benchmark's arguments and default replacements", () => {
   assert.deepEqual(parseBenchArgs(["--project", "p", "--line", "3515", "--word", "concerned", "--mode", "packed"]), { mode: "packed", samples: 12, warmup: 4, project: "p", line: 3515, word: "concerned" });
   assert.throws(() => parseBenchArgs(["--project", "p", "--mode", "packed"]), /--line and --word/);
   assert.throws(() => parseBenchArgs(["--fixture", "--structural", "--mode", "packed"]), /--structural measures the edit mode alone/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "packed", "--heap-probe", "h"]), /--heap-probe does not apply to --mode packed/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "packed", "--no-flow-reuse", "--starting-values", "{}"]), /--no-flow-reuse, --starting-values does not apply to --mode packed/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "packed", "--cpu-prof", "p"]), /--cpu-prof does not apply to --mode packed/);
+  assert.deepEqual(parseBenchArgs(["--fixture", "--mode", "packed", "--options", "a", "--samples", "3", "--warmup", "1", "--json", "j"]), { mode: "packed", samples: 3, warmup: 1, fixture: true, options: ["a"], json: "j" });
   assert.deepEqual(parseBenchArgs(["--project", "p", "--mode", "coverage"]), { mode: "coverage", samples: 12, warmup: 4, project: "p" });
   assert.deepEqual(parseBenchArgs(["--project", "p", "--mode", "cold", "--heap-probe", "h"]), { mode: "cold", samples: 12, warmup: 4, project: "p", heapProbe: "h" });
   assert.deepEqual(parseBenchArgs(["--fixture", "--mode", "edit", "--no-flow-reuse"]), { mode: "edit", samples: 12, warmup: 4, fixture: true, noFlowReuse: true });
@@ -383,13 +387,16 @@ if (!esbuildInstalled) {
     }
   });
 
-  await check("the benchmark runs both modes on the fixture and reports route, phases, unattributed time and the display", () => {
+  await check("the benchmark runs both modes on the fixture and reports route, phases, unattributed time and the display, and one replacement alternates with the word it replaced only where the edit stays", () => {
     const profiles = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-bench-test-"));
     try {
       const json = path.join(profiles, "report");
-      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--samples", "1", "--warmup", "0", "--cpu-prof", profiles, "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--options", "hero_angry", "--samples", "1", "--warmup", "0", "--cpu-prof", profiles, "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
       assert.equal(run.status, 0, run.stdout + run.stderr);
-      const phasesOf = (mode) => Object.keys(JSON.parse(fs.readFileSync(`${json}.${mode}.json`, "utf8")).phases);
+      const reportOf = (mode) => JSON.parse(fs.readFileSync(`${json}.${mode}.json`, "utf8"));
+      assert.deepEqual(reportOf("preview").options, ["hero_angry"]);
+      assert.deepEqual(reportOf("edit").options, ["hero_angry", "hero_concerned"]);
+      const phasesOf = (mode) => Object.keys(reportOf(mode).phases);
       const header = (mode) => `mode ${mode}: line ${target.line} "${target.lineText}", replacing hero_concerned`;
       const sectionOf = (mode) => {
         const at = run.stdout.indexOf(header(mode));

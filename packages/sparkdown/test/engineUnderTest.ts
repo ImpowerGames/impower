@@ -1,6 +1,8 @@
 import { SparkdownCompiler } from "../src/compiler/classes/SparkdownCompiler";
 import type { SparkdownCompilerConfig } from "../src/compiler/types/SparkdownCompilerConfig";
 import { STDLIB, type StdLibEntry } from "../src/runtime/StdLib";
+import { loadProgram } from "../src/program/loadProgram";
+import { packProgram } from "../src/program/packProgram";
 import type { ProgramRoot } from "../src/program/ProgramRoot";
 import { ProgramStory } from "../src/program/ProgramStory";
 
@@ -66,9 +68,17 @@ export function testCompiler(): SparkdownCompiler {
 
 export type TestStory = TestProgramStory;
 
+let storiesRunPackedPrograms = false;
+
+export function runStoriesFromPackedPrograms(): void {
+  storiesRunPackedPrograms = true;
+}
+
 export function testStory(root: ProgramRoot | undefined): TestStory {
   if (!root) {
     throw new Error("The compile built no statement chunks, so there is no story to run.");
   }
-  return new TestProgramStory(root);
+  return new TestProgramStory(
+    storiesRunPackedPrograms ? loadProgram(packProgram(root)) : root,
+  );
 }

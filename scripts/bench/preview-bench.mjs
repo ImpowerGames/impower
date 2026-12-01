@@ -79,6 +79,10 @@ export function parseBenchArgs(args) {
   if (out.loop != null && !out.fixture) throw new Error("--loop needs --fixture");
   if (out.heapProbe && out.cpuProf) throw new Error("--heap-probe and --cpu-prof are exclusive");
   if (!out.project && !out.fixture) throw new Error("pass --project <dir> or --fixture");
+  if (out.mode === "packed") {
+    const unread = [["--no-flow-reuse", out.noFlowReuse], ["--heap-probe", out.heapProbe], ["--starting-values", out.startingValues], ["--cpu-prof", out.cpuProf]].filter(([, given]) => given != null);
+    if (unread.length) throw new Error(`${unread.map(([flag]) => flag).join(", ")} does not apply to --mode packed`);
+  }
   if (out.text != null && !out.structural) throw new Error("--text needs --structural");
   if (out.indent != null && !out.structural) throw new Error("--indent needs --structural");
   if (out.structural) {

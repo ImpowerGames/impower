@@ -11,7 +11,7 @@ import { RouteSearchLog } from "../../packages/spark-web-player/src/main/workers
 import { searchRouteFor } from "../../packages/spark-web-player/src/main/workers/searchRouteTo";
 import { workerBeatOnly, type StandingDisplay } from "../../packages/spark-web-player/src/main/workers/classifyDisplay";
 import type { StoredCheckpoint } from "../../packages/spark-engine/src/game/core/classes/CheckpointStore";
-import { MAIN_URI, benchSystem, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats, tokenReplacements } from "./benchProject";
+import { MAIN_URI, benchSystem, committedReplacements, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats, tokenReplacements } from "./benchProject";
 import { totalLength, uncovered } from "./phaseGaps.mjs";
 
 interface BenchConfig {
@@ -270,6 +270,7 @@ async function main() {
   let options: string[] = [];
   if (!structural) {
     ({ start, token, options } = tokenReplacements(lineText, config.line, config.word, config.options));
+    if (config.mode !== "preview") options = committedReplacements(token, options);
   } else if (structural.lineText !== lineText) {
     throw new Error(`line ${config.line} changed since the structural edit was made for it: ${JSON.stringify(lineText)}`);
   }

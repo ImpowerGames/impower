@@ -75,11 +75,13 @@ export function tokenReplacements(lineText: string, line: number, word: string, 
   while (start > 0 && /\w/.test(lineText[start - 1]!)) start--;
   while (end < lineText.length && /\w/.test(lineText[end]!)) end++;
   const token = lineText.slice(start, end);
-  const others = [...new Set(candidates)].filter((o) => o !== token);
-  if (!others.length) throw new Error(`no replacement for ${token}: pass --options`);
-  const options = others.length === 1 ? [...others, token] : others;
+  const options = [...new Set(candidates)].filter((o) => o !== token);
+  if (!options.length) throw new Error(`no replacement for ${token}: pass --options`);
   return { start, token, options };
 }
+
+export const committedReplacements = (token: string, options: readonly string[]): string[] =>
+  options.length === 1 ? [...options, token] : [...options];
 
 export const benchSystem = {
   now: () => performance.now(),

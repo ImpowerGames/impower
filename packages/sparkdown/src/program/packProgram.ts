@@ -1,3 +1,4 @@
+import { MAX_VALUE_DEPTH } from "./byteLayout";
 import { PackedProgramError } from "./PackedProgramError";
 import { chunkId, sameChunks, type ProgramChunk } from "./ProgramChunk";
 import {
@@ -192,12 +193,28 @@ const changedSequences = (
       }
     }
   };
+  const placed = new Set<number>();
+  const place = (row: SequenceRow, chunk: ProgramChunk) => {
+    const id = chunkId(chunk);
+    const before = previous?.sequence(previous.parts.chunkIndex.get(id));
+    const stillThere = before !== undefined && before.id !== row.id && root.sequence(before.id) === before;
+    if (placed.has(id) || stillThere) {
+      throw new PackedProgramError(
+        "unpackable",
+        `Chunk ${id} stands in two sequences of root ${root.id}, and a packed program holds a chunk once.`,
+      );
+    }
+    placed.add(id);
+  };
   for (const row of root.sequences()) {
     const was = previous?.sequence(row.id);
     if (was === row) {
       continue;
     }
     rows.push(row);
+    for (const chunk of row.arrays.chunks) {
+      place(row, chunk);
+    }
     if (was?.arrays.chunks === row.arrays.chunks) {
       continue;
     }
@@ -216,21 +233,12 @@ const changedSequences = (
       leave(was);
     }
   }
-  chunks.sort(byKey);
-  chunks.forEach((record, i) => {
-    if (record.key === chunks[i - 1]?.key) {
-      throw new PackedProgramError(
-        "unpackable",
-        `Chunk ${record.key} stands in two sequences of root ${root.id}, and a packed program holds a chunk once.`,
-      );
-    }
-  });
   return {
     sequences: {
       removed: removedRows.sort(ascending),
       records: rows.map(sequenceRecord).sort(byKey),
     },
-    chunks: { removed: removedChunks.sort(ascending), records: chunks },
+    chunks: { removed: removedChunks.sort(ascending), records: chunks.sort(byKey) },
   };
 };
 
@@ -289,14 +297,21 @@ const isPlain = (value: object): boolean => {
   return Array.isArray(value) || prototype === Object.prototype || prototype === null;
 };
 
-const sameValue = (a: unknown, b: unknown): boolean => {
+const STRUCT_TABLE_LEVELS = 2;
+
+const sameValue = (a: unknown, b: unknown, depth = 0): boolean => {
   if (Object.is(a, b)) {
     return true;
   }
   if (typeof a !== "object" || typeof b !== "object" || !a || !b) {
     return false;
   }
-  if (!isPlain(a) || !isPlain(b) || Array.isArray(a) !== Array.isArray(b)) {
+  if (
+    depth > MAX_VALUE_DEPTH + STRUCT_TABLE_LEVELS ||
+    !isPlain(a) ||
+    !isPlain(b) ||
+    Array.isArray(a) !== Array.isArray(b)
+  ) {
     return false;
   }
   if (Array.isArray(a) && a.length !== (b as unknown[]).length) {
@@ -312,6 +327,7 @@ const sameValue = (a: unknown, b: unknown): boolean => {
         sameValue(
           (a as Record<string, unknown>)[key],
           (b as Record<string, unknown>)[key],
+          depth + 1,
         ),
     )
   );

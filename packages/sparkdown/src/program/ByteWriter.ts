@@ -1,6 +1,7 @@
 import {
   HOST_IS_LITTLE_ENDIAN,
   MAX_ID,
+  NO_ID,
   QUIET_NAN_HIGH_WORD,
   QUIET_NAN_LOW_WORD,
 } from "./byteLayout";
@@ -34,6 +35,11 @@ export class ByteWriter {
 
   id(value: number): void {
     this.setU32(this.skip(4), within(value, 0, MAX_ID, "an id"));
+  }
+
+  idOrNone(value: number): void {
+    const at = this.skip(4);
+    this._view.setInt32(at, within(value, NO_ID, MAX_ID, "an id, or -1 for none,"), true);
   }
 
   i32(value: number): void {

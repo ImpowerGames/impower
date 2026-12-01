@@ -22,14 +22,13 @@ import {
 
 const COMPILE_ERROR_FIXTURES = ["functions/function-call-restrictions"];
 
-const roundTrip = (root: ProgramRoot) => {
+const roundTrip = (root: ProgramRoot, played = transcriptOf(root)) => {
   const packed = packProgram(root);
   const loaded = loadProgram(packed);
   return {
     repacked: firstDifference(packProgram(loaded), packed),
     described: describeRoot(loaded).join("\n") === describeRoot(root).join("\n"),
-    played:
-      JSON.stringify(transcriptOf(loaded)) === JSON.stringify(transcriptOf(root)),
+    played: JSON.stringify(transcriptOf(loaded)) === JSON.stringify(played),
   };
 };
 
@@ -42,22 +41,28 @@ const benchFixtureProject = (): ScriptProject =>
   );
 
 describe("a packed program loads as the program it was packed from", () => {
-  test("every runtime fixture packs, loads and plays to the transcript of the program read by reference", () => {
+  test("every runtime fixture packs, loads, and plays as the program read by reference does when its story is continued and its first choices taken", () => {
     const failed: Record<string, unknown> = {};
     const withoutProgram: string[] = [];
+    let programs = 0;
+    let showing = 0;
     for (const project of runtimeFixtureProjects()) {
       const root = editingSession(project).compile();
       if (!root) {
         withoutProgram.push(project.name);
         continue;
       }
-      const outcome = roundTrip(root);
+      const played = transcriptOf(root);
+      const outcome = roundTrip(root, played);
+      programs += 1;
+      showing += played.beats.length + played.menus.length > 0 ? 1 : 0;
       if (JSON.stringify(outcome) !== JSON.stringify(ROUND_TRIPPED)) {
         failed[project.name] = outcome;
       }
     }
     expect(failed).toEqual({});
     expect(withoutProgram).toEqual(COMPILE_ERROR_FIXTURES);
+    expect(showing).toBeGreaterThan(programs * 0.85);
   }, 300_000);
 
   test("the preview bench's fixture project packs, loads and plays to the same transcript", () => {
@@ -145,18 +150,20 @@ describe("the packed form of a program's values", () => {
     const file = compiled();
     const zero = 0;
     const held = file.sections.numbers.items;
-    const bytes = withSections(file, {
-      numbers: {
-        base: 0,
-        items: [...held, NaN, zero / zero, -(zero / zero), Math.sqrt(-1)],
-      },
+    const written = [NaN, zero / zero, -(zero / zero), Math.sqrt(-1)].map((nan) => {
+      const bytes = withSections(file, { numbers: { base: 0, items: [...held, nan] } });
+      const view = new DataView(bytes.buffer);
+      const at = view.getUint32(36 + 8, true) + 8 + held.length * 8;
+      return { bytes, view, at, bits: view.getBigUint64(at, true).toString(16) };
     });
-    const view = new DataView(bytes.buffer);
-    const at = view.getUint32(36 + 8, true) + 8 + held.length * 8;
-    expect(
-      [0, 1, 2, 3].map((i) => view.getBigUint64(at + i * 8, true).toString(16)),
-    ).toEqual(["7ff8000000000000", "7ff8000000000000", "7ff8000000000000", "7ff8000000000000"]);
-    expect(loadProgram(bytes).table.numbers.slice(-4).every((n) => Number.isNaN(n))).toBe(true);
+    expect(written.map(({ bits }) => bits)).toEqual([
+      "7ff8000000000000",
+      "7ff8000000000000",
+      "7ff8000000000000",
+      "7ff8000000000000",
+    ]);
+    const { bytes, view, at } = written[0]!;
+    expect(Number.isNaN(loadProgram(bytes).table.numbers.at(-1))).toBe(true);
     view.setBigUint64(at, 0x7ff0000000000001n, true);
     expect(() => loadProgram(bytes)).toThrow(
       /holds a NaN at byte \d+ that is not written as the quiet NaN, 7ff8000000000000/,

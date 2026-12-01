@@ -1,6 +1,7 @@
 import { LoadedTable, type TableGrowth } from "./LoadedTable";
 import { PackedProgramError, type PackedProgramProblem } from "./PackedProgramError";
 import {
+  B_SEQUENCE,
   HEADER_WORDS,
   H_BLOCK_ROWS,
   H_CODE_WORDS,
@@ -8,6 +9,7 @@ import {
   H_LINE_ROWS,
   H_REFERENCE_ROWS,
   blockCount,
+  blockField,
   chunkId,
   chunkWords,
   codeWords,
@@ -173,8 +175,10 @@ class ProgramLoad {
   ): readonly T[] {
     if (list && list.base !== held) {
       this.refuse(
-        "wrong-base",
-        `appends its ${name} to ${list.base} entries, and the program holds ${held}.`,
+        this._previous ? "wrong-base" : "malformed",
+        this._previous
+          ? `appends its ${name} to ${list.base} entries, and the program holds ${held}.`
+          : `starts its ${name} at entry ${list.base}, and a program's lists start at entry 0.`,
       );
     }
     return list?.items ?? [];
@@ -189,6 +193,9 @@ class ProgramLoad {
       symbols: this.appended("symbols", this._sections.symbols, extent.symbols),
       countIds: this.appended("countIds", this._sections.countIds, extent.symbols),
     };
+    this.checkTexts("strings", growth.strings, was.stringIds, extent.strings);
+    this.checkNumbers(growth.numbers);
+    this.checkTexts("symbols", growth.symbols, was.symbolIds, extent.symbols);
     if (growth.symbols.length !== growth.countIds.length) {
       this.refuse(
         "malformed",
@@ -212,6 +219,49 @@ class ProgramLoad {
       );
     }
     return growth;
+  }
+
+  protected checkTexts(
+    name: "strings" | "symbols",
+    added: readonly string[],
+    ids: ReadonlyMap<string, number>,
+    held: number,
+  ): void {
+    const seen = new Set<string>();
+    for (const text of added) {
+      if (seen.has(text) || (ids.get(text) ?? held) < held) {
+        this.refuse(
+          "malformed",
+          `holds ${JSON.stringify(text)} twice among its ${name}, and a table holds an entry once.`,
+        );
+      }
+      seen.add(text);
+    }
+  }
+
+  protected checkNumbers(added: readonly number[]): void {
+    const { numbers, numberIds, extent } = this._was.table;
+    const isNegativeZero = (number: number) => Object.is(number, -0);
+    const seen = new Set<number>();
+    let negativeZero =
+      added.some(isNegativeZero) &&
+      numbers.slice(0, extent.numbers).some(isNegativeZero);
+    for (const number of added) {
+      const repeated = isNegativeZero(number)
+        ? negativeZero
+        : seen.has(number) || (numberIds.get(number) ?? extent.numbers) < extent.numbers;
+      if (repeated) {
+        this.refuse(
+          "malformed",
+          `holds ${isNegativeZero(number) ? "-0" : number} twice among its numbers, and a table holds an entry once.`,
+        );
+      }
+      if (isNegativeZero(number)) {
+        negativeZero = true;
+      } else {
+        seen.add(number);
+      }
+    }
   }
 
   protected chunkBefore(id: number): ProgramChunk | undefined {
@@ -480,6 +530,45 @@ class ProgramLoad {
     return null;
   }
 
+  protected checkBodies(sequences: ReadonlyMap<number, SequenceRow>): void {
+    const reached = new Set<number>();
+    const pending: SequenceRow[] = [];
+    for (const row of sequences.values()) {
+      if (row.owner === -1) {
+        reached.add(row.id);
+        pending.push(row);
+      }
+    }
+    while (pending.length > 0) {
+      for (const owner of pending.pop()!.arrays.chunks) {
+        for (let block = 0; block < blockCount(owner); block += 1) {
+          const id = blockField(owner, block, B_SEQUENCE);
+          const body = sequences.get(id);
+          const named = `names sequence ${id} as the body of block ${block} of chunk ${chunkId(owner)}`;
+          if (!body) {
+            this.refuse("out-of-range", `${named}, and the program holds no such sequence.`);
+          }
+          if (body.owner !== chunkId(owner) || body.block !== block) {
+            this.refuse(
+              "malformed",
+              `${named}, and that sequence is placed in block ${body.block} of chunk ${body.owner}.`,
+            );
+          }
+          reached.add(id);
+          pending.push(body);
+        }
+      }
+    }
+    for (const row of sequences.values()) {
+      if (!reached.has(row.id)) {
+        this.refuse(
+          "malformed",
+          `places sequence ${row.id} in block ${row.block} of chunk ${row.owner}, and no block that a top-level sequence reaches names it as its body.`,
+        );
+      }
+    }
+  }
+
   protected checkReferences(parts: Omit<ProgramRootParts, "table">, symbols: number): void {
     const symbol = (id: number, what: string) => {
       if (id < -1 || id >= symbols) {
@@ -528,6 +617,7 @@ class ProgramLoad {
         );
       }
     }
+    this.checkBodies(parts.sequences);
     for (const run of parts.initialization) {
       if (chunk(chunkId(run), "an initialization chunk") !== run) {
         this.refuse(
