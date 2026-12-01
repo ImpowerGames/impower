@@ -1,4 +1,4 @@
-export const MORPH_BAKE_FORMAT = 28;
+export const MORPH_BAKE_FORMAT = 29;
 
 export type MorphBlend = "morph" | "fade" | "cut" | "scale";
 export type MorphFallback = "fade" | "cut" | "scale";
@@ -79,12 +79,14 @@ export interface MorphConditions {
 
 export const MORPH_PICK_NONE = "none";
 
+export type MorphChangePoses = Partial<Record<"from" | "to", Record<string, string>>>;
+
 export interface MorphProgramChannel {
   recipes: Record<string, string>;
   variants: Record<string, MorphRef[]>;
   conditions?: Record<string, MorphConditions>;
   speech?: Record<string, { default?: true }>;
-  change?: Record<string, Record<string, never>>;
+  change?: Record<string, MorphChangePoses>;
   picks?: Record<string, Record<string, MorphRef[]>>;
 }
 
@@ -153,6 +155,7 @@ export type MorphTransition =
       gradients?: { fill?: MorphGradientBlend; stroke?: MorphGradientBlend };
       partner?: true;
       spread?: number;
+      overshoot?: true | "above" | "below";
     }
   | { kind: "fade"; from?: string; to?: string; spread?: number }
   | { kind: "cut"; from?: string; to?: string }

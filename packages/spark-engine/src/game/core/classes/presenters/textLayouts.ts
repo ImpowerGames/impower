@@ -182,7 +182,8 @@ function takesTime(instructions: Instructions): boolean {
       instructions.audio ||
       instructions.load ||
       instructions.cutscene ||
-      Number(instructions.end) > 0,
+      Number(instructions.end) > 0 ||
+      layoutEvents(instructions).some((event) => event.wait),
   );
 }
 

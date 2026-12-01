@@ -1,0 +1,583 @@
+import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
+import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
+import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/AddCompilerFileMessage";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
+import { ConfigureCompilerMessage } from "@impower/sparkdown/src/compiler/classes/messages/ConfigureCompilerMessage";
+import { InspectSynthMessage, synthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerDocumentMessage";
+import { expect, it, vi } from "vitest";
+import type AudioManager from "../../src/app/managers/AudioManager";
+import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
+import { createStandInAudio } from "./standInAudio";
+
+vi.mock("../../src/main/workers/workspace.worker", () => ({ default: "" }));
+
+type Player = Awaited<ReturnType<typeof createPlayerHarness>>;
+type Point = { uri: string; line: number };
+
+const readSelection = async (player: Player, point: Point) => {
+  return synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point));
+};
+
+const childUri = "file:///local/palette.sd";
+const main = `scene start
+  The song fades.
+end
+define washed as synth with
+  shape = "triangle"
+  pitch = { frequency = 330 }
+  envelope = { attack = 0.010, release = 0.080 }
+  delay = { on = true, length = 0.19, strength = 0.32, feedback = 0.17 }
+end
+define middle as washed with
+  volume = 0.8
+end
+`;
+const childText = `define echo_child as middle with
+  volume = 0.7
+end
+define echo_child as character with
+  name = "Echo"
+end
+define calculated as synth with
+  pitch = { frequency = 440 * 2 }
+end
+define synth with
+  volume = 0.42
+end
+`;
+
+it("auditions the selected declaration when two synth parents define the same name", async () => {
+  const script = `define wood as synth with
+  shape = "sine"
+  pitch = { frequency = 330 }
+end
+define metal as synth with
+  shape = "sine"
+  pitch = { frequency = 880 }
+end
+define bell as wood with
+  volume = 0.3
+end
+define bell as metal with
+  volume = 0.8
+end
+scene start
+  Wood {wood.bell.volume} at {wood.bell.pitch.frequency} Hz. Metal {metal.bell.volume} at {metal.bell.pitch.frequency} Hz.
+end
+`;
+  const held = { file: MAIN_URI, line: 15 };
+  const wood = { uri: MAIN_URI, line: 9 };
+  const metal = { uri: MAIN_URI, line: 12 };
+  const player = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text: script }],
+    startFrom: held,
+  });
+  try {
+    await player.compile();
+    expect.soft(await readSelection(player, wood)).toMatchObject({
+      name: "bell", parent: "wood", synth: { pitch: { frequency: 330 }, volume: 0.3 },
+    });
+    expect.soft(await readSelection(player, metal)).toMatchObject({
+      name: "bell", parent: "metal", synth: { pitch: { frequency: 880 }, volume: 0.8 },
+    });
+    await player.select(held.line);
+    expect(player.controller.getGameState().shownBeatDescription?.words)
+      .toBe("Wood 0.3 at 330 Hz. Metal 0.8 at 880 Hz.");
+    const { compile } = wireSelection(player, held);
+    configureSelection(false);
+    sendProtocolMessage(EditSynthInPreview.notification(wood));
+    const inspector = player.controller._synth;
+    await vi.waitFor(() => expect(inspector.state?.audio?.pitch[0]).toBe(330));
+
+    const contentChanges = [{
+      range: { start: { line: wood.line, character: 14 }, end: { line: wood.line, character: 14 } },
+      text: "5",
+    }];
+    const version = await player.edit(contentChanges);
+    sendProtocolMessage(DidChangeTextDocumentMessage.type.notification({
+      textDocument: { uri: MAIN_URI, version }, contentChanges,
+    }));
+    await compile(MAIN_URI);
+    await vi.waitFor(() => expect(inspector.state?.target.synth).toMatchObject({
+      pitch: { frequency: 330 }, volume: 0.35,
+    }));
+    sendProtocolMessage(EditSynthInPreview.notification(metal));
+    await vi.waitFor(() => expect(inspector.state?.audio?.pitch[0]).toBe(880));
+    expect(inspector.state?.target.synth).toMatchObject({ volume: 0.8 });
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it("keeps a nested synth in the program that owns the held dialogue", async () => {
+  const story = "file:///library/harbor.sd";
+  const nested = "file:///library/instruments/bells.sd";
+  const held = { file: story, line: 1 };
+  const player = await createPlayerHarness({
+    files: [
+      { uri: story, text: "scene harbor\n  The harbor is quiet.\nend\ndefine synth with\n  pitch = { frequency = 777 }\nend\n" },
+      { uri: nested, text: "define bell as synth with\n  volume = 0.7\nend\nscene start\n  The bell rings.\nend\n" },
+    ],
+    startFrom: held,
+  });
+  const compile = async (uri: string) => {
+    const params = await player.page.sendRequest(CompileProgramMessage.type, { textDocument: { uri }, startFrom: held });
+    await player.controller.handleCompiledProgram({ params });
+    return params.program;
+  };
+  try {
+    expect((await compile(story)).scripts).toHaveProperty([nested]);
+    await player.select(held.line, story);
+    player.controller.registerProtocolHandlers();
+    Object.assign(player.workspace, { inspectSynth: (point: Point) => readSelection(player, point) });
+    configureSelection(false);
+    sendProtocolMessage(EditSynthInPreview.notification({ uri: nested, line: 1 }));
+    const inspector = player.controller._synth;
+    await vi.waitFor(() => expect(inspector.state?.audio?.pitch[0]).toBe(777));
+
+    expect((await compile(nested)).scripts).not.toHaveProperty([story]);
+    expect(player.workerState.gameState.game?.context["synth"]?.["bell"]?.pitch?.frequency).toBe(777);
+    expect(player.controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
+    expect(inspector.state?.target.synth).toMatchObject({ pitch: { frequency: 777 } });
+    await vi.waitFor(() => expect(inspector.state?.audio?.pitch[0]).toBe(777));
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it("keeps a nested synth requested while an edit to its held program's parent compiles", async () => {
+  const story = "file:///library/harbor.sd";
+  const nested = "file:///library/instruments/flute.sd";
+  const held = { file: story, line: 1 };
+  const source = "scene harbor\n  The tune begins.\nend\ndefine reed as synth with\n  pitch = { frequency = 330 }\nend\n";
+  const player = await createPlayerHarness({
+    files: [
+      { uri: story, text: source },
+      { uri: nested, text: "define flute as reed with\n  volume = 0.4\nend\nscene start\n  Music.\nend\n" },
+    ],
+    startFrom: held,
+  });
+  const { controller } = player;
+  const compile = async (uri: string) => {
+    const params = await player.page.sendRequest(CompileProgramMessage.type, { textDocument: { uri }, startFrom: held });
+    await controller.handleCompiledProgram({ params });
+    return params.program;
+  };
+  const compileTextDocument = vi.fn(async ({ textDocument }: { textDocument: { uri: string } }) => {
+    await compile(textDocument.uri);
+  });
+  try {
+    expect((await compile(story)).scripts).toHaveProperty([nested], 1);
+    await player.select(held.line, story);
+    expect((await compile(nested)).scripts).not.toHaveProperty([story]);
+    controller.registerProtocolHandlers();
+    Object.assign(player.workspace, {
+      inspectSynth: (point: Point) => readSelection(player, point),
+      synthSourceVersion: (uri: string) => uri === nested ? 1 : 2,
+      compileTextDocument,
+    });
+    configureSelection(false);
+    const select = vi.spyOn(controller, "editSynthInPreview");
+    const flute = { uri: nested, line: 1, sourceVersion: 1 };
+    sendProtocolMessage(EditSynthInPreview.notification(flute));
+    await select.mock.results[0]?.value;
+    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(330));
+    controller.backFromSynth();
+
+    const edited = {
+      textDocument: { uri: story, version: 2 },
+      contentChanges: [{ text: source.replace("330", "660") }],
+    };
+    await player.page.sendRequest(UpdateCompilerDocumentMessage.type, edited);
+    sendProtocolMessage(DidChangeTextDocumentMessage.type.notification(edited));
+    expect(await player.page.sendRequest(InspectSynthMessage, flute)).toEqual({
+      target: null, compileUri: story,
+    });
+    sendProtocolMessage(EditSynthInPreview.notification(flute));
+    await select.mock.results[1]?.value;
+    expect.soft(compileTextDocument).toHaveBeenCalledWith({ textDocument: { uri: story } });
+    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(660));
+    expect(controller.getGameState().shownBeatDescription?.words).toBe("The tune begins.");
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it("inspects the selected derived definition from the current program and unsaved buffer", async () => {
+  const player = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text: main }, { uri: childUri, text: childText }],
+    startFrom: { file: MAIN_URI, line: 1 },
+  });
+  const inspect = async (line: number) =>
+    (await player.page.sendRequest(InspectSynthMessage, { uri: childUri, line })).target;
+  try {
+    const { program } = await player.compile();
+    expect(program.scripts).toHaveProperty([childUri]);
+    const child = await inspect(0);
+    expect.soft(child?.diagnostic).toBeUndefined();
+    expect.soft(child).toMatchObject({
+      uri: childUri,
+      name: "echo_child",
+      synth: { pitch: { frequency: 330 }, delay: { on: true, length: 0.19 }, volume: 0.7 },
+    });
+    expect.soft(await inspect(1)).toMatchObject({ name: "echo_child", property: "volume" });
+    expect(await inspect(3)).toBeNull();
+    expect(await inspect(7)).toMatchObject({ name: "calculated", synth: { pitch: { frequency: 880 } } });
+    expect(await inspect(10)).toMatchObject({ name: "synth", defaultSynth: true, synth: { volume: 0.42 } });
+
+    const version = await player.edit([{ text: main.replaceAll("washed", "renamed").replace("330", "440") }]);
+    expect(await inspect(1)).toBeNull();
+    await player.compile();
+    const edited = await inspect(1);
+    expect.soft(edited?.diagnostic).toBeUndefined();
+    expect.soft(edited).toMatchObject({
+      name: "echo_child",
+      scripts: { [MAIN_URI]: version },
+      synth: { pitch: { frequency: 440 }, delay: { on: true }, volume: 0.7 },
+    });
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it("withholds a child's audition while its cross-file ancestor has a pitch syntax error", async () => {
+  const invalid = main.replace("frequency = 330", "frequency : 330");
+  const held = { file: MAIN_URI, line: 1 };
+  const child = { uri: childUri, line: 1 };
+  const player = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text: invalid }, { uri: childUri, text: childText }],
+    startFrom: held,
+  });
+  try {
+    await player.compile();
+    await player.select(held.line);
+    const { compile } = wireSelection(player, held);
+    configureSelection(false);
+    const edit = vi.spyOn(player.controller, "editSynthInPreview");
+    sendProtocolMessage(EditSynthInPreview.notification(child));
+    await edit.mock.results[0]?.value;
+    const blocked = player.controller._synth.state;
+    expect.soft(blocked?.target).toMatchObject({
+      name: "echo_child",
+      diagnostic: expect.stringContaining("Inherited synth washed has an error in main.sd on line 6."),
+    });
+    expect.soft(blocked?.target.synth).toBeUndefined();
+    expect.soft(blocked?.audio).toBeUndefined();
+    expect(await readSelection(player, { uri: childUri, line: 7 })).toMatchObject({
+      name: "calculated", synth: { pitch: { frequency: 880 } },
+    });
+
+    const contentChanges = [{ text: main }];
+    const version = await player.edit(contentChanges);
+    sendProtocolMessage(DidChangeTextDocumentMessage.type.notification({
+      textDocument: { uri: MAIN_URI, version }, contentChanges,
+    }));
+    await compile(MAIN_URI);
+    await vi.waitFor(() => {
+      expect(player.controller._synth.state?.target.diagnostic).toBeUndefined();
+      expect(player.controller._synth.state?.audio?.pitch[0]).toBe(330);
+    });
+    expect(player.controller.getGameState().shownBeatDescription?.words).toBe("The song fades.");
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it("withholds the fallback of a direct synth whose authored default is malformed", async () => {
+  const script = `scene start
+  The bell sounds.
+end
+define synth with
+  pitch = { frequency : 660 }
+end
+define bell as synth with
+  volume = 0.7
+end
+`;
+  const player = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text: script }],
+    startFrom: { file: MAIN_URI, line: 1 },
+  });
+  const inspect = () => player.page.sendRequest(InspectSynthMessage, { uri: MAIN_URI, line: 7 });
+  try {
+    await player.compile();
+    const invalid = (await inspect()).target;
+    expect.soft(invalid?.diagnostic).toContain("The default synth has an error in main.sd on line 5.");
+    expect.soft(invalid?.synth).toBeUndefined();
+    await player.edit([{ text: script.replace("frequency :", "frequency =") }]);
+    await player.compile();
+    expect((await inspect()).target).toMatchObject({ name: "bell", synth: { pitch: { frequency: 660 } } });
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it("opens a derived synth explicitly after its standalone program is evicted", async () => {
+  const palette = "file:///palette/palette.sd";
+  const other = ["file:///two/foghorn.sd", "file:///three/ship.sd"];
+  const dialogue = "scene start\n  The harbor is quiet.\nend\n";
+  const paletteText = `define harbor as synth with
+  volume = 0.35
+end
+define bell as harbor with
+  phase = 0.25
+end
+scene start
+  A bell rings.
+end
+`;
+  const held = { file: MAIN_URI, line: 1 };
+  const child = { uri: palette, line: 4 };
+  const player = await createPlayerHarness({
+    files: [
+      { uri: MAIN_URI, text: dialogue },
+      { uri: palette, text: paletteText },
+      ...other.map((uri) => ({ uri, text: dialogue })),
+    ],
+    startFrom: held,
+  });
+  const controller = player.controller;
+  const compile = (uri: string) => player.page.sendRequest(CompileProgramMessage.type, {
+    textDocument: { uri }, startFrom: held,
+  });
+  const inspect = async (point: typeof child) =>
+    (await player.page.sendRequest(InspectSynthMessage, point)).target;
+  const compileTextDocument = vi.fn(async ({ textDocument }: { textDocument: { uri: string } }) => {
+    await controller.handleCompiledProgram({ params: await compile(textDocument.uri) });
+  });
+  try {
+    const { program } = await player.compile();
+    expect(program.scripts).not.toHaveProperty([palette]);
+    await player.select(held.line);
+    Object.assign(player.workspace, {
+      inspectSynth: (point: Point) => readSelection(player, point),
+      compileTextDocument,
+    });
+    controller.registerProtocolHandlers();
+    sendProtocolMessage(ConfigureSynthPreview.notification({
+      visible: true, followsCursor: false, playInspectorAudio: true,
+    }));
+
+    const expected = { name: "bell", synth: { volume: 0.35, phase: 0.25 } };
+    await compile(palette);
+    expect(await inspect(child)).toMatchObject(expected);
+    for (const uri of other) await compile(uri);
+    expect(await inspect(child)).toBeNull();
+
+    const edit = vi.spyOn(controller, "editSynthInPreview");
+    sendProtocolMessage(EditSynthInPreview.notification(child));
+    expect(edit).toHaveBeenCalledOnce();
+    await edit.mock.results[0]?.value;
+    expect.soft(compileTextDocument.mock.calls).toEqual([[{ textDocument: { uri: palette } }]]);
+    expect.soft(controller._synth.state).toMatchObject({ explicit: true, target: expected });
+    expect(controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
+    controller.backFromSynth();
+    await settle();
+    expect(controller._synth.state).toBeNull();
+    expect(controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+const voiceParent = (frequency: number) => `define river as synth with
+  pitch = { frequency = ${frequency} }
+end
+`;
+const voiceChild = `define ripple as river with
+  volume = 0.73
+end
+`;
+const voice = (frequency: number) => voiceParent(frequency) + voiceChild;
+const dialogue = "scene start\n  Held dialogue.\nend\n";
+const character = 'define river as character with\n  name = "River"\nend\n';
+const palette = "file:///palette/palette.sd";
+const outside = { uri: palette, line: 4 };
+
+const wireSelection = (player: Player, held: { file: string; line: number }) => {
+  const compile = async (uri: string) => {
+    const result = await player.page.sendRequest(CompileProgramMessage.type, {
+      textDocument: { uri }, startFrom: held,
+    });
+    await player.controller.handleCompiledProgram({ params: result });
+  };
+  const compileTextDocument = vi.fn(({ textDocument }: { textDocument: { uri: string } }) =>
+    compile(textDocument.uri));
+  Object.assign(player.workspace, {
+    inspectSynth: (point: Point) => readSelection(player, point),
+    compileTextDocument,
+  });
+  player.controller.registerProtocolHandlers();
+  return { compile, compileTextDocument };
+};
+
+const configureSelection = (followsCursor: boolean, line = 1) =>
+  sendProtocolMessage(ConfigureSynthPreview.notification({
+    visible: true, followsCursor, playInspectorAudio: true, caret: { uri: MAIN_URI, line },
+  }));
+
+it.each([true, false])("inspects the child of the parent bound in the game (synth first: %s)", async (synthFirst) => {
+  const parent = voiceParent(330);
+  const definitions = synthFirst ? parent + character : character + parent;
+  const text = dialogue + definitions + voiceChild;
+  const player = await createPlayerHarness({ files: [{ uri: MAIN_URI, text }], startFrom: { file: MAIN_URI, line: 1 } });
+  try {
+    await player.page.sendRequest(ConfigureCompilerMessage.type, { skipValidation: false });
+    await player.compile();
+    await player.select(1);
+    const game = player.workerState.gameState.game!;
+    expect(Object.values(game.program.diagnostics ?? {}).flat().filter(d => d.severity === 1)).toEqual([]);
+    const { target } = await player.page.sendRequest(InspectSynthMessage, {
+      uri: MAIN_URI, line: (dialogue + definitions).split("\n").length - 1,
+    });
+    if (synthFirst) {
+      const actual = game.context["synth"]?.["ripple"];
+      expect(actual?.pitch?.frequency).toBe(330);
+      expect(target).toMatchObject({ name: "ripple", synth: actual });
+    } else {
+      expect(game.context["character"]?.["ripple"]).toBeDefined();
+      expect(target).toBeNull();
+    }
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it("keeps held music silent during an explicit switch that needs a compile", async () => {
+  const music = `define theme as audio with
+  src = "https://example.com/theme.mp3"
+end
+scene start
+  ((play music theme))
+  Held music.
+end
+`;
+  const held = { file: MAIN_URI, line: 5 };
+  const audio = createStandInAudio({ fadeTails: true, timed: true });
+  const player = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text: music + voice(220) }, { uri: palette, text: voice(660) + dialogue }],
+    startFrom: held,
+    audio,
+    manualClock: true,
+  });
+  try {
+    await player.compile();
+    await player.select(held.line);
+    const { compileTextDocument } = wireSelection(player, held);
+    configureSelection(false, held.line);
+    await player.controller.handleSetPlayAudio({ id: 1, params: { enabled: true } });
+    await player.tick(50, 2);
+    await vi.waitFor(() => expect(audio.sounding()).toEqual(["audio.theme"]));
+    sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 11 }));
+    await vi.waitFor(() => expect(player.controller._synth.state?.audio?.pitch[0]).toBe(220));
+
+    const mixer: AudioManager = player.controller._app.audio;
+    const savedSetOutput = mixer.setOutputOpen.bind(mixer);
+    const heard: string[] = [];
+    vi.spyOn(mixer, "setOutputOpen").mockImplementation((open: boolean) => {
+      savedSetOutput(open);
+      heard.push(...audio.sounding());
+    });
+    const loop = audio.sourcesOf("audio.theme").at(-1);
+    sendProtocolMessage(EditSynthInPreview.notification(outside));
+    await vi.waitFor(() => expect(player.controller._synth.state?.audio?.pitch[0]).toBe(660));
+    expect(compileTextDocument.mock.calls).toEqual([[{ textDocument: { uri: palette } }]]);
+    expect(heard).toEqual([]);
+
+    player.controller.backFromSynth();
+    expect(loop?.sounding).toBe(true);
+    expect(player.controller.getGameState().shownBeatDescription?.words).toBe("Held music.");
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
+it.each([true, false])("retains a pending lookup across an unrelated edit (follows: %s)", async (follows) => {
+  const held = { file: MAIN_URI, line: 1 };
+  const local = dialogue + voice(220);
+  const player = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text: local }, { uri: palette, text: voice(660) + dialogue }],
+    startFrom: held,
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let received = false;
+  try {
+    await player.compile();
+    await player.select(held.line);
+    const { compile } = wireSelection(player, held);
+    await compile(palette);
+    Object.assign(player.workspace, {
+      inspectSynth: async (point: Point) => {
+        const result = await readSelection(player, point);
+        if (point.uri === palette && !received) {
+          received = true;
+          await gate;
+        }
+        return result;
+      },
+    });
+    configureSelection(follows);
+    if (follows) void player.select(outside.line, outside.uri);
+    else sendProtocolMessage(EditSynthInPreview.notification(outside));
+    await vi.waitFor(() => expect(received).toBe(true));
+    const contentChanges = [{ text: local.replace("220", "440") }];
+    sendProtocolMessage(DidChangeTextDocumentMessage.type.notification({
+      textDocument: { uri: MAIN_URI, version: 2 }, contentChanges,
+    }));
+    await player.edit(contentChanges);
+    await compile(MAIN_URI);
+    release();
+    await vi.waitFor(() => {
+      expect(player.controller._synth.state?.target).toMatchObject({ uri: palette, name: "ripple" });
+      expect(player.controller._synth.state?.audio?.pitch[0]).toBe(660);
+    });
+  } finally {
+    release();
+    player.dispose();
+  }
+}, 120_000);
+
+it("recompiles a held program when a watched add expires its derived selection", async () => {
+  const held = { file: MAIN_URI, line: 1 };
+  const player = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text: dialogue + voice(330) }, { uri: palette, text: dialogue + voice(660) }],
+    startFrom: held,
+  });
+  try {
+    await player.compile();
+    await player.select(held.line);
+    const { compile, compileTextDocument } = wireSelection(player, held);
+    const { installWorkspaceWorker } = await import("../../src/main/workers/installWorkspaceWorker");
+    vi.stubGlobal("Worker", class { postMessage() {} addEventListener() {} removeEventListener() {} });
+    vi.stubGlobal("URL", class extends URL { static override createObjectURL() { return "blob:test"; } });
+    try {
+      const { workspace } = installWorkspaceWorker(player.page, Promise.resolve());
+      Object.assign(workspace, { compilerReady: async () => {}, gameLink: player.workspace.gameLink });
+      Object.assign(player.workspace, { inspectSynth: workspace.inspectSynth.bind(workspace) });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    configureSelection(false);
+    await compile(palette);
+    sendProtocolMessage(EditSynthInPreview.notification({ uri: palette, line: 7 }));
+    await vi.waitFor(() => expect(player.controller._synth.state?.audio?.pitch[0]).toBe(660));
+    player.controller.backFromSynth();
+    configureSelection(true);
+    await settle();
+    await player.page.sendRequest(AddCompilerFileMessage.type, { file: {
+      type: "script", uri: "file:///unrelated/new.sd", name: "new", ext: "sd",
+      languageId: "sparkdown", version: 1, text: dialogue,
+    } });
+    await compile(palette);
+    compileTextDocument.mockClear();
+
+    await player.select(7);
+    expect(compileTextDocument.mock.calls).toEqual([[{ textDocument: { uri: MAIN_URI } }]]);
+    await vi.waitFor(() => expect(player.controller._synth.state?.audio?.pitch[0]).toBe(330));
+  } finally {
+    player.dispose();
+  }
+}, 120_000);

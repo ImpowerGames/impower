@@ -9,6 +9,28 @@ export interface EffectivePaint {
   "stroke-opacity": number | undefined;
   opacity: number | undefined;
   server: { fill?: string; stroke?: string };
+  outline: string | null;
+}
+
+const OUTLINE = ["stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset", "paint-order", "fill-rule"] as const;
+
+function outlineOf(doc: ArtDocument, element: Element): string | null {
+  const values: string[] = [];
+  for (const name of OUTLINE) {
+    let value: string | undefined;
+    for (const { element: e } of ancestry(doc, element)) {
+      const own = declared(e, name);
+      if (own === null) return null;
+      if (own === undefined || own.toLowerCase() === "inherit") continue;
+      value = own.toLowerCase() === "initial" ? undefined : own;
+      break;
+    }
+    values.push(value ?? "");
+  }
+  const effect = declared(element, "vector-effect");
+  if (effect === null) return null;
+  values.push(effect ?? "");
+  return values.join("|");
 }
 
 const SERVER = /^[Uu][Rr][Ll]\(#([A-Za-z0-9_.-]+)\)$/;
@@ -94,6 +116,7 @@ export function effectivePaint(doc: ArtDocument, element: Element): EffectivePai
     "stroke-opacity": alpha(values["stroke-opacity"]),
     opacity: alpha(uninherited(doc, element, "opacity", "1")),
     server,
+    outline: outlineOf(doc, element),
   };
 }
 
@@ -126,6 +149,31 @@ export function stopColor(doc: ArtDocument, stop: Element): MorphColor | undefin
 
 const sameColor = (a: MorphColor | "none" | undefined, b: MorphColor | "none" | undefined) =>
   a === b || (Array.isArray(a) && Array.isArray(b) && a.every((v, i) => v === b[i]));
+
+function paintEndHolds(home: EffectivePaint, end: EffectivePaint, recorded: MorphPaint | undefined, gradients: { fill?: boolean; stroke?: boolean }): boolean {
+  if (home.outline === null || home.outline !== end.outline) return false;
+  for (const name of ["fill", "stroke"] as const) {
+    if (gradients[name] || recorded?.[name]) continue;
+    if (!sameColor(home[name], end[name]) || home.server[name] !== end.server[name]) return false;
+  }
+  for (const name of ["fill-opacity", "stroke-opacity", "opacity"] as const) {
+    if (recorded?.[name]) continue;
+    if (home[name] !== end[name]) return false;
+  }
+  return true;
+}
+
+export function overshootSides(
+  home: EffectivePaint,
+  from: EffectivePaint,
+  to: EffectivePaint,
+  recorded: MorphPaint | undefined,
+  gradients: { fill?: boolean; stroke?: boolean } = {},
+): true | "above" | "below" | undefined {
+  const above = paintEndHolds(home, to, recorded, gradients);
+  const below = paintEndHolds(home, from, recorded, gradients);
+  return above && below ? true : above ? "above" : below ? "below" : undefined;
+}
 
 export function paintBlend(
   from: EffectivePaint,

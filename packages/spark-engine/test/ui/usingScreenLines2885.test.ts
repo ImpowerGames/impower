@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { wire } from "./harness/wireMessages";
 
 const MAIN = `layout main {
   textbox {
@@ -17,13 +18,6 @@ const STYLED = `style bag {
   @hide { opacity = 0 }
 }
 `;
-
-const wire = (messages: any[]): any[] =>
-  messages.flatMap((m: any) =>
-    (m?.method === "ui/batch" || m?.method === "ui/beat") && Array.isArray(m.params?.messages)
-      ? wire(m.params.messages)
-      : [m],
-  );
 
 const sent = (h: ReturnType<typeof createHarness>, method: string): any[] =>
   wire(h.messages).filter((m: any) => m?.method === method);

@@ -71,7 +71,7 @@ export namespace Workspace {
       void workspace.state.value;
       const editor = window.getActiveEditorForPane("logic");
       return editor
-        ? { uri: editor.uri, line: editor.selectedRange?.start?.line ?? 0 }
+        ? { uri: editor.uri, line: editor.selectedRange?.end?.line ?? 0 }
         : undefined;
     },
     shownBeatDescription: () => workspace.previewShownBeatDescription.value,

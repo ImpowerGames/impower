@@ -1,4 +1,4 @@
-import { firstMorphEasingReach, parseMorphEasing, type MorphEasing } from "./easing";
+import { firstMorphEasingReach, morphEasingRange, parseMorphEasing, type MorphEasing } from "./easing";
 import { isMorphReplayCount } from "../compiler/morph/morphSchema";
 import { hashText } from "./hash";
 import type { MorphReplay, MorphTiming } from "./types";
@@ -19,8 +19,6 @@ export function morphRandom(seed: string): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
-const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 
 const mix = (h: number) => {
   h = (h + 0x9e3779b9) | 0;
@@ -88,6 +86,7 @@ interface Play {
 
 export class MorphTimeline {
   protected easing: MorphEasing;
+  protected overshoots: boolean;
   protected duration: number;
   protected delay: number;
   protected plays: number;
@@ -103,6 +102,8 @@ export class MorphTimeline {
     protected random: () => number,
   ) {
     this.easing = parseMorphEasing(timing.easing) ?? ((x) => x);
+    const range = morphEasingRange(timing.easing);
+    this.overshoots = range.min < 0 || range.max > 1;
     this.duration = Number.isFinite(timing.duration) ? timing.duration : 0;
     this.delay = Number.isFinite(timing.delay) && timing.delay > 0 ? timing.delay : 0;
     const iterations = timing.iterations;
@@ -170,7 +171,8 @@ export class MorphTimeline {
   }
 
   protected offset(play: number, p: number): number {
-    return clamp01(this.easing(this.directed(play, p)));
+    if (this.overshoots) return this.directed(play, p);
+    return Math.max(0, Math.min(1, this.easing(this.directed(play, p))));
   }
 
   protected turnPoint(down: boolean, c: number): number {
@@ -330,7 +332,7 @@ export class MorphTimeline {
   }
 
   protected position(down: boolean, from: number, left: number): number {
-    return clamp01(this.easing(down ? from - left / this.duration : from + left / this.duration));
+    return this.easing(down ? from - left / this.duration : from + left / this.duration);
   }
 
   protected wait(play: Play, found: Step, least: number) {

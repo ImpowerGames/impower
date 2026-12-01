@@ -1,5 +1,6 @@
 import type { Synth } from "../../types/Synth";
 import type { Tone } from "../../types/Tone";
+import { getToneRenderWindow } from "../../utils/fillArrayWithTone";
 import { fillArrayWithTones } from "../../utils/fillArrayWithTones";
 
 export class SynthBuffer {
@@ -45,12 +46,7 @@ export class SynthBuffer {
             ...tones.map(
               (t) =>
                 (t?.time ?? 0) +
-                (t?.duration ??
-                  (synth?.envelope?.attack ?? 0) +
-                    (synth?.envelope?.decay ?? 0) +
-                    (synth?.envelope?.sustain ?? 0) +
-                    (synth?.envelope?.release ?? 0)) /
-                  (t?.speed ?? 1),
+                getToneRenderWindow(t, synth, sampleRate).duration,
             ),
           )
         : 0;

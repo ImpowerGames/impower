@@ -23,8 +23,16 @@ import {
   MORPH_TIMING_DEFAULTS,
   MORPH_SPEECH_EXCLUDED_TIMING,
   MORPH_CHANGE_EXCLUDED_TIMING,
-  MORPH_CHANGE_UNUSED_KEYFRAMES,
+  MORPH_CHANGE_KEYFRAME_MOVEMENT,
+  MORPH_CHANGE_KEYFRAME_OFFSET_GROUP,
+  MORPH_CHANGE_KEYFRAME_POSITIONS,
   MORPH_CHANGE_UNUSED_REPLAY,
+  changeKeyframeEnd,
+  changeKeyframeEntryProblem,
+  changeKeyframeItemProblem,
+  changeKeyframeOffsetProblem,
+  changeKeyframeStates,
+  isChangeMorph,
   MORPH_SPREAD_PROBLEM,
   MORPH_SYNCS,
   MORPH_TIMING_FIELDS,
@@ -201,6 +209,15 @@ function paintStateProblem(value: unknown, driven: Map<string, string[]>, start:
 
 const KEYFRAME_OFFSET_FORM = "A keyframe `offset` is a number from 0 to 1.";
 
+function changeContainerProblem(group: string, written: unknown): string {
+  const named = Array.isArray(written) && written.length === 1 && typeof written[0] === "string"
+    ? written[0]
+    : isRecord(written) && typeof written["$name"] === "string" && !("state" in written)
+      ? written["$name"]
+      : undefined;
+  return `\`${group} { … }\` gives \`${group}\` no state. Write \`${group} { state = ${named ?? "…"} }\`.`;
+}
+
 const keyframeRangeProblem = (offset: number) =>
   `Keyframe position \`${Number((offset * 100).toFixed(4))}%\` must be between 0% and 100%.`;
 
@@ -325,6 +342,8 @@ export interface MorphDeclaration {
   effective: Record<string, unknown>;
   parentEffective: Record<string, unknown> | null;
   timingWritten: ReadonlySet<string>;
+  inheritedKeyframes?: { frames: readonly unknown[]; sources: WeakMap<object, StructSource> };
+  keyframesFromUnwrittenParent?: true;
 }
 
 export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
@@ -475,7 +494,10 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
 
   const keyframes = own["keyframes"];
   if (keyframes !== undefined) {
-    if (!Array.isArray(keyframes)) {
+    const strays = isChangeMorph(decl.effective) && isRecord(keyframes) ? Object.keys(keyframes).filter((key) => key !== "from" && key !== "to") : [];
+    if (strays.length > 0) {
+      for (const key of strays) push(keySpan(keyframes, key) ?? keySpan(own, "keyframes"), MORPH_CHANGE_KEYFRAME_POSITIONS);
+    } else if (!Array.isArray(keyframes)) {
       push(
         keySpan(own, "keyframes"),
         isRecord(keyframes)
@@ -484,6 +506,8 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
       );
     } else {
       let previous: { offset: number; span?: SourceSpan } | null = null;
+      const changeTrigger = isChangeMorph(decl.effective);
+      const droppedAt = new Set((src(keyframes)?.dropped ?? []).flatMap((entry) => (entry.position ? [entry.position] : [])));
       keyframes.forEach((keyframe, index) => {
         const itemLine = src(keyframes)?.items[index];
         if (!isRecord(keyframe)) {
@@ -512,6 +536,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
           }
         }
         let poses = 0;
+        let attempted = 0;
         for (const [key, container] of Object.entries(keyframe)) {
           if (key === "offset") continue;
           if (!isRecord(container) || "$type" in container || "$name" in container) {
@@ -525,6 +550,9 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
                 keySpan(keyframe, key),
                 `\`${key}\` belongs in a container naming the group or layer it poses: \`eyes { ${key} = … }\`.`,
               );
+            } else if (changeTrigger) {
+              attempted += 1;
+              push(line, changeContainerProblem(key, container));
             } else {
               push(
                 line,
@@ -541,7 +569,9 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
           if (!hasState && !hasProperty) {
             push(
               containerLine,
-              `\`${key} { … }\` poses nothing: add \`state = …\` or a layer property such as \`translate = 0 8px\`.`,
+              changeTrigger
+                ? changeContainerProblem(key, undefined)
+                : `\`${key} { … }\` poses nothing: add \`state = …\` or a layer property such as \`translate = 0 8px\`.`,
             );
           }
           if (hasState) {
@@ -559,7 +589,8 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
             if (problem) push(valueSpan(container, property), problem);
           }
         }
-        if (poses === 0) {
+        const position = src(keyframe)?.position;
+        if (poses === 0 && !(changeTrigger && (attempted > 0 || (position !== undefined && droppedAt.has(position))))) {
           push(
             itemLine ?? lineSpan(keyframe),
             "This keyframe poses nothing: add a container such as `eyes { state = … }`.",
@@ -718,8 +749,48 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
     : 0;
   const effectiveTrigger = isRecord(effective["timing"]) ? effective["timing"]["trigger"] : undefined;
   if (effectiveTrigger === "change") {
-    if (poseCount > 0) {
-      push(keySpan(own, "keyframes") ?? decl.parent ?? decl.name, "keyframes" in own ? MORPH_CHANGE_UNUSED_KEYFRAMES : `\`keyframes\`, inherited: ${MORPH_CHANGE_UNUSED_KEYFRAMES}`, "warning");
+    const written = Array.isArray(own["keyframes"]) && !decl.keyframesFromUnwrittenParent;
+    const inheritedFrom = !written && decl.parent && Array.isArray(effectiveKeyframes) && !isChangeMorph(decl.parentEffective) ? decl.parent : null;
+    if (written || inheritedFrom) {
+      const supplied = written ? undefined : decl.inheritedKeyframes;
+      const frames = (written ? own["keyframes"] : (supplied?.frames ?? effectiveKeyframes)) as unknown[];
+      const positionOf = (keyframe: object) => (written ? src(keyframe)?.position : supplied?.sources.get(keyframe)?.position);
+      const report = (span: Span | undefined | null, message: string) =>
+        inheritedFrom ? push(inheritedFrom, `\`keyframes\`, inherited: ${message}`) : push(span ?? keySpan(own, "keyframes"), message);
+      const listSource = written ? src(frames) : supplied?.sources.get(frames);
+      for (const header of listSource?.mixed?.headers ?? []) {
+        if (header.key !== "from" && header.key !== "to") report(header.span, MORPH_CHANGE_KEYFRAME_POSITIONS);
+      }
+      for (const { key, span, position, group, item } of listSource?.dropped ?? []) {
+        report(
+          span,
+          item
+            ? changeKeyframeItemProblem(key)
+            : group
+              ? MORPH_CHANGE_KEYFRAME_OFFSET_GROUP
+              : position
+                ? changeKeyframeOffsetProblem(position)
+                : changeKeyframeEntryProblem(key),
+        );
+      }
+      const ends: Partial<Record<"from" | "to", Record<string, unknown>>> = {};
+      frames.forEach((keyframe, index) => {
+        if (!isRecord(keyframe)) return;
+        const end = changeKeyframeEnd(keyframe, positionOf(keyframe), !written && !supplied);
+        if (end) ends[end] = keyframe;
+        else report(keySpan(keyframe, "offset") ?? src(frames)?.items[index], MORPH_CHANGE_KEYFRAME_POSITIONS);
+        for (const container of Object.values(keyframe)) {
+          if (!isRecord(container)) continue;
+          for (const property of MORPH_LAYER_PROPERTIES) {
+            if (property in container) report(keySpan(container, property), MORPH_CHANGE_KEYFRAME_MOVEMENT);
+          }
+        }
+      });
+      const before = changeKeyframeStates(ends.from);
+      for (const [group, state] of changeKeyframeStates(ends.to)) {
+        if (before.get(group) !== state) continue;
+        report(valueSpan(ends.to![group], "state"), `\`${group}\` is \`${state}\` in both \`from\` and \`to\`, so this names no change.`);
+      }
     }
     if (effective["replay"] !== undefined) {
       push(replaySpan ?? decl.parent ?? decl.name, "replay" in own ? MORPH_CHANGE_UNUSED_REPLAY : `\`replay\`, inherited: ${MORPH_CHANGE_UNUSED_REPLAY}`);
@@ -729,7 +800,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
     const fromParent = decl.parent && !("keyframes" in own) && poseCount > 0;
     push(keySpan(own, "keyframes") ?? (fromParent ? decl.parent : decl.name), fromParent ? `\`keyframes\`, inherited: ${tooFew}` : tooFew);
   }
-  if (Array.isArray(effectiveKeyframes) && effectiveKeyframes.length > 0) {
+  if (effectiveTrigger !== "change" && Array.isArray(effectiveKeyframes) && effectiveKeyframes.length > 0) {
     const ordered = normalizeMorphKeyframes(effectiveKeyframes)
       .map((frame, index) => ({ frame, index }))
       .sort((a, b) => (a.frame["offset"] as number) - (b.frame["offset"] as number) || a.index - b.index);

@@ -209,7 +209,7 @@ export const barPosition = (state: WorkspaceCache): BarPosition | null => {
   if (!editor?.open || !editor.filename) {
     return null;
   }
-  return at(editor.filename, editor.selectedRange?.start.line ?? 0, false);
+  return at(editor.filename, editor.selectedRange?.end.line ?? 0, false);
 };
 
 export const stopNote = (session: DebugSessionState): string | null => {

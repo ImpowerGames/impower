@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { seconds, wire } from "./harness/wireMessages";
 
 const DECLARATIONS = `define animation with
   show = { timing = { delay = 0.5 } }
@@ -44,15 +45,7 @@ const PRESENCE_STYLE = `style bag {
 
 const ART: File = { uri: "inmemory:///bg.png", type: "image", name: "bg", ext: "png", src: "/file:/proj/bg.png?v=1" };
 
-const wire = (messages: any[]): any[] =>
-  messages.flatMap((m) =>
-    (m.method === "ui/beat" || m.method === "ui/batch") && Array.isArray(m.params?.messages) ? wire(m.params.messages) : [m],
-  );
-
 const held = (beat: any): number => (Object.values(beat.text ?? {}).flat()[0] as { after?: number } | undefined)?.after ?? 0;
-
-const seconds = (value: unknown): number =>
-  typeof value === "number" ? value : parseFloat(String(value ?? "0")) / (String(value).endsWith("ms") ? 1000 : 1);
 
 const span = (played: any[]): number =>
   Math.max(0, ...played.map((a) => seconds(a.timing.delay) + seconds(a.timing.duration)));

@@ -6,6 +6,7 @@ import { audioRandomDefinitions } from "../../../../src/game/modules/audio/audio
 import { SynthBuffer } from "../../../../src/game/modules/audio/classes/helpers/SynthBuffer";
 import { schema_synth } from "../../../../src/game/modules/audio/constructors/schema_synth";
 import type { Synth } from "../../../../src/game/modules/audio/types/Synth";
+import { getSynthEnvelopeDuration } from "../../../../src/game/modules/audio/utils/getSynthEnvelopeDuration";
 import { preludeContext } from "../../../harness/compilePrelude";
 import { createHarness } from "../../../ui/harness/uiTestHarness";
 
@@ -36,10 +37,11 @@ function gainDb(synth: Synth, frequency: number, sampleRate: number) {
   const flat = new SynthBuffer(sine(), [{ pitch: frequency }], sampleRate)
     .soundBuffer;
   const start = Math.round(sampleRate * 0.04);
+  const end = Math.round(sampleRate * 0.12);
   return (
     20 *
     Math.log10(
-      rms(signal, start, signal.length) / rms(flat, start, flat.length),
+      rms(signal, start, end) / rms(flat, start, end),
     )
   );
 }
@@ -163,7 +165,8 @@ it("rerolls distinct playable keys with a quiet gap, a return and constant sylla
     const samples = new SynthBuffer(synth, [{}], 48000).soundBuffer;
     const energy = (from: number, to: number) =>
       rms(samples, from * 48, to * 48);
-    expect(samples.length).toBe(3504);
+    expect(getSynthEnvelopeDuration(synth.envelope) * 48000).toBeCloseTo(3504);
+    expect(samples.length).toBeGreaterThan(3504);
     const gap = energy(36, 40);
     expect(energy(2, 10)).toBeGreaterThan(10 * gap);
     expect(energy(50, 55)).toBeGreaterThan(5 * gap);
@@ -209,7 +212,8 @@ end`);
     delay: { on: true, length: 0.000435 },
   });
   const tap = new SynthBuffer(voice, [{}], 48000);
-  expect(tap.length).toBe(3504);
+  expect(getSynthEnvelopeDuration(voice.envelope) * 48000).toBeCloseTo(3504);
+  expect(tap.length).toBeGreaterThan(3504);
   expect(rms(tap.soundBuffer, 46 * 48, 55 * 48)).toBeGreaterThan(
     5 * rms(tap.soundBuffer, 36 * 48, 40 * 48),
   );
