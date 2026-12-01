@@ -161,7 +161,7 @@ layout hud {
 }
 
 scene start
-  [[open hud with fade over 1s wait]]
+  [[open hud using fade over 1s wait]]
 end
 `,
       0,
@@ -176,8 +176,8 @@ end
     const ev = Object.values(beat!.layout ?? {})[0]?.[0] as any;
     expect(ev?.control).toBe("open");
     expect(ev?.name).toBe("hud");
-    expect(ev?.with).toEqual([{ name: "fade", over: 1 }]);
-    expect(ev?.over).toBeUndefined();
+    expect(ev?.using).toBe("fade");
+    expect(ev?.over).toBe(1);
     expect(ev?.wait).toBe(true);
   });
 

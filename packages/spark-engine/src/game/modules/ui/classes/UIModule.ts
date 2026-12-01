@@ -119,14 +119,12 @@ import type { Animation } from "../types/Animation";
 import { keyframeScale } from "../utils/keyframeScale";
 import {
   animationDefinition,
-  armEvent,
   beatOffset,
   layoutAnimation,
   layoutAnimations,
   heldPose,
   layoutArrivesByStyle,
   layoutTransitionParts,
-  namesTransition,
   pictureLineAnimations,
   pictureLineEnd,
   timingFunction,
@@ -6505,10 +6503,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return withEntries(e);
   }
 
-  armEvent(entry: WithInstruction, arm: "on_show" | "on_hide"): AnimationEvent {
-    return armEvent(this.context as AnimationContext, entry, arm);
-  }
-
   timedPicture(e: ImageInstruction): boolean {
     return Boolean(e.with?.length || e.after || e.over) || pictureLineEnd(this.context as AnimationContext, e) > 0;
   }
@@ -7047,7 +7041,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (cutscene.using) {
       params.with = cutscene.using;
       if (!still) {
-        const clauses = { with: cutscene.using };
+        const clauses = { using: cutscene.using };
         const enter = this.resolveLayoutAnimation("enter", clauses, false);
         const exit = this.resolveLayoutAnimation("exit", clauses, false);
         if (enter) {
@@ -10191,7 +10185,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const sequence = sequences.get(entry) ?? [];
           let written = event;
           const entries = $.withEntries(event);
-          const posing = entries.some((w) => !namesTransition(context, w));
+          const posing = entries.some((w) => Boolean(context?.animation?.[w.name]));
           if (event.control === "show" && event.assets?.length && (!event.at || !posing)) {
             const resolved = $.image.recorded(structuredClone(entry.image?.[target] ?? []), sequence);
             const shown = $.pictureShown(resolved)

@@ -77,8 +77,8 @@ async function advanceTo(h: Awaited<ReturnType<typeof setup>>, time: number) {
 }
 
 describe("every `with` on a `show` or `hide` line plays on its picture (I-2855)", () => {
-  test("`[[show portrait Q with fade over 0.5s with shake over 2s]]` plays both on the arriving and on the replaced picture", async () => {
-    const { before, after, on } = await play("[[show portrait Q with fade over 0.5s with shake over 2s]]");
+  test("`[[show portrait Q with pulse over 0.5s with shake over 2s]]` plays both on the arriving and on the replaced picture", async () => {
+    const { before, after, on } = await play("[[show portrait Q with pulse over 0.5s with shake over 2s]]");
     const arriving = after.filter((el) => !before.includes(el));
     expect(arriving).toHaveLength(1);
     expect(on(arriving)).toEqual([
@@ -92,7 +92,7 @@ describe("every `with` on a `show` or `hide` line plays on its picture (I-2855)"
   });
 
   test("the replaced picture is removed only once the longest of its exits has ended", async () => {
-    const { h, before } = await play("[[show portrait Q with shake over 2s with fade over 0.5s]]");
+    const { h, before } = await play("[[show portrait Q with shake over 2s with pulse over 0.5s]]");
     expect(before.every((el) => el.isConnected)).toBe(true);
     await advanceTo(h, 700);
     expect(before.every((el) => el.isConnected)).toBe(true);
@@ -101,7 +101,7 @@ describe("every `with` on a `show` or `hide` line plays on its picture (I-2855)"
   });
 
   test("a replaced picture is removed when its own exits end, while a transition's screen arm still runs", async () => {
-    const { h, before, on } = await play("[[show portrait Q with screenfade over 1s with shake over 0.1s]]");
+    const { h, before, on } = await play("[[show portrait Q using screenfade over 1s with shake over 0.1s]]");
     const screen = h.overlay.querySelector(".screen");
     const longestExit = Math.max(...on(before).map((exit) => exit.duration));
     const arm = animations.filter((a) => a.effect.target === screen && Number(a.effect.timing.duration) > 0);
@@ -113,7 +113,7 @@ describe("every `with` on a `show` or `hide` line plays on its picture (I-2855)"
   });
 
   test("a replaced picture is removed when its own exits end, while the arriving picture's entrance still runs", async () => {
-    const { h, before, after, on } = await play("[[show portrait Q with uneven over 2s with spin over 0.1s once]]");
+    const { h, before, after, on } = await play("[[show portrait Q using uneven over 2s with spin over 0.1s once]]");
     const arriving = after.filter((el) => !before.includes(el));
     const longestExit = Math.max(...on(before).map((exit) => exit.duration));
     const longestEntrance = Math.max(...on(arriving).map((enter) => enter.duration));
@@ -140,7 +140,7 @@ describe("every `with` on a `show` or `hide` line plays on its picture (I-2855)"
     const before = Array.from(h.overlay.querySelectorAll<HTMLElement>(".portrait .image > *"));
     const inner = before[0]!.querySelector(".object");
     expect(inner).toBeTruthy();
-    const beat = h.game.module.interpreter.parse("[[show portrait Q with shake over 2s with fade over 0.5s]]", "main", {} as any);
+    const beat = h.game.module.interpreter.parse("[[show portrait Q with shake over 2s with pulse over 0.5s]]", "main", {} as any);
     void h.game.module.ui.image.write("portrait", beat.image!["portrait"]!, false);
     await settle(h);
     const innerExits = animations.filter((a) => a.effect.target === inner).map((a) => Number(a.effect.timing.duration));
@@ -152,7 +152,7 @@ describe("every `with` on a `show` or `hide` line plays on its picture (I-2855)"
   });
 
   test("a replaced picture whose exit is cancelled is still removed once the write settles", async () => {
-    const { h, before, after } = await play("[[show portrait Q with shake over 2s with fade over 0.5s]]");
+    const { h, before, after } = await play("[[show portrait Q with shake over 2s with pulse over 0.5s]]");
     const arriving = after.filter((el) => !before.includes(el));
     const exits = animations.filter((a) => a.effect.target === before[0] && Number(a.effect.timing.duration) === 2000);
     expect(exits).toHaveLength(1);
@@ -168,7 +168,7 @@ describe("every `with` on a `show` or `hide` line plays on its picture (I-2855)"
     const h = await setup("movie");
     const movie = h.overlay.querySelector(".portrait .image video");
     expect(movie).toBeTruthy();
-    const beat = h.game.module.interpreter.parse("[[hide portrait with screenfade over 1s with shake over 0.1s]]", "main", {} as any);
+    const beat = h.game.module.interpreter.parse("[[hide portrait using screenfade over 1s with shake over 0.1s]]", "main", {} as any);
     void h.game.module.ui.image.write("portrait", beat.image!["portrait"]!, false);
     await settle(h);
     const layer = h.overlay.querySelector(".portrait");
@@ -182,8 +182,8 @@ describe("every `with` on a `show` or `hide` line plays on its picture (I-2855)"
     expect(movie!.isConnected).toBe(false);
   });
 
-  test("`[[hide portrait P with fade over 0.5s with spin over 2s once]]` plays both exits and removes the picture after the longer", async () => {
-    const { h, before, after, on } = await play("[[hide portrait P with fade over 0.5s with spin over 2s once]]");
+  test("`[[hide portrait P with fadeout over 0.5s with spin over 2s once]]` plays both exits and removes the picture after the longer", async () => {
+    const { h, before, after, on } = await play("[[hide portrait P with fadeout over 0.5s with spin over 2s once]]");
     const leaving = after.filter((el) => !before.includes(el));
     expect(leaving).toHaveLength(1);
     expect(on(leaving)).toEqual([
@@ -196,8 +196,8 @@ describe("every `with` on a `show` or `hide` line plays on its picture (I-2855)"
     expect(leaving[0]!.isConnected).toBe(false);
   });
 
-  test("`[[hide portrait with fade over 0.5s with spin over 2s once]]` plays both exits on the layer", async () => {
-    const { h } = await play("[[hide portrait with fade over 0.5s with spin over 2s once]]");
+  test("`[[hide portrait with fadeout over 0.5s with spin over 2s once]]` plays both exits on the layer", async () => {
+    const { h } = await play("[[hide portrait with fadeout over 0.5s with spin over 2s once]]");
     const layer = h.overlay.querySelector(".portrait");
     const exits = animations
       .filter((a) => a.effect.target === layer && Number(a.effect.timing.duration) > 0)

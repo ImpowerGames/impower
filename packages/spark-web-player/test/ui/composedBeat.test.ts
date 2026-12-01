@@ -570,7 +570,7 @@ scene start
     First.
 
   HERO:
-    [[close hud with fade over 0.5s]] [[open hud]]
+    [[close hud using fade over 0.5s]] [[open hud]]
     Second.
 
   HERO: Third.

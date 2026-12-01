@@ -47,6 +47,7 @@ import {
 import { RUN_WRAPPER_SUFFIX, runWrapperName } from "../../utils/runWrapper";
 import { propClosureHoldsExpression } from "../../utils/propClosureHoldsExpression";
 import { luauNameAtStart, LUAU_NAME_SOURCE } from "../../utils/luauName";
+import { usingRefusalOf, type UsingRefusal } from "../../utils/clauseWordKind";
 import { isPictureWithOptions, readStylePictureProp } from "../../utils/stylePictureProp";
 import {
   DIRECTIVE_CLAUSE_WORDS,
@@ -84,6 +85,15 @@ const PLAY_ONE_VIDEO =
 
 const ASSET_COMMAND = nodeNameSet(["ImageCommand", "AudioCommand"]);
 const NAME_VALUE_CLAUSE_KEYWORDS: ReadonlySet<string> = new Set(["with", "using", "ease"]);
+
+const USING_REFUSAL_MESSAGES: Readonly<Record<UsingRefusal, string>> = {
+  sound:
+    "`using` names how a picture arrives or leaves, so it does not belong on a sound line\n> e.g. `[[show portrait hero using fade]]`",
+  clear:
+    "`using` names how a layout arrives or leaves, and `clear` opens and closes none\n> e.g. `[[close inventory using fade]]`",
+  animate:
+    "`using` names how the picture an `animate` adds arrives, and this `animate` names no picture\n> e.g. `[[animate backdrop dusk using fade]]`",
+};
 
 const VALID_SPARKLE_EVENTS = new Set([
   "click", "mousedown", "mouseenter", "mouseleave", "mousemove", "mouseout",
@@ -747,7 +757,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       if ((keyword === "after" || keyword === "over") && valueKind !== "time" && valueKind !== "number") {
         expect(`\`${keyword}\` should be followed by a time value\n> e.g. \`${keyword} 2\`, \`${keyword} 2s\`, \`${keyword} 200ms\``);
       } else if (keyword === "with" && bracket === "image" && valueKind !== "name") {
-        expect("\`with\` should be followed by the name of a transition or animation\n> e.g. \`with shake\`");
+        expect("\`with\` should be followed by the name of an animation\n> e.g. \`with shake\`");
       } else if (keyword === "using" && valueKind !== "name") {
         expect("\`using\` should be followed by the name of a transition\n> e.g. \`using fade\`");
       } else if (keyword === "with" && bracket === "audio" && valueKind !== "name") {
@@ -810,14 +820,8 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     const usings = directive.clauses.filter((clause) => clause.word.text === "using").map((clause) => clause.word);
     if (usings.length === 0) return;
     const control = directive.control?.text;
-    const misplaced =
-      directive.bracket === "audio"
-        ? "`using` names how a picture arrives or leaves, so it does not belong on a sound line\n> e.g. `[[show portrait hero using fade]]`"
-        : directive.kind === "layout" && control === LayoutVerb.clear
-          ? "`using` names how a layout arrives or leaves, and `clear` opens and closes none\n> e.g. `[[close inventory using fade]]`"
-          : control === "animate" && directive.names.length === 0
-            ? "`using` names how the picture an `animate` adds arrives, and this `animate` names no picture\n> e.g. `[[animate backdrop dusk using fade]]`"
-            : undefined;
+    const refusal = usingRefusalOf(directive);
+    const misplaced = refusal ? USING_REFUSAL_MESSAGES[refusal] : undefined;
     if (misplaced) {
       for (const word of usings) issue(misplaced, word.from, word.to, "error");
       return;

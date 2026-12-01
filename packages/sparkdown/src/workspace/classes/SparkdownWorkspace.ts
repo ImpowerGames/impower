@@ -6,6 +6,7 @@ import { WorkerMessageConnection } from "@impower/jsonrpc/src/browser/classes/Wo
 import { globToRegex } from "@impower/jsonrpc/src/common/utils/globToRegex";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import type { File,Range } from "../../compiler";
+import type { MarkupContent } from "../../compiler/types/SparkDiagnostic";
 import { AddCompilerFileMessage } from "../../compiler/classes/messages/AddCompilerFileMessage";
 import {
   CompiledProgramMessage,
@@ -1169,22 +1170,58 @@ export abstract class SparkdownWorkspace {
     return output.trim();
   }
 
+  protected _strippedMessages?: Map<string, Map<string, MarkupContent>>;
+
+  strippedMessageKey(range: Range, message: string): string {
+    return `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character} ${message}`;
+  }
+
+  writtenMessage(uri: string, range: Range, message: string): MarkupContent | undefined {
+    const key = this.strippedMessageKey(range, message);
+    return (
+      this._strippedMessages?.get(`push ${uri}`)?.get(key) ?? this._strippedMessages?.get(`pull ${uri}`)?.get(key)
+    );
+  }
+
+  protected forgetWrittenMessages(uri: string, delivery?: "push" | "pull") {
+    if (delivery !== "pull") {
+      this._strippedMessages?.delete(`push ${uri}`);
+    }
+    if (delivery !== "push") {
+      this._strippedMessages?.delete(`pull ${uri}`);
+    }
+  }
+
+  protected writtenMessagesOf(program: SparkProgram, uri: string): Map<string, MarkupContent> {
+    const written = new Map<string, MarkupContent>();
+    if (this.clientCapabilities?.textDocument?.diagnostic?.markupMessageSupport) {
+      return written;
+    }
+    for (const d of program.diagnostics?.[uri] ?? []) {
+      if (typeof d.message !== "string") {
+        written.set(this.strippedMessageKey(d.range, this.stripMarkdown(d.message.value)), d.message);
+      }
+    }
+    return written;
+  }
+
+  protected rememberWrittenMessages(program: SparkProgram, uri: string, delivery: "push" | "pull") {
+    const written = this.writtenMessagesOf(program, uri);
+    if (written.size > 0) {
+      (this._strippedMessages ??= new Map()).set(`${delivery} ${uri}`, written);
+    } else {
+      this._strippedMessages?.delete(`${delivery} ${uri}`);
+    }
+  }
+
   getDiagnostics(program: SparkProgram, uri: string) {
     const programDiagnostics = program.diagnostics?.[uri] || [];
-    const diagnostics = this.clientCapabilities?.textDocument?.diagnostic
-      ?.markupMessageSupport
-      ? programDiagnostics
-      : programDiagnostics.map((d) => {
-          return {
-            ...d,
-            message:
-              typeof d.message === "string"
-                ? d.message
-                : this.stripMarkdown(d.message.value),
-          };
-        });
-
-    return diagnostics;
+    if (this.clientCapabilities?.textDocument?.diagnostic?.markupMessageSupport) {
+      return programDiagnostics;
+    }
+    return programDiagnostics.map((d) =>
+      typeof d.message === "string" ? d : { ...d, message: this.stripMarkdown(d.message.value) },
+    );
   }
 
   protected async compileDocument(uri: string) {

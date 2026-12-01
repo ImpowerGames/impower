@@ -161,13 +161,13 @@ describe("a picture line's own show or hide plays beside every `with` (I-2884)",
   });
 
   it("an instant own hide waits for every leaving `with` that sets the same property, and for no other", async () => {
-    const replaced = (await played("show portrait hero with fade")).instruction;
+    const replaced = (await played("show portrait hero with fadeout")).instruction;
     expect(names(replaced.content.previousHideAnimations)).toEqual([
       { name: "hide", delay: "0.5s", duration: 0 },
       { name: "fadeout", delay: "0s", duration: "0.5s" },
     ]);
     expect(replaced.content.previousHideAnimations[1].keyframes).toEqual([{ opacity: "0" }]);
-    const hidden = (await played("hide portrait with fade over 1s with spin over 2s once")).instruction;
+    const hidden = (await played("hide portrait with fadeout over 1s with spin over 2s once")).instruction;
     expect(names(hidden.targetAnimations)).toEqual([
       { name: "hide", delay: "1s", duration: 0 },
       { name: "fadeout", delay: "0s", duration: "1s" },
@@ -181,7 +181,7 @@ describe("a picture line's own show or hide plays beside every `with` (I-2884)",
     expect(names(picture.content.exitAnimations)[0]).toEqual({ name: "hide", delay: "1s", duration: 0 });
     const shaken = (await played("show portrait hero with shake")).instruction;
     expect(names(shaken.content.previousHideAnimations)[0]).toEqual({ name: "hide", delay: "0s", duration: 0 });
-    const timed = (await played("hide portrait over 1s with fade over 2s")).instruction;
+    const timed = (await played("hide portrait over 1s with fadeout over 2s")).instruction;
     expect(names(timed.targetAnimations)[0]).toEqual({ name: "hide", delay: "0s", duration: "1s" });
     const using = (await played("hide portrait using fade")).instruction;
     expect(using.targetAnimations.map((a: any) => a.keyframes)).toEqual([[{ opacity: "0" }]]);
