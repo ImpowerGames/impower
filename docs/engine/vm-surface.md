@@ -48,7 +48,7 @@ Every operation is synchronous, so outside a host function no run or call is eve
 
 `start`, `reset`, `restore`, `loadSnapshot`, `loadSave`, `loadSaveValues`, `setProgram` and `end` may be called in any status. They abandon a paused line and a showing menu.
 
-The script runs only inside `run`, `call` and `callTracked`; inside the operations that run the declarations, which are `createVm`, `sibling`, `reset`, `start` with a preset when it resets the story, and `setProgram` when the declarations do not carry; and inside `loadSave` when it takes a recorded choice again. Every other operation reads and writes a table's own entries and runs no metamethod.
+The script runs only inside `run`, `call` and `callTracked`; inside the operations that run the declarations, which are `createVm`, `sibling`, `reset`, `start` with a preset when it resets the story, and `setProgram` when the declarations do not carry; and inside `loadSave` when it takes a recorded choice again. `saveValues` may also run the declarations once per program, on a story of the VM's own that no caller sees, to learn the declared stores and their fields; nothing it runs reaches the caller's story. Every other operation reads and writes a table's own entries and runs no metamethod.
 
 A VM holds more than its story. The table says what each operation that replaces the story does to the rest:
 
@@ -436,7 +436,7 @@ Declared in `VmSaveValues.ts`. These operations name a value by the key the edit
 | --- | --- | --- |
 | `seed` | the story's random seed | a whole number |
 | `store:<name>` | a declared global that is not a constant; a define instance is named `<Type>.<name>` | any literal |
-| `store:<name>.<field>` | one field of the table that store holds | any literal; nil removes the field |
+| `store:<name>.<field>` | one field the declarations give the table that store holds | any literal; nil removes the field |
 | `visits:<flow>` | how many times the scene, branch or label of that qualified name was visited | a whole number, 0 or more |
 | `place:<index>:<line>:<uri>` | the visit count of a once-only option or an alternator: the one at position `index`, counted from 0 in column order, among those on line `line` of the script `uri` | a whole number, 0 or more |
 | `form:<saved form>` | the same kind of count, named by its saved form, which survives edits to the script | a whole number, 0 or more |
@@ -446,15 +446,17 @@ Declared in `VmSaveValues.ts`. These operations name a value by the key the edit
 
 Lists what the story holds.
 
-- **Returns:** `values`: the `seed`; a `store:` value for every store that has a literal form, with one for each field of a table store and each stored field of a define instance; a `visits:` value for every scene, branch and label; and a `place:` value for every once-only option and alternator visited at least once. And `frames`, the frames of the current thread, outermost first. A frame is `flow`, the flow it stands in; `address`, where it stands or resumes; `scopes`, outermost first, each a list of locals with `name` and `value`, the value absent when the local holds something with no literal form; `scopeFlows`, the flow whose parameters each scope after the first holds; and `links`, each local that is bound by reference to a local of another frame, with that `frame` and `scope`.
+- **Returns:** `values`: the `seed`; a `store:` value for every store that has a literal form, with one for each field the declarations give a table store and each stored field of a define instance; a `visits:` value for every scene, branch and label; and a `place:` value for every once-only option and alternator visited at least once. And `frames`, the frames of the current thread, outermost first. A frame is `flow`, the flow it stands in; `address`, where it stands or resumes; `scopes`, outermost first, each a list of locals with `name` and `value`, the value absent when the local holds something with no literal form; `scopeFlows`, the flow whose parameters each scope after the first holds; and `links`, each local that is bound by reference to a local of another frame, with that `frame` and `scope`.
+
+A table store's keys are those its declarations give it, so replacing the table a store holds changes none of its keys.
 
 After `loadSaveValues`, `frames` are the frames the save wrote, each with an `address` of `null`.
 
 #### `applySaveValues(changes)`
 
-Applies each change, a key with its new value. A `seed` restarts the generator's sequence from the new seed. A count raised from zero is marked as visited on the current turn. A local bound by reference writes through to the variable it refers to.
+Applies each change, a key with its new value, checked against the story as the changes before it left it. A `seed` restarts the generator's sequence from the new seed. A count raised from zero is marked as visited on the current turn. A local bound by reference writes through to the variable it refers to.
 
-- **Returns:** `skipped`: each change that was not applied, in the order given, with `reason` `"unknownKey"`, when the key names nothing in this story, or `"wrongType"`, when the value is not of the kind the key takes. The other changes are applied.
+- **Returns:** `skipped`: each change that was not applied, in the order given, with `reason` `"unknownKey"`, when the key names nothing in this story, a `store:` field among them when the declarations do not give the store that field or the store holds no table, or `"wrongType"`, when the value is not of the kind the key takes. The other changes are applied.
 
 #### `loadSaveValues(save)`
 

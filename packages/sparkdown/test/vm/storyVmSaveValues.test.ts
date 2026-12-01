@@ -84,6 +84,19 @@ describe("the story VM's save value operations over ProgramStory", () => {
     expect(other.loadSaveValues("{}")).toMatchObject({ ok: false, failure: { kind: "unreadable" } });
   });
 
+  test("keeps the keys the declarations give a table store when the story replaces the table", () => {
+    const { vm } = vmOf(STORY);
+    expect(vm.setGlobal("bag", { hearts: 3 })).toEqual({ ok: true });
+    const keys = vm.saveValues().values.map((value) => value.key);
+    expect(keys).toContain("store:bag.coins");
+    expect(keys).not.toContain("store:bag.hearts");
+    expect(vm.applySaveValues([{ key: "store:bag.hearts", value: 4 }]).skipped).toEqual([
+      { key: "store:bag.hearts", reason: "unknownKey" },
+    ]);
+    expect(vm.applySaveValues([{ key: "store:bag.coins", value: 5 }]).skipped).toEqual([]);
+    expect(vm.global("bag")).toEqual({ ok: true, value: { hearts: 3, coins: 5 } });
+  });
+
   test("turns the key of a once-only option into its saved form and back", () => {
     const { vm } = vmOf(STORY);
     runToStop(vm);
