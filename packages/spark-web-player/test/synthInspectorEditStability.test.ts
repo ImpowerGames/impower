@@ -138,7 +138,9 @@ describe("synth inspector while its definition is edited", () => {
     expect(fields.scrollTop).toBe(700);
     show(at(5, 1));
     expect(fields.scrollTop).toBe(700);
-    show(at(5, 6, "delay"));
+    show({ ...at(6, 3, "pitch"), edited: true });
+    expect(fields.scrollTop).toBe(700);
+    show(at(6, 6, "delay"));
     expect(fields.scrollTop).toBe(420);
   });
 
@@ -243,13 +245,31 @@ end
     compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges: [paste] });
     change.mockClear();
     controller.invalidate(uri, [paste], 2);
-    controller.move({ uri, line: 9 });
+    controller.move({ uri, line: 9 }, true);
     expect(change).not.toHaveBeenCalledWith(null);
     await controller.select({ uri, line: 9 });
     expect(change).not.toHaveBeenCalledWith(null);
     expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
+      edited: true,
+      line: 9,
       target: expect.objectContaining({ name: "bell", synth: expect.objectContaining({ envelope: expect.objectContaining({ release: 0.2 }) }) }),
     }));
+  });
+
+  it("drops the inspector when a same-named declaration is pasted after the shown one's end", async () => {
+    const { compiler, controller, change } = setup("tone");
+    await controller.select({ uri, line: 6 });
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ name: "bell", parent: "tone", synth: expect.any(Object) }) }));
+    const paste = {
+      range: { start: { line: 7, character: 3 }, end: { line: 7, character: 3 } },
+      text: "\n\ndefine bell as toneTypo with\n  volume = 0.1\nend",
+    };
+    compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges: [paste] });
+    controller.invalidate(uri, [paste], 2);
+    const caret = { uri, line: 11 };
+    controller.move(caret, true);
+    await controller.select(caret);
+    expect(change).toHaveBeenLastCalledWith(null);
   });
 
   it("keeps the inspector when an unfinished paste lands before an indented end", async () => {

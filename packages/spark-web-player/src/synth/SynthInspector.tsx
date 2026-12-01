@@ -485,12 +485,12 @@ export function SynthInspector({
     const property = target.property;
     const previous = followed.current;
     followed.current = { line: state.line, property };
-    if (!property || (previous && (previous.line === state.line || previous.property === property))) return;
+    if (!property || (previous && (state.edited || previous.line === state.line || previous.property === property))) return;
     const section = GROUPS[0]!.fields.some(({ key }) => key === property) ? "general" : property;
     const group = Array.from(fieldsRef.current.querySelectorAll<HTMLElement>("[data-synth-group]"))
       .find((element) => element.dataset["synthGroup"] === section);
     if (group) fieldsRef.current.scrollTop = group.offsetTop;
-  }, [target.uri, target.name, target.property, state.line, base != null]);
+  }, [target.uri, target.name, target.property, state.line, state.edited, base != null]);
   const chain = shown ? effectChain(shown) : [...REORDERABLE_EFFECTS];
   const ordered = [
     ...GROUPS.filter(({ key }) => !reorderable.has(key) && GROUPS.findIndex((g) => g.key === key) < GROUPS.findIndex((g) => g.key === "tremolo")),
