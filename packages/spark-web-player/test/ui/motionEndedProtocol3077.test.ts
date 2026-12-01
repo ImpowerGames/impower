@@ -3,6 +3,7 @@ import { BeatMessage } from "@impower/spark-engine/src/game/modules/ui/classes/m
 import { CreateElementMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
 import { MotionBeginMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/MotionBeginMessage";
 import { MotionEndedMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/MotionEndedMessage";
+import { PresenceElementsMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
 import { MessageRouter } from "../../src/app/MessageRouter";
 import UIManager from "../../src/app/managers/UIManager";
 import { createStubApp, flushMicrotasks, installJSDOM } from "./domTestHarness";
@@ -140,18 +141,64 @@ describe("the player answers ui/motion-ended for a replayed beat (#3077)", () =>
     expect(p.reply).not.toHaveBeenCalled();
   });
 
-  test("motion the replay did not start does not hold the answer", async () => {
+  test("a hover transition, even inside an element the replay touched, does not hold the answer", async () => {
     const p = await player();
-    const saveNote = p.win.document.createElement("div");
-    p.overlay.after(saveNote);
-    const widget = p.win.document.createElement("button");
-    p.overlay.append(widget);
     p.begin();
-    await p.show("replay-line");
-    p.animations.push(p.animation(saveNote), p.animation(widget));
+    const box = await p.show("hud-box");
+    const button = p.win.document.createElement("button");
+    box.append(button);
+    p.animations.push({ ...p.animation(button), transitionProperty: "opacity" } as FakeAnimation);
     p.ask();
     await p.tick(3);
     expect(p.reply).toHaveBeenCalledTimes(1);
+  });
+
+  test("motion beside the game, such as the save note, does not hold the answer", async () => {
+    const p = await player();
+    const saveNote = p.win.document.createElement("div");
+    p.overlay.after(saveNote);
+    p.begin();
+    p.animations.push(p.animation(saveNote));
+    p.ask();
+    await p.tick(3);
+    expect(p.reply).toHaveBeenCalledTimes(1);
+  });
+
+  test("motion the player starts on an element the replay did not name, such as a box moved by layout motion, holds the answer", async () => {
+    const p = await player();
+    const sibling = await p.show("lower-box");
+    p.begin();
+    await p.show("upper-box");
+    const moved = p.animation(sibling);
+    p.animations.push(moved);
+    p.ask();
+    await p.tick(3);
+    expect(p.reply).not.toHaveBeenCalled();
+    moved.playState = "finished";
+    await p.tick(2);
+    expect(p.reply).toHaveBeenCalledTimes(1);
+  });
+
+  test("it waits while a presence it was asked to play is still playing", async () => {
+    const p = await player();
+    const layout = await p.show("styled-layout");
+    let arrive!: () => void;
+    (p.manager as any)._presence.play = () =>
+      new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+    p.begin();
+    p.router.receive({
+      ...PresenceElementsMessage.type.request({ effects: [{ element: layout.id, presence: "show" }] }),
+      epoch: 1,
+    });
+    await flushMicrotasks(10);
+    p.ask();
+    await p.tick(3);
+    expect(p.reply).not.toHaveBeenCalledWith(expect.objectContaining({ method: "ui/motion-ended" }), undefined);
+    arrive();
+    await p.tick(3);
+    expect(p.reply).toHaveBeenCalledWith(expect.objectContaining({ method: "ui/motion-ended", result: null }), undefined);
   });
 
   test("a new play ends the wait of the play it replaces", async () => {

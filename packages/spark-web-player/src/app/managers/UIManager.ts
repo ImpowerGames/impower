@@ -31,7 +31,7 @@ import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modul
 import { LayoutMotionMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/LayoutMotionMessage";
 import { MotionBeginMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionBeginMessage";
 import { MotionEndedMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionEndedMessage";
-import { untilMotionEnds } from "../utils/motionEnded";
+import { scriptDriven, untilMotionEnds } from "../utils/motionEnded";
 import {
   type PlayCutsceneParams,
   PlayCutsceneMessage,
@@ -470,10 +470,9 @@ export default class UIManager extends Manager {
 
   protected _layoutMotion = new LayoutMotion(this._hold);
 
-  protected _motion: { before: WeakSet<globalThis.Animation>; elements: Set<string> } = {
-    before: new WeakSet(),
-    elements: new Set(),
-  };
+  protected _motion: { before: WeakSet<globalThis.Animation> } = { before: new WeakSet() };
+
+  protected _presenting = 0;
   protected _presence = new PresencePlayer(
     this._hold,
     () =>
@@ -740,7 +739,7 @@ export default class UIManager extends Manager {
   }
 
   override onDispose() {
-    this._motion = { before: new WeakSet(), elements: new Set() };
+    this._motion = { before: new WeakSet() };
     this._drawAhead.dispose();
     this.endSpeech();
     this._layoutMotion.settle();
@@ -2027,7 +2026,6 @@ export default class UIManager extends Manager {
       await this.motionEnded();
       return MotionEndedMessage.type.result(null);
     }
-    this.noteMotionElements(msg);
     if (HALTS_DRAWING_AHEAD.has(msg.method)) {
       this._drawAhead.halt();
     } else if (INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
@@ -2319,7 +2317,12 @@ export default class UIManager extends Manager {
           );
         }
       }
-      await Promise.all(motions);
+      this._presenting += 1;
+      try {
+        await Promise.all(motions);
+      } finally {
+        this._presenting -= 1;
+      }
       return PresenceElementsMessage.type.result(played);
     }
     if (PlayCutsceneMessage.type.isRequest(msg)) {
@@ -2329,32 +2332,15 @@ export default class UIManager extends Manager {
     return undefined;
   }
 
-  protected animationsWithin(roots: readonly Element[]): globalThis.Animation[] {
-    const document = this.app.overlay?.ownerDocument;
-    if (!document || roots.length === 0) {
+  protected playedAnimations(): globalThis.Animation[] {
+    const overlay = this.app.overlay;
+    if (!overlay) {
       return [];
     }
-    return document.getAnimations().filter((animation) => {
+    return overlay.ownerDocument.getAnimations().filter((animation) => {
       const target = (animation.effect as KeyframeEffect | null)?.target;
-      return target != null && roots.some((root) => root.contains(target));
+      return scriptDriven(animation) && target != null && overlay.contains(target);
     });
-  }
-
-  protected noteMotionElements(msg: IMessage): void {
-    const params = (msg as { params?: { element?: unknown; elements?: unknown; effects?: unknown } }).params;
-    if (!params) {
-      return;
-    }
-    const ids = [
-      params.element,
-      ...(Array.isArray(params.elements) ? params.elements : []),
-      ...(Array.isArray(params.effects) ? params.effects.map((effect) => effect?.element) : []),
-    ];
-    for (const id of ids) {
-      if (typeof id === "string" && id) {
-        this._motion.elements.add(id);
-      }
-    }
   }
 
   protected motionEnded(): Promise<void> {
@@ -2362,25 +2348,17 @@ export default class UIManager extends Manager {
     const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
     return untilMotionEnds(
       () => this._motion !== motion,
-      () => this._heldAt != null || this.busy(),
-      () =>
-        this.animationsWithin(
-          [...motion.elements].flatMap((id) => this.getElement(id) ?? []),
-        ).filter((animation) => !motion.before.has(animation)),
+      () => this._heldAt != null || this.busy() || this._presenting > 0,
+      () => this.playedAnimations().filter((animation) => !motion.before.has(animation)),
       () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
     );
   }
 
   override onReceiveNotification(msg: NotificationMessage) {
     if (MotionBeginMessage.type.isNotification(msg)) {
-      const overlay = this.app.overlay;
-      this._motion = {
-        before: new WeakSet(overlay ? this.animationsWithin([overlay]) : []),
-        elements: new Set(),
-      };
+      this._motion = { before: new WeakSet(this.playedAnimations()) };
       return;
     }
-    this.noteMotionElements(msg);
     if (HALTS_DRAWING_AHEAD.has(msg.method)) {
       this._drawAhead.halt();
     } else if (INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {

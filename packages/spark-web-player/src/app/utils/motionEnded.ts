@@ -3,7 +3,10 @@ export interface RunningAnimation {
   readonly effect: { getComputedTiming(): { iterations?: number | null; currentIteration?: number | null } } | null;
 }
 
-export const animationEnded = (animation: RunningAnimation): boolean => {
+export const scriptDriven = (animation: object): boolean =>
+  !("transitionProperty" in animation) && !("animationName" in animation);
+
+export const animationEnded =(animation: RunningAnimation): boolean => {
   if (animation.playState !== "running") {
     return true;
   }
