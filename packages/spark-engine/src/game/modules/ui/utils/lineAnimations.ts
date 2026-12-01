@@ -445,24 +445,36 @@ export const screenLineEnd = (
   ]);
 };
 
-const activeEnd = (animation: Animation): number => {
+export const repeatsForever = (animation: Animation): boolean =>
+  !Number.isFinite(Number(animation.timing?.iterations ?? 1));
+
+export const activeEnd = (animation: Animation): number => {
   const iterations = Number(animation.timing?.iterations ?? 1);
   const passes = Number.isFinite(iterations) && iterations > 0 ? iterations : 1;
   return (getTimeValue(animation.timing?.delay) ?? 0) + (getTimeValue(animation.timing?.duration) ?? 0) * passes;
 };
 
+const undelayedEnd = (animation: Animation): number =>
+  activeEnd(animation) - (getTimeValue(animation.timing?.delay) ?? 0) + (getTimeValue(animation.timing?.end_delay) ?? 0);
+
 export const writtenPictureEnd = (instructions: readonly WriteImageInstruction[]): number =>
   Math.max(
     0,
-    ...instructions.flatMap((i) => [
-      ...(i.travel ? [(getTimeValue(i.travel.timing.delay) ?? 0) + (getTimeValue(i.travel.timing.duration) ?? 0)] : []),
-      ...[
-        ...(i.targetAnimations ?? []),
-        ...(i.content?.enterAnimations ?? []),
-        ...(i.content?.exitAnimations ?? []),
-        ...(i.content?.previousHideAnimations ?? []),
-      ].map(activeEnd),
-    ]),
+    ...instructions.flatMap((i) => {
+      const unarmed = (i.targetAnimations ?? []).filter((a) => a.arm == null);
+      const armed = (i.targetAnimations ?? []).filter((a) => a.arm != null);
+      const chained = i.control === "animate" ? 0 : Math.max(0, ...unarmed.map(undelayedEnd));
+      return [
+        ...(i.travel ? [(getTimeValue(i.travel.timing.delay) ?? 0) + (getTimeValue(i.travel.timing.duration) ?? 0)] : []),
+        ...unarmed.map(activeEnd),
+        ...[
+          ...armed,
+          ...(i.content?.enterAnimations ?? []),
+          ...(i.content?.exitAnimations ?? []),
+          ...(i.content?.previousHideAnimations ?? []),
+        ].map((a) => chained + activeEnd(a)),
+      ];
+    }),
   );
 
 export const animationsEnd = (animations: readonly Animation[]): number =>

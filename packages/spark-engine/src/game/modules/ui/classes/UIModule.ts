@@ -118,6 +118,7 @@ import { BEAT_LEAD_MS } from "../../../core/utils/sharedClock";
 import type { Animation } from "../types/Animation";
 import { keyframeScale } from "../utils/keyframeScale";
 import {
+  activeEnd,
   animationDefinition,
   beatOffset,
   layoutAnimation,
@@ -127,6 +128,7 @@ import {
   layoutTransitionParts,
   pictureLineAnimations,
   pictureLineEnd,
+  repeatsForever,
   timingFunction,
   writtenPictureEnd,
   withEntries,
@@ -445,6 +447,11 @@ interface LineWait {
 
 const namesLayout = (value: string): boolean =>
   /(^|[\s,])layout([\s,]|$)/.test(value);
+
+const isMotionRequest = (msg: IMessage): boolean =>
+  AnimateElementsMessage.type.isRequest(msg as any) ||
+  PresenceElementsMessage.type.isRequest(msg as any) ||
+  LayoutMotionMessage.type.isRequest(msg as any);
 
 const moved = (result: unknown): boolean =>
   result instanceof Set
@@ -2229,11 +2236,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       return { result: params.target };
     }
-    if (
-      AnimateElementsMessage.type.isRequest(msg as any) ||
-      PresenceElementsMessage.type.isRequest(msg as any) ||
-      LayoutMotionMessage.type.isRequest(msg as any)
-    ) {
+    if (isMotionRequest(msg)) {
       c.messages.push(structuredClone(msg));
       c.expected.push((msg as RequestMessage).id);
       return {
@@ -3663,18 +3666,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected awaitBeatMotion<T>(msg: IMessage, answer: Promise<T>): Promise<T> {
     const motion = this._beatMotion;
-    if (
-      motion &&
-      (AnimateElementsMessage.type.isRequest(msg as any) ||
-        PresenceElementsMessage.type.isRequest(msg as any) ||
-        LayoutMotionMessage.type.isRequest(msg as any))
-    ) {
-      motion.pending += 1;
-      const done = () => {
-        motion.pending -= 1;
-      };
-      answer.then(done, done);
+    if (!motion || !isMotionRequest(msg)) {
+      return answer;
     }
+    const animations = AnimateElementsMessage.type.isRequest(msg as any)
+      ? (msg as ReturnType<typeof AnimateElementsMessage.type.request>).params.effects.flatMap((e) => e.animations)
+      : [];
+    if (animations.some(repeatsForever)) {
+      motion.endsAt = Math.max(
+        motion.endsAt,
+        this.context.system.now() + Math.max(0, ...animations.map(activeEnd)) * 1000,
+      );
+      return answer;
+    }
+    motion.pending += 1;
+    const done = () => {
+      motion.pending -= 1;
+    };
+    answer.then(done, done);
     return answer;
   }
 

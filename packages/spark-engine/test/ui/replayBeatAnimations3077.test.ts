@@ -37,6 +37,27 @@ animation repeatpulse {
   }
 }
 
+layout ticker {
+  text "Ticker"
+}
+
+animation quickflash {
+  target = layer.screen
+  keyframes {
+    { opacity = "1" }
+    { opacity = "0" }
+  }
+  timing {
+    duration = "1s"
+  }
+}
+
+define bothfade as transition with
+  on_hide = animation.fadeout
+  on_show = animation.fadein
+  screen = animation.quickflash
+end
+
 scene start
   [[show portrait villain]]
   Setup.
@@ -48,6 +69,13 @@ scene start
   Three.
   [[show portrait hero with repeatpulse]]
   Pulse.
+  [[animate portrait with repeatpulse]]
+  Isolated.
+  [[hide portrait using bothfade over 1s]]
+  Hide.
+  [[show portrait hero]]
+  Shown.
+  Loop. [[open ticker with shake loop]]
   Four. [[open hud using fade over 1.5s]]
   Again. [[open hud using fade over 60s]]
   Five.
@@ -178,6 +206,45 @@ describe("Replay beat runs each animation of the beat with its own timing (#3077
     await advance(1000);
     expect(h.game.playingBeat).toBe(true);
     await advance(400);
+    expect(h.game.playingBeat).toBe(false);
+  });
+
+  test("an animation that repeats with no picture change plays every pass", async () => {
+    const { h, advance } = await replay("Isolated.");
+    await advance(BEAT_LEAD_MS + 80);
+    expect(pictureTimings(h, "portrait").filter((a) => a.name === "repeatpulse")).toContainEqual(
+      expect.objectContaining({ duration: "400ms", iterations: 3 }),
+    );
+    await advance(1000);
+    expect(h.game.playingBeat).toBe(true);
+    await advance(400);
+    expect(h.game.playingBeat).toBe(false);
+  });
+
+  test("a transition's arm that the player starts after the picture's own animation keeps the beat playing", async () => {
+    const { h, advance } = await replay("Hide.");
+    await advance(BEAT_LEAD_MS + 80);
+    const armed = timedPictureWrites(h, "portrait")
+      .flatMap((m) => m.params.instructions)
+      .flatMap((i: any) => i.targetAnimations ?? [])
+      .filter((a: any) => a.arm != null);
+    expect(armed.map((a: any) => a.timing?.duration)).toContain("1s");
+    await advance(1300);
+    expect(h.game.playingBeat).toBe(true);
+    await advance(400);
+    expect(h.game.playingBeat).toBe(false);
+  });
+
+  test("a screen animation that repeats forever holds the beat for one pass", async () => {
+    const { h, advance } = await replay("Loop.", { holdAnimations: true });
+    await advance(BEAT_LEAD_MS + 80);
+    const looping = wire(h.messages)
+      .filter((m) => m?.method === "ui/animate")
+      .flatMap((m) => m.params.effects)
+      .flatMap((effect: any) => effect.animations)
+      .filter((a: any) => a.timing?.iterations === "infinite");
+    expect(looping.map((a: any) => a.timing?.duration)).toContain(`${SHAKE_MS}ms`);
+    await advance(600);
     expect(h.game.playingBeat).toBe(false);
   });
 
