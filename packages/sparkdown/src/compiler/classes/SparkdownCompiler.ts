@@ -313,7 +313,7 @@ import {
   characterAliasOwners,
 } from "../utils/characterAliasOwners";
 import { getContextEntry } from "../utils/getContextEntry";
-import { asSynthDeclaration, declarationKind, defineDeclarationAt, SYNTH_TYPE, type SynthDeclaration, withDeclarationIdentity } from "../utils/synthDeclarationAt";
+import { asSynthDeclaration, declarationKind, defineDeclarationAt, SYNTH_TYPE, type SynthDeclaration, mapDeclarationStart } from "../utils/synthDeclarationAt";
 import { invalidSynthField } from "../utils/invalidSynthField";
 import { defineNodeAt, planSynthEdits, synthFieldSources, type SynthEditResult } from "../utils/synthFieldSources";
 import type { EditSynthParams } from "./messages/EditSynthMessage";
@@ -886,6 +886,8 @@ export class SparkdownCompiler {
   protected _renamedNames: ParsedObject[] = [];
   protected _namesRolledBack: ParsedObject[] = [];
   protected _previewUndo?: (() => void)[];
+  protected _synthDeclarationIds = new Map<string, { line: number; character: number; id: number }[]>();
+  protected _nextSynthDeclarationId = 0;
   protected _memoHost: StatementMemoHost = {
     enabled: true,
     serving: true,
@@ -1120,6 +1122,7 @@ export class SparkdownCompiler {
 
   addFile(params: AddCompilerFileParams) {
     this._filesEpoch++;
+    this._synthDeclarationIds.delete(params.file.uri);
     const result = this.files.add(params);
     const file = params.file;
     if (
@@ -1144,6 +1147,9 @@ export class SparkdownCompiler {
 
   updateFile(params: UpdateCompilerFileParams) {
     this._filesEpoch++;
+    if (this.documents.get(params.file.uri)?.getText() !== (params.file.text || "")) {
+      this._synthDeclarationIds.delete(params.file.uri);
+    }
     const file = params.file;
     if (
       file.type === "script" &&
@@ -1169,8 +1175,31 @@ export class SparkdownCompiler {
     const applied = this.documents.update(params);
     if (applied) {
       this.noteDocumentEdits(params.textDocument.uri, params.contentChanges);
+      this.mapSynthDeclarationIds(params.textDocument.uri, params.contentChanges);
     }
     return applied;
+  }
+
+  protected mapSynthDeclarationIds(uri: string, contentChanges: readonly TextDocumentContentChangeEvent[]) {
+    const known = this._synthDeclarationIds.get(uri);
+    if (!known) return;
+    const mapped = known.flatMap((entry) => {
+      let position: { line: number; character: number } | null = entry;
+      for (const change of contentChanges) {
+        position = position && mapDeclarationStart(position, change);
+      }
+      return position ? [{ ...position, id: entry.id }] : [];
+    });
+    this._synthDeclarationIds.set(uri, mapped);
+  }
+
+  protected synthDeclarationId(uri: string, start: { line: number; character: number }) {
+    const known = this._synthDeclarationIds.get(uri) ?? [];
+    const entry = known.find((candidate) => candidate.line === start.line && candidate.character === start.character);
+    if (entry) return entry.id;
+    const id = ++this._nextSynthDeclarationId;
+    this._synthDeclarationIds.set(uri, [...known, { ...start, id }]);
+    return id;
   }
 
   protected noteDocumentEdits(
@@ -1194,6 +1223,7 @@ export class SparkdownCompiler {
     this.files.remove(params);
     const file = params.file;
     this._lastRootBlocksByUri?.delete(file.uri);
+    this._synthDeclarationIds.delete(file.uri);
     const removed = this.documents.remove({ textDocument: { uri: file.uri } });
     this._events[RemovedCompilerFileMessage.method].forEach((l) => {
       l?.({ textDocument: { uri: file.uri } });
@@ -1233,7 +1263,7 @@ export class SparkdownCompiler {
     if (!tree) return { target: null };
     const found = defineDeclarationAt(document, tree, line);
     if (!found) return { target: null };
-    const selection = withDeclarationIdentity(document, tree, found);
+    const selection = { ...found, declarationId: this.synthDeclarationId(uri, found.range.start) };
     const owners = Array.from(programs).filter(candidate => Object.hasOwn(candidate.scripts, uri));
     const current = owners.filter((candidate) =>
       candidate.filesEpoch === this._filesEpoch &&
