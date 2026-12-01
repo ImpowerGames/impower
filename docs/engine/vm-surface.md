@@ -40,7 +40,7 @@ Every operation is synchronous, so outside a host function no run or call is eve
 
 | Status | The story | What runs next |
 | --- | --- | --- |
-| `stopped` | stands nowhere: its program has no beginning, it ended, or `end` stopped it | `start`, a restore or a load |
+| `stopped` | stands nowhere: its program has no beginning, it ended, `end` stopped it, or a restore or a load left it so | `start`, a restore or a load |
 | `ready` | stands between two lines | `run` |
 | `paused` | stands inside a line, where a limit, a breakpoint, a decision or the edge of a search's scene stopped a run | `run`, which goes on with the line |
 | `choosing` | shows a menu | `choose`, or a menu verdict |
@@ -175,7 +175,7 @@ A story that construction or `reset` left at its beginning needs no start: a run
 
 `target` is one of:
 
-- `{ kind: "beginning" }`: the scene named `start`. A program that has none leaves the story `stopped`.
+- `{ kind: "beginning" }`: the scene named `start`. A program that has none leaves the story `stopped`, and the start then begins no turn.
 - `{ kind: "flow", name, args? }`: the scene, branch, label or function with that qualified name, entered with `args` as its arguments.
 - `{ kind: "address", address, args? }`: the instruction at `address`. `args`, when given, are bound in order to the parameters of the innermost scene or branch the address stands in.
 
@@ -228,7 +228,7 @@ The result's `stop` is one of:
 | `decision` | is `paused` before a decision site | `site`; `on`, `"jump"` or `"choice"`; `value`, what the site's condition holds now, or `null` for a choice with no condition; `raised`, the addresses of the choices raised so far in this beat, in the order raised, hidden default choices included |
 | `left` | is `paused` before an instruction outside `within` | `scene`, the scene it stands in |
 
-An `ended` stop carries `ending`: `"fin"` when the story reached an end statement, `"out"` when it ran out of story, `"error"` when it raised an error, and `null` when this VM did not see the story end, because its program has no beginning, `end` stopped it, or it was restored or loaded already stopped. `last` is the beat written since the last line end, or `null`. `address` is the end statement for `"fin"`, the instruction executed last for `"out"`, and `null` otherwise. `tunnelReturn` is `true` when the story ended at a tunnel return under `tunnelAtBase: "end"`.
+An `ended` stop carries `ending`: `"fin"` when the story reached an end statement, `"out"` when it ran out of story, `"error"` when it raised an error, and `null` when this VM did not see the story end, because its program has no beginning, `end` stopped it, or a restore or a load left it stopped. `last` is the beat written since the last line end, or `null`. `address` is the end statement for `"fin"`, the instruction executed last for `"out"`, and `null` otherwise. `tunnelReturn` is `true` when the story ended at a tunnel return under `tunnelAtBase: "end"`.
 
 A `beat` is `text`, the line as plain text; `styledText`, the line with its style and tag codes; `tags`, in the order the line gave them; and `display`, a copy of each table the line's `display` calls wrote, in order. A caller that shows beats passes over one with no text and no display table. A `Choice` is its `index` in the menu, `address` (the address of its `Choice` instruction, which is what identifies it), `text`, `styledText` and `tags`. A menu's `site` is the address of the instruction the story executed last before the menu showed, or `TOP_LEVEL_START` when it has executed none since it was placed. A menu verdict for the menu carries that site.
 
@@ -279,7 +279,7 @@ Where the story stands.
 | Field | Holds |
 | --- | --- |
 | `status` | `stopped`, `ready`, `paused` or `choosing` |
-| `untouched` | whether the declarations have just run, by `createVm`, `sibling`, `reset` or a `setProgram` that ran them again, and the story has not been started, run, called, restored or loaded since. A write does not change it, and a story whose declarations `setProgram` carried is not untouched |
+| `untouched` | whether the declarations have just run, by `createVm`, `sibling`, `reset` or a `setProgram` that ran them again, and the story has not been started, run, called, restored, loaded or written to since. `setHostField`, the host's own write, is not such a write, and a story whose declarations `setProgram` carried is not untouched |
 | `at` | the instruction the next run executes first, or `null` when the story is `stopped` or `choosing` or stands at the end of a body |
 | `previous` | the instruction executed last, or `null` when the story has executed none since it was last placed or stopped |
 | `restsAfter` | when the story stands at the start of a statement that follows another in the same body, the address of that earlier statement; otherwise `null` |
@@ -813,7 +813,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `CancelAsyncContinue` | No counterpart: nothing is in progress between two operations, and the operations that replace the story abandon a paused line. |
 | `continueShowedSomething` | The `stop`: a `beat` with text or a display table, or `choices`. |
 | `ResetState` | `reset`. |
-| `stateIsPristine` | `Standing.untouched`, and `start` with a preset, which keeps an untouched story's declared values. |
+| `stateIsPristine` | `Standing.untouched`, and `start` with a preset, which keeps an untouched story's declared values. The current VM clears its flag on a write only when a global is assigned, so a field written into a table of an untouched story survives a preset start there. On the surface every write of the story's ends `untouched`, and the adapter holds that flag itself. |
 | `stepCount` | `RunResult.steps`. |
 | `stepLimit` | `RunOptions.steps` and `RunOptions.callbackSteps`, and the `stepLimit` stop in place of `StepLimitExceeded`. |
 | `currentStyledText` | `Beat.styledText`. |
