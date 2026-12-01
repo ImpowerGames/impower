@@ -978,7 +978,7 @@ export class SparkdownPreviewGamePanelManager {
               transition: 0.25s opacity;
             }
 
-            .loading {
+            body > .preview-loading {
               position: absolute;
               top: 0;
               left: 0;
@@ -988,7 +988,7 @@ export class SparkdownPreviewGamePanelManager {
               pointer-events: none;
             }
 
-            .loading::before {
+            body > .preview-loading::before {
               content: "";
               position: absolute;
               inset: 0;
@@ -1007,13 +1007,13 @@ export class SparkdownPreviewGamePanelManager {
               }
             }
 
-            body.ready .loading {
+            body.ready > .preview-loading {
               display: none;
             }
           </style>
         </head>
         <body>
-          <div class="loading" role="progressbar" aria-busy="true" aria-label="Loading Game Preview"></div>
+          <div class="preview-loading" role="progressbar" aria-busy="true" aria-label="Loading Game Preview"></div>
           <spark-web-player toolbar run-button replay-button placeholders></spark-web-player>
           <script type="module" nonce="${scriptNonce}" src="${jsMainUri}"></script>
         </body>
