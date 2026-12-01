@@ -50,6 +50,30 @@ describe("the story VM's snapshot operations over ProgramStory", () => {
     expect(vm.restore(keyframe)).toEqual({ ok: true });
   });
 
+  test("refuses a released snapshot once a reset empties the history that kept it", () => {
+    const { vm } = vmOf(STORY);
+    vm.run();
+    const beat = vm.captureBeat("delta");
+    expect(vm.history().some((record) => record.snapshot === beat)).toBe(true);
+    vm.releaseSnapshot(beat);
+    expect(vm.canRestore(beat)).toBe(true);
+    vm.reset(1);
+    expect(vm.history()).toEqual([]);
+    expect(vm.canRestore(beat)).toBe(false);
+    expect(vm.restore(beat)).toEqual({ ok: false, failure: { kind: "staleSnapshot" } });
+  });
+
+  test("keeps a released beat that is captured again, under the same id, after a reset", () => {
+    const { vm } = vmOf(STORY);
+    vm.run();
+    const beat = vm.captureBeat("delta");
+    vm.releaseSnapshot(beat);
+    expect(vm.captureBeat("delta")).toBe(beat);
+    vm.reset(1);
+    expect(vm.restore(beat)).toEqual({ ok: true });
+    expect(vm.captureBeat("delta")).toBe(beat);
+  });
+
   test("records the beat history with the choices taken from each menu", () => {
     const { vm } = vmOf(STORY);
     const menu = runToStop(vm).last.stop;

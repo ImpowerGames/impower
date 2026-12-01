@@ -32,25 +32,34 @@ const diagnosticOf = (
   return tag ? ({ ...diagnostic, ...tag } satisfies DeclarationDiagnostic) : diagnostic;
 };
 
-let constructionSeed: number | null = null;
+interface Construction {
+  readonly seed: number;
+  readonly begun: (story: SurfaceStory) => void;
+}
+
+let construction: Construction | null = null;
 
 export class SurfaceStory extends ProgramStory {
   static seeded(
     root: ConstructorParameters<typeof ProgramStory>[0],
     options: ConstructorParameters<typeof ProgramStory>[1],
     seed: number,
+    begun: (story: SurfaceStory) => void,
   ): SurfaceStory {
-    constructionSeed = seed;
+    construction = { seed, begun };
     try {
       return new SurfaceStory(root, options);
     } finally {
-      constructionSeed = null;
+      construction = null;
     }
   }
 
   protected override resetState(carried?: Parameters<ProgramStory["resetState"]>[0]): void {
-    if (constructionSeed !== null) {
-      this.resetSeed = constructionSeed;
+    const constructing = construction;
+    construction = null;
+    if (constructing) {
+      this.resetSeed = constructing.seed;
+      constructing.begun(this);
     }
     super.resetState(carried);
   }

@@ -758,22 +758,36 @@ export class ProgramStory implements StoryEngine {
     this.enableImages();
     const held = this._state.beatImage;
     const before = this.capture();
-    const records: BeatRecord[] = [];
-    let load: ReturnType<typeof readSave>;
+    const history = [...this.history.records];
+    const provisional = this.history.provisional;
+    const pristine = this._stateIsPristine;
+    const chosenAt = this._chosenAt;
+    const currentBeat = this._currentBeat;
+    const currentAtStep = this._currentAtStep;
     try {
-      load = readSave(
-        this._state,
-        json,
-        (symbol) => this.symbolValue(symbol),
-        (flags, decisions) => {
-          records.push({ image: this.capture(), flags, decisions });
-        },
-      );
+      return this.loadSaveOver(json);
     } catch (e) {
       this.restoreInPlace(before);
       this._state.beatImage = held;
+      this.history.replace(history, provisional);
+      this._stateIsPristine = pristine;
+      this._chosenAt = chosenAt;
+      this._currentBeat = currentBeat;
+      this._currentAtStep = currentAtStep;
       throw e;
     }
+  }
+
+  protected loadSaveOver(json: string): SaveHeader {
+    const records: BeatRecord[] = [];
+    const load = readSave(
+      this._state,
+      json,
+      (symbol) => this.symbolValue(symbol),
+      (flags, decisions) => {
+        records.push({ image: this.capture(), flags, decisions });
+      },
+    );
     this.CancelAsyncContinue();
     this._stateIsPristine = false;
     this._chosenAt = null;
@@ -1216,12 +1230,15 @@ export class ProgramStory implements StoryEngine {
     const held = state.beatImage;
     const keep = this.keepBeatImages;
     this.keepBeatImages = false;
+    const choices = state.generatedChoices;
+    state.generatedChoices = [];
     const stringOutput = new StringBuilder();
     try {
       while (this.canContinue) {
         stringOutput.Append(this.Continue());
       }
     } finally {
+      state.generatedChoices = choices;
       this.keepBeatImages = keep;
       state.previousFlow = previousFlow;
       state.previousAddress = previousAddress;

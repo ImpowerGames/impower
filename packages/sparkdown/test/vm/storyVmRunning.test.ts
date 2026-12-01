@@ -185,6 +185,30 @@ describe("the story VM's running operations over ProgramStory", () => {
     expect(vm.standing().status).toBe("stopped");
   });
 
+  test("calls a scene that offers choices without adding them to the menu the story shows", () => {
+    const { vm } = vmOf(
+      script(
+        "scene start",
+        "  choose",
+        "    * Main option",
+        "      Main body.",
+        "  end",
+        "end",
+        "",
+        "scene side",
+        "  choose",
+        "    * Side option",
+        "      Side body.",
+        "  end",
+        "end",
+      ),
+    );
+    const showing = runToStop(vm).last.stop;
+    expect(showing.kind).toBe("choices");
+    expect(vm.call("side", [])).toMatchObject({ ok: true });
+    expect(vm.run().stop).toEqual(showing);
+  });
+
   test("ends a story that runs out, one that raises an error, and one whose library function never returns", () => {
     const out = vmOf(script("scene start", "  Only line.", "end")).vm;
     const ran = runToStop(out);

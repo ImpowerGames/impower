@@ -10,6 +10,7 @@ import {
   type AbstractValue,
   NullValue,
   ObjectValue,
+  type SymbolValue,
   VariablePointerValue,
 } from "../../runtime/Value";
 import type { VariableBinding } from "../../runtime/VariablesState";
@@ -112,7 +113,6 @@ import {
   placeStatement,
   statementSave,
 } from "../ProgramSave";
-import type { ProgramPosition } from "../ProgramStoryState";
 import { SymbolKind, UNDEFINED_KIND } from "../ProgramSymbols";
 import { bindStartArguments, valueOfLiteral } from "../startingValues";
 import { framesOf, setVariableIn, threadsOf, variablesOf } from "./debugView";
@@ -228,8 +228,7 @@ const withProgress = <T>(
 ): { value: T; counted: Counters } => {
   const outer = executionWatch.listener;
   executionWatch.listener = (running) => {
-    const own = story();
-    if (own === null ? running instanceof SurfaceStory : running === own) {
+    if (running === story()) {
       const at = (running as SurfaceStory).currentAddress;
       host.progress(at >= 0 ? at : null);
     }
@@ -311,9 +310,10 @@ const constructStory = (
   declarations: ReturnType<SurfaceStory["declarationsFor"]>,
 ): { story: SurfaceStory; diagnostics: DeclarationDiagnostic[] } => {
   const seed = seedFrom(host.unixTime());
+  let constructing: SurfaceStory | null = null;
   const { value: story } = withProgress(
     host,
-    () => null,
+    () => constructing,
     () =>
       SurfaceStory.seeded(
         root,
@@ -324,6 +324,9 @@ const constructStory = (
           ...(declarations ? { declarations } : {}),
         },
         seed,
+        (begun) => {
+          constructing = begun;
+        },
       ),
   );
   story.collapseWhitespace = options.collapseWhitespace ?? true;
@@ -354,7 +357,9 @@ export class StoryVm implements Vm {
   protected _writes: WriteTracking | null = null;
   protected _changes = false;
   protected readonly _refs = new StoryRefs();
-  protected readonly _snapshots = new StorySnapshots();
+  protected readonly _snapshots = new StorySnapshots(() =>
+    this._story.history.records.map((record) => record.image),
+  );
   protected readonly _decisions = new DecisionScript();
   protected readonly _watches = new StoryWatches();
   protected _hostTables = new Set<WeakRef<HostTable>>();
@@ -507,7 +512,11 @@ export class StoryVm implements Vm {
       if (evaluated.raised) {
         return fail({ kind: "raised", ...record });
       }
-      return { ok: true, values: evaluated.returned.map(copyReturned), ...record };
+      return {
+        ok: true,
+        values: evaluated.returned.map((value) => copyReturned(value, this.namesFunction)),
+        ...record,
+      };
     });
   }
 
@@ -675,12 +684,7 @@ export class StoryVm implements Vm {
   }
 
   releaseSnapshot(snapshot: SnapshotId): void {
-    this.operate(() =>
-      this._snapshots.release(
-        snapshot,
-        this._story.history.records.map((record) => record.image),
-      ),
-    );
+    this.operate(() => this._snapshots.release(snapshot));
   }
 
   snapshotNeeds(snapshot: SnapshotId): readonly SnapshotId[] | null {
@@ -800,10 +804,14 @@ export class StoryVm implements Vm {
         const index = story.currentChoices.indexOf(choice);
         chose = { ...this.menu(choices), index };
       };
+      const paused = this.status() === "paused";
       try {
         this.script(() => story.loadSave(save));
       } catch (error) {
-        return fail(refusalOf(error));
+        if (paused) {
+          story.resumeLine();
+        }
+        throw error;
       } finally {
         story.state.cellsRead = null;
         story.onMakeChoice = null;
@@ -1051,7 +1059,7 @@ export class StoryVm implements Vm {
       }
       return {
         ok: true,
-        values: evaluated.returned.map((value) => refReturned(value, this._refs)),
+        values: evaluated.returned.map((value) => refReturned(value, this._refs, this.namesFunction)),
         ...record,
       };
     });
@@ -1076,6 +1084,9 @@ export class StoryVm implements Vm {
       });
     });
   }
+
+  protected readonly namesFunction = (value: SymbolValue): boolean =>
+    this._story.FunctionTargetOf(value) !== null;
 
   protected operate<T>(work: () => T): T {
     if (this._busy) {
@@ -1215,23 +1226,7 @@ export class StoryVm implements Vm {
   }
 
   protected stackNow(): ProgramAddress[] {
-    const state = this._story.state;
-    const addresses: ProgramAddress[] = [];
-    const add = (position: ProgramPosition | null | undefined) => {
-      const chunk = position?.sequence.arrays.chunks[position.entry];
-      if (position && chunk) {
-        addresses.push(addressOf(chunkId(chunk), position.offset));
-      }
-    };
-    const threads = state.callStack._threads;
-    threads.forEach((thread, i) => {
-      for (const element of thread.callstack) {
-        add(state.frameOf(element)?.returnTo);
-      }
-      if (i < threads.length - 1) {
-        add(state.resumeOf(thread));
-      }
-    });
+    const addresses: ProgramAddress[] = this._story.state.resumeAddresses();
     const at = this.at();
     if (at !== null) {
       addresses.push(at);

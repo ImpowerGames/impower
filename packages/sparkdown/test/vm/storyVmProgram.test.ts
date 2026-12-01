@@ -107,6 +107,30 @@ describe("the story VM's program operations over ProgramStory", () => {
     expect(heard).toEqual(expected);
   });
 
+  test("tells only its own host of the declarations it runs while another VM is constructed inside them", () => {
+    const root = rootOf(
+      script("store hits = spin()", "scene start", "  Ready.", "end", "", "function spin()", "  for i = 1, 2000 do", "  end", "  return 1", "end"),
+    );
+    const alone: (number | null)[] = [];
+    testVm(root, {}, fixedHost({ progress: (at) => alone.push(at) }));
+    expect(alone.length).toBeGreaterThan(0);
+    const outer: (number | null)[] = [];
+    const nested: (number | null)[] = [];
+    testVm(
+      root,
+      {},
+      fixedHost({
+        progress: (at) => {
+          if (outer.push(at) === 1) {
+            testVm(root, {}, fixedHost({ progress: (inner) => nested.push(inner) }));
+          }
+        },
+      }),
+    );
+    expect(outer).toEqual(alone);
+    expect(nested).toEqual(alone);
+  });
+
   test("throws when a host function calls the VM that is calling it", () => {
     let vmRef: { standing(): unknown } | null = null;
     const thrown: unknown[] = [];

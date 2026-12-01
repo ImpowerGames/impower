@@ -110,4 +110,32 @@ describe("the story VM's save value operations over ProgramStory", () => {
     expect(vm.savedKey("store:gold")).toBeNull();
     expect(vm.placeSavedKey("form:{}")).toBeNull();
   });
+
+  test("records an edited visit count in the snapshots captured after it", () => {
+    const { vm } = vmOf(script("scene start", "  Start.", "end", "", "scene side", "  Side.", "end"));
+    const before = vm.capture("keyframe");
+    expect(vm.applySaveValues([{ key: "visits:side", value: 7 }]).skipped).toEqual([]);
+    const after = vm.capture("delta");
+    expect(vm.restore(before)).toEqual({ ok: true });
+    expect(vm.saveValues().values).toContainEqual({ key: "visits:side", value: 0 });
+    vm.reset(1);
+    expect(vm.restore(after)).toEqual({ ok: true });
+    expect(vm.saveValues().values).toContainEqual({ key: "visits:side", value: 7 });
+  });
+
+  test("replaces a loaded local that holds something with no literal form", () => {
+    const story = script("scene start", "  local item = function() return 1 end", "  First.", "  Second.", "end");
+    const { vm } = vmOf(story);
+    vm.run();
+    const saved = vm.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    const other = vmOf(story).vm;
+    expect(other.loadSaveValues(saved.save)).toEqual({ ok: true });
+    const frame = other.saveValues().frames.findIndex((listed) =>
+      listed.scopes.flat().some((local) => local.name === "item"),
+    );
+    expect(other.saveValues().frames[frame]!.scopes.flat()).toContainEqual({ name: "item" });
+    expect(other.applySaveValues([{ key: `local:${frame}:item`, value: 2 }]).skipped).toEqual([]);
+    expect(other.saveValues().frames[frame]!.scopes.flat()).toContainEqual({ name: "item", value: 2 });
+  });
 });

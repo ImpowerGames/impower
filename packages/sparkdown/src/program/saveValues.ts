@@ -341,7 +341,7 @@ export const savedFrameValues = (
     const scopes = local ? maps[local.frame] : undefined;
     const slot = local && scopes ? localSlotOf(maps, scopes, local.name) : undefined;
     const parsed = parseLiteral(text);
-    if (slot && parsed.ok && literalText(slot.scope.get(slot.name)) !== undefined) {
+    if (slot && parsed.ok) {
       slot.scope.set(slot.name, valueOfLiteral(parsed.value));
     }
   }

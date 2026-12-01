@@ -56,6 +56,51 @@ describe("the story VM's save operations over ProgramStory", () => {
     expect(runToStop(other).texts).toEqual(["Leave", "Left."]);
   });
 
+  test("leaves the story as it was when a host function throws while a load takes its choice again", () => {
+    const story = script(
+      "store gold = 1",
+      "scene start",
+      "  & spin()",
+      "  choose",
+      "    * Go",
+      "      Gone.",
+      "  end",
+      "end",
+      "",
+      "function spin()",
+      "  for i = 1, 2000 do",
+      "  end",
+      "end",
+    );
+    const source = vmOf(story).vm;
+    source.setGlobal("gold", 2);
+    runToStop(source);
+    source.choose(0);
+    const saved = source.toSave("");
+    if (!saved.ok) throw new Error("no save");
+
+    let loading = false;
+    const { vm } = vmOf(
+      story,
+      {},
+      fixedHost({
+        progress: () => {
+          if (loading) vm.standing();
+        },
+      }),
+    );
+    vm.setGlobal("gold", 97);
+    vm.run({ steps: 1 });
+    const standing = vm.standing();
+    const history = vm.history();
+    loading = true;
+    expect(() => vm.loadSave(saved.save)).toThrow(/not re-entrant/);
+    loading = false;
+    expect(vm.global("gold")).toEqual({ ok: true, value: 97 });
+    expect(vm.standing()).toEqual(standing);
+    expect(vm.history()).toEqual(history);
+  });
+
   test("refuses text that is not a save, and a save of a newer format", () => {
     const { vm } = vmOf(STORY);
     expect(vm.parseSave("not json")).toMatchObject({ ok: false, failure: { kind: "unreadable" } });

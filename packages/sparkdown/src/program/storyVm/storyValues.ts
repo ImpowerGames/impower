@@ -118,9 +118,14 @@ const copyOutOrUndefined = (
 export const copyOut = (value: InkObject | null | undefined): Value =>
   copyOutOrUndefined(value, new Set()) ?? null;
 
-export const copyReturned = (value: InkObject | null | undefined): Value => {
+export type NamesFunction = (value: SymbolValue) => boolean;
+
+const flowText = (one: InkObject | null | undefined, namesFunction: NamesFunction): string | null =>
+  one instanceof SymbolValue && !namesFunction(one) ? `-> ${one.valueObject}` : null;
+
+export const copyReturned = (value: InkObject | null | undefined, namesFunction: NamesFunction): Value => {
   const one = single(value);
-  return one instanceof SymbolValue ? `-> ${one.valueObject}` : copyOut(one);
+  return flowText(one, namesFunction) ?? copyOut(one);
 };
 
 export const copyIn = (value: Value): AbstractValue => {
@@ -159,11 +164,14 @@ export const refOut = (value: InkObject | null | undefined, refs: StoryRefs): Va
   return { kind: "value", value: scalarOf(one) ?? null };
 };
 
-export const refReturned = (value: InkObject | null | undefined, refs: StoryRefs): ValueRef => {
+export const refReturned = (
+  value: InkObject | null | undefined,
+  refs: StoryRefs,
+  namesFunction: NamesFunction,
+): ValueRef => {
   const one = single(value);
-  return one instanceof SymbolValue
-    ? { kind: "value", value: `-> ${one.valueObject}` }
-    : refOut(one, refs);
+  const text = flowText(one, namesFunction);
+  return text !== null ? { kind: "value", value: text } : refOut(one, refs);
 };
 
 export interface RefTargets {

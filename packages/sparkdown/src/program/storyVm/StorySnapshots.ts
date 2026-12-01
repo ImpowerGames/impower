@@ -19,10 +19,13 @@ export class StorySnapshots {
   protected _paused = new WeakSet<ProgramImage>();
   protected _released = new Set<SnapshotId>();
 
+  constructor(protected readonly recorded: () => readonly ProgramImage[]) {}
+
   own(image: ProgramImage, paused: boolean): SnapshotId {
     const known = this._ids.has(image);
     const id = this.idOf(image);
     this._owned.set(id, image);
+    this._released.delete(id);
     if (!known) {
       this.notePaused(image, paused);
     }
@@ -50,6 +53,9 @@ export class StorySnapshots {
   }
 
   image(id: SnapshotId): ProgramImage | null {
+    if (this._released.has(id)) {
+      this.freeReleased();
+    }
     return this._owned.get(id) ?? this._images.get(id)?.deref() ?? null;
   }
 
@@ -66,14 +72,17 @@ export class StorySnapshots {
     return image ? dependenciesOf(image).map((need) => this.idOf(need)) : null;
   }
 
-  release(id: SnapshotId, recorded: readonly ProgramImage[]): void {
+  release(id: SnapshotId): void {
     if (this._owned.delete(id)) {
       this._released.add(id);
     }
-    if (!this._released.has(id)) {
-      return;
+    if (this._released.has(id)) {
+      this.freeReleased();
     }
-    const needed = this.needed(recorded);
+  }
+
+  protected freeReleased(): void {
+    const needed = this.needed(this.recorded());
     for (const released of this._released) {
       const image = this._images.get(released)?.deref();
       if (!image || !needed.has(image)) {
