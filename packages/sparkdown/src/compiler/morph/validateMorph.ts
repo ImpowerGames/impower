@@ -49,6 +49,7 @@ import {
 } from "./morphSchema";
 import { parseMorphEasing } from "../../morph/easing";
 import { morphReplayStretch } from "../../morph/timeline";
+import { MORPH_DEFAULT_FRAME_RATE } from "../../morph/types";
 import { morphRequirements } from "./bindMorph";
 import { readEntryColor } from "../../morph/color";
 import { morphMotionProblem } from "../../morph/motion";
@@ -1069,6 +1070,8 @@ function replayPairProblems(replay: Record<string, unknown>): { field: string; m
   return problems;
 }
 
+const FRAME_RATE_PROBLEM = `\`frame_rate\` is a number of frames a second greater than 0, such as \`frame_rate = ${MORPH_DEFAULT_FRAME_RATE}\`.`;
+
 const durationTooShort = (value: unknown): boolean =>
   typeof value === "number" && value > 0 && value < MORPH_MIN_DURATION;
 
@@ -1103,6 +1106,11 @@ function checkTiming(
       case "iteration_delay_min":
       case "iteration_delay_max":
         seconds(field, value, false);
+        break;
+      case "frame_rate":
+        if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+          report(field, FRAME_RATE_PROBLEM);
+        }
         break;
       case "iterations":
         if (value === "infinite") break;

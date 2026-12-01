@@ -37,7 +37,7 @@ async function player(easing: string) {
     requestFrame: () => 0,
     cancelFrame: () => {},
   });
-  const canvases = drawPosesOnCanvases(playback, { files, frameRate: 24 });
+  const canvases = drawPosesOnCanvases(playback, { files });
   await h.ready;
   h.jumpTo("start");
 

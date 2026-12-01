@@ -1,5 +1,7 @@
 export const MORPH_BAKE_FORMAT = 29;
 
+export const MORPH_DEFAULT_FRAME_RATE = 60;
+
 export type MorphBlend = "morph" | "fade" | "cut" | "scale";
 export type MorphFallback = "fade" | "cut" | "scale";
 export type MorphMethodName = "match" | "bend" | "trace";
@@ -56,6 +58,7 @@ export interface MorphTiming {
   duration: number;
   delay: number;
   easing: string;
+  frame_rate?: number;
   iterations: number | "infinite";
   direction: "normal" | "reverse" | "alternate" | "alternate-reverse";
   iteration_delay_min?: number;

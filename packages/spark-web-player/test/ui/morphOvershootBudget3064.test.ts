@@ -22,16 +22,16 @@ function plan(plays: {group: string; from: string; to: string; easing: string}[]
 
   const subject = Object.assign(Object.create(MorphLayer.prototype), {
     forecast: 0,
-    playback: {frameRate, frameBytes: () => 0, frameBudget: () => budget},
+    playback: {frameBytes: () => 0, frameBudget: () => budget},
   }) as {
     planPoses(
-      owner: {plays: {play: {morph: string; timing: {duration: number; trigger: "appear"; easing: string}}}[]},
+      owner: {plays: {play: {morph: string; timing: {duration: number; trigger: "appear"; easing: string; frame_rate: number}}}[]},
       artifact: MorphArtifact,
       size: {width: number; height: number},
     ): {grids: number[]; frames: Map<string, {offsets: Record<string, number>}>};
   };
   const owner = { plays: plays.map(({group, easing}) => ({
-    play: {morph: group, timing: {duration: 1, trigger: "appear" as const, easing}},
+    play: {morph: group, timing: {duration: 1, trigger: "appear" as const, easing, frame_rate: frameRate}},
   })) };
   return subject.planPoses(owner, artifact, {width: 1, height: 1});
 }

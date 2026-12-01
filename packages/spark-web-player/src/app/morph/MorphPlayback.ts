@@ -20,7 +20,7 @@ import { morphMotionKeyframes, type MorphMotionFrame } from "../../../../sparkdo
 import { own } from "../../../../sparkdown/src/morph/own";
 import { MorphBakeService } from "../../../../sparkdown/src/morph/service";
 import { MorphTimeline, morphRandom } from "../../../../sparkdown/src/morph/timeline";
-import type { MorphArtifact, MorphRef, MorphTiming } from "../../../../sparkdown/src/morph/types";
+import { MORPH_DEFAULT_FRAME_RATE, type MorphArtifact, type MorphRef, type MorphTiming } from "../../../../sparkdown/src/morph/types";
 import type { MorphStillParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MorphStillMessage";
 import type {
   LayeredPicture,
@@ -769,7 +769,6 @@ export class MorphPlayback {
   readPose: MorphPoseReader;
   rasterizeSvgLayer: SvgLayerRasterizer;
   encodeOutline: OutlineEncoder;
-  frameRate = 24;
   frameBudget?: () => number;
   reportStill?: (params: MorphStillParams) => void;
   reportChangeBake?: (ref: MorphRef, artifact: MorphArtifact) => void;
@@ -3546,7 +3545,6 @@ export class MorphLayer {
 
   protected planPoses(owner: PoseOwner, artifact: MorphArtifact, size: { width: number; height: number }): PoseSet {
     const plays = owner.plays.map(({ play }) => play);
-    const rate = Number.isFinite(this.playback.frameRate) && this.playback.frameRate > 0 ? this.playback.frameRate : 0;
     const cut = plays.map((play) => cutMorph(artifact, play));
     const plans = plays.map((play) => playPlan(artifact, play));
     const planned = new Map<string, number[]>();
@@ -3564,7 +3562,9 @@ export class MorphLayer {
       const jumps = morphEasingJumps(play.timing.easing);
       if (jumps !== undefined) return Math.min(MAX_POSE_FRAMES, jumps);
       const duration = Number.isFinite(play.timing.duration) && play.timing.duration > 0 ? play.timing.duration : 0;
-      return rate > 0 ? Math.min(MAX_POSE_FRAMES, Math.max(1, Math.round(duration * rate))) : 0;
+      const written = play.timing.frame_rate;
+      const rate = written !== undefined && Number.isFinite(written) && written > 0 ? written : MORPH_DEFAULT_FRAME_RATE;
+      return Math.min(MAX_POSE_FRAMES, Math.max(1, Math.round(duration * rate)));
     });
     const bytes = size.width * size.height * FRAME_BYTES_PER_PIXEL;
     const own = this.forecast === undefined ? this.targetPoseBytes(owner) : 0;

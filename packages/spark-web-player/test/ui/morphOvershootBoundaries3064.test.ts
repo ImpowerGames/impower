@@ -46,7 +46,7 @@ async function start(easing: string, options: { appear?: boolean; poses?: number
     requestFrame: () => 0,
     cancelFrame: () => {},
   });
-  const canvases = drawPosesOnCanvases(playback, { files, frameRate: 24 });
+  const canvases = drawPosesOnCanvases(playback, { files });
   if (options.poses !== undefined) {
     const budget = options.poses * 400 * 300 * 4;
     Object.defineProperty(playback, "frameBudget", { configurable: true, get: () => () => budget, set: () => {} });

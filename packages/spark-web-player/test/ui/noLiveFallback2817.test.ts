@@ -46,7 +46,7 @@ function setup(text: string) {
     readSource: async () => ({ text: ART }),
   });
   const playback = new MorphPlayback(env.overlay, { host, seed: "s", requestFrame: () => 0, cancelFrame: () => {} });
-  drawPosesOnCanvases(playback, { text: (src) => (src === "bunny.svg" ? text : undefined), frameRate: 24 });
+  drawPosesOnCanvases(playback, { text: (src) => (src === "bunny.svg" ? text : undefined) });
   playback.placeholders = true;
   const reports = vi.fn();
   playback.reportStill = reports;
@@ -123,7 +123,7 @@ end
       requestFrame: () => 0,
       cancelFrame: () => {},
     });
-    drawPosesOnCanvases(playback, { files, frameRate: 24 });
+    drawPosesOnCanvases(playback, { files });
     Object.defineProperty(playback, "placeholders", { configurable: true, get: () => true, set: () => {} });
     await h.ready;
     const ui = (h.game as unknown as { module: { ui: { getLayeredPictures(assets: string[], pick: () => undefined): LayeredPicture[] } } }).module.ui;
