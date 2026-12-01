@@ -1472,7 +1472,7 @@ export abstract class SparkdownWorkspace {
     this.replaceSource(uri);
     const file = await this.trackFileUpdate(uri, async () => {
       await this.projectLoaded();
-      if (this.getFileType(uri) === "script") {
+      if (this.getFileType(uri) === "script" && !this._openDocuments.has(uri)) {
         this._documentVersions.set(uri, 0);
       }
       this._configuredDocumentVersions.delete(uri);

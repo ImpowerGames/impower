@@ -58,6 +58,23 @@ async function open(extra: { uri: string; text: string }[] = []) {
   return { player, c, raw, compile, adapter, connection, disk, follow, press, pitch, label };
 }
 
+it("opens a synth in a script whose creation on disk is handled after the editor opened it, as a rename does", async () => {
+  const f = await open();
+  const renamed = "file:///library/voices/renamed.sd";
+  const lyre = "define lyre as synth with\n  pitch = { frequency = 450 }\nend\n";
+  try {
+    f.disk(lyre, 1);
+    const creating = f.adapter.createFile(renamed);
+    await f.adapter.openTextDocument({ textDocument: { uri: renamed, text: lyre, version: 1, languageId: "sparkdown" } });
+    await creating;
+    expect(f.adapter.synthSourceVersion(renamed)).toBe(1);
+    expect((await f.compile(root)).scripts[renamed]).toBe(1);
+    sendProtocolMessage(EditSynthInPreview.notification({ uri: renamed, line: 1, sourceVersion: 1 }));
+    await vi.waitFor(() => expect(f.pitch()).toBe(450), { timeout: 8000 });
+    expect(f.label()).toBe("lyre");
+  } finally { f.player.dispose(); }
+}, 30000);
+
 it("counts every replacement in one watched-file message before the next message is handled", async () => {
   const f = await open();
   try {

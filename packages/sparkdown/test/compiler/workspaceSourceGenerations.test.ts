@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { File } from "../../src/compiler/types/File";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 
@@ -100,6 +100,25 @@ describe("a script's source generation", () => {
     void workspace.changeFile(MAIN);
     expect(workspace.sourceGeneration(MAIN)).toBe(0);
     await workspace.finishFileUpdates();
+  });
+
+  it("leaves an open script's version alone when the script's creation on disk is handled after it was opened", async () => {
+    vi.stubGlobal("self", globalThis);
+    vi.useFakeTimers();
+    try {
+      const workspace = new TestWorkspace();
+      const creating = workspace.createFile(CHILD);
+      await workspace.openTextDocument({ textDocument: { uri: CHILD, languageId: "sparkdown", version: 1, text: "" } });
+      await workspace.finishFileUpdates();
+      await creating;
+      expect(workspace.textDocumentVersion(CHILD)).toBe(1);
+      void workspace.createFile(MAIN);
+      await workspace.finishFileUpdates();
+      expect(workspace.textDocumentVersion(MAIN)).toBe(0);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("is stamped on a compile for each of its scripts, except a script whose update has not reached the compiler", async () => {
