@@ -1193,10 +1193,10 @@ export class SparkdownCompiler {
     this._synthDeclarationIds.set(uri, mapped);
   }
 
-  protected synthDeclarationId(uri: string, start: { line: number; character: number }) {
+  protected synthDeclarationId(uri: string, start: { line: number; character: number }, allocate: boolean) {
     const known = this._synthDeclarationIds.get(uri) ?? [];
     const entry = known.find((candidate) => candidate.line === start.line && candidate.character === start.character);
-    if (entry) return entry.id;
+    if (entry || !allocate) return entry?.id;
     const id = ++this._nextSynthDeclarationId;
     this._synthDeclarationIds.set(uri, [...known, { ...start, id }]);
     return id;
@@ -1252,6 +1252,26 @@ export class SparkdownCompiler {
   }
 
   inspectSynth(
+    params: InspectSynthParams,
+    programs: Iterable<SparkProgram>,
+    resolve: (program: SparkProgram, binding: string) => Record<string, unknown> | undefined,
+  ): InspectSynthResponse {
+    const response = this.resolveSynthTarget(params, programs, resolve);
+    const { uri, line } = params;
+    if (response.target) {
+      return { ...response, target: { ...response.target, declarationId: this.synthDeclarationId(uri, response.target.range.start, true) } };
+    }
+    if (response.rejected || response.compileUri) return response;
+    const document = this.documents.get(uri);
+    const tree = this.documents.tree(uri);
+    const found = document && tree ? defineDeclarationAt(document, tree, line) : null;
+    if (!found || found.parent != null || found.name === SYNTH_TYPE) return response;
+    const declarationId = this.synthDeclarationId(uri, found.range.start, false);
+    if (declarationId == null) return response;
+    return { target: { ...found, declarationId, diagnostic: "The synth definition is incomplete.", unresolved: true } };
+  }
+
+  private resolveSynthTarget(
     { uri, line, sourceVersion }: InspectSynthParams,
     programs: Iterable<SparkProgram>,
     resolve: (program: SparkProgram, binding: string) => Record<string, unknown> | undefined,
@@ -1261,9 +1281,8 @@ export class SparkdownCompiler {
     if (!document) return { target: null };
     const tree = this.documents.tree(uri);
     if (!tree) return { target: null };
-    const found = defineDeclarationAt(document, tree, line);
-    if (!found) return { target: null };
-    const selection = { ...found, declarationId: this.synthDeclarationId(uri, found.range.start) };
+    const selection = defineDeclarationAt(document, tree, line);
+    if (!selection) return { target: null };
     const owners = Array.from(programs).filter(candidate => Object.hasOwn(candidate.scripts, uri));
     const current = owners.filter((candidate) =>
       candidate.filesEpoch === this._filesEpoch &&

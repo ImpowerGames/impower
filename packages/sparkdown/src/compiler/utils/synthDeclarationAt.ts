@@ -97,7 +97,7 @@ export function mapDeclarationStart(
   const before = (a: { line: number; character: number }, b: { line: number; character: number }) =>
     a.line < b.line || (a.line === b.line && a.character <= b.character);
   if (!before(end, position)) {
-    return before(position, start) ? position : null;
+    return before(start, position) ? null : position;
   }
   const inserted = change.text.split(/\r\n|\r|\n/);
   const added = inserted.length - 1;

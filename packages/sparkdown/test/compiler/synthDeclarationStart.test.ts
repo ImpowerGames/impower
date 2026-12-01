@@ -17,10 +17,14 @@ describe("a synth declaration's start through an edit", () => {
     expect(mapDeclarationStart(at(5, 2), change(at(4, 3), at(5, 0), "x\ny"))).toEqual(at(5, 3));
   });
 
-  it("stays when the edit starts at or after it, as a rename or a parent edit does", () => {
+  it("stays when the edit starts after it, as a rename or a parent edit does", () => {
     expect(mapDeclarationStart(start, change(at(5, 7), at(5, 11), "chime"))).toEqual(start);
     expect(mapDeclarationStart(start, change(at(7, 3), at(7, 3), "\n\ndefine bell as toner with\nend"))).toEqual(start);
-    expect(mapDeclarationStart(start, change(at(5, 0), at(5, 6), "define"))).toEqual(start);
+  });
+
+  it("ends when a replacement or deletion starts at it", () => {
+    expect(mapDeclarationStart(start, change(at(5, 0), at(7, 3), "define gong as missingParent with\n  volume = 0.2\nend"))).toBeNull();
+    expect(mapDeclarationStart(start, change(at(5, 0), at(9, 0), ""))).toBeNull();
   });
 
   it("moves up when lines above it are deleted", () => {

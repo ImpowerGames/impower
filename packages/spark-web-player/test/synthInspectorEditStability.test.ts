@@ -373,6 +373,44 @@ end
     expect(env.change).toHaveBeenLastCalledWith(null);
   });
 
+  it("drops the inspector when the whole declaration is replaced from its start", async () => {
+    const env = setup("tone");
+    await env.controller.select({ uri, line: 6 });
+    const change = await edit(env, [
+      { range: { start: at(5, 0), end: at(7, 3) }, text: "define gong as missingParent with\n  volume = 0.2\nend" },
+    ], 6);
+    expect(change).toHaveBeenLastCalledWith(null);
+  });
+
+  it("drops the inspector when the declaration is deleted up to the next one", async () => {
+    const tone = 'define tone as synth with\n  shape = "sine"\n  volume = 0.3\nend\n\n';
+    const bell = "define bell as tone with\n  pitch = { frequency = 660 }\nend\n\n";
+    const gong = "define gong as gongish with\n  volume = 0.2\nend\n\n";
+    const env = setup("tone", tone + bell + gong + "scene start\n  Hello there.\nend\n");
+    await env.controller.select({ uri, line: 6 });
+    const change = await edit(env, [{ range: { start: at(5, 0), end: at(9, 0) }, text: "" }], 6);
+    expect(change).toHaveBeenLastCalledWith(null);
+  });
+
+  it("keeps the inspector while the name is erased and retyped", async () => {
+    const env = setup("tone");
+    await env.controller.select({ uri, line: 6 });
+    const id = (env.change.mock.lastCall?.[0] as SynthPreviewState).target.declarationId;
+    const erased = await edit(env, [{ range: { start: at(5, 7), end: at(5, 12) }, text: "" }], 6);
+    expect(erased).not.toHaveBeenCalledWith(null);
+    expect(erased).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ declarationId: id, unresolved: true }) }));
+    const typed = { range: { start: at(5, 7), end: at(5, 7) }, text: "chime " };
+    env.compiler.updateDocument({ textDocument: { uri, version: 3 }, contentChanges: [typed] });
+    env.change.mockClear();
+    env.controller.invalidate(uri, [typed], 3);
+    env.controller.move({ uri, line: 6 }, true);
+    await env.controller.select({ uri, line: 6 });
+    expect(env.change).not.toHaveBeenCalledWith(null);
+    expect(env.change).toHaveBeenLastCalledWith(expect.objectContaining({
+      target: expect.objectContaining({ name: "chime", declarationId: id, synth: expect.any(Object) }),
+    }));
+  });
+
   it("keeps the same declaration through a rename in place", async () => {
     const env = setup("tone");
     await env.controller.select({ uri, line: 6 });
