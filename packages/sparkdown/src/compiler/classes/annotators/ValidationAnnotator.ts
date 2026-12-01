@@ -27,6 +27,7 @@ import {
   TYPE_NAME_EXTRA_QUALIFIER,
 } from "../../lower/utils/lineContinuation";
 import { FIELD_COLON } from "../../lower/utils/fieldColon";
+import { UNCLOSED_FUNCTION_PARAMETERS, UNCLOSED_FUNCTION_PARAMETERS_BEFORE_SEMICOLON } from "../../lower/utils/unclosedFunctionParameters";
 import { readStoryTag } from "../../../runtime/storyTags";
 import { authoredIslandEnd, nextSignificantToken, typeCheckerReportsMissingValue } from "../../lower/utils/validateAssignmentValue";
 import { luauPositionOffset, readLuauBlock, readLuauExpressionAfter, readLuauMethod, readLuauStatements } from "../../typecheck/readLuauAst";
@@ -1901,8 +1902,8 @@ export class ValidationAnnotator extends SparkdownAnnotator<
           nodeRef.name !== "StylingFunctionParameters"
             ? "Missing ')' to close the selector's parameter list"
             : /^[ \t]*;/.test(this.read(nodeRef.to, nodeRef.to + 64))
-              ? "Missing ')' to close the function's parameter list before ';', which ends the property"
-              : "Missing ')' to close the function's parameter list";
+              ? UNCLOSED_FUNCTION_PARAMETERS_BEFORE_SEMICOLON
+              : UNCLOSED_FUNCTION_PARAMETERS;
         const begin = childNamed(nodeRef.node, `${nodeRef.name}_begin`);
         const open = (begin && firstDescendant(begin, PAREN_OPEN)) ?? nodeRef;
         annotations.push(

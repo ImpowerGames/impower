@@ -14,9 +14,10 @@ import {
 } from "./bindMorph";
 import { ambiguousSpeechMorphs } from "../../morph/channel";
 import type { MorphProgramChannel } from "../../morph/types";
-import { isChangeMorph, MORPH_TIMING_FIELDS, parseMorphQualifiedState, withoutMorphOwnFields } from "./morphSchema";
+import { isChangeMorph, parseMorphQualifiedState, withoutMorphOwnFields } from "./morphSchema";
+import { UNCLOSED_FUNCTION_PARAMETERS, UNCLOSED_FUNCTION_PARAMETERS_BEFORE_SEMICOLON } from "../lower/utils/unclosedFunctionParameters";
 import { plainPoseStates, poseStateProblems, readMorphBody, type MorphIssue } from "./readMorphBody";
-import { validateMorphDeclaration, type MorphDeclaration, type MorphUnassignedField } from "./validateMorph";
+import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
 
 type Context = { [type: string]: { [name: string]: any } };
 
@@ -24,32 +25,19 @@ export interface WithdrawnDiagnostic {
   uri: string;
   from: number;
   to: number;
-  inside?: string;
+  messages?: readonly string[];
 }
 
-export const UNCLOSED_FUNCTION_PARAMETERS = "Missing ')' to close the function's parameter list";
+const UNCLOSED_PARAMETER_MESSAGES = [UNCLOSED_FUNCTION_PARAMETERS, UNCLOSED_FUNCTION_PARAMETERS_BEFORE_SEMICOLON];
 
-const TIMING_FIELDS: ReadonlySet<string> = new Set(MORPH_TIMING_FIELDS);
-
-function unassignedTimingFields(timing: unknown, sources: WeakMap<object, StructSource>, script: MorphScript): MorphUnassignedField[] | undefined {
-  if (!Array.isArray(timing)) return undefined;
-  const items = sources.get(timing)?.items ?? [];
-  if (items.length === 0 || items.length !== timing.length) return undefined;
-  const lines = new Map<number, SourceSpan>();
-  for (const item of items) {
-    const line = script.position(item.from).line;
-    const known = lines.get(line);
-    lines.set(line, known ? { from: Math.min(known.from, item.from), to: Math.max(known.to, item.to) } : { from: item.from, to: item.to });
+const parenthesesBalanced = (text: string): boolean => {
+  let depth = 0;
+  for (const char of text) {
+    if (char === "(") depth++;
+    else if (char === ")" && --depth < 0) return false;
   }
-  const fields: MorphUnassignedField[] = [];
-  for (const span of lines.values()) {
-    const match = /^([A-Za-z_]\w*)[ \t]+(\S.*?)\s*$/.exec(script.read(span.from, span.to));
-    if (!match || !TIMING_FIELDS.has(match[1]!)) return undefined;
-    fields.push({ field: match[1]!, value: match[2]!, span });
-  }
-  return fields;
-}
-
+  return depth === 0;
+};
 export interface LocatedMorphIssue extends MorphIssue {
   related?: { uri: string; message: string };
 }
@@ -234,10 +222,10 @@ export function collectMorphIssues(
     const ownKeyframes = morph.own.struct["keyframes"];
     const mixed = Array.isArray(ownKeyframes) ? morph.own.sources.get(ownKeyframes)?.mixed : undefined;
     if (mixed?.reported && isChangeMorph(effective)) withdrawn?.push({ uri: morph.uri, from: mixed.span.from, to: mixed.span.to });
-    const script = scripts.find((s) => s.uri === morph.uri)!;
-    const timingUnassigned = unassignedTimingFields(morph.own.struct["timing"], morph.own.sources, script);
-    for (const { span } of timingUnassigned ?? []) {
-      withdrawn?.push({ uri: morph.uri, from: span.from, to: span.to, inside: UNCLOSED_FUNCTION_PARAMETERS });
+    const ownTiming = morph.own.struct["timing"];
+    const unassigned = ownTiming && typeof ownTiming === "object" ? morph.own.sources.get(ownTiming)?.unassigned : undefined;
+    for (const { value, span } of unassigned ?? []) {
+      if (parenthesesBalanced(value)) withdrawn?.push({ uri: morph.uri, from: span.from, to: span.to, messages: UNCLOSED_PARAMETER_MESSAGES });
     }
     const nameSpan = morph.nameNode ?? {
       from: morph.node.from,
@@ -260,7 +248,6 @@ export function collectMorphIssues(
           effective,
           parentEffective,
           timingWritten: writtenTimingFields(ancestors, morph.own.struct, declared),
-          ...(timingUnassigned ? { timingUnassigned } : {}),
           ...(keyframesSupplier && Array.isArray(suppliedFrames)
             ? { inheritedKeyframes: { frames: suppliedFrames, sources: keyframesSupplier.own.sources } }
             : {}),

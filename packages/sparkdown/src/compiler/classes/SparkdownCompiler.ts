@@ -5442,14 +5442,14 @@ export class SparkdownCompiler {
       program.morphs,
       withdrawn,
     );
-    for (const { uri: scriptUri, from, to, inside } of withdrawn) {
+    for (const { uri: scriptUri, from, to, messages } of withdrawn) {
       const list = program.diagnostics?.[scriptUri];
       const doc = this.documents.get(scriptUri);
       if (!list || !doc) continue;
       const range = doc.range(from, to);
       program.diagnostics![scriptUri] = list.filter((d) => {
         const message = typeof d.message === "string" ? d.message : d.message.value;
-        if (inside !== undefined) return !(message.startsWith(inside) && rangeWithin(d.range, range));
+        if (messages !== undefined) return !(messages.includes(message) && rangeWithin(d.range, range));
         return !(message === KEYFRAMES_MIXED_PROBLEM && rangesEqual(d.range, range));
       });
     }
