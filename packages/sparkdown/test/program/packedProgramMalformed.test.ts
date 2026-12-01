@@ -4,6 +4,23 @@ import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
 import type { PackedHeader, PackedProgram, PackedSections } from "../../src/program/packedProgram";
 import { decodePacked, encodePacked, isPackedProgram } from "../../src/program/packedProgramCodec";
+import {
+  B_BREAK,
+  B_RESUME,
+  BLOCK_ROW_WORDS,
+  H_BLOCK_ROWS,
+  H_CODE_WORDS,
+  H_EXPORT_ROWS,
+  H_LINE_ROWS,
+  H_REFERENCE_ROWS,
+  HEADER_WORDS,
+  LINE_ROW_WORDS,
+  blockTableStart,
+  chunkId,
+  exportTableStart,
+  lineTableStart,
+  referenceTableStart,
+} from "../../src/program/ProgramChunk";
 import { ProgramRoot } from "../../src/program/ProgramRoot";
 import { UNDEFINED_KIND } from "../../src/program/ProgramSymbols";
 import { replaceEdit } from "../incremental/incremental";
@@ -849,6 +866,45 @@ describe("a program whose sections give one fact two ways is refused where they 
       },
       /defines symbol \d+ in chunk \d+ at offset 0, and that chunk does not export it/,
     ],
+    [
+      "a script's flows out of the order of their first lines",
+      (s) => {
+        s.scriptFlows = s.scriptFlows.map(({ uri, sequences }) => ({
+          uri,
+          sequences: [...sequences].reverse(),
+        }));
+      },
+      /lists sequence \d+, which starts on line \d+, among the flows of \S+ after one that starts on line \d+, and a script's flows are in the order of their first lines/,
+    ],
+    [
+      "an initialization that runs none of the declarations",
+      (s) => {
+        s.initialization = [];
+      },
+      /holds chunk \d+ in a script's declarations, and its initialization does not run it/,
+    ],
+    [
+      "an initialization that leaves one declaration out",
+      (s) => {
+        s.initialization = s.initialization.slice(1);
+      },
+      /holds chunk \d+ in a script's declarations, and its initialization does not run it/,
+    ],
+    [
+      "an initialization that runs a declaration twice",
+      (s) => {
+        s.initialization = [...s.initialization, s.initialization[0]!];
+      },
+      /initializes with chunk \d+ twice/,
+    ],
+    [
+      "an initialization that runs a chunk of a flow",
+      (s) => {
+        const flow = s.sequences.records.find((record) => record.value.flow !== -1)!;
+        s.initialization = [...s.initialization, flow.value.chunks[0]!];
+      },
+      /initializes with chunk \d+, which no script's declarations hold/,
+    ],
   ];
 
   test.each(DISAGREEING)("%s", (_name, change, message) => {
@@ -856,6 +912,26 @@ describe("a program whose sections give one fact two ways is refused where they 
     expect(refusal(() => loadProgram(changed(file, change)))).toEqual({
       problem: "malformed",
       message: expect.stringMatching(message),
+    });
+  });
+
+  test("the program these are made from holds several flows and several declarations", () => {
+    const { file } = compiled();
+    expect(file.sections.scriptFlows.map((script) => script.sequences.length)).toEqual([3]);
+    expect(file.sections.initialization.length).toBeGreaterThan(1);
+  });
+
+  test("an update that empties the initialization of a program with declarations", () => {
+    const { root, file } = compiled();
+    const update = encodePacked({
+      header: { ...file.header, id: root.id + 1, since: root.id, base: root.id },
+      sections: { initialization: [] },
+    });
+    expect(refusal(() => loadProgramUpdate(loadProgram(packProgram(root)), update))).toEqual({
+      problem: "malformed",
+      message: expect.stringMatching(
+        /^The program update holds chunk \d+ in a script's declarations, and its initialization does not run it\.$/,
+      ),
     });
   });
 
@@ -882,6 +958,252 @@ describe("a program whose sections give one fact two ways is refused where they 
       message: expect.stringMatching(
         /holds chunk \d+, which exports symbol 999, and the program holds \d+ symbols/,
       ),
+    });
+  });
+});
+
+describe("a chunk is refused unless its tables fit its code and name what the program holds", () => {
+  const LOOPING = `store hp = 3
+
+scene start
+  First line.
+  if hp > 2 then
+    Strong.
+  elseif hp > 1 then
+    Weak.
+  else
+    Gone.
+  end
+  for i = 1, 3 do
+    Pass {i}.
+    if i == 2 then
+      break
+    end
+  end
+  label here
+  -> finale
+end
+
+scene finale
+  The end.
+end
+`;
+
+  const looping = (): PackedProgram => {
+    const root = editingSession(scriptProject("chunks", [["main.sd", LOOPING]])).compile()!;
+    const file = decodePacked(packProgram(root));
+    if (!isPackedProgram(file)) {
+      throw new Error("A root packs as a program.");
+    }
+    return file;
+  };
+
+  const withChunk = (
+    file: PackedProgram,
+    holds: (words: Int32Array) => boolean,
+    rewrite: (words: Int32Array) => Int32Array | void,
+  ): Uint8Array =>
+    changed(file, (s) => {
+      const record = s.chunks.records.find(({ value }) => holds(value));
+      if (!record) {
+        throw new Error("The story compiles to no such chunk.");
+      }
+      const value = rewrite(record.value) ?? record.value;
+      s.chunks = {
+        removed: [],
+        records: s.chunks.records.map((held) => (held === record ? { key: held.key, value } : held)),
+      };
+    });
+
+  const withCode = (words: Int32Array, added: number): Int32Array => {
+    const end = HEADER_WORDS + words[H_CODE_WORDS]!;
+    const longer = new Int32Array(words.length + added);
+    longer.set(words.subarray(0, end));
+    longer.set(words.subarray(end), end + added);
+    longer[H_CODE_WORDS] = words[H_CODE_WORDS]! + added;
+    return longer;
+  };
+
+  const any = () => true;
+  const withLineRows = (rows: number) => (words: Int32Array) => words[H_LINE_ROWS]! >= rows;
+  const withTwoLineRowsApart = (words: Int32Array) =>
+    words[H_LINE_ROWS]! >= 2 &&
+    words[lineTableStart(words) + LINE_ROW_WORDS]! > words[lineTableStart(words)]!;
+  const withExports = (words: Int32Array) => words[H_EXPORT_ROWS]! > 0;
+  const withBlocks = (words: Int32Array) => words[H_BLOCK_ROWS]! > 0;
+  const loopBlock = (words: Int32Array): number =>
+    Array.from({ length: words[H_BLOCK_ROWS]! }, (_, block) => block).find(
+      (block) => words[blockTableStart(words) + block * BLOCK_ROW_WORDS + B_BREAK]! !== -1,
+    ) ?? -1;
+  const withLoop = (words: Int32Array) => loopBlock(words) >= 0;
+  const withReferences = (words: Int32Array) => words[H_REFERENCE_ROWS]! > 0;
+
+  const UNFIT: [
+    string,
+    (words: Int32Array) => boolean,
+    (words: Int32Array) => Int32Array | void,
+    "malformed" | "out-of-range",
+    RegExp,
+  ][] = [
+    [
+      "code that ends half way through an instruction",
+      any,
+      (words) => withCode(words, 1),
+      "malformed",
+      /^The packed program holds chunk \d+ with \d+ words of code, and an instruction is two words\.$/,
+    ],
+    [
+      "more code than an address reaches",
+      any,
+      (words) => withCode(words, 2 ** 21 - words[H_CODE_WORDS]!),
+      "out-of-range",
+      /^The packed program holds chunk \d+ with 2097152 words of code, and an address holds an offset below 2097152\.$/,
+    ],
+    [
+      "a line row that starts inside an instruction",
+      withLineRows(1),
+      (words) => {
+        words[lineTableStart(words)] = 1;
+      },
+      "out-of-range",
+      /holds chunk \d+, whose line row 0 is at offset 1, and its code is \d+ instructions of two words/,
+    ],
+    [
+      "a line row that starts past the code",
+      withLineRows(1),
+      (words) => {
+        words[lineTableStart(words)] = words[H_CODE_WORDS]! + 2;
+      },
+      "out-of-range",
+      /holds chunk \d+, whose line row 0 is at offset \d+, and its code is \d+ instructions of two words/,
+    ],
+    [
+      "line rows out of the order of their offsets",
+      withTwoLineRowsApart,
+      (words) => {
+        const first = lineTableStart(words);
+        const second = first + LINE_ROW_WORDS;
+        [words[first], words[second]] = [words[second]!, words[first]!];
+      },
+      "malformed",
+      /holds chunk \d+, whose line row 1 is at offset \d+ after one at offset \d+, and line rows are sorted by offset/,
+    ],
+    [
+      "a line row anchored to a block the chunk does not have",
+      withLineRows(1),
+      (words) => {
+        words[lineTableStart(words) + 1] = words[H_BLOCK_ROWS]!;
+      },
+      "out-of-range",
+      /holds chunk \d+, whose line row 0 is anchored to block \d+, and the chunk has \d+ blocks/,
+    ],
+    [
+      "a line row anchored below the statement",
+      withLineRows(1),
+      (words) => {
+        words[lineTableStart(words) + 1] = -2;
+      },
+      "out-of-range",
+      /holds chunk \d+, whose line row 0 is anchored to block -2, and the chunk has \d+ blocks/,
+    ],
+    [
+      "an export at an offset inside an instruction",
+      withExports,
+      (words) => {
+        words[exportTableStart(words) + 1] = 1;
+      },
+      "out-of-range",
+      /holds chunk \d+, whose export 0 is at offset 1, and its code is \d+ instructions of two words/,
+    ],
+    [
+      "a block that resumes inside an instruction",
+      withBlocks,
+      (words) => {
+        words[blockTableStart(words) + B_RESUME] = 1;
+      },
+      "out-of-range",
+      /holds chunk \d+, whose resumption after block 0 is at offset 1, and its code is \d+ instructions of two words/,
+    ],
+    [
+      "a block that resumes past the code",
+      withBlocks,
+      (words) => {
+        words[blockTableStart(words) + B_RESUME] = words[H_CODE_WORDS]! + 2;
+      },
+      "out-of-range",
+      /holds chunk \d+, whose resumption after block 0 is at offset \d+, and its code is \d+ instructions of two words/,
+    ],
+    [
+      "a loop whose break lands inside an instruction",
+      withLoop,
+      (words) => {
+        words[blockTableStart(words) + loopBlock(words) * BLOCK_ROW_WORDS + B_BREAK] = 1;
+      },
+      "out-of-range",
+      /holds chunk \d+, whose break out of block \d+ is at offset 1, and its code is \d+ instructions of two words/,
+    ],
+    [
+      "a reference to a symbol the program does not hold",
+      withReferences,
+      (words) => {
+        words[referenceTableStart(words)] = 999;
+      },
+      "out-of-range",
+      /holds chunk \d+, which refers to symbol 999, and the program holds \d+ symbols/,
+    ],
+    [
+      "a reference to a symbol below the first",
+      withReferences,
+      (words) => {
+        words[referenceTableStart(words)] = -1;
+      },
+      "out-of-range",
+      /holds chunk \d+, which refers to symbol -1, and the program holds \d+ symbols/,
+    ],
+  ];
+
+  test.each(UNFIT)("%s", (_name, holds, rewrite, problem, message) => {
+    expect(refusal(() => loadProgram(withChunk(looping(), holds, rewrite)))).toEqual({
+      problem,
+      message: expect.stringMatching(message),
+    });
+  });
+
+  test("an update is held to the same tables as a program", () => {
+    const session = editingSession(scriptProject("chunks", [["main.sd", LOOPING]]));
+    const first = session.compile()!;
+    const second = session.edit([replaceEdit(session.text, "-> finale", "-> start")])!;
+    const update = decodePacked(packProgramUpdate(second, first));
+    const record = update.sections.chunks!.records.find(({ value }) => withReferences(value))!;
+    const refused = (rewrite: (words: Int32Array) => Int32Array | void) => {
+      const words = record.value.slice();
+      const value = rewrite(words) ?? words;
+      const bytes = encodePacked({
+        header: update.header,
+        sections: {
+          ...update.sections,
+          chunks: {
+            removed: update.sections.chunks!.removed,
+            records: update.sections.chunks!.records.map((held) =>
+              held === record ? { key: held.key, value } : held,
+            ),
+          },
+        },
+      });
+      return refusal(() => loadProgramUpdate(loadProgram(packProgram(first)), bytes));
+    };
+    expect(refused(() => {})).toBe(null);
+    expect(refused((words) => withCode(words, 1))).toEqual({
+      problem: "malformed",
+      message: `The program update holds chunk ${chunkId(record.value)} with ${record.value[H_CODE_WORDS]! + 1} words of code, and an instruction is two words.`,
+    });
+    expect(
+      refused((words) => {
+        words[referenceTableStart(words)] = 999;
+      }),
+    ).toEqual({
+      problem: "out-of-range",
+      message: `The program update holds chunk ${chunkId(record.value)}, which refers to symbol 999, and the program holds ${second.table.extent.symbols} symbols.`,
     });
   });
 });
@@ -1203,9 +1525,6 @@ describe("a root the packed form cannot hold is refused by the packer", () => {
       tables: { ...root.tables!, structDefinitions: { kind: { name: value } } },
     });
 
-  const nested = (depth: number, innermost: unknown): unknown =>
-    depth === 0 ? innermost : [nested(depth - 1, innermost)];
-
   test("a struct definition that holds itself, in a program and in an update", () => {
     const root = editing().compile()!;
     const cycle: Record<string, unknown[]> = { inner: [] };
@@ -1219,32 +1538,60 @@ describe("a root the packed form cannot hold is refused by the packer", () => {
     expect(refusal(() => packProgramUpdate(holding(root, cycle), root))).toEqual(refused);
   });
 
-  test("a struct value nested past the depth a value may be, written from a root and read from a file", () => {
+  test("a struct value held twice is no value that holds itself", () => {
     const root = editing().compile()!;
-    const MARKER = 1234.5;
-    const deepest = packProgram(holding(root, nested(64, MARKER)));
-    expect(firstDifference(packProgram(loadProgram(deepest)), deepest)).toBe(-1);
-    const deeper = refusal(() => packProgram(holding(root, nested(65, MARKER))));
-    expect(deeper).toEqual({
-      problem: "unpackable",
-      message: expect.stringMatching(
-        /^The struct definition kind\.name(\.0){64} is a list or a map inside 64 others, and a packed program nests them 64 deep\.$/,
-      ),
+    const shared = { name: "Hero", tags: [1, 2] };
+    const value = () => ({ first: shared, second: [shared, shared] });
+    const twice = holding(root, value());
+    const loaded = loadProgram(packProgram(twice));
+    expect(JSON.stringify(loaded.tables!.structDefinitions["kind"]!["name"])).toBe(
+      JSON.stringify(value()),
+    );
+    expect(firstDifference(packProgram(loaded), packProgram(twice))).toBe(-1);
+    const again = new ProgramRoot({
+      ...twice.parts,
+      id: twice.id + 1,
+      tables: { ...twice.tables!, structDefinitions: { kind: { name: value() } } },
     });
-    expect(refusal(() => packProgramUpdate(holding(root, nested(65, MARKER)), root))).toEqual(deeper);
-    const NUMBER = 3;
-    const LIST = 5;
-    const TRUE = 2;
-    const view = new DataView(deepest.buffer);
-    const at = Array.from({ length: deepest.length / 4 - 2 }, (_, word) => word * 4).find(
-      (offset) => view.getUint32(offset, true) === NUMBER && view.getFloat64(offset + 4, true) === MARKER,
-    )!;
-    expect(at).toBeGreaterThan(0);
-    const listInItsPlace = patched(patched(patched(deepest, at, LIST), at + 4, 1), at + 8, TRUE);
-    expect(refusal(() => loadProgram(listInItsPlace))).toEqual({
-      problem: "malformed",
-      message: `The packed program's structDefinitions section holds a list or a map inside 64 others at byte ${at}, and a value nests them 64 deep.`,
-    });
+    expect(decodePacked(packProgramUpdate(again, twice)).sections.structDefinitions).toBeUndefined();
+  });
+
+  test("a struct value nests as deep as it is written, deeper than a call stack, in a program and in an update", () => {
+    const root = editing().compile()!;
+    const DEPTH = 100_000;
+    const nested = (innermost: unknown): unknown => {
+      let value = innermost;
+      for (let level = 0; level < DEPTH; level += 1) {
+        value = level % 2 === 0 ? [value] : { inner: value };
+      }
+      return value;
+    };
+    const innermostOf = (value: unknown): [number, unknown] => {
+      let depth = 0;
+      while (typeof value === "object" && value !== null) {
+        value = Array.isArray(value) ? value[0] : (value as { inner: unknown }).inner;
+        depth += 1;
+      }
+      return [depth, value];
+    };
+    const deep = holding(root, nested(1234.5));
+    const packed = packProgram(deep);
+    const loaded = loadProgram(packed);
+    expect(innermostOf(loaded.tables!.structDefinitions["kind"]!["name"])).toEqual([DEPTH, 1234.5]);
+    expect(firstDifference(packProgram(loaded), packed)).toBe(-1);
+    const after = (innermost: unknown) =>
+      new ProgramRoot({
+        ...deep.parts,
+        id: deep.id + 1,
+        tables: { ...deep.tables!, structDefinitions: { kind: { name: nested(innermost) } } },
+      });
+    expect(
+      decodePacked(packProgramUpdate(after(1234.5), deep)).sections.structDefinitions,
+    ).toBeUndefined();
+    const changed = after(-1234.5);
+    const applied = loadProgramUpdate(loaded, packProgramUpdate(changed, deep));
+    expect(innermostOf(applied.tables!.structDefinitions["kind"]!["name"])).toEqual([DEPTH, -1234.5]);
+    expect(firstDifference(packProgram(applied), packProgram(changed))).toBe(-1);
   });
 
   test("a chunk that stands in two sequences, in a program and in an update", () => {
@@ -1267,15 +1614,56 @@ describe("a root the packed form cannot hold is refused by the packer", () => {
     expect(refusal(() => packProgramUpdate(next, root))).toEqual(refused);
   });
 
-  test("an initialization chunk no sequence holds", () => {
+  test("an initialization chunk no sequence holds, in a program and in an update", () => {
     const root = editing().compile()!;
     const stray = root.initialization[0]!.slice();
     stray[5] = 99999;
-    const parts = { ...root.parts, initialization: [stray] };
-    expect(refusal(() => packProgram(new ProgramRoot(parts)))).toMatchObject({
+    const parts = { ...root.parts, id: root.id + 1, initialization: [stray] };
+    const refused = refusal(() => packProgram(new ProgramRoot(parts)));
+    expect(refused).toEqual({
       problem: "unpackable",
-      message: expect.stringContaining("initializes with chunk 99999, which none of its sequences holds"),
+      message: `Root ${root.id + 1} initializes with chunk 99999, which none of its sequences holds.`,
     });
+    expect(refusal(() => packProgramUpdate(new ProgramRoot(parts), root))).toEqual(refused);
+  });
+
+  test("an initialization left holding the chunk a sequence replaced, in a program and in an update", () => {
+    const root = editing().compile()!;
+    const replaced = root.initialization[0]!;
+    const row = root.position(chunkId(replaced))!.sequence;
+    const chunks = row.arrays.chunks.map((chunk) => (chunk === replaced ? chunk.slice() : chunk));
+    const next = new ProgramRoot({
+      ...root.parts,
+      id: root.id + 1,
+      sequences: new Map(root.parts.sequences).set(row.id, {
+        ...row,
+        arrays: { ...row.arrays, chunks },
+      }),
+    });
+    expect(next.initialization).toBe(root.initialization);
+    const refused = refusal(() => packProgram(next));
+    expect(refused).toEqual({
+      problem: "unpackable",
+      message: `Root ${next.id} initializes with chunk ${chunkId(replaced)}, which none of its sequences holds.`,
+    });
+    expect(refusal(() => packProgramUpdate(next, root))).toEqual(refused);
+  });
+
+  test("an update from a root whose id is no id", () => {
+    const root = editing().compile()!;
+    const next = new ProgramRoot({ ...root.parts, id: root.id + 1 });
+    const from = (id: number) =>
+      refusal(() => packProgramUpdate(next, new ProgramRoot({ ...root.parts, id })));
+    expect(from(root.id)).toBe(null);
+    expect(from(-1)).toEqual({
+      problem: "unpackable",
+      message: "An update names the root it applies to by an id from 0 to 2147483647, and that root's id is -1.",
+    });
+    expect(from(2 ** 31)?.problem).toBe("unpackable");
+    expect(from(1.5)?.problem).toBe("unpackable");
+    expect(refusal(() => packProgram(new ProgramRoot({ ...root.parts, id: -1 })))?.problem).toBe(
+      "unpackable",
+    );
   });
 });
 

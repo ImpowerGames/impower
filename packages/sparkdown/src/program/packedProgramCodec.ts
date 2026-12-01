@@ -1,5 +1,4 @@
 import type { StructDefinitionTable } from "../runtime/StructDefinition";
-import { MAX_VALUE_DEPTH } from "./byteLayout";
 import { ByteReader } from "./ByteReader";
 import { ByteWriter } from "./ByteWriter";
 import { PackedProgramError } from "./PackedProgramError";
@@ -298,31 +297,44 @@ const wholeNumberKey = (key: string): number | undefined => {
   return number < WHOLE_NUMBER_KEY_END ? number : undefined;
 };
 
+class MapKeys {
+  protected _last = -1;
+  protected _named = false;
+
+  constructor(
+    protected _input: ByteReader,
+    protected _target: Record<string, unknown>,
+  ) {}
+
+  next(): string {
+    const key = this._input.text();
+    const number = wholeNumberKey(key);
+    if (Object.hasOwn(this._target, key)) {
+      throw new PackedProgramError(
+        "malformed",
+        `${this._input.what} names ${JSON.stringify(key)} twice in one map.`,
+      );
+    }
+    if (number !== undefined && (this._named || number < this._last)) {
+      throw new PackedProgramError(
+        "malformed",
+        `${this._input.what} writes the key ${JSON.stringify(key)} out of order, and a map's whole-number keys come first, ascending.`,
+      );
+    }
+    this._named ||= number === undefined;
+    this._last = number ?? this._last;
+    return key;
+  }
+}
+
 const readMap = (
   input: ByteReader,
   target: Record<string, unknown>,
   value: (input: ByteReader) => unknown,
 ): void => {
-  let last = -1;
-  let named = false;
+  const keys = new MapKeys(input, target);
   for (let entries = input.count(8); entries > 0; entries -= 1) {
-    const key = input.text();
-    const number = wholeNumberKey(key);
-    if (Object.hasOwn(target, key)) {
-      throw new PackedProgramError(
-        "malformed",
-        `${input.what} names ${JSON.stringify(key)} twice in one map.`,
-      );
-    }
-    if (number !== undefined && (named || number < last)) {
-      throw new PackedProgramError(
-        "malformed",
-        `${input.what} writes the key ${JSON.stringify(key)} out of order, and a map's whole-number keys come first, ascending.`,
-      );
-    }
-    named ||= number === undefined;
-    last = number ?? last;
-    setOwn(target, key, value(input));
+    setOwn(target, keys.next(), value(input));
   }
 };
 
@@ -333,28 +345,17 @@ const kindOf = (value: unknown): string =>
       ? `a ${Object.getPrototypeOf(value)?.constructor?.name ?? "object"}`
       : `a ${typeof value}`;
 
-const entered = (value: object, path: readonly string[], holders: object[]): void => {
-  if (holders.includes(value)) {
-    throw new PackedProgramError(
-      "unpackable",
-      `The struct definition ${path.join(".")} holds itself, which a packed program has no form for.`,
-    );
+type ValueHolder = unknown[] | Record<string, unknown>;
+
+const isValueHolder = (value: unknown): value is ValueHolder => {
+  if (typeof value !== "object" || value === null) {
+    return false;
   }
-  if (holders.length === MAX_VALUE_DEPTH) {
-    throw new PackedProgramError(
-      "unpackable",
-      `The struct definition ${path.join(".")} is a list or a map inside ${MAX_VALUE_DEPTH} others, and a packed program nests them ${MAX_VALUE_DEPTH} deep.`,
-    );
-  }
-  holders.push(value);
+  const prototype = Object.getPrototypeOf(value);
+  return Array.isArray(value) || prototype === Object.prototype || prototype === null;
 };
 
-const writeValue = (
-  out: ByteWriter,
-  value: unknown,
-  path: string[],
-  holders: object[],
-): void => {
+const writeScalar = (out: ByteWriter, value: unknown): boolean => {
   if (value === null) {
     out.u32(ValueTag.Nil);
   } else if (typeof value === "boolean") {
@@ -365,77 +366,141 @@ const writeValue = (
   } else if (typeof value === "string") {
     out.u32(ValueTag.Text);
     out.text(value);
-  } else if (Array.isArray(value)) {
-    entered(value, path, holders);
-    out.u32(ValueTag.List);
-    out.u32(value.length);
-    for (let i = 0; i < value.length; i += 1) {
-      path.push(String(i));
-      writeValue(out, value[i], path, holders);
-      path.pop();
-    }
-    holders.pop();
-  } else if (
-    typeof value === "object" &&
-    (Object.getPrototypeOf(value) === Object.prototype ||
-      Object.getPrototypeOf(value) === null)
-  ) {
-    entered(value, path, holders);
-    const keys = Object.keys(value);
-    out.u32(ValueTag.Map);
-    out.u32(keys.length);
-    for (const key of keys) {
-      out.text(key);
-      path.push(key);
-      writeValue(out, (value as Record<string, unknown>)[key], path, holders);
-      path.pop();
-    }
-    holders.pop();
   } else {
-    throw new PackedProgramError(
-      "unpackable",
-      `The struct definition ${path.join(".")} holds ${kindOf(value)}, which a packed program has no form for.`,
-    );
+    return false;
+  }
+  return true;
+};
+
+interface HolderBeingWritten {
+  readonly holder: ValueHolder;
+  readonly keys: readonly string[] | null;
+  readonly size: number;
+  written: number;
+}
+
+const writeValue = (out: ByteWriter, whole: unknown, path: string[]): void => {
+  const open: HolderBeingWritten[] = [];
+  const holders = new Set<object>();
+  let value = whole;
+  for (;;) {
+    if (!writeScalar(out, value)) {
+      if (!isValueHolder(value) || holders.has(value)) {
+        throw new PackedProgramError(
+          "unpackable",
+          `The struct definition ${path.join(".")} holds ${isValueHolder(value) ? "itself" : kindOf(value)}, which a packed program has no form for.`,
+        );
+      }
+      const keys = Array.isArray(value) ? null : Object.keys(value);
+      const size = keys ? keys.length : (value as unknown[]).length;
+      out.u32(keys ? ValueTag.Map : ValueTag.List);
+      out.u32(size);
+      open.push({ holder: value, keys, size, written: 0 });
+      holders.add(value);
+    }
+    for (;;) {
+      const top = open.at(-1);
+      if (!top) {
+        return;
+      }
+      if (top.written > 0) {
+        path.pop();
+      }
+      if (top.written < top.size) {
+        const key = top.keys ? top.keys[top.written]! : String(top.written);
+        if (top.keys) {
+          out.text(key);
+        }
+        path.push(key);
+        value = (top.holder as Record<string, unknown>)[key];
+        top.written += 1;
+        break;
+      }
+      open.pop();
+      holders.delete(top.holder);
+    }
   }
 };
 
-const readValue = (input: ByteReader, depth: number): unknown => {
-  const at = input.offset;
-  const tag = input.u32();
-  if ((tag === ValueTag.List || tag === ValueTag.Map) && depth === MAX_VALUE_DEPTH) {
-    throw new PackedProgramError(
-      "malformed",
-      `${input.what} holds a list or a map inside ${MAX_VALUE_DEPTH} others at byte ${at}, and a value nests them ${MAX_VALUE_DEPTH} deep.`,
-    );
+class HolderBeingRead {
+  protected _keys: MapKeys | null;
+  protected _key = "";
+  protected _read = 0;
+
+  constructor(
+    input: ByteReader,
+    readonly holder: ValueHolder,
+    protected _size: number,
+  ) {
+    this._keys = Array.isArray(holder) ? null : new MapKeys(input, holder);
   }
-  switch (tag) {
-    case ValueTag.Nil:
-      return null;
-    case ValueTag.False:
-      return false;
-    case ValueTag.True:
-      return true;
-    case ValueTag.Number:
-      return input.f64();
-    case ValueTag.Text:
-      return input.text();
-    case ValueTag.List: {
-      const list = new Array<unknown>(input.count(4));
-      for (let i = 0; i < list.length; i += 1) {
-        list[i] = readValue(input, depth + 1);
+
+  get complete(): boolean {
+    return this._read === this._size;
+  }
+
+  expect(): void {
+    if (this._keys) {
+      this._key = this._keys.next();
+    }
+  }
+
+  take(value: unknown): void {
+    if (Array.isArray(this.holder)) {
+      this.holder[this._read] = value;
+    } else {
+      setOwn(this.holder, this._key, value);
+    }
+    this._read += 1;
+  }
+}
+
+const readValue = (input: ByteReader): unknown => {
+  const open: HolderBeingRead[] = [];
+  for (;;) {
+    const at = input.offset;
+    const tag = input.u32();
+    let value: unknown;
+    if (tag === ValueTag.Nil) {
+      value = null;
+    } else if (tag === ValueTag.False || tag === ValueTag.True) {
+      value = tag === ValueTag.True;
+    } else if (tag === ValueTag.Number) {
+      value = input.f64();
+    } else if (tag === ValueTag.Text) {
+      value = input.text();
+    } else if (tag === ValueTag.List || tag === ValueTag.Map) {
+      const size = input.count(tag === ValueTag.List ? 4 : 8);
+      const opened = new HolderBeingRead(
+        input,
+        tag === ValueTag.List ? new Array<unknown>(size) : {},
+        size,
+      );
+      if (!opened.complete) {
+        open.push(opened);
+        opened.expect();
+        continue;
       }
-      return list;
-    }
-    case ValueTag.Map: {
-      const map: Record<string, unknown> = {};
-      readMap(input, map, (entry) => readValue(entry, depth + 1));
-      return map;
-    }
-    default:
+      value = opened.holder;
+    } else {
       throw new PackedProgramError(
         "malformed",
         `${input.what} holds a value of kind ${tag} at byte ${at}, and the kinds are 0 to 6.`,
       );
+    }
+    for (;;) {
+      const top = open.at(-1);
+      if (!top) {
+        return value;
+      }
+      top.take(value);
+      if (!top.complete) {
+        top.expect();
+        break;
+      }
+      open.pop();
+      value = top.holder;
+    }
   }
 };
 
@@ -450,7 +515,7 @@ const structDefinitions: Codec<StructDefinitionTable> = {
       out.u32(names.length);
       for (const name of names) {
         out.text(name);
-        writeValue(out, definitions[name], [type, name], []);
+        writeValue(out, definitions[name], [type, name]);
       }
     }
   },
@@ -458,7 +523,7 @@ const structDefinitions: Codec<StructDefinitionTable> = {
     const table: StructDefinitionTable = Object.create(null);
     readMap(input, table, (definitions) => {
       const named: Record<string, unknown> = Object.create(null);
-      readMap(definitions, named, (value) => readValue(value, 0));
+      readMap(definitions, named, readValue);
       return named;
     });
     return table;

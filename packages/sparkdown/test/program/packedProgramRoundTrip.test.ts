@@ -16,11 +16,29 @@ import {
   firstDifference,
   runtimeFixtureProjects,
   scriptProject,
+  shows,
   transcriptOf,
   type ScriptProject,
 } from "./packedProgramHarness";
 
 const COMPILE_ERROR_FIXTURES = ["functions/function-call-restrictions"];
+
+const FIXTURES_THAT_SHOW_NOTHING = [
+  "bindings/game-ink-back-and-forth",
+  "booleans/false-plus-false",
+  "booleans/true-plus-one",
+  "booleans/true-plus-true",
+  "booleans/two-plus-true",
+  "conditions/all-switch-branches-fail-is-clean",
+  "conditions/empty-conditional-branch",
+  "conditions/trivial-condition",
+  "diverts/divert-in-conditional",
+  "diverts/done-stops-flow",
+  "functions/argument-name-collisions",
+  "functions/argument-shouldnt-conflict-with-gather",
+  "functions/function-and-increment-together",
+  "misc/empty",
+];
 
 const roundTrip = (root: ProgramRoot, played = transcriptOf(root)) => {
   const packed = packProgram(root);
@@ -41,11 +59,10 @@ const benchFixtureProject = (): ScriptProject =>
   );
 
 describe("a packed program loads as the program it was packed from", () => {
-  test("every runtime fixture packs, loads, and plays as the program read by reference does when its story is continued and its first choices taken", () => {
+  test("every runtime fixture packs, loads, and plays as the program read by reference does, from its start and from each flow it names, and each but the listed ones shows a line, a choice or a host call", () => {
     const failed: Record<string, unknown> = {};
     const withoutProgram: string[] = [];
-    let programs = 0;
-    let showing = 0;
+    const silent: string[] = [];
     for (const project of runtimeFixtureProjects()) {
       const root = editingSession(project).compile();
       if (!root) {
@@ -54,15 +71,16 @@ describe("a packed program loads as the program it was packed from", () => {
       }
       const played = transcriptOf(root);
       const outcome = roundTrip(root, played);
-      programs += 1;
-      showing += played.beats.length + played.menus.length > 0 ? 1 : 0;
+      if (!shows(played)) {
+        silent.push(project.name);
+      }
       if (JSON.stringify(outcome) !== JSON.stringify(ROUND_TRIPPED)) {
         failed[project.name] = outcome;
       }
     }
     expect(failed).toEqual({});
     expect(withoutProgram).toEqual(COMPILE_ERROR_FIXTURES);
-    expect(showing).toBeGreaterThan(programs * 0.85);
+    expect(silent).toEqual(FIXTURES_THAT_SHOW_NOTHING);
   }, 300_000);
 
   test("the preview bench's fixture project packs, loads and plays to the same transcript", () => {
@@ -72,12 +90,13 @@ describe("a packed program loads as the program it was packed from", () => {
     expect(transcriptOf(root!).beats.length).toBeGreaterThan(100);
   }, 300_000);
 
-  test("a transcript holds the beats, tags, tables, choices and errors a story shows", () => {
+  test("a transcript holds what a story shows from its start and from each flow it names: beats, choices, errors, host calls and globals", () => {
     const root = editingSession(
       scriptProject("transcript", [
         [
           "main.sd",
           [
+            "external ping(x)",
             "store visits = 0",
             "scene start",
             "  First line.",
@@ -90,6 +109,14 @@ describe("a packed program loads as the program it was packed from", () => {
             "  & visits = visits + nothing.field",
             "  Last line.",
             "end",
+            "scene aside",
+            "  & visits = 4",
+            "  & ping(visits)",
+            "  A line only its name reaches.",
+            "end",
+            "function double(n)",
+            "  return n * 2",
+            "end",
             "",
           ].join("\n"),
         ],
@@ -101,11 +128,21 @@ describe("a packed program loads as the program it was packed from", () => {
       beats: transcript.beats.map((beat) => beat.text),
       menus: transcript.menus.map((menu) => menu.choices.map((choice) => choice.text)),
       errors: transcript.errors.length,
+      globals: transcript.globals,
+      flows: transcript.flows.map((run) => [run.flow, run.beats.map((beat) => beat.text)]),
+      hostCalls: transcript.hostCalls,
     }).toEqual({
       beats: ["First line.\n", "One\n", "You chose one.\n"],
       menus: [["One", "Two"]],
       errors: 1,
+      globals: [["visits", "0"]],
+      flows: [
+        ["start", ["First line.\n", "One\n", "You chose one.\n"]],
+        ["aside", ["A line only its name reaches.\n"]],
+      ],
+      hostCalls: [["ping", 4]],
     });
+    expect(shows(transcript)).toBe(true);
     expect(roundTrip(root!)).toEqual(ROUND_TRIPPED);
   });
 });

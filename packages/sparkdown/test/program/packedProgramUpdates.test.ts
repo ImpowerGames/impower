@@ -188,6 +188,33 @@ describe("what an update holds", () => {
     );
   });
 
+  test("a define edited to nest 66 tables deep goes in an update and plays", () => {
+    const DEPTH = 66;
+    const source = [
+      "define Tree with",
+      "  nested = {}",
+      "end",
+      "define cfg as Tree with",
+      "  nested = { child = 42 }",
+      "end",
+      "scene start",
+      "  Hello.",
+      "end",
+      "",
+    ].join("\n");
+    const deep = `nested = ${"{ child = ".repeat(DEPTH)}42${" }".repeat(DEPTH)}`;
+    const chain = edited([["nested = { child = 42 }", deep]], source);
+    expect([...chain.sections]).toContain("structDefinitions");
+    let depth = 0;
+    let value: unknown = chain.loaded!.tables!.structDefinitions["Tree"]!["cfg"].nested;
+    while (typeof value === "object" && value !== null) {
+      value = (value as { child: unknown }).child;
+      depth += 1;
+    }
+    expect([depth, value]).toEqual([DEPTH, 42]);
+    expect(transcriptOf(chain.loaded!).beats.map((beat) => beat.text)).toEqual(["Hello.\n"]);
+  });
+
   test("a constant added replaces the constant names", () => {
     expect(
       [...edited([["const LIMIT = 3", "const LIMIT = 3\nconst FLOOR = 1"]]).sections],
@@ -381,11 +408,9 @@ describe("what an update holds", () => {
     id: [(parts) => parts.id + 7],
     since: [(parts) => parts.since + 1],
     flows: [(parts) => new Map([...parts.flows].reverse())],
-    scriptFlows: [
-      (parts) => new Map([...parts.scriptFlows].map(([uri, ids]) => [uri, [...ids].reverse()])),
-    ],
+    scriptFlows: [(parts) => new Map([...parts.scriptFlows].reverse())],
     declarations: [(parts) => new Map([...parts.declarations].reverse())],
-    initialization: [() => []],
+    initialization: [(parts) => [...parts.initialization].reverse()],
     definitions: [
       (parts) => {
         const parent = parts.definitions.parent.slice();
@@ -424,6 +449,8 @@ end
     reseedBinaryTable(editing.compiler);
     const base = editing.edit([replaceEdit(editing.text, "First line.", "Another line.")])!;
     expect(base.parts.symbolRemaps).toHaveLength(1);
+    expect(base.parts.scriptFlows.size).toBe(2);
+    expect(base.parts.initialization.length).toBeGreaterThan(1);
     const whole = packProgram(base);
     const carried: Record<string, string[][]> = {};
     for (const part of Object.keys(VARIED) as VariedPart[]) {

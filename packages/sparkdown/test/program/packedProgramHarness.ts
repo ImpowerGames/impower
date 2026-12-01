@@ -3,7 +3,8 @@ import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { SymbolKind } from "../../src/program/ProgramSymbols";
+import { testCompiler, testStory, type TestExternals, type TestStory } from "../engineUnderTest";
 import type { Edit } from "../incremental/incremental";
 import { storyRun } from "./programHarness";
 
@@ -11,6 +12,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const RUNTIME_FIXTURES = join(HERE, "..", "runtime", "fixtures");
 const MAIN_FILE = "main.sd";
 const SEED = 7;
+const FLOW_CONTINUES = 200;
 
 export interface ScriptProject {
   name: string;
@@ -153,28 +155,83 @@ export const firstDifference = (a: Uint8Array, b: Uint8Array): number => {
   return a.length === b.length ? -1 : shared;
 };
 
-export interface Transcript extends ReturnType<typeof storyRun> {
+type StoryRun = ReturnType<typeof storyRun>;
+
+interface PlayedRun extends StoryRun {
   thrown: string | null;
 }
 
-export const transcriptOf = (root: ProgramRoot): Transcript => {
-  try {
-    const story = quietly(() => testStory(root));
-    story.resetSeed = SEED;
-    return {
-      ...quietly(() => {
-        story.ResetState();
-        return storyRun(story);
-      }),
-      thrown: null,
-    };
-  } catch (error) {
-    return {
-      beats: [],
-      errors: [],
-      continues: 0,
-      menus: [],
-      thrown: String((error as Error)?.message ?? error),
+export interface FlowRun extends PlayedRun {
+  flow: string;
+}
+
+export interface Transcript extends PlayedRun {
+  globals: [string, string][];
+  hostCalls: unknown[][];
+  flows: FlowRun[];
+}
+
+class RecordedHost extends Map<string, (...args: unknown[]) => unknown> {
+  readonly calls: unknown[][] = [];
+
+  override get(name: string): (...args: unknown[]) => unknown {
+    return (...args) => {
+      this.calls.push([
+        name,
+        ...args.map((arg) => (typeof arg === "object" && arg !== null ? "a table" : arg)),
+      ]);
+      return null;
     };
   }
+}
+
+const unplayed = (error: unknown): PlayedRun => ({
+  beats: [],
+  errors: [],
+  continues: 0,
+  menus: [],
+  thrown: String((error as Error)?.message ?? error),
+});
+
+const played = (run: () => StoryRun): PlayedRun => {
+  try {
+    return { ...quietly(run), thrown: null };
+  } catch (error) {
+    return unplayed(error);
+  }
 };
+
+const enterableFlows = (root: ProgramRoot): string[] =>
+  [...root.parts.flows.keys()]
+    .filter((symbol) => root.parts.definitions.kind[symbol] !== SymbolKind.Function)
+    .map((symbol) => root.table.symbols[symbol]!)
+    .filter((name) => name.codePointAt(0) !== 0);
+
+export const transcriptOf = (root: ProgramRoot): Transcript => {
+  const host = new RecordedHost();
+  let story: TestStory;
+  try {
+    story = quietly(() => testStory(root, host as TestExternals));
+  } catch (error) {
+    return { ...unplayed(error), globals: [], hostCalls: [], flows: [] };
+  }
+  story.resetSeed = SEED;
+  const start = played(() => {
+    story.ResetState();
+    return storyRun(story);
+  });
+  const globals = [...story.variablesState.globalEntries].map(
+    ([name, value]): [string, string] => [name, String(value)],
+  );
+  const flows = enterableFlows(root).map((flow) => ({
+    flow,
+    ...played(() => {
+      story.ResetState();
+      return storyRun(story, [], { from: flow, maxContinues: FLOW_CONTINUES });
+    }),
+  }));
+  return { ...start, globals, hostCalls: host.calls, flows };
+};
+export const shows = (transcript: Transcript): boolean =>
+  transcript.hostCalls.length > 0 ||
+  [transcript, ...transcript.flows].some((run) => run.beats.length + run.menus.length > 0);

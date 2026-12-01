@@ -24,6 +24,7 @@ export function storyBeats(
     | "onError"
   >,
   from?: string,
+  maxContinues = Infinity,
 ): { beats: Beat[]; errors: string[]; continues: number } {
   const errors: string[] = [];
   story.onError = (message, type) => {
@@ -34,7 +35,7 @@ export function storyBeats(
   }
   const beats: Beat[] = [];
   let continues = 0;
-  while (story.canContinue) {
+  while (story.canContinue && continues < maxContinues) {
     const text = story.Continue() ?? "";
     continues += 1;
     if (!text && story.currentDisplayInstructions.length === 0) {
@@ -73,7 +74,11 @@ export function storyRun(
     | "ChooseChoiceIndex"
   > & { currentChoices: readonly { text: string; tags: string[] | null; index: number }[] },
   picks: readonly number[] = [],
-  { from, maxChoices = 12 }: { from?: string; maxChoices?: number } = {},
+  {
+    from,
+    maxChoices = 12,
+    maxContinues = Infinity,
+  }: { from?: string; maxChoices?: number; maxContinues?: number } = {},
 ): { beats: Beat[]; errors: string[]; continues: number; menus: Menu[] } {
   const beats: Beat[] = [];
   const errors: string[] = [];
@@ -81,7 +86,7 @@ export function storyRun(
   let continues = 0;
   let first = true;
   for (;;) {
-    const run = storyBeats(story, first ? from : undefined);
+    const run = storyBeats(story, first ? from : undefined, maxContinues - continues);
     first = false;
     beats.push(...run.beats);
     errors.push(...run.errors);
@@ -91,7 +96,7 @@ export function storyRun(
       tags: [...(choice.tags ?? [])],
       index: choice.index,
     }));
-    if (choices.length === 0) {
+    if (choices.length === 0 || continues >= maxContinues) {
       break;
     }
     if (menus.length >= maxChoices) {

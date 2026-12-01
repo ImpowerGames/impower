@@ -1,4 +1,4 @@
-import { MAX_VALUE_DEPTH } from "./byteLayout";
+import { MAX_ID } from "./byteLayout";
 import { PackedProgramError } from "./PackedProgramError";
 import { chunkId, sameChunks, type ProgramChunk } from "./ProgramChunk";
 import {
@@ -32,10 +32,20 @@ export const packProgramUpdate = (
 ): Uint8Array =>
   continues(root.table, previous.table)
     ? encodePacked({
-        header: headerOf(root, previous.id),
+        header: headerOf(root, baseOf(previous)),
         sections: changedSections(root, previous),
       })
     : packProgram(root);
+
+const baseOf = (previous: ProgramRoot): number => {
+  if (!Number.isInteger(previous.id) || previous.id < 0 || previous.id > MAX_ID) {
+    throw new PackedProgramError(
+      "unpackable",
+      `An update names the root it applies to by an id from 0 to ${MAX_ID}, and that root's id is ${previous.id}.`,
+    );
+  }
+  return previous.id;
+};
 
 const NO_COUNT_ID = -1;
 
@@ -297,40 +307,60 @@ const isPlain = (value: object): boolean => {
   return Array.isArray(value) || prototype === Object.prototype || prototype === null;
 };
 
-const STRUCT_TABLE_LEVELS = 2;
+interface ValuesToCompare {
+  readonly a: unknown;
+  readonly b: unknown;
+}
 
-const sameValue = (a: unknown, b: unknown, depth = 0): boolean => {
-  if (Object.is(a, b)) {
-    return true;
+interface HolderCompared {
+  readonly compared: object;
+}
+
+const sameValue = (first: unknown, second: unknown): boolean => {
+  const holders = new Set<object>();
+  const pending: (ValuesToCompare | HolderCompared)[] = [{ a: first, b: second }];
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    if ("compared" in next) {
+      holders.delete(next.compared);
+      continue;
+    }
+    const { a, b } = next;
+    if (Object.is(a, b)) {
+      continue;
+    }
+    if (typeof a !== "object" || typeof b !== "object" || !a || !b) {
+      return false;
+    }
+    if (
+      holders.has(a) ||
+      !isPlain(a) ||
+      !isPlain(b) ||
+      Array.isArray(a) !== Array.isArray(b)
+    ) {
+      return false;
+    }
+    const keys = Object.keys(a);
+    const others = Object.keys(b);
+    if (
+      keys.length !== others.length ||
+      (Array.isArray(a) && a.length !== (b as unknown[]).length)
+    ) {
+      return false;
+    }
+    holders.add(a);
+    pending.push({ compared: a });
+    for (let i = 0; i < keys.length; i += 1) {
+      const key = keys[i]!;
+      if (key !== others[i]) {
+        return false;
+      }
+      pending.push({
+        a: (a as Record<string, unknown>)[key],
+        b: (b as Record<string, unknown>)[key],
+      });
+    }
   }
-  if (typeof a !== "object" || typeof b !== "object" || !a || !b) {
-    return false;
-  }
-  if (
-    depth > MAX_VALUE_DEPTH + STRUCT_TABLE_LEVELS ||
-    !isPlain(a) ||
-    !isPlain(b) ||
-    Array.isArray(a) !== Array.isArray(b)
-  ) {
-    return false;
-  }
-  if (Array.isArray(a) && a.length !== (b as unknown[]).length) {
-    return false;
-  }
-  const keys = Object.keys(a);
-  const others = Object.keys(b);
-  return (
-    keys.length === others.length &&
-    keys.every(
-      (key, i) =>
-        key === others[i] &&
-        sameValue(
-          (a as Record<string, unknown>)[key],
-          (b as Record<string, unknown>)[key],
-          depth + 1,
-        ),
-    )
-  );
+  return true;
 };
 
 const appended = <T>(list: ListSection<T>): ListSection<T> | undefined =>
@@ -352,6 +382,7 @@ const changedSections = (
   const held = before.table.extent;
   const { sequences, chunks } = changedSequences(root, previous);
   const remaps = remapsOf(parts);
+  const initialization = initializationOf(root);
   return {
     strings: appended(from(table.strings, held.strings, table.extent.strings)),
     numbers: appended(from(table.numbers, held.numbers, table.extent.numbers)),
@@ -368,7 +399,7 @@ const changedSections = (
     declarations: changed(declarationRecords(parts), declarationRecords(before)),
     initialization: sameChunks(root.initialization, previous.initialization)
       ? undefined
-      : initializationOf(root),
+      : initialization,
     constantNames: changed(constantNamesOf(parts), constantNamesOf(before)),
     structDefinitions: changed(structDefinitionsOf(parts), structDefinitionsOf(before)),
   };

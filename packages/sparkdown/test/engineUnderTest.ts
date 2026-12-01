@@ -28,8 +28,10 @@ export const withTestExternals = (text: string): string => {
     : `${rewritten}${rewritten.endsWith("\n") ? "" : "\n"}\n${functions.join("\n")}`;
 };
 
+export type TestExternals = Map<string, (...args: any[]) => unknown>;
+
 export class TestProgramStory extends ProgramStory {
-  readonly externals = new Map<string, (...args: any[]) => unknown>();
+  externals: TestExternals = new Map();
 
   BindExternalFunction(name: string, fn: (...args: any[]) => unknown): void {
     this.externals.set(name, fn);
@@ -84,11 +86,16 @@ export function runStoriesFromPackedPrograms(): void {
   storiesRunPackedPrograms = true;
 }
 
-export function testStory(root: ProgramRoot | undefined): TestStory {
+export function testStory(
+  root: ProgramRoot | undefined,
+  externals?: TestExternals,
+): TestStory {
   if (!root) {
     throw new Error("The compile built no statement chunks, so there is no story to run.");
   }
-  return new TestProgramStory(
+  const story = new TestProgramStory(
     storiesRunPackedPrograms ? loadProgram(packProgram(root)) : root,
   );
+  story.externals = externals ?? story.externals;
+  return story;
 }

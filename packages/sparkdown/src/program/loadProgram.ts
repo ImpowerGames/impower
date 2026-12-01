@@ -1,6 +1,9 @@
 import { LoadedTable, type TableGrowth } from "./LoadedTable";
 import { PackedProgramError, type PackedProgramProblem } from "./PackedProgramError";
 import {
+  ADDRESS_OFFSETS,
+  B_BREAK,
+  B_RESUME,
   B_SEQUENCE,
   HEADER_WORDS,
   H_BLOCK_ROWS,
@@ -8,6 +11,8 @@ import {
   H_EXPORT_ROWS,
   H_LINE_ROWS,
   H_REFERENCE_ROWS,
+  LINE_ROW_WORDS,
+  REFERENCE_ROW_WORDS,
   blockCount,
   blockField,
   chunkId,
@@ -16,6 +21,8 @@ import {
   exportCount,
   exportOffset,
   exportSymbol,
+  lineTableStart,
+  referenceTableStart,
   type ProgramChunk,
 } from "./ProgramChunk";
 import {
@@ -168,7 +175,62 @@ class ProgramLoad {
         `holds under chunk ${id} a chunk whose header names chunk ${chunkId(chunk)}.`,
       );
     }
+    this.checkChunkTables(id, chunk);
     return chunk;
+  }
+
+  protected checkChunkTables(id: number, chunk: ProgramChunk): void {
+    const code = codeWords(chunk);
+    const blocks = blockCount(chunk);
+    if (code % 2 !== 0) {
+      this.refuse(
+        "malformed",
+        `holds chunk ${id} with ${code} words of code, and an instruction is two words.`,
+      );
+    }
+    if (code >= ADDRESS_OFFSETS) {
+      this.refuse(
+        "out-of-range",
+        `holds chunk ${id} with ${code} words of code, and an address holds an offset below ${ADDRESS_OFFSETS}.`,
+      );
+    }
+    const boundary = (offset: number, what: string) => {
+      if (offset < 0 || offset > code || offset % 2 !== 0) {
+        this.refuse(
+          "out-of-range",
+          `holds chunk ${id}, whose ${what} is at offset ${offset}, and its code is ${code / 2} instructions of two words.`,
+        );
+      }
+    };
+    let covered = 0;
+    for (let row = 0; row < chunk[H_LINE_ROWS]!; row += 1) {
+      const at = lineTableStart(chunk) + row * LINE_ROW_WORDS;
+      const offset = chunk[at]!;
+      const anchor = chunk[at + 1]!;
+      boundary(offset, `line row ${row}`);
+      if (offset < covered) {
+        this.refuse(
+          "malformed",
+          `holds chunk ${id}, whose line row ${row} is at offset ${offset} after one at offset ${covered}, and line rows are sorted by offset.`,
+        );
+      }
+      if (anchor < -1 || anchor >= blocks) {
+        this.refuse(
+          "out-of-range",
+          `holds chunk ${id}, whose line row ${row} is anchored to block ${anchor}, and the chunk has ${blocks} blocks.`,
+        );
+      }
+      covered = offset;
+    }
+    for (let row = 0; row < exportCount(chunk); row += 1) {
+      boundary(exportOffset(chunk, row), `export ${row}`);
+    }
+    for (let block = 0; block < blocks; block += 1) {
+      boundary(blockField(chunk, block, B_RESUME), `resumption after block ${block}`);
+      if (blockField(chunk, block, B_BREAK) !== -1) {
+        boundary(blockField(chunk, block, B_BREAK), `break out of block ${block}`);
+      }
+    }
   }
 
   protected appended<T>(
@@ -675,6 +737,7 @@ class ProgramLoad {
           : `the top-level sequence of flow ${row.flow} in ${row.uri}`;
     const listed = new Set<number>();
     for (const [uri, ids] of parts.scriptFlows) {
+      let line = 0;
       for (const id of ids) {
         const row = sequences.get(id)!;
         if (row.owner !== -1 || row.flow === -1 || row.uri !== uri || listed.has(id)) {
@@ -684,7 +747,40 @@ class ProgramLoad {
               : `lists sequence ${id} among the flows of ${uri}, and that sequence is ${placeOf(row)}.`,
           );
         }
+        if (row.firstLine < line) {
+          disagrees(
+            `lists sequence ${id}, which starts on line ${row.firstLine}, among the flows of ${uri} after one that starts on line ${line}, and a script's flows are in the order of their first lines.`,
+          );
+        }
+        line = row.firstLine;
         listed.add(id);
+      }
+    }
+    const declared = new Set<number>();
+    for (const row of sequences.values()) {
+      if (row.owner === -1 && row.flow === -1) {
+        for (const chunk of row.arrays.chunks) {
+          declared.add(chunkId(chunk));
+        }
+      }
+    }
+    const initialized = new Set<number>();
+    for (const chunk of parts.initialization) {
+      const id = chunkId(chunk);
+      if (!declared.has(id) || initialized.has(id)) {
+        disagrees(
+          initialized.has(id)
+            ? `initializes with chunk ${id} twice.`
+            : `initializes with chunk ${id}, which no script's declarations hold.`,
+        );
+      }
+      initialized.add(id);
+    }
+    for (const id of declared) {
+      if (!initialized.has(id)) {
+        disagrees(
+          `holds chunk ${id} in a script's declarations, and its initialization does not run it.`,
+        );
       }
     }
     const exported = new Set<number>();
@@ -743,6 +839,15 @@ class ProgramLoad {
             );
           }
           exported.add(exports);
+        }
+        for (let r = 0; r < chunk[H_REFERENCE_ROWS]!; r += 1) {
+          const refers = chunk[referenceTableStart(chunk) + r * REFERENCE_ROW_WORDS]!;
+          if (refers < 0 || refers >= symbols) {
+            this.refuse(
+              "out-of-range",
+              `holds chunk ${chunkId(chunk)}, which refers to symbol ${refers}, and the program holds ${symbols} symbols.`,
+            );
+          }
         }
       }
     }

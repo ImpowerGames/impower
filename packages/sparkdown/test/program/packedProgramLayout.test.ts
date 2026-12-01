@@ -70,7 +70,8 @@ const file = (header: Uint8Array, sections: (Uint8Array | undefined)[]): Uint8Ar
 
 const NONE = -1;
 const SCENE = 1;
-const TABLES = 1;
+const LABEL = 4;
+const TABLES_AND_LUAU_ENTRY = 3;
 const NIL = 0;
 const FALSE = 1;
 const TRUE = 2;
@@ -80,38 +81,98 @@ const LIST = 5;
 const MAP = 6;
 
 const MAIN = "file:///main.sd";
-const CHUNK = { codeWords: 2, lineRows: 0, exportRows: 0, blockRows: 0, referenceRows: 0, id: 3 };
-const CHUNK_WORDS = [...Object.values(CHUNK), 0x1111, 0x2222, 0x3333, 0x4444, 0x55, 0x66];
+
+const VERSION = 1;
+const GENERATION = 2;
+const ROOT = 9;
+const SINCE = 5;
+const COUNTED = 4;
+
+const HERE = 1;
+const START = 3;
+const LAST = 4;
+
+const DECLARATIONS = 2;
+const START_SEQUENCE = 4;
+const BODY_SEQUENCE = 7;
+
+const DECLARATION_CHUNK = [2, 0, 0, 0, 0, 5, 0x51, 0x52, 0x53, 0x54, 0x0101, 11];
+
+const OWNER_HEADER = [4, 2, 1, 1, 1, 6, 0x61, 0x62, 0x63, 0x64];
+const OWNER_CODE = [0x0201, 21, 0x0302, 22];
+const OWNER_LINE_ROWS = [0, NONE, 0, 2, 0, 14, 2, 0, 1, 4, 1, 9];
+const OWNER_EXPORT_ROW = [HERE, 2];
+const OWNER_BLOCK_ROW = [BODY_SEQUENCE, 4, NONE, 256, 1];
+const OWNER_REFERENCE_ROW = [START, 0x7777];
+const OWNER_CHUNK = [
+  ...OWNER_HEADER,
+  ...OWNER_CODE,
+  ...OWNER_LINE_ROWS,
+  ...OWNER_EXPORT_ROW,
+  ...OWNER_BLOCK_ROW,
+  ...OWNER_REFERENCE_ROW,
+];
+
+const LAST_CHUNK = [2, 1, 0, 0, 0, 8, 0x81, 0x82, 0x83, 0x84, 0x0401, 31, 0, NONE, 0, 2, 0, 7];
+
+const BODY_CHUNK = [2, 0, 0, 0, 0, 9, 0x91, 0x92, 0x93, 0x94, 0x0501, 41];
 
 const PROGRAM = file(
   joined(
     ascii("SPARKPGM"),
-    u32(1),
-    u32(0),
-    u32(7),
+    u32(VERSION),
+    u32(GENERATION),
+    u32(ROOT),
+    u32(SINCE),
     u32(NONE),
-    u32(NONE),
-    u32(1),
-    u32(TABLES),
+    u32(COUNTED),
+    u32(TABLES_AND_LUAU_ENTRY),
   ),
   [
-    joined(u32(0, 1), text("hi")),
+    joined(u32(0, 2), text("hi"), text("there")),
     joined(u32(0, 1), f64(1.5)),
-    joined(u32(0, 1), text("start")),
-    u32(0, 1, 0),
-    u32(0),
-    keyed([], [{ key: 0, body: u32(NONE, NONE, 0, SCENE, NONE) }]),
-    keyed([], [{ key: 0, body: text("Start") }]),
-    keyed([], [{ key: 0, body: joined(text("file:///run.luau"), text("run")) }]),
+    joined(u32(0, 5), text("spare"), text("start.here"), text("other"), text("start"), text("last")),
+    u32(0, 5, NONE, 0, 1, 2, 3),
+    u32(2, 3, 1, NONE, 0, 2, 4, 2),
     keyed(
       [],
-      [{ key: 0, body: joined(u32(0, SCENE, NONE, NONE, 0, 1), text(MAIN), u32(1), u32(3, 0)) }],
+      [
+        { key: HERE, body: u32(6, 2, NONE, LABEL, START) },
+        { key: START, body: u32(NONE, NONE, START_SEQUENCE, SCENE, NONE) },
+      ],
     ),
-    keyed([], [{ key: 3, body: u32(...CHUNK_WORDS) }]),
-    u32(1, 0, 0),
-    joined(u32(1), text(MAIN), u32(1, 0)),
-    u32(0),
-    u32(0),
+    keyed([], [{ key: START, body: text("Start") }]),
+    keyed([], [{ key: LAST, body: joined(text("file:///run.luau"), text("run")) }]),
+    keyed(
+      [],
+      [
+        {
+          key: DECLARATIONS,
+          body: joined(u32(NONE, NONE, NONE, NONE, 0, 1), text(MAIN), u32(1), u32(5, 0)),
+        },
+        {
+          key: START_SEQUENCE,
+          body: joined(u32(START, SCENE, NONE, NONE, 5, 7), text(MAIN), u32(2), u32(6, 1, 8, 4)),
+        },
+        {
+          key: BODY_SEQUENCE,
+          body: joined(u32(START, SCENE, 6, 0, NONE, 2), text(MAIN), u32(1), u32(9, 0)),
+        },
+      ],
+    ),
+    keyed(
+      [],
+      [
+        { key: 5, body: u32(...DECLARATION_CHUNK) },
+        { key: 6, body: u32(...OWNER_CHUNK) },
+        { key: 8, body: u32(...LAST_CHUNK) },
+        { key: 9, body: u32(...BODY_CHUNK) },
+      ],
+    ),
+    u32(1, START, START_SEQUENCE),
+    joined(u32(1), text(MAIN), u32(1, START_SEQUENCE)),
+    joined(u32(1), text(MAIN), u32(DECLARATIONS)),
+    u32(1, 5),
     joined(u32(1), text("LIMIT")),
     joined(
       u32(1),
@@ -129,16 +190,28 @@ const PROGRAM = file(
   ],
 );
 
+const NEXT_ROOT = 12;
+const NEXT_SINCE = 11;
+
 const UPDATE = file(
-  joined(ascii("SPARKPGM"), u32(1), u32(0), u32(8), u32(7), u32(7), u32(1), u32(TABLES)),
+  joined(
+    ascii("SPARKPGM"),
+    u32(VERSION),
+    u32(GENERATION),
+    u32(NEXT_ROOT),
+    u32(NEXT_SINCE),
+    u32(ROOT),
+    u32(COUNTED),
+    u32(TABLES_AND_LUAU_ENTRY),
+  ),
   [
-    joined(u32(1, 1), text("yo")),
+    joined(u32(2, 1), text("yo")),
     undefined,
     undefined,
     undefined,
     undefined,
     undefined,
-    keyed([0], []),
+    keyed([START], [{ key: HERE, body: text("Here") }]),
     undefined,
     undefined,
     undefined,
@@ -153,7 +226,7 @@ const UPDATE = file(
 
 describe("a packed program written out by hand from section 11 of the format's description", () => {
   test("loads as the program its bytes spell out", () => {
-    expect(PROGRAM).toHaveLength(684);
+    expect(PROGRAM).toHaveLength(1260);
     const root = loadProgram(PROGRAM);
     const { parts } = root;
     expect({
@@ -165,55 +238,94 @@ describe("a packed program written out by hand from section 11 of the format's d
       symbols: parts.table.symbols,
       countIds: parts.table.countIds,
       counted: parts.table.counted,
-      remaps: parts.symbolRemaps,
+      remaps: parts.symbolRemaps.map((remap) => [...remap]),
       flows: [...parts.flows],
       scriptFlows: [...parts.scriptFlows],
       declarations: [...parts.declarations],
-      initialization: parts.initialization,
+      initialization: parts.initialization.map((chunk) => [...chunk]),
       labels: [...parts.labels],
       runFiles: [...parts.runFiles],
       constantNames: [...parts.tables!.constantNames],
       luauEntry: parts.tables!.luauEntry,
       structDefinitions: JSON.stringify(parts.tables!.structDefinitions),
     }).toEqual({
-      id: 7,
-      since: -1,
-      generation: 0,
-      strings: ["hi"],
+      id: ROOT,
+      since: SINCE,
+      generation: GENERATION,
+      strings: ["hi", "there"],
       numbers: [1.5],
-      symbols: ["start"],
-      countIds: [0],
-      counted: 1,
-      remaps: [],
-      flows: [[0, 0]],
-      scriptFlows: [[MAIN, [0]]],
-      declarations: [],
-      initialization: [],
-      labels: [[0, "Start"]],
-      runFiles: [[0, { uri: "file:///run.luau", label: "run" }]],
+      symbols: ["spare", "start.here", "other", "start", "last"],
+      countIds: [NONE, 0, 1, 2, 3],
+      counted: COUNTED,
+      remaps: [
+        [1, NONE, 0],
+        [4, 2],
+      ],
+      flows: [[START, START_SEQUENCE]],
+      scriptFlows: [[MAIN, [START_SEQUENCE]]],
+      declarations: [[MAIN, DECLARATIONS]],
+      initialization: [DECLARATION_CHUNK],
+      labels: [[START, "Start"]],
+      runFiles: [[LAST, { uri: "file:///run.luau", label: "run" }]],
       constantNames: ["LIMIT"],
-      luauEntry: false,
+      luauEntry: true,
       structDefinitions: '{"character":{"hero":{"name":"Hero","tags":[null,true,false,2.5]}}}',
     });
-    const row = root.sequence(0)!;
-    expect({ ...row, arrays: undefined }).toEqual({
-      id: 0,
-      arrays: undefined,
-      flow: 0,
-      kind: SCENE,
-      owner: NONE,
-      block: NONE,
-      uri: MAIN,
-      firstLine: 0,
-      span: 1,
-    });
-    expect(row.arrays.chunks.map((chunk) => [...chunk])).toEqual([CHUNK_WORDS]);
-    expect([...row.arrays.lineStarts]).toEqual([0]);
+    expect(
+      [...root.sequences()].map((row) => ({
+        ...row,
+        arrays: {
+          chunks: row.arrays.chunks.map((chunk) => [...chunk]),
+          lineStarts: [...row.arrays.lineStarts],
+        },
+      })),
+    ).toEqual([
+      {
+        id: DECLARATIONS,
+        arrays: { chunks: [DECLARATION_CHUNK], lineStarts: [0] },
+        flow: NONE,
+        kind: NONE,
+        owner: NONE,
+        block: NONE,
+        uri: MAIN,
+        firstLine: 0,
+        span: 1,
+      },
+      {
+        id: START_SEQUENCE,
+        arrays: { chunks: [OWNER_CHUNK, LAST_CHUNK], lineStarts: [1, 4] },
+        flow: START,
+        kind: SCENE,
+        owner: NONE,
+        block: NONE,
+        uri: MAIN,
+        firstLine: 5,
+        span: 7,
+      },
+      {
+        id: BODY_SEQUENCE,
+        arrays: { chunks: [BODY_CHUNK], lineStarts: [0] },
+        flow: START,
+        kind: SCENE,
+        owner: 6,
+        block: 0,
+        uri: MAIN,
+        firstLine: NONE,
+        span: 2,
+      },
+    ]);
+    expect(root.initialization[0]).toBe(root.sequence(DECLARATIONS)!.arrays.chunks[0]);
     expect(
       Object.fromEntries(
         Object.entries(parts.definitions).map(([field, column]) => [field, [...column]]),
       ),
-    ).toEqual({ chunk: [NONE], offset: [NONE], sequence: [0], kind: [SCENE], parent: [NONE] });
+    ).toEqual({
+      chunk: [NONE, 6, NONE, NONE, NONE],
+      offset: [NONE, 2, NONE, NONE, NONE],
+      sequence: [NONE, NONE, NONE, START_SEQUENCE, NONE],
+      kind: [NONE, LABEL, NONE, SCENE, NONE],
+      parent: [NONE, START, NONE, NONE, NONE],
+    });
   });
 
   test("is what the packer writes for that program", () => {
@@ -221,24 +333,27 @@ describe("a packed program written out by hand from section 11 of the format's d
   });
 
   test("takes an update written out the same way, which is what the packer writes between the two", () => {
+    expect(UPDATE).toHaveLength(244);
     const base = loadProgram(PROGRAM);
     const next = loadProgramUpdate(base, UPDATE);
     expect({
       id: next.id,
       since: next.since,
+      generation: next.generation,
       strings: next.table.strings.slice(0, next.table.extent.strings),
       labels: [...next.parts.labels],
       constantNames: [...next.parts.tables!.constantNames],
       runFiles: [...next.parts.runFiles],
     }).toEqual({
-      id: 8,
-      since: 7,
-      strings: ["hi", "yo"],
-      labels: [],
+      id: NEXT_ROOT,
+      since: NEXT_SINCE,
+      generation: GENERATION,
+      strings: ["hi", "there", "yo"],
+      labels: [[HERE, "Here"]],
       constantNames: ["LIMIT", "FLOOR"],
-      runFiles: [[0, { uri: "file:///run.luau", label: "run" }]],
+      runFiles: [[LAST, { uri: "file:///run.luau", label: "run" }]],
     });
     expect(firstDifference(packProgramUpdate(next, base), UPDATE)).toBe(-1);
-    expect(next.sequence(0)).toBe(base.sequence(0));
+    expect(next.sequence(START_SEQUENCE)).toBe(base.sequence(START_SEQUENCE));
   });
 });
