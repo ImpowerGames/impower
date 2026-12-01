@@ -14,7 +14,7 @@ import {
   type LayeredMorphDrawn,
   type LayeredMorphModel,
 } from "../../../../sparkdown/src/morph/layered";
-import { morphEasingJumps, morphEasingRange, morphEasingResume, type MorphEasingRange } from "../../../../sparkdown/src/morph/easing";
+import { morphEasingJumps, morphEasingRange, morphEasingResume, parseMorphEasing, type MorphEasing, type MorphEasingRange } from "../../../../sparkdown/src/morph/easing";
 import { hashText } from "../../../../sparkdown/src/morph/hash";
 import { morphMotionKeyframes, type MorphMotionFrame } from "../../../../sparkdown/src/morph/motion";
 import { own } from "../../../../sparkdown/src/morph/own";
@@ -644,7 +644,7 @@ interface PoseSet {
   width: number;
   height: number;
   grids: (number | undefined)[];
-  reaches: PoseReach[];
+  plans: (number[] | undefined)[];
   cut: Set<string>;
   keys: Map<string, string>;
   frames: Map<string, PoseFrame>;
@@ -3548,7 +3548,16 @@ export class MorphLayer {
     const plays = owner.plays.map(({ play }) => play);
     const rate = Number.isFinite(this.playback.frameRate) && this.playback.frameRate > 0 ? this.playback.frameRate : 0;
     const cut = plays.map((play) => cutMorph(artifact, play));
-    const reaches = plays.map((play) => playReach(artifact, play));
+    const plans = plays.map((play) => playPlan(artifact, play));
+    const planned = new Map<string, number[]>();
+    const offsetsOf = (i: number, grid: number): number[] | undefined => {
+      const plan = plans[i];
+      if (!plan) return undefined;
+      const key = `${i}:${grid}`;
+      let offsets = planned.get(key);
+      if (!offsets) planned.set(key, (offsets = planOffsets(grid, plan)));
+      return offsets;
+    };
     const full = plays.map((play, i) => {
       if (cut[i]) return undefined;
       const jumps = morphEasingJumps(play.timing.easing);
@@ -3575,7 +3584,7 @@ export class MorphLayer {
           cutOnly *= cutLooks[i]!;
           return;
         }
-        const tween = gridCount(grid, reaches[i]!);
+        const tween = grid > 0 ? (offsetsOf(i, grid)?.length ?? grid + 1) : 0;
         combinations *= tween + 1;
         looks *= tween + 1;
       });
@@ -3588,22 +3597,17 @@ export class MorphLayer {
     const fits = (grids: (number | undefined)[]) => bounded(grids) && counts(grids).tweenFrames * bytes <= room;
     const most = Math.max(0, ...full.map((grid) => grid ?? 0));
     const scaled = (share: number) => full.map((grid) => (grid === undefined ? undefined : most > 0 ? Math.floor((grid * share) / most) : 0));
-    if (fits(full)) return this.enumeratePoses(artifact, plays, cut, size, full, reaches, cutOptions, rest);
-    let low = 1;
-    let high = most - 1;
+    const offsetsFor = (grids: (number | undefined)[]) => grids.map((grid, i) => (grid !== undefined && grid > 0 ? offsetsOf(i, grid) : undefined));
+    if (fits(full)) return this.enumeratePoses(artifact, plays, cut, size, full, offsetsFor(full), cutOptions, rest);
     let best = 0;
-    while (low <= high) {
-      const mid = Math.floor((low + high) / 2);
-      if (fits(scaled(mid))) {
-        best = mid;
-        low = mid + 1;
-      } else {
-        high = mid - 1;
-      }
+    for (let share = most - 1; share >= 1; share--) {
+      if (!fits(scaled(share))) continue;
+      best = share;
+      break;
     }
     const chosen = scaled(best);
     for (let i = plays.length - 1; i >= 0 && !bounded(chosen); i--) if (chosen[i] === undefined) chosen[i] = 0;
-    return this.enumeratePoses(artifact, plays, cut, size, chosen, reaches, cutOptions, rest);
+    return this.enumeratePoses(artifact, plays, cut, size, chosen, offsetsFor(chosen), cutOptions, rest);
   }
 
   protected enumeratePoses(
@@ -3612,7 +3616,7 @@ export class MorphLayer {
     cut: boolean[],
     size: { width: number; height: number },
     grids: (number | undefined)[],
-    reaches: PoseReach[],
+    plans: (number[] | undefined)[],
     cutOptions: number[][],
     rest: string,
   ): PoseSet {
@@ -3620,9 +3624,9 @@ export class MorphLayer {
     const options = plays.map((_, i): PoseHead[] => {
       const grid = grids[i];
       if (grid === undefined) return [REST_POSE, ...cutOptions[i]!];
-      return [REST_POSE, ...gridOffsets(grid, reaches[i]!)];
+      return [REST_POSE, ...(plans[i] ?? (grid > 0 ? Array.from({ length: grid + 1 }, (_, k) => k / grid) : []))];
     });
-    const set: PoseSet = { width: size.width, height: size.height, grids: [...grids], reaches: [...reaches], cut: cutGroups, keys: new Map(), frames: new Map(), queue: [], running: false };
+    const set: PoseSet = { width: size.width, height: size.height, grids: [...grids], plans: [...plans], cut: cutGroups, keys: new Map(), frames: new Map(), queue: [], running: false };
     const heads: PoseHead[] = plays.map(() => REST_POSE);
     const visit = (at: number) => {
       if (at < plays.length) {
@@ -3740,7 +3744,7 @@ export class MorphLayer {
     let shown = REST_POSE;
     let showing: PoseSet | undefined;
     for (const set of candidates) {
-      const id = set.keys.get(poseKey(poses.artifact, plays, heads.map((head, i) => quantizePose(head, set.grids[i], set.reaches[i]!)), set.cut)) ?? REST_POSE;
+      const id = set.keys.get(poseKey(poses.artifact, plays, heads.map((head, i) => quantizePose(head, set.grids[i], set.plans[i])), set.cut)) ?? REST_POSE;
       if (id === REST_POSE) break;
       if (!set.frames.get(id)?.raster) continue;
       shown = id;
@@ -4406,68 +4410,51 @@ function poseOffsets(plays: readonly MorphPlay[], heads: readonly PoseHead[]): R
   return Object.keys(offsets).length ? offsets : undefined;
 }
 
-function quantizePose(head: PoseHead, grid: number | undefined, reach: PoseReach): PoseHead {
+function quantizePose(head: PoseHead, grid: number | undefined, plan: readonly number[] | undefined): PoseHead {
   if (head === REST_POSE) return head;
   if (grid === undefined) return clamp01(head);
   if (!(grid > 0)) return REST_POSE;
-  const at = Math.max(reach.min, Math.min(reach.max, head));
-  const near = gridValue(gridIndex(at, grid, reach), grid, reach);
-  return gridEnds(grid, reach).reduce((best, end) => (Math.abs(end - at) < Math.abs(best - at) ? end : best), near);
+  if (!plan || plan.length === 0) return Math.round(clamp01(head) * grid) / grid;
+  let lo = 0;
+  let hi = plan.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (plan[mid]! <= head) lo = mid;
+    else hi = mid;
+  }
+  return Math.abs(plan[hi]! - head) < Math.abs(head - plan[lo]!) ? plan[hi]! : plan[lo]!;
 }
 
 const clamp01 = (offset: number) => Math.max(0, Math.min(1, offset));
 
-function gridIndex(at: number, grid: number, reach: MorphEasingRange): number {
-  const share = (at / 2 - reach.min / 2) / (reach.max / 2 - reach.min / 2);
-  return Math.min(grid, Math.max(0, Math.round(share * grid)));
-}
-
-function gridValue(index: number, grid: number, reach: MorphEasingRange): number {
-  if (index === grid) return reach.max;
-  const share = index / grid;
-  return reach.min * (1 - share) + reach.max * share;
-}
-
-interface PoseReach {
-  min: number;
-  max: number;
+interface PosePlan {
+  ease: MorphEasing;
+  reflected: boolean;
   marks: number[];
 }
 
-function gridEnds(grid: number, reach: PoseReach): number[] {
-  return reach.marks.filter((mark) => gridValue(gridIndex(mark, grid, reach), grid, reach) !== mark);
-}
-
-function gridCount(grid: number, reach: PoseReach): number {
-  return grid > 0 ? grid + 1 + reach.marks.length : 0;
-}
-
-function gridOffsets(grid: number, reach: PoseReach): number[] {
-  if (!(grid > 0)) return [];
-  const steps = Array.from({ length: grid + 1 }, (_, index) => gridValue(index, grid, reach));
-  return [...steps, ...gridEnds(grid, reach)].sort((a, b) => a - b);
-}
-
-function reachOf(min: number, max: number, marks: number[]): PoseReach {
-  return { min, max, marks: [...new Set(marks)].filter((mark) => mark > min && mark < max) };
-}
-
-function playReach(artifact: MorphArtifact, play: MorphPlay): PoseReach {
+function playPlan(artifact: MorphArtifact, play: MorphPlay): PosePlan | undefined {
   const groups = morphGroups(artifact, play.morph);
   const overshoots = artifact.segments.some((segment) => groups.has(segment.group) && segment.transitions.some((t) => t.kind === "morph" && t.overshoot));
-  if (!overshoots) return { min: 0, max: 1, marks: [] };
-  const range = morphEasingRange(play.timing.easing);
-  if (play.timing.trigger !== "change") return reachOf(Math.min(0, range.min), Math.max(1, range.max), [0, 1]);
-  const min = Math.min(0, range.min, 1 - range.max);
-  return reachOf(min, Math.max(1 - min, range.max), [0, 1, range.min, range.max, 1 - range.min, 1 - range.max]);
+  if (!overshoots) return undefined;
+  const range: MorphEasingRange = morphEasingRange(play.timing.easing);
+  if (range.min >= 0 && range.max <= 1) return undefined;
+  const ease = parseMorphEasing(play.timing.easing) ?? ((x: number) => x);
+  const reflected = play.timing.trigger === "change";
+  const marks = reflected ? [0, 1, range.min, range.max, 1 - range.min, 1 - range.max] : [0, 1, range.min, range.max];
+  return { ease, reflected, marks };
+}
+
+function planOffsets(grid: number, plan: PosePlan): number[] {
+  const eased = Array.from({ length: grid + 1 }, (_, k) => plan.ease(k / grid));
+  const values = plan.reflected ? [...eased, ...eased.map((value) => 1 - value)] : eased;
+  return [...new Set([...values, ...plan.marks])].filter(Number.isFinite).sort((a, b) => a - b);
 }
 
 function onScreen(image: ImageState, morph: string): number | undefined {
   const poses = image.poses;
   const set = poses?.showing;
-  if (!poses || !set || poses.shown === REST_POSE) return undefined;
-  const reach = set.reaches[0];
-  if (!reach || (reach.min === 0 && reach.max === 1)) return undefined;
+  if (!poses || !set || poses.shown === REST_POSE || !set.plans[0]) return undefined;
   const at = set.frames.get(poses.shown)?.offsets[morph];
   return at !== undefined && Number.isFinite(at) ? at : undefined;
 }

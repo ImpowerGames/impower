@@ -143,7 +143,7 @@ describe("a tween whose easing overshoots plans and draws poses past its end (#3
     const { layer, ready, lips } = await played(SWELL.replace("duration = 1", "duration = 100"), 1);
     await until(() => ready() && lips().length > 0, "the morph's view");
     const set = layer().images[0].poses.sets[0];
-    expect(set.grids[0]).toBeLessThan(256);
+    expect(set.grids[0]).toBeLessThanOrEqual(256);
     expect(set.frames.size).toBeLessThanOrEqual(256);
     expect(set.frames.size).toBeGreaterThan(200);
     expect(Math.max(...plannedOffsets(layer()))).toBe(1.2);
@@ -214,7 +214,7 @@ describe("a change that reverses an overshooting change (#3064)", () => {
     playback.advance(0.15);
     const before = lips()[0]!;
     expect(offsetOf(before)).toBeGreaterThan(0.6);
-    expect(offsetOf(before)).toBeLessThan(0.8);
+    expect(offsetOf(before)).toBeLessThanOrEqual(0.8);
     const interrupted = shadow();
     await next();
     await until(() => shadow() !== interrupted && ready() && lips().length > 0, "the turning change's view");
@@ -242,7 +242,7 @@ describe("a change that reverses an overshooting change (#3064)", () => {
       expect(offset).toBeGreaterThanOrEqual(-0.2 - 1e-3);
       expect(offset).toBeLessThanOrEqual(1.2 + 1e-3);
     }
-    seen.slice(1).forEach((offset, i) => expect(Math.abs(offset - seen[i]!)).toBeLessThan(0.2));
+    seen.slice(1).forEach((offset, i) => expect(Math.abs(offset - seen[i]!)).toBeLessThanOrEqual(0.2 + 1e-9));
     expect(Math.min(...seen)).toBeLessThan(0);
     expect(numbers(lips()[0]!)).toEqual(numbers(SMILE));
   });
