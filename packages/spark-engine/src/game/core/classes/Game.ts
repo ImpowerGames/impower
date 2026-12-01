@@ -3973,23 +3973,17 @@ export class Game<T extends M = {}> {
     const queued = interpreter.queuedBeats;
     const beat = queued[0];
     if (
-      queued.length === 1 &&
       beat?.text &&
       !beat.load?.length &&
       !beat.cutscene?.length &&
+      !screenLine.image &&
+      !screenLine.audio &&
+      Object.keys(screenLine.layout ?? {}).every((key) => !beat.layout?.[key]) &&
       this._startAddress != null &&
       this._runtimeState.pathsExecutedThisFrame.has(this._startAddress)
     ) {
-      const combined = structuredClone(screenLine);
-      interpreter.merge(combined, beat);
-      const merged: Instructions = { ...beat, end: combined.end };
-      if (combined.text) merged.text = combined.text;
-      if (combined.image) merged.image = combined.image;
-      if (combined.imageOrder) merged.imageOrder = combined.imageOrder;
-      if (combined.audio) merged.audio = combined.audio;
-      if (combined.layout) merged.layout = combined.layout;
       interpreter.flush();
-      interpreter.requeue(merged);
+      interpreter.requeue(interpreter.mergeBefore(beat, screenLine));
       return;
     }
     interpreter.requeue(screenLine);

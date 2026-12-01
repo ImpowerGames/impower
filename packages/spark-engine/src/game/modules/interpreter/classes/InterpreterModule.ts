@@ -279,6 +279,16 @@ export class InterpreterModule extends Module<
     }
   }
 
+  mergeBefore(beat: Instructions, earlier: Instructions): Instructions {
+    const merged = structuredClone(beat);
+    this.merge(merged, earlier, true);
+    if (earlier.text && merged.text) merged.text = { ...earlier.text, ...merged.text };
+    if (earlier.image && merged.image) merged.image = { ...earlier.image, ...merged.image };
+    if (earlier.audio && merged.audio) merged.audio = { ...earlier.audio, ...merged.audio };
+    if (earlier.layout && merged.layout) merged.layout = { ...earlier.layout, ...merged.layout };
+    return merged;
+  }
+
   protected loadBeat(load: LoadInstruction[]): Instructions {
     const beat: Instructions = { load, end: 0 };
     if (this._state.box) beat.extended = {};

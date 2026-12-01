@@ -171,6 +171,23 @@ describe("screen lines before the previewed line that are not merged into it (#3
     expect(openNames(cutscene.ui)).toContain("hud");
   });
 
+  test("a screen line above a text line that changes the same layout is shown before it, keeping their order", async () => {
+    const reopened = await preview(scene(["[[open pause]]", "Four. [[navigate menu to settings]] [[open pause]]"]), "Four.", false);
+    expect(openNames(reopened.ui)).toEqual(expect.arrayContaining(["pause", "settings"]));
+    const navigatedAbove = await preview(
+      scene(["[[open pause]]", "[[open pause]] [[navigate menu to settings]]", "Four. [[open pause]]"]),
+      "Four.",
+      false,
+    );
+    expect(openNames(navigatedAbove.ui)).toEqual(expect.arrayContaining(["pause", "settings"]));
+  });
+
+  test("a screen line above a text line that also plays a cutscene is replayed with the text", async () => {
+    const withCutscene = await preview(scene(["[[open hud using fade over 1.5s]]", "Four. [[play intro]]"]), "Four.", true);
+    expect(withCutscene.held?.layout?.["hud"]).toEqual(opened);
+    expect(hudFades(withCutscene.h)).toEqual(["1.5s"]);
+  });
+
   test("replaying a screen line holds only its own change, not the screen line above it", async () => {
     const second = await preview(scene(["[[open pause]]", "[[open settings]]", "After."]), "[[open settings]]", true);
     expect(Object.keys(second.held?.layout ?? {})).toEqual(["settings"]);
