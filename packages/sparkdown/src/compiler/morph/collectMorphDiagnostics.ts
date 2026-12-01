@@ -14,11 +14,41 @@ import {
 } from "./bindMorph";
 import { ambiguousSpeechMorphs } from "../../morph/channel";
 import type { MorphProgramChannel } from "../../morph/types";
-import { isChangeMorph, parseMorphQualifiedState, withoutMorphOwnFields } from "./morphSchema";
+import { isChangeMorph, MORPH_TIMING_FIELDS, parseMorphQualifiedState, withoutMorphOwnFields } from "./morphSchema";
 import { plainPoseStates, poseStateProblems, readMorphBody, type MorphIssue } from "./readMorphBody";
-import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
+import { validateMorphDeclaration, type MorphDeclaration, type MorphUnassignedField } from "./validateMorph";
 
 type Context = { [type: string]: { [name: string]: any } };
+
+export interface WithdrawnDiagnostic {
+  uri: string;
+  from: number;
+  to: number;
+  inside?: string;
+}
+
+export const UNCLOSED_FUNCTION_PARAMETERS = "Missing ')' to close the function's parameter list";
+
+const TIMING_FIELDS: ReadonlySet<string> = new Set(MORPH_TIMING_FIELDS);
+
+function unassignedTimingFields(timing: unknown, sources: WeakMap<object, StructSource>, script: MorphScript): MorphUnassignedField[] | undefined {
+  if (!Array.isArray(timing)) return undefined;
+  const items = sources.get(timing)?.items ?? [];
+  if (items.length === 0 || items.length !== timing.length) return undefined;
+  const lines = new Map<number, SourceSpan>();
+  for (const item of items) {
+    const line = script.position(item.from).line;
+    const known = lines.get(line);
+    lines.set(line, known ? { from: Math.min(known.from, item.from), to: Math.max(known.to, item.to) } : { from: item.from, to: item.to });
+  }
+  const fields: MorphUnassignedField[] = [];
+  for (const span of lines.values()) {
+    const match = /^([A-Za-z_]\w*)[ \t]+(\S.*?)\s*$/.exec(script.read(span.from, span.to));
+    if (!match || !TIMING_FIELDS.has(match[1]!)) return undefined;
+    fields.push({ field: match[1]!, value: match[2]!, span });
+  }
+  return fields;
+}
 
 export interface LocatedMorphIssue extends MorphIssue {
   related?: { uri: string; message: string };
@@ -176,7 +206,7 @@ export function collectMorphIssues(
   inherit: (base: any, override: any) => any,
   declared: Context,
   channel?: MorphProgramChannel,
-  withdrawn?: { uri: string; from: number; to: number }[],
+  withdrawn?: WithdrawnDiagnostic[],
 ): Map<string, LocatedMorphIssue[]> {
   const result = new Map<string, LocatedMorphIssue[]>();
   const morphs = readWrittenMorphs(scripts);
@@ -204,6 +234,11 @@ export function collectMorphIssues(
     const ownKeyframes = morph.own.struct["keyframes"];
     const mixed = Array.isArray(ownKeyframes) ? morph.own.sources.get(ownKeyframes)?.mixed : undefined;
     if (mixed?.reported && isChangeMorph(effective)) withdrawn?.push({ uri: morph.uri, from: mixed.span.from, to: mixed.span.to });
+    const script = scripts.find((s) => s.uri === morph.uri)!;
+    const timingUnassigned = unassignedTimingFields(morph.own.struct["timing"], morph.own.sources, script);
+    for (const { span } of timingUnassigned ?? []) {
+      withdrawn?.push({ uri: morph.uri, from: span.from, to: span.to, inside: UNCLOSED_FUNCTION_PARAMETERS });
+    }
     const nameSpan = morph.nameNode ?? {
       from: morph.node.from,
       to: morph.node.from + "morph".length,
@@ -225,6 +260,7 @@ export function collectMorphIssues(
           effective,
           parentEffective,
           timingWritten: writtenTimingFields(ancestors, morph.own.struct, declared),
+          ...(timingUnassigned ? { timingUnassigned } : {}),
           ...(keyframesSupplier && Array.isArray(suppliedFrames)
             ? { inheritedKeyframes: { frames: suppliedFrames, sources: keyframesSupplier.own.sources } }
             : {}),

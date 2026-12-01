@@ -9,6 +9,7 @@ import {
   collectEffectiveMorphs,
   collectMorphIssues,
   type MorphScript,
+  type WithdrawnDiagnostic,
 } from "../morph/collectMorphDiagnostics";
 import { KEYFRAMES_MIXED_PROBLEM } from "../lower/lowerers/lowerStructBodyTyped";
 import { buildMorphChannel, shownLook, shownLookStruct } from "../../morph/channel";
@@ -659,6 +660,14 @@ function rangesEqual(a: Range, b: Range): boolean {
     a.end.line === b.end.line &&
     a.end.character === b.end.character
   );
+}
+
+function positionBefore(a: Range["start"], b: Range["start"]): boolean {
+  return a.line < b.line || (a.line === b.line && a.character <= b.character);
+}
+
+function rangeWithin(inner: Range, outer: Range): boolean {
+  return positionBefore(outer.start, inner.start) && positionBefore(inner.end, outer.end);
 }
 const FILE_TYPES = GRAMMAR_DEFINITION.fileTypes;
 
@@ -5424,7 +5433,7 @@ export class SparkdownCompiler {
     for (const source of [this._config.definitions?.builtins, program.chunks?.tables?.structDefinitions]) {
       for (const [type, table] of Object.entries(source ?? {})) declared[type] = { ...declared[type], ...table };
     }
-    const withdrawn: { uri: string; from: number; to: number }[] = [];
+    const withdrawn: WithdrawnDiagnostic[] = [];
     const issuesByUri = collectMorphIssues(
       scripts,
       program.context,
@@ -5433,14 +5442,16 @@ export class SparkdownCompiler {
       program.morphs,
       withdrawn,
     );
-    for (const { uri: scriptUri, from, to } of withdrawn) {
+    for (const { uri: scriptUri, from, to, inside } of withdrawn) {
       const list = program.diagnostics?.[scriptUri];
       const doc = this.documents.get(scriptUri);
       if (!list || !doc) continue;
       const range = doc.range(from, to);
-      program.diagnostics![scriptUri] = list.filter(
-        (d) => !((typeof d.message === "string" ? d.message : d.message.value) === KEYFRAMES_MIXED_PROBLEM && rangesEqual(d.range, range)),
-      );
+      program.diagnostics![scriptUri] = list.filter((d) => {
+        const message = typeof d.message === "string" ? d.message : d.message.value;
+        if (inside !== undefined) return !(message.startsWith(inside) && rangeWithin(d.range, range));
+        return !(message === KEYFRAMES_MIXED_PROBLEM && rangesEqual(d.range, range));
+      });
     }
     for (const [scriptUri, issues] of issuesByUri) {
       const doc = this.documents.get(scriptUri)!;

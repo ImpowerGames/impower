@@ -335,6 +335,15 @@ function paintFormProblems(entry: Record<string, unknown>): { field: string; mes
   return problems;
 }
 
+export interface MorphUnassignedField {
+  field: string;
+  value: string;
+  span: Span;
+}
+
+export const morphUnassignedProblem = ({ field, value }: MorphUnassignedField): string =>
+  `\`${field}\` needs \`=\` before its value: \`${field} = ${value}\`.`;
+
 export interface MorphDeclaration {
   name: Span;
   parent: Span | null;
@@ -343,6 +352,7 @@ export interface MorphDeclaration {
   effective: Record<string, unknown>;
   parentEffective: Record<string, unknown> | null;
   timingWritten: ReadonlySet<string>;
+  timingUnassigned?: readonly MorphUnassignedField[];
   inheritedKeyframes?: { frames: readonly unknown[]; sources: WeakMap<object, StructSource> };
   keyframesFromUnwrittenParent?: true;
 }
@@ -455,16 +465,8 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
   const timing = own["timing"];
   if (timing !== undefined) {
     if (!isRecord(timing)) {
-      const items = Array.isArray(timing) ? timing : [];
-      const spans = src(timing)?.items ?? [];
-      const unassigned = items.map((item, i) => {
-        const match = typeof item === "string" ? /^([A-Za-z_]\w*)\s+(\S.*)$/.exec(item.trim()) : null;
-        return match && has(MORPH_TIMING_FIELDS, match[1]) && spans[i] ? { field: match[1]!, value: match[2]!, span: spans[i]! } : undefined;
-      });
-      if (unassigned.length > 0 && unassigned.every((entry) => entry !== undefined)) {
-        for (const entry of unassigned) {
-          push(entry!.span, `\`${entry!.field}\` needs \`=\` before its value: \`${entry!.field} = ${entry!.value}\`.`);
-        }
+      if (decl.timingUnassigned?.length) {
+        for (const entry of decl.timingUnassigned) push(entry.span, morphUnassignedProblem(entry));
       } else {
         push(valueSpan(own, "timing"), "`timing` is a block of fields: `timing { duration = 0.25 }`.");
       }
@@ -808,7 +810,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
     if (effective["replay"] !== undefined) {
       push(replaySpan ?? decl.parent ?? decl.name, "replay" in own ? MORPH_CHANGE_UNUSED_REPLAY : `\`replay\`, inherited: ${MORPH_CHANGE_UNUSED_REPLAY}`);
     }
-  } else if (poseCount < 2) {
+  } else if (poseCount < 2 && !decl.timingUnassigned?.length) {
     const tooFew = "A morph needs at least two keyframes to move between.";
     const fromParent = decl.parent && !("keyframes" in own) && poseCount > 0;
     push(keySpan(own, "keyframes") ?? (fromParent ? decl.parent : decl.name), fromParent ? `\`keyframes\`, inherited: ${tooFew}` : tooFew);
