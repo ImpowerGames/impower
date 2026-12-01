@@ -756,26 +756,44 @@ export class ProgramStory implements StoryEngine {
       throw new Error("Can't load a save from inside a Continue.");
     }
     this.enableImages();
-    const held = this._state.beatImage;
+    const undo = this.undoLoad();
+    try {
+      return this.loadSaveOver(json);
+    } catch (e) {
+      undo();
+      throw e;
+    }
+  }
+
+  protected undoLoad(): () => void {
+    const state = this._state;
+    const held = state.beatImage;
     const before = this.capture();
     const history = [...this.history.records];
     const provisional = this.history.provisional;
     const pristine = this._stateIsPristine;
     const chosenAt = this._chosenAt;
+    const chosenAddress = this._chosenAddress;
+    const lineChosenAt = this._lineChosenAt;
     const currentBeat = this._currentBeat;
     const currentAtStep = this._currentAtStep;
-    try {
-      return this.loadSaveOver(json);
-    } catch (e) {
+    const ending = this._ending;
+    const continuing = this._asyncContinueActive;
+    const observed = state.variablesState.ObservedVariableChanges();
+    return () => {
       this.restoreInPlace(before);
-      this._state.beatImage = held;
+      state.beatImage = held;
       this.history.replace(history, provisional);
       this._stateIsPristine = pristine;
       this._chosenAt = chosenAt;
+      this._chosenAddress = chosenAddress;
+      this._lineChosenAt = lineChosenAt;
       this._currentBeat = currentBeat;
       this._currentAtStep = currentAtStep;
-      throw e;
-    }
+      this._ending = ending;
+      this._asyncContinueActive = continuing;
+      state.variablesState.ResumeVariableObservation(observed);
+    };
   }
 
   protected loadSaveOver(json: string): SaveHeader {

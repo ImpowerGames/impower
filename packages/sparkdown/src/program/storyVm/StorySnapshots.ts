@@ -71,7 +71,8 @@ export class StorySnapshots {
   }
 
   release(id: SnapshotId): void {
-    if (this._owned.delete(id)) {
+    this._owned.delete(id);
+    if (this._images.has(id)) {
       this._released.add(id);
     }
     this.forgetIfReleased(id);

@@ -63,6 +63,16 @@ describe("the story VM's snapshot operations over ProgramStory", () => {
     expect(vm.restore(beat)).toEqual({ ok: false, failure: { kind: "staleSnapshot" } });
   });
 
+  test("refuses a released id taken from the history once a reset empties the history", () => {
+    const { vm } = vmOf(STORY);
+    vm.run();
+    const recorded = vm.history().at(-1)!.snapshot;
+    vm.releaseSnapshot(recorded);
+    expect(vm.canRestore(recorded)).toBe(true);
+    vm.reset(1);
+    expect(vm.canRestore(recorded)).toBe(false);
+  });
+
   test("keeps a released beat that is captured again, under the same id, after a reset", () => {
     const { vm } = vmOf(STORY);
     vm.run();

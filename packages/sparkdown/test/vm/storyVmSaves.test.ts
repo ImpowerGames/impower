@@ -101,6 +101,56 @@ describe("the story VM's save operations over ProgramStory", () => {
     expect(vm.history()).toEqual(history);
   });
 
+  test.each([
+    ["before its line begins", 0, "ready"],
+    ["inside its line", 1, "paused"],
+  ] as const)("keeps the choice the story took, %s, when a load's choice replay throws", (_, steps, status) => {
+    const story = script(
+      "scene start",
+      "  & spin()",
+      "  choose",
+      "    * Take left",
+      "      Left.",
+      "    * Take right",
+      "      Right.",
+      "  end",
+      "end",
+      "",
+      "function spin()",
+      "  for i = 1, 2000 do",
+      "  end",
+      "end",
+    );
+    const { vm: source } = vmOf(story);
+    runToStop(source);
+    source.choose(0);
+    const incoming = source.toSave("");
+    if (!incoming.ok) throw new Error("no save");
+
+    let loading = false;
+    const { vm } = vmOf(
+      story,
+      {},
+      fixedHost({
+        progress: () => {
+          if (loading) vm.standing();
+        },
+      }),
+    );
+    runToStop(vm);
+    vm.choose(1);
+    if (steps > 0) {
+      expect(vm.run({ steps }).stop.kind).toBe("stepLimit");
+    }
+    loading = true;
+    expect(() => vm.loadSave(incoming.save)).toThrow(/not re-entrant/);
+    loading = false;
+    expect(vm.standing().status).toBe(status);
+    const after = vm.toSave("");
+    if (!after.ok) throw new Error("no save");
+    expect(vmOf(story).vm.loadSave(after.save)).toMatchObject({ ok: true, chose: { index: 1 } });
+  });
+
   test("refuses text that is not a save, and a save of a newer format", () => {
     const { vm } = vmOf(STORY);
     expect(vm.parseSave("not json")).toMatchObject({ ok: false, failure: { kind: "unreadable" } });

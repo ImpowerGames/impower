@@ -804,14 +804,8 @@ export class StoryVm implements Vm {
         const index = story.currentChoices.indexOf(choice);
         chose = { ...this.menu(choices), index };
       };
-      const paused = this.status() === "paused";
       try {
         this.script(() => story.loadSave(save));
-      } catch (error) {
-        if (paused) {
-          story.resumeLine();
-        }
-        throw error;
       } finally {
         story.state.cellsRead = null;
         story.onMakeChoice = null;

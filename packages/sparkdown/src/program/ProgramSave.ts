@@ -1966,7 +1966,7 @@ class SaveReader {
     };
   }
 
-  protected readCounts(beat: Record<string, any>, mark: boolean): void {
+  protected readCounts(beat: Record<string, any>): void {
     const state = this._state;
     for (const entry of Array.isArray(beat["counts"]) ? beat["counts"] : []) {
       const [form, visits, turn] = entry as [SavedSymbol, number, number | null];
@@ -1974,7 +1974,6 @@ class SaveReader {
       if (symbol === undefined) continue;
       const id = countIdOf(this.root.table, symbol);
       if (id < 0) continue;
-      if (mark) state.images?.count(id);
       state.SetCount(id, Number(visits), turn === null ? NEVER_VISITED : Number(turn));
     }
   }
@@ -2055,7 +2054,7 @@ class SaveReader {
         tail();
         state.visits = new Uint32Array(0);
         state.turns = new Int32Array(0);
-        this.readCounts(beat, false);
+        this.readCounts(beat);
       } else {
         const tracker = state.images;
         const globals = beat["globals"] ?? {};
@@ -2070,7 +2069,7 @@ class SaveReader {
           tracker?.global(String(name));
           variables.RestoreGlobal(String(name), undefined);
         }
-        this.readCounts(beat, true);
+        this.readCounts(beat);
         for (const token of Array.isArray(beat["tables"]) ? beat["tables"] : []) {
           JsonSerialisation.RedefineLoadSessionTable(token, (table) => tracker?.table(table));
         }
