@@ -119,17 +119,17 @@ import type { Animation } from "../types/Animation";
 import { keyframeScale } from "../utils/keyframeScale";
 import {
   animationDefinition,
-  beatOffset,
+  beatAnimationsEnd,
   layoutAnimation,
   layoutAnimations,
   heldPose,
   layoutArrivesByStyle,
   layoutTransitionParts,
   pictureLineAnimations,
+  layoutLineClauses,
   pictureLineEnd,
   timingFunction,
   withEntries,
-  withTiming,
   type AnimationContext,
   type AnimationEvent,
   type LayoutClauses,
@@ -6197,12 +6197,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return Boolean(e.with?.length || e.after || e.over) || pictureLineEnd(this.context as AnimationContext, e) > 0;
   }
 
-  beatOffset(timed: { afterIsBeatOffset?: true }): { afterIsBeatOffset?: true } {
-    return beatOffset(timed);
-  }
-
-  withTiming(entry: WithInstruction): Omit<AnimationEvent, "name"> {
-    return withTiming(entry);
+  beatAnimationsEnd(instructions: Pick<Instructions, "image" | "layout">): number {
+    return beatAnimationsEnd(this.context as AnimationContext, instructions);
   }
 
   async openLayout(
@@ -7005,11 +7001,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return done;
     };
     const runOwn = (e: LayoutInstruction): Promise<void> => {
-      const entries = this.withEntries(e);
-      const clauses: LayoutClauses[] = [
-        { ...(e.using ? { using: e.using } : {}), after: e.after, ...this.beatOffset(e), over: e.over, ease: e.ease },
-        ...entries.map((entry) => ({ with: entry.name, ...this.withTiming(entry) })),
-      ];
+      const clauses = layoutLineClauses(e);
       const { parts, ridesArrival } =
         e.control === LayoutVerb.clear
           ? { parts: [], ridesArrival: false }

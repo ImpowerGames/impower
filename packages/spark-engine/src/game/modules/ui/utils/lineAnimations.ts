@@ -1,6 +1,7 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { PICTURE_ELEMENT_NAME, sameTargetElement } from "@impower/sparkdown/src/compiler/utils/elementMatch";
-import type { ImageInstruction, WithInstruction } from "../../../core/types/Instruction";
+import type { ImageInstruction, LayoutInstruction, WithInstruction } from "../../../core/types/Instruction";
+import type { Instructions } from "../../../core/types/Instructions";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
 import { presenceStyleBlocks } from "../../../core/utils/presenceStyleBlocks";
 import type { LineAnimation } from "../classes/messages/WriteImageMessage";
@@ -444,6 +445,25 @@ export const screenLineEnd = (
     ...(directions.length ? layoutTransitionParts(context, clauses, false) : []),
   ]);
 };
+
+export const layoutLineClauses = (e: LayoutInstruction): LayoutClauses[] => [
+  { ...(e.using ? { using: e.using } : {}), after: e.after, ...beatOffset(e), over: e.over, ease: e.ease },
+  ...withEntries(e).map((entry) => ({ with: entry.name, ...withTiming(entry) })),
+];
+
+export const beatAnimationsEnd = (
+  context: AnimationContext | undefined,
+  instructions: Pick<Instructions, "image" | "layout">,
+): number =>
+  Math.max(
+    0,
+    ...Object.values(instructions.image ?? {})
+      .flat()
+      .map((e) => pictureLineEnd(context, e)),
+    ...Object.values(instructions.layout ?? {})
+      .flat()
+      .map((e) => screenLineEnd(context, e.control, layoutLineClauses(e))),
+  );
 
 const activeEnd = (animation: Animation): number => {
   const iterations = Number(animation.timing?.iterations ?? 1);
