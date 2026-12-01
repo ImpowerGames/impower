@@ -518,6 +518,7 @@ export interface StyleImageState {
   wrote?: Record<string, string>;
   shows?: Record<string, ImageState[]>;
   held?: true;
+  heldIndex?: number[];
   released?: string[];
   due?: true;
   done?: string[];
@@ -1871,12 +1872,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     for (const [target, written] of Object.entries(this._state.text ?? {})) {
       if (written?.some((state) => state.text)) {
-        names.add(target.split(" ")[0] ?? target);
+        names.add(this.targetElementName(target));
       }
     }
     for (const [target, events] of Object.entries(this._state.image ?? {})) {
       if (this.pictureShown(events)) {
-        names.add(target.split(" ")[0] ?? target);
+        names.add(this.targetElementName(target));
       }
     }
     return names;
@@ -1901,46 +1902,82 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
     for (const [target, entry] of Object.entries(this._state.styleImage ?? {})) {
       if (
-        entry.held &&
+        (entry.held || entry.heldIndex) &&
         this.targetStyleImages(target).some((conditions) => this.styleConditionKeys(conditions).some((key) => changed.has(key)))
       ) {
-        delete entry.held;
-        delete entry.released;
-        entry.due = true;
-        delete entry.done;
+        this.releaseStyleImageHolds(entry);
       }
     }
     return affected;
   }
 
+  protected releaseStyleImageHolds(entry: StyleImageState): void {
+    delete entry.held;
+    delete entry.heldIndex;
+    delete entry.released;
+    entry.due = true;
+    delete entry.done;
+  }
+
+  protected targetElementName(target: string): string {
+    const word = target.split(" ")[0] ?? target;
+    return word.split("#")[0] ?? word;
+  }
+
+  protected targetIndex(target: string): number | undefined {
+    const index = target.includes("#") ? Number(target.split("#")[1]) : NaN;
+    return Number.isInteger(index) ? index : undefined;
+  }
+
   holdStyleImages(target: string): void {
     const name = target.split("#")[0] ?? target;
-    if (this.targetStyleImages(name).length > 0) {
-      const entry = ((this._state.styleImage ??= {})[name] ??= {});
+    if (this.targetStyleImages(name).length === 0) {
+      return;
+    }
+    const entry = ((this._state.styleImage ??= {})[name] ??= {});
+    const index = this.targetIndex(target);
+    if (index === undefined) {
       entry.held = true;
+      delete entry.heldIndex;
       delete entry.released;
       delete entry.due;
       delete entry.done;
-      this.setStyleImageShows(target, this._state.image?.[target] ?? []);
+      for (const key of Object.keys(this._state.image ?? {})) {
+        if (key.startsWith(`${name}#`)) {
+          delete this._state.image![key];
+        }
+      }
+    } else {
+      if (!entry.heldIndex?.includes(index)) {
+        (entry.heldIndex ??= []).push(index);
+      }
+      const reached = new Set(this.textElements(target).map((element) => this.styleImageKey(element)));
+      if (entry.released) {
+        entry.released = entry.released.filter((key) => !reached.has(key));
+      }
     }
+    this.setStyleImageShows(target, this._state.image?.[target] ?? [], true);
   }
 
   forgetStyleImageShows(target: string): void {
-    this.setStyleImageShows(target, []);
+    this.setStyleImageShows(target, [], false);
   }
 
-  protected setStyleImageShows(target: string, state: ImageState[]): void {
+  protected setStyleImageShows(target: string, state: ImageState[], pin: boolean): void {
     const name = target.split("#")[0] ?? target;
     const entry = this._state.styleImage?.[name];
-    if (!entry?.shows) {
+    if (!entry) {
       return;
     }
     if (name === target) {
       delete entry.shows;
       return;
     }
+    if (!entry.shows && !pin) {
+      return;
+    }
     for (const element of this.textElements(target)) {
-      entry.shows[this.styleImageKey(element)] = structuredClone(state);
+      (entry.shows ??= {})[this.styleImageKey(element)] = structuredClone(state);
     }
   }
 
@@ -1975,8 +2012,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return element.id;
   }
 
-  protected styleImageHeld(entry: StyleImageState | undefined, key: string): boolean {
-    return Boolean(entry?.held) && !entry?.released?.includes(key);
+  protected styleImageHeld(entry: StyleImageState | undefined, element: Element): boolean {
+    if (!entry || entry.released?.includes(this.styleImageKey(element))) {
+      return false;
+    }
+    const name = this.styleImageTarget(element);
+    return Boolean(entry.held) || Boolean(entry.heldIndex?.some((index) => this.textElements(`${name}#${index}`).includes(element)));
   }
 
   protected styleImageShows(entry: StyleImageState, target: string, key: string): ImageState[] {
@@ -2059,11 +2100,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const appeared = first && !this._styleImageRestored.has(element);
     const target = this.styleImageTarget(element);
     const key = this.styleImageKey(element);
-    if (entry.held && !this._state.image?.[target]) {
-      delete entry.held;
-      delete entry.released;
-      entry.due = true;
-      delete entry.done;
+    const lost =
+      (entry.held && !this._state.image?.[target]) ||
+      entry.heldIndex?.some((index) => !this._state.image?.[`${target}#${index}`]);
+    if (lost) {
+      this.releaseStyleImageHolds(entry);
     }
     const wrote = entry.wrote?.[key];
     const due = Boolean(entry.due) && !entry.done?.includes(key);
@@ -2071,7 +2112,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const drawn = picture && picture !== "none" ? picture : undefined;
     const before = this.styleImageShows(entry, target, key);
     const shown = restored ? (this.image.shownIn(before)?.assets.join(" ") ?? "") : undefined;
-    const held = this.styleImageHeld(entry, key);
+    const held = this.styleImageHeld(entry, element);
     const writes = held
       ? wrote !== undefined && picture !== wrote
       : due || appeared || (restored ? (drawn ?? "") !== shown : picture !== wrote);
@@ -2132,7 +2173,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const key = this.styleImageKey(element);
     const entry = this._state.styleImage?.[target];
     const shows = entry?.shows?.[key];
-    if (!picture || picture === "none" || this.styleImageHeld(entry, key) || entry?.wrote?.[key] !== picture || !shows) {
+    if (!picture || picture === "none" || this.styleImageHeld(entry, element) || entry?.wrote?.[key] !== picture || !shows) {
       return;
     }
     void this.image.restoreOn(target, element, shows);

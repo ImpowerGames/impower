@@ -589,8 +589,8 @@ describe("a style's `image` on several elements through a reconnect, a move, a c
     expect(shownOn(h)).toEqual(["", "second"]);
   });
 
-  test("a script line that only moves the pictures keeps each element's own through a load", async () => {
-    const source = `layout main {\n  box #image=first { image }\n  box #image=second { image }\n}\n\n${scene("[[animate box to center over 1s]] Move.")}`;
+  test("a script line that only moves the pictures keeps each element's own picture and place through a load", async () => {
+    const source = `layout main {\n  box #image=first { image }\n  box #image=second { image }\n}\n\n${scene("[[animate box to left over 1s]] Move.")}`;
     const h = createHarness(source, 0, options);
     await h.ready;
     const [first, second] = idsOf(h, "box");
@@ -603,6 +603,14 @@ describe("a style's `image` on several elements through a reconnect, a move, a c
     await restored.ready;
     await flushMicrotasks(10);
     expect(shownOn(restored)).toEqual(["first", "second"]);
+    const placed = (id: string) =>
+      wire(restored.messages)
+        .filter((m: any) => m?.method === "ui/write-image" && m.params.target === "box" && m.params.elements?.includes(id))
+        .flatMap((m: any) => m.params.instructions)
+        .findLast((entry: any) => entry.content)?.framing;
+    const left = h.game.module.ui.getFraming("left");
+    expect(left).toBeDefined();
+    expect(idsOf(restored, "box").map(placed)).toEqual([left, left]);
   });
 
   test("restoring a checkpoint on the same page clears an element that was empty and keeps its sibling", async () => {
@@ -771,6 +779,55 @@ describe("a style's `image` beside script pictures, clears and loops, through a 
     expect(pictures(h)).toEqual(["scripted", "resting"]);
     const restored = await open(text, h.game.save());
     expect(pictures(restored)).toEqual(["scripted", "resting"]);
+  });
+
+  test("a script picture written to one indexed element before any sample holds only that element, through a load", async () => {
+    const text = source(undefined, "[[show box#0 scripted]] Hello.");
+    const h = await open(text);
+    await displayFirst(h);
+    expect(pictures(h)).toEqual(["scripted", ""]);
+    const [left, right] = idsOf(h, "box");
+    await report(h, "resting", right);
+    await report(h, "resting", left);
+    expect(pictures(h)).toEqual(["scripted", "resting"]);
+    const restored = await open(text, h.game.save());
+    expect(pictures(restored)).toEqual(["scripted", "resting"]);
+    const [loadedLeft, loadedRight] = idsOf(restored, "box");
+    await report(restored, "resting", loadedLeft);
+    await report(restored, "resting", loadedRight);
+    expect(pictures(restored)).toEqual(["scripted", "resting"]);
+  });
+
+  test("a newer script picture for the whole name replaces an older indexed one through a load", async () => {
+    const text = `layout main {\n  box { image }\n  box { image }\n}\n\nstyle box {\n  image = resting\n  @hovered { image = raised }\n}\n\nscene start\n  [[show box#0 scripted]] First.\n  [[show box raised]] Second.\nend\n`;
+    const h = await open(text);
+    const [left, right] = idsOf(h, "box");
+    await report(h, "resting", left);
+    await report(h, "resting", right);
+    h.jumpToFlow("start");
+    await h.display(h.nextBeat()!, true);
+    await flushMicrotasks(25);
+    expect(pictures(h)).toEqual(["scripted", "resting"]);
+    await h.display(h.nextBeat()!, true);
+    await flushMicrotasks(25);
+    expect(pictures(h)).toEqual(["raised", "raised"]);
+    const restored = await open(text, h.game.save());
+    expect(pictures(restored)).toEqual(["raised", "raised"]);
+  });
+
+  test("a preview counts an indexed picture that shows and hides during the replay as a `@showing` change", async () => {
+    const text = `layout main {\n  box { image }\n  badge { image }\n}\n\nstyle box {\n  image = resting\n  @showing(badge) { image = raised }\n}\n\nscene start\n  [[show box scripted]] First.\n  [[show badge#0 raised]] Showing.\n  [[hide badge#0]] Hidden.\n  Last cue.\nend\n`;
+    const line = text.split("\n").findIndex((row) => row.includes("Last cue."));
+    const h = createHarness(text, line, { ...options, connect: false });
+    h.game.setStartFrom({ file: MAIN_URI, line });
+    h.game.simulate();
+    expect(h.game.simulation).toBe("success");
+    await h.reconnect();
+    await h.preview(line);
+    await flushMicrotasks(25);
+    const [box] = idsOf(h, "box");
+    await report(h, "resting", box);
+    expect(pictures(h, ["", ""])[0]).toBe("resting");
   });
 
   test("two elements one loop builds keep their own pictures through a load", async () => {

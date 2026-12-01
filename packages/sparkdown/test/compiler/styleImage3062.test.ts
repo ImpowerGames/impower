@@ -205,6 +205,54 @@ style box {
     expect(diagnostics).toEqual([{ message: "`box` has no `image` to show a picture in.", text: "image" }]);
   });
 
+  test("gives a nested block the enclosing selector's self arm as well as its other arms", () => {
+    const style = `style frame {
+  @hovered, > badge {
+    @focused { image = none }
+  }
+}
+`;
+    const held = compile(`screen textbox {
+  frame {
+    image
+    badge { image }
+    slot
+  }
+}
+
+${style}`);
+    expect(held.diagnostics).toEqual([]);
+    expect(held.program.styleImages).toEqual({ badge: {}, frame: {} });
+    const empty = compile(`screen textbox {
+  frame {
+    badge { image }
+    slot
+  }
+}
+
+${style}`);
+    expect(empty.diagnostics).toEqual([{ message: "`frame` has no `image` to show a picture in.", text: "image" }]);
+  });
+
+  test("lists no condition the stylesheet refuses after a combinator", () => {
+    const { program, diagnostics } = compile(`screen textbox {
+  frame {
+    badge { image }
+    slot
+  }
+}
+
+style frame {
+  > badge {
+    image = none
+    @showing(hud) { image = none }
+  }
+}
+`);
+    expect(diagnostics.some((d) => d.message.includes("after a combinator"))).toBe(true);
+    expect(program.styleImages).toEqual({ badge: {} });
+  });
+
   test("reads a compound selector's element, not its class", () => {
     const { program, diagnostics } = compile(`screen textbox {
   frame {
