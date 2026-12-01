@@ -337,7 +337,10 @@ const renameInFrame = (vm: VmDebug & VmValues, text: string): string[] => {
     const table = local.value.table;
     const fields = vm.entries(table) ?? [];
     if (parsed.ok && fields.some((field) => field.key === "name")) {
-      vm.setEntry(table, "name", parsed.value);
+      const written = vm.setEntry(table, "name", parsed.value);
+      if (!written.ok) {
+        return [`${local.name}: ${written.failure.kind}`];
+      }
     }
     return fields.map((field) => `${local.name}.${field.key}`);
   });
@@ -500,10 +503,11 @@ export type SurfaceTypes = [
   Extends<RaisedBy<ReturnType<VmReactive["callTracked"]>>, { reads: Deps }>,
   Not<Extends<RaisedBy<ReturnType<VmRunning["call"]>>, { reads: Deps }>>,
   Extends<Extract<Stop, { kind: "chose" }>, { index: number; site: number }>,
+  Extends<"nanKey", FailureKindOf<ReturnType<VmDebug["setEntry"]>>>,
 ];
 
 const allTrue: SurfaceTypes = [
-  true, true, true, true, true, true, true, true, true, true,
+  true, true, true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true, true,
 ];
 
@@ -754,6 +758,28 @@ const sectionsOf = (text: string, level: string): Map<string, string> => {
     }
   }
   return sections;
+};
+
+const FAILURES: Record<string, readonly string[]> = {
+  createVm: ["malformed", "unknownFunction"],
+  setProgram: ["malformed", "unknownFunction", "wrongBase"],
+  start: ["unknownAddress", "unknownFlow"],
+  choose: ["noMenu", "noSuchChoice"],
+  call: ["paused", "raised", "unknownFunction"],
+  global: ["unknownGlobal"],
+  setGlobal: ["constant", "unknownGlobal"],
+  setHostField: ["notTable", "unknownGlobal"],
+  restore: ["staleSnapshot", "unplaced"],
+  loadSnapshot: ["staleSnapshot", "unloadable"],
+  toSave: ["noBeatStart"],
+  toSaveAt: ["staleSnapshot", "unrestorable"],
+  parseSave: ["newerFormat", "unreadable"],
+  checkSave: ["newerFormat", "unplaced", "unreadable"],
+  loadSave: ["newerFormat", "unplaced", "unreadable"],
+  loadSaveValues: ["newerFormat", "unreadable"],
+  setVariable: ["boundElsewhere", "constant", "noSuchFrame", "unknownVariable"],
+  setEntry: ["frozen", "nanKey", "staleTable"],
+  callTracked: ["paused", "raised", "staleArgument", "unknownFunction"],
 };
 
 const INVENTORY: Record<string, readonly string[]> = {
@@ -1050,12 +1076,11 @@ describe("the story VM's surface", () => {
         failures: surface && createVm ? failuresOf(surface, createVm) : [],
       },
     ].filter((member) => member.declaresFailure || member.failures.length > 0);
-    expect(fallible.length).toBeGreaterThan(1);
     expect(
-      fallible
-        .filter((member) => member.failures.length === 0)
-        .map((member) => member.name),
-    ).toEqual([]);
+      Object.fromEntries(
+        fallible.map((member) => [member.name, [...member.failures].sort()]),
+      ),
+    ).toEqual(FAILURES);
     const entries = [...sectionsOf(text, "####")];
     const entryOf = (operation: string): string =>
       entries.find(([heading]) => heading.startsWith(`\`${operation}(`))?.[1] ??
