@@ -173,6 +173,16 @@ describe("a play's progress follows an easing past its ends", () => {
     expect(gapped.at(1.5)).toEqual({ phase: "between", play: 0, offset: 1 });
   });
 
+  test("a finished play rests on the end drawing of its own direction, and an end within 0 and 1 stays where it is", () => {
+    const below = new MorphTimeline(timing("linear(0, 1.4 50%, -0.2)", { duration: 0.5, trigger: "change" }), morphRandom("s"));
+    expect(offsetAt(below, 0.25)).toBeCloseTo(1.4, 9);
+    expect(below.at(1)).toEqual({ phase: "done", play: 0, offset: 1 });
+    const reversed = new MorphTimeline(timing("linear(1.3, 0.5 50%, 0)", { direction: "reverse" }), morphRandom("s"));
+    expect(reversed.at(2)).toEqual({ phase: "done", play: 0, offset: 0 });
+    const short = new MorphTimeline(timing("linear(0, 0.8)"), morphRandom("s"));
+    expect(short.at(2)).toEqual({ phase: "done", play: 0, offset: 0.8 });
+  });
+
   test("the rim's easing swells past its end shape and settles on it", () => {
     const rim = new MorphTimeline(timing("cubic-bezier(0.541, 1.65, 0.609, 1.65)", { duration: 0.08 }), morphRandom("s"));
     let peak = 0;

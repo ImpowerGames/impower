@@ -1321,7 +1321,7 @@ export class MorphPlayback {
       offset,
       skip: start.position * duration,
       from: start.value,
-      ...(overshoots ? { hull: { min: Math.min(offset, reach.min), max: Math.max(offset, reach.max) } } : {}),
+      ...(overshoots ? { hull: { min: Math.min(offset, reach.min, 0), max: Math.max(offset, reach.max, 1) } } : {}),
     };
   }
 
@@ -1825,7 +1825,7 @@ export class MorphLayer {
       if (!turned && !(drawn.from === pair.from && drawn.to === pair.to)) return undefined;
       const head = pending ? { phase: "waiting" as const, offset: old.resume! } : this.playback.playhead(was.occurrence);
       if (head.phase !== "playing" && head.phase !== "waiting") return undefined;
-      const shown = old.turned ? 1 - head.offset : head.offset;
+      const shown = onScreen(old, was.play.morph) ?? (old.turned ? 1 - head.offset : head.offset);
       return { ref, turned, offset: turned ? 1 - shown : shown };
     }
     return undefined;
@@ -3548,7 +3548,7 @@ export class MorphLayer {
     const plays = owner.plays.map(({ play }) => play);
     const rate = Number.isFinite(this.playback.frameRate) && this.playback.frameRate > 0 ? this.playback.frameRate : 0;
     const cut = plays.map((play) => cutMorph(artifact, play));
-    const reaches = plays.map((play) => playReach(artifact, play, owner.turned));
+    const reaches = plays.map((play) => playReach(artifact, play));
     const full = plays.map((play, i) => {
       if (cut[i]) return undefined;
       const jumps = morphEasingJumps(play.timing.easing);
@@ -4418,11 +4418,14 @@ function quantizePose(head: PoseHead, grid: number | undefined, reach: MorphEasi
 const clamp01 = (offset: number) => Math.max(0, Math.min(1, offset));
 
 function gridIndex(at: number, grid: number, reach: MorphEasingRange): number {
-  return Math.min(grid, Math.max(0, Math.round(((at - reach.min) * grid) / (reach.max - reach.min))));
+  const share = (at / 2 - reach.min / 2) / (reach.max / 2 - reach.min / 2);
+  return Math.min(grid, Math.max(0, Math.round(share * grid)));
 }
 
 function gridValue(index: number, grid: number, reach: MorphEasingRange): number {
-  return index === grid ? reach.max : reach.min + (index * (reach.max - reach.min)) / grid;
+  if (index === grid) return reach.max;
+  const share = index / grid;
+  return reach.min * (1 - share) + reach.max * share;
 }
 
 function gridEnds(grid: number, reach: MorphEasingRange): number[] {
@@ -4439,15 +4442,24 @@ function gridOffsets(grid: number, reach: MorphEasingRange): number[] {
   return [...steps, ...gridEnds(grid, reach)].sort((a, b) => a - b);
 }
 
-function playReach(artifact: MorphArtifact, play: MorphPlay, turned: boolean | undefined): MorphEasingRange {
+function playReach(artifact: MorphArtifact, play: MorphPlay): MorphEasingRange {
   const groups = morphGroups(artifact, play.morph);
   const overshoots = artifact.segments.some((segment) => groups.has(segment.group) && segment.transitions.some((t) => t.kind === "morph" && t.overshoot));
   if (!overshoots) return { min: 0, max: 1 };
   const range = morphEasingRange(play.timing.easing);
-  const change = play.timing.trigger === "change";
-  const min = Math.min(0, range.min, change ? 1 - range.max : 0);
-  const max = Math.max(1, range.max, change ? 1 - range.min : 1);
-  return turned ? { min: 1 - max, max: 1 - min } : { min, max };
+  if (play.timing.trigger !== "change") return { min: Math.min(0, range.min), max: Math.max(1, range.max) };
+  const min = Math.min(0, range.min, 1 - range.max);
+  return { min, max: Math.max(1 - min, range.max) };
+}
+
+function onScreen(image: ImageState, morph: string): number | undefined {
+  const poses = image.poses;
+  const set = poses?.showing;
+  if (!poses || !set || poses.shown === REST_POSE) return undefined;
+  const reach = set.reaches[0];
+  if (!reach || (reach.min === 0 && reach.max === 1)) return undefined;
+  const at = set.frames.get(poses.shown)?.offsets[morph];
+  return at !== undefined && Number.isFinite(at) ? at : undefined;
 }
 
 function groupPoseText(group: string, pose: MorphGroupPose, cut: boolean): string {

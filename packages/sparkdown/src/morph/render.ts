@@ -43,7 +43,7 @@ function sampleBeyond(samples: number[][], ref: Pick<MorphGeometryRef, "reversed
   return start.map((v, k) => v + (end[k]! - v) * progress);
 }
 
-const fmt = (n: number) => String(Math.round(n * 1000) / 1000 || 0);
+const fmt = (n: number) => (Number.isFinite(n * 1000) ? String(Math.round(n * 1000) / 1000 || 0) : String(n));
 
 export function framePathData(frames: MorphFrames, values: number[]): string {
   let d = "";
