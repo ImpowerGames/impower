@@ -613,6 +613,19 @@ describe("a style's `image` on several elements through a reconnect, a move, a c
     expect(idsOf(restored, "box").map(placed)).toEqual([left, left]);
   });
 
+  test("a load waits for each element's own picture, not only the name's last one", async () => {
+    const source = `layout main {\n  box #image=first { image }\n  box #image=second { image }\n}\n\n${scene()}`;
+    const h = createHarness(source, 0, options);
+    await h.ready;
+    const [first, second] = idsOf(h, "box");
+    await report(h, "first", first);
+    await report(h, "second", second);
+    const restored = createHarness(source, 0, { ...options, loadCheckpoint: h.game.save() });
+    await restored.ready;
+    await flushMicrotasks(10);
+    expect(restored.game.module.ui.restoredPictureNames()).toEqual(expect.arrayContaining(["first", "second"]));
+  });
+
   test("restoring a checkpoint on the same page clears an element that was empty and keeps its sibling", async () => {
     const source = `layout main {\n  box { image }\n  box { image }\n}\n\nstyle box {\n  image = first\n  @hovered { image = none }\n}\n\n${scene()}`;
     const h = createHarness(source, 0, options);

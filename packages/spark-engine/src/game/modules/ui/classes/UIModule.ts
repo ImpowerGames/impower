@@ -1201,6 +1201,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
     }
+    for (const entry of Object.values(this._state.styleImage ?? {})) {
+      for (const events of Object.values(entry.shows ?? {})) {
+        for (const event of events) {
+          if (event.control === "show" && event.assets?.length) {
+            names.push(...event.assets);
+          }
+        }
+      }
+    }
     names.push(...this.casts.pictureNames());
     return names;
   }
