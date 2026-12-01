@@ -14,7 +14,7 @@ import type { GameState as PreviewGameState } from "@impower/spark-editor-protoc
 import type { PreviewLine } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
 import { MessageProtocol } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { advanceQueuedSynthPoints, dropQueuedSynthPoints, type SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
-import { FileChangeType } from "@impower/spark-editor-protocol/src/enums/FileChangeType";
+import type { FileChangeType } from "@impower/spark-editor-protocol/src/enums/FileChangeType";
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
 import { DidDeleteFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidDeleteFilesMessage";
 import { DidRenameFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidRenameFilesMessage";
@@ -372,7 +372,7 @@ export const advanceRequestedSynthPreviews = (message: unknown) => {
   const removed = DidDeleteFilesMessage.type.isNotification(message) ? message.params.files.map(({ uri }) => uri)
     : DidRenameFilesMessage.type.isNotification(message) ? message.params.files.map(({ oldUri }) => oldUri)
       : DidChangeWatchedFilesMessage.type.isNotification(message)
-        ? message.params.changes.filter(({ type }) => type === FileChangeType.Deleted).map(({ uri }) => uri)
+        ? message.params.changes.filter(({ type }) => type === (3 satisfies typeof FileChangeType.Deleted)).map(({ uri }) => uri)
         : [];
   if (removed.length) {
     const requested = workspace.requestedSynthPreviews.peek();
