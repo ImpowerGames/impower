@@ -23,12 +23,17 @@ const target = {
   range: { start: { line: 0, character: 0 }, end: { line: 4, character: 3 } },
 };
 const long = 'The parent "toneeeeeeeeeeeeeeeeeeeee" does not resolve to a synth.';
+const unbroken = `The parent "tone${"ThisParentNameIsStillBeingTyped".repeat(4)}" does not resolve to a synth.`;
+const tall = Array.from({ length: 8 }, (_, index) => `Sentence ${index + 1} of a diagnostic that runs taller than the plot.`).join(" ");
 const states: Record<string, SynthPreviewState> = {
   waiting: { target, explicit: false, muted: false },
   rendering: { target: { ...target, synth: { volume: 0.4 } }, explicit: false, muted: false },
   ready: { target: { ...target, synth: { volume: 0.4 } }, audio, explicit: false, muted: false },
   readyWithMessage: { target: { ...target, synth: { volume: 0.4 } }, audio, message: long, explicit: false, muted: false },
   invalid: { target: { ...target, diagnostic: long, unresolved: true }, message: long, explicit: false, muted: false },
+  unbroken: { target: { ...target, synth: { volume: 0.4 } }, audio, message: unbroken, explicit: false, muted: false },
+  tall: { target: { ...target, synth: { volume: 0.4 } }, audio, message: tall, explicit: false, muted: false },
+  tallWaiting: { target: { ...target, diagnostic: tall }, message: tall, explicit: false, muted: false },
 };
 
 describe("synth inspector wave box", () => {
@@ -45,12 +50,19 @@ describe("synth inspector wave box", () => {
           const wave = document.querySelector(".synth-wave")!.getBoundingClientRect();
           const fields = document.querySelector(".synth-inspector-fields")!.getBoundingClientRect();
           const status = document.querySelector<HTMLElement>('.synth-inspector [role="status"]');
-          return {
-            wave: wave.height,
-            fieldsTop: fields.top,
-            text: status?.textContent ?? "",
-            clipped: status != null && (status.scrollHeight > status.clientHeight + 1 || status.scrollWidth > status.clientWidth + 1),
-          };
+          let clipped = false;
+          if (status) {
+            const scrolls = ["auto", "scroll"].includes(getComputedStyle(status).overflowY);
+            status.scrollTop = status.scrollHeight;
+            const end = document.createRange();
+            end.selectNodeContents(status);
+            const last = Array.from(end.getClientRects()).at(-1);
+            const box = status.getBoundingClientRect();
+            clipped = status.scrollWidth > status.clientWidth + 1 ||
+              (status.scrollHeight > status.clientHeight + 1 && (!scrolls || status.tabIndex < 0)) ||
+              (last != null && (last.bottom > box.bottom + 1 || last.top < box.top - 1));
+          }
+          return { wave: wave.height, fieldsTop: fields.top, text: status?.textContent ?? "", clipped };
         });
       };
       const results: Record<string, Awaited<ReturnType<typeof measure>>> = {};
@@ -61,6 +73,8 @@ describe("synth inspector wave box", () => {
         expect({ name, clipped: result.clipped }).toEqual({ name, clipped: false });
       }
       expect(results["invalid"]!.text).toBe(long);
+      expect(results["unbroken"]!.text).toBe(unbroken);
+      expect(results["tall"]!.text).toBe(tall);
       expect(results["readyWithMessage"]!.text).toBe(long);
       expect(results["waiting"]!.text).toBe("Waiting for synth definition…");
       expect(results["rendering"]!.text).toBe("Rendering waveform…");

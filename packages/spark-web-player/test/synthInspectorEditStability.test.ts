@@ -122,18 +122,21 @@ describe("synth inspector while its definition is edited", () => {
     expect(other.canvas).toBeNull();
   });
 
-  it("keeps the author's scroll when the property under the caret is retyped in place", () => {
-    const onDelay = (version: number, property?: string): SynthPreviewState => ({ ...ready(version), target: { ...ready(version).target, property } });
-    show(onDelay(1, "delay"));
+  it("keeps the author's scroll while the line under the caret is edited and reveals a group when the caret moves", () => {
+    const at = (version: number, line: number, property?: string): SynthPreviewState =>
+      ({ ...ready(version), target: { ...ready(version).target, property }, line });
+    show(at(1, 5, "delay"));
     const fields = container!.querySelector<HTMLElement>(".synth-inspector-fields")!;
     const delay = container!.querySelector<HTMLElement>('[data-synth-group="delay"]')!;
     Object.defineProperty(delay, "offsetTop", { configurable: true, value: 420 });
     fields.scrollTop = 700;
-    show({ target: { ...declaration, version: 2, property: "dela" }, explicit: false, muted: false });
-    show(onDelay(3, "delay"));
+    show({ target: { ...declaration, version: 2, property: "dela" }, line: 5, explicit: false, muted: false });
+    show(at(3, 5));
+    show(at(4, 5, "delay"));
     expect(fields.scrollTop).toBe(700);
-    show(onDelay(3));
-    show(onDelay(3, "delay"));
+    show(at(4, 1));
+    expect(fields.scrollTop).toBe(700);
+    show(at(4, 5, "delay"));
     expect(fields.scrollTop).toBe(420);
   });
 
@@ -189,6 +192,7 @@ end
     expect(shown).not.toBeNull();
     expect(shown!.target).toMatchObject({ name: "bell", parent: "tonre", unresolved: true });
     expect(shown!.target.synth).toBeUndefined();
+    expect(shown!.line).toBe(caret.line);
     expect(shown!.message).toBe(shown!.target.diagnostic);
     expect(shown!.message).toBe('The parent "tonre" does not resolve to a synth.');
     compiler.updateDocument({ textDocument: { uri, version: 3 }, contentChanges: [{ text: source("tone") }] });

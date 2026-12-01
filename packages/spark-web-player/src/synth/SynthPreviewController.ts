@@ -33,6 +33,7 @@ export interface SynthPreviewState {
   explicit: boolean;
   muted: boolean;
   draft?: SynthDraft;
+  line?: number;
 }
 
 const targetKey = ({ uri, name, parent, range }: NonNullable<InspectSynthResult>) =>
@@ -636,6 +637,7 @@ export class SynthPreviewController {
         muted: !this.playInspectorAudio,
         message: target.diagnostic ?? target.hint,
         audio,
+        line: point.line,
       });
       if (target.synth && !audio) {
         this.rendering = request;

@@ -137,7 +137,9 @@ spark-web-player .synth-status {
   max-height: 100%;
   margin: 0;
   padding: 0.15rem 0.35rem;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
   font-size: 0.85em;
   background: color-mix(in srgb, var(--panel, Canvas) 88%, transparent);
 }
@@ -145,8 +147,13 @@ spark-web-player .synth-status {
 spark-web-player .synth-wave-plot:not(:has(canvas)) .synth-status {
   inset: 0;
   display: flex;
-  justify-content: center;
+  justify-content: safe center;
   background: none;
+}
+
+spark-web-player .synth-status:focus-visible {
+  outline: 2px solid var(--swp-focus-color, Highlight);
+  outline-offset: -2px;
 }
 
 spark-web-player .synth-status:empty {

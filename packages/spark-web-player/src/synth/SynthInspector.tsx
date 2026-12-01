@@ -460,14 +460,14 @@ export function SynthInspector({
 }) {
   const fieldsRef = useRef<HTMLDivElement>(null);
   const held = useRef<HeldSynth>({ declaration: state.target });
-  const revealed = useRef<string>();
+  const followed = useRef<{ line?: number }>();
   const { target, draft } = state;
   const fresh = draft?.audio ?? state.audio;
   if (sameSynthDeclaration(held.current.declaration, target)) {
     held.current = { ...held.current, declaration: target };
   } else {
     held.current = { declaration: target };
-    revealed.current = undefined;
+    followed.current = undefined;
   }
   if (target.synth) held.current = { ...held.current, synth: target.synth, fields: target.fields };
   if (fresh) held.current.audio = fresh;
@@ -481,20 +481,16 @@ export function SynthInspector({
   const noEditor: SynthEditor = { beginGesture() {}, draftValues() {}, cancelDraft() {}, commit: async () => false, restorable: () => undefined };
   const edit = editor ?? noEditor;
   useEffect(() => {
+    if (!fieldsRef.current || base == null) return;
+    if (followed.current && followed.current.line === state.line) return;
+    followed.current = { line: state.line };
     const property = target.property;
-    if (!property) {
-      revealed.current = undefined;
-      return;
-    }
-    if (!fieldsRef.current) return;
+    if (!property) return;
     const section = GROUPS[0]!.fields.some(({ key }) => key === property) ? "general" : property;
-    if (section === revealed.current) return;
     const group = Array.from(fieldsRef.current.querySelectorAll<HTMLElement>("[data-synth-group]"))
       .find((element) => element.dataset["synthGroup"] === section);
-    if (!group) return;
-    revealed.current = section;
-    fieldsRef.current.scrollTop = group.offsetTop;
-  }, [target.uri, target.name, target.property, base != null]);
+    if (group) fieldsRef.current.scrollTop = group.offsetTop;
+  }, [target.uri, target.name, target.property, state.line, base != null]);
   const chain = shown ? effectChain(shown) : [...REORDERABLE_EFFECTS];
   const ordered = [
     ...GROUPS.filter(({ key }) => !reorderable.has(key) && GROUPS.findIndex((g) => g.key === key) < GROUPS.findIndex((g) => g.key === "tremolo")),
@@ -515,7 +511,7 @@ export function SynthInspector({
         <figcaption>Wave</figcaption>
         <div class="synth-wave-plot">
           {audio ? <WavePlot values={audio.samples} min={waveformRange[0]} max={waveformRange[1]} label="Waveform" /> : null}
-          <p class="synth-status" role="status">{status ?? ""}</p>
+          <p class="synth-status" role="status" tabIndex={status ? 0 : undefined}>{status ?? ""}</p>
         </div>
         <div class="synth-time-axis">
           <span>0 ms</span>
