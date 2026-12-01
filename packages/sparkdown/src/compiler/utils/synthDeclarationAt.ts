@@ -21,7 +21,7 @@ export interface SynthDeclaration {
   property?: string;
 }
 
-function readPropertyKey(document: SparkdownDocument, property: SyntaxNode): string | undefined {
+export function readPropertyKey(document: SparkdownDocument, property: SyntaxNode): string | undefined {
   const content = property.getChild("LuauPropertyDefinition_content") ?? property;
   const bracket = content.getChild("LuauBracketKeyAssignment");
   if (bracket) {

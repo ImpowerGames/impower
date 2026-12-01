@@ -1,4 +1,5 @@
 import { historyField } from "@codemirror/commands";
+import { synthScrubbing, type SynthScrubEvent } from "../../../cm-synth-scrub/synthScrub";
 import {
   syntaxParserRunning,
   syntaxTreeAvailable,
@@ -150,6 +151,7 @@ interface EditorConfig {
   onContextMenu?: ContextMenuPresenter;
   tools?: EditorToolCommands;
   onChangeColor?: ColorPickerPresenter;
+  onScrubSynthField?: (event: SynthScrubEvent) => void;
   onPasteRefused?: () => void;
   scrollToLineNumber?: number;
   getEditorState?: () => SerializableEditorState;
@@ -531,6 +533,7 @@ const createEditorView = (
         config.onContextMenu ? presentContextMenu(config.onContextMenu) : [],
         config.tools ? editorToolCommands.of(config.tools) : [],
         config.onChangeColor ? presentColorPicker(config.onChangeColor) : [],
+        config.onScrubSynthField ? synthScrubbing(config.onScrubSynthField) : [],
         config.onPasteRefused ? onPasteRefused(config.onPasteRefused) : [],
         EditorView.theme(EDITOR_THEME, { dark: true }),
       ],

@@ -9,7 +9,8 @@ import { createAspectRatioSync } from "./aspectRatioSync";
 import { showSnackbar } from "../../utils/snackbar";
 import { createPlayerPreferenceSync, playerUrl } from "./playerPreferences";
 import { installPreviewInspector } from "./previewInspect";
-import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { ApplySynthEdit, ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { applySynthEdit } from "../../workspace/applySynthEdit";
 
 const SPARKDOWN_PLAYER_ORIGIN =
   import.meta.env.VITE_SPARKDOWN_PLAYER_ORIGIN || "";
@@ -216,6 +217,10 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
         const onChannelMessage = async (e: MessageEvent) => {
           const message = e.data;
           preferences.received(message);
+          if (ApplySynthEdit.isRequest(message)) {
+            iframeChannelRef.current?.sendResponse(message, () => applySynthEdit(message.params));
+            return;
+          }
           if (ChangeStartingValuesMessage.type.isRequest(message)) {
             const { start, changes } = message.params;
             Workspace.window.changeStartingValues(start, changes);

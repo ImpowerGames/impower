@@ -465,6 +465,14 @@
         {
           "command": "sparkdown.addAsset",
           "when": "false"
+        },
+        {
+          "command": "sparkdown.increaseValue",
+          "when": "editorLangId == sparkdown"
+        },
+        {
+          "command": "sparkdown.decreaseValue",
+          "when": "editorLangId == sparkdown"
         }
       ],
       "view/title": [
@@ -580,6 +588,18 @@
         "title": "Replay Beat",
         "category": "Sparkdown",
         "icon": "$(play-circle)"
+      },
+      {
+        "command": "sparkdown.increaseValue",
+        "title": "Increase Value",
+        "category": "Sparkdown",
+        "enablement": "editorLangId == sparkdown"
+      },
+      {
+        "command": "sparkdown.decreaseValue",
+        "title": "Decrease Value",
+        "category": "Sparkdown",
+        "enablement": "editorLangId == sparkdown"
       },
       {
         "command": "sparkdown.previewScreen",

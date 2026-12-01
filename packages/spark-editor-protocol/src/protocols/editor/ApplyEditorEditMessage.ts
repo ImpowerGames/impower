@@ -44,6 +44,7 @@ export interface ApplyEditorEditParams {
   closedTexts?: Record<string, string>;
   claim?: boolean;
   expectedTexts?: Record<string, string>;
+  versions?: Record<string, number>;
   fix?: EditorFix;
   undoFix?: EditorFixUndo;
 }
@@ -51,6 +52,7 @@ export interface ApplyEditorEditParams {
 export interface ApplyEditorEditResult {
   applied: string[];
   refused?: string[];
+  versions?: Record<string, number>;
   revert?: EditorFixRevert;
 }
 

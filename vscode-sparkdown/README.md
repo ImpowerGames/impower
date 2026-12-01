@@ -62,7 +62,11 @@ With Game Preview open, stopped and following the cursor, move the caret into a
 `define … as synth` block to see its waveform and parameters. Use **Sparkdown:
 Edit Synth** from the Command Palette to open the inspector explicitly. Press
 **Play** in the inspector to audition the sound. Use the preview's **Audio** menu
-to set beat audio and inspector audio independently.
+to set beat audio and inspector audio independently. Drag a slider in the
+inspector to change a value; releasing writes one edit and plays it once. Put
+the caret on a synth value and run **Sparkdown: Increase Value** or
+**Sparkdown: Decrease Value** to change it by one step; bind them in Keyboard
+Shortcuts to nudge from the keyboard.
 [Previewing a Line](../packages/sparkdown/docs/guide/PreviewingALine.md#inspecting-and-auditioning-a-synth)
 describes how to move between the script and inspector.
 

@@ -25,6 +25,7 @@ import { activateRuntimeDiagnostics } from "./utils/activateRuntimeDiagnostics";
 import { activateScreenPreview } from "./utils/activateScreenPreview";
 import { activateVirtualDeclarations } from "./utils/activateVirtualDeclarations";
 import { activatePortraitNormalization } from "./utils/activatePortraitNormalization";
+import { activateSynthValueNudge } from "./utils/activateSynthValueNudge";
 
 export function activate(context: vscode.ExtensionContext) {
   console.log("Sparkdown Activated");
@@ -51,6 +52,7 @@ export function activate(context: vscode.ExtensionContext) {
   activateVirtualDeclarations(context);
   activateInspector(context);
   activatePortraitNormalization(context);
+  activateSynthValueNudge(context);
   activateAddAsset(context);
 }
 

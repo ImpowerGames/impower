@@ -23,6 +23,8 @@ import {
   PreviewLineMessage,
   type PreviewLineParams,
 } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
+import { SynthFieldsMessage, type SynthFieldsParams, type SynthFieldsResult } from "@impower/spark-editor-protocol/src/protocols/textDocument/SynthFieldsMessage";
+import { getSynthFields } from "./utils/providers/getSynthFields";
 import { SparkdownLanguageServerWorkspace } from "./classes/SparkdownLanguageServerWorkspace";
 import { createImageCompositeOptions } from "./utils/providers/imagePreviewOptions";
 import { getVariantPicture, type ImageVariant } from "./utils/providers/getVariantPicture";
@@ -464,6 +466,9 @@ try {
       },
       params,
     ),
+  );
+  connection.onRequest(SynthFieldsMessage.method, (params: SynthFieldsParams): Promise<SynthFieldsResult> =>
+    profiled("lsp: synthFields", params.textDocument.uri, () => getSynthFields(workspace, params.textDocument.uri)),
   );
   connection.onRequest(
     "sparkdown/addressAt",
