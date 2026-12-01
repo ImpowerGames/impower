@@ -158,7 +158,6 @@ describe("`wait` holds exactly as long as what a screen line plays (I-2882)", ()
 
 describe("`wait` holds exactly as long as what a picture line plays (I-2882)", () => {
   it.each([
-    "hide backdrop using only_in",
     "hide backdrop using mixed over 2s",
     "show backdrop bg using only_out",
     "show backdrop bg using mixed over 2s",
@@ -171,10 +170,17 @@ describe("`wait` holds exactly as long as what a picture line plays (I-2882)", (
     "animate backdrop bg using mixed over 2s with shake",
     "animate backdrop bg after 1s using mixed",
     "animate backdrop to left over 2s with slow_in",
-    "show backdrop using mixed",
   ])("`[[%s wait]]`", async (directive) => {
     const { beat, played } = await picture(directive);
     expect(held(beat)).toBe(span(played));
+  });
+
+  it.each([
+    ["hide backdrop using only_in", 4],
+    ["show backdrop using mixed", 6],
+  ] as const)("`[[%s wait]]` holds for both halves of the transition (I-3061)", async (directive, whole) => {
+    const { beat } = await picture(directive);
+    expect(held(beat)).toBe(whole);
   });
 
   it("`[[animate backdrop to left over 2s with slow_in wait]]` travels for two seconds beside the animation", async () => {
@@ -194,12 +200,12 @@ describe("`wait` holds exactly as long as what a picture line plays (I-2882)", (
     expect(held(beat)).toBe(span(played));
   });
 
-  it("a transition missing its `on_hide` hides with the declared `hide`, and `wait` holds for that", async () => {
+  it("a transition missing its `on_hide` hides with the declared `hide`, and `wait` holds for the whole transition (I-3061)", async () => {
     const { beat, played } = await picture("hide backdrop using only_in");
     expect(played).toEqual(
       expect.arrayContaining([expect.objectContaining({ $name: "hide", timing: expect.objectContaining({ delay: "1.25s" }) })]),
     );
     expect(played.map((a) => a.$name)).not.toContain("slow_in");
-    expect(held(beat)).toBe(1.25);
+    expect(held(beat)).toBe(4);
   });
 });
