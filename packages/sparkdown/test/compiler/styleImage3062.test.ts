@@ -174,6 +174,37 @@ ${style}`);
     expect(empty.diagnostics).toEqual([{ message: "`box` has no `image` to show a picture in.", text: "image" }]);
   });
 
+  test("reads no subject from inside a selector's arguments", () => {
+    const { program, diagnostics } = compile(`screen textbox {
+  box { image }
+  badge
+  slot
+}
+
+style box {
+  @not(@is(tray), badge) { image = ui_box }
+}
+`);
+    expect(program.styleImages).toEqual({ box: {} });
+    expect(diagnostics).toEqual([]);
+  });
+
+  test("warns for the style's own element when one arm of a grouped selector is the element itself", () => {
+    const { program, diagnostics } = compile(`screen textbox {
+  box {
+    badge { image }
+  }
+  slot
+}
+
+style box {
+  @hovered, > badge { image = ui_box }
+}
+`);
+    expect(program.styleImages).toEqual({ badge: {}, box: {} });
+    expect(diagnostics).toEqual([{ message: "`box` has no `image` to show a picture in.", text: "image" }]);
+  });
+
   test("reads a compound selector's element, not its class", () => {
     const { program, diagnostics } = compile(`screen textbox {
   frame {

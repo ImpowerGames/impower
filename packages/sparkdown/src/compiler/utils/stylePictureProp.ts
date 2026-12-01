@@ -1,7 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
-import { selectorSubjects } from "./styleImageConditions";
+import { selectorArms } from "./styleImageConditions";
 
 export type StylePictureName = "image" | "background-image";
 
@@ -98,8 +98,11 @@ export const stylePictureTargets = (node: SyntaxNode, read: (from: number, to: n
   for (let parent = node.parent; parent; parent = parent.parent) {
     if (parent.name === "LuauStructBlock") {
       const key = parent.firstChild ? firstDescendantIn(parent.firstChild, new Set(["LuauStructBlockKey"])) : null;
-      const subjects = key ? selectorSubjects(read(key.from, key.to)) : [];
-      if (subjects.length > 0) return subjects;
+      const arms = key ? selectorArms(read(key.from, key.to)) : [];
+      const subjects = arms.filter((subject): subject is string => subject !== undefined);
+      if (subjects.length > 0) {
+        return subjects.length < arms.length ? [...new Set([...subjects, ...stylePictureTargets(parent, read)])] : subjects;
+      }
     }
     if (parent.name === "LuauStyle") {
       const name = firstDescendantIn(parent, new Set(["LuauDefineName"]));

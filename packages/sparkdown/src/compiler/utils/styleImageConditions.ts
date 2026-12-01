@@ -13,24 +13,43 @@ type ConditionKind = (typeof CONDITION_KINDS)[number];
 
 const isConditionKind = (state: string): state is ConditionKind => (CONDITION_KINDS as readonly string[]).includes(state);
 
-const NOT_ELEMENT = /@[\p{L}_-]+(?:\([^()]*\))?|#[^\s>+~,]*|\[[^\]]*\]|::?[\p{L}_-]+(?:\([^()]*\))?/gu;
+const NAME_TOKEN = /@[\p{L}_-]+|#[^\s>+~.:#]*|::?[\p{L}_-]+/gu;
 
 const ELEMENT_WORD = /[_\p{L}][\p{L}\p{N}_-]*/u;
 
 const COMBINATOR = /[\s>+~]+/;
+
+const withoutGroups = (text: string): string => {
+  let out = "";
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i]!;
+    if (quote) {
+      if (c === "\\") i += 1;
+      else if (c === quote) quote = null;
+      continue;
+    }
+    if (c === '"' || c === "'") quote = c;
+    else if (c === "(" || c === "[") depth += 1;
+    else if (c === ")" || c === "]") depth = Math.max(0, depth - 1);
+    else if (depth === 0) out += c;
+  }
+  return out;
+};
 
 const compoundSubject = (compound: string | undefined): string | undefined =>
   compound === undefined || compound.startsWith("&") ? undefined : compound.match(ELEMENT_WORD)?.[0];
 
 export const selectorArms = (key: string): (string | undefined)[] =>
   readSparkleSelector(key).items.map((item) =>
-    compoundSubject(item.replace(NOT_ELEMENT, "").split(COMBINATOR).filter(Boolean).at(-1)),
+    compoundSubject(withoutGroups(item).replace(NAME_TOKEN, "").split(COMBINATOR).filter(Boolean).at(-1)),
   );
 
-export const selectorSubjects = (key: string): string[] =>
+const selectorSubjects = (key: string): string[] =>
   selectorArms(key).filter((subject): subject is string => subject !== undefined);
 
-export const pathSubjects = (path: readonly string[]): string[] => {
+const pathSubjects = (path: readonly string[]): string[] => {
   for (let index = path.length - 1; index >= 0; index -= 1) {
     const subjects = selectorSubjects(path[index]!);
     if (subjects.length > 0) return subjects;
