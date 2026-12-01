@@ -603,7 +603,7 @@ async function confirmDrainedOnce(journalFile, { identifyProcess = processIdenti
   const exitAt = rows.indexOf(exited);
   const blockedAt = rows.findIndex((row, i) => i > exitAt && row.event === "blocked");
   if (blockedAt < 0 || blockedAt !== rows.length - 1) throw refuse("it does not end blocked after that exit, so its launcher may not have finished");
-  if (rows.slice(exitAt + 1, blockedAt).some((row) => !["probe-checkouts-removed", "review-state-checked"].includes(row.event))) throw refuse("rows other than probe cleanup and the review state check follow that exit; inspect it by hand");
+  if (rows.slice(exitAt + 1, blockedAt).some((row) => !["probe-checkouts-removed", "probe-cleanup-skipped", "probe-cleanup-failed", "review-state-checked"].includes(row.event))) throw refuse("rows other than probe cleanup and the review state check follow that exit; inspect it by hand");
   const directory = serviceRow.directory;
   if (typeof directory !== "string" || !path.isAbsolute(directory)) throw refuse("its execution-service row names no absolute directory");
   let files;
