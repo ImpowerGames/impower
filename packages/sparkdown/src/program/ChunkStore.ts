@@ -60,7 +60,7 @@ import { Op, opOf } from "./ProgramInstructions";
 import { alignParts, recordChunkParts, type HandedOn } from "./chunkParts";
 import {
   anonymousSymbol,
-  enclosingScene,
+  parentScene,
   internSymbol,
   isAnonymousSymbol,
   NUMBERED_SYNTHETIC_NAME,
@@ -1013,12 +1013,13 @@ export class ChunkStore {
       defs.parent[symbol] = -1;
     });
     flows.forEach((flow, f) => {
-      const symbol = symbols[f]!;
-      if (flow.kind === SymbolKind.Branch) {
-        const scene = enclosingScene(flow.name, (name) => this.table.symbolIds.get(name));
-        if (scene !== undefined && flowKinds.get(scene) === SymbolKind.Scene) {
-          defs.parent[symbol] = scene;
-        }
+      const scene = parentScene(
+        flow,
+        (name) => this.table.symbolIds.get(name),
+        (symbol) => flowKinds.get(symbol),
+      );
+      if (scene >= 0) {
+        defs.parent[symbols[f]!] = scene;
       }
     });
     for (const [chunk, place] of build.placed) {
@@ -2425,12 +2426,13 @@ export class ChunkStore {
     const flowKinds = new Map<number, SymbolKindValue>();
     flows.forEach((flow, f) => flowKinds.set(symbols[f]!, flow.kind));
     flows.forEach((flow, f) => {
-      const symbol = symbols[f]!;
-      if (flow.kind === SymbolKind.Branch) {
-        const scene = enclosingScene(flow.name, (name) => this.table.symbolIds.get(name));
-        if (scene !== undefined && flowKinds.get(scene) === SymbolKind.Scene) {
-          defs.parent[symbol] = scene;
-        }
+      const scene = parentScene(
+        flow,
+        (name) => this.table.symbolIds.get(name),
+        (symbol) => flowKinds.get(symbol),
+      );
+      if (scene >= 0) {
+        defs.parent[symbols[f]!] = scene;
       }
     });
     for (const row of root.sequences()) {

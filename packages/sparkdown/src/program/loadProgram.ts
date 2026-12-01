@@ -39,7 +39,7 @@ import {
 import {
   SymbolKind,
   UNDEFINED_KIND,
-  enclosingScene,
+  parentScene,
   type SequenceKind,
 } from "./ProgramSymbols";
 import type {
@@ -167,6 +167,7 @@ class ProgramLoad {
       runFiles: this.entries("runFiles", this._was.runFiles),
     };
     this.checkReferences(stored, symbols);
+    this.checkLabels(growth.symbols);
     this.checkInitialization(sequences, stored.initialization);
     const flows = this.flows(sequences);
     const parts: Omit<ProgramRootParts, "table"> = {
@@ -612,7 +613,7 @@ class ProgramLoad {
     sequences: ReadonlyMap<number, SequenceRow>,
     added: readonly string[],
   ): void {
-    const { extent, symbols: names, symbolIds } = this._was.table;
+    const { extent, symbolIds } = this._was.table;
     let addedIds: Map<string, number> | undefined;
     const symbolNamed = (name: string): number | undefined => {
       const held = symbolIds.get(name);
@@ -623,14 +624,26 @@ class ProgramLoad {
       return addedIds.get(name);
     };
     for (const [flow, id] of flows) {
-      if (sequences.get(id)!.kind !== SymbolKind.Branch) {
-        continue;
-      }
-      const name = flow < extent.symbols ? names[flow]! : added[flow - extent.symbols]!;
-      const scene = enclosingScene(name, symbolNamed);
-      const sceneRow = scene === undefined ? undefined : sequences.get(flows.get(scene) ?? -1);
-      if (scene !== undefined && sceneRow?.kind === SymbolKind.Scene) {
-        definitions.parent[flow] = scene;
+      definitions.parent[flow] = parentScene(
+        { name: this.nameOf(flow, added)!, kind: sequences.get(id)!.kind },
+        symbolNamed,
+        (scene) => sequences.get(flows.get(scene) ?? -1)?.kind,
+      );
+    }
+  }
+
+  protected nameOf(symbol: number, added: readonly string[]): string | undefined {
+    const { extent, symbols } = this._was.table;
+    return symbol < extent.symbols ? symbols[symbol] : added[symbol - extent.symbols];
+  }
+
+  protected checkLabels(added: readonly string[]): void {
+    for (const { key, value } of this._sections.labels?.records ?? []) {
+      if (value === this.nameOf(key, added)) {
+        this.refuse(
+          "malformed",
+          `gives symbol ${key} its own name as its label, and a label is held where it differs from the name.`,
+        );
       }
     }
   }
@@ -724,8 +737,15 @@ class ProgramLoad {
             `gives symbol ${id} the kind ${kind}, and the symbol is a flow, whose kind its sequence gives.`,
           );
         }
-        if (chunk !== -1 && definitions.kind[id] !== SymbolKind.Function) {
+        const callable = definitions.kind[id] === SymbolKind.Function;
+        if (chunk !== -1 && !callable) {
           this.refuse("malformed", `${exports}, and the symbol is a flow that is no function.`);
+        }
+        if (chunk === -1 && callable) {
+          this.refuse(
+            "malformed",
+            `gives flow ${id} a function's kind, and no chunk exports the symbol, so a call has nowhere to enter.`,
+          );
         }
         continue;
       }
@@ -772,7 +792,10 @@ class ProgramLoad {
   protected symbolRemaps(symbols: number): readonly Int32Array[] {
     const remaps = this._sections.symbolRemaps;
     if (!remaps) {
-      return this._was.symbolRemaps;
+      const kept = this._was.symbolRemaps;
+      return this._was.table instanceof LoadedTable
+        ? kept
+        : kept.slice(0, this._header.generation);
     }
     remaps.forEach((remap, from) => {
       const held = remaps[from + 1]?.length ?? symbols;
@@ -892,6 +915,12 @@ class ProgramLoad {
         this.refuse(
           "out-of-range",
           `names block ${row.block} as the place of sequence ${row.id}, and its owner has ${blocks} blocks.`,
+        );
+      }
+      if (row.owner !== -1 && row.firstLine !== -1) {
+        this.refuse(
+          "malformed",
+          `gives sequence ${row.id}, ${placeOf(row)}, the first line ${row.firstLine}, and a body's first line is -1, since its owner says where it starts.`,
         );
       }
       const { kinds, rule } = kindsOf(row);

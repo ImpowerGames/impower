@@ -48,12 +48,14 @@ export const internSymbol = (
   return id;
 };
 
-export const enclosingScene = (
-  branch: string,
+export const parentScene = (
+  flow: { readonly name: string; readonly kind: SequenceKind },
   symbolNamed: (name: string) => number | undefined,
-): number | undefined => {
-  const dot = branch.lastIndexOf(".");
-  return dot < 0 ? undefined : symbolNamed(branch.slice(0, dot));
+  flowKind: (symbol: number) => SequenceKind | undefined,
+): number => {
+  const dot = flow.kind === SymbolKind.Branch ? flow.name.lastIndexOf(".") : -1;
+  const scene = dot < 0 ? undefined : symbolNamed(flow.name.slice(0, dot));
+  return scene !== undefined && flowKind(scene) === SymbolKind.Scene ? scene : -1;
 };
 
 export const snapshotTable = (table: ProgramTable): ProgramTableSnapshot => ({

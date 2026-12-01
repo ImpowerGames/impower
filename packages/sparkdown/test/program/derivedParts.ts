@@ -12,11 +12,13 @@ export const derivedParts = (root: ProgramRoot): DerivedParts => {
   const symbols = parts.table.extent.symbols;
   const column = (values: ArrayLike<number>): number[] =>
     Array.from({ length: symbols }, (_, symbol) => values[symbol] ?? -1);
+  const byScript = <T>(entries: Iterable<[string, T]>): [string, T][] =>
+    [...entries].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const { chunk, offset, sequence, kind, parent } = parts.definitions;
   return {
     flows: [...parts.flows],
-    scriptFlows: [...parts.scriptFlows].map(([uri, ids]) => [uri, [...ids]]),
-    declarations: [...parts.declarations].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    scriptFlows: byScript([...parts.scriptFlows].map(([uri, ids]) => [uri, [...ids]])),
+    declarations: byScript(parts.declarations),
     definitions: {
       chunk: column(chunk),
       offset: column(offset),

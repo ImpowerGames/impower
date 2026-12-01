@@ -10,7 +10,7 @@ import {
   isPackedProgram,
 } from "../../src/program/packedProgramCodec";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { SymbolKind } from "../../src/program/ProgramSymbols";
+import { SymbolKind, parentScene, type SequenceKind } from "../../src/program/ProgramSymbols";
 import { derivedParts, sameDerivedParts } from "./derivedParts";
 import { describeRoot } from "./describeRoot";
 import {
@@ -247,13 +247,61 @@ describe("what a packed program does not hold is rebuilt from what it does", () 
           removed: [],
           records: file.sections.sequences!.records.map((record) =>
             record.value.owner === -1 && record.value.flow === symbol("star")
-              ? { key: record.key, value: { ...record.value, kind: SymbolKind.Function } }
+              ? { key: record.key, value: { ...record.value, kind: SymbolKind.Branch } }
               : record,
           ),
         },
       },
     });
     expect(parents(loadProgram(withoutItsScene))).toEqual([-1, -1, -1]);
+    const renamed: Record<string, string> = { star: "room.upper", "star.inner": "room.upper.inner" };
+    const inADottedScene = encodePacked({
+      header: file.header,
+      sections: {
+        ...file.sections,
+        symbols: {
+          base: 0,
+          items: file.sections.symbols!.items.map((name) => renamed[name] ?? name),
+        },
+      },
+    });
+    expect(parents(loadProgram(inADottedScene))).toEqual([-1, -1, symbol("star")]);
+  });
+
+  test("the one rule for a parent reads a branch's name up to its last dot and takes a scene alone", () => {
+    const symbols = new Map([
+      ["room", 0],
+      ["room.upper", 1],
+      ["hall", 2],
+    ]);
+    const kinds = new Map<number, SequenceKind>([
+      [0, SymbolKind.Scene],
+      [1, SymbolKind.Scene],
+      [2, SymbolKind.Branch],
+    ]);
+    const parent = (name: string, kind: SequenceKind = SymbolKind.Branch) =>
+      parentScene(
+        { name, kind },
+        (named) => symbols.get(named),
+        (scene) => kinds.get(scene),
+      );
+    expect({
+      inADottedScene: parent("room.upper.inner"),
+      inAScene: parent("room.side"),
+      inABranch: parent("hall.side"),
+      inNoFlow: parent("nowhere.side"),
+      withNoDot: parent("side"),
+      aScene: parent("room.side", SymbolKind.Scene),
+      aFunction: parent("room.side", SymbolKind.Function),
+    }).toEqual({
+      inADottedScene: 1,
+      inAScene: 0,
+      inABranch: -1,
+      inNoFlow: -1,
+      withNoDot: -1,
+      aScene: -1,
+      aFunction: -1,
+    });
   });
 });
 
@@ -483,6 +531,32 @@ describe("the packed form of a program's values", () => {
     const repacked = decodePacked(packProgram(root)).sections;
     expect(repacked.labels!.records).toEqual([{ key: symbol, value: "a shown label" }]);
     expect(repacked.runFiles!.records.map((record) => record.key)).toEqual([symbol]);
+  });
+
+  test("a label is written where it differs from its symbol's name, and a function's own name is not written again", () => {
+    const source = "scene start\n  & local twice = function(n) return n * 2 end\n  Hello.\nend\nfunction double(n)\n  return n * 2\nend\n";
+    const root = editingSession(scriptProject("labels", [["main.sd", source]])).compile()!;
+    const double = root.table.symbolIds.get("double")!;
+    expect(root.parts.labels.get(double)).toBe("double");
+    const packed = packProgram(root);
+    const written = decodePacked(packed).sections.labels!.records;
+    expect(written.map((record) => record.key)).not.toContain(double);
+    expect(written.length).toBeGreaterThan(0);
+    expect(written.every((record) => record.value !== root.table.symbols[record.key])).toBe(true);
+    const loaded = loadProgram(packed);
+    expect(loaded.labelOf(double)).toBe("double");
+    expect(written.map((record) => loaded.labelOf(record.key))).toEqual(
+      written.map((record) => root.labelOf(record.key)),
+    );
+  });
+
+  test("the constant names are written in the order the root holds them, and come back in it", () => {
+    const source = "const ZETA = 2\nconst ALPHA = 1\nconst MIDDLE = 3\nscene start\n  Hello.\nend\n";
+    const root = editingSession(scriptProject("constants", [["main.sd", source]])).compile()!;
+    expect([...root.tables!.constantNames]).toEqual(["ZETA", "ALPHA", "MIDDLE"]);
+    const packed = packProgram(root);
+    expect(decodePacked(packed).sections.constantNames).toEqual(["ZETA", "ALPHA", "MIDDLE"]);
+    expect([...loadProgram(packed).tables!.constantNames]).toEqual(["ZETA", "ALPHA", "MIDDLE"]);
   });
 
   test.each([

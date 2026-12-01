@@ -425,6 +425,21 @@ describe("what an update holds", () => {
     ).toBe(-1);
   });
 
+  test("a root loaded from an update to a compiler's root keeps its remaps when the compiler reseeds", () => {
+    const editing = session(STORY);
+    const first = editing.compile()!;
+    const second = editing.edit([replaceEdit(editing.text, "Strong.", "Weak.")])!;
+    const update = packProgramUpdate(second, first);
+    expect(decodePacked(update).sections.symbolRemaps).toBeUndefined();
+    const onTheCompilers = loadProgramUpdate(first, update);
+    const onALoaded = loadProgramUpdate(loadProgram(packProgram(first)), update);
+    const held = () => [onTheCompilers, onALoaded].map((root) => root.parts.symbolRemaps.length);
+    expect(held()).toEqual([first.generation, first.generation]);
+    reseedBinaryTable(editing.compiler);
+    expect(first.parts.symbolRemaps.length).toBeGreaterThan(first.generation);
+    expect(held()).toEqual([first.generation, first.generation]);
+  });
+
   test("a preview compile between two programs leaves the update between them whole", () => {
     const editing = session(STORY);
     const chain = new UpdateChain();

@@ -1,6 +1,6 @@
 import { MAX_COUNT, MAX_ID } from "./byteLayout";
 import { PackedProgramError } from "./PackedProgramError";
-import { chunkId, sameChunks, type ProgramChunk } from "./ProgramChunk";
+import { chunkId, type ProgramChunk } from "./ProgramChunk";
 import {
   chunkIn,
   type ProgramRoot,
@@ -167,7 +167,30 @@ const changedEntries = <T>(
   return { removed: removed.sort(ascending), records: records.sort(byKey) };
 };
 
-const sameText = (a: string, b: string): boolean => a === b;
+const shownLabel = (parts: ProgramRootParts, symbol: number): string | undefined => {
+  const label = parts.labels.get(symbol);
+  return label === parts.table.symbols[symbol] ? undefined : label;
+};
+
+const changedLabels = (
+  parts: ProgramRootParts,
+  before: ProgramRootParts | undefined,
+): KeyedSection<string> => {
+  const removed: number[] = [];
+  const records: KeyedRecord<string>[] = [];
+  for (const symbol of parts.labels.keys()) {
+    const label = shownLabel(parts, symbol);
+    if (label !== undefined && label !== (before && shownLabel(before, symbol))) {
+      records.push({ key: symbol, value: label });
+    }
+  }
+  for (const symbol of before?.labels.keys() ?? []) {
+    if (shownLabel(before!, symbol) !== undefined && shownLabel(parts, symbol) === undefined) {
+      removed.push(symbol);
+    }
+  }
+  return { removed: removed.sort(ascending), records: records.sort(byKey) };
+};
 
 const sameRunFile = (a: RunFile, b: RunFile): boolean =>
   a.uri === b.uri && a.label === b.label;
@@ -186,6 +209,24 @@ const sequenceRecord = (row: SequenceRow): KeyedRecord<SequenceRecord> => ({
     lineStarts: row.arrays.lineStarts,
   },
 });
+
+const sameRecord = (row: SequenceRow, was: SequenceRow): boolean =>
+  row.flow === was.flow &&
+  row.kind === was.kind &&
+  row.owner === was.owner &&
+  row.block === was.block &&
+  row.firstLine === was.firstLine &&
+  row.span === was.span &&
+  row.uri === was.uri &&
+  sameIds(row.arrays.lineStarts, was.arrays.lineStarts) &&
+  row.arrays.chunks.length === was.arrays.chunks.length &&
+  row.arrays.chunks.every((chunk, entry) => chunkId(chunk) === chunkId(was.arrays.chunks[entry]!));
+
+const sameWords = (chunk: ProgramChunk, was: ProgramChunk | undefined): boolean =>
+  chunk === was ||
+  (was !== undefined &&
+    chunk.length === was.length &&
+    chunk.every((word, at) => word === was[at]));
 
 const changedSequences = (
   root: ProgramRoot,
@@ -215,12 +256,20 @@ const changedSequences = (
     }
     placed.add(id);
   };
-  for (const row of root.sequences()) {
+  for (const [key, row] of root.parts.sequences) {
+    if (key !== row.id) {
+      throw new PackedProgramError(
+        "unpackable",
+        `Root ${root.id} holds sequence ${row.id} under the key ${key}, and a packed program keys a sequence by its id.`,
+      );
+    }
     const was = previous?.sequence(row.id);
     if (was === row) {
       continue;
     }
-    rows.push(row);
+    if (!was || !sameRecord(row, was)) {
+      rows.push(row);
+    }
     for (const chunk of row.arrays.chunks) {
       place(row, chunk);
     }
@@ -231,7 +280,7 @@ const changedSequences = (
       leave(was);
     }
     for (const chunk of row.arrays.chunks) {
-      if (!previous || chunkIn(previous, chunkId(chunk)) !== chunk) {
+      if (!previous || !sameWords(chunk, chunkIn(previous, chunkId(chunk)))) {
         chunks.push({ key: chunkId(chunk), value: chunk });
       }
     }
@@ -280,7 +329,7 @@ const sectionsOf = (root: ProgramRoot): PackedSections => {
     countIds: countIdsFrom(table, 0),
     symbolRemaps: remapsOf(parts),
     kinds: changedKinds(parts, undefined),
-    labels: changedEntries(parts.labels, new Map(), sameText),
+    labels: changedLabels(parts, undefined),
     runFiles: changedEntries(parts.runFiles, new Map(), sameRunFile),
     ...changedSequences(root, undefined),
     flowOrder: flowOrderOf(parts),
@@ -374,12 +423,12 @@ const changedSections = (
     countIds: appended(countIdsFrom(table, held.symbols)),
     symbolRemaps: sameRemaps(remaps, remapsOf(before)) ? undefined : remaps,
     kinds: changedKeys(changedKinds(parts, before)),
-    labels: changedKeys(changedEntries(parts.labels, before.labels, sameText)),
+    labels: changedKeys(changedLabels(parts, before)),
     runFiles: changedKeys(changedEntries(parts.runFiles, before.runFiles, sameRunFile)),
     sequences: changedKeys(sequences),
     chunks: changedKeys(chunks),
     flowOrder: sameIds(flowOrder, flowOrderOf(before)) ? undefined : flowOrder,
-    initialization: sameChunks(root.initialization, previous.initialization)
+    initialization: sameIds(initialization, previous.initialization.map(chunkId))
       ? undefined
       : initialization,
     constantNames: changed(constantNamesOf(parts), constantNamesOf(before)),

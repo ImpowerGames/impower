@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { ByteWriter } from "../../src/program/ByteWriter";
 import { PackedProgramError } from "../../src/program/PackedProgramError";
 import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
@@ -578,11 +579,13 @@ describe("a malformed packed program is refused with an error that names what is
   });
 
   test("a record or a count that needs more bytes than its section holds is malformed, not truncated", () => {
-    const { bytes } = compiled();
+    const bytes = changed(compiled().file, (s) => {
+      s.labels = { removed: [], records: [{ key: 0, value: "a shown label" }] };
+    });
     const view = new DataView(bytes.buffer);
     const labelsAt = view.getUint32(36 + 6 * 8, true);
     const records = view.getUint32(labelsAt + 4, true);
-    expect(records).toBeGreaterThan(0);
+    expect(records).toBe(1);
     expect(refusal(() => loadProgram(patched(bytes, labelsAt + 8 + records * 8, 100)))).toMatchObject({
       problem: "malformed",
       message: expect.stringMatching(/labels section, entry \d+ needs 100 bytes at byte \d+, and \d+ are left/),
@@ -797,6 +800,45 @@ describe("a program whose stored orders and kinds do not fit its rows is refused
       /gives symbol \d+ the kind 4, a function's or a label's, and no chunk exports the symbol/,
     ],
     [
+      "a flow given a function's kind that no chunk exports",
+      (s) => {
+        s.sequences = {
+          removed: [],
+          records: s.sequences.records.map((record) =>
+            record.value.owner === -1 && record.value.kind === SymbolKind.Scene
+              ? { key: record.key, value: { ...record.value, kind: SymbolKind.Function } }
+              : record,
+          ),
+        };
+      },
+      /gives flow \d+ a function's kind, and no chunk exports the symbol, so a call has nowhere to enter/,
+    ],
+    [
+      "a body given a first line of its own",
+      (s) => {
+        s.sequences = {
+          removed: [],
+          records: s.sequences.records.map((record) =>
+            record.value.owner === -1
+              ? record
+              : { key: record.key, value: { ...record.value, firstLine: 777 } },
+          ),
+        };
+      },
+      /gives sequence \d+, the body of block \d+ of chunk \d+, the first line 777, and a body's first line is -1, since its owner says where it starts/,
+    ],
+    [
+      "a label that repeats its symbol's name",
+      (s) => {
+        const key = s.symbols.items.indexOf("double");
+        s.labels = {
+          removed: [],
+          records: [...s.labels.records, { key, value: "double" }].sort((a, b) => a.key - b.key),
+        };
+      },
+      /gives symbol \d+ its own name as its label, and a label is held where it differs from the name/,
+    ],
+    [
       "a scene's flow that a chunk exports",
       (s) => {
         const scene = s.sequences.records.find(
@@ -1001,6 +1043,27 @@ end
       message: expect.stringMatching(
         /^The program update holds chunk \d+ in a script's declarations, and its initialization does not run it\.$/,
       ),
+    });
+  });
+
+  test("an update that leaves a function without the chunk row that exports it", () => {
+    const { root, file } = compiled();
+    const double = root.table.symbolIds.get("double")!;
+    const exporting = file.sections.chunks.records.find(
+      ({ value }) => value[H_EXPORT_ROWS]! > 0 && value[exportTableStart(value)] === double,
+    )!;
+    const update = encodePacked({
+      header: { ...file.header, id: root.id + 1, since: root.id, base: root.id },
+      sections: {
+        chunks: {
+          removed: [],
+          records: [{ key: exporting.key, value: withExports(exporting.value, []) }],
+        },
+      },
+    });
+    expect(refusal(() => loadProgramUpdate(loadProgram(packProgram(root)), update))).toEqual({
+      problem: "malformed",
+      message: `The program update gives flow ${double} a function's kind, and no chunk exports the symbol, so a call has nowhere to enter.`,
     });
   });
 
@@ -1497,7 +1560,7 @@ describe("an update is refused where it does not apply", () => {
   test("an update that removes a key and sets it", () => {
     const { first, second } = pair();
     const update = decodePacked(packProgramUpdate(second, first));
-    const key = firstKey(decodePacked(packProgram(first)).sections.labels!.records);
+    const key = firstKey(decodePacked(packProgram(first)).sections.kinds!.records);
     const bytes = encodePacked({
       header: update.header,
       sections: { ...update.sections, labels: { removed: [key], records: [{ key, value: "again" }] } },
@@ -1608,6 +1671,8 @@ describe("an update's records replace the program's by key, whatever else the up
     const untouched = [...loaded.sequences()].filter((row) => row !== loaded.position(record.key)!.sequence);
     expect(untouched.length).toBeGreaterThan(0);
     expect(untouched.every((row) => applied.sequence(row.id) === row)).toBe(true);
+    expect(applied.position(record.key)!.sequence).not.toBe(loaded.position(record.key)!.sequence);
+    expect(Object.keys(decodePacked(packProgramUpdate(applied, loaded)).sections)).toEqual(["chunks"]);
   });
 
   test("a declaration chunk's record alone also replaces the chunk the initialization runs", () => {
@@ -1618,6 +1683,11 @@ describe("an update's records replace the program's by key, whatever else the up
     expect(run(applied)).toBe(held(applied));
     expect([...run(loaded)]).toEqual([...record.value]);
     expect(firstDifference(packProgram(applied), whole)).toBe(-1);
+    expect(applied.initialization.map(chunkId)).toEqual(loaded.initialization.map(chunkId));
+    const written = decodePacked(packProgramUpdate(applied, loaded));
+    expect(written.header.base).toBe(loaded.id);
+    expect(Object.keys(written.sections)).toEqual(["chunks"]);
+    expect(written.sections.chunks!.records.map((held) => held.key)).toEqual([record.key]);
   });
 
   test("a chunk's record for a chunk that no sequence of the result lists", () => {
@@ -1783,6 +1853,36 @@ describe("a root the packed form cannot hold is refused by the packer", () => {
     });
     expect(refused?.message).toContain(`of root ${next.id},`);
     expect(refusal(() => packProgramUpdate(next, root))).toEqual(refused);
+  });
+
+  test("a sequence the root keys by another id than its own, in a program and in an update", () => {
+    const root = editing().compile()!;
+    const [held] = root.sequences();
+    const key = Math.max(...root.parts.sequences.keys()) + 1;
+    const next = new ProgramRoot({
+      ...root.parts,
+      id: root.id + 1,
+      sequences: new Map([...root.parts.sequences, [key, held!]]),
+    });
+    const refused = refusal(() => packProgram(next));
+    expect(refused).toEqual({
+      problem: "unpackable",
+      message: `Root ${next.id} holds sequence ${held!.id} under the key ${key}, and a packed program keys a sequence by its id.`,
+    });
+    expect(refusal(() => packProgramUpdate(next, root))).toEqual(refused);
+  });
+
+  test("a size or an offset past what its field holds", () => {
+    const writer = new ByteWriter();
+    writer.u32(0);
+    writer.setU32(0, 0xffffffff);
+    expect([...writer.finish()]).toEqual([255, 255, 255, 255]);
+    expect(refusal(() => writer.setU32(0, 2 ** 32))).toEqual({
+      problem: "unpackable",
+      message:
+        "A packed program writes an unsigned 32-bit count, size or offset from 0 to 4294967295, and the root holds 4294967296 for one.",
+    });
+    expect([...writer.finish()]).toEqual([255, 255, 255, 255]);
   });
 
   test("an initialization chunk no sequence holds, in a program and in an update", () => {

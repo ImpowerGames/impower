@@ -31,11 +31,11 @@ export class ByteWriter {
   }
 
   u32(value: number): void {
-    this.setU32(this.skip(4), within(value, 0, MAX_COUNT, "an unsigned 32-bit count"));
+    this.setU32(this.skip(4), value);
   }
 
   id(value: number): void {
-    this.setU32(this.skip(4), within(value, 0, MAX_ID, "an id"));
+    this.setId(this.skip(4), value);
   }
 
   idOrNone(value: number): void {
@@ -64,11 +64,15 @@ export class ByteWriter {
   }
 
   setU32(at: number, value: number): void {
-    this._view.setUint32(at, value, true);
+    this._view.setUint32(
+      at,
+      within(value, 0, MAX_COUNT, "an unsigned 32-bit count, size or offset"),
+      true,
+    );
   }
 
   setId(at: number, value: number): void {
-    this.setU32(at, within(value, 0, MAX_ID, "an id"));
+    this._view.setUint32(at, within(value, 0, MAX_ID, "an id"), true);
   }
 
   skip(size: number): number {
