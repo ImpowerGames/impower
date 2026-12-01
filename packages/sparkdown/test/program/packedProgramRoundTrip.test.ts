@@ -368,10 +368,37 @@ describe("the packed form of a program's values", () => {
   test("bytes given as a view into a larger buffer load as the same program", () => {
     const packed = encodePacked(compiled());
     for (const offset of [8, 3]) {
-      const view = Buffer.alloc(packed.length + 16, 0xff).subarray(offset, offset + packed.length);
+      const buffer = Buffer.alloc(packed.length + 16, 0xff);
+      const view = buffer.subarray(offset, offset + packed.length);
       view.set(packed);
-      expect(firstDifference(packProgram(loadProgram(view)), packed)).toBe(-1);
+      const loaded = loadProgram(view);
+      expect(firstDifference(packProgram(loaded), packed)).toBe(-1);
+      buffer.fill(0);
+      expect(firstDifference(packProgram(loaded), packed)).toBe(-1);
     }
+  });
+
+  test.each([
+    ["at the top of a definition", '__proto__ = { title = "entry" }', ["__proto__"]],
+    ["inside a table of a definition", 'details = { __proto__ = { title = "entry" } }', ["details", "__proto__"]],
+  ])("a field an author names __proto__ %s is the record's own field, and packs and loads", (_name, property, path) => {
+    const source = ["define cfg as object with", `  ${property}`, "end", "scene start", "  Hello.", "end", ""].join("\n");
+    const root = editingSession(scriptProject("fields", [["main.sd", source]])).compile()!;
+    const held = (program: ProgramRoot) => {
+      let holder: Record<string, unknown> = program.tables!.structDefinitions["object"]!["cfg"];
+      const owned: boolean[] = [];
+      for (const name of path) {
+        owned.push(Object.hasOwn(holder, name) && Object.getPrototypeOf(holder) === Object.prototype);
+        holder = holder[name] as Record<string, unknown>;
+      }
+      return { owned, value: JSON.stringify(holder) };
+    };
+    const expected = { owned: path.map(() => true), value: '{"title":"entry"}' };
+    expect(held(root)).toEqual(expected);
+    const packed = packProgram(root);
+    const loaded = loadProgram(packed);
+    expect(held(loaded)).toEqual(expected);
+    expect(firstDifference(packProgram(loaded), packed)).toBe(-1);
   });
 
   test("a string keeps every code unit, a lone surrogate, a NUL and a leading byte order mark among them", () => {

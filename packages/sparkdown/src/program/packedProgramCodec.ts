@@ -1,4 +1,4 @@
-import type { StructDefinitionTable } from "../runtime/StructDefinition";
+import { setStructField, type StructDefinitionTable } from "../runtime/StructDefinition";
 import { ByteReader } from "./ByteReader";
 import { ByteWriter } from "./ByteWriter";
 import { PackedProgramError } from "./PackedProgramError";
@@ -232,14 +232,6 @@ const symbolRemaps: Codec<readonly Int32Array[]> = {
 
 const ids = arrayOf(idItem);
 
-const setOwn = (target: Record<string, unknown>, key: string, value: unknown) => {
-  Object.defineProperty(target, key, {
-    value,
-    enumerable: true,
-    writable: true,
-    configurable: true,
-  });
-};
 
 const WHOLE_NUMBER_KEY = /^(?:0|[1-9][0-9]{0,9})$/;
 const WHOLE_NUMBER_KEY_END = 0xffffffff;
@@ -286,7 +278,7 @@ const readMap = (
 ): void => {
   const keys = new MapKeys(input, target);
   for (let entries = input.count(8); entries > 0; entries -= 1) {
-    setOwn(target, keys.next(), value(input));
+    setStructField(target, keys.next(), value(input));
   }
 };
 
@@ -401,7 +393,7 @@ class HolderBeingRead {
     if (Array.isArray(this.holder)) {
       this.holder[this._read] = value;
     } else {
-      setOwn(this.holder, this._key, value);
+      setStructField(this.holder, this._key, value);
     }
     this._read += 1;
   }

@@ -46,6 +46,7 @@ import { ProgramStory } from "./ProgramStory";
 import {
   ChunkTable,
   emptyDefinitions,
+  flowsByScript,
   holdsChunk,
   holdsChunkIn,
   ProgramRoot,
@@ -629,7 +630,6 @@ export class ChunkStore {
       placedFor: ChunkStore.verifyBuilds ? new Map() : undefined,
     };
     const flowIds = new Map<number, number>();
-    const scriptFlows = new Map<string, number[]>();
     flows.forEach((flow, f) => {
       const symbol = symbols[f]!;
       const before = previous?.flowNamed(flow.name);
@@ -659,12 +659,6 @@ export class ChunkStore {
         span: flow.span,
       });
       flowIds.set(symbol, id);
-      let ids = scriptFlows.get(flow.uri);
-      if (!ids) {
-        ids = [];
-        scriptFlows.set(flow.uri, ids);
-      }
-      ids.push(id);
     });
 
     const declarationChunks: ProgramChunk[] = [];
@@ -824,12 +818,6 @@ export class ChunkStore {
     if (unsupported || !definitions) {
       return { unsupported, coverage, declarationsChanged };
     }
-    for (const ids of scriptFlows.values()) {
-      ids.sort(
-        (a, b) =>
-          build.sequences.get(a)!.firstLine - build.sequences.get(b)!.firstLine,
-      );
-    }
     const root = new ProgramRoot({
       table: snapshotTable(this.table),
       id: this._nextRootId++,
@@ -838,7 +826,7 @@ export class ChunkStore {
       sequences: build.sequences,
       chunkIndex: this.chunkTable(previous, build, dropped),
       flows: flowIds,
-      scriptFlows,
+      scriptFlows: flowsByScript(flowIds.values(), build.sequences),
       declarations: declarationIds,
       initialization: declarationChunks,
       definitions,

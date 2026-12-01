@@ -1571,6 +1571,33 @@ describe("an update is refused where it does not apply", () => {
     });
   });
 
+  test("an update that removes a label no file holds is refused whichever root it is applied to, a compiler's or a loaded one", () => {
+    const { root, file } = compiled();
+    const double = root.table.symbolIds.get("double")!;
+    expect(root.parts.labels.get(double)).toBe("double");
+    expect(file.sections.labels.records.map((record) => record.key)).not.toContain(double);
+    const update = encodePacked({
+      header: { ...file.header, id: root.id + 1, since: root.id, base: root.id },
+      sections: { labels: { removed: [double], records: [] } },
+    });
+    const refused = {
+      problem: "out-of-range",
+      message: `The program update removes symbol ${double} from its labels, which hold no such symbol.`,
+    };
+    expect(refusal(() => loadProgramUpdate(loadProgram(packProgram(root)), update))).toEqual(refused);
+    expect(refusal(() => loadProgramUpdate(root, update))).toEqual(refused);
+    const relabelled = encodePacked({
+      header: { ...file.header, id: root.id + 1, since: root.id, base: root.id },
+      sections: { labels: { removed: [], records: [{ key: double, value: "twice" }] } },
+    });
+    const onTheCompilers = loadProgramUpdate(root, relabelled);
+    const onALoaded = loadProgramUpdate(loadProgram(packProgram(root)), relabelled);
+    expect([onTheCompilers.labelOf(double), onALoaded.labelOf(double)]).toEqual(["twice", "twice"]);
+    expect(firstDifference(packProgram(onTheCompilers), packProgram(onALoaded))).toBe(-1);
+    const held = (program: ProgramRoot) => [...program.parts.labels].sort(([a], [b]) => a - b);
+    expect(held(onTheCompilers)).toEqual(held(onALoaded));
+  });
+
   test("an update that removes what the program does not hold, or drops a chunk it does not remove", () => {
     const { first, second } = pair();
     const update = decodePacked(packProgramUpdate(second, first));
@@ -1717,6 +1744,27 @@ describe("an update's records replace the program's by key, whatever else the up
     expect(Object.keys(decodePacked(update).sections)).toEqual([]);
     const applied = loadProgramUpdate(loadProgram(packProgram(root)), update);
     expect(firstDifference(packProgram(applied), packProgram(next))).toBe(-1);
+  });
+
+  test("a list is its values in order, so a property an array holds beside them is neither written nor a difference", () => {
+    const root = editing().compile()!;
+    const holding = (entries: unknown[], id: number) =>
+      new ProgramRoot({
+        ...root.parts,
+        id,
+        since: root.id,
+        tables: { ...root.tables!, structDefinitions: { example: { name: { entries } } } },
+      });
+    const base = holding([1, [2, 3]], root.id);
+    const decorated = holding(
+      Object.assign([1, Object.assign([2, 3], { note: "inner" })], { description: "the same list" }),
+      root.id + 1,
+    );
+    const longer = holding([1, [2, 3, 4]], root.id + 1);
+    const packed = (program: ProgramRoot) => decodePacked(packProgram(program)).sections.structDefinitions;
+    expect(JSON.stringify(packed(decorated))).toBe(JSON.stringify(packed(base)));
+    expect(Object.keys(decodePacked(packProgramUpdate(decorated, base)).sections)).toEqual([]);
+    expect(Object.keys(decodePacked(packProgramUpdate(longer, base)).sections)).toEqual(["structDefinitions"]);
   });
 
   test("a chunk's record for a chunk that no sequence of the result lists", () => {

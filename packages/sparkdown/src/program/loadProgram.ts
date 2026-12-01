@@ -31,6 +31,7 @@ import {
   chunkIn,
   chunkOf,
   emptyDefinitions,
+  flowsByScript,
   type DefinitionArrays,
   type ProgramRootParts,
   type ProgramStoryTables,
@@ -163,7 +164,7 @@ class ProgramLoad {
       sequences,
       chunkIndex,
       initialization: this.initialization(),
-      labels: this.entries("labels", this._was.labels),
+      labels: this.labels(),
       runFiles: this.entries("runFiles", this._was.runFiles),
     };
     this.checkReferences(stored, symbols);
@@ -176,7 +177,7 @@ class ProgramLoad {
       since: this._header.since,
       generation: this._header.generation,
       flows,
-      scriptFlows: this.scriptFlows(flows, sequences),
+      scriptFlows: flowsByScript(flows.values(), sequences),
       declarations: this.declarations(sequences),
       definitions: this.definitions(flows, sequences, symbols, growth.symbols),
       symbolRemaps: this.symbolRemaps(symbols),
@@ -529,26 +530,6 @@ class ProgramLoad {
     return flows;
   }
 
-  protected scriptFlows(
-    flows: ReadonlyMap<number, number>,
-    sequences: ReadonlyMap<number, SequenceRow>,
-  ): Map<string, number[]> {
-    const scripts = new Map<string, number[]>();
-    for (const id of flows.values()) {
-      const { uri } = sequences.get(id)!;
-      const listed = scripts.get(uri);
-      if (listed) {
-        listed.push(id);
-      } else {
-        scripts.set(uri, [id]);
-      }
-    }
-    for (const ids of scripts.values()) {
-      ids.sort((a, b) => sequences.get(a)!.firstLine - sequences.get(b)!.firstLine);
-    }
-    return scripts;
-  }
-
   protected declarations(sequences: ReadonlyMap<number, SequenceRow>): Map<string, number> {
     const rows: SequenceRow[] = [];
     for (const row of sequences.values()) {
@@ -764,6 +745,15 @@ class ProgramLoad {
       }
       definitions.kind[id] = kind;
     }
+  }
+
+  protected labels(): ReadonlyMap<number, string> {
+    const { table, labels } = this._was;
+    const shown =
+      table instanceof LoadedTable
+        ? labels
+        : new Map([...labels].filter(([symbol, label]) => label !== table.symbols[symbol]));
+    return this.entries("labels", shown);
   }
 
   protected entries<T>(

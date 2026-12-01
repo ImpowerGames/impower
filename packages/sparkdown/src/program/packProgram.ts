@@ -371,12 +371,21 @@ const sameValue = (first: unknown, second: unknown): boolean => {
     ) {
       return false;
     }
+    if (Array.isArray(a)) {
+      const other = b as unknown[];
+      if (a.length !== other.length) {
+        return false;
+      }
+      holders.add(a);
+      pending.push({ compared: a });
+      for (let i = 0; i < a.length; i += 1) {
+        pending.push({ a: a[i], b: other[i] });
+      }
+      continue;
+    }
     const keys = Object.keys(a);
     const others = Object.keys(b);
-    if (
-      keys.length !== others.length ||
-      (Array.isArray(a) && a.length !== (b as unknown[]).length)
-    ) {
+    if (keys.length !== others.length) {
       return false;
     }
     holders.add(a);

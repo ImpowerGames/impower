@@ -131,6 +131,26 @@ const entryIndex = (arrays: SequenceArrays): Map<number, number> => {
 };
 
 
+export const flowsByScript = (
+  flows: Iterable<number>,
+  sequences: ReadonlyMap<number, SequenceRow>,
+): Map<string, number[]> => {
+  const scripts = new Map<string, number[]>();
+  for (const id of flows) {
+    const { uri } = sequences.get(id)!;
+    const listed = scripts.get(uri);
+    if (listed) {
+      listed.push(id);
+    } else {
+      scripts.set(uri, [id]);
+    }
+  }
+  for (const ids of scripts.values()) {
+    ids.sort((a, b) => sequences.get(a)!.firstLine - sequences.get(b)!.firstLine);
+  }
+  return scripts;
+};
+
 export const chunkOf = (
   arrays: SequenceArrays,
   id: number,
