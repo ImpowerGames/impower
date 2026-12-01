@@ -926,10 +926,17 @@ export const writeSparkleSelectorChecked = (
   };
 };
 
-export const sparkleSelectorGameWideStates = (selector: string): GameWideState[] => {
+export interface SparkleSelectorReading {
+  items: string[];
+  gameWideStates: GameWideState[];
+}
+
+export const readSparkleSelector = (selector: string): SparkleSelectorReading => {
   const writer = new SparkleSelectorWriter(selector, { breakpoints: {}, colorScheme: "attribute" });
-  writer.write();
-  return writer.refusals.length > 0 ? [] : writer.gameWideStates;
+  const written = writer.write();
+  return writer.refusals.length > 0
+    ? { items: [], gameWideStates: [] }
+    : { items: splitTopLevelCommas(written), gameWideStates: writer.gameWideStates };
 };
 
 export const writeSparkleSelector = (selector: string, options: SparkleSelectorOptions): string => {

@@ -1,5 +1,5 @@
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
-import { sparkleSelectorGameWideStates } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { readSparkleSelector } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 
 export interface StyleImageConditions {
   showing?: string[];
@@ -18,10 +18,7 @@ const NOT_ELEMENT = /@[\p{L}_-]+(?:\([^()]*\))?|#[^\s>+~,]*|\[[^\]]*\]|::?[\p{L}
 const ELEMENT_WORD = /[_\p{L}][\p{L}\p{N}_-]*/gu;
 
 export const selectorArms = (key: string): (string | undefined)[] =>
-  key
-    .replace(NOT_ELEMENT, " ")
-    .split(",")
-    .map((part) => [...part.matchAll(ELEMENT_WORD)].at(-1)?.[0]);
+  readSparkleSelector(key).items.map((item) => [...item.replace(NOT_ELEMENT, " ").matchAll(ELEMENT_WORD)].at(-1)?.[0]);
 
 export const selectorSubjects = (key: string): string[] =>
   selectorArms(key).filter((subject): subject is string => subject !== undefined);
@@ -77,9 +74,9 @@ export const collectStyleImages = (styles: Record<string, unknown> | undefined):
           while (at >= 0 && selectorSubjects(path[at]!).length === 0) at -= 1;
           const outer = pathSubjects(path.slice(0, Math.max(at, 0)));
           const fallback = outer.length > 0 ? outer : [name];
-          const shared = path.flatMap((step, index) => (index === at ? [] : sparkleSelectorGameWideStates(step)));
+          const shared = path.flatMap((step, index) => (index === at ? [] : readSparkleSelector(step).gameWideStates));
           const arms = at >= 0 ? selectorArms(path[at]!) : [undefined];
-          const armStates = at >= 0 ? sparkleSelectorGameWideStates(path[at]!) : [];
+          const armStates = at >= 0 ? readSparkleSelector(path[at]!).gameWideStates : [];
           arms.forEach((subject, item) => {
             const tested = [...shared, ...armStates.filter((state) => state.item === item)];
             for (const target of subject ? [subject] : fallback) {

@@ -223,12 +223,26 @@ describe("the player reports a style's `image` (#3062)", () => {
     reports.length = 0;
     (h.ui as any).applyShowing({ changes: { action: 1 } });
     const box = element(h, "box");
-    const answered = await (h.ui as any).onReceiveRequest({
-      jsonrpc: "2.0",
-      id: "sync",
-      method: "ui/style-images",
-      params: { elements: [box.id] },
-    });
+    const view = h.overlay.ownerDocument.defaultView as any;
+    const frames: (() => void)[] = [];
+    view.requestAnimationFrame = (callback: () => void) => frames.push(callback);
+    let settled = false;
+    const answering = (h.ui as any)
+      .onReceiveRequest({
+        jsonrpc: "2.0",
+        id: "sync",
+        method: "ui/style-images",
+        params: { elements: [box.id] },
+      })
+      .then((answer: unknown) => {
+        settled = true;
+        return answer;
+      });
+    await flushMicrotasks(20);
+    expect(settled).toBe(false);
+    expect(frames.length).toBeGreaterThan(0);
+    frames.splice(0).forEach((frame) => frame());
+    const answered = await answering;
     expect(answered).toEqual({ result: { [box.id]: "ui_box:shape.action" } });
     await read(h);
     expect(reports).toEqual([]);

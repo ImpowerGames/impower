@@ -151,6 +151,20 @@ style frame {
     expect(program.styleImages).toEqual({ box: { showing: ["hud"] }, tray: { showing: ["menu"] } });
   });
 
+  test("lists the style's own element for an `image` set only inside a media query", () => {
+    const { program, diagnostics } = compile(`screen textbox {
+  box { image }
+  slot
+}
+
+style box {
+  @media (min-width: 1px) { image = ui_box }
+}
+`);
+    expect(diagnostics).toEqual([]);
+    expect(program.styleImages).toEqual({ box: {} });
+  });
+
   test("finds the `image` a loop places directly in the element", () => {
     const { diagnostics } = compile(`screen textbox {
   box {

@@ -686,3 +686,102 @@ end
     expect(shownOn(restored, "portrait")).toEqual(["first"]);
   });
 });
+
+describe("a style's `image` beside script pictures, clears and loops, through a restore (#3062)", () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>';
+  const assets = ["resting", "raised", "scripted"].map((name) => ({ uri: `inmemory:///${name}.svg`, type: "image", name, ext: "svg", data: svg })) as any[];
+  const options = { assets, reactive: true, autoOpenAll: false };
+  const source = (first = "box { image }", cue = "Hello.") =>
+    `layout main {\n  ${first}\n  box { image }\n}\n\nstyle box {\n  image = resting\n  @hovered { image = raised }\n}\n\nscene start\n  ${cue}\nend\n`;
+
+  const pictures = (h: UIHarness, initial: string[] = ["", ""]): string[] => {
+    const ids = idsOf(h, "box");
+    const drawn = new Map(ids.map((id, index) => [id, initial[index] ?? ""]));
+    for (const message of wire(h.messages)) {
+      if (message?.method !== "ui/write-image" || !String(message.params.target).startsWith("box")) continue;
+      const instructions = message.params.instructions ?? [];
+      const name = instructions.findLast((entry: any) => entry.content?.imageNames)?.content?.imageNames;
+      if (!name && instructions.length > 0) continue;
+      const index = String(message.params.target).split("#")[1];
+      const addressed = index === undefined ? ids : ids.slice(Number(index), Number(index) + 1);
+      for (const id of message.params.elements ?? addressed) drawn.set(id, name ?? "");
+    }
+    return ids.map((id) => drawn.get(id) ?? "");
+  };
+
+  const open = async (text: string, loadCheckpoint?: ReturnType<UIHarness["game"]["save"]>) => {
+    const h = createHarness(text, 0, { ...options, loadCheckpoint });
+    await h.ready;
+    await flushMicrotasks(25);
+    return h;
+  };
+
+  const displayFirst = async (h: UIHarness) => {
+    h.jumpToFlow("start");
+    await h.display(h.nextBeat()!, true);
+    await flushMicrotasks(25);
+  };
+
+  test("restoring a checkpoint redraws a style picture that refilled a cleared element", async () => {
+    const h = await open(source("box #clear { image }"));
+    const [left, right] = idsOf(h, "box");
+    await report(h, "resting", left);
+    await report(h, "resting", right);
+    h.reset();
+    await h.reconnect();
+    await flushMicrotasks(30);
+    expect(pictures(h)).toEqual(["", "resting"]);
+    await report(h, "resting", left);
+    expect(pictures(h)).toEqual(["resting", "resting"]);
+    h.game.checkpoint();
+    const checkpoint = h.game.checkpoints.length - 1;
+    await report(h, "raised", left);
+    h.reset();
+    expect(h.game.restoreCheckpoint(checkpoint)).toBe(true);
+    await h.game.restore();
+    await flushMicrotasks(25);
+    expect(pictures(h, ["raised", "resting"])).toEqual(["resting", "resting"]);
+  });
+
+  test("a hover on one element leaves its sibling's script picture held through a load", async () => {
+    const text = source(undefined, "[[show box scripted]] Hello.");
+    const h = await open(text);
+    const [left, right] = idsOf(h, "box");
+    await report(h, "resting", left);
+    await report(h, "resting", right);
+    await displayFirst(h);
+    expect(pictures(h)).toEqual(["scripted", "scripted"]);
+    await report(h, "raised", left);
+    expect(pictures(h)).toEqual(["raised", "scripted"]);
+    const restored = await open(text, h.game.save());
+    expect(pictures(restored)).toEqual(["raised", "scripted"]);
+    const [loadedLeft, loadedRight] = idsOf(restored, "box");
+    await report(restored, "raised", loadedLeft);
+    await report(restored, "resting", loadedRight);
+    expect(pictures(restored)).toEqual(["raised", "scripted"]);
+  });
+
+  test("a script picture written to one indexed element survives a load", async () => {
+    const text = source(undefined, "[[show box#0 scripted]] Hello.");
+    const h = await open(text);
+    const [left, right] = idsOf(h, "box");
+    await report(h, "resting", left);
+    await report(h, "resting", right);
+    await displayFirst(h);
+    expect(pictures(h)).toEqual(["scripted", "resting"]);
+    const restored = await open(text, h.game.save());
+    expect(pictures(restored)).toEqual(["scripted", "resting"]);
+  });
+
+  test("two elements one loop builds keep their own pictures through a load", async () => {
+    const text = `layout main {\n  for item in { 1, 2 } do\n    box { image }\n  end\n}\n\nstyle box {\n  image = resting\n  @hovered { image = raised }\n}\n\nscene start\n  Hello.\nend\n`;
+    const h = await open(text);
+    const [left, right] = idsOf(h, "box");
+    expect(idsOf(h, "box")).toHaveLength(2);
+    await report(h, "raised", left);
+    await report(h, "resting", right);
+    expect(pictures(h)).toEqual(["raised", "resting"]);
+    const restored = await open(text, h.game.save());
+    expect(pictures(restored)).toEqual(["raised", "resting"]);
+  });
+});
