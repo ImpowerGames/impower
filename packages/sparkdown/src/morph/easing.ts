@@ -69,7 +69,8 @@ function cubicBezier(x1: number, y1: number, x2: number, y2: number): Curve {
   const by = 3 * (y2 - y1) - cy;
   const ay = 1 - cy - by;
   const sampleX = (t: number) => ((ax * t + bx) * t + cx) * t;
-  const finite = [ay, by, cy].every(Number.isFinite);
+  const [qa, qb, qc] = [3 * ay, 2 * by, cy];
+  const finite = [ay, by, cy, qa, qb].every(Number.isFinite);
   const sampleY = finite
     ? (t: number) => ((ay * t + by) * t + cy) * t
     : (t: number) => 3 * (1 - t) * (1 - t) * t * y1 + 3 * (1 - t) * t * t * y2 + t * t * t;
@@ -93,7 +94,6 @@ function cubicBezier(x1: number, y1: number, x2: number, y2: number): Curve {
     }
     return t;
   };
-  const [qa, qb, qc] = [3 * ay, 2 * by, cy];
   const quadratic = (qa: number, qb: number, qc: number): number[] | undefined => {
     if (qa === 0) return qb === 0 ? [] : [-qc / qb];
     const d = qb * qb - 4 * qa * qc;
@@ -165,9 +165,10 @@ function linearStops(args: string[]): Curve | undefined {
     const b = placed[i + 1]!;
     if (b.input === a.input) return x < b.input ? a.output : b.output;
     const span = b.output - a.output;
-    if (Number.isFinite(span)) return a.output + (span * (x - a.input)) / (b.input - a.input);
+    const product = span * (x - a.input);
+    if (Number.isFinite(product)) return a.output + product / (b.input - a.input);
     const share = (x - a.input) / (b.input - a.input);
-    return a.output * (1 - share) + b.output * share;
+    return Number.isFinite(span) ? a.output + span * share : a.output * (1 - share) + b.output * share;
   };
   const inside = placed.filter((point) => point.input > 0 && point.input <= 1);
   return byInput(

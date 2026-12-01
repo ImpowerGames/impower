@@ -1434,8 +1434,8 @@ export class MorphPlayback {
     if (resume.hull) {
       const left = (Number.isFinite(occurrence.timing.duration) ? occurrence.timing.duration : 0) - resume.skip;
       const weight = left > 0 ? Math.max(0, 1 - (elapsed - delay) / left) : 0;
-      const offset = head.offset + (resume.offset - resume.from) * weight;
-      return { ...head, offset: Math.max(resume.hull.min, Math.min(resume.hull.max, offset)) };
+      const offset = weight > 0 ? head.offset - resume.from * weight + resume.offset * weight : head.offset;
+      return { ...head, offset: Number.isFinite(offset) ? Math.max(resume.hull.min, Math.min(resume.hull.max, offset)) : head.offset };
     }
     const offset = resume.from < 1 ? clamp01(resume.offset + ((head.offset - resume.from) * (1 - resume.offset)) / (1 - resume.from)) : 1;
     return { ...head, offset };
@@ -3550,12 +3550,13 @@ export class MorphLayer {
     const cut = plays.map((play) => cutMorph(artifact, play));
     const plans = plays.map((play) => playPlan(artifact, play));
     const planned = new Map<string, number[]>();
+    let stops = true;
     const offsetsOf = (i: number, grid: number): number[] | undefined => {
       const plan = plans[i];
       if (!plan) return undefined;
-      const key = `${i}:${grid}`;
+      const key = `${i}:${grid}:${stops}`;
       let offsets = planned.get(key);
-      if (!offsets) planned.set(key, (offsets = planOffsets(grid, plan)));
+      if (!offsets) planned.set(key, (offsets = planOffsets(grid, plan, stops)));
       return offsets;
     };
     const full = plays.map((play, i) => {
@@ -3598,14 +3599,22 @@ export class MorphLayer {
     const most = Math.max(0, ...full.map((grid) => grid ?? 0));
     const scaled = (share: number) => full.map((grid) => (grid === undefined ? undefined : most > 0 ? Math.floor((grid * share) / most) : 0));
     const offsetsFor = (grids: (number | undefined)[]) => grids.map((grid, i) => (grid !== undefined && grid > 0 ? offsetsOf(i, grid) : undefined));
-    if (fits(full)) return this.enumeratePoses(artifact, plays, cut, size, full, offsetsFor(full), cutOptions, rest);
-    let best = 0;
-    for (let share = most - 1; share >= 1; share--) {
-      if (!fits(scaled(share))) continue;
-      best = share;
-      break;
+    const planMost = Math.max(0, ...full.map((grid, i) => (plans[i] ? (grid ?? 0) : 0)));
+    const shrunk = (share: number) => full.map((grid, i) => (grid === undefined || !plans[i] || planMost === 0 ? grid : Math.floor((grid * share) / planMost)));
+    const search = (): (number | undefined)[] | undefined => {
+      if (fits(full)) return full;
+      if (plans.some((plan, i) => !plan && full[i] !== undefined)) {
+        for (let share = planMost - 1; share >= 1; share--) if (fits(shrunk(share))) return shrunk(share);
+      }
+      for (let share = most - 1; share >= 1; share--) if (fits(scaled(share))) return scaled(share);
+      return undefined;
+    };
+    let found = search();
+    if (!found && plans.some(Boolean)) {
+      stops = false;
+      found = search();
     }
-    const chosen = scaled(best);
+    const chosen = found ?? scaled(0);
     for (let i = plays.length - 1; i >= 0 && !bounded(chosen); i--) if (chosen[i] === undefined) chosen[i] = 0;
     return this.enumeratePoses(artifact, plays, cut, size, chosen, offsetsFor(chosen), cutOptions, rest);
   }
@@ -4431,6 +4440,7 @@ interface PosePlan {
   ease: MorphEasing;
   reflected: boolean;
   marks: number[];
+  stops: number[];
 }
 
 function playPlan(artifact: MorphArtifact, play: MorphPlay): PosePlan | undefined {
@@ -4441,15 +4451,15 @@ function playPlan(artifact: MorphArtifact, play: MorphPlay): PosePlan | undefine
   if (range.min >= 0 && range.max <= 1) return undefined;
   const ease = parseMorphEasing(play.timing.easing) ?? ((x: number) => x);
   const reflected = play.timing.trigger === "change";
-  const values = [0, 1, ...morphEasingValues(play.timing.easing), ...(play.timing.replay ?? []).map((replay) => replay.to)];
-  const marks = reflected ? [...values, ...values.map((value) => 1 - value)] : values;
-  return { ease, reflected, marks };
+  const turned = (values: number[]) => (reflected ? [...values, ...values.map((value) => 1 - value)] : values);
+  const marks = turned([0, 1, range.min, range.max, ...(play.timing.replay ?? []).map((replay) => replay.to)]);
+  return { ease, reflected, marks, stops: turned([...morphEasingValues(play.timing.easing)]) };
 }
 
-function planOffsets(grid: number, plan: PosePlan): number[] {
+function planOffsets(grid: number, plan: PosePlan, stops: boolean): number[] {
   const eased = Array.from({ length: grid + 1 }, (_, k) => plan.ease(k / grid));
   const values = plan.reflected ? [...eased, ...eased.map((value) => 1 - value)] : eased;
-  return [...new Set([...values, ...plan.marks])].filter(Number.isFinite).sort((a, b) => a - b);
+  return [...new Set([...values, ...plan.marks, ...(stops ? plan.stops : [])])].filter(Number.isFinite).sort((a, b) => a - b);
 }
 
 function onScreen(image: ImageState, morph: string): number | undefined {

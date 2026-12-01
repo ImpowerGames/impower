@@ -167,6 +167,19 @@ describe("easings with very large finite values", () => {
     expect(parseMorphEasing("linear(-1e308, 1e308)")!(0.5)).toBe(0);
   });
 
+  test("keep the reach of a `cubic-bezier()` whose derivative arithmetic overflows", () => {
+    const cubic = parseMorphEasing("cubic-bezier(0.25, -1e307, 0.75, 1e307)")!;
+    expect(cubic(0.25)).toBeLessThan(-1e306);
+    expect(cubic(0.75)).toBeGreaterThan(1e306);
+    expect(morphEasingRange("cubic-bezier(0.25, -1e307, 0.75, 1e307)").min).toBeLessThanOrEqual(cubic(0.25));
+    expect(morphEasingRange("cubic-bezier(0.25, -1e307, 0.75, 1e307)").max).toBeGreaterThanOrEqual(cubic(0.75));
+  });
+
+  test("keep the reach of a `linear()` whose span times its input overflows", () => {
+    expect(parseMorphEasing("linear(0 -100%, 1e308 100%)")!(0.5)).toBe(7.5e307);
+    expect(morphEasingRange("linear(0 -100%, 1e308 100%)")).toEqual({ min: 5e307, max: 1e308 });
+  });
+
   test("list every stop and turning value, so a narrow second peak is known", () => {
     expect(morphEasingValues).toBeTypeOf("function");
     expect(morphEasingValues("linear(0, 1.5 25%, 1 26%, 1 54%, 1.1 55%, 1 56%, 1)")).toEqual(expect.arrayContaining([1.5, 1.1]));
@@ -344,6 +357,20 @@ describe("`match` drawings carry on past their end shape", () => {
     expect(patch(opened, 1.2).map((e) => [e.attributes["d"], fillOf(e)])).toEqual(patch(opened, 1).map((e) => [e.attributes["d"], fillOf(e)]));
     expect(patch(opened, 1.2).map(fillOf)).toEqual(["#0f0"]);
     expect(patch(opened, -0.2)[0]!.attributes["d"]).not.toBe(patch(opened, 0)[0]!.attributes["d"]);
+  });
+
+  test("a pair whose stroke widths differ holds the end its moving drawing cannot show", () => {
+    const outline = (from: string, to: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<g data-name="arm.down default"><path data-name="outline" d="M10,10H30V30H10Z" ${from}/></g>
+<g data-name="arm.up"><path data-name="outline" d="M10,20H30V40H10Z" ${to}/></g>
+</svg>`;
+    const swing = buildMorphRecipe("swing", { method: "match", depth: "arm.down", keyframes: [{ offset: 0, arm: { state: "down" } }, { offset: 1, arm: { state: "up" } }] });
+    const artifact = bakeMorphArtifact({ source: outline('fill="none" stroke="#a33" stroke-width="1"', 'fill="none" stroke="#a33" stroke-width="12"'), selection: {}, recipes: [swing], key: "stroke" });
+    expect(artifact.status).toBe("live");
+    const shown = (offset: number) => elements(renderMorphAt(artifact, offset)).filter((e) => e.attributes["data-name"] === "outline" && !/display:none/.test(e.attributes["style"] ?? ""));
+    expect(shown(1).map((e) => e.attributes["stroke-width"])).toEqual(["12"]);
+    expect(shown(1.4).map((e) => [e.attributes["stroke-width"], e.attributes["d"]])).toEqual(shown(1).map((e) => [e.attributes["stroke-width"], e.attributes["d"]]));
+    expect(shown(-0.4)[0]!.attributes["d"]).not.toBe(shown(0)[0]!.attributes["d"]);
   });
 
   test("`bend` pairs, fades and clip openings hold their ends", () => {

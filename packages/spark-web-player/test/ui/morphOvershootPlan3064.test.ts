@@ -21,7 +21,7 @@ afterEach(() => {
   restoreLayout = undefined;
 });
 
-async function portrait(easing: string, mode: "change" | "appear" | "replay", art = files) {
+async function portrait(easing: string, mode: "change" | "appear" | "replay", art = files, fields = "") {
   const extras = mode === "change" ? "" : `
   keyframes {
     0% {
@@ -47,7 +47,7 @@ async function portrait(easing: string, mode: "change" | "appear" | "replay", ar
   ).join("\n") : "  [[show portrait mia]]\n  Mia waits.";
   const source = `morph probe {
   method = match
-  timing {
+${fields}  timing {
     trigger = ${mode === "change" ? "change" : "appear"}
     duration = 0.5
     easing = ${easing}
@@ -79,7 +79,7 @@ end
   const visiblePath = () => {
     if (!span()?.__sdMorph?.drawn || canvases.shownText(shadow()) === undefined) return undefined;
     return [...canvases.shownDoc(shadow()).querySelectorAll("path")].find(
-      (node) => !/display:\s*none/.test(node.closest("[style*='display']")?.getAttribute("style") ?? ""),
+      (node) => !node.closest("defs") && !/display:\s*none/.test(node.closest("[style*='display']")?.getAttribute("style") ?? ""),
     );
   };
   const path = () => visiblePath()?.getAttribute("d") ?? undefined;
@@ -101,6 +101,8 @@ end
     advance: (seconds: number) => playback.advance(seconds),
     path,
     style: () => visiblePath()?.getAttribute("style"),
+    fill: () => visiblePath()?.getAttribute("fill") ?? undefined,
+    heads: () => [...(playback as unknown as { occurrences: Map<string, Parameters<MorphPlayback["playhead"]>[0]> }).occurrences.values()].map((occurrence) => playback.playhead(occurrence)).filter((head): head is typeof head & { offset: number } => "offset" in head),
     y: () => Number(path()?.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi)?.[1]),
   };
 }
@@ -121,14 +123,27 @@ test("a shorter second overshoot still draws at its own peak", async () => {
   expect(player.y()).toBe(61);
 });
 
-test("a pair with different unreadable CSS fills holds the arrival painting", async () => {
-  const red = 'style="--pigment: #a33; fill: var(--pigment)"';
-  const blue = 'style="--pigment: #33a; fill: var(--pigment)"';
-  const art = [{ ...files[0]!, data: drawing.replace('fill="#a33"', red).replace('fill="#a33"', blue) }];
-  const player = await portrait("linear(0, 1.4 50%, 1)", "appear", art);
+test("a pair painted with different patterns, drawn on its start drawing, holds the arrival painting past the end", async () => {
+  const defs = '<defs><pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0,0H2V2H0Z" fill="#a33"/></pattern><pattern id="stripes" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0,0H4V1H0Z" fill="#33a"/></pattern></defs>';
+  const painted = drawing.replace('fill="#a33"', 'fill="url(#dots)"').replace('fill="#a33"', 'fill="url(#stripes)"').replace('height="100">', `height="100">${defs}`);
+  const art = [{ ...files[0]!, data: painted }];
+  const player = await portrait("linear(0, 1.4 50%, 1)", "appear", art, "  depth = mouth.smile\n");
   player.advance(0.25);
-  expect(player.style()).toContain("#33a");
   expect(player.y()).toBe(60);
+  expect(player.fill()).toContain("stripes");
+  player.advance(0.15);
+  expect(player.y()).toBe(60);
+});
+
+test("a turn-back on a constant easing far past its end keeps a finite playhead and finishes on the end drawing", async () => {
+  const player = await portrait("linear(9e307, 9e307)", "change");
+  player.advance(0.05);
+  await player.next();
+  player.advance(1);
+  const heads = player.heads();
+  expect(heads.length).toBeGreaterThan(0);
+  for (const head of heads) expect(Number.isFinite(head.offset)).toBe(true);
+  expect(player.y()).toBe(50);
 });
 
 test("a turn-back before a final stop jump has visible time to settle", async () => {
