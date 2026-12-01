@@ -58,7 +58,7 @@ layout hud {
 scene start
   [[open hud]]
   Hello.
-  [[close hud with fade over 0.5s]] [[open hud]]
+  [[close hud using fade over 0.5s]] [[open hud]]
   Bye.
 end
 `;
@@ -95,7 +95,7 @@ layout menu {
 }
 
 scene start
-  [[open hud with fade over 0.5s]] [[navigate to menu]]
+  [[open hud using fade over 0.5s]] [[navigate to menu]]
   Hello.
 end
 `;

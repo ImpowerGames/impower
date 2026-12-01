@@ -39,10 +39,6 @@ define stagegrow as transition with
   stage = animation.growself
 end
 
-define stagegrowstage as transition with
-  stage = animation.growstage
-end
-
 layout main {
   stage {
     portrait {
@@ -103,9 +99,9 @@ describe("a layered picture is sized through UIManager for the animations of one
     ["[[animate portrait with growself]]", 2],
     ["[[animate portrait with growself with growself]]", 4],
     ["[[animate portrait with growself with growportrait]]", 4],
-    ["[[animate portrait with stagegrow]]", 2],
-    ["[[animate portrait with stagegrow with stagegrowstage]]", 4],
-    ["[[animate portrait with stagegrow with growself]]", 4],
+    ["[[show portrait using stagegrow]]", 2],
+    ["[[show portrait using stagegrow with growportrait]]", 4],
+    ["[[show portrait using stagegrow with growself]]", 4],
     ["[[animate portrait with growself with growimage]]", 6],
     ["[[animate portrait with growimage]]", 3],
   ])("`%s` sizes the layer for %s×", async (line, expected) => {

@@ -132,7 +132,7 @@ end
     expect(held(beat)).toBe(1.25);
   });
 
-  it("`wait` on a screen's transition counts the animation the screen plays, at the written `over`, with its declared delay", async () => {
+  it("`wait` on a screen's `using` transition counts the transition stretched to the written `over`, with its declared delay", async () => {
     const h = createHarness(
       `${MIXED}
 layout main { textbox { dialogue #clear { text } } }
@@ -149,7 +149,7 @@ end
     expect(h.errors).toEqual([]);
     const ui = h.game.module.ui;
     await ui.applyLayoutInstructions([{ control: "open", name: "inventory" }], true);
-    const beat = h.game.module.interpreter.parse("[[close inventory with mixed over 2s wait]] Hello", "main", {} as any);
+    const beat = h.game.module.interpreter.parse("[[close inventory using mixed over 2s wait]] Hello", "main", {} as any);
     h.reset();
     await ui.applyLayoutInstructions(beat.layout!["inventory"]!, false);
     await flushMicrotasks();
@@ -158,10 +158,10 @@ end
       .flatMap((m) => m.params?.effects ?? [])
       .flatMap((e: any) => e.animations ?? []);
     expect(animations).toEqual(
-      expect.arrayContaining([expect.objectContaining({ $name: "late_out", timing: expect.objectContaining({ delay: "5s", duration: "2s" }) })]),
+      expect.arrayContaining([expect.objectContaining({ $name: "late_out", timing: expect.objectContaining({ delay: "5s", duration: "0.5s" }) })]),
     );
-    expect(held(beat)).toBe(7);
-    expect(held(h.game.module.interpreter.parse("[[open inventory with mixed over 2s wait]] Hello", "main", {} as any))).toBe(2);
+    expect(held(beat)).toBe(5.5);
+    expect(held(h.game.module.interpreter.parse("[[open inventory using mixed over 2s wait]] Hello", "main", {} as any))).toBe(5.5);
   });
 
   it("`wait` on a picture's transition stretched by `over` counts each animation at the length it plays, with its own declared delay", async () => {
@@ -179,7 +179,7 @@ end
     expect(h.errors).toEqual([]);
     const ui = h.game.module.ui;
     await ui.image.write("backdrop", [{ control: "show", assets: ["bg"] }], true);
-    const beat = h.game.module.interpreter.parse("[[show backdrop bg with mixed over 2s wait]] Hello", "main", {} as any);
+    const beat = h.game.module.interpreter.parse("[[show backdrop bg using mixed over 2s wait]] Hello", "main", {} as any);
     h.reset();
     await ui.image.write("backdrop", beat.image!["backdrop"]!, false);
     await flushMicrotasks();

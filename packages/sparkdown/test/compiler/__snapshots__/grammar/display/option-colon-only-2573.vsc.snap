@@ -47,7 +47,7 @@ text.source.sparkdown [0..161]
  │   ├─ punctuation.whitespace.required.sd [91..92]: " "
  │   ├─ keyword.asset.clause.keyword.sd [92..96]: "with"
  │   ├─ punctuation.whitespace.required.sd [96..97]: " "
- │   ├─ variable.other.constant.sd [97..101]: "fade"
+ │   ├─ variable.other.constant.sd [97..101]: "spin"
  │   └─ keyword.operator.expression.end.image.sd [101..103]: "]]"
  ├─ Newline [103..104]: "\n"
  ├─ punctuation.whitespace.optional.sd [104..106]: "  "

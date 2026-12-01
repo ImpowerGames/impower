@@ -36,7 +36,7 @@ describe("video name completions in image commands (I-1378)", () => {
   it.each([
     "[[show backdrop |]]",
     "[[show backdrop bunny_idle |]]",
-    "[[show backdrop bunny_idle with fade |]]",
+    "[[show backdrop bunny_idle with shake |]]",
     "[[animate backdrop bunny_idle |]]",
   ])("offers loop, once and mute among the clauses: %s", (source) => {
     expect(labels(source)).toEqual(expect.arrayContaining(["loop", "once", "mute"]));

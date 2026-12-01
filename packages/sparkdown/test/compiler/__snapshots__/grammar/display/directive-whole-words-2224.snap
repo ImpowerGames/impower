@@ -43,7 +43,7 @@ sparkdown [0..520]
  │   │       │               │   │   └─ AssetCommandValueClause_c3 [25..29]
  │   │       │               │   │       └─ AssetCommandClauseValue [25..29]
  │   │       │               │   │           └─ AssetCommandClauseValue_c1 [25..29]
- │   │       │               │   │               └─ NameValue [25..29]: "fade"
+ │   │       │               │   │               └─ NameValue [25..29]: "spin"
  │   │       │               │   ├─ AssetCommandSeparator [29..30]
  │   │       │               │   │   └─ AssetCommandSeparator_c1 [29..30]
  │   │       │               │   │       └─ RequiredWhitespace [29..30]: " "
@@ -336,7 +336,7 @@ sparkdown [0..520]
  │   │       │               │       └─ AssetCommandValueClause_c3 [195..199]
  │   │       │               │           └─ AssetCommandClauseValue [195..199]
  │   │       │               │               └─ AssetCommandClauseValue_c1 [195..199]
- │   │       │               │                   └─ NameValue [195..199]: "fade"
+ │   │       │               │                   └─ NameValue [195..199]: "spin"
  │   │       │               ├─ ImageCommandControlled_c6 199
  │   │       │               └─ ImageCommandControlled_c7 199
  │   │       └─ ImageCommand_end [199..201]
@@ -493,7 +493,7 @@ sparkdown [0..520]
  │   │       │               │       └─ AssetCommandValueClause_c3 [294..298]
  │   │       │               │           └─ AssetCommandClauseValue [294..298]
  │   │       │               │               └─ AssetCommandClauseValue_c1 [294..298]
- │   │       │               │                   └─ NameValue [294..298]: "fade"
+ │   │       │               │                   └─ NameValue [294..298]: "spin"
  │   │       │               ├─ ImageCommandNavigation_c11 298
  │   │       │               └─ ImageCommandNavigation_c12 298
  │   │       └─ ImageCommand_end [298..300]
