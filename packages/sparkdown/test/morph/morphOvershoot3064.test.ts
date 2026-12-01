@@ -89,23 +89,27 @@ describe("an easing's reach", () => {
   });
 
   test("covers the value a `linear()` approaches before a jump at its last stop", () => {
+    expect(morphEasingRange).toBeTypeOf("function");
     expect(morphEasingRange("linear(0, 2 100%, 1 100%)")).toEqual({ min: 0, max: 2 });
     expect(parseMorphEasing("linear(0, 2 100%, 1 100%)")!(0.75)).toBeCloseTo(1.5, 9);
   });
 
   test("leaves out a `linear()` stop the curve neither reaches nor approaches", () => {
+    expect(morphEasingRange).toBeTypeOf("function");
     expect(morphEasingRange("linear(0, 0 50%, 100 50%, 0 50%, 1)")).toEqual({ min: 0, max: 1 });
   });
 });
 
 describe("where a turned-back change resumes its own play", () => {
   test("an easing within 0 and 1 resumes at the last moment at or below the offset, as before", () => {
+    expect(morphEasingResume).toBeTypeOf("function");
     expect(morphEasingResume("linear", 0.3).position).toBeCloseTo(0.3, 9);
     expect(morphEasingResume("linear(0.2, 1)", 0.1)).toEqual({ position: 0, value: 0.2 });
     expect(morphEasingResume("steps(4, start)", 0)).toEqual({ position: 0, value: 0.25 });
   });
 
   test("a peak or trough reached at a single stop is found, so the play does not skip to its end", () => {
+    expect(morphEasingResume).toBeTypeOf("function");
     const deep = "linear(0, -0.5 25%, 1.1 50.01%, 1)";
     const peak = morphEasingResume(deep, 1.5);
     expect(peak.position).toBeCloseTo(0.5001, 9);
@@ -116,6 +120,7 @@ describe("where a turned-back change resumes its own play", () => {
   });
 
   test("a value reached on a narrow ramp just before a jump is found there", () => {
+    expect(morphEasingResume).toBeTypeOf("function");
     const ramp = "linear(0, -0.5 25%, 0 50.01%, 2 50.02%, 0 50.02%, 1)";
     expect(parseMorphEasing(ramp)!(0.50018)).toBeCloseTo(1.6, 6);
     const resume = morphEasingResume(ramp, 1.5);
@@ -125,6 +130,7 @@ describe("where a turned-back change resumes its own play", () => {
   });
 
   test("a value only approached before a jump resumes where the curve comes nearest to it", () => {
+    expect(morphEasingResume).toBeTypeOf("function");
     const jump = morphEasingResume("linear(0, 2 100%, 1 100%)", 2);
     expect(jump.position).toBeGreaterThan(0.99);
     expect(jump.position).toBeLessThan(1);
