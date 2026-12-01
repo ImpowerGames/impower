@@ -8,6 +8,9 @@ import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspa
 
 const MAIN = "file://proj/main.sd";
 const LOOSE = "file://loose/scene.sd";
+const LIBRARY = "file://library/story.sd";
+const PARENT = "file://library/a/voice.sd";
+const CHILD = "file://library/z/ripple.sd";
 
 const DELAY = 10;
 
@@ -89,7 +92,8 @@ class TestWorkspace extends SparkdownWorkspace {
         const version = this._documentVersions.get(uri) ?? 0;
         const scripts: Record<string, number> = { [uri]: version };
         for (const [other, v] of this._documentVersions) {
-          if (other !== uri && this.getMainScriptUri(other) === uri) {
+          if (other !== uri && (this.getMainScriptUri(other) === uri ||
+              (uri === LIBRARY && (other === PARENT || other === CHILD)))) {
             scripts[other] = v;
           }
         }
@@ -206,6 +210,21 @@ afterEach(() => {
 });
 
 describe("keystroke compiles", () => {
+  it("recompiles a known standalone entry when an included parent buffer changes", async () => {
+    const workspace = new TestWorkspace();
+    workspace.answerCompiles = true;
+    for (const uri of [LIBRARY, PARENT, CHILD, LOOSE]) await open(workspace, uri);
+    const before = await workspace.compile(LIBRARY, true);
+    expect(before?.scripts).toEqual({ [LIBRARY]: 1, [PARENT]: 1, [CHILD]: 1 });
+    workspace.compiles.length = 0;
+
+    const version = type(workspace, PARENT);
+    await vi.advanceTimersByTimeAsync(DELAY);
+    expect(workspace.compiles.map(({ uri }) => uri)).toEqual([LIBRARY]);
+    expect(workspace.program(LIBRARY)?.scripts).toEqual({ [LIBRARY]: 1, [PARENT]: version, [CHILD]: 1 });
+    expect(await workspace.currentProgram(CHILD)).toBe(workspace.program(LIBRARY));
+  });
+
   it("never start a second compile beside one in flight, and the next compile has the latest text", async () => {
     const workspace = new TestWorkspace();
     await open(workspace);

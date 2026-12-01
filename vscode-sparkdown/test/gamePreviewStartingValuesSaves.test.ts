@@ -126,6 +126,7 @@ const open = async () => {
       },
     },
     onDidDispose: () => ({ dispose: () => {} }),
+    onDidChangeViewState: () => ({ dispose: () => {} }),
   };
   await manager.initializePanel(panel, context, undefined);
   let nextId = 0;

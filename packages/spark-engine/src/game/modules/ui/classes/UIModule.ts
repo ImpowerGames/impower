@@ -6718,7 +6718,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  runCutscene(cutscene: CutsceneInstruction): number {
+  runCutscene(cutscene: CutsceneInstruction & { playId?: number }): number {
     const id = this.nextTriggerId();
     const src = this.getVideoSrcByName(cutscene.name);
     if (!src) {
@@ -6744,6 +6744,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       loop: Boolean(cutscene.loop),
       muted: Boolean(cutscene.mute),
       ...this.getMovieMixer(),
+      ...(cutscene.playId != null ? { playId: cutscene.playId } : {}),
     };
     if (cutscene.using) {
       params.with = cutscene.using;

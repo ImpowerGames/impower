@@ -105,6 +105,8 @@ export class Coordinator<G extends Game> {
 
   protected _motionEnded?: boolean;
 
+  protected _playId?: number;
+
   protected _reportsShown = false;
 
   protected _reportedFinished = false;
@@ -121,6 +123,7 @@ export class Coordinator<G extends Game> {
     options?: {
       settled?: "restored" | "presented";
       played?: () => void;
+      playId?: number;
       held?: boolean;
       still?: boolean;
       whole?: boolean;
@@ -130,6 +133,7 @@ export class Coordinator<G extends Game> {
     this._game = game;
     this._still = Boolean(options?.still);
     this._whole = Boolean(options?.whole);
+    this._playId = options?.playId;
     this._carriedAudio = options?.audio;
     this._instructions = instructions;
     this._reportsShown =
@@ -544,7 +548,10 @@ export class Coordinator<G extends Game> {
     if (instructions.load && !simulating && instant && previewing) {
       assets.runLoad(instructions.load);
     }
-    const cutscene = instructions.cutscene?.[0];
+    const movie = instructions.cutscene?.[0];
+    const cutscene = movie && this._playId != null
+      ? { ...movie, playId: this._playId }
+      : movie;
     let cutsceneTriggerId: number | null = null;
 
     const handleFinished = (): void => {

@@ -81,6 +81,7 @@ export const fakeVscode = () => {
   } = { inlineProviders: [] };
   const executed: { command: string; args: unknown[] }[] = [];
   const window = {
+    tabGroups: { activeTabGroup: { activeTab: undefined } },
     activeColorTheme: { kind: 2 },
     onDidChangeActiveColorTheme: () => ({ dispose: () => {} }),
     activeTextEditor: undefined as any,
@@ -95,7 +96,7 @@ export const fakeVscode = () => {
     onDidCloseTextDocument: emitters.closeTextDocument.event,
     getWorkspaceFolder: (uri: { outside?: boolean }) =>
       uri.outside ? undefined : { uri },
-    getConfiguration: () => ({ get: () => undefined }),
+    getConfiguration: () => ({ get: (): unknown => undefined }),
   };
   return {
     EventEmitter,

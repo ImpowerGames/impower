@@ -91,6 +91,7 @@ export default class AudioManager extends Manager {
     this._output = undefined;
     this._mixerGains.clear();
     this._waitingMovies.clear();
+    this._heldMovies.clear();
     this._pendingPlayers.clear();
     this._synthKeys.clear();
     for (const c of this._audioChannels.values()) {
@@ -226,15 +227,39 @@ export default class AudioManager extends Manager {
   protected _outputOpen = !this.app.previewing;
 
   protected _playsAudio = false;
+  private _newSourcesHeld = false;
 
   setPlaysAudio(plays: boolean): void {
     this._playsAudio = plays;
   }
 
   setOutputOpen(open: boolean): void {
+    const context = this.app.audioContext;
+    if (open && !this._outputOpen && this.app.previewing && context) {
+      const now = context.currentTime;
+      for (const channel of this._audioChannels.values()) {
+        for (const player of channel.values()) {
+          player.finishDueStops(now);
+        }
+      }
+    }
     this._outputOpen = open;
     if (this._output) {
       this._output.gain = open ? 1 : 0;
+    }
+  }
+
+  setNewSourcesHeld(held: boolean): void {
+    if (held === this._newSourcesHeld) return;
+    this._newSourcesHeld = held;
+    for (const channel of this._audioChannels.values()) {
+      for (const player of channel.values()) {
+        player.setNewSourcesHeld(held);
+      }
+    }
+    if (!held) {
+      this._heldMovies.clear();
+      this.routeWaitingMovies();
     }
   }
 
@@ -365,6 +390,7 @@ export default class AudioManager extends Manager {
       loopEnd: params.loopEnd,
       destination: audioMixer?.volumeNode,
     });
+    audioPlayer.setNewSourcesHeld(this._newSourcesHeld);
     audioChannel.set(params.key, audioPlayer);
     if (params.synth && params.tones) {
       this._synthKeys.add(params.key);
@@ -422,6 +448,22 @@ export default class AudioManager extends Manager {
     HTMLMediaElement,
     { mixer: string; mixerGain: number }
   >();
+  private _heldMovies = new Set<HTMLMediaElement>();
+  private _confirmedMovies = new WeakSet<HTMLMediaElement>();
+  private _retiredMovies = new WeakSet<HTMLMediaElement>();
+
+  confirmPreviewMovie(video: HTMLMediaElement) {
+    this._confirmedMovies.add(video);
+    this._heldMovies.delete(video);
+  }
+
+  discardHeldMovies() {
+    for (const video of this._heldMovies) {
+      this._waitingMovies.delete(video);
+      this._retiredMovies.add(video);
+    }
+    this._heldMovies.clear();
+  }
 
   connectMovie(video: HTMLMediaElement, mixer: string, mixerGain: number) {
     if (this.routeMovie(video, mixer, mixerGain)) {
@@ -440,6 +482,13 @@ export default class AudioManager extends Manager {
     mixer: string,
     mixerGain: number,
   ): boolean {
+    if (this._retiredMovies.has(video)) return false;
+    if (this._newSourcesHeld && !this._confirmedMovies.has(video) && !(video as any).__sdAudioTarget &&
+        (!this._waitingMovies.has(video) || this._heldMovies.has(video))) {
+      this._heldMovies.add(video);
+      this._waitingMovies.set(video, { mixer, mixerGain });
+      return false;
+    }
     const audioContext = this.app.audioContext;
     if (!audioContext) {
       this._waitingMovies.set(video, { mixer, mixerGain });
@@ -470,6 +519,9 @@ export default class AudioManager extends Manager {
 
   disconnectMovie(video: HTMLMediaElement) {
     this._waitingMovies.delete(video);
+    this._heldMovies.delete(video);
+    this._confirmedMovies.delete(video);
+    this._retiredMovies.delete(video);
     delete (video as any).__sdUnrouted;
     ((video as any).__sdAudioSource as AudioNode | undefined)?.disconnect();
     delete (video as any).__sdAudioTarget;
@@ -488,11 +540,16 @@ export default class AudioManager extends Manager {
         this.getAudioMixer(mixer, gain);
       }
     }
+    this.routeWaitingMovies();
+  }
+
+  private routeWaitingMovies() {
     for (const [video, { mixer, mixerGain }] of this._waitingMovies) {
       if (video.isConnected) {
         this.connectMovie(video, mixer, mixerGain);
       } else {
         this._waitingMovies.delete(video);
+        this._heldMovies.delete(video);
       }
     }
   }

@@ -10,6 +10,8 @@ import { DidChangeConfigurationMessage } from "@impower/spark-editor-protocol/sr
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
 import { ExecuteCommandMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ExecuteCommandMessage";
 import type { File, Range } from "@impower/sparkdown/src/compiler";
+import { InspectSynthMessage, synthLookupResult, type InspectSynthParams, type SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
 import type { SelectCompilerDocumentResult } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { getSharedAssetCache } from "../assets/sharedAssetCache";
@@ -173,6 +175,33 @@ export function installWorkspaceWorker(
       );
     }
 
+    synthSourceVersion(uri: string) {
+      return this._documentVersions.get(uri) ?? this._watchedFiles.get(uri)?.version ?? undefined;
+    }
+
+    async inspectSynth(params: InspectSynthParams): Promise<SynthLookupResult> {
+      await this._documentUpdates;
+      await this.compilerReady();
+      const version = this._documentVersions.get(params.uri);
+      while (this._documentVersions.get(params.uri) === version) {
+        await this._documentUpdates;
+        const filesRevision = this._filesRevision;
+        await this._fileUpdates;
+        const requested = new Map(this._documentVersions);
+        const response = await this.gameLink.request(InspectSynthMessage, params);
+        if (this._documentVersions.get(params.uri) !== version || response.rejected) return;
+        if (this._filesRevision !== filesRevision) continue;
+        const { target } = response;
+        const scripts = target && (target.scripts ?? { [target.uri]: target.version });
+        if (scripts && !this.scriptsCurrent(scripts)) {
+          if (Object.keys(scripts).some(uri => this._documentVersions.get(uri) !== requested.get(uri))) continue;
+          return;
+        }
+        return synthLookupResult(response);
+      }
+      return undefined;
+    }
+
     override sendRequest<P, M extends string, R>(
       method: M,
       params: P,
@@ -243,6 +272,9 @@ export function installWorkspaceWorker(
     }
 
     override async onDeletedFile(file: File) {
+      if (file?.type === "script") {
+        await this.sendNotification(RemovedCompilerFileMessage.method, { textDocument: { uri: file.uri } });
+      }
       if (ASSET_FILE_TYPES.has(file?.type) && file?.src) {
         cache.evictFile(file.src);
       }
@@ -278,21 +310,13 @@ export function installWorkspaceWorker(
     }
     if (DidChangeWatchedFilesMessage.type.is(message)) {
       const { changes } = message.params;
-      await Promise.all(
-        changes
-          .filter((change) => change.type == FileChangeType.Deleted)
-          .map((change) => state.workspace.deleteFile(change.uri)),
-      );
-      await Promise.all(
-        changes
-          .filter((change) => change.type == FileChangeType.Created)
-          .map((change) => state.workspace.createFile(change.uri)),
-      );
-      await Promise.all(
-        changes
-          .filter((change) => change.type == FileChangeType.Changed)
-          .map((change) => state.workspace.changeFile(change.uri)),
-      );
+      const results = await Promise.allSettled(changes.map((change) =>
+        change.type == FileChangeType.Deleted ? state.workspace.deleteFile(change.uri)
+          : change.type == FileChangeType.Created ? state.workspace.createFile(change.uri)
+            : state.workspace.changeFile(change.uri)));
+      for (const result of results) {
+        if (result.status === "rejected") console.warn("Could not apply a watched file change", result.reason);
+      }
       return;
     }
     if (DidOpenTextDocumentMessage.type.is(message)) {
@@ -308,7 +332,9 @@ export function installWorkspaceWorker(
       return;
     }
     if (DidSelectTextDocumentMessage.type.is(message)) {
-      await state.workspace.selectTextDocument(message.params);
+      const { caret, ...selection } = message.params;
+      if (caret) selection.selectedRange = { start: caret, end: caret };
+      await state.workspace.selectTextDocument(selection);
       return;
     }
   });

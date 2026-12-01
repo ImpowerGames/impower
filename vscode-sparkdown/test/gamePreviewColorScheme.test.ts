@@ -21,7 +21,7 @@ vi.mock("vscode", async () => {
         return { path, toString: () => `file://${path}` };
       },
     },
-    debug: { activeDebugSession: undefined },
+    debug: { activeDebugSession: undefined, onDidChangeActiveDebugSession: disposable },
     window: {
       ...vscode.window,
       get activeColorTheme() {
@@ -88,6 +88,7 @@ const open = async () => {
       },
     },
     onDidDispose: () => ({ dispose: () => {} }),
+    onDidChangeViewState: () => ({ dispose: () => {} }),
   };
   const context = {
     extensionUri: "ext",

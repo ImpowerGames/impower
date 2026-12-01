@@ -1,8 +1,21 @@
 import type { Synth } from "../types/Synth";
 import type { Tone } from "../types/Tone";
 import { convertPitchNoteToHertz } from "./convertPitchNoteToHertz";
-import { synthesizeSound } from "./synthesizeSound";
+import { getSynthEnvelopeDuration } from "./getSynthEnvelopeDuration";
+import { getEffectTailDuration, synthesizeSound } from "./synthesizeSound";
 import { transpose } from "./transpose";
+
+const MAX_EFFECT_TAIL_SECONDS = 30;
+
+export function getToneRenderWindow(tone: Tone, synth: Synth, sampleRate: number) {
+  if (!synth.envelope) throw new TypeError("A rendered synth needs an envelope");
+  const speed = tone.speed ?? 1;
+  const envelope = (tone.duration ?? getSynthEnvelopeDuration(synth.envelope)) / speed;
+  if (tone.duration != null) return { duration: envelope };
+  const tail = Math.min(getEffectTailDuration(synth, sampleRate, envelope), MAX_EFFECT_TAIL_SECONDS);
+  const duration = envelope + tail;
+  return { duration, envelopeLimit: tail > 0 ? envelope : undefined };
+}
 
 export const fillArrayWithTone = (
   tone: Tone,
@@ -13,14 +26,9 @@ export const fillArrayWithTone = (
   pitchBuffer?: Float32Array,
   pitchRange?: [number, number],
 ): void => {
-  const envelopeDuration =
-    synth.envelope.attack +
-    synth.envelope.decay +
-    synth.envelope.sustain +
-    synth.envelope.release;
   const time = tone.time ?? 0;
   const speed = tone.speed ?? 1;
-  const duration = (tone.duration ?? envelopeDuration) / speed;
+  const { duration, envelopeLimit } = getToneRenderWindow(tone, synth, sampleRate);
   const volume = tone.velocity ?? 1;
   const originalPitch =
     convertPitchNoteToHertz(tone.pitch) ?? synth?.pitch?.frequency;
@@ -32,7 +40,7 @@ export const fillArrayWithTone = (
   if (duration) {
     const startIndex = Math.floor(time * sampleRate);
     const endIndex = Math.floor((time + duration) * sampleRate);
-    if (volume > 0 && synth.envelope.level > 0) {
+    if (volume > 0 && (synth.envelope.level > 0 || synth.envelope.attack > 0 || synth.envelope.decay > 0)) {
       synthesizeSound(
         synth,
         true,
@@ -48,6 +56,7 @@ export const fillArrayWithTone = (
         pitch,
         undefined,
         speed,
+        envelopeLimit,
       );
     }
   }
