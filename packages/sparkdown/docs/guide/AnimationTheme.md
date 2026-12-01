@@ -47,8 +47,9 @@ reported on its name: "`fade` is a transition: write `using fade`". The
 editor's quick fix rewrites the word to `using`. An `animate` that names no
 picture takes no `using`, so there the error asks for an animation instead:
 "`fade` is a transition, and this line takes none: name an animation after
-`with`". `clear` plays no animation at all, so there it says to remove the
-clause. A line that already has a `using` takes no second one, so there the
+`with`". `clear` plays no animation at all, so a `with` there is reported
+whether it names a transition or an animation, and the error says to remove
+the clause. A line that already has a `using` takes no second one, so there the
 error asks you to keep one transition, after `using`, and offers no rewrite.
 
 ### Several animations at once

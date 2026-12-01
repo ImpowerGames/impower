@@ -74,6 +74,12 @@ describe("a transition after `with` is an error on its name (I-2887)", () => {
     expect(issuesOn("[[hide portrait with fade]]")).toEqual(["error fade: `fade` is a transition: write `using fade`"]);
   });
 
+  test("an animation after `with` on `clear`, which plays none, is an error asking for the clause to be removed", () => {
+    expect(issuesOn("[[clear inventory with shake]]").filter((issue) => issue.startsWith("error "))).toEqual([
+      "error shake: `shake` is an animation, and `clear` plays no animation: remove `with shake`",
+    ]);
+  });
+
   test("on `clear`, which plays no animation, it asks for the clause to be removed", () => {
     expect(issuesOn("[[clear inventory with fade]]").filter((issue) => issue.startsWith("error fade:"))).toEqual([
       "error fade: `fade` is a transition, and `clear` plays no animation: remove `with fade`",

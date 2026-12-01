@@ -23,6 +23,9 @@ export const usingRefusalOf = (directive: {
 export const clauseWordKindMessage = (name: string, kind: string, word: string): string =>
   `\`${name}\` is ${article(kind)} ${kind}: write \`${word} ${name}\``;
 
+export const animationOnClearMessage = (name: string): string =>
+  `\`${name}\` is an animation, and \`clear\` plays no animation: remove \`with ${name}\``;
+
 export const transitionBesideUsingMessage = (name: string, written: string): string =>
   `\`${name}\` is a transition, and this line already has \`using ${written}\`: keep one transition, after \`using\``;
 

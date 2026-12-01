@@ -166,6 +166,24 @@ function spokenVariantAt(tree: { resolveInner(pos: number, side?: -1 | 0 | 1): S
   return undefined;
 }
 
+function clearWithIssues(
+  directive: SourceDirective,
+  program: SparkProgram,
+): { at: { from: number; to: number }; severity: DiagnosticSeverity; message: string }[] {
+  if (usingRefusalOf(directive) !== "clear") return [];
+  return directive.clauses.flatMap((clause) =>
+    clause.word.text === "with" && clause.value && getContextEntry(program.context, "animation", clause.value.text) !== undefined
+      ? [
+          {
+            at: { from: clause.value.from, to: clause.value.to },
+            severity: DiagnosticSeverity.Error,
+            message: animationOnClearMessage(clause.value.text),
+          },
+        ]
+      : [],
+  );
+}
+
 function unseenHideWithIssues(
   directive: SourceDirective,
   program: SparkProgram,
@@ -273,7 +291,14 @@ import type { Reference } from "./annotators/ReferenceAnnotator";
 import { getImageThing } from "../utils/getImageThing";
 import { isLuauName } from "../utils/luauName";
 import { resolveFileUsingImpliedExtension } from "../utils/resolveFileUsingImpliedExtension";
-import { clauseWordKindMessage, transitionBesideUsingMessage, transitionWithoutUsingMessage, usingLineMessage } from "../utils/clauseWordKind";
+import {
+  animationOnClearMessage,
+  clauseWordKindMessage,
+  transitionBesideUsingMessage,
+  transitionWithoutUsingMessage,
+  usingLineMessage,
+  usingRefusalOf,
+} from "../utils/clauseWordKind";
 import { closeMatch, closeMatchData, type CloseMatchData } from "../utils/closeMatch";
 import { layoutElementNames, layoutNames, showingNames } from "../utils/layoutElementNames";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
@@ -5067,6 +5092,7 @@ export class SparkdownCompiler {
           ...usingLineIssues(directive, (name) => getContextEntry(program.context, "transition", name) !== undefined).map(
             (issue) => ({ ...issue, keyword: issue.at }),
           ),
+          ...clearWithIssues(directive, program).map((issue) => ({ ...issue, keyword: issue.at })),
           ...unseenHideWithIssues(
             directive,
             program,
