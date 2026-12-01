@@ -39,7 +39,21 @@ export interface SynthPreviewState {
 const targetKey = ({ uri, name, parent, range }: NonNullable<InspectSynthResult>) =>
   JSON.stringify([uri, name, parent ?? null, range.start.line]);
 
-export type SynthDeclarationIdentity = Pick<NonNullable<InspectSynthResult>, "uri" | "name">;
+const shiftLine = (line: number, changes: readonly SparkdownDocumentContentChangeEvent[]) => {
+  for (const change of changes) {
+    if (!("range" in change) || change.range.start.line > line) continue;
+    const { range } = change;
+    const lines = change.text.split(/\r\n|\r|\n/).length - 1;
+    if (range.end.line < line || (range.end.line === line && range.end.character === 0)) {
+      line += lines - (range.end.line - range.start.line);
+    } else if (range.start.line < line) {
+      line = range.start.line + lines;
+    }
+  }
+  return line;
+};
+
+export type SynthDeclarationIdentity =Pick<NonNullable<InspectSynthResult>, "uri" | "name">;
 
 export const sameSynthDeclaration = (a: SynthDeclarationIdentity, b: SynthDeclarationIdentity) =>
   a.uri === b.uri && a.name === b.name;
@@ -117,11 +131,18 @@ export class SynthPreviewController {
   private auditioning?: { uri: string; version: number; scripts?: Readonly<Record<string, number>>; playing: boolean; cancel(): void };
   private removed?: { key: string; version?: number; group: string; values: SynthDraftValues };
   private gestureStart?: { key: string; base: Record<string, string> };
+  private span?: { uri: string; start: number; end: number };
 
   constructor(private readonly host: SynthPreviewHost) {}
 
+  private covers(point: SynthPreviewPoint) {
+    const span = this.span;
+    return span != null && span.uri === point.uri && point.line >= span.start && point.line <= span.end;
+  }
+
   private show(state: SynthPreviewState | null) {
     this.state = state;
+    if (!state) this.span = undefined;
     const draft = this.draftRecord;
     if (draft && (!state || draft.key !== targetKey(state.target) ||
         (draft.committed && state.target.version > draft.version && (state.audio || !state.target.synth)))) {
@@ -581,9 +602,7 @@ export class SynthPreviewController {
       return false;
     }
     this.replacingTarget = true;
-    if (previous?.target.uri !== point.uri ||
-        point.line < previous.target.range.start.line ||
-        point.line > previous.target.range.end.line) {
+    if (!previous || !this.covers(point)) {
       this.cancelAudio(true);
       this.show(null);
     } else {
@@ -639,6 +658,7 @@ export class SynthPreviewController {
         audio,
         line: point.line,
       });
+      this.span = { uri: target.uri, start: target.range.start.line, end: target.range.end.line };
       if (target.synth && !audio) {
         this.rendering = request;
         void this.render(target.synth as unknown as Synth, rate, id, current).finally(() => {
@@ -711,22 +731,16 @@ export class SynthPreviewController {
         }
         this.point = next;
       } else {
-        let line = point.line;
-        for (const change of changes) {
-          if (!("range" in change) || change.range.start.line > line) continue;
-          const { range } = change;
-          const lines = change.text.split(/\r\n|\r|\n/).length - 1;
-          if (range.end.line < line || (range.end.line === line && range.end.character === 0)) {
-            line += lines - (range.end.line - range.start.line);
-          } else if (range.start.line < line) {
-            line = range.start.line + lines;
-          }
-        }
+        const line = shiftLine(point.line, changes);
         const sourceVersion = point.sourceVersion == null ? undefined : version;
         if (line !== point.line || sourceVersion !== point.sourceVersion) {
           this.point = { uri: point.uri, line, sourceVersion };
         }
       }
+    }
+    const span = this.span;
+    if (changes && span && span.uri === uri) {
+      this.span = { uri: span.uri, start: shiftLine(span.start, changes), end: shiftLine(span.end, changes) };
     }
     const scripts = this.state?.target.scripts;
     if (uri && this.point?.uri !== uri &&
@@ -738,13 +752,11 @@ export class SynthPreviewController {
   }
 
   move(point: SynthPreviewPoint) {
-    const target = this.state?.target;
     this.retireCommands();
     this.point = point;
     this.explicit = false;
     this.explicitTarget = undefined;
-    if (!target || target.uri !== point.uri || point.line < target.range.start.line ||
-        point.line > target.range.end.line) {
+    if (!this.state || !this.covers(point)) {
       this.replacingTarget ||= this.showing;
       ++this.request;
       this.cancelAudio(true);

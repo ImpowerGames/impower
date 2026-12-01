@@ -52,15 +52,19 @@ describe("synth inspector wave box", () => {
           const status = document.querySelector<HTMLElement>('.synth-inspector [role="status"]');
           let clipped = false;
           if (status) {
-            const scrolls = ["auto", "scroll"].includes(getComputedStyle(status).overflowY);
-            status.scrollTop = status.scrollHeight;
-            const end = document.createRange();
-            end.selectNodeContents(status);
-            const last = Array.from(end.getClientRects()).at(-1);
+            const style = getComputedStyle(status);
+            const scrolls = ["auto", "scroll"].includes(style.overflowY) && style.touchAction.includes("pan-y");
+            const text = document.createRange();
+            text.selectNodeContents(status);
             const box = status.getBoundingClientRect();
+            const outside = (rect: DOMRect | undefined) => rect != null && (rect.bottom > box.bottom + 1 || rect.top < box.top - 1);
+            status.scrollTop = 0;
+            const first = Array.from(text.getClientRects())[0];
+            status.scrollTop = status.scrollHeight;
+            const last = Array.from(text.getClientRects()).at(-1);
             clipped = status.scrollWidth > status.clientWidth + 1 ||
               (status.scrollHeight > status.clientHeight + 1 && (!scrolls || status.tabIndex < 0)) ||
-              (last != null && (last.bottom > box.bottom + 1 || last.top < box.top - 1));
+              outside(first) || outside(last);
           }
           return { wave: wave.height, fieldsTop: fields.top, text: status?.textContent ?? "", clipped };
         });

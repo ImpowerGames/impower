@@ -134,9 +134,11 @@ describe("synth inspector while its definition is edited", () => {
     show(at(3, 5));
     show(at(4, 5, "delay"));
     expect(fields.scrollTop).toBe(700);
-    show(at(4, 1));
+    show(at(5, 6, "delay"));
     expect(fields.scrollTop).toBe(700);
-    show(at(4, 5, "delay"));
+    show(at(5, 1));
+    expect(fields.scrollTop).toBe(700);
+    show(at(5, 6, "delay"));
     expect(fields.scrollTop).toBe(420);
   });
 
@@ -228,6 +230,26 @@ end
     controller.invalidate(uri);
     await controller.select({ uri, line: 6 });
     expect(change).toHaveBeenLastCalledWith(null);
+  });
+
+  it("keeps the inspector when a multiline paste moves the caret below the declaration's old last line", async () => {
+    const { compiler, controller, change } = setup("tone");
+    await controller.select({ uri, line: 6 });
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ name: "bell", synth: expect.any(Object) }) }));
+    const paste = {
+      range: { start: { line: 7, character: 0 }, end: { line: 7, character: 0 } },
+      text: "  envelope = { attack = 0.01,\n    release = 0.2 }\n",
+    };
+    compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges: [paste] });
+    change.mockClear();
+    controller.invalidate(uri, [paste], 2);
+    controller.move({ uri, line: 9 });
+    expect(change).not.toHaveBeenCalledWith(null);
+    await controller.select({ uri, line: 9 });
+    expect(change).not.toHaveBeenCalledWith(null);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
+      target: expect.objectContaining({ name: "bell", synth: expect.objectContaining({ envelope: expect.objectContaining({ release: 0.2 }) }) }),
+    }));
   });
 
   it("leaves the game preview in place when the caret enters a declaration whose parent does not resolve", async () => {

@@ -460,7 +460,7 @@ export function SynthInspector({
 }) {
   const fieldsRef = useRef<HTMLDivElement>(null);
   const held = useRef<HeldSynth>({ declaration: state.target });
-  const followed = useRef<{ line?: number }>();
+  const followed = useRef<{ line?: number; property?: string }>();
   const { target, draft } = state;
   const fresh = draft?.audio ?? state.audio;
   if (sameSynthDeclaration(held.current.declaration, target)) {
@@ -482,10 +482,10 @@ export function SynthInspector({
   const edit = editor ?? noEditor;
   useEffect(() => {
     if (!fieldsRef.current || base == null) return;
-    if (followed.current && followed.current.line === state.line) return;
-    followed.current = { line: state.line };
     const property = target.property;
-    if (!property) return;
+    const previous = followed.current;
+    followed.current = { line: state.line, property };
+    if (!property || (previous && (previous.line === state.line || previous.property === property))) return;
     const section = GROUPS[0]!.fields.some(({ key }) => key === property) ? "general" : property;
     const group = Array.from(fieldsRef.current.querySelectorAll<HTMLElement>("[data-synth-group]"))
       .find((element) => element.dataset["synthGroup"] === section);
