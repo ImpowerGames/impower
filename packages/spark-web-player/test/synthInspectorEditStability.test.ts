@@ -1,0 +1,176 @@
+import "preact/compat";
+import { h, render } from "preact";
+import { act } from "preact/test-utils";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
+import type { SynthEditor } from "../src/synth/SynthInspector";
+import { SynthInspector } from "../src/synth/SynthInspector";
+import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";
+import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";
+import type { RenderSynthResult } from "../src/main/workers/messages/RenderSynthMessage";
+
+const uri = "file:///main.sd";
+const range = { start: { line: 0, character: 0 }, end: { line: 6, character: 3 } };
+const audio: RenderSynthResult = {
+  samples: Float32Array.of(0, 0.25, -0.25, 0),
+  sampleRate: 48_000,
+  envelope: [0, 1, 1, 0],
+  pitch: [440, 440],
+};
+
+const declaration = { uri, name: "bell", parent: "synth", range };
+const ready = (version: number): SynthPreviewState => ({
+  target: {
+    ...declaration,
+    version,
+    synth: { shape: "sine", volume: 0.4, phase: 0, delay: { on: true, length: 0.19, strength: 0.32, feedback: 0.17 } },
+    fields: {
+      volume: { kind: "literal", value: 0.4, range: { start: { line: 2, character: 11 }, end: { line: 2, character: 14 } } },
+    },
+  },
+  audio,
+  explicit: false,
+  muted: false,
+});
+
+beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+  window.matchMedia ??= (() => ({ addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+});
+
+let container: HTMLElement | undefined;
+afterEach(() => {
+  if (container) render(null, container);
+  container?.remove();
+  container = undefined;
+});
+
+const editor: SynthEditor = {
+  beginGesture() {},
+  draftValues() {},
+  cancelDraft() {},
+  commit: async () => true,
+  restorable: () => undefined,
+};
+
+function show(state: SynthPreviewState) {
+  if (!container) {
+    container = document.createElement("div");
+    document.body.append(container);
+  }
+  act(() => render(h(SynthInspector, { state, editor, onPlay() {}, onBack() {} }), container!));
+  const groups = Array.from(container.querySelectorAll<HTMLElement>("[data-synth-group]"));
+  const wave = container.querySelector(".synth-wave")!;
+  return {
+    groups,
+    wave: Array.from(wave.children, (child) => child.className || child.tagName),
+    canvas: wave.querySelector("canvas"),
+    status: wave.querySelector('[role="status"]')?.textContent ?? null,
+    volume: container.querySelector<HTMLInputElement>('[data-synth-field="volume"] .synth-number')!,
+  };
+}
+
+describe("synth inspector while its definition is edited", () => {
+  it("keeps the cards, the waveform and the wave box in place through a recompile and an invalid edit", () => {
+    const before = show(ready(1));
+    expect(before.groups).toHaveLength(17);
+    expect(before.canvas).not.toBeNull();
+    expect(before.volume.disabled).toBe(false);
+
+    const invalidated = show({ ...ready(1), audio: undefined });
+    expect(invalidated.groups).toEqual(before.groups);
+    expect(invalidated.canvas).not.toBeNull();
+    expect(invalidated.wave).toEqual(before.wave);
+
+    const pending = show({ target: { ...declaration, version: 2 }, explicit: false, muted: false });
+    expect(pending.groups).toEqual(before.groups);
+    expect(pending.groups.every((group, index) => group.isConnected && group === before.groups[index])).toBe(true);
+    expect(pending.canvas).not.toBeNull();
+    expect(pending.wave).toEqual(before.wave);
+    expect(pending.volume.value).toBe("40");
+    expect(pending.volume.disabled).toBe(true);
+
+    const message = "Expected identifier when parsing expression, got 'pitch'";
+    const invalid = show({ target: { ...declaration, version: 3, diagnostic: message }, message, explicit: false, muted: false });
+    expect(invalid.groups).toEqual(before.groups);
+    expect(invalid.wave).toEqual(before.wave);
+    expect(invalid.status).toBe(message);
+    expect(invalid.volume.disabled).toBe(true);
+
+    const after = show(ready(4));
+    expect(after.groups).toEqual(before.groups);
+    expect(after.volume.disabled).toBe(false);
+    expect(after.status).toBe("");
+  });
+
+  it("gives the wave box the same parts before the first waveform is ready", () => {
+    const rendering = show({ ...ready(1), audio: undefined });
+    expect(rendering.canvas).toBeNull();
+    expect(rendering.status).toBe("Rendering waveform…");
+    const rendered = show(ready(1));
+    expect(rendered.wave).toEqual(rendering.wave);
+    expect(rendered.status).toBe("");
+  });
+});
+
+describe("synth preview with an unresolved parent", () => {
+  const resolveSynth = createSynthDefinitionResolver();
+  const source = (parent: string) => `define tone as synth with
+  shape = "sine"
+  volume = 0.3
+end
+
+define bell as ${parent} with
+  pitch = { frequency = 660 }
+end
+
+scene start
+  Hello there.
+end
+`;
+  const setup = (parent: string) => {
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      useBuiltinsPrelude: true, seedBuiltinsIntoStory: true,
+      definitions: { schemas: DEFAULT_SCHEMA_DEFINITIONS },
+      files: [{ uri, type: "script", name: "main", ext: "sd", text: source(parent), version: 1, languageId: "sparkdown" }],
+    });
+    const change = vi.fn();
+    const controller = new SynthPreviewController({
+      lookup: async (position) => compiler.inspectSynth(position, [compiler.compile({ textDocument: { uri } }).program], resolveSynth).target,
+      render: vi.fn(async () => audio), context: vi.fn(), eligible: () => true, change,
+    });
+    return { compiler, controller, change };
+  };
+  const caret = { uri, line: 5 };
+
+  it("keeps the inspector it shows while the parent being typed does not resolve", async () => {
+    const { compiler, controller, change } = setup("tone");
+    await controller.select(caret);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ name: "bell", synth: expect.any(Object) }) }));
+    compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges: [{ text: source("tonre") }] });
+    controller.invalidate(uri);
+    await controller.select(caret);
+    const shown = change.mock.lastCall?.[0] as SynthPreviewState | null;
+    expect(shown).not.toBeNull();
+    expect(shown!.target).toMatchObject({ name: "bell", parent: "tonre", unresolved: true });
+    expect(shown!.target.synth).toBeUndefined();
+    expect(shown!.message).toBe(shown!.target.diagnostic);
+    expect(shown!.message).toBe('The parent "tonre" does not resolve to a synth.');
+    compiler.updateDocument({ textDocument: { uri, version: 3 }, contentChanges: [{ text: source("tone") }] });
+    controller.invalidate(uri);
+    await controller.select(caret);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ parent: "tone", synth: expect.any(Object) }) }));
+  });
+
+  it("leaves the game preview in place when the caret enters a declaration whose parent does not resolve", async () => {
+    const { controller, change } = setup("tonre");
+    await controller.select(caret);
+    expect(change).toHaveBeenLastCalledWith(null);
+    expect(controller.showing).toBe(false);
+  });
+});

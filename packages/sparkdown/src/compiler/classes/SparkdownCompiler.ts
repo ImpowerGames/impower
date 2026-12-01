@@ -1248,7 +1248,13 @@ export class SparkdownCompiler {
     const declaration = asSynthDeclaration(selection, program);
     if (!declaration) {
       const missing = !program || !defines(program);
-      return selection.parent && missing && (!program || (resolving && resolving !== program)) ? { target: null, compileUri } : { target: null };
+      if (selection.parent && missing && (!program || (resolving && resolving !== program))) return { target: null, compileUri };
+      if (selection.parent && missing && program) {
+        const diagnostic = this.defineError(selection, document, program)?.message ??
+          `The parent "${selection.parent}" does not resolve to a synth.`;
+        return { target: { ...selection, diagnostic, unresolved: true } };
+      }
+      return { target: null };
     }
     const ownError = this.defineError(declaration, document, program)?.message;
     if (!program) return { target: { ...declaration, diagnostic: ownError }, compileUri };

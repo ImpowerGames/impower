@@ -14,6 +14,7 @@ export type InspectSynthResult = (SynthDeclaration & {
   fields?: SynthFieldSources;
   diagnostic?: string;
   hint?: string;
+  unresolved?: true;
   projectRevision?: number;
   scripts?: Record<string, number>;
 }) | null;

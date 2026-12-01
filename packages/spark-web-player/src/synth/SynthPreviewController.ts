@@ -605,7 +605,9 @@ export class SynthPreviewController {
       const target = result && "compileUri" in result ? result.target : result;
       if (compile && !target) return { compileUri: compile.compileUri, showing: false, point };
       const held = this.explicitTarget;
-      if (!target || (held && (target.name !== held.name || target.parent !== held.parent))) {
+      const unresolved = target?.unresolved === true;
+      if (!target || (unresolved && !this.state) ||
+          (!unresolved && held && (target.name !== held.name || target.parent !== held.parent))) {
         if (explicit) {
           this.point = undefined;
           this.explicit = false;
