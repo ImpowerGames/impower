@@ -11,6 +11,7 @@ interface Curve {
   ease: MorphEasing;
   reach: (position: number) => number;
   range: MorphEasingRange;
+  values: readonly number[];
   turns: readonly number[];
   jumps?: number;
 }
@@ -53,6 +54,7 @@ const byInput = (ease: MorphEasing, turns: readonly number[], values: readonly n
   ease,
   reach: (position) => firstAtOrPast((x) => clamp01(ease(x)) >= position, turns),
   range: rangeOf([ease(0), ease(1), ...values]),
+  values: [ease(0), ease(1), ...values],
   turns,
 });
 
@@ -67,7 +69,10 @@ function cubicBezier(x1: number, y1: number, x2: number, y2: number): Curve {
   const by = 3 * (y2 - y1) - cy;
   const ay = 1 - cy - by;
   const sampleX = (t: number) => ((ax * t + bx) * t + cx) * t;
-  const sampleY = (t: number) => ((ay * t + by) * t + cy) * t;
+  const finite = [ay, by, cy].every(Number.isFinite);
+  const sampleY = finite
+    ? (t: number) => ((ay * t + by) * t + cy) * t
+    : (t: number) => 3 * (1 - t) * (1 - t) * t * y1 + 3 * (1 - t) * t * t * y2 + t * t * t;
   const slopeX = (t: number) => (3 * ax * t + 2 * bx) * t + cx;
   const solve = (x: number) => {
     let t = x;
@@ -98,12 +103,16 @@ function cubicBezier(x1: number, y1: number, x2: number, y2: number): Curve {
     return q === 0 ? [0] : [q / qa, qc / q];
   };
   const scale = Math.max(Math.abs(qa), Math.abs(qb), Math.abs(qc)) || 1;
-  const roots = quadratic(qa, qb, qc) ?? quadratic(qa / scale, qb / scale, qc / scale) ?? [];
+  const size = Math.max(1, Math.abs(y1), Math.abs(y2));
+  const [d0, d1, d2] = [y1 / size, y2 / size - y1 / size, 1 / size - y2 / size];
+  const roots = finite ? (quadratic(qa, qb, qc) ?? quadratic(qa / scale, qb / scale, qc / scale) ?? []) : (quadratic(d0 - 2 * d1 + d2, 2 * (d1 - d0), d0) ?? []);
+  const turning = roots.filter((t) => t > 0 && t < 1);
   return {
     ease: (x) => (x <= 0 ? 0 : x >= 1 ? 1 : sampleY(solve(x))),
     reach: (position) => sampleX(firstAtOrPast((t) => sampleY(t) >= position, roots)),
-    range: rangeOf([0, 1, ...roots.filter((t) => t > 0 && t < 1).map(sampleY)]),
-    turns: roots.filter((t) => t > 0 && t < 1).map(sampleX),
+    range: rangeOf([0, 1, ...turning.map(sampleY)]),
+    values: [0, 1, ...turning.map(sampleY)],
+    turns: turning.map(sampleX),
   };
 }
 
@@ -155,7 +164,10 @@ function linearStops(args: string[]): Curve | undefined {
     const a = placed[i]!;
     const b = placed[i + 1]!;
     if (b.input === a.input) return x < b.input ? a.output : b.output;
-    return a.output + ((b.output - a.output) * (x - a.input)) / (b.input - a.input);
+    const span = b.output - a.output;
+    if (Number.isFinite(span)) return a.output + (span * (x - a.input)) / (b.input - a.input);
+    const share = (x - a.input) / (b.input - a.input);
+    return a.output * (1 - share) + b.output * share;
   };
   const inside = placed.filter((point) => point.input > 0 && point.input <= 1);
   return byInput(
@@ -198,6 +210,10 @@ export function morphEasingRange(text: string): MorphEasingRange {
   return (curve(text) ?? linear).range;
 }
 
+export function morphEasingValues(text: string): readonly number[] {
+  return (curve(text) ?? linear).values;
+}
+
 const RESUME_STEPS = 1000;
 
 function lastAtOrBelow(ease: MorphEasing, offset: number): { position: number; value: number } {
@@ -225,7 +241,7 @@ export function morphEasingResume(text: string, offset: number): { position: num
   const { ease, range, turns } = curve(text) ?? linear;
   if (range.min >= 0 && range.max <= 1) return lastAtOrBelow(ease, offset);
   const found = resumeBeyond(ease, range, turns, offset);
-  return found.position >= 1 && offset !== 1 ? { position: 0, value: ease(0) } : found;
+  return found.position > 1 - 1 / RESUME_STEPS && offset !== 1 ? { position: 0, value: ease(0) } : found;
 }
 
 function resumeBeyond(ease: MorphEasing, range: MorphEasingRange, turns: readonly number[], offset: number): { position: number; value: number } {

@@ -14,7 +14,7 @@ import {
   type LayeredMorphDrawn,
   type LayeredMorphModel,
 } from "../../../../sparkdown/src/morph/layered";
-import { morphEasingJumps, morphEasingRange, morphEasingResume, parseMorphEasing, type MorphEasing, type MorphEasingRange } from "../../../../sparkdown/src/morph/easing";
+import { morphEasingJumps, morphEasingRange, morphEasingResume, morphEasingValues, parseMorphEasing, type MorphEasing, type MorphEasingRange } from "../../../../sparkdown/src/morph/easing";
 import { hashText } from "../../../../sparkdown/src/morph/hash";
 import { morphMotionKeyframes, type MorphMotionFrame } from "../../../../sparkdown/src/morph/motion";
 import { own } from "../../../../sparkdown/src/morph/own";
@@ -4441,7 +4441,8 @@ function playPlan(artifact: MorphArtifact, play: MorphPlay): PosePlan | undefine
   if (range.min >= 0 && range.max <= 1) return undefined;
   const ease = parseMorphEasing(play.timing.easing) ?? ((x: number) => x);
   const reflected = play.timing.trigger === "change";
-  const marks = reflected ? [0, 1, range.min, range.max, 1 - range.min, 1 - range.max] : [0, 1, range.min, range.max];
+  const values = [0, 1, ...morphEasingValues(play.timing.easing), ...(play.timing.replay ?? []).map((replay) => replay.to)];
+  const marks = reflected ? [...values, ...values.map((value) => 1 - value)] : values;
   return { ease, reflected, marks };
 }
 

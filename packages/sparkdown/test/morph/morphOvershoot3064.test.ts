@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { bakeMorphArtifact } from "../../src/morph/bake";
 import { readColor } from "../../src/morph/color";
-import { morphEasingRange, morphEasingResume, parseMorphEasing } from "../../src/morph/easing";
+import { morphEasingRange, morphEasingResume, morphEasingValues, parseMorphEasing } from "../../src/morph/easing";
 import { buildMorphRecipe } from "../../src/morph/recipe";
 import { morphFrameState, renderMorphAt } from "../../src/morph/render";
 import { MorphTimeline, morphRandom } from "../../src/morph/timeline";
@@ -144,12 +144,32 @@ describe("where a turned-back change resumes its own play", () => {
     expect(morphEasingResume("linear(0, 1.4 50%, -0.2)", 1).position).toBe(1);
   });
 
-  test("a value only approached before a jump resumes where the curve comes nearest to it", () => {
+  test("a value only approached at the very end of the play restarts it, so the gap has the play's duration to close", () => {
     expect(morphEasingResume).toBeTypeOf("function");
-    const jump = morphEasingResume("linear(0, 2 100%, 1 100%)", 2);
-    expect(jump.position).toBeGreaterThan(0.99);
-    expect(jump.position).toBeLessThan(1);
-    expect(jump.value).toBeGreaterThan(1.99);
+    expect(morphEasingResume("linear(0, 2 100%, 1 100%)", 2)).toEqual({ position: 0, value: 0 });
+    expect(morphEasingResume("linear(0, 1.4 50%, 0 75%, 0 100%, 1 100%)", -0.4)).toEqual({ position: 0, value: 0 });
+  });
+
+  test("a value the curve reaches with time left resumes there", () => {
+    expect(morphEasingResume).toBeTypeOf("function");
+    const peak = morphEasingResume("linear(0, 1.4 50%, 0 75%, 0 100%, 1 100%)", 1.3);
+    expect(peak.position).toBeGreaterThan(0.5);
+    expect(peak.position).toBeLessThan(0.75);
+  });
+});
+
+describe("easings with very large finite values", () => {
+  test("give finite values between their ends", () => {
+    const cubic = parseMorphEasing("cubic-bezier(0.25, 1e308, 0.75, 1e308)")!(0.5);
+    expect(Number.isFinite(cubic)).toBe(true);
+    expect(cubic).toBeGreaterThan(1e307);
+    expect(morphEasingRange("cubic-bezier(0.25, 1e308, 0.75, 1e308)").max).toBeGreaterThanOrEqual(cubic);
+    expect(parseMorphEasing("linear(-1e308, 1e308)")!(0.5)).toBe(0);
+  });
+
+  test("list every stop and turning value, so a narrow second peak is known", () => {
+    expect(morphEasingValues).toBeTypeOf("function");
+    expect(morphEasingValues("linear(0, 1.5 25%, 1 26%, 1 54%, 1.1 55%, 1 56%, 1)")).toEqual(expect.arrayContaining([1.5, 1.1]));
   });
 });
 
