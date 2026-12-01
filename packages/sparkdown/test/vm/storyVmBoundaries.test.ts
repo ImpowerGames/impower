@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { testVm } from "../engineUnderTest";
+import { fixedHost, testVm } from "../engineUnderTest";
 import { programSession } from "../program/programHarness";
 import { runToStop, script, vmOf } from "./storyVmHarness";
 
@@ -134,5 +134,105 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
     const bag = tableOf(vm, "bag");
     expect(vm.applySaveValues([{ key: "store:bag.coins", value: 9 }]).skipped).toEqual([]);
     expect(vm.takeChanges().tables).toEqual([bag]);
+
+    const preset = vmOf(story).vm;
+    preset.trackChanges("on");
+    const presetBag = tableOf(preset, "bag");
+    expect(
+      preset.start({ kind: "beginning" }, { seed: 0, values: [{ key: "store:bag.coins", value: 9 }] }),
+    ).toMatchObject({ ok: true, skipped: [] });
+    expect(preset.global("bag")).toEqual({ ok: true, value: { coins: 9 } });
+    expect(preset.takeChanges().tables).toEqual([presetBag]);
+  });
+
+  test("leaves the story where it stands when it writes a save of a snapshot", () => {
+    const { vm } = vmOf(script("store hud = {coins = 2}", "scene start", "  Hello.", "end"));
+    const keyframe = vm.capture("keyframe");
+    expect(vm.setEntry(tableOf(vm, "hud"), "coins", 9)).toEqual({ ok: true });
+    vm.capture("delta");
+    expect(vm.setHostField(["hud", "loading"], true)).toEqual({ ok: true });
+    expect(vm.toSaveAt(keyframe, "", "beat").ok).toBe(true);
+    expect(vm.global("hud")).toEqual({ ok: true, value: { coins: 9, loading: true } });
+    expect(vm.toSave("").ok).toBe(true);
+    expect(vm.captureBeat("keyframe")).toBeGreaterThan(0);
+    expect(vm.global("hud")).toEqual({ ok: true, value: { coins: 9, loading: true } });
+  });
+
+  test("refuses in checkSave a save that loadSave would refuse while decoding it", () => {
+    const { vm } = vmOf(script("store gold = 1", "scene start", "  Hello.", "  Bye.", "end"));
+    vm.run();
+    const saved = vm.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    const save = JSON.parse(saved.save);
+    for (const beat of save.beats) {
+      beat.evalStack = null;
+    }
+    const broken = JSON.stringify(save);
+    const loaded = vm.sibling(fixedHost()).vm.loadSave(broken);
+    expect(loaded.ok).toBe(false);
+    const before = vm.standing();
+    expect(vm.checkSave(broken)).toMatchObject({ ok: false, failure: { kind: loaded.ok ? "" : loaded.failure.kind } });
+    expect(vm.standing()).toEqual(before);
+    expect(vm.checkSave(saved.save)).toEqual({ ok: true });
+    expect(runToStop(vm).texts).toEqual(["Bye."]);
+  });
+
+  test("captures the stopped story after end, not the story before it", () => {
+    const { vm } = vmOf(script("scene start", "  Hello.", "end"));
+    const ready = vm.captureBeat("keyframe");
+    vm.end();
+    const ended = vm.captureBeat("keyframe");
+    expect(ended).not.toBe(ready);
+    expect(vm.restore(ended)).toEqual({ ok: true });
+    expect(vm.standing().status).toBe("stopped");
+  });
+
+  test("keeps a loaded snapshot's line in the history record the load made", () => {
+    const { vm } = vmOf(script("scene start", "  First {1 + 1} line.", "  Second.", "end"));
+    vm.run({ steps: 1 });
+    const paused = vm.capture("keyframe");
+    expect(vm.loadSnapshot(paused)).toEqual({ ok: true });
+    const record = vm.history()[0]!.snapshot;
+    runToStop(vm);
+    expect(vm.restore(record)).toEqual({ ok: true });
+    expect(vm.standing().status).toBe("paused");
+    expect(runToStop(vm).texts).toEqual(["First 2 line.", "Second."]);
+  });
+
+  test("stands paused after a run left the scene before it began a line", () => {
+    const { vm } = vmOf(script("scene start", "  Hello.", "end"));
+    const left = vm.run({ within: "elsewhere" });
+    expect(left).toMatchObject({ stop: { kind: "left", scene: "start" }, steps: 0 });
+    expect(vm.standing().status).toBe("paused");
+    expect(vm.call("missing", [])).toEqual({ ok: false, failure: { kind: "unknownFunction" } });
+    const outside = vm.capture("keyframe");
+    expect(runToStop(vm).texts).toEqual(["Hello."]);
+    expect(vm.restore(outside)).toEqual({ ok: true });
+    expect(vm.standing().status).toBe("paused");
+    expect(runToStop(vm).texts).toEqual(["Hello."]);
+  });
+
+  test("keeps a string key that only looks like a table reference", () => {
+    const { vm } = vmOf(script("store hud = {}", "scene start", "  Hello.", "end"));
+    expect(vm.setGlobal("hud", { "__tableid:author-key": 7, normal: 2 })).toEqual({ ok: true });
+    expect(vm.global("hud")).toEqual({ ok: true, value: { "__tableid:author-key": 7, normal: 2 } });
+    expect(vm.entries(tableOf(vm, "hud"))!.map((entry) => entry.key).sort()).toEqual([
+      "__tableid:author-key",
+      "normal",
+    ]);
+  });
+
+  test("names an instruction only by the address of its first word", () => {
+    const { vm } = vmOf(script("scene start", "  Hello.", "  Bye.", "end"));
+    const at = vm.standing().at!;
+    expect(vm.savedInstruction(at + 0.5)).toBeNull();
+    expect(vm.savedInstruction(at + 1)).toBeNull();
+    expect(vm.start({ kind: "address", address: at + 1 })).toEqual({
+      ok: false,
+      failure: { kind: "unknownAddress", address: at + 1 },
+    });
+    const saved = vm.savedInstruction(at)!;
+    expect(vm.placeSavedInstruction(saved.replace(/"o":\d+/, '"o":1'))).toBeNull();
+    expect(vm.placeSavedInstruction(saved)).toBe(at);
   });
 });

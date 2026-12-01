@@ -6,6 +6,7 @@ import { Void } from "../../runtime/Void";
 import type { DeclarationDiagnostic, Diagnostic } from "../../vm";
 import { addressOf } from "../ProgramChunk";
 import type { ProgramImage } from "../ProgramImages";
+import { readSave } from "../ProgramSave";
 import { ProgramStory } from "../ProgramStory";
 
 interface DeclarationTag {
@@ -106,6 +107,31 @@ export class SurfaceStory extends ProgramStory {
   override captureBeat(keyframe = false): ProgramImage {
     const held = this.state.beatImage ?? this.stillImage();
     return super.captureBeat(keyframe && held?.keyframe !== held);
+  }
+
+  checkLoad(json: string): void {
+    const state = this.state;
+    const held = state.beatImage;
+    const onBeginLoad = state.onBeginLoad;
+    const currentBeat = this._currentBeat;
+    const currentAtStep = this._currentAtStep;
+    const ending = this._ending;
+    const before = this.capture();
+    state.onBeginLoad = () => {};
+    try {
+      readSave(state, json, (symbol) => this.symbolValue(symbol));
+    } finally {
+      state.onBeginLoad = onBeginLoad;
+      this.restoreInPlace(before);
+      state.beatImage = held;
+      this._currentBeat = currentBeat;
+      this._currentAtStep = currentAtStep;
+      this._ending = ending;
+    }
+  }
+
+  forgetStill(): void {
+    this.notMovedSince(null);
   }
 
   reseed(seed: number): void {

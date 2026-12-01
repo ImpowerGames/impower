@@ -14,23 +14,32 @@ const STORY = script(
 
 describe("the story VM's program operations over ProgramStory", () => {
   test("reports what the declarations raised, at the declaration and the global it belongs to", () => {
-    const drawn = vmOf(script("store pick = math.random(1, 1000000)", "scene start", "  Hi.", "end"));
-    const pick = drawn.vm.global("pick");
-    if (!pick.ok) throw new Error("no pick");
+    const drawing = vmOf(script("store pick = math.random(1, 1000000)", "scene start", "  Hi.", "end")).vm;
+    const pickUnder = (seed: number) => {
+      drawing.reset(seed);
+      const pick = drawing.global("pick");
+      if (!pick.ok) throw new Error("no pick");
+      return pick.value;
+    };
+    const target = pickUnder(1000);
+    const compileSeeds = Array.from({ length: 100 }, (_, seed) => pickUnder(seed));
+    expect(compileSeeds).not.toContain(target);
     const { vm, diagnostics } = vmOf(
       script(
         "store pick = math.random(1, 1000000)",
-        `store broken = pick == ${pick.value} and error("drawn") or 1`,
+        `store broken = pick == ${target} and error("drawn") or 1`,
         "scene start",
         "  Hi.",
         "end",
       ),
     );
-    expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0]).toMatchObject({ severity: "error", global: 0 });
-    expect(diagnostics[0]!.message).toContain("drawn");
-    expect(diagnostics[0]!.declaration).toBeGreaterThanOrEqual(0);
-    expect(vm.global("pick")).toEqual(pick);
+    expect(diagnostics).toEqual([]);
+    const reset = vm.reset(1000).diagnostics;
+    expect(reset).toHaveLength(1);
+    expect(reset[0]).toMatchObject({ severity: "error", global: 0 });
+    expect(reset[0]!.message).toContain("drawn");
+    expect(reset[0]!.declaration).toBeGreaterThanOrEqual(0);
+    expect(vm.global("pick")).toEqual({ ok: true, value: target });
   });
 
   test("gives a sibling its own story over the same program", () => {
@@ -83,7 +92,7 @@ describe("the story VM's program operations over ProgramStory", () => {
     expect(new Set(days).size).toBeGreaterThan(1);
   });
 
-  test("tells the host it is still running once in every 1,024 instructions", () => {
+  test("tells the host it is still running once in every 1,024 instructions, at the instruction it runs", () => {
     const heard: (number | null)[] = [];
     const { vm } = vmOf(
       script("scene start", "  {spin()}", "end", "", "function spin()", "  for i = 1, 2000 do", "  end", "end"),
@@ -91,11 +100,11 @@ describe("the story VM's program operations over ProgramStory", () => {
       fixedHost({ progress: (at) => heard.push(at) }),
     );
     heard.length = 0;
-    const { steps } = vm.run();
+    const { steps, executed } = vm.run({ recordExecuted: true });
     expect(steps).toBeGreaterThan(4 * 1024);
-    expect(heard.length).toBeGreaterThanOrEqual(Math.floor(steps / 1024));
-    expect(heard.length).toBeLessThanOrEqual(Math.floor(steps / 1024) + 1);
-    expect(heard.every((at) => at !== null && at >= 0)).toBe(true);
+    expect(executed).toHaveLength(steps);
+    const expected = Array.from({ length: Math.floor(steps / 1024) }, (_, k) => executed[1024 * k + 1023]);
+    expect(heard).toEqual(expected);
   });
 
   test("throws when a host function calls the VM that is calling it", () => {

@@ -3,6 +3,8 @@ import { chainOf, type ProgramImage } from "../ProgramImages";
 
 let nextSnapshotId = 1;
 
+export type Pause = "inLine" | "beforeLine";
+
 const dependenciesOf = (image: ProgramImage): ProgramImage[] => {
   const needs = chainOf(image).filter((link) => link !== image);
   const menu = image.afterChoice?.menu;
@@ -16,15 +18,19 @@ export class StorySnapshots {
   protected _ids = new WeakMap<ProgramImage, SnapshotId>();
   protected _images = new Map<SnapshotId, WeakRef<ProgramImage>>();
   protected _owned = new Map<SnapshotId, ProgramImage>();
-  protected _paused = new WeakSet<ProgramImage>();
+  protected _pauses = new WeakMap<ProgramImage, Pause>();
 
-  own(image: ProgramImage, paused: boolean): SnapshotId {
+  own(image: ProgramImage, pause: Pause | null): SnapshotId {
     const id = this.idOf(image);
     this._owned.set(id, image);
-    if (paused) {
-      this._paused.add(image);
-    }
+    this.notePause(image, pause);
     return id;
+  }
+
+  notePause(image: ProgramImage, pause: Pause | null): void {
+    if (pause) {
+      this._pauses.set(image, pause);
+    }
   }
 
   idOf(image: ProgramImage): SnapshotId {
@@ -45,8 +51,8 @@ export class StorySnapshots {
     return this._owned.get(id) ?? this._images.get(id)?.deref() ?? null;
   }
 
-  capturedPaused(image: ProgramImage): boolean {
-    return this._paused.has(image);
+  pauseOf(image: ProgramImage): Pause | null {
+    return this._pauses.get(image) ?? null;
   }
 
   needs(id: SnapshotId): SnapshotId[] | null {

@@ -16,7 +16,9 @@ import {
 import type { Argument, Scalar, Value, ValueMap, ValueRef } from "../../vm";
 import type { StoryFunction, StoryRefs } from "./StoryRefs";
 
-const KEYED_BY_REFERENCE = /^__(tableid|stdlibfn):/;
+const KEYED_BY_REFERENCE = /^__(tableid:\d+|stdlibfn:.+)$/;
+
+export const isKeyedByReference = (key: string): boolean => KEYED_BY_REFERENCE.test(key);
 
 export const isStoryFunction = (value: unknown): value is StoryFunction =>
   value instanceof SymbolValue ||
@@ -70,7 +72,7 @@ const copyMap = (
 ): ValueMap => {
   const fields: [string, Value][] = [];
   for (const [key, value] of table.value as Map<string, InkObject>) {
-    if (KEYED_BY_REFERENCE.test(key) || !keep(value)) {
+    if (isKeyedByReference(key) || !keep(value)) {
       continue;
     }
     const field = copyEntry(value, path);

@@ -94,6 +94,7 @@ import {
   chunkId,
   chunkOfAddress,
   codeWords,
+  isInstructionOffset,
   offsetOfAddress,
   type ProgramChunk,
 } from "../ProgramChunk";
@@ -128,12 +129,13 @@ import {
   type LoadedFrames,
 } from "./storySaveValues";
 import { readSavedForm } from "./savedForms";
-import { StorySnapshots } from "./StorySnapshots";
+import { StorySnapshots, type Pause } from "./StorySnapshots";
 import {
   argumentIn,
   copyIn,
   copyOut,
   copyReturned,
+  isKeyedByReference,
   isStoryTable,
   keyText,
   refOut,
@@ -146,7 +148,6 @@ import { SurfaceStory } from "./SurfaceStory";
 const DEFAULT_REWIND_BEATS = 128;
 const DEFAULT_SAVE_HISTORY = 16;
 const NUMBER_KEY = /^-?\d+(\.\d+)?$/;
-const KEYED_BY_REFERENCE = /^__(tableid|stdlibfn):/;
 
 interface WriteTracking {
   readonly globals: Set<string>;
@@ -184,7 +185,7 @@ const withProgress = <T>(host: Host, story: () => object | null, work: () => T):
   executionWatch.listener = (running) => {
     const own = story();
     if (own === null ? running instanceof SurfaceStory : running === own) {
-      const at = (running as SurfaceStory).previousAddress;
+      const at = (running as SurfaceStory).currentAddress;
       host.progress(at >= 0 ? at : null);
     }
     outer?.(running);
@@ -308,6 +309,7 @@ export class StoryVm implements Vm {
   protected _attached: SurfaceStory["state"] | null = null;
   protected _busy = false;
   protected _untouched = true;
+  protected _beforeLine = false;
   protected _loaded: LoadedFrames | null = null;
   protected _writes: WriteTracking | null = null;
   protected _changes = false;
@@ -344,6 +346,7 @@ export class StoryVm implements Vm {
       );
       story.simulator = this._decisions;
       this._story = story;
+      this._beforeLine = false;
       this._loaded = null;
       this._untouched = declarations === null;
       if (declarations === null) {
@@ -407,6 +410,7 @@ export class StoryVm implements Vm {
         skipped = applyPreset(story, preset);
       }
       this.place(target);
+      this._beforeLine = false;
       this._loaded = null;
       this._untouched = false;
       return { ok: true, diagnostics, skipped };
@@ -441,7 +445,8 @@ export class StoryVm implements Vm {
   end(): void {
     this.operate(() => {
       this._story.CancelAsyncContinue();
-      this._story.state.ForceEnd();
+      this._story.ResetCallstack();
+      this._beforeLine = false;
     });
   }
 
@@ -543,7 +548,7 @@ export class StoryVm implements Vm {
       }
       const entries: TableEntry[] = [];
       for (const [key, value] of map) {
-        if (!KEYED_BY_REFERENCE.test(key)) {
+        if (!isKeyedByReference(key)) {
           entries.push({
             key: NUMBER_KEY.test(key) ? Number(key) : key,
             value: refOut(value, this._refs),
@@ -564,15 +569,15 @@ export class StoryVm implements Vm {
 
   capture(kind: SnapshotKind): SnapshotId {
     return this.operate(() => {
-      const paused = this.status() === "paused";
-      return this._snapshots.own(this._story.capture(kind === "keyframe"), paused);
+      return this._snapshots.own(this._story.capture(kind === "keyframe"), this.pauseNow());
     });
   }
 
   captureBeat(kind: SnapshotKind): SnapshotId {
     return this.operate(() => {
-      const paused = this.status() === "paused" && this._story.state.beatImage === null;
-      return this._snapshots.own(this._story.captureBeat(kind === "keyframe"), paused);
+      const pause = this._story.state.beatImage === null ? this.pauseNow() : null;
+      const image = this.keepingHostFields(() => this._story.captureBeat(kind === "keyframe"));
+      return this._snapshots.own(image, pause);
     });
   }
 
@@ -618,6 +623,7 @@ export class StoryVm implements Vm {
       if (!story.loadImage(image)) {
         return fail({ kind: "unloadable" });
       }
+      this._snapshots.notePause(story.history.newest!.image, this._snapshots.pauseOf(image));
       this.restored(image);
       this._untouched = false;
       return DONE;
@@ -675,7 +681,7 @@ export class StoryVm implements Vm {
         cells = new Map(written);
       };
       try {
-        const save = story.toSave(gameVersion);
+        const save = this.keepingHostFields(() => story.toSave(gameVersion));
         return { ok: true, save, watched: this._watches.captured(cells) };
       } finally {
         story.state.cellsWritten = null;
@@ -694,7 +700,9 @@ export class StoryVm implements Vm {
         return fail({ kind: "staleSnapshot" });
       }
       const save = this.savableAt(image)
-        ? this._story.saveOfImage(image, gameVersion, history === "history")
+        ? this.keepingHostFields(() =>
+            this._story.saveOfImage(image, gameVersion, history === "history"),
+          )
         : null;
       return save === null ? fail({ kind: "unrestorable" }) : { ok: true, save };
     });
@@ -718,7 +726,7 @@ export class StoryVm implements Vm {
         return header;
       }
       try {
-        this._story.checkSave(save);
+        this._story.checkLoad(save);
         return DONE;
       } catch (error) {
         return fail(refusalOf(error));
@@ -772,6 +780,7 @@ export class StoryVm implements Vm {
     return this.operate(() => {
       const applied = applySaveValuesTo(this._story, changes, this._loaded);
       if (applied.skipped.length < changes.length) {
+        this._story.forgetStill();
         this._untouched = false;
       }
       return applied;
@@ -851,6 +860,7 @@ export class StoryVm implements Vm {
     return this.operate(() => {
       const set = setVariableIn(this._story, scope, name, value);
       if (set.ok) {
+        this._story.forgetStill();
         this._untouched = false;
       }
       return set;
@@ -1060,16 +1070,35 @@ export class StoryVm implements Vm {
     this._untouched = true;
   }
 
+  protected keepingHostFields<T>(work: () => T): T {
+    const live: [HostTable, string, AbstractValue | null][] = [];
+    for (const [map, fields] of this._hostFields) {
+      for (const field of fields.keys()) {
+        live.push([map, field, map.get(field) ?? null]);
+      }
+    }
+    try {
+      return work();
+    } finally {
+      for (const [map, field, value] of live) {
+        writeHostField(map, field, value);
+      }
+    }
+  }
+
   protected tablesReplaced(): void {
+    this._beforeLine = false;
     this._refs.invalidate();
     this._hostFields.clear();
     this._loaded = null;
   }
 
   protected restored(image: ProgramImage): void {
-    if (this._snapshots.capturedPaused(image)) {
+    const pause = this._snapshots.pauseOf(image);
+    if (pause === "inLine") {
       this._story.resumeLine();
     }
+    this._beforeLine = pause === "beforeLine";
     for (const [map, fields] of this._hostFields) {
       for (const [field, value] of fields) {
         writeHostField(map, field, value);
@@ -1097,7 +1126,14 @@ export class StoryVm implements Vm {
     if (!state.canContinue) {
       return state.generatedChoices.length > 0 ? "choosing" : "stopped";
     }
-    return story.asyncContinueComplete ? "ready" : "paused";
+    return story.asyncContinueComplete && !this._beforeLine ? "ready" : "paused";
+  }
+
+  protected pauseNow(): Pause | null {
+    if (this.status() !== "paused") {
+      return null;
+    }
+    return this._beforeLine ? "beforeLine" : "inLine";
   }
 
   protected at(): ProgramAddress | null {
@@ -1174,7 +1210,8 @@ export class StoryVm implements Vm {
       const address = target.address;
       const at = Number.isInteger(address) ? root.position(chunkOfAddress(address)) : undefined;
       const chunk = at?.sequence.arrays.chunks[at.entry];
-      return chunk && offsetOfAddress(address) < Math.max(1, codeWords(chunk))
+      const offset = offsetOfAddress(address);
+      return chunk && (isInstructionOffset(chunk, offset) || (offset === 0 && codeWords(chunk) === 0))
         ? null
         : { kind: "unknownAddress", address };
     }
@@ -1456,6 +1493,7 @@ export class StoryVm implements Vm {
     story.executedLog = breakpoints.size > 0 || options.recordExecuted ? stepLog : null;
     story.beatLog = options.recordBeatAddresses ? beatAddresses : null;
     const firstStep = story.stepCount;
+    this._beforeLine = false;
     let stop: Stop | null = null;
     try {
       const status = this.status();
@@ -1471,6 +1509,7 @@ export class StoryVm implements Vm {
           const scene = this.leftScene(options.within);
           if (scene !== null) {
             stop = { kind: "left", scene };
+            this._beforeLine = story.asyncContinueComplete;
             break;
           }
         }

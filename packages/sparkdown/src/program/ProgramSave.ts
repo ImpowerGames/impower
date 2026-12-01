@@ -55,6 +55,7 @@ import {
   blockFlags,
   chunkId,
   chunkOfAddress,
+  isInstructionOffset,
   codeWords,
   offsetOfAddress,
   type ProgramChunk,
@@ -2424,7 +2425,7 @@ export const durableAddress = (
 ): string | undefined => {
   const at = root.position(chunkOfAddress(address));
   const chunk = at?.sequence.arrays.chunks[at.entry];
-  if (!at || !chunk || offsetOfAddress(address) >= codeWords(chunk)) {
+  if (!at || !chunk || !isInstructionOffset(chunk, offsetOfAddress(address))) {
     return undefined;
   }
   const levels: [number, number][] = [];
@@ -2488,9 +2489,7 @@ export const placeDurableAddress = (
   if (
     !chunk ||
     fingerprintOf(chunk) !== form.p ||
-    !Number.isInteger(form.o) ||
-    form.o < 0 ||
-    form.o >= codeWords(chunk)
+    !isInstructionOffset(chunk, form.o)
   ) {
     return undefined;
   }
