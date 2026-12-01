@@ -275,6 +275,7 @@ export class SynthPreviewController {
     try {
       const result = admitted === undefined ? await this.host.lookup(point) : admitted;
       if (!current()) return;
+      if (admitted === undefined && generation !== this.host.sourceGeneration?.(point.uri)) return;
       this.replacingTarget = false;
       if (result === undefined) {
         if (explicit && this.shownGeneration !== this.host.sourceGeneration?.(point.uri)) {

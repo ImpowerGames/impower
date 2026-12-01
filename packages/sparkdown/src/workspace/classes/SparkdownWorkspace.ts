@@ -1492,6 +1492,9 @@ export abstract class SparkdownWorkspace {
       const file = await this.loadFile({ uri });
       this._watchedFiles.set(uri, file);
       const applied = this.withOpenContent(file);
+      if (this.getFileType(uri) === "script" && !this._openDocuments.has(uri)) {
+        this._documentVersions.set(uri, file.version ?? 0);
+      }
       this.onCreatedFile(applied);
       await this.compilerReady();
       await this._compilerChannelConnection
@@ -1567,10 +1570,7 @@ export abstract class SparkdownWorkspace {
     const deletedFile = await this.trackFileUpdate(uri, async () => {
       await this.projectLoaded();
       if (this._openDocuments.has(uri) && this.sourceGeneration(uri) !== generation) {
-        await this.compilerReady();
-        await this._compilerChannelConnection
-          .sendRequest(RemoveCompilerFileMessage.type, { file: { uri } })
-          .catch(unlessRestarted);
+        this._watchedFiles.delete(uri);
         return undefined;
       }
       const deletedFile = this._watchedFiles.get(uri);

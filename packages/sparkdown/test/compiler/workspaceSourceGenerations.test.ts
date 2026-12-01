@@ -122,7 +122,7 @@ describe("a script's source generation", () => {
       expect(workspace.textDocumentVersion(CHILD)).toBe(1);
       void workspace.createFile(MAIN);
       await workspace.finishFileUpdates();
-      expect(workspace.textDocumentVersion(MAIN)).toBe(0);
+      expect(workspace.textDocumentVersion(MAIN)).toBe(2);
     } finally {
       vi.useRealTimers();
       vi.unstubAllGlobals();
