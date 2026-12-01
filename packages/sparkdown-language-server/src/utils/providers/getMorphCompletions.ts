@@ -218,17 +218,18 @@ export function getMorphCompletions(
           groupHasState(image.vocabulary, group, state),
         );
         const everywhere = covering.length === pool.length;
+        const scope = changeKeyframes ? `images with ${group}` : "images";
         const detail = everywhere
-          ? `${group} state in every candidate image`
-          : `${group} state in ${covering.length} of ${pool.length} candidate images: ${covering.map((c) => c.name).join(", ")}`;
+          ? `${group} state in every ${changeKeyframes ? `image with ${group}` : "candidate image"}`
+          : `${group} state in ${covering.length} of ${pool.length} candidate ${scope}: ${covering.map((c) => c.name).join(", ")}`;
         add({
           label: state,
           kind: CompletionItemKind.EnumMember,
           detail,
           labelDetails: {
             description: everywhere
-              ? "all images"
-              : `${covering.length} of ${pool.length} images`,
+              ? `all ${scope}`
+              : `${covering.length} of ${pool.length} ${scope}`,
           },
           textEdit: { range: replaceRange(partial.length), newText: state },
         });

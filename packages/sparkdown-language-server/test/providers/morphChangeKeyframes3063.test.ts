@@ -66,7 +66,11 @@ describe("completion in a change morph's keyframes (#3063)", () => {
     } as any;
     const labels = (source: string) => completeAt(source, twoPictures).map((item) => String(item.label));
     expect(labels(CHANGE("    from { rim { state = dialogue } }\n    to {\n      |\n    }"))).toEqual(expect.arrayContaining(["rim", "header"]));
-    expect(labels(CHANGE("    from { rim { state = dialogue } }\n    to {\n      header { state = | }\n    }"))).toEqual(["off", "on"]);
+    const states = completeAt(CHANGE("    from { rim { state = dialogue } }\n    to {\n      header { state = | }\n    }"), twoPictures);
+    expect(states.map((item) => [String(item.label), item.labelDetails?.description])).toEqual([
+      ["off", "all images with header"],
+      ["on", "all images with header"],
+    ]);
   });
 
   test("reads the trigger the timing block assigns, not a comment that mentions one", () => {

@@ -199,6 +199,20 @@ morph rim_in as base {
     expect(errors(parent("    from { rim { state = dialogue } }\n    to { rim { state = action } }\n"))).toEqual([]);
   });
 
+  test("a container with no `state =` is told to give the group a state, and nothing about layer properties", () => {
+    const { diagnostics } = compile(morph("rim_in", "    from { rim { dialogue } }\n    to { rim { state = action } }\n"));
+    expect(diagnostics.map((d) => [d.text, d.message])).toEqual([
+      ["rim {", "`rim { … }` gives `rim` no state. Write `rim { state = dialogue }`."],
+    ]);
+  });
+
+  test("a group named `offset` is reported as a group a keyframe cannot pose, not as an offset to remove", () => {
+    const { diagnostics } = compile(morph("rim_in", "    from { offset { state = dialogue } }\n    to { rim { state = action } }\n"));
+    expect(diagnostics.map((d) => [d.text, d.message])).toEqual([
+      ["offset {", "A keyframe cannot pose a group named `offset`: in a keyframe `offset` is its position, so this pose is lost. Rename the group in the artwork."],
+    ]);
+  });
+
   test("refuses a layer movement in a change morph's keyframes", () => {
     const { diagnostics } = compile(morph("rim_in", "    from { rim { state = dialogue } }\n    to {\n      rim { state = action }\n      edge { translate = 0 8px }\n      wedge { opacity = 0 }\n    }\n"));
     expect(diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([

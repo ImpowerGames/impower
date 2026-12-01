@@ -21,7 +21,7 @@ export interface SourceSpan {
 export interface StructSource {
   line?: SourceSpan;
   position?: string;
-  dropped?: { key: string; span: SourceSpan; position?: string }[];
+  dropped?: { key: string; span: SourceSpan; position?: string; group?: true }[];
   keys: Map<string, SourceSpan>;
   values: Map<string, SourceSpan>;
   lines: Map<string, SourceSpan>;
@@ -229,8 +229,9 @@ function keyframesFromPositionKeys(
     const dropped: NonNullable<StructSource["dropped"]> = [...loose];
     for (const f of frames) {
       const body = f.header.value;
-      const span = body && typeof body === "object" && "offset" in body ? sources.get(body)?.lines.get("offset") : undefined;
-      if (span) dropped.push({ key: "offset", span, position: f.header.key });
+      const bodySource = body && typeof body === "object" && "offset" in body ? sources.get(body) : undefined;
+      const span = bodySource?.lines.get("offset");
+      if (span) dropped.push({ key: "offset", span, position: f.header.key, ...(bodySource!.values.has("offset") ? {} : { group: true as const }) });
     }
     if (dropped.length) list.dropped = dropped;
     for (const f of frames) {

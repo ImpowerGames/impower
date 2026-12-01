@@ -24,6 +24,7 @@ import {
   MORPH_SPEECH_EXCLUDED_TIMING,
   MORPH_CHANGE_EXCLUDED_TIMING,
   MORPH_CHANGE_KEYFRAME_MOVEMENT,
+  MORPH_CHANGE_KEYFRAME_OFFSET_GROUP,
   MORPH_CHANGE_KEYFRAME_POSITIONS,
   MORPH_CHANGE_UNUSED_REPLAY,
   changeKeyframeEnd,
@@ -206,6 +207,15 @@ function paintStateProblem(value: unknown, driven: Map<string, string[]>, start:
 }
 
 const KEYFRAME_OFFSET_FORM = "A keyframe `offset` is a number from 0 to 1.";
+
+function changeContainerProblem(group: string, written: unknown): string {
+  const named = Array.isArray(written) && written.length === 1 && typeof written[0] === "string"
+    ? written[0]
+    : isRecord(written) && typeof written["$name"] === "string" && !("state" in written)
+      ? written["$name"]
+      : undefined;
+  return `\`${group} { … }\` gives \`${group}\` no state. Write \`${group} { state = ${named ?? "…"} }\`.`;
+}
 
 const keyframeRangeProblem = (offset: number) =>
   `Keyframe position \`${Number((offset * 100).toFixed(4))}%\` must be between 0% and 100%.`;
@@ -492,6 +502,8 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
       );
     } else {
       let previous: { offset: number; span?: SourceSpan } | null = null;
+      const changeTrigger = isChangeMorph(decl.effective);
+      const droppedAt = new Set((src(keyframes)?.dropped ?? []).flatMap((entry) => (entry.position ? [entry.position] : [])));
       keyframes.forEach((keyframe, index) => {
         const itemLine = src(keyframes)?.items[index];
         if (!isRecord(keyframe)) {
@@ -520,6 +532,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
           }
         }
         let poses = 0;
+        let attempted = 0;
         for (const [key, container] of Object.entries(keyframe)) {
           if (key === "offset") continue;
           if (!isRecord(container) || "$type" in container || "$name" in container) {
@@ -533,6 +546,9 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
                 keySpan(keyframe, key),
                 `\`${key}\` belongs in a container naming the group or layer it poses: \`eyes { ${key} = … }\`.`,
               );
+            } else if (changeTrigger) {
+              attempted += 1;
+              push(line, changeContainerProblem(key, container));
             } else {
               push(
                 line,
@@ -549,7 +565,9 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
           if (!hasState && !hasProperty) {
             push(
               containerLine,
-              `\`${key} { … }\` poses nothing: add \`state = …\` or a layer property such as \`translate = 0 8px\`.`,
+              changeTrigger
+                ? changeContainerProblem(key, undefined)
+                : `\`${key} { … }\` poses nothing: add \`state = …\` or a layer property such as \`translate = 0 8px\`.`,
             );
           }
           if (hasState) {
@@ -567,7 +585,8 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
             if (problem) push(valueSpan(container, property), problem);
           }
         }
-        if (poses === 0) {
+        const position = src(keyframe)?.position;
+        if (poses === 0 && !(changeTrigger && (attempted > 0 || (position !== undefined && droppedAt.has(position))))) {
           push(
             itemLine ?? lineSpan(keyframe),
             "This keyframe poses nothing: add a container such as `eyes { state = … }`.",
@@ -735,8 +754,8 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
       const report = (span: Span | undefined | null, message: string) =>
         inheritedFrom ? push(inheritedFrom, `\`keyframes\`, inherited: ${message}`) : push(span ?? keySpan(own, "keyframes"), message);
       const listSource = written ? src(frames) : supplied?.sources.get(frames);
-      for (const { key, span, position } of listSource?.dropped ?? []) {
-        report(span, position ? changeKeyframeOffsetProblem(position) : changeKeyframeEntryProblem(key));
+      for (const { key, span, position, group } of listSource?.dropped ?? []) {
+        report(span, group ? MORPH_CHANGE_KEYFRAME_OFFSET_GROUP : position ? changeKeyframeOffsetProblem(position) : changeKeyframeEntryProblem(key));
       }
       const ends: Partial<Record<"from" | "to", Record<string, unknown>>> = {};
       frames.forEach((keyframe, index) => {
