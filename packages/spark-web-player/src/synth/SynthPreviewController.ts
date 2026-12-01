@@ -137,7 +137,8 @@ export class SynthPreviewController {
     const target = this.state?.target;
     if (!target?.synth || target.diagnostic) return;
     const key = targetKey(target);
-    if (this.gestureStart?.key !== key) {
+    const dragging = this.draftRecord?.key === key && !this.draftRecord.committed;
+    if (!dragging || this.gestureStart?.key !== key) {
       const base = this.shownBase(target);
       this.gestureStart = {
         key,

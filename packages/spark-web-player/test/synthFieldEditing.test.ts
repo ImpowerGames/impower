@@ -264,6 +264,20 @@ describe("synth gestures against a changing script", () => {
     expect(text()).toContain("attack = 0.050");
   });
 
+  it("starts a fresh drag after an earlier drag was abandoned without a release", async () => {
+    const { controller, applied, type, text } = setup();
+    await controller.select({ uri, line: 4 });
+    controller.draftValues({ "envelope.attack": 0.05 });
+    await controller.select({ uri, line: 1 });
+    type(text().replace("attack = 0.010", "attack = 0.020"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    await controller.select({ uri, line: 4 });
+    controller.draftValues({ "envelope.attack": 0.03 });
+    expect(await controller.commit(setField("envelope.attack", 0.03, 0.001))).toBe(true);
+    expect(applied).toHaveLength(1);
+    expect(text()).toContain("attack = 0.030");
+  });
+
   it("enables an effect inside a definition written on one line", async () => {
     const { controller, state, text } = setup(story + "define coin as synth with envelope = { attack = 0.010 } end\n");
     await controller.select({ uri, line: 3 });
