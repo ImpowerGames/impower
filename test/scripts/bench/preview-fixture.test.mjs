@@ -114,6 +114,7 @@ await check("the benchmark's arguments and default replacements", () => {
   assert.throws(() => parseBenchArgs(["--fixture", "--mode", "packed", "--heap-probe", "h"]), /--heap-probe does not apply to --mode packed/);
   assert.throws(() => parseBenchArgs(["--fixture", "--mode", "packed", "--no-flow-reuse", "--starting-values", "{}"]), /--no-flow-reuse, --starting-values does not apply to --mode packed/);
   assert.throws(() => parseBenchArgs(["--fixture", "--mode", "packed", "--cpu-prof", "p"]), /--cpu-prof does not apply to --mode packed/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "packed", "--starting-values", "null"]), /--starting-values does not apply to --mode packed/);
   assert.deepEqual(parseBenchArgs(["--fixture", "--mode", "packed", "--options", "a", "--samples", "3", "--warmup", "1", "--json", "j"]), { mode: "packed", samples: 3, warmup: 1, fixture: true, options: ["a"], json: "j" });
   assert.deepEqual(parseBenchArgs(["--project", "p", "--mode", "coverage"]), { mode: "coverage", samples: 12, warmup: 4, project: "p" });
   assert.deepEqual(parseBenchArgs(["--project", "p", "--mode", "cold", "--heap-probe", "h"]), { mode: "cold", samples: 12, warmup: 4, project: "p", heapProbe: "h" });

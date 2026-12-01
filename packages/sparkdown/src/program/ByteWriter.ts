@@ -1,5 +1,6 @@
 import {
   HOST_IS_LITTLE_ENDIAN,
+  MAX_COUNT,
   MAX_ID,
   NO_ID,
   QUIET_NAN_HIGH_WORD,
@@ -30,7 +31,7 @@ export class ByteWriter {
   }
 
   u32(value: number): void {
-    this.setU32(this.skip(4), within(value, 0, 0xffffffff, "an unsigned 32-bit count"));
+    this.setU32(this.skip(4), within(value, 0, MAX_COUNT, "an unsigned 32-bit count"));
   }
 
   id(value: number): void {

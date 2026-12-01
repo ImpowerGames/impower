@@ -8,9 +8,11 @@ import {
   B_BREAK,
   B_RESUME,
   BLOCK_ROW_WORDS,
+  EXPORT_ROW_WORDS,
   H_BLOCK_ROWS,
   H_CODE_WORDS,
   H_EXPORT_ROWS,
+  H_FINGERPRINT,
   H_LINE_ROWS,
   H_REFERENCE_ROWS,
   HEADER_WORDS,
@@ -943,6 +945,103 @@ describe("a program whose sections give one fact two ways is refused where they 
     expect(firstDifference(packProgram(loaded), shifted)).toBe(-1);
   });
 
+  test("flows that start on one line are held to the order the flows section gives them", () => {
+    const { file } = compiled();
+    const { uri, sequences } = file.sections.scriptFlows[0]!;
+    const [first, second] = sequences;
+    const inFlows = file.sections.flows.map((flow) => flow.sequence);
+    expect(inFlows.indexOf(first!)).toBeLessThan(inFlows.indexOf(second!));
+    const line = file.sections.sequences.records.find((record) => record.key === first)!.value
+      .firstLine;
+    const onOneLine = (order: number[]) =>
+      changed(file, (s) => {
+        s.sequences = {
+          removed: [],
+          records: s.sequences.records.map((record) =>
+            record.key === second
+              ? { key: record.key, value: { ...record.value, firstLine: line } }
+              : record,
+          ),
+        };
+        s.scriptFlows = [{ uri, sequences: [...order, ...sequences.slice(2)] }];
+      });
+    expect(refusal(() => loadProgram(onOneLine([first!, second!])))).toBe(null);
+    expect(refusal(() => loadProgram(onOneLine([second!, first!])))).toEqual({
+      problem: "malformed",
+      message: `The packed program lists sequence ${first} among the flows of ${uri} after sequence ${second}, which starts on the same line ${line}, and flows that start on one line are in the order the flows section gives them.`,
+    });
+  });
+
+  const TWICE_LABELLED = `scene start
+  choose
+    * (same) Hi
+      You said hi.
+    * (same) Again
+      You said it again.
+  end
+end
+`;
+
+  test("a chunk that exports one symbol at two offsets is held to the last of them", () => {
+    const root = editingSession(scriptProject("labels", [["main.sd", TWICE_LABELLED]])).compile()!;
+    const file = decodePacked(packProgram(root));
+    if (!isPackedProgram(file)) {
+      throw new Error("A root packs as a program.");
+    }
+    const exporting = file.sections.chunks.records.find(
+      ({ value }) => value[H_EXPORT_ROWS] === 2,
+    )!;
+    const at = exportTableStart(exporting.value);
+    const [symbol, first, again, last] = exporting.value.subarray(at, at + 2 * EXPORT_ROW_WORDS);
+    expect(again).toBe(symbol);
+    expect(first).not.toBe(last);
+    const defined = file.sections.definitions.records.find((record) => record.key === symbol)!;
+    expect(defined.value).toMatchObject({ chunk: exporting.key, offset: last });
+    expect(refusal(() => loadProgram(encodePacked(file)))).toBe(null);
+    const atTheFirst = changed(file, (s) => {
+      s.definitions = {
+        removed: [],
+        records: s.definitions.records.map((record) =>
+          record.key === symbol
+            ? { key: record.key, value: { ...record.value, offset: first! } }
+            : record,
+        ),
+      };
+    });
+    expect(refusal(() => loadProgram(atTheFirst))).toEqual({
+      problem: "malformed",
+      message: `The packed program holds chunk ${exporting.key}, which exports symbol ${symbol} at offset ${last}, and the symbol is defined in chunk ${exporting.key} at offset ${first}.`,
+    });
+  });
+
+  test("a symbol that two chunks export", () => {
+    const { file } = compiled();
+    const exporting = file.sections.chunks.records.find(({ value }) => value[H_EXPORT_ROWS]! > 0)!;
+    const symbol = exporting.value[exportTableStart(exporting.value)]!;
+    const defined = file.sections.definitions.records.find((record) => record.key === symbol)!;
+    const other = file.sections.chunks.records.find(
+      ({ key, value }) => key !== exporting.key && value[H_EXPORT_ROWS] === 0,
+    )!;
+    const bytes = changed(file, (s) => {
+      const at = exportTableStart(other.value);
+      const words = new Int32Array(other.value.length + EXPORT_ROW_WORDS);
+      words.set(other.value.subarray(0, at));
+      words.set([symbol, 0], at);
+      words.set(other.value.subarray(at), at + EXPORT_ROW_WORDS);
+      words[H_EXPORT_ROWS] = 1;
+      s.chunks = {
+        removed: [],
+        records: s.chunks.records.map((record) =>
+          record.key === other.key ? { key: record.key, value: words } : record,
+        ),
+      };
+    });
+    expect(refusal(() => loadProgram(bytes))).toEqual({
+      problem: "malformed",
+      message: `The packed program holds chunk ${other.key}, which exports symbol ${symbol} at offset 0, and the symbol is defined in chunk ${defined.value.chunk} at offset ${defined.value.offset}.`,
+    });
+  });
+
   test("an update that empties the initialization of a program with declarations", () => {
     const { root, file } = compiled();
     const update = encodePacked({
@@ -1507,7 +1606,89 @@ describe("an update is refused where it does not apply", () => {
   });
 });
 
+describe("an update's records replace the program's by key, whatever else the update holds", () => {
+  const replacing = (declaration: boolean) => {
+    const { root, file } = compiled();
+    const record = file.sections.chunks.records.find(
+      ({ key }) => file.sections.initialization.includes(key) === declaration,
+    )!;
+    const words = record.value.slice();
+    words[H_FINGERPRINT] = words[H_FINGERPRINT]! + 1;
+    const header = { ...file.header, id: root.id + 1, since: root.id, base: root.id };
+    const update = encodePacked({
+      header,
+      sections: { chunks: { removed: [], records: [{ key: record.key, value: words }] } },
+    });
+    const whole = changed(file, (s) => {
+      s.chunks = {
+        removed: [],
+        records: s.chunks.records.map((held) =>
+          held.key === record.key ? { key: held.key, value: words } : held,
+        ),
+      };
+      return { id: header.id, since: header.since };
+    });
+    const loaded = loadProgram(packProgram(root));
+    const applied = loadProgramUpdate(loaded, update);
+    const held = (program: ProgramRoot) => {
+      const place = program.position(record.key)!;
+      return place.sequence.arrays.chunks[place.entry]!;
+    };
+    return { record, words, whole, loaded, applied, held };
+  };
+
+  test("a chunk's record alone replaces the chunk in the sequence that still lists it", () => {
+    const { record, words, whole, loaded, applied, held } = replacing(false);
+    expect([...held(applied)]).toEqual([...words]);
+    expect([...held(loaded)]).toEqual([...record.value]);
+    expect(firstDifference(packProgram(applied), whole)).toBe(-1);
+    expect(firstDifference(packProgram(loadProgram(whole)), whole)).toBe(-1);
+    const untouched = [...loaded.sequences()].filter((row) => row !== loaded.position(record.key)!.sequence);
+    expect(untouched.length).toBeGreaterThan(0);
+    expect(untouched.every((row) => applied.sequence(row.id) === row)).toBe(true);
+  });
+
+  test("a declaration chunk's record alone also replaces the chunk the initialization runs", () => {
+    const { record, words, whole, loaded, applied, held } = replacing(true);
+    const run = (program: ProgramRoot) =>
+      program.initialization.find((chunk) => chunkId(chunk) === record.key)!;
+    expect([...run(applied)]).toEqual([...words]);
+    expect(run(applied)).toBe(held(applied));
+    expect([...run(loaded)]).toEqual([...record.value]);
+    expect(firstDifference(packProgram(applied), whole)).toBe(-1);
+  });
+
+  test("a chunk's record for a chunk that no sequence of the result lists", () => {
+    const { root, file } = compiled();
+    const stray = file.sections.chunks.records[0]!.value.slice();
+    stray[5] = 99999;
+    const header = { ...file.header, id: root.id + 1, since: root.id, base: root.id };
+    const update = encodePacked({
+      header,
+      sections: { chunks: { removed: [], records: [{ key: 99999, value: stray }] } },
+    });
+    expect(refusal(() => loadProgramUpdate(loadProgram(packProgram(root)), update))).toEqual({
+      problem: "malformed",
+      message: "The program update holds chunk 99999, which no sequence lists.",
+    });
+  });
+});
+
 describe("a root the packed form cannot hold is refused by the packer", () => {
+  test("a root of a generation no count holds, in a program and in an update", () => {
+    const root = editing().compile()!;
+    const of = (generation: number) =>
+      new ProgramRoot({ ...root.parts, id: root.id + 1, generation });
+    const refused = refusal(() => packProgram(of(2 ** 32)));
+    expect(refused).toEqual({
+      problem: "unpackable",
+      message: `A root's generation is a count from 0 to 4294967295, and root ${root.id + 1} is of generation 4294967296.`,
+    });
+    expect(refusal(() => packProgramUpdate(of(2 ** 32), root))).toEqual(refused);
+    expect(refusal(() => packProgram(of(-1)))?.problem).toBe("unpackable");
+    expect(refusal(() => packProgram(of(0.5)))?.problem).toBe("unpackable");
+  });
+
   test("a struct definition that holds something other than plain data", () => {
     const root = editing().compile()!;
     const tables = {

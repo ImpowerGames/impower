@@ -1,4 +1,4 @@
-import { MAX_ID } from "./byteLayout";
+import { MAX_COUNT, MAX_ID } from "./byteLayout";
 import { PackedProgramError } from "./PackedProgramError";
 import { chunkId, sameChunks, type ProgramChunk } from "./ProgramChunk";
 import {
@@ -21,7 +21,7 @@ import {
   type PackedSections,
   type SequenceRecord,
 } from "./packedProgram";
-import { encodePacked } from "./packedProgramCodec";
+import { encodePacked, isValueHolder } from "./packedProgramCodec";
 
 export const packProgram = (root: ProgramRoot): Uint8Array =>
   encodePacked({ header: headerOf(root, NO_BASE), sections: sectionsOf(root) });
@@ -74,9 +74,20 @@ const continues = (
   table.extent.numbers >= before.extent.numbers &&
   table.extent.symbols >= before.extent.symbols;
 
+const generationOf = (parts: ProgramRootParts): number => {
+  const { generation } = parts;
+  if (!Number.isInteger(generation) || generation < 0 || generation > MAX_COUNT) {
+    throw new PackedProgramError(
+      "unpackable",
+      `A root's generation is a count from 0 to ${MAX_COUNT}, and root ${parts.id} is of generation ${generation}.`,
+    );
+  }
+  return generation;
+};
+
 const remapsOf = (parts: ProgramRootParts): Int32Array[] =>
   Array.from(
-    { length: parts.generation },
+    { length: generationOf(parts) },
     (_, generation) => parts.symbolRemaps[generation] ?? NO_REMAP,
   );
 
@@ -302,11 +313,6 @@ const sectionsOf = (root: ProgramRoot): PackedSections => {
   };
 };
 
-const isPlain = (value: object): boolean => {
-  const prototype = Object.getPrototypeOf(value);
-  return Array.isArray(value) || prototype === Object.prototype || prototype === null;
-};
-
 interface ValuesToCompare {
   readonly a: unknown;
   readonly b: unknown;
@@ -333,8 +339,8 @@ const sameValue = (first: unknown, second: unknown): boolean => {
     }
     if (
       holders.has(a) ||
-      !isPlain(a) ||
-      !isPlain(b) ||
+      !isValueHolder(a) ||
+      !isValueHolder(b) ||
       Array.isArray(a) !== Array.isArray(b)
     ) {
       return false;

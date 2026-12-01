@@ -3,6 +3,7 @@ import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
 import type { PackedUpdate } from "../../src/program/packedProgram";
 import { decodePacked, isPackedProgram } from "../../src/program/packedProgramCodec";
+import { exportCount, exportSymbol } from "../../src/program/ProgramChunk";
 import { ProgramRoot, type ProgramRootParts } from "../../src/program/ProgramRoot";
 import { EDIT_CASES, TRANSACTIONS } from "../incremental/editCases";
 import { type Edit, replaceEdit } from "../incremental/incremental";
@@ -30,10 +31,7 @@ class UpdateChain {
     return new Set(this.updates.flatMap((update) => Object.keys(update.sections)));
   }
 
-  follow(root: ProgramRoot | undefined): number {
-    if (!root) {
-      return -1;
-    }
+  follow(root: ProgramRoot): number {
     if (!this.previous || !this.loaded) {
       this.loaded = loadProgram(packProgram(root));
     } else {
@@ -68,53 +66,80 @@ const takenBack = (changes: readonly Edit[], source: string): Edit[] => {
     });
 };
 
+const COMPILES_WITHOUT_A_PROGRAM = [
+  "fuzzed single change 59",
+  "fuzzed transaction 3, taken back",
+  "fuzzed transaction 4",
+  "fuzzed transaction 4, taken back",
+  "fuzzed transaction 5",
+  "fuzzed transaction 19",
+  "fuzzed transaction 24",
+  "fuzzed transaction 35",
+  "fuzzed transaction 43",
+  "fuzzed transaction 68",
+  "fuzzed transaction 129",
+  "fuzzed transaction 141",
+];
+
 describe("an update applied to the previous packed program equals a fresh pack of the next", () => {
-  test("after each edit of the incremental parser's edit cases", () => {
+  test("after each edit of the incremental parser's edit cases, every one of which makes a program", () => {
     const differing: string[] = [];
+    const withoutProgram: string[] = [];
     let applied = 0;
     let unexpected = 0;
     for (const { name, source, steps } of EDIT_CASES) {
       const editing = session(source);
       const chain = new UpdateChain();
-      chain.follow(editing.compile());
+      const first = editing.compile();
+      if (!first) {
+        withoutProgram.push(`${name}, before its edits`);
+        continue;
+      }
+      chain.follow(first);
       steps.forEach((step, i) => {
-        if (chain.follow(editing.edit([step(editing.text)])) >= 0) {
+        const root = editing.edit([step(editing.text)]);
+        if (!root) {
+          withoutProgram.push(`${name}, edit ${i + 1}`);
+        } else if (chain.follow(root) >= 0) {
           differing.push(`${name}, edit ${i + 1}`);
         }
       });
       applied += chain.applied;
       unexpected += chain.unexpected;
     }
+    expect(withoutProgram).toEqual([]);
     expect(differing).toEqual([]);
     expect(unexpected).toBe(0);
-    const edits = EDIT_CASES.reduce((count, { steps }) => count + steps.length, 0);
-    expect(applied).toBeGreaterThan(edits * 0.8);
+    expect(applied).toBe(EDIT_CASES.reduce((count, { steps }) => count + steps.length, 0));
+    expect(applied).toBe(164);
   }, 600_000);
 
-  test("after each of the incremental parser's fuzzed transactions, and after each is taken back", () => {
+  test("after each of the incremental parser's fuzzed transactions, and after each is taken back, but for the listed compiles that make no program", () => {
     const source = TRANSACTIONS[0]!.source;
     const editing = session(source);
     const chain = new UpdateChain();
-    chain.follow(editing.compile());
+    chain.follow(editing.compile()!);
     const differing: string[] = [];
-    let programs = 0;
-    for (const { name, changes } of TRANSACTIONS) {
-      const changed = editing.edit(changes);
-      programs += changed ? 1 : 0;
-      if (chain.follow(changed) >= 0) {
+    const withoutProgram: string[] = [];
+    const followed = (name: string, root: ProgramRoot | undefined) => {
+      if (!root) {
+        withoutProgram.push(name);
+      } else if (chain.follow(root) >= 0) {
         differing.push(name);
       }
-      if (chain.follow(editing.edit(takenBack(changes, source))) >= 0) {
-        differing.push(`${name}, taken back`);
-      }
+    };
+    for (const { name, changes } of TRANSACTIONS) {
+      followed(name, editing.edit(changes));
+      followed(`${name}, taken back`, editing.edit(takenBack(changes, source)));
       if (editing.text !== source) {
         differing.push(`${name} was not taken back`);
       }
     }
+    expect(withoutProgram).toEqual(COMPILES_WITHOUT_A_PROGRAM);
     expect(differing).toEqual([]);
     expect(chain.unexpected).toBe(0);
-    expect(programs).toBeGreaterThan(TRANSACTIONS.length * 0.8);
-    expect(chain.applied).toBeGreaterThan(TRANSACTIONS.length * 1.6);
+    expect(chain.applied).toBe(TRANSACTIONS.length * 2 - COMPILES_WITHOUT_A_PROGRAM.length);
+    expect(chain.applied).toBe(996);
   }, 600_000);
 });
 
@@ -156,10 +181,10 @@ describe("what an update holds", () => {
   ): UpdateChain => {
     const editing = session(source);
     const chain = new UpdateChain();
-    expect(chain.follow(editing.compile())).toBe(-1);
+    expect(chain.follow(editing.compile()!)).toBe(-1);
     for (const [find, insert] of edits) {
       expect(
-        chain.follow(editing.edit([replaceEdit(editing.text, find, insert)])),
+        chain.follow(editing.edit([replaceEdit(editing.text, find, insert)])!),
         `after ${JSON.stringify(find)} became ${JSON.stringify(insert)}`,
       ).toBe(-1);
     }
@@ -213,6 +238,35 @@ describe("what an update holds", () => {
     }
     expect([depth, value]).toEqual([DEPTH, 42]);
     expect(transcriptOf(chain.loaded!).beats.map((beat) => beat.text)).toEqual(["Hello.\n"]);
+  });
+
+  test("two choices given one label, which the compiler reports and still builds, load cold and as the update that names them", () => {
+    const source = [
+      "scene start",
+      "  choose",
+      "    * (same) Hi",
+      "      You said hi.",
+      "    * (other) Again",
+      "      You said it again.",
+      "  end",
+      "end",
+      "",
+    ].join("\n");
+    const chain = edited([["(other)", "(same)"]], source);
+    const root = chain.previous!;
+    const exported = [...root.sequences()]
+      .flatMap((row) => row.arrays.chunks)
+      .map((chunk) =>
+        Array.from({ length: exportCount(chunk) }, (_, r) => exportSymbol(chunk, r)),
+      )
+      .find((symbols) => symbols.length === 2)!;
+    expect(exported[0]).toBe(exported[1]);
+    const cold = loadProgram(packProgram(root));
+    expect(firstDifference(packProgram(cold), packProgram(root))).toBe(-1);
+    const played = transcriptOf(chain.loaded!);
+    expect(played.menus[0]!.choices.map((choice) => choice.text)).toEqual(["Hi", "Again"]);
+    expect(JSON.stringify(played)).toBe(JSON.stringify(transcriptOf(root)));
+    expect(JSON.stringify(transcriptOf(cold))).toBe(JSON.stringify(played));
   });
 
   test("a constant added replaces the constant names", () => {
@@ -273,15 +327,15 @@ describe("what an update holds", () => {
   test("a compile that makes no program leaves the next update to follow the last program", () => {
     const editing = session(STORY);
     const chain = new UpdateChain();
-    chain.follow(editing.compile());
+    chain.follow(editing.compile()!);
     const first = chain.previous!;
     const broken = editing.edit([replaceEdit(editing.text, "store hp = 100", "store hp = nothing.field")]);
     const mended = editing.edit([replaceEdit(editing.text, "store hp = nothing.field", "store hp = 5")]);
     expect(broken === undefined).toBe(true);
     expect(mended!.since).toBe(first.id);
-    expect(chain.follow(broken)).toBe(-1);
-    expect(chain.follow(mended)).toBe(-1);
+    expect(chain.follow(mended!)).toBe(-1);
     expect(chain.applied).toBe(1);
+    expect(chain.updates[0]!.header.base).toBe(first.id);
   });
 
   test("an update from two programs back applies to that program", () => {
@@ -357,7 +411,7 @@ describe("what an update holds", () => {
   test("a preview compile between two programs leaves the update between them whole", () => {
     const editing = session(STORY);
     const chain = new UpdateChain();
-    chain.follow(editing.compile());
+    chain.follow(editing.compile()!);
     const at = editing.text.indexOf("First line.");
     const before = editing.text.slice(0, at).split("\n");
     const start = { line: before.length - 1, character: before.at(-1)!.length };
@@ -376,7 +430,7 @@ describe("what an update holds", () => {
     const previewedStrings = chain.previous!.table.strings.slice(held);
     expect(previewedStrings.join("\n")).toContain("A previewed string.");
     expect(
-      chain.follow(editing.edit([replaceEdit(editing.text, "First line.", "A committed string.")])),
+      chain.follow(editing.edit([replaceEdit(editing.text, "First line.", "A committed string.")])!),
     ).toBe(-1);
     expect(chain.loaded!.table.strings).toContain("A committed string.");
     expect(chain.loaded!.table.strings).toEqual(expect.arrayContaining(previewedStrings));

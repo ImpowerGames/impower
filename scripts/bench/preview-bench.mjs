@@ -13,8 +13,10 @@ export const STRUCTURAL_TEXT = "Just one more thing.";
 
 export function parseBenchArgs(args) {
   const out = { mode: "both", samples: 12, warmup: 4 };
+  const given = new Set();
   for (let i = 0; i < args.length; i++) {
     const name = args[i];
+    given.add(name);
     switch (name) {
       case "--project":
         out.project = value(args, i++, name);
@@ -80,8 +82,8 @@ export function parseBenchArgs(args) {
   if (out.heapProbe && out.cpuProf) throw new Error("--heap-probe and --cpu-prof are exclusive");
   if (!out.project && !out.fixture) throw new Error("pass --project <dir> or --fixture");
   if (out.mode === "packed") {
-    const unread = [["--no-flow-reuse", out.noFlowReuse], ["--heap-probe", out.heapProbe], ["--starting-values", out.startingValues], ["--cpu-prof", out.cpuProf]].filter(([, given]) => given != null);
-    if (unread.length) throw new Error(`${unread.map(([flag]) => flag).join(", ")} does not apply to --mode packed`);
+    const unread = ["--no-flow-reuse", "--heap-probe", "--starting-values", "--cpu-prof"].filter((flag) => given.has(flag));
+    if (unread.length) throw new Error(`${unread.join(", ")} does not apply to --mode packed`);
   }
   if (out.text != null && !out.structural) throw new Error("--text needs --structural");
   if (out.indent != null && !out.structural) throw new Error("--indent needs --structural");

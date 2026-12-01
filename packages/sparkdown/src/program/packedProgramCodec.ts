@@ -347,7 +347,7 @@ const kindOf = (value: unknown): string =>
 
 type ValueHolder = unknown[] | Record<string, unknown>;
 
-const isValueHolder = (value: unknown): value is ValueHolder => {
+export const isValueHolder = (value: unknown): value is ValueHolder => {
   if (typeof value !== "object" || value === null) {
     return false;
   }

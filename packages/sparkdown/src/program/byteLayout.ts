@@ -3,6 +3,8 @@ export const HOST_IS_LITTLE_ENDIAN =
 
 export const MAX_ID = 0x7fffffff;
 
+export const MAX_COUNT = 0xffffffff;
+
 export const NO_ID = -1;
 
 export const QUIET_NAN_LOW_WORD = 0;

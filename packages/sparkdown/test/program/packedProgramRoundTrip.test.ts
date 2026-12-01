@@ -97,6 +97,7 @@ describe("a packed program loads as the program it was packed from", () => {
           "main.sd",
           [
             "external ping(x)",
+            "external inspect(table)",
             "store visits = 0",
             "scene start",
             "  First line.",
@@ -112,6 +113,7 @@ describe("a packed program loads as the program it was packed from", () => {
             "scene aside",
             "  & visits = 4",
             "  & ping(visits)",
+            "  & inspect({ score = 7, inner = { deep = true } })",
             "  A line only its name reaches.",
             "end",
             "function double(n)",
@@ -140,7 +142,16 @@ describe("a packed program loads as the program it was packed from", () => {
         ["start", ["First line.\n", "One\n", "You chose one.\n"]],
         ["aside", ["A line only its name reaches.\n"]],
       ],
-      hostCalls: [["ping", 4]],
+      hostCalls: [
+        ["ping", 4],
+        [
+          "inspect",
+          [
+            ["score", 7],
+            ["inner", [["deep", true]]],
+          ],
+        ],
+      ],
     });
     expect(shows(transcript)).toBe(true);
     expect(roundTrip(root!)).toEqual(ROUND_TRIPPED);

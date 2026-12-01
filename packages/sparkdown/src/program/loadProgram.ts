@@ -334,11 +334,11 @@ class ProgramLoad {
   }
 
   protected sequences(): Pick<ProgramRootParts, "sequences" | "chunkIndex"> {
-    const section = this._sections.sequences;
-    if (!section) {
+    if (!this._sections.sequences && this._carried.size === 0) {
       this.checkChunks(new Set(), new Set());
       return this._was;
     }
+    const section = this._sections.sequences ?? { removed: [], records: [] };
     const rows = new Map(this._was.sequences);
     const writer = this._was.chunkIndex.fork();
     const left = new Set<number>();
@@ -392,17 +392,39 @@ class ProgramLoad {
       };
       rows.set(key, row);
     }
+    this.replaceWhereKept(rows, left, placed);
     this.checkChunks(left, placed);
     return { sequences: rows, chunkIndex: writer.finish() };
   }
 
-  protected checkChunks(left: ReadonlySet<number>, placed: ReadonlySet<number>): void {
-    const removed = new Set(this._sections.chunks?.removed ?? []);
+  protected replaceWhereKept(
+    rows: Map<number, SequenceRow>,
+    left: ReadonlySet<number>,
+    placed: Set<number>,
+  ): void {
+    const holders = new Set<number>();
     for (const id of this._carried.keys()) {
-      if (!placed.has(id)) {
+      if (placed.has(id)) {
+        continue;
+      }
+      const holder = left.has(id) ? undefined : rows.get(this._was.chunkIndex.get(id));
+      if (!holder) {
         this.refuse("malformed", `holds chunk ${id}, which no sequence lists.`);
       }
+      holders.add(holder.id);
+      placed.add(id);
     }
+    for (const id of holders) {
+      const row = rows.get(id)!;
+      const chunks = row.arrays.chunks.map(
+        (chunk) => this._carried.get(chunkId(chunk)) ?? chunk,
+      );
+      rows.set(id, { ...row, arrays: { chunks, lineStarts: row.arrays.lineStarts } });
+    }
+  }
+
+  protected checkChunks(left: ReadonlySet<number>, placed: ReadonlySet<number>): void {
+    const removed = new Set(this._sections.chunks?.removed ?? []);
     for (const id of removed) {
       if (this._was.chunkIndex.get(id) < 0) {
         this.refuse(
@@ -459,7 +481,10 @@ class ProgramLoad {
   protected initialization(): readonly ProgramChunk[] {
     const ids = this._sections.initialization;
     if (!ids) {
-      return this._was.initialization;
+      const kept = this._was.initialization;
+      return kept.some((chunk) => this._carried.has(chunkId(chunk)))
+        ? kept.map((chunk) => this._carried.get(chunkId(chunk)) ?? chunk)
+        : kept;
     }
     return ids.map((id) => {
       const chunk = this._carried.get(id) ?? this.chunkBefore(id);
@@ -735,9 +760,13 @@ class ProgramLoad {
         : row.flow === -1
           ? `the declarations of ${row.uri}`
           : `the top-level sequence of flow ${row.flow} in ${row.uri}`;
+    const place = new Map<number, number>();
+    for (const id of parts.flows.values()) {
+      place.set(id, place.size);
+    }
     const listed = new Set<number>();
     for (const [uri, ids] of parts.scriptFlows) {
-      let line = Number.NEGATIVE_INFINITY;
+      let before: SequenceRow | undefined;
       for (const id of ids) {
         const row = sequences.get(id)!;
         if (row.owner !== -1 || row.flow === -1 || row.uri !== uri || listed.has(id)) {
@@ -747,12 +776,21 @@ class ProgramLoad {
               : `lists sequence ${id} among the flows of ${uri}, and that sequence is ${placeOf(row)}.`,
           );
         }
-        if (row.firstLine < line) {
+        if (before && row.firstLine < before.firstLine) {
           disagrees(
-            `lists sequence ${id}, which starts on line ${row.firstLine}, among the flows of ${uri} after one that starts on line ${line}, and a script's flows are in the order of their first lines.`,
+            `lists sequence ${id}, which starts on line ${row.firstLine}, among the flows of ${uri} after one that starts on line ${before.firstLine}, and a script's flows are in the order of their first lines.`,
           );
         }
-        line = row.firstLine;
+        if (
+          before &&
+          row.firstLine === before.firstLine &&
+          (place.get(id) ?? Infinity) < (place.get(before.id) ?? -Infinity)
+        ) {
+          disagrees(
+            `lists sequence ${id} among the flows of ${uri} after sequence ${before.id}, which starts on the same line ${row.firstLine}, and flows that start on one line are in the order the flows section gives them.`,
+          );
+        }
+        before = row;
         listed.add(id);
       }
     }
@@ -814,7 +852,8 @@ class ProgramLoad {
         }
       }
       for (const chunk of row.arrays.chunks) {
-        for (let r = 0; r < exportCount(chunk); r += 1) {
+        const exportRows = exportCount(chunk);
+        for (let r = 0; r < exportRows; r += 1) {
           const exports = exportSymbol(chunk, r);
           const offset = exportOffset(chunk, r);
           if (exports < 0 || exports >= symbols) {
@@ -823,18 +862,19 @@ class ProgramLoad {
               `holds chunk ${chunkId(chunk)}, which exports symbol ${exports}, and the program holds ${symbols} symbols.`,
             );
           }
+          let last = true;
+          for (let later = r + 1; later < exportRows; later += 1) {
+            last &&= exportSymbol(chunk, later) !== exports;
+          }
           if (
             definitions.chunk[exports] !== chunkId(chunk) ||
-            definitions.offset[exports] !== offset ||
-            exported.has(exports)
+            (last && definitions.offset[exports] !== offset)
           ) {
             disagrees(
               `holds chunk ${chunkId(chunk)}, which exports symbol ${exports} at offset ${offset}, and ${
-                exported.has(exports)
-                  ? "the symbol is exported twice"
-                  : definitions.chunk[exports] === -1
-                    ? "the symbol is defined in no chunk"
-                    : `the symbol is defined in chunk ${definitions.chunk[exports]} at offset ${definitions.offset[exports]}`
+                definitions.chunk[exports] === -1
+                  ? "the symbol is defined in no chunk"
+                  : `the symbol is defined in chunk ${definitions.chunk[exports]} at offset ${definitions.offset[exports]}`
               }.`,
             );
           }

@@ -71,6 +71,9 @@ const file = (header: Uint8Array, sections: (Uint8Array | undefined)[]): Uint8Ar
 const NONE = -1;
 const SCENE = 1;
 const LABEL = 4;
+const NO_TABLES = 0;
+const TABLES = 1;
+const LUAU_ENTRY = 2;
 const TABLES_AND_LUAU_ENTRY = 3;
 const NIL = 0;
 const FALSE = 1;
@@ -117,78 +120,83 @@ const LAST_CHUNK = [2, 1, 0, 0, 0, 8, 0x81, 0x82, 0x83, 0x84, 0x0401, 31, 0, NON
 
 const BODY_CHUNK = [2, 0, 0, 0, 0, 9, 0x91, 0x92, 0x93, 0x94, 0x0501, 41];
 
-const PROGRAM = file(
-  joined(
-    ascii("SPARKPGM"),
-    u32(VERSION),
-    u32(GENERATION),
-    u32(ROOT),
-    u32(SINCE),
-    u32(NONE),
-    u32(COUNTED),
-    u32(TABLES_AND_LUAU_ENTRY),
-  ),
-  [
-    joined(u32(0, 2), text("hi"), text("there")),
-    joined(u32(0, 1), f64(1.5)),
-    joined(u32(0, 5), text("spare"), text("start.here"), text("other"), text("start"), text("last")),
-    u32(0, 5, NONE, 0, 1, 2, 3),
-    u32(2, 3, 1, NONE, 0, 2, 4, 2),
-    keyed(
-      [],
-      [
-        { key: HERE, body: u32(6, 2, NONE, LABEL, START) },
-        { key: START, body: u32(NONE, NONE, START_SEQUENCE, SCENE, NONE) },
-      ],
-    ),
-    keyed([], [{ key: START, body: text("Start") }]),
-    keyed([], [{ key: LAST, body: joined(text("file:///run.luau"), text("run")) }]),
-    keyed(
-      [],
-      [
-        {
-          key: DECLARATIONS,
-          body: joined(u32(NONE, NONE, NONE, NONE, 0, 1), text(MAIN), u32(1), u32(5, 0)),
-        },
-        {
-          key: START_SEQUENCE,
-          body: joined(u32(START, SCENE, NONE, NONE, 5, 7), text(MAIN), u32(2), u32(6, 1, 8, 4)),
-        },
-        {
-          key: BODY_SEQUENCE,
-          body: joined(u32(START, SCENE, 6, 0, NONE, 2), text(MAIN), u32(1), u32(9, 0)),
-        },
-      ],
-    ),
-    keyed(
-      [],
-      [
-        { key: 5, body: u32(...DECLARATION_CHUNK) },
-        { key: 6, body: u32(...OWNER_CHUNK) },
-        { key: 8, body: u32(...LAST_CHUNK) },
-        { key: 9, body: u32(...BODY_CHUNK) },
-      ],
-    ),
-    u32(1, START, START_SEQUENCE),
-    joined(u32(1), text(MAIN), u32(1, START_SEQUENCE)),
-    joined(u32(1), text(MAIN), u32(DECLARATIONS)),
-    u32(1, 5),
-    joined(u32(1), text("LIMIT")),
+const program = (flags: number): Uint8Array =>
+  file(
     joined(
-      u32(1),
-      text("character"),
-      u32(1),
-      text("hero"),
-      u32(MAP, 2),
-      text("name"),
-      u32(TEXT),
-      text("Hero"),
-      text("tags"),
-      u32(LIST, 4, NIL, TRUE, FALSE, NUMBER),
-      f64(2.5),
+      ascii("SPARKPGM"),
+      u32(VERSION),
+      u32(GENERATION),
+      u32(ROOT),
+      u32(SINCE),
+      u32(NONE),
+      u32(COUNTED),
+      u32(flags),
     ),
-  ],
-);
+    [
+      joined(u32(0, 2), text("hi"), text("there")),
+      joined(u32(0, 1), f64(1.5)),
+      joined(u32(0, 5), text("spare"), text("start.here"), text("other"), text("start"), text("last")),
+      u32(0, 5, NONE, 0, 1, 2, 3),
+      u32(2, 3, 1, NONE, 0, 2, 4, 2),
+      keyed(
+        [],
+        [
+          { key: HERE, body: u32(6, 2, NONE, LABEL, START) },
+          { key: START, body: u32(NONE, NONE, START_SEQUENCE, SCENE, NONE) },
+        ],
+      ),
+      keyed([], [{ key: START, body: text("Start") }]),
+      keyed([], [{ key: LAST, body: joined(text("file:///run.luau"), text("run")) }]),
+      keyed(
+        [],
+        [
+          {
+            key: DECLARATIONS,
+            body: joined(u32(NONE, NONE, NONE, NONE, 0, 1), text(MAIN), u32(1), u32(5, 0)),
+          },
+          {
+            key: START_SEQUENCE,
+            body: joined(u32(START, SCENE, NONE, NONE, 5, 7), text(MAIN), u32(2), u32(6, 1, 8, 4)),
+          },
+          {
+            key: BODY_SEQUENCE,
+            body: joined(u32(START, SCENE, 6, 0, NONE, 2), text(MAIN), u32(1), u32(9, 0)),
+          },
+        ],
+      ),
+      keyed(
+        [],
+        [
+          { key: 5, body: u32(...DECLARATION_CHUNK) },
+          { key: 6, body: u32(...OWNER_CHUNK) },
+          { key: 8, body: u32(...LAST_CHUNK) },
+          { key: 9, body: u32(...BODY_CHUNK) },
+        ],
+      ),
+      u32(1, START, START_SEQUENCE),
+      joined(u32(1), text(MAIN), u32(1, START_SEQUENCE)),
+      joined(u32(1), text(MAIN), u32(DECLARATIONS)),
+      u32(1, 5),
+      (flags & TABLES) === 0 ? u32(0) : joined(u32(1), text("LIMIT")),
+      (flags & TABLES) === 0
+        ? u32(0)
+        : joined(
+            u32(1),
+            text("character"),
+            u32(1),
+            text("hero"),
+            u32(MAP, 2),
+            text("name"),
+            u32(TEXT),
+            text("Hero"),
+            text("tags"),
+            u32(LIST, 4, NIL, TRUE, FALSE, NUMBER),
+            f64(2.5),
+          ),
+    ],
+  );
+
+const PROGRAM = program(TABLES_AND_LUAU_ENTRY);
 
 const NEXT_ROOT = 12;
 const NEXT_SINCE = 11;
@@ -326,6 +334,19 @@ describe("a packed program written out by hand from section 11 of the format's d
       kind: [NONE, LABEL, NONE, SCENE, NONE],
       parent: [NONE, START, NONE, NONE, NONE],
     });
+  });
+
+  test("tells the header's two flags apart: story tables alone, neither, and never the entry kind without the tables", () => {
+    const tablesAlone = loadProgram(program(TABLES));
+    expect([tablesAlone.tables === null, tablesAlone.tables?.luauEntry]).toEqual([false, false]);
+    expect([...tablesAlone.tables!.constantNames]).toEqual(["LIMIT"]);
+    expect(firstDifference(packProgram(tablesAlone), program(TABLES))).toBe(-1);
+    const neither = loadProgram(program(NO_TABLES));
+    expect(neither.tables).toBe(null);
+    expect(firstDifference(packProgram(neither), program(NO_TABLES))).toBe(-1);
+    expect(() => loadProgram(program(LUAU_ENTRY))).toThrow(
+      "The packed program's header holds the flags 2, which this version does not define.",
+    );
   });
 
   test("is what the packer writes for that program", () => {

@@ -171,15 +171,27 @@ export interface Transcript extends PlayedRun {
   flows: FlowRun[];
 }
 
+const TABLE_INSIDE_ITSELF = "a table it is inside";
+
+const hostValue = (value: unknown, inside: readonly unknown[] = []): unknown => {
+  if (!(value instanceof Map)) {
+    return value;
+  }
+  if (inside.includes(value)) {
+    return TABLE_INSIDE_ITSELF;
+  }
+  return [...value].map(([key, held]) => [
+    key,
+    hostValue((held as { valueObject?: unknown } | null)?.valueObject ?? null, [...inside, value]),
+  ]);
+};
+
 class RecordedHost extends Map<string, (...args: unknown[]) => unknown> {
   readonly calls: unknown[][] = [];
 
   override get(name: string): (...args: unknown[]) => unknown {
     return (...args) => {
-      this.calls.push([
-        name,
-        ...args.map((arg) => (typeof arg === "object" && arg !== null ? "a table" : arg)),
-      ]);
+      this.calls.push([name, ...args.map((arg) => hostValue(arg))]);
       return null;
     };
   }
