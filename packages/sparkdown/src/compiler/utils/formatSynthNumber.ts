@@ -5,10 +5,12 @@ function decimals(value: number): number {
   return text.split(".")[1]?.length ?? 0;
 }
 
+const significant = (value: number) => +value.toPrecision(12);
+
 export function formatSynthNumber(value: number, step?: number, previous?: string): string {
-  const stepDigits = step ? decimals(step) : decimals(+value.toPrecision(12));
+  const digits = Math.max(step ? decimals(step) : 0, decimals(significant(value)));
   const previousDigits = previous?.match(/\.(\d+)/)?.[1]?.length ?? 0;
-  let text = value.toFixed(Math.min(20, Math.max(stepDigits, previousDigits)));
+  let text = significant(value).toFixed(Math.min(20, Math.max(digits, previousDigits)));
   if (text.includes(".")) {
     const [whole, fraction = ""] = text.split(".");
     let trimmed = fraction;
@@ -23,6 +25,5 @@ export function nudgeSynthNumber(
   direction: number,
   [step, min, max]: readonly [number, number, number],
 ): number {
-  const next = Math.min(max, Math.max(min, value + direction * step));
-  return +next.toFixed(Math.min(20, decimals(step) + Math.max(0, decimals(value))));
+  return significant(Math.min(max, Math.max(min, value + direction * step)));
 }

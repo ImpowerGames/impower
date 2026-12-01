@@ -18,7 +18,7 @@ import { synthParameterPlot } from "./synthParameterPlot";
 import { WavePlot } from "./WavePlot";
 
 export interface SynthEditor {
-  draftValues(values: SynthDraftValues): void;
+  draftValues(values: SynthDraftValues, begin?: boolean): void;
   cancelDraft(): void;
   commit(change: SynthChange): Promise<boolean>;
   restorable(group: string): SynthDraftValues | undefined;
@@ -290,9 +290,10 @@ function NumberField({ path, label, group, spec, base, shown, source, editable, 
   };
   const onSliderInput = (event: Event) => {
     const input = event.currentTarget as HTMLInputElement;
+    const begin = gesture.current == null;
     gesture.current ??= { cancelled: false };
     if (gesture.current.cancelled) return;
-    editor.draftValues({ [path]: stored(Number(input.value)) });
+    editor.draftValues({ [path]: stored(Number(input.value)) }, begin);
   };
   const onSliderChange = (event: Event) => {
     const input = event.currentTarget as HTMLInputElement;

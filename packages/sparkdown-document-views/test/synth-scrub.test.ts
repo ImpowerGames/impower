@@ -33,7 +33,7 @@ vi.mock("@impower/codemirror-vscode-lsp-client/src", async (importOriginal) => {
 });
 
 const { versioning } = await import("@impower/codemirror-vscode-lsp-client/src");
-const { synthScrubbing } = await import("../src/cm-synth-scrub/synthScrub");
+const { scrubValue, synthScrubbing } = await import("../src/cm-synth-scrub/synthScrub");
 type Event = Parameters<Parameters<typeof synthScrubbing>[0]>[0];
 
 Range.prototype.getClientRects ??= function () {
@@ -122,6 +122,23 @@ it("does not scrub a number whose field list predates an edit", async () => {
   release(120);
   expect(events).toEqual([]);
   expect(view.state.doc.toString()).toBe(source.slice(0, line) + "--" + source.slice(line));
+});
+
+it("ends a scrub on pointer cancellation so a later mouseup writes nothing", async () => {
+  const { view, events } = await open(0);
+  press(view);
+  move(120);
+  window.dispatchEvent(new Event("pointercancel"));
+  release(120);
+  expect(view.state.doc.toString()).toBe(source);
+  expect(events.map((event) => event.kind)).toEqual(["draft", "cancel"]);
+});
+
+it("returns the exact starting value when the pointer is back at its start", () => {
+  const field = { from: 0, to: 4, text: "1e-4", path: "envelope.attack", value: 0.0001, step: 0.001, min: 0, max: 1 };
+  expect(scrubValue(field, 1)).toBe(0.0001);
+  expect(scrubValue(field, 2)).toBe(0.0011);
+  expect(scrubValue(field, -40)).toBe(0);
 });
 
 it("places the caret without editing on a plain click", async () => {

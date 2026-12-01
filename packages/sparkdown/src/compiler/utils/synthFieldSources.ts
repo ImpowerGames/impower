@@ -10,7 +10,7 @@ import {
   UnaryOp,
   type AstExpr,
 } from "../typecheck/Ast";
-import { readLuauExpressionAfter } from "../typecheck/readLuauAst";
+import { readLuauExpressionAfter, readLuauTrivia } from "../typecheck/readLuauAst";
 import type { Range } from "../types/SparkDiagnostic";
 import { findWithin } from "./declarationOnly";
 import { formatSynthNumber } from "./formatSynthNumber";
@@ -108,7 +108,9 @@ function readValue(document: SparkdownDocument, expr: AstExpr, from: number, to:
     return { kind: "table", open: from, close: to - 1, entries };
   }
   const literal = literalOf(expr);
-  return literal === undefined ? { kind: "expression" } : { kind: "literal", value: literal, text: document.read(from, to) };
+  const text = document.read(from, to);
+  if (literal === undefined || (expr instanceof AstExprUnary && !/^-\s*[\d.]/.test(text))) return { kind: "expression" };
+  return { kind: "literal", value: literal, text };
 }
 
 function propertyEntry(document: SparkdownDocument, property: SyntaxNode): Entry | undefined {
@@ -228,9 +230,10 @@ function insertEntry(
   if (body) {
     const indent = propertyIndent(text, body);
     const anchor = last ? last.to : body.headerEnd;
-    const eol = lineEnd(text, anchor);
-    if (body.end !== undefined && body.end >= anchor && body.end < eol) {
-      return [{ from: anchor, to: body.end, insert: `\n${indent}${key} = ${value}\n${indentAt(text, body.define.from)}` }];
+    const after = afterTrailingComments(text, anchor, body.end ?? text.length);
+    const eol = lineEnd(text, after);
+    if (body.end !== undefined && body.end >= after && body.end < eol) {
+      return [{ from: after, to: body.end, insert: `\n${indent}${key} = ${value}\n${indentAt(text, body.define.from)}` }];
     }
     return [{ from: eol, to: eol, insert: `\n${indent}${key} = ${value}` }];
   }
@@ -240,84 +243,33 @@ function insertEntry(
     if (/^\s*$/.test(text.slice(open + 1, close))) return [{ from: open, to: close + 1, insert: `{ ${key} = ${value} }` }];
     return [{ from: open + 1, to: open + 1, insert: ` ${key} = ${value}` }];
   }
-  const separator = text.slice(last.to, close).match(/^[ \t]*[,;]/)?.[0];
-  const after = last.to + (separator?.length ?? 0);
-  if (!text.slice(after, close).includes("\n")) {
+  const separator = separatorAfter(text, last.to, close);
+  const afterSeparator = separator === undefined ? last.to : separator + 1;
+  if (!text.slice(afterSeparator, close).includes("\n")) {
     return [{ from: last.to, to: last.to, insert: `, ${key} = ${value}` }];
   }
-  const at = Math.min(lineEnd(text, after), close);
-  const item = { from: at, to: at, insert: `\n${indentAt(text, last.from)}${key} = ${value}${separator ? separator.trim() : ""}` };
-  return separator ? [item] : [{ from: last.to, to: last.to, insert: "," }, item];
+  const at = Math.min(lineEnd(text, afterTrailingComments(text, afterSeparator, close)), close);
+  const item = { from: at, to: at, insert: `\n${indentAt(text, last.from)}${key} = ${value}${separator === undefined ? "" : text[separator]}` };
+  return separator === undefined ? [{ from: last.to, to: last.to, insert: "," }, item] : [item];
 }
 
-interface Comment {
-  from: number;
-  to: number;
-  line: boolean;
-}
-
-function longBracketLevel(text: string, at: number): number | undefined {
-  if (text[at] !== "[") return undefined;
-  let i = at + 1;
-  while (text[i] === "=") i += 1;
-  return text[i] === "[" ? i - at - 1 : undefined;
-}
-
-function longBracketEnd(text: string, at: number, level: number, limit: number) {
-  const close = `]${"=".repeat(level)}]`;
-  const end = text.indexOf(close, at + level + 2);
-  return end < 0 || end + close.length > limit ? limit : end + close.length;
-}
-
-function commentsIn(text: string, from: number, to: number): Comment[] {
-  const comments: Comment[] = [];
-  let i = from;
-  while (i < to) {
-    const c = text[i]!;
-    if (c === "\"" || c === "'" || c === "`") {
-      i += 1;
-      while (i < to && text[i] !== c) i += text[i] === "\\" ? 2 : 1;
-      i += 1;
-      continue;
-    }
-    const level = longBracketLevel(text, i);
-    if (level !== undefined) {
-      i = longBracketEnd(text, i, level, to);
-      continue;
-    }
-    if (c === "-" && text[i + 1] === "-") {
-      const start = i;
-      const blockLevel = longBracketLevel(text, i + 2);
-      if (blockLevel !== undefined) {
-        i = longBracketEnd(text, i + 2, blockLevel, to);
-        comments.push({ from: start, to: i, line: false });
-        continue;
-      }
-      const eol = text.indexOf("\n", i);
-      i = eol < 0 || eol > to ? to : eol;
-      comments.push({ from: start, to: i, line: true });
-      continue;
-    }
-    i += 1;
-  }
-  return comments;
-}
+const commentsIn = (text: string, from: number, to: number) => readLuauTrivia(text, from, to).comments;
 
 function separatorAfter(text: string, from: number, limit: number): number | undefined {
+  const first = readLuauTrivia(text, from, limit).tokens[0];
+  return first && (first.text === "," || first.text === ";") ? first.from : undefined;
+}
+
+function afterTrailingComments(text: string, from: number, limit: number) {
   const comments = commentsIn(text, from, limit);
-  let i = from;
-  while (i < limit) {
-    const comment = comments.find((candidate) => candidate.from === i);
-    if (comment) {
-      i = comment.to;
-      continue;
-    }
-    const c = text[i]!;
-    if (c === "," || c === ";") return i;
-    if (!/\s/.test(c)) return undefined;
-    i += 1;
+  let end = from;
+  for (;;) {
+    let at = end;
+    while (at < limit && (text[at] === " " || text[at] === "\t")) at += 1;
+    const comment = comments.find((candidate) => candidate.from === at);
+    if (!comment) return end;
+    end = comment.to;
   }
-  return undefined;
 }
 
 function removeEntry(text: string, entries: Entry[], index: number, close?: number): Change[] {

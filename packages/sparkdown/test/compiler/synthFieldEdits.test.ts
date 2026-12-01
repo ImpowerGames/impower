@@ -8,6 +8,7 @@ import {
   synthNumberFields,
   type SynthOperation,
 } from "../../src/compiler/utils/synthFieldSources";
+import { nudgeSynthNumber } from "../../src/compiler/utils/formatSynthNumber";
 
 const uri = "file:///synth.sd";
 
@@ -249,6 +250,31 @@ describe("synth field edits", () => {
     });
   });
 
+  it("adds a field after a long comment that follows the last item, not inside it", () => {
+    const noted = "define coin as synth with\n  envelope = {\n    attack = 0.010 --[[ keep\n    this note ]]\n  }\nend\n";
+    expect(edit(noted, 0, [{ kind: "set", path: ["envelope", "release"], value: 0.08, step: 0.001 }])).toEqual({
+      text: "define coin as synth with\n  envelope = {\n    attack = 0.010, --[[ keep\n    this note ]]\n    release = 0.08\n  }\nend\n",
+      count: 2,
+    });
+    const top = "define coin as synth with\n  volume = 0.3 --[[ quiet,\n  for now ]]\nend\n";
+    expect(edit(top, 0, [{ kind: "set", path: ["phase"], value: 0.5, step: 0.01 }])).toEqual({
+      text: "define coin as synth with\n  volume = 0.3 --[[ quiet,\n  for now ]]\n  phase = 0.5\nend\n",
+      count: 1,
+    });
+  });
+
+  it("treats a signed number with a comment after its sign as calculated", () => {
+    const signed = "define coin as synth with\n  pitch = { frequency_ramp = - --[[ keep pitch note ]] 0.200 }\nend\n";
+    const { document, tree } = open(signed);
+    expect(synthFieldSources(document, defineNodeAt(tree, document, 0)!)["pitch.frequency_ramp"]).toMatchObject({ kind: "expression" });
+    expect(edit(signed, 0, [{ kind: "set", path: ["pitch", "frequency_ramp"], value: -0.25, step: 0.001 }])).toEqual({
+      refused: "pitch.frequency_ramp is calculated on line 2. Edit it in the script.",
+    });
+    expect(edit(signed.replace("- --[[ keep pitch note ]] 0.200", "- 0.200"), 0, [
+      { kind: "set", path: ["pitch", "frequency_ramp"], value: -0.25, step: 0.001 },
+    ])).toEqual({ text: signed.replace("- --[[ keep pitch note ]] 0.200", "-0.250"), count: 1 });
+  });
+
   it("edits only the declaration on the requested line when names repeat", () => {
     const twice = `${coin}define coin as synth with\n  envelope = { attack = 0.010 }\nend\n`;
     const result = edit(twice, 12, [{ kind: "set", path: ["envelope", "attack"], value: 0.02, step: 0.001 }]);
@@ -287,5 +313,12 @@ describe("synth number formatting", () => {
     expect(formatSynthNumber(6206, 55, "6151")).toBe("6206");
     expect(formatSynthNumber(0.000434, 0.000001)).toBe("0.000434");
     expect(formatSynthNumber(-0, 0.01)).toBe("0");
+  });
+
+  it("keeps the precision of a value written in scientific notation", () => {
+    expect(formatSynthNumber(0.0001, 0.001, "1e-4")).toBe("0.0001");
+    expect(nudgeSynthNumber(1e-4, 1, [0.001, 0, 1])).toBe(0.0011);
+    expect(formatSynthNumber(nudgeSynthNumber(1e-4, 1, [0.001, 0, 1]), 0.001, "1e-4")).toBe("0.0011");
+    expect(nudgeSynthNumber(0.01, 1, [0.001, 0, 1])).toBe(0.011);
   });
 });

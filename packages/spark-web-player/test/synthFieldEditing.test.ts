@@ -31,7 +31,7 @@ const applyEdits = (text: string, edits: ApplySynthEditParams["edits"]) =>
     .reduce((out, { range, newText }) =>
       out.slice(0, offsetAt(text, range.start)) + newText + out.slice(offsetAt(text, range.end)), text);
 
-function setup(initial = story + coin) {
+function setup(initial = story + coin, { lateNotice = false } = {}) {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     useBuiltinsPrelude: true,
@@ -79,7 +79,7 @@ function setup(initial = story + coin) {
       applied.push(params);
       if (params.textDocument.version !== version) return { applied: false };
       type(applyEdits(source, params.edits));
-      controller.invalidate(uri, [{ text: source }], version);
+      if (!lateNotice) controller.invalidate(uri, [{ text: source }], version);
       return { applied: true, version };
     },
   });
@@ -93,6 +93,7 @@ function setup(initial = story + coin) {
     text: () => source,
     state: () => states[states.length - 1] ?? null,
     played,
+    notice: () => controller.invalidate(uri, [{ text: source }], version),
   };
 }
 
@@ -311,6 +312,41 @@ function gateRenders(render: ReturnType<typeof setup>["render"]) {
     },
   };
 }
+
+describe("synth gestures and auditions across hosts", () => {
+  it("refuses a held drag that continues after the synth was renamed", async () => {
+    const { controller, applied, state, type, text } = setup();
+    await controller.select({ uri, line: 4 });
+    controller.draftValues({ "envelope.attack": 0.05 }, true);
+    type(text().replace("define coin", "define bell"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    await controller.select({ uri, line: 4 });
+    expect(state()?.target.name).toBe("bell");
+    controller.draftValues({ "envelope.attack": 0.06 }, false);
+    expect(await controller.commit(setField("envelope.attack", 0.06, 0.001))).toBe(false);
+    expect(applied).toHaveLength(0);
+  });
+
+  it("auditions a second script nudge with the first nudge's value still applied", async () => {
+    const { controller, render, start } = setup();
+    await controller.select({ uri, line: 4 });
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.011, version: 2 });
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    controller.auditionField({ uri, line: 4, path: "envelope.release", value: 0.081, version: 3 });
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
+    const last = render.mock.calls[render.mock.calls.length - 1]![0] as Synth;
+    expect(last.envelope).toMatchObject({ attack: 0.011, release: 0.081 });
+  });
+
+  it("keeps the release audition playing when its own change is announced after playback starts", async () => {
+    const { controller, start, stop, notice } = setup(undefined, { lateNotice: true });
+    await controller.select({ uri, line: 4 });
+    expect(await controller.commit(setField("envelope.attack", 0.02, 0.001))).toBe(true);
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    notice();
+    expect(stop).not.toHaveBeenCalled();
+  });
+});
 
 describe("synth effect chain", () => {
   it("orders effects as the engine does, truncating fractional orders", () => {

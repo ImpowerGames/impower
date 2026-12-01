@@ -105,6 +105,7 @@ export function synthFieldAt(view: EditorView, pos: number): ScrubField | undefi
 
 export function scrubValue(field: ScrubField, deltaX: number): number {
   const steps = Math.trunc(deltaX / PIXELS_PER_STEP);
+  if (steps === 0) return field.value;
   const next = Math.min(field.max, Math.max(field.min, field.value + steps * field.step));
   return Number(formatSynthNumber(next, field.step, field.text));
 }
@@ -198,6 +199,7 @@ function startScrub(
     win.removeEventListener("mouseup", onUp, true);
     win.removeEventListener("keydown", onKey, true);
     win.removeEventListener("blur", onCancel);
+    win.removeEventListener("pointercancel", onCancel, true);
   };
   const clearDraft = () => {
     if (view.state.field(scrubField).draft.size) view.dispatch({ effects: setDraft.of(null) });
@@ -266,6 +268,7 @@ function startScrub(
   win.addEventListener("mouseup", onUp, true);
   win.addEventListener("keydown", onKey, true);
   win.addEventListener("blur", onCancel);
+  win.addEventListener("pointercancel", onCancel, true);
   return true;
 }
 

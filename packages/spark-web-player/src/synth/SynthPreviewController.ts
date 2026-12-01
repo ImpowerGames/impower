@@ -135,13 +135,18 @@ export class SynthPreviewController {
     return draft?.committed && draft.key === targetKey(target) ? draft.synth : target.synth;
   }
 
-  draftValues(values: SynthDraftValues) {
+  private pendingValues(key: string, target: NonNullable<InspectSynthResult>): SynthDraftValues {
+    const draft = this.draftRecord;
+    return draft?.committed && draft.key === key && target.version <= draft.version ? draft.values : {};
+  }
+
+  draftValues(values: SynthDraftValues, begin?: boolean) {
     ++this.auditions;
     const target = this.state?.target;
     if (!target?.synth || target.diagnostic) return;
     const key = targetKey(target);
     const dragging = this.draftRecord?.key === key && !this.draftRecord.committed;
-    if (!dragging || this.gestureStart?.key !== key) {
+    if (!this.gestureStart || (begin ?? (!dragging || this.gestureStart.key !== key))) {
       const base = this.shownBase(target);
       this.gestureStart = {
         key,
@@ -149,7 +154,7 @@ export class SynthPreviewController {
       };
     }
     const previous = this.draftRecord?.key === key ? this.draftRecord : undefined;
-    const synth = applySynthValues(target.synth, target.inherited, values);
+    const synth = applySynthValues(target.synth, target.inherited, { ...this.pendingValues(key, target), ...values });
     const render = ++this.draftRenders;
     this.draftRecord = {
       key, values, synth, audio: previous?.audio, audioFor: previous?.audioFor, committed: false, render, version: target.version,
@@ -270,7 +275,7 @@ export class SynthPreviewController {
     }
     this.ownEdit = { uri, version };
     const key = targetKey(target);
-    const values = { [path]: value };
+    const values = { ...this.pendingValues(key, target), [path]: value };
     const synth = applySynthValues(target.synth, target.inherited, values);
     const previous = this.draftRecord?.key === key ? this.draftRecord : undefined;
     const reuse = previous?.audioFor === valuesKey(values) ? previous.audio : undefined;
