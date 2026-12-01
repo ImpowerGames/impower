@@ -214,6 +214,14 @@ import {
   type LayoutMotionMessageMap,
 } from "./messages/LayoutMotionMessage";
 import {
+  MotionBeginMessage,
+  type MotionBeginMessageMap,
+} from "./messages/MotionBeginMessage";
+import {
+  MotionEndedMessage,
+  type MotionEndedMessageMap,
+} from "./messages/MotionEndedMessage";
+import {
   PresenceElementsMessage,
   type PresenceElementsMessageMap,
   type PresenceMotion,
@@ -820,6 +828,8 @@ export type UIMessageMap = AnimateElementsMessageMap &
   PlayCutsceneMessageMap &
   PresenceElementsMessageMap &
   LayoutMotionMessageMap &
+  MotionBeginMessageMap &
+  MotionEndedMessageMap &
   SetThemeMessageMap &
   ShowingMessageMap &
   SkipCutsceneMessageMap &
@@ -3632,6 +3642,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   setBeatPlaying(playing: boolean) {
     this._beatPlaying = playing;
+    if (playing) {
+      void this.emit(MotionBeginMessage.type.notification({}));
+    }
+  }
+
+  async motionEnded(): Promise<void> {
+    await this.emitSettled(MotionEndedMessage.type.request({}));
   }
 
   protected showsMovieStill(): boolean {
