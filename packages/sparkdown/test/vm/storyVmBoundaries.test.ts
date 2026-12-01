@@ -428,8 +428,10 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
     const { vm } = vmOf(
       script("scene start", "  choose", "    * Pay", "      Paid.", "    * Leave", "      Left.", "  end", "end"),
     );
-    const menu = runToStop(vm).last.stop;
+    const shown = runToStop(vm, { recordExecuted: true }).last;
+    const menu = shown.stop;
     if (menu.kind !== "choices") throw new Error("no menu");
+    expect(menu.site).toBe(shown.executed.at(-1));
     const at = vm.capture("keyframe");
     vm.choose(0);
     runToStop(vm);
