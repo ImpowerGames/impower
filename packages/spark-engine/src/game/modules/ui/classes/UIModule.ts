@@ -958,6 +958,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _standingOps?: number;
 
+  protected _sweptBeforePlay = false;
+
   constructor(game: Game) {
     super(game);
     this.initLayouts();
@@ -1130,16 +1132,27 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._screenEdits = edits;
   }
 
+  sweepBeforePlay() {
+    this.sweepReconcile();
+    this._sweptBeforePlay = true;
+  }
+
   sweepReconcile() {
+    const swept = this._sweptBeforePlay;
+    this._sweptBeforePlay = false;
     this.reconcileRoutedLayouts();
     const standing = this.standingScreen();
     if (this._compose) {
       this._compose.standing = standing;
-      void this.endCompose({ sweep: true });
+      if (!swept) {
+        void this.endCompose({ sweep: true });
+      }
       return;
     }
     this.flushUIBatch();
-    this.emit(SweepReconcileMessage.type.notification({}));
+    if (!swept) {
+      this.emit(SweepReconcileMessage.type.notification({}));
+    }
     this._standing = standing;
     this._standingOps = this._uiOps;
   }
@@ -1281,6 +1294,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       };
     }
     this.flushUIBatch();
+    this._sweptBeforePlay = false;
     this.emit(BeginReconcileMessage.type.notification({ content: true }));
     this._game.story.variablesState.takeReactiveChanges();
     await Promise.all([
@@ -1417,6 +1431,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.beginCompose("display");
     }
     this.flushUIBatch();
+    this._sweptBeforePlay = false;
     this.emit(BeginReconcileMessage.type.notification({}));
     for (const r of [...this._retiring]) {
       this._retiring.delete(r);

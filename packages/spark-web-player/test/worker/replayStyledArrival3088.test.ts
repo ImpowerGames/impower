@@ -39,7 +39,18 @@ scene start
 end
 `;
 
-type Harness = Awaited<ReturnType<typeof createPlayerHarness>>;
+const BACKDROP = `define bg as image with
+  src = "https://example.com/bg.png"
+end
+
+scene start
+  HERO: First line.
+  HERO: Selected line. [[show backdrop bg]]
+  HERO: Next line.
+end
+`;
+
+type Harness =Awaited<ReturnType<typeof createPlayerHarness>>;
 
 let harness: Harness | undefined;
 
@@ -51,8 +62,44 @@ afterEach(() => {
 interface Transition {
   presence: string;
   text: string;
+  duration: number;
   end: () => void;
 }
+
+const authoredDuration = (element: Element, presence: string): number | null => {
+  const css = [...element.ownerDocument.querySelectorAll("style")].map((style) => style.textContent ?? "").join("\n");
+  const classes = new Set([element, ...element.querySelectorAll("*")].flatMap((e) => [...e.classList]));
+  for (const name of classes) {
+    const start = css.indexOf(`#game .${name} {`);
+    if (start < 0) {
+      continue;
+    }
+    let depth = 0;
+    let end = css.length;
+    for (let i = css.indexOf("{", start); i < css.length; i += 1) {
+      if (css[i] === "{") {
+        depth += 1;
+      } else if (css[i] === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          end = i;
+          break;
+        }
+      }
+    }
+    const block = css.slice(start, end);
+    const state = block.indexOf(`[data-presence="${presence}"]`);
+    if (state < 0) {
+      continue;
+    }
+    const body = block.slice(block.indexOf("{", state), block.indexOf("}", state));
+    const duration = /transition-duration:\s*([\d.]+)(ms|s)\b/.exec(body);
+    if (duration) {
+      return Number(duration[1]) * (duration[2] === "s" ? 1000 : 1);
+    }
+  }
+  return null;
+};
 
 const holdTransitions = (player: Harness): Transition[] => {
   const win = player.overlay.ownerDocument.defaultView as any;
@@ -62,6 +109,10 @@ const holdTransitions = (player: Harness): Transition[] => {
     const presence = this.getAttribute("data-presence");
     const text = this.textContent?.trim() ?? "";
     if ((presence !== "show" && presence !== "hide") || (text !== "Styled" && text !== "Outgoing")) {
+      return [];
+    }
+    const duration = authoredDuration(this, presence);
+    if (!duration) {
       return [];
     }
     let held = running.get(this);
@@ -74,7 +125,7 @@ const holdTransitions = (player: Harness): Transition[] => {
         transitionProperty: "opacity",
         playState: "running",
         finished,
-        effect: { target: this, getComputedTiming: () => ({ endTime: 1500 }) },
+        effect: { target: this, getComputedTiming: () => ({ endTime: duration }) },
         finish() {
           animation.playState = "finished";
           end();
@@ -82,14 +133,21 @@ const holdTransitions = (player: Harness): Transition[] => {
       };
       held = { presence, animation };
       running.set(this, held);
-      started.push({ presence, text, end: () => animation.finish() });
+      started.push({ presence, text, duration, end: () => animation.finish() });
     }
     return held.animation.playState === "running" ? [held.animation] : [];
   };
   return started;
 };
 
-const seen = (started: Transition[]) => started.map(({ presence, text }) => `${presence} ${text}`);
+const seen = (started: Transition[]) =>
+  started.map(({ presence, text, duration }) => `${presence} ${text} ${duration}ms`);
+
+const sweeps = (player: Harness, from: number) =>
+  player.toRouter
+    .slice(from)
+    .filter((m: any) => m?.method === "ui/reconcile-sweep" || (m?.method === "ui/beat" && m.params?.sweep === true))
+    .length;
 
 const endAll = (started: Transition[]) => started.forEach((transition) => transition.end());
 
@@ -132,7 +190,7 @@ describe("Replay beat plays a styled arrival (#3088)", () => {
     expect(player.overlay.textContent).toContain("Styled");
     const started = holdTransitions(player);
     await replay(player);
-    expect(seen(started)).toEqual(["show Styled"]);
+    expect(seen(started)).toEqual(["show Styled 1500ms"]);
     await player.tick(100, 10);
     expect(beatPlaying(player)).toBe(true);
     endAll(started);
@@ -151,11 +209,26 @@ describe("Replay beat plays a styled arrival (#3088)", () => {
     expect(player.overlay.textContent).toContain("Styled");
   }, 120_000);
 
+  it("sweeps the restored frame once per replay, on either display path", async () => {
+    const player = await stillAt(BACKDROP, "HERO: Selected line.");
+    const still = player.overlay.textContent;
+    const paths: (boolean | undefined)[] = [];
+    for (let run = 0; run < 2; run += 1) {
+      const from = player.toRouter.length;
+      await replay(player);
+      await playToEnd(player);
+      paths.push(player.workerState.player.lastDisplayPath()?.beatOnly);
+      expect(sweeps(player, from)).toBe(1);
+      expect(player.overlay.textContent).toBe(still);
+    }
+    expect(paths.sort()).toEqual([false, true]);
+  }, 120_000);
+
   it("settles a click during the departure on the beat's end frame", async () => {
     const player = await stillAt(SWAPS, "Arrive.");
     const started = holdTransitions(player);
     await replay(player);
-    expect(seen(started)).toEqual(["hide Outgoing"]);
+    expect(seen(started)).toEqual(["hide Outgoing 1500ms"]);
     player.workerState.gameState.game!.connection.receive({
       jsonrpc: "2.0",
       method: "event",
@@ -173,10 +246,10 @@ describe("Replay beat plays a styled arrival (#3088)", () => {
     const replayed = await stillAt(SWAPS, "Arrive.");
     const replayStarted = holdTransitions(replayed);
     await replay(replayed);
-    expect(seen(replayStarted)).toEqual(["hide Outgoing"]);
+    expect(seen(replayStarted)).toEqual(["hide Outgoing 1500ms"]);
     endAll(replayStarted);
     await replayed.tick(100, 6);
-    expect(seen(replayStarted)).toEqual(["hide Outgoing", "show Styled"]);
+    expect(seen(replayStarted)).toEqual(["hide Outgoing 1500ms", "show Styled 1500ms"]);
     endAll(replayStarted);
     await playToEnd(replayed);
     expect(replayed.overlay.textContent).toContain("Styled");
@@ -188,9 +261,9 @@ describe("Replay beat plays a styled arrival (#3088)", () => {
     const playStarted = holdTransitions(played);
     await played.controller.handleStartGame(StartGameMessage.type.request({}));
     await played.tick(100, 12);
-    expect(seen(playStarted)).toEqual(["hide Outgoing"]);
+    expect(seen(playStarted)).toEqual(["hide Outgoing 1500ms"]);
     endAll(playStarted);
     await played.tick(100, 12);
-    expect(seen(playStarted)).toEqual(["hide Outgoing", "show Styled"]);
+    expect(seen(playStarted)).toEqual(["hide Outgoing 1500ms", "show Styled 1500ms"]);
   }, 180_000);
 });

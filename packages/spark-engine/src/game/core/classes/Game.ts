@@ -5644,7 +5644,7 @@ export class Game<T extends M = {}> {
     const audio = this.module.audio;
     if (playId != null) {
       audio.settlePreview();
-      this.module.ui.sweepReconcile();
+      this.module.ui.sweepBeforePlay();
     }
     this._coordinator = null;
     if (instructions) {
