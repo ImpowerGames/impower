@@ -176,6 +176,7 @@ export function collectMorphIssues(
   inherit: (base: any, override: any) => any,
   declared: Context,
   channel?: MorphProgramChannel,
+  withdrawn?: { uri: string; from: number; to: number }[],
 ): Map<string, LocatedMorphIssue[]> {
   const result = new Map<string, LocatedMorphIssue[]>();
   const morphs = readWrittenMorphs(scripts);
@@ -200,6 +201,9 @@ export function collectMorphIssues(
       ? morphAncestors(morph.name, written, parents, context)
       : [];
     const effective = effectiveMorph(base, ancestors, morph.own.struct, inherit);
+    const ownKeyframes = morph.own.struct["keyframes"];
+    const mixed = Array.isArray(ownKeyframes) ? morph.own.sources.get(ownKeyframes)?.mixed : undefined;
+    if (mixed?.reported && isChangeMorph(effective)) withdrawn?.push({ uri: morph.uri, from: mixed.span.from, to: mixed.span.to });
     const nameSpan = morph.nameNode ?? {
       from: morph.node.from,
       to: morph.node.from + "morph".length,
@@ -532,7 +536,8 @@ function coverageIssues(
 ): LocatedMorphIssue[] {
   const issues: LocatedMorphIssue[] = [];
   const change = isChangeMorph(effective);
-  const binding = bindMorph(context, effective, images, { perGroup: change });
+  const { rest: _rest, ...played } = effective;
+  const binding = change ? bindMorph(context, played, images, { perGroup: true }) : bindMorph(context, effective, images);
   const { sources } = own;
   const src = (obj: unknown): StructSource | undefined =>
     obj && typeof obj === "object" ? sources.get(obj) : undefined;

@@ -2,7 +2,6 @@ import { type SyntaxNode } from "@lezer/common";
 import type { InkDiagnostic } from "../classes/annotators/CompilationAnnotator";
 import type { LowerContext } from "../lower/context";
 import {
-  KEYFRAMES_MIXED_PROBLEM,
   parseStructBodyTyped,
   type StructSource,
 } from "../lower/lowerers/lowerStructBodyTyped";
@@ -31,13 +30,11 @@ export function readMorphBody(
 ): MorphBody {
   const sources = new WeakMap<object, StructSource>();
   const issues: MorphIssue[] = [];
-  const lowered: InkDiagnostic[] = [];
-  const struct = parseStructBodyTyped(contentNode, ctx, sink ? lowered : undefined, {
+  const struct = parseStructBodyTyped(contentNode, ctx, sink, {
     literalKeys: MORPH_LITERAL_KEYS,
     literalListKeys: MORPH_LITERAL_LIST_KEYS,
     sources,
   });
-  sink?.push(...lowered.filter((diagnostic) => diagnostic.message !== KEYFRAMES_MIXED_PROBLEM));
   for (const { container, message } of qualifiedPoseStates(struct)) {
     if (!message) continue;
     const node = sources.get(container)?.values.get("state");

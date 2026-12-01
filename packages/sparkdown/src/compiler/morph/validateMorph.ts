@@ -1,7 +1,6 @@
-import {
-  KEYFRAMES_MIXED_PROBLEM,
-  type SourceSpan,
-  type StructSource,
+import type {
+  SourceSpan,
+  StructSource,
 } from "../lower/lowerers/lowerStructBodyTyped";
 import {
   MORPH_BEEP_EXCLUDED_TIMING,
@@ -495,7 +494,10 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
 
   const keyframes = own["keyframes"];
   if (keyframes !== undefined) {
-    if (!Array.isArray(keyframes)) {
+    const strays = isChangeMorph(decl.effective) && isRecord(keyframes) ? Object.keys(keyframes).filter((key) => key !== "from" && key !== "to") : [];
+    if (strays.length > 0) {
+      for (const key of strays) push(keySpan(keyframes, key) ?? keySpan(own, "keyframes"), MORPH_CHANGE_KEYFRAME_POSITIONS);
+    } else if (!Array.isArray(keyframes)) {
       push(
         keySpan(own, "keyframes"),
         isRecord(keyframes)
@@ -505,8 +507,6 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
     } else {
       let previous: { offset: number; span?: SourceSpan } | null = null;
       const changeTrigger = isChangeMorph(decl.effective);
-      const mixed = src(keyframes)?.mixed;
-      if (mixed && !changeTrigger) push(mixed.span, KEYFRAMES_MIXED_PROBLEM);
       const droppedAt = new Set((src(keyframes)?.dropped ?? []).flatMap((entry) => (entry.position ? [entry.position] : [])));
       keyframes.forEach((keyframe, index) => {
         const itemLine = src(keyframes)?.items[index];

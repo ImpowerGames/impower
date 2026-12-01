@@ -22,6 +22,7 @@ export interface CompleteOptions {
   program?: SparkProgram;
   trigger?: string;
   editedFrom?: string;
+  config?: any;
 }
 
 const singleChange = (before: string, after: string) => {
@@ -95,7 +96,7 @@ export function complete(
     documents.tree(URI),
     new Map([[URI, { annotations: documents.annotations(URI), tree: documents.tree(URI), read: (from: number, to: number) => documents.get(URI)!.read(from, to) }]]),
     options.program,
-    undefined,
+    options.config,
     document.positionAt(offset),
     options.trigger
       ? { triggerKind: 2, triggerCharacter: options.trigger }

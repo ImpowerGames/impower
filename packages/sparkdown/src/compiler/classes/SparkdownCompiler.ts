@@ -10,6 +10,7 @@ import {
   collectMorphIssues,
   type MorphScript,
 } from "../morph/collectMorphDiagnostics";
+import { KEYFRAMES_MIXED_PROBLEM } from "../lower/lowerers/lowerStructBodyTyped";
 import { buildMorphChannel, shownLook, shownLookStruct } from "../../morph/channel";
 import { layeredSizeWarnings, type LayeredSizeWarning } from "../../morph/layered";
 import { resolvePictureLook } from "../../morph/look";
@@ -5274,13 +5275,30 @@ export class SparkdownCompiler {
     for (const source of [this._config.definitions?.builtins, program.chunks?.tables?.structDefinitions]) {
       for (const [type, table] of Object.entries(source ?? {})) declared[type] = { ...declared[type], ...table };
     }
+    const withdrawn: { uri: string; from: number; to: number }[] = [];
     const issuesByUri = collectMorphIssues(
       scripts,
       program.context,
       (base, override) => this.inheritDefaults(base, override),
       declared,
       program.morphs,
+      withdrawn,
     );
+    for (const { uri: scriptUri, from, to } of withdrawn) {
+      const list = program.diagnostics?.[scriptUri];
+      const doc = this.documents.get(scriptUri);
+      if (!list || !doc) continue;
+      const range = doc.range(from, to);
+      const same = (a: { line: number; character: number }, b: { line: number; character: number }) => a.line === b.line && a.character === b.character;
+      program.diagnostics![scriptUri] = list.filter(
+        (d) =>
+          !(
+            (typeof d.message === "string" ? d.message : d.message.value) === KEYFRAMES_MIXED_PROBLEM &&
+            same(d.range.start, range.start) &&
+            same(d.range.end, range.end)
+          ),
+      );
+    }
     for (const [scriptUri, issues] of issuesByUri) {
       const doc = this.documents.get(scriptUri)!;
       for (const issue of issues) {

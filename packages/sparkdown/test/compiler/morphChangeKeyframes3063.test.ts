@@ -238,6 +238,53 @@ morph rim_in as base {
     ]);
   });
 
+  test("the mixed-forms message stays wherever the change morph's own top-level block is not the one mixed", () => {
+    const mixed = "  keyframes {\n    {\n      offset = 0\n      rim { state = dialogue }\n    }\n    to { rim { state = action } }\n  }\n";
+    const clean = "  keyframes {\n    from { rim { state = dialogue } }\n    to { rim { state = action } }\n  }\n";
+    const generic = (text: string, skipValidation = false) => {
+      const source = `${text}\n${SCENE}`;
+      const compiler = new SparkdownCompiler();
+      compiler.configure({
+        skipValidation,
+        files: [
+          { uri: URI, type: "script", name: "main", ext: "sd", text: source, version: 1, languageId: "sparkdown" },
+          { uri: "file:///box.svg", type: "image", name: "box", ext: "svg", data: BOX },
+        ],
+      } as any);
+      const program = compiler.compile({ textDocument: { uri: URI } }).program;
+      return (program.diagnostics?.[URI] ?? [])
+        .map((d) => [source.split("\n")[d.range.start.line]!.slice(d.range.start.character, d.range.end.character), typeof d.message === "string" ? d.message : d.message.value])
+        .filter(([, message]) => message!.startsWith("Keyframe positions and list entries cannot be mixed"))
+        .map(([text]) => text);
+    };
+    expect(generic(`morph base {\n  method = match\n${mixed}${clean}}\n`)).toEqual(["to {"]);
+    expect(generic(`morph base {\n  method = match\n${mixed}}\n`, true)).toEqual(["to {"]);
+    expect(generic(`morph base {\n  method = match\n${clean}  layers {\n  ${mixed.replaceAll("\n", "\n  ")}}\n}\n`)).toEqual(["to {"]);
+    expect(generic(`morph base {\n  method = match\n${mixed}  timing {\n    trigger = change\n  }\n}\n`)).toEqual([]);
+  });
+
+  test("a change morph's `rest` takes no part in which pictures its changes can move", () => {
+    const { program, diagnostics } = compile(
+      morph("rim_change", "    from { rim { state = dialogue } }\n    to { rim { state = action } }\n").replace("  timing {", "  rest { rim { state = decorative } }\n  timing {"),
+    );
+    expect(diagnostics.filter((d) => d.message.includes("cannot move"))).toEqual([]);
+    const look = (state: string) => ({ $type: "filtered_image", $name: "box", image: { $type: "image", $name: "box" }, attributes: [`rim.${state}`] });
+    const refs = morphRefsForStruct(program.context, program.morphs, look("action"), undefined, { struct: look("dialogue") });
+    expect(refs.map((ref) => ref.groups)).toEqual([["rim"]]);
+  });
+
+  test("an ordinary header beside positions hides no refused position", () => {
+    const errors = (keyframes: string) =>
+      compile(morph("shift", keyframes)).diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message]).sort();
+    const refused = "A change morph's keyframes hold only `from` and `to`.";
+    expect(errors("    {\n      offset = 0\n      rim { state = dialogue }\n    }\n    when { rim { state = dialogue } }\n    50% { rim { state = action } }\n")).toEqual([
+      ["50%", refused],
+      ["offset", refused],
+      ["when", refused],
+    ]);
+    expect(errors("    when { rim { state = dialogue } }\n    to { rim { state = action } }\n")).toEqual([["when", refused]]);
+  });
+
   test("a morph with another trigger keeps the mixed-forms message", () => {
     const appear = compile(`morph rim_in {\n  method = match\n  keyframes {\n    { rim { state = action } }\n    to { rim { state = dialogue } }\n  }\n}\n`);
     expect(appear.diagnostics.map((d) => d.message)).toContain(

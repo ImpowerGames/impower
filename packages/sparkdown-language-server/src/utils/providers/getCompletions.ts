@@ -278,6 +278,49 @@ const morphParent = (declaration: SyntaxNode, read: (from: number, to: number) =
   return parentNode ? read(parentNode.from, parentNode.to).trim() || null : null;
 };
 
+const writtenMorphTrigger = (
+  name: string,
+  scripts: Map<string, AnnotatedScript>,
+  seen: Set<string> = new Set(),
+): { unwritten: string } | { trigger: string | null } => {
+  if (seen.has(name)) return { trigger: null };
+  seen.add(name);
+  for (const script of scripts.values()) {
+    const tree = script.tree;
+    if (!tree) continue;
+    let found: SyntaxNode | undefined;
+    tree.iterate({
+      enter: (ref) => {
+        if (found) return false;
+        if (ref.name !== "LuauMorph") return undefined;
+        const nameNode = getDescendent("LuauDefineName", ref.node);
+        if (nameNode && script.read(nameNode.from, nameNode.to).trim() === name) found = ref.node;
+        return false;
+      },
+    });
+    if (!found) continue;
+    const { trigger } = blockStates(found, tree, script.read);
+    if (trigger !== undefined) return { trigger };
+    const parent = morphParent(found, script.read);
+    return parent ? writtenMorphTrigger(parent, scripts, seen) : { trigger: null };
+  }
+  return { unwritten: name };
+};
+
+const morphParentTrigger = (
+  parent: string | null,
+  scripts: Map<string, AnnotatedScript>,
+  config: SparkdownCompilerConfig | undefined,
+): { parent: string | null; parentTrigger?: string | null } => {
+  if (!parent) return { parent };
+  const resolved = writtenMorphTrigger(parent, scripts);
+  if (!("unwritten" in resolved)) return { parent, parentTrigger: resolved.trigger };
+  if (!config) return { parent: resolved.unwritten };
+  const builtin = (config.definitions?.builtins as Record<string, Record<string, any>> | undefined)?.["morph"]?.[resolved.unwritten];
+  const trigger = builtin?.timing?.trigger;
+  return { parent, parentTrigger: typeof trigger === "string" ? trigger : null };
+};
+
 const isWhitespaceNode = (name?: SparkdownNodeName) =>
   name === "RequiredWhitespace" ||
   name === "OptionalWhitespace" ||
@@ -1795,7 +1838,7 @@ const completionsAt = (
           read,
         ),
         ...blockStates(morphNode, tree, read),
-        parent: morphParent(morphNode, read),
+        ...morphParentTrigger(morphParent(morphNode, read), scripts, config),
       },
     );
     if (morphCompletions) return morphCompletions;

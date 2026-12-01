@@ -22,7 +22,7 @@ export interface StructSource {
   line?: SourceSpan;
   position?: string;
   dropped?: { key: string; span: SourceSpan; position?: string; group?: true; item?: true }[];
-  mixed?: { span: SourceSpan; headers: { key: string; span: SourceSpan }[] };
+  mixed?: { span: SourceSpan; headers: { key: string; span: SourceSpan }[]; reported?: true };
   keys: Map<string, SourceSpan>;
   values: Map<string, SourceSpan>;
   lines: Map<string, SourceSpan>;
@@ -188,14 +188,20 @@ function keyframesFromPositionKeys(
   sources?: WeakMap<object, StructSource>,
 ): unknown[] | null {
   if (headers.length === 0) return null;
-  if (headers.some((h) => h.offset == null)) return null;
-
+  const positioned = headers.every((h) => h.offset != null);
   if (hasArrayItems) {
-    diagnose(sink, ctx, headers[0]!.node, KEYFRAMES_MIXED_PROBLEM);
+    if (positioned) diagnose(sink, ctx, headers[0]!.node, KEYFRAMES_MIXED_PROBLEM);
     const listSource = value && typeof value === "object" ? sources?.get(value) : undefined;
-    if (listSource) listSource.mixed = { span: headers[0]!.node, headers: headers.map((h) => ({ key: h.key, span: h.keyNode })) };
+    if (listSource) {
+      listSource.mixed = {
+        span: headers[0]!.node,
+        headers: headers.map((h) => ({ key: h.key, span: h.keyNode })),
+        ...(positioned ? { reported: true as const } : {}),
+      };
+    }
     return null;
   }
+  if (!positioned) return null;
 
   const seen = new Set<number>();
   const frames: {

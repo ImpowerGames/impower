@@ -1,6 +1,7 @@
 import { buildSVGAttributeVocabulary } from "@impower/sparkdown/src/attributes";
 import { describe, expect, test } from "vitest";
 import { completeAt } from "./braceCompletionHarness";
+import { complete } from "./completionHarness";
 
 const BOX = `<svg xmlns="http://www.w3.org/2000/svg">
 <g data-name="rim.dialogue default"><path data-name="edge" d="M0,0 L100,0 L100,50Z"/></g>
@@ -109,6 +110,32 @@ describe("completion in a change morph's keyframes (#3063)", () => {
     expect(labels(child("base"))).toContain("rim");
     expect(labels(child("base"))).not.toContain("edge");
     expect(labels(child("ordinary"))).toContain("edge");
+  });
+
+  test("a parent's trigger comes from its current text, then from the built-in definitions, never from a stale compile", () => {
+    const stale = {
+      context: {
+        ...program.context,
+        morph: {
+          $default: {},
+          base: { $type: "morph", $name: "base", timing: { trigger: "change" } },
+          root: { $type: "morph", $name: "root", timing: { trigger: "change" } },
+          shift: { $type: "morph", $name: "shift", timing: { trigger: "change" } },
+        },
+      },
+    } as any;
+    const config = { definitions: { builtins: { morph: { preset: { $type: "morph", $name: "preset", timing: { trigger: "change" } } } } } };
+    const child = (parent: string) => `morph shift as ${parent} {\n  keyframes {\n    to {\n      @0\n    }\n  }\n}\n`;
+    const parent = (name: string, trigger: string, extendsName?: string) =>
+      `morph ${name}${extendsName ? ` as ${extendsName}` : ""} {\n${trigger ? `  timing {\n    trigger = ${trigger}\n  }\n` : ""}}\n\n`;
+    const offersEdge = (source: string) => complete(source, { program: stale, config }).labels.includes("edge");
+    expect(offersEdge(parent("base", "change") + child("base"))).toBe(false);
+    expect(offersEdge(parent("base", "appear") + child("base"))).toBe(true);
+    expect(offersEdge(parent("renamed", "change") + child("base"))).toBe(true);
+    expect(offersEdge(parent("root", "appear") + parent("base", "", "root") + child("base"))).toBe(true);
+    expect(offersEdge(parent("root", "change") + parent("base", "", "root") + child("base"))).toBe(false);
+    expect(offersEdge(child("preset"))).toBe(false);
+    expect(offersEdge(child("missing"))).toBe(true);
   });
 
   test("reads the trigger the timing block assigns, not a comment that mentions one", () => {
