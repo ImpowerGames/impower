@@ -29,6 +29,7 @@ import {
   MORPH_CHANGE_UNUSED_REPLAY,
   changeKeyframeEnd,
   changeKeyframeEntryProblem,
+  changeKeyframeItemProblem,
   changeKeyframeOffsetProblem,
   changeKeyframeStates,
   isChangeMorph,
@@ -754,8 +755,17 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
       const report = (span: Span | undefined | null, message: string) =>
         inheritedFrom ? push(inheritedFrom, `\`keyframes\`, inherited: ${message}`) : push(span ?? keySpan(own, "keyframes"), message);
       const listSource = written ? src(frames) : supplied?.sources.get(frames);
-      for (const { key, span, position, group } of listSource?.dropped ?? []) {
-        report(span, group ? MORPH_CHANGE_KEYFRAME_OFFSET_GROUP : position ? changeKeyframeOffsetProblem(position) : changeKeyframeEntryProblem(key));
+      for (const { key, span, position, group, item } of listSource?.dropped ?? []) {
+        report(
+          span,
+          item
+            ? changeKeyframeItemProblem(key)
+            : group
+              ? MORPH_CHANGE_KEYFRAME_OFFSET_GROUP
+              : position
+                ? changeKeyframeOffsetProblem(position)
+                : changeKeyframeEntryProblem(key),
+        );
       }
       const ends: Partial<Record<"from" | "to", Record<string, unknown>>> = {};
       frames.forEach((keyframe, index) => {

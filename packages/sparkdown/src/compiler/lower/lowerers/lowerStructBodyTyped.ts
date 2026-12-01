@@ -21,7 +21,7 @@ export interface SourceSpan {
 export interface StructSource {
   line?: SourceSpan;
   position?: string;
-  dropped?: { key: string; span: SourceSpan; position?: string; group?: true }[];
+  dropped?: { key: string; span: SourceSpan; position?: string; group?: true; item?: true }[];
   keys: Map<string, SourceSpan>;
   values: Map<string, SourceSpan>;
   lines: Map<string, SourceSpan>;
@@ -168,6 +168,15 @@ function diagnose(
   });
 }
 
+const writtenItem = (item: unknown): string => {
+  if (typeof item === "string") return item;
+  const typed = item as { $type?: unknown; $name?: unknown } | null;
+  return typed && typeof typed.$type === "string" && typeof typed.$name === "string" ? `${typed.$type}.${typed.$name}` : "";
+};
+
+export const KEYFRAMES_MIXED_PROBLEM =
+  "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`from { … }`, `40% { … }`, `to { … }`) or every keyframe as a `{ … }` entry with an `offset`.";
+
 function keyframesFromPositionKeys(
   headers: HeaderEntry[],
   hasArrayItems: boolean,
@@ -180,12 +189,7 @@ function keyframesFromPositionKeys(
   if (headers.some((h) => h.offset == null)) return null;
 
   if (hasArrayItems) {
-    diagnose(
-      sink,
-      ctx,
-      headers[0]!.node,
-      "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`from { … }`, `40% { … }`, `to { … }`) or every keyframe as a `{ … }` entry with an `offset`.",
-    );
+    diagnose(sink, ctx, headers[0]!.node, KEYFRAMES_MIXED_PROBLEM);
     return null;
   }
 
@@ -232,6 +236,13 @@ function keyframesFromPositionKeys(
       const bodySource = body && typeof body === "object" && "offset" in body ? sources.get(body) : undefined;
       const span = bodySource?.lines.get("offset");
       if (span) dropped.push({ key: "offset", span, position: f.header.key, ...(bodySource!.values.has("offset") ? {} : { group: true as const }) });
+      if (Array.isArray(body)) {
+        const itemsSource = sources.get(body);
+        body.forEach((item, index) => {
+          const itemSpan = itemsSource?.items[index] ?? f.header.node;
+          dropped.push({ key: writtenItem(item), span: itemSpan, position: f.header.key, item: true });
+        });
+      }
     }
     if (dropped.length) list.dropped = dropped;
     for (const f of frames) {

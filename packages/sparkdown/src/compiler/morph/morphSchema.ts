@@ -116,6 +116,13 @@ export const MORPH_CHANGE_KEYFRAME_MOVEMENT = "A change morph's keyframes name s
 export const MORPH_CHANGE_KEYFRAME_OFFSET_GROUP =
   "A keyframe cannot pose a group named `offset`: in a keyframe `offset` is its position, so this pose is lost. Rename the group in the artwork.";
 
+export const changeKeyframeItemProblem = (written: string) => {
+  const qualified = /^([\w-]+)\.([\w-]+)$/.exec(written);
+  return qualified
+    ? `\`${written}\` is not a pose. Write \`${qualified[1]} { state = ${qualified[2]} }\`.`
+    : `${written ? `\`${written}\`` : "This entry"} is not a pose. Write a group with its state, such as \`eyes { state = closed }\`.`;
+};
+
 export const changeKeyframeEntryProblem = (key: string) =>
   `\`${key}\` is not a keyframe. Write each keyframe as a position holding its pose, such as \`from { eyes { state = closed } }\`.`;
 

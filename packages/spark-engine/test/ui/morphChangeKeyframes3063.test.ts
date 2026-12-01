@@ -114,8 +114,29 @@ describe("a change morph's keyframes name the change it plays on (#3063)", () =>
 
   test("`when` is judged on the new look, so a less specific morph takes the group when a more specific one is excluded", async () => {
     const gated = RIM_IN.replace("  method = match\n", "  method = match\n  when = header.on\n");
-    const looks = ["rim.dialogue:header.off", "rim.action:header.off"];
-    const [, changed] = await writes(source([gated, RIM_TO_ACTION], looks), 2);
-    expect(played(changed)).toEqual([["rim_to_action", 0.06, [{ rim: "dialogue" }, { rim: "action" }]]]);
+    const rimPlays = async (oldHeader: string, newHeader: string) => {
+      const [, changed] = await writes(source([gated, RIM_TO_ACTION], [`rim.dialogue:header.${oldHeader}`, `rim.action:header.${newHeader}`]), 2);
+      return played(changed).filter(([, , keyframes]: any) => keyframes.some((states: any) => "rim" in states)).map(([morph]: any) => morph);
+    };
+    expect(await rimPlays("off", "on")).toEqual(["rim_in"]);
+    expect(await rimPlays("on", "off")).toEqual(["rim_to_action"]);
+    expect(await rimPlays("off", "off")).toEqual(["rim_to_action"]);
+  });
+
+  test("two different ties on one picture each log their own warning, though their morph and group names run together", async () => {
+    const warnings: string[] = [];
+    const harness = createHarness(source([RIM_IN], ["rim.dialogue:header.off"]), 0, { assets: ASSETS });
+    (harness.game as any)._context.system.log = (message: unknown, severity: string) => {
+      if (severity === "warning") warnings.push(String(message));
+    };
+    await harness.ready;
+    const ui = harness.game.module.ui as any;
+    ui.reportMorphShare("box", { morphs: ["a", "b"], groups: ["header", "rim"] });
+    ui.reportMorphShare("box", { morphs: ["a", "b", "header"], groups: ["rim"] });
+    ui.reportMorphShare("box", { morphs: ["a", "b"], groups: ["header", "rim"] });
+    expect(warnings).toEqual([
+      expect.stringContaining("`a`, `b` share groups `header`, `rim`"),
+      expect.stringContaining("`a`, `b`, `header` share group `rim`"),
+    ]);
   });
 });

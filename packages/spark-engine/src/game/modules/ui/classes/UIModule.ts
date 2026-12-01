@@ -3700,7 +3700,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected reportMorphShare(image: string, share: ChangeShare) {
-    const key = `${image}\n${share.morphs.join("\n")}\n${share.groups.join("\n")}`;
+    const key = JSON.stringify(["share", image, share.morphs, share.groups]);
     if (this._morphConflicts.has(key)) {
       return;
     }

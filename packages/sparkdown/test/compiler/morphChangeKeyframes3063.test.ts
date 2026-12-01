@@ -213,6 +213,23 @@ morph rim_in as base {
     ]);
   });
 
+  test("an unpositioned pose beside a position is marked where it is written, with no advice to use percentages or offsets", () => {
+    const { diagnostics } = compile(morph("rim_in", "    { rim { state = action } }\n    to { rim { state = dialogue } }\n"));
+    expect(diagnostics.map((d) => [d.text, d.message])).toEqual([["{", "A change morph's keyframes hold only `from` and `to`."]]);
+  });
+
+  test("a state written with its group in place of a container is told how to write it", () => {
+    const { diagnostics } = compile(morph("rim_in", "    from { rim.dialogue }\n    to { rim { state = action } }\n"));
+    expect(diagnostics.map((d) => [d.text, d.message])).toEqual([["rim.dialogue", "`rim.dialogue` is not a pose. Write `rim { state = dialogue }`."]]);
+  });
+
+  test("a morph with another trigger keeps the mixed-forms message", () => {
+    const appear = compile(`morph rim_in {\n  method = match\n  keyframes {\n    { rim { state = action } }\n    to { rim { state = dialogue } }\n  }\n}\n`);
+    expect(appear.diagnostics.map((d) => d.message)).toContain(
+      "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`from { … }`, `40% { … }`, `to { … }`) or every keyframe as a `{ … }` entry with an `offset`.",
+    );
+  });
+
   test("refuses a layer movement in a change morph's keyframes", () => {
     const { diagnostics } = compile(morph("rim_in", "    from { rim { state = dialogue } }\n    to {\n      rim { state = action }\n      edge { translate = 0 8px }\n      wedge { opacity = 0 }\n    }\n"));
     expect(diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([
