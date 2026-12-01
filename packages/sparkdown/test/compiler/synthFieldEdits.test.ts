@@ -1,0 +1,173 @@
+import { describe, expect, it } from "vitest";
+import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import {
+  defineNodeAt,
+  formatSynthNumber,
+  planSynthEdits,
+  synthFieldSources,
+  type SynthOperation,
+} from "../../src/compiler/utils/synthFieldSources";
+
+const uri = "file:///synth.sd";
+
+const open = (text: string) => {
+  const registry = new SparkdownDocumentRegistry(["semantics"]);
+  registry.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
+  return { document: registry.get(uri)!, tree: registry.tree(uri)! };
+};
+
+const edit = (text: string, line: number, operations: SynthOperation[]) => {
+  const { document, tree } = open(text);
+  const define = defineNodeAt(tree, document, line);
+  if (!define) throw new Error("no define at line " + line);
+  const result = planSynthEdits(document, define, operations);
+  if ("refused" in result) return result;
+  const edits = [...result.edits].sort((a, b) => document.offsetAt(b.range.start) - document.offsetAt(a.range.start));
+  let out = text;
+  for (const { range, newText } of edits) {
+    out = out.slice(0, document.offsetAt(range.start)) + newText + out.slice(document.offsetAt(range.end));
+  }
+  return { text: out, count: result.edits.length };
+};
+
+const coin = `scene start
+  Coin.
+end
+define coin as synth with
+  shape = "triangle" -- bright
+  envelope = { attack = 0.010, release = 0.080 }
+  pitch = {
+    frequency = 660, -- base
+    frequency_ramp = -0.2
+  }
+  delay = { on = true, length = 2 * 0.1 }
+end
+`;
+
+describe("synth field sources", () => {
+  it("maps nested literals, expressions and tables to their source ranges", () => {
+    const { document, tree } = open(coin);
+    const sources = synthFieldSources(document, defineNodeAt(tree, document, 3)!);
+    const textOf = (path: string) => document.getText(sources[path]!.range);
+    expect(sources["envelope.attack"]).toMatchObject({ kind: "literal", value: 0.01 });
+    expect(textOf("envelope.attack")).toBe("0.010");
+    expect(sources["pitch.frequency_ramp"]).toMatchObject({ kind: "literal", value: -0.2 });
+    expect(textOf("pitch.frequency_ramp")).toBe("-0.2");
+    expect(sources["delay.length"]).toMatchObject({ kind: "expression" });
+    expect(textOf("delay.length")).toBe("2 * 0.1");
+    expect(sources["shape"]).toMatchObject({ kind: "literal", value: "triangle" });
+    expect(sources["envelope"]).toMatchObject({ kind: "table" });
+  });
+});
+
+describe("synth field edits", () => {
+  it("replaces only the authored nested literal and keeps its precision", () => {
+    expect(edit(coin, 3, [{ kind: "set", path: ["envelope", "attack"], value: 0.013, step: 0.001 }])).toEqual({
+      text: coin.replace("attack = 0.010", "attack = 0.013"),
+      count: 1,
+    });
+  });
+
+  it("writes nothing for a same-value release", () => {
+    expect(edit(coin, 3, [{ kind: "set", path: ["envelope", "attack"], value: 0.01, step: 0.001 }])).toEqual({ text: coin, count: 0 });
+  });
+
+  it("refuses to overwrite a calculated value and names its line", () => {
+    expect(edit(coin, 3, [{ kind: "set", path: ["delay", "length"], value: 0.3 }])).toEqual({
+      refused: "delay.length is calculated on line 11. Edit it in the script.",
+    });
+  });
+
+  it("adds an inherited field to an inline table as its local override", () => {
+    const result = edit(coin, 3, [{ kind: "set", path: ["envelope", "decay"], value: 0.02, step: 0.001 }]);
+    expect(result).toEqual({ text: coin.replace("release = 0.080 }", "release = 0.080, decay = 0.02 }"), count: 1 });
+  });
+
+  it("adds an inherited field to a multi-line table on its own line", () => {
+    const result = edit(coin, 3, [{ kind: "set", path: ["pitch", "frequency_jerk"], value: 0.5, step: 0.001 }]);
+    expect(result).toEqual({
+      text: coin.replace("frequency_ramp = -0.2\n", "frequency_ramp = -0.2,\n    frequency_jerk = 0.5\n"),
+      count: 1,
+    });
+  });
+
+  it("adds a missing group as one new property after the last one", () => {
+    const result = edit(coin, 3, [{ kind: "set", path: ["vibrato", "on"], value: true }]);
+    expect(result).toEqual({
+      text: coin.replace("length = 2 * 0.1 }\n", "length = 2 * 0.1 }\n  vibrato = { on = true }\n"),
+      count: 1,
+    });
+  });
+
+  it("writes into an empty partial synth", () => {
+    const partial = "define blip as synth with\nend\n";
+    expect(edit(partial, 0, [{ kind: "set", path: ["volume"], value: 0.25, step: 0.01 }])).toEqual({
+      text: "define blip as synth with\n  volume = 0.25\nend\n",
+      count: 1,
+    });
+  });
+
+  it("resets one field without touching its neighbours or comments", () => {
+    const result = edit(coin, 3, [{ kind: "reset", path: ["pitch", "frequency_ramp"] }]);
+    expect(result).toEqual({ text: coin.replace("\n    frequency_ramp = -0.2", ""), count: 1 });
+    const inline = edit(coin, 3, [{ kind: "reset", path: ["envelope", "attack"] }]);
+    expect(inline).toEqual({ text: coin.replace("attack = 0.010, ", ""), count: 1 });
+  });
+
+  it("removes the whole group when its last local field is reset", () => {
+    const single = coin.replace("envelope = { attack = 0.010, release = 0.080 }", "envelope = { attack = 0.010 }");
+    expect(edit(single, 3, [{ kind: "reset", path: ["envelope", "attack"] }])).toEqual({
+      text: single.replace("  envelope = { attack = 0.010 }\n", ""),
+      count: 1,
+    });
+  });
+
+  it("removes a whole group and keeps a trailing comment on its line", () => {
+    expect(edit(coin, 3, [{ kind: "reset", path: ["delay"] }])).toEqual({
+      text: coin.replace("  delay = { on = true, length = 2 * 0.1 }\n", ""),
+      count: 1,
+    });
+    expect(edit(coin, 3, [{ kind: "reset", path: ["shape"] }])).toEqual({
+      text: coin.replace(`shape = "triangle" `, ""),
+      count: 1,
+    });
+  });
+
+  it("resets the whole synth while keeping comments", () => {
+    expect(edit(coin, 3, [{ kind: "reset", path: [] }])).toEqual({
+      text: "scene start\n  Coin.\nend\ndefine coin as synth with\n  -- bright\nend\n",
+      count: 4,
+    });
+  });
+
+  it("writes several fields in one transaction", () => {
+    const result = edit(coin, 3, [
+      { kind: "set", path: ["tremolo", "order"], value: 4 },
+      { kind: "set", path: ["delay", "order"], value: 0 },
+    ]);
+    expect(result).toEqual({
+      text: coin.replace("length = 2 * 0.1 }\n", "length = 2 * 0.1, order = 0 }\n  tremolo = { order = 4 }\n"),
+      count: 2,
+    });
+  });
+
+  it("edits only the declaration on the requested line when names repeat", () => {
+    const twice = `${coin}define coin as synth with\n  envelope = { attack = 0.010 }\nend\n`;
+    const result = edit(twice, 12, [{ kind: "set", path: ["envelope", "attack"], value: 0.02, step: 0.001 }]);
+    expect(result).toEqual({
+      text: `${coin}define coin as synth with\n  envelope = { attack = 0.020 }\nend\n`,
+      count: 1,
+    });
+  });
+});
+
+describe("synth number formatting", () => {
+  it("uses the step's precision and keeps the author's trailing digits", () => {
+    expect(formatSynthNumber(0.011, 0.001, "0.010")).toBe("0.011");
+    expect(formatSynthNumber(0.6, 0.01, "0.5")).toBe("0.6");
+    expect(formatSynthNumber(0.02, 0.001, "0.010")).toBe("0.020");
+    expect(formatSynthNumber(6206, 55, "6151")).toBe("6206");
+    expect(formatSynthNumber(0.000434, 0.000001)).toBe("0.000434");
+    expect(formatSynthNumber(-0, 0.01)).toBe("0");
+  });
+});

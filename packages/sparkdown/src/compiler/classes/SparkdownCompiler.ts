@@ -314,6 +314,8 @@ import {
 import { getContextEntry } from "../utils/getContextEntry";
 import { asSynthDeclaration, declarationKind, defineDeclarationAt, SYNTH_TYPE, type SynthDeclaration } from "../utils/synthDeclarationAt";
 import { invalidSynthField } from "../utils/invalidSynthField";
+import { defineNodeAt, planSynthEdits, synthFieldSources, type SynthEditResult } from "../utils/synthFieldSources";
+import type { EditSynthParams } from "./messages/EditSynthMessage";
 import type { InspectSynthParams, InspectSynthResponse } from "./messages/InspectSynthMessage";
 import { PICTURE_OWNER_TYPES, picturedCharacters } from "../utils/picturedCharacters";
 import { getTypedImageEntry, typedImageTypes } from "../utils/resolveImageReference";
@@ -1270,6 +1272,11 @@ export class SparkdownCompiler {
     const frequency = synth?.["frequency"];
     const hint = !diagnostic && declaration.property === "frequency" && typeof frequency === "number" && Number.isFinite(frequency)
       ? `Set pitch = { frequency = ${frequency} } to change the base pitch.` : undefined;
+    const define = defineNodeAt(tree, document, declaration.range.start.line);
+    const inheritedBinding = defaultSynth || diagnostic ? undefined : this.synthParentBinding(parent!, program);
+    const inherited = defaultSynth
+      ? getContextEntry(getCompiledPrelude().context, "synth", "$default") as Record<string, unknown> | undefined
+      : inheritedBinding ? resolve(program, inheritedBinding) : undefined;
     return { target: {
       ...declaration,
       diagnostic,
@@ -1277,7 +1284,40 @@ export class SparkdownCompiler {
       projectRevision,
       scripts: program.scripts,
       synth: diagnostic ? undefined : synth,
+      ...(define ? { fields: synthFieldSources(document, define) } : {}),
+      ...(inherited && !diagnostic ? { inherited } : {}),
     } };
+  }
+
+  private synthParentBinding(parent: string, program: SparkProgram): string | undefined {
+    if (parent === SYNTH_TYPE) return "$default";
+    const bindings = program.defineBindings;
+    if (!bindings) return undefined;
+    const reachesSynth = (key: string) => {
+      const visited = new Set<string>();
+      for (let type = bindings.get(key)?.parent; type; type = bindings.get(type)?.parent) {
+        if (type === SYNTH_TYPE) return true;
+        if (visited.has(type)) return false;
+        visited.add(type);
+      }
+      return false;
+    };
+    const candidates = [parent, ...[...bindings.keys()].filter((key) => key.startsWith("$") && key.endsWith(`_${parent}`))];
+    return candidates.find((key) => bindings.has(key) && reachesSynth(key));
+  }
+
+  editSynth({ uri, version, line, name, operations }: EditSynthParams): SynthEditResult {
+    const document = this.documents.get(uri);
+    const tree = this.documents.tree(uri);
+    if (!document || !tree || document.version !== version) {
+      return { refused: "The script changed before the edit could be applied." };
+    }
+    const selection = defineDeclarationAt(document, tree, line);
+    const define = defineNodeAt(tree, document, line);
+    if (!selection || selection.name !== name || selection.range.start.line !== line || !define) {
+      return { refused: `The synth ${name} is no longer on line ${line + 1}.` };
+    }
+    return planSynthEdits(document, define, operations);
   }
 
   private defineError(declaration: SynthDeclaration, document: SparkdownDocument, program?: SparkProgram) {

@@ -39,6 +39,7 @@ import {
 } from "@impower/sparkdown/src/runtime/ExecutionWatch";
 import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSparkdownWorker";
 import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { EditSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/EditSynthMessage";
 import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
 import { RenderSynthMessage } from "./messages/RenderSynthMessage";
 import { createSynthDefinitionResolver } from "../../synth/createSynthDefinitionResolver";
@@ -126,6 +127,10 @@ export function installPlayerWorker(connection: MessageConnection) {
           : programs;
         return compiler.inspectSynth(message.params, choices, resolveSynth);
       });
+      return;
+    }
+    if (EditSynthMessage.isRequest(message)) {
+      connection.sendResponse(message, () => compiler.editSynth(message.params));
       return;
     }
     if (RenderSynthMessage.isRequest(message)) {

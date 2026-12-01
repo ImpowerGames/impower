@@ -1,4 +1,7 @@
-import { advanceUnboundSynthPoint, type SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { advanceUnboundSynthPoint, type ApplySynthEditParams, type SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import type { EditSynthParams } from "@impower/sparkdown/src/compiler/classes/messages/EditSynthMessage";
+import type { SynthEditResult, SynthOperation } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
+import { applySynthValues, type SynthDraftValues } from "./synthFieldOperations";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import type { InspectSynthResult, SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
@@ -9,12 +12,29 @@ const SAMPLE_RATE = 48_000;
 const targetId = ({ uri, version, projectRevision, name, range }: NonNullable<InspectSynthResult>) =>
   JSON.stringify([uri, version, projectRevision, name, range.start.line, range.start.character]);
 
+export interface SynthDraft {
+  values: SynthDraftValues;
+  synth: Record<string, unknown>;
+  audio?: RenderSynthResult;
+  committed: boolean;
+}
+
 export interface SynthPreviewState {
   target: NonNullable<InspectSynthResult>;
   audio?: RenderSynthResult;
   message?: string;
   explicit: boolean;
   muted: boolean;
+  draft?: SynthDraft;
+}
+
+const targetKey = ({ uri, name, range }: NonNullable<InspectSynthResult>) =>
+  JSON.stringify([uri, name, range.start.line]);
+
+interface DraftRecord extends SynthDraft {
+  key: string;
+  render: number;
+  version: number;
 }
 
 export type SynthSelectionResult = boolean | { compileUri: string; showing: boolean; point: SynthPreviewPoint } | undefined;
@@ -53,6 +73,8 @@ interface SynthPreviewHost {
   eligible(): boolean;
   resume?(point: SynthPreviewPoint, explicit: boolean): void;
   change(state: SynthPreviewState | null): void;
+  edit?(params: EditSynthParams): Promise<SynthEditResult>;
+  apply?(params: ApplySynthEditParams): Promise<{ applied: boolean; version?: number }>;
 }
 
 export class SynthPreviewController {
@@ -73,11 +95,189 @@ export class SynthPreviewController {
   private replacingTarget = false;
   private rendering?: number;
 
+  private draftRecord?: DraftRecord;
+  private draftRenders = 0;
+  private gestures = 0;
+  private auditions = 0;
+  private applying?: string;
+  private ownEdit?: { uri: string; version?: number };
+  private removed?: { key: string; version?: number; group: string; values: SynthDraftValues };
+
   constructor(private readonly host: SynthPreviewHost) {}
 
   private show(state: SynthPreviewState | null) {
     this.state = state;
-    this.host.change(state);
+    const draft = this.draftRecord;
+    if (draft && (!state || draft.key !== targetKey(state.target) ||
+        (draft.committed && state.target.version > draft.version && (state.audio || !state.target.synth)))) {
+      this.draftRecord = undefined;
+    }
+    const current = this.draftRecord;
+    this.host.change(state && current && state.target.synth
+      ? { ...state, draft: { values: current.values, synth: current.synth, audio: current.audio, committed: current.committed } }
+      : state);
+  }
+
+  private refresh() {
+    this.show(this.state);
+  }
+
+  get draft(): SynthDraft | undefined {
+    return this.draftRecord;
+  }
+
+  draftValues(values: SynthDraftValues) {
+    ++this.auditions;
+    const target = this.state?.target;
+    if (!target?.synth || target.diagnostic) return;
+    const key = targetKey(target);
+    const previous = this.draftRecord?.key === key ? this.draftRecord : undefined;
+    const synth = applySynthValues(target.synth, target.inherited, values);
+    const render = ++this.draftRenders;
+    this.draftRecord = { key, values, synth, audio: previous?.audio, committed: false, render, version: target.version };
+    this.refresh();
+    const rate = this.host.sampleRate?.() ?? SAMPLE_RATE;
+    void this.host.render(synth as unknown as Synth, rate).then((audio) => {
+      if (this.draftRecord?.render !== render || !audio) return;
+      this.draftRecord.audio = audio;
+      this.refresh();
+    }, (error) => console.warn("Could not render the synth draft", error));
+  }
+
+  cancelDraft() {
+    ++this.gestures;
+    ++this.auditions;
+    if (!this.draftRecord || this.draftRecord.committed) return;
+    this.draftRecord = undefined;
+    this.refresh();
+  }
+
+  async commit(change: { label: string; operations: SynthOperation[]; values: SynthDraftValues }): Promise<boolean> {
+    const target = this.state?.target;
+    if (!target?.synth || target.diagnostic || !this.host.edit || !this.host.apply) return false;
+    const key = targetKey(target);
+    const gesture = ++this.gestures;
+    const current = () => gesture === this.gestures && this.state != null && targetKey(this.state.target) === key;
+    const refuse = (message: string) => {
+      if (!current()) return false;
+      if (this.draftRecord && !this.draftRecord.committed) this.draftRecord = undefined;
+      if (this.state) this.show({ ...this.state, message });
+      return false;
+    };
+    let planned: SynthEditResult;
+    try {
+      planned = await this.host.edit({
+        uri: target.uri,
+        version: target.version,
+        line: target.range.start.line,
+        name: target.name,
+        operations: change.operations,
+      });
+    } catch (error) {
+      console.warn("Could not plan the synth edit", error);
+      planned = { refused: "Could not edit the script." };
+    }
+    if (!current()) return false;
+    if ("refused" in planned) return refuse(planned.refused);
+    if (!planned.edits.length) {
+      if (this.draftRecord && !this.draftRecord.committed) this.draftRecord = undefined;
+      this.refresh();
+      return false;
+    }
+    this.applying = target.uri;
+    let applied: { applied: boolean; version?: number };
+    try {
+      applied = await this.host.apply({
+        label: change.label,
+        textDocument: { uri: target.uri, version: target.version },
+        edits: planned.edits,
+      });
+    } catch (error) {
+      console.warn("Could not apply the synth edit", error);
+      applied = { applied: false };
+    } finally {
+      if (this.applying === target.uri) this.applying = undefined;
+    }
+    if (!applied.applied) return refuse("The script changed before the edit could be applied.");
+    this.ownEdit = { uri: target.uri, version: applied.version };
+    const removedGroup = change.operations.length === 1 && change.operations[0]!.kind === "reset" &&
+      change.operations[0]!.path.length === 1 ? change.operations[0]!.path[0] : undefined;
+    this.removed = removedGroup ? {
+      key,
+      version: applied.version,
+      group: removedGroup,
+      values: Object.fromEntries(Object.entries(target.fields ?? {})
+        .filter(([path, source]) => path.startsWith(`${removedGroup}.`) && source.kind === "literal" && !path.endsWith(".on"))
+        .map(([path, source]) => [path, source.value])),
+    } : undefined;
+    const synth = applySynthValues(target.synth, target.inherited, change.values);
+    const previous = this.draftRecord?.key === key ? this.draftRecord : undefined;
+    const reuse = previous && JSON.stringify(previous.values) === JSON.stringify(change.values) ? previous.audio : undefined;
+    this.draftRecord = {
+      key, values: change.values, synth, audio: reuse, committed: true, render: ++this.draftRenders, version: target.version,
+    };
+    this.refresh();
+    if (current()) void this.auditionDraft(synth, reuse);
+    return true;
+  }
+
+  restorable(group: string): SynthDraftValues | undefined {
+    const target = this.state?.target;
+    const removed = this.removed;
+    if (!target || !removed || removed.group !== group || removed.key !== targetKey(target)) return undefined;
+    if (removed.version != null && target.version !== removed.version) return undefined;
+    return removed.values;
+  }
+
+  auditionField({ uri, line, path, value, version }: { uri: string; line: number; path: string; value: number; version: number }) {
+    const target = this.state?.target;
+    ++this.gestures;
+    if (!target?.synth || target.diagnostic || target.uri !== uri ||
+        line < target.range.start.line || line > target.range.end.line) {
+      this.cancelDraft();
+      return;
+    }
+    this.ownEdit = { uri, version };
+    const key = targetKey(target);
+    const values = { [path]: value };
+    const synth = applySynthValues(target.synth, target.inherited, values);
+    const previous = this.draftRecord?.key === key ? this.draftRecord : undefined;
+    const reuse = previous && JSON.stringify(previous.values) === JSON.stringify(values) ? previous.audio : undefined;
+    this.draftRecord = { key, values, synth, audio: reuse, committed: true, render: ++this.draftRenders, version: version - 1 };
+    this.refresh();
+    void this.auditionDraft(synth, reuse);
+  }
+
+  draftField({ uri, line, path, value }: { uri: string; line: number; path: string; value: number | null }) {
+    const target = this.state?.target;
+    if (value == null || !target || target.uri !== uri || line < target.range.start.line || line > target.range.end.line) {
+      this.cancelDraft();
+      return;
+    }
+    this.draftValues({ [path]: value });
+  }
+
+  private async auditionDraft(synth: Record<string, unknown>, audio?: RenderSynthResult) {
+    const draft = this.draftRecord;
+    const sequence = ++this.auditions;
+    const key = draft?.key;
+    const current = () => sequence === this.auditions && this.state != null && targetKey(this.state.target) === key;
+    const rate = this.host.sampleRate?.() ?? SAMPLE_RATE;
+    let rendered = audio;
+    if (!rendered) {
+      try {
+        rendered = await this.host.render(synth as unknown as Synth, rate);
+      } catch (error) {
+        console.warn("Could not render the synth edit", error);
+        return;
+      }
+      if (draft && this.draftRecord === draft && rendered) {
+        draft.audio = rendered;
+        this.refresh();
+      }
+    }
+    if (!rendered || !current()) return;
+    await this.start(synth, rendered);
   }
 
   get showing() {
@@ -406,9 +606,21 @@ export class SynthPreviewController {
     if (uri && this.point?.uri !== uri &&
         (this.replacingTarget || !scripts || !Object.hasOwn(scripts, uri))) return false;
     ++this.request;
-    this.cancelAudio();
+    if (!this.ownChange(uri, version)) this.cancelAudio();
     if (this.state) this.show({ ...this.state, audio: undefined, message: undefined });
     return false;
+  }
+
+  private ownChange(uri: string | undefined, version: number | undefined) {
+    if (!uri) return false;
+    if (this.applying === uri) return true;
+    const own = this.ownEdit;
+    if (!own || own.uri !== uri) return false;
+    if (own.version == null || version == null) {
+      this.ownEdit = undefined;
+      return true;
+    }
+    return version <= own.version;
   }
 
   move(point: SynthPreviewPoint) {
@@ -482,8 +694,18 @@ export class SynthPreviewController {
 
   play = async () => {
     const state = this.state;
-    let audio = state?.audio;
-    if (!state?.target.synth || !audio || !this.playInspectorAudio || !this.host.eligible()) return;
+    const draft = this.draftRecord;
+    if (!state?.target.synth) return;
+    if (draft) {
+      await this.start(draft.synth, draft.audio);
+      return;
+    }
+    if (state.audio) await this.start(state.target.synth, state.audio);
+  };
+
+  private async start(synth: Record<string, unknown>, prepared?: RenderSynthResult) {
+    const state = this.state;
+    if (!state?.target.synth || !this.playInspectorAudio || !this.host.eligible()) return;
     this.cancelAudio();
     const audition = this.audition;
     const current = () => audition === this.audition && this.host.eligible();
@@ -497,15 +719,18 @@ export class SynthPreviewController {
         });
       }
       if (!current() || context.state !== "running") return;
-      if (context.sampleRate && context.sampleRate !== audio.sampleRate) {
-        audio = await this.render(state.target.synth as unknown as Synth, context.sampleRate, targetId(state.target), current);
+      let audio = prepared;
+      if (!audio || (context.sampleRate && context.sampleRate !== audio.sampleRate)) {
+        audio = synth === state.target.synth
+          ? await this.render(synth as unknown as Synth, context.sampleRate, targetId(state.target), current)
+          : await this.host.render(synth as unknown as Synth, context.sampleRate);
         if (!audio || !current()) return;
       }
       const buffer = context.createBuffer(1, audio.samples.length, audio.sampleRate);
       buffer.copyToChannel(audio.samples, 0);
       const source = context.createBufferSource();
       const gain = context.createGain();
-      gain.gain.value = Number(this.state?.target.synth?.["volume"] ?? 1);
+      gain.gain.value = Number(synth["volume"] ?? 1);
       source.buffer = buffer;
       source.onended = () => {
         if (this.source === source) this.source = undefined;
@@ -530,5 +755,5 @@ export class SynthPreviewController {
         this.show({ ...this.state, message: "Audition unavailable" });
       }
     }
-  };
+  }
 }

@@ -18,7 +18,10 @@ import { DidSelectTextDocumentMessage } from "@impower/spark-editor-protocol/src
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import {
   ChangePreviewAudioPreference,
+  ApplySynthEdit,
+  AuditionSynthField,
   ConfigureSynthPreview,
+  DraftSynthField,
   EditSynthInPreview,
   type SynthPreviewPoint,
 } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
@@ -592,6 +595,9 @@ export class GamePlayerController {
       },
       sampleRate: () => this._audioContext?.sampleRate,
       eligible: () => this.synthPreviewEligible(),
+      edit: (params) => workspace?.editSynth?.(params) ??
+        Promise.resolve({ refused: "The script is not available." }),
+      apply: (params) => this.requestHost(ApplySynthEdit, params),
       resume: (point, explicit) => {
         if (explicit) void this.editSynthInPreview(point);
         else if (this._synthFollowsCursor) this.followSynthCaret(point);
@@ -626,6 +632,10 @@ export class GamePlayerController {
   }
 
   playSynth = () => { void this._synth.play(); };
+
+  get synthEditor() {
+    return this._synth;
+  }
 
   backFromSynth = () => {
     const point = this._synthFollowsCursor && (this._synthCaret ?? this.synthPoint());
@@ -1818,6 +1828,8 @@ export class GamePlayerController {
       }
     });
     p.onNotification(EditSynthInPreview, ({ params }) => this.editSynthInPreview(params));
+    p.onNotification(DraftSynthField, ({ params }) => this._synth.draftField(params));
+    p.onNotification(AuditionSynthField, ({ params }) => this._synth.auditionField(params));
     p.onNotification(DidChangeTextDocumentMessage.type, ({ params }) => {
       if (this._synth.invalidate(params.textDocument.uri, params.contentChanges, params.textDocument.version)) {
         this.restoreHeldPreviewOutput();

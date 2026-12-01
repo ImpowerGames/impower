@@ -11,6 +11,8 @@ import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src
 import { ExecuteCommandMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ExecuteCommandMessage";
 import type { File, Range } from "@impower/sparkdown/src/compiler";
 import { InspectSynthMessage, synthLookupResult, type InspectSynthParams, type SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { EditSynthMessage, type EditSynthParams } from "@impower/sparkdown/src/compiler/classes/messages/EditSynthMessage";
+import type { SynthEditResult } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
 import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
 import type { SelectCompilerDocumentResult } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
@@ -200,6 +202,15 @@ export function installWorkspaceWorker(
         return synthLookupResult(response);
       }
       return undefined;
+    }
+
+    async editSynth(params: EditSynthParams): Promise<SynthEditResult> {
+      await this._documentUpdates;
+      await this.compilerReady();
+      if (this._documentVersions.get(params.uri) !== params.version) {
+        return { refused: "The script changed before the edit could be applied." };
+      }
+      return this.gameLink.request(EditSynthMessage, params);
     }
 
     override sendRequest<P, M extends string, R>(

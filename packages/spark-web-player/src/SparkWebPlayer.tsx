@@ -140,6 +140,7 @@ export default function SparkWebPlayer({
         {synthPreview ? (
           <SynthInspector
             state={synthPreview}
+            editor={controllerRef.current?.synthEditor}
             onPlay={() => controllerRef.current?.playSynth()}
             onBack={() => controllerRef.current?.backFromSynth()}
           />
