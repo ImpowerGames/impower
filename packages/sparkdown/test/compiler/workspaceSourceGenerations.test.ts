@@ -4,6 +4,7 @@ import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspa
 
 const MAIN = "file://proj/main.sd";
 const CHILD = "file://proj/voices/child.sd";
+const IMAGE = "file://proj/bell.png";
 
 const settle = async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
@@ -18,6 +19,7 @@ class TestWorkspace extends SparkdownWorkspace {
     this._compilerConfigured = true;
     this._projectLoaded = true;
     this._scriptFilePattern = /\.sd$/;
+    this._imageFilePattern = /\.png$/;
     this._compilerChannelConnection = {
       sendRequest: (type: { method: string }, params: unknown) =>
         new Promise((resolve) => this.requests.push({ method: type.method, params, resolve })),
@@ -98,7 +100,13 @@ describe("a script's source generation", () => {
     expect(workspace.sourceGeneration(CHILD)).toBe(3);
     (Reflect.get(workspace, "_openDocuments") as Set<string>).add(MAIN);
     void workspace.changeFile(MAIN);
+    void workspace.createFile(MAIN);
     expect(workspace.sourceGeneration(MAIN)).toBe(0);
+    await workspace.closeTextDocument({ textDocument: { uri: MAIN } });
+    expect(workspace.sourceGeneration(MAIN)).toBe(1);
+    void workspace.createFile(IMAGE);
+    void workspace.deleteFile(IMAGE);
+    expect(Reflect.get(workspace, "_sourceGenerations").has(IMAGE)).toBe(false);
     await workspace.finishFileUpdates();
   });
 

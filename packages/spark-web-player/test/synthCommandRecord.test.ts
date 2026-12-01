@@ -197,10 +197,12 @@ describe("an author synth command record", () => {
       it("retires when its script is deleted and survives the deletion of another script", async () => {
         const { f, first } = await begin();
         const other = f.command(0, PALETTE);
+        f.replace(PALETTE, 1);
         f.controller.remove(PALETTE);
         await other.settled;
         expect(other.record.state).toBe("retired");
         expect(f.controller.commands).toEqual([first.record]);
+        f.replace(MAIN, 1);
         f.controller.remove(MAIN);
         await first.settled;
         expect(first.record.state).toBe("retired");
@@ -422,6 +424,18 @@ describe("an author synth command record", () => {
       await f.answer(1);
       await renamed.settled;
       expect(renamed.record.state).toBe("admitted");
+    });
+
+    it("keeps a command made in the recreated script when the earlier deletion's notice arrives after it", async () => {
+      const f = open();
+      f.replace(MAIN, 1);
+      f.replace(MAIN, 1);
+      const recreated = f.command(2);
+      f.controller.remove(MAIN);
+      expect(recreated.record.state).toBe("pending");
+      await f.answer(0);
+      await recreated.settled;
+      expect(recreated.record.state).toBe("admitted");
     });
 
     it("waits for the recreated script's own compile instead of a higher revision compiled before the deletion", async () => {

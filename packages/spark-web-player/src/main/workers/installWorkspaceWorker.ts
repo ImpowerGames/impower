@@ -310,16 +310,13 @@ export function installWorkspaceWorker(
     }
     if (DidChangeWatchedFilesMessage.type.is(message)) {
       const { changes } = message.params;
-      const deleting = changes
-        .filter((change) => change.type == FileChangeType.Deleted)
-        .map((change) => state.workspace.deleteFile(change.uri));
-      const creating = changes
-        .filter((change) => change.type == FileChangeType.Created)
-        .map((change) => state.workspace.createFile(change.uri));
-      const changing = changes
-        .filter((change) => change.type == FileChangeType.Changed)
-        .map((change) => state.workspace.changeFile(change.uri));
-      await Promise.all([...deleting, ...creating, ...changing]);
+      const results = await Promise.allSettled(changes.map((change) =>
+        change.type == FileChangeType.Deleted ? state.workspace.deleteFile(change.uri)
+          : change.type == FileChangeType.Created ? state.workspace.createFile(change.uri)
+            : state.workspace.changeFile(change.uri)));
+      for (const result of results) {
+        if (result.status === "rejected") console.warn("Could not apply a watched file change", result.reason);
+      }
       return;
     }
     if (DidOpenTextDocumentMessage.type.is(message)) {

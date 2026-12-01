@@ -271,6 +271,7 @@ export class SynthPreviewController {
       this.show({ ...previous, audio: undefined, message: undefined, explicit });
     }
     const current = () => request === this.request && this.host.eligible();
+    const generation = admitted === undefined ? this.host.sourceGeneration?.(point.uri) : this.shownGeneration;
     try {
       const result = admitted === undefined ? await this.host.lookup(point) : admitted;
       if (!current()) return;
@@ -300,7 +301,10 @@ export class SynthPreviewController {
         this.show(null);
         return false;
       }
-      if (explicit) this.explicitTarget = { name: target.name, parent: target.parent };
+      if (explicit) {
+        this.explicitTarget = { name: target.name, parent: target.parent };
+        this.shownGeneration = generation;
+      }
       const id = targetId(target);
       const rate = this.host.sampleRate?.() ?? SAMPLE_RATE;
       const cached = this.prepared?.target === id ? this.prepared.audio : undefined;
@@ -425,7 +429,7 @@ export class SynthPreviewController {
 
   remove(uri: string) {
     for (const command of [...this.pendingCommands]) {
-      if (command.point.uri === uri) this.end(command, "retired");
+      if (command.point.uri === uri && this.replaced(command)) this.end(command, "retired");
     }
     if (this.point?.uri === uri || this.state?.target.uri === uri) {
       void this.display(undefined, false, undefined);

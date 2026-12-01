@@ -87,26 +87,33 @@ export function defineDeclarationAt(
   return selection;
 }
 
-export function asSynthDeclaration(
-  declaration: SynthDeclaration | null,
+export function declarationKind(
+  declaration: SynthDeclaration,
   program?: SparkProgram,
-): SynthDeclaration | null {
-  if (!declaration) return null;
+): "synth" | "other" | "missing" {
   const { parent } = declaration;
-  if (!parent) return declaration.name === SYNTH_TYPE ? { ...declaration, defaultSynth: true } : null;
-  if (parent === SYNTH_TYPE) return declaration;
+  if (!parent) return declaration.name === SYNTH_TYPE ? "synth" : "other";
+  if (parent === SYNTH_TYPE) return "synth";
 
   const definitions = program?.chunks?.tables?.structDefinitions ?? program?.context;
-  if (!definitions || !getContextEntry(definitions, parent, declaration.name)) return null;
+  if (!definitions || !getContextEntry(definitions, parent, declaration.name)) return "missing";
   const parents = program?.defineBindings;
   const visited = new Set<string>();
   let type = parent;
   while (type !== SYNTH_TYPE) {
-    if (visited.has(type) || getContextEntry(program?.context, type, "$default")) return null;
+    if (visited.has(type) || getContextEntry(program?.context, type, "$default")) return "other";
     visited.add(type);
     const next = parents?.get(type)?.parent;
-    if (!next) return null;
+    if (!next) return "missing";
     type = next;
   }
-  return declaration;
+  return "synth";
+}
+
+export function asSynthDeclaration(
+  declaration: SynthDeclaration | null,
+  program?: SparkProgram,
+): SynthDeclaration | null {
+  if (!declaration || declarationKind(declaration, program) !== "synth") return null;
+  return !declaration.parent ? { ...declaration, defaultSynth: true } : declaration;
 }

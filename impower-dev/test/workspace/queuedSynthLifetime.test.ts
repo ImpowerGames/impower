@@ -4,6 +4,8 @@ import { expect, it, vi } from "vitest";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
 import { DidRenameFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidRenameFilesMessage";
+import { DidCloseTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidCloseTextDocumentMessage";
+import { DidOpenTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidOpenTextDocumentMessage";
 import { FileChangeType } from "@impower/spark-editor-protocol/src/enums/FileChangeType";
 
 const f = vi.hoisted(() => ({
@@ -39,7 +41,7 @@ async function setup() {
   const { default: PreviewGame } = await import("../../src/modules/spark-editor/components/preview-game/PreviewGame");
   const { Workspace } = await import("../../src/modules/spark-editor/workspace/Workspace");
   const { default: WorkspaceWindow } = await import("../../src/modules/spark-editor/workspace/WorkspaceWindow");
-  const { default: store, savedWorkspaceState, requestSynthPreview } = await import("../../src/modules/spark-editor/workspace/WorkspaceStore");
+  const { default: store, savedWorkspaceState, requestSynthPreview, takeRequestedSynthPreviews } = await import("../../src/modules/spark-editor/workspace/WorkspaceStore");
   const { WorkspaceConstants } = await import("../../src/modules/spark-editor/workspace/WorkspaceConstants");
   localStorage.clear();
   localStorage.setItem(WorkspaceConstants.LOADED_PROJECT_STORAGE_KEY, "a");
@@ -54,7 +56,7 @@ async function setup() {
     await vi.waitFor(() => expect(f.replies[id]).toBeDefined(), { timeout: 12000 });
   };
   const unmount = () => act(async () => render(null, host));
-  return { store, requestSynthPreview, mount, unmount, cleanup: async () => {
+  return { store, requestSynthPreview, takeRequestedSynthPreviews, mount, unmount, cleanup: async () => {
     f.replies.forEach(reply => reply());
     await unmount();
     host.remove(); f.win.dispose(); store.requestedSynthPreviews.value = [];
@@ -89,6 +91,28 @@ it("forgets only the deleted script when its URI is reused before the preview's 
     f.replies[0]!();
     await vi.waitFor(() => expect(edits().length).toBeGreaterThan(1));
     expect(edits()).toEqual([[0, kept], [0, oboe]]);
+  } finally { await s.cleanup(); }
+}, 30000);
+
+it("keeps a queued point through a save of its open script and drops it once the script is closed or replaced while closed", async () => {
+  const s = await setup();
+  const voices = "file://a/voices.sd";
+  const kept = { uri: "file://a/other.sd", line: 0, sourceVersion: 1 };
+  const queued = { uri: voices, line: 1, sourceVersion: 1 };
+  const changed = () => sendProtocolMessage(DidChangeWatchedFilesMessage.type.notification({ changes: [{ uri: voices, type: FileChangeType.Changed }] }));
+  try {
+    sendProtocolMessage(DidOpenTextDocumentMessage.type.notification({ textDocument: { uri: voices, text: "", languageId: "sparkdown", version: 1 } }));
+    s.requestSynthPreview(queued);
+    changed();
+    expect(s.takeRequestedSynthPreviews()).toEqual([queued]);
+    s.requestSynthPreview(queued);
+    s.requestSynthPreview(kept);
+    sendProtocolMessage(DidCloseTextDocumentMessage.type.notification({ textDocument: { uri: voices } }));
+    expect(s.takeRequestedSynthPreviews()).toEqual([kept]);
+    s.requestSynthPreview(queued);
+    s.requestSynthPreview(kept);
+    changed();
+    expect(s.takeRequestedSynthPreviews()).toEqual([kept]);
   } finally { await s.cleanup(); }
 }, 30000);
 

@@ -688,7 +688,7 @@ export class SparkdownPreviewGamePanelManager {
     const notify = (type: FileChangeType, fileUri: vscode.Uri) => {
       this._workspaceFilesStale = true;
       const uri = fileUri.toString();
-      if (type !== FileChangeType.Changed ||
+      if (type === FileChangeType.Deleted ||
           !vscode.workspace.textDocuments.some((document) => document.uri.toString() === uri)) {
         this._sourceGenerations.replace(uri);
       }

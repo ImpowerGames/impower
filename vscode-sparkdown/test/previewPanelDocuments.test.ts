@@ -352,6 +352,64 @@ describe("the Game Preview panel", () => {
     }
   });
 
+  it.each([
+    ["closed", false],
+    ["saved while open", true],
+    ["changed on disk while closed", false],
+    ["created on disk while open", true],
+    ["created on disk while closed", false],
+  ] as const)("sends a queued command only if its script was not replaced: %s", async (change, kept) => {
+    const { manager, posted, document } = await load();
+    const { editor, Position, Selection } = await import("./fakeVscode");
+    const one = document("file:///project/one.sd", "define one as synth with\n  volume = 0.3\nend\n", 1);
+    const two = document("file:///project/two.sd", "define two as synth with\n  volume = 0.8\nend\n", 1);
+    const selected = new Position(1, 2);
+    type Listener = (uri: { toString(): string }) => void;
+    const hooks: Record<"create" | "change", Listener[]> = { create: [], change: [] };
+    state.watchers = [{
+      onDidCreate: (listener: Listener) => hooks.create.push(listener),
+      onDidChange: (listener: Listener) => hooks.change.push(listener),
+      onDidDelete: () => {},
+    }];
+    state.vscode.workspace.textDocuments = [one, two];
+    const configuration = vi.spyOn(state.vscode.workspace, "getConfiguration").mockReturnValue({ get: () => false });
+    const panel = manager._panel;
+    panel.visible = true;
+    panel.reveal = () => {};
+    manager._panel = undefined;
+    let finish!: () => void;
+    const connecting = new Promise<void>(resolve => { finish = resolve; });
+    manager.sendRequest = async () => { await connecting; return {}; };
+    manager.createPanel = async (_context: unknown, document: unknown) => {
+      manager._panel = panel;
+      await manager.connectAndInitializeWebview(document);
+    };
+    const command = (document: typeof one) => {
+      state.vscode.window.activeTextEditor = editor(document, [new Selection(selected, selected)]);
+      return manager.showPanel({}, document, { uri: document.uri.toString(), line: selected.line, sourceVersion: 1 });
+    };
+    const uri = { toString: () => one.uri.toString() };
+    try {
+      const open = command(one);
+      await command(two);
+      if (change === "closed") manager.notifyClosedTextDocument(one);
+      if (change.endsWith("while closed")) state.vscode.workspace.textDocuments = [two];
+      if (change.startsWith("created")) hooks.create[0]!(uri);
+      else if (change !== "closed") hooks.change[0]!(uri);
+      finish();
+      await open;
+      const edits = posted.filter(m => m.method === "preview/editSynth").map(m => m.params);
+      const point = (document: typeof one) => ({ uri: document.uri.toString(), line: 1, sourceVersion: 1 });
+      expect(edits).toEqual(kept ? [point(one), point(two)] : [point(two)]);
+    } finally {
+      finish();
+      state.watchers = [];
+      configuration.mockRestore();
+      state.vscode.workspace.textDocuments = [];
+      state.vscode.window.activeTextEditor = undefined;
+    }
+  });
+
   it.each(["deleted", "renamed", "deleted and recreated"])("drops only a watched %s script's command made while a new preview connects", async (change) => {
     const { manager, posted, document } = await load();
     const { editor, Position, Selection } = await import("./fakeVscode");

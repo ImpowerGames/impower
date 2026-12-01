@@ -150,7 +150,19 @@ export abstract class SparkdownWorkspace {
   }
 
   protected replaceSource(uri: string) {
+    const type = this.getFileType(uri);
+    if (type && type !== "script") return;
     this._sourceGenerations.set(uri, this.sourceGeneration(uri) + 1);
+  }
+
+  protected openDocumentText(uri: string): string | undefined {
+    return this._documentTexts.get(uri)?.getText();
+  }
+
+  protected withOpenContent<T extends { uri: string; text?: string; version?: number | null }>(file: T): T {
+    if (!this._openDocuments.has(file.uri)) return file;
+    const text = this.openDocumentText(file.uri);
+    return text === undefined ? file : { ...file, text, version: this._documentVersions.get(file.uri) ?? file.version };
   }
 
   protected _documentSelected?: {
@@ -1391,6 +1403,7 @@ export abstract class SparkdownWorkspace {
   }) {
     const textDocument = params.textDocument;
     this._openDocuments.delete(textDocument.uri);
+    this.replaceSource(textDocument.uri);
     this.onCloseTextDocument(params);
   }
 
@@ -1469,7 +1482,7 @@ export abstract class SparkdownWorkspace {
   }
 
   async createFile(uri: string) {
-    this.replaceSource(uri);
+    if (!this._openDocuments.has(uri)) this.replaceSource(uri);
     const file = await this.trackFileUpdate(uri, async () => {
       await this.projectLoaded();
       if (this.getFileType(uri) === "script" && !this._openDocuments.has(uri)) {
@@ -1478,12 +1491,13 @@ export abstract class SparkdownWorkspace {
       this._configuredDocumentVersions.delete(uri);
       const file = await this.loadFile({ uri });
       this._watchedFiles.set(uri, file);
-      this.onCreatedFile(file);
+      const applied = this.withOpenContent(file);
+      this.onCreatedFile(applied);
       await this.compilerReady();
       await this._compilerChannelConnection
         .sendRequest(AddCompilerFileMessage.type, {
           file: imageFileForCompiler(
-            file,
+            applied,
             this._compilerConfig?.stripImageData,
           ),
         })
@@ -1516,16 +1530,19 @@ export abstract class SparkdownWorkspace {
           return undefined;
         }
       }
-      this._documentTexts.delete(uri);
       const file = await this.loadFile({ uri });
       this._watchedFiles.set(uri, file);
-      this._documentVersions.set(uri, file.version ?? 0);
-      this.onChangedFile(file);
+      const applied = this.withOpenContent(file);
+      if (!this._openDocuments.has(uri)) {
+        this._documentTexts.delete(uri);
+        this._documentVersions.set(uri, file.version ?? 0);
+      }
+      this.onChangedFile(applied);
       await this.compilerReady();
       await this._compilerChannelConnection
         .sendRequest(UpdateCompilerFileMessage.type, {
           file: imageFileForCompiler(
-            file,
+            applied,
             this._compilerConfig?.stripImageData,
           ),
         })
@@ -1546,8 +1563,16 @@ export abstract class SparkdownWorkspace {
 
   async deleteFile(uri: string) {
     this.replaceSource(uri);
+    const generation = this.sourceGeneration(uri);
     const deletedFile = await this.trackFileUpdate(uri, async () => {
       await this.projectLoaded();
+      if (this._openDocuments.has(uri) && this.sourceGeneration(uri) !== generation) {
+        await this.compilerReady();
+        await this._compilerChannelConnection
+          .sendRequest(RemoveCompilerFileMessage.type, { file: { uri } })
+          .catch(unlessRestarted);
+        return undefined;
+      }
       const deletedFile = this._watchedFiles.get(uri);
       this._imageVocabularyCache.delete(uri);
       this._watchedFiles.delete(uri);

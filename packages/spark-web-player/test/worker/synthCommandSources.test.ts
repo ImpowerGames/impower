@@ -6,6 +6,7 @@ import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src
 import { FileChangeType } from "@impower/spark-editor-protocol/src/enums/FileChangeType";
 import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerDocumentMessage";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
+import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { createPlayerHarness, LoopbackConnection, settle } from "./playerHarness";
 import { holdInspection, installWorkspaceAdapter } from "./workspaceAdapter";
 
@@ -57,6 +58,33 @@ async function open(extra: { uri: string; text: string }[] = []) {
   const label = () => c._synth.state?.target.name;
   return { player, c, raw, compile, adapter, connection, disk, follow, press, pitch, label };
 }
+
+it("does not fall back to another owner when the held owner defines the parent as a different type", async () => {
+  const dock = "file:///library/dock.sd", port = "file:///library/voices/port.sd", flute = "file:///library/voices/flute.sd";
+  const from = { file: dock, line: 1 };
+  const player = await createPlayerHarness({ startFrom: from, files: [
+    { uri: dock, text: "scene start\n  Dock.\nend\ndefine reed as character with\n  name = \"Reed\"\nend\n" },
+    { uri: port, text: "scene port\n  Port.\nend\ndefine reed as synth with\n  pitch = { frequency = 440 }\nend\n" },
+    { uri: flute, text: "define flute as reed with\nend\n" },
+  ] });
+  window.requestAnimationFrame ??= cb => window.setTimeout(() => cb(performance.now()), 0);
+  try {
+    const compile = async (uri: string) => {
+      const params = await player.page.sendRequest(CompileProgramMessage.type, { textDocument: { uri }, startFrom: from });
+      await player.controller.handleCompiledProgram({ params });
+    };
+    await compile(dock);
+    await player.select(1, dock);
+    await player.held();
+    const inspect = () => player.link.request(InspectSynthMessage, { uri: flute, sourceVersion: 1, line: 0 });
+    expect((await inspect()).target).toBeNull();
+    await compile(port);
+    await settle(15);
+    const after = await inspect();
+    expect(after.target).toBeNull();
+    expect(after).not.toHaveProperty("compileUri");
+  } finally { player.dispose(); }
+}, 30000);
 
 it("opens a synth in a script whose creation on disk is handled after the editor opened it, as a rename does", async () => {
   const f = await open();

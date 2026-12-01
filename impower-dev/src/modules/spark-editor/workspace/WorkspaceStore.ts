@@ -27,6 +27,8 @@ import { DidCreateFilesMessage } from "@impower/spark-editor-protocol/src/protoc
 import { DidDeleteFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidDeleteFilesMessage";
 import { DidRenameFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidRenameFilesMessage";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
+import { DidCloseTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidCloseTextDocumentMessage";
+import { DidOpenTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidOpenTextDocumentMessage";
 import type { DebugVariableNode } from "@impower/spark-web-player/src/components/DebugVariables/DebugVariables";
 import type { GameHistory } from "@impower/spark-engine/src/game/core/types/RunHistory";
 import type { DebugProtocol } from "@vscode/debugprotocol";
@@ -384,19 +386,30 @@ export const takeRequestedSynthPreviews = () => {
   return currentQueuedSynthPoints(requested, synthSourceGenerations);
 };
 
-const replacedChanges: readonly number[] = [
-  1 satisfies typeof FileChangeType.Created,
-  3 satisfies typeof FileChangeType.Deleted,
-];
+const openSynthSources = new Set<string>();
+
+const deletedChange: number = 3 satisfies typeof FileChangeType.Deleted;
 
 export const advanceRequestedSynthPreviews = (message: unknown) => {
-  const replaced = DidCreateFilesMessage.type.isNotification(message) || DidDeleteFilesMessage.type.isNotification(message)
+  if (DidOpenTextDocumentMessage.type.isNotification(message)) {
+    openSynthSources.add(message.params.textDocument.uri);
+    return;
+  }
+  if (DidCloseTextDocumentMessage.type.isNotification(message)) {
+    openSynthSources.delete(message.params.textDocument.uri);
+    synthSourceGenerations.replace(message.params.textDocument.uri);
+    return;
+  }
+  const closed = (uri: string) => !openSynthSources.has(uri);
+  const replaced = DidDeleteFilesMessage.type.isNotification(message)
     ? message.params.files.map(({ uri }) => uri)
-    : DidRenameFilesMessage.type.isNotification(message)
-      ? message.params.files.flatMap(({ oldUri, newUri }) => [oldUri, newUri])
-      : DidChangeWatchedFilesMessage.type.isNotification(message)
-        ? message.params.changes.filter(({ type }) => replacedChanges.includes(type)).map(({ uri }) => uri)
-        : [];
+    : DidCreateFilesMessage.type.isNotification(message)
+      ? message.params.files.map(({ uri }) => uri).filter(closed)
+      : DidRenameFilesMessage.type.isNotification(message)
+        ? message.params.files.flatMap(({ oldUri, newUri }) => closed(newUri) ? [oldUri, newUri] : [oldUri])
+        : DidChangeWatchedFilesMessage.type.isNotification(message)
+          ? message.params.changes.filter(({ type, uri }) => type === deletedChange || closed(uri)).map(({ uri }) => uri)
+          : [];
   synthSourceGenerations.replace(...replaced);
   if (!DidChangeTextDocumentMessage.type.isNotification(message)) return;
   const { textDocument, contentChanges } = message.params;

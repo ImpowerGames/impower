@@ -829,6 +829,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     Promise.resolve(this.sendRequest(method, {})).catch(() => {});
   }
 
+  protected override openDocumentText(uri: string) {
+    return this._documents.get(uri)?.getText();
+  }
+
   override onCreatedFile(file: {
     uri: string;
     name: string;

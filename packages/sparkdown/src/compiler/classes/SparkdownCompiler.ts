@@ -288,7 +288,7 @@ import {
   characterAliasOwners,
 } from "../utils/characterAliasOwners";
 import { getContextEntry } from "../utils/getContextEntry";
-import { asSynthDeclaration, defineDeclarationAt, SYNTH_TYPE, type SynthDeclaration } from "../utils/synthDeclarationAt";
+import { asSynthDeclaration, declarationKind, defineDeclarationAt, SYNTH_TYPE, type SynthDeclaration } from "../utils/synthDeclarationAt";
 import { invalidSynthField } from "../utils/invalidSynthField";
 import type { InspectSynthParams, InspectSynthResponse } from "./messages/InspectSynthMessage";
 import { PICTURE_OWNER_TYPES, picturedCharacters } from "../utils/picturedCharacters";
@@ -1213,12 +1213,14 @@ export class SparkdownCompiler {
         this.documents.get(script)?.version === version,
       ),
     );
-    const program = current.find((candidate) => asSynthDeclaration(selection, candidate)) ?? current[0];
-    const resolving = owners.find((candidate) => asSynthDeclaration(selection, candidate));
+    const defines = (candidate: SparkProgram) => declarationKind(selection, candidate) !== "missing";
+    const program = current.find(defines) ?? current[0];
+    const resolving = owners.find(defines);
     const compileUri = (resolving ?? owners[0])?.uri ?? uri;
     const declaration = asSynthDeclaration(selection, program);
     if (!declaration) {
-      return selection.parent && (!program || (resolving && resolving !== program)) ? { target: null, compileUri } : { target: null };
+      const missing = !program || !defines(program);
+      return selection.parent && missing && (!program || (resolving && resolving !== program)) ? { target: null, compileUri } : { target: null };
     }
     const ownError = this.defineError(declaration, document, program)?.message;
     if (!program) return { target: { ...declaration, diagnostic: ownError }, compileUri };
