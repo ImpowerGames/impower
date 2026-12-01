@@ -11,7 +11,7 @@ const art = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <g data-name="mouth.frown"><path data-name="mouth" d="M50,20H70V40H50Z"/></g>
 </svg>`;
 
-function plan(plays: {group: string; from: string; to: string; easing: string}[], frameRate: number) {
+function plan(plays: {group: string; from: string; to: string; easing: string}[], frameRate: number, budget = Infinity) {
   const recipes = plays.map(({group, from, to}) => buildMorphRecipe(group, {
     method: "match",
     keyframes: [{offset: 0, [group]: {state: from}}, {offset: 1, [group]: {state: to}}],
@@ -22,7 +22,7 @@ function plan(plays: {group: string; from: string; to: string; easing: string}[]
 
   const subject = Object.assign(Object.create(MorphLayer.prototype), {
     forecast: 0,
-    playback: {frameRate, frameBytes: () => 0, frameBudget: () => Infinity},
+    playback: {frameRate, frameBytes: () => 0, frameBudget: () => budget},
   }) as {
     planPoses(
       owner: {plays: {play: {morph: string; timing: {duration: number; trigger: "appear"; easing: string}}}[]},
@@ -46,6 +46,18 @@ test("an overshooting play is shrunk before an ordinary play beside it, which ke
   expect(mixed.grids[0]).toBeGreaterThan(0);
   expect(mixed.grids[0]).toBeLessThan(14);
   expect(mixed.frames.size).toBeLessThanOrEqual(256);
+});
+
+const mouthOffsets = (result: ReturnType<typeof plan>) =>
+  [...new Set([...result.frames.values()].map((frame) => frame.offsets["mouth"]).filter((offset): offset is number => offset !== undefined))].sort((a, b) => a - b);
+
+test.each([Infinity, 100, 40])("an ordinary play beside a dense overshooting one keeps the grid main gives it alone, with a budget of %s bytes", (budget) => {
+  const dense = {...arm, easing: `linear(${Array.from({length: 120}, (_, index) => String(index / 93.75)).join(", ")}, 1)`};
+  const alone = plan([mouth], 14, budget);
+  expect(alone.grids[0]).toBeGreaterThan(0);
+  const mixed = plan([dense, mouth], 14, budget);
+  expect(mixed.grids[1]).toBe(alone.grids[0]);
+  expect(mouthOffsets(mixed)).toEqual(mouthOffsets(alone));
 });
 
 test("a dense linear easing still needs some drawable poses under the cap", () => {

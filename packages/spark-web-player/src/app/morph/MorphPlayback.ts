@@ -3600,21 +3600,22 @@ export class MorphLayer {
     const scaled = (share: number) => full.map((grid) => (grid === undefined ? undefined : most > 0 ? Math.floor((grid * share) / most) : 0));
     const offsetsFor = (grids: (number | undefined)[]) => grids.map((grid, i) => (grid !== undefined && grid > 0 ? offsetsOf(i, grid) : undefined));
     const planMost = Math.max(0, ...full.map((grid, i) => (plans[i] ? (grid ?? 0) : 0)));
-    const shrunk = (share: number) => full.map((grid, i) => (grid === undefined || !plans[i] || planMost === 0 ? grid : Math.floor((grid * share) / planMost)));
+    const shrunk = (share: number) => full.map((grid, i) => (grid === undefined || !plans[i] ? grid : planMost > 0 ? Math.floor((grid * share) / planMost) : 0));
+    const ordinaryMost = Math.max(0, ...full.map((grid, i) => (plans[i] ? 0 : (grid ?? 0))));
+    const lowered = (share: number) =>
+      full.map((grid, i) => (grid === undefined ? undefined : plans[i] ? 0 : ordinaryMost > 0 ? Math.floor((grid * share) / ordinaryMost) : 0));
     const search = (): (number | undefined)[] | undefined => {
       if (fits(full)) return full;
-      if (plans.some((plan, i) => !plan && full[i] !== undefined)) {
-        for (let share = planMost - 1; share >= 1; share--) if (fits(shrunk(share))) return shrunk(share);
+      for (let share = planMost - 1; share >= 1; share--) if (fits(shrunk(share))) return shrunk(share);
+      if (plans.some(Boolean)) {
+        stops = false;
+        if (fits(full)) return full;
+        for (let share = planMost - 1; share >= 0; share--) if (fits(shrunk(share))) return shrunk(share);
       }
-      for (let share = most - 1; share >= 1; share--) if (fits(scaled(share))) return scaled(share);
+      for (let share = ordinaryMost - 1; share >= 1; share--) if (fits(lowered(share))) return lowered(share);
       return undefined;
     };
-    let found = search();
-    if (!found && plans.some(Boolean)) {
-      stops = false;
-      found = search();
-    }
-    const chosen = found ?? scaled(0);
+    const chosen = search() ?? scaled(0);
     for (let i = plays.length - 1; i >= 0 && !bounded(chosen); i--) if (chosen[i] === undefined) chosen[i] = 0;
     return this.enumeratePoses(artifact, plays, cut, size, chosen, offsetsFor(chosen), cutOptions, rest);
   }
