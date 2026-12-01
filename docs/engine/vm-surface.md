@@ -12,6 +12,7 @@ The declarations are in `packages/sparkdown/src/vm`, one file per group of this 
 - Address: a `ProgramAddress`, the chunk id times 2^21 plus an offset in the chunk. It names one instruction. Where a line of source runs, and what line an address is on, are questions for the compile side's program root, not for the VM.
 - Story: what a VM holds for its program: where it stands, its call stack, globals, tables, visit counts, turn count, random seed and the output of the line it is writing.
 - Turn: the story counts its turns, and the script reads the count and how many turns ago a scene was last visited. A turn begins each time `start` places the story and each time a choice of a menu is taken, by `choose` or by a menu verdict. A jump the script makes begins none, and neither does a choice the story takes by itself with no menu showing. A story run from where construction or `reset` left it has begun none.
+- Beginning: where a story stands when nothing has placed it, the top of the scene named `start`. A program with no such scene has no beginning. Neither has a program compiled from a Luau script, whatever scenes it holds, and none of that program's declarations run.
 - Line and beat: a line is what the story writes up to a line end. A beat is what one finished line shows: its text, styled text, tags and display tables.
 - Menu: the choices showing while the story waits for one to be taken.
 - Decision site: a conditional jump or a choice that the compiler marked as a decision. Its address names it.
@@ -40,7 +41,7 @@ Every operation is synchronous, so outside a host function no run or call is eve
 
 | Status | The story | What runs next |
 | --- | --- | --- |
-| `stopped` | stands nowhere: its program has no beginning, it ended, `end` stopped it, or a restore or a load left it so | `start`, a restore or a load |
+| `stopped` | stands nowhere, as when it has ended or its program has no beginning | nothing, until `start`, `reset`, `setProgram`, a restore or a load places it |
 | `ready` | stands between two lines | `run` |
 | `paused` | stands inside a line, where a limit, a breakpoint, a decision or the edge of a search's scene stopped a run | `run`, which goes on with the line |
 | `choosing` | shows a menu | `choose`, or a menu verdict |
@@ -169,19 +170,19 @@ Returns the story to what construction gives: the declarations run again, and th
 
 #### `start(target, preset?)`
 
-Places the story at a target with an empty call stack and leaves it `ready`. It is the one way to move the story from outside, and no operation moves it while keeping its call stack. A start begins a new turn, and entering the target then counts as a visit to it, as a jump there from the story would.
+Places the story at a target with an empty call stack and leaves it `ready`. It is the one way to move the story from outside, and no operation moves it while keeping its call stack. A start begins a new turn, and placing the story then counts a visit to the scene it lands in and to the branch it lands in, if any. A label's own visit is counted by the label's instruction when the story runs it, so a story placed at a label has not counted that visit before its next run.
 
 A story that construction or `reset` left at its beginning needs no start: a run plays it from there, and no turn has then begun. The run first counts a visit to the beginning, when the beginning has none. So the script's turn count is one less on the first line of a story played that way than after a `start` at the beginning, and a caller chooses between the two by calling `start` or not.
 
 `target` is one of:
 
-- `{ kind: "beginning" }`: the scene named `start`. A program that has none leaves the story `stopped`, and the start then begins no turn.
+- `{ kind: "beginning" }`: the program's beginning. A program that has none leaves the story `stopped`, and the start then begins no turn.
 - `{ kind: "flow", name, args? }`: the scene, branch, label or function with that qualified name, entered with `args` as its arguments.
 - `{ kind: "address", address, args? }`: the instruction at `address`. `args`, when given, are bound in order to the parameters of the innermost scene or branch the address stands in.
 
-Without `preset`, the globals, counts and seed stay as they are. With one, the story starts from its declared values under the preset's seed: `preset.values` are applied to them, and then the story is placed. A preset takes `store:`, `visits:` and `place:` values, each applied as `applySaveValues` applies it, and a value under any other key is skipped. One thing differs from `applySaveValues`: a store's own value is applied before the values of its fields, whatever order the preset gives them, so a field's value is not overwritten by its store's. The values are applied before the start begins its turn and enters its target. So a count the preset marks as visited is one turn old when the story first reads it, except any the entry counts again, the target's own among them, whose last visit is then on the new turn.
+Without `preset`, the globals, counts and seed stay as they are. With one, the story starts from its declared values under the preset's seed: `preset.values` are applied to them, and then the story is placed. A preset takes `store:`, `visits:` and `place:` values, each applied as `applySaveValues` applies it, and a value under any other key is skipped. One thing differs from `applySaveValues`: a store's own value is applied before the values of its fields, whatever order the preset gives them, so a field's value is not overwritten by its store's. The values are applied before the start begins its turn and places the story. So a count the preset marks as visited is one turn old once the story is placed, until a visit counts it again on the new turn, as the placement does for the scene and the branch it lands in and the next run does for a label the story is placed at.
 
-An untouched story (see [`standing`](#standing)) keeps the values its declarations gave it, and the declarations do not run again: it takes the preset's seed as it stands, unless the seed differs and the declarations drew from the random generator, when they run again under the new seed. Any other story is first reset as `reset(preset.seed)` does. So an initializer that reads the clock gives one value to every search that starts from a story no run has touched.
+An untouched story (see [`standing`](#standing)) keeps the values its declarations gave it, and the declarations do not run again: it takes the preset's seed as it stands, unless the seed differs and the declarations drew from the random generator, when they run again under the new seed. Any other story is first reset as `reset(preset.seed)` does. So an initializer that reads the clock gives one value to every search that starts from an untouched story.
 
 - **Returns:** `diagnostics`, what the declarations raised when a preset reset the story, and `skipped`, the preset values that were not applied, in the order given.
 - **Fails:** `unknownFlow`, `unknownAddress`.
@@ -206,7 +207,7 @@ Runs the story until it stops, and says why.
 | `decisions` | `"take"` | `"pause"` stops the run with `decision` before a decision site that has no condition verdict waiting; see [Search](#search) |
 | `within` | none | the name of a scene; the run stops with `left` before an instruction that stands in another scene, while no frame and no waiting thread on the call stack stands in the named one and the flow the instruction is in is not a function |
 
-`steps` and `callDepth` are whole numbers, and one below 1 is taken as 1, so no limit stops a run before its first instruction. Only `left` and `decision`, which are met before an instruction, stop a run that has executed none: a run repeated at a decision site with no verdict waiting returns the same `decision` and zero `steps`. `callbackSteps` is a whole number of 0 or more; at 0 a library function that calls back into the script ends the story.
+`steps` and `callDepth` are whole numbers, and one below 1 is taken as 1, so neither limit stops a run before it has executed an instruction. `left` and `decision` are met before an instruction and can: a run repeated at a decision site with no verdict waiting returns the same `decision` and zero `steps`. `callbackSteps` is a whole number of 0 or more; at 0 a library function that calls back into the script ends the story.
 
 A run stops only between two instructions of the story's own code. A library function that calls back into the script, such as `table.sort` with a comparator, `pcall` with a function, or an operator with a metamethod, runs as part of the one instruction that called it, and a run cannot pause inside it. The instructions it executes count towards `steps`. A breakpoint among them is reported when the library function returns, and a watch is compared then, across the whole instruction (see [Debug](#debug)). `callbackSteps` is the guard against one that never returns: an instruction that goes on to execute one instruction more than that inside its library functions ends the story with an error that `pcall` does not catch, and the stop is `ended` with `"error"`.
 
@@ -228,7 +229,7 @@ The result's `stop` is one of:
 | `decision` | is `paused` before a decision site | `site`; `on`, `"jump"` or `"choice"`; `value`, what the site's condition holds now, or `null` for a choice with no condition; `raised`, the addresses of the choices raised so far in this beat, in the order raised, hidden default choices included |
 | `left` | is `paused` before an instruction outside `within` | `scene`, the scene it stands in |
 
-An `ended` stop carries `ending`: `"fin"` when the story reached an end statement, `"out"` when it ran out of story, `"error"` when it raised an error, and `null` when this VM did not see the story end, because its program has no beginning, `end` stopped it, or a restore or a load left it stopped. `last` is the beat written since the last line end, or `null`. `address` is the end statement for `"fin"`, the instruction executed last for `"out"`, and `null` otherwise. `tunnelReturn` is `true` when the story ended at a tunnel return under `tunnelAtBase: "end"`.
+An `ended` stop carries `ending`: `"fin"` when the story reached an end statement, `"out"` when it ran out of story, `"error"` when it raised an error, and `null` when the story was `stopped` already when the run began, so that the run ended nothing. `last` is the beat written since the last line end, or `null`. `address` is the end statement for `"fin"`, the instruction executed last for `"out"`, and `null` otherwise. `tunnelReturn` is `true` when the story ended at a tunnel return under `tunnelAtBase: "end"`.
 
 A `beat` is `text`, the line as plain text; `styledText`, the line with its style and tag codes; `tags`, in the order the line gave them; and `display`, a copy of each table the line's `display` calls wrote, in order. A caller that shows beats passes over one with no text and no display table. A `Choice` is its `index` in the menu, `address` (the address of its `Choice` instruction, which is what identifies it), `text`, `styledText` and `tags`. A menu's `site` is the address of the instruction the story executed last before the menu showed, or `TOP_LEVEL_START` when it has executed none since it was placed. A menu verdict for the menu carries that site.
 
@@ -865,7 +866,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `endedAt` | `address` of an `ended` stop. |
 | `endsTunnelAtBase` | `RunOptions.tunnelAtBase`. |
 | `tunnelEndedAt` | `tunnelReturn` and `address` of an `ended` stop. |
-| `startsAwayFromStoryStart` | Program root: whether the flow is a branch, or a scene other than `start`. |
+| `startsAwayFromStoryStart` | Program root: whether the flow is a branch, or a scene other than the program's beginning. |
 | `pausedJumpValue` | `on` and `value` of a `decision` stop: the value when `on` is `"jump"`. |
 | `loadImage` | `loadSnapshot`. |
 | `loadSaveValues` | `loadSaveValues`, then `saveValues`. |

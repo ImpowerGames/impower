@@ -652,10 +652,22 @@ const typesAfter = (
         : [];
     });
 
+const NO_REQUIRED_KIND = "(a failure with no required kind)";
+
+const NOT_A_LITERAL_KIND = "(a kind that is not a string literal)";
+
 const failuresOf = (surface: Surface, type: ts.Type): string[] =>
-  typesAfter(surface, typesAfter(surface, [type], "failure"), "kind")
+  typesAfter(surface, [type], "failure")
     .flatMap(partsOf)
-    .flatMap((kind) => (kind.isStringLiteral() ? [kind.value] : []));
+    .flatMap((failure) => {
+      const kind = failure.getProperty("kind");
+      if (!kind || kind.flags & ts.SymbolFlags.Optional) {
+        return [NO_REQUIRED_KIND];
+      }
+      return partsOf(
+        surface.checker.getTypeOfSymbolAtLocation(kind, surface.at),
+      ).map((part) => (part.isStringLiteral() ? part.value : NOT_A_LITERAL_KIND));
+    });
 
 const membersOf = (name: string): Member[] => {
   const surface = surfaceTypes();
