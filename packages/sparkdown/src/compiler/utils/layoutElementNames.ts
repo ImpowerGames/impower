@@ -1,4 +1,6 @@
 import type { SparkProgram } from "../types/SparkProgram";
+import type { BodyNode, ElementNode } from "../types/SparkleNode";
+import { controlFlowBodies } from "./layoutTree";
 
 const WRITE_CONTENT_TAGS: ReadonlySet<string> = new Set(["text", "image", "stroke", "mask"]);
 
@@ -60,35 +62,28 @@ const elementWords = (node: Record<string, unknown>): string[] =>
     (word): word is string => typeof word === "string" && word.length > 0,
   );
 
-const directChildElements = (children: unknown): Record<string, unknown>[] => {
-  if (!Array.isArray(children)) return [];
-  return children.flatMap((child) => {
-    if (!child || typeof child !== "object") return [];
-    const node = child as Record<string, unknown>;
-    if (node["kind"] === "element") return [node];
-    const nested: unknown[] = [];
-    for (const key of ["children", "else", "default"]) {
-      const value = node[key];
-      if (Array.isArray(value)) nested.push(...value);
+const directChildElements = (children: readonly BodyNode[] | undefined): ElementNode[] =>
+  (children ?? []).flatMap((node) => {
+    switch (node.kind) {
+      case "element":
+        return [node];
+      case "if":
+      case "match":
+      case "for":
+        return controlFlowBodies(node).flatMap((body) => directChildElements(body));
+      case "fill":
+        return directChildElements(node.children);
+      default:
+        return [];
     }
-    for (const key of ["branches", "cases"]) {
-      const value = node[key];
-      if (Array.isArray(value)) {
-        for (const arm of value) {
-          const children = arm && typeof arm === "object" ? (arm as { children?: unknown }).children : undefined;
-          if (Array.isArray(children)) nested.push(...children);
-        }
-      }
-    }
-    return directChildElements(nested);
   });
-};
 
 export const imageHolders = (program: SparkProgram | undefined): Map<string, boolean> => {
   const holders = new Map<string, boolean>();
   const components = program?.sparkle?.components ?? {};
   const holdsImage = (node: Record<string, unknown>, seen: Set<string>): boolean => {
-    if (directChildElements(node["children"]).some((child) => elementWords(child).includes("image"))) return true;
+    const children = Array.isArray(node["children"]) ? (node["children"] as BodyNode[]) : undefined;
+    if (directChildElements(children).some((child) => elementWords(child as unknown as Record<string, unknown>).includes("image"))) return true;
     const tag = node["tag"];
     const component = typeof tag === "string" && !seen.has(tag) ? (components as Record<string, unknown>)[tag] : undefined;
     if (component && typeof component === "object") {
@@ -119,7 +114,7 @@ export const imageHolders = (program: SparkProgram | undefined): Map<string, boo
   return holders;
 };
 
-export const layoutNames =(program: SparkProgram | undefined): Set<string> =>
+export const layoutNames = (program: SparkProgram | undefined): Set<string> =>
   new Set(
     [...Object.keys(program?.sparkle?.layouts ?? {}), ...Object.keys(program?.context?.["layout"] ?? {})].filter(
       (name) => !name.startsWith("$"),
