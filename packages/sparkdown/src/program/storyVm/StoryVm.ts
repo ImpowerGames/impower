@@ -310,30 +310,26 @@ const constructStory = (
   carried: Pick<SurfaceStory, "images" | "history"> | null,
   declarations: ReturnType<SurfaceStory["declarationsFor"]>,
 ): { story: SurfaceStory; diagnostics: DeclarationDiagnostic[] } => {
+  const seed = seedFrom(host.unixTime());
   const { value: story } = withProgress(
     host,
     () => null,
     () =>
-      new SurfaceStory(root, {
-        rewindBeats: options.rewindBeats ?? DEFAULT_REWIND_BEATS,
-        saveHistory: options.saveHistory ?? DEFAULT_SAVE_HISTORY,
-        ...(carried ? { images: carried.images, history: carried.history } : {}),
-        ...(declarations ? { declarations } : {}),
-      }),
+      SurfaceStory.seeded(
+        root,
+        {
+          rewindBeats: options.rewindBeats ?? DEFAULT_REWIND_BEATS,
+          saveHistory: options.saveHistory ?? DEFAULT_SAVE_HISTORY,
+          ...(carried ? { images: carried.images, history: carried.history } : {}),
+          ...(declarations ? { declarations } : {}),
+        },
+        seed,
+      ),
   );
   story.collapseWhitespace = options.collapseWhitespace ?? true;
   story.processEscapes = options.processEscapes ?? true;
   story.keepBeatImages = true;
-  let diagnostics = story.takeDeclarationDiagnostics();
-  const seed = seedFrom(host.unixTime());
-  const state = story.state;
-  if (declarations || state.previousRandom === 0) {
-    state.storySeed = seed;
-  } else if (state.storySeed !== seed) {
-    withProgress(host, () => story, () => story.reseed(seed));
-    diagnostics = story.takeDeclarationDiagnostics();
-  }
-  return { story, diagnostics };
+  return { story, diagnostics: story.takeDeclarationDiagnostics() };
 };
 
 export interface StoryVmCreated extends VmCreated {
@@ -363,7 +359,6 @@ export class StoryVm implements Vm {
   protected readonly _watches = new StoryWatches();
   protected _hostTables = new Set<WeakRef<HostTable>>();
   protected _hostFields = new WeakMap<HostTable, Map<string, AbstractValue | null>>();
-  protected _menu: { readonly first: object; readonly site: ProgramAddress } | null = null;
   protected readonly _targets: RefTargets = {
     table: (id) => this.tableOf(id),
     storyFunction: (id) => this._refs.storyFunction(id),
@@ -530,7 +525,7 @@ export class StoryVm implements Vm {
       if (!variables.GlobalVariableExistsWithName(name)) {
         return fail({ kind: "unknownGlobal" });
       }
-      return { ok: true, value: copyOut(variables.GetVariableWithName(name)) };
+      return { ok: true, value: copyOut(this.globalValue(name)) };
     });
   }
 
@@ -555,7 +550,7 @@ export class StoryVm implements Vm {
       if (!variables.GlobalVariableExistsWithName(path[0])) {
         return fail({ kind: "unknownGlobal" });
       }
-      let table: InkObject | null | undefined = this.resolved(variables.GetVariableWithName(path[0]));
+      let table: InkObject | null | undefined = this.globalValue(path[0]);
       for (let depth = 0; depth < path.length - 1; depth += 1) {
         if (!isStoryTable(table)) {
           return fail({ kind: "notTable", depth });
@@ -621,7 +616,11 @@ export class StoryVm implements Vm {
     return this.operate(() => {
       const story = this._story;
       const paused = story.state.beatImage === null && this.status() === "paused";
-      const image = this.keepingHostFields(() => story.captureBeat(kind === "keyframe"));
+      const beat = this.keepingHostFields(() => story.captureBeat(kind === "keyframe"));
+      const image =
+        story.state.beatImage === null && this._snapshots.knowsOtherwise(beat, paused)
+          ? story.capture(kind === "keyframe")
+          : beat;
       return this._snapshots.own(image, paused);
     });
   }
@@ -959,7 +958,10 @@ export class StoryVm implements Vm {
   snapshotDigest(snapshot: SnapshotId): string | null {
     return this.operate(() => {
       const image = this._snapshots.image(snapshot);
-      return image ? imageDigest(image) : null;
+      if (!image) {
+        return null;
+      }
+      return this._snapshots.capturedPaused(image) ? `${imageDigest(image)}:paused` : imageDigest(image);
     });
   }
 
@@ -1371,10 +1373,10 @@ export class StoryVm implements Vm {
     };
   }
 
-  protected resolved(value: InkObject | null): InkObject | null {
-    return value instanceof VariablePointerValue
-      ? this._story.state.variablesState.ValueAtVariablePointer(value)
-      : value;
+  protected globalValue(name: string): InkObject | null {
+    const variables = this._story.state.variablesState;
+    const value = variables.GetGlobalVariableValue(name);
+    return value instanceof VariablePointerValue ? variables.ValueAtVariablePointer(value) : value;
   }
 
   protected tableOf(id: number): ObjectValue | null {
@@ -1457,16 +1459,7 @@ export class StoryVm implements Vm {
 
   protected menuSite(): ProgramAddress {
     const story = this._story;
-    const first = story.state.generatedChoices[0];
-    if (first && this._menu?.first === first) {
-      return this._menu.site;
-    }
-    const site =
-      story.state.previousAddress >= 0
-        ? (story.lastRunAddress() ?? story.state.previousAddress)
-        : TOP_LEVEL_START;
-    this._menu = first ? { first, site } : null;
-    return site;
+    return story.state.previousAddress >= 0 ? story.state.previousAddress : TOP_LEVEL_START;
   }
 
   protected menu(choices: readonly Choice[]): Omit<MenuTaken, "index"> {

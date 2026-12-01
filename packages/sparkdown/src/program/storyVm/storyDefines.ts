@@ -38,7 +38,7 @@ export const definesOf = (story: ProgramStory): Define[] => {
     }
   };
   for (const name of variables.globalEntries.keys()) {
-    const held = variables.GetVariableWithName(name);
+    const held = variables.GetGlobalVariableValue(name);
     const value = held instanceof VariablePointerValue ? variables.ValueAtVariablePointer(held) : held;
     if (!isDefine(value)) {
       continue;

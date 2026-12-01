@@ -17,6 +17,7 @@ export class StorySnapshots {
   protected _images = new Map<SnapshotId, WeakRef<ProgramImage>>();
   protected _owned = new Map<SnapshotId, ProgramImage>();
   protected _paused = new WeakSet<ProgramImage>();
+  protected _released = new Set<SnapshotId>();
 
   own(image: ProgramImage, paused: boolean): SnapshotId {
     const known = this._ids.has(image);
@@ -52,6 +53,10 @@ export class StorySnapshots {
     return this._owned.get(id) ?? this._images.get(id)?.deref() ?? null;
   }
 
+  knowsOtherwise(image: ProgramImage, paused: boolean): boolean {
+    return this._ids.has(image) && this._paused.has(image) !== paused;
+  }
+
   capturedPaused(image: ProgramImage): boolean {
     return this._paused.has(image);
   }
@@ -62,15 +67,23 @@ export class StorySnapshots {
   }
 
   release(id: SnapshotId, recorded: readonly ProgramImage[]): void {
-    if (!this._owned.delete(id)) {
+    if (this._owned.delete(id)) {
+      this._released.add(id);
+    }
+    if (!this._released.has(id)) {
       return;
     }
-    const image = this._images.get(id)?.deref();
-    if (!image || this.needed(recorded).has(image)) {
-      return;
+    const needed = this.needed(recorded);
+    for (const released of this._released) {
+      const image = this._images.get(released)?.deref();
+      if (!image || !needed.has(image)) {
+        this._released.delete(released);
+        this._images.delete(released);
+        if (image) {
+          this._ids.delete(image);
+        }
+      }
     }
-    this._images.delete(id);
-    this._ids.delete(image);
   }
 
   protected needed(recorded: readonly ProgramImage[]): Set<ProgramImage> {

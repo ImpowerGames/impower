@@ -32,7 +32,29 @@ const diagnosticOf = (
   return tag ? ({ ...diagnostic, ...tag } satisfies DeclarationDiagnostic) : diagnostic;
 };
 
+let constructionSeed: number | null = null;
+
 export class SurfaceStory extends ProgramStory {
+  static seeded(
+    root: ConstructorParameters<typeof ProgramStory>[0],
+    options: ConstructorParameters<typeof ProgramStory>[1],
+    seed: number,
+  ): SurfaceStory {
+    constructionSeed = seed;
+    try {
+      return new SurfaceStory(root, options);
+    } finally {
+      constructionSeed = null;
+    }
+  }
+
+  protected override resetState(carried?: Parameters<ProgramStory["resetState"]>[0]): void {
+    if (constructionSeed !== null) {
+      this.resetSeed = constructionSeed;
+    }
+    super.resetState(carried);
+  }
+
   protected _returned: InkObject[] = [];
 
   override AddError(
@@ -177,15 +199,6 @@ export class SurfaceStory extends ProgramStory {
 
   forgetStill(): void {
     this.notMovedSince(null);
-  }
-
-  reseed(seed: number): void {
-    this.resetSeed = seed;
-    this.resetState();
-  }
-
-  lastRunAddress(): number | undefined {
-    return this.runningAddress();
   }
 
   resumeLine(): void {

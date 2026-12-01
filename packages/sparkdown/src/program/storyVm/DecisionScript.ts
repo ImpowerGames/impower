@@ -68,10 +68,6 @@ export class DecisionScript implements Simulator {
     };
   }
 
-  choiceWaiting(site: ProgramAddress): boolean {
-    return this._choices.waiting(site);
-  }
-
   takeChoice(site: ProgramAddress): ProgramAddress | null {
     return this.counted(this._choices.take(site));
   }

@@ -21,7 +21,7 @@ const KEYED_BY_REFERENCE = /^__(tableid:\d+|stdlibfn:.+)$/;
 export const isKeyedByReference = (key: string): boolean => KEYED_BY_REFERENCE.test(key);
 
 const isClosure = (map: Map<string, unknown>): boolean =>
-  map.has("__closure_fn") &&
+  map.get("__closure_fn") instanceof SymbolValue &&
   map.get("__closure_upvals") instanceof ObjectValue &&
   map.get("__closure_user_arity") instanceof IntValue;
 

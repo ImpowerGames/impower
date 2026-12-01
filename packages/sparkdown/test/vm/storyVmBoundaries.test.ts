@@ -1,7 +1,7 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { fixedHost, testVm } from "../engineUnderTest";
 import { programSession } from "../program/programHarness";
-import { runToStop, script, vmOf } from "./storyVmHarness";
+import { rootOf, runToStop, script, vmOf } from "./storyVmHarness";
 
 const tableOf = (vm: ReturnType<typeof vmOf>["vm"], name: string): number => {
   const value = vm.variables({ kind: "globals" })!.find((variable) => variable.name === name)!.value;
@@ -423,5 +423,110 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
     const run = vm.run();
     expect(innerDraws).toBeGreaterThan(0);
     expect(run.draws).toBe(0);
+  });
+  test("keeps the site of a restored menu", () => {
+    const { vm } = vmOf(
+      script("scene start", "  choose", "    * Pay", "      Paid.", "    * Leave", "      Left.", "  end", "end"),
+    );
+    const menu = runToStop(vm).last.stop;
+    if (menu.kind !== "choices") throw new Error("no menu");
+    const at = vm.capture("keyframe");
+    vm.choose(0);
+    runToStop(vm);
+    expect(vm.restore(at)).toEqual({ ok: true });
+    expect(vm.run().stop).toMatchObject({ kind: "choices", site: menu.site });
+    vm.extendDecisions([{ kind: "choice", site: menu.site, choice: menu.choices[1]!.address }]);
+    expect(vm.run().stop).toMatchObject({ kind: "chose", index: 1 });
+  });
+
+  test("reads and writes a global, not a local that shadows it", () => {
+    const { vm } = vmOf(
+      script(
+        "store n = 1",
+        "store bag = {field = 1}",
+        "scene start",
+        "  local n = 9",
+        "  local bag = {field = 5}",
+        "  Here {n}.",
+        "end",
+      ),
+    );
+    const shadowed = () =>
+      vm.variables({ kind: "frame", thread: 0, frame: vm.frames(0)!.length - 1 })?.some((local) => local.name === "bag");
+    while (!shadowed()) {
+      vm.run({ steps: 1 });
+    }
+    expect(vm.global("n")).toEqual({ ok: true, value: 1 });
+    expect(vm.setHostField(["bag", "field"], 2)).toEqual({ ok: true });
+    expect(vm.global("bag")).toEqual({ ok: true, value: { field: 2 } });
+  });
+
+  test("captures a beat afresh when the story stands paused on a ready image and kept no beat start", () => {
+    const { vm } = vmOf(script("scene start", "  Hello.", "end"));
+    const ready = vm.captureBeat("keyframe");
+    expect(vm.run({ within: "elsewhere", history: "skip" })).toMatchObject({ stop: { kind: "left" }, steps: 0 });
+    const paused = vm.captureBeat("delta");
+    expect(paused).not.toBe(ready);
+    expect(vm.snapshotDigest(paused)).not.toBe(vm.snapshotDigest(ready));
+    expect(vm.restore(paused)).toEqual({ ok: true });
+    expect(vm.standing().status).toBe("paused");
+    expect(vm.restore(ready)).toEqual({ ok: true });
+    expect(vm.standing().status).toBe("ready");
+  });
+
+  test("runs the declarations once at construction, under the host's seed", () => {
+    const logged = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const story = script("store draw = math.random(1, 1000000)", "store shown = log(draw)", "scene start", "  Hi.", "end");
+      const root = rootOf(story);
+      logged.mockClear();
+      const first = testVm(root, {}, fixedHost({ unixTime: () => 1_700_000_000 })).vm;
+      expect(logged).toHaveBeenCalledTimes(1);
+      logged.mockClear();
+      const second = testVm(root, {}, fixedHost({ unixTime: () => 1_700_000_000 })).vm;
+      expect(logged).toHaveBeenCalledTimes(1);
+      expect(second.global("draw")).toEqual(first.global("draw"));
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
+  test("copies a table whose closure field holds no function as a map", () => {
+    const { vm } = vmOf(script("store bag = {}", "scene start", "  Hello.", "end"));
+    const value = { __closure_fn: "data", __closure_upvals: {}, __closure_user_arity: 0, count: 5 };
+    expect(vm.setGlobal("bag", value)).toEqual({ ok: true });
+    expect(vm.global("bag")).toEqual({ ok: true, value });
+  });
+
+  test("frees a released base once the last snapshot that needs it is released", () => {
+    const { vm } = vmOf(script("store gold = 1", "scene start", "  Hello.", "end"));
+    const base = vm.capture("keyframe");
+    vm.setGlobal("gold", 2);
+    const delta = vm.capture("delta");
+    expect(vm.snapshotNeeds(delta)).toEqual([base]);
+    vm.releaseSnapshot(base);
+    expect(vm.snapshotNeeds(base)).toEqual([]);
+    expect(vm.restore(delta)).toEqual({ ok: true });
+    vm.releaseSnapshot(delta);
+    expect(vm.snapshotNeeds(delta)).toBeNull();
+    expect(vm.snapshotNeeds(base)).toBeNull();
+  });
+
+  test("counts in a run only the clock reads its own story made", () => {
+    const inner = vmOf(script("scene start", "  Hello.", "end", "", "function tick()", "  return os.clock()", "end")).vm;
+    let innerReads = 0;
+    const { vm } = vmOf(
+      script("scene start", "  {spin()}", "end", "", "function spin()", "  for i = 1, 2000 do", "  end", "end"),
+      {},
+      fixedHost({
+        progress: () => {
+          const ticked = inner.call("tick", []);
+          innerReads += ticked.ok ? ticked.ambientReads : 0;
+        },
+      }),
+    );
+    const run = vm.run();
+    expect(innerReads).toBeGreaterThan(0);
+    expect(run.ambientReads).toBe(0);
   });
 });
