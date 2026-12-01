@@ -324,6 +324,25 @@ end
     }));
   });
 
+  it("keeps an unresolved synth's inspector when a same-named declaration is pasted above its header", async () => {
+    const env = setup("tone");
+    await env.controller.select({ uri, line: 6 });
+    env.compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges: [{ text: source("toner") }] });
+    env.controller.invalidate(uri);
+    await env.controller.select({ uri, line: 5 });
+    expect(env.change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ parent: "toner", unresolved: true }) }));
+    const paste = { range: { start: at(5, 0), end: at(5, 0) }, text: 'define bell as synth with\n  shape = "triangle"\n  volume = 0.17\nend\n\n' };
+    env.compiler.updateDocument({ textDocument: { uri, version: 3 }, contentChanges: [paste] });
+    env.change.mockClear();
+    env.controller.invalidate(uri, [paste], 3);
+    env.controller.move({ uri, line: 10 }, true);
+    await env.controller.select({ uri, line: 10 });
+    expect(env.change).not.toHaveBeenCalledWith(null);
+    expect(env.change).toHaveBeenLastCalledWith(expect.objectContaining({
+      target: expect.objectContaining({ name: "bell", parent: "toner", ordinal: 1, unresolved: true }),
+    }));
+  });
+
   it("keeps the inspector when an unfinished paste lands before an indented end", async () => {
     const text = 'define bell as synth with\n  shape = "sine"\n  volume = 0.4\n  end\n\nscene start\n  Hello there.\nend\n';
     const { compiler, controller, change } = setup("synth", text);

@@ -16,6 +16,7 @@ export interface SynthDeclaration {
   version: number;
   name: string;
   ordinal?: number;
+  header?: string;
   parent?: string;
   defaultSynth?: true;
   range: Range;
@@ -78,7 +79,6 @@ export function defineDeclarationAt(
         uri: document.uri,
         version: document.version,
         name: defineName,
-        ordinal: sameNamedBefore(document, tree, defineName, node.from),
         parent,
         range: { start, end: document.positionAt(node.to) },
         property,
@@ -87,6 +87,13 @@ export function defineDeclarationAt(
     },
   });
   return selection;
+}
+
+export function withDeclarationIdentity(document: SparkdownDocument, tree: Tree, declaration: SynthDeclaration): SynthDeclaration {
+  const { line } = declaration.range.start;
+  const header = document.getText({ start: { line, character: 0 }, end: { line: line + 1, character: 0 } }).trim();
+  const ordinal = sameNamedBefore(document, tree, declaration.name, document.offsetAt(declaration.range.start));
+  return { ...declaration, ordinal, header };
 }
 
 function sameNamedBefore(document: SparkdownDocument, tree: Tree, name: string, before: number) {

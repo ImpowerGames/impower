@@ -313,7 +313,7 @@ import {
   characterAliasOwners,
 } from "../utils/characterAliasOwners";
 import { getContextEntry } from "../utils/getContextEntry";
-import { asSynthDeclaration, declarationKind, defineDeclarationAt, SYNTH_TYPE, type SynthDeclaration } from "../utils/synthDeclarationAt";
+import { asSynthDeclaration, declarationKind, defineDeclarationAt, SYNTH_TYPE, type SynthDeclaration, withDeclarationIdentity } from "../utils/synthDeclarationAt";
 import { invalidSynthField } from "../utils/invalidSynthField";
 import { defineNodeAt, planSynthEdits, synthFieldSources, type SynthEditResult } from "../utils/synthFieldSources";
 import type { EditSynthParams } from "./messages/EditSynthMessage";
@@ -1231,8 +1231,9 @@ export class SparkdownCompiler {
     if (!document) return { target: null };
     const tree = this.documents.tree(uri);
     if (!tree) return { target: null };
-    const selection = defineDeclarationAt(document, tree, line);
-    if (!selection) return { target: null };
+    const found = defineDeclarationAt(document, tree, line);
+    if (!found) return { target: null };
+    const selection = withDeclarationIdentity(document, tree, found);
     const owners = Array.from(programs).filter(candidate => Object.hasOwn(candidate.scripts, uri));
     const current = owners.filter((candidate) =>
       candidate.filesEpoch === this._filesEpoch &&
