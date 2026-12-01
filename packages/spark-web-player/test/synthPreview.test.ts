@@ -65,7 +65,9 @@ describe("stopped synth preview", () => {
     const container = document.createElement("div");
     container.innerHTML = mark;
     const delay = container.querySelector('[data-synth-group="delay"]')!;
-    expect(delay.textContent).toContain("250 ms");
+    const length = delay.querySelector('[data-synth-field="delay.length"]')!;
+    expect(length.querySelector<HTMLInputElement>(".synth-number")?.getAttribute("value")).toBe("0.25");
+    expect(length.querySelector(".synth-unit")?.textContent).toBe("s");
     expect(delay.querySelector("canvas")?.getAttribute("aria-label")).toBe("Delay echoes over one second");
   });
 

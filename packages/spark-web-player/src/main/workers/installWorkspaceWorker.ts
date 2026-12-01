@@ -11,10 +11,15 @@ import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src
 import { ExecuteCommandMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ExecuteCommandMessage";
 import type { File, Range } from "@impower/sparkdown/src/compiler";
 import { InspectSynthMessage, synthLookupResult, type InspectSynthParams, type SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { EditSynthMessage, type EditSynthParams } from "@impower/sparkdown/src/compiler/classes/messages/EditSynthMessage";
+import type { SynthEditResult } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
 import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
 import type { SelectCompilerDocumentResult } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { getSharedAssetCache } from "../assets/sharedAssetCache";
+import { resolveSynthAudition, waitForVersion, type SynthAuditionEdit, type SynthAuditionResolution } from "../../synth/resolveSynthAudition";
+import type { RenderSynthResult } from "./messages/RenderSynthMessage";
+import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import { applyPreviewHint } from "../utils/previewHint";
 import type { WorkerBusyParams } from "./messages/WorkerBusyMessage";
 import { PreviewHintMessage } from "./messages/PreviewHintMessage";
@@ -31,6 +36,8 @@ import { WorkerWatchdog } from "./WorkerWatchdog";
 import WORKSPACE_INLINE_WORKER_STRING from "./workspace.worker";
 
 const ASSET_FILE_TYPES = new Set(["image", "audio", "font", "video"]);
+
+const AUDITION_WAIT_MS = 3000;
 
 export function installWorkspaceWorker(
   connection: MessageConnection,
@@ -55,6 +62,8 @@ export function installWorkspaceWorker(
     protected _hangListeners = new Set<(hang: WorkerHang) => void>();
 
     protected _documentsRevision = 0;
+
+    protected _changeWaiters = new Set<() => void>();
 
     protected _setAside = new SetAsidePoints(() =>
       SetAsidePoints.revision(this._documentsRevision, this.filesRevision),
@@ -119,6 +128,7 @@ export function installWorkspaceWorker(
 
     override onChangeTextDocument() {
       this._documentsRevision += 1;
+      for (const wake of [...this._changeWaiters]) wake();
     }
 
     override async changeTextDocument(
@@ -200,6 +210,39 @@ export function installWorkspaceWorker(
         return synthLookupResult(response);
       }
       return undefined;
+    }
+
+    async editSynth(params: EditSynthParams): Promise<SynthEditResult> {
+      await this._documentUpdates;
+      await this.compilerReady();
+      if (this._documentVersions.get(params.uri) !== params.version) {
+        return { refused: "The script changed before the edit could be applied." };
+      }
+      return this.gameLink.request(EditSynthMessage, params);
+    }
+
+    auditionSynth(
+      edit: SynthAuditionEdit,
+      render: (synth: Synth, sampleRate: number) => Promise<RenderSynthResult | undefined>,
+    ): Promise<SynthAuditionResolution> {
+      const versions = {
+        version: (uri: string) => this.synthSourceVersion(uri),
+        generation: (uri: string) => this.sourceGeneration(uri),
+      };
+      return resolveSynthAudition({
+        ...versions,
+        settled: async () => {
+          await this._documentUpdates;
+          await this.compilerReady();
+        },
+        reached: (uri, version, generation) => waitForVersion(versions, (wake) => {
+          this._changeWaiters.add(wake);
+          return () => this._changeWaiters.delete(wake);
+        }, { uri, version, generation }, AUDITION_WAIT_MS),
+        inspect: (params) => this.inspectSynth(params),
+        compile: (uri) => this.compile(this.compileEntryFor(uri), false),
+        render,
+      }, edit);
     }
 
     override sendRequest<P, M extends string, R>(

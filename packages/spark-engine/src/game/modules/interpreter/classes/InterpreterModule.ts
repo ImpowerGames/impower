@@ -279,6 +279,30 @@ export class InterpreterModule extends Module<
     }
   }
 
+  joinLayoutBefore(
+    beat: Instructions,
+    earlier: Instructions,
+  ): Instructions | undefined {
+    const { layout, end, kind, source, ...rest } = earlier;
+    if (!layout || Object.keys(rest).length > 0) {
+      return undefined;
+    }
+    const earlierKeys = Object.keys(layout);
+    const laterKeys = Object.keys(beat.layout ?? {});
+    const shared = earlierKeys.filter((key) => laterKeys.includes(key));
+    if (
+      shared.length > 1 ||
+      (shared.length === 1 &&
+        (earlierKeys.at(-1) !== shared[0] || laterKeys[0] !== shared[0]))
+    ) {
+      return undefined;
+    }
+    const joined = structuredClone(beat);
+    this.merge(joined, { layout, end }, true);
+    joined.layout = { ...layout, ...joined.layout };
+    return joined;
+  }
+
   protected loadBeat(load: LoadInstruction[]): Instructions {
     const beat: Instructions = { load, end: 0 };
     if (this._state.box) beat.extended = {};

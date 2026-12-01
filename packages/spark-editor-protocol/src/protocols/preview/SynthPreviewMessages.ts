@@ -1,5 +1,6 @@
 import { MessageProtocolNotificationType } from "../MessageProtocolNotificationType";
-import type { TextDocumentContentChangeEvent } from "../../types";
+import { MessageProtocolRequestType } from "../MessageProtocolRequestType";
+import type { TextDocumentContentChangeEvent, TextEdit } from "../../types";
 
 export interface SynthPreviewPoint {
   uri: string;
@@ -72,6 +73,43 @@ export const EditSynthInPreview = new MessageProtocolNotificationType<
   "preview/editSynth",
   SynthPreviewPoint
 >("preview/editSynth");
+
+export interface SynthFieldPoint {
+  uri: string;
+  line: number;
+  path: string;
+}
+
+export const DraftSynthField = new MessageProtocolNotificationType<
+  "preview/draftSynthField",
+  SynthFieldPoint & { value: number | null }
+>("preview/draftSynthField");
+
+export interface AuditionSynthParams {
+  uri: string;
+  line: number;
+  version: number;
+}
+
+export type SynthAuditionOutcome = "played" | "superseded" | "rejected";
+
+export const AuditionSynth = new MessageProtocolRequestType<
+  "preview/auditionSynth",
+  AuditionSynthParams,
+  { outcome: SynthAuditionOutcome }
+>("preview/auditionSynth");
+
+export interface ApplySynthEditParams {
+  label: string;
+  textDocument: { uri: string; version: number };
+  edits: TextEdit[];
+}
+
+export const ApplySynthEdit = new MessageProtocolRequestType<
+  "preview/applySynthEdit",
+  ApplySynthEditParams,
+  { applied: boolean; version?: number }
+>("preview/applySynthEdit");
 
 export const ChangePreviewAudioPreference = new MessageProtocolNotificationType<
   "preview/changeAudioPreference",

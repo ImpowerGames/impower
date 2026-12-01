@@ -32,6 +32,16 @@ Use **Edit Synth** in Story's Preview settings or the VS Code Command Palette to
 
 Press **Play** in the inspector to hear one note with the synth's envelope and effect tail. Selecting a definition is silent. The stopped preview's **Audio** menu has two independent preferences. **Play beat audio** defaults to off and **Play inspector audio** defaults to on. Turning off inspector audio stops the audition and leaves the waveform available. If the browser asks for another gesture, press **Play** again.
 
+### Changing a synth's values
+
+In **Edit**, each group lists its fields with a slider, the exact value and its unit. A value the synth inherits has a dimmed label. A value set in the definition has a reset button beside it. While you drag a slider, the number and the graphs follow it and nothing sounds or changes in the script. Releasing writes the value into the script as one edit, which one Undo reverts, and plays the new sound once if **Play inspector audio** is on. Press Escape before releasing to cancel the drag. Releasing on the starting value changes nothing. Typing a value in the box beside the slider works the same way. Changing an inherited value adds just that field to the definition. A value calculated by an expression stays read-only and names the line to edit.
+
+In Story's script editor, numbers that set a synth value are underlined with dots. Drag one sideways to change it. The number and the preview follow the pointer without editing the script, and releasing writes one edit and plays the sound once. A click without dragging places the caret, and dragging up or down selects text.
+
+In VS Code, put the caret on a synth value and run **Sparkdown: Increase Value** or **Sparkdown: Decrease Value** to change it by one step. Each run is one edit and plays the sound once. The commands have no default shortcut; bind them in Keyboard Shortcuts.
+
+Each optional effect has a switch. Switching on an effect the definition does not mention adds `name = { on = true }`. Switching off an effect you turned on removes its whole block, and switching it back on before any other change restores the numbers and choices it had. A calculated value such as `rate = 3 * 3` is not restored; Undo brings back the exact block. When the parent synth turns an effect on, switching it off writes `on = false` instead. Tremolo, Ring, Wah-wah, Bitcrush and Delay process the sound in the order their cards appear. The arrows beside them move an effect earlier or later by writing `order` values. The reset buttons on a field, on a group and at the bottom of the list remove those values from the definition so the inherited ones apply again.
+
 ### Design walkthrough
 
 The following walkthrough records the planned editing and audition behavior for

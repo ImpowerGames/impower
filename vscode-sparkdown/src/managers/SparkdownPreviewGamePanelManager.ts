@@ -14,9 +14,13 @@ import {
   currentQueuedSynthPoints,
   queueSynthPoint,
   SynthSourceGenerations,
+  ApplySynthEdit,
+  AuditionSynth,
+  type AuditionSynthParams,
   ChangePreviewAudioPreference,
   ConfigureSynthPreview,
   EditSynthInPreview,
+  type ApplySynthEditParams,
   type QueuedSynthPoint,
   type SynthPreviewPoint,
 } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
@@ -194,6 +198,30 @@ export class SparkdownPreviewGamePanelManager {
     }
   }
 
+  auditionSynth(params: AuditionSynthParams) {
+    const panel = this._panel;
+    if (!panel || !this._connected || this._gameRunning) return;
+    panel.webview.postMessage(AuditionSynth.request(params));
+  }
+
+  protected async applySynthEdit(params: ApplySynthEditParams): Promise<{ applied: boolean; version?: number }> {
+    const { textDocument, edits } = params;
+    const document = vscode.workspace.textDocuments.find(
+      (candidate) => candidate.uri.toString() === textDocument.uri,
+    );
+    if (!document || document.version !== textDocument.version) return { applied: false };
+    const edit = new vscode.WorkspaceEdit();
+    edit.set(document.uri, edits.map(({ range, newText }) => new vscode.TextEdit(
+      new vscode.Range(
+        new vscode.Position(range.start.line, range.start.character),
+        new vscode.Position(range.end.line, range.end.character),
+      ),
+      newText,
+    )));
+    const applied = await vscode.workspace.applyEdit(edit);
+    return applied ? { applied, version: document.version } : { applied };
+  }
+
   protected _onDidDisposePanel = new vscode.EventEmitter<void>();
   readonly onDidDisposePanel = this._onDidDisposePanel.event;
 
@@ -353,6 +381,10 @@ export class SparkdownPreviewGamePanelManager {
     this.readWorkspaceFiles();
     panel.webview.html = this.getWebviewContent(panel.webview, context);
     panel.webview.onDidReceiveMessage(async (message) => {
+      if (ApplySynthEdit.isRequest(message)) {
+        await this.answerRequest(ApplySynthEdit, message.id, () => this.applySynthEdit(message.params));
+        return;
+      }
       if (ChangePreviewAudioPreference.isNotification(message)) {
         const { source, enabled } = message.params;
         const key = source === "beat" ? PLAY_AUDIO_SETTING : "previewPlayInspectorAudio";
@@ -1027,6 +1059,8 @@ export class SparkdownPreviewGamePanelManager {
               --tint: var(--vscode-list-inactiveSelectionBackground, var(--swp-toolbar-button-active-color));
               --control-hover: var(--swp-toolbar-button-hover-color);
               --accent: var(--vscode-focusBorder);
+              --accent-ink: var(--vscode-button-foreground, var(--vscode-editor-background));
+              --field-edge: var(--vscode-input-border, var(--edge));
               --error: var(--vscode-errorForeground);
               --warning: var(--vscode-editorWarning-foreground);
               --float-shadow: 0 2px 8px var(--vscode-widget-shadow);

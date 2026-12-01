@@ -1,5 +1,6 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import type { SynthDeclaration } from "../../utils/synthDeclarationAt";
+import type { SynthFieldSources } from "../../utils/synthFieldSources";
 
 export interface InspectSynthParams {
   uri: string;
@@ -9,6 +10,8 @@ export interface InspectSynthParams {
 
 export type InspectSynthResult = (SynthDeclaration & {
   synth?: Record<string, unknown>;
+  inherited?: Record<string, unknown>;
+  fields?: SynthFieldSources;
   diagnostic?: string;
   hint?: string;
   projectRevision?: number;

@@ -39,7 +39,9 @@ the name shows or hides line numbers.
   your story as a screenplay.
 - In the stopped Game Preview, place the caret in a synth definition to see its
   waveform and parameters. Use Play in the inspector to hear the sound and the
-  Audio menu to control synth and story beat audio independently. See
+  Audio menu to control synth and story beat audio independently. Drag a
+  slider in the inspector, or a dotted number in a synth definition in the
+  script, to change a value. See
   [Inspecting and auditioning a synth](./PreviewingALine.md#inspecting-and-auditioning-a-synth).
 - **Problems** under the preview lists every error, warning and note in your
   project, grouped by script. Pick one to go to its line.
