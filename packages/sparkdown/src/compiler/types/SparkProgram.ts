@@ -18,6 +18,11 @@ export type ScriptLocation = [
   endColumn: number,
 ];
 
+export interface DefineSite {
+  uri: string;
+  line: number;
+}
+
 export interface SparkProgram {
   uri: string;
   scripts: Record<string, number>;
@@ -30,6 +35,8 @@ export interface SparkProgram {
     [type: string]: { [name: string]: any };
   };
   contextRevision?: string;
+  defineBindings?: ReadonlyMap<string, { parent: string; site?: DefineSite }>;
+  authoredDefaultSynth?: DefineSite;
   layouts?: { [name: string]: any };
   screens?: { [name: string]: any };
   components?: { [name: string]: any };

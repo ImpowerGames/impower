@@ -9,6 +9,17 @@ import { INTERNAL_ERROR } from "@impower/jsonrpc/src/common/utils/toResponseErro
 import { ChangeRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ChangeRoutePinsMessage";
 import { ChangeStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ChangeStartingValuesMessage";
 import { ConnectedPreviewMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ConnectedPreviewMessage";
+import {
+  advanceQueuedSynthPoints,
+  currentQueuedSynthPoints,
+  queueSynthPoint,
+  SynthSourceGenerations,
+  ChangePreviewAudioPreference,
+  ConfigureSynthPreview,
+  EditSynthInPreview,
+  type QueuedSynthPoint,
+  type SynthPreviewPoint,
+} from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import { DeleteSavesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/DeleteSavesMessage";
 import {
   DidChangeRouteTogglesMessage,
@@ -48,6 +59,7 @@ import { startingDisplayModeRequest } from "../utils/previewStartingMode";
 import { simulatedColorSchemeRequest } from "../utils/previewColorScheme";
 import {
   autoPlayBeatsRequest,
+  PLAY_AUDIO_SETTING,
   playAudioRequest,
   playBeatRequest,
 } from "../utils/previewBeatPlayback";
@@ -152,6 +164,35 @@ export class SparkdownPreviewGamePanelManager {
   protected _listeners = new Set<(message: any) => void>();
 
   protected _gameRunning = false;
+  protected _explicitSynths: QueuedSynthPoint[] = [];
+  protected _sourceGenerations = new SynthSourceGenerations();
+  protected _lastSourceCaret?: SynthPreviewPoint;
+
+  notifySynthPreview() {
+    const game = vscode.workspace.getConfiguration("sparkdown.game");
+    const active = vscode.window.activeTextEditor;
+    const editor = active?.document.languageId === "sparkdown" ? active
+      : this._lastSourceCaret ? undefined
+        : vscode.window.visibleTextEditors?.find(({ document }) => document.languageId === "sparkdown");
+    const caret = editor
+      ? { uri: editor.document.uri.toString(), line: editor.selection.active.line }
+      : this._lastSourceCaret;
+    if (editor && editor === active) this._lastSourceCaret = caret;
+    const panel = this._panel;
+    if (!panel) return;
+    const visible = panel.visible && !vscode.debug.activeDebugSession;
+    panel.webview.postMessage(ConfigureSynthPreview.notification({
+      visible,
+      followsCursor: game.get<boolean>("previewSynchronizedWithCursor") !== false,
+      playInspectorAudio: game.get<boolean>("previewPlayInspectorAudio") !== false,
+      ...(caret ? { caret } : {}),
+    }));
+    if (visible && this._connected && !this._gameRunning) {
+      const queued = currentQueuedSynthPoints(this._explicitSynths, this._sourceGenerations);
+      this._explicitSynths = [];
+      for (const point of queued) panel.webview.postMessage(EditSynthInPreview.notification(point));
+    }
+  }
 
   protected _onDidDisposePanel = new vscode.EventEmitter<void>();
   readonly onDidDisposePanel = this._onDidDisposePanel.event;
@@ -243,10 +284,17 @@ export class SparkdownPreviewGamePanelManager {
   async showPanel(
     context: vscode.ExtensionContext,
     document: vscode.TextDocument | undefined,
+    explicitSynth?: SynthPreviewPoint,
   ) {
+    if (explicitSynth && (this._gameRunning || vscode.debug.activeDebugSession)) return;
+    if (!explicitSynth) this._explicitSynths = [];
+    else this._explicitSynths = queueSynthPoint(this._explicitSynths, explicitSynth.sourceVersion == null && document
+      ? { ...explicitSynth, sourceVersion: document.version }
+      : explicitSynth, this._sourceGenerations);
     if (this._panel) {
       const viewColumn = this._viewColumn;
-      this._panel.reveal(viewColumn);
+      this._panel.reveal(viewColumn, !!explicitSynth);
+      this.notifySynthPreview();
     } else {
       if (
         vscode.window.tabGroups.activeTabGroup.activeTab?.label ===
@@ -267,7 +315,10 @@ export class SparkdownPreviewGamePanelManager {
     const viewType = this._viewType;
     const panelTitle = this._panelTitle;
     const viewColumn = this._viewColumn;
-    const panel = window.createWebviewPanel(viewType, panelTitle, viewColumn, {
+    const panel = window.createWebviewPanel(viewType, panelTitle, {
+      viewColumn,
+      preserveFocus: this._explicitSynths.length > 0,
+    }, {
       enableScripts: true,
       retainContextWhenHidden: true,
       enableCommandUris: true,
@@ -292,14 +343,27 @@ export class SparkdownPreviewGamePanelManager {
       );
       this._panel = undefined;
       this._connected = false;
+      this._explicitSynths = [];
       this._gameRunning = false;
       this._initializations += 1;
       this._onDidDisposePanel.fire();
     });
+    panel.onDidChangeViewState(() => this.notifySynthPreview());
     this.registerFileWatchers();
     this.readWorkspaceFiles();
     panel.webview.html = this.getWebviewContent(panel.webview, context);
     panel.webview.onDidReceiveMessage(async (message) => {
+      if (ChangePreviewAudioPreference.isNotification(message)) {
+        const { source, enabled } = message.params;
+        const key = source === "beat" ? PLAY_AUDIO_SETTING : "previewPlayInspectorAudio";
+        const config = vscode.workspace.getConfiguration("sparkdown.game");
+        const setting = config.inspect<boolean>(key);
+        const scope = setting?.workspaceValue === undefined
+          ? vscode.ConfigurationTarget.Global
+          : vscode.ConfigurationTarget.Workspace;
+        await config.update(key, enabled, scope);
+        return;
+      }
       if (isWebviewHello(message)) {
         this._initializations += 1;
         panel.webview.postMessage({});
@@ -497,6 +561,7 @@ export class SparkdownPreviewGamePanelManager {
       }
       if (GameStartedMessage.type.isNotification(message)) {
         this._gameRunning = true;
+        this._explicitSynths = [];
         this.sendStartingDisplayMode();
         this.notifyChangedColorTheme();
         if (!vscode.debug.activeDebugSession) {
@@ -611,6 +676,7 @@ export class SparkdownPreviewGamePanelManager {
       }
     }
     this._connected = true;
+    this.notifySynthPreview();
     this._onDidConnectPanel.fire();
   }
 
@@ -621,6 +687,11 @@ export class SparkdownPreviewGamePanelManager {
     this._fileWatchersRegistered = true;
     const notify = (type: FileChangeType, fileUri: vscode.Uri) => {
       this._workspaceFilesStale = true;
+      const uri = fileUri.toString();
+      if (type === FileChangeType.Deleted ||
+          !vscode.workspace.textDocuments.some((document) => document.uri.toString() === uri)) {
+        this._sourceGenerations.replace(uri);
+      }
       this.sendNotification(DidChangeWatchedFilesMessage.type, {
         changes: [{ type, uri: fileUri.toString() }],
       });
@@ -662,12 +733,14 @@ export class SparkdownPreviewGamePanelManager {
   }
 
   async notifyChangedActiveEditor(editor: vscode.TextEditor) {
-    if (this._connected) {
-      const document = editor.document;
-      if (document.languageId === "sparkdown") {
-        if (!vscode.debug.activeDebugSession && !this._gameRunning) {
-        }
-      }
+    const document = editor.document;
+    if (document.languageId !== "sparkdown") return;
+    this._lastSourceCaret = { uri: document.uri.toString(), line: editor.selection.active.line };
+    if (this._connected && this._panel?.visible && !this._gameRunning &&
+        !vscode.debug.activeDebugSession &&
+        vscode.workspace.getConfiguration("sparkdown.game", document.uri)
+          .get<boolean>("previewSynchronizedWithCursor") !== false) {
+      await this.notifySelectedEditor(document, editor.selection, true, editor);
     }
   }
 
@@ -686,11 +759,14 @@ export class SparkdownPreviewGamePanelManager {
   }
 
   notifyClosedTextDocument(document: vscode.TextDocument) {
+    const uri = document.uri.toString();
+    if (this._lastSourceCaret?.uri === uri) this._lastSourceCaret = undefined;
+    this._sourceGenerations.replace(uri);
     if (!this.isProjectScript(document)) {
       return;
     }
     this.sendNotification(DidCloseTextDocumentMessage.type, {
-      textDocument: { uri: document.uri.toString() },
+      textDocument: { uri },
     });
   }
 
@@ -705,7 +781,7 @@ export class SparkdownPreviewGamePanelManager {
     document: vscode.TextDocument,
     changes: readonly vscode.TextDocumentContentChangeEvent[],
   ) {
-    if (!this.isProjectScript(document)) {
+    if (!changes.length || !this.isProjectScript(document)) {
       return;
     }
     const textDocument = {
@@ -716,6 +792,7 @@ export class SparkdownPreviewGamePanelManager {
       range: getServerRange(c.range),
       text: c.text,
     }));
+    this._explicitSynths = advanceQueuedSynthPoints(this._explicitSynths, textDocument, contentChanges);
     this.sendNotification(DidChangeTextDocumentMessage.type, {
       textDocument,
       contentChanges,
@@ -730,16 +807,22 @@ export class SparkdownPreviewGamePanelManager {
     });
     this.sendStartingDisplayMode();
     this.sendBeatPlayback();
+    this.notifySynthPreview();
   }
 
   async notifySelectedEditor(
     document: vscode.TextDocument,
-    selectedRange: vscode.Range,
+    selectedRange: vscode.Selection,
     userEvent: boolean,
+    editor: vscode.TextEditor,
   ) {
+    if (editor === vscode.window.activeTextEditor) {
+      this._lastSourceCaret = { uri: document.uri.toString(), line: selectedRange.active.line };
+    }
     this.sendNotification(DidSelectTextDocumentMessage.type, {
       textDocument: { uri: document.uri.toString() },
       selectedRange: getServerRange(selectedRange),
+      caret: { line: selectedRange.active.line, character: selectedRange.active.character },
       userEvent,
       docChanged:
         this._selected?.uri === document.uri.toString() &&

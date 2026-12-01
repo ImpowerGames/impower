@@ -14,6 +14,7 @@ import PreviewDebugToolbar, {
 
 export interface PreviewStatusesProps {
   mode: PreviewMode;
+  inline?: boolean;
 }
 
 const revealPlayRefusal = async () => {
@@ -21,7 +22,7 @@ const revealPlayRefusal = async () => {
   await Workspace.window.revealPlayRefusal();
 };
 
-export default function PreviewStatuses({ mode }: PreviewStatusesProps) {
+export default function PreviewStatuses({ mode, inline = false }: PreviewStatusesProps) {
   const game = workspace.state.value.preview?.modes?.game;
   const live = !!game?.running || !!game?.starting;
   const refusal = live ? undefined : game?.playRefusal;
@@ -33,7 +34,10 @@ export default function PreviewStatuses({ mode }: PreviewStatusesProps) {
   return (
     <div
       data-preview-statuses
-      class="pointer-events-none absolute top-3 left-3 z-[3] flex max-w-[calc(100%-24px)] flex-col items-start gap-2"
+      class={cn(
+        "pointer-events-none z-[3] flex max-w-[calc(100%-24px)] flex-col items-start gap-2",
+        inline ? "relative mx-3 my-2 shrink-0" : "absolute top-3 left-3",
+      )}
     >
       <PreviewDebugToolbar />
       {refusal ? (

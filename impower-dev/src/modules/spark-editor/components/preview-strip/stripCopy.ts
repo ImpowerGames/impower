@@ -41,6 +41,9 @@ export const stripCopy = (
   if (!preview) {
     return { label: "", words: "", playable: true };
   }
+  if (preview.kind === "synth") {
+    return { label: `Synth · ${preview.name}`, words: "", symbol: "sound", playable: false };
+  }
   if (preview.kind === "setup") {
     return SETUP_COPY;
   }

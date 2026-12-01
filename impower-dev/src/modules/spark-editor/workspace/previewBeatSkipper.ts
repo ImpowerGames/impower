@@ -43,7 +43,7 @@ export const createPreviewBeatSkipper = ({
       const { uri, selectedRange } = editor;
       const target = await ls.getOffsetSourceLocation(
         uri,
-        selectedRange?.start.line ?? 0,
+        selectedRange?.end.line ?? 0,
         direction,
       );
       if (!target || target.file !== uri) {
