@@ -74,6 +74,27 @@ describe("a morph's own `frame_rate` in `timing` (#3095)", () => {
     expect(messages.some((message) => message.includes("`frame_rate`")), messages.join("\n")).toBe(true);
   });
 
+  test("a morph that does not write `frame_rate` compiles with 60 on its timing", () => {
+    const { program, messages } = compile(morph(""));
+    expect(messages).toEqual([]);
+    expect(program.context.morph.rim_in.timing.frame_rate).toBe(60);
+  });
+
+  test("the old project setting written in `timing` is reported as an unknown field on its name", () => {
+    const { program } = compile(morph(`    ${PROJECT_SETTING} = 120\n`));
+    const found = Object.values(program.diagnostics ?? {})
+      .flat()
+      .filter((d: any) => String(typeof d.message === "string" ? d.message : d.message?.value).includes(`Unknown morph field \`${PROJECT_SETTING}\``));
+    expect(found).toHaveLength(1);
+    expect((found[0] as any).range).toEqual({ start: { line: 5, character: 4 }, end: { line: 5, character: 4 + PROJECT_SETTING.length } });
+  });
+
+  test("`frame_rate 120` with no `=` is reported and does not compile as a rate", () => {
+    const { program, messages } = compile(morph("    frame_rate 120\n"));
+    expect(messages.length).toBeGreaterThan(0);
+    expect(program.context.morph.rim_in.timing?.frame_rate).not.toBe(120);
+  });
+
   test("the assets config has no project-wide morph frame rate", () => {
     const { program, messages } = compile(morph(""));
     expect(messages).toEqual([]);

@@ -1,44 +1,45 @@
 import { describe, expect, test } from "vitest";
+import { blinkScript, talkingPortrait } from "@impower/sparkdown/test/morph/fixtures";
 import { createHarness } from "../ui/harness/uiTestHarness";
 
-const source = (timing: string) => `morph talk {
-  blend = cut
-  timing {
-    duration = 0.04
-    easing = linear
-${timing}  }
-  keyframes {
-    from {
-      mouth {
-        state = closed
-      }
-    }
-    to {
-      mouth {
-        state = open
-      }
-    }
-  }
-}
+const ART = {
+  uri: "inmemory:///bunny.svg",
+  type: "image",
+  name: "bunny",
+  ext: "svg",
+  data: talkingPortrait(),
+} as any;
+
+const timing = (rate: string) => `  timing {\n    duration = 0.04\n    easing = linear\n${rate}  }\n`;
+
+const scene = (morph: string) => `${morph}
+
 
 scene start
-  Hello.
+  HERO:
+    [[show portrait bunny]]
+    Line.
 end
 `;
 
-const timingOf = async (text: string) => {
-  const harness = createHarness(text);
+async function sentTiming(source: string) {
+  const harness = createHarness(source, 0, { assets: [ART] });
   await harness.ready;
-  const ui: any = harness.game.module.ui;
-  return ui.morphTiming("talk");
-};
+  await harness.preview(source.split("\n").findIndex((line) => line.includes("Line.")));
+  const writes = harness.messages
+    .flatMap((message) => (message?.method === "ui/batch" ? message.params.messages : [message]))
+    .filter((message) => message?.method === "ui/write-image" && message.params.target === "portrait" && message.params.instructions.length);
+  const play = writes.at(-1)?.params.instructions[0].content.morph.plays[0];
+  expect(play?.morph).toBe("blink");
+  return play.timing;
+}
 
-describe("a morph's `frame_rate` reaches the timing the engine sends the player (#3095)", () => {
+describe("the play an image write carries for a morph's `frame_rate` (#3095)", () => {
   test("a written `frame_rate` is sent as written", async () => {
-    expect((await timingOf(source("    frame_rate = 120\n"))).frame_rate).toBe(120);
+    expect((await sentTiming(scene(blinkScript(timing("    frame_rate = 120\n"))))).frame_rate).toBe(120);
   });
 
   test("a morph that does not write it is sent 60", async () => {
-    expect((await timingOf(source(""))).frame_rate).toBe(60);
+    expect((await sentTiming(scene(blinkScript(timing(""))))).frame_rate).toBe(60);
   });
 });
