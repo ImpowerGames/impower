@@ -715,13 +715,31 @@ class ProgramLoad {
     }
     for (let id = 0; id < symbols; id += 1) {
       const kind = stored[id]!;
-      if (kind === UNDEFINED_KIND) {
+      const chunk = definitions.chunk[id]!;
+      const exports = `holds chunk ${chunk}, which exports symbol ${id}`;
+      if (flows.has(id)) {
+        if (kind !== UNDEFINED_KIND) {
+          this.refuse(
+            "malformed",
+            `gives symbol ${id} the kind ${kind}, and the symbol is a flow, whose kind its sequence gives.`,
+          );
+        }
+        if (chunk !== -1 && definitions.kind[id] !== SymbolKind.Function) {
+          this.refuse("malformed", `${exports}, and the symbol is a flow that is no function.`);
+        }
         continue;
       }
-      if (flows.has(id)) {
+      const exported = kind === SymbolKind.Function || kind === SymbolKind.Label;
+      if (chunk !== -1 && !exported) {
         this.refuse(
           "malformed",
-          `gives symbol ${id} the kind ${kind}, and the symbol is a flow, whose kind its sequence gives.`,
+          `${exports}, and holds ${kind === UNDEFINED_KIND ? "no kind" : `the kind ${kind}`} for it; what a chunk exports is a function or a label.`,
+        );
+      }
+      if (chunk === -1 && exported) {
+        this.refuse(
+          "malformed",
+          `gives symbol ${id} the kind ${kind}, a function's or a label's, and no chunk exports the symbol.`,
         );
       }
       definitions.kind[id] = kind;

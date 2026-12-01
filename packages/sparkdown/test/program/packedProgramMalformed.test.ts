@@ -667,6 +667,22 @@ describe("a program whose stored orders and kinds do not fit its rows is refused
     return key;
   };
 
+  const withChunk = (s: Sections, key: number, value: Int32Array): Sections["chunks"] => ({
+    removed: [],
+    records: s.chunks.records.map((record) => (record.key === key ? { key, value } : record)),
+  });
+
+  const withExports = (chunk: Int32Array, rows: readonly number[]): Int32Array => {
+    const at = exportTableStart(chunk);
+    const held = chunk[H_EXPORT_ROWS]! * EXPORT_ROW_WORDS;
+    const words = new Int32Array(chunk.length - held + rows.length);
+    words.set(chunk.subarray(0, at));
+    words.set(rows, at);
+    words.set(chunk.subarray(at + held), at + rows.length);
+    words[H_EXPORT_ROWS] = rows.length / EXPORT_ROW_WORDS;
+    return words;
+  };
+
   const UNFITTING: [string, (sections: Sections) => void, RegExp][] = [
     [
       "a flow left out of the order of the flows",
@@ -751,6 +767,45 @@ describe("a program whose stored orders and kinds do not fit its rows is refused
         s.initialization = [...s.initialization, topLevel(s, true).value.chunks[0]!];
       },
       /initializes with chunk \d+, which no script's declarations hold/,
+    ],
+    [
+      "a label a chunk exports, and no kind for it",
+      (s) => {
+        s.kinds = { removed: [], records: [] };
+      },
+      /holds chunk \d+, which exports symbol \d+, and holds no kind for it; what a chunk exports is a function or a label/,
+    ],
+    [
+      "a label a chunk exports, held as a choice",
+      (s) => {
+        s.kinds = {
+          removed: [],
+          records: s.kinds.records.map(({ key }) => ({ key, value: SymbolKind.Choice })),
+        };
+      },
+      /holds chunk \d+, which exports symbol \d+, and holds the kind 6 for it; what a chunk exports is a function or a label/,
+    ],
+    [
+      "a label's kind for a symbol no chunk exports",
+      (s) => {
+        const label = s.kinds.records[0]!.key;
+        const exporting = s.chunks.records.find(
+          ({ value }) => value[H_EXPORT_ROWS]! > 0 && value[exportTableStart(value)] === label,
+        )!;
+        s.chunks = withChunk(s, exporting.key, withExports(exporting.value, []));
+      },
+      /gives symbol \d+ the kind 4, a function's or a label's, and no chunk exports the symbol/,
+    ],
+    [
+      "a scene's flow that a chunk exports",
+      (s) => {
+        const scene = s.sequences.records.find(
+          ({ value }) => value.owner === -1 && value.kind === SymbolKind.Scene,
+        )!;
+        const plain = s.chunks.records.find(({ value }) => value[H_EXPORT_ROWS] === 0)!;
+        s.chunks = withChunk(s, plain.key, withExports(plain.value, [scene.value.flow, 0]));
+      },
+      /holds chunk \d+, which exports symbol \d+, and the symbol is a flow that is no function/,
     ],
   ];
 
@@ -901,18 +956,7 @@ end
       ({ key, value }) => key !== exporting.key && value[H_EXPORT_ROWS] === 0,
     )!;
     const bytes = changed(file, (s) => {
-      const at = exportTableStart(other.value);
-      const words = new Int32Array(other.value.length + EXPORT_ROW_WORDS);
-      words.set(other.value.subarray(0, at));
-      words.set([symbol, 0], at);
-      words.set(other.value.subarray(at), at + EXPORT_ROW_WORDS);
-      words[H_EXPORT_ROWS] = 1;
-      s.chunks = {
-        removed: [],
-        records: s.chunks.records.map((record) =>
-          record.key === other.key ? { key: record.key, value: words } : record,
-        ),
-      };
+      s.chunks = withChunk(s, other.key, withExports(other.value, [symbol, 0]));
     });
     const refused = refusal(() => loadProgram(bytes));
     expect(refused?.problem).toBe("malformed");
