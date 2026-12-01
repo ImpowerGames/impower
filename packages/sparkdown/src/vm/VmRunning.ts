@@ -1,6 +1,6 @@
 import type { ProgramAddress } from "../compiler/types/ProgramAddress";
+import type { Declared, Diagnostic } from "./Diagnostic";
 import type { Done, Failed } from "./Failed";
-import type { Declared, Issue } from "./Issue";
 import type { Literal, Value } from "./Value";
 import type { Break } from "./VmDebug";
 import type { SkippedValue, StartPreset } from "./VmSaveValues";
@@ -108,7 +108,7 @@ export interface RunResult {
   readonly stop: Stop;
   readonly standing: Standing;
   readonly steps: number;
-  readonly issues: readonly Issue[];
+  readonly diagnostics: readonly Diagnostic[];
   readonly breaks: readonly Break[];
   readonly conditions: readonly ConditionTaken[];
   readonly executed: readonly ProgramAddress[];
@@ -122,7 +122,7 @@ export type ChooseFailure =
   | { readonly kind: "noSuchChoice"; readonly choices: number };
 
 export interface CallRecord {
-  readonly issues: readonly Issue[];
+  readonly diagnostics: readonly Diagnostic[];
   readonly conditions: readonly ConditionTaken[];
   readonly draws: number;
   readonly ambientReads: number;

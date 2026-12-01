@@ -1,8 +1,8 @@
+import type { Diagnostic } from "./Diagnostic";
 import type { Done, Failed } from "./Failed";
-import type { Issue } from "./Issue";
 import type { WatchedCapture } from "./VmDebug";
-import type { ImageId } from "./VmImages";
 import type { MenuTaken } from "./VmRunning";
+import type { SnapshotId } from "./VmSnapshots";
 
 export interface SaveHeader {
   readonly format: number;
@@ -39,7 +39,7 @@ export type SaveFailure =
 export type SaveWriteFailure = { readonly kind: "noBeatStart" };
 
 export type SaveAtFailure =
-  | { readonly kind: "staleImage" }
+  | { readonly kind: "staleSnapshot" }
   | { readonly kind: "unrestorable" };
 
 export type SaveHistory = "beat" | "history";
@@ -60,7 +60,7 @@ export interface SaveParsed extends Done {
 export interface SaveLoaded extends Done {
   readonly report: LoadReport;
   readonly chose: MenuTaken | null;
-  readonly issues: readonly Issue[];
+  readonly diagnostics: readonly Diagnostic[];
 }
 
 export interface LoadOptions {
@@ -70,11 +70,11 @@ export interface LoadOptions {
 export interface VmSaves {
   toSave(gameVersion: string): Saved | Failed<SaveWriteFailure>;
   toSaveAt(
-    image: ImageId,
+    snapshot: SnapshotId,
     gameVersion: string,
     history: SaveHistory,
   ): SavedAt | Failed<SaveAtFailure>;
-  canSaveAt(image: ImageId): boolean;
+  canSaveAt(snapshot: SnapshotId): boolean;
   parseSave(save: string): SaveParsed | Failed<SaveReadFailure>;
   checkSave(save: string): Done | Failed<SaveFailure>;
   loadSave(

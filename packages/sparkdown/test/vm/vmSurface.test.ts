@@ -14,21 +14,20 @@ import type {
   Beat,
   Choice,
   CreateVm,
-  DeclarationIssue,
+  DeclarationDiagnostic,
   Deps,
   Ending,
   Host,
-  ImageId,
   Literal,
   PackedProgram,
   ProgramUpdate,
+  SnapshotId,
   Stop,
   Value,
   ValueRef,
   Verdict,
   Vm,
   VmDebug,
-  VmImages,
   VmProgram,
   VmReactive,
   VmRunning,
@@ -36,6 +35,7 @@ import type {
   VmSaves,
   VmSaveValues,
   VmSearch,
+  VmSnapshots,
   VmValues,
   VmWriteTracking,
 } from "../../src/vm";
@@ -61,11 +61,11 @@ const fixedHost = (
   };
 };
 
-const firstDeclarationIssue = (
+const firstDeclarationDiagnostic = (
   createVm: CreateVm,
   program: PackedProgram,
   host: Host,
-): DeclarationIssue | string | null => {
+): DeclarationDiagnostic | string | null => {
   const created = createVm(program, host, { saveHistory: 16 });
   if (!created.ok) {
     return created.failure.kind === "unknownFunction"
@@ -73,8 +73,8 @@ const firstDeclarationIssue = (
       : created.failure.message;
   }
   return (
-    created.issues.find((issue) => issue.severity === "error") ??
-    created.issues[0] ??
+    created.diagnostics.find((diagnostic) => diagnostic.severity === "error") ??
+    created.diagnostics[0] ??
     null
   );
 };
@@ -97,8 +97,8 @@ const play = (
     return null;
   }
   for (;;) {
-    const { stop, issues, steps } = vm.run({ steps: 10_000, callDepth: 5_000 });
-    if (steps === 0 && issues.length > 0) {
+    const { stop, diagnostics, steps } = vm.run({ steps: 10_000, callDepth: 5_000 });
+    if (steps === 0 && diagnostics.length > 0) {
       vm.end();
     }
     switch (stop.kind) {
@@ -169,28 +169,28 @@ const scoreOf = (vm: VmValues): Value => {
   return vm.setGlobal("score", read.value).ok ? read.value : null;
 };
 
-const checkpoint = (vm: VmImages, kept: ImageId[], budget: number): ImageId => {
-  const image = vm.captureBeat(kept.length % 50 === 0 ? "keyframe" : "delta");
-  if (!kept.includes(image)) {
-    kept.push(image);
+const checkpoint = (vm: VmSnapshots, kept: SnapshotId[], budget: number): SnapshotId => {
+  const snapshot = vm.captureBeat(kept.length % 50 === 0 ? "keyframe" : "delta");
+  if (!kept.includes(snapshot)) {
+    kept.push(snapshot);
   }
-  while (kept.length > 1 && (vm.imagesSize(kept) ?? 0) > budget) {
-    const needed = new Set(kept.flatMap((id) => vm.imageNeeds(id) ?? []));
-    const at = kept.findIndex((id) => id !== image && !needed.has(id));
+  while (kept.length > 1 && (vm.snapshotsSize(kept) ?? 0) > budget) {
+    const needed = new Set(kept.flatMap((id) => vm.snapshotNeeds(id) ?? []));
+    const at = kept.findIndex((id) => id !== snapshot && !needed.has(id));
     if (at < 0) {
       break;
     }
-    kept.splice(at, 1).forEach((id) => vm.releaseImage(id));
+    kept.splice(at, 1).forEach((id) => vm.releaseSnapshot(id));
   }
-  return image;
+  return snapshot;
 };
 
-const rewindOneBeat = (vm: VmImages): string | null => {
+const rewindOneBeat = (vm: VmSnapshots): string | null => {
   const record = vm.history().at(-2);
-  if (!record || !record.waited || !vm.canRestore(record.image, "exact")) {
+  if (!record || !record.waited || !vm.canRestore(record.snapshot, "exact")) {
     return "nothing to rewind to";
   }
-  const restored = vm.restore(record.image, "exact");
+  const restored = vm.restore(record.snapshot, "exact");
   if (restored.ok) {
     return null;
   }
@@ -216,7 +216,7 @@ const saveAndLoad = (vm: VmSaves, gameVersion: string): string | null => {
   if (!loaded.ok) {
     return loaded.failure.message;
   }
-  const raised = loaded.issues.map((issue) => issue.message);
+  const raised = loaded.diagnostics.map((diagnostic) => diagnostic.message);
   const retaken = loaded.chose
     ? [`took ${loaded.chose.choices[loaded.chose.index]?.text ?? ""}`]
     : [];
@@ -235,11 +235,11 @@ const headerOf = (vm: VmSaves, save: string): string => {
     : parsed.failure.message;
 };
 
-const checkpointSave = (vm: VmSaves, image: ImageId): string | null => {
-  if (!vm.canSaveAt(image)) {
+const checkpointSave = (vm: VmSaves, snapshot: SnapshotId): string | null => {
+  if (!vm.canSaveAt(snapshot)) {
     return null;
   }
-  const written = vm.toSaveAt(image, "1.0", "beat");
+  const written = vm.toSaveAt(snapshot, "1.0", "beat");
   return written.ok ? written.save : null;
 };
 
@@ -344,12 +344,12 @@ const renameInFrame = (vm: VmDebug & VmValues, text: string): string[] => {
 };
 
 const searchNode = (
-  vm: VmSearch & VmRunning & VmImages,
-  image: ImageId,
+  vm: VmSearch & VmRunning & VmSnapshots,
+  snapshot: SnapshotId,
   verdicts: readonly Verdict[],
   target: ProgramAddress,
 ): { key: string; steps: readonly ProgramAddress[]; taken: number } | null => {
-  if (!vm.restore(image).ok) {
+  if (!vm.restore(snapshot).ok) {
     return null;
   }
   vm.setDecisions(verdicts);
@@ -369,7 +369,7 @@ const searchNode = (
   }
   const { site, value } = result.stop;
   const fork = vm.capture("delta");
-  const key = `${site}|${vm.imageDigest(fork)}`;
+  const key = `${site}|${vm.snapshotDigest(fork)}`;
   vm.extendDecisions([{ kind: "condition", site, value: value ?? true }]);
   const next = vm.run({ steps: 16_384, history: "skip", decisions: "pause" });
   if (next.stop.kind === "choices") {
@@ -452,10 +452,10 @@ const renderList = (
 
 const callers = {
   Host: [fixedHost],
-  VmProgram: [firstDeclarationIssue, updateProgram],
+  VmProgram: [firstDeclarationDiagnostic, updateProgram],
   VmRunning: [play, freshStart, greet],
   VmValues: [showLoading, definedNames, scoreOf],
-  VmImages: [checkpoint, rewindOneBeat],
+  VmSnapshots: [checkpoint, rewindOneBeat],
   VmSaves: [saveAndLoad, headerOf, checkpointSave],
   VmSaveValues: [editSave],
   VmSavedPositions: [carryExecuted, savedLineStillThere],

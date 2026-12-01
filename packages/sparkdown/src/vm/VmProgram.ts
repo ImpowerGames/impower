@@ -1,6 +1,6 @@
+import type { Declared } from "./Diagnostic";
 import type { Done, Failed } from "./Failed";
 import type { Host } from "./Host";
-import type { Declared } from "./Issue";
 import type { Vm } from "./Vm";
 
 export type PackedProgram = Uint8Array;

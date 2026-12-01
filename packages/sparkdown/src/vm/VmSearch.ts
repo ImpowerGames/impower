@@ -1,5 +1,5 @@
 import type { ProgramAddress } from "../compiler/types/ProgramAddress";
-import type { ImageId } from "./VmImages";
+import type { SnapshotId } from "./VmSnapshots";
 
 export type Verdict =
   | {
@@ -28,5 +28,5 @@ export interface VmSearch {
   setDecisions(verdicts: readonly Verdict[]): void;
   extendDecisions(verdicts: readonly Verdict[]): void;
   decisionCursors(): DecisionCursors;
-  imageDigest(image: ImageId): string | null;
+  snapshotDigest(snapshot: SnapshotId): string | null;
 }
