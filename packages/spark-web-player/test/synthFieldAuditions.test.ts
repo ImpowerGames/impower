@@ -54,6 +54,67 @@ describe("synth edits against newer script states", () => {
     expect(start).not.toHaveBeenCalled();
   });
 
+  it("refuses a release when a parent in another script changes while the edit is planned", async () => {
+    const palette = "file:///palette.sd";
+    const parent = "define chip as synth with\n  envelope = { attack = 0.010 }\nend\n";
+    let change = () => {};
+    const { controller, applied, state } = setup(story + "define coin as chip with\n  volume = 0.3\nend\n", {
+      extra: [{ uri: palette, text: parent }],
+      duringEdit: () => change(),
+    });
+    await controller.select({ uri, line: 3 });
+    controller.draftValues({ "envelope.attack": 0.02 }, true);
+    change = () => controller.invalidate(palette, [{ text: parent.replace("0.010", "0.030") }], 2);
+    expect(await controller.commit(setField("envelope.attack", 0.02, 0.001))).toBe(false);
+    expect(state()?.message).toBe("The script changed while you were editing. Nothing was written.");
+    expect(applied).toHaveLength(0);
+  });
+
+  it("auditions a quick scrub once when its synth is shown after the release", async () => {
+    const { controller, render, start, played, state, type, text } = setup();
+    gateRenders(render);
+    await controller.select({ uri, line: 1 });
+    expect(state()).toBeNull();
+    controller.move({ uri, line: 4 });
+    type(text().replace("attack = 0.010", "attack = 0.040"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.04, version: 2 });
+    await controller.select({ uri, line: 4 });
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    expect(played[0]![0]).toBeCloseTo(0.04, 5);
+    await controller.select({ uri, line: 4 });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it("auditions a quick scrub released while the synth's lookup is still running", async () => {
+    const { controller, render, start, played, type, text } = setup();
+    gateRenders(render);
+    await controller.select({ uri, line: 1 });
+    controller.move({ uri, line: 4 });
+    const looking = controller.select({ uri, line: 4 });
+    type(text().replace("attack = 0.010", "attack = 0.040"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.04, version: 2 });
+    await looking;
+    await controller.select({ uri, line: 4 });
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    expect(played[0]![0]).toBeCloseTo(0.04, 5);
+  });
+
+  it("auditions a script edit in a reopened script whose versions start again", async () => {
+    let generation = 1;
+    const { controller, start, type, text } = setup(undefined, { generation: () => generation });
+    await controller.select({ uri, line: 4 });
+    controller.invalidate(uri, [{ text: text() }], 12);
+    generation = 2;
+    type(text().replace("attack = 0.010", "attack = 0.040"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    await controller.select({ uri, line: 4 });
+    controller.auditionField({ uri, line: 4, path: "envelope.attack", value: 0.04, version: 2 });
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+  });
+
   it("renumbers the chain instead of overflowing the engine's order", () => {
     const full = { tremolo: { order: 2147483647 }, ring: { order: 2147483647 }, wahwah: { order: 2147483647 }, bitcrush: { order: 2147483647 }, delay: { order: 2147483647 } };
     const change = moveEffect(full, "delay", -1)!;

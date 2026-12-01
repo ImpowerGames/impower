@@ -237,7 +237,10 @@ function insertEntry(
     const after = afterTrailingComments(text, anchor, body.end ?? text.length);
     const eol = lineEnd(text, after);
     if (body.end !== undefined && body.end >= after && body.end < eol) {
-      return [{ from: after, to: body.end, insert: `\n${indent}${key} = ${value}\n${indentAt(text, body.define.from)}` }];
+      return [
+        { from: after, to: after, insert: `\n${indent}${key} = ${value}` },
+        { from: after, to: body.end, insert: `\n${indentAt(text, body.define.from)}` },
+      ];
     }
     return [{ from: eol, to: eol, insert: `\n${indent}${key} = ${value}` }];
   }
@@ -300,9 +303,9 @@ function removeEntry(text: string, entries: Entry[], index: number, close?: numb
       ? [{ from: start, to: end + 1, insert: replacement }, ...offLineSeparator]
       : [{ from: Math.max(0, start - 1), to: end, insert: replacement ? `\n${replacement.trimEnd()}` : "" }, ...offLineSeparator];
   }
-  const last = kept[kept.length - 1];
-  const keptText = !last ? "" : kept.map(({ from, to }) => text.slice(from, to)).join(" ") +
-    (last.line ? `\n${indentAt(text, entry.from)}` : " ");
+  const keptText = kept
+    .map((comment) => text.slice(comment.from, comment.to) + (comment.line ? `\n${indentAt(text, entry.from)}` : " "))
+    .join("");
   const spaces = (from: number) => from + text.slice(from).match(/^[ \t]*/)![0].length;
   if (topLevel) return [{ from: entry.from, to: spaces(entry.to), insert: keptText }];
   if (separator !== undefined) {
@@ -387,6 +390,7 @@ function planReset(document: SparkdownDocument, body: Body, path: readonly strin
   let level = chain.length - 1;
   while (level > 0 && chain[level]!.entries.every((entry) => entry.key === chain[level]!.key)) {
     const parent = chain[level - 1]!;
+    if (parent.entries.filter((entry) => entry.key === parent.key).length > 1) break;
     const table = parent.entries[lastIndexOfKey(parent.entries, parent.key)]!.value;
     if (table.kind !== "table") break;
     const inside = chain[level]!.entries;
@@ -415,9 +419,16 @@ export function planSynthEdits(
     }
   }
   changes.sort((a, b) => a.from - b.from || a.to - b.to);
+  const unique = changes.filter((change, index) => changes.findIndex((other) =>
+    other.from === change.from && other.to === change.to && other.insert === change.insert) === index);
   const merged: Change[] = [];
-  for (const change of changes) {
+  for (const change of unique) {
     const previous = merged[merged.length - 1];
+    if (previous && previous.from === previous.to && change.from === previous.from && change.to > change.from) {
+      previous.to = change.to;
+      previous.insert += change.insert;
+      continue;
+    }
     if (previous && !change.insert && !previous.insert && previous.from < previous.to && change.from <= previous.to) {
       previous.to = Math.max(previous.to, change.to);
       continue;

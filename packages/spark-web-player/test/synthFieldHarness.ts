@@ -29,7 +29,13 @@ const applyEdits = (text: string, edits: ApplySynthEditParams["edits"]) =>
 
 export function setup(
   initial = story + coin,
-  { lateNotice = false, extra = [] as { uri: string; text: string }[], duringApply = () => {} } = {},
+  {
+    lateNotice = false,
+    extra = [] as { uri: string; text: string }[],
+    duringApply = () => {},
+    duringEdit = () => {},
+    generation = undefined as (() => number) | undefined,
+  } = {},
 ) {
   const compiler = new SparkdownCompiler();
   compiler.configure({
@@ -78,7 +84,12 @@ export function setup(
     sampleRate: () => 48_000,
     eligible: () => true,
     change: (state) => states.push(state),
-    edit: async (params) => compiler.editSynth(params),
+    edit: async (params) => {
+      const planned = compiler.editSynth(params);
+      duringEdit();
+      return planned;
+    },
+    ...(generation ? { sourceGeneration: () => generation() } : {}),
     apply: async (params) => {
       applied.push(params);
       if (params.textDocument.version !== version) return { applied: false };

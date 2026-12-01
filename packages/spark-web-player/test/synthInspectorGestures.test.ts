@@ -92,6 +92,9 @@ it("starts a fresh drag after a cancelled pointer", () => {
   const { editor, slider } = mount();
   drag(slider, "0.02");
   slider.dispatchEvent(new Event("pointercancel", { bubbles: true }));
+  expect(editor.cancelDraft).toHaveBeenCalledTimes(1);
+  slider.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(editor.commit).not.toHaveBeenCalled();
   slider.dispatchEvent(new Event("pointerdown", { bubbles: true }));
   drag(slider, "0.03");
   slider.dispatchEvent(new Event("change", { bubbles: true }));

@@ -280,7 +280,7 @@ const scrubTheme = EditorView.baseTheme({
     cursor: "ew-resize",
   },
   [`.${DRAFT_CLASS}`]: {
-    backgroundColor: "var(--editor-field-edge, rgb(128 128 128 / 0.25))",
+    backgroundColor: "var(--editor-field-edge)",
     borderRadius: "2px",
   },
 });

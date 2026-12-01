@@ -104,9 +104,10 @@ export class SynthPreviewController {
   private applying?: string;
   private ownEdit?: { uri: string; version?: number };
   private removed?: { key: string; version?: number; group: string; values: SynthDraftValues };
-  private readonly noticed = new Map<string, number>();
+  private readonly noticed = new Map<string, { generation?: number; version: number }>();
   private readonly staleUris = new Set<string>();
   private gestureStart?: { key: string; base: Record<string, string> };
+  private pendingAudition?: { uri: string; line: number; version: number };
 
   constructor(private readonly host: SynthPreviewHost) {}
 
@@ -141,8 +142,25 @@ export class SynthPreviewController {
     return draft?.committed && draft.key === key && target.version <= draft.version ? draft.values : {};
   }
 
+  private noticedVersion(uri: string) {
+    const noticed = this.noticed.get(uri);
+    return noticed && noticed.generation === this.host.sourceGeneration?.(uri) ? noticed.version : 0;
+  }
+
+  private changedSince(key: string, target: NonNullable<InspectSynthResult>, started: SynthPreviewController["gestureStart"]) {
+    if (started) {
+      const base = this.shownBase(target);
+      const moved = started.key !== key || Object.entries(started.base)
+        .some(([path, value]) => (JSON.stringify(valueAt(base, path)) ?? "") !== value);
+      if (moved) return "The synth changed during the drag. Nothing was written.";
+    }
+    if (this.staleUris.size) return "The script changed while you were editing. Nothing was written.";
+    return undefined;
+  }
+
   draftValues(values: SynthDraftValues, begin?: boolean) {
     ++this.auditions;
+    this.pendingAudition = undefined;
     const target = this.state?.target;
     if (!target?.synth || target.diagnostic) return;
     const key = targetKey(target);
@@ -174,6 +192,7 @@ export class SynthPreviewController {
     ++this.gestures;
     ++this.auditions;
     this.gestureStart = undefined;
+    this.pendingAudition = undefined;
     if (!this.draftRecord || this.draftRecord.committed) return;
     this.draftRecord = undefined;
     this.refresh();
@@ -193,13 +212,8 @@ export class SynthPreviewController {
       if (this.state) this.show({ ...this.state, message });
       return false;
     };
-    if (started) {
-      const base = this.shownBase(target);
-      const moved = started.key !== key || Object.entries(started.base)
-        .some(([path, value]) => (JSON.stringify(valueAt(base, path)) ?? "") !== value);
-      if (moved) return refuse("The synth changed during the drag. Nothing was written.");
-    }
-    if (this.staleUris.size) return refuse("The script changed while you were editing. Nothing was written.");
+    const before = this.changedSince(key, target, started);
+    if (before) return refuse(before);
     let planned: SynthEditResult;
     try {
       planned = await this.host.edit({
@@ -215,6 +229,8 @@ export class SynthPreviewController {
     }
     if (!current()) return false;
     if ("refused" in planned) return refuse(planned.refused);
+    const during = this.changedSince(key, this.state?.target ?? target, started);
+    if (during) return refuse(during);
     if (!planned.edits.length) {
       if (this.draftRecord && !this.draftRecord.committed) this.draftRecord = undefined;
       this.refresh();
@@ -236,7 +252,7 @@ export class SynthPreviewController {
     }
     if (!applied.applied) return refuse("The script changed before the edit could be applied.");
     this.ownEdit = { uri: target.uri, version: applied.version };
-    if (applied.version != null && (this.noticed.get(target.uri) ?? 0) > applied.version) {
+    if (applied.version != null && this.noticedVersion(target.uri) > applied.version) {
       if (this.draftRecord?.key === key) this.draftRecord = undefined;
       this.refresh();
       return true;
@@ -275,10 +291,16 @@ export class SynthPreviewController {
     const target = this.state?.target;
     ++this.gestures;
     this.gestureStart = undefined;
-    if (!target?.synth || target.diagnostic || target.uri !== uri ||
-        line < target.range.start.line || line > target.range.end.line ||
-        version < Math.max(target.version, this.noticed.get(uri) ?? 0) ||
-        [...this.staleUris].some((stale) => stale !== uri)) {
+    const otherStale = [...this.staleUris].some((stale) => stale !== uri);
+    const shown = target != null && target.uri === uri && line >= target.range.start.line && line <= target.range.end.line;
+    if (!shown && !otherStale && version >= this.noticedVersion(uri)) {
+      this.cancelDraft();
+      this.ownEdit = { uri, version };
+      this.pendingAudition = { uri, line, version };
+      return;
+    }
+    if (!target?.synth || target.diagnostic || !shown || otherStale ||
+        version < Math.max(target.version, this.noticedVersion(uri))) {
       this.cancelDraft();
       return;
     }
@@ -514,7 +536,9 @@ export class SynthPreviewController {
     if (previous?.target.uri !== point.uri ||
         point.line < previous.target.range.start.line ||
         point.line > previous.target.range.end.line) {
+      const pending = this.pendingAudition;
       this.cancelAudio();
+      if (pending?.uri === point.uri && pending.line === point.line) this.pendingAudition = pending;
       this.show(null);
     } else {
       this.show({ ...previous, audio: undefined, message: undefined, explicit });
@@ -567,6 +591,16 @@ export class SynthPreviewController {
         message: target.diagnostic ?? target.hint,
         audio,
       });
+      const pending = this.pendingAudition;
+      if (pending) {
+        const covers = target.uri === pending.uri && pending.line >= target.range.start.line && pending.line <= target.range.end.line;
+        if (!covers || target.diagnostic) {
+          this.pendingAudition = undefined;
+        } else if (target.synth && target.version >= pending.version) {
+          this.pendingAudition = undefined;
+          void this.auditionDraft(targetKey(target), target.synth, audio);
+        }
+      }
       if (target.synth && !audio) {
         this.rendering = request;
         void this.render(target.synth as unknown as Synth, rate, id, current).finally(() => {
@@ -601,7 +635,9 @@ export class SynthPreviewController {
   }
 
   invalidate(uri?: string, changes?: readonly SparkdownDocumentContentChangeEvent[], version?: number) {
-    if (uri && version != null) this.noticed.set(uri, Math.max(version, this.noticed.get(uri) ?? 0));
+    if (uri && version != null) {
+      this.noticed.set(uri, { generation: this.host.sourceGeneration?.(uri), version: Math.max(version, this.noticedVersion(uri)) });
+    }
     if (changes && version != null) {
       for (const command of [...this.pendingCommands]) {
         if (command.point.uri !== uri) continue;
@@ -695,6 +731,7 @@ export class SynthPreviewController {
   }
 
   remove(uri: string) {
+    this.noticed.delete(uri);
     for (const command of [...this.pendingCommands]) {
       if (command.point.uri === uri && this.replaced(command)) this.end(command, "retired");
     }
@@ -739,6 +776,7 @@ export class SynthPreviewController {
   cancelAudio = () => {
     ++this.audition;
     ++this.auditions;
+    this.pendingAudition = undefined;
     const source = this.source;
     this.source = undefined;
     if (source) {

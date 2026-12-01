@@ -79,6 +79,10 @@ vi.mock("../src/utils/activatePortraitNormalization", () => ({
   activatePortraitNormalization: () =>
     state.activated.push("activatePortraitNormalization"),
 }));
+vi.mock("../src/utils/activateSynthValueNudge", () => ({
+  activateSynthValueNudge: () =>
+    state.activated.push("activateSynthValueNudge"),
+}));
 
 describe("the extension", () => {
   it("turns on the completion preview, the language client and the runtime diagnostics relay when it activates", async () => {
@@ -88,5 +92,6 @@ describe("the extension", () => {
     expect(state.activated).toContain("activateLanguageClient");
     expect(state.activated).toContain("activatePreviewGamePanel");
     expect(state.activated).toContain("activateRuntimeDiagnostics");
+    expect(state.activated).toContain("activateSynthValueNudge");
   });
 });

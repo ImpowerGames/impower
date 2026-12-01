@@ -202,6 +202,17 @@ describe("synth field edits", () => {
     });
   });
 
+  it("adds several groups inside a definition written on one line", () => {
+    const one = "define coin as synth with volume = 0.3 end\n";
+    expect(edit(one, 0, [
+      { kind: "set", path: ["delay", "order"], value: 1 },
+      { kind: "set", path: ["bitcrush", "order"], value: 0 },
+    ])).toEqual({
+      text: "define coin as synth with volume = 0.3\n  delay = { order = 1 }\n  bitcrush = { order = 0 }\nend\n",
+      count: 1,
+    });
+  });
+
   it("removes a field's separator past a block comment and keeps the comment", () => {
     const noted = "define coin as synth with\n  envelope = { attack = 0.010 --[[ Keep this note ]], release = 0.080 }\nend\n";
     expect(edit(noted, 0, [{ kind: "reset", path: ["envelope", "attack"] }])).toEqual({
@@ -301,6 +312,25 @@ describe("synth field edits", () => {
     expect(synthNumberFields(document, tree, undefined, schema).map(({ path }) => path)).toEqual(["envelope.release"]);
   });
 
+  it("keeps a line comment from a removed bracketed key on its own line", () => {
+    const keyed = "define coin as synth with\n  envelope = { [-- attack note\n--[[ more detail ]] \"attack\"] = 0.010, release = 0.080 }\nend\n";
+    const result = edit(keyed, 0, [{ kind: "reset", path: ["envelope", "attack"] }]);
+    expect(result).toEqual({
+      text: keyed.replace("[-- attack note\n--[[ more detail ]] \"attack\"] = 0.010, ", "-- attack note\n  --[[ more detail ]] "),
+      count: 1,
+    });
+    const { document, tree } = open((result as { text: string }).text);
+    expect(synthFieldSources(document, defineNodeAt(tree, document, 0)!)["envelope.release"]).toMatchObject({ kind: "literal", value: 0.08 });
+  });
+
+  it("keeps an earlier group of the same name when resetting a field of the later one", () => {
+    const repeated = "define coin as synth with\n  envelope = { release = 0.080 }\n  envelope = { attack = 0.010 }\nend\n";
+    expect(edit(repeated, 0, [{ kind: "reset", path: ["envelope", "attack"] }])).toEqual({
+      text: repeated.replace("{ attack = 0.010 }", "{  }"),
+      count: 1,
+    });
+  });
+
   it("edits only the declaration on the requested line when names repeat", () => {
     const twice = `${coin}define coin as synth with\n  envelope = { attack = 0.010 }\nend\n`;
     const result = edit(twice, 12, [{ kind: "set", path: ["envelope", "attack"], value: 0.02, step: 0.001 }]);
@@ -328,6 +358,9 @@ describe("synth number fields", () => {
       ["delay.length", "2 * 0.1", 3, true],
     ]);
     expect(fields[0]).toMatchObject({ value: 0.01, step: 0.001, min: 0, max: 1 });
+    const sent = JSON.parse(JSON.stringify(fields)) as Record<string, unknown>[];
+    expect(sent[4]).toEqual(expect.objectContaining({ path: "delay.length", calculated: true }));
+    expect(sent[4]).not.toHaveProperty("value");
   });
 });
 
