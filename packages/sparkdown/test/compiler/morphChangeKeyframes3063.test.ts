@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { morphRefsForStruct } from "../../src/morph/channel";
 
 const URI = "file:///main.sd";
 
@@ -106,6 +107,73 @@ describe("a change morph's keyframes name the change it plays on (#3063)", () =>
     expect(offset.diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([
       ["offset = 0.5", "A keyframe written as `from` takes its offset from that position. Remove `offset`."],
     ]);
+  });
+
+  test("refuses an assignment that shares its name with a position, written before or after it", () => {
+    const from = "    from { rim { state = dialogue } }\n";
+    const scalar = "    from = rim.dialogue\n";
+    const to = "    to { rim { state = action } }\n";
+    const errors = (keyframes: string) => compile(morph("rim_in", keyframes)).diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message]);
+    const refused = ["from = rim.dialogue", "`from` is not a keyframe. Write each keyframe as a position holding its pose, such as `from { eyes { state = closed } }`."];
+    expect(errors(scalar + from + to)).toEqual([refused]);
+    expect(errors(from + scalar + to)).toEqual([refused]);
+  });
+
+  test("a morph with another trigger keeps reading positions as before: an `offset` inside one and an assignment beside them raise nothing", () => {
+    const appear = (keyframes: string) =>
+      compile(`morph rim_in {\n  method = match\n  keyframes {\n${keyframes}  }\n  timing {\n    duration = 0.04\n  }\n}\n`).diagnostics.filter((d) => d.severity === 1);
+    expect(appear("    from {\n      offset = 0\n      rim { state = dialogue }\n    }\n    to { rim { state = action } }\n")).toEqual([]);
+    expect(appear("    from = rim.dialogue\n    from { rim { state = dialogue } }\n    to { rim { state = action } }\n")).toEqual([]);
+  });
+
+  test("keyframes inherited from a compiled morph are read at their offsets", () => {
+    for (const trigger of ["appear", "change"]) {
+      const compiler = new SparkdownCompiler();
+      const source = `morph child as base {\n  timing {\n    trigger = change\n  }\n}\n\n${SCENE}`;
+      compiler.configure({
+        useBuiltinsPrelude: false,
+        definitions: {
+          builtins: {
+            morph: {
+              base: {
+                $type: "morph",
+                $name: "base",
+                method: "match",
+                keyframes: [
+                  { offset: 0, rim: { state: "dialogue" } },
+                  { offset: 1, rim: { state: "action" } },
+                ],
+                timing: { trigger, duration: 0.04 },
+              },
+            },
+          },
+        },
+        files: [
+          { uri: URI, type: "script", name: "main", ext: "sd", text: source, version: 1, languageId: "sparkdown" },
+          { uri: "file:///box.svg", type: "image", name: "box", ext: "svg", data: BOX },
+        ],
+      } as any);
+      const program = compiler.compile({ textDocument: { uri: URI } }).program;
+      expect((program.diagnostics?.[URI] ?? []).filter((d) => d.severity === 1)).toEqual([]);
+      expect(program.morphs?.change?.["child"]).toEqual({ from: { rim: "dialogue" }, to: { rim: "action" } });
+    }
+  });
+
+  test("a group named like an Object property, such as `constructor`, is read as a group", () => {
+    const svg = BOX.replaceAll("header.", "constructor.");
+    const source = `${morph("adjust", "    from { rim { state = dialogue } }\n    to { constructor { state = on } }\n", "0.2")}\n${SCENE}`;
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      files: [
+        { uri: URI, type: "script", name: "main", ext: "sd", text: source, version: 1, languageId: "sparkdown" },
+        { uri: "file:///box.svg", type: "image", name: "box", ext: "svg", data: svg },
+      ],
+    } as any);
+    const program = compiler.compile({ textDocument: { uri: URI } }).program;
+    expect(program.diagnostics?.[URI] ?? []).toEqual([]);
+    const look = (rim: string, state: string) => ({ $type: "filtered_image", $name: "box", image: { $type: "image", $name: "box" }, attributes: [`rim.${rim}`, `constructor.${state}`] });
+    const refs = morphRefsForStruct(program.context, program.morphs, look("action", "on"), undefined, { struct: look("dialogue", "off") });
+    expect(refs.map((ref) => [...ref.groups].sort())).toEqual([["constructor", "rim"]]);
   });
 
   test("refuses keyframes inherited from a parent that writes them at percentages or offsets, and accepts `from` and `to`", () => {

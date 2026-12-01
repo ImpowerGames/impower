@@ -113,6 +113,12 @@ export const MORPH_CHANGE_KEYFRAME_POSITIONS = "A change morph's keyframes hold 
 
 export const MORPH_CHANGE_KEYFRAME_MOVEMENT = "A change morph's keyframes name states, not movement.";
 
+export const changeKeyframeEntryProblem = (key: string) =>
+  `\`${key}\` is not a keyframe. Write each keyframe as a position holding its pose, such as \`from { eyes { state = closed } }\`.`;
+
+export const changeKeyframeOffsetProblem = (position: string) =>
+  `A keyframe written as \`${position}\` takes its offset from that position. Remove \`offset\`.`;
+
 export type MorphChangeEnd = "from" | "to";
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
@@ -279,7 +285,7 @@ export const MORPH_FIELD_DOCS: Record<string, string> = {
   partner:
     "The labels whose drawing this label's drawings take in a pose that draws none of them: one label, such as `eyelash-left`, or a list in priority order, such as `{ eyeball-shadow-left; eyelash-left }`. The first listed label the pose draws decides, and the label's own name in the list pairs by name at that rank. The drawing moves into the shape of that label's drawing nearest it, keeping its own paint and its place in paint order, and stays in that shape while the pose holds.",
   keyframes:
-    "The poses, as `{ … }` entries with an `offset` or as positions (`from { … }`, `50% { … }`, `to { … }`). Each pose holds containers such as `eyes { … }` with a `state` and layer properties. Every group the morph drives needs its `state` in the first pose. As in CSS keyframes, a pose that leaves a group or property out moves between the nearest poses that set it; a last pose that leaves a group out holds the morph's rest there, and a first or last pose that leaves a layer property out uses its resting value (no movement, opacity 1). Each group rests in the state `rest` gives it, or else in the state of the last pose that names it.",
+    "The poses, as `{ … }` entries with an `offset` or as positions (`from { … }`, `50% { … }`, `to { … }`). Each pose holds containers such as `eyes { … }` with a `state` and layer properties. Every group the morph drives needs its `state` in the first pose. As in CSS keyframes, a pose that leaves a group or property out moves between the nearest poses that set it; a last pose that leaves a group out holds the morph's rest there, and a first or last pose that leaves a layer property out uses its resting value (no movement, opacity 1). Each group rests in the state `rest` gives it, or else in the state of the last pose that names it. A change morph's keyframes instead name the change it plays on: a `from` pose, a `to` pose or both, each giving groups a `state` and nothing else, with no group needing a state in both.",
   timing: "When and how often the morph plays.",
   replay:
     "A chance for each play to go back over part of its keyframes before it finishes: `replay { from = 0%; to = 66.667%; chance = 50% }`. Each time the play reaches `to` with a replay still to make, it holds the pose at `to` for a pause drawn between `delay_min` and `delay_max`, then continues from `from`. A replay lengthens its play by the time between `from` and `to` plus its pause; `duration` stays the time of one straight pass. To repeat more than one stretch, write each range inside the block as a `{ … }` entry on its own line, such as `{ from = 40%; to = 80%; chance = 25% }`, each with its own fields and its own rolls.",
@@ -294,7 +300,7 @@ export const MORPH_FIELD_DOCS: Record<string, string> = {
   clips:
     "Apertures cut from the facing edges of `between` layers and applied to the `targets` layers.",
   trigger:
-    "What starts the morph: `appear` (default) plays it on its own schedule from the moment its portrait appears; `speech` marks it as a speech morph, which never plays on its own schedule: in the preview, in play and in its still it shows its rest; `change` plays it once when the options chosen for a portrait already on screen change, from the drawing on screen to the drawing the new options choose. A speech morph takes no `delay` or `iterations`. A change morph has no keyframes of its own and takes no `iterations`, `direction`, `iteration_delay_min`, `iteration_delay_max` or `replay`.",
+    "What starts the morph: `appear` (default) plays it on its own schedule from the moment its portrait appears; `speech` marks it as a speech morph, which never plays on its own schedule: in the preview, in play and in its still it shows its rest; `change` plays it once when the options chosen for a portrait already on screen change, from the drawing on screen to the drawing the new options choose. A speech morph takes no `delay` or `iterations`. A change morph's keyframes, when it has them, name the change it plays on with a `from` pose, a `to` pose or both, and for each changed group the most specific change morph plays. A change morph takes no `iterations`, `direction`, `iteration_delay_min`, `iteration_delay_max` or `replay`.",
   sync:
     "When a speech morph's plays start: `none` (default) plays it again and again while its character speaks; `beep` starts a play on each of its character's voice beeps that finds no play in progress, so a beep that arrives during a play is skipped. A line spoken by a clip on the `voice` channel has no beeps, and its plays follow one another. Only a `trigger = speech` morph takes it. A morph with `sync = beep` takes no `iteration_delay_min` or `iteration_delay_max`.",
   duration: `Seconds one play lasts, at least ${MORPH_MIN_DURATION} (one millisecond). Default 0.25.`,

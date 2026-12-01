@@ -50,6 +50,25 @@ describe("completion in a change morph's keyframes (#3063)", () => {
     expect(labelsAt(appear)).toContain("offset");
   });
 
+  test("offers the groups of every picture once a pose names a group on another, since each group plays on its own", () => {
+    const split = (only: string) =>
+      BOX.split("\n")
+        .filter((line) => !line.includes("data-name=\"") || line.includes(`${only}.`))
+        .join("\n");
+    const twoPictures = {
+      context: {
+        morph: { $default: {} },
+        image: {
+          rimmed: { $type: "image", $name: "rimmed", uri: "file:///rimmed.svg", attribute_vocabulary: buildSVGAttributeVocabulary(split("rim")) },
+          headed: { $type: "image", $name: "headed", uri: "file:///headed.svg", attribute_vocabulary: buildSVGAttributeVocabulary(split("header")) },
+        },
+      },
+    } as any;
+    const labels = (source: string) => completeAt(source, twoPictures).map((item) => String(item.label));
+    expect(labels(CHANGE("    from { rim { state = dialogue } }\n    to {\n      |\n    }"))).toEqual(expect.arrayContaining(["rim", "header"]));
+    expect(labels(CHANGE("    from { rim { state = dialogue } }\n    to {\n      header { state = | }\n    }"))).toEqual(["off", "on"]);
+  });
+
   test("reads the trigger the timing block assigns, not a comment that mentions one", () => {
     const commented = CHANGE("    to {\n      rim {\n        |\n      }\n    }").replace("trigger = change", "trigger = appear -- trigger = change");
     expect(labelsAt(commented)).toContain("translate");

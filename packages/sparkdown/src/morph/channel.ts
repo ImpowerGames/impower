@@ -329,13 +329,21 @@ function changeMembers(
     if (!entry || bindVariant(vocabulary, name, resolved.selection, entry.requirements).status !== "active") return undefined;
     return { recipe: entry.recipe, text, groups: entry.groups, change: true as const };
   };
+  const playsMove = (morph: string, move: ChangeMove) => {
+    const keyframes = [
+      { offset: 0, [move.group]: { state: move.from } },
+      { offset: 1, [move.group]: { state: move.to } },
+    ];
+    const requirements = morphRequirements({ keyframes, ...own(channel.conditions ?? {}, morph) });
+    return bindVariant(vocabulary, name, resolved.selection, requirements).status === "active";
+  };
   const morphs = Object.keys(channel.change ?? {}).sort();
   const taken = new Map<string, ChangeMove[]>();
   const shared = new Map<string, ChangeShare>();
   for (const move of moves) {
     const ranked = morphs
       .map((morph) => ({ morph, rank: changeRank(own(channel.change, morph) ?? {}, move) }))
-      .filter(({ morph, rank }) => rank >= 0 && changeMember(morph, [move]));
+      .filter(({ morph, rank }) => rank >= 0 && playsMove(morph, move));
     const best = Math.max(-1, ...ranked.map(({ rank }) => rank));
     const winners = ranked.filter(({ rank }) => rank === best).map(({ morph }) => morph);
     if (winners.length === 1) {
@@ -366,8 +374,8 @@ interface ChangeMove {
 
 function changeRank(poses: MorphChangePoses, move: ChangeMove): number {
   if (!poses.from && !poses.to) return 0;
-  const from = poses.from?.[move.group];
-  const to = poses.to?.[move.group];
+  const from = own(poses.from, move.group);
+  const to = own(poses.to, move.group);
   if (from === undefined && to === undefined) return -1;
   if ((from !== undefined && from !== move.from) || (to !== undefined && to !== move.to)) return -1;
   return (from === undefined ? 0 : 1) + (to === undefined ? 0 : 1);

@@ -27,6 +27,8 @@ import {
   MORPH_CHANGE_KEYFRAME_POSITIONS,
   MORPH_CHANGE_UNUSED_REPLAY,
   changeKeyframeEnd,
+  changeKeyframeEntryProblem,
+  changeKeyframeOffsetProblem,
   changeKeyframeStates,
   isChangeMorph,
   MORPH_SPREAD_PROBLEM,
@@ -330,6 +332,7 @@ export interface MorphDeclaration {
   parentEffective: Record<string, unknown> | null;
   timingWritten: ReadonlySet<string>;
   inheritedKeyframes?: { frames: readonly unknown[]; sources: WeakMap<object, StructSource> };
+  keyframesFromUnwrittenParent?: true;
 }
 
 export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
@@ -723,7 +726,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
     : 0;
   const effectiveTrigger = isRecord(effective["timing"]) ? effective["timing"]["trigger"] : undefined;
   if (effectiveTrigger === "change") {
-    const written = Array.isArray(own["keyframes"]);
+    const written = Array.isArray(own["keyframes"]) && !decl.keyframesFromUnwrittenParent;
     const inheritedFrom = !written && decl.parent && Array.isArray(effectiveKeyframes) && !isChangeMorph(decl.parentEffective) ? decl.parent : null;
     if (written || inheritedFrom) {
       const supplied = written ? undefined : decl.inheritedKeyframes;
@@ -731,6 +734,10 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
       const positionOf = (keyframe: object) => (written ? src(keyframe)?.position : supplied?.sources.get(keyframe)?.position);
       const report = (span: Span | undefined | null, message: string) =>
         inheritedFrom ? push(inheritedFrom, `\`keyframes\`, inherited: ${message}`) : push(span ?? keySpan(own, "keyframes"), message);
+      const listSource = written ? src(frames) : supplied?.sources.get(frames);
+      for (const { key, span, position } of listSource?.dropped ?? []) {
+        report(span, position ? changeKeyframeOffsetProblem(position) : changeKeyframeEntryProblem(key));
+      }
       const ends: Partial<Record<"from" | "to", Record<string, unknown>>> = {};
       frames.forEach((keyframe, index) => {
         if (!isRecord(keyframe)) return;

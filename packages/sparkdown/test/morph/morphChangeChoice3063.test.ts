@@ -60,6 +60,31 @@ describe("choosing a change morph for each changed group (#3063)", () => {
     expect(played({ rim_in: RIM_IN, lift: LIFT })).toEqual(["rim_in"]);
   });
 
+  test("the compiler says which group a change morph cannot move there, not that the morph does not apply", () => {
+    const text = `morph both {
+  method = match
+  keyframes {
+    from { rim { state = dialogue } }
+    to {
+      rim { state = action }
+      header { state = on }
+    }
+  }
+  timing {
+    trigger = change
+  }
+}
+`;
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      files: [{ uri: MAIN, name: "main", type: "script", ext: "sd", text, languageId: "sparkdown", version: 1 }, ...BOX.map(asset)] as never,
+    });
+    const program = compiler.compile({ textDocument: { uri: MAIN } }).program!;
+    const messages = (program.diagnostics?.[MAIN] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    expect(messages.some((message) => message.startsWith("`both` cannot move `header`"))).toBe(true);
+    expect(messages.filter((message) => message.includes("does not apply"))).toEqual([]);
+  });
+
   test("two equally specific morphs for one group report it and leave it to cut", () => {
     const shared: ChangeShare[] = [];
     expect(played({ rim_in: RIM_IN, rim_twin: RIM_IN }, shared)).toEqual([]);

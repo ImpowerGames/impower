@@ -368,7 +368,11 @@ function validateWithUnwrittenParents(
       return alias ? combinedSource(obj, alias) : base.get(obj);
     },
   } as WeakMap<object, StructSource>;
-  const issues: LocatedMorphIssue[] = validateMorphDeclaration({ ...decl, own: { ...decl.own, struct, sources } });
+  const issues: LocatedMorphIssue[] = validateMorphDeclaration({
+    ...decl,
+    own: { ...decl.own, struct, sources },
+    ...(Object.hasOwn(inherited, "keyframes") ? { keyframesFromUnwrittenParent: true as const } : {}),
+  });
   for (const { group, keyframe, message } of poseStateProblems(inherited)) {
     const label = keyframe === undefined ? `\`rest.${group}.state\`` : `\`keyframes\` (keyframe ${keyframe + 1})`;
     const field = keyframe === undefined ? "rest" : "keyframes";
@@ -561,12 +565,14 @@ function coverageIssues(
     });
   }
 
+  const change = isChangeMorph(effective);
+  const groupList = (groups: readonly string[]) => [...new Set(groups)].map((g) => `\`${g}\``).join(" or ");
   for (const candidate of binding.candidates) {
     if (candidate.excluded) continue;
     const related = candidate.uri
       ? { uri: candidate.uri, message: `Artwork for \`${candidate.image}\`` }
       : undefined;
-    if (candidate.missingGroups.length > 0 && !isChangeMorph(effective)) {
+    if (candidate.missingGroups.length > 0 && !change) {
       warn(
         nameSpan,
         `${label} does not apply to image \`${candidate.image}\`: it has no ${candidate.missingGroups.map((g) => `\`${g}\``).join(" or ")} group. A morph applies only to images with every group it drives.`,
@@ -576,7 +582,9 @@ function coverageIssues(
     for (const { group, state } of candidate.missingStates) {
       warn(
         nameSpan,
-        `${label} does not apply to image \`${candidate.image}\`: its \`${group}\` group has no \`${state}\` state.`,
+        change
+          ? `${label} cannot move \`${group}\` on image \`${candidate.image}\`: its \`${group}\` group has no \`${state}\` state.`
+          : `${label} does not apply to image \`${candidate.image}\`: its \`${group}\` group has no \`${state}\` state.`,
         related,
       );
     }
@@ -584,7 +592,9 @@ function coverageIssues(
       if (variant.status !== "skipped") continue;
       warn(
         nameSpan,
-        `${label} does not apply to \`${variant.name}\`: ${variant.problems.map((p) => p.message).join("; ")}.`,
+        change
+          ? `${label} cannot move ${groupList(variant.problems.map((p) => p.group))} on \`${variant.name}\`: ${variant.problems.map((p) => p.message).join("; ")}.`
+          : `${label} does not apply to \`${variant.name}\`: ${variant.problems.map((p) => p.message).join("; ")}.`,
         related,
       );
     }

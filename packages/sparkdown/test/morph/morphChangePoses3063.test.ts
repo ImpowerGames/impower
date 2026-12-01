@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { changeKeyframeEnd, isChangeMorph, morphChangePoses } from "../../src/compiler/morph/morphSchema";
+import { MORPH_FIELD_DOCS, changeKeyframeEnd, isChangeMorph, morphChangePoses } from "../../src/compiler/morph/morphSchema";
 
 describe("the change a change morph's keyframes name (#3063)", () => {
   test("`from` is the keyframe at offset 0 and `to` the one at offset 1, each read as group states (`readMorphBody` has already written each state without its group)", () => {
@@ -21,6 +21,12 @@ describe("the change a change morph's keyframes name (#3063)", () => {
     expect(changeKeyframeEnd({ offset: 0 }, undefined, false)).toBeUndefined();
     expect(changeKeyframeEnd({ offset: 1 }, undefined, true)).toBe("to");
     expect(changeKeyframeEnd({ offset: 0.5 }, undefined, true)).toBeUndefined();
+  });
+
+  test("the hover help for `trigger` and `keyframes` says what a change morph's keyframes do", () => {
+    expect(MORPH_FIELD_DOCS["trigger"]).toContain("A change morph's keyframes, when it has them, name the change it plays on");
+    expect(MORPH_FIELD_DOCS["trigger"]).not.toContain("no keyframes of its own");
+    expect(MORPH_FIELD_DOCS["keyframes"]).toContain("A change morph's keyframes instead name the change it plays on");
   });
 
   test("a change morph is one whose timing has `trigger = change`", () => {

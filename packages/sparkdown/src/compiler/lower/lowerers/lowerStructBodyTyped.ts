@@ -21,6 +21,7 @@ export interface SourceSpan {
 export interface StructSource {
   line?: SourceSpan;
   position?: string;
+  dropped?: { key: string; span: SourceSpan; position?: string }[];
   keys: Map<string, SourceSpan>;
   values: Map<string, SourceSpan>;
   lines: Map<string, SourceSpan>;
@@ -170,7 +171,7 @@ function diagnose(
 function keyframesFromPositionKeys(
   headers: HeaderEntry[],
   hasArrayItems: boolean,
-  lines: Map<string, SourceSpan>,
+  loose: { key: string; span: SourceSpan }[],
   ctx: LowerContext,
   sink: InkDiagnostic[] | undefined,
   sources?: WeakMap<object, StructSource>,
@@ -186,17 +187,6 @@ function keyframesFromPositionKeys(
       "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`from { … }`, `40% { … }`, `to { … }`) or every keyframe as a `{ … }` entry with an `offset`.",
     );
     return null;
-  }
-
-  const positions = new Set(headers.map((h) => h.key));
-  for (const [key, node] of lines) {
-    if (positions.has(key)) continue;
-    diagnose(
-      sink,
-      ctx,
-      node,
-      `\`${key}\` is not a keyframe. Write each keyframe as a position holding its pose, such as \`from { eyes { state = closed } }\`.`,
-    );
   }
 
   const seen = new Set<number>();
@@ -229,14 +219,6 @@ function keyframesFromPositionKeys(
       body && typeof body === "object" && !Array.isArray(body)
         ? (body as Record<string, unknown>)
         : {};
-    if ("offset" in props) {
-      diagnose(
-        sink,
-        ctx,
-        sources?.get(props)?.lines.get("offset") ?? h.node,
-        `A keyframe written as \`${h.key}\` takes its offset from that position. Remove \`offset\`.`,
-      );
-    }
     frames.push({ offset, frame: { ...props, offset }, header: h });
   }
 
@@ -244,6 +226,13 @@ function keyframesFromPositionKeys(
   const result = frames.map((f) => f.frame);
   if (sources) {
     const list = newSource();
+    const dropped: NonNullable<StructSource["dropped"]> = [...loose];
+    for (const f of frames) {
+      const body = f.header.value;
+      const span = body && typeof body === "object" && "offset" in body ? sources.get(body)?.lines.get("offset") : undefined;
+      if (span) dropped.push({ key: "offset", span, position: f.header.key });
+    }
+    if (dropped.length) list.dropped = dropped;
     for (const f of frames) {
       const body = f.header.value;
       const bodySource =
@@ -277,10 +266,11 @@ function evaluate(
   value: Record<string, unknown> | unknown[];
   headers: HeaderEntry[];
   hasArrayItems: boolean;
-  lines: Map<string, SourceSpan>;
+  loose: { key: string; span: SourceSpan }[];
 } {
   const obj: Record<string, unknown> = {};
   const headers: HeaderEntry[] = [];
+  const loose: { key: string; span: SourceSpan }[] = [];
   const source = newSource(containerLine);
   const literalItems = options.literalListKeys?.has(containerKey) ?? false;
   let arr: unknown[] | null = null;
@@ -320,7 +310,7 @@ function evaluate(
             ? keyframesFromPositionKeys(
                 sub.headers,
                 sub.hasArrayItems,
-                sub.lines,
+                sub.loose,
                 ctx,
                 sink,
                 options.sources,
@@ -354,6 +344,7 @@ function evaluate(
         source.keys.set(key, keyNode!);
         source.lines.set(key, line);
         if (value) source.values.set(key, value);
+        loose.push({ key, span: line });
       }
       continue;
     }
@@ -364,11 +355,12 @@ function evaluate(
       options.sources?.set(obj[text] as object, newSource(line));
       source.keys.set(text, line);
       source.lines.set(text, line);
+      loose.push({ key: text, span: line });
     }
   }
   const value = arr ?? obj;
   options.sources?.set(value, source);
-  return { value, headers, hasArrayItems: arr != null, lines: source.lines };
+  return { value, headers, hasArrayItems: arr != null, loose };
 }
 
 export function parseStructBodyTyped(

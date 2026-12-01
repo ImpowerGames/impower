@@ -129,9 +129,12 @@ export function getMorphCompletions(
     }
     ancestor = found.parent ?? struct["$extends"];
   }
-  const candidates = images.filter((image) =>
-    [...driven].some((group) => image.vocabulary.groups[group]),
-  );
+  const changeMorph = () =>
+    braces?.trigger !== undefined ? braces.trigger === "change" : isChangeMorph(compiledAncestor(context, block.name)?.struct);
+  const changeKeyframes = path[0] === "keyframes" && changeMorph();
+  const candidates = changeKeyframes
+    ? images
+    : images.filter((image) => [...driven].some((group) => image.vocabulary.groups[group]));
   const labelImages = candidates.length > 0 ? candidates : images;
 
   const conditionStates = () => {
@@ -209,14 +212,15 @@ export function getMorphCompletions(
       const partial = dot >= 0 ? typed.slice(dot + 1) : typed;
       const having = candidates.filter((image) => image.vocabulary.groups[group]);
       const states = new Set(having.flatMap((image) => image.vocabulary.groups[group]!.options));
+      const pool = changeKeyframes ? having : candidates;
       for (const state of states) {
         const covering = having.filter((image) =>
           groupHasState(image.vocabulary, group, state),
         );
-        const everywhere = covering.length === candidates.length;
+        const everywhere = covering.length === pool.length;
         const detail = everywhere
           ? `${group} state in every candidate image`
-          : `${group} state in ${covering.length} of ${candidates.length} candidate images: ${covering.map((c) => c.name).join(", ")}`;
+          : `${group} state in ${covering.length} of ${pool.length} candidate images: ${covering.map((c) => c.name).join(", ")}`;
         add({
           label: state,
           kind: CompletionItemKind.EnumMember,
@@ -224,7 +228,7 @@ export function getMorphCompletions(
           labelDetails: {
             description: everywhere
               ? "all images"
-              : `${covering.length} of ${candidates.length} images`,
+              : `${covering.length} of ${pool.length} images`,
           },
           textEdit: { range: replaceRange(partial.length), newText: state },
         });
@@ -352,8 +356,6 @@ export function getMorphCompletions(
     });
 
   const [first, second, third, fourth] = path;
-  const changeMorph = () =>
-    braces?.trigger !== undefined ? braces.trigger === "change" : isChangeMorph(compiledAncestor(context, block.name)?.struct);
   if (path.length === 0) {
     MORPH_ROOT_FIELDS.forEach(addField);
   } else if (first !== undefined && CONDITION_KEYS.has(first) && (path.length === 1 || (path.length === 2 && second === "-"))) {
@@ -390,17 +392,16 @@ export function getMorphCompletions(
     first === "keyframes" &&
     path.length === 2
   ) {
-    const change = changeMorph();
-    if (second === "-" && !change) addField("offset");
+    if (second === "-" && !changeKeyframes) addField("offset");
     const groups = new Set(
       (candidates.length > 0 ? candidates : images).flatMap((image) =>
         Object.keys(image.vocabulary.groups),
       ),
     );
     for (const group of groups) addLabel(group, containerSuffix, "attribute group");
-    if (!change) for (const label of labels) addLabel(label, containerSuffix, "layer label");
+    if (!changeKeyframes) for (const label of labels) addLabel(label, containerSuffix, "layer label");
   } else if (first === "keyframes" && path.length === 3) {
-    if (changeMorph()) addField("state");
+    if (changeKeyframes) addField("state");
     else MORPH_CONTAINER_FIELDS.forEach(addField);
   } else if (first === "clips" && (path.length === 1 || (path.length === 2 && second === "-"))) {
     MORPH_CLIP_FIELDS.forEach(addField);
