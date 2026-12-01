@@ -1925,13 +1925,37 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     delete this._state.styleImage?.[target]?.shows;
   }
 
+  followStyleImageShows(target: string, sequence: ImageInstruction[]): void {
+    const shows = this._state.styleImage?.[target]?.shows;
+    if (shows) {
+      for (const [path, state] of Object.entries(shows)) {
+        shows[path] = this.image.recorded(structuredClone(state), sequence);
+      }
+    }
+  }
+
+  emptyStyleImageShows(target: string, paths: readonly string[]): void {
+    const shows = this._state.styleImage?.[target]?.shows;
+    if (shows) {
+      for (const path of paths) {
+        if (shows[path]) {
+          shows[path] = [];
+        }
+      }
+    }
+  }
+
   protected styleImageShows(entry: StyleImageState, target: string, path: string): ImageState[] {
     return entry.shows?.[path] ?? this._state.image?.[target] ?? [];
   }
 
+  protected styleImageHolders(target: string): Element[] {
+    return this.styleImageElements().filter((element) => this.styleImageTarget(element) === target);
+  }
+
   protected pinStyleImageShows(entry: StyleImageState, target: string): void {
     const current = this._state.image?.[target] ?? [];
-    for (const element of this.textElements(target)) {
+    for (const element of this.styleImageHolders(target)) {
       const path = this.elementPath(element) ?? element.id;
       if (!entry.shows?.[path]) {
         (entry.shows ??= {})[path] = structuredClone(current);
@@ -1945,11 +1969,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected restoreStyleImages(): Promise<void>[] {
     const tasks: Promise<void>[] = [];
+    const emptied = new Set(this._state.pictureCleared ?? []);
     for (const [target, entry] of Object.entries(this._state.styleImage ?? {})) {
-      for (const element of this.textElements(target)) {
-        const shows = entry.shows?.[this.elementPath(element) ?? element.id];
-        if (shows && this.pictureShown(shows)) {
-          tasks.push(this.image.restoreOn(target, element, shows));
+      for (const element of this.styleImageHolders(target)) {
+        const path = this.elementPath(element) ?? element.id;
+        const shows = entry.shows?.[path];
+        if (shows) {
+          tasks.push(this.image.restoreOn(target, element, !emptied.has(path) && this.pictureShown(shows) ? shows : null));
         }
       }
     }
@@ -8445,7 +8471,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      async restoreOn(target: string, element: Element, state: ImageState[]) {
+      async restoreOn(target: string, element: Element, state: ImageState[] | null) {
         await this.applyChanges(target, state, true, undefined, undefined, false, [element]);
       }
 
@@ -8490,12 +8516,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const elements = $.clearReach(target, "marked");
             if ($.fullyMarked(target)) {
               delete $._state.image?.[target];
+              $.forgetStyleImageShows(target);
             } else {
               const paths = $.markedPaths(target);
               if (paths.length > 0) {
                 $._state.pictureCleared = [
                   ...new Set([...($._state.pictureCleared ?? []), ...paths]),
                 ];
+                $.emptyStyleImageShows(target, paths);
               }
             }
             if (!$.context?.system?.simulating) {
@@ -8518,6 +8546,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             if (state) {
               $._state.image ??= {};
               $._state.image[target] = state;
+              $.forgetStyleImageShows(target);
               await this.applyChanges(target, state, true);
             }
           }),
@@ -8851,7 +8880,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.pictureShown($._state.image?.[target]) ||
           $.exiting(target) ||
           sequence.some((e) => e.control === "show" && e.assets?.length);
-        $.holdStyleImages(target);
+        if (sequence.some((e) => e.assets?.length || e.control === "hide")) {
+          $.holdStyleImages(target);
+        } else {
+          $.followStyleImageShows(target, sequence);
+        }
         this.saveState(target, sequence);
         if ($._state.pictureCleared) {
           const refilled = new Set($.markedPaths(target));

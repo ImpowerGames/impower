@@ -152,6 +152,44 @@ describe("the player reports a style's `image` (#3062)", () => {
     expect(await watched(`layout main {\n  box { image }\n  other { image }\n}\n\nstyle box {\n  opacity = 0.5\n}\n\nscene start\n  Hello.\nend\n`)).toEqual([]);
   });
 
+  test("stops reading a reused holder once a reconcile removes its mark", async () => {
+    const h = createDOMHarness(`layout main {\n  box #image=ui_box { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
+    await h.ready;
+    await flushMicrotasks(10);
+    const ui = h.ui as any;
+    const holder = element(h, "box");
+    const image = holder.querySelector<HTMLElement>(".image")!;
+    expect(ui._imageHolders.has(holder)).toBe(true);
+    const idOf = (el: HTMLElement) => (el as HTMLElement & { __sdId: string }).__sdId;
+    const create = (el: HTMLElement, parent: HTMLElement, name: string) =>
+      ui.onReceiveRequest({
+        jsonrpc: "2.0",
+        id: name,
+        method: "ui/create",
+        params: { element: idOf(el), parent: idOf(parent), name, type: el.tagName.toLowerCase(), breakpoints: {} },
+      });
+    ui.beginReconcilePass();
+    await create(holder, holder.parentElement!, "box");
+    await create(image, holder, "image");
+    expect(holder.hasAttribute("data-style-image")).toBe(false);
+    expect(image.parentElement).toBe(holder);
+    const view = holder.ownerDocument.defaultView!;
+    const computed = view.getComputedStyle;
+    const read: Element[] = [];
+    view.getComputedStyle = ((el: Element, pseudo?: string | null) => {
+      read.push(el);
+      return computed.call(view, el, pseudo);
+    }) as typeof view.getComputedStyle;
+    try {
+      ui.readStyleImages();
+      await flushMicrotasks(10);
+    } finally {
+      view.getComputedStyle = computed;
+    }
+    expect(read).not.toContain(holder);
+    expect(ui._imageHolders.has(holder)).toBe(false);
+  });
+
   test("an element with no content still reports", async () => {
     const { h, reports } = await open();
     expect(element(h, "tray").style.display).toBe("none");

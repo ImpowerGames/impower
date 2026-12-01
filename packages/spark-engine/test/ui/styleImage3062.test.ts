@@ -292,13 +292,29 @@ describe("a style's `image` (#3062)", () => {
     await displayLive(h);
     await displayLive(h);
     await displayLive(h, "ui_box:shape.action");
+    expect(writes(h).filter((m: any) => m.params.bends)).toHaveLength(1);
+    h.reset();
+    await report(h, "ui_box:shape.action");
+    expect(writes(h)).toEqual([]);
     for (let hover = 0; hover < 3; hover += 1) {
       await report(h, "ui_box:header.on");
       await report(h, "ui_box:shape.action");
     }
-    const state = (h.game.module.ui as any)._state.styleImage.box;
-    expect(state.done ?? []).toHaveLength(new Set(state.done ?? []).size);
-    expect((state.done ?? []).length).toBeLessThanOrEqual(1);
+    expect(writes(h)).toHaveLength(6);
+    expect((h.game.module.ui as any)._state.styleImage.box.done).toHaveLength(1);
+  });
+
+  test("a click that settles a line whose bend is still current draws the bent picture at once", async () => {
+    const h = await opened();
+    await report(h, "ui_box");
+    await displayLive(h);
+    await displayLive(h);
+    const coordinator = await displayLive(h, "ui_box:shape.action");
+    expect(writes(h).filter((m: any) => m.params.bends).map(shown)).toEqual(["ui_box:shape.action"]);
+    h.reset();
+    (coordinator as any).showWhole();
+    await flushMicrotasks(40);
+    expect(writes(h).filter((m: any) => m.params.instant).map(shown)).toEqual(["ui_box:shape.action"]);
   });
 
   test("a hover while a line's bend is still drawing stays after a click settles the line", async () => {
@@ -537,5 +553,136 @@ end
     h.reset();
     await report(h, "first", h.game.module.ui.findIds("box")[0]);
     expect([...displayed, ...pictures(h.messages)].at(-1)?.picture).toBe("first");
+  });
+});
+
+describe("a style's `image` on several elements through a reconnect, a move, a checkpoint and a cast (#3062)", () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>';
+  const assets = ["first", "second"].map((name) => ({ uri: `inmemory:///${name}.svg`, type: "image", name, ext: "svg", data: svg })) as any[];
+  const options = { assets, reactive: true, autoOpenAll: false };
+  const scene = (cue = "Hello.") => `scene start\n  ${cue}\nend\n`;
+
+  const shownOn = (h: UIHarness, target = "box"): string[] => {
+    const ids = idsOf(h, target);
+    const pictures = new Map<string, string>();
+    for (const message of wire(h.messages)) {
+      if (message?.method !== "ui/write-image" || message.params.target !== target) continue;
+      const picture = message.params.instructions.findLast((entry: any) => entry.content?.imageNames)?.content?.imageNames;
+      if (picture || message.params.instructions.length === 0) {
+        for (const id of message.params.elements ?? ids) pictures.set(id, picture ?? "");
+      }
+    }
+    return ids.map((id) => pictures.get(id) ?? "");
+  };
+
+  test("a reconnect clears a marked element's picture and redraws its unmarked sibling's", async () => {
+    const source = `layout main {\n  box #clear #image=first { image }\n  box #image=second { image }\n}\n\n${scene()}`;
+    const h = createHarness(source, 0, options);
+    await h.ready;
+    const [first, second] = idsOf(h, "box");
+    await report(h, "first", first);
+    await report(h, "second", second);
+    expect(shownOn(h)).toEqual(["first", "second"]);
+    h.reset();
+    await h.reconnect();
+    await flushMicrotasks(30);
+    expect(shownOn(h)).toEqual(["", "second"]);
+  });
+
+  test("a script line that only moves the pictures keeps each element's own through a load", async () => {
+    const source = `layout main {\n  box #image=first { image }\n  box #image=second { image }\n}\n\n${scene("[[animate box to center over 1s]] Move.")}`;
+    const h = createHarness(source, 0, options);
+    await h.ready;
+    const [first, second] = idsOf(h, "box");
+    await report(h, "first", first);
+    await report(h, "second", second);
+    h.jumpToFlow("start");
+    await h.display(h.nextBeat()!, true);
+    expect(shownOn(h)).toEqual(["first", "second"]);
+    const restored = createHarness(source, 0, { ...options, loadCheckpoint: h.game.save() });
+    await restored.ready;
+    await flushMicrotasks(10);
+    expect(shownOn(restored)).toEqual(["first", "second"]);
+  });
+
+  test("restoring a checkpoint on the same page clears an element that was empty and keeps its sibling", async () => {
+    const source = `layout main {\n  box { image }\n  box { image }\n}\n\nstyle box {\n  image = first\n  @hovered { image = none }\n}\n\n${scene()}`;
+    const h = createHarness(source, 0, options);
+    await h.ready;
+    const [left, right] = idsOf(h, "box");
+    await report(h, "", left);
+    await report(h, "first", right);
+    h.game.checkpoint();
+    const checkpoint = h.game.checkpoints.length - 1;
+    await report(h, "first", left);
+    expect(shownOn(h)).toEqual(["first", "first"]);
+    h.reset();
+    expect(h.game.restoreCheckpoint(checkpoint)).toBe(true);
+    await h.game.restore();
+    await flushMicrotasks(10);
+    const clears = wire(h.messages).filter(
+      (m: any) => m?.method === "ui/write-image" && m.params.target === "box" && m.params.instructions.length === 0,
+    );
+    expect(clears.map((m: any) => m.params.elements)).toEqual([[left]]);
+    expect(shownOn(h)).toEqual(["", "first"]);
+  });
+
+  test("each arm of a grouped selector tests only its own conditions", async () => {
+    const source = `layout main {
+  frame {
+    box { image }
+    tray { image }
+  }
+}
+
+layout hud { side { text "HUD" } }
+layout menu { side { text "Menu" } }
+
+style frame {
+  tray { image = first }
+  @showing(hud) > box, @showing(menu) > tray { image = first }
+}
+
+scene start
+  [[show tray second]] Initial.
+  [[open hud]] Open HUD.
+end
+`;
+    const h = createHarness(source, 0, options);
+    await h.ready;
+    expect(h.game.program?.styleImages).toEqual({ box: { showing: ["hud"] }, tray: { showing: ["menu"] } });
+    const [tray] = idsOf(h, "tray");
+    await report(h, "first", tray);
+    h.jumpToFlow("start");
+    await h.display(h.nextBeat()!, true);
+    expect(shownOn(h, "tray")).toEqual(["second"]);
+    await h.display(h.nextBeat()!, true);
+    expect(h.game.module.ui.showingNames()).toContain("hud");
+    await report(h, "first", tray);
+    expect(shownOn(h, "tray")).toEqual(["second"]);
+  });
+
+  test("an element inside a cast entry gets its style picture back after a load", async () => {
+    const source = `define mia as character with\n  name = "MIA"\nend\n\nlayout main {\n  stage {\n    cast {\n      actor {\n        portrait #image=second { image }\n      }\n    }\n  }\n}\n\n${scene()}`;
+    const castOptions = { assets, reactive: true };
+    const h = createHarness(source, 0, castOptions);
+    await h.ready;
+    new Coordinator(h.game, {
+      end: 0,
+      speaker: { character: "mia" },
+      text: { character_name: [{ text: "MIA" }], dialogue: [{ text: "Hello." }] },
+      image: { portrait: [{ control: "show", assets: ["second"] }] },
+    } as never);
+    await flushMicrotasks(50);
+    const [portrait] = idsOf(h, "portrait");
+    expect(portrait).toBeDefined();
+    await report(h, "second", portrait);
+    await report(h, "first", portrait);
+    expect(shownOn(h, "portrait")).toEqual(["first"]);
+    const restored = createHarness(source, 0, { ...castOptions, loadCheckpoint: h.game.save() });
+    await restored.ready;
+    await flushMicrotasks(30);
+    expect(idsOf(restored, "portrait")).toHaveLength(1);
+    expect(shownOn(restored, "portrait")).toEqual(["first"]);
   });
 });

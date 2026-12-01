@@ -132,6 +132,25 @@ style frame {
     expect(program.styleImages).toEqual({ box: { showing: ["hud"] }, tray: {} });
   });
 
+  test("gives each arm of a grouped selector only its own conditions", () => {
+    const { program } = compile(`screen textbox {
+  frame {
+    box { image }
+    tray { image }
+    slot
+  }
+}
+
+style frame {
+  @showing(hud) > box, @showing(menu) > tray { image = ui_box }
+  @hovered {
+    box, tray { image = ui_box:shape.action }
+  }
+}
+`);
+    expect(program.styleImages).toEqual({ box: { showing: ["hud"] }, tray: { showing: ["menu"] } });
+  });
+
   test("finds the `image` a loop places directly in the element", () => {
     const { diagnostics } = compile(`screen textbox {
   box {

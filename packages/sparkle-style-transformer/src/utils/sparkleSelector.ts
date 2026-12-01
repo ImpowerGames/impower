@@ -37,6 +37,7 @@ export const GAME_WIDE_STATES: ReadonlyMap<string, { name: RegExp; root: (name: 
 export interface GameWideState {
   state: string;
   name: string;
+  item: number;
 }
 
 export interface SelectorRefusal {
@@ -399,7 +400,7 @@ class SparkleSelectorWriter {
       return written;
     }
     this.roots[this.item] = (this.roots[this.item] ?? "") + rule.root(name);
-    this.gameWideStates.push({ state, name });
+    this.gameWideStates.push({ state, name, item: this.item });
     return "";
   }
 

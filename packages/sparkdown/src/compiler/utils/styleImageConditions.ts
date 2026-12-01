@@ -17,11 +17,14 @@ const NOT_ELEMENT = /@[\p{L}_-]+(?:\([^()]*\))?|#[^\s>+~,]*|\[[^\]]*\]|::?[\p{L}
 
 const ELEMENT_WORD = /[_\p{L}][\p{L}\p{N}_-]*/gu;
 
-export const selectorSubjects = (key: string): string[] =>
+export const selectorArms = (key: string): (string | undefined)[] =>
   key
     .replace(NOT_ELEMENT, " ")
     .split(",")
-    .flatMap((part) => [...part.matchAll(ELEMENT_WORD)].map((m) => m[0]).slice(-1));
+    .map((part) => [...part.matchAll(ELEMENT_WORD)].at(-1)?.[0]);
+
+export const selectorSubjects = (key: string): string[] =>
+  selectorArms(key).filter((subject): subject is string => subject !== undefined);
 
 export const pathSubjects = (path: readonly string[]): string[] => {
   for (let index = path.length - 1; index >= 0; index -= 1) {
@@ -70,14 +73,22 @@ export const collectStyleImages = (styles: Record<string, unknown> | undefined):
         if (value && typeof value === "object" && !Array.isArray(value)) {
           visit(value as Record<string, unknown>, [...path, key]);
         } else if (getSparklePropertyName(key) === "image") {
-          const subjects = pathSubjects(path);
-          const tested = path.flatMap((step) => sparkleSelectorGameWideStates(step));
-          for (const subject of subjects.length > 0 ? subjects : [name]) {
-            const entry = subjectEntry(subject);
-            for (const { state, name: condition } of tested) {
-              if (isConditionKind(state)) entry[state].add(condition);
+          let at = path.length - 1;
+          while (at >= 0 && selectorSubjects(path[at]!).length === 0) at -= 1;
+          const outer = pathSubjects(path.slice(0, Math.max(at, 0)));
+          const fallback = outer.length > 0 ? outer : [name];
+          const shared = path.flatMap((step, index) => (index === at ? [] : sparkleSelectorGameWideStates(step)));
+          const arms = at >= 0 ? selectorArms(path[at]!) : [undefined];
+          const armStates = at >= 0 ? sparkleSelectorGameWideStates(path[at]!) : [];
+          arms.forEach((subject, item) => {
+            const tested = [...shared, ...armStates.filter((state) => state.item === item)];
+            for (const target of subject ? [subject] : fallback) {
+              const entry = subjectEntry(target);
+              for (const { state, name: condition } of tested) {
+                if (isConditionKind(state)) entry[state].add(condition);
+              }
             }
-          }
+          });
         }
       }
     };

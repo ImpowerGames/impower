@@ -774,7 +774,7 @@ export default class UIManager extends Manager {
     const values: Record<string, string> = {};
     for (const holder of this._imageHolders) {
       const id = (holder as { __sdId?: unknown }).__sdId;
-      if (typeof id !== "string" || this._elements.get(id) !== holder) {
+      if (typeof id !== "string" || this._elements.get(id) !== holder || !holder.hasAttribute(STYLE_IMAGE_ATTRIBUTE)) {
         this._imageHolders.delete(holder);
         continue;
       }
