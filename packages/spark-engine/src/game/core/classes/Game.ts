@@ -3753,7 +3753,9 @@ export class Game<T extends M = {}> {
       }
 
       if (
-        (this.module.interpreter.shouldFlush() && !this.readsAhead(traversal)) ||
+        (this.module.interpreter.shouldFlush() &&
+          !this.readsAhead(traversal) &&
+          !this.simulationCarriesScreenLine()) ||
         !this._story.canContinue
       ) {
         if (traversal !== "continue" && this.presentsAtStop()) {
@@ -3939,6 +3941,22 @@ export class Game<T extends M = {}> {
       return false;
     }
     return streamRun(this, this.module.interpreter.queuedBeats, this._resumeRequeued).open;
+  }
+
+  protected simulationCarriesScreenLine(): boolean {
+    if (this._simulation !== "simulating") {
+      return false;
+    }
+    const queued = this.module.interpreter.queuedBeats;
+    const beat = queued[0];
+    return (
+      queued.length === 1 &&
+      beat?.layout != null &&
+      !beat.text &&
+      !beat.load?.length &&
+      !beat.cutscene?.length &&
+      !beat.choices?.length
+    );
   }
 
   protected flushBeat(): Instructions | undefined {

@@ -1,0 +1,110 @@
+import { describe, expect, test } from "vitest";
+import type { Game } from "../../src/game/core/classes/Game";
+import type { Instructions } from "../../src/game/core/types/Instructions";
+import {
+  createHarness,
+  flattenMessages,
+  flushMicrotasks,
+  MAIN_URI,
+  type UIHarness,
+} from "./harness/uiTestHarness";
+
+const OWN_LINE = `layout hud {
+  text "HUD"
+}
+
+scene start
+  [[open hud using fade over 1.5s]]
+  Four.
+end
+`;
+
+const SAME_LINE = `layout hud {
+  text "HUD"
+}
+
+scene start
+  Four. [[open hud using fade over 1.5s]]
+end
+`;
+
+const lineOf = (source: string, text: string) =>
+  source.split("\n").findIndex((line) => line.trim().startsWith(text));
+
+const opened = [expect.objectContaining({ control: "open", using: "fade", over: 1.5 })];
+
+const hudFades = (h: UIHarness): string[] =>
+  flattenMessages(h.messages)
+    .filter((m) => m?.method === "ui/animate")
+    .flatMap((m) => m.params.effects)
+    .filter((effect: { element: string }) => effect.element.includes("-hud-"))
+    .flatMap((effect: { animations: { $name: string; timing: { duration: string } }[] }) =>
+      effect.animations.filter((a) => a.$name === "fadein").map((a) => a.timing.duration),
+    );
+
+interface Previewed {
+  h: UIHarness;
+  held: Instructions | null;
+  ui: unknown;
+}
+
+async function preview(source: string, text: string, play: boolean): Promise<Previewed> {
+  const line = lineOf(source, text);
+  const h = createHarness(source, line, {
+    reactive: true,
+    autoOpenAll: false,
+    connect: false,
+    beforeConnect: (game: Game) => {
+      game.context.system.now = () => 0;
+    },
+  });
+  h.game.setStartFrom({ file: MAIN_URI, line });
+  h.game.simulate();
+  expect(h.game.simulation).toBe("success");
+  await h.reconnect();
+  await flushMicrotasks(30);
+  const assets = h.game.module.assets;
+  const gate = assets.gatePreviewBeat.bind(assets);
+  const held: (Instructions | null)[] = [];
+  assets.gatePreviewBeat = ((instructions: Instructions | null) => {
+    held.push(instructions);
+    return gate(instructions);
+  }) as typeof assets.gatePreviewBeat;
+  h.reset();
+  const shown = await h.game.preview(MAIN_URI, line, undefined, undefined, play ? { playId: 7 } : undefined);
+  expect(shown).not.toBeNull();
+  await flushMicrotasks(30);
+  return {
+    h,
+    held: held.at(-1) ?? null,
+    ui: JSON.parse(JSON.stringify(h.game.module.ui.state)),
+  };
+}
+
+describe("Replay beat plays a screen line written before the text (#3085)", () => {
+  test("a screen line on its own line is in the replayed beat, as it is on the text's line", async () => {
+    const same = await preview(SAME_LINE, "Four.", true);
+    expect(same.held?.layout?.["hud"]).toEqual(opened);
+
+    const own = await preview(OWN_LINE, "Four.", true);
+    expect(own.held?.layout?.["hud"]).toEqual(opened);
+    expect(own.held?.text?.["action"]?.length).toBeGreaterThan(0);
+    expect(own.h.game.playingBeat).toBe(true);
+    expect(hudFades(own.h)).toEqual(["1.5s"]);
+    expect(hudFades(own.h)).toEqual(hudFades(same.h));
+  });
+
+  test("the stopped still of the text line shows the screen line at its end, as on the text's line", async () => {
+    const own = await preview(OWN_LINE, "Four.", false);
+    const same = await preview(SAME_LINE, "Four.", false);
+    expect(own.held?.layout?.["hud"]).toEqual(opened);
+    expect((own.ui as { layout: unknown }).layout).toEqual((same.ui as { layout: unknown }).layout);
+    expect((own.ui as { layout: { name: string }[] }).layout.map((l) => l.name)).toContain("hud");
+  });
+
+  test("the screen line's own line still previews the screen line alone", async () => {
+    const own = await preview(OWN_LINE, "[[open hud", false);
+    expect(own.held?.layout?.["hud"]).toEqual(opened);
+    expect(own.held?.text).toBeUndefined();
+  });
+});
