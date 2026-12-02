@@ -369,6 +369,9 @@ export class Coordinator<G extends Game> {
         advancesInStream(game, instructions, game.module.interpreter.queuedBeats))
     ) {
       this._interacted = false;
+      if (this._startedExecution && !this._finishedExecution) {
+        this.showWhole();
+      }
       return 3;
     }
     if (this._lineStartedMS == null) {
