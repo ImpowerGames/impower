@@ -88,6 +88,16 @@ export function uncovered(durations, expected) {
   return Object.entries(expected).flatMap(([pkg, files]) => files.filter((file) => !(file in (durations[pkg] ?? {}))).map((file) => `${pkg}/${file}`));
 }
 
+export function refresh({ candidates, named, count, packages, readRun, previous, tracked, write }) {
+  const expected = trackedRecordedFiles(previous, packages, tracked);
+  const { parsed, used } = collectRuns(candidates, { named, count, packages, readRun });
+  const durations = combine(parsed);
+  const lost = uncovered(durations, expected);
+  if (lost.length) throw new Error(`Runs ${used.join(", ")} lack ${lost.length} recorded file(s) git still tracks, first ${lost[0]}; the durations file is unchanged`);
+  write(durations);
+  return { durations, used };
+}
+
 function gh(args) {
   return execFileSync("gh", args, { cwd: ROOT, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
 }
@@ -131,12 +141,8 @@ function main(argv) {
     };
     const previous = fs.existsSync(DURATIONS_FILE) ? readDurations() : {};
     const tracked = new Set(execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 }).split("\0"));
-    const expected = trackedRecordedFiles(previous, packages, tracked);
-    const { parsed, used } = collectRuns(candidates, { named, count, packages, readRun });
-    const durations = combine(parsed);
-    const lost = uncovered(durations, expected);
-    if (lost.length) throw new Error(`Runs ${used.join(", ")} lack ${lost.length} recorded file(s) git still tracks, first ${lost[0]}; the durations file is unchanged`);
-    fs.writeFileSync(DURATIONS_FILE, `${JSON.stringify(durations, null, 2)}\n`);
+    const write = (durations) => fs.writeFileSync(DURATIONS_FILE, `${JSON.stringify(durations, null, 2)}\n`);
+    const { durations, used } = refresh({ candidates, named, count, packages, readRun, previous, tracked, write });
     console.log(`Wrote ${path.relative(ROOT, DURATIONS_FILE)} from runs ${used.join(", ")}: ${packages.map((pkg) => `${pkg} ${Object.keys(durations[pkg]).length} files`).join(", ")}`);
     if (!named && used.length < count) console.log(`Only ${used.length} of the ${count} requested runs had complete logs of every sequenced package`);
   } finally {

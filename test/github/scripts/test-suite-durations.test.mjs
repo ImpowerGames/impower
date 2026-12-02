@@ -3,8 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DURATION_SHARDS_ENV, DurationSequencer, durationShards, partition, readDurations, weigh } from "../../../scripts/vitest-duration-shards.mjs";
-import { collectRuns, combine, parseLog, sequencedPackages, trackedRecordedFiles, uncovered, usesDurationShards } from "../../../scripts/refresh-test-durations.mjs";
-import { maxWorkers, readMatrix, runVitestStep } from "../../../.github/scripts/test-suite-matrix.mjs";
+import { collectRuns, combine, parseLog, refresh, sequencedPackages, trackedRecordedFiles, uncovered, usesDurationShards } from "../../../scripts/refresh-test-durations.mjs";
+import { configWorkers, maxWorkers, readMatrix, runVitestStep } from "../../../.github/scripts/test-suite-matrix.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const SHARD_BUDGET_MINUTES = 10;
@@ -84,6 +84,8 @@ const SHARD_BUDGET_MINUTES = 10;
   assert.equal(parseLog(banner, ["packages/sparkdown"]).complete, false, "a log that stops after its banner is not");
   const cut = log.split("\n").filter((line) => !line.includes("test/b.test.ts")).join("\n");
   assert.equal(parseLog(cut, ["packages/sparkdown"]).complete, false, "nor is one that lists fewer files than its total");
+  const footless = log.split("\n").filter((line) => !line.includes("Duration")).join("\n");
+  assert.equal(parseLog(footless, ["packages/sparkdown"]).complete, false, "nor is one with every file and its total but no Duration footer");
 
   const otherPackage = "RUN  v2.1.9 /w/impower-dev\n ✓ test/x.test.ts (1 test) 5ms\n Test Files  1 passed (1)\n   Duration  1.00s (transform 0ms, setup 0ms, collect 0ms, tests 5ms, environment 0ms, prepare 0ms)";
   const logs = { skipped: [], other: [otherPackage], bannerOnly: [banner], partial: [cut], one: [log], two: [log], three: [log] };
@@ -105,6 +107,23 @@ const SHARD_BUDGET_MINUTES = 10;
     "an older run that predates a file still contributes when another sampled run covers it");
   assert.deepEqual(trackedRecordedFiles({ "packages/sparkdown": { "test/a.test.ts": 1, "test/gone.test.ts": 2 } }, ["packages/sparkdown", "impower-dev"], new Set(["packages/sparkdown/test/a.test.ts"])),
     { "packages/sparkdown": ["test/a.test.ts"], "impower-dev": [] }, "only recorded files git still tracks must reappear");
+
+  const both = ["impower-dev", "packages/sparkdown"];
+  logs.devOnly = [otherPackage];
+  logs.devAndSparkdown = [otherPackage, log];
+  const bothOptions = (extra) => ({ packages: both, readRun: (run) => logs[run], ...extra });
+  assert.deepEqual(collectRuns(["devOnly", "devAndSparkdown"], bothOptions({ named: false, count: 1 })).used, ["devAndSparkdown"],
+    "a run is sampled only with a complete log of every sequenced package, not of any one");
+  assert.throws(() => collectRuns(["devOnly"], bothOptions({ named: true, count: 1 })), /Run devOnly has no complete vitest log of packages\/sparkdown/);
+
+  const tracked = new Set(["packages/sparkdown/test/a.test.ts", "packages/sparkdown/test/b.test.ts", "packages/sparkdown/test/c.test.ts"]);
+  const previous = { "packages/sparkdown": { "test/a.test.ts": 1, "test/b.test.ts": 1, "test/c.test.ts": 1 } };
+  const writes = [];
+  const refreshOptions = (candidates) => ({ candidates, named: true, count: 1, packages: ["packages/sparkdown"], readRun: (run) => logs[run], previous, tracked, write: (durations) => writes.push(durations) });
+  assert.throws(() => refresh(refreshOptions(["twoFiles"])), /lack 1 recorded file\(s\) git still tracks, first packages\/sparkdown\/test\/b.test.ts; the durations file is unchanged/);
+  assert.equal(writes.length, 0, "a refresh whose sample lacks a recorded, still tracked file writes nothing");
+  refresh(refreshOptions(["one"]));
+  assert.deepEqual(writes, [{ "packages/sparkdown": { "test/a.test.ts": 5, "test/b.test.ts": 1, "test/c.test.ts": 2 } }], "a refresh that covers every recorded file writes the new table");
 }
 
 {
@@ -112,6 +131,19 @@ const SHARD_BUDGET_MINUTES = 10;
   assert.ok(usesDurationShards(config("    sequence: durationShards(),\n")));
   assert.ok(!usesDurationShards(config("")), "an import alone does not make a package sequenced");
   assert.ok(!usesDurationShards(config("    sequence: {},\n")), "another sequence setting does not either");
+}
+
+{
+  const step = (flag) => `- name: Run vitest\n        run: npx vitest run --minWorkers=1 ${flag} --shard="$SHARD"\n`;
+  assert.equal(maxWorkers(step("--maxWorkers=2")), 2);
+  assert.equal(maxWorkers(step("--maxWorkers 3")), 3);
+  assert.throws(() => maxWorkers(step("--maxWorkers=25%")), /--maxWorkers=25%; the shard budget reads only a whole number of workers/, "a percentage is refused rather than read as a count");
+  assert.throws(() => maxWorkers(step("--maxWorkers=0")), /whole number/);
+  assert.throws(() => maxWorkers(step("")), /0 times/);
+  assert.equal(configWorkers("  test: {\n    fileParallelism: false,\n  },", 2), 1);
+  assert.equal(configWorkers("  test: { fileParallelism: false, include: [] },", 2), 1, "an inline fileParallelism: false runs one file at a time too");
+  assert.equal(configWorkers("  test: { fileParallelism: true },", 2), 2);
+  assert.equal(configWorkers(fs.readFileSync(path.join(root, "impower-dev", "vitest.config.ts"), "utf8"), 2), 1, "impower-dev's shards are budgeted as one worker");
 }
 
 {
@@ -126,8 +158,7 @@ const SHARD_BUDGET_MINUTES = 10;
     const count = shardCounts.get(pkg);
     assert.ok(count, `${pkg} is in the Test Suite matrix`);
     const known = durations[pkg];
-    const serial = /^\s*fileParallelism:\s*false,?\s*$/m.test(fs.readFileSync(path.join(root, pkg, "vitest.config.ts"), "utf8"));
-    const loads = partition(Object.keys(known), known, count).map((s) => s.load / 60 / (serial ? 1 : workers));
+    const loads = partition(Object.keys(known), known, count).map((s) => s.load / 60 / configWorkers(fs.readFileSync(path.join(root, pkg, "vitest.config.ts"), "utf8"), workers));
     const heaviest = Math.max(...loads);
     assert.ok(heaviest <= SHARD_BUDGET_MINUTES,
       `${pkg}'s heaviest of ${count} shards holds ${heaviest.toFixed(1)} minutes of recorded test time per worker, over the ${SHARD_BUDGET_MINUTES}-minute budget; raise its shard count in test-suite.yml and in test-suite-matrix.test.mjs`);

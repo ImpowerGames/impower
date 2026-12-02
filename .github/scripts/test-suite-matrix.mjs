@@ -28,9 +28,14 @@ export function runVitestStep(workflow = fs.readFileSync(WORKFLOW, "utf8")) {
 }
 
 export function maxWorkers(step = runVitestStep()) {
-  const flags = [...step.matchAll(/--maxWorkers[= ](\d+)/g)];
+  const flags = [...step.matchAll(/--maxWorkers(?:=|\s+)(\S+)/g)].map((flag) => flag[1].replace(/^["']|["']$/g, ""));
   if (flags.length !== 1) throw new Error(`the Run vitest step sets --maxWorkers ${flags.length} times, not once`);
-  return Number(flags[0][1]);
+  if (!/^[1-9]\d*$/.test(flags[0])) throw new Error(`the Run vitest step sets --maxWorkers=${flags[0]}; the shard budget reads only a whole number of workers`);
+  return Number(flags[0]);
+}
+
+export function configWorkers(config, workers) {
+  return /\bfileParallelism\s*:\s*false\b/.test(config) ? 1 : workers;
 }
 
 export function trackedVitestPackages(root = ROOT) {
