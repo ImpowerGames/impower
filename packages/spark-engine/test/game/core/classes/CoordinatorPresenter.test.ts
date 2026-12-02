@@ -62,17 +62,7 @@ const createGame = (previewing?: boolean) => {
     );
   const ui: Record<string, unknown> = {
     text: recorder("text"),
-    image: new Proxy(
-      {},
-      {
-        get: (_target, name) =>
-          name === "redraw"
-            ? (present: () => unknown) => present()
-            : () => {
-                uiWrites.push(`image.${String(name)}`);
-              },
-      },
-    ),
+    image: recorder("image"),
     style: recorder("style"),
     initialLayoutsOpened: true,
     page: { shown: () => {} },

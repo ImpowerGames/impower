@@ -2171,9 +2171,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   holdStyleImages(target: string): void {
-    if (this.image.redrawing) {
-      return;
-    }
     const name = target.split("#")[0] ?? target;
     const reached = this.styleImageReach(target);
     if (reached.length === 0 && this.nameStyleImages(name).length === 0) {
@@ -2190,9 +2187,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   holdStyleImageElements(elements: readonly Element[], state: ImageState[] | null): void {
-    if (this.image.redrawing) {
-      return;
-    }
     for (const element of elements) {
       if (this.holdsStyleImage(element)) {
         const record = this.styleImageRecord(element);
@@ -2215,9 +2209,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   followStyleImageElements(elements: readonly Element[], sequence: ImageInstruction[]): void {
-    if (this.image.redrawing) {
-      return;
-    }
     for (const element of elements) {
       const record = this._state.styleImage?.[element.id];
       if (record?.shows) {
@@ -9007,26 +8998,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   Image = (($) => {
     class Image {
-      protected _redrawing = false;
-
-      get redrawing(): boolean {
-        return this._redrawing;
-      }
-
-      redraw<T>(present: () => T): T {
-        const was = this._redrawing;
-        this._redrawing = true;
-        try {
-          return present();
-        } finally {
-          this._redrawing = was;
-        }
-      }
-
       protected saveState(target: string, sequence: ImageInstruction[] | null) {
-        if (this._redrawing) {
-          return;
-        }
         if (sequence) {
           const existed = Boolean($._state.image?.[target]);
           const state = this.recorded($._state.image?.[target] ?? [], sequence);
@@ -9510,13 +9482,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         time?: number,
         speaker?: string,
       ) {
-        if (
-          this._redrawing &&
-          events.some((event) => event.assets?.length || event.control === "hide") &&
-          $.styleImageReach(target).some((element) => !$._state.styleImage?.[element.id]?.held)
-        ) {
-          return;
-        }
         const view = this.viewAfter($._state.image?.[target] ?? []);
         const pinnedViews = new Map<Element, PictureView>();
         for (const el of $.styleImageReach(target)) {

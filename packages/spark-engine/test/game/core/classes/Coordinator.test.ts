@@ -114,7 +114,6 @@ const createGame = (
           clearMarked: () => {},
           restoreCleared: () => {},
           write: () => {},
-          redraw: (present: () => unknown) => present(),
         },
         style: { update: () => {}, updateWaiting: () => {} },
         cutsceneEnded: false,

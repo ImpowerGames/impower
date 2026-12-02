@@ -36,7 +36,13 @@ export function writeStage(
   instant?: boolean,
   time?: number,
   layoutsApplied = false,
+  textOnly = false,
 ): void {
+  if (textOnly) {
+    game.module.ui.streams.show(Boolean(instant), time);
+    game.module.ui.refreshLayouts();
+    return;
+  }
   if (instructions.image) {
     Object.entries(instructions.image).forEach(([target, events]) =>
       game.module.ui.image.write(
