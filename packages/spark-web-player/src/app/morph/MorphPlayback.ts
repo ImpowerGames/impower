@@ -1309,7 +1309,10 @@ export class MorphPlayback {
     const unpainted = this.holdUnpainted();
     if (!unpainted && seconds === 0) return;
     this.render();
-    if (unpainted) for (const layer of this.layers) layer.paintedChanges();
+    if (unpainted) {
+      this.holdWaiters();
+      for (const layer of this.layers) layer.paintedChanges();
+    }
     this.wakeWaiters();
   }
 
@@ -1327,14 +1330,23 @@ export class MorphPlayback {
     if (!occurrence.preempted) delete occurrence.unpainted;
   }
 
-  protected waiters: { at: number; resolve: () => void }[] = [];
+  protected waiters: { at: number; seconds: number; spans: readonly Element[]; resolve: () => void }[] = [];
 
-  after(seconds: number): Promise<void> {
+  after(seconds: number, spans: readonly Element[] = []): Promise<void> {
     if (!(seconds > 0) || !this.animating) return Promise.resolve();
     return new Promise((resolve) => {
-      this.waiters.push({ at: this.time + seconds, resolve });
+      this.waiters.push({ at: this.time + seconds, seconds, spans, resolve });
       this.schedule();
     });
+  }
+
+  protected holdWaiters() {
+    if (this.waiters.length === 0) return;
+    const holding = new Set<Element>([...this.layers].filter((layer) => layer.holdsChange()).map((layer) => layer.span));
+    if (holding.size === 0) return;
+    for (const waiter of this.waiters) {
+      if (waiter.spans.some((span) => holding.has(span))) waiter.at = this.time + waiter.seconds;
+    }
   }
 
   protected wakeWaiters(all = false) {
@@ -2855,12 +2867,21 @@ export class MorphLayer {
     }
   }
 
+  holdsChange(): boolean {
+    if (this.frozen || this.disposed) return false;
+    return this.images.some((image) => image.plays.some(({ occurrence }) => !!occurrence?.unpainted && !occurrence.preempted));
+  }
+
   protected hidden(): boolean {
     if (!this.span.isConnected) return true;
     const view = this.span.ownerDocument.defaultView;
     if (!view) return false;
     if (view.getComputedStyle(this.span).visibility === "hidden") return true;
-    for (let el: Element | null = this.span; el; el = el.parentElement) if (view.getComputedStyle(el).display === "none") return true;
+    for (let el: Element | null = this.span; el; el = el.parentElement) {
+      const style = view.getComputedStyle(el);
+      if (style.display === "none") return true;
+      if (style.display !== "contents" && style.opacity !== "" && Number(style.opacity) === 0) return true;
+    }
     return false;
   }
 
