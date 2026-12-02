@@ -139,7 +139,7 @@ The `textbox` screen stacks above `main`'s `stage` and below `main`'s `screen`, 
 
 ### A box that bends between kinds of text
 
-The sample project in `packages/sparkdown/docs/samples/bending-box` draws its text box as one layered picture and lets the box change shape by itself as the kind of line changes: it tucks its rim in for action, turns into a black screen for a line of its own kind, raises a header wedge for an exchange and grows into a phone. Its story writes no directive for the box. This section walks through how it is built; [The `image` property](./StyleProps.md#image) and [Naming the change](./PortraitMorphs.md#naming-the-change) are the reference for the parts it uses.
+The sample project in `packages/sparkdown/docs/samples/bending-box` draws its text box as one layered picture and lets the box change shape by itself as the kind of line changes: it tucks its rim in for action, turns into a black screen for a line of its own kind, raises a header wedge for an exchange and grows into a phone. Its story writes no directive to make the box bend; the one directive that names the box, near the end, shows a script line's picture sharing the box with the style. This section walks through how it is built; [The `image` property](./StyleProps.md#image) and [Naming the change](./PortraitMorphs.md#naming-the-change) are the reference for the parts it uses.
 
 #### The art
 
@@ -206,7 +206,7 @@ style frame {
   transition = layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)
   @showing(simultaneous) { width = 92% }
   @showing(phone) {
-    min-height = 340px
+    min-height = min(340px, 62%)
     transition = layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)
   }
 }
@@ -222,7 +222,7 @@ style box {
 }
 ```
 
-`box` fills the frame, and `slot` places the open layout's text over it. A dialogue line shows `ui_box` with its defaults. An action line, a line written with `@display:`, an exchange of `[left]` and `[right]` lines in the built-in `simultaneous` layout ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)) and a `[receive]` or `[send]` line in `phone` each make one `@showing` block hold, and that block names the whole picture to show. Only one of these layouts is open at a time, so only one block holds. The frame widens for the exchange and grows taller for the phone through its `layout` transition ([Animating place and size](./StyleProps.md#animating-place-and-size-with-layout)), and the picture stretches with it. The sample also gives `dialogue` and `action` layouts of their own, so that their text sits on the paper.
+`box` fills the frame, and `slot` places the open layout's text over it. A dialogue line shows `ui_box` with its defaults. An action line, a line written with `@display:`, an exchange of `[left]` and `[right]` lines in the built-in `simultaneous` layout ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)) and a `[receive]` or `[send]` line in `phone` each make one `@showing` block hold, and that block names the whole picture to show. Only one of these layouts is open at a time, so only one block holds. The frame widens for the exchange and grows taller for the phone, to 340 pixels or 62% of the screen's height, whichever is smaller, through its `layout` transition ([Animating place and size](./StyleProps.md#animating-place-and-size-with-layout)), and the picture stretches with it. The sample also gives `dialogue` and `action` layouts of their own, so that their text sits on the paper.
 
 #### The bends
 

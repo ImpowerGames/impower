@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { wire } from "./harness/wireMessages";
 
 const HEAD = `define ui as config with
   layouts_initial = { "textbox" }
@@ -61,6 +62,19 @@ scene start
   ADA [receive]: Second message has several words.
   ADA [receive]: Stop here. >
   ADA [receive]: Still waiting.
+end
+`;
+
+const STYLED = `${HEAD.replace("    slot\n", "    box { image }\n    slot\n")}
+style box {
+  image = sky
+}
+
+scene start
+  [[show box sky]]
+  ADA: Ready.
+  [[animate box with shake]] ADA: A plain line with quite a few words to type out slowly.
+  ADA: Next line.
 end
 `;
 
@@ -150,5 +164,30 @@ describe("one click that shows a line whole records its picture animation once (
       await tick(h);
     }
     expect(animations(h)).toHaveLength(1);
+    const first = wire(h.messages)
+      .filter((m: any) => m?.method === "ui/write-text" && /dialogue_bubble-0$/.test(m.params?.target ?? "") && !m.params.held)
+      .at(-1)?.params;
+    expect(first?.instructions.map((i: any) => i.text).join("")).toBe("First message has several words.");
+    expect(first?.instant).toBe(true);
+  });
+
+  test("a line clicked while it types, whose picture a script line put in a styled element", async () => {
+    const h = await start(STYLED);
+    const [box] = h.game.module.ui.findIds("box");
+    const shown = () =>
+      (h.game.module.ui.state.styleImage?.[box!]?.shows ?? []).filter((state) => state.control === "animate");
+    await tap(h);
+    for (let i = 0; i < 10 && !coordinator(h)?._startedExecution; ++i) {
+      await tick(h);
+    }
+    expect(coordinator(h)?._finishedExecution).toBe(false);
+    expect(shown()).toHaveLength(1);
+    h.releasePresence();
+    h.releaseLayout();
+    await flushMicrotasks(20);
+    await tick(h, 16);
+    await tap(h);
+    expect(coordinator(h)?._finishedExecution).toBe(true);
+    expect(shown()).toHaveLength(1);
   });
 });

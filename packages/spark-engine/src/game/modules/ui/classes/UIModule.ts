@@ -2209,6 +2209,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   followStyleImageElements(elements: readonly Element[], sequence: ImageInstruction[]): void {
+    if (this.image.redrawing) {
+      return;
+    }
     for (const element of elements) {
       const record = this._state.styleImage?.[element.id];
       if (record?.shows) {
@@ -8999,6 +9002,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   Image = (($) => {
     class Image {
       protected _redrawing = false;
+
+      get redrawing(): boolean {
+        return this._redrawing;
+      }
 
       redraw<T>(present: () => T): T {
         const was = this._redrawing;

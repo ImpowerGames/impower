@@ -76,7 +76,7 @@ style frame {
   transition = layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)
   @showing(simultaneous) { width = 92% }
   @showing(phone) {
-    min-height = 340px
+    min-height = min(340px, 62%)
     transition = layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)
   }
 }
@@ -108,7 +108,7 @@ style character_name {
 
 style page {
   position = relative
-  padding = 44px 12% 32px 11%
+  padding = 66px 16% 32px 11%
 }
 
 style simultaneous_lines {
@@ -177,6 +177,7 @@ style continue_indicator {
   height = 24px
   image = ui_arrow
   @showing(phone) { filter = invert(1) }
+  @showing(display) { filter = invert(1) }
 }
 
 style menu_button {
