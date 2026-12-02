@@ -1,6 +1,6 @@
 import type { ProgramStory as Story } from "@impower/sparkdown/src/program/ProgramStory";
 import { MORPH_OWN_FIELDS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
-import { applyBuiltinDefaults } from "./applyBuiltinDefaults";
+import { applyBuiltinDefaults, inheritDefaults } from "./applyBuiltinDefaults";
 
 const OWN_FIELDS: Partial<Record<string, ReadonlySet<string>>> = { morph: MORPH_OWN_FIELDS };
 
@@ -155,6 +155,16 @@ export function convertDefine(
   return merged;
 }
 
+export function readRuntimeDefine(
+  story: Story,
+  variable: string,
+  defaults: unknown,
+): Record<string, unknown> | undefined {
+  const value = story.state.variablesState.GetVariableWithName(variable);
+  if (!isDefineTable(value)) return undefined;
+  return inheritDefaults(convertDefine(value, story), defaults);
+}
+
 function listAnimationKeyframes(
   context: Record<string, Record<string, unknown>>,
 ): void {
@@ -170,6 +180,7 @@ function listAnimationKeyframes(
 
 export function buildDefinesContext(
   story: Story,
+  onlyType?: string,
 ): Record<string, Record<string, unknown>> {
   const context: Record<string, Record<string, unknown>> = {};
   const variablesState = story?.state?.variablesState as AnyVal;
@@ -187,7 +198,7 @@ export function buildDefinesContext(
     const map = asMap(typeTable.value);
     if (!map) continue;
     const typeName = metaString(typeTable, DEFINE_MARKER);
-    if (!typeName) continue;
+    if (!typeName || (onlyType && typeName !== onlyType)) continue;
     if (!metaString(typeTable, DEFINE_PARENT_MARKER)) {
       const defaults = convertDefine(typeTable, story);
       if (Object.keys(defaults).some((k) => !k.startsWith("$"))) {

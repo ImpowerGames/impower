@@ -42,6 +42,7 @@ export interface UIHarness {
   releaseAnimations(): number;
   heldExits(): any[];
   releaseExits(count?: number): number;
+  releaseMotionEnded(): number;
 }
 
 export function compileUI(
@@ -133,6 +134,7 @@ export function createHarness(
     holdLayout?: boolean;
     holdAnimations?: boolean;
     holdExits?: boolean;
+    holdMotionEnded?: boolean;
     assets?: File[];
     scripts?: Record<string, string>;
   },
@@ -177,6 +179,7 @@ export function createHarness(
   const heldLayout: any[] = [];
   const heldAnimations: any[] = [];
   const heldExits: any[] = [];
+  const heldMotionEnded: any[] = [];
   const holdsLayout = (msg: any) =>
     opts?.holdLayout === true &&
     msg?.method === "ui/layout" &&
@@ -239,6 +242,10 @@ export function createHarness(
       }
       if (opts?.holdAnimations && msg.method === "ui/animate") {
         heldAnimations.push(msg);
+        return;
+      }
+      if (opts?.holdMotionEnded && msg.method === "ui/motion-ended") {
+        heldMotionEnded.push(msg);
         return;
       }
       if (opts?.holdExits && msg.method === "ui/write-image" && msg.params?.reportsExit) {
@@ -440,6 +447,13 @@ export function createHarness(
     },
     releaseExits(count = heldExits.length) {
       const held = heldExits.splice(0, count);
+      for (const msg of held) {
+        reply(msg);
+      }
+      return held.length;
+    },
+    releaseMotionEnded() {
+      const held = heldMotionEnded.splice(0, heldMotionEnded.length);
       for (const msg of held) {
         reply(msg);
       }

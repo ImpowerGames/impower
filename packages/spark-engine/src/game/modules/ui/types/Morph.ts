@@ -16,6 +16,7 @@ export interface MorphTiming {
   duration: number;
   delay: number;
   easing: string;
+  frame_rate: number;
   iterations: number | "infinite";
   direction: "normal" | "reverse" | "alternate" | "alternate-reverse";
   iteration_delay_min?: number;

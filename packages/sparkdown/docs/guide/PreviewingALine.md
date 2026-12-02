@@ -10,11 +10,70 @@ In the web editor, Replay beat, the outlined play button beside the viewing-mode
 
 With "Auto-play beats" on, the beat plays by itself when the caret lands on another beat and rests there for a fifth of a second. Moving on sooner plays nothing, so holding an arrow key through many lines stays instant, and moving the caret to another beat stops the one playing. Moving within the same beat does not play it again. Editing never plays: typing, paste, undo and redo show the still, and so does any edit made without moving the caret, such as formatting the document or a change made outside the editor, once the script compiles again. Press Replay beat, or leave the beat and come back, to play it. With "Game preview follows cursor" off, nothing plays by itself, and Replay beat plays the beat shown. "Auto-play beats" stays off where the system asks for reduced motion; Replay beat still plays. In the web editor, while "Auto-play beats" is on, "Show idle animations" is checked and cannot be changed, so idle motion always plays; turning auto-play off gives the switch back its own value.
 
-With "Play audio" off, nothing sounds and no sound is scheduled, and a voiced line's mouth follows the typed text, as it does for a line with no voice. With "Play audio" on, a played beat sounds as Play From Here would from that beat: its voice clip, its effects, its typing blips and a movie's sound. Looping sound running at that point of the story, such as music or ambience, follows the beat the preview shows: it carries on across beats that share it and after a beat ends, and changes or stops only on a beat where the game would play something else. Looping sound is silent while the page is hidden, and stops when "Play audio" is turned off or the game starts. Turning "Play audio" on or off while a beat plays finishes that beat on its still; Replay beat then plays it with the new setting.
+With **Play beat audio** off, no beat sound is scheduled and a voiced line's mouth follows the typed text. With it on, a played beat sounds as Play From Here would, including voices, effects, typing blips and movie sound. Looping music and ambience follow the beat the preview shows. They fall silent while the page is hidden and stop when you turn off **Play beat audio** or start the game. Changing the setting during a beat finishes it on its still. Replay beat then uses the new setting.
 
 The browser allows no sound until you have clicked or pressed a key in the preview. Until then a beat plays silently, with the mouth following the typed text, and nothing says so; the first click in the preview allows sound from then on.
 
-Both settings are off to begin with, and they are yours, not the project's. In the web editor they are in the preview bar's settings menu, under "Game preview follows cursor", and in the Preview section of Settings. In VS Code they are `sparkdown.game.previewAutoPlayBeats` and `sparkdown.game.previewPlayAudio`, beside `sparkdown.game.previewSynchronizedWithCursor`; auto-play stays off where VS Code or the system asks for reduced motion. The Game Preview's bar has its own Replay beat control beside Run, and the Replay Beat command, `sparkdown.game.replayBeat`, has the same shortcut. The control works as the web editor's button does, but it is hidden while the game plays and after it ends, when Run reads Stop. After the story ends, Restart appears beside Stop and plays the story again from the line the run started on; Stop returns to the line preview.
+**Auto-play beats** and **Play beat audio** default to off. In the web editor, auto-play is in Preview settings and beat audio is in **Audio**. The Preview section of Settings also has both. In VS Code they are `sparkdown.game.previewAutoPlayBeats` and `sparkdown.game.previewPlayAudio`. Auto-play stays off where VS Code or the system asks for reduced motion. Replay beat is beside Run in Game Preview, and the Replay Beat command, `sparkdown.game.replayBeat`, has the same shortcut. After the story ends, Restart plays the story again from the line the run started on. Stop returns to the line preview.
+
+## Inspecting and auditioning a synth
+
+Try this definition in your script.
+
+```sparkdown
+define coin as synth with
+  pitch = { frequency = 660 }
+end
+```
+
+With Game Preview open, stopped and following the cursor, place the caret in a synth declaration to see its waveform and effective parameters. The preview includes partial definitions and unsaved edits. The fields scroll below the waveform, and moving the caret into a parameter group reveals it. Move back into dialogue to see the corresponding story beat.
+
+Use **Edit Synth** in Story's Preview settings or the VS Code Command Palette to inspect a definition explicitly. With cursor following off, **Back to Game Preview** returns to the prior preview. On a phone, the compact strip identifies the selected synth. Use **Open the full preview** to see its waveform, then close the preview to return to the script.
+
+Press **Play** in the inspector to hear one note with the synth's envelope and effect tail. Selecting a definition is silent. The stopped preview's **Audio** menu has two independent preferences. **Play beat audio** defaults to off and **Play inspector audio** defaults to on. Turning off inspector audio stops the audition and leaves the waveform available. If the browser asks for another gesture, press **Play** again.
+
+### Changing a synth's values
+
+In **Edit**, each group lists its fields with a slider, the exact value and its unit. A value the synth inherits has a dimmed label. A value set in the definition has a reset button beside it. While you drag a slider, the number and the graphs follow it and nothing sounds or changes in the script. Releasing writes the value into the script as one edit, which one Undo reverts, and plays the new sound once if **Play inspector audio** is on. Press Escape before releasing to cancel the drag. Releasing on the starting value changes nothing. Typing a value in the box beside the slider works the same way. Changing an inherited value adds just that field to the definition. A value calculated by an expression stays read-only and names the line to edit.
+
+In Story's script editor, numbers that set a synth value are underlined with dots. Drag one sideways to change it. The number and the preview follow the pointer without editing the script, and releasing writes one edit and plays the sound once. A click without dragging places the caret, and dragging up or down selects text.
+
+In VS Code, put the caret on a synth value and run **Sparkdown: Increase Value** or **Sparkdown: Decrease Value** to change it by one step. Each run is one edit and plays the sound once. The commands have no default shortcut; bind them in Keyboard Shortcuts.
+
+Each optional effect has a switch. Switching on an effect the definition does not mention adds `name = { on = true }`. Switching off an effect you turned on removes its whole block, and switching it back on before any other change restores the numbers and choices it had. A calculated value such as `rate = 3 * 3` is not restored; Undo brings back the exact block. When the parent synth turns an effect on, switching it off writes `on = false` instead. Tremolo, Ring, Wah-wah, Bitcrush and Delay process the sound in the order their cards appear. The arrows beside them move an effect earlier or later by writing `order` values. The reset buttons on a field, on a group and at the bottom of the list remove those values from the definition so the inherited ones apply again.
+
+### Design walkthrough
+
+The following walkthrough records the planned editing and audition behavior for
+the same inspector. The stopped preview described above provides its shared
+header, waveform, effective fields and one-shot Play.
+
+1. Open the Typewriter preset. Wave, Volume and Pitch share one time axis, and
+   zoom or pan moves all three. Wave and Volume show the first impact and the
+   smaller return. In **Envelope points**, change point 7 at 46 ms from 91% to
+   50% to soften the second impact. Selecting the source record reveals its row.
+   Arpeggio steps use the same list layout, with Tone, Level, Phase and Shape
+   fields and controls to reorder steps.
+2. Follow `pitch.frequency` into Pitch. Glide across **Try a note** to audition
+   without touching the script. The octave range stays on the left and the
+   base-pitch action stays on the right. Use the action to write one pitch
+   change. On a voice, hold Play to hear it at the engine's dialogue cadence.
+3. Drag a numeric value in the inspector or the Story script editor. The value
+   and graphs update silently during the drag. Releasing a changed value makes
+   one native edit and one audition if enabled. Escape cancels the gesture.
+   Reset reveals the effective inherited value. For Delay, switching off a
+   locally enabled effect removes its block when the inherited value is off.
+   An inherited-on effect is disabled with a local `on = false`.
+4. Open **Randomize** and press a family more than once. Each roll applies one
+   script edit and, when enabled, auditions that exact sound. Undo and Redo
+   traverse rolls and field edits together. Muted edits and rolls still change
+   the script and update the graphs.
+
+The compact header and the plots stay visible while the fields scroll. Local
+graphs sit beside their group at wider widths and below it on narrower panes.
+Story and VS Code use the same controls and their own theme, canvas colors and
+focus styling. An incomplete definition shows its diagnostic. A superseded
+selection or a stale edit leaves the current source and audition alone.
 
 ## The route button
 

@@ -56,6 +56,20 @@ A highlighted suggestion is only a preview. Your script, its undo history, the s
 
 VS Code tells extensions which suggestion is highlighted through its inline suggestion system, so while a suggestion list is open and the Game Preview is open, the extension asks VS Code for inline suggestions. This works whether or not `editor.inlineSuggest.enabled` is on, and no setting is changed. Other extensions that offer inline suggestions are asked at the same time, so their grey inline text can appear next to the highlighted suggestion even when inline suggestions are turned off. Pressing Enter still inserts only the highlighted suggestion.
 
+## Inspecting a synth in Game Preview
+
+With Game Preview open, stopped and following the cursor, move the caret into a
+`define … as synth` block to see its waveform and parameters. Use **Sparkdown:
+Edit Synth** from the Command Palette to open the inspector explicitly. Press
+**Play** in the inspector to audition the sound. Use the preview's **Audio** menu
+to set beat audio and inspector audio independently. Drag a slider in the
+inspector to change a value; releasing writes one edit and plays it once. Put
+the caret on a synth value and run **Sparkdown: Increase Value** or
+**Sparkdown: Decrease Value** to change it by one step; bind them in Keyboard
+Shortcuts to nudge from the keyboard.
+[Previewing a Line](../packages/sparkdown/docs/guide/PreviewingALine.md#inspecting-and-auditioning-a-synth)
+describes how to move between the script and inspector.
+
 # Extension Settings
 
 This extension contributes the following settings:

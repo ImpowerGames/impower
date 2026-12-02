@@ -284,6 +284,7 @@ end
 scene start
 ${BEATS.slice(0, 10).join("\n")}
   [[open hud using fade over 0.5s]]
+  The hud opens.
   The line after the hud.
 end
 `;

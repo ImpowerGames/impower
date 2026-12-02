@@ -14,7 +14,7 @@ import {
 } from "./bindMorph";
 import { ambiguousSpeechMorphs } from "../../morph/channel";
 import type { MorphProgramChannel } from "../../morph/types";
-import { parseMorphQualifiedState, withoutMorphOwnFields } from "./morphSchema";
+import { isChangeMorph, parseMorphQualifiedState, withoutMorphOwnFields } from "./morphSchema";
 import { plainPoseStates, poseStateProblems, readMorphBody, type MorphIssue } from "./readMorphBody";
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
 
@@ -176,6 +176,7 @@ export function collectMorphIssues(
   inherit: (base: any, override: any) => any,
   declared: Context,
   channel?: MorphProgramChannel,
+  withdrawn?: { uri: string; from: number; to: number }[],
 ): Map<string, LocatedMorphIssue[]> {
   const result = new Map<string, LocatedMorphIssue[]>();
   const morphs = readWrittenMorphs(scripts);
@@ -184,6 +185,7 @@ export function collectMorphIssues(
   const written = new Map<string, Record<string, unknown>>();
   const parents = new Map<string, string>();
   const parentSpans = new Map<WrittenMorph, SourceSpan>();
+  const writtenBodies = new Map(morphs.map((morph) => [morph.own.struct, morph]));
   for (const morph of morphs) {
     const parentNode = getDescendent("LuauDefineParentName", morph.node);
     if (parentNode) parentSpans.set(morph, parentNode);
@@ -199,6 +201,9 @@ export function collectMorphIssues(
       ? morphAncestors(morph.name, written, parents, context)
       : [];
     const effective = effectiveMorph(base, ancestors, morph.own.struct, inherit);
+    const ownKeyframes = morph.own.struct["keyframes"];
+    const mixed = Array.isArray(ownKeyframes) ? morph.own.sources.get(ownKeyframes)?.mixed : undefined;
+    if (mixed?.reported && isChangeMorph(effective)) withdrawn?.push({ uri: morph.uri, from: mixed.span.from, to: mixed.span.to });
     const nameSpan = morph.nameNode ?? {
       from: morph.node.from,
       to: morph.node.from + "morph".length,
@@ -207,6 +212,9 @@ export function collectMorphIssues(
     const parentEffective = ancestors[0]?.written
       ? effectiveMorph(base, ancestors.slice(1), ancestors[0].struct, inherit)
       : null;
+    const keyframesLayer = ancestors.find((layer) => Object.hasOwn(layer.struct, "keyframes"));
+    const keyframesSupplier = keyframesLayer?.written ? writtenBodies.get(keyframesLayer.struct) : undefined;
+    const suppliedFrames = keyframesSupplier?.own.struct["keyframes"];
     const issues = [
       ...validateWithUnwrittenParents(
         {
@@ -217,6 +225,9 @@ export function collectMorphIssues(
           effective,
           parentEffective,
           timingWritten: writtenTimingFields(ancestors, morph.own.struct, declared),
+          ...(keyframesSupplier && Array.isArray(suppliedFrames)
+            ? { inheritedKeyframes: { frames: suppliedFrames, sources: keyframesSupplier.own.sources } }
+            : {}),
         },
         ancestors,
         parentSpan ?? nameSpan,
@@ -362,7 +373,11 @@ function validateWithUnwrittenParents(
       return alias ? combinedSource(obj, alias) : base.get(obj);
     },
   } as WeakMap<object, StructSource>;
-  const issues: LocatedMorphIssue[] = validateMorphDeclaration({ ...decl, own: { ...decl.own, struct, sources } });
+  const issues: LocatedMorphIssue[] = validateMorphDeclaration({
+    ...decl,
+    own: { ...decl.own, struct, sources },
+    ...(Object.hasOwn(inherited, "keyframes") ? { keyframesFromUnwrittenParent: true as const } : {}),
+  });
   for (const { group, keyframe, message } of poseStateProblems(inherited)) {
     const label = keyframe === undefined ? `\`rest.${group}.state\`` : `\`keyframes\` (keyframe ${keyframe + 1})`;
     const field = keyframe === undefined ? "rest" : "keyframes";
@@ -520,7 +535,9 @@ function coverageIssues(
   },
 ): LocatedMorphIssue[] {
   const issues: LocatedMorphIssue[] = [];
-  const binding = bindMorph(context, effective, images);
+  const change = isChangeMorph(effective);
+  const { rest: _rest, ...played } = effective;
+  const binding = change ? bindMorph(context, played, images, { perGroup: true }) : bindMorph(context, effective, images);
   const { sources } = own;
   const src = (obj: unknown): StructSource | undefined =>
     obj && typeof obj === "object" ? sources.get(obj) : undefined;
@@ -555,12 +572,13 @@ function coverageIssues(
     });
   }
 
+  const groupList = (groups: readonly string[]) => [...new Set(groups)].map((g) => `\`${g}\``).join(" or ");
   for (const candidate of binding.candidates) {
     if (candidate.excluded) continue;
     const related = candidate.uri
       ? { uri: candidate.uri, message: `Artwork for \`${candidate.image}\`` }
       : undefined;
-    if (candidate.missingGroups.length > 0) {
+    if (candidate.missingGroups.length > 0 && !change) {
       warn(
         nameSpan,
         `${label} does not apply to image \`${candidate.image}\`: it has no ${candidate.missingGroups.map((g) => `\`${g}\``).join(" or ")} group. A morph applies only to images with every group it drives.`,
@@ -570,7 +588,9 @@ function coverageIssues(
     for (const { group, state } of candidate.missingStates) {
       warn(
         nameSpan,
-        `${label} does not apply to image \`${candidate.image}\`: its \`${group}\` group has no \`${state}\` state.`,
+        change
+          ? `${label} cannot move \`${group}\` on image \`${candidate.image}\`: its \`${group}\` group has no \`${state}\` state.`
+          : `${label} does not apply to image \`${candidate.image}\`: its \`${group}\` group has no \`${state}\` state.`,
         related,
       );
     }
@@ -578,7 +598,9 @@ function coverageIssues(
       if (variant.status !== "skipped") continue;
       warn(
         nameSpan,
-        `${label} does not apply to \`${variant.name}\`: ${variant.problems.map((p) => p.message).join("; ")}.`,
+        change
+          ? `${label} cannot move ${groupList(variant.problems.map((p) => p.group))} on \`${variant.name}\`: ${variant.problems.map((p) => p.message).join("; ")}.`
+          : `${label} does not apply to \`${variant.name}\`: ${variant.problems.map((p) => p.message).join("; ")}.`,
         related,
       );
     }

@@ -38,6 +38,11 @@ import {
   type WatchedStory,
 } from "@impower/sparkdown/src/runtime/ExecutionWatch";
 import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSparkdownWorker";
+import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { EditSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/EditSynthMessage";
+import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
+import { RenderSynthMessage } from "./messages/RenderSynthMessage";
+import { createSynthDefinitionResolver } from "../../synth/createSynthDefinitionResolver";
 import { profile } from "../../utils/profile";
 import { compiledElsewhere } from "../../utils/compiledElsewhere";
 import { programIdentity } from "../../utils/programIdentity";
@@ -89,6 +94,7 @@ interface DisplayableProgram {
   id: string;
   program: SparkProgram;
   log: RouteSearchLog;
+  speculative?: true;
 }
 
 type StartPoint = { file: string; line: number; address?: ProgramAddress };
@@ -102,8 +108,54 @@ export function installPlayerWorker(connection: MessageConnection) {
     lastDisplayPath: (): DisplayPath | undefined => lastPath,
   };
   let lastHint: PreviewHintState | undefined;
+  const resolveSynth = createSynthDefinitionResolver(() => gameState.game);
   connection.addEventListener("message", (e: MessageEvent) => {
     const message = e.data;
+    if (InspectSynthMessage.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        const programs = [...displayable.values()].reverse()
+          .filter((entry) => !entry.speculative)
+          .map((entry) => entry.program);
+        if (latestCompile) programs.unshift(latestCompile);
+        const displayed = displayedId && displayable.get(displayedId);
+        if (displayed && !displayed.speculative) programs.unshift(displayed.program);
+        const held = heldId && displayable.get(heldId);
+        const owner = held && !held.speculative ? held.program : undefined;
+        if (owner) programs.unshift(owner);
+        const choices = owner && Object.hasOwn(owner.scripts, message.params.uri)
+          ? [...programs.filter(program => program.uri === owner.uri), ...programs.filter(program => program.uri !== owner.uri)]
+          : programs;
+        return compiler.inspectSynth(message.params, choices, resolveSynth);
+      });
+      return;
+    }
+    if (EditSynthMessage.isRequest(message)) {
+      connection.sendResponse(message, () => compiler.editSynth(message.params));
+      return;
+    }
+    if (RenderSynthMessage.isRequest(message)) {
+      const { synth, sampleRate } = message.params;
+      let buffer: ReturnType<typeof renderSynthOneShot>;
+      try {
+        buffer = renderSynthOneShot(synth, sampleRate);
+      } catch (error) {
+        connection.sendResponse(message, () => { throw error; });
+        return;
+      }
+      const samples = buffer.soundBuffer;
+      const count = Math.min(256, buffer.length);
+      const sampleTrack = (track: Float32Array) =>
+        Array.from({ length: count }, (_, index) =>
+          track[Math.floor(index * (track.length - 1) / Math.max(1, count - 1))] ?? 0,
+        );
+      connection.sendResponse(message, {
+        samples,
+        sampleRate,
+        envelope: sampleTrack(buffer.volumeBuffer),
+        pitch: sampleTrack(buffer.pitchBuffer),
+      }, [samples.buffer]);
+      return;
+    }
     if (!message) {
       return;
     }
@@ -157,6 +209,7 @@ export function installPlayerWorker(connection: MessageConnection) {
     });
 
   const displayable = new Map<string, DisplayableProgram>();
+  let latestCompile: SparkProgram | undefined;
   let canonicalId: string | undefined;
   const nameableRealIds: string[] = [];
   const newestSuggestionIds: string[] = [];
@@ -228,6 +281,7 @@ export function installPlayerWorker(connection: MessageConnection) {
   let routingTo: { file: string; line: number } | null = null;
 
   compiler.addEventListener("compiler/didCompile", (params) => {
+    latestCompile = params.program;
     if (params.program.startFrom) {
       compiler.config.startFrom = params.program.startFrom;
     }
@@ -304,6 +358,7 @@ export function installPlayerWorker(connection: MessageConnection) {
       id: programIdentity(params.program)!,
       program: params.program,
       log,
+      speculative: true,
     };
     newestSuggestionIds.push(entry.id);
     if (newestSuggestionIds.length > 2) {

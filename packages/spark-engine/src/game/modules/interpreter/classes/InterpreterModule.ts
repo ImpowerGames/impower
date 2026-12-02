@@ -41,6 +41,7 @@ import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import { beatKindOfTarget } from "../../../core/constants/BEAT_KIND_OF_TARGET";
 import { getNumberValue } from "../../../core/utils/getNumberValue";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
+import { getSynthEnvelopeDuration } from "../../audio/utils/getSynthEnvelopeDuration";
 import { pictureLineEnd, screenLineEnd, withTiming, type AnimationContext } from "../../ui/utils/lineAnimations";
 import type { InterpreterBuiltins } from "../types/InterpreterBuiltins";
 import type { Chunk } from "../types/Chunk";
@@ -276,6 +277,30 @@ export class InterpreterModule extends Module<
         a.uuids.push(...b.uuids);
       }
     }
+  }
+
+  joinLayoutBefore(
+    beat: Instructions,
+    earlier: Instructions,
+  ): Instructions | undefined {
+    const { layout, end, kind, source, ...rest } = earlier;
+    if (!layout || Object.keys(rest).length > 0) {
+      return undefined;
+    }
+    const earlierKeys = Object.keys(layout);
+    const laterKeys = Object.keys(beat.layout ?? {});
+    const shared = earlierKeys.filter((key) => laterKeys.includes(key));
+    if (
+      shared.length > 1 ||
+      (shared.length === 1 &&
+        (earlierKeys.at(-1) !== shared[0] || laterKeys[0] !== shared[0]))
+    ) {
+      return undefined;
+    }
+    const joined = structuredClone(beat);
+    this.merge(joined, { layout, end }, true);
+    joined.layout = { ...layout, ...joined.layout };
+    return joined;
   }
 
   protected loadBeat(load: LoadInstruction[]): Instructions {
@@ -797,13 +822,7 @@ export class InterpreterModule extends Module<
   }
 
   protected getMinSynthDuration(synth: { envelope?: Record<string, number> }) {
-    const synthEnvelope = synth?.envelope;
-    return synthEnvelope
-      ? (synthEnvelope["attack"] ?? 0) +
-          (synthEnvelope["decay"] ?? 0) +
-          (synthEnvelope["sustain"] ?? 0) +
-          (synthEnvelope["release"] ?? 0)
-      : 0;
+    return getSynthEnvelopeDuration(synth?.envelope);
   }
 
   protected createImageChunk(imageTagContent: string): Chunk {

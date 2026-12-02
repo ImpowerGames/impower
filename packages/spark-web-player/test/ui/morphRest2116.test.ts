@@ -59,7 +59,7 @@ function setup() {
     },
   };
   const playback = new MorphPlayback(env.overlay, { host, seed: "s", requestFrame: () => 0, cancelFrame: () => {} });
-  const poses = drawPosesOnCanvases(playback, { text: (src) => (src === "rest.svg" ? talkingPortrait() : undefined), frameRate: 24 });
+  const poses = drawPosesOnCanvases(playback, { text: (src) => (src === "rest.svg" ? talkingPortrait() : undefined) });
   const span = env.overlay.ownerDocument.createElement("span");
   span.className = "portrait";
   span.style.backgroundImage = BACKGROUND;

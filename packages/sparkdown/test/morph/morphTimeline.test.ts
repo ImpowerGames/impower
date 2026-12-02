@@ -423,7 +423,7 @@ describe("a play that replays part of its keyframes (#2580)", () => {
     expect(firstMorphEasingReach(steep, 0.8)).toBeGreaterThan(0.99);
     expect(morphReplayStretch(steep, 0.2, 0.8)).toBeDefined();
     const steeply = new MorphTimeline(timing({ duration: 1, easing: steep, replay: replay({ to: 0.8, delay_min: 0.1, delay_max: 0.1 }) }), () => 0.5);
-    expect(steeply.at(0.05)).toEqual({ phase: "playing", play: 0, offset: 0 });
+    expect(steeply.at(0.05)).toEqual({ phase: "playing", play: 0, offset: parseMorphEasing(steep)!(0.05) });
     const peaked = new MorphTimeline(timing({ duration: 1, easing: touching, replay: replay({ to: 0.1, delay_min: 0.1, delay_max: 0.1 }) }), () => 0.5);
     expect(peaked.at(0.3)).toEqual({ phase: "playing", play: 0, offset: 0.1 });
     const edge = "linear(0.2 0%, 0.3 25%, 0 25%, 1 100%)";

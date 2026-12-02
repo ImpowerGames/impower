@@ -13,6 +13,7 @@ import { PICTURE_ELEMENT_NAME } from "@impower/sparkdown/src/compiler/utils/elem
 import type { ImageLayer } from "@impower/sparkdown/src/compiler/utils/resolveImageLayers";
 import { resolveImageReference } from "@impower/sparkdown/src/compiler/utils/resolveImageReference";
 import { sortFilteredName } from "@impower/sparkdown/src/compiler/utils/sortFilteredName";
+import type { ChangeShare } from "@impower/sparkdown/src/morph/channel";
 import { resolvePictureLook, shownImageLayers, type PictureLook } from "@impower/sparkdown/src/morph/look";
 import { morphOverlaps, morphRestPose, parseMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
 import { readMorphReplay } from "@impower/sparkdown/src/compiler/morph/morphSchema";
@@ -212,6 +213,14 @@ import {
   LayoutMotionMessage,
   type LayoutMotionMessageMap,
 } from "./messages/LayoutMotionMessage";
+import {
+  MotionBeginMessage,
+  type MotionBeginMessageMap,
+} from "./messages/MotionBeginMessage";
+import {
+  MotionEndedMessage,
+  type MotionEndedMessageMap,
+} from "./messages/MotionEndedMessage";
 import {
   PresenceElementsMessage,
   type PresenceElementsMessageMap,
@@ -819,6 +828,8 @@ export type UIMessageMap = AnimateElementsMessageMap &
   PlayCutsceneMessageMap &
   PresenceElementsMessageMap &
   LayoutMotionMessageMap &
+  MotionBeginMessageMap &
+  MotionEndedMessageMap &
   SetThemeMessageMap &
   ShowingMessageMap &
   SkipCutsceneMessageMap &
@@ -946,6 +957,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _uiOps = 0;
 
   protected _standingOps?: number;
+
+  protected _sweptBeforePlay = false;
 
   constructor(game: Game) {
     super(game);
@@ -1119,16 +1132,27 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._screenEdits = edits;
   }
 
+  sweepBeforePlay() {
+    this.sweepReconcile();
+    this._sweptBeforePlay = true;
+  }
+
   sweepReconcile() {
+    const swept = this._sweptBeforePlay;
+    this._sweptBeforePlay = false;
     this.reconcileRoutedLayouts();
     const standing = this.standingScreen();
     if (this._compose) {
       this._compose.standing = standing;
-      void this.endCompose({ sweep: true });
+      if (!swept) {
+        void this.endCompose({ sweep: true });
+      }
       return;
     }
     this.flushUIBatch();
-    this.emit(SweepReconcileMessage.type.notification({}));
+    if (!swept) {
+      this.emit(SweepReconcileMessage.type.notification({}));
+    }
     this._standing = standing;
     this._standingOps = this._uiOps;
   }
@@ -1270,6 +1294,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       };
     }
     this.flushUIBatch();
+    this._sweptBeforePlay = false;
     this.emit(BeginReconcileMessage.type.notification({ content: true }));
     this._game.story.variablesState.takeReactiveChanges();
     await Promise.all([
@@ -1406,6 +1431,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.beginCompose("display");
     }
     this.flushUIBatch();
+    this._sweptBeforePlay = false;
     this.emit(BeginReconcileMessage.type.notification({}));
     for (const r of [...this._retiring]) {
       this._retiring.delete(r);
@@ -1965,7 +1991,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const open = this._compose;
     if (
       open &&
-      (open.kind === "display" ||
+      ((open.kind === "display" && !(open.ending && this._beatPlaying)) ||
         !open.ending ||
         (open.line === this._line && open.line?.presenting))
     ) {
@@ -2741,7 +2767,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       !this._game.replaying &&
       !this.context?.system?.simulating &&
       this.context?.system?.transitions !== false &&
-      this._compose?.kind !== "display"
+      (this._compose?.kind !== "display" || this._beatPlaying)
     );
   }
 
@@ -3511,6 +3537,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (look.conflict === "overlap") {
         this.reportMorphConflict(imageName, look.refs);
       }
+      for (const share of look.shared ?? []) {
+        this.reportMorphShare(imageName, share);
+      }
       if (look.plays) {
         if (count > 0) {
           const files = look.artwork!.files.map((file, index) => {
@@ -3628,6 +3657,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   setBeatPlaying(playing: boolean) {
     this._beatPlaying = playing;
+    if (playing) {
+      void this.emit(MotionBeginMessage.type.notification({}));
+    }
+  }
+
+  async motionEnded(): Promise<void> {
+    await this.emitSettled(MotionEndedMessage.type.request({}));
   }
 
   protected showsMovieStill(): boolean {
@@ -3689,6 +3725,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     });
     this._game.log(
       `\`${image}\` stays still: ${quote(names)} play on it, and ${shares.join("; ")}. Morphs play together on one image only where they drive different groups, move different labels and name different clip labels.`,
+      "warning",
+    );
+  }
+
+  protected reportMorphShare(image: string, share: ChangeShare) {
+    const key = JSON.stringify(["share", image, share.morphs, share.groups]);
+    if (this._morphConflicts.has(key)) {
+      return;
+    }
+    this._morphConflicts.add(key);
+    const quote = (list: string[]) => list.map((n) => `\`${n}\``).join(", ");
+    this._game.log(
+      `\`${image}\` cuts ${share.groups.length > 1 ? "groups" : "group"} ${quote(share.groups)} on this change: ${quote(share.morphs)} share ${share.groups.length > 1 ? "groups" : "group"} ${quote(share.groups)}, and none of them names the change more exactly than the others. A change morph plays on a group only when it is the one most specific change morph for that group's change.`,
       "warning",
     );
   }
@@ -6701,7 +6750,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  runCutscene(cutscene: CutsceneInstruction): number {
+  runCutscene(cutscene: CutsceneInstruction & { playId?: number }): number {
     const id = this.nextTriggerId();
     const src = this.getVideoSrcByName(cutscene.name);
     if (!src) {
@@ -6727,6 +6776,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       loop: Boolean(cutscene.loop),
       muted: Boolean(cutscene.mute),
       ...this.getMovieMixer(),
+      ...(cutscene.playId != null ? { playId: cutscene.playId } : {}),
     };
     if (cutscene.using) {
       params.with = cutscene.using;

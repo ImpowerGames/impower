@@ -10,9 +10,16 @@ import { DidChangeConfigurationMessage } from "@impower/spark-editor-protocol/sr
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
 import { ExecuteCommandMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ExecuteCommandMessage";
 import type { File, Range } from "@impower/sparkdown/src/compiler";
+import { InspectSynthMessage, synthLookupResult, type InspectSynthParams, type SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { EditSynthMessage, type EditSynthParams } from "@impower/sparkdown/src/compiler/classes/messages/EditSynthMessage";
+import type { SynthEditResult } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
+import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
 import type { SelectCompilerDocumentResult } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { getSharedAssetCache } from "../assets/sharedAssetCache";
+import { resolveSynthAudition, waitForVersion, type SynthAuditionEdit, type SynthAuditionResolution } from "../../synth/resolveSynthAudition";
+import type { RenderSynthResult } from "./messages/RenderSynthMessage";
+import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import { applyPreviewHint } from "../utils/previewHint";
 import type { WorkerBusyParams } from "./messages/WorkerBusyMessage";
 import { PreviewHintMessage } from "./messages/PreviewHintMessage";
@@ -29,6 +36,8 @@ import { WorkerWatchdog } from "./WorkerWatchdog";
 import WORKSPACE_INLINE_WORKER_STRING from "./workspace.worker";
 
 const ASSET_FILE_TYPES = new Set(["image", "audio", "font", "video"]);
+
+const AUDITION_WAIT_MS = 3000;
 
 export function installWorkspaceWorker(
   connection: MessageConnection,
@@ -53,6 +62,8 @@ export function installWorkspaceWorker(
     protected _hangListeners = new Set<(hang: WorkerHang) => void>();
 
     protected _documentsRevision = 0;
+
+    protected _changeWaiters = new Set<() => void>();
 
     protected _setAside = new SetAsidePoints(() =>
       SetAsidePoints.revision(this._documentsRevision, this.filesRevision),
@@ -117,6 +128,7 @@ export function installWorkspaceWorker(
 
     override onChangeTextDocument() {
       this._documentsRevision += 1;
+      for (const wake of [...this._changeWaiters]) wake();
     }
 
     override async changeTextDocument(
@@ -171,6 +183,66 @@ export function installWorkspaceWorker(
         ProgramHeldMessage.type,
         { program },
       );
+    }
+
+    synthSourceVersion(uri: string) {
+      return this._documentVersions.get(uri) ?? this._watchedFiles.get(uri)?.version ?? undefined;
+    }
+
+    async inspectSynth(params: InspectSynthParams): Promise<SynthLookupResult> {
+      await this._documentUpdates;
+      await this.compilerReady();
+      const version = this._documentVersions.get(params.uri);
+      while (this._documentVersions.get(params.uri) === version) {
+        await this._documentUpdates;
+        const filesRevision = this._filesRevision;
+        await this._fileUpdates;
+        const requested = new Map(this._documentVersions);
+        const response = await this.gameLink.request(InspectSynthMessage, params);
+        if (this._documentVersions.get(params.uri) !== version || response.rejected) return;
+        if (this._filesRevision !== filesRevision) continue;
+        const { target } = response;
+        const scripts = target && (target.scripts ?? { [target.uri]: target.version });
+        if (scripts && !this.scriptsCurrent(scripts)) {
+          if (Object.keys(scripts).some(uri => this._documentVersions.get(uri) !== requested.get(uri))) continue;
+          return;
+        }
+        return synthLookupResult(response);
+      }
+      return undefined;
+    }
+
+    async editSynth(params: EditSynthParams): Promise<SynthEditResult> {
+      await this._documentUpdates;
+      await this.compilerReady();
+      if (this._documentVersions.get(params.uri) !== params.version) {
+        return { refused: "The script changed before the edit could be applied." };
+      }
+      return this.gameLink.request(EditSynthMessage, params);
+    }
+
+    auditionSynth(
+      edit: SynthAuditionEdit,
+      render: (synth: Synth, sampleRate: number) => Promise<RenderSynthResult | undefined>,
+    ): Promise<SynthAuditionResolution> {
+      const versions = {
+        version: (uri: string) => this.synthSourceVersion(uri),
+        generation: (uri: string) => this.sourceGeneration(uri),
+      };
+      return resolveSynthAudition({
+        ...versions,
+        settled: async () => {
+          await this._documentUpdates;
+          await this.compilerReady();
+        },
+        reached: (uri, version, generation) => waitForVersion(versions, (wake) => {
+          this._changeWaiters.add(wake);
+          return () => this._changeWaiters.delete(wake);
+        }, { uri, version, generation }, AUDITION_WAIT_MS),
+        inspect: (params) => this.inspectSynth(params),
+        compile: (uri) => this.compile(this.compileEntryFor(uri), false),
+        render,
+      }, edit);
     }
 
     override sendRequest<P, M extends string, R>(
@@ -243,6 +315,9 @@ export function installWorkspaceWorker(
     }
 
     override async onDeletedFile(file: File) {
+      if (file?.type === "script") {
+        await this.sendNotification(RemovedCompilerFileMessage.method, { textDocument: { uri: file.uri } });
+      }
       if (ASSET_FILE_TYPES.has(file?.type) && file?.src) {
         cache.evictFile(file.src);
       }
@@ -278,21 +353,13 @@ export function installWorkspaceWorker(
     }
     if (DidChangeWatchedFilesMessage.type.is(message)) {
       const { changes } = message.params;
-      await Promise.all(
-        changes
-          .filter((change) => change.type == FileChangeType.Deleted)
-          .map((change) => state.workspace.deleteFile(change.uri)),
-      );
-      await Promise.all(
-        changes
-          .filter((change) => change.type == FileChangeType.Created)
-          .map((change) => state.workspace.createFile(change.uri)),
-      );
-      await Promise.all(
-        changes
-          .filter((change) => change.type == FileChangeType.Changed)
-          .map((change) => state.workspace.changeFile(change.uri)),
-      );
+      const results = await Promise.allSettled(changes.map((change) =>
+        change.type == FileChangeType.Deleted ? state.workspace.deleteFile(change.uri)
+          : change.type == FileChangeType.Created ? state.workspace.createFile(change.uri)
+            : state.workspace.changeFile(change.uri)));
+      for (const result of results) {
+        if (result.status === "rejected") console.warn("Could not apply a watched file change", result.reason);
+      }
       return;
     }
     if (DidOpenTextDocumentMessage.type.is(message)) {
@@ -308,7 +375,9 @@ export function installWorkspaceWorker(
       return;
     }
     if (DidSelectTextDocumentMessage.type.is(message)) {
-      await state.workspace.selectTextDocument(message.params);
+      const { caret, ...selection } = message.params;
+      if (caret) selection.selectedRange = { start: caret, end: caret };
+      await state.workspace.selectTextDocument(selection);
       return;
     }
   });

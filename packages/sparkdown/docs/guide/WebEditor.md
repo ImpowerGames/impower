@@ -37,6 +37,12 @@ the name shows or hides line numbers.
 - **The preview** plays your game. Play starts it from the line you are on, and the
   buttons beside Play step back and forward through it. The preview can also show
   your story as a screenplay.
+- In the stopped Game Preview, place the caret in a synth definition to see its
+  waveform and parameters. Use Play in the inspector to hear the sound and the
+  Audio menu to control synth and story beat audio independently. Drag a
+  slider in the inspector, or a dotted number in a synth definition in the
+  script, to change a value. See
+  [Inspecting and auditioning a synth](./PreviewingALine.md#inspecting-and-auditioning-a-synth).
 - **Problems** under the preview lists every error, warning and note in your
   project, grouped by script. Pick one to go to its line.
 
@@ -47,6 +53,8 @@ through it without the keyboard popping up; press **Edit** to start writing, and
 bar above the keyboard gives you Indent, Dedent, Format and Add. The **Your game**
 strip at the top shows the line you are on in the game; its Play button opens the
 game and starts it from that line.
+When the strip shows a synth name, tap **Open the full preview** to open the
+inspector. Closing it brings you back to the same position in the script.
 
 ## Scripts
 
