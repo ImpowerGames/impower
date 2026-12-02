@@ -1,0 +1,362 @@
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { createMorphHost, inlineMorphSource } from "@impower/sparkdown/src/morph/hosts";
+import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
+import { MorphPlayback, type MorphLayer } from "../../src/app/morph/MorphPlayback";
+import { drawPosesOnCanvases, layOutPictures } from "./canvasPoses";
+import { createDOMHarness } from "./domTestHarness";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+type SvgFile = { uri: string; type: string; name: string; ext: string; data: string };
+
+const file = (name: string, shapes: [string, string, number][]): SvgFile => ({
+  uri: `inmemory:///${name}.svg`,
+  type: "image",
+  name,
+  ext: "svg",
+  data: `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="120" viewBox="0 0 100 120">${shapes
+    .map(([group, color, y]) => `<g data-name="${group}"><path data-name="edge" fill="${color}" d="M10,${y} C30,${y} 70,${y} 90,${y} C70,${y + 6} 30,${y + 6} 10,${y}Z"/></g>`)
+    .join("")}</svg>`,
+});
+
+const box = file("box", [
+  ["rim.low default", "#a33", 20],
+  ["rim.mid", "#a33", 45],
+  ["rim.high", "#a33", 85],
+]);
+const badge = file("badge", [["mark.hot default", "#36a", 10]]);
+const panel = file("panel", [
+  ["rim.low default", "#a33", 20],
+  ["rim.high", "#a33", 85],
+  ["lamp.dim default", "#36a", 30],
+  ["lamp.lit", "#36a", 90],
+]);
+const red = file("red", [
+  ["rim.low default", "#a33", 20],
+  ["rim.high", "#a33", 80],
+]);
+const blue = file("blue", [
+  ["rim.low default", "#36a", 30],
+  ["rim.high", "#36a", 90],
+]);
+const other = file("other", [["rim.low default", "#a33", 55]]);
+const backing = file("backing", [["back", "#696", 15]]);
+const low = file("low", [["edge", "#a33", 20]]);
+const high = file("high", [["edge", "#a33", 80]]);
+
+const speech = `morph talk {
+  method = match
+  default = true
+  timing { trigger = speech }
+  rest { lamp { state = lit } }
+  keyframes {
+    0% { lamp { state = dim } }
+    100% { lamp { state = lit } }
+  }
+}`;
+
+const appear = `morph glow {
+  method = match
+  keyframes {
+    0% { lamp { state = dim } }
+    100% { lamp { state = lit } }
+  }
+}`;
+
+const kit = `define kit as layered_image with
+  assets = {
+    ["base"] = backing,
+    ["rim.low"] = low,
+    ["rim.high"] = high,
+  }
+end`;
+
+const change = (name: string, group?: string, first = "low", last = "high", direction = "normal") => `morph ${name} {
+  method = match
+  timing {
+    trigger = change
+    duration = 0.04
+    easing = linear
+    direction = ${direction}
+  }
+  ${
+    group
+      ? `keyframes {
+    0% { ${group} { state = ${first} } }
+    100% { ${group} { state = ${last} } }
+  }`
+      : ""
+  }
+}`;
+
+function* ancestors(node: Element) {
+  for (let parent = node.parentElement; parent; parent = parent.parentElement) yield parent;
+}
+
+let restore: (() => void) | undefined;
+
+afterEach(() => {
+  restore?.();
+  restore = undefined;
+  vi.restoreAllMocks();
+});
+
+async function changed(before: string, after: string, files: SvgFile[], morphs: string, options: { stack?: boolean; decoding?: boolean; elapsed?: number } = {}) {
+  const story = `${morphs}
+
+scene start
+  [[show portrait ${before}]]
+  First.
+  [[show portrait ${after}]]
+  Second.
+end`;
+  const h = createDOMHarness(story, 0, { files });
+  restore = layOutPictures(h.overlay.ownerDocument);
+  const playback = MorphPlayback.for(h.overlay);
+  playback.configure({
+    host: createMorphHost({
+      service: new MorphBakeService(),
+      channel: () => h.game.program.morphs,
+      readSource: inlineMorphSource(() => h.game.program.context),
+    }),
+    seed: "test",
+    requestFrame: () => 1,
+    cancelFrame: () => {},
+  });
+  const poses = drawPosesOnCanvases(playback, { files });
+  const mount = playback.mount.bind(playback);
+  let liveBase: string | undefined;
+  vi.spyOn(playback, "mount").mockImplementation((span, content, background, kind, base, group, pictures, held, ahead) => {
+    const eligible = kind === "background" && !base.startsWith("ahead:") && !!pictures?.length;
+    if (eligible) liveBase = base;
+    if (options.stack && eligible && pictures!.length === 2 && pictures!.every((picture) => picture.span === 1)) {
+      const start = pictures!.some((picture) => picture.start) ? pictures!.flatMap((picture) => picture.start ?? picture.files) : undefined;
+      pictures = [{ name: "stack", layer: 0, span: 2, vector: true, files: pictures!.flatMap((picture) => picture.files), ...(start ? { start } : {}) }];
+    }
+    return mount(span, content, background, kind, base, group, pictures, held, ahead);
+  });
+  const span = () => h.overlay.querySelector<HTMLElement>(".portrait .image > .instance");
+  const layer = () => (span() as (HTMLElement & { __sdMorph?: MorphLayer }) | null)?.__sdMorph;
+  const shown = () => poses.shownTexts(span()?.querySelector("span.morph")?.shadowRoot);
+  const paths = () =>
+    shown().flatMap((svg) => {
+      const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+      return [...doc.querySelectorAll("path")]
+        .filter((p) => ![p, ...ancestors(p)].some((e) => /display:\s*none/.test(e.getAttribute("style") ?? "") || e.getAttribute("display") === "none"))
+        .map((p) => [p.getAttribute("fill"), Number(p.getAttribute("d")?.match(/-?\d+(?:\.\d+)?/g)?.[1])] as const);
+    });
+  const edges = (color: string) => paths().filter(([fill]) => fill === color).map(([, y]) => y);
+  await h.ready;
+  h.jumpTo("start");
+  await h.display(h.nextBeat()!, false);
+  await vi.waitFor(() => expect(shown().length).toBeGreaterThan(0), { timeout: 4000 });
+  playback.attachClock(h);
+  if (options.elapsed) {
+    await vi.waitFor(() => expect(layer()?.drawn).toBe(true), { timeout: 4000 });
+    playback.advance(options.elapsed);
+  }
+  const first = span();
+  const firstPaths = paths();
+  const raster = playback.raster.bind(playback);
+  const held: { text: string; go: () => void }[] = [];
+  let holding = (_text: string) => true;
+  vi.spyOn(playback, "raster").mockImplementation((...args) => {
+    const stack = new Error().stack ?? "";
+    const pose = options.decoding ? stack.includes("decodePicture") : !!args[6] && stack.includes("drawPoses");
+    if (!pose || !holding(args[0].text ?? "")) return raster(...args);
+    return new Promise((resolve) => held.push({ text: args[0].text ?? "", go: () => resolve(raster(...args)) }));
+  });
+  return {
+    h,
+    playback,
+    firstPaths,
+    paths,
+    edges,
+    layer,
+    advance: async () => {
+      await h.display(h.nextBeat()!, false);
+      await vi.waitFor(
+        () => {
+          expect(span()).not.toBe(first);
+          expect(held.length).toBeGreaterThan(0);
+          expect(shown().length).toBeGreaterThan(0);
+        },
+        { timeout: 4000 },
+      );
+    },
+    release: (which: (text: string) => boolean = () => true) => {
+      holding = (text) => !which(text);
+      for (const entry of held.splice(0)) {
+        if (which(entry.text)) entry.go();
+        else held.push(entry);
+      }
+    },
+    mountPrepared: () => {
+      const target = first!.cloneNode(false) as HTMLElement;
+      const parent = h.overlay.ownerDocument.createElement("div");
+      parent.className = "image";
+      parent.appendChild(target);
+      const replica = h.overlay.ownerDocument.createElement("div");
+      replica.style.visibility = "hidden";
+      replica.appendChild(parent);
+      h.overlay.appendChild(replica);
+      const hidden = mount(target, { epoch: 0, plays: [] }, `url("${other.uri}")`, "background", liveBase!, undefined, [], true);
+      return { active: () => hidden.active, remove: () => (hidden.dispose(), replica.remove()) };
+    },
+  };
+}
+
+describe("a change morph's arriving layer shows the drawing its first pose starts from (#3110)", () => {
+  test("a group that changes with no morph shows its new state while the change's poses are pending, as the first pose does", async () => {
+    const p = await changed("panel:rim.low:lamp.dim", "panel:rim.high:lamp.lit", [panel], change("bend", "rim"));
+    expect(p.firstPaths).toEqual([
+      ["#a33", 20],
+      ["#36a", 30],
+    ]);
+    await p.advance();
+    const waiting = p.paths();
+    p.release();
+    await vi.waitFor(() => expect(p.layer()?.drawn).toBe(true), { timeout: 4000 });
+    expect({ waiting, firstPose: p.paths() }).toEqual({
+      waiting: [
+        ["#a33", 20],
+        ["#36a", 90],
+      ],
+      firstPose: [
+        ["#a33", 20],
+        ["#36a", 90],
+      ],
+    });
+  });
+
+  test("a forward change shows its old state while a reverse change on another group of the same picture shows its start", async () => {
+    const p = await changed(
+      "panel:rim.low:lamp.dim",
+      "panel:rim.high:lamp.lit",
+      [panel],
+      `${change("bend", "rim")}\n${change("switch_lamp", "lamp", "dim", "lit", "reverse")}`,
+    );
+    await p.advance();
+    const waiting = p.paths();
+    p.release();
+    await vi.waitFor(() => expect(p.layer()?.drawn).toBe(true), { timeout: 4000 });
+    expect({ waiting, firstPose: p.paths() }).toEqual({
+      waiting: [
+        ["#a33", 20],
+        ["#36a", 90],
+      ],
+      firstPose: [
+        ["#a33", 20],
+        ["#36a", 90],
+      ],
+    });
+  });
+
+  test("repeated pictures of one image, moved behind another picture, each start from the picture they are paired with", async () => {
+    const p = await changed("box:rim.low+box:rim.mid", "badge+box:rim.high+box:rim.low", [box, badge], change("bend"));
+    expect(p.edges("#a33")).toEqual([20, 45]);
+    await p.advance();
+    const waiting = p.edges("#a33");
+    p.release();
+    await vi.waitFor(() => expect(p.layer()?.drawn).toBe(true), { timeout: 4000 });
+    expect({ waiting, firstPose: p.edges("#a33") }).toEqual({ waiting: [20, 45], firstPose: [20, 45] });
+  });
+
+  test("two named looks of one image start from the first look's drawing", async () => {
+    const looks = `define low_panel as filtered_image with
+  image = box
+  attributes = { "rim.low" }
+end
+define high_panel as filtered_image with
+  image = box
+  attributes = { "rim.high" }
+end
+`;
+    const p = await changed("low_panel", "high_panel", [box], `${looks}\n${change("bend")}`);
+    expect(p.edges("#a33")).toEqual([20]);
+    await p.advance();
+    expect(p.edges("#a33")).toEqual([20]);
+  });
+
+  test("in a two-file vector picture, one file bends while the other still shows its start", async () => {
+    const p = await changed("red:rim.low+blue:rim.low", "red:rim.high+blue:rim.high", [red, blue], change("bend"), { stack: true });
+    expect([p.edges("#a33"), p.edges("#36a")]).toEqual([[20], [30]]);
+    await p.advance();
+    expect([p.edges("#a33"), p.edges("#36a")]).toEqual([[20], [30]]);
+    p.release((text) => !text.includes("#36a"));
+    await vi.waitFor(
+      () => {
+        p.playback.advance(1 / 60);
+        expect(p.edges("#a33")).toEqual([80]);
+      },
+      { timeout: 4000 },
+    );
+    expect(p.edges("#36a")).toEqual([30]);
+  });
+
+  test("an idle speech morph on another group shows its rest while the change's poses are pending, as the first pose does", async () => {
+    const p = await changed("panel:rim.low", "panel:rim.high", [panel], `${speech}\n${change("bend", "rim")}`);
+    await p.advance();
+    const waiting = p.paths();
+    p.release();
+    await vi.waitFor(() => expect(p.layer()?.drawn).toBe(true), { timeout: 4000 });
+    expect({ waiting, firstPose: p.paths() }).toEqual({
+      waiting: [
+        ["#a33", 20],
+        ["#36a", 90],
+      ],
+      firstPose: [
+        ["#a33", 20],
+        ["#36a", 90],
+      ],
+    });
+  });
+
+  test("a finished appear morph on another group keeps its end while the change's poses are pending, as the first pose does", async () => {
+    const p = await changed("panel:rim.low", "panel:rim.high", [panel], `${appear}\n${change("bend", "rim")}`, { elapsed: 0.5 });
+    await p.advance();
+    const waiting = p.paths();
+    p.release();
+    await vi.waitFor(() => expect(p.layer()?.drawn).toBe(true), { timeout: 4000 });
+    expect({ waiting, firstPose: p.paths() }).toEqual({
+      waiting: [
+        ["#a33", 20],
+        ["#36a", 90],
+      ],
+      firstPose: [
+        ["#a33", 20],
+        ["#36a", 90],
+      ],
+    });
+  });
+
+  test("an authored layered image shows its start layers while its whole-picture files decode", async () => {
+    const p = await changed("kit:rim.low", "kit:rim.high", [backing, low, high], `${kit}\n${change("bend", "rim")}`, { decoding: true });
+    await p.advance();
+    const waiting = p.paths();
+    p.release();
+    await vi.waitFor(() => expect(p.layer()?.drawn).toBe(true), { timeout: 4000 });
+    expect({ waiting, firstPose: p.paths() }).toEqual({
+      waiting: [
+        ["#696", 15],
+        ["#a33", 20],
+      ],
+      firstPose: [
+        ["#696", 15],
+        ["#a33", 20],
+      ],
+    });
+  });
+
+  test("another active layer prepared for the same element does not change where the change starts", async () => {
+    const p = await changed("red:rim.low", "red:rim.high", [red, other], change("bend"));
+    const hidden = p.mountPrepared();
+    try {
+      expect(hidden.active()).toBe(true);
+      await p.advance();
+      expect(p.edges("#a33")).toEqual([20]);
+    } finally {
+      hidden.remove();
+    }
+  });
+});
