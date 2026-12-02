@@ -39,6 +39,7 @@ jobs:
         .github/PULL_REQUEST_TEMPLATE.md
         .github/workflows/hook-tests.yml
         .github/workflows/changed-paths.yml
+        **/vitest.config.ts
 
   driver-changes:
     uses: ./.github/workflows/changed-paths.yml
