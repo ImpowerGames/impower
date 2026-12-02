@@ -1,0 +1,466 @@
+import { describe, expect, test } from "vitest";
+import { Coordinator } from "../../src/game/core/classes/Coordinator";
+import type { Game } from "../../src/game/core/classes/Game";
+import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
+
+const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+<g data-name="shape.dialogue default"><path data-name="rim" d="M0,0 L100,0 L100,100 L0,100Z" fill="#000"/></g>
+<g data-name="shape.folded"><path data-name="rim" d="M10,10 L90,10 L90,90 L10,90Z" fill="#000"/></g>
+</svg>`;
+
+const ASSETS = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }] as any[];
+
+const SOURCE = `define ui as config with
+  layouts_initial = { }
+end
+
+morph unfold {
+  method = match
+  timing {
+    trigger = change
+    duration = 0.2
+  }
+}
+
+style box {
+  image = ui_box
+  @initial { image = ui_box:shape.folded }
+  @hide { image = ui_box:shape.folded }
+}
+
+style tag {
+  image = ui_box
+  @show { image = ui_box:shape.folded }
+}
+
+layout menu {
+  box { image }
+}
+
+layout badge {
+  tag { image }
+}
+
+layout main {
+  dialogue #clear {
+    text
+  }
+}
+`;
+
+const PICTURES: Record<string, Partial<Record<"initial" | "show" | "hide" | "settled", string>>> = {
+  box: { initial: "ui_box:shape.folded", hide: "ui_box:shape.folded", settled: "ui_box" },
+  tag: { show: "ui_box:shape.folded", settled: "ui_box" },
+};
+
+const PRESENCE = "data-presence";
+
+const STYLE_IMAGE = "data-style-image";
+
+const wire = (messages: any[]): any[] =>
+  messages.flatMap((m: any) =>
+    (m?.method === "ui/batch" || m?.method === "ui/beat") && Array.isArray(m.params?.messages) ? wire(m.params.messages) : [m],
+  );
+
+const playing = (game: Game) => {
+  game.context.system.previewing = undefined;
+  game.context.system.composeBeats = true;
+};
+
+interface Player {
+  h: UIHarness;
+  sent: any[];
+  pump(rounds?: number): Promise<void>;
+  holdBends(): void;
+  releaseBends(): Promise<void>;
+  releasePresence(): Promise<void>;
+}
+
+
+async function player(): Promise<Player> {
+  const h = createHarness(SOURCE, 0, {
+    reactive: true,
+    autoOpenAll: false,
+    holdPresence: true,
+    beforeConnect: playing,
+    assets: ASSETS,
+  });
+  const presence = new Map<string, string | null>();
+  const shows: string[] = [];
+  const sent: any[] = [];
+  const bends = new Set<string>();
+  const answered = new Set<string>();
+  const held: any[] = [];
+  const holders = new Set<string>();
+  const tree = new Map<string, { parent: string | null; name: string }>();
+  const reported = new Map<string, string>();
+  const replied = new Set<string>();
+  let holding = false;
+  const note = (message: any) => {
+    for (const m of wire([message])) {
+      sent.push(m);
+      if ((m?.method === "ui/create" || m?.method === "ui/update") && m.params?.attributes && PRESENCE in m.params.attributes) {
+        presence.set(m.params.element, m.params.attributes[PRESENCE]);
+      }
+      if (m?.method === "ui/create") {
+        tree.set(m.params.element, { parent: m.params.parent ?? null, name: m.params.name ?? "" });
+        if (m.params.attributes && STYLE_IMAGE in m.params.attributes) {
+          holders.add(m.params.element);
+        }
+      }
+      if (m?.method === "ui/destroy") {
+        const gone = (id: string): boolean => id === m.params.element || (tree.has(id) && gone(tree.get(id)!.parent ?? ""));
+        for (const id of [...tree.keys()].filter(gone)) {
+          tree.delete(id);
+          holders.delete(id);
+        }
+      }
+      if (m?.method === "ui/presence") {
+        for (const effect of m.params.effects) {
+          if (effect.presence === "show" && presence.get(effect.element) !== "initial") {
+            continue;
+          }
+          presence.set(effect.element, effect.presence);
+          if (effect.presence === "show") {
+            shows.push(effect.element);
+          }
+        }
+      }
+      if (m?.method === "ui/write-image" && m.params?.bends) {
+        bends.add(m.id);
+      }
+    }
+  };
+  const messages = h.messages;
+  const push = messages.push.bind(messages);
+  messages.push = (...items: any[]) => {
+    items.forEach(note);
+    return push(...items);
+  };
+  const stateOf = (id: string): "initial" | "show" | "hide" | "settled" => {
+    let at: string | null = id;
+    while (at && tree.has(at)) {
+      const mark = presence.get(at);
+      if (mark === "initial" || mark === "show" || mark === "hide") {
+        return mark;
+      }
+      at = tree.get(at)!.parent;
+    }
+    return "settled";
+  };
+  const pictureOf = (id: string): string => {
+    const pictures = PICTURES[tree.get(id)?.name.split(" ")[0] ?? ""] ?? {};
+    return pictures[stateOf(id)] ?? pictures.settled ?? "";
+  };
+  const values = (elements: string[]) => Object.fromEntries(elements.map((id) => [id, pictureOf(id)]));
+  const connection = h.game.connection as any;
+  const receive = connection.receive.bind(connection);
+  connection.receive = (message: any) => {
+    if (message?.method === "ui/style-images" && "id" in message) {
+      if (answered.has(message.id)) {
+        return;
+      }
+      answered.add(message.id);
+      const request = sent.find((m) => m.id === message.id);
+      const result = values(request?.params.elements ?? []);
+      for (const [id, picture] of Object.entries(result)) {
+        reported.set(id, picture);
+      }
+      return receive({ ...message, result });
+    }
+    if (message?.method === "ui/write-image" && bends.has(message.id)) {
+      if (replied.has(message.id)) {
+        return;
+      }
+      if (holding) {
+        held.push(message);
+        return;
+      }
+      replied.add(message.id);
+    }
+    return receive(message);
+  };
+  await h.ready;
+  await flushMicrotasks(10);
+  const frame = () => {
+    const asked = new Set(
+      sent.filter((m) => m?.method === "ui/style-images" && "id" in m && !answered.has(m.id)).flatMap((m) => m.params.elements),
+    );
+    for (const id of holders) {
+      if (asked.has(id)) {
+        continue;
+      }
+      const picture = pictureOf(id);
+      if (reported.get(id) !== picture) {
+        reported.set(id, picture);
+        receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: id, image: picture } });
+      }
+    }
+  };
+  const pump = async (rounds = 6) => {
+    for (let i = 0; i < rounds; i += 1) {
+      frame();
+      for (const m of sent) {
+        if (m?.method === "ui/style-images" && "id" in m && !answered.has(m.id)) {
+          connection.receive({ jsonrpc: "2.0", id: m.id, method: m.method, result: "" });
+        }
+        if (bends.has(m?.id) && !replied.has(m.id) && !held.some((h) => h.id === m.id)) {
+          connection.receive({ jsonrpc: "2.0", id: m.id, method: m.method, result: m.params.target });
+        }
+      }
+      await flushMicrotasks(20);
+    }
+  };
+  return {
+    h,
+    sent,
+    pump,
+    holdBends() {
+      holding = true;
+    },
+    async releaseBends() {
+      holding = false;
+      for (const message of held.splice(0)) {
+        replied.add(message.id);
+        receive(message);
+      }
+      await pump();
+    },
+    async releasePresence() {
+      for (const id of shows.splice(0)) {
+        if (presence.get(id) === "show") {
+          presence.set(id, null);
+        }
+      }
+      h.releasePresence();
+      await pump();
+    },
+  };
+}
+
+
+const writesTo = (p: Player, name: string) =>
+  p.sent.filter((m) => m?.method === "ui/write-image" && m.params.target === name && m.params.instructions.length > 0);
+
+const shown = (write: any) => write.params.instructions[0]?.content?.imageNames;
+
+const morphs = (write: any) => (write.params.instructions[0]?.content?.morph?.plays ?? []).map((play: any) => play.morph);
+
+const destroyed = (p: Player, id: string) => p.sent.filter((m) => m?.method === "ui/destroy" && m.params?.element === id);
+
+async function opened(name = "menu") {
+  const p = await player();
+  const ui = p.h.game.module.ui;
+  ui.setMotion(true);
+  await ui.openLayout(name);
+  await p.pump();
+  await p.releasePresence();
+  await p.pump();
+  return p;
+}
+
+describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
+  test("an arriving element whose style sets `image` in `@initial` gets that picture written at once, then its settled picture as a change", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui;
+    ui.setMotion(true);
+    await ui.openLayout("menu");
+    await p.pump();
+    const writes = writesTo(p, "box");
+    expect(writes.map(shown)).toEqual(["ui_box:shape.folded", "ui_box"]);
+    expect(writes[0].params.instant).toBe(true);
+    expect(morphs(writes[0])).toEqual([]);
+    expect(writes[1].params.instant).toBe(false);
+    expect(writes[1].params.bends).toBe(true);
+    expect(morphs(writes[1])).toEqual(["unfold"]);
+    const show = p.sent.findIndex((m) => m?.method === "ui/presence" && m.params.effects.some((e: any) => e.presence === "show"));
+    expect(show).toBeGreaterThan(p.sent.indexOf(writes[0]));
+  });
+
+  test("the arrival lasts until its bend ends", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui;
+    ui.setMotion(true);
+    p.holdBends();
+    const records = (ui as any)._presence as Map<{ id: string }, unknown>;
+    const arriving = (id: string) => [...records.keys()].some((element) => element.id === id);
+    await ui.openLayout("menu");
+    await p.pump();
+    await p.releasePresence();
+    const root = (ui as any)._mountedLayouts.get("menu").element.id;
+    expect(writesTo(p, "box").map(shown)).toEqual(["ui_box:shape.folded", "ui_box"]);
+    expect(arriving(root)).toBe(true);
+    await p.releaseBends();
+    expect(arriving(root)).toBe(false);
+  });
+
+  test("a leaving element whose style sets `image` in `@hide` bends to that picture and is removed after the bend ends", async () => {
+    const p = await opened();
+    const ui = p.h.game.module.ui;
+    const root = (ui as any)._mountedLayouts.get("menu").element.id;
+    p.sent.length = 0;
+    p.holdBends();
+    await ui.closeLayout("menu");
+    await p.pump();
+    await p.releasePresence();
+    const writes = writesTo(p, "box");
+    expect(writes.map(shown)).toEqual(["ui_box:shape.folded"]);
+    expect(writes[0].params.bends).toBe(true);
+    expect(morphs(writes[0])).toEqual(["unfold"]);
+    expect(destroyed(p, root)).toEqual([]);
+    await p.releaseBends();
+    expect(destroyed(p, root)).toHaveLength(1);
+  });
+
+  test("a click during the arrival's bend shows the settled picture and the whole line", async () => {
+    const p = await player();
+    p.h.game.module.ui.setMotion(true);
+    p.holdBends();
+    const typed = [..."Hi there."].map((letter, i) => ({ text: letter, after: i * 0.05 }));
+    const coordinator = new Coordinator(p.h.game, {
+      end: 0,
+      layout: { menu: [{ control: "open", name: "menu" }] },
+      text: { dialogue: typed },
+    } as any);
+    const tick = async () => {
+      for (let i = 0; i < 10; i += 1) {
+        await p.pump(1);
+        coordinator.shouldContinue();
+        (coordinator as any)._onTick?.(100);
+      }
+    };
+    await tick();
+    await p.releasePresence();
+    await tick();
+    expect(writesTo(p, "box").map(shown)).toEqual(["ui_box:shape.folded", "ui_box"]);
+    const texts = () =>
+      p.sent.filter((m) => m?.method === "ui/write-text" && m.params.target === "dialogue" && m.params.instructions.length > 0);
+    expect(texts().map((m) => Boolean(m.params.held))).toEqual([true]);
+    coordinator.onMessage({ jsonrpc: "2.0", method: "event", params: { type: "pointerdown", button: 0 } } as any);
+    await tick();
+    const last = writesTo(p, "box").at(-1);
+    expect([shown(last), last.params.instant, morphs(last)]).toEqual(["ui_box", true, []]);
+    const whole = texts().filter((m) => !m.params.held);
+    expect(whole.length).toBeGreaterThan(0);
+    expect(whole.at(-1).params.instant).toBe(true);
+  });
+
+  test("a line that closes the element bends it to its `@hide` picture, removes it after the bend, then types", async () => {
+    const p = await opened();
+    const ui = p.h.game.module.ui;
+    const root = (ui as any)._mountedLayouts.get("menu").element.id;
+    p.sent.length = 0;
+    p.holdBends();
+    const coordinator = new Coordinator(p.h.game, {
+      end: 0,
+      layout: { menu: [{ control: "close", name: "menu" }] },
+      text: { dialogue: [..."Bye."].map((letter, i) => ({ text: letter, after: i * 0.05 })) },
+    } as any);
+    const tick = async () => {
+      for (let i = 0; i < 10; i += 1) {
+        await p.pump(1);
+        (coordinator as any)._onTick?.(100);
+      }
+    };
+    await tick();
+    await p.releasePresence();
+    await tick();
+    const writes = writesTo(p, "box");
+    expect(writes.map((w) => [shown(w), w.params.instant, Boolean(w.params.bends)])).toEqual([["ui_box:shape.folded", false, true]]);
+    expect(morphs(writes[0])).toEqual(["unfold"]);
+    expect(destroyed(p, root)).toEqual([]);
+    const texts = () =>
+      p.sent.filter((m) => m?.method === "ui/write-text" && m.params.target === "dialogue" && m.params.instructions.length > 0);
+    expect(texts().every((m) => m.params.held)).toBe(true);
+    await p.releaseBends();
+    await tick();
+    expect(destroyed(p, root)).toHaveLength(1);
+  });
+
+  test("an `image` in `@show` holds through the arrival and bends to the settled picture when it ends", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui;
+    ui.setMotion(true);
+    await ui.openLayout("badge");
+    await p.pump();
+    expect(writesTo(p, "tag").map(shown)).toEqual(["ui_box:shape.folded"]);
+    await p.releasePresence();
+    await p.pump();
+    const writes = writesTo(p, "tag");
+    expect(writes.map(shown)).toEqual(["ui_box:shape.folded", "ui_box"]);
+    expect(writes[1].params.bends).toBe(true);
+    expect(morphs(writes[1])).toEqual(["unfold"]);
+  });
+
+  test("settling the arrival while its bend plays draws the settled picture at once", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui;
+    ui.setMotion(true);
+    p.holdBends();
+    await ui.openLayout("menu");
+    await p.pump();
+    expect(writesTo(p, "box").map(shown)).toEqual(["ui_box:shape.folded", "ui_box"]);
+    ui.setMotion(false);
+    await p.pump();
+    const last = writesTo(p, "box").at(-1);
+    expect([shown(last), last.params.instant, morphs(last)]).toEqual(["ui_box", true, []]);
+  });
+
+  test("settling the arrival before it starts draws the settled picture at once", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui;
+    ui.setMotion(true);
+    const connection = p.h.game.connection as any;
+    const receive = connection.receive;
+    const stalled: any[] = [];
+    connection.receive = (message: any) => (message?.method === "ui/style-images" ? stalled.push(message) : receive(message));
+    await ui.openLayout("menu");
+    await flushMicrotasks(20);
+    expect(p.sent.filter((m) => m?.method === "ui/presence")).toEqual([]);
+    ui.setMotion(false);
+    connection.receive = receive;
+    stalled.forEach((message) => receive(message));
+    await p.pump();
+    const writes = writesTo(p, "box");
+    expect(writes.at(-1) && [shown(writes.at(-1)), writes.at(-1).params.instant]).toEqual(["ui_box", true]);
+    expect(writes.some((write) => write.params.bends)).toBe(false);
+    expect(p.sent.filter((m) => m?.method === "ui/presence")).toEqual([]);
+  });
+
+  test("with motion off the element shows its settled picture at once", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui;
+    ui.setMotion(false);
+    await ui.openLayout("menu");
+    await p.pump();
+    expect(p.sent.filter((m) => m?.method === "ui/presence")).toEqual([]);
+    expect(writesTo(p, "box").map((w) => [shown(w), w.params.instant])).toEqual([["ui_box", true]]);
+  });
+
+  test("a line that opens the element waits for its arrival's bend before its text starts", async () => {
+    const p = await player();
+    p.h.game.module.ui.setMotion(true);
+    p.holdBends();
+    const coordinator = new Coordinator(p.h.game, {
+      end: 0,
+      layout: { menu: [{ control: "open", name: "menu" }] },
+      text: { dialogue: [..."Hi."].map((letter, i) => ({ text: letter, after: i * 0.05 })) },
+    } as any);
+    const tick = async () => {
+      for (let i = 0; i < 10; i += 1) {
+        await p.pump(1);
+        (coordinator as any)._onTick?.(100);
+      }
+    };
+    await tick();
+    await p.releasePresence();
+    await tick();
+    const texts = () =>
+      p.sent.filter((m) => m?.method === "ui/write-text" && m.params.target === "dialogue" && m.params.instructions.length > 0);
+    expect(writesTo(p, "box").map(shown)).toEqual(["ui_box:shape.folded", "ui_box"]);
+    expect(texts().map((m) => Boolean(m.params.held))).toEqual([true]);
+    await p.releaseBends();
+    await tick();
+    expect(texts().some((m) => !m.params.held)).toBe(true);
+  });
+});

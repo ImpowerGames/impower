@@ -180,6 +180,35 @@ style badge {
 }
 ```
 
+An [`image`](#image) may be set inside any of the three blocks too, so an element drawn as one layered picture can bend in as it appears and bend out as it leaves:
+
+```sparkdown
+layout menu {
+  box { image }
+}
+
+style box {
+  image = ui_box
+  @initial { image = ui_box:shape.folded }
+  @hide { image = ui_box:shape.folded }
+}
+
+morph unfold {
+  method = match
+  timing {
+    trigger = change
+    duration = 0.2
+  }
+}
+```
+
+The box appears folded and unfolds as it arrives, and folds again before it is removed.
+
+- `@initial`: the element appears showing that picture, with no motion, and bends to its settled picture as part of its arrival.
+- `@show`: the picture holds while the element arrives, as any `@show` property does, and bends to the settled one when the arrival ends.
+- `@hide`: the element bends to that picture when it leaves, and is removed when the bend ends.
+- An arrival or a departure lasts at least as long as the bend it starts, so a line that waits for the arrival waits for the bend, and one click finishes both.
+
 A line waits for the motion it causes. The elements that leave because of the line play their `@hide` and are removed, then the elements whose place or size the line changes move there where their style names a `layout` transition, then the elements that arrive because of it play their arrival, and only then does the line's own timeline start: its typing, and the pictures, sounds and animations written on it. A line that makes nothing appear or leave and changes the shape of no box with a `layout` transition starts at once. A screen line's `wait` holds for exactly that motion and adds nothing after it, so `[[open inventory using fade over 2s wait]]` continues after 2 seconds, and a screen line with nothing to play continues at once. When the game plays no transitions, a line does not wait for its motion: its animations play all at once, and a screen line's `wait` holds for the longest animation the line names, as declared or as `over` stretches it, so a `navigate` with `using fade over 2s` waits 2 seconds there.
 
 Text that takes no time to type, such as a line at `<speed=0>` or under a typewriter with `letter_pause = 0`, is there from the moment its element appears; only typed text waits. One click during the wait or the typing finishes the motion and shows the whole line.

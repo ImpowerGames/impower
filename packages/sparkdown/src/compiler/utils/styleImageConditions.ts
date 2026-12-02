@@ -1,11 +1,18 @@
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
-import { readSparkleSelector, type SparkleSelectorReading } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import {
+  PRESENCE_ATTRIBUTE,
+  PRESENCE_STATES,
+  readSparkleSelector,
+  type Presence,
+  type SparkleSelectorReading,
+} from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { formatStyleSubject, type StyleSubject, type StyleSubjectCombinator } from "./styleSubject";
 
 export interface StyleImageConditions {
   showing?: string[];
   variant?: string[];
   speaker?: string[];
+  presence?: Presence[];
   always?: true;
 }
 
@@ -88,13 +95,19 @@ export const readSelectorPath = (keys: readonly string[]): SparkleSelectorReadin
 interface SubjectPath {
   subject: StyleSubject;
   tested: { state: string; name: string }[];
+  presence: Presence[];
   conditional: boolean;
 }
 
 const itemConditional = (item: string): boolean => /[:[]/.test(item);
 
+const itemPresence = (item: string): Presence[] =>
+  PRESENCE_STATES.filter((presence) => item.includes(`[${PRESENCE_ATTRIBUTE}="${presence}"]`));
+
 const followPaths = (readings: readonly SparkleSelectorReading[], name: string): SubjectPath[] => {
-  let paths: SubjectPath[] = [{ subject: { compounds: [[name]], combinators: [] }, tested: [], conditional: false }];
+  let paths: SubjectPath[] = [
+    { subject: { compounds: [[name]], combinators: [] }, tested: [], presence: [], conditional: false },
+  ];
   for (const reading of readings) {
     paths = paths.flatMap((path) =>
       reading.items.map((item, index) => {
@@ -102,6 +115,7 @@ const followPaths = (readings: readonly SparkleSelectorReading[], name: string):
         return {
           subject: resolveItem(item, path.subject),
           tested: [...path.tested, ...states],
+          presence: [...path.presence, ...itemPresence(item)],
           conditional: path.conditional || reading.atRules.length > 0 || states.length > 0 || itemConditional(item),
         };
       }),
@@ -136,11 +150,11 @@ export const collectInlineImages = (trees: readonly unknown[]): Set<string> => {
 };
 
 export const collectStyleImages = (styles: Record<string, unknown> | undefined): Record<string, StyleImageConditions> => {
-  const found = new Map<string, Record<ConditionKind, Set<string>> & { always: boolean }>();
+  const found = new Map<string, Record<ConditionKind, Set<string>> & { presence: Set<Presence>; always: boolean }>();
   const subjectEntry = (subject: string) => {
     let entry = found.get(subject);
     if (!entry) {
-      entry = { showing: new Set(), variant: new Set(), speaker: new Set(), always: false };
+      entry = { showing: new Set(), variant: new Set(), speaker: new Set(), presence: new Set(), always: false };
       found.set(subject, entry);
     }
     return entry;
@@ -163,6 +177,7 @@ export const collectStyleImages = (styles: Record<string, unknown> | undefined):
             for (const { state, name: condition } of path.tested) {
               if (isConditionKind(state)) entry[state].add(condition);
             }
+            for (const presence of path.presence) entry.presence.add(presence);
           }
         }
       }
@@ -175,6 +190,7 @@ export const collectStyleImages = (styles: Record<string, unknown> | undefined):
     for (const kind of CONDITION_KINDS) {
       if (entry[kind].size) conditions[kind] = [...entry[kind]].sort();
     }
+    if (entry.presence.size) conditions.presence = PRESENCE_STATES.filter((presence) => entry.presence.has(presence));
     if (entry.always) conditions.always = true;
     listed[subject] = conditions;
   }
