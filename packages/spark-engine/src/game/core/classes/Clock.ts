@@ -1,6 +1,6 @@
 type TickerCallback = (time: Clock) => void;
 
-const FRAME_CREDIT_TOLERANCE = 0.025;
+const FRAME_CREDIT_TOLERANCE = 0.05;
 
 const FRAME_RESERVE_LIMIT = 1;
 
@@ -81,7 +81,7 @@ export class Clock {
 
   protected _prevFrameTime = 0;
 
-  protected _frameCredit = 0;
+  protected _frameReserve = 0;
 
   protected _requestFrame: (callback: FrameRequestCallback) => number;
 
@@ -132,7 +132,7 @@ export class Clock {
     this._prevTime = now;
     this._startTime = now;
     this._prevFrameTime = this._frameClock.currentTime;
-    this._frameCredit = FRAME_START_CREDIT;
+    this._frameReserve = FRAME_START_CREDIT * this.getFrameInterval();
     const generation = ++this._generation;
     const frame = () => {
       if (!this._running || generation !== this._generation) {
@@ -151,16 +151,19 @@ export class Clock {
   protected tick(): void {
     const frameInterval = this.getFrameInterval();
     const frameTime = this._frameClock.currentTime;
+    if (!Number.isFinite(frameTime)) {
+      return;
+    }
     if (frameTime < this._prevFrameTime) {
       this._prevFrameTime = frameTime - frameInterval;
     }
     const frameElapsed = frameTime - this._prevFrameTime;
     let frameCredit = 0;
     if (frameInterval > 0) {
-      frameCredit = this._frameCredit + frameElapsed / frameInterval;
+      frameCredit = (this._frameReserve + frameElapsed) / frameInterval;
       if (
-        frameCredit < 1 - FRAME_CREDIT_TOLERANCE ||
-        frameElapsed < frameInterval * FRAME_MIN_SPACING_FRACTION
+        !(frameCredit >= 1 - FRAME_CREDIT_TOLERANCE) ||
+        !(frameElapsed >= frameInterval * FRAME_MIN_SPACING_FRACTION)
       ) {
         return;
       }
@@ -168,14 +171,13 @@ export class Clock {
 
     const currentTime = this.getCurrentTime();
     const rawDeltaTime = currentTime - this._prevTime;
-    if (rawDeltaTime <= 0) {
+    if (!(rawDeltaTime > 0)) {
       return;
     }
 
-    this._frameCredit = Math.min(
-      Math.max(frameCredit - 1, 0),
-      FRAME_RESERVE_LIMIT,
-    );
+    this._frameReserve =
+      Math.min(Math.max(frameCredit - 1, 0), FRAME_RESERVE_LIMIT) *
+      frameInterval;
     this._prevFrameTime = frameTime;
     this._prevTime = currentTime;
     this._deltaTime = rawDeltaTime * this._speed;
