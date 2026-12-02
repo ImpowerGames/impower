@@ -7,7 +7,7 @@ import { readJson } from "../../../scripts/review-job-store.mjs";
 import { removeJobDir } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, MAIN_WORKFLOW } from "./issue-run.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch } from "./checkpoint.mjs";
-import { narrowCi, readNarrow, suiteJobsAt } from "./narrow-tail.mjs";
+import { narrowCi, narrowText, readNarrow, suiteRunAt } from "./narrow-tail.mjs";
 import { FIRST_CHECKPOINT_ROUND, roundState, readJournals, restore, acceptanceApplies, checkpointEvidence, trustedCoordinators, writersOf, localGit, threadName } from "./review-checkpoint.mjs";
 
 export { parseCriteria, mainVerdict };
@@ -101,16 +101,17 @@ export function gatherFacts({ record, ticket, pr, client, git }) {
   const containsMain = git.isAncestor(originMain, pull.head);
   const redRepairFacts = redRepair(mainVerdict(mainRuns), client, git, pull.head);
   const chain = git.cleanChain(pull.head, originMain);
-  return { pull, originMain, protection, comments, state, mainRuns, redRepair: redRepairFacts, filed, chain, containsMain, ciMain: containsMain ? originMain : git.mergeBase(pull.head, originMain), narrow: narrowFacts({ record, ticket, pr, pull, comments, chain, client, git }) };
+  return { pull, originMain, protection, comments, state, mainRuns, redRepair: redRepairFacts, filed, chain, containsMain, ciMain: containsMain ? originMain : git.mergeBase(pull.head, originMain), narrow: narrowFacts({ record, ticket, pr, pull, comments, chain, client, git, protection }) };
 }
 
-function narrowFacts({ record, ticket, pr, pull, comments, chain, client, git }) {
+function narrowFacts({ record, ticket, pr, pull, comments, chain, client, git, protection }) {
   if (!pull.checks.some((c) => classifyChecks([c], [])[0].result !== "passed")) return null;
   let decisions;
   try { decisions = restore(comments, { trusted: trustedCoordinators(record, ticket), record, pr }); } catch { return null; }
   const a = acceptanceOn(decisions, chain);
-  if (!a.applies || !SHA.test(a.decision.range?.from ?? "") || !git.tree || !client.suiteJobs) return null;
-  return readNarrow({ tree: git.tree, from: a.decision.range.from, head: pull.head, basisJobs: client.suiteJobs });
+  if (!a.applies || !SHA.test(a.decision.range?.from ?? "") || !git.tree || !client.suiteRun) return null;
+  const requiredChecks = () => { if (/unreadable/.test(protection.source)) throw new Error(protection.source); return protection.required; };
+  return readNarrow({ tree: git.tree, from: a.decision.range.from, head: pull.head, basisRun: client.suiteRun, requiredChecks });
 }
 
 function acceptanceOn(decisions, chain) {
@@ -213,7 +214,7 @@ export function admission(record, { ticket: number, pr, snapshot, facts, git, ru
     disposition, reviewedHead: e.reviewedHead, completedRound: e.completedRound, ...(acceptance && { acceptance }),
     mergedSince: covered ? chain.slice(0, chain.indexOf(covered)) : [],
     ciMain, containsMain, mainCi,
-    checks, required, requiredFrom: protection.source, ...(narrow && { narrow: narrow.applies ? { applies: true, packages: narrow.packages, testOnly: narrow.testOnly, basis: narrow.basis, tolerated: narrow.tolerated } : { applies: false, reasons: narrow.reasons } }), blockers: unique,
+    checks, required, requiredFrom: protection.source, ...(narrow && { narrow: narrow.applies ? { applies: true, packages: narrow.packages, testOnly: narrow.testOnly, basis: narrow.basis, basisRun: narrow.basisRun, tolerated: narrow.tolerated, waived: narrow.waived } : { applies: false, reasons: narrow.reasons } }), blockers: unique,
   };
 }
 
@@ -358,9 +359,10 @@ export function finalReport(record, snapshot, v) {
       : !s.gate ? `merged as \`${short(s.mergeCommit)}\` outside this run's merge gate (by the maintainer or before this run merged)`
       : s.gate.disposition === "reviewed" ? `merged by the coordinator as \`${short(s.mergeCommit)}\`; independently reviewed through \`${short(s.gate.reviewedHead)}\`${s.gate.mergedSince.length ? ` plus ${s.gate.mergedSince.length} content-preserving commit${s.gate.mergedSince.length > 1 ? "s" : ""} (clean merges of ${TARGET} or tree-identical commits)` : ""}`
       : `merged by the coordinator as \`${short(s.mergeCommit)}\` under acceptance \`${s.gate.acceptance.id}\`: reviewed through \`${short(s.gate.reviewedHead)}\`, \`${short(s.gate.acceptance.range?.from)}..${short(s.gate.acceptance.range?.to)}\` accepted unreviewed`;
+    const narrowed = s.gate?.narrow?.applies ? `; merged by the narrow-tail rule: ${narrowText(s.gate.narrow)}` : "";
     const landed = !s.gate ? "" : s.baseMoved ? `; it landed on ${TARGET} \`${short(s.mergedOnto)}\`, while its CI covered ${TARGET} \`${short(s.gate.ciMain ?? s.gate.originMain)}\`, so CI never ran on that combination before ${TARGET}'s own run` : s.baseMoved === null ? `; where it landed on ${TARGET} could not be read` : "";
     const by = s.deliveredBy && !s.history ? `delivered by #${s.deliveredBy.ticket}'s PR: ` : "";
-    return `| #${s.number} | ${s.delivered ? "delivered" : s.state} | ${s.pr ? prRef(names, s.pr) : ""} | ${qualifyPrs(names, by + how + landed).replace(/\|/g, "/")} |`;
+    return `| #${s.number} | ${s.delivered ? "delivered" : s.state} | ${s.pr ? prRef(names, s.pr) : ""} | ${qualifyPrs(names, by + how + narrowed + landed).replace(/\|/g, "/")} |`;
   });
   const accepted = acceptances(record, snapshot), containers = containerLines(record, snapshot).map((line) => qualifyPrs(names, line));
   const missing = [...v.incomplete.map((t) => `- #${t.number}: ${t.action}`), ...v.unsettled.map((o) => `- unsettled ${o}`)].map((line) => qualifyPrs(names, line));
@@ -707,7 +709,7 @@ export function integrationClient(names, checkout, { exec = execFileSync, spawn 
     },
     mainRuns: (branch) => JSON.parse(run(["run", "list", "--repo", repository, "--workflow", REPOSITORY_WORKFLOW, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
     mainRunJobs: (id) => JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/actions/runs/${id}/jobs?per_page=100`])).flatMap((p) => p.jobs ?? []).map((j) => ({ name: j.name, conclusion: j.conclusion })),
-    suiteJobs: suiteJobsAt(run, repository),
+    suiteRun: suiteRunAt(run, repository),
     merge: (pr, head) => {
       const r = spawn("gh", mergeArgs(repository, pr, head), { cwd: checkout, encoding: "utf8", windowsHide: true, timeout: 120000 });
       if (r.error) throw r.error;

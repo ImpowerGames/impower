@@ -25,6 +25,8 @@ try {
     git(checkout, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", message);
     return git(checkout, "rev-parse", "HEAD");
   };
+  const scaffold = { "package.json": JSON.stringify({ workspaces: ["packages/*"] }), "packages/core/package.json": JSON.stringify({ name: "@x/core" }), "packages/ui/package.json": JSON.stringify({ name: "@x/ui", dependencies: { "@x/core": "*" } }), "packages/core/src/core.ts": "export const core = 1;\n", "packages/core/test/core.test.ts": "import { core } from \"../src/core\";\n", ".github/workflows/test-suite.yml": "jobs:\n  vitest:\n    strategy:\n      matrix:\n        include:\n          - { package: packages/core, shard: 1, shards: 1 }\n          - { package: packages/ui, shard: 1, shards: 1 }\n" };
+  for (const [name, text] of Object.entries(scaffold)) { fs.mkdirSync(path.dirname(path.join(checkout, name)), { recursive: true }); fs.writeFileSync(path.join(checkout, name), text); git(checkout, "add", name); }
   const baseCommit = commit("base");
   const c = {};
   for (const name of ["initial", "round1", "round2", "round3", "repair", "round4", "round5", "final"]) c[name] = commit(`${name} change`);
@@ -45,7 +47,7 @@ try {
   const comments = [];
   let nextId = 1000;
   const comment = (body) => { const time = at(); const posted = { id: nextId++, created_at: time, updated_at: time, body }; comments.push(posted); return posted; };
-  const client = { pull: () => structuredClone(pull), comments: () => structuredClone(comments) };
+  const client = { pull: () => structuredClone(pull), comments: () => structuredClone(comments), suiteRun: (sha) => { if (!pull.basis?.[sha]) throw new Error(`no run on ${sha}`); return structuredClone(pull.basis[sha]); }, requiredChecks: () => structuredClone(pull.required ?? []) };
   const repo = rc.localGit(checkout, { fetch: () => {}, base: () => baseCommit });
   const evidence = () => rc.gatherEvidence({ record: record(), ticket: 42, pr: 500, client, git: repo });
 
@@ -244,15 +246,30 @@ try {
   e = evidence();
   assert.throws(() => change((r) => rc.decide(r, { ticket: 42, kind: "accept-unreviewed", maintainerRequest: released9043, assessment: acceptance, inspected: e.range.diffSha256, evidence: e })), /Every CI check .* must have passed: test-suite pending/);
   {
-    const graph = { workspaces: ["packages/core", "packages/ui"], edges: [["packages/core", "packages/ui"]], jobs: ["packages/core", "packages/ui"] };
-    const checks = [{ name: "test-suite", workflow: "Test Suite", state: "IN_PROGRESS", result: "pending" }, { name: "packages/core", workflow: "Test Suite", state: "SUCCESS", result: "passed" }, { name: "packages/ui", workflow: "Test Suite", state: "QUEUED", result: "pending" }];
-    const narrowE = (files, jobs = [{ name: "packages/ui", conclusion: "success" }]) => ({ ...e, checks, narrow: { from: e.range.from, head: e.head, graph, affected: nt.affectedPackages(files, graph), basis: { sha: e.range.from, jobs } } });
-    const tryDecide = (ev) => rc.decide(structuredClone(record()), { ticket: 42, kind: "accept-unreviewed", maintainerRequest: released9043, assessment: acceptance, inspected: e.range.diffSha256, evidence: ev });
-    const narrow = tryDecide(narrowE(["packages/core/test/core.test.ts"]));
-    assert.match(narrow.body, new RegExp(`The unreviewed tail is narrow \\(test files only\\): it affects packages/core, whose Test Suite jobs passed on the head, and every other package's jobs passed on \`${e.range.from}\` or the head; still pending: Test Suite / packages/ui, Test Suite / test-suite\\.`), "an acceptance of a test-only tail records the packages it relied on");
-    assert.throws(() => tryDecide(narrowE(["packages/core/src/core.ts"])), /must have passed: test-suite pending, packages\/ui pending; a narrow tail could rely on its affected packages' results instead, but affected package job Test Suite \/ packages\/ui is pending on the head/, "a package change waits for its dependent");
-    assert.throws(() => tryDecide(narrowE(["packages/core/test/core.test.ts", "README.md"])), /README\.md, outside every workspace package/, "a tail touching anything else waits for the full suite");
-    assert.throws(() => tryDecide(narrowE(["packages/core/test/core.test.ts"], [])), /unaffected package job packages\/ui has not passed on the head or on/, "an unaffected package needs a pass on the reviewed head");
+    const kept = { head: pull.head, checks: pull.checks };
+    const from = e.range.from;
+    git(checkout, "checkout", "-q", "-b", "narrow-tail", from);
+    const tail = (file, text, message) => { fs.appendFileSync(path.join(checkout, file), text); git(checkout, "add", file); git(checkout, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", message); return git(checkout, "rev-parse", "HEAD"); };
+    const testHead = tail("packages/core/test/core.test.ts", "console.log(core);\n", "test: narrow tail");
+    const sourceHead = tail("packages/core/src/core.ts", "export const more = 2;\n", "fix: source tail");
+    const wideHead = tail("change.txt", "wide\n", "fix: wide tail");
+    git(checkout, "checkout", "-q", "main");
+    const suite = (name, state) => ({ name, workflow: "Test Suite", state });
+    pull.checks = [suite("test-suite", "IN_PROGRESS"), suite("packages/core", "SUCCESS"), suite("packages/ui", "QUEUED")];
+    pull.basis = { [from]: { run: 31, jobs: [{ name: "packages/core", conclusion: "success" }, { name: "packages/ui", conclusion: "success" }, { name: "test-suite", conclusion: "success" }] } };
+    const decideAt = (head) => { pull.head = head; const ev = evidence(); return rc.decide(structuredClone(record()), { ticket: 42, kind: "accept-unreviewed", maintainerRequest: released9043, assessment: acceptance, inspected: ev.range.diffSha256, evidence: ev }); };
+    const narrow = decideAt(testHead);
+    assert.match(narrow.body, new RegExp(`By the narrow-tail rule, the unreviewed tail is narrow \\(test files only\\): it affects packages/core, whose Test Suite jobs passed on the head; every other package's jobs passed on the head or in Test Suite run 31 on \`${from}\`; not yet passed on the head: Test Suite / packages/ui \\(QUEUED\\), Test Suite / test-suite \\(IN_PROGRESS\\)\\.`), "an acceptance of a test-only tail, read through evidence collection, records what it relied on");
+    assert.deepEqual(JSON.parse(narrow.body.match(/<!-- orchestrate-issues-checkpoint\r?\n([\s\S]*?)\r?\n-->/)[1]).narrow, { packages: ["packages/core"], testOnly: true, basis: from, basisRun: 31, waived: [{ label: "Test Suite / packages/ui", state: "QUEUED" }, { label: "Test Suite / test-suite", state: "IN_PROGRESS" }] }, "the decision block records the narrow tail");
+    assert.throws(() => decideAt(sourceHead), /must have passed: test-suite pending, packages\/ui pending; a narrow tail could rely on its affected packages' results instead, but affected package job Test Suite \/ packages\/ui is pending on the head/, "a package change waits for its dependent");
+    assert.throws(() => decideAt(wideHead), /change\.txt, outside every workspace package/, "a tail touching anything else waits for the full suite");
+    pull.required = ["test-suite"];
+    assert.throws(() => decideAt(testHead), /Test Suite \/ test-suite is pending on the head; only package jobs and the test-suite gate may be pending/, "the acceptance reads the protection the merge gate enforces");
+    pull.required = [];
+    pull.basis = { [from]: { run: 31, jobs: [{ name: "packages/core", conclusion: "success" }, { name: "test-suite", conclusion: "success" }] } };
+    assert.throws(() => decideAt(testHead), /unaffected package job packages\/ui has not passed on the head or in Test Suite run 31/, "an unaffected package needs a pass in the reviewed head's run");
+    delete pull.basis;
+    Object.assign(pull, kept);
   }
   pull.checks = [{ name: "test-suite", state: "SUCCESS" }, { name: "skills-checks", state: "SKIPPED" }];
   e = evidence();

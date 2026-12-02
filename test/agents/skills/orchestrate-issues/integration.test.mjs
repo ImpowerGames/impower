@@ -166,7 +166,7 @@ try {
     protection: () => structuredClone(gh.protection),
     mainRuns: () => { if (gh.mainRunsFail) throw new Error(gh.mainRunsFail); return structuredClone(gh.mainRuns ?? []); },
     mainRunJobs: () => { if (gh.mainRunJobsFail) throw new Error(gh.mainRunJobsFail); return structuredClone(gh.mainRunJobs ?? []); },
-    suiteJobs: (sha) => structuredClone(gh.suiteJobs?.[sha] ?? []),
+    suiteRun: (sha) => structuredClone(gh.suiteRuns?.[sha] ?? { run: 1, jobs: [{ name: "test-suite", conclusion: "success" }] }),
     merge: (pr, head) => {
       gh.mergeCalls.push(ig.mergeArgs(REPO, pr, head));
       gh.beforeMerge?.(pr, head);
@@ -694,19 +694,28 @@ try {
     const wide = gate(42, record(), facts);
     blocked(wide, /checks Test Suite \/ test-suite, Test Suite \/ packages\/ui \(1\/2\), Test Suite \/ app still pending/, "a tail touching anything else waits for the full suite");
     assert.match(wide.narrow.reasons.join("; "), /beta\.txt, outside every workspace package/);
-    const graph = { workspaces: ["app", "packages/core", "packages/ui"], edges: [["packages/core", "packages/ui"], ["packages/ui", "app"]], jobs: ["app", "packages/core", "packages/ui"] };
-    const basis = [{ name: "app", conclusion: "success" }, { name: "packages/ui (1/2)", conclusion: "success" }, { name: "packages/ui (2/2)", conclusion: "success" }];
-    const narrowed = (files, jobs = basis, more = {}) => ({ ...facts, pull: client.pull(142), ...more, narrow: { ...facts.narrow, graph, affected: nt.affectedPackages(files, graph), basis: { sha: facts.narrow.from, jobs } } });
+    assert.deepEqual([facts.narrow.basis.run, facts.narrow.required], [1, []], "the gate reads the range start's Test Suite run and the protection it already read");
+    const graph = { workspaces: ["app", "packages/core", "packages/ui"], edges: [["packages/core", "packages/ui"], ["packages/ui", "app"]], referenced: [], jobs: ["app", "packages/core", "packages/ui"], jobNames: ["app", "packages/core", "packages/ui (1/2)", "packages/ui (2/2)"] };
+    const basis = [{ name: "app", conclusion: "success" }, { name: "packages/ui (1/2)", conclusion: "success" }, { name: "packages/ui (2/2)", conclusion: "success" }, { name: "test-suite", conclusion: "success" }];
+    const narrowed = (files, jobs = basis, more = {}) => ({ ...facts, pull: client.pull(142), ...more, narrow: { ...facts.narrow, graph, affected: nt.affectedPackages(files, graph), basis: { sha: facts.narrow.from, run: 9, jobs }, required: more.protection?.required ?? [] } });
     const testOnly = gate(42, record(), narrowed(["packages/core/test/core.test.ts"]));
     trace("gate-42-narrow", testOnly);
-    assert.deepEqual([testOnly.admitted, testOnly.disposition, testOnly.narrow], [true, "accepted-unreviewed", { applies: true, packages: ["packages/core"], testOnly: true, basis: h42[3], tolerated: ["Test Suite / app", "Test Suite / packages/ui (1/2)", "Test Suite / test-suite"] }], `a test-only tail merges on its package's green jobs: ${testOnly.blockers.join(" | ")}`);
+    assert.deepEqual([testOnly.admitted, testOnly.disposition, testOnly.narrow], [true, "accepted-unreviewed", { applies: true, packages: ["packages/core"], testOnly: true, basis: h42[3], basisRun: 9, tolerated: ["Test Suite / app", "Test Suite / packages/ui (1/2)", "Test Suite / test-suite"], waived: [{ label: "Test Suite / app", state: "QUEUED" }, { label: "Test Suite / packages/ui (1/2)", state: "IN_PROGRESS" }, { label: "Test Suite / test-suite", state: "IN_PROGRESS" }] }], `a test-only tail merges on its package's green jobs: ${testOnly.blockers.join(" | ")}`);
     pull42.checks = pull42.checks.map((c) => (c.name === "app" ? suite("app", "SUCCESS") : c.name === "packages/ui (1/2)" ? suite("packages/ui (1/2)", "SUCCESS") : c)).concat(suite("packages/ui (2/2)", "SUCCESS"));
     const named = gate(42, record(), narrowed(["packages/core/src/core.ts"]));
     assert.deepEqual([named.admitted, named.narrow?.packages, named.narrow?.testOnly, named.narrow?.tolerated], [true, ["app", "packages/core", "packages/ui"], false, ["Test Suite / test-suite"]], `a tail confined to named packages merges once they and their dependents are green: ${named.blockers.join(" | ")}`);
     pull42.checks = pull42.checks.map((c) => (c.name === "app" ? suite("app", "IN_PROGRESS") : c));
     blocked(gate(42, record(), narrowed(["packages/core/src/core.ts"])), /Test Suite \/ app still pending/, "a dependent package's job that has not passed holds a package change");
     blocked(gate(42, record(), narrowed(["packages/core/test/core.test.ts"], basis.filter((j) => j.name !== "app"))), /Test Suite \/ app still pending/, "an unaffected job that never passed on the reviewed head holds the merge");
-    blocked(gate(42, record(), narrowed(["packages/core/test/core.test.ts"], basis, { protection: { ...facts.protection, required: ["test-suite"] } })), /test-suite still pending|checks .*test-suite.* still pending/, "a gate branch protection requires is never tolerated");
+    blocked(gate(42, record(), narrowed(["packages/core/test/core.test.ts"], basis, { protection: { ...facts.protection, required: ["test-suite"] } })), /checks .*test-suite.* still pending/, "a gate branch protection requires is never tolerated");
+    blocked(gate(42, record(), narrowed(["packages/core/test/core.test.ts"], basis, { protection: { ...facts.protection, required: ["app"] } })), /checks .*Test Suite \/ app.* still pending/, "a package job branch protection requires is never tolerated");
+    pull42.checks.push({ ...suite("app", "CANCELLED") });
+    blocked(gate(42, record(), narrowed(["packages/core/test/core.test.ts"])), /Test Suite \/ app concluded CANCELLED/, "a cancelled latest run of an unaffected job holds the merge");
+    pull42.checks.pop();
+    {
+      const unreadable = ig.gatherFacts({ record: record(), ticket: 42, pr: 142, client: { ...client, protection: () => ({ ...gh.protection, source: "branch protection unreadable (HTTP 403); GitHub's merge state still applies it; rulesets" }) }, git: gitOf(src) });
+      assert.match(unreadable.narrow.required, /could not be read: branch protection unreadable/, "unreadable protection is never read as no required checks");
+    }
     blocked(gate(42, record(), { ...narrowed(["packages/core/test/core.test.ts"]), narrow: { ...narrowed(["packages/core/test/core.test.ts"]).narrow, from: h42[2] } }), /still pending/, "a tail read from another range does not count");
     const corePending = { head: correction, checks: pull42.checks.map((c) => (c.name === "packages/core" ? suite("packages/core", "IN_PROGRESS") : c)) };
     const narrowFacts = narrowed(["packages/core/test/core.test.ts"]);

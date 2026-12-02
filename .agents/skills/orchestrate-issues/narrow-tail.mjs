@@ -3,13 +3,16 @@ import { execFileSync } from "node:child_process";
 export const SUITE_WORKFLOW = "Test Suite";
 export const SUITE_GATE = "test-suite";
 export const SUITE_FILE = ".github/workflows/test-suite.yml";
-export const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
+const TEST_NAME = /\.(test|spec)\.[cm]?[jt]sx?$/;
+const TEST_DIR = /(^|\/)(test|tests|__tests__)\//;
 
 const PASSED = new Set(["SUCCESS", "NEUTRAL"]);
 const PENDING = new Set(["", "PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING", "REQUESTED"]);
 const resultOf = (state) => { const s = String(state ?? "").toUpperCase(); return PASSED.has(s) ? "passed" : s === "SKIPPED" ? "skipped" : PENDING.has(s) ? "pending" : "failed"; };
 const label = (c) => (c.workflow ? `${c.workflow} / ${c.name}` : c.name);
 const within = (file, dir) => file === dir || file.startsWith(`${dir}/`);
+const stripExt = (file) => file.replace(/\.[^./]+$/, "");
+const firstLine = (error) => String(error.stderr || error.message).trim().split("\n")[0];
 const posix = (p) => p.split("/").reduce((out, part) => (part === ".." ? out.slice(0, -1) : part === "." || part === "" ? out : [...out, part]), []).join("/");
 
 export function treeReader(checkout) {
@@ -20,11 +23,13 @@ export function treeReader(checkout) {
     dirs: (rev, dir) => git("ls-tree", "-d", "--name-only", rev, `${dir}/`).split("\n").filter(Boolean),
     relativeStrings: (rev, dirs) => {
       let out;
-      try { out = git("grep", "-I", "-o", "-E", "['\"`]\\.\\./[^'\"`[:space:]]*['\"`]", rev, "--", ...dirs); } catch (error) { if (error.status === 1) return []; throw error; }
+      try { out = git("grep", "-I", "-o", "-E", "['\"`]\\.\\.?[/\\\\][^'\"`[:space:]]*['\"`]", rev, "--", ...dirs); } catch (error) { if (error.status === 1) return []; throw error; }
       return out.split("\n").filter(Boolean).map((line) => { const rest = line.slice(rev.length + 1), at = rest.indexOf(":"); return { file: rest.slice(0, at), spec: rest.slice(at + 2, -1) }; });
     },
   };
 }
+
+export const resolveSpec = (file, spec) => posix(`${file.split("/").slice(0, -1).join("/")}/${spec.replace(/\\+/g, "/").replace(/[?#].*$/, "")}`);
 
 export function workspaceGraph(tree, rev) {
   const root = JSON.parse(tree.show(rev, "package.json") ?? "{}");
@@ -43,33 +48,34 @@ export function workspaceGraph(tree, rev) {
     workspaces.push({ dir, name: pkg.name ?? null, deps: [...new Set(["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"].flatMap((k) => Object.keys(pkg[k] ?? {})))] });
   }
   const owner = (file) => workspaces.filter((w) => within(file, w.dir)).sort((a, b) => b.dir.length - a.dir.length)[0]?.dir ?? null;
-  const edges = new Set();
+  const edges = new Set(), referenced = new Set();
   const byName = new Map(workspaces.filter((w) => w.name).map((w) => [w.name, w.dir]));
   for (const w of workspaces) for (const d of w.deps) if (byName.has(d) && byName.get(d) !== w.dir) edges.add(`${byName.get(d)}\n${w.dir}`);
   for (const { file, spec } of tree.relativeStrings(rev, workspaces.map((w) => w.dir))) {
-    const from = owner(file), to = owner(posix(`${file.split("/").slice(0, -1).join("/")}/${spec}`));
-    if (from && to && from !== to) edges.add(`${to}\n${from}`);
+    const target = resolveSpec(file, spec), from = owner(file), to = owner(target);
+    if (from && to && from !== to) { edges.add(`${to}\n${from}`); referenced.add(target); referenced.add(stripExt(target)); }
   }
   const suite = tree.show(rev, SUITE_FILE) ?? "";
-  const jobs = [...new Set([...suite.matchAll(/\{\s*package:\s*([^,\s}]+)/g)].map((m) => m[1]))].sort();
-  return { workspaces: workspaces.map((w) => w.dir), edges: [...edges].map((e) => e.split("\n")).sort(), jobs };
+  const jobNames = [...suite.matchAll(/\{\s*package:\s*([^,\s}]+)\s*,\s*shard:\s*(\d+)\s*,\s*shards:\s*(\d+)\s*\}/g)].map(([, p, i, n]) => (Number(n) > 1 ? `${p} (${i}/${n})` : p));
+  const jobs = [...new Set(jobNames.map((n) => n.replace(/ \(\d+\/\d+\)$/, "")))].sort();
+  return { workspaces: workspaces.map((w) => w.dir), edges: [...edges].map((e) => e.split("\n")).sort(), referenced: [...referenced].sort(), jobs, jobNames: [...new Set(jobNames)].sort() };
 }
+
+export const isTestFile = (file, graph) => TEST_NAME.test(file) && TEST_DIR.test(file) && !(graph.referenced ?? []).some((r) => r === file || r === stripExt(file));
 
 export function affectedPackages(files, graph) {
   const enclosing = (file) => graph.workspaces.filter((d) => within(file, d));
   const dependents = new Map();
   for (const [to, from] of graph.edges) (dependents.get(to) ?? dependents.set(to, new Set()).get(to)).add(from);
-  const outside = [], untested = [], touched = new Set(), affected = new Set();
+  const outside = [], untested = [], affected = new Set(), sources = new Set();
   for (const file of files) {
     const dirs = enclosing(file);
     if (!dirs.length) { outside.push(file); continue; }
     if (!dirs.some((d) => graph.jobs.includes(d))) untested.push(file);
-    for (const d of dirs) touched.add(d);
-    const queue = [...dirs];
-    for (const d of dirs) affected.add(d);
-    if (TEST_FILE.test(file)) continue;
-    while (queue.length) for (const next of dependents.get(queue.shift()) ?? []) if (!affected.has(next)) { affected.add(next); queue.push(next); }
+    for (const d of dirs) { affected.add(d); if (!isTestFile(file, graph)) sources.add(d); }
   }
+  const queue = [...sources], seen = new Set(sources);
+  while (queue.length) for (const next of dependents.get(queue.shift()) ?? []) if (!seen.has(next)) { seen.add(next); affected.add(next); queue.push(next); }
   const reasons = [
     ...(files.length ? [] : ["the tail changes no file"]),
     ...(outside.length ? [`the tail changes ${outside.join(", ")}, outside every workspace package`] : []),
@@ -77,61 +83,92 @@ export function affectedPackages(files, graph) {
   ];
   return {
     narrow: reasons.length === 0, reasons,
-    testOnly: files.length > 0 && files.every((f) => TEST_FILE.test(f)),
-    touched: [...touched].sort(), packages: [...affected].filter((d) => graph.jobs.includes(d)).sort(),
+    testOnly: files.length > 0 && files.every((f) => isTestFile(f, graph)),
+    packages: [...affected].filter((d) => graph.jobs.includes(d)).sort(),
   };
 }
 
 export const jobPackage = (name, jobs) => { const base = String(name).replace(/ \(\d+\/\d+\)$/, ""); return jobs.includes(base) ? base : null; };
 
-export function narrowCi({ checks, required = [], narrow }) {
-  if (!narrow) return { applies: false, reasons: ["no accepted unreviewed tail was read for the head"], tolerated: [] };
-  if (narrow.error) return { applies: false, reasons: [narrow.error], tolerated: [] };
-  const { affected, graph, basis } = narrow;
-  if (!affected.narrow) return { applies: false, reasons: affected.reasons, tolerated: [] };
-  if (typeof basis === "string") return { applies: false, reasons: [basis], tolerated: [] };
-  const head = checks.map((c) => ({ ...c, result: resultOf(c.state) }));
-  const suite = head.filter((c) => c.workflow === SUITE_WORKFLOW), reasons = [], tolerated = [];
-  const basisPassed = new Set(basis.jobs.filter((j) => resultOf(j.conclusion) === "passed").map((j) => j.name));
-  for (const p of affected.packages) {
-    const own = suite.filter((c) => jobPackage(c.name, graph.jobs) === p);
-    if (!own.length) reasons.push(`no ${SUITE_WORKFLOW} job of affected package ${p} has run on the head`);
-    for (const c of own) if (c.result !== "passed") reasons.push(`affected package job ${label(c)} is ${c.result} on the head`);
+export function latestChecks(checks) {
+  const when = (c) => Date.parse(c.startedAt ?? c.completedAt ?? "") || 0;
+  const latest = new Map();
+  for (const c of checks) {
+    const key = `${c.workflow ?? ""}/${c.name}`, seen = latest.get(key);
+    if (!seen || when(c) >= when(seen)) latest.set(key, c);
   }
-  for (const p of graph.jobs.filter((d) => !affected.packages.includes(d))) {
-    const names = new Set([...suite.filter((c) => jobPackage(c.name, graph.jobs) === p).map((c) => c.name), ...basis.jobs.filter((j) => jobPackage(j.name, graph.jobs) === p).map((j) => j.name)]);
-    if (!names.size) reasons.push(`unaffected package ${p} has no ${SUITE_WORKFLOW} job on the head or on ${basis.sha}`);
-    for (const name of names) {
-      const c = suite.find((x) => x.name === name);
-      if (c?.result === "passed") continue;
-      if (c?.result === "failed") { reasons.push(`${label(c)} failed on the head`); continue; }
-      if (!basisPassed.has(name)) { reasons.push(`unaffected package job ${name} has not passed on the head or on ${basis.sha}`); continue; }
-      if (c) tolerated.push(label(c));
-    }
-  }
-  for (const c of suite.filter((x) => !jobPackage(x.name, graph.jobs))) {
-    if (c.name === SUITE_GATE && c.result === "pending" && !required.includes(c.name)) { tolerated.push(label(c)); continue; }
-    if (c.result !== "passed") reasons.push(`${label(c)} is ${c.result} on the head; only package jobs and the ${SUITE_GATE} gate may be pending`);
-  }
-  for (const c of head.filter((x) => x.workflow !== SUITE_WORKFLOW)) if (c.result !== "passed" && c.result !== "skipped") reasons.push(`${label(c)} is ${c.result} on the head`);
-  return reasons.length ? { applies: false, reasons, tolerated: [] } : { applies: true, reasons: [], tolerated, packages: affected.packages, testOnly: affected.testOnly, basis: basis.sha };
+  return [...latest.values()];
 }
 
-export function readNarrow({ tree, from, head, basisJobs }) {
+export function narrowCi({ checks, required = [], narrow }) {
+  const refuse = (reasons) => ({ applies: false, reasons, tolerated: [], waived: [] });
+  if (!narrow) return refuse(["no accepted unreviewed tail was read for the head"]);
+  if (narrow.error) return refuse([narrow.error]);
+  const { affected, graph, basis } = narrow;
+  if (!affected.narrow) return refuse(affected.reasons);
+  if (typeof basis === "string") return refuse([basis]);
+  if (typeof narrow.required === "string") return refuse([narrow.required]);
+  const needed = new Set([...required, ...(narrow.required ?? [])]);
+  const head = latestChecks(checks).map((c) => ({ ...c, result: resultOf(c.state) }));
+  const suite = head.filter((c) => c.workflow === SUITE_WORKFLOW), reasons = [], waived = [];
+  const basisPassed = new Set(basis.jobs.filter((j) => resultOf(j.conclusion) === "passed").map((j) => j.name));
+  const expected = new Set(graph.jobNames);
+  for (const name of graph.jobNames) {
+    const p = jobPackage(name, graph.jobs), c = suite.find((x) => x.name === name);
+    if (affected.packages.includes(p)) {
+      if (!c) reasons.push(`affected package job ${name} has not run on the head`);
+      else if (c.result !== "passed") reasons.push(`affected package job ${label(c)} is ${c.result} on the head`);
+      continue;
+    }
+    if (c?.result === "passed") continue;
+    if (c?.result === "failed") { reasons.push(`${label(c)} ${c.state} on the head`); continue; }
+    if (needed.has(name)) { reasons.push(`${name} is required by branch protection and has not passed on the head`); continue; }
+    if (!basisPassed.has(name)) { reasons.push(`unaffected package job ${name} has not passed on the head or in ${SUITE_WORKFLOW} run ${basis.run} on ${basis.sha}`); continue; }
+    if (c) waived.push({ label: label(c), state: c.state });
+  }
+  for (const c of suite.filter((x) => !expected.has(x.name))) {
+    if (c.name === SUITE_GATE && c.result === "pending" && !needed.has(c.name)) { waived.push({ label: label(c), state: c.state }); continue; }
+    if (c.result !== "passed" && !(c.result === "skipped" && jobPackage(c.name, graph.jobs) === null && /\$\{\{/.test(c.name))) reasons.push(`${label(c)} is ${c.result} on the head; only package jobs and the ${SUITE_GATE} gate may be pending`);
+  }
+  for (const name of new Set(basis.jobs.map((j) => j.name))) {
+    if (expected.has(name) || name === SUITE_GATE || /\$\{\{/.test(name)) continue;
+    if (!suite.some((c) => c.name === name)) reasons.push(`${SUITE_WORKFLOW} job ${name}, which run ${basis.run} on ${basis.sha} ran, has not run on the head`);
+  }
+  for (const c of head.filter((x) => x.workflow !== SUITE_WORKFLOW)) if (c.result !== "passed" && c.result !== "skipped") reasons.push(`${label(c)} is ${c.result} on the head`);
+  for (const name of needed) if (!head.some((c) => c.name === name)) reasons.push(`required check ${name} has not run on the head`);
+  if (reasons.length) return refuse(reasons);
+  return { applies: true, reasons: [], tolerated: waived.map((w) => w.label), waived, packages: affected.packages, testOnly: affected.testOnly, basis: basis.sha, basisRun: basis.run };
+}
+
+export function readNarrow({ tree, from, head, basisRun, requiredChecks }) {
   try {
     const graph = workspaceGraph(tree, head);
     const affected = affectedPackages(tree.changedFiles(from, head), graph);
-    let basis;
-    try { basis = { sha: from, jobs: basisJobs(from) }; } catch (error) { basis = `the ${SUITE_WORKFLOW} jobs on ${from} could not be read: ${String(error.stderr || error.message).trim().split("\n")[0]}`; }
-    return { from, head, graph, affected, basis };
-  } catch (error) { return { from, head, error: `the tail ${from}..${head} could not be read: ${String(error.stderr || error.message).trim().split("\n")[0]}` }; }
+    let basis, required;
+    try { basis = { sha: from, ...basisRun(from) }; } catch (error) { basis = `the ${SUITE_WORKFLOW} run on ${from} could not be read: ${firstLine(error)}`; }
+    try { required = requiredChecks(); } catch (error) { required = `the checks branch protection requires could not be read: ${firstLine(error)}`; }
+    return { from, head, graph, affected, basis, required };
+  } catch (error) { return { from, head, error: `the tail ${from}..${head} could not be read: ${firstLine(error)}` }; }
 }
 
-export const suiteJobsAt = (run, repository) => (sha) => {
-  const runs = JSON.parse(run(["run", "list", "--repo", repository, "--workflow", SUITE_WORKFLOW, "--commit", sha, "--limit", "20", "--json", "databaseId,createdAt"]));
-  const latest = new Map();
-  for (const r of runs.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) {
-    for (const j of JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/actions/runs/${r.databaseId}/jobs?filter=latest&per_page=100`])).flatMap((p) => p.jobs ?? [])) latest.set(j.name, { name: j.name, conclusion: j.conclusion ?? j.status ?? null });
-  }
-  return [...latest.values()];
+export const suiteRunAt = (run, repository) => (sha) => {
+  const runs = JSON.parse(run(["run", "list", "--repo", repository, "--workflow", SUITE_WORKFLOW, "--commit", sha, "--limit", "50", "--json", "databaseId,createdAt,status"]));
+  const done = runs.filter((r) => String(r.status).toLowerCase() === "completed").sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
+  if (!done) throw new Error(`no completed ${SUITE_WORKFLOW} run on ${sha}`);
+  const jobs = JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/actions/runs/${done.databaseId}/jobs?filter=latest&per_page=100`])).flatMap((p) => p.jobs ?? []).map((j) => ({ name: j.name, conclusion: j.conclusion ?? j.status ?? null }));
+  if (!jobs.length) throw new Error(`${SUITE_WORKFLOW} run ${done.databaseId} on ${sha} lists no jobs`);
+  return { run: done.databaseId, jobs };
 };
+
+export const requiredChecksOf = (run, repository, branch) => () => {
+  const required = new Set();
+  try {
+    const p = JSON.parse(run(["api", `repos/${repository}/branches/${branch}/protection/required_status_checks`]));
+    for (const c of p.contexts ?? []) required.add(c);
+    for (const c of p.checks ?? []) required.add(c.context);
+  } catch (error) { if (!/HTTP 404|not enabled|not protected/i.test(`${error.stderr ?? ""} ${error.message}`)) throw error; }
+  for (const rule of JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/rules/branches/${branch}`])).flat()) if (rule.type === "required_status_checks") for (const c of rule.parameters?.required_status_checks ?? []) required.add(c.context);
+  return [...required];
+};
+
+export const narrowText = (n) => `the unreviewed tail is narrow${n.testOnly ? " (test files only)" : ""}: it affects ${n.packages.join(", ")}, whose ${SUITE_WORKFLOW} jobs passed on the head; every other package's jobs passed on the head or in ${SUITE_WORKFLOW} run ${n.basisRun} on \`${n.basis}\`; not yet passed on the head: ${(n.waived ?? []).map((w) => `${w.label} (${w.state})`).join(", ") || "none"}`;

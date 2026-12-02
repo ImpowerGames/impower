@@ -9,8 +9,8 @@ import { reviewJobFiles } from "../../../scripts/review-job-root.mjs";
 import { readJournalRows, reviewAccounting } from "../../../scripts/agent-handoff.mjs";
 import { readRepos } from "../../repos.mjs";
 import { requestFacts } from "../ask-maintainer/maintainer-request.mjs";
-import { narrowCi, readNarrow, suiteJobsAt, treeReader, SUITE_WORKFLOW } from "./narrow-tail.mjs";
-import { branchTicket, heldRequest, releaseRaised, launchDirOf, postedReviewRounds, readRecord, repositoriesOf, requestsTracker, startRepositories, updateRecord } from "./issue-run.mjs";
+import { narrowCi, narrowText, readNarrow, requiredChecksOf, suiteRunAt, treeReader } from "./narrow-tail.mjs";
+import { MAIN_BRANCH, branchTicket, heldRequest, releaseRaised, launchDirOf, postedReviewRounds, readRecord, repositoriesOf, requestsTracker, startRepositories, updateRecord } from "./issue-run.mjs";
 
 export const FIRST_CHECKPOINT_ROUND = 3;
 export const MAX_REVIEW_ROUNDS = 10;
@@ -201,7 +201,7 @@ export function checkpointEvidence({ pr, state, pull, comments, git, trusted, re
     if (!adjudication) blockers.push(`report ${r.comment} (round ${r.round}, ${r.reviewerId ?? "reviewer"}) has no adjudication comment naming it`);
     return { ...r, adjudication: adjudication?.id ?? null, adjudicatedAt: adjudication?.created_at ?? null };
   });
-  const checks = pull.checks.map((c) => ({ name: c.name, ...(c.workflow !== undefined && { workflow: c.workflow }), state: c.state, result: checkResult(c.state) }));
+  const checks = pull.checks.map((c) => ({ name: c.name, ...(c.workflow !== undefined && { workflow: c.workflow }), state: c.state, ...(c.startedAt && { startedAt: c.startedAt }), ...(c.completedAt && { completedAt: c.completedAt }), result: checkResult(c.state) }));
   if (ci && !checks.length) blockers.push(`no CI check has started on ${pull.head}`);
   const failed = checks.filter((c) => c.result === "failed");
   if (ci && failed.length) blockers.push(`CI failed on ${pull.head}: ${failed.map((c) => `${c.name} ${c.state}`).join(", ")}`);
@@ -282,7 +282,7 @@ export function decide(record, { ticket: number, kind, assessment: a, inspected,
     const notPassed = e.checks.filter((c) => c.result !== "passed");
     const narrow = e.checks.length && notPassed.length ? narrowCi({ checks: e.checks, narrow: e.narrow }) : null;
     if (!e.checks.length || (notPassed.length && !narrow.applies)) throw new Error(`Every CI check on ${e.head} must have passed: ${notPassed.length ? notPassed.map((c) => `${c.name} ${c.result}`).join(", ") : "none has started"}${narrow ? `; a narrow tail could rely on its affected packages' results instead, but ${narrow.reasons.join("; ")}` : ""}`);
-    if (narrow) extra.narrow = { packages: narrow.packages, testOnly: narrow.testOnly, basis: narrow.basis, tolerated: narrow.tolerated };
+    if (narrow) extra.narrow = { packages: narrow.packages, testOnly: narrow.testOnly, basis: narrow.basis, basisRun: narrow.basisRun, waived: narrow.waived };
     if (inspected !== e.range.diffSha256) throw new Error(`--inspected must be the SHA-256 of the unreviewed diff you read (${e.range.from}..${e.range.to}), which evidence prints; it is ${inspected ?? "missing"}`);
     if (!Array.isArray(a.verification) || !a.verification.length || !a.verification.every(present)) throw new Error("An acceptance lists the verification that passed on the final head in verification");
     extra.authority = record.invocation.text;
@@ -319,7 +319,7 @@ export function renderDecision(d, e) {
       : `- Round state: no checkpoint is due, so this question reaches the maintainer before the review gates hold: ${[...d.blockers, ...d.audit].map(line).join("; ")}. Reports and their adjudications: ${d.reports.map((r) => `${r.comment} ${r.adjudication ? `in ${r.adjudication}` : "not adjudicated"}`).join(", ") || "none"}.`,
     `- Independently reviewed through \`${d.reviewedHead}\`${d.due ? "" : " (the last reviewer to complete; the round's coverage is as stated above)"}.`,
     `- Head \`${d.head}\`. ${commits.length ? `Unreviewed: \`${d.range.from.slice(0, 9)}..${d.range.to.slice(0, 9)}\`, ${commits.length} commit${commits.length > 1 ? "s" : ""} (${commits.map((c) => `\`${c.sha.slice(0, 9)}\` ${line(c.subject)}${c.via ? ` (merged in by \`${c.via.slice(0, 9)}\`)` : c.merge === "base" ? " (base merge, shown as its remerge diff)" : c.merge ? " (merge of commits no review saw, shown in full)" : ""}`).join("; ")}), diff SHA-256 \`${d.range.diffSha256}\`.` : "Nothing after the reviewed head is unreviewed."}`,
-    `- CI on the head: ${d.checks.map((c) => `${c.name} ${c.result}`).join(", ") || "no check has started"}.${d.narrow ? ` The unreviewed tail is narrow${d.narrow.testOnly ? " (test files only)" : ""}: it affects ${d.narrow.packages.join(", ")}, whose ${SUITE_WORKFLOW} jobs passed on the head, and every other package's jobs passed on \`${d.narrow.basis}\` or the head; still pending: ${d.narrow.tolerated.join(", ") || "none"}.` : ""}`,
+    `- CI on the head: ${d.checks.map((c) => `${c.name} ${c.result}`).join(", ") || "no check has started"}.${d.narrow ? ` By the narrow-tail rule, ${narrowText(d.narrow)}.` : ""}`,
     `- Findings across all rounds: ${counts || "none"}; unresolved: ${open.length ? open.map((f) => `${f.comment} (${line(f.finding)})`).join(", ") : "none"}.`,
     `- Shared mechanisms: ${line(a.mechanisms)}`,
     `- Defects introduced by corrections: ${line(a.regressions)}`,
@@ -416,9 +416,10 @@ export function checkpointClient(names, checkout, { run = (cmd, args) => execFil
   return {
     pull: (pr) => {
       const p = JSON.parse(run("gh", ["pr", "view", String(pr), "--repo", code, "--json", "state,isDraft,headRefOid,headRefName,statusCheckRollup"]));
-      return { state: p.state, isDraft: p.isDraft, head: p.headRefOid, branch: p.headRefName, checks: p.statusCheckRollup.map((c) => ({ name: c.name ?? c.context, workflow: c.workflowName ?? null, state: c.conclusion || c.state || c.status })) };
+      return { state: p.state, isDraft: p.isDraft, head: p.headRefOid, branch: p.headRefName, checks: p.statusCheckRollup.map((c) => ({ name: c.name ?? c.context, workflow: c.workflowName ?? null, state: c.conclusion || c.state || c.status, startedAt: c.startedAt ?? null, completedAt: c.completedAt ?? null })) };
     },
-    suiteJobs: suiteJobsAt((args) => run("gh", args), code),
+    suiteRun: suiteRunAt((args) => run("gh", args), code),
+    requiredChecks: requiredChecksOf((args) => run("gh", args), code, MAIN_BRANCH),
     comments: (pr, ticket) => { const t = thread(pr, ticket); return JSON.parse(run("gh", ["api", "--paginate", "--slurp", `repos/${t.repo}/issues/${t.number}/comments`])).flat(); },
   };
 }
@@ -456,7 +457,7 @@ export function gatherEvidence({ record, ticket, pr, client, git }) {
   const state = roundState(readJournals(path.join(`${record.checkout}.review-jobs`, `pr-${pr}`)));
   const names = repositoriesOf(record);
   const e = checkpointEvidence({ pr, state, pull, comments: client.comments(pr, ticket), git, trusted: trustedCoordinators(record, ticket), record, ...(names.split && { where: threadName(names.thread(pr, ticket)) }) });
-  return e.range?.commits?.length && e.range.ancestor && e.checks.some((c) => c.result !== "passed") ? { ...e, narrow: readNarrow({ tree: git.tree, from: e.range.from, head: e.head, basisJobs: client.suiteJobs }) } : e;
+  return e.range?.commits?.length && e.range.ancestor && e.checks.some((c) => c.result !== "passed") ? { ...e, narrow: readNarrow({ tree: git.tree, from: e.range.from, head: e.head, basisRun: client.suiteRun, requiredChecks: client.requiredChecks }) } : e;
 }
 
 function parse(argv) {
