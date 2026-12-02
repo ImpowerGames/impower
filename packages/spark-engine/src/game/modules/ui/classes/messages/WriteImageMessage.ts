@@ -61,6 +61,7 @@ export interface LayeredPicture extends MorphPicture {
   layer: number;
   name?: string;
   vector?: true;
+  start?: MorphPictureFile[];
 }
 
 export interface MorphLayerPlay {

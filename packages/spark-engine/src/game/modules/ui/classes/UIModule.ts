@@ -15,7 +15,8 @@ import { resolveImageReference } from "@impower/sparkdown/src/compiler/utils/res
 import { sortFilteredName } from "@impower/sparkdown/src/compiler/utils/sortFilteredName";
 import type { ChangeShare } from "@impower/sparkdown/src/morph/channel";
 import { resolvePictureLook, shownImageLayers, type PictureLook } from "@impower/sparkdown/src/morph/look";
-import { morphOverlaps, morphRestPose, parseMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
+import { morphOverlaps, morphPoseAt, morphRestPose, parseMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
+import { MorphTimeline, morphRandom } from "@impower/sparkdown/src/morph/timeline";
 import { readMorphReplay } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { buildMorphMotion } from "@impower/sparkdown/src/morph/motion";
@@ -3487,15 +3488,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!channel || !this.context) {
       return undefined;
     }
-    const unpaired = channel.change ? shown.map((before) => ({ before, root: this.pictureRoot(before.asset) })) : [];
-    if (unpaired.length > 0) {
+    if (channel.change && shown.length > 0) {
       this._morphChanges += 1;
     }
-    const froms = assets.map((asset) => {
-      const root = unpaired.length > 0 ? this.pictureRoot(asset) : undefined;
-      const at = root === undefined ? -1 : unpaired.findIndex((old) => old.root === root);
-      return at < 0 ? undefined : unpaired.splice(at, 1)[0]!.before;
-    });
+    const froms = this.pairedPictures(assets, shown);
     const plays: MorphLayerPlay[] = [];
     const playsOf = (ref: MorphRef, owner: string | undefined): MorphPlay[] => {
       this.deliverMorphArtifact(ref);
@@ -3584,10 +3580,38 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return layers.length > 0 && layers.every(isPictureFile) && layers.some(isVectorFile) ? layers : undefined;
   }
 
-  getLayeredPictures(assets: string[], pickOf: (asset: string) => ImagePick | undefined): LayeredPicture[] {
+  protected pairedPictures(assets: string[], shown: readonly ShownPicture[]): (ShownPicture | undefined)[] {
+    const unpaired = this._game.program?.morphs?.change ? shown.map((before) => ({ before, root: this.pictureRoot(before.asset) })) : [];
+    return assets.map((asset) => {
+      const root = unpaired.length > 0 ? this.pictureRoot(asset) : undefined;
+      const at = root === undefined ? -1 : unpaired.findIndex((old) => old.root === root);
+      return at < 0 ? undefined : unpaired.splice(at, 1)[0]!.before;
+    });
+  }
+
+  protected morphStart(morph: string): number {
+    const head = new MorphTimeline(this.morphTiming(morph), morphRandom(morph)).at(0);
+    return "offset" in head ? head.offset : 0;
+  }
+
+  protected startImageFiles(asset: string, pick: ImagePick | undefined, from: ShownPicture): ImageLayer[] | undefined {
+    const image = resolveImageReference(this.context, { $type: "", $name: sortFilteredName(asset) });
+    const before = resolveImageReference(this.context, { $type: "", $name: sortFilteredName(from.asset) });
+    if (!image || !before) {
+      return undefined;
+    }
+    return resolvePictureLook(this.context, this._game.program?.morphs, image, {
+      ...(pick === undefined ? {} : { pick }),
+      from: { struct: before, ...(from.pick === undefined ? {} : { pick: from.pick }) },
+      startPose: (recipe) => morphPoseAt(recipe, this.morphStart(recipe.name)),
+    }).start;
+  }
+
+  getLayeredPictures(assets: string[], pickOf: (asset: string) => ImagePick | undefined, shown: readonly ShownPicture[] = []): LayeredPicture[] {
     const pictures: LayeredPicture[] = [];
+    const froms = this.pairedPictures(assets, shown);
     let next = 0;
-    for (const asset of assets) {
+    for (const [index, asset] of assets.entries()) {
       const first = next;
       const pick = pickOf(asset);
       const count = cssList(this.getBackgroundImageFromString(asset, undefined, pick)).length;
@@ -3600,15 +3624,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (!layers || layers.length !== count) {
         continue;
       }
+      const from = froms[index];
+      const start = vector && from ? this.startImageFiles(asset, pick, from) : undefined;
+      const starts = start?.length === layers.length && start.some((layer, at) => layer.src !== layers[at]!.src);
+      const fileOf = (layer: ImageLayer) => ({
+        src: layer.src,
+        name: pictureFileName({ src: layer.src, ...(layer.uri ? { uri: layer.uri } : {}), name: layer.struct?.$name }),
+      });
       pictures.push({
         layer: first,
         span: count,
         name: sortFilteredName(asset),
-        files: layers.map((layer) => ({
-          src: layer.src,
-          name: pictureFileName({ src: layer.src, ...(layer.uri ? { uri: layer.uri } : {}), name: layer.struct?.$name }),
-        })),
+        files: layers.map(fileOf),
         ...(vector ? { vector: true as const } : {}),
+        ...(starts ? { start: start.map(fileOf) } : {}),
       });
     }
     return pictures;
@@ -8323,7 +8352,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               if (morph) {
                 content.morph = morph;
               }
-              const pictures = $.getLayeredPictures(imageAssets, pickOf);
+              const pictures = $.getLayeredPictures(imageAssets, pickOf, shown);
               if (pictures.length > 0) {
                 content.pictures = pictures;
               }

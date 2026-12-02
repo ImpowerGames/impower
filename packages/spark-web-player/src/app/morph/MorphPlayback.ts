@@ -349,9 +349,13 @@ interface DepartureSource {
 }
 
 interface Departure {
-  source: DepartureSource;
+  source?: DepartureSource;
+  file?: { src: string; bitmap?: PictureBitmap };
   image?: CanvasImageSource;
   release?: () => void;
+  width: number;
+  height: number;
+  busy?: boolean;
 }
 
 interface PreparedStill {
@@ -645,6 +649,7 @@ interface ImageState {
   reported?: boolean;
   pendingReports?: MorphStillParams[];
   poses?: PoseFrames;
+  departed?: { layer: MorphLayer; image: ImageState };
 }
 
 type PoseHead = number | "rest";
@@ -653,6 +658,7 @@ interface PoseFrame {
   offsets: Record<string, number>;
   motions: { play: number; offset: number }[];
   raster?: SvgLayerRaster;
+  request?: DepartureSource;
   refused?: boolean;
 }
 
@@ -1805,6 +1811,7 @@ export class MorphLayer {
       if (continuing) {
         image.turned = continuing.turned;
         image.resume = continuing.offset;
+        image.departed = { layer: continuing.layer, image: continuing.image };
       }
       image.drawn = continuing?.ref ?? image.plays[0]!.play.ref;
       image.slot.set(image.drawn);
@@ -1830,12 +1837,14 @@ export class MorphLayer {
       if (again && again.ref === image.drawn) {
         image.turned = again.turned;
         image.resume = again.offset;
+        image.departed = { layer: again.layer, image: again.image };
+        this.turnAgain(image);
       }
     }
     if (this.active && !this.stale) this.startChanges();
   }
 
-  protected continuation(image: ImageState): { ref: MorphRef; turned: boolean; offset: number } | undefined {
+  protected continuation(image: ImageState): { ref: MorphRef; turned: boolean; offset: number; layer: MorphLayer; image: ImageState } | undefined {
     const [entry, extra] = image.plays;
     if (this.kind !== "background" || extra || image.inner.length || !entry?.occurrence || entry.play.timing.trigger !== "change") return undefined;
     const play = entry.play;
@@ -1859,7 +1868,7 @@ export class MorphLayer {
       const head = pending ? { phase: "waiting" as const, offset: old.resume! } : this.playback.playhead(was.occurrence);
       if (head.phase !== "playing" && head.phase !== "waiting") return undefined;
       const shown = onScreen(old, was.play.morph) ?? (old.turned ? 1 - head.offset : head.offset);
-      return { ref, turned, offset: turned ? 1 - shown : shown };
+      return { ref, turned, offset: turned ? 1 - shown : shown, layer, image: old };
     }
     return undefined;
   }
@@ -1877,7 +1886,7 @@ export class MorphLayer {
       const departs = this.departure(still);
       if (departs.size > 0) {
         still.departs = departs;
-        this.acquireDepartures(still);
+        this.startDepartures(still);
       }
       this.stills.push(still);
       const ready = picture.files.map((file) => this.playback.pictureNow(file.src));
@@ -1890,55 +1899,37 @@ export class MorphLayer {
   protected departure(still: StillPicture): Map<number, Departure> {
     const departs = new Map<number, Departure>();
     if (!still.picture.vector) return departs;
-    const old = this.departingStill(still);
-    if (!old) return departs;
     for (const image of still.unders) {
-      if (!this.freshChange(image)) continue;
+      if (!image.plays.some(({ play, occurrence }) => !!occurrence && play.timing.trigger === "change")) continue;
       const index = image.layer - still.layer;
-      const source = image.resume === undefined ? old.layer.restSource(old.still, index) : old.layer.shownSource(old.still, index);
-      if (source) departs.set(index, { source });
+      if (image.resume !== undefined) {
+        const source = this.turnSource(image);
+        if (source) departs.set(index, { source, width: source.width, height: source.height });
+        continue;
+      }
+      const file = still.picture.start?.[index];
+      if (file && file.src !== still.picture.files[index]?.src) departs.set(index, { file: { src: file.src }, width: 0, height: 0 });
     }
     return departs;
   }
 
-  protected departingStill(still: StillPicture): { layer: MorphLayer; still: StillPicture } | undefined {
-    const root = (picture: LayeredPicture) => picture.name?.split(":")[0];
-    const same = (picture: LayeredPicture) =>
-      picture.name !== undefined && still.picture.name !== undefined ? root(picture) === root(still.picture) : picture.layer === still.picture.layer;
-    for (const layer of this.playback.others(this)) {
-      if (!layer.active || layer.kind !== this.kind || layer.base !== this.base) continue;
-      const candidates = layer.stills.filter(
-        (entry) =>
-          entry.picture.vector &&
-          entry.span === still.span &&
-          entry.picture.files.length === still.picture.files.length &&
-          !entry.broken &&
-          !entry.undrawn &&
-          !!entry.files &&
-          same(entry.picture),
-      );
-      const found = candidates.find((entry) => entry.layer === still.layer) ?? candidates[0];
-      return found ? { layer, still: found } : undefined;
-    }
-    return undefined;
+  protected turnAgain(image: ImageState) {
+    const still = this.stills.find((entry) => entry.unders.includes(image));
+    if (!still?.picture.vector) return;
+    const index = image.layer - still.layer;
+    const source = this.turnSource(image);
+    this.dropDeparture(still, index);
+    if (!source) return;
+    const entry: Departure = { source, width: source.width, height: source.height };
+    (still.departs ??= new Map()).set(index, entry);
+    this.acquireDeparture(still, index, entry, source);
   }
 
-  protected freshChange(image: ImageState): boolean {
-    const changes = image.plays.filter(({ play }) => play.timing.trigger === "change");
-    if (changes.length === 0) return false;
-    return changes.every(({ play, occurrence }) => {
-      if (!occurrence || !changePair(play.ref, play.morph)) return false;
-      if (image.resume !== undefined) return true;
-      const start = occurrence.timeline.at(0);
-      return "offset" in start && start.offset !== 1;
-    });
-  }
-
-  protected restSource(still: StillPicture, index: number): DepartureSource | undefined {
-    const bitmap = still.files?.bitmaps.get(index);
-    const raster = still.rasters.get(index);
-    if (!bitmap?.vector || !raster?.image) return undefined;
-    return { source: bitmap.vector, byText: false, natural: { width: bitmap.width, height: bitmap.height }, width: raster.width, height: raster.height };
+  protected turnSource(image: ImageState): DepartureSource | undefined {
+    const from = image.departed;
+    if (!from?.layer.active) return undefined;
+    const still = from.layer.stills.find((entry) => entry.unders.includes(from.image));
+    return still ? from.layer.shownSource(still, from.image.layer - still.layer) : undefined;
   }
 
   protected shownSource(still: StillPicture, index: number): DepartureSource | undefined {
@@ -1946,15 +1937,17 @@ export class MorphLayer {
     const poses = image?.poses;
     const set = poses?.showing;
     const frame = set && !set.released ? set.frames.get(poses!.shown) : undefined;
-    if (image && poses && set && frame?.raster) {
-      const text = this.poseMarkup(image, poses.artifact, frame);
-      const files = this.posePicture(poses);
-      if (!text || !files) return undefined;
-      return { source: { text, viewBox: !!poses.artifact.viewBox }, byText: true, natural: { width: files.width, height: files.height }, width: set.width, height: set.height };
-    }
+    if (frame?.raster && frame.request) return frame.request;
     const departing = still.departs?.get(index);
-    if (departing && this.awaitingAt(still, index)) return departing.source;
-    return this.restSource(still, index);
+    if (departing?.image && this.awaitingAt(still, index)) {
+      if (departing.source) return departing.source;
+      const bitmap = departing.file?.bitmap;
+      if (bitmap?.vector) return { source: bitmap.vector, byText: false, natural: { width: bitmap.width, height: bitmap.height }, width: departing.width, height: departing.height };
+    }
+    const bitmap = still.files?.bitmaps.get(index);
+    const raster = still.rasters.get(index);
+    if (!bitmap?.vector || !raster?.image) return undefined;
+    return { source: bitmap.vector, byText: false, natural: { width: bitmap.width, height: bitmap.height }, width: raster.width, height: raster.height };
   }
 
   protected awaitingAt(still: StillPicture, index: number): boolean {
@@ -1968,35 +1961,69 @@ export class MorphLayer {
     );
   }
 
-  protected acquireDepartures(still: StillPicture) {
+  protected startDepartures(still: StillPicture) {
     for (const [index, entry] of still.departs ?? []) {
-      const { source, byText, natural, width, height } = entry.source;
-      void this.playback
-        .raster(source, natural, width, height, this.span.ownerDocument, this.forecast, byText)
-        .catch(() => undefined)
-        .then((made) => {
-          if (!this.active || still.departs?.get(index) !== entry) {
-            made?.release();
-            return;
-          }
-          if (made) {
-            entry.image = made.image;
-            entry.release = made.release;
-          }
-          for (const view of still.canvases ?? []) {
-            if (view.still && view.segment.layers.includes(index)) this.paintStill(view, view.still, still);
-          }
-          this.checkDrawn();
-        });
+      if (entry.source) this.acquireDeparture(still, index, entry, entry.source);
+      else if (entry.file) this.loadDeparture(still, index, entry);
     }
   }
 
-  protected departureAt(still: StillPicture, index: number): Departure | undefined {
+  protected loadDeparture(still: StillPicture, index: number, entry: Departure) {
+    const file = entry.file!;
+    void this.playback.picture(file.src).then((bitmap) => {
+      if (!this.active || still.departs?.get(index) !== entry) return;
+      if (!bitmap?.vector) {
+        this.dropDeparture(still, index);
+      } else {
+        file.bitmap = bitmap;
+      }
+      this.repaintStill(still, index);
+    });
+  }
+
+  protected acquireDeparture(still: StillPicture, index: number, entry: Departure, source: DepartureSource) {
+    entry.busy = true;
+    void this.playback
+      .raster(source.source, source.natural, source.width, source.height, this.span.ownerDocument, this.forecast, source.byText)
+      .catch(() => undefined)
+      .then((made) => {
+        entry.busy = false;
+        if (!this.active || still.departs?.get(index) !== entry) {
+          made?.release();
+          return;
+        }
+        if (!made) {
+          this.dropDeparture(still, index);
+        } else {
+          entry.release?.();
+          entry.image = made.image;
+          entry.release = made.release;
+          entry.width = source.width;
+          entry.height = source.height;
+        }
+        this.repaintStill(still, index);
+      });
+  }
+
+  protected repaintStill(still: StillPicture, index: number) {
+    for (const view of still.canvases ?? []) {
+      if (view.still && view.segment.layers.includes(index)) this.paintStill(view, view.still, still);
+    }
+    this.checkDrawn();
+  }
+
+  protected departureAt(still: StillPicture, index: number, want: { width: number; height: number }): Departure | undefined {
     const entry = still.departs?.get(index);
     if (!entry) return undefined;
-    if (this.awaitingAt(still, index)) return entry;
-    this.dropDeparture(still, index);
-    return undefined;
+    if (!this.awaitingAt(still, index)) {
+      this.dropDeparture(still, index);
+      return undefined;
+    }
+    const bitmap = entry.file?.bitmap;
+    if (bitmap?.vector && !entry.busy && (entry.width !== want.width || entry.height !== want.height)) {
+      this.acquireDeparture(still, index, entry, { source: bitmap.vector, byText: false, natural: { width: bitmap.width, height: bitmap.height }, ...want });
+    }
+    return entry;
   }
 
   protected dropDeparture(still: StillPicture, index: number) {
@@ -3486,9 +3513,9 @@ export class MorphLayer {
       const want = raster?.want;
       if (!raster?.image || !want || raster.width !== want.width || raster.height !== want.height) return;
       const pose = this.poseRaster(picture, index);
-      const departing = pose ? undefined : this.departureAt(picture, index);
+      const departing = pose ? undefined : this.departureAt(picture, index, want);
       if (departing && !departing.image) return;
-      const away = departing ? { image: departing.image!, width: departing.source.width, height: departing.source.height } : undefined;
+      const away = departing ? { image: departing.image!, width: departing.width, height: departing.height } : undefined;
       const shown = pose ?? away ?? { image: raster.image, width: raster.width, height: raster.height };
       sources.set(index, { ...bitmap, image: shown.image, box: undefined });
       sizes.set(index, shown);
@@ -3888,12 +3915,16 @@ export class MorphLayer {
     const files = this.posePicture(poses);
     const text = files ? this.poseMarkup(owner, poses.artifact, frame) : undefined;
     set.running = true;
-    const made =
+    const request: DepartureSource | undefined =
       text && files
-        ? this.playback
-            .raster({ text, viewBox: !!poses.artifact.viewBox }, { width: files.width, height: files.height }, set.width, set.height, this.span.ownerDocument, this.forecast, true)
-            .catch(() => undefined)
-        : Promise.resolve(undefined);
+        ? { source: { text, viewBox: !!poses.artifact.viewBox }, byText: true, natural: { width: files.width, height: files.height }, width: set.width, height: set.height }
+        : undefined;
+    if (request) frame.request = request;
+    const made = request
+      ? this.playback
+          .raster(request.source, request.natural, request.width, request.height, this.span.ownerDocument, this.forecast, request.byText)
+          .catch(() => undefined)
+      : Promise.resolve(undefined);
     void made.then((raster) => {
       set.running = false;
       if (set.released || !this.active || owner.poses !== poses) {
