@@ -10,6 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 const SHARD_BUDGET_MINUTES = 10;
 const WORKERS = 2;
 const SERIAL_PACKAGES = ["impower-dev"];
+const VITEST_RUN_LINE = `(cd "$pkg" && npx vitest run --minWorkers=1 --maxWorkers=${WORKERS} --reporter=default --shard="\${SHARD:?SHARD is not set}") 2>&1 | tee "$logs/$pkg/vitest.log" || status=1`;
 
 {
   const known = { "a.test.ts": 9, "b.test.ts": 7, "c.test.ts": 5, "d.test.ts": 3, "e.test.ts": 1 };
@@ -140,11 +141,15 @@ const SERIAL_PACKAGES = ["impower-dev"];
 }
 
 {
-  const runLines = fs.readFileSync(PACKAGES_SCRIPT, "utf8").split(/\r?\n/).filter((line) => line.includes("npx vitest run"));
-  const configs = sequencedPackages(root).map((pkg) => [pkg, fs.readFileSync(path.join(root, pkg, "vitest.config.ts"), "utf8").includes("fileParallelism: false")]);
-  assert.deepEqual({ runLines: runLines.length, maxWorkers: runLines.map((line) => line.includes(` --maxWorkers=${WORKERS} `)), serial: Object.fromEntries(configs) },
-    { runLines: 1, maxWorkers: [true], serial: Object.fromEntries(configs.map(([pkg]) => [pkg, SERIAL_PACKAGES.includes(pkg)])) },
-    `the shard budget assumes ${WORKERS} workers from vitest-packages.sh's one vitest run line and one file at a time for ${SERIAL_PACKAGES.join(", ")}; update WORKERS and SERIAL_PACKAGES in this check when the run line or a sequenced package's fileParallelism changes`);
+  const runLines = fs.readFileSync(PACKAGES_SCRIPT, "utf8").split(/\r?\n/).filter((line) => /npx\s+vitest|vitest\s+run|node_modules\/\.bin\/vitest/.test(line)).map((line) => line.trim());
+  const serialLine = "fileParallelism: false,";
+  const configs = sequencedPackages(root).map((pkg) => {
+    const lines = fs.readFileSync(path.join(root, pkg, "vitest.config.ts"), "utf8").split(/\r?\n/).filter((line) => line.includes("fileParallelism"));
+    return [pkg, lines.map((line) => line.trim())];
+  });
+  assert.deepEqual({ runLines, fileParallelism: Object.fromEntries(configs) },
+    { runLines: [VITEST_RUN_LINE], fileParallelism: Object.fromEntries(configs.map(([pkg]) => [pkg, SERIAL_PACKAGES.includes(pkg) ? [serialLine] : []])) },
+    `the shard budget assumes vitest-packages.sh runs vitest only as ${VITEST_RUN_LINE} with ${WORKERS} workers and the shard it is given, and that of the sequenced packages only ${SERIAL_PACKAGES.join(", ")} mention fileParallelism, as ${serialLine}; update WORKERS, VITEST_RUN_LINE and SERIAL_PACKAGES in this check when either changes`);
 }
 
 {
