@@ -2171,6 +2171,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   holdStyleImages(target: string): void {
+    if (this.image.redrawing) {
+      return;
+    }
     const name = target.split("#")[0] ?? target;
     const reached = this.styleImageReach(target);
     if (reached.length === 0 && this.nameStyleImages(name).length === 0) {
@@ -2187,6 +2190,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   holdStyleImageElements(elements: readonly Element[], state: ImageState[] | null): void {
+    if (this.image.redrawing) {
+      return;
+    }
     for (const element of elements) {
       if (this.holdsStyleImage(element)) {
         const record = this.styleImageRecord(element);
@@ -9504,6 +9510,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         time?: number,
         speaker?: string,
       ) {
+        if (this._redrawing && $.styleImageReach(target).length > 0) {
+          return;
+        }
         const view = this.viewAfter($._state.image?.[target] ?? []);
         const pinnedViews = new Map<Element, PictureView>();
         for (const el of $.styleImageReach(target)) {
