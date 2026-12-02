@@ -83,11 +83,11 @@ jobs:
           SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
         run: |
           set -o pipefail
-          mkdir -p "$RUNNER_TEMP/vitest-logs"
           status=0
           for pkg in $PACKAGES; do
             echo "=== $pkg ==="
-            (cd "$pkg" && npx vitest run --minWorkers=1 --maxWorkers=2 --reporter=default --shard="$SHARD") 2>&1 | tee "$RUNNER_TEMP/vitest-logs/${pkg//\//-}.log" || status=1
+            mkdir -p "$RUNNER_TEMP/vitest-logs/${pkg//\//-}"
+            (cd "$pkg" && npx vitest run --minWorkers=1 --maxWorkers=2 --reporter=default --shard="$SHARD") 2>&1 | tee "$RUNNER_TEMP/vitest-logs/${pkg//\//-}/vitest.log" || status=1
           done
           exit $status
 
@@ -113,7 +113,7 @@ jobs:
           test -n "$PACKAGES" || { echo "No package was named"; exit 1; }
           status=0
           for pkg in $PACKAGES; do
-            if result=$(check "$RUNNER_TEMP/vitest-logs/${pkg//\//-}.log"); then echo "$pkg: summary lines present"; else echo "$pkg: $result"; status=1; fi
+            if result=$(check "$RUNNER_TEMP/vitest-logs/${pkg//\//-}/vitest.log"); then echo "$pkg: summary lines present"; else echo "$pkg: $result"; status=1; fi
           done
           exit $status
 
@@ -153,8 +153,8 @@ jobs:
           NO_COLOR: 1
         run: |
           set -o pipefail
-          mkdir -p "$RUNNER_TEMP/vitest-logs"
-          npx vitest run --minWorkers=1 --maxWorkers=2 --reporter=default test/compiler/luauCorpusGate.test.ts test/compiler/luauSyntaxAgreement.test.ts 2>&1 | tee "$RUNNER_TEMP/vitest-logs/packages-sparkdown.log"
+          mkdir -p "$RUNNER_TEMP/vitest-logs/packages-sparkdown"
+          npx vitest run --minWorkers=1 --maxWorkers=2 --reporter=default test/compiler/luauCorpusGate.test.ts test/compiler/luauSyntaxAgreement.test.ts 2>&1 | tee "$RUNNER_TEMP/vitest-logs/packages-sparkdown/vitest.log"
 
       - name: Require summary lines
         if: always()
@@ -177,7 +177,7 @@ jobs:
           test -n "$PACKAGES" || { echo "No package was named"; exit 1; }
           status=0
           for pkg in $PACKAGES; do
-            if result=$(check "$RUNNER_TEMP/vitest-logs/${pkg//\//-}.log"); then echo "$pkg: summary lines present"; else echo "$pkg: $result"; status=1; fi
+            if result=$(check "$RUNNER_TEMP/vitest-logs/${pkg//\//-}/vitest.log"); then echo "$pkg: summary lines present"; else echo "$pkg: $result"; status=1; fi
           done
           exit $status
 

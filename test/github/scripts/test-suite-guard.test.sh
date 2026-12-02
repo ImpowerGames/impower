@@ -13,7 +13,7 @@ for i in $(seq 2 "$copies"); do
 done
 check_case() {
   local name="$1" expected="$2" packages="$3" message="$4" dir="$5" actual output
-  output=$( export RUNNER_TEMP="$dir" PACKAGES="$packages"; bash -c "$body" 2>&1 )
+  output=$( export RUNNER_TEMP="$dir" PACKAGES="$packages"; bash --noprofile --norc -eo pipefail -c "$body" 2>&1 )
   if [ $? -eq 0 ]; then actual=pass; else actual=fail; fi
   if [ "$actual" != "$expected" ]; then echo "FAIL: $name expected $expected got $actual; output: $output"; status=1
   elif [ -n "$message" ] && ! grep -Fq "$message" <<<"$output"; then echo "FAIL: $name did not report '$message'; got: $output"; status=1
@@ -21,8 +21,8 @@ check_case() {
   rm -rf "$dir"
 }
 run() {
-  local name="$1" expected="$2" message="${4:-}" dir; dir=$(mktemp -d); mkdir -p "$dir/vitest-logs"
-  [ "$3" = "-" ] || printf '%b' "$3" > "$dir/vitest-logs/packages-example.log"
+  local name="$1" expected="$2" message="${4:-}" dir; dir=$(mktemp -d); mkdir -p "$dir/vitest-logs/packages-example"
+  [ "$3" = "-" ] || printf '%b' "$3" > "$dir/vitest-logs/packages-example/vitest.log"
   check_case "$name" "$expected" packages/example "$message" "$dir"
 }
 green=" Test Files  3 passed (3)\n      Tests  10 passed (10)\n"
@@ -40,9 +40,9 @@ run "empty log" fail "" "Missing 'Test Files' summary line"
 run "no log file" fail "-" "No vitest log was written"
 
 group() {
-  local name="$1" expected="$2" second="$3" message="$4" dir; dir=$(mktemp -d); mkdir -p "$dir/vitest-logs"
-  printf '%b' "$green" > "$dir/vitest-logs/packages-first.log"
-  [ "$second" = "-" ] || printf '%b' "$second" > "$dir/vitest-logs/tools-second.log"
+  local name="$1" expected="$2" second="$3" message="$4" dir; dir=$(mktemp -d); mkdir -p "$dir/vitest-logs/packages-first" "$dir/vitest-logs/tools-second"
+  printf '%b' "$green" > "$dir/vitest-logs/packages-first/vitest.log"
+  [ "$second" = "-" ] || printf '%b' "$second" > "$dir/vitest-logs/tools-second/vitest.log"
   check_case "$name" "$expected" "packages/first tools/second" "$message" "$dir"
 }
 group "two packages green" pass "$green" "tools/second: summary lines present"
