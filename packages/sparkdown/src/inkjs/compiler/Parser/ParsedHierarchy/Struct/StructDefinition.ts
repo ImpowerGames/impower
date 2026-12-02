@@ -1,4 +1,7 @@
-import { StructDefinition as RuntimeStructDefinition } from "../../../../../runtime/StructDefinition";
+import {
+  StructDefinition as RuntimeStructDefinition,
+  setStructField,
+} from "../../../../../runtime/StructDefinition";
 import { StructPropertyDefinition } from "./StructPropertyDefinition";
 import { ParsedObject } from "../Object";
 import { Story } from "../Story";
@@ -67,7 +70,7 @@ export class StructDefinition extends ParsedObject {
     const seen = new Set<string>();
     for (const prop of propertyDefinitions) {
       const name = prop.identifier?.name;
-      if (!name) {
+      if (name === undefined) {
         continue;
       }
       if (seen.has(name)) {
@@ -80,7 +83,7 @@ export class StructDefinition extends ParsedObject {
       seen.add(name);
       const propValue = prop.GetValue();
       if (propValue !== undefined) {
-        value[name] = propValue;
+        setStructField(value, name, propValue);
       }
     }
     return value;

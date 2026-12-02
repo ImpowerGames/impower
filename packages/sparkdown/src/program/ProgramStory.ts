@@ -148,6 +148,7 @@ import {
   exportSymbol,
   lineRowAt,
   lineRowField,
+  sameChunks,
   type ProgramChunk,
 } from "./ProgramChunk";
 import type { DebugFrame, StoryEngine, StoryErrorHandler } from "./StoryEngine";
@@ -3355,11 +3356,6 @@ const isEmptyChunk = (chunk: ProgramChunk | undefined): boolean =>
 
 const sameBlock = (a: BlockEntry, b: BlockEntry): boolean =>
   a.sequence.id === b.sequence.id && a.entry === b.entry && a.block === b.block;
-
-const sameChunks = (
-  a: readonly ProgramChunk[],
-  b: readonly ProgramChunk[],
-): boolean => a.length === b.length && a.every((chunk, i) => chunk === b[i]);
 
 const sameNames = (
   a: ReadonlySet<string> | undefined,

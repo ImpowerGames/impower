@@ -4,37 +4,19 @@ import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTr
 import { type Tree, TreeFragment } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { getParser } from "../compiler/grammarSnapshot";
+import {
+  CLAUSE_EDIT_SEEDS,
+  CUE_DEEP_IN_A_CLAUSE,
+  CUE_IN_A_CHOICE,
+  EDIT_ABOVE_A_CLAUSE,
+  LONG_CLAUSE as TEXT,
+  LONG_CLAUSE_CUES as CUES,
+  LONG_CLAUSE_FROM as CLAUSE_FROM,
+  LONG_CLAUSE_TO as CLAUSE_TO,
+  randomClauseEdits,
+} from "./editCases";
 import { applyEdit, type Edit, reparsedSpan } from "./incremental";
 
-const CUES = 300;
-
-const cues = Array.from(
-  { length: CUES },
-  (_, i) => `    SPEAKER_${i}:\n      (aside ${i})\n      Line number ${i}.\n`,
-).join("\n");
-
-const TEXT = [
-  "scene room",
-  "  Somebody tosses a bag --",
-  "",
-  "  choose",
-  "    + [Success!]",
-  "      The catch lands.",
-  "",
-  "    + [Fail...]",
-  "      The catch misses.",
-  "  then",
-  "",
-  cues,
-  "  end",
-  "end",
-  "",
-].join("\n");
-
-const CLAUSE_FROM = TEXT.indexOf("  then");
-const CLAUSE_TO = TEXT.indexOf("  end\nend");
-const DEEP = TEXT.indexOf(`    SPEAKER_${CUES / 2}:`);
-const CUE = "    CHARACTER:\n      What do they say?\n\n";
 const BOUND = 400;
 
 function parseEdit(base: Tree, text: string, edit: Edit) {
@@ -65,51 +47,41 @@ describe("restart points inside a block recorded by a cold parse (I-2080)", () =
   });
 
   test("a first cue inserted deep in a long clause after a cold parse reparses a few lines", () => {
+    const [insertCue, type] = CUE_DEEP_IN_A_CLAUSE.steps;
     const base = getParser().parse(TEXT);
-    const first = parseEdit(base, TEXT, { from: DEEP, to: DEEP, insert: CUE });
+    const first = parseEdit(base, TEXT, insertCue!(TEXT));
     expect(span(first.tree)).toBeLessThan(BOUND);
     expectCold(first.tree, first.next);
-    const typed = first.next.indexOf("What do they say?") + 4;
-    const second = parseEdit(first.tree, first.next, { from: typed, to: typed, insert: "x" });
+    const second = parseEdit(first.tree, first.next, type!(first.next));
     expect(span(second.tree)).toBeLessThan(BOUND);
     expectCold(second.tree, second.next);
   });
 
   test("a cue inserted in a choice above the clause rejoins the clause's restart points a few lines on", () => {
     const base = getParser().parse(TEXT);
-    const at = TEXT.indexOf("      The catch lands.");
-    const first = parseEdit(base, TEXT, { from: at, to: at, insert: CUE });
+    const first = parseEdit(base, TEXT, CUE_IN_A_CHOICE.steps[0]!(TEXT));
     expect(span(first.tree)).toBeLessThan(BOUND);
     expectCold(first.tree, first.next);
   });
 
-  test.each([1, 2, 3])("a random chain of edits through the clause's cues matches a cold parse at every step, seed %i (I-2093)", (seed) => {
-    let state = seed;
-    const rand = () => {
-      state = (Math.imul(state, 1103515245) + 12345) | 0;
-      return ((state >>> 0) % 1_000_000) / 1_000_000;
-    };
-    const inserts = ["x", " ", "\n", "(", ")", ":", "{", "}", "*", "_", CUE, ""];
+  test.each(CLAUSE_EDIT_SEEDS)("a random chain of edits through the clause's cues matches a cold parse at every step, seed %i (I-2093)", (seed) => {
     let text = TEXT;
     let tree = getParser().parse(text);
-    for (let step = 0; step < 12; step++) {
-      const at = CLAUSE_FROM + Math.floor(rand() * (CLAUSE_TO - CLAUSE_FROM));
-      const insert = inserts[Math.floor(rand() * inserts.length)]!;
-      const edit = { from: at, to: insert === "" ? at + 1 : at, insert };
-      ({ tree, next: text } = parseEdit(tree, text, edit));
+    for (const step of randomClauseEdits(seed).steps) {
+      ({ tree, next: text } = parseEdit(tree, text, step(text)));
       expectCold(tree, text);
     }
   });
 
   test("an edit above the clause hands the tree the clause as one reused buffer instead of every node in it (I-2093)", () => {
-    const lead = "A line above.\n\n";
-    const text = lead + TEXT;
+    const text = EDIT_ABOVE_A_CLAUSE.source;
+    const lead = text.slice(0, text.length - TEXT.length);
     const base = getParser().parse(text);
     const clauseRun = chunksOf(base).find((chunk) => chunk.from >= lead.length && chunk.run)?.run;
     expect(clauseRun?.members.length).toBeGreaterThan(CUES);
     const built = clauseRun.reused;
     const builtTree = built.tree;
-    const { tree, next } = parseEdit(base, text, { from: 0, to: 0, insert: "x" });
+    const { tree, next } = parseEdit(base, text, EDIT_ABOVE_A_CLAUSE.steps[0]!(text));
     expectCold(tree, next);
     const compiler = tree.prop(cachedCompilerProp) as any;
     const clauseNodes = chunksOf(tree)

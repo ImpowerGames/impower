@@ -13,8 +13,10 @@ export const STRUCTURAL_TEXT = "Just one more thing.";
 
 export function parseBenchArgs(args) {
   const out = { mode: "both", samples: 12, warmup: 4 };
+  const given = new Set();
   for (let i = 0; i < args.length; i++) {
     const name = args[i];
+    given.add(name);
     switch (name) {
       case "--project":
         out.project = value(args, i++, name);
@@ -36,7 +38,7 @@ export function parseBenchArgs(args) {
         break;
       case "--mode": {
         const mode = value(args, i++, name);
-        if (!["preview", "edit", "both", "coverage", "cold"].includes(mode)) throw new Error("--mode is preview, edit, both, coverage or cold");
+        if (!["preview", "edit", "both", "coverage", "cold", "packed"].includes(mode)) throw new Error("--mode is preview, edit, both, coverage, cold or packed");
         out.mode = mode;
         break;
       }
@@ -79,6 +81,10 @@ export function parseBenchArgs(args) {
   if (out.loop != null && !out.fixture) throw new Error("--loop needs --fixture");
   if (out.heapProbe && out.cpuProf) throw new Error("--heap-probe and --cpu-prof are exclusive");
   if (!out.project && !out.fixture) throw new Error("pass --project <dir> or --fixture");
+  if (out.mode === "packed") {
+    const unread = ["--no-flow-reuse", "--heap-probe", "--starting-values", "--cpu-prof"].filter((flag) => given.has(flag));
+    if (unread.length) throw new Error(`${unread.join(", ")} does not apply to --mode packed`);
+  }
   if (out.text != null && !out.structural) throw new Error("--text needs --structural");
   if (out.indent != null && !out.structural) throw new Error("--indent needs --structural");
   if (out.structural) {
@@ -171,7 +177,7 @@ async function main(args) {
       replacements = options.options ?? imageOptions(listFiles(project), around.prefix, around.token);
       if (!replacements.length) throw new Error(`no image file starts with ${around.prefix}: pass --options`);
     }
-    const script = await bundleBench("previewBench.ts", scratch, cpuProf);
+    const script = await bundleBench(options.mode === "packed" ? "packedProgramBench.ts" : "previewBench.ts", scratch, cpuProf);
     const modes = options.mode === "both" ? ["preview", "edit"] : [options.mode];
     let failed = false;
     for (const mode of modes) {

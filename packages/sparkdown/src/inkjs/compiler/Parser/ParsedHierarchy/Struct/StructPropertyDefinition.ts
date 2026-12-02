@@ -1,3 +1,4 @@
+import { setStructField } from "../../../../../runtime/StructDefinition";
 import { Expression } from "../Expression/Expression";
 import { NumberExpression } from "../Expression/NumberExpression";
 import { ObjectExpression } from "../Expression/ObjectExpression";
@@ -74,7 +75,7 @@ export class StructPropertyDefinition extends ParsedObject {
         if (field === undefined) {
           return undefined;
         }
-        value[entry.key] = field;
+        setStructField(value, entry.key, field);
       }
       return value;
     }

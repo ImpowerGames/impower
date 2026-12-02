@@ -3,7 +3,16 @@ import { type Tree, TreeFragment } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { SparkdownDocument } from "../../src/compiler/classes/SparkdownDocument";
 import { getParser } from "../compiler/grammarSnapshot";
-import { type Edit, applyEdit, replaceEdit, reparsedSpan } from "./incremental";
+import {
+  ALTERNATING_ENDS,
+  DEPTH_CHANGE_EDITS,
+  IN_BLOCK_EDITS,
+  IN_BLOCK_SOURCE,
+  TYPING_BURST,
+  WARMED_BLOCK_EDIT,
+  editMiddleBodyLine,
+} from "./editCases";
+import { type Edit, applyEdit, reparsedSpan } from "./incremental";
 
 const ESC = String.fromCharCode(27);
 const ANSI = new RegExp(ESC + "\\[\\d+(?:;\\d+)*m", "g");
@@ -23,13 +32,8 @@ function dump(tree: Tree, text: string): string {
   return stripAnsi(printTree(tree, text));
 }
 
-function docEditAndReparse(text: string, edit: Edit) {
-  const parser = getParser();
-  const fullTree = parser.parse(doc(text) as any);
-
-  const newText = applyEdit(text, edit);
-  let fragments = TreeFragment.addTree(fullTree);
-  fragments = TreeFragment.applyChanges(fragments, [
+function fragmentsFor(tree: Tree, edit: Edit) {
+  return TreeFragment.applyChanges(TreeFragment.addTree(tree), [
     {
       fromA: edit.from,
       toA: edit.to,
@@ -37,8 +41,13 @@ function docEditAndReparse(text: string, edit: Edit) {
       toB: edit.from + edit.insert.length,
     },
   ]);
+}
 
-  const incTree = parser.parse(doc(newText) as any, fragments);
+function docEditAndReparse(text: string, edit: Edit) {
+  const parser = getParser();
+  const fullTree = parser.parse(doc(text) as any);
+  const newText = applyEdit(text, edit);
+  const incTree = parser.parse(doc(newText) as any, fragmentsFor(fullTree, edit));
   return { newText, incTree, span: reparsedSpan(incTree) };
 }
 
@@ -59,104 +68,10 @@ function expectIdentical(
   );
 }
 
-function bigThenBlock(bodyLines: number): string {
-  const body: string[] = [];
-  for (let i = 1; i <= bodyLines; i++) {
-    body.push(`    L${i}: This is dialogue line number ${i} inside the block.`);
-  }
-  return [
-    "scene Main",
-    "  choose",
-    "    * Option A",
-    "    * Option B",
-    "  then (greeting)",
-    ...body,
-    "  end",
-    "  done",
-    "end",
-    "",
-  ].join("\n");
-}
-
-const NESTED = `scene Branchy
-  choose
-    * Go
-  then (g)
-    if ready then
-      for i in list do
-        log(i)
-      end
-    end
-    She nods.
-  end
-  done
-end
-`;
-
-const insertEdit = (src: string, find: string, insert: string): Edit => {
-  const at = src.indexOf(find);
-  if (at < 0) throw new Error(`insertEdit: ${JSON.stringify(find)} not found`);
-  const pos = at + find.length;
-  return { from: pos, to: pos, insert };
-};
-
-const deleteLineEdit = (src: string, find: string): Edit => {
-  const at = src.indexOf(find);
-  if (at < 0) {
-    throw new Error(`deleteLineEdit: ${JSON.stringify(find)} not found`);
-  }
-  const lineStart = src.lastIndexOf("\n", at) + 1;
-  const lineEnd = src.indexOf("\n", at) + 1;
-  return { from: lineStart, to: lineEnd, insert: "" };
-};
-
 describe("doc-input incremental — in-block edits", () => {
-  const text = bigThenBlock(40);
+  const text = IN_BLOCK_SOURCE;
 
-  const CASES: { name: string; edit: (s: string) => Edit }[] = [
-    {
-      name: "edit a middle body line",
-      edit: (s) =>
-        replaceEdit(
-          s,
-          "This is dialogue line number 20 inside the block.",
-          "This is EDITED dialogue line 20.",
-        ),
-    },
-    {
-      name: "edit the first body line",
-      edit: (s) =>
-        replaceEdit(
-          s,
-          "This is dialogue line number 1 inside the block.",
-          "First line, edited.",
-        ),
-    },
-    {
-      name: "edit the last body line",
-      edit: (s) =>
-        replaceEdit(
-          s,
-          "This is dialogue line number 40 inside the block.",
-          "Last line, edited.",
-        ),
-    },
-    {
-      name: "insert a new body line",
-      edit: (s) =>
-        insertEdit(
-          s,
-          "This is dialogue line number 20 inside the block.",
-          "\n    Freshly inserted line.",
-        ),
-    },
-    {
-      name: "delete a body line",
-      edit: (s) => deleteLineEdit(s, "dialogue line number 21"),
-    },
-  ];
-
-  for (const c of CASES) {
+  for (const c of IN_BLOCK_EDITS) {
     test(c.name, () => {
       const r = docEditAndReparse(text, c.edit(text));
       expectIdentical(c.name, r.newText, r.incTree);
@@ -165,41 +80,16 @@ describe("doc-input incremental — in-block edits", () => {
 
   test("mid-block edit restarts from a mid-block line boundary (boundedness)", () => {
     const parser = getParser();
+    const [warmUp, editAfter] = WARMED_BLOCK_EDIT.steps;
     const fullTree = parser.parse(doc(text) as any);
-    const warmupEdit = replaceEdit(
-      text,
-      "This is dialogue line number 10 inside the block.",
-      "This is WARMED dialogue line 10.",
-    );
-    let fragments = TreeFragment.addTree(fullTree);
-    fragments = TreeFragment.applyChanges(fragments, [
-      {
-        fromA: warmupEdit.from,
-        toA: warmupEdit.to,
-        fromB: warmupEdit.from,
-        toB: warmupEdit.from + warmupEdit.insert.length,
-      },
-    ]);
+    const warmupEdit = warmUp!(text);
     const warmText = applyEdit(text, warmupEdit);
-    const warmTree = parser.parse(doc(warmText) as any, fragments);
+    const warmTree = parser.parse(doc(warmText) as any, fragmentsFor(fullTree, warmupEdit));
     expectIdentical("warm-up", warmText, warmTree);
 
-    const edit = replaceEdit(
-      warmText,
-      "This is dialogue line number 20 inside the block.",
-      "This is EDITED dialogue line 20.",
-    );
-    fragments = TreeFragment.addTree(warmTree);
-    fragments = TreeFragment.applyChanges(fragments, [
-      {
-        fromA: edit.from,
-        toA: edit.to,
-        fromB: edit.from,
-        toB: edit.from + edit.insert.length,
-      },
-    ]);
+    const edit = editAfter!(warmText);
     const newText = applyEdit(warmText, edit);
-    const incTree = parser.parse(doc(newText) as any, fragments);
+    const incTree = parser.parse(doc(newText) as any, fragmentsFor(warmTree, edit));
     expectIdentical("boundedness", newText, incTree);
 
     const blockFrom = newText.indexOf("  then (greeting)");
@@ -218,58 +108,7 @@ describe("doc-input incremental — in-block edits", () => {
 });
 
 describe("doc-input incremental — depth-change edits", () => {
-  const big = bigThenBlock(30);
-
-  const CASES: { name: string; source: string; edit: (s: string) => Edit }[] = [
-    {
-      name: "open a nested if mid-body (deepens everything after)",
-      source: big,
-      edit: (s) =>
-        insertEdit(
-          s,
-          "This is dialogue line number 10 inside the block.",
-          "\n    if ready then",
-        ),
-    },
-    {
-      name: "close the block early (insert end mid-body)",
-      source: big,
-      edit: (s) =>
-        insertEdit(
-          s,
-          "This is dialogue line number 10 inside the block.",
-          "\n  end",
-        ),
-    },
-    {
-      name: "delete the block's end (scope extends to EOF)",
-      source: big,
-      edit: (s) => deleteLineEdit(s, "  end"),
-    },
-    {
-      name: "delete a nested end (inner scope swallows outer content)",
-      source: NESTED,
-      edit: (s) => deleteLineEdit(s, "      end"),
-    },
-    {
-      name: "insert a nested for-loop inside the if",
-      source: NESTED,
-      edit: (s) =>
-        insertEdit(s, "if ready then", "\n      while more do\n        x\n      end"),
-    },
-    {
-      name: "dedent: replace a body line with an end + content",
-      source: big,
-      edit: (s) =>
-        replaceEdit(
-          s,
-          "    L15: This is dialogue line number 15 inside the block.",
-          "  end\n  done2",
-        ),
-    },
-  ];
-
-  for (const c of CASES) {
+  for (const c of DEPTH_CHANGE_EDITS) {
     test(c.name, () => {
       const r = docEditAndReparse(c.source, c.edit(c.source));
       expectIdentical(c.name, r.newText, r.incTree);
@@ -280,7 +119,7 @@ describe("doc-input incremental — depth-change edits", () => {
 describe("doc-input incremental — no-op continuation parses", () => {
   test("a fragments-only reparse (no edit) reuses the whole packet without truncating it", () => {
     const parser = getParser();
-    const text = bigThenBlock(40);
+    const text = IN_BLOCK_SOURCE;
     const tree = parser.parse(doc(text) as any);
     const fragments = TreeFragment.addTree(tree);
     const tree2 = parser.parse(doc(text) as any, fragments);
@@ -290,22 +129,9 @@ describe("doc-input incremental — no-op continuation parses", () => {
     );
     expect(cached, "tree2 should carry a cached compiler").toBeTruthy();
     expect(cached.packet.last?.to).toBe(text.length);
-    const edit = replaceEdit(
-      text,
-      "This is dialogue line number 20 inside the block.",
-      "This is EDITED dialogue line 20.",
-    );
-    let fragments2 = TreeFragment.addTree(tree2);
-    fragments2 = TreeFragment.applyChanges(fragments2, [
-      {
-        fromA: edit.from,
-        toA: edit.to,
-        fromB: edit.from,
-        toB: edit.from + edit.insert.length,
-      },
-    ]);
+    const edit = editMiddleBodyLine(text);
     const newText = applyEdit(text, edit);
-    const incTree = parser.parse(doc(newText) as any, fragments2);
+    const incTree = parser.parse(doc(newText) as any, fragmentsFor(tree2, edit));
     expectIdentical("post-continuation edit", newText, incTree);
   });
 });
@@ -313,56 +139,25 @@ describe("doc-input incremental — no-op continuation parses", () => {
 describe("doc-input incremental — sequential edits", () => {
   test("a typing burst inside a large block stays byte-identical", () => {
     const parser = getParser();
-    let text = bigThenBlock(40);
+    let text = TYPING_BURST.source;
     let tree = parser.parse(doc(text) as any);
-
-    const target = "This is dialogue line number 20 inside the block.";
-    let insertAt = text.indexOf(target) + target.length;
-    const typed = " And typed!";
-    for (let i = 0; i < typed.length; i++) {
-      const edit: Edit = { from: insertAt, to: insertAt, insert: typed[i]! };
+    for (const step of TYPING_BURST.steps) {
+      const edit = step(text);
       const newText = applyEdit(text, edit);
-      let fragments = TreeFragment.addTree(tree);
-      fragments = TreeFragment.applyChanges(fragments, [
-        { fromA: edit.from, toA: edit.to, fromB: edit.from, toB: edit.from + 1 },
-      ]);
-      tree = parser.parse(doc(newText) as any, fragments);
+      tree = parser.parse(doc(newText) as any, fragmentsFor(tree, edit));
       text = newText;
-      insertAt += 1;
     }
-    const delFrom = insertAt - 7;
-    let fragments = TreeFragment.addTree(tree);
-    fragments = TreeFragment.applyChanges(fragments, [
-      { fromA: delFrom, toA: insertAt, fromB: delFrom, toB: delFrom },
-    ]);
-    text = text.slice(0, delFrom) + text.slice(insertAt);
-    tree = parser.parse(doc(text) as any, fragments);
-
     expectIdentical("typing burst", text, tree);
   });
 
   test("edits at alternating ends of the document", () => {
     const parser = getParser();
-    let text = bigThenBlock(30);
+    let text = ALTERNATING_ENDS.source;
     let tree = parser.parse(doc(text) as any);
-
-    const edits: Edit[] = [
-      { from: text.indexOf("Option A") + 8, to: text.indexOf("Option A") + 8, insert: "!" },
-      { from: text.length - 1, to: text.length - 1, insert: "# trailing note\n" },
-      replaceEdit(text, "dialogue line number 5", "dialogue line FIVE"),
-    ];
-    for (const edit of edits) {
+    for (const step of ALTERNATING_ENDS.steps) {
+      const edit = step(text);
       const newText = applyEdit(text, edit);
-      let fragments = TreeFragment.addTree(tree);
-      fragments = TreeFragment.applyChanges(fragments, [
-        {
-          fromA: edit.from,
-          toA: edit.to,
-          fromB: edit.from,
-          toB: edit.from + edit.insert.length,
-        },
-      ]);
-      tree = parser.parse(doc(newText) as any, fragments);
+      tree = parser.parse(doc(newText) as any, fragmentsFor(tree, edit));
       text = newText;
       expectIdentical("alternating edit", text, tree);
     }
