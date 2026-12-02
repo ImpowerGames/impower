@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DurationSequencer, partition, readDurations, weigh } from "../../scripts/vitest-duration-shards.mjs";
-import { combine, parseLog, sequencedPackages } from "../../scripts/refresh-test-durations.mjs";
+import { DurationSequencer, partition, readDurations, weigh } from "../../../scripts/vitest-duration-shards.mjs";
+import { combine, parseLog, sequencedPackages } from "../../../scripts/refresh-test-durations.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const SHARD_BUDGET_MINUTES = 10;
 const WORKERS = 2;
 

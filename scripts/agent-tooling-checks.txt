@@ -62,6 +62,7 @@ test/github/scripts/check-linked-issue.test.mjs
 test/github/scripts/check-no-tasklist.test.mjs
 test/github/scripts/pr-template-no-tasklist.test.mjs
 test/github/scripts/sparkle-custom-data-retired.test.mjs
+test/github/scripts/test-suite-durations.test.mjs
 test/github/scripts/test-suite-guard.test.sh
 test/github/scripts/test-suite-matrix.test.mjs
 test/scripts/agent-handoff-blocked-report.test.mjs
@@ -94,6 +95,5 @@ test/scripts/test-suite-child.test.mjs
 test/scripts/test-suite-contention.test.mjs
 test/scripts/test-suite.test.mjs
 test/scripts/typecheck-compiler.test.mjs
-test/scripts/vitest-duration-shards.test.mjs
 test/scripts/windows-hide.test.mjs
 test/scripts/writer-route-preflight.test.mjs
