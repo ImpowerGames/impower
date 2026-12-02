@@ -65,17 +65,26 @@ console.log('PASS: live, malformed and undrained launches refuse; external targe
 const unicode=path.join(directory,'unicode-probe','snow ☃');
 fs.mkdirSync(path.join(directory,'unicode-probe','.git'),{recursive:true});
 fs.mkdirSync(unicode);fs.writeFileSync(path.join(unicode,'index.html'),'');
+const compressionControl=(compressed,readAttributes)=>{
+  const output=`${compressed.stdout}${compressed.stderr}`;
+  if(compressed.status!==0){
+    assert.match(output,/The request is not supported/,`compact.exe exited ${compressed.status}: ${output.trim()}`);
+    return 'SKIP: compressed-attribute control unavailable (the volume refused compression)';
+  }
+  const attributes=readAttributes();
+  assert.ok(attributes.includes('Compressed'),`compact.exe succeeded but the fixture's attributes are ${attributes}`);
+  return 'PASS: Windows residual fixture has the Compressed attribute';
+};
+const unread=()=>{throw new Error('attributes read after a refused compression');};
+assert.match(compressionControl({status:1,stdout:'index.html: The request is not supported.\r\n',stderr:''},unread),/^SKIP: /);
+assert.throws(()=>compressionControl({status:1,stdout:'',stderr:'Access is denied.'},unread),/compact\.exe exited 1: Access is denied\./);
+assert.throws(()=>compressionControl({status:0,stdout:'1 files compressed',stderr:''},()=>'Archive'),/attributes are Archive/);
+assert.match(compressionControl({status:0,stdout:'',stderr:''},()=>'Archive, Compressed'),/^PASS: /);
+console.log('PASS: a refused compression skips the attribute control, another compact.exe failure fails, and a successful one requires the Compressed attribute');
 if(process.platform==='win32'){
   const compressed=spawnSync('compact.exe',['/c','index.html'],{cwd:unicode,encoding:'utf8',windowsHide:true});
   console.log(`Windows compression control: ${`${compressed.stdout}${compressed.stderr}`.trim()}`);
-  if(compressed.status!==0){
-    assert.match(`${compressed.stdout}${compressed.stderr}`,/The request is not supported/,`compact.exe exited ${compressed.status}`);
-    console.log('SKIP: compressed-attribute control unavailable (the volume refused compression)');
-  }else{
-    const attributes=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',"(Get-Item -LiteralPath 'index.html').Attributes.ToString()"],{cwd:unicode,encoding:'utf8',windowsHide:true}).trim();
-    assert.ok(attributes.includes('Compressed'),`compact.exe succeeded but the fixture's attributes are ${attributes}`);
-    console.log('PASS: Windows residual fixture has the Compressed attribute');
-  }
+  console.log(compressionControl(compressed,()=>execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',"(Get-Item -LiteralPath 'index.html').Attributes.ToString()"],{cwd:unicode,encoding:'utf8',windowsHide:true}).trim()));
 }
 const readdir=fs.readdirSync;
 fs.readdirSync=(target,...args)=>path.basename(target)==='snow ☃'?[]:readdir(target,...args);
