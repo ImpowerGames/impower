@@ -7,6 +7,7 @@ import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
 import { MorphPlayback, type MorphLayer } from "../../src/app/morph/MorphPlayback";
 import { drawPosesOnCanvases, layOutPictures } from "./canvasPoses";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+import { animations, TimedAnimation, TimedEffect } from "./timedAnimation";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -21,10 +22,11 @@ const FRAME = 1 / 60;
 
 type Trim = "none" | "inside" | "beside";
 
-const source = (trim: Trim, beatTimeout?: number) => `define HERO as character with
+const source = (trim: Trim, beatTimeout?: number, exit?: boolean) => `define HERO as character with
   name = "HERO"
 end
 ${beatTimeout === undefined ? "" : `\ndefine assets as config with\n  beat_timeout = ${beatTimeout}\nend\n`}
+${exit ? `\ndefine animation with\n  hide = { timing = { duration = 0.5 } }\nend\n` : ""}
 define ui as config with
   layouts_initial = { "textbox" }
 end
@@ -72,18 +74,26 @@ const flatten = (messages: Message[]): Message[] =>
 
 type Instance = HTMLElement & { __sdMorph?: MorphLayer };
 
+const holdExits = (outgoing: Element) => {
+  vi.stubGlobal("KeyframeEffect", TimedEffect);
+  vi.stubGlobal("Animation", TimedAnimation);
+  return () => animations.filter(({ effect }) => outgoing.contains(effect.target));
+};
+
 let unlayOut: (() => void) | undefined;
 
 afterEach(() => {
   unlayOut?.();
   unlayOut = undefined;
+  vi.unstubAllGlobals();
+  animations.length = 0;
   vi.restoreAllMocks();
 });
 
-async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: boolean; beatTimeout?: number } = {}) {
+async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: boolean; beatTimeout?: number; exit?: boolean } = {}) {
   const trim = options.trim ?? "none";
   const sent: Message[] = [];
-  const h = createDOMHarness(source(trim, options.beatTimeout), 0, { files: FILES, autoOpenAll: false, reactive: true, afterEachMessage: (message) => sent.push(message) });
+  const h = createDOMHarness(source(trim, options.beatTimeout, options.exit), 0, { files: FILES, autoOpenAll: false, reactive: true, afterEachMessage: (message) => sent.push(message) });
   const playback = MorphPlayback.for(h.overlay);
   unlayOut = layOutPictures(h.overlay.ownerDocument);
   const host = createMorphHost({
@@ -143,7 +153,7 @@ async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: b
   (h.ui as unknown as { readStyleImages(): void }).readStyleImages();
   await flushMicrotasks(40);
   const box = h.overlay.querySelector<HTMLElement>(".box")!;
-  const instance = (el: HTMLElement) => el.querySelector<Instance>(":scope > .image > .instance");
+  const instance = (el: HTMLElement) => [...el.querySelectorAll<Instance>(":scope > .image > .instance")].at(-1) ?? null;
   const pose = (el: HTMLElement) => {
     const shadow = instance(el)?.querySelector(":scope > span.morph")?.shadowRoot ?? null;
     const shown = Array.from(poses.shownDoc(shadow).querySelectorAll("path")).find(
@@ -169,6 +179,7 @@ async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: b
     );
   }
   gated = !!options.slowArtwork;
+  const exits = options.exit ? holdExits(firstBox!) : () => [];
   if (options.hidden) box.style.setProperty("opacity", "0", "important");
   sent.length = 0;
   const line = new Coordinator(h.game, h.nextBeat()!);
@@ -197,6 +208,13 @@ async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: b
     flatten(sent).some(({ method, params }) => method === "ui/write-text" && params?.target === "action" && !!params.instructions?.length && !params.held);
   return {
     frames: (steps: number, frame = FRAME) => tick(line, steps, frame),
+    settle: (steps: number) => tick(line, steps),
+    drawn,
+    exitDurations: () => exits().map((exit) => exit.effect.timing.duration),
+    exiting: () => firstBox!.isConnected,
+    endExit: () => {
+      for (const exit of exits()) exit.finish();
+    },
     reveal: () => box.style.removeProperty("opacity"),
     click: () => line.onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never)),
     openGate,
@@ -259,5 +277,50 @@ describe("a text-box bend releases its line only after the bend plays where it c
     bend.click();
     await bend.frames(9);
     expect(bend.released()).toBe(true);
+  });
+});
+
+describe("a text box's line waits for both its old picture's exit and its bend, not one after the other (#3121)", () => {
+  test("a bend that played during a longer exit releases the line as the exit ends", async () => {
+    const bend = await bending({ exit: true });
+    expect(bend.exitDurations()).toEqual([500]);
+    await bend.frames(15);
+    expect([...bend.state(), bend.exiting()]).toEqual([100, false, true]);
+    bend.endExit();
+    await bend.settle(3);
+    expect([bend.exiting(), bend.released()]).toEqual([false, true]);
+  });
+
+  test("a bend held out of sight through the exit still releases the line only after it plays", async () => {
+    const bend = await bending({ exit: true, hidden: true });
+    await bend.frames(15);
+    bend.endExit();
+    await bend.settle(3);
+    expect([...bend.state(), bend.exiting()]).toEqual([40, false, false]);
+    bend.reveal();
+    await bend.frames(3);
+    expect(bend.released()).toBe(false);
+    await bend.frames(9);
+    expect(bend.state()).toEqual([100, true]);
+  });
+
+  test("a bend whose artwork arrives late in the exit still releases the line only after it plays", async () => {
+    const bend = await bending({ exit: true, slowArtwork: true, beatTimeout: 0.2 });
+    try {
+      await bend.frames(30);
+      expect([bend.exiting(), bend.released()]).toEqual([true, false]);
+      bend.openGate();
+      await bend.drawn();
+      bend.endExit();
+      await bend.settle(3);
+      expect([...bend.state(), bend.exiting()]).toEqual([40, false, false]);
+      await bend.frames(3);
+      const [pose, released] = bend.state();
+      expect([Number(pose) > 40 && Number(pose) < 100, released]).toEqual([true, false]);
+      await bend.frames(6);
+      expect(bend.state()).toEqual([100, true]);
+    } finally {
+      bend.openGate();
+    }
   });
 });

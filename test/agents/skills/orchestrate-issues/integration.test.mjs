@@ -727,7 +727,7 @@ try {
     }
     pull42.checks = [suite("test-suite", "IN_PROGRESS"), suite("packages/core", "SUCCESS"), suite("packages/ui (1/2)", "IN_PROGRESS"), suite("app", "QUEUED"), { name: "hook-tests", workflow: "Hook Tests", state: "SUCCESS", startedAt: at() }];
     const facts = ig.gatherFacts({ record: record(), ticket: 42, pr: 142, client, git: gitOf(src) });
-    const graph = { workspaces: ["app", "packages/core", "packages/ui"], named: [], sourceReads: [], readers: [], jobs: ["app", "packages/core", "packages/ui"], jobNames: ["app", "packages/core", "packages/ui (1/2)", "packages/ui (2/2)"] };
+    const graph = { workspaces: ["app", "packages/core", "packages/ui"], named: [], sourceReads: [], readers: [], jobs: ["app", "packages/core", "packages/ui"], jobNames: ["app", "packages/core", "packages/ui (1/2)", "packages/ui (2/2)"], jobPackages: { app: ["app"], "packages/core": ["packages/core"], "packages/ui (1/2)": ["packages/ui"], "packages/ui (2/2)": ["packages/ui"] } };
     const basis = [{ name: "app", conclusion: "success" }, { name: "packages/ui (1/2)", conclusion: "success" }, { name: "packages/ui (2/2)", conclusion: "success" }, { name: "test-suite", conclusion: "success" }];
     const narrowed = (files, jobs = basis, more = {}) => ({ ...facts, pull: client.pull(142), ...more, narrow: { ...facts.narrow, graph, affected: nt.affectedPackages(files, graph), basis: { sha: facts.narrow.from, run: 9, jobs }, required: more.protection?.required ?? [] } });
     const wide = gate(42, record(), narrowed(["packages/core/test/core.test.ts", "README.md"]));

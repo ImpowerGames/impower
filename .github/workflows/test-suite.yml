@@ -27,6 +27,7 @@ jobs:
         .github/workflows/test-suite.yml
         .github/workflows/changed-paths.yml
         .github/scripts/changed-paths.mjs
+        .github/scripts/vitest-packages.sh
 
   vitest:
     needs: changes
@@ -36,29 +37,20 @@ jobs:
       matrix:
         include:
           - { package: impower-dev, shard: 1, shards: 1 }
-          - { package: packages/codemirror-vscode-lsp-client, shard: 1, shards: 1 }
-          - { package: packages/impower-ui, shard: 1, shards: 1 }
-          - { package: packages/jsonrpc, shard: 1, shards: 1 }
-          - { package: packages/opfs-workspace, shard: 1, shards: 1 }
-          - { package: packages/spark-debug-adapter, shard: 1, shards: 1 }
-          - { package: packages/spark-editor-protocol, shard: 1, shards: 1 }
+          - { name: small packages, package: packages/codemirror-vscode-lsp-client packages/impower-ui packages/jsonrpc packages/opfs-workspace packages/spark-debug-adapter packages/spark-editor-protocol packages/spark-morph packages/sparkle-screen-renderer vscode-sparkdown, shard: 1, shards: 1 }
           - { package: packages/spark-engine, shard: 1, shards: 3 }
           - { package: packages/spark-engine, shard: 2, shards: 3 }
           - { package: packages/spark-engine, shard: 3, shards: 3 }
-          - { package: packages/spark-morph, shard: 1, shards: 1 }
           - { package: packages/spark-web-player, shard: 1, shards: 2 }
           - { package: packages/spark-web-player, shard: 2, shards: 2 }
           - { package: packages/sparkdown, shard: 1, shards: 4 }
           - { package: packages/sparkdown, shard: 2, shards: 4 }
           - { package: packages/sparkdown, shard: 3, shards: 4 }
           - { package: packages/sparkdown, shard: 4, shards: 4 }
-          - { package: packages/sparkdown-document-views, shard: 1, shards: 3 }
-          - { package: packages/sparkdown-document-views, shard: 2, shards: 3 }
-          - { package: packages/sparkdown-document-views, shard: 3, shards: 3 }
+          - { package: packages/sparkdown-document-views, shard: 1, shards: 2 }
+          - { package: packages/sparkdown-document-views, shard: 2, shards: 2 }
           - { package: packages/sparkdown-language-server, shard: 1, shards: 1 }
-          - { package: packages/sparkle-screen-renderer, shard: 1, shards: 1 }
-          - { package: vscode-sparkdown, shard: 1, shards: 1 }
-    name: ${{ matrix.package }}${{ matrix.shards > 1 && format(' ({0}/{1})', matrix.shard, matrix.shards) || '' }}
+    name: ${{ matrix.name || matrix.package }}${{ matrix.shards > 1 && format(' ({0}/{1})', matrix.shard, matrix.shards) || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -77,7 +69,7 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
 
       - name: Install Chromium for the real-browser tests
-        if: matrix.package == 'packages/sparkdown-document-views' || matrix.package == 'impower-dev' || matrix.package == 'packages/impower-ui' || matrix.package == 'vscode-sparkdown' || matrix.package == 'packages/spark-web-player'
+        if: contains(format(' {0} ', matrix.package), ' packages/sparkdown-document-views ') || contains(format(' {0} ', matrix.package), ' impower-dev ') || contains(format(' {0} ', matrix.package), ' packages/impower-ui ') || contains(format(' {0} ', matrix.package), ' vscode-sparkdown ') || contains(format(' {0} ', matrix.package), ' packages/spark-web-player ')
         run: npx playwright install --with-deps --only-shell chromium
 
       - name: Verify generated definition ASTs
@@ -85,37 +77,25 @@ jobs:
         run: node packages/sparkdown/scripts/buildDefinitionAst.mjs --check
 
       - name: Run vitest
-        working-directory: ${{ matrix.package }}
         env:
           NODE_OPTIONS: --max-old-space-size=1024
           NO_COLOR: 1
+          PACKAGES: ${{ matrix.package }}
           SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
-        run: |
-          set -o pipefail
-          npx vitest run --minWorkers=1 --maxWorkers=2 --reporter=default --shard="$SHARD" 2>&1 | tee "$RUNNER_TEMP/vitest.log"
+        run: bash .github/scripts/vitest-packages.sh run
 
-      # workaround(vitest): a worker killed by the OS can leave vitest exiting 0 with no summary (seen with vitest 2.1.9)
       - name: Require summary lines
         if: always()
-        run: |
-          log="$RUNNER_TEMP/vitest.log"
-          test -f "$log" || { echo "No vitest log was written"; exit 1; }
-          plain=$(sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' "$log")
-          files=$(grep -E '^[[:space:]]*Test Files[[:space:]]+.*\([0-9]+\)' <<<"$plain" | tail -n 1)
-          tests=$(grep -E '^[[:space:]]*Tests[[:space:]]+.*\([0-9]+\)' <<<"$plain" | tail -n 1)
-          test -n "$files" || { echo "Missing 'Test Files' summary line"; exit 1; }
-          test -n "$tests" || { echo "Missing 'Tests' summary line"; exit 1; }
-          grep -Eq '[[:space:]][1-9][0-9]*[[:space:]]+passed' <<<"$files" || { echo "No test file passed: $files"; exit 1; }
-          grep -Eq '[[:space:]][1-9][0-9]*[[:space:]]+passed' <<<"$tests" || { echo "No test passed: $tests"; exit 1; }
-          if grep -Eq '[[:space:]][0-9]+[[:space:]]+failed' <<<"$files$tests"; then echo "Failures reported: $files / $tests"; exit 1; fi
-          if grep -Eiq 'Worker exited unexpectedly|heap out of memory|Unhandled (Error|Rejection)|Some tests are still running|unhandled error' <<<"$plain"; then echo "Worker crash, unhandled error or partial-result diagnostic in the log"; exit 1; fi
+        env:
+          PACKAGES: ${{ matrix.package }}
+        run: bash .github/scripts/vitest-packages.sh check
 
       - name: Upload log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: vitest-${{ strategy.job-index }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/vitest.log
+          path: ${{ runner.temp }}/vitest-logs/
           if-no-files-found: warn
 
   luau-corpus-gate:
@@ -146,29 +126,21 @@ jobs:
           NO_COLOR: 1
         run: |
           set -o pipefail
-          npx vitest run --minWorkers=1 --maxWorkers=2 --reporter=default test/compiler/luauCorpusGate.test.ts test/compiler/luauSyntaxAgreement.test.ts 2>&1 | tee "$RUNNER_TEMP/vitest.log"
+          mkdir -p "$RUNNER_TEMP/vitest-logs/packages/sparkdown"
+          npx vitest run --minWorkers=1 --maxWorkers=2 --reporter=default test/compiler/luauCorpusGate.test.ts test/compiler/luauSyntaxAgreement.test.ts 2>&1 | tee "$RUNNER_TEMP/vitest-logs/packages/sparkdown/vitest.log"
 
       - name: Require summary lines
         if: always()
-        run: |
-          log="$RUNNER_TEMP/vitest.log"
-          test -f "$log" || { echo "No vitest log was written"; exit 1; }
-          plain=$(sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' "$log")
-          files=$(grep -E '^[[:space:]]*Test Files[[:space:]]+.*\([0-9]+\)' <<<"$plain" | tail -n 1)
-          tests=$(grep -E '^[[:space:]]*Tests[[:space:]]+.*\([0-9]+\)' <<<"$plain" | tail -n 1)
-          test -n "$files" || { echo "Missing 'Test Files' summary line"; exit 1; }
-          test -n "$tests" || { echo "Missing 'Tests' summary line"; exit 1; }
-          grep -Eq '[[:space:]][1-9][0-9]*[[:space:]]+passed' <<<"$files" || { echo "No test file passed: $files"; exit 1; }
-          grep -Eq '[[:space:]][1-9][0-9]*[[:space:]]+passed' <<<"$tests" || { echo "No test passed: $tests"; exit 1; }
-          if grep -Eq '[[:space:]][0-9]+[[:space:]]+failed' <<<"$files$tests"; then echo "Failures reported: $files / $tests"; exit 1; fi
-          if grep -Eiq 'Worker exited unexpectedly|heap out of memory|Unhandled (Error|Rejection)|Some tests are still running|unhandled error' <<<"$plain"; then echo "Worker crash, unhandled error or partial-result diagnostic in the log"; exit 1; fi
+        env:
+          PACKAGES: packages/sparkdown
+        run: bash .github/scripts/vitest-packages.sh check
 
       - name: Upload log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: vitest-luau-corpus-gate-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/vitest.log
+          path: ${{ runner.temp }}/vitest-logs/
           if-no-files-found: warn
 
   test-suite:

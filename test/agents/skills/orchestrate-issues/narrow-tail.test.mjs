@@ -93,7 +93,14 @@ try {
   assert.match(deletion.reasons.join("; "), /under packages\/core\/test\/gone, which the source file packages\/core\/src\/gone\.ts reads/, "a directory that exists only in the tail's changed paths, such as one whose last file the tail deletes, still counts as read");
   const root = affected(["x/test/a.test.ts"], { workspaces: ["x"], jobs: ["x"], named: [], sourceReads: [["", "x/src/all.ts"]], readers: [] });
   assert.match(root.reasons.join("; "), /under the repository root, which the source file x\/src\/all\.ts reads/, "a source read of the repository root covers every test file");
-  assert.deepEqual(nt.matrixJobs(["jobs:", "  other:", "    with: { package: packages/ghost, shard: 1, shards: 1 }", "  vitest:", "    strategy:", "      matrix:", "        include:", "          - { package: a, shard: 1, shards: 2 }", "          # a comment", "          - { package: a, shard: 2, shards: 2 }", "    name: x", "          - { package: b, shard: 1, shards: 1 }"].join("\n")), [{ package: "a", shard: 1, shards: 2 }, { package: "a", shard: 2, shards: 2 }], "the matrix is read from its include block alone, as the matrix check reads it");
+  assert.deepEqual(nt.matrixJobs(["jobs:", "  other:", "    with: { package: packages/ghost, shard: 1, shards: 1 }", "  vitest:", "    strategy:", "      matrix:", "        include:", "          - { package: a, shard: 1, shards: 2 }", "          # a comment", "          - { package: a, shard: 2, shards: 2 }", "          - { name: small packages, package: b c, shard: 1, shards: 1 }", "    name: x", "          - { package: d, shard: 1, shards: 1 }"].join("\n")), [{ name: undefined, packages: ["a"], shard: 1, shards: 2 }, { name: undefined, packages: ["a"], shard: 2, shards: 2 }, { name: "small packages", packages: ["b", "c"], shard: 1, shards: 1 }], "the matrix is read from its include block alone, as the matrix check reads it, a named entry running several packages");
+  {
+    put(nt.SUITE_FILE, matrix([["app", 1, 1], ["packages/core", 1, 1], ["packages/scan", 1, 1], ["packages/ui", 1, 2], ["packages/ui", 2, 2]]).replace("        include:\n", "        include:\n          - { name: small packages, package: packages/plain packages/util, shard: 1, shards: 1 }\n"));
+    git("commit", "-q", "-am", "group plain and util");
+    const grouped = nt.workspaceGraph(tree, git("rev-parse", "HEAD"));
+    assert.deepEqual([grouped.jobs, grouped.jobNames, grouped.jobPackages["small packages"]], [["app", "packages/core", "packages/plain", "packages/scan", "packages/ui", "packages/util"], ["app", "packages/core", "packages/scan", "packages/ui (1/2)", "packages/ui (2/2)", "small packages"], ["packages/plain", "packages/util"]], "a named matrix entry is one job covering each of its packages");
+    git("reset", "-q", "--hard", "HEAD~1");
+  }
 
   put("packages/core/test/core.test.ts", "import { core } from \"../src/core\";\nconsole.log(core);\n");
   git("commit", "-q", "-am", "test: tail");
@@ -117,7 +124,8 @@ try {
 
   const suite = (name, state, startedAt = "2026-01-01T00:00:00Z") => ({ name, workflow: nt.SUITE_WORKFLOW, state, startedAt });
   const ciJobs = ["app", "packages/core", "packages/dotted", "packages/fixtures", "packages/slash", "packages/ui", "packages/util"];
-  const ciGraph = { jobs: ciJobs, jobNames: ["app", "packages/core", "packages/dotted", "packages/fixtures", "packages/slash", "packages/ui (1/2)", "packages/ui (2/2)", "packages/util"] };
+  const ciJobNames = ["app", "packages/core", "packages/dotted", "packages/fixtures", "packages/slash", "packages/ui (1/2)", "packages/ui (2/2)", "packages/util"];
+  const ciGraph = { jobs: ciJobs, jobNames: ciJobNames, jobPackages: Object.fromEntries(ciJobNames.map((n) => [n, [n.replace(/ \(\d+\/\d+\)$/, "")]])) };
   const basisJobs = ["app", "packages/dotted", "packages/fixtures", "packages/slash", "packages/ui (1/2)", "packages/ui (2/2)", "packages/util", "Luau corpus gate", "changes / detect", "test-suite"].map(ok);
   const narrow = (packages, jobs = basisJobs, more = {}) => ({ from: base, head, graph: ciGraph, affected: Array.isArray(packages) ? { narrow: true, reasons: [], packages } : packages, basis: { sha: base, run: 7, jobs }, required: [], ...more });
   const headChecks = [suite("changes / detect", "SUCCESS"), suite("Luau corpus gate", "SUCCESS"), suite("packages/core", "SUCCESS"), suite("packages/ui (1/2)", "IN_PROGRESS"), suite("app", "QUEUED"), suite(nt.SUITE_GATE, "PENDING"), { name: "hook-tests", workflow: "Hook Tests", state: "SUCCESS" }];
@@ -168,8 +176,14 @@ try {
   const twoRows = nt.narrowCi({ required: ["typecheck"], checks: [...headChecks, { name: "typecheck", workflow: "Other", state: "SUCCESS" }, { name: "typecheck", workflow: "Typecheck", state: "SKIPPED" }], narrow: narrow(testTail) });
   assert.match(twoRows.reasons.join("; "), /required check Typecheck \/ typecheck is skipped on the head/, "a passing row of the same name does not hide a skipped required one");
   assert.deepEqual([nt.suiteComplete([suite(nt.SUITE_GATE, "SUCCESS")]), nt.suiteComplete([suite("app", "SUCCESS")]), nt.suiteComplete([suite(nt.SUITE_GATE, "SUCCESS", "2026-01-01T00:00:00Z"), suite(nt.SUITE_GATE, "IN_PROGRESS", "2026-01-02T00:00:00Z")])], [true, false, false], "the suite is complete only once its gate job's latest run passed");
-  assert.equal(nt.jobPackage("packages/ui (2/2)", ciJobs), "packages/ui");
-  assert.equal(nt.jobPackage("Luau corpus gate", ciJobs), null);
+  {
+    const groupGraph = { jobs: ["packages/core", "packages/plain", "packages/ui"], jobNames: ["packages/ui", "small packages"], jobPackages: { "packages/ui": ["packages/ui"], "small packages": ["packages/core", "packages/plain"] } };
+    const groupNarrow = (packages) => ({ from: base, head, graph: groupGraph, affected: { narrow: true, reasons: [], packages }, basis: { sha: base, run: 7, jobs: [ok("packages/ui"), ok("small packages")] }, required: [] });
+    const groupChecks = [suite("small packages", "IN_PROGRESS"), suite("packages/ui", "QUEUED")];
+    assert.match(nt.narrowCi({ checks: groupChecks, narrow: groupNarrow(["packages/core"]) }).reasons.join("; "), /affected package job Test Suite \/ small packages is pending on the head/, "a grouped job holding an affected package must pass, though it also runs unaffected ones");
+    const groupPassed = nt.narrowCi({ checks: [suite("small packages", "SUCCESS"), suite("packages/ui", "QUEUED")], narrow: groupNarrow(["packages/core"]) });
+    assert.deepEqual([groupPassed.applies, groupPassed.tolerated], [true, ["Test Suite / packages/ui", "Test Suite / test-suite"]], groupPassed.reasons.join("; "));
+  }
   console.log("narrow-tail: the test-only rule, its refusals, the basis run, protection and the narrow CI rule hold");
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

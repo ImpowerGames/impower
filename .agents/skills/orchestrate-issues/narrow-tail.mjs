@@ -46,8 +46,8 @@ export function matrixJobs(workflow) {
   const jobs = [];
   if (start < 0) return jobs;
   for (const line of lines.slice(start + 1)) {
-    const item = /^\s+-\s+\{\s*package:\s*(\S+),\s*shard:\s*(\d+),\s*shards:\s*(\d+)\s*\}\s*$/.exec(line);
-    if (item) jobs.push({ package: item[1], shard: Number(item[2]), shards: Number(item[3]) });
+    const item = /^\s+-\s+\{\s*(?:name:\s*([^,]+?),\s*)?package:\s*([^,]+?),\s*shard:\s*(\d+),\s*shards:\s*(\d+)\s*\}\s*$/.exec(line);
+    if (item) jobs.push({ name: item[1], packages: item[2].split(/\s+/), shard: Number(item[3]), shards: Number(item[4]) });
     else if (!/^\s*#/.test(line)) break;
   }
   return jobs;
@@ -77,9 +77,10 @@ export function workspaceGraph(tree, rev, extraPaths = []) {
     if ((!RUNTIME.test(file) || looksTest(file)) && !within(reach, from)) readers.add(from);
   }
   const suite = tree.show(rev, SUITE_FILE) ?? "";
-  const jobNames = matrixJobs(suite).map((j) => (j.shards > 1 ? `${j.package} (${j.shard}/${j.shards})` : j.package));
-  const jobs = [...new Set(jobNames.map((n) => n.replace(/ \(\d+\/\d+\)$/, "")))].sort();
-  return { workspaces, named: [...named].sort(), sourceReads: [...sourceReads].sort(), readers: [...readers].sort(), jobs, jobNames: [...new Set(jobNames)].sort() };
+  const jobPackages = {};
+  for (const j of matrixJobs(suite)) { const name = `${j.name ?? j.packages.join(" ")}${j.shards > 1 ? ` (${j.shard}/${j.shards})` : ""}`; jobPackages[name] = [...new Set([...(jobPackages[name] ?? []), ...j.packages])].sort(); }
+  const jobs = [...new Set(Object.values(jobPackages).flat())].sort();
+  return { workspaces, named: [...named].sort(), sourceReads: [...sourceReads].sort(), readers: [...readers].sort(), jobs, jobNames: Object.keys(jobPackages).sort(), jobPackages };
 }
 
 export function affectedPackages(files, graph) {
@@ -98,7 +99,6 @@ export function affectedPackages(files, graph) {
   return { narrow: reasons.length === 0, reasons, packages: [...affected].sort() };
 }
 
-export const jobPackage = (name, jobs) => { const base = String(name).replace(/ \(\d+\/\d+\)$/, ""); return jobs.includes(base) ? base : null; };
 
 export function latestChecks(checks) {
   const when = (c) => Date.parse(c.startedAt ?? c.completedAt ?? "") || 0;
@@ -133,8 +133,8 @@ export function narrowCi({ checks, required = [], narrow }) {
   const basisPassed = new Set(basis.jobs.filter((j) => resultOf(j.conclusion) === "passed").map((j) => j.name));
   const expected = new Set(graph.jobNames);
   for (const name of graph.jobNames) {
-    const p = jobPackage(name, graph.jobs), c = suite.find((x) => x.name === name);
-    if (affected.packages.includes(p)) {
+    const covered = graph.jobPackages[name] ?? [], c = suite.find((x) => x.name === name);
+    if (covered.some((p) => affected.packages.includes(p))) {
       if (!c) reasons.push(`affected package job ${name} has not run on the head`);
       else if (c.result !== "passed") reasons.push(`affected package job ${label(c)} is ${c.result} on the head`);
       continue;
@@ -149,7 +149,7 @@ export function narrowCi({ checks, required = [], narrow }) {
   if (!suite.some((c) => c.name === SUITE_GATE) && !needed.has(SUITE_GATE)) waived.push({ label: `${SUITE_WORKFLOW} / ${SUITE_GATE}`, state: "NOT_STARTED" });
   for (const c of suite.filter((x) => !expected.has(x.name))) {
     if (c.name === SUITE_GATE && c.result === "pending" && !needed.has(c.name)) { waived.push({ label: label(c), state: c.state }); continue; }
-    if (c.result !== "passed" && !(c.result === "skipped" && jobPackage(c.name, graph.jobs) === null && /\$\{\{/.test(c.name))) reasons.push(`${label(c)} is ${c.result} on the head; only package jobs and the ${SUITE_GATE} gate may be pending`);
+    if (c.result !== "passed" && !(c.result === "skipped" && /\$\{\{/.test(c.name))) reasons.push(`${label(c)} is ${c.result} on the head; only package jobs and the ${SUITE_GATE} gate may be pending`);
   }
   for (const name of new Set(basis.jobs.map((j) => j.name))) {
     if (expected.has(name) || name === SUITE_GATE || /\$\{\{/.test(name)) continue;
