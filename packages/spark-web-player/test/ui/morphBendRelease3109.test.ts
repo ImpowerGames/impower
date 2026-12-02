@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordinator";
 import { createMorphHost, inlineMorphSource } from "@impower/sparkdown/src/morph/hosts";
@@ -69,7 +69,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("a text-box bend held under a fully transparent ancestor releases its line only after the bend plays once visible (#3109)", async () => {
+async function heldBend() {
   const sent: Message[] = [];
   const h = createDOMHarness(SOURCE, 0, { files: FILES, autoOpenAll: false, reactive: true, afterEachMessage: (message) => sent.push(message) });
   const playback = MorphPlayback.for(h.overlay);
@@ -106,15 +106,15 @@ test("a text-box bend held under a fully transparent ancestor releases its line 
   );
   Object.assign(h.game.context.system, { composeBeats: true, previewing: undefined });
   h.jumpTo("start");
-  const pump = async (line: { onUpdate(clock: Clock): void }, steps: number, frames = false) => {
+  const tick = async (line: { onUpdate(clock: Clock): void }, steps: number, frame?: number) => {
     for (let i = 0; i < steps; i += 1) {
       line.onUpdate({ deltaMS: 50 } as Clock);
-      if (frames) playback.advance(FRAME);
+      if (frame !== undefined) playback.advance(frame);
       await flushMicrotasks(40);
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
   };
-  await pump(new Coordinator(h.game, h.nextBeat()!), 20);
+  await tick(new Coordinator(h.game, h.nextBeat()!), 20);
   (h.ui as unknown as { readStyleImages(): void }).readStyleImages();
   await flushMicrotasks(40);
   const box = h.overlay.querySelector<HTMLElement>(".box")!;
@@ -133,7 +133,7 @@ test("a text-box bend held under a fully transparent ancestor releases its line 
     );
     return Number(shown?.getAttribute("d")?.match(/-?\d+(?:\.\d+)?/g)?.[1]);
   };
-  await pump(line, 20);
+  await tick(line, 20);
   await vi.waitFor(
     () => {
       expect(instance()).not.toBe(first);
@@ -142,11 +142,34 @@ test("a text-box bend held under a fully transparent ancestor releases its line 
     },
     { timeout: 15_000 },
   );
-  await pump(line, 12, true);
-  expect([top(), released()]).toEqual([40, false]);
-  box.style.removeProperty("opacity");
-  await pump(line, 3, true);
-  expect(released()).toBe(false);
-  await pump(line, 9, true);
-  expect([top(), released()]).toEqual([100, true]);
+  await tick(line, 12, FRAME);
+  return {
+    hidden: () => [top(), released()],
+    reveal: () => box.style.removeProperty("opacity"),
+    frames: (steps: number, frame = FRAME) => tick(line, steps, frame),
+    shown: () => [top(), released()],
+  };
+}
+
+describe("a text-box bend held under a fully transparent ancestor releases its line only after the bend plays once visible (#3109)", () => {
+  test("at 60 Hz, the line waits through the bend's first frames after the reveal", async () => {
+    const bend = await heldBend();
+    expect(bend.hidden()).toEqual([40, false]);
+    bend.reveal();
+    await bend.frames(3);
+    expect(bend.shown()[1]).toBe(false);
+    await bend.frames(9);
+    expect(bend.shown()).toEqual([100, true]);
+  });
+
+  test("a reveal frame longer than the bend starts the bend on that frame and releases the line a bend later", async () => {
+    const bend = await heldBend();
+    expect(bend.hidden()).toEqual([40, false]);
+    bend.reveal();
+    await bend.frames(1, 0.12);
+    expect(bend.shown()).toEqual([40, false]);
+    await bend.frames(1, 0.12);
+    await bend.frames(2);
+    expect(bend.shown()).toEqual([100, true]);
+  });
 });

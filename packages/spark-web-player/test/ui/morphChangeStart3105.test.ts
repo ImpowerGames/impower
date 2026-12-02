@@ -225,6 +225,17 @@ describe("a change morph's play starts at the first frame it paints (#3105)", ()
     expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
   });
 
+  test("a change under a zero-opacity ancestor that generates no box plays without waiting", async () => {
+    const { h, playback, edge, ready, portrait } = await changed();
+    playback.attachClock(h);
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(ready, "the change morph's view");
+    portrait().style.setProperty("display", "contents", "important");
+    portrait().style.setProperty("opacity", "0", "important");
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
+  });
+
   test("a change whose start pose is shown while its later poses are still drawing waits for them", async () => {
     const { h, playback, edge, posed, ready, unblock, rasters } = await changed({ gatePoses: true });
     playback.attachClock(h);

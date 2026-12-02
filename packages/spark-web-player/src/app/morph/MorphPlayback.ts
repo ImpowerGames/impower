@@ -1310,8 +1310,8 @@ export class MorphPlayback {
     if (!unpainted && seconds === 0) return;
     this.render();
     if (unpainted) {
-      for (const layer of this.layers) layer.paintedChanges();
       this.holdWaiters();
+      for (const layer of this.layers) layer.paintedChanges();
     }
     this.wakeWaiters();
   }
@@ -2877,7 +2877,8 @@ export class MorphLayer {
     if (view.getComputedStyle(this.span).visibility === "hidden") return true;
     for (let el: Element | null = this.span; el; el = el.parentElement) {
       const style = view.getComputedStyle(el);
-      if (style.display === "none" || (style.opacity !== "" && Number(style.opacity) === 0)) return true;
+      if (style.display === "none") return true;
+      if (style.display !== "contents" && style.opacity !== "" && Number(style.opacity) === 0) return true;
     }
     return false;
   }
