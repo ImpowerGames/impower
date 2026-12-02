@@ -1,5 +1,7 @@
 type TickerCallback = (time: Clock) => void;
 
+const MIN_FRAME_INTERVAL_FRACTION = 0.9;
+
 export interface FrameRequestCallback {
   (): void;
 }
@@ -128,12 +130,13 @@ export class Clock {
   }
 
   protected tick(): void {
-    const frameInterval = this._maxFPS > 0 ? 1 / this._maxFPS : 0;
+    const minFrameInterval =
+      this._maxFPS > 0 ? MIN_FRAME_INTERVAL_FRACTION / this._maxFPS : 0;
     const currentTime = this.getCurrentTime();
 
     const rawDeltaTime = currentTime - this._prevTime;
 
-    if (rawDeltaTime > frameInterval) {
+    if (rawDeltaTime > minFrameInterval) {
       this._prevTime = currentTime;
       this._deltaTime = rawDeltaTime * this._speed;
       if (this._speed !== 0) {

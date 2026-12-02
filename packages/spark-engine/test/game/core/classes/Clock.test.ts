@@ -173,6 +173,60 @@ describe("Clock", () => {
     });
   });
 
+  describe("display cadence at the default maxFPS", () => {
+    const run = (intervalsMs: number[]) => {
+      const h = createHarness();
+      h.clock.start();
+      for (const ms of intervalsMs) {
+        h.tick(ms / 1000);
+      }
+      return h;
+    };
+
+    it.each([16.6, 16.66, 16.67, 16.7])(
+      "ticks on every %s ms frame of a 60 Hz display",
+      (ms) => {
+        const h = run(Array(12).fill(ms));
+        expect(h.ticks).toHaveLength(12);
+        for (const delta of h.ticks) {
+          expect(delta).toBeCloseTo(ms / 1000, 10);
+        }
+      },
+    );
+
+    it("ticks on every jittered 60 Hz frame with that frame's own interval", () => {
+      const jitter = [16.4, 16.9, 16.5, 17.0, 16.6, 16.8, 16.5, 16.9];
+      const h = run(jitter);
+      expect(h.ticks).toHaveLength(jitter.length);
+      h.ticks.forEach((delta, i) => {
+        expect(delta).toBeCloseTo(jitter[i]! / 1000, 10);
+      });
+    });
+
+    it("skips frames arriving meaningfully faster than the cap", () => {
+      const h = run(Array(12).fill(12));
+      expect(h.ticks).toHaveLength(6);
+      for (const delta of h.ticks) {
+        expect(delta).toBeCloseTo(0.024, 10);
+      }
+    });
+
+    it("ticks every other frame of a 120 Hz display", () => {
+      const h = run(Array(120).fill(1000 / 120));
+      expect(h.ticks).toHaveLength(60);
+      expect(h.clock.elapsedTime).toBeCloseTo(1, 10);
+    });
+
+    it("stays at or under maxFPS on a 144 Hz display", () => {
+      const h = run(Array(144).fill(1000 / 144));
+      expect(h.ticks.length).toBeLessThanOrEqual(60);
+      expect(h.ticks.length).toBeGreaterThanOrEqual(45);
+      for (const delta of h.ticks) {
+        expect(delta).toBeGreaterThan(1 / 60 - 0.002);
+      }
+    });
+  });
+
   describe("speed", () => {
     it("defaults to real time", () => {
       const h = createHarness();
