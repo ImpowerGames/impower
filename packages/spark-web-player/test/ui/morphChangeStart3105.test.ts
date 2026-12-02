@@ -200,6 +200,42 @@ describe("a change morph's play starts at the first frame it paints (#3105)", ()
     expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
   });
 
+  test("a drawn change sits under no fully transparent ancestor once its beat is displayed", async () => {
+    const { h, ready } = await changed();
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(ready, "the change morph's view");
+    const view = h.overlay.ownerDocument.defaultView!;
+    const transparent: string[] = [];
+    for (let el: Element | null = h.overlay.querySelector(".portrait .image > .instance"); el; el = el.parentElement) {
+      if (view.getComputedStyle(el).opacity === "0") transparent.push(`${el.tagName}.${el.className}`);
+    }
+    expect(transparent).toEqual([]);
+  });
+
+  test("a change drawn under a fully transparent ancestor starts at the first frame after it is visible", async () => {
+    const { h, playback, edge, ready, portrait } = await changed();
+    playback.attachClock(h);
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(ready, "the change morph's view");
+    portrait().style.setProperty("opacity", "0", "important");
+    expect(samples(() => playback.advance(FRAME), edge, 6)).toEqual([40, 40, 40, 40, 40, 40]);
+    portrait().style.removeProperty("opacity");
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
+  });
+
+  test("a change under a zero-opacity ancestor that generates no box plays without waiting", async () => {
+    const { h, playback, edge, ready, portrait } = await changed();
+    playback.attachClock(h);
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(ready, "the change morph's view");
+    portrait().style.setProperty("display", "contents", "important");
+    portrait().style.setProperty("opacity", "0", "important");
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
+  });
+
   test("a change whose start pose is shown while its later poses are still drawing waits for them", async () => {
     const { h, playback, edge, posed, ready, unblock, rasters } = await changed({ gatePoses: true });
     playback.attachClock(h);

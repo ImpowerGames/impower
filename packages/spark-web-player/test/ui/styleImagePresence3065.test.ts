@@ -3,6 +3,7 @@ import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordinator";
 import { MorphPlayback } from "../../src/app/morph/MorphPlayback";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
+import { cascadeStyleImages } from "./styleImageBridge";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -80,17 +81,7 @@ async function open(text: string, folded: readonly string[]) {
   });
   await h.ready;
   await flushMicrotasks(10);
-  const view = h.overlay.ownerDocument.defaultView!;
-  const computed = view.getComputedStyle.bind(view);
-  view.getComputedStyle = ((el: Element) =>
-    new Proxy(computed(el), {
-      get(target, key) {
-        if (key === "getPropertyValue") {
-          return (name: string) => (name === "--image" ? cascaded(el, folded) : target.getPropertyValue(name));
-        }
-        return Reflect.get(target, key);
-      },
-    })) as typeof view.getComputedStyle;
+  cascadeStyleImages(h.overlay, (el) => cascaded(el, folded));
   (h.game.context.system as any).composeBeats = true;
   (h.game.context.system as any).previewing = undefined;
   h.game.module.ui.setMotion(true);
