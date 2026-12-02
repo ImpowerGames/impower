@@ -49,13 +49,15 @@ try {
   put("packages/util/src/inputs.ts", "export { inputs } from \"../test/reads.test\";\n");
   put("packages/util/test/reads.test.ts", "export const inputs = readdirSync(new URL(\"../../core/test/inputs\", import.meta.url));\n");
   put("packages/core/test/inputs/a.test.ts", "export const a = 1;\n");
+  put("packages/ui/src/fixtures.ts", "export const all = import.meta.glob(\"../../core/test/fixtures/**\", { eager: true });\n");
+  put("packages/core/test/fixtures/one/sample.test.ts", "export const sample = 1;\n");
   put("packages/fixtures/test/gone.test.ts", "const names = readdirSync(new URL(\"../../core/test/gone\", import.meta.url));\n");
   put("packages/dotted/test/scan.test.ts", "const scanned = readdirSync(new URL(\"../../util/test\", import.meta.url));\n");
   put("packages/dotted/src/dotted.ts", "export * from \"./../../util/src/util?raw\";\n");
   put("packages/slash/src/slash.ts", "const p = \"..\\\\..\\\\util\\\\src\\\\util.ts\";\n");
   put("packages/fixtures/test/uses.test.ts", "import { shared } from \"../../core/test/shared.test\";\n");
   put("app/src/main.ts", "import { util } from \"../../packages/util/src/util\";\nimport { ui } from \"@x/ui\";\n");
-  put("app/webview/src/view.ts", "export const view = 1;\n");
+  put("app/webview/src/view.ts", "export { slash } from \"../../../packages/slash/src/slash\";\n");
   put("grammar/src/grammar.yaml", "name: x\n");
   put("README.md", "root\n");
   put("packages/util/workflow-note.md", "{ package: packages/ghost, shard: 1, shards: 1 }\n");
@@ -68,7 +70,7 @@ try {
   assert.deepEqual(graph.workspaces, ["app", "app/webview", "grammar", "packages/core", "packages/dotted", "packages/fixtures", "packages/slash", "packages/ui", "packages/util"], "workspaces expand globs, drop negations and need a package.json");
   assert.deepEqual(graph.jobs, ["app", "packages/core", "packages/dotted", "packages/fixtures", "packages/slash", "packages/ui", "packages/util"], "the packages the Test Suite tests come from its matrix");
   assert.deepEqual(graph.jobNames, ["app", "packages/core", "packages/dotted", "packages/fixtures", "packages/slash", "packages/ui (1/2)", "packages/ui (2/2)", "packages/util"], "every matrix job is expected by name, shards included");
-  assert.deepEqual(graph.edges, [["packages/core", "packages/slash"], ["packages/core", "packages/ui"], ["packages/core", "packages/util"], ["packages/ui", "app"], ["packages/util", "app"], ["packages/util", "packages/dotted"], ["packages/util", "packages/slash"]], "edges come from declared dependencies and from ../, ./../ and backslash paths in src files into another workspace, with query suffixes dropped");
+  assert.deepEqual(graph.edges, [["packages/core", "packages/slash"], ["packages/core", "packages/ui"], ["packages/core", "packages/util"], ["packages/slash", "app/webview"], ["packages/ui", "app"], ["packages/util", "app"], ["packages/util", "packages/dotted"], ["packages/util", "packages/slash"]], "edges come from declared dependencies and from ../, ./../ and backslash paths in src files into another workspace, with query suffixes dropped");
   assert.deepEqual(graph.testReads, [["packages/core", "packages/fixtures"]], "a test's reference into another workspace makes only the reading package depend on it, not that package's dependents");
 
   const affected = (files) => nt.affectedPackages(files, graph);
@@ -95,6 +97,8 @@ try {
   assert.deepEqual([inputRead.testOnly, inputRead.packages], [false, ["app", "packages/core", "packages/dotted", "packages/slash", "packages/util"]], "a directory read by a test file that runtime code imports carries a change on to the reader's dependents");
   const deletion = nt.affectedPackages(["packages/core/test/gone/only.test.ts"], nt.workspaceGraph(tree, base, ["packages/core/test/gone/only.test.ts"]));
   assert.deepEqual(deletion.packages, ["packages/core", "packages/fixtures"], "a directory that exists only in the tail's changed paths, such as one whose last file the tail deletes, still counts as read");
+  assert.ok(affected(["packages/slash/src/slash.ts"]).packages.includes("app"), "a dependency of a nested workspace reaches the workspace around it, whose job tests the nested code");
+  assert.equal(affected(["packages/core/test/fixtures/one/sample.test.ts"]).testOnly, false, "a trailing globstar matches files at any depth under its directory");
   assert.deepEqual(affected(["packages/core/test/helper.ts"]).packages, ["app", "packages/core", "packages/dotted", "packages/fixtures", "packages/slash", "packages/ui", "packages/util"], "a test helper is source: other packages may import it");
   assert.deepEqual(affected(["packages/util/src/util.ts"]).packages, ["app", "packages/dotted", "packages/slash", "packages/util"], "every equivalent spelling of a relative path makes its referrer a dependent");
   assert.deepEqual(affected(["packages/core/test/core.test.ts", "packages/ui/src/ui.ts"]).packages, affected(["packages/ui/src/ui.ts", "packages/core/test/core.test.ts"]).packages, "the order of the changed files does not matter");

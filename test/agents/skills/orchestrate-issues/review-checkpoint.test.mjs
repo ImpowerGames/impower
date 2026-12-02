@@ -7,7 +7,6 @@ import { checkReviewRound, checkReviewerPlace, plannedReviewerPending, recoverHa
 import { readRepos } from "../../../../.agents/repos.mjs";
 import * as run from "../../../../.agents/skills/orchestrate-issues/issue-run.mjs";
 import * as rc from "../../../../.agents/skills/orchestrate-issues/review-checkpoint.mjs";
-import * as nt from "../../../../.agents/skills/orchestrate-issues/narrow-tail.mjs";
 
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "review-checkpoint-")));
 console.log(`scratch: ${tmp}`);
@@ -43,7 +42,7 @@ try {
 
   let clock = 0;
   const at = () => new Date(Date.UTC(2026, 9, 12, 0, clock++)).toISOString();
-  const pull = { state: "OPEN", head: c.round3, branch: "feat/42-thing", checks: [{ name: "test-suite", state: "IN_PROGRESS" }] };
+  const pull = { state: "OPEN", head: c.round3, branch: "feat/42-thing", checks: [{ name: "test-suite", workflow: "Test Suite", state: "IN_PROGRESS" }] };
   const comments = [];
   let nextId = 1000;
   const comment = (body) => { const time = at(); const posted = { id: nextId++, created_at: time, updated_at: time, body }; comments.push(posted); return posted; };
@@ -99,8 +98,8 @@ try {
   const earlyAcceptance = assess({ verification: ["every CI check passed on the head"] });
   const earlyDecide = (more = {}, ev = e) => rc.decide(structuredClone(record()), { ticket: 42, kind: "accept-unreviewed", assessment: earlyAcceptance, inspected: ev.range.diffSha256, evidence: ev, ...more });
   assert.throws(() => earlyDecide(), /Every CI check .* must have passed: test-suite pending/);
-  const passedEarly = { ...e, checks: [{ name: "test-suite", state: "SUCCESS", result: "passed" }] };
-  assert.throws(() => earlyDecide({}, { ...e, checks: [{ name: "test-suite", state: "FAILURE", result: "failed" }] }), /must have passed: test-suite failed/);
+  const passedEarly = { ...e, checks: [{ name: "test-suite", workflow: "Test Suite", state: "SUCCESS", result: "passed" }] };
+  assert.throws(() => earlyDecide({}, { ...e, checks: [{ name: "test-suite", workflow: "Test Suite", state: "FAILURE", result: "failed" }] }), /must have passed: test-suite failed/);
   assert.throws(() => earlyDecide({ inspected: "0".repeat(64) }, passedEarly), /--inspected must be the SHA-256 of the unreviewed diff/);
   assert.throws(() => earlyDecide({ assessment: { ...earlyAcceptance, findings: [{ ...earlyAcceptance.findings[0], disposition: "open" }, ...earlyAcceptance.findings.slice(1)] } }, passedEarly), /still open; a known defect is resolved/);
   assert.throws(() => earlyDecide({}, { ...passedEarly, completedRound: 0 }), /No review round is complete/);
@@ -133,9 +132,9 @@ try {
   e = evidence();
   assert.ok(e.blockers.some((b) => new RegExp(`report ${undirected3.report.id} .* has no adjudication`).test(b)), e.blockers.join("; "));
   adjudicate(undirected3.report);
-  pull.checks = [{ name: "test-suite", state: "FAILURE" }];
+  pull.checks = [{ name: "test-suite", workflow: "Test Suite", state: "FAILURE" }];
   assert.ok(evidence().blockers.some((b) => /CI failed on/.test(b)));
-  pull.checks = [{ name: "test-suite", state: "IN_PROGRESS" }];
+  pull.checks = [{ name: "test-suite", workflow: "Test Suite", state: "IN_PROGRESS" }];
   e = evidence();
   assert.deepEqual(e.blockers, []);
   assert.equal(e.due, true, "the first checkpoint is due once round 3's reviewers exited, every report is adjudicated and CI has not failed");
@@ -231,7 +230,7 @@ try {
   assert.throws(() => change((r) => rc.decide(r, { ticket: 42, kind: "maintainer", assessment: assess({ question: "q2" }), evidence: evidence(), maintainerRequest: asked({ number: 9050 }) })), /a new decision of kind maintainer keeps that request/, "another question waits until the first is released");
 
   pull.head = c.final;
-  pull.checks = [{ name: "test-suite", state: "IN_PROGRESS" }];
+  pull.checks = [{ name: "test-suite", workflow: "Test Suite", state: "IN_PROGRESS" }];
   const acceptance = assess({
     mechanisms: "Across five rounds, three of the seven accepted findings were one class (existing work losing its place); the round-3 repair moved it to one predicate, and rounds 4 and 5 found no further instance.",
     regressions: "One correction-induced defect (round 3's container release), fixed and confirmed by round 5's corrections reviewer; none since.",
@@ -275,12 +274,14 @@ try {
     pull.required = ["deploy"];
     assert.throws(() => decideAt(wideHead), /required check deploy has not run on the head/, "a required check that never ran refuses the acceptance");
     pull.required = [];
+    pull.checks = [{ name: "test-suite", workflow: "Smoke Tests", state: "SUCCESS" }];
+    assert.throws(() => decideAt(wideHead), /must have passed: the Test Suite workflow's test-suite gate has not run/, "a test-suite job of another workflow does not stand in for the Test Suite's gate");
     pull.checks = [suite("packages/ui", "SUCCESS")];
     assert.throws(() => decideAt(testHead), /must have passed: the Test Suite workflow's test-suite gate has not run; a narrow tail could rely on its affected packages' results instead, but affected package job packages\/core has not run on the head/, "a rollup with no failing row is not a finished suite: the affected job and the gate are absent");
     delete pull.basis;
     Object.assign(pull, kept);
   }
-  pull.checks = [{ name: "test-suite", state: "SUCCESS" }, { name: "skills-checks", state: "SKIPPED" }];
+  pull.checks = [{ name: "test-suite", workflow: "Test Suite", state: "SUCCESS" }, { name: "skills-checks", state: "SKIPPED" }];
   e = evidence();
   assert.throws(() => change((r) => rc.decide(r, { ticket: 42, kind: "accept-unreviewed", maintainerRequest: released9043, assessment: acceptance, inspected: "0".repeat(64), evidence: e })), /--inspected must be the SHA-256 of the unreviewed diff/);
   const withOpen = { ...acceptance, findings: [...acceptance.findings.slice(1), { ...acceptance.findings[0], disposition: "open" }] };
@@ -770,7 +771,7 @@ try {
     const posts = [];
     const post = (body) => { const time = at(); const posted = { id: nextId++, created_at: time, updated_at: time, body }; posts.push(posted); return posted; };
     const head = { value: c.round3 };
-    const scClient = { pull: () => ({ state: "OPEN", head: head.value, branch: `feat/${number}-thing`, checks: [{ name: "test-suite", state: "SUCCESS" }] }), comments: () => structuredClone(posts) };
+    const scClient = { pull: () => ({ state: "OPEN", head: head.value, branch: `feat/${number}-thing`, checks: [{ name: "test-suite", workflow: "Test Suite", state: "SUCCESS" }] }), comments: () => structuredClone(posts) };
     const findings = [];
     const round = (n, reviewedHead, counts, plan = {}) => {
       post(`### Review round ${n} state\n\nplanned: corrections, undirected`);

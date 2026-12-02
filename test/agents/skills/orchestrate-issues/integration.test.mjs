@@ -707,6 +707,17 @@ try {
     }
     blocked(gate(42, record(), { ...real, protection: { ...real.protection, required: ["test-suite"] }, narrow: { ...real.narrow, required: ["test-suite"] } }), /required check test-suite has not run/, "a gate job branch protection requires is never waived, created or not");
     {
+      const keptChecks = pull42.checks;
+      pull42.checks = [suite("changes / detect", "SUCCESS"), suite("packages/core", "SUCCESS"), { name: "hook-tests", workflow: "Hook Tests", state: "SUCCESS", startedAt: at() }];
+      pull42.mergeState = "CLEAN";
+      const allGreen = gate(42, record(), { ...real, pull: client.pull(142) });
+      assert.deepEqual([allGreen.admitted, allGreen.narrow?.applies], [true, true], `with every visible row green, the unaffected jobs absent and the gate not created, the narrow rule still decides: ${allGreen.blockers.join(" | ")}`);
+      pull42.checks = [suite("packages/core", "SUCCESS"), { name: "test-suite", workflow: "Smoke Tests", state: "SUCCESS", startedAt: at() }];
+      blocked(gate(42, record(), { ...real, pull: client.pull(142), narrow: { ...real.narrow, affected: { ...real.narrow.affected, narrow: false, reasons: ["the tail changes README.md, outside every workspace package"] } } }), /required check test-suite has not run/, "a test-suite job of another workflow does not stand in for the Test Suite's gate");
+      pull42.checks = keptChecks;
+      pull42.mergeState = "UNSTABLE";
+    }
+    {
       const greenButAbsent = { head: correction, checks: [suite("changes / detect", "SUCCESS"), suite("packages/ui (1/2)", "SUCCESS"), suite("packages/ui (2/2)", "SUCCESS")] };
       const finished = { head: correction, checks: [...greenButAbsent.checks, suite("packages/core", "SUCCESS"), suite("test-suite", "SUCCESS")] };
       const timeline = [greenButAbsent, greenButAbsent, greenButAbsent, finished];

@@ -41,7 +41,7 @@ function ciBlockers(checks, required, head) {
   const pending = checks.filter((c) => c.result === "pending");
   if (pending.length) out.push(`check${pending.length > 1 ? "s" : ""} ${pending.map(label).join(", ")} still pending on ${head}; readiness may precede CI, but a merge may not`);
   for (const name of required) {
-    const runs = checks.filter((c) => c.name === name);
+    const runs = checks.filter((c) => c.name === name && (!REPOSITORY_GATES.includes(name) || c.workflow === REPOSITORY_WORKFLOW));
     if (!runs.length) out.push(`required check ${name} has not run on ${head}`);
     for (const c of runs) if (c.result === "skipped") out.push(`required check ${label(c)} was skipped on ${head}, so it did not run`);
   }
@@ -185,7 +185,7 @@ export function admission(record, { ticket: number, pr, snapshot, facts, git, ru
   const required = [...new Set([...REPOSITORY_GATES, ...protection.required])];
   const checks = classifyChecks(pull.checks, required);
   const narrowRead = disposition === "accepted-unreviewed" && facts.narrow?.from === acceptance.range?.from && facts.narrow?.head === head ? facts.narrow : null;
-  const narrow = disposition === "accepted-unreviewed" && checks.some((c) => c.result !== "passed") ? narrowCi({ checks: pull.checks, required: protection.required, narrow: narrowRead }) : null;
+  const narrow = disposition === "accepted-unreviewed" && !suiteComplete(pull.checks) ? narrowCi({ checks: pull.checks, required: protection.required, narrow: narrowRead }) : null;
   const tolerated = new Set(narrow?.applies ? narrow.tolerated : []);
   const stillRequired = narrow?.applies ? required.filter((name) => protection.required.includes(name) || checks.some((c) => c.name === name && !tolerated.has(label(c)))) : required;
   blockers.push(...ciBlockers(checks.filter((c) => !tolerated.has(label(c))), stillRequired, head));

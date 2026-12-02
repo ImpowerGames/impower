@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { patternToRegExp } from "../../../.github/scripts/changed-paths.mjs";
 
 export const SUITE_WORKFLOW = "Test Suite";
 export const SUITE_GATE = "test-suite";
@@ -30,10 +31,12 @@ export function treeReader(checkout) {
   };
 }
 
-export const resolveSpec = (file, spec) => posix(`${file.split("/").slice(0, -1).join("/")}/${spec.replace(/\\+/g, "/").replace(/[?#].*$/, "")}`);
+const resolveSpec = (file, spec) => posix(`${file.split("/").slice(0, -1).join("/")}/${spec.replace(/\\+/g, "/").replace(/[?#].*$/, "")}`);
 const GLOB = /[*{[]/;
-const globSource = (pattern) => pattern.replace(/[.+^$()|\\]/g, "\\$&").replace(/\*\*\/?/g, "\u0000").replace(/\*/g, "[^/]*").replace(/\u0000/g, "(?:.*/)?").replace(/\{([^{}]*)\}/g, (_, alts) => `(?:${alts.split(",").join("|")})`);
-export const covers = (reference, file) => (GLOB.test(reference) ? new RegExp(`^${globSource(reference)}$`).test(file) : reference === file || reference === stripExt(file));
+const expand = (pattern) => { const m = /\{([^{}]*)\}/.exec(pattern); return m ? m[1].split(",").flatMap((alt) => expand(pattern.slice(0, m.index) + alt + pattern.slice(m.index + m[0].length))) : [pattern]; };
+const globs = new Map();
+const globMatch = (pattern, file) => { if (!globs.has(pattern)) globs.set(pattern, expand(pattern).map(patternToRegExp)); return globs.get(pattern).some((r) => r.test(file)); };
+const covers = (reference, file) => (GLOB.test(reference) ? globMatch(reference, file) : reference === file || reference === stripExt(file));
 
 export function matrixJobs(workflow) {
   const lines = String(workflow).split(/\r?\n/);
@@ -113,7 +116,7 @@ export function workspaceGraph(tree, rev, extraPaths = []) {
   return { workspaces: workspaces.map((w) => w.dir), edges: [...edges].map((e) => e.split("\n")).sort(), testReads: [...testReads].filter((e) => !edges.has(e)).map((e) => e.split("\n")).sort(), referenced: [...referenced].sort(), dirRefs: [...dirRefs].map((e) => e.split("\n")).sort(), jobs, jobNames: [...new Set(jobNames)].sort() };
 }
 
-export const isTestFile = (file, graph) => TEST_NAME.test(file) && TEST_DIR.test(file) && !(graph.referenced ?? []).includes(file);
+const isTestFile = (file, graph) => TEST_NAME.test(file) && TEST_DIR.test(file) && !(graph.referenced ?? []).includes(file);
 
 export function affectedPackages(files, graph) {
   const enclosing = (file) => graph.workspaces.filter((d) => within(file, d));
@@ -128,8 +131,9 @@ export function affectedPackages(files, graph) {
     for (const d of dirs) { affected.add(d); if (!test) sources.add(d); }
     if (test) for (const [dir, reader, kind] of graph.dirRefs ?? []) if (within(file, dir)) for (const d of enclosing(reader)) { affected.add(d); if (kind === "source") { sources.add(d); readBySource.add(file); } }
   }
+  const parents = (d) => graph.workspaces.filter((w) => w !== d && within(d, w));
   const queue = [...sources], seen = new Set(sources);
-  while (queue.length) for (const next of dependents.get(queue.shift()) ?? []) if (!seen.has(next)) { seen.add(next); affected.add(next); queue.push(next); }
+  while (queue.length) { const at = queue.shift(); for (const next of [...(dependents.get(at) ?? []), ...parents(at)]) if (!seen.has(next)) { seen.add(next); affected.add(next); queue.push(next); } }
   for (const [read, reader] of graph.testReads ?? []) if (seen.has(read)) for (const d of enclosing(reader)) affected.add(d);
   const reasons = [
     ...(files.length ? [] : ["the tail changes no file"]),
@@ -256,4 +260,4 @@ export const requiredChecksOf = (run, repository, branch) => () => {
 
 export const narrowText = (n) => `the unreviewed tail is narrow${n.testOnly ? " (test files only)" : ""}: it affects ${n.packages.join(", ") || "no Test Suite package"}, whose ${SUITE_WORKFLOW} jobs passed on the head; every other package's jobs passed on the head or in ${SUITE_WORKFLOW} run ${n.basisRun} on \`${n.basis}\`; not yet passed on the head: ${(n.waived ?? []).map((w) => `${w.label} (${w.state})`).join(", ") || "none"}`;
 
-export const suiteComplete = (checks) => latestChecks(checks).some((c) => c.name === SUITE_GATE && resultOf(c.state) === "passed");
+export const suiteComplete = (checks) => latestChecks(checks).some((c) => c.workflow === SUITE_WORKFLOW && c.name === SUITE_GATE && resultOf(c.state) === "passed");
