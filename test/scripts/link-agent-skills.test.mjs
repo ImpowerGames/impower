@@ -134,6 +134,8 @@ fs.cpSync(canonical, copied, { recursive: true });
 fs.writeFileSync(path.join(copied, "example", "SKILL.md"), "current\r\ncontent\r\n");
 const backupParent = fs.mkdtempSync(path.join(os.tmpdir(), "impower-copy-backups-"));
 console.log(`Scratch copy backups: ${backupParent}`);
+const fileId = (file) => { const stat = fs.lstatSync(file, { bigint: true }); return `${stat.dev}:${stat.ino} nlink ${stat.nlink}`; };
+console.log(`Scratch file identities: copy ${fileId(path.join(copied, "example", "SKILL.md"))}, canonical ${fileId(path.join(canonical, "example", "SKILL.md"))}`);
 assert.throws(() => linkAgentSkills(copyCase), /Refusing/);
 const adopted = linkAgentSkills(copyCase, { adoptCopy: backupParent });
 assert.equal(adopted[0].action, "adopt");
@@ -145,7 +147,31 @@ fs.writeFileSync(path.join(copied, "example", "SKILL.md"), "stale content");
 const stale = linkAgentSkills(copyCase, { adoptCopy: backupParent });
 assert.equal(fs.readFileSync(path.join(stale[0].backup, "example", "SKILL.md"), "utf8"), "stale content");
 assert.notEqual(stale[0].backup, adopted[0].backup);
+const realLstat = fs.lstatSync;
+const withFileIds = (ids, run) => {
+  fs.lstatSync = (file, options) => {
+    const stat = realLstat(file, options);
+    const id = ids[path.relative(copyCase, file)];
+    if (id === undefined || !stat.isFile()) return stat;
+    return Object.assign(Object.create(Object.getPrototypeOf(stat)), stat, { dev: options?.bigint ? 7n : 7, ino: options?.bigint ? id : Number(id) });
+  };
+  try { return run(); } finally { fs.lstatSync = realLstat; }
+};
+const copiedFile = path.join(".claude", "skills", "example", "SKILL.md");
+const canonicalFile = path.join(".agents", "skills", "example", "SKILL.md");
+for (const [label, ids] of [
+  ["unavailable", { [copiedFile]: 0xffffffffffffffffn, [canonicalFile]: 0xffffffffffffffffn }],
+  ["beyond double precision", { [copiedFile]: 0x7000000000000001n, [canonicalFile]: 0x7000000000000002n }],
+]) {
+  fs.unlinkSync(copied);
+  fs.cpSync(canonical, copied, { recursive: true });
+  const unknown = withFileIds(ids, () => linkAgentSkills(copyCase, { adoptCopy: backupParent }));
+  assert.equal(unknown[0].action, "adopt", `a copy whose file identity is ${label} is adopted`);
+}
 fs.unlinkSync(copied);
+fs.cpSync(canonical, copied, { recursive: true });
+assert.throws(() => withFileIds({ [copiedFile]: 0x7000000000000001n, [canonicalFile]: 0x7000000000000001n }, () => linkAgentSkills(copyCase, { adoptCopy: backupParent })), (error) => error.message.includes(`not an exact copy at ${path.join(copied, "example", "SKILL.md")} (shares file identity 7:${0x7000000000000001n} with its canonical file)`));
+fs.rmSync(copied, { recursive: true });
 fs.cpSync(canonical, copied, { recursive: true });
 fs.writeFileSync(path.join(copied, "personal.md"), "mine");
 assert.throws(() => linkAgentSkills(copyCase, { adoptCopy: backupParent }), (error) => /Refusing populated/.test(error.message) && error.message.includes(`not an exact copy at ${path.join(copied, "personal.md")} (no canonical counterpart)`));

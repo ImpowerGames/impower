@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 export const toolDirectories = [".claude", ".codex", ".github"];
 export const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+const unknownFileIds = new Set([0n, 0xffffffffffffffffn]);
+
 function copiedTree(directory, canonical) {
   const rows = [];
   let failure;
@@ -26,7 +28,9 @@ function copiedTree(directory, canonical) {
     }
     if (!stat.isFile() || !source.isFile()) return reject(local, "type differs from canonical entry");
     if (stat.nlink !== 1 || source.nlink !== 1) return reject(local, `link counts ${stat.nlink} and ${source.nlink}`);
-    if (stat.dev === source.dev && stat.ino === source.ino) return reject(local, `shares file identity ${stat.dev}:${stat.ino} with its canonical file`);
+    const localId = fs.lstatSync(local, { bigint: true });
+    const sharedId = fs.lstatSync(shared, { bigint: true });
+    if (localId.dev === sharedId.dev && localId.ino === sharedId.ino && !unknownFileIds.has(localId.ino)) return reject(local, `shares file identity ${localId.dev}:${localId.ino} with its canonical file`);
     rows.push([local, stat.dev, stat.ino, createHash("sha256").update(fs.readFileSync(local)).digest("hex")]);
     return true;
   }
