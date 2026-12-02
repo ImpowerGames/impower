@@ -117,8 +117,20 @@ function download(run, dir) {
   }
 }
 
+export function latestAttempts(artifacts) {
+  const latest = new Map();
+  for (const name of artifacts) {
+    const m = /^vitest-(\d+)-(\d+)$/.exec(name);
+    if (!m) continue;
+    const [, job, attempt] = m;
+    if (!latest.has(job) || Number(attempt) > latest.get(job).attempt) latest.set(job, { name, attempt: Number(attempt) });
+  }
+  return [...latest.values()].map(({ name }) => name).sort();
+}
+
 function logFiles(dir) {
-  return fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => path.basename(f) === "vitest.log").map((f) => path.join(dir, f));
+  return latestAttempts(fs.readdirSync(dir)).flatMap((artifact) =>
+    fs.readdirSync(path.join(dir, artifact), { recursive: true }).map(String).filter((f) => path.basename(f) === "vitest.log").map((f) => path.join(dir, artifact, f)));
 }
 
 function main(argv) {

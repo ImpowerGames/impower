@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DURATION_SHARDS_ENV, DurationSequencer, durationShards, partition, readDurations, weigh } from "../../../scripts/vitest-duration-shards.mjs";
-import { collectRuns, combine, parseLog, refresh, sequencedPackages, trackedRecordedFiles, uncovered, usesDurationShards } from "../../../scripts/refresh-test-durations.mjs";
+import { collectRuns, combine, latestAttempts, parseLog, refresh, sequencedPackages, trackedRecordedFiles, uncovered, usesDurationShards } from "../../../scripts/refresh-test-durations.mjs";
 import { PACKAGES_SCRIPT, runVitestStep, shardCounts } from "../../../.github/scripts/test-suite-matrix.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const SHARD_BUDGET_MINUTES = 10;
 const WORKERS = 2;
 const SERIAL_PACKAGES = ["impower-dev"];
-const VITEST_RUN_LINE = `(cd "$pkg" && npx vitest run --minWorkers=1 --maxWorkers=${WORKERS} --reporter=default --shard="\${SHARD:?SHARD is not set}") 2>&1 | tee "$logs/$pkg/vitest.log" || status=1`;
+const VITEST_ARGS = ["vitest", "run", "--minWorkers=1", `--maxWorkers=${WORKERS}`, "--reporter=default"];
+const CONFIG_WORKER_LINES = { "impower-dev": ['pool: "forks",', "fileParallelism: false,"], "packages/spark-engine": ['pool: "threads",'] };
 
 {
   const known = { "a.test.ts": 9, "b.test.ts": 7, "c.test.ts": 5, "d.test.ts": 3, "e.test.ts": 1 };
@@ -111,6 +114,9 @@ const VITEST_RUN_LINE = `(cd "$pkg" && npx vitest run --minWorkers=1 --maxWorker
   assert.deepEqual(trackedRecordedFiles({ "packages/sparkdown": { "test/a.test.ts": 1, "test/gone.test.ts": 2 } }, ["packages/sparkdown", "impower-dev"], new Set(["packages/sparkdown/test/a.test.ts"])),
     { "packages/sparkdown": ["test/a.test.ts"], "impower-dev": [] }, "only recorded files git still tracks must reappear");
 
+  assert.deepEqual(latestAttempts(["vitest-0-1", "vitest-0-2", "vitest-3-1", "vitest-luau-corpus-gate-1", "vitest-12-2", "vitest-12-10"]), ["vitest-0-2", "vitest-12-10", "vitest-3-1"],
+    "a rerun job contributes only its latest attempt's logs, and other artifacts none");
+
   const both = ["impower-dev", "packages/sparkdown"];
   logs.devOnly = [otherPackage];
   logs.devAndSparkdown = [otherPackage, log];
@@ -141,15 +147,40 @@ const VITEST_RUN_LINE = `(cd "$pkg" && npx vitest run --minWorkers=1 --maxWorker
 }
 
 {
-  const runLines = fs.readFileSync(PACKAGES_SCRIPT, "utf8").split(/\r?\n/).filter((line) => /npx\s+vitest|vitest\s+run|node_modules\/\.bin\/vitest/.test(line)).map((line) => line.trim());
-  const serialLine = "fileParallelism: false,";
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "vitest-packages-"));
+  try {
+    const bin = path.join(scratch, "bin");
+    const pkg = path.join(scratch, "pkg");
+    const record = path.join(scratch, "args.txt");
+    fs.mkdirSync(bin);
+    fs.mkdirSync(pkg);
+    fs.writeFileSync(path.join(bin, "npx"), `#!/usr/bin/env bash\nprintf '%s\\n' "$@" > "$ARGS_RECORD"\necho " Test Files  1 passed (1)"\n`, { mode: 0o755 });
+    const bash = process.env.AGENT_TOOLING_BASH || "bash";
+    const posix = (p) => (process.platform === "win32" ? execFileSync(bash, ["-c", 'cygpath -u "$1"', "_", p], { encoding: "utf8" }).trim() : p);
+    const received = (shard) => {
+      execFileSync(bash, ["-c", `PATH="${posix(bin)}:$PATH" bash "$1" run`, "_", posix(PACKAGES_SCRIPT)], {
+        env: { ...process.env, PACKAGES: posix(pkg), SHARD: shard, RUNNER_TEMP: posix(scratch), ARGS_RECORD: posix(record) },
+        stdio: "ignore",
+        windowsHide: true,
+      });
+      return fs.readFileSync(record, "utf8").split(/\r?\n/).filter(Boolean);
+    };
+    for (const shard of ["1/6", "2/6", "5/8"]) {
+      assert.deepEqual(received(shard), [...VITEST_ARGS, `--shard=${shard}`],
+        `vitest-packages.sh must hand vitest exactly ${[...VITEST_ARGS, `--shard=${shard}`].join(" ")} for SHARD=${shard}, the ${WORKERS} workers the shard budget assumes and the shard the matrix gives; update WORKERS and VITEST_ARGS in this check when the wrapper's vitest arguments change`);
+    }
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+
+  assert.deepEqual(SERIAL_PACKAGES, Object.keys(CONFIG_WORKER_LINES).filter((pkg) => CONFIG_WORKER_LINES[pkg].includes("fileParallelism: false,")), "SERIAL_PACKAGES names exactly the packages whose worker lines run one file at a time");
+  const workerSetting = /fileParallelism|poolOptions|maxThreads|minThreads|maxForks|minForks|singleThread|singleFork|maxWorkers|minWorkers|pool\s*:/;
   const configs = sequencedPackages(root).map((pkg) => {
-    const lines = fs.readFileSync(path.join(root, pkg, "vitest.config.ts"), "utf8").split(/\r?\n/).filter((line) => line.includes("fileParallelism"));
+    const lines = fs.readFileSync(path.join(root, pkg, "vitest.config.ts"), "utf8").split(/\r?\n/).filter((line) => workerSetting.test(line));
     return [pkg, lines.map((line) => line.trim())];
   });
-  assert.deepEqual({ runLines, fileParallelism: Object.fromEntries(configs) },
-    { runLines: [VITEST_RUN_LINE], fileParallelism: Object.fromEntries(configs.map(([pkg]) => [pkg, SERIAL_PACKAGES.includes(pkg) ? [serialLine] : []])) },
-    `the shard budget assumes vitest-packages.sh runs vitest only as ${VITEST_RUN_LINE} with ${WORKERS} workers and the shard it is given, and that of the sequenced packages only ${SERIAL_PACKAGES.join(", ")} mention fileParallelism, as ${serialLine}; update WORKERS, VITEST_RUN_LINE and SERIAL_PACKAGES in this check when either changes`);
+  assert.deepEqual(Object.fromEntries(configs), { ...Object.fromEntries(configs.map(([pkg]) => [pkg, []])), ...CONFIG_WORKER_LINES },
+    `the shard budget assumes each sequenced package's worker settings are exactly ${JSON.stringify(CONFIG_WORKER_LINES)}; update CONFIG_WORKER_LINES, SERIAL_PACKAGES and WORKERS in this check when a sequenced vitest.config.ts changes how it schedules files`);
 }
 
 {
@@ -163,10 +194,11 @@ const VITEST_RUN_LINE = `(cd "$pkg" && npx vitest run --minWorkers=1 --maxWorker
     const count = counts.get(pkg);
     assert.ok(count, `${pkg} is in the Test Suite matrix`);
     const known = durations[pkg];
-    const loads = partition(Object.keys(known), known, count).map((s) => s.load / 60 / (SERIAL_PACKAGES.includes(pkg) ? 1 : WORKERS));
-    const heaviest = Math.max(...loads);
+    const workers = SERIAL_PACKAGES.includes(pkg) ? 1 : WORKERS;
+    const minutes = partition(Object.keys(known), known, count).map((s) => Math.max(s.load / workers, ...s.files.map((file) => known[file])) / 60);
+    const heaviest = Math.max(...minutes);
     assert.ok(heaviest <= SHARD_BUDGET_MINUTES,
-      `${pkg}'s heaviest of ${count} shards holds ${heaviest.toFixed(1)} minutes of recorded test time per worker, over the ${SHARD_BUDGET_MINUTES}-minute budget; raise its shard count in test-suite.yml and in test-suite-matrix.test.mjs`);
+      `${pkg}'s heaviest of ${count} shards needs ${heaviest.toFixed(1)} minutes of recorded test time on ${workers} worker(s), the larger of its share per worker and its longest file, over the ${SHARD_BUDGET_MINUTES}-minute budget; raise its shard count in test-suite.yml and in test-suite-matrix.test.mjs, or split a file longer than the budget`);
   }
 }
 
