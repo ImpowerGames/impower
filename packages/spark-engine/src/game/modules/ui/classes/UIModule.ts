@@ -3228,11 +3228,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const before = from === undefined ? undefined : resolveImageReference(this.context, { $type: "", $name: sortFilteredName(from.asset) });
     const look = resolvePictureLook(this.context, this._game.program?.morphs, image, {
       ...(pick === undefined ? {} : { pick }),
-      ...(before ? { from: { struct: before, ...(from!.pick === undefined ? {} : { pick: from!.pick }) } } : {}),
+      ...(before ? { from: { struct: before, ...(from!.pick === undefined ? {} : { pick: from!.pick }) }, startPose: this.changeStartPose } : {}),
     });
     this._pictureLooks?.set(key, look);
     return look;
   }
+
+  protected changeStartPose = (recipe: MorphRecipe): Record<string, string> => {
+    const timing = this.morphTiming(recipe.name);
+    if (timing.trigger !== "change") {
+      return morphRestPose(recipe);
+    }
+    const head = new MorphTimeline(timing, morphRandom(recipe.name)).at(0);
+    return morphPoseAt(recipe, "offset" in head ? head.offset : 0);
+  };
 
   protected morphTiming(morph: string): MorphTiming {
     const written = this.context.morph?.[morph];
@@ -3589,24 +3598,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     });
   }
 
-  protected morphStart(morph: string): number {
-    const head = new MorphTimeline(this.morphTiming(morph), morphRandom(morph)).at(0);
-    return "offset" in head ? head.offset : 0;
-  }
-
-  protected startImageFiles(asset: string, pick: ImagePick | undefined, from: ShownPicture): ImageLayer[] | undefined {
-    const image = resolveImageReference(this.context, { $type: "", $name: sortFilteredName(asset) });
-    const before = resolveImageReference(this.context, { $type: "", $name: sortFilteredName(from.asset) });
-    if (!image || !before) {
-      return undefined;
-    }
-    return resolvePictureLook(this.context, this._game.program?.morphs, image, {
-      ...(pick === undefined ? {} : { pick }),
-      from: { struct: before, ...(from.pick === undefined ? {} : { pick: from.pick }) },
-      startPose: (recipe) => morphPoseAt(recipe, this.morphStart(recipe.name)),
-    }).start;
-  }
-
   getLayeredPictures(assets: string[], pickOf: (asset: string) => ImagePick | undefined, shown: readonly ShownPicture[] = []): LayeredPicture[] {
     const pictures: LayeredPicture[] = [];
     const froms = this.pairedPictures(assets, shown);
@@ -3625,7 +3616,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         continue;
       }
       const from = froms[index];
-      const start = vector && from ? this.startImageFiles(asset, pick, from) : undefined;
+      const start = vector && from ? this.pictureLook("", asset, pick, from)?.start : undefined;
       const starts = start?.length === layers.length && start.some((layer, at) => layer.src !== layers[at]!.src);
       const fileOf = (layer: ImageLayer) => ({
         src: layer.src,

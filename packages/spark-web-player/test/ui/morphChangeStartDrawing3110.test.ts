@@ -40,6 +40,36 @@ const blue = file("blue", [
   ["rim.high", "#36a", 90],
 ]);
 const other = file("other", [["rim.low default", "#a33", 55]]);
+const backing = file("backing", [["back", "#696", 15]]);
+const low = file("low", [["edge", "#a33", 20]]);
+const high = file("high", [["edge", "#a33", 80]]);
+
+const speech = `morph talk {
+  method = match
+  default = true
+  timing { trigger = speech }
+  rest { lamp { state = lit } }
+  keyframes {
+    0% { lamp { state = dim } }
+    100% { lamp { state = lit } }
+  }
+}`;
+
+const appear = `morph glow {
+  method = match
+  keyframes {
+    0% { lamp { state = dim } }
+    100% { lamp { state = lit } }
+  }
+}`;
+
+const kit = `define kit as layered_image with
+  assets = {
+    ["base"] = backing,
+    ["rim.low"] = low,
+    ["rim.high"] = high,
+  }
+end`;
 
 const change = (name: string, group?: string, first = "low", last = "high", direction = "normal") => `morph ${name} {
   method = match
@@ -71,7 +101,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function changed(before: string, after: string, files: SvgFile[], morphs: string, options: { stack?: boolean } = {}) {
+async function changed(before: string, after: string, files: SvgFile[], morphs: string, options: { stack?: boolean; decoding?: boolean; elapsed?: number } = {}) {
   const story = `${morphs}
 
 scene start
@@ -120,16 +150,22 @@ end`;
   h.jumpTo("start");
   await h.display(h.nextBeat()!, false);
   await vi.waitFor(() => expect(shown().length).toBeGreaterThan(0), { timeout: 4000 });
+  playback.attachClock(h);
+  if (options.elapsed) {
+    await vi.waitFor(() => expect(layer()?.drawn).toBe(true), { timeout: 4000 });
+    playback.advance(options.elapsed);
+  }
   const first = span();
   const firstPaths = paths();
   const raster = playback.raster.bind(playback);
   const held: { text: string; go: () => void }[] = [];
   let holding = (_text: string) => true;
   vi.spyOn(playback, "raster").mockImplementation((...args) => {
-    if (!args[6] || !new Error().stack?.includes("drawPoses") || !holding(args[0].text)) return raster(...args);
-    return new Promise((resolve) => held.push({ text: args[0].text, go: () => resolve(raster(...args)) }));
+    const stack = new Error().stack ?? "";
+    const pose = options.decoding ? stack.includes("decodePicture") : !!args[6] && stack.includes("drawPoses");
+    if (!pose || !holding(args[0].text ?? "")) return raster(...args);
+    return new Promise((resolve) => held.push({ text: args[0].text ?? "", go: () => resolve(raster(...args)) }));
   });
-  playback.attachClock(h);
   return {
     h,
     playback,
@@ -256,6 +292,60 @@ end
       { timeout: 4000 },
     );
     expect(p.edges("#36a")).toEqual([30]);
+  });
+
+  test("an idle speech morph on another group shows its rest while the change's poses are pending, as the first pose does", async () => {
+    const p = await changed("panel:rim.low", "panel:rim.high", [panel], `${speech}\n${change("bend", "rim")}`);
+    await p.advance();
+    const waiting = p.paths();
+    p.release();
+    await vi.waitFor(() => expect(p.layer()?.drawn).toBe(true), { timeout: 4000 });
+    expect({ waiting, firstPose: p.paths() }).toEqual({
+      waiting: [
+        ["#a33", 20],
+        ["#36a", 90],
+      ],
+      firstPose: [
+        ["#a33", 20],
+        ["#36a", 90],
+      ],
+    });
+  });
+
+  test("a finished appear morph on another group keeps its end while the change's poses are pending, as the first pose does", async () => {
+    const p = await changed("panel:rim.low", "panel:rim.high", [panel], `${appear}\n${change("bend", "rim")}`, { elapsed: 0.5 });
+    await p.advance();
+    const waiting = p.paths();
+    p.release();
+    await vi.waitFor(() => expect(p.layer()?.drawn).toBe(true), { timeout: 4000 });
+    expect({ waiting, firstPose: p.paths() }).toEqual({
+      waiting: [
+        ["#a33", 20],
+        ["#36a", 90],
+      ],
+      firstPose: [
+        ["#a33", 20],
+        ["#36a", 90],
+      ],
+    });
+  });
+
+  test("an authored layered image shows its start layers while its whole-picture files decode", async () => {
+    const p = await changed("kit:rim.low", "kit:rim.high", [backing, low, high], `${kit}\n${change("bend", "rim")}`, { decoding: true });
+    await p.advance();
+    const waiting = p.paths();
+    p.release();
+    await vi.waitFor(() => expect(p.layer()?.drawn).toBe(true), { timeout: 4000 });
+    expect({ waiting, firstPose: p.paths() }).toEqual({
+      waiting: [
+        ["#696", 15],
+        ["#a33", 20],
+      ],
+      firstPose: [
+        ["#696", 15],
+        ["#a33", 20],
+      ],
+    });
   });
 
   test("another active layer prepared for the same element does not change where the change starts", async () => {
