@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { ChunkTableWriter } from "../../src/program/ProgramRoot";
 import { TRANSACTIONS } from "../incremental/editCases";
 import { type Edit, replaceEdit } from "../incremental/incremental";
 import { bodyRowsAwayFromTheirHolder, editingSession, scriptProject } from "./packedProgramHarness";
@@ -45,6 +46,20 @@ describe("an incremental compile gives the bodies of a statement that joins anot
     const rows = afterEdit(SOURCE, [replaceEdit(SOURCE, "end\n\nscene second\n", "")]);
     expect(rows.cold).toEqual([]);
     expect(rows.incremental).toEqual([]);
+  });
+
+  it("writes no chunk table entry the current root already holds while it rewrites those rows", () => {
+    const editing = editingSession(scriptProject("moved", [["main.sd", SOURCE]]));
+    const previous = editing.compile()!;
+    const writes = vi.spyOn(ChunkTableWriter.prototype, "set");
+    try {
+      expect(editing.edit([replaceEdit(SOURCE, "end\n\nscene second\n", "")])).toBeDefined();
+      const unchanged = writes.mock.calls.filter(([id, sequence]) => previous.chunkIndex.get(id) === sequence);
+      expect(writes.mock.calls.length).toBeGreaterThan(0);
+      expect(unchanged).toEqual([]);
+    } finally {
+      writes.mockRestore();
+    }
   });
 
   it.each(["fuzzed transaction 112", "fuzzed transaction 142"])(

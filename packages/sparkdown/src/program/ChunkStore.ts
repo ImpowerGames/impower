@@ -1994,8 +1994,12 @@ export class ChunkStore {
     build: SequenceBuild,
     dropped: ReadonlySet<ProgramChunk>,
   ): ChunkTable {
-    const writer = (previous?.chunkIndex ?? new ChunkTable()).fork();
+    const index = previous?.chunkIndex;
+    const writer = (index ?? new ChunkTable()).fork();
     for (const [chunk, place] of build.placed) {
+      if (index?.get(chunkId(chunk)) === place.sequence) {
+        continue;
+      }
       this.passesLastBuild.chunkTable += 1;
       writer.set(chunkId(chunk), place.sequence);
     }
