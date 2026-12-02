@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, unlink, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { speak } from '../src/alerts.mjs';
-import { voiceMuted, lightsMuted, discordAutoMuteEnabled, discordCallMutePath } from '../src/voice-control.mjs';
+import { voiceMuted, discordAutoMuteEnabled, discordCallMutePath } from '../src/voice-control.mjs';
 
 test('saved mute suppresses speech before any speech engine starts', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'alert-mute-'));
@@ -16,16 +16,11 @@ test('saved mute suppresses speech before any speech engine starts', async () =>
     assert.equal(await speak({ message: 'Must not be spoken' }, {}), 'Voice muted.');
     await unlink(join(directory, 'voice-muted'));
     assert.equal(voiceMuted(), false);
-    await writeFile(join(directory, 'lights-muted'), '');
-    assert.equal(lightsMuted(), true);
     assert.equal(voiceMuted(), false);
     await writeFile(join(directory, 'all-muted'), '');
     assert.equal(voiceMuted(), true);
-    assert.equal(lightsMuted(), true);
     await unlink(join(directory, 'all-muted'));
     assert.equal(voiceMuted(), false);
-    assert.equal(lightsMuted(), true, 'resuming all preserves the individual lights setting');
-    await unlink(join(directory, 'lights-muted'));
   } finally {
     if (previous === undefined) delete process.env.AGENT_ALERT_STATE_DIR;
     else process.env.AGENT_ALERT_STATE_DIR = previous;

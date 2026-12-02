@@ -12,7 +12,6 @@ function present(name) {
 export function voiceMuted() {
   return muted('voice-muted') || present('discord-call-muted');
 }
-export function lightsMuted() { return muted('lights-muted'); }
 function muted(marker) {
   return present('all-muted') || present(marker);
 }

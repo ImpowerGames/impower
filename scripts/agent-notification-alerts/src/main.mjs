@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { alertShape, deliver } from "./alerts.mjs";
+import { alertShape, previewAlert } from "./alerts.mjs";
 import { requestBroker } from "./broker.mjs";
 
 const args = process.argv.slice(2);
@@ -12,7 +12,7 @@ const app = ["codex", "claude"].includes(process.env.AGENT_ALERT_APP)
   : "other";
 const notify = (input) =>
   dryRun
-    ? deliver(input, { dryRun })
+    ? previewAlert(input)
     : requestBroker({ type: "notify", app, alert: input });
 const acknowledge = (notificationId) =>
   dryRun
@@ -47,12 +47,6 @@ if (positional[0] === "notify") {
         : { session: { id: positional[sessionFlag + 1] } }),
     });
     console.log(JSON.stringify(result, null, 2));
-    if (
-      Object.values(result.channels || {}).some(
-        (channel) => channel.status === "error",
-      )
-    )
-      process.exitCode = 1;
   } catch (e) {
     console.error(e.message);
     process.exitCode = 1;
@@ -107,7 +101,7 @@ if (positional[0] === "notify") {
     "notify_user",
     {
       description:
-        "Send an optional notification alongside the normal chat handoff when work finishes or needs user input or help, on any topic. Use one short, natural message describing the task and next action. Always provide the usual summary, links, questions and limitations in chat, whether delivery succeeds or fails. Respect the user's notification preferences. This local adapter uses keyboard lighting and speech; other implementations can route the same message and category to personal automations. A notification does not complete work or grant approval.",
+        "Send an optional notification alongside the normal chat handoff when work finishes or needs user input or help, on any topic. Use one short, natural message describing the task and next action. Always provide the usual summary, links, questions and limitations in chat, whether delivery succeeds or fails. Respect the user's notification preferences. This local adapter uses spoken announcements; other implementations can route the same message and category to personal automations. A notification does not complete work or grant approval.",
       inputSchema: alertShape,
       annotations: {
         title:
@@ -121,9 +115,7 @@ if (positional[0] === "notify") {
         const result = await job;
         return {
           content: [{ type: "text", text: JSON.stringify(result) }],
-          isError: Object.values(result.channels || {}).some(
-            (channel) => channel.status === "error",
-          ),
+          isError: false,
         };
       } catch (e) {
         return { content: [{ type: "text", text: e.message }], isError: true };

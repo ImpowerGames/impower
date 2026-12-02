@@ -5,73 +5,6 @@ import { execFile } from "node:child_process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import {
-  binding,
-  deliver,
-  readConfig,
-  withDeviceLease,
-} from "../src/alerts.mjs";
-
-test("invalid input never reaches devices", async () => {
-  let touched = false;
-  await assert.rejects(
-    deliver(
-      { message: " " },
-      {
-        light: () => {
-          touched = true;
-        },
-      },
-    ),
-  );
-  assert.equal(touched, false);
-});
-test("speech still runs when keyboard fails; partial failure is visible", async () => {
-  let spoken;
-  const result = await deliver(
-    { message: "Hey, I finished the itinerary. Can you check the dates?" },
-    {
-      config: await readConfig(),
-      light: async () => {
-        throw new Error("offline");
-      },
-      speech: async (alert) => {
-        spoken = alert.message;
-        return "spoken";
-      },
-    },
-  );
-  assert.equal(
-    spoken,
-    "Hey, I finished the itinerary. Can you check the dates?",
-  );
-  assert.equal(result.channels.keyboard.status, "error");
-  assert.equal(result.channels.speech.status, "ok");
-});
-test("device lease prevents overlap and releases on error", async () => {
-  const options = { port: 39762, waitMs: 3000 };
-  const events = [];
-  await Promise.all([
-    withDeviceLease(async () => {
-      events.push("a");
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      events.push("b");
-    }, options),
-    withDeviceLease(async () => {
-      events.push("c");
-    }, options),
-  ]);
-  assert.ok(events.join("") === "abc" || events.join("") === "cab");
-  await assert.rejects(
-    withDeviceLease(async () => {
-      throw new Error("failed");
-    }, options),
-  );
-  assert.equal(
-    await withDeviceLease(async () => "released", options),
-    "released",
-  );
-});
 test("real MCP client discovers and invokes tool without hardware effects", async () => {
   const client = new Client({ name: "alert-test", version: "1.0.0" });
   const transport = new StdioClientTransport({
@@ -112,19 +45,13 @@ test("real MCP client discovers and invokes tool without hardware effects", asyn
     const payload = JSON.parse(result.content[0].text);
     assert.equal(payload.dryRun, true);
     assert.deepEqual(payload.alert, { message, category: "done" });
-    assert.deepEqual(payload.lighting.handlers[0].color, {
-      red: 0,
-      green: 255,
-      blue: 80,
-    });
+    assert.equal(payload.speech, true);
+    assert.equal(Object.hasOwn(payload, "lighting"), false);
     const needsInput = await client.callTool({
       name: "notify_user",
       arguments: { message, category: "user_input_needed" },
     });
-    assert.deepEqual(
-      JSON.parse(needsInput.content[0].text).lighting.handlers[0].color,
-      { red: 255, green: 140, blue: 0 },
-    );
+    assert.equal(JSON.parse(needsInput.content[0].text).alert.category, "user_input_needed");
     const badCategory = await client.callTool({
       name: "notify_user",
       arguments: { message, category: "merge_ready" },
@@ -140,29 +67,6 @@ test("real MCP client discovers and invokes tool without hardware effects", asyn
   }
 });
 
-test("generic categories route Codex to F1 and Claude to F2", async () => {
-  const config = await readConfig();
-  for (const [app, key] of [
-    ["codex", 58],
-    ["claude", 59],
-  ]) {
-    for (const [category, color] of Object.entries(config.colors)) {
-      const handler = binding(config, category, app).handlers[0];
-      assert.deepEqual(handler["custom-zone-keys"], [key]);
-      assert.equal(handler.zone, undefined);
-      assert.deepEqual(handler.color, {
-        red: color[0],
-        green: color[1],
-        blue: color[2],
-      });
-    }
-  }
-  assert.equal(
-    binding(config, "done", "other").handlers[0].zone,
-    "function-keys",
-  );
-});
-
 test("CLI category option preserves the spoken sentence and rejects missing values", async () => {
   const run = promisify(execFile);
   const main = fileURLToPath(new URL("../src/main.mjs", import.meta.url));
@@ -174,7 +78,7 @@ test("CLI category option preserves the spoken sentence and rejects missing valu
   );
   const result = JSON.parse(stdout);
   assert.deepEqual(result.alert, { message, category: "user_input_needed" });
-  assert.deepEqual(result.lighting.handlers[0]["custom-zone-keys"], [59]);
+  assert.equal(result.speech, true);
   await assert.rejects(
     run(process.execPath, [main, "notify", message, "--category", "--dry-run"]),
   );

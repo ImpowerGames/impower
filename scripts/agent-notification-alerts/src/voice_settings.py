@@ -33,16 +33,3 @@ def voice_label(voice):
     accent = 'British' if voice[0] == 'b' else 'American'
     gender = 'Female' if voice[1] == 'f' else 'Male'
     return f'{voice[3:].replace("_", " ").title()} — {accent} {gender}'
-
-def save_bindings(state_dir, bindings):
-    if set(bindings) != {'codex', 'claude'} or any(type(value) is not int or not 1 <= value <= 12 for value in bindings.values()) or bindings['codex'] == bindings['claude']:
-        raise ValueError('Choose different keys from F1 to F12 for Codex and Claude.')
-    directory = Path(state_dir)
-    directory.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(dir=directory, prefix='keys-', suffix='.tmp')
-    try:
-        with os.fdopen(descriptor, 'w', encoding='utf-8') as output:
-            json.dump(bindings, output)
-        os.replace(temporary, directory / 'key-bindings.json')
-    finally:
-        Path(temporary).unlink(missing_ok=True)
