@@ -3668,9 +3668,7 @@ export default class UIManager extends Manager {
     ];
     const removed = Promise.all([played, ...removals]);
     if (!reportsExit) {
-      const bent = bends ? this.bendEnded(instructions, targetEls, toDestroy) : undefined;
-      await removed;
-      await bent;
+      await (bends ? this.bendEnded(instructions, targetEls, toDestroy, removed) : removed);
       return;
     }
     const shown = targetEls.flatMap((targetEl) =>
@@ -3685,10 +3683,11 @@ export default class UIManager extends Manager {
     await Promise.race([removed, whenUnseen(shown, removed)]);
   }
 
-  protected bendEnded(
+  protected async bendEnded(
     instructions: WriteImageInstruction[],
     targetEls: readonly HTMLElement[],
     leaving: readonly HTMLElement[],
+    removed: Promise<unknown>,
   ): Promise<void> {
     const span = Math.max(
       0,
@@ -3699,13 +3698,17 @@ export default class UIManager extends Manager {
       ),
     );
     const morphs = this.morphs;
-    if (!(span > 0) || !morphs) return Promise.resolve();
+    if (!(span > 0) || !morphs) {
+      await removed;
+      return;
+    }
     const pictures = targetEls.flatMap((targetEl) =>
       this.getContentElements(targetEl, "image").flatMap((contentEl) =>
         Array.from(contentEl.children).filter((child) => !leaving.includes(child as HTMLElement)),
       ),
     );
-    return morphs.after(span, pictures);
+    await Promise.all([removed, morphs.after(span, pictures)]);
+    await morphs.after(0, pictures);
   }
 
   protected freezeWhenExitStarts(
@@ -4223,8 +4226,13 @@ class BeatRehearsal extends UIManager {
     return Promise.resolve({});
   }
 
-  protected override bendEnded(): Promise<void> {
-    return Promise.resolve();
+  protected override async bendEnded(
+    _instructions: WriteImageInstruction[],
+    _targetEls: readonly HTMLElement[],
+    _leaving: readonly HTMLElement[],
+    removed: Promise<unknown>,
+  ): Promise<void> {
+    await removed;
   }
 
   scaleOf(span: Element): number {
