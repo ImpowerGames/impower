@@ -7,7 +7,7 @@ import { readJson } from "../../../scripts/review-job-store.mjs";
 import { removeJobDir } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH } from "./issue-run.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch } from "./checkpoint.mjs";
-import { approvalOf, approverLogin } from "../review-pr/approval.mjs";
+import { approvalOf, approverLogin, readApproval } from "../review-pr/approval.mjs";
 import { SUITE_FILE, SUITE_GATES, SUITE_WORKFLOW, classifyChecks, countedChecks, foreignReason, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
 import { readRepos } from "../../repos.mjs";
 import { FIRST_CHECKPOINT_ROUND, roundState, readJournals, restore, acceptanceApplies, checkpointEvidence, trustedCoordinators, writersOf, localGit, threadName } from "./review-checkpoint.mjs";
@@ -673,9 +673,8 @@ export function integrationClient(names, checkout, { exec = execFileSync, spawn 
       };
     },
     approval: (pr) => {
-      const p = JSON.parse(run(["pr", "view", String(pr), "--repo", repository, "--json", "state,isDraft,headRefOid"]));
-      const reviews = JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/pulls/${pr}/reviews?per_page=100`])).flat();
-      return { state: p.state, isDraft: p.isDraft, head: p.headRefOid, approved: approvalOf(reviews, { login: approver, head: p.headRefOid }) !== null };
+      const read = readApproval(pr, { repos: { code: repository }, login: approver, run });
+      return { state: read.state, isDraft: read.isDraft, head: read.head, approved: read.approval !== null };
     },
     comments: (n, ticket) => { const t = ticket === undefined ? { repo: tickets, number: n } : thread(n, ticket); return JSON.parse(run(["api", "--paginate", "--slurp", `repos/${t.repo}/issues/${t.number}/comments`])).flat(); },
     protection: (branch) => {

@@ -7,7 +7,7 @@ import { checkReviewRound, checkReviewerPlace, plannedReviewerPending, recoverHa
 import { readRepos } from "../../../../.agents/repos.mjs";
 import * as run from "../../../../.agents/skills/orchestrate-issues/issue-run.mjs";
 import * as rc from "../../../../.agents/skills/orchestrate-issues/review-checkpoint.mjs";
-import { classifyChecks } from "../../../../.agents/skills/orchestrate-issues/suite-run.mjs";
+import { classifyChecks, suiteRunsOf } from "../../../../.agents/skills/orchestrate-issues/suite-run.mjs";
 
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "review-checkpoint-")));
 console.log(`scratch: ${tmp}`);
@@ -266,6 +266,9 @@ try {
   pull.checks = [ownRun("SUCCESS", { startedAt: "2026-12-02T11:00:00Z" }), ownRun("SKIPPED", { startedAt: "2026-12-02T12:00:00Z" })];
   assert.equal(evidence().suiteGate.result, "passed", "a draft run's skipped gate recorded after the ready run's never supersedes the run that executed");
   assert.deepEqual(classifyChecks([{ name: "lint", workflow: "Other", state: "SUCCESS", startedAt: "2026-12-02T11:00:00Z" }, { name: "lint", workflow: "Other", state: "SKIPPED", startedAt: "2026-12-02T12:00:00Z" }], []).map((x) => x.result), ["skipped"], "only Test Suite checks keep an executed run over a later skipped one");
+  let readable;
+  assert.doesNotThrow(() => { readable = suiteRunsOf([{ workflowName: "Test Suite", detailsUrl: "https://github.com/o/r/actions/runs/1/job/1" }, { workflowName: "Test Suite", detailsUrl: "https://github.com/o/r/actions/runs/2/job/2" }], (id) => { if (id === 1) throw new Error("HTTP 404: Not Found"); return { event: "pull_request", head_sha: "h", path: ".github/workflows/test-suite.yml", pull_requests: [{ number: 500 }] }; }); }, "reading the runs survives one that can no longer be read");
+  assert.deepEqual([readable.get(1), readable.get(2)], [{ event: null, head: null, path: null, prs: [] }, { event: "pull_request", head: "h", path: ".github/workflows/test-suite.yml", prs: [500] }], "a run that can no longer be read, such as a deleted one, counts as unread and never aborts the read of the others");
   assert.deepEqual(classifyChecks([{ name: "packages (sparkdown)", workflow: "Test Suite", state: "FAILURE", startedAt: "2026-12-02T11:00:00Z" }, { name: "packages (sparkdown)", workflow: "Test Suite", state: "SKIPPED", startedAt: "2026-12-02T12:00:00Z" }], []).map((x) => x.result), ["skipped"], "a package job a later ready run legitimately skipped supersedes its earlier failure; only the gate keeps an executed run over a skip");
   pull.checks = [ownRun("SUCCESS"), { name: "skills-checks", state: "SKIPPED" }];
   e = evidence();

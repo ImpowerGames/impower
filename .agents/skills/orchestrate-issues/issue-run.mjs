@@ -1271,6 +1271,7 @@ export function asked(record, { plan: planFile, ticket: number, maintainerReques
 
 export const finishedPull = (pr) => pr?.state === "OPEN" && pr.isDraft === false && pr.approved === true;
 const reviewState = (pr) => (pr.isDraft ? "draft" : "ready and unapproved");
+const unsettledOperation = (record, pr) => (record.operations ?? []).some((o) => o.pr === pr.number && o.kind !== "close" && OPEN_OPERATION.has(o.state));
 
 function readyAction(record, pr, why = "") {
   const op = (record.operations ?? []).find((o) => o.pr === pr.number && o.kind !== "close" && OPEN_OPERATION.has(o.state));
@@ -1483,7 +1484,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
           continue;
         }
       }
-      if (s.status === "exited" && open.length === 1 && finishedPull(open[0])) { const [action, reason] = readyAction(record, open[0], `; ${s.reason}`); add(t, action, reason, extra); continue; }
+      if (s.status === "exited" && open.length === 1 && (finishedPull(open[0]) || unsettledOperation(record, open[0]))) { const [action, reason] = readyAction(record, open[0], `; ${s.reason}`); add(t, action, reason, extra); continue; }
       if (resumable && !reportedSince(own)) { holdPlace(t.number, own); add(t, "collect-report", `${s.reason}; its turn ended with no final report recorded since its last start: read its transcript at ${transcriptOf(own.owner)}, then record its report with result and release it, record its request and answer it by resume, or, when it stopped with work left (a wait on a background task), resume it with a prompt to continue`, extra); continue; }
       holdPlace(t.number, own);
       const action = { live: "observe", waiting: "collect-report", unknown: "blocked-owner-unknown", exited: "release" }[s.status];
@@ -1494,7 +1495,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     if (open.length > 1) { holdPlace(t.number, own); add(t, "decision-needed", `open PRs ${open.map((p) => `#${p.number}`).join(", ")} all belong to this ticket`, { decides: "maintainer" }); continue; }
     if (open.length === 1) {
       const pr = open[0];
-      if (finishedPull(pr)) {
+      if (finishedPull(pr) || unsettledOperation(record, pr)) {
         const reserves = !writerKnownEnded(own);
         if (reserves) holdPlace(t.number, own);
         const [action, reason] = readyAction(record, pr, ` after ${pr.rounds} review rounds`);

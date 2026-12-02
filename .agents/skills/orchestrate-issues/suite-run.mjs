@@ -9,7 +9,8 @@ export const runOf = (url) => Number(/\/actions\/runs\/(\d+)/.exec(url ?? "")?.[
 export function suiteRunsOf(rollup, readRun) {
   const ids = [...new Set((rollup ?? []).filter((c) => c.workflowName === SUITE_WORKFLOW).map((c) => runOf(c.detailsUrl)).filter(Boolean))];
   return new Map(ids.map((id) => {
-    const r = readRun(id);
+    let r = null;
+    try { r = readRun(id); } catch {}
     return [id, { event: r?.event ?? null, head: r?.head_sha ?? null, path: r?.path ?? null, prs: (r?.pull_requests ?? []).map((p) => p.number).filter(Number.isSafeInteger) }];
   }));
 }

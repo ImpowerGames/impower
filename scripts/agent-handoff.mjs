@@ -166,8 +166,9 @@ export function launchEvidence(rows, index) {
   const of = rows.filter((row) => row.index === index);
   const find = (event) => of.find((row) => row.event === event) ?? null;
   const exited = find("exited");
-  const drainConfirmation = exited ? of.slice(of.indexOf(exited) + 1).find((row) => row.event === "execution-drained") ?? null : null;
   const notStarted = find("not-started");
+  const settledAt = exited ?? (find("running") ? null : notStarted);
+  const drainConfirmation = settledAt ? of.slice(of.indexOf(settledAt) + 1).find((row) => row.event === "execution-drained") ?? null : null;
   return { exited, notStarted, service: find("execution-service"), drained: exited?.executionDrained === true || drainConfirmation !== null || notStarted?.executionDrained === true, drainConfirmation, running: find("running"), identified: find("identified"), confirmedAbsent: Boolean(find("confirmed-absent")), reserved: Boolean(find("reserved")), last: of.at(-1) ?? null };
 }
 
@@ -604,10 +605,11 @@ async function confirmDrainedOnce(journalFile, { identifyProcess = processIdenti
   const index = serviceRow.index;
   const evidence = launchEvidence(rows, index);
   const { exited } = evidence;
-  if (!exited) throw refuse(`launch ${index}'s exit was never journalled, so its reviewer may still run`);
+  const ended = exited ?? (evidence.running ? null : evidence.notStarted);
+  if (!ended) throw refuse(`launch ${index}'s exit was never journalled, so its reviewer may still run`);
   const now = new Date().toISOString();
   const blockedReason = rows.find((row, i) => i > rows.indexOf(exited) && row.event === "blocked")?.reason;
-  const complete = async () => settledCompletion(rows, exited, journalFile, { readComment, cwd, blockedReason }).then((completed) => [{ ...completed, recordedAt: now, drainConfirmed: true }, { event: "finished" }], (error) => [{ event: "blocked", reason: COMPLETION_PENDING + error.message }]);
+  const complete = async () => !exited ? [{ event: "blocked", reason: `launch ${index} was refused before its reviewer started (${ended.reason ?? "no reason recorded"}); its execution service has drained` }] : settledCompletion(rows, exited, journalFile, { readComment, cwd, blockedReason }).then((completed) => [{ ...completed, recordedAt: now, drainConfirmed: true }, { event: "finished" }], (error) => [{ event: "blocked", reason: COMPLETION_PENDING + error.message }]);
   const outcome = (ending) => ({ ended: ending.at(-1).event, ...(ending[0].event === "blocked" ? { reason: ending[0].reason } : {}) });
   if (evidence.drainConfirmation) {
     if (!rows.at(-1)?.reason?.startsWith(COMPLETION_PENDING) || rows.at(-1).event !== "blocked") throw refuse(`launch ${index}'s drain was already confirmed at ${evidence.drainConfirmation.time}`);
@@ -615,8 +617,8 @@ async function confirmDrainedOnce(journalFile, { identifyProcess = processIdenti
     appendRows(journalFile, ending, now);
     return { journal: journalFile, index, confirmed: evidence.drainConfirmation, ...outcome(ending) };
   }
-  if (exited.executionDrained !== false) throw refuse(`launch ${index}'s exit row records executionDrained ${exited.executionDrained ?? "missing"}, not a failed drain`);
-  const exitAt = rows.indexOf(exited);
+  if (ended.executionDrained !== false) throw refuse(`launch ${index}'s ${exited ? "exit" : "not-started"} row records executionDrained ${ended.executionDrained ?? "missing"}, not a failed drain`);
+  const exitAt = rows.indexOf(ended);
   const blockedAt = rows.findIndex((row, i) => i > exitAt && row.event === "blocked");
   if (blockedAt < 0 || blockedAt !== rows.length - 1) throw refuse("it does not end blocked after that exit, so its launcher may not have finished");
   if (rows.slice(exitAt + 1, blockedAt).some((row) => !["probe-checkouts-removed", "probe-cleanup-skipped", "probe-cleanup-failed", "review-state-checked"].includes(row.event))) throw refuse("rows other than probe cleanup and the review state check follow that exit; inspect it by hand");
@@ -754,7 +756,7 @@ async function confirmDrainedOnce(journalFile, { identifyProcess = processIdenti
   if (orphans.length) throw refuse(`${orphans.map((p) => `PID ${p.pid} (descended from recorded PID ${serviceRoot(p)})`).join(", ")} still ${orphans.length > 1 ? "run" : "runs"}; only a recorded PID now held by a process newer than the records, and older than its child, shows that child is not the service's`);
   let confirmer = null;
   try { confirmer = os.userInfo().username; } catch {}
-  const drained = { event: "execution-drained", index, step: exited.step, directory, confirmedBy: { pid: process.pid, processIdentity: identifyProcess(process.pid), host, user: confirmer }, census: { processes: processes.length, namingDirectory: 0, childrenOfRecorded: 0, identities, downLogs, pids, servers, ports: checkedPorts } };
+  const drained = { event: "execution-drained", index, step: ended.step, directory, confirmedBy: { pid: process.pid, processIdentity: identifyProcess(process.pid), host, user: confirmer }, census: { processes: processes.length, namingDirectory: 0, childrenOfRecorded: 0, identities, downLogs, pids, servers, ports: checkedPorts } };
   const ending = await complete();
   appendRows(journalFile, [drained, ...ending], now);
   return { journal: journalFile, index, confirmed: drained, ...outcome(ending) };
@@ -935,7 +937,7 @@ function recoverMarkedLock(lock, identifyProcess, host) {
   if (launch && !exited) {
     const running = evidence.running;
     if (!running) {
-      if (!["waiting", "route-probed"].includes(evidence.last.event)) throw refuse(`step ${launch.step} may have spawned a child before its running row; confirm no child of the coordinator runs and inspect it by hand`);
+      if (!evidence.notStarted && !["waiting", "route-probed"].includes(evidence.last.event)) throw refuse(`step ${launch.step} may have spawned a child before its running row; confirm no child of the coordinator runs and inspect it by hand`);
     } else if (!evidence.confirmedAbsent) {
       const identified = evidence.identified;
       const child = identified?.childIdentity;

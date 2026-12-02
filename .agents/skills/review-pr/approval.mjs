@@ -120,10 +120,9 @@ export async function dismiss({ pr, repos = readRepos(), identity, fetch = globa
   return { pr, login: identity.login, dismissed };
 }
 
-export function readApproval(pr, { repos = readRepos(), run = (args) => execFileSync("gh", args, { encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 }) } = {}) {
+export function readApproval(pr, { repos = readRepos(), login = approverLogin(repos), run = (args) => execFileSync("gh", args, { encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 }) } = {}) {
   const pull = JSON.parse(run(["pr", "view", String(pr), "--repo", repos.code, "--json", "state,isDraft,headRefOid"]));
   const reviews = JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repos.code}/pulls/${pr}/reviews?per_page=100`])).flat();
-  const login = approverLogin(repos);
   return { pr, state: pull.state, isDraft: pull.isDraft, head: pull.headRefOid, login, approval: approvalOf(reviews, { login, head: pull.headRefOid }) };
 }
 

@@ -397,6 +397,10 @@ try {
       assert.equal(seen.approved, true, "an approval by the App of the head is read from the PR's reviews");
       assert.equal(mapped([{ id: 1, user: { login: APPROVER }, state: "APPROVED", commit_id: "older" }]).approved, false, "an approval of an older head is none");
       assert.equal(mapped([{ id: 1, user: { login: "someone" }, state: "APPROVED", commit_id: "h" }]).approved, false, "another account's approval is none");
+      const guardCalls = [];
+      const guard = ig.integrationClient({ repository: REPO }, src, { approver: APPROVER, spawn, exec: (cmd, args) => { guardCalls.push(`${cmd} ${args.join(" ")}`); return args[0] === "pr" ? JSON.stringify({ state: "OPEN", isDraft: false, headRefOid: "h", statusCheckRollup: rollup }) : JSON.stringify([[{ id: 1, user: { login: APPROVER }, state: "APPROVED", commit_id: "h" }]]); } }).approval(141);
+      assert.deepEqual(guard, { state: "OPEN", isDraft: false, head: "h", approved: true });
+      assert.deepEqual(guardCalls, [`gh pr view 141 --repo ${REPO} --json state,isDraft,headRefOid`, `gh api --paginate --slurp repos/${REPO}/pulls/141/reviews?per_page=100`], "the read right before the merge call is the pull request's state and then its reviews, with no Actions read after them");
     }
     assert.deepEqual(one.closes, [41, 43, 41, 42], "with one repository closing references count by number, as before");
     assert.deepEqual(split.closes, [43], "with tickets apart only the tickets repository's references close a ticket: not the code repository's #41, another repository's, or a bare one");

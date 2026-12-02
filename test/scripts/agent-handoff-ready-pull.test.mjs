@@ -91,6 +91,12 @@ try {
     assert.deepEqual([notStarted?.slotReleased, notStarted?.executionDrained, /is a draft/.test(notStarted?.reason ?? "")], [true, null, true], "a launch refused before its reviewer started records that, with its slot released");
     const state = roundState([{ file: journalFile, rows, plan: JSON.parse(fs.readFileSync(path.join(scratch, "drafted-at-spawn.json"), "utf8")) }]);
     assert.deepEqual(state.blockers.filter((b) => /may still run|reserved a slot|has no exited row|shutdown is not confirmed/.test(b)), [], "checkpoint accounting reads a launch refused before its reviewer started as settled, never as a reviewer that may still run");
+    const coordinatorRow = rows.find((row) => row.event === "coordinator");
+    const lockFile = git("rev-parse", "--path-format=absolute", "--git-path", "agent-handoff.lock");
+    fs.writeFileSync(lockFile, JSON.stringify({ pid: coordinatorRow.processIdentity.pid, processIdentity: coordinatorRow.processIdentity, host: os.hostname(), startedAt: coordinatorRow.time, journal: journalFile }));
+    let recovered;
+    assert.doesNotThrow(() => { recovered = handoff.recoverHandoffLock(repo, { identifyProcess: () => null, host: os.hostname() }); }, "recover-lock accepts a journal whose launch was refused before its reviewer started");
+    assert.equal(fs.existsSync(lockFile), false, `a lock left by a coordinator that died after a launch refused before its reviewer started is recovered: ${JSON.stringify(recovered)}`);
     const movedHere = [];
     const moved = await launch("moved-at-spawn", [readyState, readyState, (() => { const answer = readyState; return answer; })()].map((answer, i) => (i === 2 ? new Proxy(answer, { get: (target, key) => { if (!movedHere.length) { movedHere.push(true); git("commit", "-q", "--allow-empty", "-m", "moved during the last read"); } return target[key]; } }) : answer)));
     assert.match(moved.error?.message ?? "", new RegExp(`The worktree moved to [0-9a-f]{40} after this step froze ${head}; no reviewer starts on a head other than the one it was given`), "a checkout that moves during the last pull read starts no reviewer, even while GitHub still reports the frozen head");

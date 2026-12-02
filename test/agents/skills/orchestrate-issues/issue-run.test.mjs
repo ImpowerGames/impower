@@ -548,6 +548,9 @@ try {
     assert.equal(actions(plan({ record: mergingRecord }))[105], "merge-gate", "under a merging invocation an approved head goes to the merge gate");
     const merging = plan({ record: mergingRecord, snapshot: { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === 105 ? { ...t, prs: t.prs.map((p) => ({ ...p, approved: false })) } : t)) } });
     assert.equal(actions(merging)[105], "adopt-pr", "under a merging invocation a ready, unapproved pull request is not sent to the merge gate");
+    const pendingReady = plan({ record: { ...settled105(run.readRecord(record)), operations: [{ id: "r1", kind: "ready", ticket: 105, pr: 505, expectHead: "d5", state: "intent" }] }, snapshot: { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === 105 ? { ...t, prs: t.prs.map((p) => ({ ...p, approved: false })) } : t)) } });
+    assert.equal(actions(pendingReady)[105], "reconcile-pending", "a coordinator approval saved but not seen on GitHub is reconciled before the ready, unapproved PR is offered to a writer");
+    assert.match(pendingReady.tickets.find((t) => t.number === 105).reason, /ready r1 of PR #505 at d5 is intent; settle it with checkpoint\.mjs reconcile-operations/);
     assert.equal(run.finishedPull({ state: "OPEN", isDraft: false, approved: true }), true);
     for (const pr of [{ state: "OPEN", isDraft: true, approved: true }, { state: "OPEN", isDraft: false, approved: false }, { state: "OPEN", isDraft: false }, { state: "MERGED", isDraft: false, approved: true }]) assert.equal(run.finishedPull(pr), false, JSON.stringify(pr));
   }
