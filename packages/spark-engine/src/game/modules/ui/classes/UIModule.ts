@@ -2064,7 +2064,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         entry.holds &&
         !entry.branch &&
         roots.has(entry.root) &&
-        (entry.inline || always.some(({ subject }) => matchesStyleSubject(subject, entry, IMAGE_HOLDER_TREE)))
+        (entry.inline === "shows" ||
+          (entry.inline === undefined && always.some(({ subject }) => matchesStyleSubject(subject, entry, IMAGE_HOLDER_TREE))))
       ) {
         for (let at: ImageHolderEntry | undefined = entry; at; at = at.parent) {
           const tag = at.words[0];
@@ -2129,13 +2130,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (reached.length === 0 && this.nameStyleImages(name).length === 0) {
       return;
     }
-    const state = this._state.image?.[target] ?? [];
-    for (const element of reached) {
-      const record = this.styleImageRecord(element);
-      record.held = true;
-      delete record.due;
-      record.shows = structuredClone(state);
-    }
+    this.holdStyleImageElements(reached, this._state.image?.[target] ?? []);
     const named = ((this._state.styleImageNames ??= {})[name] ??= { holds: {} });
     const index = this.targetIndex(target);
     if (index === undefined) {
@@ -2163,7 +2158,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   followStyleImageShows(target: string, sequence: ImageInstruction[]): void {
-    for (const element of this.styleImageReach(target)) {
+    this.followStyleImageElements(this.styleImageReach(target), sequence);
+  }
+
+  followStyleImageElements(elements: readonly Element[], sequence: ImageInstruction[]): void {
+    for (const element of elements) {
       const record = this._state.styleImage?.[element.id];
       if (record?.shows) {
         record.shows = this.image.recorded(structuredClone(record.shows), sequence);
@@ -3112,6 +3111,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         before: before?.id ?? null,
       }),
     );
+    if (this.styleMatchesSiblings()) {
+      this.remarkStyleImages(parent.children);
+    }
   }
 
   protected _entryUpdates = new Map<string, { style: Set<string>; attributes: Set<string> }>();
@@ -11146,7 +11148,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         if (write.kind === "image") {
           if (holds !== undefined) {
-            $.holdStyleImageElements(elements, holds);
+            if (write.image && !write.image.some((e) => e.assets?.length || e.control === "hide")) {
+              $.followStyleImageElements(elements, write.image);
+            } else {
+              $.holdStyleImageElements(elements, holds);
+            }
           }
           void $.image.writeTo(
             write.target,

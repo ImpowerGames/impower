@@ -170,6 +170,46 @@ describe("the player reports a style's `image` (#3062)", () => {
     expect(ui._imageHolders.has(holder)).toBe(true);
   });
 
+  test("a standing holder an update marks reports its picture, and reports it again when marked anew", async () => {
+    const h = createDOMHarness(`layout main {\n  badge { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
+    await h.ready;
+    await flushMicrotasks(10);
+    const ui = h.ui as any;
+    const badge = element(h, "badge") as HTMLElement & { __sdId: string };
+    const view = badge.ownerDocument.defaultView!;
+    const frames: FrameRequestCallback[] = [];
+    view.requestAnimationFrame = (frame: FrameRequestCallback) => frames.push(frame);
+    const pictures: string[] = [];
+    const emit = ui.app.emit.bind(ui.app);
+    ui.app.emit = (message: any) => {
+      if (message?.method === "ui/style-image" && message.params.element === badge.__sdId) {
+        pictures.push(message.params.image);
+      }
+      return emit(message);
+    };
+    let request = 0;
+    const mark = (value: string | null) =>
+      ui.onReceiveRequest({
+        jsonrpc: "2.0",
+        id: `mark${request++}`,
+        method: "ui/update",
+        params: { element: badge.__sdId, attributes: { "data-style-image": value } },
+      });
+    const tick = async () => {
+      for (const frame of frames.splice(0)) frame(16);
+      await flushMicrotasks(10);
+    };
+    badge.style.setProperty("--image", '"ui_box"');
+    await mark("");
+    await tick();
+    expect(pictures).toEqual(["ui_box"]);
+    await mark(null);
+    await tick();
+    await mark("");
+    await tick();
+    expect(pictures).toEqual(["ui_box", "ui_box"]);
+  });
+
   test("stops reading a reused holder once a reconcile removes its mark", async () => {
     const h = createDOMHarness(`layout main {\n  box #image=ui_box { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
     await h.ready;

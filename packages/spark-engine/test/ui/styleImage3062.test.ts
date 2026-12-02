@@ -1551,3 +1551,182 @@ end
     ).toHaveProperty("data-style-image");
   });
 });
+
+describe("a style's `image` through reordered siblings, cast moves, component bodies and inline `none` (#3062)", () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>';
+  const assets = ["resting", "raised", "scripted", "mia@seed"].map((name) => ({
+    uri: `inmemory:///${name}.svg`,
+    type: "image",
+    name,
+    ext: "svg",
+    data: svg,
+  })) as any[];
+  const options = { assets, autoOpenAll: false, reactive: true };
+
+  const sampleOn = async (h: UIHarness, element: string | undefined, image: string) => {
+    expect(element).toBeDefined();
+    h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element, image } } as any);
+    await flushMicrotasks(30);
+  };
+
+  const written = (h: UIHarness, target: string): string[] =>
+    wire(h.messages)
+      .filter((m: any) => m?.method === "ui/write-image" && m.params.target === target)
+      .flatMap((m: any) => m.params.instructions.map((entry: any) => entry.content?.imageNames).filter(Boolean));
+
+  const previewFirstSample = async (story: string): Promise<string[]> => {
+    const line = story.split("\n").findIndex((row) => row.includes("Last cue."));
+    const preview = createHarness(story, line, { ...options, connect: false });
+    preview.game.setStartFrom({ file: MAIN_URI, line });
+    preview.game.simulate();
+    expect(preview.game.simulation).toBe("success");
+    await preview.reconnect();
+    await preview.preview(line);
+    await flushMicrotasks(30);
+    expect(written(preview, "box")).toContain("scripted");
+    preview.reset();
+    const [box] = preview.game.module.ui.findIds("box");
+    await sampleOn(preview, box, "resting");
+    return written(preview, "box");
+  };
+
+  test("a preview counts an always-shown picture a component mounts straight into the element that uses it", async () => {
+    const story = `layout main { box { image } }
+layout hud { frame { emblem } }
+component emblem { badge { image } }
+style frame { > badge { image = raised } }
+style box {
+  image = resting
+  @showing(badge) { image = raised }
+}
+scene start
+  [[show box scripted]] First cue.
+  [[open hud]] Open it.
+  [[close hud]] Close it.
+  Last cue.
+end
+`;
+    const play = createHarness(story, 0, options);
+    await play.ready;
+    play.jumpToFlow("start");
+    for (let i = 0; i < 2; i++) {
+      const next = play.nextBeat();
+      expect(next).toBeDefined();
+      await play.display(next!, true);
+    }
+    const [badge] = play.game.module.ui.findIds("badge");
+    expect(wire(play.messages).find((m: any) => m?.method === "ui/create" && m.params.element === badge)?.params.attributes).toHaveProperty(
+      "data-style-image",
+    );
+    expect(await previewFirstSample(story)).toEqual(["resting"]);
+  });
+
+  test("a preview lets an inline `none` win over a style that always sets a picture", async () => {
+    const story = `layout main { box { image } }
+layout hud { badge #image=none { image } }
+style badge { image = raised }
+style box {
+  image = resting
+  @showing(badge) { image = raised }
+}
+scene start
+  [[show box scripted]] First cue.
+  [[open hud]] Open it.
+  [[close hud]] Close it.
+  Last cue.
+end
+`;
+    expect(await previewFirstSample(story)).toEqual([]);
+  });
+
+  test("reordering siblings stops a sibling selector's match on the element that stays, and clears its picture", async () => {
+    const story = `store items = { {n = 1}, {n = 2} }
+function reverse()
+  items = { items[2], items[1] }
+end
+layout main {
+  frame {
+    for it in items do
+      if it.n == 1 then
+        lead { text "Lead" }
+      else
+        box { image }
+      end
+    end
+  }
+}
+style frame { > lead + box { image = raised } }
+scene start
+  First cue.
+end
+`;
+    const play = createHarness(story, 0, options);
+    await play.ready;
+    const [box] = play.game.module.ui.findIds("box");
+    await sampleOn(play, box, "raised");
+    expect(written(play, "box")).toContain("raised");
+    play.reset();
+    play.game.story.EvaluateFunction("reverse", []);
+    play.game.module.ui.refreshLayouts();
+    await flushMicrotasks(30);
+    expect(play.game.module.ui.findIds("box")).toEqual([box]);
+    const messages = wire(play.messages);
+    expect(messages.some((m: any) => m?.method === "ui/move")).toBe(true);
+    expect(messages.some((m: any) => m?.method === "ui/destroy" && m.params.element === box)).toBe(false);
+    expect(
+      messages.some((m: any) => m?.method === "ui/write-image" && m.params.target === "box" && m.params.instructions.length === 0),
+    ).toBe(true);
+    expect(
+      messages.some((m: any) => m?.method === "ui/update" && m.params.element === box && m.params.attributes?.["data-style-image"] === null),
+    ).toBe(true);
+  });
+
+  test("a cast cue that only moves the portrait keeps the style's picture, through a load", async () => {
+    const story = `define mia as character with
+  name = "MIA"
+end
+layout main {
+  stage {
+    cast {
+      actor { portrait { image } }
+    }
+  }
+}
+style portrait { image = resting; @hovered { image = raised } }
+scene start
+  [[mia@seed]] First cue.
+  [[animate mia to left over 1s]] Move.
+end
+`;
+    const castOptions = { ...options, autoOpenAll: true };
+    const play = createHarness(story, 0, castOptions);
+    await play.ready;
+    play.jumpToFlow("start");
+    const advance = async () => {
+      const next = play.nextBeat();
+      expect(next).toBeDefined();
+      const coordinator = new Coordinator(play.game, next!);
+      for (let i = 0; i < 15; i++) {
+        await flushMicrotasks(25);
+        coordinator.onUpdate({ deltaMS: 100 } as Clock);
+      }
+    };
+    await advance();
+    const portrait = wire(play.messages).find((m: any) => m?.method === "ui/create" && m.params.name.split(" ")[0] === "portrait")
+      ?.params.element;
+    expect(written(play, "portrait").at(-1)).toBe("mia@seed");
+    await sampleOn(play, portrait, "resting");
+    await sampleOn(play, portrait, "raised");
+    expect(written(play, "portrait").at(-1)).toBe("raised");
+    play.reset();
+    await advance();
+    expect(
+      wire(play.messages).find(
+        (m: any) => m?.method === "ui/write-image" && m.params.target === "portrait" && m.params.instructions.some((e: any) => e.control === "animate"),
+      ),
+    ).toBeDefined();
+    const loaded = createHarness(story, 0, { ...castOptions, loadCheckpoint: play.game.save() });
+    await loaded.ready;
+    expect(written(loaded, "portrait").at(-1)).toBe("raised");
+  });
+});

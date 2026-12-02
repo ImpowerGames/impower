@@ -785,6 +785,7 @@ export default class UIManager extends Manager {
       const id = (holder as { __sdId?: unknown }).__sdId;
       if (typeof id !== "string" || this._elements.get(id) !== holder || !holder.hasAttribute(STYLE_IMAGE_ATTRIBUTE)) {
         this._imageHolders.delete(holder);
+        delete (holder as HTMLElement & { __sdStyleImage?: string }).__sdStyleImage;
         continue;
       }
       if (!holder.isConnected) {
@@ -2307,11 +2308,14 @@ export default class UIManager extends Manager {
             if (element.getAttribute("data-follow") === "end") {
               this.followEnd(element);
             }
-            if (
-              params.attributes[STYLE_IMAGE_ATTRIBUTE] != null &&
-              Array.from(element.children).some((child) => child.classList.contains("image"))
-            ) {
-              this.holdImage(element);
+            if (STYLE_IMAGE_ATTRIBUTE in params.attributes) {
+              delete (element as HTMLElement & { __sdStyleImage?: string }).__sdStyleImage;
+              if (
+                params.attributes[STYLE_IMAGE_ATTRIBUTE] != null &&
+                Array.from(element.children).some((child) => child.classList.contains("image"))
+              ) {
+                this.holdImage(element);
+              }
             }
           } else {
             Array.from(element.attributes).forEach((attr) =>
