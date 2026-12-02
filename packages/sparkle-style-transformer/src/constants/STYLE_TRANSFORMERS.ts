@@ -25,6 +25,7 @@ import {
   getCssGlow,
   getCssGrow,
   getCssImage,
+  getCssPictureName,
   getCssInteractable,
   getCssIterations,
   getCssMask,
@@ -253,4 +254,6 @@ export const STYLE_TRANSFORMERS = keepCssWideKeywords({
   "caret-color": getCssColor,
 
   "spinner-color": getCssColor,
+
+  image: getCssPictureName,
 } as const);

@@ -4,6 +4,8 @@ export const SHOWING_ATTRIBUTE = "data-showing";
 
 export const PRESENCE_ATTRIBUTE = "data-presence";
 
+export const STYLE_IMAGE_ATTRIBUTE = "data-style-image";
+
 export const PRESENCE_STATES = ["initial", "show", "hide"] as const;
 
 export type Presence = (typeof PRESENCE_STATES)[number];
@@ -31,6 +33,12 @@ export const GAME_WIDE_STATES: ReadonlyMap<string, { name: RegExp; root: (name: 
   [VARIANT_STATE, { name: LINE_LABEL, root: (name: string) => `[${LINE_VARIANT_ATTRIBUTE}="${name}"]` }],
   [SPEAKER_STATE, { name: DEFINE_NAME, root: (name: string) => `[${LINE_SPEAKER_ATTRIBUTE}="${name}"]` }],
 ]);
+
+export interface GameWideState {
+  state: string;
+  name: string;
+  item: number;
+}
 
 export interface SelectorRefusal {
   kind: "game-wide" | "at-rule-list" | "query-list" | "escape";
@@ -277,6 +285,8 @@ class SparkleSelectorWriter {
 
   readonly roots: string[] = [];
 
+  readonly gameWideStates: GameWideState[] = [];
+
   atRules: string[] = [];
 
   readonly refusals: SelectorRefusal[] = [];
@@ -390,6 +400,7 @@ class SparkleSelectorWriter {
       return written;
     }
     this.roots[this.item] = (this.roots[this.item] ?? "") + rule.root(name);
+    this.gameWideStates.push({ state, name, item: this.item });
     return "";
   }
 
@@ -913,6 +924,29 @@ export const writeSparkleSelectorChecked = (
     refusals: [],
     afterCombinator,
   };
+};
+
+export interface SparkleSelectorReading {
+  items: string[];
+  gameWideStates: GameWideState[];
+  atRules: string[];
+  afterCombinator: boolean;
+  refused: boolean;
+}
+
+export const readSparkleSelector = (selector: string, afterCombinator = false): SparkleSelectorReading => {
+  const writer = new SparkleSelectorWriter(selector, { breakpoints: {}, colorScheme: "attribute", afterCombinator });
+  const written = writer.write();
+  const after = afterCombinator || writer.leftFirstCompound;
+  return writer.refusals.length > 0
+    ? { items: [], gameWideStates: [], atRules: [], afterCombinator: after, refused: true }
+    : {
+        items: splitTopLevelCommas(written),
+        gameWideStates: writer.gameWideStates,
+        atRules: writer.atRules,
+        afterCombinator: after,
+        refused: false,
+      };
 };
 
 export const writeSparkleSelector = (selector: string, options: SparkleSelectorOptions): string => {

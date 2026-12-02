@@ -88,6 +88,7 @@ export interface WriteImageParams {
   time?: number;
   elements?: string[];
   reportsExit?: boolean;
+  bends?: boolean;
 }
 
 export class WriteImageMessage {

@@ -591,6 +591,8 @@ Migrate the native artwork's layer names before re-exporting: export normalizati
 
 A portrait can also move between its states on its own, such as blinking from `eyes.open` to `eyes.closed` and back. [Portrait Morphs](./PortraitMorphs.md) shows how to prepare the layers and declare the movement, and [Talking](./PortraitMorphs.md#talking) shows how to make a character's mouth move while they speak. A portrait made of image files blinks and talks by showing, hiding and fading whole layer files ([Portraits made of image files](./PortraitMorphs.md#portraits-made-of-image-files)). Inside the file, a still portrait may use any SVG styling, but its root may be styled only as [How pictures are drawn before a line shows](#how-pictures-are-drawn-before-a-line-shows) lists, or it shows a placeholder in the previews and nothing in an exported game. A portrait that moves also has to avoid style sheets and the styles and transforms listed in [Art the morph can read](./PortraitMorphs.md#art-the-morph-can-read), or it shows without the morph.
 
+A style can choose a layered picture's options by condition with [`image`](./StyleProps.md#image), written as a script line writes them, so art outside the portrait, such as a text box or a button, bends between its states when the kind of line showing changes or the pointer moves over it.
+
 ## Quick reference
 
 Layer name, read as "show NAME when GROUP is OPTION":

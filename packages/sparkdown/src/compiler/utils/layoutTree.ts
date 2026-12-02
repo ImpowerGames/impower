@@ -36,6 +36,17 @@ interface Where {
   stack: readonly string[];
 }
 
+export function controlFlowBodies(node: IfNode | MatchNode | ForNode): (readonly BodyNode[] | undefined)[] {
+  switch (node.kind) {
+    case "if":
+      return [...node.branches.map((b) => b.children), node.else];
+    case "match":
+      return [...node.cases.map((c) => c.children), node.else];
+    case "for":
+      return [node.children, node.else];
+  }
+}
+
 function fillsOf(call: ElementNode): Map<string, BodyNode[]> {
   const fills = new Map<string, BodyNode[]>();
   const unnamed: BodyNode[] = [];
@@ -92,11 +103,9 @@ export function foldLayoutTree(
       case "element":
         return element(node, where);
       case "if":
-        return alternatives(node, [...node.branches.map((b) => b.children), node.else], where);
       case "match":
-        return alternatives(node, [...node.cases.map((c) => c.children), node.else], where);
       case "for":
-        return alternatives(node, [node.children, node.else], where);
+        return alternatives(node, controlFlowBodies(node), where);
       case "slot":
         return slot(node.name ?? "", where);
       default:

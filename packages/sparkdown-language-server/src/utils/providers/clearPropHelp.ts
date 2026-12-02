@@ -10,6 +10,7 @@ import {
   type Position,
   type Range,
 } from "vscode-languageserver";
+import { STYLE_IMAGE_DOCUMENTATION } from "./styleImageHelp";
 
 const PROPS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Structure.md#25-props";
@@ -24,12 +25,14 @@ const PROP_AFTER_HEAD = /[^\s{;]\s+#([A-Za-z0-9_-]*)$/;
 
 const NAME_AFTER_CURSOR = /^[A-Za-z0-9_-]*/;
 
+const SPARKLE_BODIES = new Set(["LuauLayout", "LuauScreen", "LuauComponent"]);
+
 const VALUE_CONTEXT = /Closure|Interpolat|CallArguments|Parens|Expression|String/;
 
 const VARIANTS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Variants.md";
 
-const LAYOUT_PROPS = [
+const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true }[] = [
   { name: "clear", documentation: CLEAR_PROP_DOCUMENTATION },
   {
     name: "variant",
@@ -45,6 +48,7 @@ const LAYOUT_PROPS = [
       `[Variants](${VARIANTS_GUIDE})`,
     ].join("\n\n"),
   },
+  { name: "image", documentation: STYLE_IMAGE_DOCUMENTATION, anyBody: true },
 ];
 
 export const getLayoutPropCompletions = (
@@ -55,15 +59,16 @@ export const getLayoutPropCompletions = (
   range: (from: number, to: number) => Range,
 ): CompletionItem[] => {
   const typed = PROP_AFTER_HEAD.exec(lineBeforeCursor)?.[1];
+  const inLayout = leftStack.some((node) => node.name === "LuauLayout");
   if (
     typed == null ||
-    !leftStack.some((node) => node.name === "LuauLayout") ||
+    !leftStack.some((node) => SPARKLE_BODIES.has(node.name)) ||
     leftStack.some((node) => VALUE_CONTEXT.test(node.name))
   ) {
     return [];
   }
   const rest = NAME_AFTER_CURSOR.exec(lineAfterCursor)![0];
-  return LAYOUT_PROPS.filter((prop) => prop.name.startsWith(typed)).map((prop) => ({
+  return LAYOUT_PROPS.filter((prop) => (prop.anyBody || inLayout) && prop.name.startsWith(typed)).map((prop) => ({
     label: prop.name,
     kind: CompletionItemKind.Property,
     labelDetails: { description: "prop" },
