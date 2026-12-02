@@ -50,7 +50,7 @@ For `vscode-sparkdown/` changes and the shared language server, invoke `/drive-v
 
 Read [commit and publishing](references/publishing.md) before publishing. Stage deliberately by path, remove only your scratch files, read the commit back, push and create a draft from its template. Include the closing reference, test evidence, limitations and any known performance cost. Read the PR back.
 
-Opening the PR starts the Test Suite workflow. Its package jobs run when the change touches `packages/`, `impower-dev/`, `definitions/` or the root package files and are otherwise skipped; its `test-suite` gate job is the required check and passes either way. Without waiting, read its state for the current head with `gh pr checks`, cite each check as passed, failed or pending and whether the package jobs ran in Testing and verification, and fix any failure it reports as your own correction, even after the PR is ready. Every later push starts a new run.
+Opening the PR starts the Test Suite workflow. Its package jobs run when the change touches a path its `changes` job lists and are otherwise skipped; its `test-suite` gate job is the required check and passes either way. Without waiting, read its state for the current head with `gh pr checks`, cite each check as passed, failed or pending and whether the package jobs ran in Testing and verification, and fix any failure it reports as your own correction, even after the PR is ready. Every later push starts a new run.
 
 ## 8. Adversarial review
 
