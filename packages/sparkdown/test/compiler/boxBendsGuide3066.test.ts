@@ -93,7 +93,9 @@ describe("the bending box sample and its worked example in Screens (#3066)", () 
     }
     expect(diagnosticsOf(compile(`define ben as character with\n  name = "BEN"\nend\n${screen}\n${story}`))).toEqual([]);
     expect(pictures(compile(`${screen}\nscene start\n  Hello.\nend\n`).context?.["style"]?.["box"])).toEqual(BOX_PICTURES);
-    expect(pictures(compile(`${screen}\n${around}\nscene start\n  Hello.\nend\n`).context?.["style"]?.["menu_button"])).toEqual(BUTTON_PICTURES);
+    const aroundStyles = compile(`${screen}\n${around}\nscene start\n  Hello.\nend\n`).context?.["style"];
+    expect(pictures(aroundStyles?.["menu_button"])).toEqual(BUTTON_PICTURES);
+    expect(pictures(aroundStyles?.["continue_indicator"])).toEqual({ "": "ui_arrow" });
     expect(compile(bends!).morphs?.change).toEqual(CHANGE_MORPHS);
   });
 

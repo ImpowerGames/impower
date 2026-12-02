@@ -9510,7 +9510,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         time?: number,
         speaker?: string,
       ) {
-        if (this._redrawing && $.styleImageReach(target).length > 0) {
+        if (
+          this._redrawing &&
+          events.some((event) => event.assets?.length || event.control === "hide") &&
+          $.styleImageReach(target).some((element) => !$._state.styleImage?.[element.id]?.held)
+        ) {
           return;
         }
         const view = this.viewAfter($._state.image?.[target] ?? []);

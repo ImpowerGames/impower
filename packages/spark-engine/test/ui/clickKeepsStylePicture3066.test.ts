@@ -111,10 +111,6 @@ async function start(source: string) {
   return h;
 }
 
-const text = (params: any): string => params.instructions.map((item: any) => item.text).join("");
-const writes = (h: Harness) => wire(h.messages).filter((msg) => msg?.method === "ui/write-text");
-const bubbles = (h: Harness) => writes(h).filter((msg) => /dialogue_bubble-\d+$/.test(msg.params.target));
-const visibleBubbles = (h: Harness) => bubbles(h).filter((msg) => !msg.params.held);
 
 async function reachStartedLine(h: Harness) {
   await click(h);
@@ -131,12 +127,16 @@ async function advanceGathering(h: Harness) {
     await release(h);
     await tick(h);
   }
-  const last = new Map<string, { text: string; instant: boolean }>();
-  for (const { params } of visibleBubbles(h)) {
-    last.set(params.target, { text: text(params), instant: params.instant });
-  }
-  return [...last.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, entry]) => entry);
 }
+
+const pictureWrites = (h: Harness, target: string, src: string) =>
+  wire(h.messages).filter(
+    (message: any) =>
+      message?.method === "ui/write-image" &&
+      message.params?.target === target &&
+      !message.params.held &&
+      JSON.stringify(message.params.instructions).includes(src),
+  );
 
 test("a picture a style chose after a script line survives the click that finishes a gathered run (#3066)", async () => {
   const source = thread("[[show illustration script_picture]]")
@@ -173,6 +173,41 @@ screen textbox {`)
   expect(current(h)._lineStartedMS).not.toBeNull();
   await report("hover_picture");
   expect(shown()).toEqual(["hover_picture"]);
+  h.reset();
   await advanceGathering(h);
   expect(shown()).toEqual(["hover_picture"]);
+  expect(pictureWrites(h, "illustration", "script-picture.png")).toEqual([]);
+});
+
+test("a script line's picture held back while the frame moves reaches the player when a click finishes the run (#3066)", async () => {
+  const source = `${header.replace("screen textbox {", `define first_picture as image with
+  src = "https://example.com/first.png"
+end
+
+define second_picture as image with
+  src = "https://example.com/second.png"
+end
+
+screen textbox {`)}
+scene start
+  [[show illustration first_picture]]
+  JO: Ready to go.
+  [[show illustration second_picture]] JO [message]: ${longMessage}
+  JO [message]: ${nextMessage}
+  JO [message]: ${lastMessage}
+end
+`;
+  const h = await start(source);
+  h.reset();
+  await click(h);
+  for (let count = 0; count < 12 && h.heldLayout().length === 0; count++) {
+    h.releasePresence();
+    await tick(h);
+  }
+  expect(h.heldLayout().length).toBeGreaterThan(0);
+  expect(current(h)._lineStartedMS).toBeNull();
+  expect(h.game.module.ui.state.image?.["illustration"]?.at(-1)?.assets).toEqual(["second_picture"]);
+  expect(pictureWrites(h, "illustration", "second.png")).toEqual([]);
+  await advanceGathering(h);
+  expect(pictureWrites(h, "illustration", "second.png").map((write: any) => write.params.instant)).toContain(true);
 });
