@@ -54,6 +54,15 @@ function defineChain(start: AnyVal): AnyVal[] {
   return chain;
 }
 
+function setField(target: object, key: string, value: unknown): void {
+  Object.defineProperty(target, key, {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+}
+
 function deepMerge(base: AnyVal, override: AnyVal): AnyVal {
   if (
     base == null ||
@@ -67,7 +76,7 @@ function deepMerge(base: AnyVal, override: AnyVal): AnyVal {
   }
   const result: Record<string, AnyVal> = { ...base };
   for (const [k, v] of Object.entries(override)) {
-    const bv = (base as Record<string, AnyVal>)[k];
+    const bv = Object.hasOwn(base, k) ? base[k] : undefined;
     if (
       bv != null &&
       typeof bv === "object" &&
@@ -76,9 +85,9 @@ function deepMerge(base: AnyVal, override: AnyVal): AnyVal {
       typeof v === "object" &&
       !Array.isArray(v)
     ) {
-      result[k] = deepMerge(bv, v);
+      setField(result, k, deepMerge(bv, v));
     } else {
-      result[k] = v;
+      setField(result, k, v);
     }
   }
   return result;
@@ -112,7 +121,7 @@ function convertTable(map: Map<string, AnyVal>, story: Story): unknown {
     const valMap = asMap(val?.value);
     if (valMap && isClosureMap(valMap)) continue;
     const cv = convertValue(val, story);
-    if (cv !== undefined) obj[k] = cv;
+    if (cv !== undefined) setField(obj, k, cv);
   }
   return obj;
 }
@@ -129,7 +138,7 @@ function collectLevelProps(
     const valMap = asMap(val?.value);
     if (valMap && isClosureMap(valMap)) continue;
     const cv = convertValue(val, story);
-    if (cv !== undefined) out[k] = cv;
+    if (cv !== undefined) setField(out, k, cv);
   }
   return out;
 }
@@ -216,12 +225,11 @@ export function buildDefinesContext(
       const dedupeKey = `${typeName}\u0000${defName}`;
       if (emitted.has(dedupeKey)) continue;
       emitted.add(dedupeKey);
-      Object.defineProperty((context[typeName] ??= {}), defName, {
-        value: convertDefine(member, story, OWN_FIELDS[typeName]),
-        writable: true,
-        enumerable: true,
-        configurable: true,
-      });
+      setField(
+        (context[typeName] ??= {}),
+        defName,
+        convertDefine(member, story, OWN_FIELDS[typeName]),
+      );
     }
   }
   applyBuiltinDefaults(context);
