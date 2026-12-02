@@ -37,6 +37,20 @@ export interface SynthPreviewState {
   edited?: boolean;
 }
 
+export function lineAfter(line: number, changes: readonly SparkdownDocumentContentChangeEvent[]) {
+  for (const change of changes) {
+    if (!("range" in change) || change.range.start.line > line) continue;
+    const { range } = change;
+    const lines = change.text.split(/\r\n|\r|\n/).length - 1;
+    if (range.end.line < line || (range.end.line === line && range.end.character === 0)) {
+      line += lines - (range.end.line - range.start.line);
+    } else if (range.start.line < line) {
+      line = range.start.line + lines;
+    }
+  }
+  return line;
+}
+
 const targetKey = ({ uri, name, parent, range }: NonNullable<InspectSynthResult>) =>
   JSON.stringify([uri, name, parent ?? null, range.start.line]);
 
@@ -722,21 +736,17 @@ export class SynthPreviewController {
         }
         this.point = next;
       } else {
-        let line = point.line;
-        for (const change of changes) {
-          if (!("range" in change) || change.range.start.line > line) continue;
-          const { range } = change;
-          const lines = change.text.split(/\r\n|\r|\n/).length - 1;
-          if (range.end.line < line || (range.end.line === line && range.end.character === 0)) {
-            line += lines - (range.end.line - range.start.line);
-          } else if (range.start.line < line) {
-            line = range.start.line + lines;
-          }
-        }
+        const line = lineAfter(point.line, changes);
         const sourceVersion = point.sourceVersion == null ? undefined : version;
         if (line !== point.line || sourceVersion !== point.sourceVersion) {
           this.point = { uri: point.uri, line, sourceVersion };
         }
+      }
+    } else if (!this.explicit && point && point.uri === uri && changes) {
+      const line = lineAfter(point.line, changes);
+      if (line !== point.line) {
+        this.point = { ...point, line };
+        if (this.state?.line === point.line && this.state.target.uri === uri) this.state = { ...this.state, line };
       }
     }
     const scripts = this.state?.target.scripts;

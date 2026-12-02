@@ -1,7 +1,7 @@
 import { EFFECT, EffectChainState } from "@impower/spark-engine/src/game/modules/audio/utils/synthesizeSound";
 import type { SynthFieldSources, SynthFieldValue, SynthOperation } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
 
-export type SynthDraftValues = Record<string, SynthFieldValue | undefined>;
+export type SynthDraftValues = Record<string, SynthFieldValue | readonly Readonly<Record<string, unknown>>[] | undefined>;
 
 export interface SynthChange {
   label: string;
@@ -16,10 +16,16 @@ type Table = Record<string, unknown>;
 const isTable = (value: unknown): value is Table =>
   value != null && typeof value === "object" && !Array.isArray(value);
 
+const isIndex = (key: string) => /^\d+$/.test(key);
+
 export const valueAt = (table: unknown, path: string): unknown => {
   if (!path) return table;
   let value = table;
   for (const key of path.split(".")) {
+    if (Array.isArray(value) && isIndex(key)) {
+      value = value[Number(key)];
+      continue;
+    }
     if (!isTable(value)) return undefined;
     value = value[key];
   }
@@ -40,7 +46,7 @@ export function applySynthValues(synth: Table, inherited: Table | undefined, val
     const keys = path.split(".");
     let table = result;
     for (const key of keys.slice(0, -1)) {
-      if (!isTable(table[key])) table[key] = {};
+      if (!isTable(table[key]) && !Array.isArray(table[key])) table[key] = {};
       table = table[key] as Table;
     }
     table[keys[keys.length - 1]!] = next;

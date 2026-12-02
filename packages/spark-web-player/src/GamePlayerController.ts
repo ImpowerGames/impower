@@ -25,7 +25,7 @@ import {
   EditSynthInPreview,
   type SynthPreviewPoint,
 } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
-import { SynthPreviewController, type SynthPreviewState } from "./synth/SynthPreviewController";
+import { lineAfter, SynthPreviewController, type SynthPreviewState } from "./synth/SynthPreviewController";
 import { RenderSynthMessage } from "./main/workers/messages/RenderSynthMessage";
 import { sharedRenders } from "./synth/sharedRenders";
 import { GameStateMessage, DidChangeGameStateMessage, type CompletionPreviewStatus, type GameState } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
@@ -1837,6 +1837,11 @@ export class GamePlayerController {
       this.host,
     );
     p.onNotification(DidChangeTextDocumentMessage.type, ({ params }) => {
+      const caret = this._synthCaret;
+      if (caret?.uri === params.textDocument.uri) {
+        const line = lineAfter(caret.line, params.contentChanges);
+        if (line !== caret.line) this._synthCaret = { ...caret, line };
+      }
       if (this._synth.invalidate(params.textDocument.uri, params.contentChanges, params.textDocument.version)) {
         this.restoreHeldPreviewOutput();
       }

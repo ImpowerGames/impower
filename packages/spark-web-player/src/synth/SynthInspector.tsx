@@ -1,7 +1,9 @@
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import { schema_synth } from "@impower/spark-engine/src/game/modules/audio/constructors/schema_synth";
 import type { SynthFieldSource, SynthFieldSources } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { EnvelopePoints } from "./EnvelopePoints";
+import { POINTS_PATH } from "./envelopePointOperations";
 import { sameSynthDeclaration, type SynthDeclarationIdentity, type SynthPreviewState } from "./SynthPreviewController";
 import {
   effectChain,
@@ -233,6 +235,15 @@ function sourceOf(fields: SynthFieldSources | undefined, path: string): SynthFie
   return fields?.[path];
 }
 
+function recordAt(fields: SynthFieldSources | undefined, path: string, line: number | undefined) {
+  if (line == null || !fields) return undefined;
+  for (let index = 0; fields[`${path}.${index}`]; index++) {
+    const { start, end } = fields[`${path}.${index}`]!.range;
+    if (start.line <= line && line <= end.line) return index;
+  }
+  return undefined;
+}
+
 function useChange<T extends HTMLElement>(handler: (event: Event) => void) {
   const ref = useRef<T>(null);
   const latest = useRef(handler);
@@ -461,6 +472,7 @@ export function SynthInspector({
   const fieldsRef = useRef<HTMLDivElement>(null);
   const held = useRef<HeldSynth>({ declaration: state.target });
   const followed = useRef<{ line?: number; property?: string }>();
+  const [pointsOpen, setPointsOpen] = useState(true);
   const { target, draft } = state;
   const fresh = draft?.audio ?? state.audio;
   if (sameSynthDeclaration(held.current.declaration, target)) {
@@ -491,6 +503,21 @@ export function SynthInspector({
       .find((element) => element.dataset["synthGroup"] === section);
     if (group) fieldsRef.current.scrollTop = group.offsetTop;
   }, [target.uri, target.name, target.property, state.line, state.edited, base != null]);
+  const activePoint = recordAt(fields, POINTS_PATH, state.line);
+  useEffect(() => {
+    const container = fieldsRef.current;
+    if (activePoint == null || !container) return;
+    if (!pointsOpen) {
+      setPointsOpen(true);
+      return;
+    }
+    const row = container.querySelector(`[data-records="synth-envelope-points"] [data-record-row="${activePoint}"]`);
+    if (!row) return;
+    const view = container.getBoundingClientRect();
+    const { top, bottom } = row.getBoundingClientRect();
+    if (top < view.top) container.scrollTop -= view.top - top + 6;
+    else if (bottom > view.bottom) container.scrollTop += bottom - view.bottom + 6;
+  }, [activePoint, pointsOpen, target.uri, target.name, base != null]);
   const chain = shown ? effectChain(shown) : [...REORDERABLE_EFFECTS];
   const ordered = [
     ...GROUPS.filter(({ key }) => !reorderable.has(key) && GROUPS.findIndex((g) => g.key === key) < GROUPS.findIndex((g) => g.key === "tremolo")),
@@ -619,6 +646,17 @@ export function SynthInspector({
                     </div>
                     {general ? null : <GroupPlot group={key} synth={shown as unknown as Synth} audio={audio} />}
                   </div>
+                ) : null}
+                {key === "envelope" ? (
+                  <EnvelopePoints
+                    shown={shown}
+                    fields={fields}
+                    editable={editable}
+                    editor={edit}
+                    active={activePoint}
+                    open={pointsOpen}
+                    onToggle={() => setPointsOpen((open) => !open)}
+                  />
                 ) : null}
               </section>
             );
