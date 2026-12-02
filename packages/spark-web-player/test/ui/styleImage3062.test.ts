@@ -327,7 +327,7 @@ describe("the player reports a style's `image` (#3062)", () => {
         content: { morph: { plays: [{ timing: { trigger: "change", delay: 0, duration: 0.08 } }], epoch: 0 } },
       },
     ];
-    void Promise.resolve((h.ui as any).bendEnded?.(instructions)).then(() => {
+    void Promise.resolve((h.ui as any).bendEnded?.(instructions, [])).then(() => {
       ended = true;
     });
     await flushMicrotasks(10);

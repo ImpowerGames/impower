@@ -1307,12 +1307,10 @@ export class MorphPlayback {
     if (!Number.isFinite(seconds) || seconds < 0 || this.paused) return;
     this.time += seconds;
     const unpainted = this.holdUnpainted();
+    this.holdWaiters();
     if (!unpainted && seconds === 0) return;
     this.render();
-    if (unpainted) {
-      this.holdWaiters();
-      for (const layer of this.layers) layer.paintedChanges();
-    }
+    if (unpainted) for (const layer of this.layers) layer.paintedChanges();
     this.wakeWaiters();
   }
 
@@ -1330,21 +1328,22 @@ export class MorphPlayback {
     if (!occurrence.preempted) delete occurrence.unpainted;
   }
 
-  protected waiters: { at: number; seconds: number; within: readonly Element[]; resolve: () => void }[] = [];
+  protected waiters: { at: number; seconds: number; spans: readonly Element[]; resolve: () => void }[] = [];
 
-  after(seconds: number, within: readonly Element[] = []): Promise<void> {
+  after(seconds: number, spans: readonly Element[] = []): Promise<void> {
     if (!(seconds > 0) || !this.animating) return Promise.resolve();
     return new Promise((resolve) => {
-      this.waiters.push({ at: this.time + seconds, seconds, within, resolve });
+      this.waiters.push({ at: this.time + seconds, seconds, spans, resolve });
       this.schedule();
     });
   }
 
   protected holdWaiters() {
+    if (this.waiters.length === 0) return;
+    const holding = new Set<Element>([...this.layers].filter((layer) => layer.holdsChange()).map((layer) => layer.span));
+    if (holding.size === 0) return;
     for (const waiter of this.waiters) {
-      if (waiter.within.some((root) => this.layersWithin(root).some((layer) => layer.holdsChange()))) {
-        waiter.at = this.time + waiter.seconds;
-      }
+      if (waiter.spans.some((span) => holding.has(span))) waiter.at = this.time + waiter.seconds;
     }
   }
 
@@ -2867,7 +2866,15 @@ export class MorphLayer {
   }
 
   holdsChange(): boolean {
-    return this.images.some((image) => image.plays.some(({ occurrence }) => !!occurrence?.unpainted && !occurrence.preempted));
+    if (this.frozen || this.disposed) return false;
+    return this.images.some(
+      (image) =>
+        !this.uncomposited(image) &&
+        image.plays.some(
+          ({ play, started, occurrence }) =>
+            play.timing.trigger === "change" && !!occurrence && (!started || (!!occurrence.unpainted && !occurrence.preempted)),
+        ),
+    );
   }
 
   protected hidden(): boolean {

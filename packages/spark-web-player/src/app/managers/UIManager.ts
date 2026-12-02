@@ -3659,7 +3659,11 @@ export default class UIManager extends Manager {
       ),
     );
     const morphs = this.morphs;
-    return span > 0 && morphs ? morphs.after(span, targetEls) : Promise.resolve();
+    if (!(span > 0) || !morphs) return Promise.resolve();
+    const pictures = targetEls.flatMap((targetEl) =>
+      this.getContentElements(targetEl, "image").flatMap((contentEl) => Array.from(contentEl.children)),
+    );
+    return morphs.after(span, pictures);
   }
 
   protected freezeWhenExitStarts(
