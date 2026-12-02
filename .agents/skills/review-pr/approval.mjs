@@ -67,36 +67,52 @@ const appOnly = (identity, what) => {
   if (identity?.mode !== "app") throw new ApprovalRefusal(`Cannot ${what}: the App's token is unavailable on this machine (${identity?.reason ?? "no identity"}). Approvals and dismissals go only through the App; nothing was changed, so the pull request stays as it is and the handoff says why`);
 };
 
+const stateOf = (pull) => (pull?.merged ? "merged" : pull?.state === "open" ? (pull.draft ? "a draft" : "ready") : pull?.state ?? "unreadable");
+
 export async function approve({ pr, head, repos = readRepos(), identity, fetch = globalThis.fetch }) {
   if (!Number.isSafeInteger(pr) || pr < 1) throw new ApprovalRefusal("Name the pull request as a positive number");
   if (!SHA.test(head ?? "")) throw new ApprovalRefusal("Name the head to approve as its full 40-character SHA with --head");
   appOnly(identity, `approve pull request #${pr}`);
   const gh = client(identity, fetch);
-  const pull = await gh.get(`repos/${repos.code}/pulls/${pr}`);
-  if (pull?.state !== "open") throw new ApprovalRefusal(`Pull request #${pr} is ${pull?.merged ? "merged" : pull?.state ?? "unreadable"}; only an open pull request is approved`);
+  const pullUrl = `repos/${repos.code}/pulls/${pr}`;
+  const pull = await gh.get(pullUrl);
+  if (pull?.state !== "open") throw new ApprovalRefusal(`Pull request #${pr} is ${stateOf(pull)}; only an open pull request is approved`);
   if (pull.draft) throw new ApprovalRefusal(`Pull request #${pr} is a draft; mark it ready on its final head before approving it`);
   if (pull.head?.sha !== head) throw new ApprovalRefusal(`Pull request #${pr}'s head is ${pull.head?.sha ?? "unreadable"}, not ${head}; an approval names the current head only`);
-  const existing = approvalOf(await gh.pages(`repos/${repos.code}/pulls/${pr}/reviews?per_page=100`), { login: identity.login, head });
-  if (existing) return { pr, head, review: existing.id, login: identity.login, already: true };
-  const review = await gh.send("POST", `repos/${repos.code}/pulls/${pr}/reviews`, { commit_id: head, event: "APPROVE" });
-  if (review?.state !== "APPROVED" || review.commit_id !== head) throw new ApprovalRefusal(`GitHub recorded review ${review?.id ?? "(no id)"} on pull request #${pr} as ${review?.state ?? "unknown"} at ${review?.commit_id ?? "an unknown commit"}, not an approval of ${head}; read the pull request's reviews before retrying`);
-  const after = await gh.get(`repos/${repos.code}/pulls/${pr}`);
-  if (after?.head?.sha !== head || after.draft) throw new ApprovalRefusal(`Review ${review.id} approves ${head}, but pull request #${pr} moved to ${after?.head?.sha ?? "an unreadable head"}${after?.draft ? " and is a draft" : ""} meanwhile, so the approval does not count; dismiss it with the dismiss command`);
-  return { pr, head, review: review.id, login: identity.login, already: false };
+  const existing = approvalOf(await gh.pages(`${pullUrl}/reviews?per_page=100`), { login: identity.login, head });
+  let id = existing?.id;
+  if (!existing) {
+    const review = await gh.send("POST", `${pullUrl}/reviews`, { commit_id: head, event: "APPROVE" });
+    if (review?.state !== "APPROVED" || review.commit_id !== head) throw new ApprovalRefusal(`GitHub recorded review ${review?.id ?? "(no id)"} on pull request #${pr} as ${review?.state ?? "unknown"} at ${review?.commit_id ?? "an unknown commit"}, not an approval of ${head}; read the pull request's reviews before retrying`);
+    id = review.id;
+  }
+  const after = await gh.get(pullUrl);
+  if (after?.state !== "open" || after.draft || after.head?.sha !== head) throw new ApprovalRefusal(`Review ${id} approves ${head}, but pull request #${pr} is now ${stateOf(after)} at ${after?.head?.sha ?? "an unreadable head"}, so the approval does not count for it; once the pull request is a draft, dismiss the approval with the dismiss command`);
+  return { pr, head, review: id, login: identity.login, already: Boolean(existing) };
 }
+
+export const DISMISS_PASSES = 3;
 
 export async function dismiss({ pr, repos = readRepos(), identity, fetch = globalThis.fetch, message = DISMISS_MESSAGE }) {
   if (!Number.isSafeInteger(pr) || pr < 1) throw new ApprovalRefusal("Name the pull request as a positive number");
   appOnly(identity, `dismiss the approval of pull request #${pr}`);
   const gh = client(identity, fetch);
-  const approvals = approvalsBy(await gh.pages(`repos/${repos.code}/pulls/${pr}/reviews?per_page=100`), identity.login);
-  if (!approvals.length) throw new ApprovalRefusal(`Pull request #${pr} carries no approval by ${identity.login}, so there is nothing to dismiss`);
+  const pullUrl = `repos/${repos.code}/pulls/${pr}`;
+  const pull = await gh.get(pullUrl);
+  if (pull?.state === "open" && !pull.draft) throw new ApprovalRefusal(`Pull request #${pr} is ready; return it to draft first (gh pr ready --undo), since GitHub refuses to merge a draft, so no merge can land between the dismissal and the next change`);
   const dismissed = [];
-  for (const review of approvals) {
-    const result = await gh.send("PUT", `repos/${repos.code}/pulls/${pr}/reviews/${review.id}/dismissals`, { message, event: "DISMISS" });
-    if (result?.state !== "DISMISSED") throw new ApprovalRefusal(`GitHub left review ${review.id} on pull request #${pr} ${result?.state ?? "in an unknown state"} after the dismissal`);
-    dismissed.push({ review: review.id, head: review.commit_id });
+  for (let pass = 0; pass < DISMISS_PASSES; pass++) {
+    const approvals = approvalsBy(await gh.pages(`${pullUrl}/reviews?per_page=100`), identity.login);
+    if (!approvals.length) break;
+    for (const review of approvals) {
+      const result = await gh.send("PUT", `${pullUrl}/reviews/${review.id}/dismissals`, { message, event: "DISMISS" });
+      if (result?.state !== "DISMISSED") throw new ApprovalRefusal(`GitHub left review ${review.id} on pull request #${pr} ${result?.state ?? "in an unknown state"} after the dismissal`);
+      dismissed.push({ review: review.id, head: review.commit_id });
+    }
   }
+  if (!dismissed.length) throw new ApprovalRefusal(`Pull request #${pr} carries no approval by ${identity.login}, so there is nothing to dismiss`);
+  const left = approvalsBy(await gh.pages(`${pullUrl}/reviews?per_page=100`), identity.login);
+  if (left.length) throw new ApprovalRefusal(`Approvals by ${identity.login} kept appearing on pull request #${pr} while it was dismissing them (still approved: ${left.map((r) => `review ${r.id} at ${r.commit_id}`).join(", ")}); find what is approving it and dismiss again`);
   return { pr, login: identity.login, dismissed };
 }
 

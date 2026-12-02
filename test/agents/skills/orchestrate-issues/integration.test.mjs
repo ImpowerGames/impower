@@ -11,6 +11,7 @@ import * as cp from "../../../../.agents/skills/orchestrate-issues/checkpoint.mj
 import * as rc from "../../../../.agents/skills/orchestrate-issues/review-checkpoint.mjs";
 import * as ig from "../../../../.agents/skills/orchestrate-issues/integration.mjs";
 import { approverLogin } from "../../../../.agents/skills/review-pr/approval.mjs";
+import { countedChecks, suiteGate } from "../../../../.agents/skills/orchestrate-issues/suite-run.mjs";
 
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "integration-")));
 console.log(`scratch: ${tmp}`);
@@ -30,6 +31,12 @@ const defaults = run.readWriterDefaults();
   assert.equal(clock.t, 30000, "it polls at the interval");
   clock.t = 0;
   assert.deepEqual(ig.waitForChecks({ client: sequence([pending]), pr: 1, seconds: 40, sleep, now }), { head: "h1", pending: ["Comment Check / comments"] }, "a timeout reports what is still pending and leaves the refusal to the gate");
+  clock.t = 0;
+  const ownGreen = { name: "test-suite", workflow: "Test Suite", state: "SUCCESS", event: "pull_request", runHead: "h1", runPrs: [1] };
+  const dispatchRunning = { name: "test-suite", workflow: "Test Suite", state: "IN_PROGRESS", event: "workflow_dispatch", runHead: "h1", runPrs: [] };
+  assert.deepEqual(ig.waitForChecks({ client: sequence([{ head: "h1", checks: [ownGreen, dispatchRunning] }]), pr: 1, seconds: 600, sleep, now }), { head: "h1", pending: [] }, "the wait ignores a dispatched run the gate ignores");
+  assert.equal(clock.t, 0, "and returns without waiting on it");
+  assert.deepEqual(ig.waitForChecks({ client: sequence([{ head: "h1", checks: [{ ...ownGreen, state: "IN_PROGRESS" }, dispatchRunning] }]), pr: 1, seconds: 40, sleep, now }).pending, ["Test Suite / test-suite"], "the PR's own run still holds the wait");
   assert.deepEqual(ig.waitForChecks({ client: sequence([pending, pending, { ...done, head: "h2" }]), pr: 1, seconds: 600, sleep, now }), { head: "h1", moved: "h2", pending: [] }, "a head that moves during the wait is reported");
   const waitSource = fs.readFileSync(new URL("../../../../.agents/skills/orchestrate-issues/integration.mjs", import.meta.url), "utf8");
   const body = waitSource.slice(waitSource.indexOf("export function waitForChecks"), waitSource.indexOf("export function main"));
@@ -162,7 +169,7 @@ try {
   };
   const APPROVER = approverLogin(readRepos());
   const client = {
-    pull: (pr) => { if (gh.readFail > 0) { gh.readFail--; throw new Error("HTTP 502 while reading the PR"); } const p = structuredClone(gh.pulls.get(pr)); return { ...p, approver: APPROVER, approved: p.approvedHead !== undefined && p.approvedHead === p.head }; },
+    pull: (pr) => { if (gh.readFail > 0) { gh.readFail--; throw new Error("HTTP 502 while reading the PR"); } const p = structuredClone(gh.pulls.get(pr)); return { ...p, checks: p.checks.map((c) => (c.workflow === "Test Suite" && !("runHead" in c) ? { ...c, runHead: p.head, runPrs: [pr] } : c)), approver: APPROVER, approved: p.approvedHead !== undefined && p.approvedHead === p.head }; },
     comments: (n) => { gh.onComments?.(n); return structuredClone(gh.comments.get(n) ?? []); },
     protection: () => structuredClone(gh.protection),
     mainRuns: () => { if (gh.mainRunsFail) throw new Error(gh.mainRunsFail); return structuredClone(gh.mainRuns ?? []); },
@@ -369,18 +376,21 @@ try {
     };
     const one = exercise({ repository: REPO }), split = exercise({ repository: REPO, ticketsRepository: INTERNAL });
     {
-      const rollup = [{ name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/71/job/1" }, { name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/72/job/2" }, { name: "hook-tests", workflowName: "Hook Tests", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/80/job/3" }, { context: "legacy", state: "SUCCESS" }];
+      const rollup = [{ name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/71/job/1" }, { name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/72/job/2" }, { name: "hook-tests", workflowName: "Hook Tests", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/80/job/3" }, { context: "legacy", state: "SUCCESS" }, { context: "test-suite", state: "SUCCESS" }, { name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/73/job/4" }, { name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/74/job/5" }];
       const runReads = [];
+      const runsById = { 71: { event: "pull_request", head_sha: "h", pull_requests: [{ number: 141 }] }, 72: { event: "workflow_dispatch", head_sha: "h", pull_requests: [] }, 73: { event: "pull_request", head_sha: "h", pull_requests: [{ number: 999 }] }, 74: { event: "pull_request", head_sha: "older", pull_requests: [{ number: 141 }] } };
       const mapped = (reviews) => ig.integrationClient({ repository: REPO }, src, { approver: APPROVER, spawn, exec: (cmd, args) => {
         if (args[0] === "pr") return JSON.stringify({ state: "OPEN", isDraft: false, headRefOid: "h", headRefName: "feat/41-alpha", baseRefName: "main", mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", mergeCommit: null, closingIssuesReferences: [], statusCheckRollup: rollup });
         const runRead = /^repos\/acme\/widgets\/actions\/runs\/(\d+)$/.exec(args[1] ?? "");
-        if (runRead) { runReads.push(Number(runRead[1])); return JSON.stringify({ id: Number(runRead[1]), event: { 71: "pull_request", 72: "workflow_dispatch" }[runRead[1]] }); }
+        if (runRead) { runReads.push(Number(runRead[1])); return JSON.stringify({ id: Number(runRead[1]), ...runsById[runRead[1]] }); }
         return JSON.stringify([reviews]);
       } }).pull(141);
       const seen = mapped([{ id: 1, user: { login: APPROVER }, state: "APPROVED", commit_id: "h" }]);
-      assert.deepEqual(runReads, [71, 72], "each Test Suite run a check names is read once, by its id, and no other workflow's run is read");
-      assert.deepEqual(seen.checks.map((c) => c.event), ["pull_request", "workflow_dispatch", null, null], "each check carries the event of the run its details link names");
-      assert.deepEqual(ig.ownChecks(seen.checks).map((c) => c.workflow ?? c.name), ["Test Suite", "Hook Tests", "legacy"], "only the Test Suite's own pull_request run counts; other workflows' checks are unaffected");
+      assert.deepEqual(runReads, [71, 72, 73, 74], "each Test Suite run a check names is read once, by its id, and no other workflow's run is read");
+      assert.deepEqual(seen.checks.map((c) => [c.event ?? null, c.runHead ?? null, c.runPrs ?? null]), [["pull_request", "h", [141]], ["workflow_dispatch", "h", []], [null, null, null], [null, null, null], [null, null, null], ["pull_request", "h", [999]], ["pull_request", "older", [141]]], "each Test Suite check carries the event, commit and pull requests of the run its details link names");
+      assert.deepEqual(countedChecks(seen.checks, { pr: 141, head: "h" }).map((c) => [c.workflow, c.name]), [["Test Suite", "test-suite"], ["Hook Tests", "hook-tests"], [null, "legacy"]], "only the Test Suite's own pull_request run of this head and PR counts, and a same-name status from elsewhere never does; other checks are unaffected");
+      assert.deepEqual(suiteGate(seen.checks, { pr: 141, head: "h" }), { result: "passed", state: "SUCCESS" });
+      assert.deepEqual(suiteGate(seen.checks, { pr: 142, head: "h" }), { result: "missing", state: null }, "another PR's run is not this PR's gate");
       assert.equal(seen.approved, true, "an approval by the App of the head is read from the PR's reviews");
       assert.equal(mapped([{ id: 1, user: { login: APPROVER }, state: "APPROVED", commit_id: "older" }]).approved, false, "an approval of an older head is none");
       assert.equal(mapped([{ id: 1, user: { login: "someone" }, state: "APPROVED", commit_id: "h" }]).approved, false, "another account's approval is none");
@@ -469,11 +479,21 @@ try {
   const dispatched = (state, startedAt = at()) => ({ name: "test-suite", workflow: "Test Suite", state, startedAt, event: "workflow_dispatch" });
   setHead(41, h41, [...passing().filter((c) => c.workflow !== "Test Suite"), dispatched("SUCCESS")]);
   blocked(gate(41), /required check test-suite has not run on/, "a head whose only green Test Suite run was dispatched has no run of its own");
-  blocked(gate(41), /Test Suite ran on [0-9a-f]{40} only outside the PR's own pull_request run \(workflow_dispatch\); a dispatched run informs its writer but never stands in/, "the refusal names the dispatched run");
+  blocked(gate(41), /only the PR's own Test Suite run counts, a pull_request run of [0-9a-f]{40} that names PR #141, and the checks here come from a workflow_dispatch run; a dispatched run informs its writer but never stands in/, "the refusal names the dispatched run");
   setHead(41, h41, [...passing().filter((c) => c.workflow !== "Test Suite"), { ...dispatched("SUCCESS"), event: null }]);
-  blocked(gate(41), /only outside the PR's own pull_request run \(an unread event\)/, "a Test Suite run whose event could not be read does not count");
+  blocked(gate(41), /checks here come from a run whose event could not be read/, "a Test Suite run whose event could not be read does not count");
   setHead(41, h41, [...passing(), dispatched("FAILURE")]);
   assert.ok(gate(41).admitted, "a later dispatched run neither stands in for the PR's own green run nor overrides it");
+  const nonSuite = passing().filter((c) => c.workflow !== "Test Suite");
+  setHead(41, h41, [...nonSuite, { name: "test-suite", workflow: null, state: "SUCCESS", startedAt: at() }]);
+  blocked(gate(41), /required check test-suite has not run on/, "a same-name commit status does not satisfy the Test Suite gate");
+  blocked(gate(41), /checks here come from a test-suite check from a status outside GitHub Actions/, "the refusal names the status");
+  setHead(41, h41, [...nonSuite, { name: "test-suite", workflow: "Other Workflow", state: "SUCCESS", startedAt: at() }]);
+  blocked(gate(41), /required check test-suite has not run on .*|a test-suite check from the Other Workflow workflow/, "a same-name job of another workflow does not satisfy the gate");
+  setHead(41, h41, [...nonSuite, { name: "test-suite", workflow: "Test Suite", state: "SUCCESS", startedAt: at(), event: "pull_request", runHead: h41, runPrs: [999] }]);
+  blocked(gate(41), /a run of pull request #999, not #141/, "another pull request's run of the same head does not count");
+  setHead(41, h41, [...nonSuite, { name: "test-suite", workflow: "Test Suite", state: "SUCCESS", startedAt: at(), event: "pull_request", runHead: "0".repeat(40), runPrs: [141] }]);
+  blocked(gate(41), /a run of 0{40}/, "a run of another commit does not count");
   setHead(41, h41);
 
   Object.assign(gh.pulls.get(141), { isDraft: true });

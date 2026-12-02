@@ -31,7 +31,8 @@ const launch = async (name, pull) => {
   fs.writeFileSync(planFile, JSON.stringify(plan));
   const reads = [];
   let error;
-  try { await handoff.runHandoff(planFile, { repos, jobRoot: scratch, slotRoot: path.join(scratch, `${name}-slots`), readPull: (pr, dir) => { reads.push([pr, dir]); return pull; } }); } catch (caught) { error = caught; }
+  const answers = Array.isArray(pull) ? pull : [pull];
+  try { await handoff.runHandoff(planFile, { repos, jobRoot: scratch, slotRoot: path.join(scratch, `${name}-slots`), readPull: (pr, dir) => { reads.push([pr, dir]); return answers[Math.min(reads.length, answers.length) - 1]; } }); } catch (caught) { error = caught; }
   return { error, reads, launched: fs.existsSync(seen), journal: fs.existsSync(journal), lock: fs.existsSync(git("rev-parse", "--path-format=absolute", "--git-path", "agent-handoff.lock")) };
 };
 
@@ -59,6 +60,17 @@ try {
     assert.throws(() => handoff.checkPullForReview({ state: "OPEN", headRefOid: head }, head, 531), /is a draft/, "a pull request whose draft state is not read as false is treated as a draft");
     assert.doesNotThrow(() => handoff.checkPullForReview({ state: "OPEN", isDraft: false, headRefOid: head }, head, 531));
     console.log("ok: a closed or unreadable pull request is refused, and only an open, ready pull request at the worktree's head passes");
+  }
+  {
+    const readyState = { state: "OPEN", isDraft: false, headRefOid: head };
+    const drafted = await launch("drafted-before-launch", [readyState, { ...readyState, isDraft: true }]);
+    assert.match(drafted.error?.message ?? "", new RegExp(`Pull request #531 is a draft at ${head}`), "the read right before the reviewer launches is checked, not only the one before the lock");
+    assert.equal(drafted.reads.length, 2);
+    assert.equal(drafted.launched, false, "a pull request returned to draft after the lock was taken launches no reviewer");
+    const pushedMeanwhile = await launch("pushed-before-launch", [readyState, { ...readyState, headRefOid: other }]);
+    assert.match(pushedMeanwhile.error?.message ?? "", /pushed head is f{40}, not the worktree's head/);
+    assert.equal(pushedMeanwhile.launched, false);
+    console.log("ok: a pull request that turns draft or moves between the read before the lock and the launch launches no reviewer");
   }
   {
     const ready = await launch("ready", { state: "OPEN", isDraft: false, headRefOid: head });

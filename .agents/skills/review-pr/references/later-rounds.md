@@ -4,14 +4,14 @@ All commands run from the worktree root unless stated otherwise.
 
 ## 6. Later changes send the PR back to draft
 
-An approval counts only for the head it names, and a ready PR is one a reviewer may be reading. Whenever more work lands on the branch (the user gives feedback, a human reviewer asks for something, a late reviewer finally reports, a CI check that was pending at approval fails, you find a defect yourself) dismiss any approval and put the PR back into draft before you start:
+An approval counts only for the head it names, and a ready PR is one a reviewer may be reading. Whenever more work lands on the branch (the user gives feedback, a human reviewer asks for something, a late reviewer finally reports, a CI check that was pending at approval fails, you find a defect yourself) put the PR back into draft and dismiss any approval before you start, in that order:
 
 ```bash
-node .agents/skills/review-pr/approval.mjs dismiss <P>
 gh pr ready --undo
+node .agents/skills/review-pr/approval.mjs dismiss <P>
 ```
 
-The dismiss command removes every approval the App left on the PR and refuses a PR that carries none, or a machine without the App's key, naming the reason; skip it when the PR was never approved, and when it refuses for the key, say so on the review thread, because the approval stays on an older head, where it counts for nothing. Say why in a comment on the [review thread](../../references/publishing.md#the-review-thread) (the PR while the cutover switch is off, the internal ticket once it is on, where the commands themselves still run on the public PR), so the state change is not a mystery to anyone watching. Mark the PR ready again on the corrected, pushed head right before its next reviewer launches.
+GitHub refuses to merge a draft, so no merge can land on the approval between the two commands. The dismiss command removes every approval the App left on the PR, repeating until none remains, and refuses a ready PR, a PR that carries no approval by the App, or a machine without the App's key, naming the reason; skip it when the PR was never approved, and when it refuses for the key, say so on the review thread, because the approval stays on an older head, where it counts for nothing. Say why in a comment on the [review thread](../../references/publishing.md#the-review-thread) (the PR while the cutover switch is off, the internal ticket once it is on, where the commands themselves still run on the public PR), so the state change is not a mystery to anyone watching. Mark the PR ready again on the corrected, pushed head right before its next reviewer launches.
 
 Then assess behavior and risk. PR-body edits or narrow non-behavioral documentation, comments, and test corrections may finish after verification and explicit disclosure without another independent review. Skill instructions, configuration, or tests that change workflow decisions or remove meaningful coverage are not exempt merely because of their file type. Behavior-changing corrections that no planned reviewer of the round has yet reviewed make the reviewed version outdated and require another round before approval.
 
