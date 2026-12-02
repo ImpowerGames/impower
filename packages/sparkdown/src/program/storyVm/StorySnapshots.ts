@@ -75,7 +75,6 @@ export class StorySnapshots {
     if (this._images.has(id)) {
       this._released.add(id);
     }
-    this.forgetIfReleased(id);
   }
 
   protected forgetIfReleased(id: SnapshotId): void {

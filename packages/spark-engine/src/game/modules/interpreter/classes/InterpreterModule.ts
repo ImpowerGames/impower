@@ -1,5 +1,5 @@
 import { getCharacterIdentifier } from "@impower/sparkdown/src/compiler/utils/getCharacterIdentifier";
-import { ObjectValue } from "@impower/sparkdown/src/runtime/Value";
+import type { Value, ValueMap } from "@impower/sparkdown/src/vm";
 import {
   SCAN_CLOSE,
   SCAN_OPEN,
@@ -613,20 +613,22 @@ export class InterpreterModule extends Module<
   }
 
   queue(
-    tables: ObjectValue[],
+    tables: readonly Value[],
     choices: string[],
     content: string,
     source?: ScriptLocation,
   ): void {
-    const read = (table: ObjectValue | undefined, key: string): unknown =>
-      (table?.value?.get(key) as { value?: unknown } | undefined)?.value;
+    const read = (table: Value | undefined, key: string): unknown =>
+      table !== null && typeof table === "object" && !Array.isArray(table)
+        ? (table as ValueMap)[key]
+        : undefined;
     if (tables.some((table) => typeof read(table, "load") === "string")) {
-      const tableText = (table: ObjectValue) => {
+      const tableText = (table: Value) => {
         const text = read(table, "text");
         return typeof text === "string" ? text : "";
       };
       this._state.buffer ??= [];
-      let before: ObjectValue[] = [];
+      let before: Value[] = [];
       let load: string | null = null;
       const flush = () => {
         const text = before.map(tableText).join("");
@@ -665,7 +667,7 @@ export class InterpreterModule extends Module<
       const target = read(table, "target");
       return typeof target === "string" && target;
     });
-    const groupOf = (table: ObjectValue | undefined): string | undefined => {
+    const groupOf = (table: Value | undefined): string | undefined => {
       const group = read(table, "group");
       return typeof group === "string" ? group : undefined;
     };

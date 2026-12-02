@@ -379,10 +379,21 @@ export class StoryVm implements Vm {
     this.attach();
   }
 
-  setProgramRoot(root: ProgramRoot): ProgramSet {
+  get story(): SurfaceStory {
+    return this._story;
+  }
+
+  imageOf(snapshot: SnapshotId): ProgramImage | null {
+    return this.operate(() => this._snapshots.image(snapshot));
+  }
+
+  setProgramRoot(
+    root: ProgramRoot,
+    compiled: { readonly initializersChanged: boolean } = { initializersChanged: false },
+  ): ProgramSet {
     return this.operate(() => {
       const previous = this._story;
-      const declarations = previous.declarationsFor(root);
+      const declarations = compiled.initializersChanged ? null : previous.declarationsFor(root);
       const { story, diagnostics } = constructStory(
         root,
         this._host,
@@ -1087,10 +1098,14 @@ export class StoryVm implements Vm {
       throw new Error("A host function called the story VM that is calling it, and a VM is not re-entrant.");
     }
     this._busy = true;
+    const story = this._story;
+    const onError = story.onError;
+    story.onError = null;
     try {
       this.attach();
       return work();
     } finally {
+      story.onError = onError;
       this.attach();
       this._busy = false;
     }
@@ -1275,21 +1290,20 @@ export class StoryVm implements Vm {
       story.ChooseStart();
       return;
     }
-    const args = target.args ?? [];
     if (target.kind === "flow") {
-      story.ChoosePathString(target.name, true, args.map(valueOfLiteral));
+      story.ChoosePathString(target.name, true, (target.args ?? []).map(valueOfLiteral));
       return;
     }
     story.ChooseAddress(target.address);
     const root = story.root;
     const flow = root.flowAt(target.address);
-    if (args.length > 0 && flow && flow.flow >= 0) {
+    if (target.args && flow && flow.flow >= 0) {
       bindStartArguments(story, {
         from: root.table.symbols[flow.flow]!,
         seed: story.state.storySeed,
         stores: [],
         counts: [],
-        args: [...args],
+        args: [...target.args],
       });
     }
   }

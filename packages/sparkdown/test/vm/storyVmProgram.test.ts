@@ -152,4 +152,26 @@ describe("the story VM's program operations over ProgramStory", () => {
     vm.run();
     expect(thrown.length).toBeGreaterThan(0);
   });
+
+  test("runs the declarations again when the compile says the code they run changed, though the two roots match", () => {
+    const session = programSession(
+      script(
+        "function boost()",
+        "  return 2",
+        "end",
+        "store boosted = boost()",
+        "scene start",
+        "  Boosted {boosted}.",
+        "end",
+      ),
+    );
+    const { vm } = testVm(session.root);
+    expect(vm.global("boosted")).toEqual({ ok: true, value: 2 });
+    const edited = session.edit("return 2", "return 7");
+    expect(vm.setProgramRoot(edited, { initializersChanged: true })).toMatchObject({
+      ok: true,
+      declarations: "rerun",
+    });
+    expect(vm.global("boosted")).toEqual({ ok: true, value: 7 });
+  });
 });

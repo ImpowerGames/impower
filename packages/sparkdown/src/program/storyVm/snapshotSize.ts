@@ -122,7 +122,9 @@ export const snapshotsSize = (owner: ProgramImages, images: readonly ProgramImag
   for (const image of new Set(images)) {
     const parts = imageParts(image);
     bytes += parts.bytes;
-    pending.push(...parts.roots);
+    for (const root of parts.roots) {
+      pending.push(root);
+    }
   }
   const seen = new Set<unknown>();
   while (pending.length > 0) {

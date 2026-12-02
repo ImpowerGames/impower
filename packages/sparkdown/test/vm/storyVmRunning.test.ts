@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { MAIN_URI } from "../program/programHarness";
 import { runToStop, script, vmOf } from "./storyVmHarness";
 
 const MENU = script(
@@ -251,5 +252,38 @@ describe("the story VM's running operations over ProgramStory", () => {
     expect(vm.standing()).toMatchObject({ status: "paused" });
     expect(vm.standing().callDepth).toBeGreaterThan(2);
     expect(vm.stack().length).toBe(vm.standing().callDepth);
+  });
+
+  test("binds a start's arguments to the parameters of the scene it stands in, and an empty list leaves them nil", () => {
+    const lines = ["store a = 5", "scene start", "  Top.", "end", "", "scene s(a)", "  First {a}.", "end"];
+    const { vm, root } = vmOf(script(...lines));
+    const first = root.addressAt(MAIN_URI, lines.indexOf("  First {a}."), {});
+    expect(first).toBeDefined();
+    expect(vm.start({ kind: "address", address: first!, args: [10] }).ok).toBe(true);
+    expect(runToStop(vm).texts).toEqual(["First 10."]);
+    expect(vm.start({ kind: "address", address: first!, args: [] }).ok).toBe(true);
+    const { texts, last } = runToStop(vm);
+    expect(texts).toEqual(["First nil."]);
+    expect(last.diagnostics).toEqual([]);
+  });
+
+  test("reports the script's errors in a run's result while an error handler for direct callers is set, and hands that handler the errors of a direct run", () => {
+    const { vm } = vmOf(script("scene start", '  & error("boom")', "  After.", "end"));
+    const handled: string[] = [];
+    vm.story.onError = (message) => {
+      handled.push(message);
+    };
+    const { last } = runToStop(vm);
+    expect(last.diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
+      expect.stringContaining("boom"),
+    ]);
+    expect(handled).toEqual([]);
+    expect(vm.story.onError).not.toBeNull();
+
+    vm.reset();
+    while (vm.story.canContinue) {
+      vm.story.Continue();
+    }
+    expect(handled).toEqual([expect.stringContaining("boom")]);
   });
 });

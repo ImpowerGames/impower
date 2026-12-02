@@ -1,3 +1,4 @@
+import type { SystemConfiguration } from "../../../src/game/core/types/SystemConfiguration";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
@@ -137,6 +138,7 @@ export function createHarness(
     holdMotionEnded?: boolean;
     assets?: File[];
     scripts?: Record<string, string>;
+    progress?: SystemConfiguration["progress"];
   },
 ): UIHarness {
   const { program, errors } = compileUI(source, {
@@ -153,6 +155,7 @@ export function createHarness(
   const game = new Game({
     program: program as any,
     previewFrom: { file: MAIN_URI, line: startLine },
+    progress: opts?.progress,
     now: () => 0,
     setTimeout: ((fn: Function, ms?: number, ...args: any[]) => {
       if (ms != null && ms > 0) {
@@ -291,15 +294,24 @@ export function createHarness(
     },
     nextBeat() {
       const interpreter: any = game.module.interpreter;
-      const story: any = game.story;
+      const engine: any = game;
       let guard = 0;
-      while (story.canContinue && !interpreter.shouldFlush() && guard < 1000) {
-        story.ContinueAsync();
-        if (story.asyncContinueComplete && story.continueShowedSomething) {
+      while (
+        ["ready", "paused"].includes(game.vm.standing().status) &&
+        !interpreter.shouldFlush() &&
+        guard < 1000
+      ) {
+        const run = game.vm.run({
+          steps: 1,
+          tunnelAtBase: engine._tunnelEndsAtBase ? "end" : "error",
+        });
+        engine.noteRun(run, false);
+        const shown = engine.constructor.shownBy(run.stop);
+        if (shown) {
           interpreter.queue(
-            story.currentDisplayInstructions,
-            story.currentChoices.map((c: any) => c.styledText),
-            story.currentStyledText || "",
+            shown.display,
+            shown.choices.map((c: any) => c.styledText),
+            shown.styledText,
           );
         }
         guard++;

@@ -87,6 +87,10 @@ export class SurfaceStory extends ProgramStory {
   }
 
   protected override reportErrors(): void {
+    if (this.onError !== null) {
+      super.reportErrors();
+      return;
+    }
     const state = this.state;
     if (!state.hasError && !state.hasWarning) {
       return;
