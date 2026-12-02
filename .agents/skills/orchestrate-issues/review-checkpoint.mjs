@@ -9,7 +9,7 @@ import { reviewJobFiles } from "../../../scripts/review-job-root.mjs";
 import { readJournalRows, reviewAccounting } from "../../../scripts/agent-handoff.mjs";
 import { readRepos } from "../../repos.mjs";
 import { requestFacts } from "../ask-maintainer/maintainer-request.mjs";
-import { latestChecks, narrowCi, narrowText, readNarrow, requiredChecksOf, requiredGaps, suiteRunAt, treeReader } from "./narrow-tail.mjs";
+import { latestChecks, narrowCi, narrowText, readNarrow, requiredChecksOf, requiredGaps, resultOf, suiteRunAt, treeReader } from "./narrow-tail.mjs";
 import { MAIN_BRANCH, branchTicket, heldRequest, releaseRaised, launchDirOf, postedReviewRounds, readRecord, repositoriesOf, requestsTracker, startRepositories, updateRecord } from "./issue-run.mjs";
 
 export const FIRST_CHECKPOINT_ROUND = 3;
@@ -17,8 +17,6 @@ export const MAX_REVIEW_ROUNDS = 10;
 export const KINDS = ["finish", "repair", "extend", "accept-unreviewed", "maintainer"];
 export const ASSESSMENT_FIELDS = ["mechanisms", "regressions", "repairOptions", "residualRisk", "coverage", "nextRoundValue", "rationale", "next"];
 export const DISPOSITIONS = ["accepted", "rejected", "covered", "deferred", "none", "open"];
-const PASSED = new Set(["SUCCESS", "NEUTRAL", "SKIPPED"]);
-const PENDING = new Set(["PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING", "REQUESTED"]);
 const MARK = "orchestrate-issues-checkpoint";
 const MAX_COMMENT = 65536;
 const BLOCK = new RegExp(`<!-- ${MARK}\\r?\\n([\\s\\S]*?)\\r?\\n-->`, "g");
@@ -183,7 +181,7 @@ export function acceptanceApplies(decisions, head) {
   return { applies: true, decision: d, reason: `acceptance ${d.id} applies to head ${head}, with ${d.range.from}..${d.range.to} unreviewed` };
 }
 
-const checkResult = (state) => { const s = String(state ?? "").toUpperCase(); return PASSED.has(s) ? "passed" : PENDING.has(s) ? "pending" : "failed"; };
+const checkResult = (state) => { const r = resultOf(state); return r === "skipped" ? "passed" : r; };
 
 export const threadName = (thread) => `review thread ${thread.repo}#${thread.number}`;
 export function checkpointEvidence({ pr, state, pull, comments, git, trusted, record = null, firstRound = FIRST_CHECKPOINT_ROUND, ci = true, where = `PR #${pr}` }) {
@@ -282,7 +280,8 @@ export function decide(record, { ticket: number, kind, assessment: a, inspected,
     const notPassed = e.checks.filter((c) => c.result !== "passed");
     const narrow = e.checks.length && notPassed.length ? narrowCi({ checks: e.checks, narrow: e.narrow }) : null;
     if (!e.checks.length || (notPassed.length && !narrow.applies)) throw new Error(`Every CI check on ${e.head} must have passed: ${notPassed.length ? notPassed.map((c) => `${c.name} ${c.result}`).join(", ") : "none has started"}${narrow ? `; a narrow tail could rely on its affected packages' results instead, but ${narrow.reasons.join("; ")}` : ""}`);
-    const gaps = Array.isArray(e.required) ? requiredGaps(e.checks, e.required) : [];
+    if (!Array.isArray(e.required)) throw new Error(`The checks branch protection requires were not read, so the acceptance cannot show they passed on ${e.head}: ${e.required ?? "no protection was read"}`);
+    const gaps = requiredGaps(e.checks, e.required);
     if (gaps.length) throw new Error(`Every check branch protection requires must have passed on ${e.head}: ${gaps.join("; ")}`);
     if (narrow) extra.narrow = { packages: narrow.packages, testOnly: narrow.testOnly, basis: narrow.basis, basisRun: narrow.basisRun, waived: narrow.waived };
     if (inspected !== e.range.diffSha256) throw new Error(`--inspected must be the SHA-256 of the unreviewed diff you read (${e.range.from}..${e.range.to}), which evidence prints; it is ${inspected ?? "missing"}`);

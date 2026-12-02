@@ -130,12 +130,14 @@ try {
   git(tmp, "init", "-q", "--bare", "-b", "main", remote);
   const clone = (name) => {
     const dir = path.join(tmp, name);
-    git(tmp, "clone", "-q", remote, dir);
+    git(tmp, "clone", "-q", "-c", "core.autocrlf=false", remote, dir);
     for (const [k, v] of [["user.name", "t"], ["user.email", "t@example.invalid"], ["core.autocrlf", "false"]]) git(dir, "config", k, v);
     return dir;
   };
   const src = clone("src");
   fs.writeFileSync(path.join(src, "README.md"), "base\n");
+  const scaffold = { "package.json": JSON.stringify({ workspaces: ["packages/*"] }), "packages/core/package.json": JSON.stringify({ name: "@x/core" }), "packages/ui/package.json": JSON.stringify({ name: "@x/ui", dependencies: { "@x/core": "*" } }), "packages/core/src/core.ts": "export const core = 1;\n", "packages/core/test/core.test.ts": "import { core } from \"../src/core\";\n", ".github/workflows/test-suite.yml": ["jobs:", "  vitest:", "    strategy:", "      matrix:", "        include:", "          - { package: packages/core, shard: 1, shards: 1 }", "          - { package: packages/ui, shard: 1, shards: 2 }", "          - { package: packages/ui, shard: 2, shards: 2 }", ""].join("\n") };
+  for (const [name, text] of Object.entries(scaffold)) { fs.mkdirSync(path.dirname(path.join(src, name)), { recursive: true }); fs.writeFileSync(path.join(src, name), text); }
   git(src, "add", "-A");
   git(src, "commit", "-q", "-m", "base");
   git(src, "push", "-q", "origin", "main");
@@ -166,6 +168,7 @@ try {
     protection: () => structuredClone(gh.protection),
     mainRuns: () => { if (gh.mainRunsFail) throw new Error(gh.mainRunsFail); return structuredClone(gh.mainRuns ?? []); },
     mainRunJobs: () => { if (gh.mainRunJobsFail) throw new Error(gh.mainRunJobsFail); return structuredClone(gh.mainRunJobs ?? []); },
+    requiredChecks: () => structuredClone(gh.protection.required),
     suiteRun: (sha) => structuredClone(gh.suiteRuns?.[sha] ?? { run: 1, jobs: [{ name: "test-suite", conclusion: "success" }] }),
     merge: (pr, head) => {
       gh.mergeCalls.push(ig.mergeArgs(REPO, pr, head));
@@ -667,7 +670,7 @@ try {
   const g42early = gate(42);
   assert.deepEqual([g42early.admitted, g42early.disposition, g42early.acceptance?.id, g42early.reviewedHead], [true, "accepted-unreviewed", early42.id, h42[2]], `an acceptance after round 2 admits its head: ${g42early.blockers.join(" | ")}`);
   h42[3] = commitIn(worktrees[42], "beta.txt", "beta 3\n", "feat: beta round 3 change (#42)"); push(42); setHead(42, h42[3]); reviewed(142, 3, h42[3]);
-  const correction = commitIn(worktrees[42], "beta.txt", "beta correction\n", "fix: round 3 correction (#42)");
+  const correction = commitIn(worktrees[42], "packages/core/test/core.test.ts", "console.log(core);\n", "fix: round 3 correction (#42)");
   setHead(42, push(42));
   report(42, h42[3], "round 3's correction is unreviewed; the checkpoint decides it");
   blocked(gate(42), new RegExp(`not the last independently reviewed head ${h42[3]}.*unreviewed after it: ${correction.slice(0, 9)}`), "an unreviewed correction without an acceptance");
@@ -687,17 +690,30 @@ try {
   {
     const pull42 = gh.pulls.get(142), kept = { checks: pull42.checks, mergeState: pull42.mergeState };
     const suite = (name, state) => ({ name, workflow: "Test Suite", state, startedAt: at() });
-    pull42.checks = [suite("test-suite", "IN_PROGRESS"), suite("packages/core", "SUCCESS"), suite("packages/ui (1/2)", "IN_PROGRESS"), suite("app", "QUEUED"), { name: "hook-tests", workflow: "Hook Tests", state: "SUCCESS", startedAt: at() }];
+    gh.suiteRuns = { [h42[3]]: { run: 9, jobs: ["changes / detect", "packages/core", "packages/ui (1/2)", "packages/ui (2/2)", "test-suite"].map((name) => ({ name, conclusion: "success" })) } };
+    pull42.checks = [suite("changes / detect", "SUCCESS"), suite("packages/core", "SUCCESS"), suite("packages/ui (1/2)", "IN_PROGRESS"), suite("packages/ui (2/2)", "QUEUED"), { name: "hook-tests", workflow: "Hook Tests", state: "SUCCESS", startedAt: at() }];
     pull42.mergeState = "UNSTABLE";
+    const real = ig.gatherFacts({ record: record(), ticket: 42, pr: 142, client, git: gitOf(src) });
+    assert.deepEqual([real.narrow.from, real.narrow.head, real.narrow.affected.narrow, real.narrow.affected.testOnly, real.narrow.affected.packages, real.narrow.basis.run, real.narrow.required], [h42[3], correction, true, true, ["packages/core"], 9, []], "the gate reads the accepted tail from the acceptance's range to the head, the reviewed head's run and the protection");
+    const realGate = gate(42, record(), real);
+    trace("gate-42-narrow", realGate);
+    assert.deepEqual([realGate.admitted, realGate.disposition, realGate.narrow], [true, "accepted-unreviewed", { applies: true, packages: ["packages/core"], testOnly: true, basis: h42[3], basisRun: 9, tolerated: ["Test Suite / packages/ui (1/2)", "Test Suite / packages/ui (2/2)", "Test Suite / test-suite"], waived: [{ label: "Test Suite / packages/ui (1/2)", state: "IN_PROGRESS" }, { label: "Test Suite / packages/ui (2/2)", state: "QUEUED" }, { label: "Test Suite / test-suite", state: "NOT_STARTED" }] }], `a test-only tail merges on its package's green jobs while the aggregate gate job has not been created: ${realGate.blockers.join(" | ")}`);
+    {
+      const corePending = { head: correction, checks: pull42.checks.map((c) => (c.name === "packages/core" ? suite("packages/core", "IN_PROGRESS") : c)) };
+      const timeline = [corePending, corePending, corePending, { head: correction, checks: pull42.checks }];
+      let polls = 0;
+      const waited = ig.waitForMerge({ client: { pull: () => timeline[Math.min(polls++, timeline.length - 1)] }, pr: 142, seconds: 600, facts: real, sleep: () => {}, now: () => 0 });
+      assert.deepEqual([waited, polls], [{ head: correction, pending: [], tolerated: ["Test Suite / packages/ui (1/2)", "Test Suite / packages/ui (2/2)"] }, 4], "the merge wait, on the gate's own facts, holds while the affected package runs and ends once only waived checks are pending");
+    }
+    blocked(gate(42, record(), { ...real, protection: { ...real.protection, required: ["test-suite"] }, narrow: { ...real.narrow, required: ["test-suite"] } }), /required check test-suite has not run/, "a gate job branch protection requires is never waived, created or not");
+    pull42.checks = [suite("test-suite", "IN_PROGRESS"), suite("packages/core", "SUCCESS"), suite("packages/ui (1/2)", "IN_PROGRESS"), suite("app", "QUEUED"), { name: "hook-tests", workflow: "Hook Tests", state: "SUCCESS", startedAt: at() }];
     const facts = ig.gatherFacts({ record: record(), ticket: 42, pr: 142, client, git: gitOf(src) });
-    assert.deepEqual([facts.narrow.from, facts.narrow.head, facts.narrow.affected.narrow], [h42[3], correction, false], "the gate reads the accepted tail from the acceptance's range to the head");
-    const wide = gate(42, record(), facts);
-    blocked(wide, /checks Test Suite \/ test-suite, Test Suite \/ packages\/ui \(1\/2\), Test Suite \/ app still pending/, "a tail touching anything else waits for the full suite");
-    assert.match(wide.narrow.reasons.join("; "), /beta\.txt, outside every workspace package/);
-    assert.deepEqual([facts.narrow.basis.run, facts.narrow.required], [1, []], "the gate reads the range start's Test Suite run and the protection it already read");
     const graph = { workspaces: ["app", "packages/core", "packages/ui"], edges: [["packages/core", "packages/ui"], ["packages/ui", "app"]], referenced: [], jobs: ["app", "packages/core", "packages/ui"], jobNames: ["app", "packages/core", "packages/ui (1/2)", "packages/ui (2/2)"] };
     const basis = [{ name: "app", conclusion: "success" }, { name: "packages/ui (1/2)", conclusion: "success" }, { name: "packages/ui (2/2)", conclusion: "success" }, { name: "test-suite", conclusion: "success" }];
     const narrowed = (files, jobs = basis, more = {}) => ({ ...facts, pull: client.pull(142), ...more, narrow: { ...facts.narrow, graph, affected: nt.affectedPackages(files, graph), basis: { sha: facts.narrow.from, run: 9, jobs }, required: more.protection?.required ?? [] } });
+    const wide = gate(42, record(), narrowed(["packages/core/test/core.test.ts", "README.md"]));
+    blocked(wide, /checks Test Suite \/ test-suite, Test Suite \/ packages\/ui \(1\/2\), Test Suite \/ app still pending/, "a tail touching anything else waits for the full suite");
+    assert.match(wide.narrow.reasons.join("; "), /README\.md, outside every workspace package/);
     const testOnly = gate(42, record(), narrowed(["packages/core/test/core.test.ts"]));
     trace("gate-42-narrow", testOnly);
     assert.deepEqual([testOnly.admitted, testOnly.disposition, testOnly.narrow], [true, "accepted-unreviewed", { applies: true, packages: ["packages/core"], testOnly: true, basis: h42[3], basisRun: 9, tolerated: ["Test Suite / app", "Test Suite / packages/ui (1/2)", "Test Suite / test-suite"], waived: [{ label: "Test Suite / app", state: "QUEUED" }, { label: "Test Suite / packages/ui (1/2)", state: "IN_PROGRESS" }, { label: "Test Suite / test-suite", state: "IN_PROGRESS" }] }], `a test-only tail merges on its package's green jobs: ${testOnly.blockers.join(" | ")}`);

@@ -188,7 +188,8 @@ export function admission(record, { ticket: number, pr, snapshot, facts, git, ru
   const narrowRead = disposition === "accepted-unreviewed" && facts.narrow?.from === acceptance.range?.from && facts.narrow?.head === head ? facts.narrow : null;
   const narrow = disposition === "accepted-unreviewed" && checks.some((c) => c.result !== "passed") ? narrowCi({ checks: pull.checks, required: protection.required, narrow: narrowRead }) : null;
   const tolerated = new Set(narrow?.applies ? narrow.tolerated : []);
-  blockers.push(...ciBlockers(checks.filter((c) => !tolerated.has(label(c))), required.filter((name) => !checks.some((c) => c.name === name && tolerated.has(label(c)))), head));
+  const stillRequired = narrow?.applies ? required.filter((name) => protection.required.includes(name) || checks.some((c) => c.name === name && !tolerated.has(label(c)))) : required;
+  blockers.push(...ciBlockers(checks.filter((c) => !tolerated.has(label(c))), stillRequired, head));
   const verdict = mainVerdict(facts.mainRuns);
   const unrepaired = verdict.verdict === "red" ? repairGaps(verdict, facts.redRepair, checks, head) : [];
   const mainCi = verdict.verdict === "red" ? { ...verdict, repair: unrepaired.length === 0 } : verdict;

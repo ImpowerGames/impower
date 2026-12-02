@@ -10,7 +10,7 @@ const PASSED = new Set(["SUCCESS", "NEUTRAL"]);
 const PENDING = new Set(["", "PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING", "REQUESTED"]);
 export const resultOf = (state) => { const s = String(state ?? "").toUpperCase(); return PASSED.has(s) ? "passed" : s === "SKIPPED" ? "skipped" : PENDING.has(s) ? "pending" : "failed"; };
 const label = (c) => (c.workflow ? `${c.workflow} / ${c.name}` : c.name);
-const within = (file, dir) => file === dir || file.startsWith(`${dir}/`);
+const within = (file, dir) => dir === "" || file === dir || file.startsWith(`${dir}/`);
 const stripExt = (file) => file.replace(/\.[^./]+$/, "");
 const firstLine = (error) => String(error.stderr || error.message).trim().split("\n")[0];
 const posix = (p) => p.split("/").reduce((out, part) => (part === ".." ? out.slice(0, -1) : part === "." || part === "" ? out : [...out, part]), []).join("/");
@@ -21,6 +21,7 @@ export function treeReader(checkout) {
     changedFiles: (from, to) => git("diff", "--name-only", "-z", "--no-renames", from, to).split("\0").filter(Boolean),
     show: (rev, file) => { try { return git("show", `${rev}:${file}`); } catch { return null; } },
     dirs: (rev, dir) => git("ls-tree", "-d", "--name-only", rev, `${dir}/`).split("\n").filter(Boolean),
+    files: (rev) => git("ls-tree", "-r", "--name-only", "-z", rev).split("\0").filter(Boolean),
     relativeStrings: (rev, dirs) => {
       let out;
       try { out = git("grep", "-I", "-o", "-E", "['\"`]\\.\\.?[/\\\\][^'\"`[:space:]]*['\"`]", rev, "--", ...dirs); } catch (error) { if (error.status === 1) return []; throw error; }
@@ -30,6 +31,23 @@ export function treeReader(checkout) {
 }
 
 export const resolveSpec = (file, spec) => posix(`${file.split("/").slice(0, -1).join("/")}/${spec.replace(/\\+/g, "/").replace(/[?#].*$/, "")}`);
+const GLOB = /[*{[]/;
+const globSource = (pattern) => pattern.replace(/[.+^$()|\\]/g, "\\$&").replace(/\*\*\/?/g, "\u0000").replace(/\*/g, "[^/]*").replace(/\u0000/g, "(?:.*/)?").replace(/\{([^{}]*)\}/g, (_, alts) => `(?:${alts.split(",").join("|")})`);
+export const covers = (reference, file) => (GLOB.test(reference) ? new RegExp(`^${globSource(reference)}$`).test(file) : reference === file || reference === stripExt(file));
+const ownerPath = (target) => { const parts = target.split("/"); const glob = parts.findIndex((p) => GLOB.test(p)); return glob < 0 ? target : parts.slice(0, glob).join("/"); };
+
+export function matrixJobs(workflow) {
+  const lines = String(workflow).split(/\r?\n/);
+  const start = lines.findIndex((line) => /^\s+include:\s*$/.test(line));
+  const jobs = [];
+  if (start < 0) return jobs;
+  for (const line of lines.slice(start + 1)) {
+    const item = /^\s+-\s+\{\s*package:\s*(\S+),\s*shard:\s*(\d+),\s*shards:\s*(\d+)\s*\}\s*$/.exec(line);
+    if (item) jobs.push({ package: item[1], shard: Number(item[2]), shards: Number(item[3]) });
+    else if (!/^\s*#/.test(line)) break;
+  }
+  return jobs;
+}
 
 export function workspaceGraph(tree, rev) {
   const root = JSON.parse(tree.show(rev, "package.json") ?? "{}");
@@ -48,46 +66,58 @@ export function workspaceGraph(tree, rev) {
     workspaces.push({ dir, name: pkg.name ?? null, deps: [...new Set(["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"].flatMap((k) => Object.keys(pkg[k] ?? {})))] });
   }
   const owner = (file) => workspaces.filter((w) => within(file, w.dir)).sort((a, b) => b.dir.length - a.dir.length)[0]?.dir ?? null;
-  const edges = new Set(), referenced = new Set();
+  const edges = new Set(), testReads = new Set(), referenced = new Set(), dirRefs = new Set();
   const looksTest = (file) => TEST_NAME.test(file) && TEST_DIR.test(file);
+  const runtime = (file) => /(^|\/)src\//.test(file) && !looksTest(file);
   const byName = new Map(workspaces.filter((w) => w.name).map((w) => [w.name, w.dir]));
   for (const w of workspaces) for (const d of w.deps) if (byName.has(d) && byName.get(d) !== w.dir) edges.add(`${byName.get(d)}\n${w.dir}`);
+  const files = new Set(tree.files(rev)), folders = new Set([""]);
+  for (const f of files) { const parts = f.split("/"); for (let i = 1; i < parts.length; i++) folders.add(parts.slice(0, i).join("/")); }
   const outgoing = new Map(), reached = [];
   for (const { file, spec } of tree.relativeStrings(rev, workspaces.map((w) => w.dir))) {
-    const target = resolveSpec(file, spec), from = owner(file), to = owner(target);
-    if (from && to && from !== to) edges.add(`${to}\n${from}`);
-    for (const key of [file, stripExt(file)]) (outgoing.get(key) ?? outgoing.set(key, new Set()).get(key)).add(target);
-    if (from && (to !== from || !looksTest(file))) reached.push(target);
+    const target = resolveSpec(file, spec), from = owner(file);
+    if (!from) continue;
+    const reads = runtime(file) ? edges : testReads;
+    if (!GLOB.test(target) && !files.has(target) && folders.has(target)) {
+      for (const w of workspaces) if (w.dir !== from && (within(w.dir, target) || within(target, w.dir))) reads.add(`${w.dir}\n${from}`);
+      dirRefs.add(`${target}\n${from}\n${runtime(file) ? "source" : "test"}`);
+      continue;
+    }
+    const to = owner(ownerPath(target));
+    if (to && from !== to) reads.add(`${to}\n${from}`);
+    (outgoing.get(file) ?? outgoing.set(file, new Set()).get(file)).add(target);
+    if (to !== from || !looksTest(file)) reached.push(target);
   }
   while (reached.length) {
     const target = reached.pop();
-    for (const key of [target, stripExt(target)]) {
-      if (referenced.has(key)) continue;
-      referenced.add(key);
-      for (const next of outgoing.get(key) ?? []) reached.push(next);
-    }
+    if (referenced.has(target)) continue;
+    referenced.add(target);
+    for (const [from, targets] of outgoing) if (covers(target, from)) for (const next of targets) reached.push(next);
   }
   const suite = tree.show(rev, SUITE_FILE) ?? "";
-  const jobNames = [...suite.matchAll(/\{\s*package:\s*([^,\s}]+)\s*,\s*shard:\s*(\d+)\s*,\s*shards:\s*(\d+)\s*\}/g)].map(([, p, i, n]) => (Number(n) > 1 ? `${p} (${i}/${n})` : p));
+  const jobNames = matrixJobs(suite).map((j) => (j.shards > 1 ? `${j.package} (${j.shard}/${j.shards})` : j.package));
   const jobs = [...new Set(jobNames.map((n) => n.replace(/ \(\d+\/\d+\)$/, "")))].sort();
-  return { workspaces: workspaces.map((w) => w.dir), edges: [...edges].map((e) => e.split("\n")).sort(), referenced: [...referenced].sort(), jobs, jobNames: [...new Set(jobNames)].sort() };
+  return { workspaces: workspaces.map((w) => w.dir), edges: [...edges].map((e) => e.split("\n")).sort(), testReads: [...testReads].filter((e) => !edges.has(e)).map((e) => e.split("\n")).sort(), referenced: [...referenced].sort(), dirRefs: [...dirRefs].map((e) => e.split("\n")).sort(), jobs, jobNames: [...new Set(jobNames)].sort() };
 }
 
-export const isTestFile = (file, graph) => TEST_NAME.test(file) && TEST_DIR.test(file) && !(graph.referenced ?? []).some((r) => r === file || r === stripExt(file));
+export const isTestFile = (file, graph) => TEST_NAME.test(file) && TEST_DIR.test(file) && !(graph.referenced ?? []).some((r) => covers(r, file));
 
 export function affectedPackages(files, graph) {
   const enclosing = (file) => graph.workspaces.filter((d) => within(file, d));
   const dependents = new Map();
   for (const [to, from] of graph.edges) (dependents.get(to) ?? dependents.set(to, new Set()).get(to)).add(from);
-  const outside = [], untested = [], affected = new Set(), sources = new Set();
+  const outside = [], untested = [], affected = new Set(), sources = new Set(), readBySource = new Set();
   for (const file of files) {
     const dirs = enclosing(file);
     if (!dirs.length) { outside.push(file); continue; }
     if (!dirs.some((d) => graph.jobs.includes(d))) untested.push(file);
-    for (const d of dirs) { affected.add(d); if (!isTestFile(file, graph)) sources.add(d); }
+    const test = isTestFile(file, graph);
+    for (const d of dirs) { affected.add(d); if (!test) sources.add(d); }
+    if (test) for (const [dir, reader, kind] of graph.dirRefs ?? []) if (within(file, dir)) for (const d of enclosing(reader)) { affected.add(d); if (kind === "source") { sources.add(d); readBySource.add(file); } }
   }
   const queue = [...sources], seen = new Set(sources);
   while (queue.length) for (const next of dependents.get(queue.shift()) ?? []) if (!seen.has(next)) { seen.add(next); affected.add(next); queue.push(next); }
+  for (const [read, reader] of graph.testReads ?? []) if (seen.has(read)) for (const d of enclosing(reader)) affected.add(d);
   const reasons = [
     ...(files.length ? [] : ["the tail changes no file"]),
     ...(outside.length ? [`the tail changes ${outside.join(", ")}, outside every workspace package`] : []),
@@ -95,7 +125,7 @@ export function affectedPackages(files, graph) {
   ];
   return {
     narrow: reasons.length === 0, reasons,
-    testOnly: files.length > 0 && files.every((f) => isTestFile(f, graph)),
+    testOnly: files.length > 0 && files.every((f) => isTestFile(f, graph) && !readBySource.has(f)),
     packages: [...affected].filter((d) => graph.jobs.includes(d)).sort(),
   };
 }
@@ -147,6 +177,7 @@ export function narrowCi({ checks, required = [], narrow }) {
     if (!basisPassed.has(name)) { reasons.push(`unaffected package job ${name} has not passed on the head or in ${SUITE_WORKFLOW} run ${basis.run} on ${basis.sha}`); continue; }
     if (c) waived.push({ label: label(c), state: c.state });
   }
+  if (!suite.some((c) => c.name === SUITE_GATE) && !needed.has(SUITE_GATE)) waived.push({ label: `${SUITE_WORKFLOW} / ${SUITE_GATE}`, state: "NOT_STARTED" });
   for (const c of suite.filter((x) => !expected.has(x.name))) {
     if (c.name === SUITE_GATE && c.result === "pending" && !needed.has(c.name)) { waived.push({ label: label(c), state: c.state }); continue; }
     if (c.result !== "passed" && !(c.result === "skipped" && jobPackage(c.name, graph.jobs) === null && /\$\{\{/.test(c.name))) reasons.push(`${label(c)} is ${c.result} on the head; only package jobs and the ${SUITE_GATE} gate may be pending`);

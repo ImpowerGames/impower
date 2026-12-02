@@ -39,6 +39,12 @@ try {
   put("test/tooling/check.test.mjs", "console.log(1);\n");
   put("packages/ui/src/ui.ts", "import { core } from \"@x/core\";\n");
   put("packages/util/src/util.ts", "export const util = 1;\n");
+  put("packages/util/src/entry.ts", "export const values = import.meta.glob(\"../test/*.data.test.ts\", { eager: true });\n");
+  put("packages/util/test/value.data.test.ts", "export const value = 1;\n");
+  put("packages/util/src/reader.ts", "export const dir = new URL(\"../fixtures\", import.meta.url);\n");
+  put("packages/util/fixtures/test/read.test.ts", "export const read = 1;\n");
+  put("packages/util/test/plain.test.ts", "export const plain = 1;\n");
+  put("packages/dotted/test/scan.test.ts", "const scanned = readdirSync(new URL(\"../../util/test\", import.meta.url));\n");
   put("packages/dotted/src/dotted.ts", "export * from \"./../../util/src/util?raw\";\n");
   put("packages/slash/src/slash.ts", "const p = \"..\\\\..\\\\util\\\\src\\\\util.ts\";\n");
   put("packages/fixtures/test/uses.test.ts", "import { shared } from \"../../core/test/shared.test\";\n");
@@ -46,6 +52,7 @@ try {
   put("app/webview/src/view.ts", "export const view = 1;\n");
   put("grammar/src/grammar.yaml", "name: x\n");
   put("README.md", "root\n");
+  put("packages/util/workflow-note.md", "{ package: packages/ghost, shard: 1, shards: 1 }\n");
   put(nt.SUITE_FILE, matrix([["app", 1, 1], ["packages/core", 1, 1], ["packages/dotted", 1, 1], ["packages/fixtures", 1, 1], ["packages/slash", 1, 1], ["packages/ui", 1, 2], ["packages/ui", 2, 2], ["packages/util", 1, 1]]));
   git("add", "-A");
   git("commit", "-q", "-m", "base");
@@ -55,7 +62,8 @@ try {
   assert.deepEqual(graph.workspaces, ["app", "app/webview", "grammar", "packages/core", "packages/dotted", "packages/fixtures", "packages/slash", "packages/ui", "packages/util"], "workspaces expand globs, drop negations and need a package.json");
   assert.deepEqual(graph.jobs, ["app", "packages/core", "packages/dotted", "packages/fixtures", "packages/slash", "packages/ui", "packages/util"], "the packages the Test Suite tests come from its matrix");
   assert.deepEqual(graph.jobNames, ["app", "packages/core", "packages/dotted", "packages/fixtures", "packages/slash", "packages/ui (1/2)", "packages/ui (2/2)", "packages/util"], "every matrix job is expected by name, shards included");
-  assert.deepEqual(graph.edges, [["packages/core", "packages/fixtures"], ["packages/core", "packages/ui"], ["packages/ui", "app"], ["packages/util", "app"], ["packages/util", "packages/dotted"], ["packages/util", "packages/slash"]], "edges come from declared dependencies and from ../, ./../ and backslash paths into another workspace, with query suffixes dropped");
+  assert.deepEqual(graph.edges, [["packages/core", "packages/ui"], ["packages/ui", "app"], ["packages/util", "app"], ["packages/util", "packages/dotted"], ["packages/util", "packages/slash"]], "edges come from declared dependencies and from ../, ./../ and backslash paths in src files into another workspace, with query suffixes dropped");
+  assert.deepEqual(graph.testReads, [["packages/core", "packages/fixtures"]], "a test's reference into another workspace makes only the reading package depend on it, not that package's dependents");
 
   const affected = (files) => nt.affectedPackages(files, graph);
   const testOnly = affected(["packages/core/test/core.test.ts"]);
@@ -68,6 +76,13 @@ try {
   assert.deepEqual([affected(["packages/core/test/other.test.ts"]).testOnly, affected(["packages/core/test/other.test.ts"]).packages], [true, ["packages/core"]], "a test file only its own package's tests import stays a test file");
   const tooling = affected(["test/tooling/check.test.mjs"]);
   assert.deepEqual([tooling.narrow, tooling.reasons], [false, ["the tail changes test/tooling/check.test.mjs, outside every workspace package"]], "a test file outside every workspace waits for the full suite: which other workflow must report for it cannot be read here");
+  assert.deepEqual([affected(["packages/util/test/value.data.test.ts"]).testOnly, affected(["packages/util/test/value.data.test.ts"]).packages], [false, ["app", "packages/dotted", "packages/slash", "packages/util"]], "a test-path file a source glob loads is source");
+  assert.deepEqual([affected(["packages/util/fixtures/test/read.test.ts"]).testOnly, affected(["packages/util/fixtures/test/read.test.ts"]).packages], [false, ["app", "packages/dotted", "packages/slash", "packages/util"]], "a test-path file under a directory source reads is source");
+  assert.deepEqual([affected(["packages/util/test/plain.test.ts"]).testOnly, affected(["packages/util/test/plain.test.ts"]).packages], [true, ["packages/dotted", "packages/util"]], "a test file outside every glob and directory source names stays a test file, and also affects the package whose tests read its directory");
+  assert.ok(graph.dirRefs.some(([dir, reader, kind]) => dir === "packages/util/test" && reader === "packages/dotted" && kind === "test") && graph.edges.some(([to, from]) => to === "packages/util" && from === "packages/dotted"), "a test that reads another package's directory records the read and depends on that package");
+  const scanned = nt.affectedPackages(["x/test/a.test.ts"], { workspaces: ["x", "y", "z"], edges: [["x", "z"]], referenced: [], dirRefs: [["", "y", "test"]], jobs: ["x", "y", "z"] });
+  assert.deepEqual([scanned.testOnly, scanned.packages], [true, ["x", "y"]], "a test that reads the repository root is affected by every test file, without reaching the changed package's dependents");
+  assert.deepEqual(nt.matrixJobs(["jobs:", "  other:", "    with: { package: packages/ghost, shard: 1, shards: 1 }", "  vitest:", "    strategy:", "      matrix:", "        include:", "          - { package: a, shard: 1, shards: 2 }", "          # a comment", "          - { package: a, shard: 2, shards: 2 }", "    name: x", "          - { package: b, shard: 1, shards: 1 }"].join("\n")), [{ package: "a", shard: 1, shards: 2 }, { package: "a", shard: 2, shards: 2 }], "the matrix is read from its include block alone, as the matrix check reads it");
   assert.deepEqual(affected(["packages/core/test/helper.ts"]).packages, ["app", "packages/core", "packages/fixtures", "packages/ui"], "a test helper is source: other packages may import it");
   assert.deepEqual(affected(["packages/util/src/util.ts"]).packages, ["app", "packages/dotted", "packages/slash", "packages/util"], "every equivalent spelling of a relative path makes its referrer a dependent");
   assert.deepEqual(affected(["packages/core/test/core.test.ts", "packages/ui/src/ui.ts"]).packages, affected(["packages/ui/src/ui.ts", "packages/core/test/core.test.ts"]).packages, "the order of the changed files does not matter");
@@ -107,6 +122,9 @@ try {
   const passed = nt.narrowCi({ checks: headChecks, narrow: narrow(testTail) });
   assert.deepEqual([passed.applies, passed.packages, passed.testOnly, passed.basisRun, passed.tolerated], [true, ["packages/core"], true, 7, ["Test Suite / app", "Test Suite / packages/ui (1/2)", "Test Suite / test-suite"]], passed.reasons.join("; "));
   assert.deepEqual(passed.waived.map((w) => w.state), ["QUEUED", "IN_PROGRESS", "PENDING"], "the waived checks keep their states");
+  const noGate = nt.narrowCi({ checks: headChecks.filter((c) => c.name !== nt.SUITE_GATE), narrow: narrow(testTail) });
+  assert.deepEqual([noGate.applies, noGate.waived.at(-1)], [true, { label: "Test Suite / test-suite", state: "NOT_STARTED" }], `the aggregate gate job, which GitHub creates only after every package job ends, may be absent: ${noGate.reasons.join("; ")}`);
+  assert.match(nt.narrowCi({ checks: headChecks.filter((c) => c.name !== nt.SUITE_GATE), required: [nt.SUITE_GATE], narrow: narrow(testTail) }).reasons.join("; "), /required check test-suite has not run on the head/, "an absent gate protection requires still holds the merge");
   assert.match(nt.narrowText(passed), /^the unreviewed tail is narrow \(test files only\): it affects packages\/core, whose Test Suite jobs passed on the head; every other package's jobs passed on the head or in Test Suite run 7 on `[0-9a-f]{40}`; not yet passed on the head: Test Suite \/ app \(QUEUED\), Test Suite \/ packages\/ui \(1\/2\) \(IN_PROGRESS\), Test Suite \/ test-suite \(PENDING\)$/);
   const named = nt.narrowCi({ checks: [...headChecks, suite("packages/util", "SUCCESS"), suite("packages/dotted", "SUCCESS"), suite("packages/slash", "SUCCESS")], narrow: narrow(["packages/util/src/util.ts"]) });
   assert.deepEqual([named.applies, named.reasons], [false, ["affected package job Test Suite / app is pending on the head"]], "a package change waits for its dependents");
