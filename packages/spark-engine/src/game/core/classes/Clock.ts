@@ -1,8 +1,10 @@
 type TickerCallback = (time: Clock) => void;
 
-const FRAME_EARLY_FRACTION = 0.25;
+const FRAME_RATE_ALLOWANCE = 1.025;
 
-const FRAME_MIN_SPACING_FRACTION = 0.5;
+const FRAME_CREDIT_LIMIT = 2;
+
+const FRAME_MIN_SPACING_FRACTION = 0.6;
 
 export interface FrameRequestCallback {
   (): void;
@@ -77,7 +79,7 @@ export class Clock {
 
   protected _prevFrameTime = 0;
 
-  protected _nextFrameTime = 0;
+  protected _frameCredit = 0;
 
   protected _requestFrame: (callback: FrameRequestCallback) => number;
 
@@ -128,7 +130,7 @@ export class Clock {
     this._prevTime = now;
     this._startTime = now;
     this._prevFrameTime = this._frameClock.currentTime;
-    this._nextFrameTime = this._prevFrameTime + this.getFrameInterval();
+    this._frameCredit = 0;
     const generation = ++this._generation;
     const frame = () => {
       if (!this._running || generation !== this._generation) {
@@ -147,13 +149,20 @@ export class Clock {
   protected tick(): void {
     const frameInterval = this.getFrameInterval();
     const frameTime = this._frameClock.currentTime;
-    if (
-      frameInterval > 0 &&
-      (frameTime < this._nextFrameTime - frameInterval * FRAME_EARLY_FRACTION ||
-        frameTime - this._prevFrameTime <
-          frameInterval * FRAME_MIN_SPACING_FRACTION)
-    ) {
-      return;
+    const frameElapsed = frameTime - this._prevFrameTime;
+    let frameCredit = 0;
+    if (frameInterval > 0) {
+      frameCredit = Math.min(
+        FRAME_CREDIT_LIMIT,
+        this._frameCredit +
+          (frameElapsed / frameInterval) * FRAME_RATE_ALLOWANCE,
+      );
+      if (
+        frameCredit < 1 ||
+        frameElapsed < frameInterval * FRAME_MIN_SPACING_FRACTION
+      ) {
+        return;
+      }
     }
 
     const currentTime = this.getCurrentTime();
@@ -162,10 +171,7 @@ export class Clock {
       return;
     }
 
-    this._nextFrameTime = Math.max(
-      this._nextFrameTime + frameInterval,
-      frameTime,
-    );
+    this._frameCredit = Math.max(0, frameCredit - 1);
     this._prevFrameTime = frameTime;
     this._prevTime = currentTime;
     this._deltaTime = rawDeltaTime * this._speed;

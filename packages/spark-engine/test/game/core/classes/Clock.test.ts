@@ -183,11 +183,14 @@ describe("Clock", () => {
       return h;
     };
 
+    const steady = (hz: number, seconds: number) =>
+      Array<number>(Math.round(hz * seconds)).fill(1000 / hz);
+
     it.each([16.6, 16.66, 16.67, 16.7])(
       "ticks on every %s ms frame of a 60 Hz display",
       (ms) => {
-        const h = run(Array(12).fill(ms));
-        expect(h.ticks).toHaveLength(12);
+        const h = run(Array<number>(600).fill(ms));
+        expect(h.ticks).toHaveLength(600);
         for (const delta of h.ticks) {
           expect(delta).toBeCloseTo(ms / 1000, 10);
         }
@@ -196,43 +199,62 @@ describe("Clock", () => {
 
     it("ticks on every jittered 60 Hz frame with that frame's own interval", () => {
       const jitter = [16.4, 16.9, 16.5, 17.0, 16.6, 16.8, 16.5, 16.9];
-      const h = run(jitter);
-      expect(h.ticks).toHaveLength(jitter.length);
+      const h = run(Array.from({ length: 50 }, () => jitter).flat());
+      expect(h.ticks).toHaveLength(400);
       h.ticks.forEach((delta, i) => {
-        expect(delta).toBeCloseTo(jitter[i]! / 1000, 10);
+        expect(delta).toBeCloseTo(jitter[i % jitter.length]! / 1000, 10);
       });
     });
 
-    const steady = (hz: number, seconds: number) =>
-      Array<number>(Math.round(hz * seconds)).fill(1000 / hz);
-
-    it.each([75, 90, 120, 144, 240])(
-      "holds a %s Hz display to maxFPS ticks a second",
-      (hz) => {
-        const h = run(steady(hz, 10));
-        expect(h.ticks).toHaveLength(600);
-        expect(h.clock.elapsedTime).toBeCloseTo(10, 10);
-      },
-    );
-
-    it("holds frames arriving 12 ms apart to maxFPS ticks a second", () => {
-      const h = run(Array<number>(250).fill(12));
-      expect(h.ticks.length).toBeGreaterThanOrEqual(179);
-      expect(h.ticks.length).toBeLessThanOrEqual(181);
-      for (const delta of h.ticks) {
-        expect(delta).toBeGreaterThanOrEqual(0.012 - 1e-9);
+    it("ticks on every 60 Hz frame whose delivery shifts by 0.3 ms", () => {
+      const shifts = [16.667, 16.367, 16.667];
+      const h = run([
+        12.6,
+        ...Array.from({ length: 200 }, () => shifts).flat(),
+      ]);
+      expect(h.ticks).toHaveLength(600);
+      for (const delta of h.ticks.slice(1)) {
+        expect(delta).toBeLessThan(0.017);
       }
     });
 
+    it("ticks on every frame of a 61 Hz display, within the cap's allowance", () => {
+      const h = run(steady(61, 10));
+      expect(h.ticks).toHaveLength(610);
+    });
+
+    it("ticks on every frame of a 50 Hz display, slower than the cap", () => {
+      const h = run(steady(50, 2));
+      expect(h.ticks).toHaveLength(100);
+    });
+
+    it.each([75, 90, 144, 240])(
+      "holds a %s Hz display to about maxFPS ticks a second",
+      (hz) => {
+        const h = run(steady(hz, 10));
+        expect(h.ticks.length).toBeGreaterThanOrEqual(600);
+        expect(h.ticks.length).toBeLessThanOrEqual(615);
+        for (const delta of h.ticks) {
+          expect(delta).toBeGreaterThan(0.01);
+        }
+      },
+    );
+
     it("ticks every other frame of a 120 Hz display", () => {
-      const h = run(steady(120, 1));
-      expect(h.ticks).toHaveLength(60);
+      const h = run(steady(120, 10));
+      expect(h.ticks).toHaveLength(600);
       for (const delta of h.ticks) {
         expect(delta).toBeCloseTo(1 / 60, 10);
       }
     });
 
-    it("stays at maxFPS on a jittered high-refresh display", () => {
+    it("holds frames arriving 12 ms apart to about maxFPS ticks a second", () => {
+      const h = run(Array<number>(250).fill(12));
+      expect(h.ticks.length).toBeGreaterThanOrEqual(180);
+      expect(h.ticks.length).toBeLessThanOrEqual(185);
+    });
+
+    it("stays at about maxFPS on a jittered high-refresh display", () => {
       const pattern = [
         7.55,
         7.55,
@@ -244,22 +266,17 @@ describe("Clock", () => {
         17.2 / 3,
         17.2 / 3,
       ];
-      const h = run(Array.from({ length: 16 }, () => pattern).flat());
-      expect(h.ticks.length).toBeLessThanOrEqual(60);
-      expect(h.ticks.length).toBeGreaterThanOrEqual(59);
+      const h = run(Array.from({ length: 160 }, () => pattern).flat());
+      expect(h.ticks.length).toBeGreaterThanOrEqual(600);
+      expect(h.ticks.length).toBeLessThanOrEqual(615);
     });
 
-    it("ticks on every frame of a 50 Hz display, slower than the cap", () => {
-      const h = run(steady(50, 2));
-      expect(h.ticks).toHaveLength(100);
-    });
-
-    it("keeps maxFPS after a stall without bunching the frames that follow", () => {
+    it("keeps about maxFPS after a stall without bunching the frames that follow", () => {
       const h = run([...steady(144, 1), 200, ...steady(144, 1)]);
       const stall = h.ticks.findIndex((d) => d > 0.1);
       const afterStall = h.ticks.slice(stall + 1);
       expect(afterStall.length).toBeGreaterThanOrEqual(60);
-      expect(afterStall.length).toBeLessThanOrEqual(61);
+      expect(afterStall.length).toBeLessThanOrEqual(63);
       for (const delta of afterStall) {
         expect(delta).toBeGreaterThan(1 / 144);
       }
@@ -271,11 +288,43 @@ describe("Clock", () => {
       expect(h.ticks.every((delta) => delta >= 1 / 120)).toBe(true);
       expect(h.ticks.length).toBeGreaterThanOrEqual(120);
     });
+
+    it("applies a raised maxFPS on the next frame", () => {
+      const h = createHarness();
+      h.clock.maxFPS = 1;
+      h.clock.start();
+      h.tick(1.01);
+      expect(h.ticks).toHaveLength(1);
+      h.clock.maxFPS = 60;
+      h.tick(0.02);
+      expect(h.ticks).toHaveLength(2);
+      expect(h.ticks[1]).toBeCloseTo(0.02, 10);
+    });
+
+    it("applies a lowered maxFPS on the next frame", () => {
+      const h = createHarness();
+      h.clock.start();
+      h.tick(0.02);
+      expect(h.ticks).toHaveLength(1);
+      h.clock.maxFPS = 10;
+      h.tick(0.05);
+      expect(h.ticks).toHaveLength(1);
+      h.tick(0.05);
+      expect(h.ticks).toHaveLength(2);
+      expect(h.ticks[1]).toBeCloseTo(0.1, 10);
+    });
   });
 
   describe("display cadence with an audio clock", () => {
-    const runWithAudio = (hz: number, frames: number, sampleRate: number) => {
+    const runWithAudio = (
+      hz: number,
+      frames: number,
+      sampleRate: number,
+      blockSize: number,
+      audioRate = 1,
+    ) => {
       const h = createHarness();
+      const block = blockSize / sampleRate;
       let audioNow = 2;
       h.clock.start();
       h.clock.syncToClock({
@@ -284,26 +333,41 @@ describe("Clock", () => {
         },
       });
       for (let i = 0; i < frames; i += 1) {
-        const displayNow = h.now() + 1 / hz;
-        audioNow =
-          2 + Math.floor((displayNow * sampleRate) / 128) * (128 / sampleRate);
+        const audioElapsed = (h.now() + 1 / hz) * audioRate;
+        audioNow = 2 + Math.floor(audioElapsed / block) * block;
         h.tick(1 / hz);
       }
       return { h, audioAdvance: audioNow - 2 };
     };
 
-    it.each([44100, 48000])(
-      "ticks on every 60 Hz frame while the audio clock advances in %s Hz render blocks",
-      (sampleRate) => {
-        const { h, audioAdvance } = runWithAudio(60, 120, sampleRate);
-        expect(h.ticks).toHaveLength(120);
+    it.each([
+      [44100, 128],
+      [48000, 128],
+      [48000, 512],
+    ])(
+      "ticks on every 60 Hz frame while the audio clock advances in %s Hz blocks of %s samples",
+      (sampleRate, blockSize) => {
+        const { h, audioAdvance } = runWithAudio(
+          60,
+          600,
+          sampleRate,
+          blockSize,
+        );
+        expect(h.ticks).toHaveLength(600);
         expect(h.clock.elapsedTime).toBeCloseTo(audioAdvance, 10);
       },
     );
 
-    it("holds a 144 Hz display to maxFPS ticks a second on the audio clock", () => {
-      const { h } = runWithAudio(144, 1440, 44100);
+    it("paces by display frames when the audio clock runs faster than the display clock", () => {
+      const { h, audioAdvance } = runWithAudio(60, 600, 48000, 512, 1.05);
       expect(h.ticks).toHaveLength(600);
+      expect(h.clock.elapsedTime).toBeCloseTo(audioAdvance, 10);
+    });
+
+    it("holds a 144 Hz display to about maxFPS ticks a second on the audio clock", () => {
+      const { h } = runWithAudio(144, 1440, 48000, 512);
+      expect(h.ticks.length).toBeGreaterThanOrEqual(600);
+      expect(h.ticks.length).toBeLessThanOrEqual(615);
     });
   });
 
