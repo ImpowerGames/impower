@@ -2860,7 +2860,10 @@ export class MorphLayer {
     const view = this.span.ownerDocument.defaultView;
     if (!view) return false;
     if (view.getComputedStyle(this.span).visibility === "hidden") return true;
-    for (let el: Element | null = this.span; el; el = el.parentElement) if (view.getComputedStyle(el).display === "none") return true;
+    for (let el: Element | null = this.span; el; el = el.parentElement) {
+      const style = view.getComputedStyle(el);
+      if (style.display === "none" || (style.opacity !== "" && Number(style.opacity) === 0)) return true;
+    }
     return false;
   }
 
