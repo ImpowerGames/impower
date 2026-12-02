@@ -28,14 +28,20 @@ export function runVitestStep(workflow = fs.readFileSync(WORKFLOW, "utf8")) {
 }
 
 export function maxWorkers(step = runVitestStep()) {
-  const flags = [...step.matchAll(/--maxWorkers(?:=|\s+)(\S+)/g)].map((flag) => flag[1].replace(/^["']|["']$/g, ""));
-  if (flags.length !== 1) throw new Error(`the Run vitest step sets --maxWorkers ${flags.length} times, not once`);
-  if (!/^[1-9]\d*$/.test(flags[0])) throw new Error(`the Run vitest step sets --maxWorkers=${flags[0]}; the shard budget reads only a whole number of workers`);
-  return Number(flags[0]);
+  const count = step.match(/--maxWorkers\b/g)?.length ?? 0;
+  if (count !== 1) throw new Error(`the Run vitest step sets --maxWorkers ${count} times, not once`);
+  const value = /--maxWorkers(?:=|\s+)([^\s"']*)/.exec(step)?.[1] ?? "";
+  const workers = Number(value);
+  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(workers)) throw new Error(`the Run vitest step sets --maxWorkers=${value}; the shard budget reads only a whole number of workers`);
+  return workers;
 }
 
 export function configWorkers(config, workers) {
-  return /\bfileParallelism\s*:\s*false\b/.test(config) ? 1 : workers;
+  const mentions = config.match(/fileParallelism/g)?.length ?? 0;
+  if (!mentions) return workers;
+  const settings = [...config.matchAll(/(?<![\w"'])fileParallelism\s*:\s*(true|false)\b/g)];
+  if (settings.length !== 1 || mentions !== 1) throw new Error("the config sets fileParallelism in a form the shard budget cannot read; write it once as fileParallelism: true or fileParallelism: false");
+  return settings[0][1] === "false" ? 1 : workers;
 }
 
 export function trackedVitestPackages(root = ROOT) {

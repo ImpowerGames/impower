@@ -115,6 +115,10 @@ const SHARD_BUDGET_MINUTES = 10;
   assert.deepEqual(collectRuns(["devOnly", "devAndSparkdown"], bothOptions({ named: false, count: 1 })).used, ["devAndSparkdown"],
     "a run is sampled only with a complete log of every sequenced package, not of any one");
   assert.throws(() => collectRuns(["devOnly"], bothOptions({ named: true, count: 1 })), /Run devOnly has no complete vitest log of packages\/sparkdown/);
+  logs.sparkdownOnly = [log];
+  assert.deepEqual(collectRuns(["sparkdownOnly", "devAndSparkdown"], bothOptions({ named: false, count: 1 })).used, ["devAndSparkdown"],
+    "each sequenced package's absence passes a run over, whichever package it is");
+  assert.throws(() => collectRuns(["sparkdownOnly"], bothOptions({ named: true, count: 1 })), /Run sparkdownOnly has no complete vitest log of impower-dev/);
 
   const tracked = new Set(["packages/sparkdown/test/a.test.ts", "packages/sparkdown/test/b.test.ts", "packages/sparkdown/test/c.test.ts"]);
   const previous = { "packages/sparkdown": { "test/a.test.ts": 1, "test/b.test.ts": 1, "test/c.test.ts": 1 } };
@@ -139,10 +143,18 @@ const SHARD_BUDGET_MINUTES = 10;
   assert.equal(maxWorkers(step("--maxWorkers 3")), 3);
   assert.throws(() => maxWorkers(step("--maxWorkers=25%")), /--maxWorkers=25%; the shard budget reads only a whole number of workers/, "a percentage is refused rather than read as a count");
   assert.throws(() => maxWorkers(step("--maxWorkers=0")), /whole number/);
+  assert.throws(() => maxWorkers(step(`--maxWorkers=${"9".repeat(309)}`)), /whole number/, "a count past the safe integers is refused rather than read as Infinity");
   assert.throws(() => maxWorkers(step("")), /0 times/);
+  assert.throws(() => maxWorkers(step("--maxWorkers=2 --maxWorkers=1")), /2 times/, "two values are refused");
+  assert.throws(() => maxWorkers(step("--maxWorkers= --maxWorkers=2")), /2 times/, "an empty flag beside a valid one is refused");
+  assert.throws(() => maxWorkers(step("--maxWorkers=")), /--maxWorkers=; the shard budget/);
   assert.equal(configWorkers("  test: {\n    fileParallelism: false,\n  },", 2), 1);
   assert.equal(configWorkers("  test: { fileParallelism: false, include: [] },", 2), 1, "an inline fileParallelism: false runs one file at a time too");
   assert.equal(configWorkers("  test: { fileParallelism: true },", 2), 2);
+  assert.equal(configWorkers("  test: { include: [] },", 2), 2);
+  for (const unreadable of [`test: { "fileParallelism": false }`, "test: { fileParallelism: (false) }", "test: { fileParallelism: serial }", "test: { fileParallelism: false, fileParallelism: true }"]) {
+    assert.throws(() => configWorkers(unreadable, 2), /form the shard budget cannot read/, `${unreadable} is refused rather than read as parallel`);
+  }
   assert.equal(configWorkers(fs.readFileSync(path.join(root, "impower-dev", "vitest.config.ts"), "utf8"), 2), 1, "impower-dev's shards are budgeted as one worker");
 }
 
