@@ -1,6 +1,5 @@
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import {
-  PRESENCE_ATTRIBUTE,
   PRESENCE_STATES,
   readSparkleSelector,
   type Presence,
@@ -101,8 +100,6 @@ interface SubjectPath {
 
 const itemConditional = (item: string): boolean => /[:[]/.test(item);
 
-const itemPresence = (item: string): Presence[] =>
-  PRESENCE_STATES.filter((presence) => item.includes(`[${PRESENCE_ATTRIBUTE}="${presence}"]`));
 
 const followPaths = (readings: readonly SparkleSelectorReading[], name: string): SubjectPath[] => {
   let paths: SubjectPath[] = [
@@ -115,7 +112,10 @@ const followPaths = (readings: readonly SparkleSelectorReading[], name: string):
         return {
           subject: resolveItem(item, path.subject),
           tested: [...path.tested, ...states],
-          presence: [...path.presence, ...itemPresence(item)],
+          presence: [
+            ...path.presence,
+            ...reading.presenceStates.filter((state) => state.item === index).map((state) => state.presence),
+          ],
           conditional: path.conditional || reading.atRules.length > 0 || states.length > 0 || itemConditional(item),
         };
       }),

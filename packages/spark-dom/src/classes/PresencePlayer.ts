@@ -77,7 +77,11 @@ export default class PresencePlayer {
       : [];
   }
 
-  async play(element: HTMLElement, presence: Exclude<Presence, "initial">) {
+  async play(
+    element: HTMLElement,
+    presence: Exclude<Presence, "initial">,
+    marked?: () => void,
+  ) {
     this.end(element);
     const turn = {};
     this._plays.set(element, turn);
@@ -100,6 +104,7 @@ export default class PresencePlayer {
     );
     element.setAttribute(PRESENCE_ATTRIBUTE, presence);
     const after = this.animations(element);
+    marked?.();
     const carried = [...initial]
       .filter(([animation]) => !after.includes(animation))
       .flatMap(([animation, time]) => carry(animation, time));

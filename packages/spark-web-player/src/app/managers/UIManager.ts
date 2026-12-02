@@ -811,6 +811,24 @@ export default class UIManager extends Manager {
     return values;
   }
 
+  protected reportArrivingStyleImages(arriving: HTMLElement) {
+    for (const holder of this._imageHolders) {
+      const id = (holder as { __sdId?: unknown }).__sdId;
+      if (
+        typeof id !== "string" ||
+        this._elements.get(id) !== holder ||
+        !holder.hasAttribute(STYLE_IMAGE_ATTRIBUTE) ||
+        !(arriving === holder || arriving.contains(holder))
+      ) {
+        continue;
+      }
+      const view = holder.ownerDocument.defaultView;
+      const picture = view ? readCssPictureName(view.getComputedStyle(holder).getPropertyValue("--image")) : "";
+      (holder as HTMLElement & { __sdStyleImage?: string }).__sdStyleImage = picture;
+      this.app.emit(StyleImageMessage.type.notification({ element: id, image: picture, presence: "show" }));
+    }
+  }
+
   protected nextFrame(): Promise<void> {
     const view = this.app.overlay?.ownerDocument.defaultView;
     return new Promise((resolve) => {
@@ -2432,7 +2450,11 @@ export default class UIManager extends Manager {
         const element = effect.element ? this.getElement(effect.element) : undefined;
         if (element?.isConnected) {
           played.push(effect.element);
-          const presence = this._presence.play(element, effect.presence);
+          const presence = this._presence.play(
+            element,
+            effect.presence,
+            effect.presence === "show" ? () => this.reportArrivingStyleImages(element) : undefined,
+          );
           motions.push(
             effect.presence === "hide"
               ? presence.then(() => this._layoutMotion.finished(element))

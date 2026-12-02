@@ -123,6 +123,15 @@ async function player(): Promise<Player> {
           presence.set(effect.element, effect.presence);
           if (effect.presence === "show") {
             shows.push(effect.element);
+            const within = (id: string): boolean =>
+              id === effect.element || (tree.has(id) && within(tree.get(id)!.parent ?? ""));
+            const marked = [...holders].filter(within).map((id) => [id, pictureOf(id)] as const);
+            queueMicrotask(() => {
+              for (const [id, image] of marked) {
+                reported.set(id, image);
+                receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: id, image, presence: "show" } });
+              }
+            });
           }
         }
       }
@@ -371,25 +380,50 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect(destroyed(p, root)).toEqual([]);
     const texts = () =>
       p.sent.filter((m) => m?.method === "ui/write-text" && m.params.target === "dialogue" && m.params.instructions.length > 0);
-    expect(texts().every((m) => m.params.held)).toBe(true);
+    expect(texts().map((m) => Boolean(m.params.held))).toEqual([true]);
     await p.releaseBends();
     await tick();
     expect(destroyed(p, root)).toHaveLength(1);
+    expect(texts().filter((m) => !m.params.held)).toEqual([]);
+    await p.releasePresence();
+    await tick();
+    expect(texts().filter((m) => !m.params.held).length).toBeGreaterThan(0);
   });
 
-  test("an `image` in `@show` holds through the arrival and bends to the settled picture when it ends", async () => {
+  test("an `image` in `@show` holds through the arrival and bends to the settled picture when it ends, and the arrival lasts until that bend ends", async () => {
     const p = await player();
     const ui = p.h.game.module.ui;
     ui.setMotion(true);
+    p.holdBends();
+    const records = (ui as any)._presence as Map<{ id: string }, unknown>;
+    const arriving = (id: string) => [...records.keys()].some((element) => element.id === id);
     await ui.openLayout("badge");
     await p.pump();
-    expect(writesTo(p, "tag").map(shown)).toEqual(["ui_box:shape.folded"]);
+    const root = (ui as any)._mountedLayouts.get("badge").element.id;
+    expect(writesTo(p, "tag").map((w) => [shown(w), w.params.instant])).toEqual([["ui_box:shape.folded", true]]);
     await p.releasePresence();
     await p.pump();
     const writes = writesTo(p, "tag");
     expect(writes.map(shown)).toEqual(["ui_box:shape.folded", "ui_box"]);
     expect(writes[1].params.bends).toBe(true);
     expect(morphs(writes[1])).toEqual(["unfold"]);
+    expect(arriving(root)).toBe(true);
+    await p.releaseBends();
+    expect(arriving(root)).toBe(false);
+  });
+
+  test("an `image` in `@show` is written at the show mark even when the arrival has no motion to wait for", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui;
+    ui.setMotion(true);
+    await ui.openLayout("badge");
+    await p.releasePresence();
+    await p.pump();
+    const writes = writesTo(p, "tag");
+    expect(writes.map((w) => [shown(w), w.params.instant, Boolean(w.params.bends)])).toEqual([
+      ["ui_box:shape.folded", true, false],
+      ["ui_box", false, true],
+    ]);
   });
 
   test("settling the arrival while its bend plays draws the settled picture at once", async () => {

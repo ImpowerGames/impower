@@ -477,6 +477,7 @@ interface StyleBend {
   settled: boolean;
   sampled?: boolean;
   leaving?: Map<Element, StyleImageRecord>;
+  showing?: { elements: Set<Element>; writes: Promise<unknown>[] };
 }
 
 const namesLayout = (value: string): boolean =>
@@ -2256,6 +2257,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!element || !this.holdsStyleImage(element)) {
       return;
     }
+    if (params.presence === "show") {
+      this.receiveShowingImage(element, params.image);
+      return;
+    }
     for (const bend of this._bends) {
       if (bend.elements.has(element)) {
         bend.queued.set(element, params.image);
@@ -2263,6 +2268,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     void this.applyStyleImage(element, params.image);
+  }
+
+  protected receiveShowingImage(element: Element, picture: string): void {
+    for (const bend of this._bends) {
+      const showing = bend.showing;
+      if (!showing?.elements.delete(element)) {
+        continue;
+      }
+      const settled =
+        !this.presenceImages(element).has("initial") ||
+        bend.settled ||
+        (bend.line !== undefined && this._line !== bend.line);
+      const written = this.applyStyleImage(element, picture, settled);
+      if (written) {
+        showing.writes.push(written);
+      }
+      return;
+    }
   }
 
   protected heldPictureGone(element: Element, record: StyleImageRecord): boolean {
@@ -3776,14 +3799,23 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         })),
       }),
     );
+    const showing =
+      bend && presence === "show" ? [...bend.elements].filter((element) => this.presenceImages(element).has("show")) : [];
+    const rest = bend ? [...bend.elements].filter((element) => !showing.includes(element)) : [];
+    if (bend && showing.length > 0) {
+      bend.showing = { elements: new Set(showing), writes: [] };
+    }
     const bent =
-      bend && !bend.settled
-        ? this.sampleStyleBend(bend, true, (element) => {
-            const images = this.presenceImages(element);
-            return presence === "show" && images.has("show") && !images.has("initial");
-          })
+      bend && rest.length > 0 && !bend.settled
+        ? this.sampleStyleBend(bend, showing.length === 0, undefined, rest)
         : undefined;
-    return Promise.all([played, bent]).then(() => {
+    const returned =
+      bend && showing.length > 0
+        ? played
+            .then(() => Promise.all(bend.showing?.writes ?? []))
+            .then(() => (bend.settled ? undefined : this.sampleStyleBend(bend, true, undefined, showing)))
+        : undefined;
+    return Promise.all([played, bent, returned]).then(() => {
       const ended = new Set<Element>();
       for (const [element, motion] of motions) {
         if (this._presence.get(element) === motion) {

@@ -191,11 +191,12 @@ describe("a box whose style sets `image` in `@show` (#3065)", () => {
     const arriving = new Promise<void>((resolve) => {
       arrive = resolve;
     });
-    const play = vi.spyOn(presence, "play").mockImplementation((async (element: HTMLElement, mark: string) => {
+    const play = vi.spyOn(presence, "play").mockImplementation((async (element: HTMLElement, mark: string, marked?: () => void) => {
       if (mark === "show" && element.getAttribute(PRESENCE) !== "initial") {
         return;
       }
       element.setAttribute(PRESENCE, mark);
+      marked?.();
       await arriving;
       if (element.getAttribute(PRESENCE) === "show") {
         element.removeAttribute(PRESENCE);
@@ -207,15 +208,17 @@ describe("a box whose style sets `image` in `@show` (#3065)", () => {
       expect(boxWrites(sent).map((write) => [shown(write), write.params.instant])).toEqual([["ui_box:shape.folded", true]]);
       expect(lineTexts(sent).map((m) => Boolean(m.params.held))).toEqual([true]);
       arrive();
-      await pass(5, line);
-      (h.ui as any).readStyleImages();
-      await pass(10, line);
+      await pass(15, line);
       const writes = boxWrites(sent);
       expect(writes.map((write) => [shown(write), Boolean(write.params.bends)])).toEqual([
         ["ui_box:shape.folded", false],
         ["ui_box", true],
       ]);
       expect(writes[1].params.instructions[0].content.morph.plays.map((p: any) => p.morph)).toEqual(["unfold"]);
+      expect(lineTexts(sent).map((m) => Boolean(m.params.held))).toEqual([true]);
+      finishBend();
+      await pass(15, line);
+      expect(lineTexts(sent).some((m) => !m.params.held)).toBe(true);
     } finally {
       arrive();
       finishBend();

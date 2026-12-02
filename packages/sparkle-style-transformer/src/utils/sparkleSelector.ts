@@ -287,6 +287,8 @@ class SparkleSelectorWriter {
 
   readonly gameWideStates: GameWideState[] = [];
 
+  readonly presenceStates: { presence: Presence; item: number }[] = [];
+
   atRules: string[] = [];
 
   readonly refusals: SelectorRefusal[] = [];
@@ -636,6 +638,9 @@ class SparkleSelectorWriter {
       return { text: atRule, atRule };
     }
     const alias = SELECTOR_STATE_ALIASES.get(name);
+    if (alias && !called && (PRESENCE_STATES as readonly string[]).includes(name)) {
+      this.presenceStates.push({ presence: name as Presence, item: this.item });
+    }
     if (alias) {
       return { text: called ? alias + this.within(`inside \`@${name}(…)\``, () => this.raw()) : alias };
     }
@@ -929,6 +934,7 @@ export const writeSparkleSelectorChecked = (
 export interface SparkleSelectorReading {
   items: string[];
   gameWideStates: GameWideState[];
+  presenceStates: { presence: Presence; item: number }[];
   atRules: string[];
   afterCombinator: boolean;
   refused: boolean;
@@ -939,10 +945,11 @@ export const readSparkleSelector = (selector: string, afterCombinator = false): 
   const written = writer.write();
   const after = afterCombinator || writer.leftFirstCompound;
   return writer.refusals.length > 0
-    ? { items: [], gameWideStates: [], atRules: [], afterCombinator: after, refused: true }
+    ? { items: [], gameWideStates: [], presenceStates: [], atRules: [], afterCombinator: after, refused: true }
     : {
         items: splitTopLevelCommas(written),
         gameWideStates: writer.gameWideStates,
+        presenceStates: writer.presenceStates,
         atRules: writer.atRules,
         afterCombinator: after,
         refused: false,
