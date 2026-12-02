@@ -1609,10 +1609,7 @@ export class ChunkStore {
     const statements = slot.statements;
     const chunks: ProgramChunk[] = [];
     const lineStarts: number[] = [];
-    const moved =
-      !before ||
-      !sameHome(before, home) ||
-      this._sequenceInFunction.get(id) !== inFunction;
+    const moved = this.rowMoved(before, id, home, inFunction);
     build.inFunction.set(id, inFunction);
     const reuse =
       moved || !build.changed
@@ -1644,7 +1641,11 @@ export class ChunkStore {
       build.placedFor?.set(statement, chunk);
       chunks.push(chunk);
       lineStarts.push(statement.firstLine - firstLine);
-      if (build.unsettled.has(statement) || moved) {
+      if (
+        build.unsettled.has(statement) ||
+        moved ||
+        this.bodiesMoved(build, statement, chunk, home, inFunction)
+      ) {
         this.buildBodies(build, statement, chunk, home, inFunction);
       }
     }
@@ -1847,6 +1848,37 @@ export class ChunkStore {
     }
   }
 
+  protected rowMoved(
+    before: SequenceRow | undefined,
+    id: number,
+    home: SequenceHome,
+    inFunction: boolean,
+  ): boolean {
+    return (
+      !before ||
+      !sameHome(before, home) ||
+      this._sequenceInFunction.get(id) !== inFunction
+    );
+  }
+
+  protected bodiesMoved(
+    build: SequenceBuild,
+    statement: StatementSource,
+    chunk: ProgramChunk,
+    home: SequenceHome,
+    inFunction: boolean,
+  ): boolean {
+    return (statement.bodies ?? []).some((body, k) => {
+      const id = blockField(chunk, k, B_SEQUENCE);
+      return this.rowMoved(
+        build.previous?.sequence(id),
+        id,
+        home,
+        inFunction || !!body.fn,
+      );
+    });
+  }
+
   protected buildBodies(
     build: SequenceBuild,
     statement: StatementSource,
@@ -1953,8 +1985,12 @@ export class ChunkStore {
     build: SequenceBuild,
     dropped: ReadonlySet<ProgramChunk>,
   ): ChunkTable {
-    const writer = (previous?.chunkIndex ?? new ChunkTable()).fork();
+    const index = previous?.chunkIndex;
+    const writer = (index ?? new ChunkTable()).fork();
     for (const [chunk, place] of build.placed) {
+      if (index?.get(chunkId(chunk)) === place.sequence) {
+        continue;
+      }
       this.passesLastBuild.chunkTable += 1;
       writer.set(chunkId(chunk), place.sequence);
     }

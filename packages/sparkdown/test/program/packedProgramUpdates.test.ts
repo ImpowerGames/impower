@@ -10,6 +10,7 @@ import { EDIT_CASES, TRANSACTIONS } from "../incremental/editCases";
 import { type Edit, replaceEdit } from "../incremental/incremental";
 import { derivedParts, sameDerivedParts } from "./derivedParts";
 import {
+  bodyRowsAwayFromTheirHolder,
   editingSession,
   firstDifference,
   quietly,
@@ -86,6 +87,7 @@ describe("an update applied to the previous packed program equals a fresh pack o
     let applied = 0;
     let unexpected = 0;
     let rebuiltOtherwise = 0;
+    const strayBodyRows: string[] = [];
     for (const { name, source, steps } of EDIT_CASES) {
       const editing = session(source);
       const chain = new UpdateChain();
@@ -99,7 +101,12 @@ describe("an update applied to the previous packed program equals a fresh pack o
         const root = editing.edit([step(editing.text)]);
         if (!root) {
           withoutProgram.push(`${name}, edit ${i + 1}`);
-        } else if (chain.follow(root) >= 0) {
+          return;
+        }
+        strayBodyRows.push(
+          ...bodyRowsAwayFromTheirHolder(root).map((row) => `${name}, edit ${i + 1}: ${row}`),
+        );
+        if (chain.follow(root) >= 0) {
           differing.push(`${name}, edit ${i + 1}`);
         }
       });
@@ -111,6 +118,7 @@ describe("an update applied to the previous packed program equals a fresh pack o
     expect(differing).toEqual([]);
     expect(unexpected).toBe(0);
     expect(rebuiltOtherwise).toBe(0);
+    expect(strayBodyRows).toEqual([]);
     expect(applied).toBe(EDIT_CASES.reduce((count, { steps }) => count + steps.length, 0));
     expect(applied).toBe(164);
   }, 600_000);
@@ -123,13 +131,17 @@ describe("an update applied to the previous packed program equals a fresh pack o
     const differing: string[] = [];
     const withoutProgram: string[] = [];
     const withoutProgramOnlyIncrementally: string[] = [];
+    const strayBodyRows: string[] = [];
     const followed = (name: string, root: ProgramRoot | undefined) => {
       if (!root) {
         withoutProgram.push(name);
         if (session(editing.text).compile()) {
           withoutProgramOnlyIncrementally.push(name);
         }
-      } else if (chain.follow(root) >= 0) {
+        return;
+      }
+      strayBodyRows.push(...bodyRowsAwayFromTheirHolder(root).map((row) => `${name}: ${row}`));
+      if (chain.follow(root) >= 0) {
         differing.push(name);
       }
     };
@@ -145,6 +157,7 @@ describe("an update applied to the previous packed program equals a fresh pack o
     expect(differing).toEqual([]);
     expect(chain.unexpected).toBe(0);
     expect(chain.rebuiltOtherwise).toBe(0);
+    expect(strayBodyRows).toEqual([]);
     expect(chain.applied).toBe(TRANSACTIONS.length * 2 - COMPILES_WITHOUT_A_PROGRAM.length);
     expect(chain.applied).toBe(1002);
   }, 600_000);
