@@ -7,6 +7,7 @@ import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
 import { MorphPlayback, type MorphLayer } from "../../src/app/morph/MorphPlayback";
 import { drawPosesOnCanvases, layOutPictures } from "./canvasPoses";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+import { animations, TimedAnimation, TimedEffect } from "./timedAnimation";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -73,53 +74,19 @@ const flatten = (messages: Message[]): Message[] =>
 
 type Instance = HTMLElement & { __sdMorph?: MorphLayer };
 
-type HeldExit = { effect: { target: Element; timing: { duration?: number } }; finish(): void };
-
-const stubs = { Animation: (globalThis as any).Animation, KeyframeEffect: (globalThis as any).KeyframeEffect };
-
-function holdExits(outgoing: Element): HeldExit[] {
-  const g = globalThis as any;
-  const held: HeldExit[] = [];
-  g.KeyframeEffect = class {
-    constructor(
-      public target: Element,
-      public keyframes: unknown,
-      public timing: { delay?: number; duration?: number } = {},
-    ) {}
-    getComputedTiming() {
-      return { endTime: (this.timing.delay ?? 0) + (this.timing.duration ?? 0) };
-    }
-    getTiming() {
-      return this.timing;
-    }
-  };
-  g.Animation = class {
-    startTime: number | null = null;
-    playbackRate = 1;
-    finished: Promise<void> = Promise.resolve();
-    finish = () => {};
-    constructor(public effect: HeldExit["effect"]) {
-      if (!outgoing.contains(effect.target)) return;
-      this.finished = new Promise<void>((resolve) => (this.finish = resolve));
-      held.push(this);
-    }
-    play() {}
-    cancel() {}
-    pause() {}
-    addEventListener() {}
-    removeEventListener() {}
-  };
-  return held;
-}
+const holdExits = (outgoing: Element) => {
+  vi.stubGlobal("KeyframeEffect", TimedEffect);
+  vi.stubGlobal("Animation", TimedAnimation);
+  return () => animations.filter(({ effect }) => outgoing.contains(effect.target));
+};
 
 let unlayOut: (() => void) | undefined;
 
 afterEach(() => {
   unlayOut?.();
   unlayOut = undefined;
-  const g = globalThis as any;
-  g.Animation = stubs.Animation;
-  g.KeyframeEffect = stubs.KeyframeEffect;
+  vi.unstubAllGlobals();
+  animations.length = 0;
   vi.restoreAllMocks();
 });
 
@@ -212,7 +179,7 @@ async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: b
     );
   }
   gated = !!options.slowArtwork;
-  const exits = options.exit ? holdExits(firstBox!) : [];
+  const exits = options.exit ? holdExits(firstBox!) : () => [];
   if (options.hidden) box.style.setProperty("opacity", "0", "important");
   sent.length = 0;
   const line = new Coordinator(h.game, h.nextBeat()!);
@@ -243,10 +210,10 @@ async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: b
     frames: (steps: number, frame = FRAME) => tick(line, steps, frame),
     settle: (steps: number) => tick(line, steps),
     drawn,
-    exitDurations: () => exits.map((exit) => exit.effect.timing.duration),
+    exitDurations: () => exits().map((exit) => exit.effect.timing.duration),
     exiting: () => firstBox!.isConnected,
     endExit: () => {
-      for (const exit of exits) exit.finish();
+      for (const exit of exits()) exit.finish();
     },
     reveal: () => box.style.removeProperty("opacity"),
     click: () => line.onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never)),
@@ -347,7 +314,10 @@ describe("a text box's line waits for both its old picture's exit and its bend, 
       bend.endExit();
       await bend.settle(3);
       expect([...bend.state(), bend.exiting()]).toEqual([40, false, false]);
-      await bend.frames(9);
+      await bend.frames(3);
+      const [pose, released] = bend.state();
+      expect([Number(pose) > 40 && Number(pose) < 100, released]).toEqual([true, false]);
+      await bend.frames(6);
       expect(bend.state()).toEqual([100, true]);
     } finally {
       bend.openGate();
