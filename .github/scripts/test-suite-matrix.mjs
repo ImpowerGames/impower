@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const WORKFLOW = path.join(ROOT, ".github", "workflows", "test-suite.yml");
+export const PACKAGES_SCRIPT = path.join(ROOT, ".github", "scripts", "vitest-packages.sh");
 
 export function readMatrix(workflow = fs.readFileSync(WORKFLOW, "utf8")) {
   const lines = workflow.split(/\r?\n/);
@@ -12,12 +13,18 @@ export function readMatrix(workflow = fs.readFileSync(WORKFLOW, "utf8")) {
   if (start < 0) throw new Error("test-suite.yml declares no include matrix");
   const jobs = [];
   for (const line of lines.slice(start + 1)) {
-    const item = /^\s+-\s+\{\s*package:\s*(\S+),\s*shard:\s*(\d+),\s*shards:\s*(\d+)\s*\}\s*$/.exec(line);
-    if (item) jobs.push({ package: item[1], shard: Number(item[2]), shards: Number(item[3]) });
+    const item = /^\s+-\s+\{\s*(?:name:\s*([^,]+?),\s*)?package:\s*([^,]+?),\s*shard:\s*(\d+),\s*shards:\s*(\d+)\s*\}\s*$/.exec(line);
+    if (item) jobs.push({ name: item[1], packages: item[2].split(/\s+/), shard: Number(item[3]), shards: Number(item[4]) });
     else if (!/^\s*#/.test(line)) break;
   }
   if (!jobs.length) throw new Error("the include matrix lists no job");
   return jobs;
+}
+
+export function shardCounts(jobs = readMatrix()) {
+  const counts = new Map();
+  for (const job of jobs) for (const pkg of job.packages) counts.set(pkg, job.shards);
+  return counts;
 }
 
 export function runVitestStep(workflow = fs.readFileSync(WORKFLOW, "utf8")) {
@@ -27,12 +34,12 @@ export function runVitestStep(workflow = fs.readFileSync(WORKFLOW, "utf8")) {
   return workflow.slice(start, end);
 }
 
-export function maxWorkers(step = runVitestStep()) {
-  const count = step.match(/--maxWorkers\b/g)?.length ?? 0;
-  if (count !== 1) throw new Error(`the Run vitest step sets --maxWorkers ${count} times, not once`);
-  const value = /--maxWorkers(?:=|\s+)([^\s"']*)/.exec(step)?.[1] ?? "";
+export function maxWorkers(script = fs.readFileSync(PACKAGES_SCRIPT, "utf8")) {
+  const count = script.match(/--maxWorkers\b/g)?.length ?? 0;
+  if (count !== 1) throw new Error(`vitest-packages.sh sets --maxWorkers ${count} times, not once`);
+  const value = /--maxWorkers(?:=|\s+)([^\s"']*)/.exec(script)?.[1] ?? "";
   const workers = Number(value);
-  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(workers)) throw new Error(`the Run vitest step sets --maxWorkers=${value}; the shard budget reads only a whole number of workers`);
+  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(workers)) throw new Error(`vitest-packages.sh sets --maxWorkers=${value}; the shard budget reads only a whole number of workers`);
   return workers;
 }
 

@@ -83,6 +83,17 @@ export class VariablesState extends VariablesStateAccessor<
     this._changedVariablesForBatchObs = null;
   }
 
+  public ObservedVariableChanges(): ReadonlySet<string> | null {
+    return this._batchObservingVariableChanges && this._changedVariablesForBatchObs
+      ? new Set(this._changedVariablesForBatchObs)
+      : null;
+  }
+
+  public ResumeVariableObservation(changed: ReadonlySet<string> | null): void {
+    this._batchObservingVariableChanges = changed !== null;
+    this._changedVariablesForBatchObs = changed ? new Set(changed) : null;
+  }
+
   public DiscardVariableObservation(): boolean {
     this._batchObservingVariableChanges = false;
     const wrote = (this._changedVariablesForBatchObs?.size ?? 0) > 0;

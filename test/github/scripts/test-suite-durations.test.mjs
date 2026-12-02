@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DURATION_SHARDS_ENV, DurationSequencer, durationShards, partition, readDurations, weigh } from "../../../scripts/vitest-duration-shards.mjs";
 import { collectRuns, combine, parseLog, refresh, sequencedPackages, trackedRecordedFiles, uncovered, usesDurationShards } from "../../../scripts/refresh-test-durations.mjs";
-import { configWorkers, maxWorkers, readMatrix, runVitestStep } from "../../../.github/scripts/test-suite-matrix.mjs";
+import { configWorkers, maxWorkers, runVitestStep, shardCounts } from "../../../.github/scripts/test-suite-matrix.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const SHARD_BUDGET_MINUTES = 10;
@@ -138,7 +138,7 @@ const SHARD_BUDGET_MINUTES = 10;
 }
 
 {
-  const step = (flag) => `- name: Run vitest\n        run: npx vitest run --minWorkers=1 ${flag} --shard="$SHARD"\n`;
+  const step = (flag) => `    (cd "$pkg" && npx vitest run --minWorkers=1 ${flag} --reporter=default --shard="\${SHARD:?SHARD is not set}")\n`;
   assert.equal(maxWorkers(step("--maxWorkers=2")), 2);
   assert.equal(maxWorkers(step("--maxWorkers 3")), 3);
   assert.throws(() => maxWorkers(step("--maxWorkers=25%")), /--maxWorkers=25%; the shard budget reads only a whole number of workers/, "a percentage is refused rather than read as a count");
@@ -164,10 +164,10 @@ const SHARD_BUDGET_MINUTES = 10;
   assert.deepEqual(packages, ["impower-dev", "packages/spark-engine", "packages/spark-web-player", "packages/sparkdown"], "the four slowest packages' configs set sequence: durationShards()");
   assert.deepEqual(Object.keys(durations).sort(), packages, "scripts/test-durations.json records exactly the packages whose vitest.config.ts sets sequence: durationShards()");
 
-  const shardCounts = new Map(readMatrix().map((job) => [job.package, job.shards]));
+  const counts = shardCounts();
   const workers = maxWorkers();
   for (const pkg of packages) {
-    const count = shardCounts.get(pkg);
+    const count = counts.get(pkg);
     assert.ok(count, `${pkg} is in the Test Suite matrix`);
     const known = durations[pkg];
     const loads = partition(Object.keys(known), known, count).map((s) => s.load / 60 / configWorkers(fs.readFileSync(path.join(root, pkg, "vitest.config.ts"), "utf8"), workers));

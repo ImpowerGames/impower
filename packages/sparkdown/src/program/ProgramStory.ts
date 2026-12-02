@@ -757,24 +757,54 @@ export class ProgramStory implements StoryEngine {
       throw new Error("Can't load a save from inside a Continue.");
     }
     this.enableImages();
-    const held = this._state.beatImage;
-    const before = this.capture();
-    const records: BeatRecord[] = [];
-    let load: ReturnType<typeof readSave>;
+    const undo = this.undoLoad();
     try {
-      load = readSave(
-        this._state,
-        json,
-        (symbol) => this.symbolValue(symbol),
-        (flags, decisions) => {
-          records.push({ image: this.capture(), flags, decisions });
-        },
-      );
+      return this.loadSaveOver(json);
     } catch (e) {
-      this.restoreInPlace(before);
-      this._state.beatImage = held;
+      undo();
       throw e;
     }
+  }
+
+  protected undoLoad(): () => void {
+    const state = this._state;
+    const held = state.beatImage;
+    const before = this.capture();
+    const history = [...this.history.records];
+    const provisional = this.history.provisional;
+    const pristine = this._stateIsPristine;
+    const chosenAt = this._chosenAt;
+    const lineChosenAt = this._lineChosenAt;
+    const currentBeat = this._currentBeat;
+    const currentAtStep = this._currentAtStep;
+    const ending = this._ending;
+    const continuing = this._asyncContinueActive;
+    const observed = state.variablesState.ObservedVariableChanges();
+    return () => {
+      this.restoreInPlace(before);
+      state.beatImage = held;
+      this.history.replace(history, provisional);
+      this._stateIsPristine = pristine;
+      this._chosenAt = chosenAt;
+      this._lineChosenAt = lineChosenAt;
+      this._currentBeat = currentBeat;
+      this._currentAtStep = currentAtStep;
+      this._ending = ending;
+      this._asyncContinueActive = continuing;
+      state.variablesState.ResumeVariableObservation(observed);
+    };
+  }
+
+  protected loadSaveOver(json: string): SaveHeader {
+    const records: BeatRecord[] = [];
+    const load = readSave(
+      this._state,
+      json,
+      (symbol) => this.symbolValue(symbol),
+      (flags, decisions) => {
+        records.push({ image: this.capture(), flags, decisions });
+      },
+    );
     this.CancelAsyncContinue();
     this._stateIsPristine = false;
     this._chosenAt = null;
@@ -1217,12 +1247,15 @@ export class ProgramStory implements StoryEngine {
     const held = state.beatImage;
     const keep = this.keepBeatImages;
     this.keepBeatImages = false;
+    const choices = state.generatedChoices;
+    state.generatedChoices = [];
     const stringOutput = new StringBuilder();
     try {
       while (this.canContinue) {
         stringOutput.Append(this.Continue());
       }
     } finally {
+      state.generatedChoices = choices;
       this.keepBeatImages = keep;
       state.previousFlow = previousFlow;
       state.previousAddress = previousAddress;

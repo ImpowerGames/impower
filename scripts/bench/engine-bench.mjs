@@ -9,7 +9,7 @@ import { bundleBench, count, value } from "./benchLauncher.mjs";
 import { buildBeatsFixture, buildChunksFixture, writePreviewFixture } from "./preview-fixture.mjs";
 
 export const MODES = {
-  program: { entry: "programStepBench.ts", project: "beats", candidates: ["program-step", "program-line"] },
+  program: { entry: "programStepBench.ts", project: "beats", candidates: ["program-step", "program-line", "surface-run"] },
   symbols: { entry: "chunkSymbolBench.ts", project: "route", candidates: ["symbol", "direct"] },
   order: { entry: "chunkOrderBench.ts", project: "route", candidates: ["flat-copy", "flat-splice", "tree-copy"] },
   images: { entry: "imageBench.ts", project: "chunks", candidates: ["json", "image"] },
