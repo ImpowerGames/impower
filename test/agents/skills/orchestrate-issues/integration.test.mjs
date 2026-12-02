@@ -370,12 +370,15 @@ try {
     const one = exercise({ repository: REPO }), split = exercise({ repository: REPO, ticketsRepository: INTERNAL });
     {
       const rollup = [{ name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/71/job/1" }, { name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/72/job/2" }, { name: "hook-tests", workflowName: "Hook Tests", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/80/job/3" }, { context: "legacy", state: "SUCCESS" }];
+      const runReads = [];
       const mapped = (reviews) => ig.integrationClient({ repository: REPO }, src, { approver: APPROVER, spawn, exec: (cmd, args) => {
         if (args[0] === "pr") return JSON.stringify({ state: "OPEN", isDraft: false, headRefOid: "h", headRefName: "feat/41-alpha", baseRefName: "main", mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", mergeCommit: null, closingIssuesReferences: [], statusCheckRollup: rollup });
-        if (args[0] === "run") return JSON.stringify([{ databaseId: 71, event: "pull_request" }, { databaseId: 72, event: "workflow_dispatch" }]);
+        const runRead = /^repos\/acme\/widgets\/actions\/runs\/(\d+)$/.exec(args[1] ?? "");
+        if (runRead) { runReads.push(Number(runRead[1])); return JSON.stringify({ id: Number(runRead[1]), event: { 71: "pull_request", 72: "workflow_dispatch" }[runRead[1]] }); }
         return JSON.stringify([reviews]);
       } }).pull(141);
       const seen = mapped([{ id: 1, user: { login: APPROVER }, state: "APPROVED", commit_id: "h" }]);
+      assert.deepEqual(runReads, [71, 72], "each Test Suite run a check names is read once, by its id, and no other workflow's run is read");
       assert.deepEqual(seen.checks.map((c) => c.event), ["pull_request", "workflow_dispatch", null, null], "each check carries the event of the run its details link names");
       assert.deepEqual(ig.ownChecks(seen.checks).map((c) => c.workflow ?? c.name), ["Test Suite", "Hook Tests", "legacy"], "only the Test Suite's own pull_request run counts; other workflows' checks are unaffected");
       assert.equal(seen.approved, true, "an approval by the App of the head is read from the PR's reviews");
@@ -384,7 +387,7 @@ try {
     }
     assert.deepEqual(one.closes, [41, 43, 41, 42], "with one repository closing references count by number, as before");
     assert.deepEqual(split.closes, [43], "with tickets apart only the tickets repository's references close a ticket: not the code repository's #41, another repository's, or a bare one");
-    const pull = [`gh pr view 141 --repo ${REPO} --json state,isDraft,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,mergeCommit,closingIssuesReferences,statusCheckRollup`, `gh api --paginate --slurp repos/${REPO}/pulls/141/reviews?per_page=100`, `gh run list --repo ${REPO} --workflow Test Suite --commit h --limit 100 --json databaseId,event`];
+    const pull = [`gh pr view 141 --repo ${REPO} --json state,isDraft,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,mergeCommit,closingIssuesReferences,statusCheckRollup`, `gh api --paginate --slurp repos/${REPO}/pulls/141/reviews?per_page=100`];
     const shared = [`gh api repos/${REPO}/branches/main/protection/required_status_checks`, `gh api --paginate --slurp repos/${REPO}/rules/branches/main`, `gh run list --repo ${REPO} --workflow Test Suite --branch main --event push --limit 10 --json databaseId,headSha,status,conclusion,createdAt,url`, `gh ${ig.mergeArgs(REPO, 141, "h").join(" ")}`];
     const ticketsCalls = (t) => [`gh api repos/${t}/issues/${ISSUE}`, `gh api -X POST repos/${t}/issues/${ISSUE}/comments --input -`, `gh api repos/${t}/issues/comments/9`, `gh api -X PATCH repos/${t}/issues/${ISSUE} -f state=closed -f state_reason=completed`];
     assert.deepEqual(one.calls, [...pull, `gh api --paginate --slurp repos/${REPO}/issues/141/comments`, `gh api --paginate --slurp repos/${REPO}/issues/${ISSUE}/comments`, ...shared, ...ticketsCalls(REPO)], "with one repository every call is today's");

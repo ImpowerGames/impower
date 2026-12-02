@@ -675,7 +675,8 @@ export function integrationClient(names, checkout, { exec = execFileSync, spawn 
     pull: (pr) => {
       const p = JSON.parse(run(["pr", "view", String(pr), "--repo", repository, "--json", "state,isDraft,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,mergeCommit,closingIssuesReferences,statusCheckRollup"]));
       const reviews = JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/pulls/${pr}/reviews?per_page=100`])).flat();
-      const events = new Map(JSON.parse(run(["run", "list", "--repo", repository, "--workflow", REPOSITORY_WORKFLOW, "--commit", p.headRefOid, "--limit", "100", "--json", "databaseId,event"])).map((r) => [r.databaseId, r.event]));
+      const suiteRuns = [...new Set((p.statusCheckRollup ?? []).filter((c) => c.workflowName === REPOSITORY_WORKFLOW).map((c) => runOf(c.detailsUrl)).filter(Boolean))];
+      const events = new Map(suiteRuns.map((id) => [id, JSON.parse(run(["api", `repos/${repository}/actions/runs/${id}`])).event ?? null]));
       return {
         state: p.state, isDraft: p.isDraft, head: p.headRefOid, approver, approved: approvalOf(reviews, { login: approver, head: p.headRefOid }) !== null, branch: p.headRefName, base: p.baseRefName, mergeable: p.mergeable, mergeState: p.mergeStateStatus, mergeCommit: p.mergeCommit?.oid ?? null,
         closes: (split ? closingIn(p.closingIssuesReferences, tickets, repository) : p.closingIssuesReferences ?? []).map((r) => r.number),
