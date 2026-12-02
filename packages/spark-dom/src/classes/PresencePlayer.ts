@@ -77,16 +77,20 @@ export default class PresencePlayer {
       : [];
   }
 
-  async play(element: HTMLElement, presence: Exclude<Presence, "initial">) {
-    this.end(element);
-    const turn = {};
-    this._plays.set(element, turn);
+  async play(
+    element: HTMLElement,
+    presence: Exclude<Presence, "initial">,
+    marked?: () => void,
+  ) {
     if (
       presence === "show" &&
       element.getAttribute(PRESENCE_ATTRIBUTE) !== "initial"
     ) {
       return;
     }
+    this.end(element);
+    const turn = {};
+    this._plays.set(element, turn);
     void element.ownerDocument.defaultView?.getComputedStyle(element).opacity;
     const current = this.animations(element);
     const before =
@@ -100,6 +104,7 @@ export default class PresencePlayer {
     );
     element.setAttribute(PRESENCE_ATTRIBUTE, presence);
     const after = this.animations(element);
+    marked?.();
     const carried = [...initial]
       .filter(([animation]) => !after.includes(animation))
       .flatMap(([animation, time]) => carry(animation, time));

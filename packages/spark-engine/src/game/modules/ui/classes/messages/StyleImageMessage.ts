@@ -5,6 +5,7 @@ export type StyleImageMethod = typeof StyleImageMessage.method;
 export interface StyleImageParams {
   element: string;
   image: string;
+  presence?: "show";
 }
 
 export class StyleImageMessage {

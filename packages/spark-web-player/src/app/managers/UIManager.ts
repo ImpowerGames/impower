@@ -779,36 +779,56 @@ export default class UIManager extends Manager {
     }
   }
 
+  protected styleImageHolderId(holder: HTMLElement): string | undefined {
+    const id = (holder as { __sdId?: unknown }).__sdId;
+    if (typeof id !== "string" || this._elements.get(id) !== holder || !holder.hasAttribute(STYLE_IMAGE_ATTRIBUTE)) {
+      this._imageHolders.delete(holder);
+      delete (holder as HTMLElement & { __sdStyleImage?: string }).__sdStyleImage;
+      return undefined;
+    }
+    return id;
+  }
+
+  protected sampleStyleImage(holder: HTMLElement): { picture: string; last: string | undefined } {
+    const view = holder.ownerDocument.defaultView;
+    const picture = view ? readCssPictureName(view.getComputedStyle(holder).getPropertyValue("--image")) : "";
+    const shown = holder as HTMLElement & { __sdStyleImage?: string };
+    const last = shown.__sdStyleImage;
+    shown.__sdStyleImage = picture;
+    return { picture, last };
+  }
+
   protected readStyleImages(asked?: ReadonlySet<string>): Record<string, string> {
     const values: Record<string, string> = {};
     for (const holder of this._imageHolders) {
-      const id = (holder as { __sdId?: unknown }).__sdId;
-      if (typeof id !== "string" || this._elements.get(id) !== holder || !holder.hasAttribute(STYLE_IMAGE_ATTRIBUTE)) {
-        this._imageHolders.delete(holder);
-        delete (holder as HTMLElement & { __sdStyleImage?: string }).__sdStyleImage;
+      const id = this.styleImageHolderId(holder);
+      if (id === undefined || !holder.isConnected) {
         continue;
       }
-      if (!holder.isConnected) {
-        continue;
-      }
-      const view = holder.ownerDocument.defaultView;
-      const picture = view ? readCssPictureName(view.getComputedStyle(holder).getPropertyValue("--image")) : "";
-      const shown = holder as HTMLElement & { __sdStyleImage?: string };
-      const last = shown.__sdStyleImage;
       if (asked?.has(id)) {
-        values[id] = picture;
-        shown.__sdStyleImage = picture;
+        values[id] = this.sampleStyleImage(holder).picture;
         continue;
       }
       if (!asked && this._styleImagesAsked.has(id)) {
         continue;
       }
+      const { picture, last } = this.sampleStyleImage(holder);
       if (last === undefined || picture !== last) {
-        shown.__sdStyleImage = picture;
         this.app.emit(StyleImageMessage.type.notification({ element: id, image: picture }));
       }
     }
     return values;
+  }
+
+  protected reportArrivingStyleImages(arriving: HTMLElement) {
+    for (const holder of this._imageHolders) {
+      const id = this.styleImageHolderId(holder);
+      if (id === undefined || !holder.isConnected || !(arriving === holder || arriving.contains(holder))) {
+        continue;
+      }
+      const { picture } = this.sampleStyleImage(holder);
+      this.app.emit(StyleImageMessage.type.notification({ element: id, image: picture, presence: "show" }));
+    }
   }
 
   protected nextFrame(): Promise<void> {
@@ -2432,7 +2452,11 @@ export default class UIManager extends Manager {
         const element = effect.element ? this.getElement(effect.element) : undefined;
         if (element?.isConnected) {
           played.push(effect.element);
-          const presence = this._presence.play(element, effect.presence);
+          const presence = this._presence.play(
+            element,
+            effect.presence,
+            effect.presence === "show" ? () => this.reportArrivingStyleImages(element) : undefined,
+          );
           motions.push(
             effect.presence === "hide"
               ? presence.then(() => this._layoutMotion.finished(element))
