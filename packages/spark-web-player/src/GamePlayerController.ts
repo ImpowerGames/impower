@@ -25,7 +25,7 @@ import {
   EditSynthInPreview,
   type SynthPreviewPoint,
 } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
-import { SynthPreviewController, type SynthPreviewState } from "./synth/SynthPreviewController";
+import { caretAfter, SynthPreviewController, type SynthPreviewState } from "./synth/SynthPreviewController";
 import { RenderSynthMessage } from "./main/workers/messages/RenderSynthMessage";
 import { sharedRenders } from "./synth/sharedRenders";
 import { GameStateMessage, DidChangeGameStateMessage, type CompletionPreviewStatus, type GameState } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
@@ -1837,6 +1837,11 @@ export class GamePlayerController {
       this.host,
     );
     p.onNotification(DidChangeTextDocumentMessage.type, ({ params }) => {
+      const caret = this._synthCaret;
+      if (caret?.uri === params.textDocument.uri) {
+        const moved = caretAfter(caret, params.contentChanges);
+        if (moved.line !== caret.line || moved.character !== caret.character) this._synthCaret = { ...caret, ...moved };
+      }
       if (this._synth.invalidate(params.textDocument.uri, params.contentChanges, params.textDocument.version)) {
         this.restoreHeldPreviewOutput();
       }
@@ -1847,6 +1852,7 @@ export class GamePlayerController {
           this._synthCaret = {
             uri: m.params.textDocument.uri,
             line: (m.params.caret ?? m.params.selectedRange.start).line,
+            character: (m.params.caret ?? m.params.selectedRange.start).character,
           };
           this._pendingSynthCaret = this._synthCaret;
           if (this.synthPreviewEligible() && !this.isCurrentPreviewBeat(this._synthCaret)) {
@@ -1889,7 +1895,11 @@ export class GamePlayerController {
       if (this._synthFollowsCursor && expected &&
           (expected.uri !== startFrom.file || expected.line !== startFrom.line)) return;
       this._pendingSynthCaret = undefined;
-      const desired = { uri: startFrom.file, line: startFrom.line };
+      const desired: SynthPreviewPoint = {
+        uri: startFrom.file,
+        line: startFrom.line,
+        character: expected?.character ?? selectedRange.start.character,
+      };
       this._synthCaret = desired;
       const follow = this._synthFollowsCursor && this.synthPreviewEligible();
       if (follow && !docChanged && !programOutdated && this.isCurrentPreviewBeat(desired)) {

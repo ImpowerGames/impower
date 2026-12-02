@@ -34,7 +34,60 @@ export interface SynthPreviewState {
   muted: boolean;
   draft?: SynthDraft;
   line?: number;
+  character?: number;
   edited?: boolean;
+}
+
+export function positionAfter(
+  position: { line: number; character: number },
+  changes: readonly SparkdownDocumentContentChangeEvent[],
+) {
+  let { line, character } = position;
+  for (const change of changes) {
+    if (!("range" in change)) continue;
+    const { start, end } = change.range;
+    const before = (at: { line: number; character: number }) =>
+      at.line < line || (at.line === line && at.character <= character);
+    if (!before(start)) continue;
+    const inserted = change.text.split(/\r\n|\r|\n/);
+    const last = inserted[inserted.length - 1]!.length;
+    const endLine = start.line + inserted.length - 1;
+    const endCharacter = inserted.length > 1 ? last : start.character + last;
+    if (before(end)) {
+      if (end.line === line) character = endCharacter + character - end.character;
+      line += endLine - end.line;
+    } else {
+      line = endLine;
+      character = endCharacter;
+    }
+  }
+  return { line, character };
+}
+
+const lineOf = ({ uri, line, sourceVersion }: SynthPreviewPoint): SynthPreviewPoint =>
+  sourceVersion == null ? { uri, line } : { uri, line, sourceVersion };
+
+export function caretAfter(
+  point: { line: number; character?: number },
+  changes: readonly SparkdownDocumentContentChangeEvent[],
+): { line: number; character?: number } {
+  return point.character == null
+    ? { line: lineAfter(point.line, changes) }
+    : positionAfter({ line: point.line, character: point.character }, changes);
+}
+
+export function lineAfter(line: number, changes: readonly SparkdownDocumentContentChangeEvent[]) {
+  for (const change of changes) {
+    if (!("range" in change) || change.range.start.line > line) continue;
+    const { range } = change;
+    const lines = change.text.split(/\r\n|\r|\n/).length - 1;
+    if (range.end.line < line || (range.end.line === line && range.end.character === 0)) {
+      line += lines - (range.end.line - range.start.line);
+    } else if (range.start.line < line) {
+      line = range.start.line + lines;
+    }
+  }
+  return line;
 }
 
 const targetKey = ({ uri, name, parent, range }: NonNullable<InspectSynthResult>) =>
@@ -602,7 +655,7 @@ export class SynthPreviewController {
     const current = () => request === this.request && this.host.eligible();
     const generation = admitted === undefined ? this.host.sourceGeneration?.(point.uri) : this.shownGeneration;
     try {
-      const result = admitted === undefined ? await this.host.lookup(point) : admitted;
+      const result = admitted === undefined ? await this.host.lookup(lineOf(point)) : admitted;
       if (!current()) return;
       if (admitted === undefined && generation !== this.host.sourceGeneration?.(point.uri)) return;
       this.replacingTarget = false;
@@ -648,6 +701,7 @@ export class SynthPreviewController {
         message: target.diagnostic ?? target.hint,
         audio,
         line: point.line,
+        character: point.character,
         edited: this.editedPoint?.uri === point.uri && this.editedPoint.line === point.line,
       });
       if (target.synth && !audio) {
@@ -722,20 +776,18 @@ export class SynthPreviewController {
         }
         this.point = next;
       } else {
-        let line = point.line;
-        for (const change of changes) {
-          if (!("range" in change) || change.range.start.line > line) continue;
-          const { range } = change;
-          const lines = change.text.split(/\r\n|\r|\n/).length - 1;
-          if (range.end.line < line || (range.end.line === line && range.end.character === 0)) {
-            line += lines - (range.end.line - range.start.line);
-          } else if (range.start.line < line) {
-            line = range.start.line + lines;
-          }
-        }
+        const line = lineAfter(point.line, changes);
         const sourceVersion = point.sourceVersion == null ? undefined : version;
         if (line !== point.line || sourceVersion !== point.sourceVersion) {
           this.point = { uri: point.uri, line, sourceVersion };
+        }
+      }
+    } else if (!this.explicit && point && point.uri === uri && changes) {
+      const moved = caretAfter(point, changes);
+      if (moved.line !== point.line || moved.character !== point.character) {
+        this.point = { ...point, ...moved };
+        if (this.state?.line === point.line && this.state.character === point.character && this.state.target.uri === uri) {
+          this.state = { ...this.state, ...moved };
         }
       }
     }
