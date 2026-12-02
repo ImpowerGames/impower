@@ -442,7 +442,12 @@ export class Coordinator<G extends Game> {
 
   protected showWhole(): void {
     this._startLine?.();
-    this.display({ instant: true });
+    const show = () => this.display({ instant: true });
+    if (this._startedExecution) {
+      this._game.module.ui.image.redraw(show);
+    } else {
+      show();
+    }
     this.finishExecution();
   }
 

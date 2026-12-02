@@ -8998,7 +8998,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   Image = (($) => {
     class Image {
+      protected _redrawing = false;
+
+      redraw<T>(present: () => T): T {
+        const was = this._redrawing;
+        this._redrawing = true;
+        try {
+          return present();
+        } finally {
+          this._redrawing = was;
+        }
+      }
+
       protected saveState(target: string, sequence: ImageInstruction[] | null) {
+        if (this._redrawing) {
+          return;
+        }
         if (sequence) {
           const existed = Boolean($._state.image?.[target]);
           const state = this.recorded($._state.image?.[target] ?? [], sequence);
