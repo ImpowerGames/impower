@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import * as handoff from "../../scripts/agent-handoff.mjs";
+import { readRepos } from "../../.agents/repos.mjs";
+
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-ready-pull-"));
+console.log(`Scratch directory: ${scratch}`);
+const repos = (() => { const file = path.join(scratch, "repos-off.json"); fs.writeFileSync(file, JSON.stringify({ ...readRepos(), cutover: false })); return readRepos(file); })();
+const repo = path.join(scratch, "repo");
+fs.mkdirSync(repo);
+const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", windowsHide: true, env: { ...process.env, GIT_AUTHOR_NAME: "test", GIT_AUTHOR_EMAIL: "test@example.invalid", GIT_COMMITTER_NAME: "test", GIT_COMMITTER_EMAIL: "test@example.invalid" } }).trim();
+git("init", "-q");
+fs.writeFileSync(path.join(repo, "a.txt"), "a\n");
+git("add", ".");
+git("commit", "-q", "-m", "fixture");
+const head = git("rev-parse", "HEAD");
+const other = "f".repeat(40);
+const child = path.join(scratch, "child.mjs");
+fs.writeFileSync(child, `import fs from "node:fs"; let p=""; for await (const c of process.stdin) p+=c; if(p.startsWith("Reviewer route probe")){console.log("OK");process.exit(0);} fs.writeFileSync(process.argv[2], p); process.exit(1);`);
+const prompt = path.join(scratch, "prompt.txt");
+fs.writeFileSync(prompt, "test fixture");
+
+const launch = async (name, pull) => {
+  const seen = path.join(scratch, `${name}.prompt`);
+  const journal = path.join(scratch, `${name}.jsonl`);
+  const plan = { worktree: repo, pr: 531, writer: "writer-test", writerEffort: "medium", reviewer: "reviewer-test", completedReviewRound: 0, maxSteps: 1, first: "review", journal, steps: { review: { role: "review", round: 1, model: "reviewer-test", executable: process.execPath, args: [child, seen, "--model", "reviewer-test"], prompt, next: [null] } } };
+  const planFile = path.join(scratch, `${name}.json`);
+  fs.writeFileSync(planFile, JSON.stringify(plan));
+  const reads = [];
+  let error;
+  try { await handoff.runHandoff(planFile, { repos, jobRoot: scratch, slotRoot: path.join(scratch, `${name}-slots`), readPull: (pr, dir) => { reads.push([pr, dir]); return pull; } }); } catch (caught) { error = caught; }
+  return { error, reads, launched: fs.existsSync(seen), journal: fs.existsSync(journal), lock: fs.existsSync(git("rev-parse", "--path-format=absolute", "--git-path", "agent-handoff.lock")) };
+};
+
+try {
+  {
+    const draft = await launch("draft", { state: "OPEN", isDraft: true, headRefOid: head });
+    assert.match(draft.error?.message ?? "", new RegExp(`Pull request #531 is a draft at ${head}; mark it ready on the head the reviewer freezes with gh pr ready`));
+    assert.deepEqual([draft.launched, draft.journal, draft.lock], [false, false, false], "a draft is refused before the journal, the lock and any reviewer");
+    assert.equal(draft.reads.length, 1);
+    assert.equal(draft.reads[0][0], 531);
+    console.log("ok: the launcher refuses to launch a reviewer on a draft pull request");
+  }
+  {
+    const moved = await launch("moved", { state: "OPEN", isDraft: false, headRefOid: other });
+    assert.match(moved.error?.message ?? "", new RegExp(`Pull request #531's pushed head is ${other}, not the worktree's head ${head}; push the head the reviewer freezes`));
+    assert.deepEqual([moved.launched, moved.journal, moved.lock], [false, false, false]);
+    const unpushed = await launch("unpushed-draft", { state: "OPEN", isDraft: true, headRefOid: other });
+    assert.match(unpushed.error?.message ?? "", /pushed head is f{40}, not the worktree's head/, "a draft whose pushed head differs is refused for its head first");
+    console.log("ok: the launcher refuses to launch a reviewer on a head that is not the pull request's pushed head");
+  }
+  {
+    const closed = await launch("closed", { state: "MERGED", isDraft: false, headRefOid: head });
+    assert.match(closed.error?.message ?? "", /Pull request #531 is MERGED; a reviewer launches only on an open pull request/);
+    assert.throws(() => handoff.checkPullForReview(undefined, head, 531), /is unreadable/);
+    assert.throws(() => handoff.checkPullForReview({ state: "OPEN", headRefOid: head }, head, 531), /is a draft/, "a pull request whose draft state is not read as false is treated as a draft");
+    assert.doesNotThrow(() => handoff.checkPullForReview({ state: "OPEN", isDraft: false, headRefOid: head }, head, 531));
+    console.log("ok: a closed or unreadable pull request is refused, and only an open, ready pull request at the worktree's head passes");
+  }
+  {
+    const ready = await launch("ready", { state: "OPEN", isDraft: false, headRefOid: head });
+    assert.equal(ready.launched, true, "a ready pull request at the worktree's head launches its reviewer");
+    assert.equal(ready.journal, true);
+    assert.ok(ready.reads.length >= 2, "the state is read before the lock and again right before the reviewer launches");
+    assert.ok(ready.reads.every(([pr, dir]) => pr === 531 && fs.realpathSync.native(dir) === fs.realpathSync.native(repo)), "the read names the plan's pull request and runs in its worktree");
+    console.log("ok: a ready pull request at the worktree's head launches, after the state is read before the lock and again at launch");
+  }
+} finally {
+  fs.rmSync(scratch, { recursive: true, force: true });
+}

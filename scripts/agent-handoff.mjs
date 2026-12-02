@@ -70,6 +70,14 @@ const gitHead = (cwd) => git(cwd,['rev-parse','HEAD']);
 const gitStatus = (cwd) => git(cwd,['status','--porcelain']);
 export const configuredRoute = (value) => value.replace(/\[[^\]]+\]$/, "");
 const readReviewComment = (thread, id, cwd) => JSON.parse(execFileSync("gh", ["api", `repos/${thread.repo}/issues/comments/${id}`], { cwd, encoding: "utf8", windowsHide: true }));
+const readPullState = (repos, pr, cwd) => JSON.parse(execFileSync("gh", ["pr", "view", String(pr), "--repo", repos.code, "--json", "state,isDraft,headRefOid"], { cwd, encoding: "utf8", windowsHide: true }));
+
+export function checkPullForReview(pull, head, pr) {
+  if (pull?.state !== "OPEN") throw new Error(`Pull request #${pr} is ${pull?.state ?? "unreadable"}; a reviewer launches only on an open pull request`);
+  if (pull.headRefOid !== head) throw new Error(`Pull request #${pr}'s pushed head is ${pull.headRefOid ?? "unreadable"}, not the worktree's head ${head}; push the head the reviewer freezes, mark the pull request ready on it with gh pr ready, then launch`);
+  if (pull.isDraft !== false) throw new Error(`Pull request #${pr} is a draft at ${head}; mark it ready on the head the reviewer freezes with gh pr ready, which starts its Test Suite run, then launch`);
+}
+
 const onThread = (comment, thread) => typeof comment?.issue_url === "string" && comment.issue_url.toLowerCase() === thread.issueUrl.toLowerCase();
 
 export async function verifyReviewComment(id, thread, head, cwd, { readComment = readReviewComment, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), attempts = 6, notBefore } = {}) {
@@ -1127,7 +1135,7 @@ export async function runHandoff(configFile, options = {}) {
   finally { withheld.restore(); }
 }
 
-async function runHandoffWithheld(configFile, config, { slotRoot, identifyProcess = processIdentity, automaticJob, jobRoot, repos = readRepos(), listComments = listThreadComments, probeTimeoutMs, editorPreflight = driverPreflight, probeCleanup = removeProbeCheckouts, startExecution = startExecutionService } = {}, withheld) {
+async function runHandoffWithheld(configFile, config, { slotRoot, identifyProcess = processIdentity, automaticJob, jobRoot, repos = readRepos(), listComments = listThreadComments, readPull = (pr, dir) => readPullState(repos, pr, dir), probeTimeoutMs, editorPreflight = driverPreflight, probeCleanup = removeProbeCheckouts, startExecution = startExecutionService } = {}, withheld) {
   if (config.continuation) throw new Error('Automatic continuation requires review-supervisor capability preflight');
   applyLensEditorGrant(config);
   validatePlanShape(config);
@@ -1187,6 +1195,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
     const preflight = await editorPreflight({ cwd, env: probeEnv });
     if (!preflight?.passed) throw new Error(`Editor driver preflight failed before launch: ${(preflight?.failing ?? []).join("; ") || "no passing result"}; repair the coordinator environment (run node .agents/skills/drive-web-editor/driver.mjs preflight) before granting an editor operation`);
   }
+  if (config.steps[config.first]?.role === "review" && config.reportPosting !== "coordinator") checkPullForReview(readPull(config.pr, cwd), gitHead(cwd), config.pr);
   fs.mkdirSync(path.dirname(journal), { recursive: true });
   const lock =git(cwd,['rev-parse','--path-format=absolute','--git-path','agent-handoff.lock']);
   let owner;
@@ -1248,6 +1257,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       const head = gitHead(cwd), status = gitStatus(cwd);
       if (status) throw new Error("Handoff requires a clean committed worktree");
       const install = step.role === "review" ? installFingerprint(cwd) : null;
+      if (step.role === "review" && config.reportPosting !== "coordinator") checkPullForReview(readPull(config.pr, cwd), head, config.pr);
       if (step.role === "review" && step.round === completedRound && head !== reviewedHead && !plannedPending) throw new Error("A pending lens in the same round requires the recorded reviewed head unless the round still plans a reviewer (the step's reviewers above completedRoundReviews); corrections after its last planned reviewer need a new round");
       const artifacts = fs.mkdtempSync(path.join(path.dirname(journal), `handoff-${index}-${step.role}-`));
       if(step.nativeResult==='codex-jsonl')protectPrivatePath(artifacts);
@@ -1270,8 +1280,8 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       const args=step.nativeResult==='codex-jsonl'?nativeCodexArgs(step,writable):step.args;
       const reportFile = coordinatorPosts ? args[args.findIndex((arg) => ["--output-last-message", "-o"].includes(arg)) + 1] : undefined;
       const prompt = fs.readFileSync(step.prompt, "utf8") + (coordinatorPosts
-        ? `\n\nHandoff contract: role=${step.role}, configured model=${step.model}, reviewed head=${head}. This launch gives you no GitHub access: do not post, and do not run gh. Your final message is your complete report, which the coordinator posts verbatim on your behalf; end it with the line \`${reportToken}\`. Write ${completion} with the editor tool as JSON: {"head":"<actual HEAD>","next":null,"commentIds":[],"summary":"<result>"}. Do not mark ready or merge. Do not modify repository files during review.\n`
-        : `\n\nHandoff contract: role=${step.role}, configured model=${step.model}, reviewed head=${head}.${step.role === "review" ? ` End your posted report with the line \`${reportToken}\`.` : ""} Write ${completion} with the editor tool as JSON: {"head":"<actual HEAD>","next":"<declared transition or null>","commentIds":[<numeric GitHub comment IDs>],"summary":"<result>"}. Allowed next steps: ${JSON.stringify(step.next)}. Review and adjudication must post their complete report/dispositions before completion; include those IDs. Do not mark ready or merge. Do not modify repository files during review.\n`);
+        ? `\n\nHandoff contract: role=${step.role}, configured model=${step.model}, reviewed head=${head}. This launch gives you no GitHub access: do not post, and do not run gh. Your final message is your complete report, which the coordinator posts verbatim on your behalf; end it with the line \`${reportToken}\`. Write ${completion} with the editor tool as JSON: {"head":"<actual HEAD>","next":null,"commentIds":[],"summary":"<result>"}. ${step.role === "implement" ? "Return the pull request to draft (gh pr ready --undo) before your first edit, and mark it ready (gh pr ready) on your pushed head before you finish. " : "Do not change the pull request's draft state. "}Do not approve or merge. Do not modify repository files during review.\n`
+        : `\n\nHandoff contract: role=${step.role}, configured model=${step.model}, reviewed head=${head}.${step.role === "review" ? ` End your posted report with the line \`${reportToken}\`.` : ""} Write ${completion} with the editor tool as JSON: {"head":"<actual HEAD>","next":"<declared transition or null>","commentIds":[<numeric GitHub comment IDs>],"summary":"<result>"}. Allowed next steps: ${JSON.stringify(step.next)}. Review and adjudication must post their complete report/dispositions before completion; include those IDs. ${step.role === "implement" ? "Return the pull request to draft (gh pr ready --undo) before your first edit, and mark it ready (gh pr ready) on your pushed head before you finish. " : "Do not change the pull request's draft state. "}Do not approve or merge. Do not modify repository files during review.\n`);
       const diagnostics=step.nativeResult?path.join(artifacts,'stderr.log'):output;
       const reportNotBefore=new Date().toISOString();
       const reviewerHad = step.role === "review" && isCodexStep(step) ? snapshotReviewerDirectory(reviewerDirectory) : null;

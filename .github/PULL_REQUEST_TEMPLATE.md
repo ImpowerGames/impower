@@ -1,7 +1,7 @@
 <!--
 Title: conventional commit form, `type(scope): summary`, ending with the internal ticket in parentheses. Types: feat, fix, perf, refactor, test, docs, chore, build, ci. Scope is the package or area (compiler, engine, web-editor, vscode, sparkle, github). Example: "fix(compiler): accumulate all matching filtered_layers (I-302)". A pull request that closes several tickets names their umbrella.
 
-Open as a draft until it is ready for review. This body is one summary paragraph and the closing lines, nothing else. The motivation, changes, type of change, testing and verification, checklist and notes for reviewers go in the PR report, a comment on the ticket in the internal tracker that follows .agents/templates/pr-report.md, and every review comment goes on that ticket too. Delete these comments before opening.
+Open as a draft. It is marked ready while a reviewer reads its pushed head and returned to draft while its writer changes it; an approval of its final head by impower-agents[bot] says it is finished, and a ready pull request without one is still under review. This body is one summary paragraph and the closing lines, nothing else. The motivation, changes, type of change, testing and verification, checklist and notes for reviewers go in the PR report, a comment on the ticket in the internal tracker that follows .agents/templates/pr-report.md, and every review comment goes on that ticket too. Delete these comments before opening.
 -->
 
 <!-- One paragraph a reviewer could repeat to someone else: what this pull request does. -->

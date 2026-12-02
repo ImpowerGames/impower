@@ -10,6 +10,7 @@ import * as run from "../../../../.agents/skills/orchestrate-issues/issue-run.mj
 import * as cp from "../../../../.agents/skills/orchestrate-issues/checkpoint.mjs";
 import * as rc from "../../../../.agents/skills/orchestrate-issues/review-checkpoint.mjs";
 import * as ig from "../../../../.agents/skills/orchestrate-issues/integration.mjs";
+import { approverLogin } from "../../../../.agents/skills/review-pr/approval.mjs";
 
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "integration-")));
 console.log(`scratch: ${tmp}`);
@@ -159,8 +160,9 @@ try {
     for (const n of p.closes) gh.issues.get(n).state = "closed";
     return p.mergeCommit;
   };
+  const APPROVER = approverLogin(readRepos());
   const client = {
-    pull: (pr) => { if (gh.readFail > 0) { gh.readFail--; throw new Error("HTTP 502 while reading the PR"); } return structuredClone(gh.pulls.get(pr)); },
+    pull: (pr) => { if (gh.readFail > 0) { gh.readFail--; throw new Error("HTTP 502 while reading the PR"); } const p = structuredClone(gh.pulls.get(pr)); return { ...p, approver: APPROVER, approved: p.approvedHead !== undefined && p.approvedHead === p.head }; },
     comments: (n) => { gh.onComments?.(n); return structuredClone(gh.comments.get(n) ?? []); },
     protection: () => structuredClone(gh.protection),
     mainRuns: () => { if (gh.mainRunsFail) throw new Error(gh.mainRunsFail); return structuredClone(gh.mainRuns ?? []); },
@@ -208,6 +210,7 @@ try {
     pulls: (n) => [...gh.pulls.values()].filter((p) => p.closes.includes(n)).map((p) => ({ number: p.number, state: p.state, isDraft: p.isDraft, headRefName: p.branch, headRefOid: p.head, baseRefName: p.base, closingIssuesReferences: p.closes.map((c) => ({ number: c })), mergeCommit: p.mergeCommit ? { oid: p.mergeCommit } : null })),
     comments: (pr) => client.comments(pr),
     checks: (pr) => gh.pulls.get(pr).checks.map((c) => ({ name: c.name, state: c.state })),
+    reviews: (pr) => (gh.pulls.get(pr).approvedHead ? [{ id: pr, user: { login: APPROVER }, state: "APPROVED", commit_id: gh.pulls.get(pr).approvedHead }] : []),
     onMain: (sha) => { try { execFileSync("git", ["merge-base", "--is-ancestor", sha, "origin/main"], { cwd: dir, stdio: "ignore", windowsHide: true }); return true; } catch { return false; } },
   });
   const snapshotNow = (dir = src) => run.takeSnapshot({ repository: REPO, issue: ISSUE }, snapClient(dir));
@@ -273,9 +276,9 @@ try {
 
   const startBranch = (n) => { git(src, "worktree", "add", "-q", "-b", `feat/${n}-${slices[n]}`, worktrees[n] ?? (worktrees[n] = path.join(tmp, `wt-${n}`)), "origin/main"); };
   const push = (n) => { git(worktrees[n], "push", "-q", "-f", "origin", `feat/${n}-${slices[n]}`); return git(worktrees[n], "rev-parse", "HEAD"); };
-  const passing = () => [{ name: "test-suite", workflow: "Test Suite", state: "SUCCESS", startedAt: at() }, { name: "packages (sparkdown)", workflow: "Test Suite", state: "SKIPPED", startedAt: at() }, { name: "hook-tests", workflow: "Hook Tests", state: "SUCCESS", startedAt: at() }];
-  const openPr = (n, head) => { gh.pulls.set(100 + n, { number: 100 + n, state: "OPEN", isDraft: false, head, branch: `feat/${n}-${slices[n]}`, base: "main", mergeable: "MERGEABLE", mergeState: "CLEAN", mergeCommit: null, closes: [n], checks: passing() }); gh.comments.set(100 + n, gh.comments.get(100 + n) ?? []); };
-  const setHead = (n, head, checks = passing()) => Object.assign(gh.pulls.get(100 + n), { head, checks });
+  const passing = () => [{ name: "test-suite", workflow: "Test Suite", state: "SUCCESS", startedAt: at(), event: "pull_request" }, { name: "packages (sparkdown)", workflow: "Test Suite", state: "SKIPPED", startedAt: at(), event: "pull_request" }, { name: "hook-tests", workflow: "Hook Tests", state: "SUCCESS", startedAt: at() }];
+  const openPr = (n, head) => { gh.pulls.set(100 + n, { number: 100 + n, state: "OPEN", isDraft: false, head, branch: `feat/${n}-${slices[n]}`, base: "main", mergeable: "MERGEABLE", mergeState: "CLEAN", mergeCommit: null, closes: [n], checks: passing(), approvedHead: head }); gh.comments.set(100 + n, gh.comments.get(100 + n) ?? []); };
+  const setHead = (n, head, checks = passing(), approvedHead = head) => Object.assign(gh.pulls.get(100 + n), { head, checks, approvedHead });
   const journal = (pr, round, reviewerId, planned, { head, pending = [], completed = {}, exited = true, finished = true, attempt = 1 } = {}) => {
     const dir = path.join(`${src}.review-jobs`, `pr-${pr}`, `round-${round}`, `launch-${reviewerId}-${attempt}`);
     fs.mkdirSync(dir, { recursive: true });
@@ -365,13 +368,27 @@ try {
       return { closes, calls: [...calls] };
     };
     const one = exercise({ repository: REPO }), split = exercise({ repository: REPO, ticketsRepository: INTERNAL });
+    {
+      const rollup = [{ name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/71/job/1" }, { name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/72/job/2" }, { name: "hook-tests", workflowName: "Hook Tests", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/80/job/3" }, { context: "legacy", state: "SUCCESS" }];
+      const mapped = (reviews) => ig.integrationClient({ repository: REPO }, src, { approver: APPROVER, spawn, exec: (cmd, args) => {
+        if (args[0] === "pr") return JSON.stringify({ state: "OPEN", isDraft: false, headRefOid: "h", headRefName: "feat/41-alpha", baseRefName: "main", mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", mergeCommit: null, closingIssuesReferences: [], statusCheckRollup: rollup });
+        if (args[0] === "run") return JSON.stringify([{ databaseId: 71, event: "pull_request" }, { databaseId: 72, event: "workflow_dispatch" }]);
+        return JSON.stringify([reviews]);
+      } }).pull(141);
+      const seen = mapped([{ id: 1, user: { login: APPROVER }, state: "APPROVED", commit_id: "h" }]);
+      assert.deepEqual(seen.checks.map((c) => c.event), ["pull_request", "workflow_dispatch", null, null], "each check carries the event of the run its details link names");
+      assert.deepEqual(ig.ownChecks(seen.checks).map((c) => c.workflow ?? c.name), ["Test Suite", "Hook Tests", "legacy"], "only the Test Suite's own pull_request run counts; other workflows' checks are unaffected");
+      assert.equal(seen.approved, true, "an approval by the App of the head is read from the PR's reviews");
+      assert.equal(mapped([{ id: 1, user: { login: APPROVER }, state: "APPROVED", commit_id: "older" }]).approved, false, "an approval of an older head is none");
+      assert.equal(mapped([{ id: 1, user: { login: "someone" }, state: "APPROVED", commit_id: "h" }]).approved, false, "another account's approval is none");
+    }
     assert.deepEqual(one.closes, [41, 43, 41, 42], "with one repository closing references count by number, as before");
     assert.deepEqual(split.closes, [43], "with tickets apart only the tickets repository's references close a ticket: not the code repository's #41, another repository's, or a bare one");
-    const pull = `gh pr view 141 --repo ${REPO} --json state,isDraft,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,mergeCommit,closingIssuesReferences,statusCheckRollup`;
+    const pull = [`gh pr view 141 --repo ${REPO} --json state,isDraft,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,mergeCommit,closingIssuesReferences,statusCheckRollup`, `gh api --paginate --slurp repos/${REPO}/pulls/141/reviews?per_page=100`, `gh run list --repo ${REPO} --workflow Test Suite --commit h --limit 100 --json databaseId,event`];
     const shared = [`gh api repos/${REPO}/branches/main/protection/required_status_checks`, `gh api --paginate --slurp repos/${REPO}/rules/branches/main`, `gh run list --repo ${REPO} --workflow Test Suite --branch main --event push --limit 10 --json databaseId,headSha,status,conclusion,createdAt,url`, `gh ${ig.mergeArgs(REPO, 141, "h").join(" ")}`];
     const ticketsCalls = (t) => [`gh api repos/${t}/issues/${ISSUE}`, `gh api -X POST repos/${t}/issues/${ISSUE}/comments --input -`, `gh api repos/${t}/issues/comments/9`, `gh api -X PATCH repos/${t}/issues/${ISSUE} -f state=closed -f state_reason=completed`];
-    assert.deepEqual(one.calls, [pull, `gh api --paginate --slurp repos/${REPO}/issues/141/comments`, `gh api --paginate --slurp repos/${REPO}/issues/${ISSUE}/comments`, ...shared, ...ticketsCalls(REPO)], "with one repository every call is today's");
-    assert.deepEqual(split.calls, [pull, `gh api --paginate --slurp repos/${INTERNAL}/issues/41/comments`, `gh api --paginate --slurp repos/${INTERNAL}/issues/${ISSUE}/comments`, ...shared, ...ticketsCalls(INTERNAL)], "with tickets apart the review thread, the parent issue and its closure are on the tickets repository, and the merge stays on the code repository");
+    assert.deepEqual(one.calls, [...pull, `gh api --paginate --slurp repos/${REPO}/issues/141/comments`, `gh api --paginate --slurp repos/${REPO}/issues/${ISSUE}/comments`, ...shared, ...ticketsCalls(REPO)], "with one repository every call is today's");
+    assert.deepEqual(split.calls, [...pull, `gh api --paginate --slurp repos/${INTERNAL}/issues/41/comments`, `gh api --paginate --slurp repos/${INTERNAL}/issues/${ISSUE}/comments`, ...shared, ...ticketsCalls(INTERNAL)], "with tickets apart the review thread, the parent issue and its closure are on the tickets repository, and the merge stays on the code repository");
   }
 
   blocked(gate(41, { ...record(), invocation: { ...record().invocation, merging: "maintainer" }, authority: run.authorityFor("maintainer") }), /the run records that the maintainer merges \(merging maintainer\)/, "stop-at-ready disables merging");
@@ -439,15 +456,32 @@ try {
   }
   setHead(41, h41, []);
   blocked(gate(41), /no CI check has run/, "no CI at all");
-  setHead(41, h41, [...passing(), { name: "test-suite", workflow: "Test Suite", state: "FAILURE", startedAt: "2026-10-12T00:00:00Z" }]);
+  setHead(41, h41, [...passing(), { name: "test-suite", workflow: "Test Suite", state: "FAILURE", startedAt: "2026-10-12T00:00:00Z", event: "pull_request" }]);
   assert.ok(gate(41).admitted, "an earlier failed run of a check that later passed does not count");
   gh.protection.required = ["typecheck"];
   blocked(gate(41), /required check typecheck has not run/, "a check branch protection requires");
   gh.protection.required = [];
   setHead(41, h41);
 
+  const dispatched = (state, startedAt = at()) => ({ name: "test-suite", workflow: "Test Suite", state, startedAt, event: "workflow_dispatch" });
+  setHead(41, h41, [...passing().filter((c) => c.workflow !== "Test Suite"), dispatched("SUCCESS")]);
+  blocked(gate(41), /required check test-suite has not run on/, "a head whose only green Test Suite run was dispatched has no run of its own");
+  blocked(gate(41), /Test Suite ran on [0-9a-f]{40} only outside the PR's own pull_request run \(workflow_dispatch\); a dispatched run informs its writer but never stands in/, "the refusal names the dispatched run");
+  setHead(41, h41, [...passing().filter((c) => c.workflow !== "Test Suite"), { ...dispatched("SUCCESS"), event: null }]);
+  blocked(gate(41), /only outside the PR's own pull_request run \(an unread event\)/, "a Test Suite run whose event could not be read does not count");
+  setHead(41, h41, [...passing(), dispatched("FAILURE")]);
+  assert.ok(gate(41).admitted, "a later dispatched run neither stands in for the PR's own green run nor overrides it");
+  setHead(41, h41);
+
   Object.assign(gh.pulls.get(141), { isDraft: true });
-  blocked(gate(41), /is a draft/, "a draft");
+  blocked(gate(41), /is a draft; it merges only once it is ready and approved at its head/, "a draft");
+  Object.assign(gh.pulls.get(141), { isDraft: false, approvedHead: undefined });
+  assert.equal(APPROVER, "impower-agents[bot]");
+  blocked(gate(41), /PR #141 is ready but carries no approval of its head [0-9a-f]{40} by impower-agents\[bot\], so it is still under review or unfinished/, "a ready, unapproved head");
+  Object.assign(gh.pulls.get(141), { approvedHead: "0".repeat(40) });
+  blocked(gate(41), /is ready but carries no approval of its head/, "an approval of an older head is read as none");
+  Object.assign(gh.pulls.get(141), { approvedHead: h41 });
+  assert.ok(gate(41).admitted, "an approval of the head admits it");
   Object.assign(gh.pulls.get(141), { isDraft: false, closes: [] });
   blocked(gate(41), /does not close #41/, "a PR without Closes");
   Object.assign(gh.pulls.get(141), { closes: [41], mergeState: "BLOCKED" });
@@ -535,7 +569,7 @@ try {
   assert.deepEqual([actions(p)[41], actions(p)[42]], ["merge-gate", "wait-dependency"]);
   const stopPlan = plan(run.readRecord(stopRecordFile));
   assert.deepEqual([actions(stopPlan)[41], actions(stopPlan)[42]], ["await-maintainer", "wait-dependency"], "stop-at-ready leaves the merge to the maintainer and the dependent waiting");
-  assert.match(stopPlan.tickets.find((t) => t.number === 41).reason, /the invocation stops at ready, so the maintainer merges it/);
+  assert.match(stopPlan.tickets.find((t) => t.number === 41).reason, /is ready and approved at [0-9a-f]{40}.*; the invocation stops at finished pull requests, so the maintainer merges it/);
   assert.match(stopPlan.remaining.join(" "), /wait for the maintainer to merge them/);
 
   let callsBeforeSave = gh.mergeCalls.length;
@@ -767,7 +801,7 @@ try {
   assert.equal(again.admitted, false);
   assert.equal(gh.mergeCalls.length, callsBefore, "an unsettled merge is never retried blind");
   const behind = snapshotNow();
-  behind.tickets = behind.tickets.map((t) => (t.number === 43 ? { ...t, state: "open", delivered: false, prs: t.prs.map((x) => ({ ...x, state: "OPEN", isDraft: false, mergeCommit: null, rounds: 3, checks: [] })) } : t));
+  behind.tickets = behind.tickets.map((t) => (t.number === 43 ? { ...t, state: "open", delivered: false, prs: t.prs.map((x) => ({ ...x, state: "OPEN", isDraft: false, approved: true, mergeCommit: null, rounds: 3, checks: [] })) } : t));
   assert.equal(actions(plan(record(), behind))[43], "reconcile-pending");
   cp.autoCheckpoint(recordFile, { coordinator: "local_coord", transition: "the interrupted merge of PR #143", github: statusGithub, host: SRC });
 

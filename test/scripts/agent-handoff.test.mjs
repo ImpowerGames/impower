@@ -1,4 +1,5 @@
 // agent-tooling-timeout-ms: 600000
+import "./fixtures/ready-pull.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -162,7 +163,7 @@ for (const [label, change, message, repos = OFF] of malformed) {
   const planFile = path.join(state, "plan.json");
   fs.writeFileSync(planFile, JSON.stringify(plan));
   const originalExec = childProcess.execFileSync;
-  childProcess.execFileSync = (exe, args, options) => exe === "gh" ? JSON.stringify({ issue_url: reviewThread(plan, OFF).issueUrl, body: git("rev-parse", "HEAD").trim(), created_at: new Date().toISOString() }) : originalExec(exe, args, options);
+  childProcess.execFileSync = (exe, args, options) => exe === "gh" && args[0] !== "pr" ? JSON.stringify({ issue_url: reviewThread(plan, OFF).issueUrl, body: git("rev-parse", "HEAD").trim(), created_at: new Date().toISOString() }) : originalExec(exe, args, options);
   syncBuiltinESMExports();
   try { await runHandoff(planFile); }
   finally { childProcess.execFileSync = originalExec; syncBuiltinESMExports(); }
@@ -463,7 +464,7 @@ const lifecycle = { ...config, pr:531, first:"review", maxSteps:2, reviewedHead:
 }};
 const originalExec = childProcess.execFileSync;
 try {
-  childProcess.execFileSync = (exe, args, options) => exe === "gh"
+  childProcess.execFileSync = (exe, args, options) => exe === "gh" && args[0] !== "pr"
     ? JSON.stringify({issue_url:"https://api.github.com/repos/ImpowerGames/impower/issues/531",body:git("rev-parse","HEAD").trim()})
     : originalExec(exe,args,options);
   syncBuiltinESMExports();
@@ -854,7 +855,7 @@ assert.equal(fs.readdirSync(path.join(scratch,"fast-slots")).length,0);
   const run=async(name,comments,repos=OFF)=>{config.journal=path.join(scratch,`${name}.jsonl`);write();return handoff(file,{jobRoot:scratch,slotRoot:path.join(scratch,`${name}-slots`),repos,listComments:(thread)=>{listed.push(`${thread.repo}#${thread.number}`);return comments();}});};
   const realExec=childProcess.execFileSync;
   try {
-    childProcess.execFileSync=(exe,args,options)=>exe==="gh"?JSON.stringify(report(Number(/comments\/(\d+)/.exec(args[1])[1]),`${reviewedHead}`)):realExec(exe,args,options);
+    childProcess.execFileSync=(exe,args,options)=>exe==="gh"&&args[0]!=="pr"?JSON.stringify(report(Number(/comments\/(\d+)/.exec(args[1])[1]),`${reviewedHead}`)):realExec(exe,args,options);
     syncBuiltinESMExports();
     await run("missing-artifact",()=>[report(43,genuine())]);
     const rows=fs.readFileSync(config.journal,"utf8").trim().split("\n").map(JSON.parse);
@@ -872,7 +873,7 @@ assert.equal(fs.readdirSync(path.join(scratch,"fast-slots")).length,0);
     assert.ok(listed.every((thread)=>thread===`${OFF.code}#${config.pr}`),"with the switch off the launcher lists the pull request's comments");
     const ticketUrl=`https://api.github.com/repos/${ON.internal}/issues/12`, reads=[];
     let byId=ticketUrl;
-    childProcess.execFileSync=(exe,args,options)=>{if(exe!=="gh")return realExec(exe,args,options);reads.push(args[1]);return JSON.stringify(report(Number(/comments\/(\d+)/.exec(args[1])[1]),`${reviewedHead}`,undefined,byId));};
+    childProcess.execFileSync=(exe,args,options)=>{if(exe!=="gh"||args[0]==="pr")return realExec(exe,args,options);reads.push(args[1]);return JSON.stringify(report(Number(/comments\/(\d+)/.exec(args[1])[1]),`${reviewedHead}`,undefined,byId));};
     syncBuiltinESMExports();
     config.ticket=12;listed.length=0;
     await run("ticket-report",()=>[report(48,genuine(),undefined,ticketUrl)],ON);

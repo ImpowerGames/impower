@@ -19,6 +19,7 @@ import { answerText, fallbackCommitted, ghTracker, listRequests, readDataLine, r
 import { autoCheckpoint, ensureSaved } from "./checkpoint.mjs";
 import { runWatch } from "./watch.mjs";
 import { runParallel } from "./gh-parallel.mjs";
+import { approvalOf, approverLogin } from "../review-pr/approval.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const RECORD_VERSION = 2;
@@ -675,6 +676,7 @@ export function githubClient(names, checkout, { run = (cmd, args) => execFileSyn
     },
     comments: { args: ([pr, ticket]) => { const t = thread(pr, ticket); return pagesArgs([`repos/${t.repo}/issues/${t.number}/comments`]); }, parse: pagesOf },
     checks: { args: (pr) => ["pr", "view", String(pr), "--repo", code, "--json", "statusCheckRollup"], parse: (out) => JSON.parse(out).statusCheckRollup.map((c) => ({ name: c.name ?? c.context, state: c.conclusion || c.state || c.status })) },
+    reviews: { args: (pr) => pagesArgs([`repos/${code}/pulls/${pr}/reviews?per_page=100`]), parse: pagesOf },
   };
   const fetched = new Map();
   const keyOf = (kind, key) => `${kind}:${JSON.stringify(key)}`;
@@ -770,6 +772,7 @@ export function githubClient(names, checkout, { run = (cmd, args) => execFileSyn
     pulls: (n) => (split ? accountPulls(n) : JSON.parse(run("gh", ["pr", "list", "--repo", code, "--state", "all", "--search", String(n), "--limit", "100", "--json", fields]))),
     comments: (pr, ticket) => read("comments", [pr, ticket]),
     checks: (pr) => read("checks", pr),
+    reviews: (pr) => read("reviews", pr),
     fetchMain: () => { run("git", ["fetch", "-q", "origin", "main"]); mainCommits = null; return run("git", ["rev-parse", "origin/main"]).trim(); },
     onMain: (sha) => {
       mainCommits ??= new Set(run("git", ["rev-list", "origin/main"]).split("\n").map((s) => s.trim()).filter(Boolean));
@@ -1018,7 +1021,7 @@ export function recordedAnswer(facts, ticket, { what, kinds = ["decision"], fall
   return { request: facts.number, url: facts.url, state: facts.state, text: answerText(facts) };
 }
 
-export function takeSnapshot({ repository, issue, tickets: ticketsRepository = repository, scope = null }, client) {
+export function takeSnapshot({ repository, issue, tickets: ticketsRepository = repository, scope = null, approver = approverLogin(readRepos()) }, client) {
   const originMain = client.fetchMain();
   const worktrees = client.worktrees();
   const pullsOf = pullsFilter(client, ticketsRepository, repositoriesOf({ repository, ticketsRepository }).split);
@@ -1036,10 +1039,10 @@ export function takeSnapshot({ repository, issue, tickets: ticketsRepository = r
   const fieldValues = (n) => (Array.isArray(issues.get(n)?.issue_field_values) ? issues.get(n).issue_field_values : null);
   const details = members === null ? read : [];
   const openPrs = details.flatMap((n) => pullsOf(n).filter((p) => p.state === "OPEN").map((p) => [p.number, n]));
-  client.prefetch?.({ blockedBy: blocked, fields: details.filter((n) => !fieldValues(n)), comments: openPrs, checks: openPrs.map(([pr]) => pr) });
+  client.prefetch?.({ blockedBy: blocked, fields: details.filter((n) => !fieldValues(n)), comments: openPrs, checks: openPrs.map(([pr]) => pr), reviews: openPrs.map(([pr]) => pr) });
   const tickets = walked.map((node) => {
     const n = node.number, full = inScope(n), detailed = members === null;
-    const prs = pullsOf(n).map((p) => ({ number: p.number, state: p.state, isDraft: p.isDraft, branch: p.headRefName, head: p.headRefOid, base: p.baseRefName, mergeCommit: p.mergeCommit?.oid ?? null, closes: (p.closingIssuesReferences ?? []).map((r) => r.number), ...(p.state === "MERGED" && { onMain: mergedOnMain(p) }), ...(p.state === "OPEN" && detailed && { rounds: reviewRounds(client.comments(p.number, n)), checks: client.checks(p.number) }) }));
+    const prs = pullsOf(n).map((p) => ({ number: p.number, state: p.state, isDraft: p.isDraft, branch: p.headRefName, head: p.headRefOid, base: p.baseRefName, mergeCommit: p.mergeCommit?.oid ?? null, closes: (p.closingIssuesReferences ?? []).map((r) => r.number), ...(p.state === "MERGED" && { onMain: mergedOnMain(p) }), ...(p.state === "OPEN" && detailed && { rounds: reviewRounds(client.comments(p.number, n)), checks: client.checks(p.number), approved: approvalOf(client.reviews(p.number), { login: approver, head: p.headRefOid }) !== null }) }));
     const { effort, priority } = !detailed ? { effort: null, priority: null } : fieldValues(n) ? fieldOptions(fieldValues(n)) : client.fields(n);
     return {
       ...node, effort, priority,
@@ -1266,11 +1269,14 @@ export function asked(record, { plan: planFile, ticket: number, maintainerReques
   return { request: filed.number };
 }
 
+export const finishedPull = (pr) => pr?.state === "OPEN" && pr.isDraft === false && pr.approved === true;
+const reviewState = (pr) => (pr.isDraft ? "draft" : "ready and unapproved");
+
 function readyAction(record, pr, why = "") {
   const op = (record.operations ?? []).find((o) => o.pr === pr.number && o.kind !== "close" && OPEN_OPERATION.has(o.state));
   if (op) return ["reconcile-pending", `${op.kind} ${op.id} of PR #${pr.number} at ${op.expectHead} is ${op.state}; settle it with checkpoint.mjs reconcile-operations from a fresh snapshot before any retry`];
-  if (coordinatorMerges(record)) return ["merge-gate", `PR #${pr.number} is ready at ${pr.head}${why}; run integration.mjs gate, and merge only when it admits that head`];
-  return ["await-maintainer", `PR #${pr.number} is ready at ${pr.head}${why}; the invocation stops at ready, so the maintainer merges it`];
+  if (coordinatorMerges(record)) return ["merge-gate", `PR #${pr.number} is ready and approved at ${pr.head}${why}; run integration.mjs gate, and merge only when it admits that head`];
+  return ["await-maintainer", `PR #${pr.number} is ready and approved at ${pr.head}${why}; the invocation stops at finished pull requests, so the maintainer merges it`];
 }
 
 const latestWriterStart = (owner) => Date.parse(owner.resumes?.at(-1)?.time ?? owner.since);
@@ -1477,7 +1483,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
           continue;
         }
       }
-      if (s.status === "exited" && open.length === 1 && !open[0].isDraft) { const [action, reason] = readyAction(record, open[0], `; ${s.reason}`); add(t, action, reason, extra); continue; }
+      if (s.status === "exited" && open.length === 1 && finishedPull(open[0])) { const [action, reason] = readyAction(record, open[0], `; ${s.reason}`); add(t, action, reason, extra); continue; }
       if (resumable && !reportedSince(own)) { holdPlace(t.number, own); add(t, "collect-report", `${s.reason}; its turn ended with no final report recorded since its last start: read its transcript at ${transcriptOf(own.owner)}, then record its report with result and release it, record its request and answer it by resume, or, when it stopped with work left (a wait on a background task), resume it with a prompt to continue`, extra); continue; }
       holdPlace(t.number, own);
       const action = { live: "observe", waiting: "collect-report", unknown: "blocked-owner-unknown", exited: "release" }[s.status];
@@ -1488,7 +1494,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     if (open.length > 1) { holdPlace(t.number, own); add(t, "decision-needed", `open PRs ${open.map((p) => `#${p.number}`).join(", ")} all belong to this ticket`, { decides: "maintainer" }); continue; }
     if (open.length === 1) {
       const pr = open[0];
-      if (!pr.isDraft) {
+      if (finishedPull(pr)) {
         const reserves = !writerKnownEnded(own);
         if (reserves) holdPlace(t.number, own);
         const [action, reason] = readyAction(record, pr, ` after ${pr.rounds} review rounds`);
@@ -1497,7 +1503,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
       }
       const reserves = !writerKnownEnded(own);
       if (reserves) holdPlace(t.number, own);
-      existingWork.push({ t, reserves, entry: add(t, "adopt-pr", `draft PR #${pr.number} at ${pr.head} has started ${pr.rounds} review rounds; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue so a new writer continues the PR from round ${pr.rounds}`, { pr: pr.number, rounds: pr.rounds, branch: pr.branch, worktrees: t.worktrees }) });
+      existingWork.push({ t, reserves, entry: add(t, "adopt-pr", `${reviewState(pr)} PR #${pr.number} at ${pr.head} is under review and has started ${pr.rounds} review rounds; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue so a new writer continues the PR from round ${pr.rounds}`, { pr: pr.number, rounds: pr.rounds, branch: pr.branch, worktrees: t.worktrees }) });
       continue;
     }
     if (t.worktrees.length) { const reserves = !writerKnownEnded(own); if (reserves) holdPlace(t.number, own); existingWork.push({ t, reserves, entry: add(t, "adopt-worktree", `worktree ${t.worktrees.map((w) => w.path).join(", ")} already holds this ticket's work; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue`, { worktrees: t.worktrees }) }); continue; }
@@ -2464,9 +2470,9 @@ function briefBody(record, planFile, number, decisions, defaults) {
     "Post an adjudication on the PR's review thread for every reviewer report, including reports with no findings. Put Adjudication in the first line and name the report's comment ID, round and reviewed head. Explicitly record no findings for a clean report and address any unverified concerns or coverage gaps.",
     "For an orchestrated merge, every tail commit, including non-behavioral tidy-ups, needs independent review or a valid published coordinator acceptance covering that head and range. Make tidy-ups before the final reviewer. Clean merges of main retain coverage: they have two parents, the other parent is on main, and the remerge diff is empty. So do tree-identical commits, whose tree equals their parent's, such as an empty commit pushed to rebuild CI's merge. A merge that resolves conflicts needs review or acceptance like any other tail commit.",
     "After every reviewer launch, read the launcher's exit and its <plan name>.coordinator.err.log at once, in the job directory you gave start-coordinator (the launch-state directory that holds the plan and its journal): a plan refused at validation writes its error only there and no journal, so a journal watcher would wait for nothing. Treat a refusal as a correction to make now.",
-    `The coordinator answers with a checkpoint decision it publishes on ${split ? `your ticket in ${tickets}, the PR's review thread` : "the PR"}. Launch a further round only under its extension, with reviewRoundLimit and extendedReviewAuthorization exactly as that decision gives them. Never waive your own review or post a checkpoint decision: accepting unreviewed corrections is the coordinator's decision alone, and under it the PR stays draft until the coordinator acts.`,
+    `The coordinator answers with a checkpoint decision it publishes on ${split ? `your ticket in ${tickets}, the PR's review thread` : "the PR"}. Launch a further round only under its extension, with reviewRoundLimit and extendedReviewAuthorization exactly as that decision gives them. Never waive your own review or post a checkpoint decision: accepting unreviewed corrections is the coordinator's decision alone, and under it the PR stays unapproved until the coordinator acts.`,
     "Your review jobs keep their own ownership, round counts, freezes and process-exit checks, and the machine-wide reviewer and test reservations stay authoritative. The coordinator holds no lock on your worktree.",
-    "Never merge, and never mark the PR ready before the review gates pass.",
+    "Never merge, and never approve the PR before the review gates pass.",
     `The root-cause fix of #${number}'s own defect is never filed: it belongs in your PR even when it crosses subsystems, and only an unsettled behavior decision turns it into a question to ${coordinator}, never a ticket. Every filing prompt you or your outstanding-work sweep send names ${parent} as the coordinated parent, and each filed ticket states how it relates to that parent's goal and to the fix it came from.`,
     `Final report, as fields: ${REPORT_FIELDS.join(", ")} (your model, effort and permission mode as you read them yourself; the PR number; the last independently reviewed commit; rounds used per reviewer route; outstanding findings or None; the verification evidence; the state of each CI check on the final head; the tickets you, your filing routes or review-pr filed or reused, as a list of { number, reading } entries giving your reading of how each relates to your fix, or None; your next action), plus each follow-up you proposed in your handoff without filing and any changes after the reviewed commit.`,
     how.mechanism

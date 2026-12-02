@@ -7,6 +7,8 @@ import { readJson } from "../../../scripts/review-job-store.mjs";
 import { removeJobDir } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, MAIN_WORKFLOW } from "./issue-run.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch } from "./checkpoint.mjs";
+import { approvalOf, approverLogin } from "../review-pr/approval.mjs";
+import { readRepos } from "../../repos.mjs";
 import { FIRST_CHECKPOINT_ROUND, roundState, readJournals, restore, acceptanceApplies, checkpointEvidence, trustedCoordinators, writersOf, localGit, threadName } from "./review-checkpoint.mjs";
 
 export { parseCriteria, mainVerdict };
@@ -45,6 +47,9 @@ export function classifyChecks(checks, required) {
   });
 }
 const label = (c) => (c.workflow ? `${c.workflow} / ${c.name}` : c.name);
+export const PULL_REQUEST_EVENT = "pull_request";
+export const ownChecks = (checks) => checks.filter((c) => c.workflow !== REPOSITORY_WORKFLOW || c.event === PULL_REQUEST_EVENT);
+export const runOf = (url) => Number(/\/actions\/runs\/(\d+)/.exec(url ?? "")?.[1]) || null;
 function ciBlockers(checks, required, head) {
   const out = [];
   if (!checks.length) out.push(`no CI check has run on ${head}`);
@@ -155,7 +160,8 @@ export function admission(record, { ticket: number, pr, snapshot, facts, git, ru
     blockers.push(`${fref}, filed during the run, completes #${number}'s fix (${e.outcome.reason}) and is ${seen}, but PR #${pr} does not close it; send the PR back to its writer for the proper fix with Closes ${fref}, or record the maintainer's interim decision with issue-run.mjs interim`);
   }
   if (pull.state !== "OPEN") blockers.push(`PR #${pr} is ${pull.state}`);
-  if (pull.isDraft) blockers.push(`PR #${pr} is a draft; it merges only once marked ready`);
+  if (pull.isDraft) blockers.push(`PR #${pr} is a draft; it merges only once it is ready and approved at its head`);
+  else if (pull.approved !== true) blockers.push(`PR #${pr} is ready but carries no approval of its head ${head} by ${pull.approver ?? "the App"}, so it is still under review or unfinished; its writer approves the head through review-pr's approval tool once every readiness condition holds`);
   if (pull.base !== TARGET) blockers.push(`PR #${pr} targets ${pull.base}, not ${TARGET}`);
   for (const op of (record.operations ?? []).filter((o) => o.pr === pr && o.kind !== "close" && OPEN.has(o.state) && o.id !== running)) blockers.push(`${operationText(op)} ${op.id} at ${op.expectHead} is ${op.state}; settle it with checkpoint.mjs reconcile-operations before any new merge`);
   const trusted = writers === null ? [] : trustedCoordinators(record, number);
@@ -184,8 +190,11 @@ export function admission(record, { ticket: number, pr, snapshot, facts, git, ru
     }
   }
   const required = [...new Set([...REPOSITORY_GATES, ...protection.required])];
-  const checks = classifyChecks(pull.checks, required);
+  const prChecks = ownChecks(pull.checks);
+  const checks = classifyChecks(prChecks, required);
   blockers.push(...ciBlockers(checks, required, head));
+  const foreign = pull.checks.filter((c) => !prChecks.includes(c));
+  if (foreign.length && !checks.some((c) => c.workflow === REPOSITORY_WORKFLOW && REPOSITORY_GATES.includes(c.name) && c.result === "passed")) blockers.push(`${REPOSITORY_WORKFLOW} ran on ${head} only outside the PR's own pull_request run (${[...new Set(foreign.map((c) => c.event ?? "an unread event"))].join(", ")}); a dispatched run informs its writer but never stands in for the PR's own run, which starts when the PR is marked ready on that head`);
   const verdict = mainVerdict(facts.mainRuns);
   const unrepaired = verdict.verdict === "red" ? repairGaps(verdict, facts.redRepair, checks, head) : [];
   const mainCi = verdict.verdict === "red" ? { ...verdict, repair: unrepaired.length === 0 } : verdict;
@@ -658,17 +667,19 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
 export const GITHUB_REFUSAL = /GraphQL:|HTTP 4[0-9][0-9]/;
 export const mergeArgs = (repository, pr, head) => ["pr", "merge", String(pr), "--repo", repository, "--merge", "--match-head-commit", head];
 
-export function integrationClient(names, checkout, { exec = execFileSync, spawn = spawnSync } = {}) {
+export function integrationClient(names, checkout, { exec = execFileSync, spawn = spawnSync, approver = approverLogin(readRepos()) } = {}) {
   const { code: repository, tickets, split, thread } = repositoriesOf(names);
   const run = (args, input) => exec("gh", args, { cwd: checkout, encoding: "utf8", windowsHide: true, maxBuffer: 256 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"], ...(input !== undefined && { input }) });
   const shape = (c) => ({ id: c.id, body: c.body ?? "", url: c.html_url });
   return {
     pull: (pr) => {
       const p = JSON.parse(run(["pr", "view", String(pr), "--repo", repository, "--json", "state,isDraft,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,mergeCommit,closingIssuesReferences,statusCheckRollup"]));
+      const reviews = JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/pulls/${pr}/reviews?per_page=100`])).flat();
+      const events = new Map(JSON.parse(run(["run", "list", "--repo", repository, "--workflow", REPOSITORY_WORKFLOW, "--commit", p.headRefOid, "--limit", "100", "--json", "databaseId,event"])).map((r) => [r.databaseId, r.event]));
       return {
-        state: p.state, isDraft: p.isDraft, head: p.headRefOid, branch: p.headRefName, base: p.baseRefName, mergeable: p.mergeable, mergeState: p.mergeStateStatus, mergeCommit: p.mergeCommit?.oid ?? null,
+        state: p.state, isDraft: p.isDraft, head: p.headRefOid, approver, approved: approvalOf(reviews, { login: approver, head: p.headRefOid }) !== null, branch: p.headRefName, base: p.baseRefName, mergeable: p.mergeable, mergeState: p.mergeStateStatus, mergeCommit: p.mergeCommit?.oid ?? null,
         closes: (split ? closingIn(p.closingIssuesReferences, tickets, repository) : p.closingIssuesReferences ?? []).map((r) => r.number),
-        checks: (p.statusCheckRollup ?? []).map((c) => ({ name: c.name ?? c.context, workflow: c.workflowName ?? null, state: c.conclusion || c.state || c.status, startedAt: c.startedAt ?? null, completedAt: c.completedAt ?? null })),
+        checks: (p.statusCheckRollup ?? []).map((c) => ({ name: c.name ?? c.context, workflow: c.workflowName ?? null, state: c.conclusion || c.state || c.status, startedAt: c.startedAt ?? null, completedAt: c.completedAt ?? null, event: events.get(runOf(c.detailsUrl)) ?? null })),
       };
     },
     comments: (n, ticket) => { const t = ticket === undefined ? { repo: tickets, number: n } : thread(n, ticket); return JSON.parse(run(["api", "--paginate", "--slurp", `repos/${t.repo}/issues/${t.number}/comments`])).flat(); },
