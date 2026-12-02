@@ -67,7 +67,38 @@ const THREE_SOURCE = SOURCE.replace(
   "  [[show portrait box:rim.low]]\n  Low.\n  [[show portrait box:rim.mid]]\n  Mid.\n  [[show portrait box:rim.high]]\n  High.",
 );
 
-const BACK_SOURCE = SOURCE.replace("  Act.", "  Act.\n  [[show portrait box:rim.dialogue]]\n  Talk again.");
+const GLOW = box.replace(
+  "</svg>",
+  `<g data-name="glow.dim default"><circle data-name="lamp" cx="15" cy="15" r="3" fill="#999"/></g>
+<g data-name="glow.bright"><circle data-name="lamp" cx="15" cy="15" r="6" fill="#fe0"/></g>
+</svg>`,
+);
+
+const GLOW_FILES = [{ uri: "inmemory:///box.svg", type: "image", name: "box", ext: "svg", data: GLOW }];
+
+const GLOW_SOURCE = `morph glow_grow {
+  method = match
+  timing {
+    trigger = appear
+    duration = 0.1
+  }
+  keyframes {
+    0% {
+      glow {
+        state = dim
+      }
+    }
+    100% {
+      glow {
+        state = bright
+      }
+    }
+  }
+}
+
+${SOURCE}`;
+
+const BACK_SOURCE =SOURCE.replace("  Act.", "  Act.\n  [[show portrait box:rim.dialogue]]\n  Talk again.");
 
 async function changed(source = SOURCE, files = FILES) {
   const h = createDOMHarness(source, 0, { files });
@@ -185,10 +216,23 @@ describe("a change morph's arriving layer shows the departing drawing until its 
     expect([edge(), ...samples(() => playback.advance(FRAME), edge, 3)]).toEqual([65, 65, 65, 65]);
   });
 
+  test("a change on a picture that also plays a morph of another trigger shows the departing drawing while its poses are pending", async () => {
+    const { h, playback, edge, shown, posed, changedSpan, held } = await changed(GLOW_SOURCE, GLOW_FILES);
+    playback.attachClock(h);
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(() => changedSpan() && held() > 0 && shown().length > 0, "the change's arriving layer");
+    await flushMicrotasks(10);
+    expect(posed()).toBe(false);
+    expect([edge(), ...samples(() => playback.advance(FRAME), edge, 3)]).toEqual([40, 40, 40, 40]);
+  });
+
   test("the departing drawing still shows when the departing picture's bitmap has left the shared picture cache", async () => {
     const { h, playback, edge, shown, posed, changedSpan, held } = await changed();
     playback.attachClock(h);
-    vi.spyOn(playback, "pictureNow").mockReturnValue(undefined);
+    const cache = playback as unknown as { pictures: Map<string, unknown>; loadedPictures: Map<string, unknown> };
+    cache.pictures.clear();
+    cache.loadedPictures.clear();
     await h.display(h.nextBeat()!, false);
     await flushMicrotasks(10);
     await until(() => changedSpan() && held() > 0 && shown().length > 0, "the change's arriving layer");

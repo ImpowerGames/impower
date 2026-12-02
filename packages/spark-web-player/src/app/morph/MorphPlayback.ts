@@ -1924,9 +1924,10 @@ export class MorphLayer {
   }
 
   protected freshChange(image: ImageState): boolean {
-    if (image.plays.length === 0) return false;
-    return image.plays.every(({ play, occurrence }) => {
-      if (!occurrence || play.timing.trigger !== "change" || !changePair(play.ref, play.morph)) return false;
+    const changes = image.plays.filter(({ play }) => play.timing.trigger === "change");
+    if (changes.length === 0) return false;
+    return changes.every(({ play, occurrence }) => {
+      if (!occurrence || !changePair(play.ref, play.morph)) return false;
       if (image.resume !== undefined) return true;
       const start = occurrence.timeline.at(0);
       return "offset" in start && start.offset !== 1;
@@ -1962,7 +1963,7 @@ export class MorphLayer {
     return (
       !!image &&
       this.posed(still, image) &&
-      image.plays.some((entry) => !entry.started || !!entry.occurrence?.unpainted) &&
+      image.plays.some((entry) => entry.play.timing.trigger === "change" && (!entry.started || !!entry.occurrence?.unpainted)) &&
       !this.shownPose(image.poses)
     );
   }
