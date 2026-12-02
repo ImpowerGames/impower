@@ -10,6 +10,16 @@ export interface ProgramTable {
   generation: number;
 }
 
+export interface ProgramTableExtent {
+  readonly strings: number;
+  readonly numbers: number;
+  readonly symbols: number;
+}
+
+export interface ProgramTableSnapshot extends ProgramTable {
+  readonly extent: ProgramTableExtent;
+}
+
 export const createProgramTable = (): ProgramTable => ({
   strings: [],
   stringIds: new Map(),

@@ -1,5 +1,13 @@
 type TickerCallback = (time: Clock) => void;
 
+const FRAME_CREDIT_TOLERANCE = 0.05;
+
+const FRAME_RESERVE_LIMIT = 1;
+
+const FRAME_START_CREDIT = 0.25;
+
+const FRAME_MIN_SPACING_FRACTION = 0.5;
+
 export interface FrameRequestCallback {
   (): void;
 }
@@ -69,6 +77,14 @@ export class Clock {
 
   protected _clock: ClockSource;
 
+  protected _frameClock: ClockSource;
+
+  protected _prevFrameTime = 0;
+
+  protected _frameReserveSeconds = 0;
+
+  protected _tickedSinceStart = false;
+
   protected _requestFrame: (callback: FrameRequestCallback) => number;
 
   protected _timeOffset = 0;
@@ -82,6 +98,7 @@ export class Clock {
     requestFrame: (callback: FrameRequestCallback) => number,
   ) {
     this._clock = clock;
+    this._frameClock = clock;
     this._requestFrame = requestFrame;
   }
 
@@ -107,11 +124,18 @@ export class Clock {
     this._timeOffset = oldEffective - clock.currentTime;
   }
 
+  protected getFrameInterval(): number {
+    return this._maxFPS > 0 ? 1 / this._maxFPS : 0;
+  }
+
   start() {
     this._running = true;
     const now = this.getCurrentTime();
     this._prevTime = now;
     this._startTime = now;
+    this._prevFrameTime = this._frameClock.currentTime;
+    this._frameReserveSeconds = FRAME_START_CREDIT * this.getFrameInterval();
+    this._tickedSinceStart = false;
     const generation = ++this._generation;
     const frame = () => {
       if (!this._running || generation !== this._generation) {
@@ -128,21 +152,51 @@ export class Clock {
   }
 
   protected tick(): void {
-    const frameInterval = this._maxFPS > 0 ? 1 / this._maxFPS : 0;
-    const currentTime = this.getCurrentTime();
-
-    const rawDeltaTime = currentTime - this._prevTime;
-
-    if (rawDeltaTime > frameInterval) {
-      this._prevTime = currentTime;
-      this._deltaTime = rawDeltaTime * this._speed;
-      if (this._speed !== 0) {
-        this._elapsedTime += this._deltaTime;
-        this._elapsedFrames += 1;
-      }
-      this._callbacks.forEach((callback) => {
-        callback(this);
-      });
+    const frameInterval = this.getFrameInterval();
+    const frameTime = this._frameClock.currentTime;
+    if (!Number.isFinite(frameTime)) {
+      return;
     }
+    if (!(frameTime >= this._prevFrameTime)) {
+      this._prevFrameTime = frameTime - frameInterval;
+    }
+    const frameElapsed = frameTime - this._prevFrameTime;
+    let frameCredit = 0;
+    if (frameInterval > 0) {
+      frameCredit = (this._frameReserveSeconds + frameElapsed) / frameInterval;
+      if (
+        !(frameCredit >= 1 - FRAME_CREDIT_TOLERANCE) ||
+        !(frameElapsed >= frameInterval * FRAME_MIN_SPACING_FRACTION)
+      ) {
+        return;
+      }
+    }
+
+    const currentTime = this.getCurrentTime();
+    if (!Number.isFinite(this._prevTime)) {
+      this._prevTime = currentTime;
+      return;
+    }
+    const rawDeltaTime = currentTime - this._prevTime;
+    if (!(rawDeltaTime > 0)) {
+      return;
+    }
+
+    const reserve = this._tickedSinceStart
+      ? frameCredit - 1
+      : Math.max(frameCredit - 1, FRAME_START_CREDIT);
+    this._frameReserveSeconds =
+      Math.min(Math.max(reserve, 0), FRAME_RESERVE_LIMIT) * frameInterval;
+    this._tickedSinceStart = true;
+    this._prevFrameTime = frameTime;
+    this._prevTime = currentTime;
+    this._deltaTime = rawDeltaTime * this._speed;
+    if (this._speed !== 0) {
+      this._elapsedTime += this._deltaTime;
+      this._elapsedFrames += 1;
+    }
+    this._callbacks.forEach((callback) => {
+      callback(this);
+    });
   }
 }

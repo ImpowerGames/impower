@@ -1193,3 +1193,32 @@ export const getCssContent = (value: string): string => {
   }
   return JSON.stringify(v);
 };
+
+export const getPictureName = (value: unknown): string => {
+  let v = value == null ? "" : String(value).trim();
+  if (v.length >= 2 && (v[0] === '"' || v[0] === "'") && v.endsWith(v[0])) {
+    v = v.slice(1, -1);
+  }
+  return v
+    .split(":")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(":");
+};
+
+export const getCssPictureName = (value: string): string => {
+  const name = getPictureName(value);
+  return !name || name === "none" ? "none" : JSON.stringify(name);
+};
+
+export const readCssPictureName = (cssValue: string): string => {
+  const v = cssValue.trim();
+  if (v.length >= 2 && v.startsWith('"') && v.endsWith('"')) {
+    try {
+      return getPictureName(JSON.parse(v));
+    } catch {
+      return getPictureName(v);
+    }
+  }
+  return getPictureName(v);
+};

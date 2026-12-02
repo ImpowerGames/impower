@@ -1,4 +1,4 @@
-import type { ProgramTable } from "./ProgramTable";
+import type { ProgramTableSnapshot } from "./ProgramTable";
 import type {
   AddressQuery,
   SourceLocation,
@@ -131,21 +131,51 @@ const entryIndex = (arrays: SequenceArrays): Map<number, number> => {
 };
 
 
+export const flowsByScript = (
+  flows: Iterable<number>,
+  sequences: ReadonlyMap<number, SequenceRow>,
+): Map<string, number[]> => {
+  const scripts = new Map<string, number[]>();
+  for (const id of flows) {
+    const { uri } = sequences.get(id)!;
+    const listed = scripts.get(uri);
+    if (listed) {
+      listed.push(id);
+    } else {
+      scripts.set(uri, [id]);
+    }
+  }
+  for (const ids of scripts.values()) {
+    ids.sort((a, b) => sequences.get(a)!.firstLine - sequences.get(b)!.firstLine);
+  }
+  return scripts;
+};
+
+export const chunkOf = (
+  arrays: SequenceArrays,
+  id: number,
+): ProgramChunk | undefined => {
+  const entry = entryIndex(arrays).get(id);
+  return entry === undefined ? undefined : arrays.chunks[entry];
+};
+
 export const holdsChunk = (
   arrays: SequenceArrays,
   chunk: ProgramChunk,
-): boolean => {
-  const entry = entryIndex(arrays).get(chunkId(chunk));
-  return entry !== undefined && arrays.chunks[entry] === chunk;
+): boolean => chunkOf(arrays, chunkId(chunk)) === chunk;
+
+export const chunkIn = (
+  root: ProgramRoot,
+  id: number,
+): ProgramChunk | undefined => {
+  const at = root.position(id);
+  return at?.sequence.arrays.chunks[at.entry];
 };
 
 export const holdsChunkIn = (
   root: ProgramRoot,
   chunk: ProgramChunk,
-): boolean => {
-  const at = root.position(chunkId(chunk));
-  return !!at && at.sequence.arrays.chunks[at.entry] === chunk;
-};
+): boolean => chunkIn(root, chunkId(chunk)) === chunk;
 
 export interface ProgramStoryTables {
   readonly structDefinitions: StructDefinitionTable;
@@ -158,24 +188,40 @@ export interface RunFile {
   readonly label: string;
 }
 
+export interface ProgramRootParts {
+  readonly table: ProgramTableSnapshot;
+  readonly id: number;
+  readonly since: number;
+  readonly generation: number;
+  readonly sequences: ReadonlyMap<number, SequenceRow>;
+  readonly chunkIndex: ChunkTable;
+  readonly flows: ReadonlyMap<number, number>;
+  readonly scriptFlows: ReadonlyMap<string, readonly number[]>;
+  readonly declarations: ReadonlyMap<string, number>;
+  readonly initialization: readonly ProgramChunk[];
+  readonly definitions: DefinitionArrays;
+  readonly labels: ReadonlyMap<number, string>;
+  readonly runFiles: ReadonlyMap<number, RunFile>;
+  readonly symbolRemaps: readonly Int32Array[];
+  readonly tables: ProgramStoryTables | null;
+}
+
 export class ProgramRoot {
-  constructor(
-    readonly table: ProgramTable,
-    readonly id: number,
-    readonly since: number,
-    protected _sequences: ReadonlyMap<number, SequenceRow>,
-    protected _flows: ReadonlyMap<number, number>,
-    protected _scriptFlows: ReadonlyMap<string, readonly number[]>,
-    protected _chunks: ChunkTable,
-    readonly generation: number,
-    readonly tables: ProgramStoryTables | null = null,
-    protected _declarations: ReadonlyMap<string, number> = new Map(),
-    readonly initialization: readonly ProgramChunk[] = [],
-    protected _definitions: DefinitionArrays = emptyDefinitions(),
-    protected _labels: ReadonlyMap<number, string> = new Map(),
-    protected _symbolRemaps: readonly Int32Array[] = [],
-    protected _runFiles: ReadonlyMap<number, RunFile> = new Map(),
-  ) {}
+  readonly table: ProgramTableSnapshot;
+  readonly id: number;
+  readonly since: number;
+  readonly generation: number;
+  readonly tables: ProgramStoryTables | null;
+  readonly initialization: readonly ProgramChunk[];
+
+  constructor(readonly parts: ProgramRootParts) {
+    this.table = parts.table;
+    this.id = parts.id;
+    this.since = parts.since;
+    this.generation = parts.generation;
+    this.tables = parts.tables;
+    this.initialization = parts.initialization;
+  }
 
   symbolFrom(symbol: number, generation: number): number | undefined {
     if (generation > this.generation) {
@@ -183,7 +229,7 @@ export class ProgramRoot {
     }
     let id = symbol;
     for (let g = generation; g < this.generation; g += 1) {
-      const remap = this._symbolRemaps[g];
+      const remap = this.parts.symbolRemaps[g];
       id = remap && id < remap.length ? remap[id]! : -1;
       if (id < 0) {
         return undefined;
@@ -193,8 +239,8 @@ export class ProgramRoot {
   }
 
   flow(symbol: number): SequenceRow | undefined {
-    const id = this._flows.get(symbol);
-    return id === undefined ? undefined : this._sequences.get(id);
+    const id = this.parts.flows.get(symbol);
+    return id === undefined ? undefined : this.parts.sequences.get(id);
   }
 
   flowNamed(name: string): SequenceRow | undefined {
@@ -203,24 +249,24 @@ export class ProgramRoot {
   }
 
   sequence(id: number): SequenceRow | undefined {
-    return this._sequences.get(id);
+    return this.parts.sequences.get(id);
   }
 
   sequences(): IterableIterator<SequenceRow> {
-    return this._sequences.values();
+    return this.parts.sequences.values();
   }
 
   declarations(uri: string): SequenceRow | undefined {
-    const id = this._declarations.get(uri);
-    return id === undefined ? undefined : this._sequences.get(id);
+    const id = this.parts.declarations.get(uri);
+    return id === undefined ? undefined : this.parts.sequences.get(id);
   }
 
   flowSequences(): SequenceRow[] {
-    return [...this._flows.values()].map((id) => this._sequences.get(id)!);
+    return [...this.parts.flows.values()].map((id) => this.parts.sequences.get(id)!);
   }
 
   body(owner: ProgramChunk, block: number): SequenceRow | undefined {
-    return this._sequences.get(blockField(owner, block, B_SEQUENCE));
+    return this.parts.sequences.get(blockField(owner, block, B_SEQUENCE));
   }
 
   statementOrder(
@@ -346,11 +392,11 @@ export class ProgramRoot {
   }
 
   get chunkIndex(): ChunkTable {
-    return this._chunks;
+    return this.parts.chunkIndex;
   }
 
   get definitionArrays(): DefinitionArrays {
-    return this._definitions;
+    return this.parts.definitions;
   }
 
   definition(
@@ -365,7 +411,7 @@ export class ProgramRoot {
   place(
     symbol: number,
   ): { sequence: SequenceRow; entry: number; offset: number } | undefined {
-    const defs = this._definitions;
+    const defs = this.parts.definitions;
     if (symbol < 0 || symbol >= defs.kind.length) {
       return undefined;
     }
@@ -376,16 +422,16 @@ export class ProgramRoot {
         ? { sequence: at.sequence, entry: at.entry, offset: defs.offset[symbol]! }
         : undefined;
     }
-    const sequence = this._sequences.get(defs.sequence[symbol]!);
+    const sequence = this.parts.sequences.get(defs.sequence[symbol]!);
     return sequence ? { sequence, entry: 0, offset: 0 } : undefined;
   }
 
   kindOf(symbol: number): number {
-    return this._definitions.kind[symbol] ?? UNDEFINED_KIND;
+    return this.parts.definitions.kind[symbol] ?? UNDEFINED_KIND;
   }
 
   parentOf(symbol: number): number {
-    return this._definitions.parent[symbol] ?? -1;
+    return this.parts.definitions.parent[symbol] ?? -1;
   }
 
   functionEntry(
@@ -394,28 +440,28 @@ export class ProgramRoot {
     if (this.kindOf(symbol) !== SymbolKind.Function) {
       return undefined;
     }
-    return this._definitions.chunk[symbol]! >= 0 ? this.place(symbol) : undefined;
+    return this.parts.definitions.chunk[symbol]! >= 0 ? this.place(symbol) : undefined;
   }
 
   labelOf(symbol: number): string {
-    return this._labels.get(symbol) ?? this.table.symbols[symbol] ?? "";
+    return this.parts.labels.get(symbol) ?? this.table.symbols[symbol] ?? "";
   }
 
   runFileOf(symbol: number): RunFile | undefined {
-    return this._runFiles.get(symbol);
+    return this.parts.runFiles.get(symbol);
   }
 
   shownLabelOf(symbol: number): string {
-    const file = this._runFiles.get(symbol);
+    const file = this.parts.runFiles.get(symbol);
     if (file) {
       return file.label;
     }
     const label = readableSymbolLabel(this.labelOf(symbol));
-    if (this._runFiles.size === 0) {
+    if (this.parts.runFiles.size === 0) {
       return label;
     }
     const flow = this.place(symbol)?.sequence.flow;
-    const holder = flow === undefined ? undefined : this._runFiles.get(flow);
+    const holder = flow === undefined ? undefined : this.parts.runFiles.get(flow);
     const wrapper = holder ? this.table.symbols[flow!] : undefined;
     return holder && wrapper && label.startsWith(`${wrapper}.`)
       ? `${holder.label}${label.slice(wrapper.length)}`
@@ -423,7 +469,7 @@ export class ProgramRoot {
   }
 
   position(id: number, near?: number): ChunkPosition | undefined {
-    const sequence = this._sequences.get(this._chunks.get(id));
+    const sequence = this.parts.sequences.get(this.parts.chunkIndex.get(id));
     if (!sequence) {
       return undefined;
     }
@@ -447,8 +493,8 @@ export class ProgramRoot {
   }
 
   flows(uri: string): SequenceRow[] {
-    const ids = this._scriptFlows.get(uri) ?? [];
-    return ids.map((id) => this._sequences.get(id)!);
+    const ids = this.parts.scriptFlows.get(uri) ?? [];
+    return ids.map((id) => this.parts.sequences.get(id)!);
   }
 
   protected _bodyLines = new Map<number, number>();

@@ -48,6 +48,7 @@ import { RUN_WRAPPER_SUFFIX, runWrapperName } from "../../utils/runWrapper";
 import { propClosureHoldsExpression } from "../../utils/propClosureHoldsExpression";
 import { luauNameAtStart, LUAU_NAME_SOURCE } from "../../utils/luauName";
 import { usingRefusalOf, type UsingRefusal } from "../../utils/clauseWordKind";
+import { isPictureWithOptions, readStylePictureProp } from "../../utils/stylePictureProp";
 import {
   DIRECTIVE_CLAUSE_WORDS,
   DIRECTIVE_FLAG_WORDS,
@@ -1776,6 +1777,25 @@ export class ValidationAnnotator extends SparkdownAnnotator<
           }).range(nodeRef.from, nodeRef.to),
         );
         return annotations;
+      }
+    }
+    if (nodeRef.name === "LuauStructBlockProperty" || nodeRef.name === "LuauSparklePropAttribute") {
+      const prop = readStylePictureProp(nodeRef.node, (from, to) => this.read(from, to));
+      if (prop?.property === "image" && prop.bound) {
+        annotations.push(
+          SparkdownAnnotation.mark<Diagnostic>({
+            message: "`image` takes a written picture, not a bound value.",
+            severity: "warning",
+          }).range(prop.bound.from, prop.bound.to),
+        );
+      }
+      if (prop?.property === "background-image" && prop.value && isPictureWithOptions(prop.value.text)) {
+        annotations.push(
+          SparkdownAnnotation.mark<Diagnostic>({
+            message: "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options.",
+            severity: "warning",
+          }).range(prop.value.from, prop.value.to),
+        );
       }
     }
     if (LUAU_SPARKLE_PROP_ATTRIBUTES.has(nodeRef.name)) {

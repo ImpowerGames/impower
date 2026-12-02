@@ -354,6 +354,7 @@ export function createDOMHarness(
     },
     async display(instructions: Instructions, instant: boolean) {
       const uiMod = game.module.ui;
+      uiMod.reveal();
       if (instructions.choices) {
         const choiceTargets = instructions.choices;
         choiceTargets.forEach((target, index) => {

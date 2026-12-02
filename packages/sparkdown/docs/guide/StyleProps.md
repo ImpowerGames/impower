@@ -180,6 +180,35 @@ style badge {
 }
 ```
 
+An [`image`](#image) may be set inside any of the three blocks too, so an element drawn as one layered picture can bend in as it appears and bend out as it leaves:
+
+```sparkdown
+layout menu {
+  box { image }
+}
+
+style box {
+  image = ui_box
+  @initial { image = ui_box:shape.folded }
+  @hide { image = ui_box:shape.folded }
+}
+
+morph unfold {
+  method = match
+  timing {
+    trigger = change
+    duration = 0.2
+  }
+}
+```
+
+The box appears folded and unfolds as it arrives, and folds again before it is removed.
+
+- `@initial`: the element appears showing that picture, with no motion, and bends to its settled picture as part of its arrival.
+- `@show`: the picture holds while the element arrives, as any `@show` property does, and bends to the settled one when the arrival ends.
+- `@hide`: the element bends to that picture when it leaves, and is removed when the bend ends.
+- An arrival or a departure lasts at least as long as the bend it starts, so a line that waits for the arrival waits for the bend, and one click finishes both.
+
 A line waits for the motion it causes. The elements that leave because of the line play their `@hide` and are removed, then the elements whose place or size the line changes move there where their style names a `layout` transition, then the elements that arrive because of it play their arrival, and only then does the line's own timeline start: its typing, and the pictures, sounds and animations written on it. A line that makes nothing appear or leave and changes the shape of no box with a `layout` transition starts at once. A screen line's `wait` holds for exactly that motion and adds nothing after it, so `[[open inventory using fade over 2s wait]]` continues after 2 seconds, and a screen line with nothing to play continues at once. When the game plays no transitions, a line does not wait for its motion: its animations play all at once, and a screen line's `wait` holds for the longest animation the line names, as declared or as `over` stretches it, so a `navigate` with `using fade over 2s` waits 2 seconds there.
 
 Text that takes no time to type, such as a line at `<speed=0>` or under a typewriter with `letter_pause = 0`, is there from the moment its element appears; only typed text waits. One click during the wait or the typing finishes the motion and shows the whole line.
@@ -411,6 +440,81 @@ among its siblings.
 > - `auto` uses the image’s original size
 > - `auto 100%` contains the image vertically (useful if the image will be panned left or right)
 > - `100% auto` contains the image horizontally (useful if the image will be panned up or down)
+
+A background is drawn still, and takes no options. To choose a layered picture's options, and to let it bend when they change, set [`image`](#image).
+
+---
+
+## Image
+
+`image` sets the picture an element shows in its `image`, the same place where a script line's `[[show box ui_box:shape.action]]` shows one. The element needs an `image` inside it.
+
+```sparkdown
+screen textbox {
+  frame {
+    box { image }
+    slot
+  }
+}
+
+style box {
+  image = ui_box
+  @showing(action) { image = ui_box:shape.action }
+}
+
+morph box_shape {
+  method = match
+  timing {
+    trigger = change
+    duration = 0.08
+  }
+}
+```
+
+`ui_box` is one layered picture whose `shape` group draws `dialogue`, its default, and `action`. While an action line shows, the box bends to its action shape, and it bends back when a dialogue line follows. The script writes nothing for the box.
+
+- The value is a picture written as a script line writes it: its name, then a colon and an option for each thing to set, such as `ui_box:shape.action:header.on`. A [named look](./Portraits.md#named-looks) works too, and `none` shows no picture.
+- `image` may be written wherever a style property may be: as the style's own property, under any condition or state, under `#variant=` and `#speaker=`, in a nested selector, and inline on an element as `#image=ui_box:shape.action`. The last block that holds wins. A bound value, `#image={…}`, is not read, and the editor warns "`image` takes a written picture, not a bound value."
+- The picture is drawn the way a script line's picture is, so the morphs that fit it play on it. A looping morph plays from the moment the picture appears, and a [change morph](./PortraitMorphs.md#playing-on-a-change) plays when the value changes to other options of the same picture. A change to a different picture replaces the old one at once, and a picture that appears shows its state with no motion. When no block that holds sets `image`, the element shows no picture.
+- A line waits for the bend it causes. Elements that leave go, the box bends while the elements that stay move, elements that arrive play their arrival, and then the line's text starts. One click during the wait finishes the bend and the text together.
+- The editor preview on a line, a step back, a loaded save, skipping and the click that finishes a line show the style's picture at once, with no bend.
+
+Because any condition or state may choose the picture, the same property serves art outside the text box. This button bends to its raised shape while the pointer is over it, and to its pressed shape while it is held:
+
+```sparkdown
+layout menu {
+  confirm {
+    image
+    text "Start"
+  }
+}
+
+style confirm {
+  image = ui_button
+  @hovered { image = ui_button:pose.raised }
+  @pressed { image = ui_button:pose.pressed }
+}
+```
+
+### A script line and a style on one element
+
+A script line may still show a picture in an element whose style sets `image`, such as `[[show box ui_box:shape.torn]]`. Its picture replaces the style's, with a change morph where the picture is the same, and stays until the style next writes. The style writes:
+
+- when the element appears;
+- each time a `@showing`, `@variant` or `@speaker` condition that one of its `image` blocks tests starts or stops holding;
+- each time the picture its blocks choose changes for another reason, such as a hover or a change of screen size.
+
+A condition that changes puts the style's picture back even when it is the picture the style showed before the line, so the editor's preview of a line shows what play shows. `[[hide box]]` hides the picture until the style next writes. A save, a checkpoint and a step back keep which picture each element shows and which one its style last wrote.
+
+Each element keeps the script's picture on its own, and a script line holds only the elements its picture reaches. A condition puts the style's picture back only in the elements whose own style blocks test it, and a block tests the elements its whole selector reaches. In `box.left` and `box.right` with styles of their own, `@showing(hud)` in the left one's style ends the script's picture in the left box and leaves it in the right one. In the same way, `style frame { @showing(hud) { > box { image = ui_box:shape.action } } }` tests the boxes inside `frame` and leaves a `box` elsewhere holding the script's picture. `[[show box#0 ui_box:shape.torn]]` holds the first box only.
+
+The editor's preview of a line replays the story without drawing any style, so it counts an element whose style sets a picture under no condition or state as showing while its layout is open. A `@showing` that holds only because a picture chosen under a condition or state is showing, such as one under `@hovered`, is not seen while the preview replays, and neither is an element inside an `if`, `match` or `for`, so the preview can then differ from play.
+
+### Warnings
+
+- An option the picture does not draw, or a name that is no picture, gets the warning a script line gets.
+- `image` in a style whose elements hold no `image`: "`box` has no `image` to show a picture in."
+- `background-image` written with options: "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options."
 
 ---
 

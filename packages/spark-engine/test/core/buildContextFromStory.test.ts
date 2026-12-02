@@ -36,6 +36,36 @@ end
 `;
 
 describe("buildDefinesContext (runtime __def → JS)", () => {
+  test("a field named __proto__ is an own field at every level", async () => {
+    const { harness, story } = defines(`define widget with
+  base = "ordinary"
+  inherited = { __proto__ = "parent", kept = 1 }
+end
+define cfg as widget with
+  __proto__ = "outer"
+  details = { __proto__ = "inner", other = 2 }
+  inherited = { kept = 3 }
+end
+
+scene start
+  Hello.
+end
+`);
+    await harness.ready;
+    const cfg = buildDefinesContext(story)["widget"]?.["cfg"] as Record<string, any>;
+
+    expect(cfg["base"]).toBe("ordinary");
+    expect(Object.hasOwn(cfg, "__proto__")).toBe(true);
+    expect(cfg["__proto__"]).toBe("outer");
+    expect(Object.getPrototypeOf(cfg)).toBe(Object.prototype);
+    expect(Object.hasOwn(cfg["details"], "__proto__")).toBe(true);
+    expect(cfg["details"]["__proto__"]).toBe("inner");
+    expect(cfg["details"]["other"]).toBe(2);
+    expect(Object.hasOwn(cfg["inherited"], "__proto__")).toBe(true);
+    expect(cfg["inherited"]["__proto__"]).toBe("parent");
+    expect(cfg["inherited"]["kept"]).toBe(3);
+  });
+
   test("authored defines convert with $type/$name; methods + meta stripped", async () => {
     const { harness, story } = defines(SRC);
     await harness.ready;

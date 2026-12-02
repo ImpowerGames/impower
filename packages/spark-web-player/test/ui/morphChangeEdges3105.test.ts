@@ -116,7 +116,6 @@ async function begin(mode: "segments" | "zero" | "reverse" | "control") {
     return mount(span, content, `url("${dataUrl(quick)}"), url("${dataUrl(slow)}"), ${background}`, kind, base, group, [layered], held, ahead);
   });
   await h.ready;
-  h.overlay.querySelector<HTMLElement>(".layouts")?.style.setProperty("opacity", "1");
   h.jumpTo("start");
   await h.display(h.nextBeat()!, false);
   const instance = () => h.overlay.querySelector<HTMLElement>(".portrait .image > .instance");

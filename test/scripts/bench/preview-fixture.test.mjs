@@ -107,7 +107,15 @@ await check("the benchmark's arguments and default replacements", () => {
   });
   assert.throws(() => parseBenchArgs(["--project", "p"]), /--line and --word/);
   assert.throws(() => parseBenchArgs(["--project", "--fixture"]), /--project needs a value/);
-  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "fast"]), /preview, edit, both, coverage or cold/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "fast"]), /preview, edit, both, coverage, cold or packed/);
+  assert.deepEqual(parseBenchArgs(["--project", "p", "--line", "3515", "--word", "concerned", "--mode", "packed"]), { mode: "packed", samples: 12, warmup: 4, project: "p", line: 3515, word: "concerned" });
+  assert.throws(() => parseBenchArgs(["--project", "p", "--mode", "packed"]), /--line and --word/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--structural", "--mode", "packed"]), /--structural measures the edit mode alone/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "packed", "--heap-probe", "h"]), /--heap-probe does not apply to --mode packed/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "packed", "--no-flow-reuse", "--starting-values", "{}"]), /--no-flow-reuse, --starting-values does not apply to --mode packed/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "packed", "--cpu-prof", "p"]), /--cpu-prof does not apply to --mode packed/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "packed", "--starting-values", "null"]), /--starting-values does not apply to --mode packed/);
+  assert.deepEqual(parseBenchArgs(["--fixture", "--mode", "packed", "--options", "a", "--samples", "3", "--warmup", "1", "--json", "j"]), { mode: "packed", samples: 3, warmup: 1, fixture: true, options: ["a"], json: "j" });
   assert.deepEqual(parseBenchArgs(["--project", "p", "--mode", "coverage"]), { mode: "coverage", samples: 12, warmup: 4, project: "p" });
   assert.deepEqual(parseBenchArgs(["--project", "p", "--mode", "cold", "--heap-probe", "h"]), { mode: "cold", samples: 12, warmup: 4, project: "p", heapProbe: "h" });
   assert.deepEqual(parseBenchArgs(["--fixture", "--mode", "edit", "--no-flow-reuse"]), { mode: "edit", samples: 12, warmup: 4, fixture: true, noFlowReuse: true });
@@ -380,13 +388,16 @@ if (!esbuildInstalled) {
     }
   });
 
-  await check("the benchmark runs both modes on the fixture and reports route, phases, unattributed time and the display", () => {
+  await check("the benchmark runs both modes on the fixture and reports route, phases, unattributed time and the display, and one replacement alternates with the word it replaced only where the edit stays", () => {
     const profiles = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-bench-test-"));
     try {
       const json = path.join(profiles, "report");
-      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--samples", "1", "--warmup", "0", "--cpu-prof", profiles, "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--options", "hero_angry", "--samples", "1", "--warmup", "0", "--cpu-prof", profiles, "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
       assert.equal(run.status, 0, run.stdout + run.stderr);
-      const phasesOf = (mode) => Object.keys(JSON.parse(fs.readFileSync(`${json}.${mode}.json`, "utf8")).phases);
+      const reportOf = (mode) => JSON.parse(fs.readFileSync(`${json}.${mode}.json`, "utf8"));
+      assert.deepEqual(reportOf("preview").options, ["hero_angry"]);
+      assert.deepEqual(reportOf("edit").options, ["hero_angry", "hero_concerned"]);
+      const phasesOf = (mode) => Object.keys(reportOf(mode).phases);
       const header = (mode) => `mode ${mode}: line ${target.line} "${target.lineText}", replacing hero_concerned`;
       const sectionOf = (mode) => {
         const at = run.stdout.indexOf(header(mode));
@@ -474,6 +485,43 @@ if (!esbuildInstalled) {
       assert.equal(report.fallback ?? null, null);
       assert.deepEqual(report.unsupported, {});
       assert.equal(report.unsupportedStatements, 0);
+    } finally {
+      fs.rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+
+  await check("the packed report round-trips the fixture's program and every update for the one-line edit, a line added above the script and an edited define, and one replacement alternates with the word it replaced", () => {
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-packed-"));
+    try {
+      const json = path.join(scratch, "report");
+      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "packed", "--options", "hero_angry", "--samples", "3", "--warmup", "1", "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+      assert.equal(run.status, 0, run.stdout + run.stderr);
+      assert.match(run.stdout, /mode packed: line \d+ .*, replacing hero_concerned/);
+      assert.match(run.stdout, /of the 13 made, warm-ups included, 0 differ from a fresh pack, 0 rebuild a part otherwise than the compiler built it and 0 hold nothing/);
+      assert.match(run.stdout, /the one-line edit: holding the sections .*; applied to the previous program, 3 of 3 equal a fresh pack/);
+      assert.match(run.stdout, /a line added above the script and taken out again: holding the sections sequences; applied to the previous program, 3 of 3 equal a fresh pack/);
+      assert.match(run.stdout, /a define added above the script, its value edited: holding the sections .*structDefinitions; applied to the previous program, 3 of 3 equal a fresh pack/);
+      const report = JSON.parse(fs.readFileSync(`${json}.packed.json`, "utf8"));
+      assert.equal(report.program.sections, 14);
+      assert.ok(report.program.bytes > 10000 && report.program.repacksTheSame && report.program.rebuiltAsCompiled && report.program.playsTheSame, JSON.stringify(report.program));
+      assert.ok(report.program.beats > 100, `${report.program.beats} beats`);
+      assert.deepEqual(report.followed, { updates: 13, unequalToAFreshPack: 0, rebuiltOtherwise: 0, holdingNothing: 0 });
+      assert.deepEqual(report.options, ["hero_angry", "hero_concerned"]);
+      const { edit, shift, define } = report.updates;
+      assert.deepEqual(edit.perSample.map((sample) => sample.text), ["hero_concerned", "hero_angry", "hero_concerned"]);
+      assert.ok(edit.perSample.every((sample) => sample.sections.includes("chunks")), JSON.stringify(edit.perSample.map((sample) => sample.sections)));
+      for (const update of [edit, shift, define]) {
+        assert.equal(update.matchingAFreshPack, 3);
+        assert.equal(update.perSample.length, 3);
+        assert.ok(update.produceMs.median > 0 && update.applyMs.median > 0);
+      }
+      for (const update of [edit, shift]) {
+        assert.ok(update.bytes.max < report.program.bytes / 10, `${update.bytes.max} bytes of ${report.program.bytes}`);
+      }
+      assert.ok(edit.sections.includes("chunks") && edit.sections.includes("sequences"), edit.sections.join(", "));
+      assert.deepEqual(shift.sections, ["sequences"]);
+      assert.ok(define.sections.includes("structDefinitions"), define.sections.join(", "));
+      assert.ok(define.bytes.max < report.program.bytes / 2, `${define.bytes.max} bytes of ${report.program.bytes}`);
     } finally {
       fs.rmSync(scratch, { recursive: true, force: true });
     }

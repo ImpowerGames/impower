@@ -45,6 +45,7 @@ import { SparkdownTypechecker } from "../typecheck/SparkdownTypechecker";
 import { configTypecheckSetting, frontMatterTypecheckSetting, unknownModeMessage } from "../typecheck/typecheckSettings";
 import { STDLIB_SIGNATURES } from "../../runtime/StdLibSignatures";
 import { executionWatch } from "../../runtime/ExecutionWatch";
+import { setStructField } from "../../runtime/StructDefinition";
 import { fontFileNameOf } from "../../attributes/fontFileName";
 import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
 import { createBesideImageDefinitions } from "../../attributes/besideSource";
@@ -301,7 +302,16 @@ import {
   usingRefusalOf,
 } from "../utils/clauseWordKind";
 import { closeMatch, closeMatchData, type CloseMatchData } from "../utils/closeMatch";
-import { layoutElementNames, layoutNames, showingNames } from "../utils/layoutElementNames";
+import {
+  imageHolders,
+  layoutElementNames,
+  layoutNames,
+  showingNames,
+  subjectHolds,
+  type ImageHolderEntry,
+} from "../utils/layoutElementNames";
+import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
+import { readStylePictureProp, stylePictureTargets } from "../utils/stylePictureProp";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
 import { selectorRefusalAt } from "../utils/selectorRefusal";
 import { cueVariant } from "../utils/readCue";
@@ -2029,6 +2039,7 @@ export class SparkdownCompiler {
     this.buildContext(state, program);
     this.populateEngineChannels(program);
     this.populateImageThings(program);
+    this.populateStyleImages(program);
     this.populateMorphChannel(program);
     if (!this._config.skipValidation) {
       this.validateSyntax(program);
@@ -2037,6 +2048,7 @@ export class SparkdownCompiler {
       this.validateMorphs(program);
       this.validateWriteTargets(program);
       this.validateShowingNames(program);
+      this.validateStyleImages(program);
       this.validateAtRuleLists(program);
       this.validateCueVariants(program);
       this.validateClearTargets(program);
@@ -4980,23 +4992,18 @@ export class SparkdownCompiler {
       if (k.startsWith("$")) {
         continue;
       }
-      result[k] =
-        typeof bv === "object" && bv !== null ? structuredClone(bv) : bv;
+      setStructField(
+        result,
+        k,
+        typeof bv === "object" && bv !== null ? structuredClone(bv) : bv,
+      );
     }
     for (const [k, v] of Object.entries(override)) {
-      const bv = (base as Record<string, any>)[k];
-      if (
-        bv != null &&
-        typeof bv === "object" &&
-        !Array.isArray(bv) &&
-        v != null &&
-        typeof v === "object" &&
-        !Array.isArray(v)
-      ) {
-        result[k] = this.inheritDefaults(bv, v);
-      } else {
-        result[k] = v;
-      }
+      setStructField(
+        result,
+        k,
+        Object.hasOwn(base, k) ? this.inheritDefaults(base[k], v) : v,
+      );
     }
     this.yieldSchemeVariants(base, override, result);
     return result;
@@ -5033,7 +5040,7 @@ export class SparkdownCompiler {
         const name = getSparklePropertyName(p);
         if (
           [...overridden].some((o) => name === o || name.startsWith(`${o}-`)) &&
-          !(own != null && typeof own === "object" && p in own)
+          !(own != null && typeof own === "object" && Object.hasOwn(own, p))
         ) {
           delete variant[p];
         }
@@ -5712,6 +5719,56 @@ export class SparkdownCompiler {
       });
     }
     profile("end", this._profilerId, "validateShowingNames", uri);
+  }
+
+  populateStyleImages(program: SparkProgram) {
+    const found = collectStyleImages(program.context?.["style"]);
+    const sparkle = program.sparkle;
+    const inline = collectInlineImages([sparkle?.layouts, sparkle?.screens, sparkle?.components]);
+    for (const name of inline) {
+      found[name] ??= {};
+    }
+    if (Object.keys(found).length > 0) {
+      program.styleImages = found;
+    } else {
+      delete program.styleImages;
+    }
+  }
+
+  validateStyleImages(program: SparkProgram) {
+    const uri = program.uri;
+    profile("start", this._profilerId, "validateStyleImages", uri);
+    let holders: ImageHolderEntry[] | undefined;
+    for (const scriptUri of Object.keys(program.scripts)) {
+      const doc = this.documents.get(scriptUri);
+      const tree = doc ? this.documents.tree(scriptUri) : undefined;
+      if (!doc || !tree) continue;
+      const read = (from: number, to: number) => doc.read(from, to);
+      tree.iterate({
+        enter: (node) => {
+          if (node.name !== "LuauStructBlockProperty") {
+            return undefined;
+          }
+          const prop = readStylePictureProp(node.node, read);
+          if (prop?.property !== "image") {
+            return false;
+          }
+          holders ??= imageHolders(program);
+          const known = holders;
+          for (const target of stylePictureTargets(node.node, read).filter((subject) => subjectHolds(known, subject) === false)) {
+            ((program.diagnostics ??= {})[scriptUri] ??= []).push({
+              range: doc.range(prop.key.from, prop.key.to),
+              code: "style-image-holder",
+              severity: DiagnosticSeverity.Warning,
+              message: { kind: "markdown", value: `\`${target}\` has no \`image\` to show a picture in.` },
+              source: LANGUAGE_NAME,
+            });
+          }
+          return false;
+        },
+      });
+    }
+    profile("end", this._profilerId, "validateStyleImages", uri);
   }
 
   validateCueVariants(program: SparkProgram) {

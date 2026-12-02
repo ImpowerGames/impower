@@ -1,4 +1,4 @@
-import type { ProgramTable } from "./ProgramTable";
+import type { ProgramTable, ProgramTableSnapshot } from "./ProgramTable";
 
 export const SymbolKind = {
   Scene: 1,
@@ -48,8 +48,23 @@ export const internSymbol = (
   return id;
 };
 
-export const snapshotTable = (table: ProgramTable): ProgramTable => ({
+export const parentScene = (
+  flow: { readonly name: string; readonly kind: SequenceKind },
+  symbolNamed: (name: string) => number | undefined,
+  flowKind: (symbol: number) => SequenceKind | undefined,
+): number => {
+  const dot = flow.kind === SymbolKind.Branch ? flow.name.lastIndexOf(".") : -1;
+  const scene = dot < 0 ? undefined : symbolNamed(flow.name.slice(0, dot));
+  return scene !== undefined && flowKind(scene) === SymbolKind.Scene ? scene : -1;
+};
+
+export const snapshotTable = (table: ProgramTable): ProgramTableSnapshot => ({
   ...table,
+  extent: {
+    strings: table.strings.length,
+    numbers: table.numbers.length,
+    symbols: table.symbols.length,
+  },
 });
 
 export const countIdOf = (table: ProgramTable, id: number): number =>

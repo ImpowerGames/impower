@@ -15,7 +15,8 @@ import { resolveImageReference } from "@impower/sparkdown/src/compiler/utils/res
 import { sortFilteredName } from "@impower/sparkdown/src/compiler/utils/sortFilteredName";
 import type { ChangeShare } from "@impower/sparkdown/src/morph/channel";
 import { resolvePictureLook, shownImageLayers, type PictureLook } from "@impower/sparkdown/src/morph/look";
-import { morphOverlaps, morphRestPose, parseMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
+import { morphOverlaps, morphPoseAt, morphRestPose, parseMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
+import { MorphTimeline, morphRandom } from "@impower/sparkdown/src/morph/timeline";
 import { readMorphReplay } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { buildMorphMotion } from "@impower/sparkdown/src/morph/motion";
@@ -48,6 +49,7 @@ import {
   isAttributeProp,
   isReservedAttribute,
   PRESENCE_ATTRIBUTE,
+  STYLE_IMAGE_ATTRIBUTE,
   toDataAttributeName,
   WIDGET_CONTROL_ATTRIBUTE,
 } from "@impower/sparkdown/src/compiler/constants/dataAttributeProps";
@@ -213,6 +215,20 @@ import {
   LayoutMotionMessage,
   type LayoutMotionMessageMap,
 } from "./messages/LayoutMotionMessage";
+import { StyleImageMessage, type StyleImageMessageMap, type StyleImageParams } from "./messages/StyleImageMessage";
+import type { StyleImageConditions } from "@impower/sparkdown/src/compiler/utils/styleImageConditions";
+import {
+  matchesStyleSubject,
+  parseStyleSubject,
+  type StyleSubject,
+  type StyleSubjectTree,
+} from "@impower/sparkdown/src/compiler/utils/styleSubject";
+import {
+  IMAGE_HOLDER_TREE,
+  imageHolders,
+  type ImageHolderEntry,
+} from "@impower/sparkdown/src/compiler/utils/layoutElementNames";
+import { StyleImagesMessage, type StyleImagesMessageMap } from "./messages/StyleImagesMessage";
 import {
   MotionBeginMessage,
   type MotionBeginMessageMap,
@@ -411,6 +427,7 @@ interface PresenceRecord {
   presence: PresenceMotion;
   leave?: Leave;
   retiring?: Retirement;
+  bend?: StyleBend;
 }
 
 const presenceAttributes = (mark: Record<string, string | null>) =>
@@ -449,6 +466,20 @@ interface LineWait {
   held: IMessage[];
   motions: OwnedMotion[];
   resolve: (time: number | null) => void;
+}
+
+type PresenceBlock = NonNullable<StyleImageConditions["presence"]>[number];
+
+interface StyleBend {
+  line?: LineWait;
+  elements: Set<Element>;
+  queued: Map<Element, string>;
+  pending: Map<Element, string>;
+  settled: boolean;
+  sampled?: boolean;
+  presence?: true;
+  leaving?: Map<Element, StyleImageRecord>;
+  showing?: { elements: Set<Element>; writes: Promise<unknown>[] };
 }
 
 const namesLayout = (value: string): boolean =>
@@ -511,6 +542,33 @@ export interface OpenLayout {
   auto?: true;
 }
 
+export interface StyleImageRecord {
+  at?: string;
+  wrote?: string;
+  shows?: ImageState[];
+  held?: true;
+  due?: true;
+  passing?: true;
+}
+
+export interface StyleImageNameState {
+  holds: Record<string, string[]>;
+}
+
+interface StyleImageSubject {
+  subject: StyleSubject;
+  conditions: StyleImageConditions;
+}
+
+const ELEMENT_SUBJECT_TREE: StyleSubjectTree<Element> = {
+  words: (element) => element.name.split(" "),
+  parent: (element) => element.parent ?? undefined,
+  previousSiblings: (element) => {
+    const siblings = element.parent?.children ?? [];
+    return siblings.slice(0, Math.max(0, siblings.indexOf(element))).reverse();
+  },
+};
+
 export interface UIState {
   text?: Record<string, TextState[]>;
   lineText?: Record<string, LineText[]>;
@@ -520,6 +578,9 @@ export interface UIState {
   textCleared?: Record<string, number>;
   pictureCleared?: string[];
   image?: Record<string, ImageState[]>;
+  styleImage?: Record<string, StyleImageRecord>;
+  styleImageNames?: Record<string, StyleImageNameState>;
+  styleConditions?: Record<string, boolean>;
   style?: Record<string, Record<string, string | null>>;
   attributes?: Record<string, Record<string, string | null>>;
   layout?: OpenLayout[];
@@ -828,6 +889,8 @@ export type UIMessageMap = AnimateElementsMessageMap &
   PlayCutsceneMessageMap &
   PresenceElementsMessageMap &
   LayoutMotionMessageMap &
+  StyleImageMessageMap &
+  StyleImagesMessageMap &
   MotionBeginMessageMap &
   MotionEndedMessageMap &
   SetThemeMessageMap &
@@ -1027,6 +1090,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onReset() {
+    this._transientStyleImages?.clear();
     this.settleLine();
     this._exits.clear();
     this._inlineLayout = false;
@@ -1038,6 +1102,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override async onLoad() {
+    this._transientStyleImages?.clear();
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
     this.page.loaded();
@@ -1196,6 +1261,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           if (event.control === "show" && event.assets?.length) {
             names.push(...event.assets);
           }
+        }
+      }
+    }
+    for (const record of Object.values(this._state.styleImage ?? {})) {
+      for (const event of record.shows ?? []) {
+        if (event.control === "show" && event.assets?.length) {
+          names.push(...event.assets);
         }
       }
     }
@@ -1416,6 +1488,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._standing = undefined;
     this._restoredEdits = undefined;
     this._reconcileLayouts = false;
+    this._styleImageSeen = new WeakSet();
+    this._styleImageRestored = new WeakSet();
+    this._bends.clear();
+    this.revertPassingStyleImages();
     this._tree = undefined;
     this._building = {
       build: ++this._treeBuilds,
@@ -1465,6 +1541,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       void this._game.module.assets?.prepareLayout("main");
       this.constructLayouts();
     }
+    this.adoptStyleImageRecords();
     const kept = this._keptThroughConnect;
     this._keptThroughConnect = [];
     const transientTargets = this.getTransientTargets().filter(
@@ -1478,7 +1555,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.text.change("connect reset", transientTargets),
       this.text.change("unwritten slot", emptySlots),
       this.clearTransientPictures(transientTargets),
-      this.image.clearAll(emptySlots.filter((target) => !this._clearOnContinue.has(target))),
+      this.image.clearAll(
+        emptySlots.filter((target) => !this._clearOnContinue.has(target) && this.textElements(target).length > 0),
+      ),
     ]);
   }
 
@@ -1540,6 +1619,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.page.restore();
     this.streams.restore();
     this.casts.restore();
+    tasks.push(...this.restoreStyleImages());
+    this.noteRestoredStyleImages();
     await Promise.all(tasks);
   }
 
@@ -1613,6 +1694,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   line(instructions: Instructions): void {
+    this.noteStyleConditions();
     const targets = Object.keys(instructions.text ?? {});
     if (!targets.some((target) => !instructions.choices?.includes(target))) {
       return;
@@ -1767,6 +1849,737 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._uiBatch.push(ShowingMessage.type.notification({ changes: {}, line: marks }));
   }
 
+  protected _styleImageSeen = new WeakSet<Element>();
+
+  protected _styleImageRestored = new WeakSet<Element>();
+
+  protected _bends = new Set<StyleBend>();
+
+  protected _transientStyleImages = new Map<string, StyleImageRecord | undefined>();
+
+  protected revertPassingStyleImages(): void {
+    const records = this._state.styleImage;
+    for (const [id, prior] of this._transientStyleImages) {
+      if (!records) {
+        break;
+      }
+      if (prior) {
+        records[id] = prior;
+      } else {
+        delete records[id];
+      }
+    }
+    this._transientStyleImages?.clear();
+  }
+
+  override get state() {
+    const base = super.state;
+    const records = this._state.styleImage;
+    if (!this._transientStyleImages?.size || !records) {
+      return base;
+    }
+    const styleImage = { ...records };
+    for (const [id, prior] of this._transientStyleImages) {
+      if (prior) {
+        styleImage[id] = prior;
+      } else {
+        delete styleImage[id];
+      }
+    }
+    return { ...base, styleImage } as typeof base;
+  }
+
+  protected _styleSubjects?: { program: unknown; subjects: StyleImageSubject[] };
+
+  protected styleSubjects(): StyleImageSubject[] {
+    const program = this._game.program;
+    const styles = program?.styleImages;
+    if (!styles) {
+      return [];
+    }
+    if (this._styleSubjects?.program !== program) {
+      const subjects = Object.entries(styles).map(([key, conditions]) => ({ subject: parseStyleSubject(key), conditions }));
+      this._styleSubjects = { program, subjects };
+    }
+    return this._styleSubjects.subjects;
+  }
+
+  protected _styleHolderEntries?: { program: unknown; entries: ImageHolderEntry[] };
+
+  protected styleHolderEntries(): ImageHolderEntry[] {
+    const program = this._game.program;
+    if (this._styleHolderEntries?.program !== program) {
+      this._styleHolderEntries = { program, entries: imageHolders(program) };
+    }
+    return this._styleHolderEntries.entries;
+  }
+
+  protected styleImagesOf(element: Element): StyleImageConditions[] {
+    return this.styleSubjects().flatMap(({ subject, conditions }) =>
+      matchesStyleSubject(subject, element, ELEMENT_SUBJECT_TREE) ? [conditions] : [],
+    );
+  }
+
+  protected nameStyleImages(name: string): StyleImageConditions[] {
+    const entries = this.styleHolderEntries().filter((entry) => entry.holds && entry.words[0] === name);
+    return this.styleSubjects().flatMap(({ subject, conditions }) =>
+      entries.some((entry) => matchesStyleSubject(subject, entry, IMAGE_HOLDER_TREE)) ? [conditions] : [],
+    );
+  }
+
+  protected holdsStyleImage(element: Element): boolean {
+    return this.getContentElements(element, "image").length > 0 && this.styleImagesOf(element).length > 0;
+  }
+
+  protected styleImageElements(): Element[] {
+    const found: Element[] = [];
+    if (!this._game.program?.styleImages) {
+      return found;
+    }
+    const visit = (element: Element) => {
+      if (this.holdsStyleImage(element)) {
+        found.push(element);
+      }
+      for (const child of element.children) {
+        visit(child);
+      }
+    };
+    if (this._root) {
+      visit(this._root);
+    }
+    return found;
+  }
+
+  protected styleImageTarget(element: Element): string {
+    return element.name.split(" ")[0] || element.name;
+  }
+
+  protected styleImageHolders(target: string): Element[] {
+    return this.styleImageElements().filter((element) => this.styleImageTarget(element) === target);
+  }
+
+  protected _styleImagePlaces?: { edits: number; program: unknown; places: Map<Element, string> };
+
+  protected styleImagePlaces(): Map<Element, string> {
+    const program = this._game.program;
+    if (this._styleImagePlaces?.edits !== this._screenEdits || this._styleImagePlaces.program !== program) {
+      const places = new Map<Element, string>();
+      const counts = new Map<string, number>();
+      for (const element of this.styleImageElements()) {
+        const path = this.elementPath(element);
+        if (path !== undefined) {
+          const count = counts.get(path) ?? 0;
+          counts.set(path, count + 1);
+          places.set(element, `${path}@${count}`);
+        }
+      }
+      this._styleImagePlaces = { edits: this._screenEdits, program, places };
+    }
+    return this._styleImagePlaces.places;
+  }
+
+  protected placeStyleImageRecord(element: Element, record: StyleImageRecord): void {
+    const at = this.styleImagePlaces().get(element);
+    if (at !== undefined) {
+      record.at = at;
+    } else {
+      delete record.at;
+    }
+  }
+
+  protected styleImageRecord(element: Element): StyleImageRecord {
+    const records = (this._state.styleImage ??= {});
+    let record = records[element.id];
+    if (!record) {
+      record = records[element.id] = {};
+      const name = this.styleImageTarget(element);
+      const named = this._state.styleImageNames?.[name];
+      if (named) {
+        const tested = new Set(this.styleImagesOf(element).flatMap((conditions) => this.styleConditionKeys(conditions)));
+        let reached = false;
+        let kept = false;
+        for (const [key, changed] of Object.entries(named.holds)) {
+          if (this.textElements(key === "*" ? name : `${name}#${key}`).includes(element)) {
+            reached = true;
+            kept ||= !changed.some((condition) => tested.has(condition));
+          }
+        }
+        if (kept) {
+          record.held = true;
+        } else if (reached) {
+          record.due = true;
+        }
+      }
+    }
+    this.placeStyleImageRecord(element, record);
+    return record;
+  }
+
+  protected adoptStyleImageRecords(): void {
+    const records = this._state.styleImage;
+    if (!records) {
+      return;
+    }
+    const places = this.styleImagePlaces();
+    const byPlace = new Map<string, Element>();
+    const placedIds = new Set<string>();
+    for (const [element, at] of places) {
+      byPlace.set(at, element);
+      placedIds.add(element.id);
+    }
+    const adopted: Record<string, StyleImageRecord> = {};
+    const unplaced: [string, StyleImageRecord][] = [];
+    for (const [key, record] of Object.entries(records)) {
+      const element = record.at !== undefined ? byPlace.get(record.at) : undefined;
+      if (element) {
+        adopted[element.id] = record;
+      } else if (record.at === undefined || !placedIds.has(key)) {
+        unplaced.push([key, record]);
+      }
+    }
+    for (const [key, record] of unplaced) {
+      adopted[key] ??= record;
+    }
+    this._state.styleImage = adopted;
+  }
+
+  protected styleConditionKeys(conditions: StyleImageConditions): string[] {
+    return [
+      ...(conditions.showing ?? []).map((name) => `showing:${name}`),
+      ...(conditions.variant ?? []).map((name) => `variant:${name}`),
+      ...(conditions.speaker ?? []).map((name) => `speaker:${name}`),
+    ];
+  }
+
+  protected styleConditionTruth(): Record<string, boolean> {
+    const truth: Record<string, boolean> = {};
+    const keys = new Set(this.styleSubjects().flatMap((subject) => this.styleConditionKeys(subject.conditions)));
+    if (keys.size === 0) {
+      return truth;
+    }
+    const claims = [...keys].some((key) => key.startsWith("showing:")) ? this.styleShowingNames() : undefined;
+    const line = this._state.line;
+    for (const key of keys) {
+      const [kind, name] = key.split(/:(.*)/s) as [string, string];
+      if (kind === "showing") {
+        truth[key] = Boolean(claims?.has(name));
+      } else {
+        truth[key] = (kind === "variant" ? line?.variant : line?.speaker) === name;
+      }
+    }
+    return truth;
+  }
+
+  protected styleShowingNames(): Set<string> {
+    const names = new Set(this.showingClaims().keys());
+    if (!this.context?.system?.simulating) {
+      return names;
+    }
+    for (const open of this._state.layout ?? []) {
+      names.add(open.name);
+      if (open.screen) {
+        names.add(open.screen);
+      }
+    }
+    for (const [target, written] of Object.entries(this._state.text ?? {})) {
+      if (written?.some((state) => state.text)) {
+        names.add(this.targetElementName(target));
+      }
+    }
+    for (const [target, events] of Object.entries(this._state.image ?? {})) {
+      if (this.pictureShown(events)) {
+        names.add(this.targetElementName(target));
+      }
+    }
+    for (const name of this.unconditionalStyleImageNames()) {
+      names.add(name);
+    }
+    return names;
+  }
+
+  protected unconditionalStyleImageNames(): Set<string> {
+    const names = new Set<string>();
+    const always = this.styleSubjects().filter(({ conditions }) => conditions.always);
+    const roots = new Set(
+      (this._state.layout ?? []).flatMap((open) =>
+        (open.screen ? [open.name, open.screen] : [open.name]).flatMap((name) => [`layouts:${name}`, `screens:${name}`]),
+      ),
+    );
+    for (const entry of this.styleHolderEntries()) {
+      if (
+        entry.holds &&
+        !entry.branch &&
+        roots.has(entry.root) &&
+        (entry.inline === "shows" ||
+          (entry.inline === undefined && always.some(({ subject }) => matchesStyleSubject(subject, entry, IMAGE_HOLDER_TREE))))
+      ) {
+        for (let at: ImageHolderEntry | undefined = entry; at; at = at.parent) {
+          const tag = at.words[0];
+          if (tag) {
+            names.add(tag);
+          }
+        }
+      }
+    }
+    return names;
+  }
+
+  protected noteStyleConditions(): Element[] {
+    if (!this._game.program?.styleImages) {
+      return [];
+    }
+    const now = this.styleConditionTruth();
+    const before = this._state.styleConditions;
+    this._state.styleConditions = now;
+    if (!before) {
+      return [];
+    }
+    const changed = new Set(Object.keys(now).filter((key) => now[key] !== (before[key] ?? false)));
+    if (changed.size === 0) {
+      return [];
+    }
+    const tests = (list: StyleImageConditions[]) =>
+      list.some((conditions) => this.styleConditionKeys(conditions).some((key) => changed.has(key)));
+    const affected = this.styleImageElements().filter((element) => tests(this.styleImagesOf(element)));
+    for (const element of affected) {
+      const record = this._state.styleImage?.[element.id];
+      if (record?.held) {
+        delete record.held;
+        record.due = true;
+      }
+    }
+    for (const named of Object.values(this._state.styleImageNames ?? {})) {
+      for (const [key, before] of Object.entries(named.holds)) {
+        named.holds[key] = [...new Set([...before, ...changed])].sort();
+      }
+    }
+    return affected;
+  }
+
+  protected targetElementName(target: string): string {
+    const word = target.split(" ")[0] ?? target;
+    return word.split("#")[0] ?? word;
+  }
+
+  protected targetIndex(target: string): number | undefined {
+    const index = target.includes("#") ? Number(target.split("#")[1]) : NaN;
+    return Number.isInteger(index) ? index : undefined;
+  }
+
+  protected styleImageReach(target: string): Element[] {
+    return this.textElements(target).filter((element) => this.holdsStyleImage(element));
+  }
+
+  holdStyleImages(target: string): void {
+    const name = target.split("#")[0] ?? target;
+    const reached = this.styleImageReach(target);
+    if (reached.length === 0 && this.nameStyleImages(name).length === 0) {
+      return;
+    }
+    this.holdStyleImageElements(reached, this._state.image?.[target] ?? []);
+    const named = ((this._state.styleImageNames ??= {})[name] ??= { holds: {} });
+    const index = this.targetIndex(target);
+    if (index === undefined) {
+      named.holds = { "*": [] };
+    } else {
+      named.holds[String(index)] = [];
+    }
+  }
+
+  holdStyleImageElements(elements: readonly Element[], state: ImageState[] | null): void {
+    for (const element of elements) {
+      if (this.holdsStyleImage(element)) {
+        const record = this.styleImageRecord(element);
+        this._transientStyleImages.delete(element.id);
+        record.held = true;
+        delete record.due;
+        record.shows = structuredClone(state ?? []);
+      }
+    }
+  }
+
+  forgetStyleImageShows(target: string): void {
+    for (const element of this.styleImageReach(target)) {
+      delete this._state.styleImage?.[element.id]?.shows;
+    }
+  }
+
+  followStyleImageShows(target: string, sequence: ImageInstruction[]): void {
+    this.followStyleImageElements(this.styleImageReach(target), sequence);
+  }
+
+  followStyleImageElements(elements: readonly Element[], sequence: ImageInstruction[]): void {
+    for (const element of elements) {
+      const record = this._state.styleImage?.[element.id];
+      if (record?.shows) {
+        record.shows = this.image.recorded(structuredClone(record.shows), sequence);
+      }
+    }
+  }
+
+  emptyStyleImageShows(target: string, paths: readonly string[]): void {
+    for (const element of this.styleImageHolders(target)) {
+      const record = this._state.styleImage?.[element.id];
+      if (record?.shows && paths.includes(this.elementPath(element) ?? "")) {
+        record.shows = [];
+      }
+    }
+  }
+
+  protected pruneStyleImageRecords(): void {
+    const records = this._state.styleImage;
+    if ((!records && !this._transientStyleImages.size) || !this._root || this._game.replaying || this.context?.system?.simulating) {
+      return;
+    }
+    const live = new Map(this.styleImageElements().map((element) => [element.id, element]));
+    for (const key of [...this._transientStyleImages.keys()]) {
+      if (!live.has(key)) {
+        this._transientStyleImages.delete(key);
+      }
+    }
+    if (!records) {
+      return;
+    }
+    for (const [key, record] of Object.entries(records)) {
+      const element = live.get(key);
+      if (element) {
+        this.placeStyleImageRecord(element, record);
+      } else {
+        delete records[key];
+      }
+    }
+  }
+
+  stylePinned(element: Element): boolean {
+    return Boolean(this._state.styleImage?.[element.id]?.shows);
+  }
+
+  protected nameShownOn(element: Element): ImageState[] {
+    const target = this.styleImageTarget(element);
+    const index = this.textElements(target).indexOf(element);
+    if (index < 0) {
+      return [];
+    }
+    return this._state.image?.[`${target}#${index}`] ?? this._state.image?.[target] ?? [];
+  }
+
+  protected restoreStyleImages(): Promise<void>[] {
+    this.adoptStyleImageRecords();
+    const tasks: Promise<void>[] = [];
+    const emptied = new Set(this._state.pictureCleared ?? []);
+    for (const element of this.styleImageElements()) {
+      const shows = this._state.styleImage?.[element.id]?.shows;
+      if (shows) {
+        const cleared = emptied.has(this.elementPath(element) ?? "");
+        tasks.push(
+          this.image.restoreOn(this.styleImageTarget(element), element, !cleared && this.pictureShown(shows) ? shows : null),
+        );
+      }
+    }
+    return tasks;
+  }
+
+  protected refillClearedPicture(element: Element): void {
+    const path = this.elementPath(element);
+    const cleared = this._state.pictureCleared;
+    if (path === undefined || !cleared?.includes(path)) {
+      return;
+    }
+    const kept = cleared.filter((entry) => entry !== path);
+    if (kept.length > 0) {
+      this._state.pictureCleared = kept;
+    } else {
+      delete this._state.pictureCleared;
+    }
+  }
+
+  protected findElementById(id: string): Element | undefined {
+    let node = this._root;
+    while (node && node.id !== id) {
+      node = node.children.find((child) => id === child.id || id.startsWith(`${child.id}-`));
+    }
+    return node;
+  }
+
+  protected receiveStyleImage(params: StyleImageParams): void {
+    const element = this.findElementById(params.element);
+    if (!element || !this.holdsStyleImage(element)) {
+      return;
+    }
+    if (params.presence === "show" && this.receiveShowingImage(element, params.image)) {
+      return;
+    }
+    for (const bend of this._bends) {
+      if (bend.elements.has(element)) {
+        bend.queued.set(element, params.image);
+        return;
+      }
+    }
+    void this.applyStyleImage(element, params.image);
+  }
+
+  protected receiveShowingImage(element: Element, picture: string): boolean {
+    for (const bend of this._bends) {
+      const showing = bend.showing;
+      if (!showing?.elements.delete(element)) {
+        continue;
+      }
+      if (bend.settled || !this.ownsPresence(bend, element)) {
+        return true;
+      }
+      const settled =
+        !this.presenceImages(element).has("initial") ||
+        bend.settled ||
+        (bend.line !== undefined && this._line !== bend.line);
+      const written = this.applyStyleImage(element, picture, settled, true);
+      if (written) {
+        showing.writes.push(written);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  protected heldPictureGone(element: Element, record: StyleImageRecord): boolean {
+    if (record.shows) {
+      return false;
+    }
+    const target = this.styleImageTarget(element);
+    const index = this.textElements(target).indexOf(element);
+    return !this._state.image?.[target] && !(index >= 0 && this._state.image?.[`${target}#${index}`]);
+  }
+
+  protected applyStyleImage(
+    element: Element,
+    picture: string,
+    settled = false,
+    transient = false,
+  ): Promise<void> | undefined {
+    if (!transient) {
+      this._transientStyleImages.delete(element.id);
+    } else if (!this._transientStyleImages.has(element.id)) {
+      this._transientStyleImages.set(element.id, structuredClone(this._state.styleImage?.[element.id]));
+    }
+    this.noteStyleConditions();
+    const first = !this._styleImageSeen.has(element);
+    this._styleImageSeen.add(element);
+    const appeared = first && !this._styleImageRestored.has(element);
+    const target = this.styleImageTarget(element);
+    const record = this.styleImageRecord(element);
+    if (record.held && this.heldPictureGone(element, record)) {
+      delete record.held;
+      record.due = true;
+    }
+    if (!transient && record.passing) {
+      delete record.passing;
+      if (record.held) {
+        record.wrote = picture;
+        return undefined;
+      }
+    }
+    const wrote = record.wrote;
+    const restored = first && !appeared;
+    const drawn = picture && picture !== "none" ? picture : undefined;
+    const before = record.shows ?? this.nameShownOn(element);
+    const shown = restored ? (this.image.shownIn(before)?.assets.join(" ") ?? "") : undefined;
+    const writes = record.held
+      ? wrote !== undefined && picture !== wrote
+      : Boolean(record.due) || appeared || (restored ? (drawn ?? "") !== shown : picture !== wrote);
+    if (!writes) {
+      if (wrote === undefined) {
+        record.wrote = picture;
+      }
+      record.shows ??= structuredClone(before);
+      return undefined;
+    }
+    delete record.held;
+    delete record.due;
+    record.wrote = picture;
+    if (drawn) {
+      this.refillClearedPicture(element);
+    }
+    this.pruneStyleImageRecords();
+    record.shows = drawn ? this.image.recorded([], [{ control: "show", assets: [drawn], speaker: "" }]) : [];
+    if (transient) {
+      record.passing = true;
+    }
+    const instant = first || settled || !this.moving();
+    return this.image.writeStyle(target, element, drawn, before, instant, !instant);
+  }
+
+  protected ownStyleBend(line: LineWait, elements: Element[], phase: MotionPhase): void {
+    const bend: StyleBend = { line, elements: new Set(elements), queued: new Map(), pending: new Map(), settled: false };
+    this._bends.add(bend);
+    this.own(line, {
+      phase,
+      start: () => this.sampleStyleBend(bend),
+      finish: () => {
+        this._bends.delete(bend);
+      },
+      settle: () => this.settleStyleBend(bend),
+    });
+  }
+
+  protected sampleStyleBend(
+    bend: StyleBend,
+    release = true,
+    instant: (element: Element) => boolean = () => false,
+    elements: readonly Element[] = [...bend.elements],
+  ): Promise<string[]> {
+    if (release) {
+      bend.sampled = true;
+    }
+    const askedSettled = bend.settled;
+    this.flushUIBatch();
+    return this.emitSettled(StyleImagesMessage.type.request({ elements: elements.map((element) => element.id) })).then(
+      (values) => this.endStyleBend(bend, values ?? {}, release, instant, elements, askedSettled),
+    );
+  }
+
+  protected settleStyleBend(bend: StyleBend): void {
+    bend.settled = true;
+    this._bends.delete(bend);
+    for (const [element, picture] of bend.pending) {
+      this.writeStyleImageNow(element, picture);
+    }
+    bend.pending.clear();
+  }
+
+  protected presenceImages(element: Element): Set<PresenceBlock> {
+    return new Set(this.styleImagesOf(element).flatMap((conditions) => conditions.presence ?? []));
+  }
+
+  protected presenceBend(elements: readonly Element[], presence: PresenceMotion): StyleBend | undefined {
+    if (!this._game.program?.styleImages) {
+      return undefined;
+    }
+    const blocks: PresenceBlock[] = presence === "show" ? ["initial", "show"] : ["hide"];
+    const holders = new Set<Element>();
+    const visit = (element: Element) => {
+      if (this.holdsStyleImage(element)) {
+        const images = this.presenceImages(element);
+        if (blocks.some((block) => images.has(block))) {
+          holders.add(element);
+        }
+      }
+      element.children.forEach(visit);
+    };
+    elements.forEach(visit);
+    if (holders.size === 0) {
+      return undefined;
+    }
+    const bend: StyleBend = {
+      elements: holders,
+      queued: new Map(),
+      pending: new Map(),
+      settled: false,
+      presence: true,
+      ...(presence === "hide"
+        ? {
+            leaving: new Map(
+              [...holders].flatMap((holder) => {
+                const record = this._state.styleImage?.[holder.id];
+                return record ? [[holder, record] as const] : [];
+              }),
+            ),
+          }
+        : {}),
+    };
+    this._bends.add(bend);
+    return bend;
+  }
+
+  protected settlePresenceBend(bend: StyleBend): void {
+    if (bend.settled) {
+      return;
+    }
+    this.settleStyleBend(bend);
+    if (!bend.leaving) {
+      this._bends.add(bend);
+      void this.sampleStyleBend(bend);
+    }
+  }
+
+  protected writeStyleImageNow(element: Element, picture: string): void {
+    const record = this._state.styleImage?.[element.id];
+    if (!picture || picture === "none" || !record?.shows || record.held || record.wrote !== picture) {
+      return;
+    }
+    void this.image.restoreOn(this.styleImageTarget(element), element, record.shows);
+  }
+
+  protected async endStyleBend(
+    bend: StyleBend,
+    values: Record<string, string>,
+    release = true,
+    instant: (element: Element) => boolean = () => false,
+    elements: Iterable<Element> = bend.elements,
+    askedSettled = bend.settled,
+  ): Promise<string[]> {
+    if (release) {
+      this._bends.delete(bend);
+    }
+    const writes: Promise<string>[] = [];
+    for (const element of elements) {
+      const answered = Object.hasOwn(values, element.id);
+      const picture = answered ? values[element.id] : bend.queued.get(element);
+      if (answered) {
+        bend.queued.delete(element);
+      }
+      if (picture === undefined || !(bend.leaving || this.attached(element))) {
+        continue;
+      }
+      if (bend.presence && (bend.settled ? !release || !askedSettled : !this.ownsPresence(bend, element))) {
+        continue;
+      }
+      const settled = instant(element) || bend.settled || (bend.line !== undefined && this._line !== bend.line);
+      if (bend.leaving) {
+        const departed = settled ? undefined : this.bendDeparture(element, picture, bend.leaving.get(element));
+        if (departed) {
+          writes.push(departed.then(() => element.id));
+        }
+        continue;
+      }
+      const written = this.applyStyleImage(element, picture, settled, instant(element));
+      if (written) {
+        if (!settled) {
+          bend.pending.set(element, picture);
+        }
+        writes.push(written.then(() => element.id));
+      }
+    }
+    const done = await Promise.all(writes);
+    bend.pending.clear();
+    return done;
+  }
+
+  protected ownsPresence(bend: StyleBend, element: Element): boolean {
+    for (let node: Element | null = element; node; node = node.parent) {
+      const record = this._presence.get(node);
+      if (record) {
+        return record.bend === bend;
+      }
+    }
+    return false;
+  }
+
+  protected bendDeparture(element: Element, picture: string, record: StyleImageRecord | undefined): Promise<void> | undefined {
+    const drawn = picture && picture !== "none" ? picture : undefined;
+    const last = (record?.shows ?? this.nameShownOn(element)).findLast((e) => e.control === "show" && e.assets?.length);
+    const wrote = record?.wrote && record.wrote !== "none" ? record.wrote : undefined;
+    const before: ImageState[] = last ? [last] : wrote ? [{ control: "show", assets: [wrote], speaker: "" }] : [];
+    if (!drawn || !this.moving() || this.image.shownIn(before)?.assets.join(" ") === drawn) {
+      return undefined;
+    }
+    return this.image.writeStyle(this.styleImageTarget(element), element, drawn, before, false, true, true);
+  }
+
+  protected noteRestoredStyleImages(): void {
+    for (const element of this.styleImageElements()) {
+      this._styleImageRestored.add(element);
+    }
+  }
+
   protected pictureShown(events: ImageState[] | undefined): boolean {
     const picture = events?.findLast((e) => e.assets?.length);
     const layer = events?.findLast(
@@ -1833,10 +2646,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const [target, events] of Object.entries(this._state.image ?? {})) {
       if (this.pictureShown(events)) {
         write(
-          this.textElements(target).filter((el) => !emptied.has(this.elementPath(el) ?? "")),
+          this.textElements(target).filter((el) => !emptied.has(this.elementPath(el) ?? "") && !this.stylePinned(el)),
           ["image", "mask"],
         );
       }
+    }
+    if (this._state.styleImage) {
+      write(
+        this.styleImageElements().filter(
+          (el) =>
+            this.pictureShown(this._state.styleImage?.[el.id]?.shows) && !emptied.has(this.elementPath(el) ?? ""),
+        ),
+        ["image", "mask"],
+      );
     }
     const visit = (el: Element): boolean => {
       if (this._showingHidden.has(el)) {
@@ -2068,6 +2890,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     const line = this.lineOf(c);
+    this.pruneStyleImageRecords();
+    const bending = this.noteStyleConditions();
+    if (line && bending.length > 0 && this.moving()) {
+      this.ownStyleBend(line, bending, line.motions.some((m) => m.removes) ? "move" : "leave");
+    }
     if (line) {
       if (this.transitionsLayout()) {
         this.ownLayoutMotion(line, "leave");
@@ -2114,6 +2941,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     } else if (line) {
       this.endLine(line, line.time);
     }
+  }
+
+  protected emitBend<M extends string, P, R>(request: RequestMessage<M, P, R>): Promise<R | undefined> {
+    this._uiOps += 1;
+    const answered = this._game.connection.expect(request) as Promise<R>;
+    void super.emit(BeatMessage.type.notification({ messages: [request] }));
+    return this.settled(request.method, answered);
   }
 
   protected heldWrite(
@@ -2255,7 +3089,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (
       AnimateElementsMessage.type.isRequest(msg as any) ||
       PresenceElementsMessage.type.isRequest(msg as any) ||
-      LayoutMotionMessage.type.isRequest(msg as any)
+      LayoutMotionMessage.type.isRequest(msg as any) ||
+      StyleImagesMessage.type.isRequest(msg as any)
     ) {
       c.messages.push(structuredClone(msg));
       c.expected.push((msg as RequestMessage).id);
@@ -2292,9 +3127,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const content = state?.content;
     const style = state?.style;
     this.noteLayoutStyle(style);
-    const attributes = state?.attributes;
     const breakpoints = this.breakpoints;
     const el = new Element(parent, id, type, name, before);
+    const marked = Boolean(name) && this.styleImagesOf(el).length > 0;
+    if (marked) {
+      this._styleMarked.add(el);
+    }
+    const attributes = marked ? { ...state?.attributes, [STYLE_IMAGE_ATTRIBUTE]: "" } : state?.attributes;
     this.noteElementShowing(el, state);
     this._screenEdits += 1;
     if (this.carriesDisplayTarget(el)) {
@@ -2317,6 +3156,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ...(before ? { before: before.id } : {}),
       }),
     );
+    if (parent && before && this.styleMatchesSiblings()) {
+      this.remarkStyleImages(parent.children.slice(parent.children.indexOf(el) + 1));
+    }
     return el;
   }
 
@@ -2352,7 +3194,47 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return el;
   }
 
+  protected _styleMarked = new WeakSet<Element>();
+
+  protected styleMatchesSiblings(): boolean {
+    return this.styleSubjects().some(({ subject }) => subject.combinators.some((c) => c === "+" || c === "~"));
+  }
+
+  protected remarkStyleImages(elements: readonly Element[]): void {
+    const visit = (element: Element) => {
+      const marks = this.styleImagesOf(element).length > 0;
+      if (marks !== this._styleMarked.has(element)) {
+        if (marks) {
+          this._styleMarked.add(element);
+        } else {
+          this._styleMarked.delete(element);
+          this.releaseStyleImage(element);
+        }
+        this.updateElement(element, { attributes: { [STYLE_IMAGE_ATTRIBUTE]: marks ? "" : null } });
+      }
+      for (const child of element.children) {
+        visit(child);
+      }
+    };
+    for (const element of elements) {
+      visit(element);
+    }
+  }
+
+  protected releaseStyleImage(element: Element): void {
+    const record = this._state.styleImage?.[element.id];
+    if (!record) {
+      return;
+    }
+    delete this._state.styleImage![element.id];
+    if (!record.held && this.pictureShown(record.shows)) {
+      void this.image.writeStyle(this.styleImageTarget(element), element, undefined, record.shows!, true, false);
+    }
+  }
+
   protected destroyElement(element: Element, retired = false) {
+    const siblingParent = element.parent;
+    const siblingIndex = siblingParent ? siblingParent.children.indexOf(element) : -1;
     this._screenEdits += 1;
     const isRootElement = !element.parent;
     if (isRootElement) {
@@ -2391,6 +3273,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
     }
+    const records = this._state.styleImage;
+    if (records) {
+      for (const id of subtree) {
+        delete records[id];
+      }
+    }
     element.remove();
     this.enqueueUI(
       DestroyElementMessage.type.request({
@@ -2398,6 +3286,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ...(retired ? { retired } : {}),
       }),
     );
+    if (siblingParent && siblingIndex >= 0 && this.styleMatchesSiblings()) {
+      this.remarkStyleImages(siblingParent.children.slice(siblingIndex));
+    }
   }
 
   protected clearElement(element: Element) {
@@ -2428,6 +3319,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         before: before?.id ?? null,
       }),
     );
+    if (this.styleMatchesSiblings()) {
+      this.remarkStyleImages(parent.children);
+    }
   }
 
   protected _entryUpdates = new Map<string, { style: Set<string>; attributes: Set<string> }>();
@@ -2879,6 +3773,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected settleElement(element: Element, motion: PresenceRecord): void {
+    this.settlePresenceRecord(element, motion);
+    if (motion.bend) {
+      this.settlePresenceBend(motion.bend);
+    }
+  }
+
+  protected settlePresenceRecord(element: Element, motion: PresenceRecord): void {
     if (this._presence.get(element) === motion) {
       this._presence.delete(element);
     }
@@ -2921,15 +3822,30 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     presence: PresenceMotion,
     record?: (element: Element) => Omit<PresenceRecord, "presence">,
   ): Promise<Set<Element>> {
+    const bend = this.presenceBend(elements, presence);
     const motions = new Map<Element, PresenceRecord>();
     for (const element of elements) {
-      const motion = { presence, ...record?.(element) };
+      const motion = { presence, ...record?.(element), ...(bend ? { bend } : {}) };
       motions.set(element, motion);
       this._presence.set(element, motion);
     }
     const line = this.composingLine();
+    if (bend && line) {
+      bend.line = line;
+    }
+    const starting = bend && presence === "show" ? [...bend.elements].filter((element) => this.presenceImages(element).has("initial")) : [];
+    const initial = starting.length > 0 ? this.sampleStyleBend(bend!, false, () => true, starting) : undefined;
+    const play = initial
+      ? () =>
+          initial.then(() => {
+            const owned = elements.filter((element) => this._presence.get(element) === motions.get(element));
+            return bend!.settled || owned.length === 0
+              ? new Set<Element>()
+              : this.emitPresence(owned, presence, motions, bend);
+          })
+      : () => this.emitPresence(elements, presence, motions, bend);
     if (!line) {
-      return this.emitPresence(elements, presence, motions);
+      return play();
     }
     let done = false;
     const end = () => {
@@ -2947,7 +3863,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return new Promise((resolve) => {
         this.own(line, {
           phase: "arrive",
-          start: () => this.emitPresence(elements, presence, motions),
+          start: play,
           finish: () => {
             done = true;
             resolve(new Set(elements));
@@ -2963,7 +3879,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       phase: "leave",
       removes: true,
       start: () =>
-        this.emitPresence(elements, presence, motions).then((ended) => {
+        play().then((ended) => {
           for (const element of ended) {
             this._presence.set(element, motions.get(element)!);
           }
@@ -2979,16 +3895,34 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     elements: Element[],
     presence: PresenceMotion,
     motions: Map<Element, PresenceRecord>,
+    bend?: StyleBend,
   ): Promise<Set<Element>> {
     this.flushUIBatch();
-    return this.emitSettled(
+    const showing =
+      bend && presence === "show" ? [...bend.elements].filter((element) => this.presenceImages(element).has("show")) : [];
+    const rest = bend ? [...bend.elements].filter((element) => !showing.includes(element)) : [];
+    if (bend && showing.length > 0) {
+      bend.showing = { elements: new Set(showing), writes: [] };
+    }
+    const played = this.emitSettled(
       PresenceElementsMessage.type.request({
         effects: elements.map((element) => ({
           element: element.id,
           presence,
         })),
       }),
-    ).then(() => {
+    );
+    const bent =
+      bend && rest.length > 0 && !bend.settled
+        ? this.sampleStyleBend(bend, showing.length === 0, undefined, rest)
+        : undefined;
+    const returned =
+      bend && showing.length > 0
+        ? played
+            .then(() => Promise.all(bend.showing?.writes ?? []))
+            .then(() => (bend.settled ? undefined : this.sampleStyleBend(bend, true, undefined, showing)))
+        : undefined;
+    return Promise.all([played, bent, returned]).then(() => {
       const ended = new Set<Element>();
       for (const [element, motion] of motions) {
         if (this._presence.get(element) === motion) {
@@ -3227,11 +4161,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const before = from === undefined ? undefined : resolveImageReference(this.context, { $type: "", $name: sortFilteredName(from.asset) });
     const look = resolvePictureLook(this.context, this._game.program?.morphs, image, {
       ...(pick === undefined ? {} : { pick }),
-      ...(before ? { from: { struct: before, ...(from!.pick === undefined ? {} : { pick: from!.pick }) } } : {}),
+      ...(before ? { from: { struct: before, ...(from!.pick === undefined ? {} : { pick: from!.pick }) }, startPose: this.changeStartPose } : {}),
     });
     this._pictureLooks?.set(key, look);
     return look;
   }
+
+  protected changeStartPose = (recipe: MorphRecipe): Record<string, string> => {
+    const timing = this.morphTiming(recipe.name);
+    if (timing.trigger !== "change") {
+      return morphRestPose(recipe);
+    }
+    const head = new MorphTimeline(timing, morphRandom(recipe.name)).at(0);
+    return morphPoseAt(recipe, "offset" in head ? head.offset : 0);
+  };
 
   protected morphTiming(morph: string): MorphTiming {
     const written = this.context.morph?.[morph];
@@ -3487,15 +4430,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!channel || !this.context) {
       return undefined;
     }
-    const unpaired = channel.change ? shown.map((before) => ({ before, root: this.pictureRoot(before.asset) })) : [];
-    if (unpaired.length > 0) {
+    if (channel.change && shown.length > 0) {
       this._morphChanges += 1;
     }
-    const froms = assets.map((asset) => {
-      const root = unpaired.length > 0 ? this.pictureRoot(asset) : undefined;
-      const at = root === undefined ? -1 : unpaired.findIndex((old) => old.root === root);
-      return at < 0 ? undefined : unpaired.splice(at, 1)[0]!.before;
-    });
+    const froms = this.pairedPictures(assets, shown);
     const plays: MorphLayerPlay[] = [];
     const playsOf = (ref: MorphRef, owner: string | undefined): MorphPlay[] => {
       this.deliverMorphArtifact(ref);
@@ -3584,10 +4522,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return layers.length > 0 && layers.every(isPictureFile) && layers.some(isVectorFile) ? layers : undefined;
   }
 
-  getLayeredPictures(assets: string[], pickOf: (asset: string) => ImagePick | undefined): LayeredPicture[] {
+  protected pairedPictures(assets: string[], shown: readonly ShownPicture[]): (ShownPicture | undefined)[] {
+    const unpaired = this._game.program?.morphs?.change ? shown.map((before) => ({ before, root: this.pictureRoot(before.asset) })) : [];
+    return assets.map((asset) => {
+      const root = unpaired.length > 0 ? this.pictureRoot(asset) : undefined;
+      const at = root === undefined ? -1 : unpaired.findIndex((old) => old.root === root);
+      return at < 0 ? undefined : unpaired.splice(at, 1)[0]!.before;
+    });
+  }
+
+  getLayeredPictures(assets: string[], pickOf: (asset: string) => ImagePick | undefined, shown: readonly ShownPicture[] = []): LayeredPicture[] {
     const pictures: LayeredPicture[] = [];
+    const froms = this.pairedPictures(assets, shown);
     let next = 0;
-    for (const asset of assets) {
+    for (const [index, asset] of assets.entries()) {
       const first = next;
       const pick = pickOf(asset);
       const count = cssList(this.getBackgroundImageFromString(asset, undefined, pick)).length;
@@ -3600,15 +4548,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (!layers || layers.length !== count) {
         continue;
       }
+      const from = froms[index];
+      const start = vector && from ? this.pictureLook("", asset, pick, from)?.start : undefined;
+      const starts = start?.length === layers.length && start.some((layer, at) => layer.src !== layers[at]!.src);
+      const fileOf = (layer: ImageLayer) => ({
+        src: layer.src,
+        name: pictureFileName({ src: layer.src, ...(layer.uri ? { uri: layer.uri } : {}), name: layer.struct?.$name }),
+      });
       pictures.push({
         layer: first,
         span: count,
         name: sortFilteredName(asset),
-        files: layers.map((layer) => ({
-          src: layer.src,
-          name: pictureFileName({ src: layer.src, ...(layer.uri ? { uri: layer.uri } : {}), name: layer.struct?.$name }),
-        })),
+        files: layers.map(fileOf),
         ...(vector ? { vector: true as const } : {}),
+        ...(starts ? { start: start.map(fileOf) } : {}),
       });
     }
     return pictures;
@@ -7517,6 +8470,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return new Set([
       ...names.text.flatMap((target) => plan.get(target) ?? []),
       ...names.image.flatMap((target) => this.textElements(target)),
+      ...(this._state.styleImage ? this.styleImageElements().filter((el) => this.stylePinned(el)) : []),
     ]);
   }
 
@@ -8129,9 +9083,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             undefined,
             undefined,
             false,
-            $.textElements(target).filter((el) => !emptied.has($.elementPath(el) ?? "")),
+            $.textElements(target).filter((el) => !emptied.has($.elementPath(el) ?? "") && !$.stylePinned(el)),
           );
         }
+      }
+
+      async restoreOn(target: string, element: Element, state: ImageState[] | null) {
+        await this.applyChanges(target, state, true, undefined, undefined, false, [element]);
       }
 
       predict(assets: string[]): WriteImageInstruction["content"] | undefined {
@@ -8150,8 +9108,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       shown(target: string): { assets: string[]; at?: string } | undefined {
+        return this.shownIn($._state.image?.[target] ?? []);
+      }
+
+      shownIn(events: readonly ImageInstruction[]): { assets: string[]; at?: string } | undefined {
         let shown: ImageInstruction | undefined;
-        for (const event of $._state.image?.[target] ?? []) {
+        for (const event of events) {
           if (event.assets?.length) {
             if (event.control === "show") {
               shown = event;
@@ -8171,12 +9133,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const elements = $.clearReach(target, "marked");
             if ($.fullyMarked(target)) {
               delete $._state.image?.[target];
+              $.forgetStyleImageShows(target);
             } else {
               const paths = $.markedPaths(target);
               if (paths.length > 0) {
                 $._state.pictureCleared = [
                   ...new Set([...($._state.pictureCleared ?? []), ...paths]),
                 ];
+                $.emptyStyleImageShows(target, paths);
               }
             }
             if (!$.context?.system?.simulating) {
@@ -8199,6 +9163,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             if (state) {
               $._state.image ??= {};
               $._state.image[target] = state;
+              $.forgetStyleImageShows(target);
               await this.applyChanges(target, state, true);
             }
           }),
@@ -8323,7 +9288,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               if (morph) {
                 content.morph = morph;
               }
-              const pictures = $.getLayeredPictures(imageAssets, pickOf);
+              const pictures = $.getLayeredPictures(imageAssets, pickOf, shown);
               if (pictures.length > 0) {
                 content.pictures = pictures;
               }
@@ -8361,6 +9326,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         view?: PictureView,
         exits = false,
         elements?: Element[],
+        bends = false,
+        departing = false,
       ) {
         const targetEls = elements ?? $.textElements(target);
         if (instant) {
@@ -8375,6 +9342,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const hides = sequence ? pictureHide(sequence, timed) : undefined;
         const leaving = targetEls.filter(
           (targetEl) =>
+            !departing &&
             (!sequence || hides === "plain") &&
             $.leaves(targetEl, "image", (keepShown) =>
               this.hide(target, targetEl, keepShown, sequence, view),
@@ -8384,7 +9352,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.noteHidden(targetEl, !sequence);
         }
         const writing = targetEls.filter((el) => !leaving.includes(el));
-        for (const targetEl of writing) {
+        for (const targetEl of departing ? [] : writing) {
           if (hides) {
             $.noteHidden(targetEl, false);
             const contents = $.contentsOf(targetEl);
@@ -8413,7 +9381,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             });
           }
         }
-        $.noteContent("image", writing, !sequence);
+        if (!departing) {
+          $.noteContent("image", writing, !sequence);
+        }
         if (writing.length === 0) {
           return;
         }
@@ -8434,10 +9404,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             instructions: sequence ? this.resolve(sequence, instant, view, targetEls[0]?.name) : [],
             instant,
             ...(time != null ? { time } : {}),
-            ...(leaving.length > 0 || $.namesWriteElements(target, writing)
+            ...(leaving.length > 0 || departing || $.namesWriteElements(target, writing)
               ? { elements: writing.map((el) => el.id) }
               : {}),
             ...(exit ? { reportsExit: true } : {}),
+            ...(bends && !instant ? { bends: true } : {}),
           }),
           !instant &&
             (writing.some((el) => !arriving.includes(el)) ||
@@ -8445,7 +9416,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 sequence?.some((e) => e.control === "animate" || timed(e)),
               )),
         );
-        const written = $.emitSettled(request);
+        const written = request.params.bends && !$._compose ? $.emitBend(request) : $.emitSettled(request);
         if (exit) {
           const report = $._exitReports.get(request);
           void (report ? $.settled(request.method, report) : written).then(() =>
@@ -8494,6 +9465,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       async clear(target: string) {
         this.saveState(target, null);
+        $.forgetStyleImageShows(target);
         if (!$.context?.system?.simulating) {
           await this.applyChanges(target, null, true);
         }
@@ -8511,11 +9483,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         speaker?: string,
       ) {
         const view = this.viewAfter($._state.image?.[target] ?? []);
+        const pinnedViews = new Map<Element, PictureView>();
+        for (const el of $.styleImageReach(target)) {
+          const shows = $._state.styleImage?.[el.id]?.shows;
+          if ($.pictureShown(shows)) {
+            pinnedViews.set(el, this.viewAfter(shows!));
+          }
+        }
+        const styled = pinnedViews.size > 0;
         let reached = view;
         const sequence = events
           .filter((event) => {
             const onlyTravels = event.control === "animate" && event.to && !event.with && !event.assets?.length;
-            const kept = !onlyTravels || reached.picture;
+            const kept = !onlyTravels || reached.picture || styled;
             reached = this.nextView(event, reached);
             return kept;
           })
@@ -8530,6 +9510,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.exiting(target) ||
           sequence.some((e) => e.control === "show" && e.assets?.length);
         this.saveState(target, sequence);
+        const replaces = sequence.some((e) => e.assets?.length || e.control === "hide");
+        if (replaces) {
+          $.holdStyleImages(target);
+        } else {
+          $.followStyleImageShows(target, sequence);
+        }
         if ($._state.pictureCleared) {
           const refilled = new Set($.markedPaths(target));
           $._state.pictureCleared = $._state.pictureCleared.filter((path) => !refilled.has(path));
@@ -8538,14 +9524,41 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
         }
         if (!$.context?.system?.simulating) {
-          await this.applyChanges(
-            target,
-            sequence,
-            instant,
-            time,
-            view,
-            onScreen && !$.pictureShown($._state.image?.[target]),
-          );
+          const exits = onScreen && !$.pictureShown($._state.image?.[target]);
+          if (replaces || !styled) {
+            await this.applyChanges(target, sequence, instant, time, view, exits);
+            return;
+          }
+          const rest = $.textElements(target).filter((el) => !pinnedViews.has(el));
+          await Promise.all([
+            ...[...pinnedViews].map(([el, own]) => this.applyChanges(target, sequence, instant, time, own, false, [el])),
+            ...(rest.length > 0 ? [this.applyChanges(target, sequence, instant, time, view, exits, rest)] : []),
+          ]);
+        }
+      }
+
+      async writeStyle(
+        target: string,
+        element: Element,
+        picture: string | undefined,
+        before: ImageState[],
+        instant: boolean,
+        bends: boolean,
+        departing = false,
+      ) {
+        if (!picture) {
+          if (!$.pictureShown(before)) {
+            return;
+          }
+          if (!$.context?.system?.simulating) {
+            await this.applyChanges(target, null, true, undefined, undefined, false, [element]);
+          }
+          return;
+        }
+        const view = this.viewAfter(before);
+        const sequence: ImageInstruction[] = [{ control: "show", assets: [picture], speaker: "" }];
+        if (!$.context?.system?.simulating) {
+          await this.applyChanges(target, sequence, instant, undefined, view, false, [element], bends, departing);
         }
       }
     }
@@ -10355,8 +11368,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         for (const write of writes) {
           const key = `${write.kind}|${write.target}`;
           now.add(key);
-          this.apply(view, write, instant, time);
           const held = entry[write.kind]?.[write.target];
+          this.apply(view, write, instant, time, write.kind === "image" ? ((held as ImageInstruction[] | undefined) ?? null) : undefined);
           if (held) {
             view.written.set(key, signature(key, held));
           } else {
@@ -10396,6 +11409,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         write: Omit<CastWrite, "key">,
         instant: boolean,
         time?: number,
+        holds?: ImageInstruction[] | null,
       ): void {
         const elements = $.entryTargets($.collectNodes(view.group), write.target).filter(
           (el) => !write.only || $._clearMarked.has(el) === (write.only === "marked"),
@@ -10405,6 +11419,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return;
         }
         if (write.kind === "image") {
+          if (holds !== undefined) {
+            if (write.image && !write.image.some((e) => e.assets?.length || e.control === "hide")) {
+              $.followStyleImageElements(elements, write.image);
+            } else {
+              $.holdStyleImageElements(elements, holds);
+            }
+          }
           void $.image.writeTo(
             write.target,
             elements,
@@ -10453,6 +11474,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     if (MorphStillMessage.type.isNotification(msg)) {
       this.reportMorphStill(msg.params);
+      return;
+    }
+    if (StyleImageMessage.type.isNotification(msg)) {
+      this.receiveStyleImage(msg.params);
       return;
     }
     if (EventMessage.type.isNotification(msg)) {

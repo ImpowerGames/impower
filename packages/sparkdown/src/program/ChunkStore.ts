@@ -46,6 +46,7 @@ import { ProgramStory } from "./ProgramStory";
 import {
   ChunkTable,
   emptyDefinitions,
+  flowsByScript,
   holdsChunk,
   holdsChunkIn,
   ProgramRoot,
@@ -60,6 +61,7 @@ import { Op, opOf } from "./ProgramInstructions";
 import { alignParts, recordChunkParts, type HandedOn } from "./chunkParts";
 import {
   anonymousSymbol,
+  parentScene,
   internSymbol,
   isAnonymousSymbol,
   NUMBERED_SYNTHETIC_NAME,
@@ -84,6 +86,7 @@ import {
   exportOffset,
   exportSymbol,
   referenceTableStart,
+  sameChunks,
   H_REFERENCE_ROWS,
   REFERENCE_ROW_WORDS,
   type ProgramChunk,
@@ -627,7 +630,6 @@ export class ChunkStore {
       placedFor: ChunkStore.verifyBuilds ? new Map() : undefined,
     };
     const flowIds = new Map<number, number>();
-    const scriptFlows = new Map<string, number[]>();
     flows.forEach((flow, f) => {
       const symbol = symbols[f]!;
       const before = previous?.flowNamed(flow.name);
@@ -657,12 +659,6 @@ export class ChunkStore {
         span: flow.span,
       });
       flowIds.set(symbol, id);
-      let ids = scriptFlows.get(flow.uri);
-      if (!ids) {
-        ids = [];
-        scriptFlows.set(flow.uri, ids);
-      }
-      ids.push(id);
     });
 
     const declarationChunks: ProgramChunk[] = [];
@@ -670,7 +666,7 @@ export class ChunkStore {
     const emittedBeforeDeclarations = this._writer.emitted;
     const byScript = new Map<string, { source: DeclarationSource; chunk: ProgramChunk }[]>();
     const windowed = new Map<string, { source: DeclarationSource; chunk: ProgramChunk }[]>();
-    const heldDeclarations = new Set<ProgramChunk>();
+    const declarationLines = new Map<ProgramChunk, number>();
     declarations.forEach((declaration) => {
       let chunk = chunkOf.get(declaration);
       if (!chunk) {
@@ -703,7 +699,7 @@ export class ChunkStore {
       }
       build.placedFor?.set(declaration, chunk);
       declarationChunks.push(chunk);
-      heldDeclarations.add(chunk);
+      declarationLines.set(chunk, declaration.firstLine);
       let list = byScript.get(declaration.uri);
       if (!list) {
         list = [];
@@ -747,7 +743,7 @@ export class ChunkStore {
               list.length,
               declarationWindows.get(uri),
               windowed.get(uri) ?? [],
-              heldDeclarations,
+              declarationLines,
               before,
               program.lineCount?.(uri),
             )
@@ -822,29 +818,23 @@ export class ChunkStore {
     if (unsupported || !definitions) {
       return { unsupported, coverage, declarationsChanged };
     }
-    for (const ids of scriptFlows.values()) {
-      ids.sort(
-        (a, b) =>
-          build.sequences.get(a)!.firstLine - build.sequences.get(b)!.firstLine,
-      );
-    }
-    const root = new ProgramRoot(
-      snapshotTable(this.table),
-      this._nextRootId++,
-      previous?.id ?? -1,
-      build.sequences,
-      flowIds,
-      scriptFlows,
-      this.chunkTable(previous, build, dropped),
-      this.table.generation,
-      tables,
-      declarationIds,
-      declarationChunks,
+    const root = new ProgramRoot({
+      table: snapshotTable(this.table),
+      id: this._nextRootId++,
+      since: previous?.id ?? -1,
+      generation: this.table.generation,
+      sequences: build.sequences,
+      chunkIndex: this.chunkTable(previous, build, dropped),
+      flows: flowIds,
+      scriptFlows: flowsByScript(flowIds.values(), build.sequences),
+      declarations: declarationIds,
+      initialization: declarationChunks,
       definitions,
-      this._labels,
-      this._symbolRemaps,
-      this.runFilesBySymbol(program.runFiles),
-    );
+      labels: this._labels,
+      runFiles: this.runFilesBySymbol(program.runFiles),
+      symbolRemaps: this._symbolRemaps,
+      tables,
+    });
     this._statementCounts.set(root, build.statements);
     if (ChunkStore.verifyBuilds) {
       this.verifyRoot(
@@ -1011,14 +1001,13 @@ export class ChunkStore {
       defs.parent[symbol] = -1;
     });
     flows.forEach((flow, f) => {
-      const symbol = symbols[f]!;
-      if (flow.kind === SymbolKind.Branch) {
-        const scene = this.table.symbolIds.get(
-          flow.name.slice(0, flow.name.lastIndexOf(".")),
-        );
-        if (scene !== undefined && flowKinds.get(scene) === SymbolKind.Scene) {
-          defs.parent[symbol] = scene;
-        }
+      const scene = parentScene(
+        flow,
+        (name) => this.table.symbolIds.get(name),
+        (symbol) => flowKinds.get(symbol),
+      );
+      if (scene >= 0) {
+        defs.parent[symbols[f]!] = scene;
       }
     });
     for (const [chunk, place] of build.placed) {
@@ -1760,7 +1749,7 @@ export class ChunkStore {
     count: number,
     window: { lo: number; hi: number } | undefined,
     inWindow: readonly { source: DeclarationSource; chunk: ProgramChunk }[],
-    held: ReadonlySet<ProgramChunk>,
+    lineOf: ReadonlyMap<ProgramChunk, number>,
     before: SequenceRow,
     lineCount: number | undefined,
   ):
@@ -1774,8 +1763,16 @@ export class ChunkStore {
     if (lineCount === undefined) {
       return undefined;
     }
+    const keeps = (from: number, to: number, shift: number): boolean => {
+      for (let entry = from; entry < to; entry += 1) {
+        if (lineOf.get(old.chunks[entry]!) !== old.lineStarts[entry]! + shift) {
+          return false;
+        }
+      }
+      return true;
+    };
     if (!window) {
-      return count === oldCount && lineCount === before.span
+      return count === oldCount && keeps(0, oldCount, 0)
         ? { arrays: old }
         : undefined;
     }
@@ -1799,14 +1796,12 @@ export class ChunkStore {
     const middle = [...inWindow].sort(
       (a, b) => a.source.firstLine - b.source.firstLine,
     );
-    if (head + middle.length + (oldCount - tail) !== count) {
+    if (
+      head + middle.length + (oldCount - tail) !== count ||
+      !keeps(0, head, 0) ||
+      !keeps(tail, oldCount, delta)
+    ) {
       return undefined;
-    }
-    for (const entry of [0, head - 1, tail, oldCount - 1]) {
-      const kept = entry < head || entry >= tail;
-      if (entry >= 0 && entry < oldCount && kept && !held.has(old.chunks[entry]!)) {
-        return undefined;
-      }
     }
     this.passesLastBuild.assembly += middle.length;
     const arrays = shareArrays(
@@ -2425,14 +2420,13 @@ export class ChunkStore {
     const flowKinds = new Map<number, SymbolKindValue>();
     flows.forEach((flow, f) => flowKinds.set(symbols[f]!, flow.kind));
     flows.forEach((flow, f) => {
-      const symbol = symbols[f]!;
-      if (flow.kind === SymbolKind.Branch) {
-        const scene = this.table.symbolIds.get(
-          flow.name.slice(0, flow.name.lastIndexOf(".")),
-        );
-        if (scene !== undefined && flowKinds.get(scene) === SymbolKind.Scene) {
-          defs.parent[symbol] = scene;
-        }
+      const scene = parentScene(
+        flow,
+        (name) => this.table.symbolIds.get(name),
+        (symbol) => flowKinds.get(symbol),
+      );
+      if (scene >= 0) {
+        defs.parent[symbols[f]!] = scene;
       }
     });
     for (const row of root.sequences()) {
@@ -3199,11 +3193,6 @@ export class ChunkStore {
     return this._info.get(chunk)?.defines;
   }
 }
-
-const sameChunks = (
-  a: readonly ProgramChunk[],
-  b: readonly ProgramChunk[],
-): boolean => a.length === b.length && a.every((chunk, i) => chunk === b[i]);
 
 const sameNumbers = (a: readonly number[], b: readonly number[]): boolean =>
   a.length === b.length && a.every((n, i) => n === b[i]);

@@ -30,6 +30,7 @@ import {
 } from "./streamElementHelp";
 import { getAlternatorKeywordHover } from "./alternatorKeywordHelp";
 import { getClearPropHover } from "./clearPropHelp";
+import { getStyleImageHover } from "./styleImageHelp";
 import { getKindLayoutHover } from "./kindLayoutHelp";
 import { getPresenceBlockHover } from "./presenceBlockHelp";
 import { getSelectorAttributeHover } from "./selectorAttributeHelp";
@@ -484,6 +485,10 @@ export const getHover = async (
     const clearPropHover = getClearPropHover(document, tree, position);
     if (clearPropHover) {
       return clearPropHover;
+    }
+    const styleImageHover = getStyleImageHover(document, tree, position);
+    if (styleImageHover) {
+      return styleImageHover;
     }
     const variantPropHover = getVariantPropHover(document, tree, position, program);
     if (variantPropHover) {
