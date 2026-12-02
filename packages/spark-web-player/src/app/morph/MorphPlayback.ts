@@ -2660,7 +2660,7 @@ export class MorphLayer {
     const poses = image.poses;
     if (poses) {
       const set = poses.showing;
-      const showing = !!set && !set.released && !set.running && set.queue.length === 0;
+      const showing = !!set && !set.released && poseSetFinished(set);
       if (showing && (poses.still ? !!poses.still.canvases?.some((view) => view.painted !== undefined) : image.canvas?.painted !== undefined)) return true;
     } else if (image.canvas?.painted !== undefined) {
       return true;
@@ -3785,7 +3785,7 @@ export class MorphLayer {
 
   protected readyPoseSet(poses: PoseFrames, size: { width: number; height: number } | undefined): PoseSet | undefined {
     if (!size) return undefined;
-    return poses.sets.find((set) => !set.released && set.width === size.width && set.height === size.height && !set.running && set.queue.length === 0);
+    return poses.sets.find((set) => !set.released && set.width === size.width && set.height === size.height && poseSetFinished(set));
   }
 
   protected renderPoses(owner: PoseOwner) {
@@ -3837,7 +3837,7 @@ export class MorphLayer {
     if (!poses) return false;
     const sizes = this.poseSizes(poses, true);
     if (!poses.still && sizes.length === 0) return false;
-    return sizes.every((size) => poses.sets.some((set) => set.width === size.width && set.height === size.height && !set.running && set.queue.length === 0));
+    return sizes.every((size) => poses.sets.some((set) => set.width === size.width && set.height === size.height && poseSetFinished(set)));
   }
 
   protected liveArtifact(slot: MorphArtifactSlot): MorphArtifact | undefined {
@@ -4468,6 +4468,10 @@ function poseOffsets(plays: readonly MorphPlay[], heads: readonly PoseHead[]): R
     if (at !== undefined && at !== REST_POSE) offsets[play.morph] = at;
   });
   return Object.keys(offsets).length ? offsets : undefined;
+}
+
+function poseSetFinished(set: PoseSet): boolean {
+  return !set.running && set.queue.length === 0;
 }
 
 function quantizePose(head: PoseHead, grid: number | undefined, plan: readonly number[] | undefined): PoseHead {
