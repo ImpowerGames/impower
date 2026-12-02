@@ -666,7 +666,7 @@ export class ChunkStore {
     const emittedBeforeDeclarations = this._writer.emitted;
     const byScript = new Map<string, { source: DeclarationSource; chunk: ProgramChunk }[]>();
     const windowed = new Map<string, { source: DeclarationSource; chunk: ProgramChunk }[]>();
-    const heldDeclarations = new Set<ProgramChunk>();
+    const declarationLines = new Map<ProgramChunk, number>();
     declarations.forEach((declaration) => {
       let chunk = chunkOf.get(declaration);
       if (!chunk) {
@@ -699,7 +699,7 @@ export class ChunkStore {
       }
       build.placedFor?.set(declaration, chunk);
       declarationChunks.push(chunk);
-      heldDeclarations.add(chunk);
+      declarationLines.set(chunk, declaration.firstLine);
       let list = byScript.get(declaration.uri);
       if (!list) {
         list = [];
@@ -743,7 +743,7 @@ export class ChunkStore {
               list.length,
               declarationWindows.get(uri),
               windowed.get(uri) ?? [],
-              heldDeclarations,
+              declarationLines,
               before,
               program.lineCount?.(uri),
             )
@@ -1749,7 +1749,7 @@ export class ChunkStore {
     count: number,
     window: { lo: number; hi: number } | undefined,
     inWindow: readonly { source: DeclarationSource; chunk: ProgramChunk }[],
-    held: ReadonlySet<ProgramChunk>,
+    lineOf: ReadonlyMap<ProgramChunk, number>,
     before: SequenceRow,
     lineCount: number | undefined,
   ):
@@ -1763,8 +1763,16 @@ export class ChunkStore {
     if (lineCount === undefined) {
       return undefined;
     }
+    const keeps = (from: number, to: number, shift: number): boolean => {
+      for (let entry = from; entry < to; entry += 1) {
+        if (lineOf.get(old.chunks[entry]!) !== old.lineStarts[entry]! + shift) {
+          return false;
+        }
+      }
+      return true;
+    };
     if (!window) {
-      return count === oldCount && lineCount === before.span
+      return count === oldCount && keeps(0, oldCount, 0)
         ? { arrays: old }
         : undefined;
     }
@@ -1788,14 +1796,12 @@ export class ChunkStore {
     const middle = [...inWindow].sort(
       (a, b) => a.source.firstLine - b.source.firstLine,
     );
-    if (head + middle.length + (oldCount - tail) !== count) {
+    if (
+      head + middle.length + (oldCount - tail) !== count ||
+      !keeps(0, head, 0) ||
+      !keeps(tail, oldCount, delta)
+    ) {
       return undefined;
-    }
-    for (const entry of [0, head - 1, tail, oldCount - 1]) {
-      const kept = entry < head || entry >= tail;
-      if (entry >= 0 && entry < oldCount && kept && !held.has(old.chunks[entry]!)) {
-        return undefined;
-      }
     }
     this.passesLastBuild.assembly += middle.length;
     const arrays = shareArrays(
