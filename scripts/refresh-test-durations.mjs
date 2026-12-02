@@ -5,13 +5,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DURATIONS_FILE } from "./vitest-duration-shards.mjs";
+import { DURATIONS_FILE, readDurations } from "./vitest-duration-shards.mjs";
+import { trackedVitestPackages } from "../.github/scripts/test-suite-matrix.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FILE_LINE = /^ [✓×❯↓] (\S+\.(?:test|spec)\.[cm]?[jt]sx?) \([^)]*\)(?: (\d+)ms)?/u;
 const RUN_LINE = /^\s*RUN\s+v\S+\s+(\S+)/;
 const DURATION_LINE = /^\s*Duration\s+[\d.]+m?s\s+\((.*)\)/;
 const PHASE = /(\w+) ([\d.]+)(m?s)/g;
+const SUMMARY_LINE = /^\s*Test Files\s+.*\((\d+)\)\s*$/;
 const SEQUENCE_LINE = /^\s*sequence:\s*durationShards\(\),?\s*$/m;
 
 export function usesDurationShards(config) {
@@ -19,12 +21,7 @@ export function usesDurationShards(config) {
 }
 
 export function sequencedPackages(root = ROOT) {
-  return execFileSync("git", ["ls-files", "-z", "--", "*vitest.config.ts", "**/vitest.config.ts"], { cwd: root, encoding: "utf8", windowsHide: true })
-    .split("\0")
-    .filter((file) => file && !file.includes("node_modules/"))
-    .filter((file) => usesDurationShards(fs.readFileSync(path.join(root, file), "utf8")))
-    .map((file) => path.posix.dirname(file))
-    .sort();
+  return trackedVitestPackages(root).filter((pkg) => usesDurationShards(fs.readFileSync(path.join(root, pkg, "vitest.config.ts"), "utf8")));
 }
 
 export function parseLog(text, packages) {
@@ -37,15 +34,21 @@ export function parseLog(text, packages) {
     const m = FILE_LINE.exec(line);
     if (m) files.set(m[1], Number(m[2] ?? 0) / 1000);
   }
-  let overhead = 0;
+  const total = lines.map((line) => SUMMARY_LINE.exec(line)?.[1]).filter(Boolean).at(-1);
   const phases = lines.map((line) => DURATION_LINE.exec(line)?.[1]).find(Boolean);
-  if (phases && files.size) {
+  const complete = Boolean(phases) && total !== undefined && Number(total) === files.size && files.size > 0;
+  let overhead = 0;
+  if (complete) {
     for (const [, name, value, unit] of phases.matchAll(PHASE)) {
       if (name !== "tests") overhead += Number(value) / (unit === "ms" ? 1000 : 1);
     }
     overhead /= files.size;
   }
-  return { pkg, files: new Map([...files].map(([file, seconds]) => [file, seconds + overhead])) };
+  return { pkg, complete, files: new Map([...files].map(([file, seconds]) => [file, seconds + overhead])) };
+}
+
+export function trackedRecordedFiles(previous, packages, tracked) {
+  return Object.fromEntries(packages.map((pkg) => [pkg, Object.keys(previous[pkg] ?? {}).filter((file) => tracked.has(`${pkg}/${file}`))]));
 }
 
 export function combine(parsed) {
@@ -68,16 +71,21 @@ export function collectRuns(candidates, { named, count, packages, readRun }) {
   const used = [];
   for (const run of candidates) {
     if (!named && used.length >= count) break;
-    const found = readRun(run).map((text) => parseLog(text, packages)).filter(Boolean);
-    if (!found.length) {
-      if (named) throw new Error(`Run ${run} has no vitest log of ${packages.join(", ")}`);
+    const found = readRun(run).map((text) => parseLog(text, packages)).filter((entry) => entry?.complete);
+    const absent = packages.filter((pkg) => !found.some((entry) => entry.pkg === pkg));
+    if (absent.length) {
+      if (named) throw new Error(`Run ${run} has no complete vitest log of ${absent.join(", ")}`);
       continue;
     }
     parsed.push(...found);
     used.push(run);
   }
-  if (!used.length) throw new Error(`No run among ${candidates.length} has vitest logs of ${packages.join(", ")}`);
+  if (!used.length) throw new Error(`No run among ${candidates.length} has complete vitest logs of ${packages.join(", ")}`);
   return { parsed, used };
+}
+
+export function uncovered(durations, expected) {
+  return Object.entries(expected).flatMap(([pkg, files]) => files.filter((file) => !(file in (durations[pkg] ?? {}))).map((file) => `${pkg}/${file}`));
 }
 
 function gh(args) {
@@ -121,12 +129,16 @@ function main(argv) {
       const dir = path.join(scratch, run);
       return download(run, dir) ? logFiles(dir).map((log) => fs.readFileSync(log, "utf8")) : [];
     };
+    const previous = fs.existsSync(DURATIONS_FILE) ? readDurations() : {};
+    const tracked = new Set(execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 }).split("\0"));
+    const expected = trackedRecordedFiles(previous, packages, tracked);
     const { parsed, used } = collectRuns(candidates, { named, count, packages, readRun });
     const durations = combine(parsed);
-    const missing = packages.filter((pkg) => !durations[pkg] || !Object.keys(durations[pkg]).length);
-    if (missing.length) throw new Error(`No file durations found for ${missing.join(", ")} in runs ${used.join(", ")}`);
+    const lost = uncovered(durations, expected);
+    if (lost.length) throw new Error(`Runs ${used.join(", ")} lack ${lost.length} recorded file(s) git still tracks, first ${lost[0]}; the durations file is unchanged`);
     fs.writeFileSync(DURATIONS_FILE, `${JSON.stringify(durations, null, 2)}\n`);
     console.log(`Wrote ${path.relative(ROOT, DURATIONS_FILE)} from runs ${used.join(", ")}: ${packages.map((pkg) => `${pkg} ${Object.keys(durations[pkg]).length} files`).join(", ")}`);
+    if (!named && used.length < count) console.log(`Only ${used.length} of the ${count} requested runs had complete logs of every sequenced package`);
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }

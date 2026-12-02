@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,4 +25,17 @@ export function runVitestStep(workflow = fs.readFileSync(WORKFLOW, "utf8")) {
   const end = workflow.indexOf("- name: Require summary lines");
   if (start < 0 || end < start) throw new Error("test-suite.yml has no Run vitest step before its summary check");
   return workflow.slice(start, end);
+}
+
+export function maxWorkers(step = runVitestStep()) {
+  const flags = [...step.matchAll(/--maxWorkers[= ](\d+)/g)];
+  if (flags.length !== 1) throw new Error(`the Run vitest step sets --maxWorkers ${flags.length} times, not once`);
+  return Number(flags[0][1]);
+}
+
+export function trackedVitestPackages(root = ROOT) {
+  const configs = execFileSync("git", ["ls-files", "-z", "--", "*vitest.config.ts", "**/vitest.config.ts"], { cwd: root, encoding: "utf8", windowsHide: true })
+    .split("\0")
+    .filter((file) => file && !file.includes("node_modules/"));
+  return [...new Set(configs.map((file) => path.posix.dirname(file)))].sort();
 }

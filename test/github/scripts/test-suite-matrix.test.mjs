@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { readMatrix, runVitestStep } from "../../../.github/scripts/test-suite-matrix.mjs";
+import { readMatrix, runVitestStep, trackedVitestPackages } from "../../../.github/scripts/test-suite-matrix.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const jobs = readMatrix();
@@ -23,12 +22,9 @@ const runVitest = runVitestStep();
 assert.ok(runVitest.includes("SHARD: ${{ matrix.shard }}/${{ matrix.shards }}"), "the Run vitest step binds SHARD to the matrix shard and shards");
 assert.match(runVitest, /npx vitest run [^\n]*--shard="\$SHARD"/, "the Run vitest step passes --shard=$SHARD to vitest");
 
-const tracked = execFileSync("git", ["ls-files", "-z", "--", "*vitest.config.ts", "**/vitest.config.ts"], { cwd: root, encoding: "utf8", windowsHide: true })
-  .split("\0").filter(Boolean)
-  .filter((file) => !file.includes("node_modules/"))
-  .map((file) => path.posix.dirname(file));
+const tracked = trackedVitestPackages(root);
 
 assert.ok(tracked.length > 0, "git tracks at least one vitest.config.ts");
-assert.deepEqual([...matrix].sort(), [...new Set(tracked)].sort(),
+assert.deepEqual([...matrix].sort(), tracked,
   "the package matrix in test-suite.yml must list exactly the directories with a tracked vitest.config.ts");
 console.log(`PASS: test-suite.yml matrix matches the ${tracked.length} tracked vitest.config.ts directories`);
