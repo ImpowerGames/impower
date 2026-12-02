@@ -4,10 +4,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DURATION_SHARDS_ENV, DurationSequencer, durationShards, partition, readDurations, weigh } from "../../../scripts/vitest-duration-shards.mjs";
 import { collectRuns, combine, parseLog, refresh, sequencedPackages, trackedRecordedFiles, uncovered, usesDurationShards } from "../../../scripts/refresh-test-durations.mjs";
-import { configWorkers, maxWorkers, runVitestStep, shardCounts } from "../../../.github/scripts/test-suite-matrix.mjs";
+import { PACKAGES_SCRIPT, runVitestStep, shardCounts } from "../../../.github/scripts/test-suite-matrix.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const SHARD_BUDGET_MINUTES = 10;
+const WORKERS = 2;
+const SERIAL_PACKAGES = ["impower-dev"];
 
 {
   const known = { "a.test.ts": 9, "b.test.ts": 7, "c.test.ts": 5, "d.test.ts": 3, "e.test.ts": 1 };
@@ -138,24 +140,11 @@ const SHARD_BUDGET_MINUTES = 10;
 }
 
 {
-  const step = (flag) => `    (cd "$pkg" && npx vitest run --minWorkers=1 ${flag} --reporter=default --shard="\${SHARD:?SHARD is not set}")\n`;
-  assert.equal(maxWorkers(step("--maxWorkers=2")), 2);
-  assert.equal(maxWorkers(step("--maxWorkers 3")), 3);
-  assert.throws(() => maxWorkers(step("--maxWorkers=25%")), /--maxWorkers=25%; the shard budget reads only a whole number of workers/, "a percentage is refused rather than read as a count");
-  assert.throws(() => maxWorkers(step("--maxWorkers=0")), /whole number/);
-  assert.throws(() => maxWorkers(step(`--maxWorkers=${"9".repeat(309)}`)), /whole number/, "a count past the safe integers is refused rather than read as Infinity");
-  assert.throws(() => maxWorkers(step("")), /0 times/);
-  assert.throws(() => maxWorkers(step("--maxWorkers=2 --maxWorkers=1")), /2 times/, "two values are refused");
-  assert.throws(() => maxWorkers(step("--maxWorkers= --maxWorkers=2")), /2 times/, "an empty flag beside a valid one is refused");
-  assert.throws(() => maxWorkers(step("--maxWorkers=")), /--maxWorkers=; the shard budget/);
-  assert.equal(configWorkers("  test: {\n    fileParallelism: false,\n  },", 2), 1);
-  assert.equal(configWorkers("  test: { fileParallelism: false, include: [] },", 2), 1, "an inline fileParallelism: false runs one file at a time too");
-  assert.equal(configWorkers("  test: { fileParallelism: true },", 2), 2);
-  assert.equal(configWorkers("  test: { include: [] },", 2), 2);
-  for (const unreadable of [`test: { "fileParallelism": false }`, "test: { fileParallelism: (false) }", "test: { fileParallelism: serial }", "test: { fileParallelism: false, fileParallelism: true }"]) {
-    assert.throws(() => configWorkers(unreadable, 2), /form the shard budget cannot read/, `${unreadable} is refused rather than read as parallel`);
-  }
-  assert.equal(configWorkers(fs.readFileSync(path.join(root, "impower-dev", "vitest.config.ts"), "utf8"), 2), 1, "impower-dev's shards are budgeted as one worker");
+  const runLines = fs.readFileSync(PACKAGES_SCRIPT, "utf8").split(/\r?\n/).filter((line) => line.includes("npx vitest run"));
+  const configs = sequencedPackages(root).map((pkg) => [pkg, fs.readFileSync(path.join(root, pkg, "vitest.config.ts"), "utf8").includes("fileParallelism: false")]);
+  assert.deepEqual({ runLines: runLines.length, maxWorkers: runLines.map((line) => line.includes(` --maxWorkers=${WORKERS} `)), serial: Object.fromEntries(configs) },
+    { runLines: 1, maxWorkers: [true], serial: Object.fromEntries(configs.map(([pkg]) => [pkg, SERIAL_PACKAGES.includes(pkg)])) },
+    `the shard budget assumes ${WORKERS} workers from vitest-packages.sh's one vitest run line and one file at a time for ${SERIAL_PACKAGES.join(", ")}; update WORKERS and SERIAL_PACKAGES in this check when the run line or a sequenced package's fileParallelism changes`);
 }
 
 {
@@ -165,12 +154,11 @@ const SHARD_BUDGET_MINUTES = 10;
   assert.deepEqual(Object.keys(durations).sort(), packages, "scripts/test-durations.json records exactly the packages whose vitest.config.ts sets sequence: durationShards()");
 
   const counts = shardCounts();
-  const workers = maxWorkers();
   for (const pkg of packages) {
     const count = counts.get(pkg);
     assert.ok(count, `${pkg} is in the Test Suite matrix`);
     const known = durations[pkg];
-    const loads = partition(Object.keys(known), known, count).map((s) => s.load / 60 / configWorkers(fs.readFileSync(path.join(root, pkg, "vitest.config.ts"), "utf8"), workers));
+    const loads = partition(Object.keys(known), known, count).map((s) => s.load / 60 / (SERIAL_PACKAGES.includes(pkg) ? 1 : WORKERS));
     const heaviest = Math.max(...loads);
     assert.ok(heaviest <= SHARD_BUDGET_MINUTES,
       `${pkg}'s heaviest of ${count} shards holds ${heaviest.toFixed(1)} minutes of recorded test time per worker, over the ${SHARD_BUDGET_MINUTES}-minute budget; raise its shard count in test-suite.yml and in test-suite-matrix.test.mjs`);
