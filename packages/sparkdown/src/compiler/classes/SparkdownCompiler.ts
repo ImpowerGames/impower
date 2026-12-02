@@ -45,6 +45,7 @@ import { SparkdownTypechecker } from "../typecheck/SparkdownTypechecker";
 import { configTypecheckSetting, frontMatterTypecheckSetting, unknownModeMessage } from "../typecheck/typecheckSettings";
 import { STDLIB_SIGNATURES } from "../../runtime/StdLibSignatures";
 import { executionWatch } from "../../runtime/ExecutionWatch";
+import { setStructField } from "../../runtime/StructDefinition";
 import { fontFileNameOf } from "../../attributes/fontFileName";
 import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
 import { createBesideImageDefinitions } from "../../attributes/besideSource";
@@ -4991,23 +4992,18 @@ export class SparkdownCompiler {
       if (k.startsWith("$")) {
         continue;
       }
-      result[k] =
-        typeof bv === "object" && bv !== null ? structuredClone(bv) : bv;
+      setStructField(
+        result,
+        k,
+        typeof bv === "object" && bv !== null ? structuredClone(bv) : bv,
+      );
     }
     for (const [k, v] of Object.entries(override)) {
-      const bv = (base as Record<string, any>)[k];
-      if (
-        bv != null &&
-        typeof bv === "object" &&
-        !Array.isArray(bv) &&
-        v != null &&
-        typeof v === "object" &&
-        !Array.isArray(v)
-      ) {
-        result[k] = this.inheritDefaults(bv, v);
-      } else {
-        result[k] = v;
-      }
+      setStructField(
+        result,
+        k,
+        Object.hasOwn(base, k) ? this.inheritDefaults(base[k], v) : v,
+      );
     }
     this.yieldSchemeVariants(base, override, result);
     return result;
@@ -5044,7 +5040,7 @@ export class SparkdownCompiler {
         const name = getSparklePropertyName(p);
         if (
           [...overridden].some((o) => name === o || name.startsWith(`${o}-`)) &&
-          !(own != null && typeof own === "object" && p in own)
+          !(own != null && typeof own === "object" && Object.hasOwn(own, p))
         ) {
           delete variant[p];
         }

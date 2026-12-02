@@ -455,6 +455,46 @@ describe("the packed form of a program's values", () => {
   });
 
   test.each([
+    ["only the define names", 'base = "ordinary"', '__proto__ = "kept"', ["__proto__"]],
+    ["only the default names", '__proto__ = "kept"', 'plain = "other"', ["__proto__"]],
+    ["both the default and the define name", '__proto__ = "default"', '__proto__ = "kept"', ["__proto__"]],
+    [
+      "the define names inside a table the default also has",
+      'details = { size = 1 }',
+      'details = { __proto__ = "kept" }',
+      ["details", "__proto__"],
+    ],
+    ["of an ordinary name the define names", 'base = "ordinary"', 'plain = "kept"', ["plain"]],
+  ])("a field %s is the define's own field in the compiler's context after the type's default is inherited", (_name, inherited, property, path) => {
+    const read = `widget.cfg.${path.join(".")}`;
+    const source = [
+      "define widget with",
+      `  ${inherited}`,
+      "end",
+      "define cfg as widget with",
+      `  ${property}`,
+      "end",
+      "scene start",
+      `  Read {${read}}.`,
+      "end",
+      "",
+    ].join("\n");
+    const project = scriptProject("fields", [["main.sd", source]]);
+    const { compiler } = editingSession(project);
+    const program = quietly(() => compiler.compile({ textDocument: { uri: project.mainUri } }).program);
+    let holder = program.context?.["widget"]?.["cfg"] as Record<string, unknown>;
+    for (const name of path.slice(0, -1)) {
+      holder = holder[name] as Record<string, unknown>;
+    }
+    const last = path.at(-1)!;
+    expect({
+      context: Object.hasOwn(holder, last) ? holder[last] : "no own field",
+      prototype: Object.getPrototypeOf(holder) === Object.prototype,
+      compiled: transcriptOf(program.chunks!).beats.map((beat) => beat.text.trim()),
+    }).toEqual({ context: "kept", prototype: true, compiled: ["Read kept."] });
+  });
+
+  test.each([
     ["named __proto__", '__proto__ = "kept"', "widget.__proto__", "__proto__"],
     ["named by an empty text", '[""] = "kept"', 'widget[""]', ""],
     ["of an ordinary name", 'plain = "kept"', "widget.plain", "plain"],
