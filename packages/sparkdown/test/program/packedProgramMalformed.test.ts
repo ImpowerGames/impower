@@ -1767,6 +1767,53 @@ describe("an update's records replace the program's by key, whatever else the up
     expect(Object.keys(decodePacked(packProgramUpdate(longer, base)).sections)).toEqual(["structDefinitions"]);
   });
 
+  test("the struct definitions and the constant names are sent where their bytes differ from the earlier root's, whatever objects hold them", () => {
+    const root = editing().compile()!;
+    const first = { title: "one", tags: [1, 2] };
+    const second = { title: "two" };
+    const holding = (
+      structDefinitions: Record<string, Record<string, unknown>>,
+      id: number,
+      constantNames: ReadonlySet<string> = root.tables!.constantNames,
+    ) =>
+      new ProgramRoot({
+        ...root.parts,
+        id,
+        since: root.id,
+        tables: { ...root.tables!, structDefinitions, constantNames },
+      });
+    const base = holding({ item: { first, second }, empty: {} }, root.id);
+    const loaded = loadProgram(packProgram(base));
+    const sent = (next: ProgramRoot): string[] => {
+      const update = packProgramUpdate(next, base);
+      expect(firstDifference(packProgram(loadProgramUpdate(loaded, update)), packProgram(next))).toBe(-1);
+      return Object.keys(decodePacked(update).sections);
+    };
+    const next = root.id + 1;
+    expect({
+      theSameValuesInNewTables: sent(holding({ item: { first, second }, empty: {} }, next)),
+      copiesOfTheValues: sent(holding({ item: { first: structuredClone(first), second: { title: "two" } }, empty: {} }, next)),
+      theSameNamesInANewSet: sent(holding({ item: { first, second }, empty: {} }, next, new Set(root.tables!.constantNames))),
+    }).toEqual({ theSameValuesInNewTables: [], copiesOfTheValues: [], theSameNamesInANewSet: [] });
+    expect({
+      aValueChanged: sent(holding({ item: { first: { ...first, tags: [1, 3] }, second }, empty: {} }, next)),
+      twoDefinitionsExchanged: sent(holding({ item: { second, first }, empty: {} }, next)),
+      aDefinitionRenamed: sent(holding({ item: { first, third: second }, empty: {} }, next)),
+      twoValuesExchanged: sent(holding({ item: { first: second, second: first }, empty: {} }, next)),
+      anEmptyTypeGone: sent(holding({ item: { first, second } }, next)),
+      anEmptyTypeRenamed: sent(holding({ item: { first, second }, none: {} }, next)),
+      aConstantNamed: sent(holding({ item: { first, second }, empty: {} }, next, new Set([...root.tables!.constantNames, "EXTRA"]))),
+    }).toEqual({
+      aValueChanged: ["structDefinitions"],
+      twoDefinitionsExchanged: ["structDefinitions"],
+      aDefinitionRenamed: ["structDefinitions"],
+      twoValuesExchanged: ["structDefinitions"],
+      anEmptyTypeGone: ["structDefinitions"],
+      anEmptyTypeRenamed: ["structDefinitions"],
+      aConstantNamed: ["constantNames"],
+    });
+  });
+
   test("a chunk's record for a chunk that no sequence of the result lists", () => {
     const { root, file } = compiled();
     const stray = file.sections.chunks.records[0]!.value.slice();
@@ -1973,6 +2020,8 @@ describe("a root the packed form cannot hold is refused by the packer", () => {
       message: `Root ${root.id + 1} initializes with chunk 99999, which none of its sequences holds.`,
     });
     expect(refusal(() => packProgramUpdate(new ProgramRoot(parts), root))).toEqual(refused);
+    const sound = new ProgramRoot({ ...root.parts, id: root.id + 2 });
+    expect(refusal(() => packProgramUpdate(sound, new ProgramRoot(parts)))).toEqual(refused);
   });
 
   test("an initialization left holding the chunk a sequence replaced, in a program and in an update", () => {

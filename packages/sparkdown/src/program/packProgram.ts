@@ -5,21 +5,29 @@ import {
   chunkIn,
   type ProgramRoot,
   type ProgramRootParts,
-  type RunFile,
   type SequenceRow,
 } from "./ProgramRoot";
 import { UNDEFINED_KIND } from "./ProgramSymbols";
 import type { ProgramTableSnapshot } from "./ProgramTable";
 import {
   NO_BASE,
+  type EncodedSections,
   type KeyedRecord,
   type KeyedSection,
+  type KeyedSectionName,
   type ListSection,
   type PackedHeader,
+  type PackedRecord,
   type PackedSections,
   type SequenceRecord,
 } from "./packedProgram";
-import { encodePacked, isValueHolder } from "./packedProgramCodec";
+import {
+  encodeFile,
+  encodePacked,
+  encodeRecord,
+  encodeSection,
+  structDefinitionParts,
+} from "./packedProgramCodec";
 
 export const packProgram = (root: ProgramRoot): Uint8Array =>
   encodePacked({ header: headerOf(root, NO_BASE), sections: sectionsOf(root) });
@@ -29,10 +37,7 @@ export const packProgramUpdate = (
   previous: ProgramRoot,
 ): Uint8Array =>
   continues(root.table, previous.table)
-    ? encodePacked({
-        header: headerOf(root, baseOf(previous)),
-        sections: changedSections(root, previous),
-      })
+    ? encodeFile(headerOf(root, baseOf(previous)), changedSections(root, previous))
     : packProgram(root);
 
 const baseOf = (previous: ProgramRoot): number => {
@@ -83,18 +88,6 @@ const generationOf = (parts: ProgramRootParts): number => {
   return generation;
 };
 
-const remapsOf = (parts: ProgramRootParts): Int32Array[] =>
-  Array.from(
-    { length: generationOf(parts) },
-    (_, generation) => parts.symbolRemaps[generation] ?? NO_REMAP,
-  );
-
-const sameRemap = (a: Int32Array, b: Int32Array): boolean =>
-  a === b || (a.length === b.length && a.every((symbol, i) => symbol === b[i]));
-
-const sameRemaps = (a: readonly Int32Array[], b: readonly Int32Array[]): boolean =>
-  a.length === b.length && a.every((remap, i) => sameRemap(remap, b[i]!));
-
 const byKey = (a: KeyedRecord<unknown>, b: KeyedRecord<unknown>) => a.key - b.key;
 
 const ascending = (a: number, b: number) => a - b;
@@ -112,127 +105,89 @@ const countIdsFrom = (table: ProgramTableSnapshot, base: number): ListSection<nu
   ),
 });
 
-const storedKind = (parts: ProgramRootParts, symbol: number): number =>
-  symbol < parts.definitions.kind.length && !parts.flows.has(symbol)
-    ? parts.definitions.kind[symbol]!
-    : UNDEFINED_KIND;
-
-const changedKinds = (
-  parts: ProgramRootParts,
-  before: ProgramRootParts | undefined,
-): KeyedSection<number> => {
-  const removed: number[] = [];
-  const records: KeyedRecord<number>[] = [];
-  const symbols = Math.max(
-    parts.definitions.kind.length,
-    before?.definitions.kind.length ?? 0,
-  );
-  for (let symbol = 0; symbol < symbols; symbol += 1) {
-    const kind = storedKind(parts, symbol);
-    if (kind === (before ? storedKind(before, symbol) : UNDEFINED_KIND)) {
-      continue;
-    }
-    if (kind === UNDEFINED_KIND) {
-      removed.push(symbol);
-    } else {
-      records.push({ key: symbol, value: kind });
+const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => {
+  if (a.length !== b.length) {
+    return false;
+  }
+  for (let at = 0; at < a.length; at += 1) {
+    if (a[at] !== b[at]) {
+      return false;
     }
   }
-  return { removed, records };
+  return true;
 };
 
-const flowOrderOf = (parts: ProgramRootParts): number[] => [...parts.flows.values()];
+const sameRecord = <K extends KeyedSectionName>(
+  name: K,
+  value: PackedRecord<K>,
+  before: PackedRecord<K> | undefined,
+): boolean =>
+  before !== undefined &&
+  (value === before || sameBytes(encodeRecord(name, value), encodeRecord(name, before)));
 
-const sameIds = (a: readonly number[], b: readonly number[]): boolean =>
-  a.length === b.length && a.every((id, i) => id === b[i]);
+interface Records<T> {
+  keys(): Iterable<number>;
+  get(key: number): T | undefined;
+}
 
-const changedEntries = <T>(
-  entries: ReadonlyMap<number, T>,
-  before: ReadonlyMap<number, T>,
-  same: (a: T, b: T) => boolean,
-): KeyedSection<T> => {
+const NO_RECORDS: Records<never> = { keys: () => [], get: () => undefined };
+
+const changedRecords = <K extends KeyedSectionName>(
+  name: K,
+  held: Records<PackedRecord<K>>,
+  before: Records<PackedRecord<K>>,
+): KeyedSection<PackedRecord<K>> => {
   const removed: number[] = [];
-  const records: KeyedRecord<T>[] = [];
-  for (const [key, value] of entries) {
-    const was = before.get(key);
-    if (was === undefined || !same(value, was)) {
+  const records: KeyedRecord<PackedRecord<K>>[] = [];
+  for (const key of held.keys()) {
+    const value = held.get(key);
+    if (value !== undefined && !sameRecord(name, value, before.get(key))) {
       records.push({ key, value });
     }
   }
   for (const key of before.keys()) {
-    if (!entries.has(key)) {
+    if (before.get(key) !== undefined && held.get(key) === undefined) {
       removed.push(key);
     }
   }
   return { removed: removed.sort(ascending), records: records.sort(byKey) };
 };
 
-const shownLabel = (parts: ProgramRootParts, symbol: number): string | undefined => {
-  const label = parts.labels.get(symbol);
-  return label === parts.table.symbols[symbol] ? undefined : label;
-};
-
-const changedLabels = (
-  parts: ProgramRootParts,
-  before: ProgramRootParts | undefined,
-): KeyedSection<string> => {
-  const removed: number[] = [];
-  const records: KeyedRecord<string>[] = [];
-  for (const symbol of parts.labels.keys()) {
-    const label = shownLabel(parts, symbol);
-    if (label !== undefined && label !== (before && shownLabel(before, symbol))) {
-      records.push({ key: symbol, value: label });
-    }
-  }
-  for (const symbol of before?.labels.keys() ?? []) {
-    if (shownLabel(before!, symbol) !== undefined && shownLabel(parts, symbol) === undefined) {
-      removed.push(symbol);
-    }
-  }
-  return { removed: removed.sort(ascending), records: records.sort(byKey) };
-};
-
-const sameRunFile = (a: RunFile, b: RunFile): boolean =>
-  a.uri === b.uri && a.label === b.label;
-
-const sequenceRecord = (row: SequenceRow): KeyedRecord<SequenceRecord> => ({
-  key: row.id,
-  value: {
-    flow: row.flow,
-    kind: row.kind,
-    owner: row.owner,
-    block: row.block,
-    firstLine: row.firstLine,
-    span: row.span,
-    uri: row.uri,
-    chunks: row.arrays.chunks.map(chunkId),
-    lineStarts: row.arrays.lineStarts,
+const kindsOf = (parts: ProgramRootParts): Records<number> => ({
+  keys: () => parts.definitions.kind.keys(),
+  get: (symbol) => {
+    const kind = parts.flows.has(symbol)
+      ? UNDEFINED_KIND
+      : (parts.definitions.kind[symbol] ?? UNDEFINED_KIND);
+    return kind === UNDEFINED_KIND ? undefined : kind;
   },
 });
 
-const sameRecord = (row: SequenceRow, was: SequenceRow): boolean =>
-  row.flow === was.flow &&
-  row.kind === was.kind &&
-  row.owner === was.owner &&
-  row.block === was.block &&
-  row.firstLine === was.firstLine &&
-  row.span === was.span &&
-  row.uri === was.uri &&
-  sameIds(row.arrays.lineStarts, was.arrays.lineStarts) &&
-  row.arrays.chunks.length === was.arrays.chunks.length &&
-  row.arrays.chunks.every((chunk, entry) => chunkId(chunk) === chunkId(was.arrays.chunks[entry]!));
+const labelsOf = (parts: ProgramRootParts): Records<string> => ({
+  keys: () => parts.labels.keys(),
+  get: (symbol) => {
+    const label = parts.labels.get(symbol);
+    return label === parts.table.symbols[symbol] ? undefined : label;
+  },
+});
 
-const sameWords = (chunk: ProgramChunk, was: ProgramChunk | undefined): boolean =>
-  chunk === was ||
-  (was !== undefined &&
-    chunk.length === was.length &&
-    chunk.every((word, at) => word === was[at]));
+const recordOf = (row: SequenceRow): SequenceRecord => ({
+  flow: row.flow,
+  kind: row.kind,
+  owner: row.owner,
+  block: row.block,
+  firstLine: row.firstLine,
+  span: row.span,
+  uri: row.uri,
+  chunks: row.arrays.chunks.map(chunkId),
+  lineStarts: row.arrays.lineStarts,
+});
 
 const changedSequences = (
   root: ProgramRoot,
   previous: ProgramRoot | undefined,
 ): Pick<PackedSections, "sequences" | "chunks"> => {
-  const rows: SequenceRow[] = [];
+  const rows: KeyedRecord<SequenceRecord>[] = [];
   const removedRows: number[] = [];
   const chunks: KeyedRecord<ProgramChunk>[] = [];
   const removedChunks: number[] = [];
@@ -267,8 +222,9 @@ const changedSequences = (
     if (was === row) {
       continue;
     }
-    if (!was || !sameRecord(row, was)) {
-      rows.push(row);
+    const record = recordOf(row);
+    if (!sameRecord("sequences", record, was && recordOf(was))) {
+      rows.push({ key, value: record });
     }
     for (const chunk of row.arrays.chunks) {
       place(row, chunk);
@@ -280,7 +236,7 @@ const changedSequences = (
       leave(was);
     }
     for (const chunk of row.arrays.chunks) {
-      if (!previous || !sameWords(chunk, chunkIn(previous, chunkId(chunk)))) {
+      if (!sameRecord("chunks", chunk, previous && chunkIn(previous, chunkId(chunk)))) {
         chunks.push({ key: chunkId(chunk), value: chunk });
       }
     }
@@ -292,10 +248,7 @@ const changedSequences = (
     }
   }
   return {
-    sequences: {
-      removed: removedRows.sort(ascending),
-      records: rows.map(sequenceRecord).sort(byKey),
-    },
+    sequences: { removed: removedRows.sort(ascending), records: rows.sort(byKey) },
     chunks: { removed: removedChunks.sort(ascending), records: chunks.sort(byKey) },
   };
 };
@@ -312,12 +265,42 @@ const initializationOf = (root: ProgramRoot): number[] =>
     return id;
   });
 
-const constantNamesOf = (parts: ProgramRootParts): string[] => [
-  ...(parts.tables?.constantNames ?? []),
-];
+type ValueSectionName =
+  | "symbolRemaps"
+  | "flowOrder"
+  | "initialization"
+  | "constantNames"
+  | "structDefinitions";
 
-const structDefinitionsOf = (parts: ProgramRootParts) =>
-  parts.tables?.structDefinitions ?? {};
+type StructDefinitions = PackedSections["structDefinitions"];
+
+const sameDefinitions = (held: StructDefinitions, before: StructDefinitions): boolean => {
+  const parts = structDefinitionParts(held);
+  const partsBefore = structDefinitionParts(before);
+  return (
+    sameBytes(parts.names, partsBefore.names) &&
+    parts.definitions.every((definition, at) => {
+      const was = partsBefore.definitions[at]!;
+      return definition.value === was.value || sameBytes(definition.encoded(), was.encoded());
+    })
+  );
+};
+
+type ValueSections = Pick<PackedSections, ValueSectionName>;
+
+const valuesOf = (root: ProgramRoot): ValueSections => {
+  const { parts } = root;
+  return {
+    symbolRemaps: Array.from(
+      { length: generationOf(parts) },
+      (_, generation) => parts.symbolRemaps[generation] ?? NO_REMAP,
+    ),
+    flowOrder: [...parts.flows.values()],
+    initialization: initializationOf(root),
+    constantNames: [...(parts.tables?.constantNames ?? [])],
+    structDefinitions: parts.tables?.structDefinitions ?? {},
+  };
+};
 
 const sectionsOf = (root: ProgramRoot): PackedSections => {
   const { parts } = root;
@@ -327,120 +310,61 @@ const sectionsOf = (root: ProgramRoot): PackedSections => {
     numbers: from(table.numbers, 0, table.extent.numbers),
     symbols: from(table.symbols, 0, table.extent.symbols),
     countIds: countIdsFrom(table, 0),
-    symbolRemaps: remapsOf(parts),
-    kinds: changedKinds(parts, undefined),
-    labels: changedLabels(parts, undefined),
-    runFiles: changedEntries(parts.runFiles, new Map(), sameRunFile),
+    kinds: changedRecords("kinds", kindsOf(parts), NO_RECORDS),
+    labels: changedRecords("labels", labelsOf(parts), NO_RECORDS),
+    runFiles: changedRecords("runFiles", parts.runFiles, NO_RECORDS),
     ...changedSequences(root, undefined),
-    flowOrder: flowOrderOf(parts),
-    initialization: initializationOf(root),
-    constantNames: constantNamesOf(parts),
-    structDefinitions: structDefinitionsOf(parts),
+    ...valuesOf(root),
   };
 };
 
-interface ValuesToCompare {
-  readonly a: unknown;
-  readonly b: unknown;
-}
+const appended = <K extends "strings" | "numbers" | "symbols" | "countIds">(
+  name: K,
+  list: PackedSections[K],
+): Uint8Array | undefined =>
+  list.items.length > 0 ? encodeSection(name, list) : undefined;
 
-interface HolderCompared {
-  readonly compared: object;
-}
+const changedKeys = <K extends KeyedSectionName>(
+  name: K,
+  section: PackedSections[K],
+): Uint8Array | undefined =>
+  section.removed.length > 0 || section.records.length > 0
+    ? encodeSection(name, section)
+    : undefined;
 
-const sameValue = (first: unknown, second: unknown): boolean => {
-  const holders = new Set<object>();
-  const pending: (ValuesToCompare | HolderCompared)[] = [{ a: first, b: second }];
-  for (let next = pending.pop(); next; next = pending.pop()) {
-    if ("compared" in next) {
-      holders.delete(next.compared);
-      continue;
-    }
-    const { a, b } = next;
-    if (Object.is(a, b)) {
-      continue;
-    }
-    if (typeof a !== "object" || typeof b !== "object" || !a || !b) {
-      return false;
-    }
-    if (
-      holders.has(a) ||
-      !isValueHolder(a) ||
-      !isValueHolder(b) ||
-      Array.isArray(a) !== Array.isArray(b)
-    ) {
-      return false;
-    }
-    if (Array.isArray(a)) {
-      const other = b as unknown[];
-      if (a.length !== other.length) {
-        return false;
-      }
-      holders.add(a);
-      pending.push({ compared: a });
-      for (let i = 0; i < a.length; i += 1) {
-        pending.push({ a: a[i], b: other[i] });
-      }
-      continue;
-    }
-    const keys = Object.keys(a);
-    const others = Object.keys(b);
-    if (keys.length !== others.length) {
-      return false;
-    }
-    holders.add(a);
-    pending.push({ compared: a });
-    for (let i = 0; i < keys.length; i += 1) {
-      const key = keys[i]!;
-      if (key !== others[i]) {
-        return false;
-      }
-      pending.push({
-        a: (a as Record<string, unknown>)[key],
-        b: (b as Record<string, unknown>)[key],
-      });
-    }
-  }
-  return true;
+const changedValue = <K extends ValueSectionName>(
+  name: K,
+  held: Pick<PackedSections, K>,
+  before: Pick<PackedSections, K>,
+): Uint8Array | undefined => {
+  const bytes = encodeSection(name, held[name]);
+  return sameBytes(bytes, encodeSection(name, before[name])) ? undefined : bytes;
 };
 
-const appended = <T>(list: ListSection<T>): ListSection<T> | undefined =>
-  list.items.length > 0 ? list : undefined;
-
-const changedKeys = <T>(section: KeyedSection<T>): KeyedSection<T> | undefined =>
-  section.removed.length > 0 || section.records.length > 0 ? section : undefined;
-
-const changed = <T>(value: T, before: T): T | undefined =>
-  sameValue(value, before) ? undefined : value;
-
-const changedSections = (
-  root: ProgramRoot,
-  previous: ProgramRoot,
-): Partial<PackedSections> => {
+const changedSections = (root: ProgramRoot, previous: ProgramRoot): EncodedSections => {
   const { parts } = root;
   const before = previous.parts;
   const { table } = parts;
-  const held = before.table.extent;
+  const extent = before.table.extent;
   const { sequences, chunks } = changedSequences(root, previous);
-  const remaps = remapsOf(parts);
-  const flowOrder = flowOrderOf(parts);
-  const initialization = initializationOf(root);
+  const held = valuesOf(root);
+  const heldBefore = valuesOf(previous);
   return {
-    strings: appended(from(table.strings, held.strings, table.extent.strings)),
-    numbers: appended(from(table.numbers, held.numbers, table.extent.numbers)),
-    symbols: appended(from(table.symbols, held.symbols, table.extent.symbols)),
-    countIds: appended(countIdsFrom(table, held.symbols)),
-    symbolRemaps: sameRemaps(remaps, remapsOf(before)) ? undefined : remaps,
-    kinds: changedKeys(changedKinds(parts, before)),
-    labels: changedKeys(changedLabels(parts, before)),
-    runFiles: changedKeys(changedEntries(parts.runFiles, before.runFiles, sameRunFile)),
-    sequences: changedKeys(sequences),
-    chunks: changedKeys(chunks),
-    flowOrder: sameIds(flowOrder, flowOrderOf(before)) ? undefined : flowOrder,
-    initialization: sameIds(initialization, previous.initialization.map(chunkId))
+    strings: appended("strings", from(table.strings, extent.strings, table.extent.strings)),
+    numbers: appended("numbers", from(table.numbers, extent.numbers, table.extent.numbers)),
+    symbols: appended("symbols", from(table.symbols, extent.symbols, table.extent.symbols)),
+    countIds: appended("countIds", countIdsFrom(table, extent.symbols)),
+    symbolRemaps: changedValue("symbolRemaps", held, heldBefore),
+    kinds: changedKeys("kinds", changedRecords("kinds", kindsOf(parts), kindsOf(before))),
+    labels: changedKeys("labels", changedRecords("labels", labelsOf(parts), labelsOf(before))),
+    runFiles: changedKeys("runFiles", changedRecords("runFiles", parts.runFiles, before.runFiles)),
+    sequences: changedKeys("sequences", sequences),
+    chunks: changedKeys("chunks", chunks),
+    flowOrder: changedValue("flowOrder", held, heldBefore),
+    initialization: changedValue("initialization", held, heldBefore),
+    constantNames: changedValue("constantNames", held, heldBefore),
+    structDefinitions: sameDefinitions(held.structDefinitions, heldBefore.structDefinitions)
       ? undefined
-      : initialization,
-    constantNames: changed(constantNamesOf(parts), constantNamesOf(before)),
-    structDefinitions: changed(structDefinitionsOf(parts), structDefinitionsOf(before)),
+      : encodeSection("structDefinitions", held.structDefinitions),
   };
 };

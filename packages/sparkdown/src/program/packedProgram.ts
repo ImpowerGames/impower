@@ -60,6 +60,17 @@ export interface PackedSections {
   readonly structDefinitions: StructDefinitionTable;
 }
 
+export type KeyedSectionName = {
+  [K in keyof PackedSections]: PackedSections[K] extends KeyedSection<unknown> ? K : never;
+}[keyof PackedSections];
+
+export type PackedRecord<K extends KeyedSectionName> =
+  PackedSections[K] extends KeyedSection<infer T> ? T : never;
+
+export type EncodedSections = {
+  readonly [K in keyof PackedSections]: Uint8Array | undefined;
+};
+
 export interface PackedProgram {
   readonly header: PackedHeader;
   readonly sections: PackedSections;

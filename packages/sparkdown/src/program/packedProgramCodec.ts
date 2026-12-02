@@ -7,11 +7,14 @@ import type { RunFile } from "./ProgramRoot";
 import {
   NO_BASE,
   PACKED_PROGRAM_VERSION,
+  type EncodedSections,
   type KeyedRecord,
   type KeyedSection,
+  type KeyedSectionName,
   type ListSection,
   type PackedHeader,
   type PackedProgram,
+  type PackedRecord,
   type PackedSections,
   type PackedUpdate,
   type SequenceRecord,
@@ -291,7 +294,7 @@ const kindOf = (value: unknown): string =>
 
 type ValueHolder = unknown[] | Record<string, unknown>;
 
-export const isValueHolder = (value: unknown): value is ValueHolder => {
+const isValueHolder = (value: unknown): value is ValueHolder => {
   if (typeof value !== "object" || value === null) {
     return false;
   }
@@ -448,20 +451,28 @@ const readValue = (input: ByteReader): unknown => {
   }
 };
 
+const writeDefinitions = (
+  out: ByteWriter,
+  table: StructDefinitionTable,
+  definition: (value: unknown, path: string[]) => void,
+): void => {
+  const types = Object.keys(table);
+  out.u32(types.length);
+  for (const type of types) {
+    const definitions = table[type]!;
+    const names = Object.keys(definitions);
+    out.text(type);
+    out.u32(names.length);
+    for (const name of names) {
+      out.text(name);
+      definition(definitions[name], [type, name]);
+    }
+  }
+};
+
 const structDefinitions: Codec<StructDefinitionTable> = {
   write(out, table) {
-    const types = Object.keys(table);
-    out.u32(types.length);
-    for (const type of types) {
-      const definitions = table[type]!;
-      const names = Object.keys(definitions);
-      out.text(type);
-      out.u32(names.length);
-      for (const name of names) {
-        out.text(name);
-        writeValue(out, definitions[name], [type, name]);
-      }
-    }
+    writeDefinitions(out, table, (value, path) => writeValue(out, value, path));
   },
   read(input) {
     const table: StructDefinitionTable = Object.create(null);
@@ -474,17 +485,25 @@ const structDefinitions: Codec<StructDefinitionTable> = {
   },
 };
 
+const RECORDS: { readonly [K in KeyedSectionName]: Codec<PackedRecord<K>> } = {
+  kinds: i32Item,
+  labels: textItem,
+  runFiles: runFileBody,
+  sequences: sequenceBody,
+  chunks: chunkBody,
+};
+
 const SECTIONS: { readonly [K in keyof PackedSections]: Codec<PackedSections[K]> } = {
   strings: listOf(textItem),
   numbers: listOf(f64Item),
   symbols: listOf(textItem),
   countIds: listOf(i32Item),
   symbolRemaps,
-  kinds: keyedOf(i32Item),
-  labels: keyedOf(textItem),
-  runFiles: keyedOf(runFileBody),
-  sequences: keyedOf(sequenceBody),
-  chunks: keyedOf(chunkBody),
+  kinds: keyedOf(RECORDS.kinds),
+  labels: keyedOf(RECORDS.labels),
+  runFiles: keyedOf(RECORDS.runFiles),
+  sequences: keyedOf(RECORDS.sequences),
+  chunks: keyedOf(RECORDS.chunks),
   flowOrder: ids,
   initialization: ids,
   constantNames: arrayOf(textItem),
@@ -496,8 +515,49 @@ export const PACKED_SECTION_NAMES = Object.keys(SECTIONS) as readonly (keyof Pac
 export const isPackedProgram = (file: PackedUpdate): file is PackedProgram =>
   file.header.base === NO_BASE;
 
-export const encodePacked = (file: PackedUpdate): Uint8Array => {
-  const { header, sections } = file;
+const encoded = <T>(codec: Codec<T>, value: T): Uint8Array => {
+  const out = new ByteWriter();
+  codec.write(out, value);
+  return out.finish();
+};
+
+export const encodeSection = <K extends keyof PackedSections>(
+  name: K,
+  value: PackedSections[K],
+): Uint8Array => encoded(SECTIONS[name], value);
+
+export const encodeRecord = <K extends KeyedSectionName>(
+  name: K,
+  value: PackedRecord<K>,
+): Uint8Array => encoded(RECORDS[name], value);
+
+export interface EncodedDefinition {
+  readonly value: unknown;
+  encoded(): Uint8Array;
+}
+
+export interface StructDefinitionParts {
+  readonly names: Uint8Array;
+  readonly definitions: readonly EncodedDefinition[];
+}
+
+export const structDefinitionParts = (table: StructDefinitionTable): StructDefinitionParts => {
+  const names = new ByteWriter();
+  const definitions: EncodedDefinition[] = [];
+  writeDefinitions(names, table, (value, path) => {
+    definitions.push({
+      value,
+      encoded() {
+        const out = new ByteWriter();
+        writeValue(out, value, path);
+        return out.finish();
+      },
+    });
+  });
+  return { names: names.finish(), definitions };
+};
+
+export const encodeFile = (header: PackedHeader, sections: EncodedSections): Uint8Array => {
   const out = new ByteWriter();
   out.bytes(MAGIC);
   out.u32(PACKED_PROGRAM_VERSION);
@@ -511,18 +571,31 @@ export const encodePacked = (file: PackedUpdate): Uint8Array => {
   );
   const directory = out.skip(PACKED_SECTION_NAMES.length * 8);
   PACKED_SECTION_NAMES.forEach((name, index) => {
-    const value = sections[name];
-    if (value === undefined) {
+    const bytes = sections[name];
+    if (bytes === undefined) {
       return;
     }
     out.align(SECTION_ALIGNMENT);
-    const start = out.length;
-    (SECTIONS[name] as Codec<unknown>).write(out, value);
-    out.setU32(directory + index * 8, start);
-    out.setU32(directory + index * 8 + 4, out.length - start);
+    out.setU32(directory + index * 8, out.length);
+    out.setU32(directory + index * 8 + 4, bytes.length);
+    out.bytes(bytes);
   });
   return out.finish();
 };
+
+export const encodePacked = (file: PackedUpdate): Uint8Array =>
+  encodeFile(
+    file.header,
+    Object.fromEntries(
+      PACKED_SECTION_NAMES.map((name) => {
+        const value = file.sections[name];
+        return [
+          name,
+          value === undefined ? undefined : encoded(SECTIONS[name] as Codec<unknown>, value),
+        ];
+      }),
+    ) as EncodedSections,
+  );
 
 const readHeader = (input: ByteReader): PackedHeader => {
   const magic = input.remaining < MAGIC.length ? [] : input.bytes(MAGIC.length);
