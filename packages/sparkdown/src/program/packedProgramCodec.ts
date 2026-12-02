@@ -302,6 +302,17 @@ const isValueHolder = (value: unknown): value is ValueHolder => {
   return Array.isArray(value) || prototype === Object.prototype || prototype === null;
 };
 
+const dataField = (holder: object, key: string, path: readonly string[]): unknown => {
+  const field = Object.getOwnPropertyDescriptor(holder, key);
+  if (field && !("value" in field)) {
+    throw new PackedProgramError(
+      "unpackable",
+      `The struct definition ${path.join(".")} is computed each time it is read, which a packed program has no form for.`,
+    );
+  }
+  return field?.value;
+};
+
 const writeScalar = (out: ByteWriter, value: unknown): boolean => {
   if (value === null) {
     out.u32(ValueTag.Nil);
@@ -359,7 +370,7 @@ const writeValue = (out: ByteWriter, whole: unknown, path: string[]): void => {
           out.text(key);
         }
         path.push(key);
-        value = (top.holder as Record<string, unknown>)[key];
+        value = dataField(top.holder, key, path);
         top.written += 1;
         break;
       }
@@ -459,13 +470,14 @@ const writeDefinitions = (
   const types = Object.keys(table);
   out.u32(types.length);
   for (const type of types) {
-    const definitions = table[type]!;
+    const definitions = dataField(table, type, [type]) as StructDefinitionTable[string];
     const names = Object.keys(definitions);
     out.text(type);
     out.u32(names.length);
     for (const name of names) {
+      const path = [type, name];
       out.text(name);
-      definition(definitions[name], [type, name]);
+      definition(dataField(definitions, name, path), path);
     }
   }
 };
@@ -531,12 +543,12 @@ export const encodeRecord = <K extends KeyedSectionName>(
   value: PackedRecord<K>,
 ): Uint8Array => encoded(RECORDS[name], value);
 
-export interface EncodedDefinition {
+interface EncodedDefinition {
   readonly value: unknown;
   encoded(): Uint8Array;
 }
 
-export interface StructDefinitionParts {
+interface StructDefinitionParts {
   readonly names: Uint8Array;
   readonly definitions: readonly EncodedDefinition[];
 }

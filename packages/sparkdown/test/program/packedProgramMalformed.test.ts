@@ -1922,6 +1922,41 @@ describe("a root the packed form cannot hold is refused by the packer", () => {
     expect(refusal(() => packProgramUpdate(holding(root, cycle), root))).toEqual(refused);
   });
 
+  test("a struct definition that computes a field when it is read, in a map, in a list, as a definition and as a type, in a program and in an update", () => {
+    const root = editing().compile()!;
+    const computed = (path: string) => ({
+      problem: "unpackable",
+      message: `The struct definition ${path} is computed each time it is read, which a packed program has no form for.`,
+    });
+    const map = Object.freeze({
+      get level() {
+        return 3;
+      },
+    });
+    expect(refusal(() => packProgram(holding(root, map)))).toEqual(computed("kind.name.level"));
+    expect(refusal(() => packProgramUpdate(holding(root, map), root))).toEqual(computed("kind.name.level"));
+    const list = Object.defineProperty([1, 2], 1, { get: () => 3, enumerable: true });
+    expect(refusal(() => packProgram(holding(root, { levels: list })))).toEqual(
+      computed("kind.name.levels.1"),
+    );
+    const tables = (structDefinitions: Record<string, Record<string, unknown>>) =>
+      new ProgramRoot({ ...root.parts, tables: { ...root.tables!, structDefinitions } });
+    const definition = {
+      get name() {
+        return { level: 3 };
+      },
+    };
+    expect(refusal(() => packProgram(tables({ kind: definition })))).toEqual(computed("kind.name"));
+    const type = {
+      get kind() {
+        return { name: { level: 3 } };
+      },
+    };
+    expect(refusal(() => packProgram(tables(type)))).toEqual(computed("kind"));
+    const plain = holding(root, { level: 3, levels: [1, 3] });
+    expect(firstDifference(packProgram(loadProgram(packProgram(plain))), packProgram(plain))).toBe(-1);
+  });
+
   test("a struct value held twice is no value that holds itself", () => {
     const root = editing().compile()!;
     const shared = { name: "Hero", tags: [1, 2] };

@@ -454,6 +454,33 @@ describe("the packed form of a program's values", () => {
     });
   });
 
+  test.each([
+    ["named __proto__", '__proto__ = "kept"', "widget.__proto__", "__proto__"],
+    ["named by an empty text", '[""] = "kept"', 'widget[""]', ""],
+    ["of an ordinary name", 'plain = "kept"', "widget.plain", "plain"],
+  ])("a field %s of a define with no type is in the default the compiler's context gives the type and in what a story reads, compiled and loaded", (_name, property, read, name) => {
+    const source = [
+      "define widget with",
+      `  ${property}`,
+      "end",
+      "scene start",
+      `  Read {${read}}.`,
+      "end",
+      "",
+    ].join("\n");
+    const project = scriptProject("defaults", [["main.sd", source]]);
+    const { compiler } = editingSession(project);
+    const program = quietly(() => compiler.compile({ textDocument: { uri: project.mainUri } }).program);
+    const root = program.chunks!;
+    const held = program.context?.["widget"]?.["$default"];
+    const shown = (played: ProgramRoot) => transcriptOf(played).beats.map((beat) => beat.text.trim());
+    expect({
+      context: held && Object.hasOwn(held, name) ? held[name] : "no own field",
+      compiled: shown(root),
+      loaded: shown(loadProgram(packProgram(root))),
+    }).toEqual({ context: "kept", compiled: ["Read kept."], loaded: ["Read kept."] });
+  });
+
   test("a string keeps every code unit, a lone surrogate, a NUL and a leading byte order mark among them", () => {
     const file = compiled();
     const strings = [
