@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "test-suite.yml"), "utf8");
+const script = fs.readFileSync(path.join(root, ".github", "scripts", "vitest-packages.sh"), "utf8");
 
 const lines = workflow.split(/\r?\n/);
 const start = lines.findIndex((line) => /^\s+include:\s*$/.test(line));
@@ -18,40 +19,60 @@ for (const line of lines.slice(start + 1)) {
 }
 assert.ok(jobs.length > 0, "the include matrix lists at least one job");
 
-for (const job of jobs.filter((job) => job.packages.length > 1)) {
-  assert.ok(job.name, `the entry running ${job.packages.join(", ")} has a name`);
-  assert.equal(job.shards, 1, `${job.name} runs its packages unsharded`);
-}
-const entries = new Map();
+const expectedGroups = {
+  "small packages": [
+    "packages/codemirror-vscode-lsp-client",
+    "packages/impower-ui",
+    "packages/jsonrpc",
+    "packages/opfs-workspace",
+    "packages/spark-debug-adapter",
+    "packages/spark-editor-protocol",
+    "packages/spark-morph",
+    "packages/sparkle-screen-renderer",
+    "vscode-sparkdown",
+  ],
+};
+const expectedShards = { "packages/sparkdown": 4, "packages/spark-engine": 3, "packages/spark-web-player": 2, "packages/sparkdown-document-views": 2 };
+
+const groups = jobs.filter((job) => job.packages.length > 1 || job.name);
+assert.deepEqual(Object.fromEntries(groups.map((job) => [job.name, [...job.packages].sort()])), expectedGroups,
+  "the named matrix entries run exactly the agreed packages together");
+for (const job of groups) assert.equal(job.shards, 1, `${job.name} runs its packages unsharded`);
+
+const shardsOf = new Map();
 for (const job of jobs) {
-  const key = job.packages.join(" ");
-  entries.set(key, [...(entries.get(key) ?? []), job]);
-}
-const owners = new Map();
-for (const key of entries.keys()) {
-  for (const pkg of key.split(" ")) {
-    assert.ok(!owners.has(pkg), `${pkg} appears in one matrix entry, found in "${owners.get(pkg)}" and "${key}"`);
-    owners.set(pkg, key);
+  for (const pkg of job.packages) {
+    const seen = shardsOf.get(pkg) ?? [];
+    assert.ok(seen.every((other) => other.packages.join(" ") === job.packages.join(" ")), `${pkg} appears in one matrix entry`);
+    shardsOf.set(pkg, [...seen, job]);
   }
 }
-const expectedShards = { "packages/sparkdown": 4, "packages/spark-engine": 3, "packages/spark-web-player": 2, "packages/sparkdown-document-views": 2 };
-for (const [key, list] of entries) {
+for (const [pkg, list] of shardsOf) {
   const n = list[0].shards;
-  assert.ok(list.every((job) => job.shards === n), `${key} declares one shard count`);
+  assert.ok(list.every((job) => job.shards === n), `${pkg} declares one shard count`);
   assert.deepEqual(list.map((job) => job.shard).sort((x, y) => x - y), Array.from({ length: n }, (_, i) => i + 1),
-    `${key} lists shards 1..${n} exactly once`);
-  assert.equal(n, expectedShards[key] ?? 1, `${key} runs as the agreed number of shards`);
+    `${pkg} lists shards 1..${n} exactly once`);
+  assert.equal(n, expectedShards[pkg] ?? 1, `${pkg} runs as the agreed number of shards`);
 }
-const matrix = [...owners.keys()];
+const matrix = [...shardsOf.keys()];
 
-const runVitest = workflow.slice(workflow.indexOf("- name: Run vitest"), workflow.indexOf("- name: Require summary lines"));
-assert.ok(runVitest.includes("- name: Run vitest"), "test-suite.yml has a Run vitest step");
-assert.ok(runVitest.includes("SHARD: ${{ matrix.shard }}/${{ matrix.shards }}"), "the Run vitest step binds SHARD to the matrix shard and shards");
-assert.ok(runVitest.includes("PACKAGES: ${{ matrix.package }}"), "the Run vitest step binds PACKAGES to the matrix package list");
-assert.match(runVitest, /for pkg in \$PACKAGES; do/, "the Run vitest step runs every listed package");
-assert.match(runVitest, /npx vitest run [^\n]*--shard="\$SHARD"/, "the Run vitest step passes --shard=$SHARD to vitest");
-const summary = workflow.slice(workflow.indexOf("- name: Require summary lines"), workflow.indexOf("- name: Upload log"));
-assert.ok(summary.includes("PACKAGES: ${{ matrix.package }}"), "the Require summary lines step checks the same package list");
+const jobBlocks = workflow.split(/\r?\n(?=  [A-Za-z0-9_-]+:\s*$)/m);
+const vitestBlocks = jobBlocks.filter((block) => /vitest run|vitest-packages\.sh run/.test(block));
+assert.equal(vitestBlocks.length, 2, "the package matrix and the Luau corpus gate are the two jobs that run vitest");
+for (const block of vitestBlocks) {
+  const job = /^\s*([A-Za-z0-9_-]+):/.exec(block)[1];
+  const summary = /- name: Require summary lines\n\s+if: always\(\)\n\s+env:\n\s+PACKAGES: (.+)\n\s+run: bash \.github\/scripts\/vitest-packages\.sh check\n/.exec(block);
+  assert.ok(summary, `${job} checks its vitest logs with vitest-packages.sh check under if: always()`);
+}
+const vitestJob = vitestBlocks.find((block) => block.includes("vitest-packages.sh run"));
+assert.ok(vitestJob, "the package matrix runs vitest through vitest-packages.sh run");
+assert.ok(vitestJob.includes("PACKAGES: ${{ matrix.package }}\n          SHARD: ${{ matrix.shard }}/${{ matrix.shards }}\n        run: bash .github/scripts/vitest-packages.sh run"),
+  "the Run vitest step binds PACKAGES and SHARD to the matrix entry");
+assert.match(vitestJob, /PACKAGES: \$\{\{ matrix\.package \}\}\n\s+run: bash \.github\/scripts\/vitest-packages\.sh check/, "the summary step checks the matrix entry's packages");
+assert.match(script, /npx vitest run [^\n]*--shard="\$\{SHARD/, "vitest-packages.sh passes the shard to vitest");
+const luau = vitestBlocks.find((block) => block !== vitestJob);
+assert.match(luau, /tee "\$RUNNER_TEMP\/vitest-logs\/packages\/sparkdown\/vitest\.log"/, "the Luau corpus gate writes the log its summary step reads");
+assert.match(luau, /PACKAGES: packages\/sparkdown\n/, "the Luau corpus gate checks the sparkdown log");
 
 const tracked = execFileSync("git", ["ls-files", "-z", "--", "*vitest.config.ts", "**/vitest.config.ts"], { cwd: root, encoding: "utf8", windowsHide: true })
   .split("\0").filter(Boolean)

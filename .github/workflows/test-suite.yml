@@ -27,6 +27,7 @@ jobs:
         .github/workflows/test-suite.yml
         .github/workflows/changed-paths.yml
         .github/scripts/changed-paths.mjs
+        .github/scripts/vitest-packages.sh
 
   vitest:
     needs: changes
@@ -68,7 +69,7 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
 
       - name: Install Chromium for the real-browser tests
-        if: contains(matrix.package, 'packages/sparkdown-document-views') || contains(matrix.package, 'impower-dev') || contains(matrix.package, 'packages/impower-ui') || contains(matrix.package, 'vscode-sparkdown') || contains(matrix.package, 'packages/spark-web-player')
+        if: contains(format(' {0} ', matrix.package), ' packages/sparkdown-document-views ') || contains(format(' {0} ', matrix.package), ' impower-dev ') || contains(format(' {0} ', matrix.package), ' packages/impower-ui ') || contains(format(' {0} ', matrix.package), ' vscode-sparkdown ') || contains(format(' {0} ', matrix.package), ' packages/spark-web-player ')
         run: npx playwright install --with-deps --only-shell chromium
 
       - name: Verify generated definition ASTs
@@ -81,41 +82,13 @@ jobs:
           NO_COLOR: 1
           PACKAGES: ${{ matrix.package }}
           SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
-        run: |
-          set -o pipefail
-          status=0
-          for pkg in $PACKAGES; do
-            echo "=== $pkg ==="
-            mkdir -p "$RUNNER_TEMP/vitest-logs/${pkg//\//-}"
-            (cd "$pkg" && npx vitest run --minWorkers=1 --maxWorkers=2 --reporter=default --shard="$SHARD") 2>&1 | tee "$RUNNER_TEMP/vitest-logs/${pkg//\//-}/vitest.log" || status=1
-          done
-          exit $status
+        run: bash .github/scripts/vitest-packages.sh run
 
-      # workaround(vitest): a worker killed by the OS can leave vitest exiting 0 with no summary (seen with vitest 2.1.9)
       - name: Require summary lines
         if: always()
         env:
           PACKAGES: ${{ matrix.package }}
-        run: |
-          check() {
-            local log="$1" plain files tests
-            test -f "$log" || { echo "No vitest log was written"; return 1; }
-            plain=$(sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' "$log")
-            files=$(grep -E '^[[:space:]]*Test Files[[:space:]]+.*\([0-9]+\)' <<<"$plain" | tail -n 1)
-            tests=$(grep -E '^[[:space:]]*Tests[[:space:]]+.*\([0-9]+\)' <<<"$plain" | tail -n 1)
-            test -n "$files" || { echo "Missing 'Test Files' summary line"; return 1; }
-            test -n "$tests" || { echo "Missing 'Tests' summary line"; return 1; }
-            grep -Eq '[[:space:]][1-9][0-9]*[[:space:]]+passed' <<<"$files" || { echo "No test file passed: $files"; return 1; }
-            grep -Eq '[[:space:]][1-9][0-9]*[[:space:]]+passed' <<<"$tests" || { echo "No test passed: $tests"; return 1; }
-            if grep -Eq '[[:space:]][0-9]+[[:space:]]+failed' <<<"$files$tests"; then echo "Failures reported: $files / $tests"; return 1; fi
-            if grep -Eiq 'Worker exited unexpectedly|heap out of memory|Unhandled (Error|Rejection)|Some tests are still running|unhandled error' <<<"$plain"; then echo "Worker crash, unhandled error or partial-result diagnostic in the log"; return 1; fi
-          }
-          test -n "$PACKAGES" || { echo "No package was named"; exit 1; }
-          status=0
-          for pkg in $PACKAGES; do
-            if result=$(check "$RUNNER_TEMP/vitest-logs/${pkg//\//-}/vitest.log"); then echo "$pkg: summary lines present"; else echo "$pkg: $result"; status=1; fi
-          done
-          exit $status
+        run: bash .github/scripts/vitest-packages.sh check
 
       - name: Upload log
         if: always()
@@ -153,33 +126,14 @@ jobs:
           NO_COLOR: 1
         run: |
           set -o pipefail
-          mkdir -p "$RUNNER_TEMP/vitest-logs/packages-sparkdown"
-          npx vitest run --minWorkers=1 --maxWorkers=2 --reporter=default test/compiler/luauCorpusGate.test.ts test/compiler/luauSyntaxAgreement.test.ts 2>&1 | tee "$RUNNER_TEMP/vitest-logs/packages-sparkdown/vitest.log"
+          mkdir -p "$RUNNER_TEMP/vitest-logs/packages/sparkdown"
+          npx vitest run --minWorkers=1 --maxWorkers=2 --reporter=default test/compiler/luauCorpusGate.test.ts test/compiler/luauSyntaxAgreement.test.ts 2>&1 | tee "$RUNNER_TEMP/vitest-logs/packages/sparkdown/vitest.log"
 
       - name: Require summary lines
         if: always()
         env:
           PACKAGES: packages/sparkdown
-        run: |
-          check() {
-            local log="$1" plain files tests
-            test -f "$log" || { echo "No vitest log was written"; return 1; }
-            plain=$(sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' "$log")
-            files=$(grep -E '^[[:space:]]*Test Files[[:space:]]+.*\([0-9]+\)' <<<"$plain" | tail -n 1)
-            tests=$(grep -E '^[[:space:]]*Tests[[:space:]]+.*\([0-9]+\)' <<<"$plain" | tail -n 1)
-            test -n "$files" || { echo "Missing 'Test Files' summary line"; return 1; }
-            test -n "$tests" || { echo "Missing 'Tests' summary line"; return 1; }
-            grep -Eq '[[:space:]][1-9][0-9]*[[:space:]]+passed' <<<"$files" || { echo "No test file passed: $files"; return 1; }
-            grep -Eq '[[:space:]][1-9][0-9]*[[:space:]]+passed' <<<"$tests" || { echo "No test passed: $tests"; return 1; }
-            if grep -Eq '[[:space:]][0-9]+[[:space:]]+failed' <<<"$files$tests"; then echo "Failures reported: $files / $tests"; return 1; fi
-            if grep -Eiq 'Worker exited unexpectedly|heap out of memory|Unhandled (Error|Rejection)|Some tests are still running|unhandled error' <<<"$plain"; then echo "Worker crash, unhandled error or partial-result diagnostic in the log"; return 1; fi
-          }
-          test -n "$PACKAGES" || { echo "No package was named"; exit 1; }
-          status=0
-          for pkg in $PACKAGES; do
-            if result=$(check "$RUNNER_TEMP/vitest-logs/${pkg//\//-}/vitest.log"); then echo "$pkg: summary lines present"; else echo "$pkg: $result"; status=1; fi
-          done
-          exit $status
+        run: bash .github/scripts/vitest-packages.sh check
 
       - name: Upload log
         if: always()
