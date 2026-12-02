@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { ProgramRoot } from "../../src/program/ProgramRoot";
+import type { ProgramRoot, SequenceRow } from "../../src/program/ProgramRoot";
 import { SymbolKind } from "../../src/program/ProgramSymbols";
 import { testCompiler, testStory, type TestExternals, type TestStory } from "../engineUnderTest";
 import type { Edit } from "../incremental/incremental";
@@ -154,6 +154,21 @@ export const firstDifference = (a: Uint8Array, b: Uint8Array): number => {
   }
   return a.length === b.length ? -1 : shared;
 };
+
+const holderOf = (root: ProgramRoot, row: SequenceRow): SequenceRow => {
+  const owner = row.owner >= 0 ? root.position(row.owner)?.sequence : undefined;
+  return owner ? holderOf(root, owner) : row;
+};
+
+export const bodyRowsAwayFromTheirHolder = (root: ProgramRoot): string[] =>
+  [...root.sequences()].flatMap((row) => {
+    const holder = holderOf(root, row);
+    return holder.flow !== row.flow || holder.kind !== row.kind || holder.uri !== row.uri
+      ? [
+          `row ${row.id} names ${root.table.symbols[row.flow]}, its statement stands in ${root.table.symbols[holder.flow]}`,
+        ]
+      : [];
+  });
 
 type StoryRun = ReturnType<typeof storyRun>;
 
