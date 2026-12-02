@@ -1486,6 +1486,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._styleImageSeen = new WeakSet();
     this._styleImageRestored = new WeakSet();
     this._bends.clear();
+    this._transientStyleImages.clear();
     this._tree = undefined;
     this._building = {
       build: ++this._treeBuilds,
@@ -1848,6 +1849,25 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _styleImageRestored = new WeakSet<Element>();
 
   protected _bends = new Set<StyleBend>();
+
+  protected _transientStyleImages = new Map<string, StyleImageRecord | undefined>();
+
+  override get state() {
+    const base = super.state;
+    const records = this._state.styleImage;
+    if (!this._transientStyleImages?.size || !records) {
+      return base;
+    }
+    const styleImage = { ...records };
+    for (const [id, prior] of this._transientStyleImages) {
+      if (prior) {
+        styleImage[id] = prior;
+      } else {
+        delete styleImage[id];
+      }
+    }
+    return { ...base, styleImage } as typeof base;
+  }
 
   protected _styleSubjects?: { program: unknown; subjects: StyleImageSubject[] };
 
@@ -2279,7 +2299,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         !this.presenceImages(element).has("initial") ||
         bend.settled ||
         (bend.line !== undefined && this._line !== bend.line);
-      const written = this.applyStyleImage(element, picture, settled);
+      const written = this.applyStyleImage(element, picture, settled, true);
       if (written) {
         showing.writes.push(written);
       }
@@ -2297,7 +2317,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return !this._state.image?.[target] && !(index >= 0 && this._state.image?.[`${target}#${index}`]);
   }
 
-  protected applyStyleImage(element: Element, picture: string, settled = false): Promise<void> | undefined {
+  protected applyStyleImage(
+    element: Element,
+    picture: string,
+    settled = false,
+    transient = false,
+  ): Promise<void> | undefined {
+    if (!transient) {
+      this._transientStyleImages.delete(element.id);
+    } else if (!this._transientStyleImages.has(element.id)) {
+      this._transientStyleImages.set(element.id, structuredClone(this._state.styleImage?.[element.id]));
+    }
     this.noteStyleConditions();
     const first = !this._styleImageSeen.has(element);
     this._styleImageSeen.add(element);
@@ -2463,7 +2493,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         continue;
       }
-      const written = this.applyStyleImage(element, picture, settled);
+      const written = this.applyStyleImage(element, picture, settled, instant(element));
       if (written) {
         if (!settled) {
           bend.pending.set(element, picture);

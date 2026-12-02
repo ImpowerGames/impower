@@ -535,6 +535,33 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect(restored.map((m: any) => [shown(m), morphs(m)])).toEqual(restored.map(() => ["ui_box", []]));
   });
 
+  test("a save taken while an `@show` picture holds leaves it out, and the loaded game draws the settled picture first", async () => {
+    const p = await player();
+    p.h.game.module.ui.setMotion(true);
+    const coordinator = new Coordinator(p.h.game, { end: 0, layout: { badge: [{ control: "open", name: "badge" }] } } as any);
+    for (let i = 0; i < 10; i += 1) {
+      await p.pump(1);
+      (coordinator as any)._onTick?.(100);
+    }
+    expect(writesTo(p, "tag").map(shown)).toEqual(["ui_box:shape.folded"]);
+    const tag = (p.h.game.module.ui as any).findIds("tag")[0] as string;
+    expect((p.h.game.module.ui as any)._state.styleImage?.[tag]?.wrote).toBe("ui_box:shape.folded");
+    const checkpoint = p.h.game.save();
+    expect(JSON.parse(checkpoint).modules.ui.styleImage?.[tag]).toBeUndefined();
+    const h = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false, assets: ASSETS, loadCheckpoint: checkpoint });
+    await h.ready;
+    await flushMicrotasks(20);
+    const restored = () =>
+      wire(h.messages).filter(
+        (m: any) => m?.method === "ui/write-image" && m.params.target === "tag" && m.params.instructions.length > 0,
+      );
+    expect(restored().map(shown)).toEqual([]);
+    const [loadedTag] = (h.game.module.ui as any).findIds("tag") as string[];
+    h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: loadedTag, image: "ui_box" } } as any);
+    await flushMicrotasks(20);
+    expect(restored().map((m: any) => [shown(m), m.params.instant, morphs(m)])).toEqual([["ui_box", true, []]]);
+  });
+
   test("with motion off the element shows its settled picture at once", async () => {
     const p = await player();
     const ui = p.h.game.module.ui;
