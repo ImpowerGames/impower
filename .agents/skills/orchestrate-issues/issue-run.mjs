@@ -20,7 +20,7 @@ import { autoCheckpoint, ensureSaved } from "./checkpoint.mjs";
 import { runWatch } from "./watch.mjs";
 import { runParallel } from "./gh-parallel.mjs";
 import { approvalOf, approverLogin } from "../review-pr/approval.mjs";
-import { SUITE_WORKFLOW, classifyChecks, countedChecks, rollupChecks, suiteRunsOf } from "./suite-run.mjs";
+import { SUITE_FILE, SUITE_WORKFLOW, classifyChecks, countedChecks, rollupChecks, suiteRunsOf } from "./suite-run.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const RECORD_VERSION = 2;
@@ -780,7 +780,7 @@ export function githubClient(names, checkout, { run = (cmd, args) => execFileSyn
       return mainCommits.has(sha) || (!/^[0-9a-f]{40}$/.test(sha) && spawnSync("git", ["merge-base", "--is-ancestor", sha, "origin/main"], { cwd: checkout, windowsHide: true }).status === 0);
     },
     worktrees: () => parseWorktrees(run("git", ["worktree", "list", "--porcelain"])),
-    mainRuns: (branch) => JSON.parse(run("gh", ["run", "list", "--repo", code, "--workflow", MAIN_WORKFLOW, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
+    mainRuns: (branch) => JSON.parse(run("gh", ["run", "list", "--repo", code, "--workflow", SUITE_FILE, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
     mainRunJobs: (id) => pages([`repos/${code}/actions/runs/${id}/jobs?per_page=100`]).flatMap((p) => p.jobs ?? []).map((j) => ({ name: j.name, conclusion: j.conclusion })),
   };
 }
@@ -812,7 +812,7 @@ export function mainState(client) {
 const mergedAt = (op, sha) => op.kind === "merge" && op.state === "confirmed" && typeof sha === "string" && sha.length >= 7 && (String(op.mergeCommit ?? "").startsWith(sha) || sha.startsWith(String(op.mergeCommit ?? "-")) || String(op.evidence ?? "").includes(sha));
 export function repairCandidates(snapshot, failedJobs) {
   if (!Array.isArray(failedJobs) || !failedJobs.length) return [];
-  return (snapshot?.tickets ?? []).flatMap((t) => (t.prs ?? []).filter((p) => p.state === "OPEN" && failedJobs.every((name) => classifyChecks(countedChecks(p.checks ?? [], { pr: p.number, head: p.head }), []).some((c) => c.name === name && c.result === "passed"))).map((p) => ({ ticket: t.number, pr: p.number, head: p.head ?? null })));
+  return (snapshot?.tickets ?? []).flatMap((t) => (t.prs ?? []).filter((p) => p.state === "OPEN" && failedJobs.every((name) => classifyChecks(countedChecks(p.checks ?? [], { pr: p.number, head: p.head }), []).some((c) => c.workflow === SUITE_WORKFLOW && c.name === name && c.result === "passed"))).map((p) => ({ ticket: t.number, pr: p.number, head: p.head ?? null })));
 }
 export function redMain(record, mainCi, snapshot = null) {
   if (mainCi?.verdict !== "red") return null;

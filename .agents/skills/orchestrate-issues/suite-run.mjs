@@ -1,6 +1,7 @@
 export const SUITE_WORKFLOW = "Test Suite";
 export const SUITE_GATES = ["test-suite"];
 export const SUITE_PATH = ".github/workflows/test-suite.yml";
+export const SUITE_FILE = SUITE_PATH.split("/").at(-1);
 export const PULL_REQUEST_EVENT = "pull_request";
 
 export const runOf = (url) => Number(/\/actions\/runs\/(\d+)/.exec(url ?? "")?.[1]) || null;

@@ -8,7 +8,7 @@ import { removeJobDir } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH } from "./issue-run.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch } from "./checkpoint.mjs";
 import { approvalOf, approverLogin } from "../review-pr/approval.mjs";
-import { SUITE_GATES, SUITE_WORKFLOW, classifyChecks, countedChecks, foreignReason, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
+import { SUITE_FILE, SUITE_GATES, SUITE_WORKFLOW, classifyChecks, countedChecks, foreignReason, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
 import { readRepos } from "../../repos.mjs";
 import { FIRST_CHECKPOINT_ROUND, roundState, readJournals, restore, acceptanceApplies, checkpointEvidence, trustedCoordinators, writersOf, localGit, threadName } from "./review-checkpoint.mjs";
 
@@ -272,7 +272,8 @@ export function mergeAdmitted(file, { coordinator, expectRevision, ticket, pr, e
       return { blockers, again };
     },
     call: () => {
-      const last = client.pull(pr);
+      let last;
+      try { last = client.approval(pr); } catch (error) { return { ok: false, notCalled: true, message: `right before the merge call PR #${pr}'s state and approval could not be read (${String(error.stderr || error.message).trim().split("\n")[0]})` }; }
       if (last.state !== "OPEN" || last.isDraft || last.approved !== true || last.head !== gate.head) return { ok: false, notCalled: true, message: `right before the merge call PR #${pr} was ${last.state === "OPEN" ? (last.isDraft ? "a draft" : last.approved !== true ? "ready without an approval of its head" : "ready") : last.state} at ${last.head}, not ready and approved at ${gate.head}` };
       return client.merge(pr, gate.head);
     },
@@ -671,6 +672,11 @@ export function integrationClient(names, checkout, { exec = execFileSync, spawn 
         checks: rollupChecks(p.statusCheckRollup, runs),
       };
     },
+    approval: (pr) => {
+      const p = JSON.parse(run(["pr", "view", String(pr), "--repo", repository, "--json", "state,isDraft,headRefOid"]));
+      const reviews = JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/pulls/${pr}/reviews?per_page=100`])).flat();
+      return { state: p.state, isDraft: p.isDraft, head: p.headRefOid, approved: approvalOf(reviews, { login: approver, head: p.headRefOid }) !== null };
+    },
     comments: (n, ticket) => { const t = ticket === undefined ? { repo: tickets, number: n } : thread(n, ticket); return JSON.parse(run(["api", "--paginate", "--slurp", `repos/${t.repo}/issues/${t.number}/comments`])).flat(); },
     protection: (branch) => {
       const required = new Set(), sources = [];
@@ -691,7 +697,7 @@ export function integrationClient(names, checkout, { exec = execFileSync, spawn 
       sources.push("rulesets");
       return { required: [...required], mergeQueue, source: sources.join("; ") };
     },
-    mainRuns: (branch) => JSON.parse(run(["run", "list", "--repo", repository, "--workflow", REPOSITORY_WORKFLOW, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
+    mainRuns: (branch) => JSON.parse(run(["run", "list", "--repo", repository, "--workflow", SUITE_FILE, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
     mainRunJobs: (id) => JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/actions/runs/${id}/jobs?per_page=100`])).flatMap((p) => p.jobs ?? []).map((j) => ({ name: j.name, conclusion: j.conclusion })),
     merge: (pr, head) => {
       const r = spawn("gh", mergeArgs(repository, pr, head), { cwd: checkout, encoding: "utf8", windowsHide: true, timeout: 120000 });

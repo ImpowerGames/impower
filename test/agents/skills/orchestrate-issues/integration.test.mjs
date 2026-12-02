@@ -170,6 +170,7 @@ try {
   const APPROVER = approverLogin(readRepos());
   const client = {
     pull: (pr) => { if (gh.readFail > 0) { gh.readFail--; throw new Error("HTTP 502 while reading the PR"); } const p = structuredClone(gh.pulls.get(pr)); return { ...p, checks: p.checks.map((c) => (c.workflow === "Test Suite" && !("runHead" in c) ? { runPath: ".github/workflows/test-suite.yml", ...c, runHead: p.head, runPrs: [pr] } : c)), approver: APPROVER, approved: p.approvedHead !== undefined && p.approvedHead === p.head }; },
+    approval: (pr) => { if (gh.approvalFail) { const message = gh.approvalFail; gh.approvalFail = null; throw new Error(message); } const p = gh.pulls.get(pr); return { state: p.state, isDraft: p.isDraft, head: p.head, approved: p.approvedHead !== undefined && p.approvedHead === p.head }; },
     comments: (n) => { gh.onComments?.(n); return structuredClone(gh.comments.get(n) ?? []); },
     protection: () => structuredClone(gh.protection),
     mainRuns: () => { if (gh.mainRunsFail) throw new Error(gh.mainRunsFail); return structuredClone(gh.mainRuns ?? []); },
@@ -400,7 +401,7 @@ try {
     assert.deepEqual(one.closes, [41, 43, 41, 42], "with one repository closing references count by number, as before");
     assert.deepEqual(split.closes, [43], "with tickets apart only the tickets repository's references close a ticket: not the code repository's #41, another repository's, or a bare one");
     const pull = [`gh pr view 141 --repo ${REPO} --json state,isDraft,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,mergeCommit,closingIssuesReferences,statusCheckRollup`, `gh api --paginate --slurp repos/${REPO}/pulls/141/reviews?per_page=100`];
-    const shared = [`gh api repos/${REPO}/branches/main/protection/required_status_checks`, `gh api --paginate --slurp repos/${REPO}/rules/branches/main`, `gh run list --repo ${REPO} --workflow Test Suite --branch main --event push --limit 10 --json databaseId,headSha,status,conclusion,createdAt,url`, `gh ${ig.mergeArgs(REPO, 141, "h").join(" ")}`];
+    const shared = [`gh api repos/${REPO}/branches/main/protection/required_status_checks`, `gh api --paginate --slurp repos/${REPO}/rules/branches/main`, `gh run list --repo ${REPO} --workflow test-suite.yml --branch main --event push --limit 10 --json databaseId,headSha,status,conclusion,createdAt,url`, `gh ${ig.mergeArgs(REPO, 141, "h").join(" ")}`];
     const ticketsCalls = (t) => [`gh api repos/${t}/issues/${ISSUE}`, `gh api -X POST repos/${t}/issues/${ISSUE}/comments --input -`, `gh api repos/${t}/issues/comments/9`, `gh api -X PATCH repos/${t}/issues/${ISSUE} -f state=closed -f state_reason=completed`];
     assert.deepEqual(one.calls, [...pull, `gh api --paginate --slurp repos/${REPO}/issues/141/comments`, `gh api --paginate --slurp repos/${REPO}/issues/${ISSUE}/comments`, ...shared, ...ticketsCalls(REPO)], "with one repository every call is today's");
     assert.deepEqual(split.calls, [...pull, `gh api --paginate --slurp repos/${INTERNAL}/issues/41/comments`, `gh api --paginate --slurp repos/${INTERNAL}/issues/${ISSUE}/comments`, ...shared, ...ticketsCalls(INTERNAL)], "with tickets apart the review thread, the parent issue and its closure are on the tickets repository, and the merge stays on the code repository");
@@ -660,6 +661,9 @@ try {
   assert.deepEqual([dismissedBeforeCall.merged, dismissedBeforeCall.state, gh.mergeCalls.length], [false, "failed", callsBeforeSave], dismissedBeforeCall.evidence);
   assert.match(dismissedBeforeCall.evidence, /not run: right before the merge call PR #141 was ready without an approval of its head at [0-9a-f]{40}, not ready and approved at [0-9a-f]{40}; nothing was merged/, "an approval dismissed after the final checks read it stops the merge before it is called");
   gh.pulls.get(141).approvedHead = gh.pulls.get(141).head;
+  const unreadBeforeCall = merge(41, recordFile, "local_coord", src, () => { cp.ensureSaved(recordFile, { coordinator: "local_coord", github: statusGithub, host: SRC }); gh.approvalFail = "HTTP 502 while reading the PR"; });
+  assert.deepEqual([unreadBeforeCall.merged, unreadBeforeCall.state, gh.mergeCalls.length], [false, "failed", callsBeforeSave], unreadBeforeCall.evidence);
+  assert.match(unreadBeforeCall.evidence, /not run: right before the merge call PR #141's state and approval could not be read \(HTTP 502 while reading the PR\); nothing was merged/, "a last read that fails records a merge that was never called, not an interrupted one");
   const leftDuringOwnership = ig.mergeAdmitted(recordFile, { coordinator: "local_coord", expectRevision: record().revision, ticket: 41, pr: 141, takeSnapshot: () => snapshotNow(), readScope: () => scopeNow(), client, git: gitOf(src), afterIntent: () => cp.ensureSaved(recordFile, { coordinator: "local_coord", github: statusGithub, host: SRC }), ownership: (r, id) => { gh.slices.delete(41); return ig.remoteOwnership(r, id); } });
   gh.slices.add(41);
   assert.deepEqual([leftDuringOwnership.merged, leftDuringOwnership.state, gh.mergeCalls.length], [false, "failed", callsBeforeSave], leftDuringOwnership.evidence);

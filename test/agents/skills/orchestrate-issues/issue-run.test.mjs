@@ -70,6 +70,11 @@ function writerAccountingChecks() {
     assert.deepEqual(withRepair.main.fix, [{ ticket: 101, pr: 2417, head: "h2417" }], "the plan names the open PR whose checks pass every failing job, and not one that skipped a job");
     assert.match(withRepair.remaining[0], /to confirm with the gate: #2417 for #101$/);
     assert.deepEqual(run.repairCandidates({ tickets: [{ number: 101, prs: [repairPr(2419, "SUCCESS", "workflow_dispatch"), { ...repairPr(2420, "SUCCESS"), checks: [{ name: "packages (impower-dev)", state: "SUCCESS" }, { name: "test-suite", state: "SUCCESS" }] }] }] }, ["packages (impower-dev)", "test-suite"]), [], "a dispatched run or same-name statuses, which the merge gate does not count, nominate no repair");
+    const mixed = { ...repairPr(2421, "SUCCESS"), checks: [suiteCheck(2421, "test-suite", "SUCCESS"), suiteCheck(2421, "packages (impower-dev)", "SUCCESS", "workflow_dispatch")] };
+    assert.deepEqual(run.repairCandidates({ tickets: [{ number: 101, prs: [mixed] }] }, ["packages (impower-dev)", "test-suite"]), [], "with the PR's own gate eligible, a failing package job passed only by a dispatched run still nominates no repair");
+    assert.deepEqual(run.repairCandidates({ tickets: [{ number: 101, prs: [repairPr(2422, "SUCCESS")] }] }, ["packages (impower-dev)", "test-suite"]).map((c) => c.pr), [2422], "the PR's own run passing every failing job nominates it");
+    const detector = { ...repairPr(2423, "SUCCESS"), checks: [suiteCheck(2423, "changes / detect", "FAILURE"), { name: "changes / detect", workflow: "Typecheck", state: "SUCCESS" }] };
+    assert.deepEqual(run.repairCandidates({ tickets: [{ number: 101, prs: [detector] }] }, ["changes / detect"]), [], "a job of the same name in another workflow does not stand in for the Test Suite's own");
     const other = withMain(red, [{ ...ownMerge, mergeCommit: "a".repeat(40), evidence: "PR #2400 reads back merged" }]);
     assert.deepEqual([other.main?.action, other.main?.owned], ["hold-merges", false], "a red main on another run's merge is no action for this run, which holds its merges");
     assert.match(other.main.reason, /do not wait on the maintainer/);
