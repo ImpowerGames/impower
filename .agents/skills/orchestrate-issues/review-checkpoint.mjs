@@ -284,7 +284,7 @@ export function decide(record, { ticket: number, kind, assessment: a, inspected,
     if (!Array.isArray(e.required)) throw new Error(`The checks branch protection requires were not read, so the acceptance cannot show they passed on ${e.head}: ${e.required ?? "no protection was read"}`);
     const gaps = requiredGaps(e.checks, e.required);
     if (gaps.length) throw new Error(`Every check branch protection requires must have passed on ${e.head}: ${gaps.join("; ")}`);
-    if (narrow) extra.narrow = { packages: narrow.packages, testOnly: narrow.testOnly, basis: narrow.basis, basisRun: narrow.basisRun, waived: narrow.waived };
+    if (narrow) extra.narrow = { packages: narrow.packages, basis: narrow.basis, basisRun: narrow.basisRun, waived: narrow.waived };
     if (inspected !== e.range.diffSha256) throw new Error(`--inspected must be the SHA-256 of the unreviewed diff you read (${e.range.from}..${e.range.to}), which evidence prints; it is ${inspected ?? "missing"}`);
     if (!Array.isArray(a.verification) || !a.verification.length || !a.verification.every(present)) throw new Error("An acceptance lists the verification that passed on the final head in verification");
     extra.authority = record.invocation.text;

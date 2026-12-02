@@ -694,10 +694,10 @@ try {
     pull42.checks = [suite("changes / detect", "SUCCESS"), suite("packages/core", "SUCCESS"), suite("packages/ui (1/2)", "IN_PROGRESS"), suite("packages/ui (2/2)", "QUEUED"), { name: "hook-tests", workflow: "Hook Tests", state: "SUCCESS", startedAt: at() }];
     pull42.mergeState = "UNSTABLE";
     const real = ig.gatherFacts({ record: record(), ticket: 42, pr: 142, client, git: gitOf(src) });
-    assert.deepEqual([real.narrow.from, real.narrow.head, real.narrow.affected.narrow, real.narrow.affected.testOnly, real.narrow.affected.packages, real.narrow.basis.run, real.narrow.required], [h42[3], correction, true, true, ["packages/core"], 9, []], "the gate reads the accepted tail from the acceptance's range to the head, the reviewed head's run and the protection");
+    assert.deepEqual([real.narrow.from, real.narrow.head, real.narrow.affected.narrow, real.narrow.affected.packages, real.narrow.basis.run, real.narrow.required], [h42[3], correction, true, ["packages/core"], 9, []], "the gate reads the accepted tail from the acceptance's range to the head, the reviewed head's run and the protection");
     const realGate = gate(42, record(), real);
     trace("gate-42-narrow", realGate);
-    assert.deepEqual([realGate.admitted, realGate.disposition, realGate.narrow], [true, "accepted-unreviewed", { applies: true, packages: ["packages/core"], testOnly: true, basis: h42[3], basisRun: 9, tolerated: ["Test Suite / packages/ui (1/2)", "Test Suite / packages/ui (2/2)", "Test Suite / test-suite"], waived: [{ label: "Test Suite / packages/ui (1/2)", state: "IN_PROGRESS" }, { label: "Test Suite / packages/ui (2/2)", state: "QUEUED" }, { label: "Test Suite / test-suite", state: "NOT_STARTED" }] }], `a test-only tail merges on its package's green jobs while the aggregate gate job has not been created: ${realGate.blockers.join(" | ")}`);
+    assert.deepEqual([realGate.admitted, realGate.disposition, realGate.narrow], [true, "accepted-unreviewed", { applies: true, packages: ["packages/core"], basis: h42[3], basisRun: 9, tolerated: ["Test Suite / packages/ui (1/2)", "Test Suite / packages/ui (2/2)", "Test Suite / test-suite"], waived: [{ label: "Test Suite / packages/ui (1/2)", state: "IN_PROGRESS" }, { label: "Test Suite / packages/ui (2/2)", state: "QUEUED" }, { label: "Test Suite / test-suite", state: "NOT_STARTED" }] }], `a test-only tail merges on its package's green jobs while the aggregate gate job has not been created: ${realGate.blockers.join(" | ")}`);
     {
       const corePending = { head: correction, checks: pull42.checks.map((c) => (c.name === "packages/core" ? suite("packages/core", "IN_PROGRESS") : c)) };
       const timeline = [corePending, corePending, corePending, { head: correction, checks: pull42.checks }];
@@ -727,20 +727,20 @@ try {
     }
     pull42.checks = [suite("test-suite", "IN_PROGRESS"), suite("packages/core", "SUCCESS"), suite("packages/ui (1/2)", "IN_PROGRESS"), suite("app", "QUEUED"), { name: "hook-tests", workflow: "Hook Tests", state: "SUCCESS", startedAt: at() }];
     const facts = ig.gatherFacts({ record: record(), ticket: 42, pr: 142, client, git: gitOf(src) });
-    const graph = { workspaces: ["app", "packages/core", "packages/ui"], edges: [["packages/core", "packages/ui"], ["packages/ui", "app"]], referenced: [], jobs: ["app", "packages/core", "packages/ui"], jobNames: ["app", "packages/core", "packages/ui (1/2)", "packages/ui (2/2)"] };
+    const graph = { workspaces: ["app", "packages/core", "packages/ui"], named: [], sourceReads: [], readers: [], jobs: ["app", "packages/core", "packages/ui"], jobNames: ["app", "packages/core", "packages/ui (1/2)", "packages/ui (2/2)"] };
     const basis = [{ name: "app", conclusion: "success" }, { name: "packages/ui (1/2)", conclusion: "success" }, { name: "packages/ui (2/2)", conclusion: "success" }, { name: "test-suite", conclusion: "success" }];
     const narrowed = (files, jobs = basis, more = {}) => ({ ...facts, pull: client.pull(142), ...more, narrow: { ...facts.narrow, graph, affected: nt.affectedPackages(files, graph), basis: { sha: facts.narrow.from, run: 9, jobs }, required: more.protection?.required ?? [] } });
     const wide = gate(42, record(), narrowed(["packages/core/test/core.test.ts", "README.md"]));
     blocked(wide, /checks Test Suite \/ test-suite, Test Suite \/ packages\/ui \(1\/2\), Test Suite \/ app still pending/, "a tail touching anything else waits for the full suite");
-    assert.match(wide.narrow.reasons.join("; "), /README\.md, outside every workspace package/);
+    assert.match(wide.narrow.reasons.join("; "), /README\.md, which is not a package test file/);
     const testOnly = gate(42, record(), narrowed(["packages/core/test/core.test.ts"]));
     trace("gate-42-narrow", testOnly);
-    assert.deepEqual([testOnly.admitted, testOnly.disposition, testOnly.narrow], [true, "accepted-unreviewed", { applies: true, packages: ["packages/core"], testOnly: true, basis: h42[3], basisRun: 9, tolerated: ["Test Suite / app", "Test Suite / packages/ui (1/2)", "Test Suite / test-suite"], waived: [{ label: "Test Suite / app", state: "QUEUED" }, { label: "Test Suite / packages/ui (1/2)", state: "IN_PROGRESS" }, { label: "Test Suite / test-suite", state: "IN_PROGRESS" }] }], `a test-only tail merges on its package's green jobs: ${testOnly.blockers.join(" | ")}`);
+    assert.deepEqual([testOnly.admitted, testOnly.disposition, testOnly.narrow], [true, "accepted-unreviewed", { applies: true, packages: ["packages/core"], basis: h42[3], basisRun: 9, tolerated: ["Test Suite / app", "Test Suite / packages/ui (1/2)", "Test Suite / test-suite"], waived: [{ label: "Test Suite / app", state: "QUEUED" }, { label: "Test Suite / packages/ui (1/2)", state: "IN_PROGRESS" }, { label: "Test Suite / test-suite", state: "IN_PROGRESS" }] }], `a test-only tail merges on its package's green jobs: ${testOnly.blockers.join(" | ")}`);
     pull42.checks = pull42.checks.map((c) => (c.name === "app" ? suite("app", "SUCCESS") : c.name === "packages/ui (1/2)" ? suite("packages/ui (1/2)", "SUCCESS") : c)).concat(suite("packages/ui (2/2)", "SUCCESS"));
-    const named = gate(42, record(), narrowed(["packages/core/src/core.ts"]));
-    assert.deepEqual([named.admitted, named.narrow?.packages, named.narrow?.testOnly, named.narrow?.tolerated], [true, ["app", "packages/core", "packages/ui"], false, ["Test Suite / test-suite"]], `a tail confined to named packages merges once they and their dependents are green: ${named.blockers.join(" | ")}`);
+    const sourceTail = gate(42, record(), narrowed(["packages/core/src/core.ts"]));
+    blocked(sourceTail, /check Test Suite \/ test-suite still pending/, "a tail with a source file waits for the full suite, its gate included, even with every package job green");
+    assert.match(sourceTail.narrow.reasons.join("; "), /core\.ts, which is not a package test file/);
     pull42.checks = pull42.checks.map((c) => (c.name === "app" ? suite("app", "IN_PROGRESS") : c));
-    blocked(gate(42, record(), narrowed(["packages/core/src/core.ts"])), /Test Suite \/ app still pending/, "a dependent package's job that has not passed holds a package change");
     blocked(gate(42, record(), narrowed(["packages/core/test/core.test.ts"], basis.filter((j) => j.name !== "app"))), /Test Suite \/ app still pending/, "an unaffected job that never passed on the reviewed head holds the merge");
     blocked(gate(42, record(), narrowed(["packages/core/test/core.test.ts"], basis, { protection: { ...facts.protection, required: ["test-suite"] } })), /checks .*test-suite.* still pending/, "a gate branch protection requires is never tolerated");
     blocked(gate(42, record(), narrowed(["packages/core/test/core.test.ts"], basis, { protection: { ...facts.protection, required: ["app"] } })), /checks .*Test Suite \/ app.* still pending/, "a package job branch protection requires is never tolerated");

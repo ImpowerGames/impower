@@ -6,6 +6,8 @@ export const SUITE_GATE = "test-suite";
 export const SUITE_FILE = ".github/workflows/test-suite.yml";
 const TEST_NAME = /\.(test|spec)\.[cm]?[jt]sx?$/;
 const TEST_DIR = /(^|\/)(test|tests|__tests__)\//;
+const RUNTIME = /(^|\/)src\//;
+const looksTest = (file) => TEST_NAME.test(file) && TEST_DIR.test(file);
 
 const PASSED = new Set(["SUCCESS", "NEUTRAL"]);
 const PENDING = new Set(["", "PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING", "REQUESTED"]);
@@ -60,91 +62,40 @@ export function workspaceGraph(tree, rev, extraPaths = []) {
     if (p.endsWith("/*")) for (const d of tree.dirs(rev, p.slice(0, -2))) dirs.add(d);
     else dirs.add(p);
   }
-  const workspaces = [];
-  for (const dir of [...dirs].filter((d) => !excluded.has(d)).sort()) {
-    const text = tree.show(rev, `${dir}/package.json`);
-    if (text === null) continue;
-    const pkg = JSON.parse(text);
-    workspaces.push({ dir, name: pkg.name ?? null, deps: [...new Set(["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"].flatMap((k) => Object.keys(pkg[k] ?? {})))] });
-  }
-  const owner = (file) => workspaces.filter((w) => within(file, w.dir)).sort((a, b) => b.dir.length - a.dir.length)[0]?.dir ?? null;
-  const edges = new Set(), testReads = new Set(), referenced = new Set(), dirRefs = new Set();
-  const looksTest = (file) => TEST_NAME.test(file) && TEST_DIR.test(file);
-  const byName = new Map(workspaces.filter((w) => w.name).map((w) => [w.name, w.dir]));
-  for (const w of workspaces) for (const d of w.deps) if (byName.has(d) && byName.get(d) !== w.dir) edges.add(`${byName.get(d)}\n${w.dir}`);
-  const files = new Set([...tree.files(rev), ...extraPaths]), folders = new Set([""]), byStem = new Map();
-  for (const f of files) {
-    const parts = f.split("/");
-    for (let i = 1; i < parts.length; i++) folders.add(parts.slice(0, i).join("/"));
-    for (const key of new Set([f, stripExt(f)])) (byStem.get(key) ?? byStem.set(key, []).get(key)).push(f);
-  }
-  const named = (target) => (GLOB.test(target) ? [...files].filter((f) => covers(target, f)) : byStem.get(target) ?? []);
-  const refs = [], refsOf = new Map();
-  for (const { file, spec } of tree.relativeStrings(rev, workspaces.map((w) => w.dir))) {
+  const workspaces = [...dirs].filter((d) => !excluded.has(d) && tree.show(rev, `${d}/package.json`) !== null).sort();
+  const owner = (path) => workspaces.filter((w) => within(path, w)).sort((a, b) => b.length - a.length)[0] ?? null;
+  const files = new Set([...tree.files(rev), ...extraPaths]), folders = new Set([""]);
+  for (const f of files) { const parts = f.split("/"); for (let i = 1; i < parts.length; i++) folders.add(parts.slice(0, i).join("/")); }
+  const named = new Map(), sourceReads = new Map(), readers = new Set();
+  for (const { file, spec } of tree.relativeStrings(rev, workspaces)) {
     const target = resolveSpec(file, spec), from = owner(file);
     if (!from) continue;
-    const ref = { file, from, target, dir: !GLOB.test(target) && !files.has(target) && folders.has(target) };
-    ref.names = ref.dir ? [] : named(target);
-    refs.push(ref);
-    (refsOf.get(file) ?? refsOf.set(file, []).get(file)).push(ref);
+    const dir = !GLOB.test(target) && !files.has(target) && folders.has(target);
+    if (!dir) { if (!named.has(target)) named.set(target, file); }
+    else if (RUNTIME.test(file) && !looksTest(file)) { if (!sourceReads.has(target)) sourceReads.set(target, file); }
+    const reach = GLOB.test(target) ? target.split("/").filter((_, i, parts) => !parts.slice(0, i + 1).some((p) => GLOB.test(p))).join("/") : target;
+    if ((!RUNTIME.test(file) || looksTest(file)) && !within(reach, from)) readers.add(from);
   }
-  const closure = (seeds) => {
-    const seen = new Set(), queue = [...seeds];
-    while (queue.length) {
-      const f = queue.pop();
-      if (seen.has(f)) continue;
-      seen.add(f);
-      for (const r of refsOf.get(f) ?? []) queue.push(...r.names);
-    }
-    return seen;
-  };
-  const runtime = closure([...files].filter((f) => /(^|\/)src\//.test(f) && !looksTest(f)));
-  for (const r of refs) {
-    const run = runtime.has(r.file), reads = run ? edges : testReads;
-    if (r.dir) {
-      for (const w of workspaces) if (w.dir !== r.from && (within(w.dir, r.target) || within(r.target, w.dir))) reads.add(`${w.dir}\n${r.from}`);
-      dirRefs.add(`${r.target}\n${r.from}\n${run ? "source" : "test"}`);
-      continue;
-    }
-    for (const to of new Set([...r.names, ...(GLOB.test(r.target) ? [] : [r.target])].map(owner).filter(Boolean))) if (to !== r.from) reads.add(`${to}\n${r.from}`);
-  }
-  const seeds = refs.filter((r) => !r.dir && (!looksTest(r.file) || r.names.some((n) => owner(n) !== r.from))).flatMap((r) => r.names);
-  for (const f of closure(seeds)) referenced.add(f);
   const suite = tree.show(rev, SUITE_FILE) ?? "";
   const jobNames = matrixJobs(suite).map((j) => (j.shards > 1 ? `${j.package} (${j.shard}/${j.shards})` : j.package));
   const jobs = [...new Set(jobNames.map((n) => n.replace(/ \(\d+\/\d+\)$/, "")))].sort();
-  return { workspaces: workspaces.map((w) => w.dir), edges: [...edges].map((e) => e.split("\n")).sort(), testReads: [...testReads].filter((e) => !edges.has(e)).map((e) => e.split("\n")).sort(), referenced: [...referenced].sort(), dirRefs: [...dirRefs].map((e) => e.split("\n")).sort(), jobs, jobNames: [...new Set(jobNames)].sort() };
+  return { workspaces, named: [...named].sort(), sourceReads: [...sourceReads].sort(), readers: [...readers].sort(), jobs, jobNames: [...new Set(jobNames)].sort() };
 }
 
-const isTestFile = (file, graph) => TEST_NAME.test(file) && TEST_DIR.test(file) && !(graph.referenced ?? []).includes(file);
-
 export function affectedPackages(files, graph) {
-  const enclosing = (file) => graph.workspaces.filter((d) => within(file, d));
-  const dependents = new Map();
-  for (const [to, from] of graph.edges) (dependents.get(to) ?? dependents.set(to, new Set()).get(to)).add(from);
-  const outside = [], untested = [], affected = new Set(), sources = new Set(), readBySource = new Set();
+  const reasons = files.length ? [] : ["the tail changes no file"], affected = new Set();
   for (const file of files) {
-    const dirs = enclosing(file);
-    if (!dirs.length) { outside.push(file); continue; }
-    if (!dirs.some((d) => graph.jobs.includes(d))) untested.push(file);
-    const test = isTestFile(file, graph);
-    for (const d of dirs) { affected.add(d); if (!test) sources.add(d); }
-    if (test) for (const [dir, reader, kind] of graph.dirRefs ?? []) if (within(file, dir)) for (const d of enclosing(reader)) { affected.add(d); if (kind === "source") { sources.add(d); readBySource.add(file); } }
+    const dirs = graph.workspaces.filter((d) => within(file, d)).filter((d) => graph.jobs.includes(d));
+    const naming = graph.named.find(([target]) => covers(target, file));
+    const reading = graph.sourceReads.find(([dir]) => within(file, dir));
+    if (!looksTest(file)) reasons.push(`the tail changes ${file}, which is not a package test file`);
+    else if (!dirs.length) reasons.push(`the tail changes ${file}, in no package the ${SUITE_WORKFLOW} workflow tests`);
+    else if (naming) reasons.push(`the tail changes ${file}, which ${naming[1]} names by path`);
+    else if (reading) reasons.push(`the tail changes ${file}, under ${reading[0] || "the repository root"}, which the source file ${reading[1]} reads`);
+    for (const d of dirs) affected.add(d);
   }
-  const parents = (d) => graph.workspaces.filter((w) => w !== d && within(d, w));
-  const queue = [...sources], seen = new Set(sources);
-  while (queue.length) { const at = queue.shift(); for (const next of [...(dependents.get(at) ?? []), ...parents(at)]) if (!seen.has(next)) { seen.add(next); affected.add(next); queue.push(next); } }
-  for (const [read, reader] of graph.testReads ?? []) if (seen.has(read)) for (const d of enclosing(reader)) affected.add(d);
-  const reasons = [
-    ...(files.length ? [] : ["the tail changes no file"]),
-    ...(outside.length ? [`the tail changes ${outside.join(", ")}, outside every workspace package`] : []),
-    ...(untested.length ? [`the tail changes ${untested.join(", ")}, in no package the ${SUITE_WORKFLOW} workflow tests`] : []),
-  ];
-  return {
-    narrow: reasons.length === 0, reasons,
-    testOnly: files.length > 0 && files.every((f) => isTestFile(f, graph) && !readBySource.has(f)),
-    packages: [...affected].filter((d) => graph.jobs.includes(d)).sort(),
-  };
+  for (const d of graph.readers) if (graph.jobs.includes(d)) affected.add(d);
+  return { narrow: reasons.length === 0, reasons, packages: [...affected].sort() };
 }
 
 export const jobPackage = (name, jobs) => { const base = String(name).replace(/ \(\d+\/\d+\)$/, ""); return jobs.includes(base) ? base : null; };
@@ -207,7 +158,7 @@ export function narrowCi({ checks, required = [], narrow }) {
   for (const c of head.filter((x) => x.workflow !== SUITE_WORKFLOW)) if (c.result !== "passed" && c.result !== "skipped") reasons.push(`${label(c)} is ${c.result} on the head`);
   reasons.push(...requiredGaps(checks, [...needed]));
   if (reasons.length) return refuse(reasons);
-  return { applies: true, reasons: [], tolerated: waived.map((w) => w.label), waived, packages: affected.packages, testOnly: affected.testOnly, basis: basis.sha, basisRun: basis.run };
+  return { applies: true, reasons: [], tolerated: waived.map((w) => w.label), waived, packages: affected.packages, basis: basis.sha, basisRun: basis.run };
 }
 
 export function readNarrow({ tree, from, head, basisRun, requiredChecks }) {
@@ -258,6 +209,6 @@ export const requiredChecksOf = (run, repository, branch) => () => {
   return p.required;
 };
 
-export const narrowText = (n) => `the unreviewed tail is narrow${n.testOnly ? " (test files only)" : ""}: it affects ${n.packages.join(", ") || "no Test Suite package"}, whose ${SUITE_WORKFLOW} jobs passed on the head; every other package's jobs passed on the head or in ${SUITE_WORKFLOW} run ${n.basisRun} on \`${n.basis}\`; not yet passed on the head: ${(n.waived ?? []).map((w) => `${w.label} (${w.state})`).join(", ") || "none"}`;
+export const narrowText = (n) => `the unreviewed tail changes only package test files: it affects ${n.packages.join(", ")}, whose ${SUITE_WORKFLOW} jobs passed on the head; every other package's jobs passed on the head or in ${SUITE_WORKFLOW} run ${n.basisRun} on \`${n.basis}\`; not yet passed on the head: ${(n.waived ?? []).map((w) => `${w.label} (${w.state})`).join(", ") || "none"}`;
 
 export const suiteComplete = (checks) => latestChecks(checks).some((c) => c.workflow === SUITE_WORKFLOW && c.name === SUITE_GATE && resultOf(c.state) === "passed");

@@ -202,7 +202,7 @@ export function admission(record, { ticket: number, pr, snapshot, facts, git, ru
     disposition, reviewedHead: e.reviewedHead, completedRound: e.completedRound, ...(acceptance && { acceptance }),
     mergedSince: covered ? chain.slice(0, chain.indexOf(covered)) : [],
     ciMain, containsMain, mainCi,
-    checks, required, requiredFrom: protection.source, ...(narrow && { narrow: narrow.applies ? { applies: true, packages: narrow.packages, testOnly: narrow.testOnly, basis: narrow.basis, basisRun: narrow.basisRun, tolerated: narrow.tolerated, waived: narrow.waived } : { applies: false, reasons: narrow.reasons } }), blockers: unique,
+    checks, required, requiredFrom: protection.source, ...(narrow && { narrow: narrow.applies ? { applies: true, packages: narrow.packages, basis: narrow.basis, basisRun: narrow.basisRun, tolerated: narrow.tolerated, waived: narrow.waived } : { applies: false, reasons: narrow.reasons } }), blockers: unique,
   };
 }
 
