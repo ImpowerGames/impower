@@ -35,11 +35,21 @@ export function foreignReason(c, { pr, head }) {
 const PASSED = new Set(["SUCCESS", "NEUTRAL"]);
 const PENDING = new Set(["", "PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING", "REQUESTED"]);
 
-export function suiteGate(checks, where) {
+export function classifyChecks(checks, required) {
   const when = (c) => Date.parse(c.startedAt ?? c.completedAt ?? "") || 0;
-  const own = checks.filter((c) => SUITE_GATES.includes(c.name) && ownSuiteRun(c, where));
-  if (!own.length) return { result: "missing", state: null };
-  const latest = own.reduce((a, b) => (when(b) >= when(a) ? b : a));
-  const s = String(latest.state ?? "").toUpperCase();
-  return { result: PASSED.has(s) ? "passed" : s === "SKIPPED" ? "skipped" : PENDING.has(s) ? "pending" : "failed", state: latest.state ?? null };
+  const latest = new Map();
+  for (const c of checks) {
+    const key = `${c.workflow ?? ""}/${c.name}`, seen = latest.get(key);
+    if (!seen || when(c) >= when(seen)) latest.set(key, c);
+  }
+  return [...latest.values()].map((c) => {
+    const s = String(c.state ?? "").toUpperCase();
+    const result = PASSED.has(s) ? "passed" : s === "SKIPPED" ? "skipped" : PENDING.has(s) ? "pending" : "failed";
+    return { name: c.name, workflow: c.workflow ?? null, state: c.state ?? null, result, required: required.includes(c.name) };
+  });
+}
+
+export function suiteGate(checks, where) {
+  const own = classifyChecks(checks.filter((c) => SUITE_GATES.includes(c.name) && ownSuiteRun(c, where)), SUITE_GATES);
+  return own.length ? { result: own[0].result, state: own[0].state } : { result: "missing", state: null };
 }

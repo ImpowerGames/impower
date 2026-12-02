@@ -1,4 +1,4 @@
-import { rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
+import { countedChecks, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -201,7 +201,7 @@ export function checkpointEvidence({ pr, state, pull, comments, git, trusted, re
     if (!adjudication) blockers.push(`report ${r.comment} (round ${r.round}, ${r.reviewerId ?? "reviewer"}) has no adjudication comment naming it`);
     return { ...r, adjudication: adjudication?.id ?? null, adjudicatedAt: adjudication?.created_at ?? null };
   });
-  const checks = pull.checks.map((c) => ({ name: c.name, state: c.state, result: checkResult(c.state) }));
+  const checks = countedChecks(pull.checks, { pr, head: pull.head }).map((c) => ({ name: c.name, state: c.state, result: checkResult(c.state) }));
   const gate = suiteGate(pull.checks, { pr, head: pull.head });
   if (ci && !checks.length) blockers.push(`no CI check has started on ${pull.head}`);
   const failed = checks.filter((c) => c.result === "failed");

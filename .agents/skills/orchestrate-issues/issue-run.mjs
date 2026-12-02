@@ -20,6 +20,7 @@ import { autoCheckpoint, ensureSaved } from "./checkpoint.mjs";
 import { runWatch } from "./watch.mjs";
 import { runParallel } from "./gh-parallel.mjs";
 import { approvalOf, approverLogin } from "../review-pr/approval.mjs";
+import { SUITE_WORKFLOW } from "./suite-run.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const RECORD_VERSION = 2;
@@ -785,7 +786,7 @@ export function githubClient(names, checkout, { run = (cmd, args) => execFileSyn
 }
 
 export const MAIN_BRANCH = "main";
-export const MAIN_WORKFLOW = "Test Suite";
+export const MAIN_WORKFLOW = SUITE_WORKFLOW;
 const GREEN_RUN = new Set(["SUCCESS", "NEUTRAL"]);
 const FAILED_JOB = new Set(["failure", "timed_out", "cancelled", "startup_failure", "action_required"]);
 export function mainVerdict(runs) {

@@ -84,4 +84,12 @@ assert.equal(groupOf(pr("synchronize", false)), ready, "a push to a ready pull r
 assert.notEqual(groupOf(pr("synchronize", true)), ready, "a draft's empty run never cancels the suite of the head under review");
 assert.notEqual(groupOf({ event_name: "workflow_dispatch", ref: "refs/heads/main", event: {} }), groupOf({ event_name: "push", ref: "refs/heads/main", event: {} }), "a dispatch on main never cancels main's own push run");
 
+const detector = fs.readFileSync(path.join(root, ".github", "workflows", "changed-paths.yml"), "utf8");
+assert.match(detector, /^ {10}PR_BASE: \$\{\{ github\.event\.pull_request\.base\.sha \}\}$/m, "path detection takes the pull request's base commit from the event");
+assert.match(detector, /^ {10}PR_HEAD: \$\{\{ github\.event\.pull_request\.head\.sha \}\}$/m, "path detection takes the pull request's head commit from the event");
+const prBranch = /if \[ "\$EVENT" = "pull_request" \]; then\n([\s\S]*?)\n {10}else/.exec(detector)?.[1] ?? "";
+assert.match(prBranch, /gh api "repos\/\$GITHUB_REPOSITORY\/compare\/\$PR_BASE\.\.\.\$PR_HEAD" --jq '\.files'/, "a pull_request run lists the files between the event's own commits");
+assert.doesNotMatch(detector, /pulls\/\$PR_NUMBER\/files/, "no run lists the pull request's live files, which a later push changes while an earlier run still waits");
+assert.match(prBranch, /limit=300/, "the comparison's 300-file cap is treated as a listing that may be incomplete");
+
 console.log("PASS: the Test Suite skips drafts, runs on ready_for_review, on pushes to ready pull requests, on main and on dispatch, and a draft's run never cancels a ready head's run");

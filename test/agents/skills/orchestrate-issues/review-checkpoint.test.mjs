@@ -40,11 +40,13 @@ try {
 
   let clock = 0;
   const at = () => new Date(Date.UTC(2026, 9, 12, 0, clock++)).toISOString();
-  const pull = { state: "OPEN", head: c.round3, branch: "feat/42-thing", checks: [{ name: "test-suite", state: "IN_PROGRESS" }] };
+  const pull = { state: "OPEN", head: c.round3, branch: "feat/42-thing", checks: [] };
+  const ownRun = (state, more = {}) => ({ name: "test-suite", workflow: "Test Suite", state, event: "pull_request", runHead: pull.head, runPrs: [500], followsHead: !("runHead" in more), ...more });
+  pull.checks = [ownRun("IN_PROGRESS")];
   const comments = [];
   let nextId = 1000;
   const comment = (body) => { const time = at(); const posted = { id: nextId++, created_at: time, updated_at: time, body }; comments.push(posted); return posted; };
-  const client = { pull: () => structuredClone(pull), comments: () => structuredClone(comments) };
+  const client = { pull: () => { const p = structuredClone(pull); return { ...p, checks: p.checks.map(({ followsHead, ...c }) => (followsHead ? { ...c, runHead: p.head } : c)) }; }, comments: () => structuredClone(comments) };
   const repo = rc.localGit(checkout, { fetch: () => {}, base: () => baseCommit });
   const evidence = () => rc.gatherEvidence({ record: record(), ticket: 42, pr: 500, client, git: repo });
 
@@ -132,9 +134,9 @@ try {
   e = evidence();
   assert.ok(e.blockers.some((b) => new RegExp(`report ${undirected3.report.id} .* has no adjudication`).test(b)), e.blockers.join("; "));
   adjudicate(undirected3.report);
-  pull.checks = [{ name: "test-suite", state: "FAILURE" }];
+  pull.checks = [ownRun("FAILURE")];
   assert.ok(evidence().blockers.some((b) => /CI failed on/.test(b)));
-  pull.checks = [{ name: "test-suite", state: "IN_PROGRESS" }];
+  pull.checks = [ownRun("IN_PROGRESS")];
   e = evidence();
   assert.deepEqual(e.blockers, []);
   assert.equal(e.due, true, "the first checkpoint is due once round 3's reviewers exited, every report is adjudicated and CI has not failed");
@@ -230,7 +232,7 @@ try {
   assert.throws(() => change((r) => rc.decide(r, { ticket: 42, kind: "maintainer", assessment: assess({ question: "q2" }), evidence: evidence(), maintainerRequest: asked({ number: 9050 }) })), /a new decision of kind maintainer keeps that request/, "another question waits until the first is released");
 
   pull.head = c.final;
-  pull.checks = [{ name: "test-suite", state: "IN_PROGRESS" }];
+  pull.checks = [ownRun("IN_PROGRESS")];
   const acceptance = assess({
     mechanisms: "Across five rounds, three of the seven accepted findings were one class (existing work losing its place); the round-3 repair moved it to one predicate, and rounds 4 and 5 found no further instance.",
     regressions: "One correction-induced defect (round 3's container release), fixed and confirmed by round 5's corrections reviewer; none since.",
@@ -244,7 +246,6 @@ try {
   });
   e = evidence();
   assert.throws(() => change((r) => rc.decide(r, { ticket: 42, kind: "accept-unreviewed", maintainerRequest: released9043, assessment: acceptance, inspected: e.range.diffSha256, evidence: e })), /Every CI check .* must have passed: test-suite pending/);
-  const ownRun = (state, more = {}) => ({ name: "test-suite", workflow: "Test Suite", state, event: "pull_request", runHead: pull.head, runPrs: [500], ...more });
   pull.checks = [ownRun("SKIPPED"), { name: "skills-checks", state: "SKIPPED" }];
   e = evidence();
   assert.deepEqual(e.suiteGate, { result: "skipped", state: "SKIPPED" }, "a draft's run leaves the gate skipped, which evidence does not read as passed");
@@ -254,6 +255,10 @@ try {
   assert.equal(e.suiteGate.result, "missing", "a dispatched run is not the PR's own");
   pull.checks = [{ name: "test-suite", state: "SUCCESS" }, { name: "skills-checks", state: "SKIPPED" }];
   assert.equal(evidence().suiteGate.result, "missing", "a same-name status outside the Test Suite workflow is not the PR's own run");
+  pull.checks = [ownRun("SUCCESS"), ownRun("FAILURE", { event: "workflow_dispatch", runPrs: [] }), ownRun("IN_PROGRESS", { event: "workflow_dispatch", runPrs: [] }), { name: "skills-checks", state: "SKIPPED" }];
+  e = evidence();
+  assert.deepEqual(e.checks.map((x) => [x.name, x.result]), [["test-suite", "passed"], ["skills-checks", "passed"]], "a failed or pending dispatched run, which the merge gate ignores, neither blocks nor holds the checkpoint");
+  assert.ok(!e.blockers.some((b) => /CI failed/.test(b)), e.blockers.join(" | "));
   pull.checks = [ownRun("SUCCESS"), { name: "skills-checks", state: "SKIPPED" }];
   e = evidence();
   assert.deepEqual(e.suiteGate, { result: "passed", state: "SUCCESS" });
@@ -750,7 +755,7 @@ try {
     const posts = [];
     const post = (body) => { const time = at(); const posted = { id: nextId++, created_at: time, updated_at: time, body }; posts.push(posted); return posted; };
     const head = { value: c.round3 };
-    const scClient = { pull: () => ({ state: "OPEN", head: head.value, branch: `feat/${number}-thing`, checks: [{ name: "test-suite", state: "SUCCESS" }] }), comments: () => structuredClone(posts) };
+    const scClient = { pull: () => ({ state: "OPEN", head: head.value, branch: `feat/${number}-thing`, checks: [{ name: "test-suite", workflow: "Test Suite", state: "SUCCESS", event: "pull_request", runHead: head.value, runPrs: [pr] }] }), comments: () => structuredClone(posts) };
     const findings = [];
     const round = (n, reviewedHead, counts, plan = {}) => {
       post(`### Review round ${n} state\n\nplanned: corrections, undirected`);

@@ -5,6 +5,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import * as handoff from "../../scripts/agent-handoff.mjs";
 import { readRepos } from "../../.agents/repos.mjs";
+import { reviewerSlotStatus } from "../../scripts/reviewer-slots.mjs";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-ready-pull-"));
 console.log(`Scratch directory: ${scratch}`);
@@ -32,8 +33,11 @@ const launch = async (name, pull) => {
   const reads = [];
   let error;
   const answers = Array.isArray(pull) ? pull : [pull];
-  try { await handoff.runHandoff(planFile, { repos, jobRoot: scratch, slotRoot: path.join(scratch, `${name}-slots`), readPull: (pr, dir) => { reads.push([pr, dir]); return answers[Math.min(reads.length, answers.length) - 1]; } }); } catch (caught) { error = caught; }
-  return { error, reads, launched: fs.existsSync(seen), journal: fs.existsSync(journal), lock: fs.existsSync(git("rev-parse", "--path-format=absolute", "--git-path", "agent-handoff.lock")) };
+  const slotRoot = path.join(scratch, `${name}-slots`);
+  const reserved = () => reviewerSlotStatus(slotRoot).some((slot) => slot.reservation);
+  const slotHeld = [];
+  try { await handoff.runHandoff(planFile, { repos, jobRoot: scratch, slotRoot, readPull: (pr, dir) => { reads.push([pr, dir]); slotHeld.push(reserved()); return answers[Math.min(reads.length, answers.length) - 1]; } }); } catch (caught) { error = caught; }
+  return { error, reads, slotHeld, slotLeft: reserved(), launched: fs.existsSync(seen), journal: fs.existsSync(journal), lock: fs.existsSync(git("rev-parse", "--path-format=absolute", "--git-path", "agent-handoff.lock")) };
 };
 
 try {
@@ -70,13 +74,18 @@ try {
     const pushedMeanwhile = await launch("pushed-before-launch", [readyState, { ...readyState, headRefOid: other }]);
     assert.match(pushedMeanwhile.error?.message ?? "", /pushed head is f{40}, not the worktree's head/);
     assert.equal(pushedMeanwhile.launched, false);
-    console.log("ok: a pull request that turns draft or moves between the read before the lock and the launch launches no reviewer");
+    const draftedAtSpawn = await launch("drafted-at-spawn", [readyState, readyState, { ...readyState, isDraft: true }]);
+    assert.match(draftedAtSpawn.error?.message ?? "", new RegExp(`Pull request #531 is a draft at ${head}`));
+    assert.deepEqual(draftedAtSpawn.slotHeld, [false, false, true], "the last read happens after the route probe and with the reviewer's slot already held, right before the spawn");
+    assert.equal(draftedAtSpawn.launched, false, "a pull request returned to draft while the launcher probed the route or waited for a slot launches no reviewer");
+    assert.equal(draftedAtSpawn.slotLeft, false, "a refusal at the spawn releases the reviewer's slot");
+    console.log("ok: a pull request that turns draft or moves between any earlier read and the spawn launches no reviewer and keeps no slot");
   }
   {
     const ready = await launch("ready", { state: "OPEN", isDraft: false, headRefOid: head });
     assert.equal(ready.launched, true, "a ready pull request at the worktree's head launches its reviewer");
     assert.equal(ready.journal, true);
-    assert.ok(ready.reads.length >= 2, "the state is read before the lock and again right before the reviewer launches");
+    assert.deepEqual(ready.slotHeld, [false, false, true], "the state is read before the lock, before the route probe and again with the slot held, right before the spawn");
     assert.ok(ready.reads.every(([pr, dir]) => pr === 531 && fs.realpathSync.native(dir) === fs.realpathSync.native(repo)), "the read names the plan's pull request and runs in its worktree");
     console.log("ok: a ready pull request at the worktree's head launches, after the state is read before the lock and again at launch");
   }

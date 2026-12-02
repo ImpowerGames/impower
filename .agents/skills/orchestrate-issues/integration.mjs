@@ -8,15 +8,15 @@ import { removeJobDir } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, MAIN_WORKFLOW } from "./issue-run.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch } from "./checkpoint.mjs";
 import { approvalOf, approverLogin } from "../review-pr/approval.mjs";
-import { countedChecks, foreignReason, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
+import { SUITE_GATES, SUITE_WORKFLOW, classifyChecks, countedChecks, foreignReason, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
 import { readRepos } from "../../repos.mjs";
 import { FIRST_CHECKPOINT_ROUND, roundState, readJournals, restore, acceptanceApplies, checkpointEvidence, trustedCoordinators, writersOf, localGit, threadName } from "./review-checkpoint.mjs";
 
-export { parseCriteria, mainVerdict };
+export { parseCriteria, mainVerdict, classifyChecks };
 
 export const TARGET = MAIN_BRANCH;
-export const REPOSITORY_GATES = ["test-suite"];
-export const REPOSITORY_WORKFLOW = MAIN_WORKFLOW;
+export const REPOSITORY_GATES = SUITE_GATES;
+export const REPOSITORY_WORKFLOW = SUITE_WORKFLOW;
 const MERGEABLE = new Set(["CLEAN", "HAS_HOOKS"]);
 const OPEN = new Set(["intent", "uncertain"]);
 const SHA = /^[0-9a-f]{40}$/;
@@ -32,21 +32,6 @@ export const invokes = (record) => {
   return new RegExp(`(?<![0-9])${Number(record.issue)}(?![0-9])`).test(text);
 };
 
-const PASSED = new Set(["SUCCESS", "NEUTRAL"]);
-const PENDING = new Set(["", "PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING", "REQUESTED"]);
-export function classifyChecks(checks, required) {
-  const when = (c) => Date.parse(c.startedAt ?? c.completedAt ?? "") || 0;
-  const latest = new Map();
-  for (const c of checks) {
-    const key = `${c.workflow ?? ""}/${c.name}`, seen = latest.get(key);
-    if (!seen || when(c) >= when(seen)) latest.set(key, c);
-  }
-  return [...latest.values()].map((c) => {
-    const s = String(c.state ?? "").toUpperCase();
-    const result = PASSED.has(s) ? "passed" : s === "SKIPPED" ? "skipped" : PENDING.has(s) ? "pending" : "failed";
-    return { name: c.name, workflow: c.workflow ?? null, state: c.state ?? null, result, required: required.includes(c.name) };
-  });
-}
 const label = (c) => (c.workflow ? `${c.workflow} / ${c.name}` : c.name);
 function ciBlockers(checks, required, head) {
   const out = [];

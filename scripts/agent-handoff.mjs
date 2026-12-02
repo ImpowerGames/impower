@@ -1332,6 +1332,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
           append({ event: "execution-service", index, head, directory, operations: step.execution });
         }
         const launch=()=>{
+          if (step.role === "review" && config.reportPosting !== "coordinator") checkPullForReview(readPull(config.pr, cwd), head, config.pr);
           assertFreshCompletion();
           child=spawn(step.executable,args,{cwd,env,shell:false,windowsHide:true,stdio:['pipe',log,stderr]});
           activeChild=child;
