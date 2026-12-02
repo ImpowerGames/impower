@@ -1977,8 +1977,9 @@ export class MorphLayer {
   protected loadDeparture(still: StillPicture, index: number, entry: Departure) {
     const file = entry.file!;
     void this.playback.picture(file.src).then((bitmap) => {
-      if (!this.active || still.departs?.get(index) !== entry || !bitmap?.vector) return;
-      file.bitmap = bitmap;
+      if (!this.active || still.departs?.get(index) !== entry) return;
+      if (bitmap?.vector) file.bitmap = bitmap;
+      else this.dropDeparture(still, index);
       this.repaintStill(still, index);
     });
   }
@@ -1995,7 +1996,12 @@ export class MorphLayer {
           return;
         }
         if (!made) {
-          entry.refused = `${source.width}x${source.height}`;
+          if (entry.image) {
+            entry.refused = `${source.width}x${source.height}`;
+            return;
+          }
+          this.dropDeparture(still, index);
+          this.repaintStill(still, index);
           return;
         }
         entry.release?.();

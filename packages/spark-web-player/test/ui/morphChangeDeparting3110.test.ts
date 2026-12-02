@@ -100,7 +100,7 @@ ${SOURCE}`;
 
 const BACK_SOURCE =SOURCE.replace("  Act.", "  Act.\n  [[show portrait box:rim.dialogue]]\n  Talk again.");
 
-async function changed(source = SOURCE, files = FILES) {
+async function changed(source = SOURCE, files = FILES, options: { refuseStart?: boolean } = {}) {
   const h = createDOMHarness(source, 0, { files });
   unlayOut = layOutPictures(h.overlay.ownerDocument);
   const playback = MorphPlayback.for(h.overlay);
@@ -126,7 +126,9 @@ async function changed(source = SOURCE, files = FILES) {
   let holding = true;
   const release: (() => void)[] = [];
   vi.spyOn(playback, "raster").mockImplementation((...args) => {
-    if (!args[6] || !holding || !new Error().stack?.includes("drawPoses")) return raster(...args);
+    const stack = new Error().stack ?? "";
+    if (options.refuseStart && !args[6] && stack.includes("acquireDeparture")) return Promise.resolve(undefined);
+    if (!args[6] || !holding || !stack.includes("drawPoses")) return raster(...args);
     held++;
     return new Promise((resolve) => release.push(() => resolve(raster(...args))));
   });
@@ -184,6 +186,18 @@ describe("a change morph's arriving layer shows the departing drawing until its 
     await h.display(h.nextBeat()!, false);
     await flushMicrotasks(10);
     await until(() => changedSpan() && held() > 0 && shown().length > 0, "the change's arriving layer");
+    await flushMicrotasks(10);
+    expect(posed()).toBe(false);
+    expect([edge(), ...samples(() => playback.advance(FRAME), edge, 3)]).toEqual([100, 100, 100, 100]);
+  });
+
+  test("when the start drawing cannot be rasterized, the arriving layer shows the arriving drawing rather than nothing", async () => {
+    const { h, playback, edge, posed, changedSpan, held } = await changed(SOURCE, FILES, { refuseStart: true });
+    playback.attachClock(h);
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(() => changedSpan() && held() > 0, "the change's arriving layer");
+    await new Promise((resolve) => setTimeout(resolve, 200));
     await flushMicrotasks(10);
     expect(posed()).toBe(false);
     expect([edge(), ...samples(() => playback.advance(FRAME), edge, 3)]).toEqual([100, 100, 100, 100]);
