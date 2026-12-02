@@ -32,7 +32,8 @@ try {
   put("packages/core/test/core.test.ts", "import { core } from \"../src/core\";\n");
   put("packages/core/test/shared.test.ts", "export const shared = 1;\n");
   put("packages/core/src/reexport.ts", "export * from \"../test/exported.test\";\n");
-  put("packages/core/test/exported.test.ts", "export const exported = 1;\n");
+  put("packages/core/test/exported.test.ts", "export { deep } from \"./deep.test\";\n");
+  put("packages/core/test/deep.test.ts", "export const deep = 1;\n");
   put("packages/core/test/sibling.test.ts", "import { other } from \"./other.test\";\n");
   put("packages/core/test/other.test.ts", "export const other = 1;\n");
   put("test/tooling/check.test.mjs", "console.log(1);\n");
@@ -63,10 +64,10 @@ try {
   assert.deepEqual([affected(["packages/core/src/core.spec.ts"]).testOnly, affected(["packages/core/src/core.spec.ts"]).packages], [false, ["app", "packages/core", "packages/fixtures", "packages/ui"]], "a .spec name outside a test directory is source, since a package scan can read it");
   assert.deepEqual(affected(["packages/core/test/shared.test.ts"]).packages, ["app", "packages/core", "packages/fixtures", "packages/ui"],"a test file another workspace imports by path is source");
   assert.deepEqual([affected(["packages/core/test/exported.test.ts"]).testOnly, affected(["packages/core/test/exported.test.ts"]).packages], [false, ["app", "packages/core", "packages/fixtures", "packages/ui"]], "a test-path file its own package's source re-exports is source");
+  assert.deepEqual([affected(["packages/core/test/deep.test.ts"]).testOnly, affected(["packages/core/test/deep.test.ts"]).packages], [false, ["app", "packages/core", "packages/fixtures", "packages/ui"]], "a test-path file reached from source through another test-path file is source too");
   assert.deepEqual([affected(["packages/core/test/other.test.ts"]).testOnly, affected(["packages/core/test/other.test.ts"]).packages], [true, ["packages/core"]], "a test file only its own package's tests import stays a test file");
   const tooling = affected(["test/tooling/check.test.mjs"]);
-  assert.deepEqual([tooling.narrow, tooling.testOnly, tooling.packages], [true, true, []], "a test file outside every workspace that no workspace names affects no Test Suite package");
-  assert.deepEqual(affected(["test/tooling/check.test.mjs", "packages/core/test/core.test.ts"]).packages, ["packages/core"]);
+  assert.deepEqual([tooling.narrow, tooling.reasons], [false, ["the tail changes test/tooling/check.test.mjs, outside every workspace package"]], "a test file outside every workspace waits for the full suite: which other workflow must report for it cannot be read here");
   assert.deepEqual(affected(["packages/core/test/helper.ts"]).packages, ["app", "packages/core", "packages/fixtures", "packages/ui"], "a test helper is source: other packages may import it");
   assert.deepEqual(affected(["packages/util/src/util.ts"]).packages, ["app", "packages/dotted", "packages/slash", "packages/util"], "every equivalent spelling of a relative path makes its referrer a dependent");
   assert.deepEqual(affected(["packages/core/test/core.test.ts", "packages/ui/src/ui.ts"]).packages, affected(["packages/ui/src/ui.ts", "packages/core/test/core.test.ts"]).packages, "the order of the changed files does not matter");
@@ -140,9 +141,10 @@ try {
   }
   const rerun = nt.narrowCi({ checks: [suite("app", "FAILURE"), ...headChecks.filter((c) => c.name !== "app"), suite("app", "SUCCESS", "2026-01-02T00:00:00Z")], narrow: narrow(testTail) });
   assert.equal(rerun.applies, true, `a check's latest run counts: ${rerun.reasons.join("; ")}`);
-  const toolingTail = nt.narrowCi({ checks: headChecks.map((c) => (c.name === "packages/core" ? suite("packages/core", "QUEUED") : c)), narrow: narrow(["test/tooling/check.test.mjs"], [...basisJobs, ok("packages/core")]) });
-  assert.deepEqual([toolingTail.applies, toolingTail.packages, toolingTail.testOnly], [true, [], true], `a tooling test tail relies on the basis run for every package: ${toolingTail.reasons.join("; ")}`);
-  assert.match(nt.narrowText(toolingTail), /it affects no Test Suite package, whose/);
+  assert.deepEqual(nt.latestChecks([{ name: "windows/smoke", workflow: "Preview", state: "FAILURE", startedAt: "2026-01-01T00:00:00Z" }, { name: "smoke", workflow: "Preview/windows", state: "SUCCESS", startedAt: "2026-01-02T00:00:00Z" }]).map((c) => c.state), ["FAILURE", "SUCCESS"], "checks whose workflow and job names join to the same text stay separate");
+  assert.deepEqual(nt.requiredGaps([{ name: "typecheck", workflow: "Other", state: "SUCCESS" }, { name: "typecheck", workflow: "Typecheck", state: "SKIPPED" }], ["typecheck", "deploy"]), ["required check Typecheck / typecheck is skipped on the head", "required check deploy has not run on the head"], "every row of a required check must pass, whatever workflow lists it first");
+  const twoRows = nt.narrowCi({ required: ["typecheck"], checks: [...headChecks, { name: "typecheck", workflow: "Other", state: "SUCCESS" }, { name: "typecheck", workflow: "Typecheck", state: "SKIPPED" }], narrow: narrow(testTail) });
+  assert.match(twoRows.reasons.join("; "), /required check Typecheck \/ typecheck is skipped on the head/, "a passing row of the same name does not hide a skipped required one");
   assert.equal(nt.jobPackage("packages/ui (2/2)", graph.jobs), "packages/ui");
   assert.equal(nt.jobPackage("Luau corpus gate", graph.jobs), null);
   console.log("narrow-tail: affected packages, dependents, the basis run, protection and the narrow CI rule hold");

@@ -52,10 +52,20 @@ export function workspaceGraph(tree, rev) {
   const looksTest = (file) => TEST_NAME.test(file) && TEST_DIR.test(file);
   const byName = new Map(workspaces.filter((w) => w.name).map((w) => [w.name, w.dir]));
   for (const w of workspaces) for (const d of w.deps) if (byName.has(d) && byName.get(d) !== w.dir) edges.add(`${byName.get(d)}\n${w.dir}`);
+  const outgoing = new Map(), reached = [];
   for (const { file, spec } of tree.relativeStrings(rev, workspaces.map((w) => w.dir))) {
     const target = resolveSpec(file, spec), from = owner(file), to = owner(target);
     if (from && to && from !== to) edges.add(`${to}\n${from}`);
-    if (from && (to !== from || !looksTest(file))) { referenced.add(target); referenced.add(stripExt(target)); }
+    for (const key of [file, stripExt(file)]) (outgoing.get(key) ?? outgoing.set(key, new Set()).get(key)).add(target);
+    if (from && (to !== from || !looksTest(file))) reached.push(target);
+  }
+  while (reached.length) {
+    const target = reached.pop();
+    for (const key of [target, stripExt(target)]) {
+      if (referenced.has(key)) continue;
+      referenced.add(key);
+      for (const next of outgoing.get(key) ?? []) reached.push(next);
+    }
   }
   const suite = tree.show(rev, SUITE_FILE) ?? "";
   const jobNames = [...suite.matchAll(/\{\s*package:\s*([^,\s}]+)\s*,\s*shard:\s*(\d+)\s*,\s*shards:\s*(\d+)\s*\}/g)].map(([, p, i, n]) => (Number(n) > 1 ? `${p} (${i}/${n})` : p));
@@ -72,7 +82,7 @@ export function affectedPackages(files, graph) {
   const outside = [], untested = [], affected = new Set(), sources = new Set();
   for (const file of files) {
     const dirs = enclosing(file);
-    if (!dirs.length) { if (!isTestFile(file, graph)) outside.push(file); continue; }
+    if (!dirs.length) { outside.push(file); continue; }
     if (!dirs.some((d) => graph.jobs.includes(d))) untested.push(file);
     for (const d of dirs) { affected.add(d); if (!isTestFile(file, graph)) sources.add(d); }
   }
@@ -96,10 +106,19 @@ export function latestChecks(checks) {
   const when = (c) => Date.parse(c.startedAt ?? c.completedAt ?? "") || 0;
   const latest = new Map();
   for (const c of checks) {
-    const key = `${c.workflow ?? ""}/${c.name}`, seen = latest.get(key);
+    const key = JSON.stringify([c.workflow ?? "", c.name]), seen = latest.get(key);
     if (!seen || when(c) >= when(seen)) latest.set(key, c);
   }
   return [...latest.values()];
+}
+
+export function requiredGaps(checks, required) {
+  const latest = latestChecks(checks);
+  return required.flatMap((name) => {
+    const rows = latest.filter((c) => c.name === name);
+    if (!rows.length) return [`required check ${name} has not run on the head`];
+    return rows.filter((c) => resultOf(c.state) !== "passed").map((c) => `required check ${label(c)} is ${resultOf(c.state)} on the head`);
+  });
 }
 
 export function narrowCi({ checks, required = [], narrow }) {
@@ -137,11 +156,7 @@ export function narrowCi({ checks, required = [], narrow }) {
     if (!suite.some((c) => c.name === name)) reasons.push(`${SUITE_WORKFLOW} job ${name}, which run ${basis.run} on ${basis.sha} ran, has not run on the head`);
   }
   for (const c of head.filter((x) => x.workflow !== SUITE_WORKFLOW)) if (c.result !== "passed" && c.result !== "skipped") reasons.push(`${label(c)} is ${c.result} on the head`);
-  for (const name of needed) {
-    const c = head.find((x) => x.name === name);
-    if (!c) reasons.push(`required check ${name} has not run on the head`);
-    else if (c.result !== "passed") reasons.push(`required check ${label(c)} is ${c.result} on the head`);
-  }
+  reasons.push(...requiredGaps(checks, [...needed]));
   if (reasons.length) return refuse(reasons);
   return { applies: true, reasons: [], tolerated: waived.map((w) => w.label), waived, packages: affected.packages, testOnly: affected.testOnly, basis: basis.sha, basisRun: basis.run };
 }

@@ -268,6 +268,13 @@ try {
     pull.required = [];
     pull.basis = { [from]: { run: 31, jobs: [{ name: "packages/core", conclusion: "success" }, { name: "test-suite", conclusion: "success" }] } };
     assert.throws(() => decideAt(testHead), /unaffected package job packages\/ui has not passed on the head or in Test Suite run 31/, "an unaffected package needs a pass in the reviewed head's run");
+    pull.basis = { [from]: { run: 31, jobs: [{ name: "packages/core", conclusion: "success" }, { name: "packages/ui", conclusion: "success" }, { name: "test-suite", conclusion: "success" }] } };
+    pull.checks = [suite("test-suite", "SUCCESS"), suite("packages/core", "SUCCESS"), suite("packages/ui", "SUCCESS"), { name: "typecheck", workflow: "Typecheck", state: "SKIPPED" }];
+    pull.required = ["typecheck"];
+    assert.throws(() => decideAt(wideHead), /Every check branch protection requires must have passed on [0-9a-f]{40}: required check Typecheck \/ typecheck is skipped on the head/, "with every check green, a skipped required check still refuses the acceptance, as at the merge gate");
+    pull.required = ["deploy"];
+    assert.throws(() => decideAt(wideHead), /required check deploy has not run on the head/, "a required check that never ran refuses the acceptance");
+    pull.required = [];
     delete pull.basis;
     Object.assign(pull, kept);
   }
