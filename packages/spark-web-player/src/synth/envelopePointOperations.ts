@@ -56,6 +56,7 @@ export function setEnvelopePoint(
 export function nextEnvelopePoint(envelope: unknown, points: EnvelopePoint[], maxTime: number) {
   const timed = points
     .filter((point): point is { time: number; level: number } => isNumber(point["time"]) && isNumber(point["level"]))
+    .map((point) => ({ time: Math.max(0, point.time), level: Math.min(1, Math.max(0, point.level)) }))
     .sort((a, b) => a.time - b.time);
   let time = 0;
   let level = 1;

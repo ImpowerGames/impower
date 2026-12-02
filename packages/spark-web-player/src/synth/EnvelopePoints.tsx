@@ -1,5 +1,5 @@
 import { schema_synth } from "@impower/spark-engine/src/game/modules/audio/constructors/schema_synth";
-import type { SynthFieldSource, SynthFieldSources } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
+import type { SynthFieldSources } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
   addEnvelopePoint,
@@ -11,6 +11,7 @@ import {
   type EnvelopePoint,
   type PointKey,
 } from "./envelopePointOperations";
+import { calculatedNote, sourceOf, useChange } from "./fieldSources";
 import { RecordList, type RecordColumn } from "./RecordList";
 import type { SynthEditor } from "./SynthInspector";
 import { valueAt, type SynthChange } from "./synthFieldOperations";
@@ -37,17 +38,7 @@ const boundsOf = (key: PointKey): [number, number] => {
 const display = (value: unknown, scale: number) =>
   typeof value === "number" && Number.isFinite(value) ? String(+(value * scale).toPrecision(12)) : "";
 
-const calculatedNote = (source: SynthFieldSource) =>
-  `Calculated on line ${source.range.start.line + 1}. Edit it in the script.`;
-
-function sourceAt(fields: SynthFieldSources | undefined, path: string): SynthFieldSource | undefined {
-  const parts = path.split(".");
-  for (let i = 1; i <= parts.length; i++) {
-    const source = fields?.[parts.slice(0, i).join(".")];
-    if (source?.kind === "expression" || i === parts.length) return source;
-  }
-  return undefined;
-}
+const NUMBER = /^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\s*$/;
 
 function PointInput({
   index,
@@ -64,35 +55,26 @@ function PointInput({
   onCommit(value: number): void;
   onInvalid(message: string | undefined): void;
 }) {
-  const ref = useRef<HTMLInputElement>(null);
   const [min, max] = boundsOf(column.key);
   const shown = display(value, column.scale);
-  const latest = useRef({ shown, onCommit, onInvalid });
-  latest.current = { shown, onCommit, onInvalid };
-  useEffect(() => {
-    const input = ref.current;
-    if (!input) return;
-    const change = () => {
-      const { shown, onCommit, onInvalid } = latest.current;
-      const typed = Number.parseFloat(input.value);
-      const lowest = min * column.scale;
-      const highest = max * column.scale;
-      if (!/^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\s*$/.test(input.value) || !Number.isFinite(typed) || typed < lowest || typed > highest) {
-        input.value = shown;
-        onInvalid(`Enter a ${column.noun} between ${lowest} and ${highest} ${column.unit}.`);
-        return;
-      }
-      onInvalid(undefined);
-      const stored = +(typed / column.scale).toPrecision(12);
-      if (display(stored, column.scale) === shown) {
-        input.value = shown;
-        return;
-      }
-      onCommit(stored);
-    };
-    input.addEventListener("change", change);
-    return () => input.removeEventListener("change", change);
-  }, [column, min, max]);
+  const ref = useChange<HTMLInputElement>((event) => {
+    const input = event.currentTarget as HTMLInputElement;
+    const typed = Number.parseFloat(input.value);
+    const lowest = min * column.scale;
+    const highest = max * column.scale;
+    if (!NUMBER.test(input.value) || !Number.isFinite(typed) || typed < lowest || typed > highest) {
+      input.value = shown;
+      onInvalid(`Enter a ${column.noun} between ${lowest} and ${highest} ${column.unit}.`);
+      return;
+    }
+    onInvalid(undefined);
+    const stored = +(typed / column.scale).toPrecision(12);
+    if (display(stored, column.scale) === shown) {
+      input.value = shown;
+      return;
+    }
+    onCommit(stored);
+  });
   return (
     <input
       ref={ref}
@@ -106,7 +88,7 @@ function PointInput({
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.preventDefault();
-          event.currentTarget.value = latest.current.shown;
+          event.currentTarget.value = shown;
           event.currentTarget.blur();
         }
       }}
@@ -133,7 +115,7 @@ export function EnvelopePoints({
 }) {
   const points = envelopePoints(shown);
   const local = pointsWritten(fields);
-  const listSource = sourceAt(fields, POINTS_PATH);
+  const listSource = sourceOf(fields, POINTS_PATH);
   const listCalculated = listSource?.kind === "expression";
   const canEdit = editable && !listCalculated;
   const [invalid, setInvalid] = useState<{ index: number; message: string }>();
@@ -164,7 +146,7 @@ export function EnvelopePoints({
   const rows = points.map((point: EnvelopePoint, index) => {
     const notes: string[] = [];
     const cells = COLUMNS.map((column) => {
-      const source = local ? sourceAt(fields, `${POINTS_PATH}.${index}.${column.key}`) : undefined;
+      const source = local ? sourceOf(fields, `${POINTS_PATH}.${index}.${column.key}`) : undefined;
       if (source?.kind === "expression" && !listCalculated) notes.push(`${column.label}: ${calculatedNote(source)}`);
       return (
         <PointInput

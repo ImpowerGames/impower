@@ -11,7 +11,9 @@ import {
   removeEnvelopePoint,
   setEnvelopePoint,
 } from "../src/synth/envelopePointOperations";
+import { recordAt } from "../src/synth/fieldSources";
 import { SynthInspector, type SynthEditor } from "../src/synth/SynthInspector";
+import { positionAfter } from "../src/synth/SynthPreviewController";
 import { setup, story, uri } from "./synthFieldHarness";
 
 const typewriter = readFileSync(
@@ -202,5 +204,75 @@ end
     });
     act(() => render(null, container));
     container.remove();
+  });
+
+  it("highlights the record under the caret's column when records share a line", async () => {
+    const inline = story + `define tap as synth with
+  envelope = { points = { { time = 0.045, level = 0.035 }, { time = 0.046, level = 0.91 } } }
+end
+`;
+    const { controller, state } = setup(inline);
+    const line = LINE + 1;
+    const second = inline.split("\n")[line]!.indexOf("0.046");
+    await controller.select({ uri, line, character: second });
+    const fields = state()!.target.fields;
+    expect(recordAt(fields, "envelope.points", line, second)).toBe(1);
+    expect(recordAt(fields, "envelope.points", line, inline.split("\n")[line]!.indexOf("0.045"))).toBe(0);
+    expect(recordAt(fields, "envelope.points", line, 2)).toBe(0);
+    expect(recordAt(fields, "envelope.points", line)).toBe(0);
+    expect(state()).toMatchObject({ line, character: second });
+
+    const at = { line, character: inline.split("\n")[line]!.indexOf("{ time = 0.045") };
+    controller.invalidate(uri, [{ range: { start: at, end: at }, text: "{ time = 0.02, level = 0.1 }, " }], 2);
+    expect(state()).toMatchObject({ line, character: second + "{ time = 0.02, level = 0.1 }, ".length });
+    expect(positionAfter({ line: 4, character: 9 }, [{ range: { start: { line: 4, character: 2 }, end: { line: 4, character: 2 } }, text: "a\nbc" }]))
+      .toEqual({ line: 5, character: 9 });
+  });
+
+  it("adds a point at the level the engine plays, clamping authored levels outside 0 to 1", () => {
+    const envelope = { offset: 0, attack: 0.01, decay: 0, sustain: 0.09, release: 0 };
+    expect(nextEnvelopePoint(envelope, [{ time: 0, level: 2 }, { time: 0.1, level: 0 }], 5))
+      .toEqual({ index: 1, point: { time: 0.05, level: 0.5 } });
+    expect(nextEnvelopePoint(envelope, [{ time: -0.02, level: -1 }, { time: 0.1, level: 1 }], 5))
+      .toEqual({ index: 1, point: { time: 0.05, level: 0.5 } });
+  });
+
+  it("keeps the list collapsed while the caret stays on a record and opens it for the next record", async () => {
+    const { controller, state } = setup(story + typewriter);
+    await controller.select({ uri, line: LINE + 16 });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const show = () => act(() => render(h(SynthInspector, { state: state()!, onPlay() {}, onBack() {} }), container));
+    show();
+    const toggle = () => container.querySelector<HTMLButtonElement>(".synth-records-toggle")!;
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    act(() => toggle().click());
+    show();
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(container.querySelector(".synth-records-table")?.hasAttribute("hidden")).toBe(true);
+
+    await controller.select({ uri, line: LINE + 17 });
+    show();
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(container.querySelector("[data-record-row][data-active]")?.getAttribute("data-record-row")).toBe("7");
+    act(() => render(null, container));
+    container.remove();
+  });
+
+  it("names a misspelled point property and lists the points again once it is fixed", async () => {
+    const { controller, state, type, text } = setup(story + typewriter);
+    await controller.select({ uri, line: LINE + 16 });
+    const valid = text();
+    for (const wrong of ["volume = 0.91", "lelevel = 0.91"]) {
+      type(valid.replace("{ time = 0.046, level = 0.91 }", `{ time = 0.046, ${wrong} }`));
+      await controller.select({ uri, line: LINE + 16 });
+      expect(state()?.target.synth).toBeUndefined();
+      expect(state()?.target.diagnostic).toBe("envelope.points[7].level expects a finite number.");
+      expect(state()?.message).toBe("envelope.points[7].level expects a finite number.");
+    }
+    type(valid);
+    await controller.select({ uri, line: LINE + 16 });
+    expect(state()?.target.diagnostic).toBeUndefined();
+    expect(envelopePoints(state()!.target.synth)).toHaveLength(10);
   });
 });

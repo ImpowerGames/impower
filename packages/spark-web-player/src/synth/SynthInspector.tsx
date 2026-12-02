@@ -4,6 +4,7 @@ import type { SynthFieldSource, SynthFieldSources } from "@impower/sparkdown/src
 import { useEffect, useRef, useState } from "preact/hooks";
 import { EnvelopePoints } from "./EnvelopePoints";
 import { POINTS_PATH } from "./envelopePointOperations";
+import { calculatedNote, recordAt, sourceOf, useChange } from "./fieldSources";
 import { sameSynthDeclaration, type SynthDeclarationIdentity, type SynthPreviewState } from "./SynthPreviewController";
 import {
   effectChain,
@@ -225,41 +226,6 @@ const digitsOf = (value: number) => {
 const clean = (value: number, digits = 12) => +value.toFixed(Math.min(20, digits));
 
 const naturalTitle = (text: string) => text[0]!.toUpperCase() + text.slice(1);
-
-function sourceOf(fields: SynthFieldSources | undefined, path: string): SynthFieldSource | undefined {
-  const parts = path.split(".");
-  for (let i = 1; i < parts.length; i++) {
-    const parent = fields?.[parts.slice(0, i).join(".")];
-    if (parent?.kind === "expression") return parent;
-  }
-  return fields?.[path];
-}
-
-function recordAt(fields: SynthFieldSources | undefined, path: string, line: number | undefined) {
-  if (line == null || !fields) return undefined;
-  for (let index = 0; fields[`${path}.${index}`]; index++) {
-    const { start, end } = fields[`${path}.${index}`]!.range;
-    if (start.line <= line && line <= end.line) return index;
-  }
-  return undefined;
-}
-
-function useChange<T extends HTMLElement>(handler: (event: Event) => void) {
-  const ref = useRef<T>(null);
-  const latest = useRef(handler);
-  latest.current = handler;
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const listener = (event: Event) => latest.current(event);
-    element.addEventListener("change", listener);
-    return () => element.removeEventListener("change", listener);
-  }, []);
-  return ref;
-}
-
-const calculatedNote = (source: SynthFieldSource) =>
-  `Calculated on line ${source.range.start.line + 1}. Edit it in the script.`;
 
 function ResetIcon() {
   return (
@@ -503,16 +469,21 @@ export function SynthInspector({
       .find((element) => element.dataset["synthGroup"] === section);
     if (group) fieldsRef.current.scrollTop = group.offsetTop;
   }, [target.uri, target.name, target.property, state.line, state.edited, base != null]);
-  const activePoint = recordAt(fields, POINTS_PATH, state.line);
+  const activePoint = recordAt(fields, POINTS_PATH, state.line, state.character);
+  const revealedPoint = useRef<string>();
   useEffect(() => {
     const container = fieldsRef.current;
+    if (activePoint == null) revealedPoint.current = undefined;
     if (activePoint == null || !container) return;
+    const key = JSON.stringify([target.uri, target.name, activePoint]);
+    if (revealedPoint.current === key) return;
     if (!pointsOpen) {
       setPointsOpen(true);
       return;
     }
     const row = container.querySelector(`[data-records="synth-envelope-points"] [data-record-row="${activePoint}"]`);
     if (!row) return;
+    revealedPoint.current = key;
     const view = container.getBoundingClientRect();
     const { top, bottom } = row.getBoundingClientRect();
     if (top < view.top) container.scrollTop -= view.top - top + 6;

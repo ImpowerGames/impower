@@ -5,6 +5,7 @@ import type { TextDocumentContentChangeEvent, TextEdit } from "../../types";
 export interface SynthPreviewPoint {
   uri: string;
   line: number;
+  character?: number;
   sourceVersion?: number;
 }
 

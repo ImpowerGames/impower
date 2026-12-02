@@ -102,6 +102,23 @@ end
     });
   });
 
+  it("removes the points override with its last record even when a comment sits inside the list", () => {
+    const commented = `define tap as base with
+  volume = 0.4
+  envelope = {
+    points = {
+      -- the second impact
+      { time = 0, level = 0.5 }
+    }
+  }
+end
+`;
+    expect(edit(commented, [{ kind: "reset", path: ["envelope", "points", "0"] }])).toEqual({
+      text: "define tap as base with\n  volume = 0.4\n  -- the second impact\nend\n",
+      count: 1,
+    });
+  });
+
   it("inserts between inline records with the list's own separator", () => {
     const inline = `define tap as synth with
   envelope = { points = { { time = 0, level = 1 }; { time = 0.02, level = 0 } } }

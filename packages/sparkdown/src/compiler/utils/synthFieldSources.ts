@@ -460,7 +460,7 @@ function planReset(document: SparkdownDocument, body: Body, path: readonly strin
     const inside = chain[level]!.entries;
     const between = commentsIn(text, table.open + 1, table.close)
       .some((comment) => inside.every((entry) => comment.to <= entry.from || comment.from >= entry.to));
-    if (between) break;
+    if (between && table.kind !== "list") break;
     level -= 1;
   }
   const { entries: siblings, key, close: scope } = chain[level]!;
