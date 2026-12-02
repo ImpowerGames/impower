@@ -574,9 +574,7 @@ export default class UIManager extends Manager {
   }
 
   beginReconcilePass(content = false) {
-    for (const holder of this._imageHolders) {
-      delete (holder as HTMLElement & { __sdStyleImage?: string }).__sdStyleImage;
-    }
+    this._styleImageSampled = new WeakMap();
     this._staleIds.clear();
     this._staleImageTargets.clear();
     this._staleTextTargets.clear();
@@ -727,6 +725,8 @@ export default class UIManager extends Manager {
 
   protected _imageHolders = new Set<HTMLElement>();
 
+  protected _styleImageSampled = new WeakMap<HTMLElement, string>();
+
   protected _styleImagesAsked = new Map<string, number>();
 
   protected _styleImagesFrame?: object;
@@ -783,7 +783,7 @@ export default class UIManager extends Manager {
     const id = (holder as { __sdId?: unknown }).__sdId;
     if (typeof id !== "string" || this._elements.get(id) !== holder || !holder.hasAttribute(STYLE_IMAGE_ATTRIBUTE)) {
       this._imageHolders.delete(holder);
-      delete (holder as HTMLElement & { __sdStyleImage?: string }).__sdStyleImage;
+      this._styleImageSampled.delete(holder);
       return undefined;
     }
     return id;
@@ -792,9 +792,8 @@ export default class UIManager extends Manager {
   protected sampleStyleImage(holder: HTMLElement): { picture: string; last: string | undefined } {
     const view = holder.ownerDocument.defaultView;
     const picture = view ? readCssPictureName(view.getComputedStyle(holder).getPropertyValue("--image")) : "";
-    const shown = holder as HTMLElement & { __sdStyleImage?: string };
-    const last = shown.__sdStyleImage;
-    shown.__sdStyleImage = picture;
+    const last = this._styleImageSampled.get(holder);
+    this._styleImageSampled.set(holder, picture);
     return { picture, last };
   }
 
@@ -2329,7 +2328,7 @@ export default class UIManager extends Manager {
               this.followEnd(element);
             }
             if (STYLE_IMAGE_ATTRIBUTE in params.attributes) {
-              delete (element as HTMLElement & { __sdStyleImage?: string }).__sdStyleImage;
+              this._styleImageSampled.delete(element);
               if (
                 params.attributes[STYLE_IMAGE_ATTRIBUTE] != null &&
                 Array.from(element.children).some((child) => child.classList.contains("image"))
