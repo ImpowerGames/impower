@@ -3633,7 +3633,7 @@ export default class UIManager extends Manager {
     if (!reportsExit) {
       await removed;
       if (bends) {
-        await this.bendEnded(instructions);
+        await this.bendEnded(instructions, targetEls);
       }
       return;
     }
@@ -3649,7 +3649,7 @@ export default class UIManager extends Manager {
     await Promise.race([removed, whenUnseen(shown, removed)]);
   }
 
-  protected bendEnded(instructions: WriteImageInstruction[]): Promise<void> {
+  protected bendEnded(instructions: WriteImageInstruction[], targetEls: readonly HTMLElement[]): Promise<void> {
     const span = Math.max(
       0,
       ...instructions.flatMap((instruction) =>
@@ -3659,7 +3659,7 @@ export default class UIManager extends Manager {
       ),
     );
     const morphs = this.morphs;
-    return span > 0 && morphs ? morphs.after(span) : Promise.resolve();
+    return span > 0 && morphs ? morphs.after(span, targetEls) : Promise.resolve();
   }
 
   protected freezeWhenExitStarts(

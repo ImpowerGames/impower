@@ -1309,7 +1309,10 @@ export class MorphPlayback {
     const unpainted = this.holdUnpainted();
     if (!unpainted && seconds === 0) return;
     this.render();
-    if (unpainted) for (const layer of this.layers) layer.paintedChanges();
+    if (unpainted) {
+      for (const layer of this.layers) layer.paintedChanges();
+      this.holdWaiters();
+    }
     this.wakeWaiters();
   }
 
@@ -1327,14 +1330,22 @@ export class MorphPlayback {
     if (!occurrence.preempted) delete occurrence.unpainted;
   }
 
-  protected waiters: { at: number; resolve: () => void }[] = [];
+  protected waiters: { at: number; seconds: number; within: readonly Element[]; resolve: () => void }[] = [];
 
-  after(seconds: number): Promise<void> {
+  after(seconds: number, within: readonly Element[] = []): Promise<void> {
     if (!(seconds > 0) || !this.animating) return Promise.resolve();
     return new Promise((resolve) => {
-      this.waiters.push({ at: this.time + seconds, resolve });
+      this.waiters.push({ at: this.time + seconds, seconds, within, resolve });
       this.schedule();
     });
+  }
+
+  protected holdWaiters() {
+    for (const waiter of this.waiters) {
+      if (waiter.within.some((root) => this.layersWithin(root).some((layer) => layer.holdsChange()))) {
+        waiter.at = this.time + waiter.seconds;
+      }
+    }
   }
 
   protected wakeWaiters(all = false) {
@@ -2853,6 +2864,10 @@ export class MorphLayer {
       for (const index of ended) this.dropDeparture(still, index);
       for (const view of still.canvases ?? []) if (view.still) this.paintStill(view, view.still, still);
     }
+  }
+
+  holdsChange(): boolean {
+    return this.images.some((image) => image.plays.some(({ occurrence }) => !!occurrence?.unpainted && !occurrence.preempted));
   }
 
   protected hidden(): boolean {
