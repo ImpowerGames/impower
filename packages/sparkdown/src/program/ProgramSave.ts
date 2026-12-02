@@ -55,6 +55,7 @@ import {
   blockFlags,
   chunkId,
   chunkOfAddress,
+  isInstructionOffset,
   codeWords,
   offsetOfAddress,
   type ProgramChunk,
@@ -1965,7 +1966,7 @@ class SaveReader {
     };
   }
 
-  protected readCounts(beat: Record<string, any>, mark: boolean): void {
+  protected readCounts(beat: Record<string, any>): void {
     const state = this._state;
     for (const entry of Array.isArray(beat["counts"]) ? beat["counts"] : []) {
       const [form, visits, turn] = entry as [SavedSymbol, number, number | null];
@@ -1973,7 +1974,6 @@ class SaveReader {
       if (symbol === undefined) continue;
       const id = countIdOf(this.root.table, symbol);
       if (id < 0) continue;
-      if (mark) state.images?.count(id);
       state.SetCount(id, Number(visits), turn === null ? NEVER_VISITED : Number(turn));
     }
   }
@@ -2054,7 +2054,7 @@ class SaveReader {
         tail();
         state.visits = new Uint32Array(0);
         state.turns = new Int32Array(0);
-        this.readCounts(beat, false);
+        this.readCounts(beat);
       } else {
         const tracker = state.images;
         const globals = beat["globals"] ?? {};
@@ -2069,7 +2069,7 @@ class SaveReader {
           tracker?.global(String(name));
           variables.RestoreGlobal(String(name), undefined);
         }
-        this.readCounts(beat, true);
+        this.readCounts(beat);
         for (const token of Array.isArray(beat["tables"]) ? beat["tables"] : []) {
           JsonSerialisation.RedefineLoadSessionTable(token, (table) => tracker?.table(table));
         }
@@ -2424,7 +2424,7 @@ export const durableAddress = (
 ): string | undefined => {
   const at = root.position(chunkOfAddress(address));
   const chunk = at?.sequence.arrays.chunks[at.entry];
-  if (!at || !chunk) {
+  if (!at || !chunk || !isInstructionOffset(chunk, offsetOfAddress(address))) {
     return undefined;
   }
   const levels: [number, number][] = [];
@@ -2479,6 +2479,8 @@ export const placeDurableAddress = (
     const [block, entry] = form.l[i]!;
     if (i > 0) {
       sequence = chunk ? root.body(chunk, block) : undefined;
+    } else if (block !== sequence?.block) {
+      return undefined;
     }
     chunk = sequence?.arrays.chunks[entry];
     if (!chunk) {
@@ -2488,9 +2490,7 @@ export const placeDurableAddress = (
   if (
     !chunk ||
     fingerprintOf(chunk) !== form.p ||
-    !Number.isInteger(form.o) ||
-    form.o < 0 ||
-    form.o >= codeWords(chunk)
+    !isInstructionOffset(chunk, form.o)
   ) {
     return undefined;
   }
@@ -2507,20 +2507,27 @@ export const statementSave = (root: ProgramRoot, address: number): string | unde
   return JSON.stringify({ st, listings: forms.listings(), parts: forms.parts() });
 };
 
-export const placesStatement = (root: ProgramRoot, saved: string): boolean => {
+const statementPlacement = (root: ProgramRoot, saved: string): StatementPlacement | undefined => {
   let form: { st?: SavedStatement; listings?: SavedListing[]; parts?: SavedParts[] };
   try {
     form = JSON.parse(saved);
   } catch {
-    return false;
+    return undefined;
   }
   if (!form?.st) {
-    return false;
+    return undefined;
   }
-  return (
-    new FormPlacer(root, form.listings ?? [], form.parts ?? []).placeStatement(form.st) !==
-    undefined
-  );
+  return new FormPlacer(root, form.listings ?? [], form.parts ?? []).placeStatement(form.st)
+    ?.placed;
+};
+
+export const placesStatement = (root: ProgramRoot, saved: string): boolean =>
+  statementPlacement(root, saved) !== undefined;
+
+export const placeStatement = (root: ProgramRoot, saved: string): number | undefined => {
+  const placed = statementPlacement(root, saved);
+  const chunk = placed?.sequence.arrays.chunks[placed.entry];
+  return chunk ? addressOf(chunkId(chunk), 0) : undefined;
 };
 
 export const countsSave = (
