@@ -275,6 +275,8 @@ try {
     pull.required = ["deploy"];
     assert.throws(() => decideAt(wideHead), /required check deploy has not run on the head/, "a required check that never ran refuses the acceptance");
     pull.required = [];
+    pull.checks = [suite("packages/ui", "SUCCESS")];
+    assert.throws(() => decideAt(testHead), /must have passed: the Test Suite workflow's test-suite gate has not run; a narrow tail could rely on its affected packages' results instead, but affected package job packages\/core has not run on the head/, "a rollup with no failing row is not a finished suite: the affected job and the gate are absent");
     delete pull.basis;
     Object.assign(pull, kept);
   }

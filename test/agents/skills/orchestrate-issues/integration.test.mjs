@@ -706,6 +706,14 @@ try {
       assert.deepEqual([waited, polls], [{ head: correction, pending: [], tolerated: ["Test Suite / packages/ui (1/2)", "Test Suite / packages/ui (2/2)"] }, 4], "the merge wait, on the gate's own facts, holds while the affected package runs and ends once only waived checks are pending");
     }
     blocked(gate(42, record(), { ...real, protection: { ...real.protection, required: ["test-suite"] }, narrow: { ...real.narrow, required: ["test-suite"] } }), /required check test-suite has not run/, "a gate job branch protection requires is never waived, created or not");
+    {
+      const greenButAbsent = { head: correction, checks: [suite("changes / detect", "SUCCESS"), suite("packages/ui (1/2)", "SUCCESS"), suite("packages/ui (2/2)", "SUCCESS")] };
+      const finished = { head: correction, checks: [...greenButAbsent.checks, suite("packages/core", "SUCCESS"), suite("test-suite", "SUCCESS")] };
+      const timeline = [greenButAbsent, greenButAbsent, greenButAbsent, finished];
+      let polls = 0;
+      const waited = ig.waitForMerge({ client: { pull: () => timeline[Math.min(polls++, timeline.length - 1)] }, pr: 142, seconds: 600, facts: real, sleep: () => {}, now: () => 0 });
+      assert.deepEqual([waited.pending, polls], [[], 4], "with no pending row but the affected job and the gate absent, the merge wait keeps polling instead of returning early");
+    }
     pull42.checks = [suite("test-suite", "IN_PROGRESS"), suite("packages/core", "SUCCESS"), suite("packages/ui (1/2)", "IN_PROGRESS"), suite("app", "QUEUED"), { name: "hook-tests", workflow: "Hook Tests", state: "SUCCESS", startedAt: at() }];
     const facts = ig.gatherFacts({ record: record(), ticket: 42, pr: 142, client, git: gitOf(src) });
     const graph = { workspaces: ["app", "packages/core", "packages/ui"], edges: [["packages/core", "packages/ui"], ["packages/ui", "app"]], referenced: [], jobs: ["app", "packages/core", "packages/ui"], jobNames: ["app", "packages/core", "packages/ui (1/2)", "packages/ui (2/2)"] };

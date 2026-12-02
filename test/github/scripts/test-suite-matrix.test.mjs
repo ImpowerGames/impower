@@ -3,19 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { matrixJobs } from "../../../.agents/skills/orchestrate-issues/narrow-tail.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "test-suite.yml"), "utf8");
 
-const lines = workflow.split(/\r?\n/);
-const start = lines.findIndex((line) => /^\s+include:\s*$/.test(line));
-assert.ok(start >= 0, "test-suite.yml declares an include matrix");
-const jobs = [];
-for (const line of lines.slice(start + 1)) {
-  const item = /^\s+-\s+\{\s*package:\s*(\S+),\s*shard:\s*(\d+),\s*shards:\s*(\d+)\s*\}\s*$/.exec(line);
-  if (item) jobs.push({ package: item[1], shard: Number(item[2]), shards: Number(item[3]) });
-  else if (!/^\s*#/.test(line)) break;
-}
+assert.ok(workflow.split(/\r?\n/).some((line) => /^\s+include:\s*$/.test(line)), "test-suite.yml declares an include matrix");
+const jobs = matrixJobs(workflow);
 assert.ok(jobs.length > 0, "the include matrix lists at least one job");
 
 const byPackage = new Map();

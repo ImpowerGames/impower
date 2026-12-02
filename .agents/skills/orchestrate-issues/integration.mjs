@@ -7,7 +7,7 @@ import { readJson } from "../../../scripts/review-job-store.mjs";
 import { removeJobDir } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, MAIN_WORKFLOW } from "./issue-run.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch } from "./checkpoint.mjs";
-import { latestChecks, narrowCi, narrowText, readNarrow, readProtection, resultOf, suiteRunAt } from "./narrow-tail.mjs";
+import { latestChecks, narrowCi, narrowText, readNarrow, readProtection, resultOf, suiteComplete, suiteRunAt } from "./narrow-tail.mjs";
 import { FIRST_CHECKPOINT_ROUND, roundState, readJournals, restore, acceptanceApplies, checkpointEvidence, trustedCoordinators, writersOf, localGit, threadName } from "./review-checkpoint.mjs";
 
 export { parseCriteria, mainVerdict };
@@ -93,7 +93,6 @@ export function gatherFacts({ record, ticket, pr, client, git }) {
 }
 
 function narrowFacts({ record, ticket, pr, pull, comments, chain, client, git, protection }) {
-  if (!pull.checks.some((c) => classifyChecks([c], [])[0].result !== "passed")) return null;
   let decisions;
   try { decisions = restore(comments, { trusted: trustedCoordinators(record, ticket), record, pr }); } catch { return null; }
   const a = acceptanceOn(decisions, chain);
@@ -732,21 +731,22 @@ const abs = (v, name) => { if (typeof v !== "string" || !path.isAbsolute(v)) thr
 const liveSnapshot = (record, scope = null) => () => takeSnapshot({ repository: record.repository, issue: record.issue, tickets: repositoriesOf(record).tickets, scope }, githubClient(record, record.checkout));
 
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-export function waitForChecks({ client, pr, seconds, interval = 15, sleep = pause, now = Date.now, settled = () => false }) {
+export function waitForChecks({ client, pr, seconds, interval = 15, sleep = pause, now = Date.now, settled = () => false, done = () => true }) {
   const deadline = now() + seconds * 1000;
   const first = client.pull(pr).head;
   for (;;) {
     const pull = client.pull(pr);
     if (pull.head !== first) return { head: first, moved: pull.head, pending: [] };
     const pending = classifyChecks(pull.checks, []).filter((c) => c.result === "pending").map(label);
-    if (pending.length && settled(pull)) return { head: first, pending: [], tolerated: pending };
-    if (!pending.length || now() >= deadline) return { head: first, pending };
+    if (settled(pull)) return { head: first, pending: [], tolerated: pending };
+    if ((!pending.length && done(pull)) || now() >= deadline) return { head: first, pending };
     sleep(Math.min(interval * 1000, Math.max(0, deadline - now())));
   }
 }
 export function waitForMerge({ client, pr, seconds, facts, ...timing }) {
   const settled = (pull) => pull.head === facts.pull.head && Boolean(facts.narrow) && narrowCi({ checks: pull.checks, required: facts.protection.required, narrow: facts.narrow }).applies;
-  return waitForChecks({ client, pr, seconds, settled, ...timing });
+  const done = (pull) => !facts.narrow || suiteComplete(pull.checks);
+  return waitForChecks({ client, pr, seconds, settled, done, ...timing });
 }
 const liveScope = (record) => () => readIssueScope({ issue: record.issue, tickets: repositoriesOf(record).tickets, split: repositoriesOf(record).split }, githubClient(record, record.checkout));
 

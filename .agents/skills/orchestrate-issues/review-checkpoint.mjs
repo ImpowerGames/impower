@@ -9,7 +9,7 @@ import { reviewJobFiles } from "../../../scripts/review-job-root.mjs";
 import { readJournalRows, reviewAccounting } from "../../../scripts/agent-handoff.mjs";
 import { readRepos } from "../../repos.mjs";
 import { requestFacts } from "../ask-maintainer/maintainer-request.mjs";
-import { latestChecks, narrowCi, narrowText, readNarrow, requiredChecksOf, requiredGaps, resultOf, suiteRunAt, treeReader } from "./narrow-tail.mjs";
+import { latestChecks, narrowCi, narrowText, readNarrow, requiredChecksOf, requiredGaps, resultOf, suiteComplete, suiteRunAt, treeReader, SUITE_GATE, SUITE_WORKFLOW } from "./narrow-tail.mjs";
 import { MAIN_BRANCH, branchTicket, heldRequest, releaseRaised, launchDirOf, postedReviewRounds, readRecord, repositoriesOf, requestsTracker, startRepositories, updateRecord } from "./issue-run.mjs";
 
 export const FIRST_CHECKPOINT_ROUND = 3;
@@ -278,8 +278,9 @@ export function decide(record, { ticket: number, kind, assessment: a, inspected,
     if (!e.range || e.head === e.reviewedHead || !e.range.commits.length) throw new Error(`Nothing after ${e.reviewedHead} is unreviewed; finish through ordinary readiness instead`);
     if (!present(record.invocation?.text)) throw new Error("The run record holds no invocation to authorize an acceptance");
     const notPassed = e.checks.filter((c) => c.result !== "passed");
-    const narrow = e.checks.length && notPassed.length ? narrowCi({ checks: e.checks, narrow: e.narrow }) : null;
-    if (!e.checks.length || (notPassed.length && !narrow.applies)) throw new Error(`Every CI check on ${e.head} must have passed: ${notPassed.length ? notPassed.map((c) => `${c.name} ${c.result}`).join(", ") : "none has started"}${narrow ? `; a narrow tail could rely on its affected packages' results instead, but ${narrow.reasons.join("; ")}` : ""}`);
+    const complete = e.checks.length > 0 && !notPassed.length && suiteComplete(e.checks);
+    const narrow = e.checks.length && !complete ? narrowCi({ checks: e.checks, narrow: e.narrow }) : null;
+    if (!e.checks.length || (!complete && !narrow.applies)) throw new Error(`Every CI check on ${e.head} must have passed: ${notPassed.length ? notPassed.map((c) => `${c.name} ${c.result}`).join(", ") : e.checks.length ? `the ${SUITE_WORKFLOW} workflow's ${SUITE_GATE} gate has not run` : "none has started"}${narrow ? `; a narrow tail could rely on its affected packages' results instead, but ${narrow.reasons.join("; ")}` : ""}`);
     if (!Array.isArray(e.required)) throw new Error(`The checks branch protection requires were not read, so the acceptance cannot show they passed on ${e.head}: ${e.required ?? "no protection was read"}`);
     const gaps = requiredGaps(e.checks, e.required);
     if (gaps.length) throw new Error(`Every check branch protection requires must have passed on ${e.head}: ${gaps.join("; ")}`);
@@ -462,7 +463,7 @@ export function gatherEvidence({ record, ticket, pr, client, git }) {
   let required;
   try { required = client.requiredChecks(); } catch (error) { required = `the checks branch protection requires could not be read: ${String(error.stderr || error.message).trim().split("\n")[0]}`; }
   const requiredChecks = () => { if (typeof required === "string") throw new Error(required); return required; };
-  return { ...e, required, ...(e.checks.some((c) => c.result !== "passed") && { narrow: readNarrow({ tree: git.tree, from: e.range.from, head: e.head, basisRun: client.suiteRun, requiredChecks }) }) };
+  return { ...e, required, narrow: readNarrow({ tree: git.tree, from: e.range.from, head: e.head, basisRun: client.suiteRun, requiredChecks }) };
 }
 
 function parse(argv) {
