@@ -1,10 +1,12 @@
 type TickerCallback = (time: Clock) => void;
 
-const FRAME_RATE_ALLOWANCE = 1.025;
+const FRAME_CREDIT_TOLERANCE = 0.025;
 
-const FRAME_CREDIT_LIMIT = 2;
+const FRAME_RESERVE_LIMIT = 1;
 
-const FRAME_MIN_SPACING_FRACTION = 0.6;
+const FRAME_START_CREDIT = 0.25;
+
+const FRAME_MIN_SPACING_FRACTION = 0.5;
 
 export interface FrameRequestCallback {
   (): void;
@@ -130,7 +132,7 @@ export class Clock {
     this._prevTime = now;
     this._startTime = now;
     this._prevFrameTime = this._frameClock.currentTime;
-    this._frameCredit = 0;
+    this._frameCredit = FRAME_START_CREDIT;
     const generation = ++this._generation;
     const frame = () => {
       if (!this._running || generation !== this._generation) {
@@ -149,16 +151,15 @@ export class Clock {
   protected tick(): void {
     const frameInterval = this.getFrameInterval();
     const frameTime = this._frameClock.currentTime;
+    if (frameTime < this._prevFrameTime) {
+      this._prevFrameTime = frameTime - frameInterval;
+    }
     const frameElapsed = frameTime - this._prevFrameTime;
     let frameCredit = 0;
     if (frameInterval > 0) {
-      frameCredit = Math.min(
-        FRAME_CREDIT_LIMIT,
-        this._frameCredit +
-          (frameElapsed / frameInterval) * FRAME_RATE_ALLOWANCE,
-      );
+      frameCredit = this._frameCredit + frameElapsed / frameInterval;
       if (
-        frameCredit < 1 ||
+        frameCredit < 1 - FRAME_CREDIT_TOLERANCE ||
         frameElapsed < frameInterval * FRAME_MIN_SPACING_FRACTION
       ) {
         return;
@@ -171,7 +172,10 @@ export class Clock {
       return;
     }
 
-    this._frameCredit = Math.max(0, frameCredit - 1);
+    this._frameCredit = Math.min(
+      Math.max(frameCredit - 1, 0),
+      FRAME_RESERVE_LIMIT,
+    );
     this._prevFrameTime = frameTime;
     this._prevTime = currentTime;
     this._deltaTime = rawDeltaTime * this._speed;
