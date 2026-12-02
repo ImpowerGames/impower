@@ -72,17 +72,11 @@ const takenBack = (changes: readonly Edit[], source: string): Edit[] => {
 
 const COMPILES_WITHOUT_A_PROGRAM = [
   "fuzzed single change 59",
-  "fuzzed transaction 3, taken back",
-  "fuzzed transaction 4",
-  "fuzzed transaction 4, taken back",
   "fuzzed transaction 5",
-  "fuzzed transaction 19",
-  "fuzzed transaction 24",
   "fuzzed transaction 35",
   "fuzzed transaction 43",
   "fuzzed transaction 68",
   "fuzzed transaction 129",
-  "fuzzed transaction 141",
 ];
 
 describe("an update applied to the previous packed program equals a fresh pack of the next", () => {
@@ -121,16 +115,20 @@ describe("an update applied to the previous packed program equals a fresh pack o
     expect(applied).toBe(164);
   }, 600_000);
 
-  test("after each of the incremental parser's fuzzed transactions, and after each is taken back, but for the listed compiles that make no program", () => {
+  test("after each of the incremental parser's fuzzed transactions, and after each is taken back, but for the listed compiles, which make no program cold either", () => {
     const source = TRANSACTIONS[0]!.source;
     const editing = session(source);
     const chain = new UpdateChain();
     chain.follow(editing.compile()!);
     const differing: string[] = [];
     const withoutProgram: string[] = [];
+    const withoutProgramOnlyIncrementally: string[] = [];
     const followed = (name: string, root: ProgramRoot | undefined) => {
       if (!root) {
         withoutProgram.push(name);
+        if (session(editing.text).compile()) {
+          withoutProgramOnlyIncrementally.push(name);
+        }
       } else if (chain.follow(root) >= 0) {
         differing.push(name);
       }
@@ -142,12 +140,13 @@ describe("an update applied to the previous packed program equals a fresh pack o
         differing.push(`${name} was not taken back`);
       }
     }
+    expect(withoutProgramOnlyIncrementally).toEqual([]);
     expect(withoutProgram).toEqual(COMPILES_WITHOUT_A_PROGRAM);
     expect(differing).toEqual([]);
     expect(chain.unexpected).toBe(0);
     expect(chain.rebuiltOtherwise).toBe(0);
     expect(chain.applied).toBe(TRANSACTIONS.length * 2 - COMPILES_WITHOUT_A_PROGRAM.length);
-    expect(chain.applied).toBe(996);
+    expect(chain.applied).toBe(1002);
   }, 600_000);
 });
 
