@@ -2,7 +2,7 @@ import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/S
 import { schema_synth } from "@impower/spark-engine/src/game/modules/audio/constructors/schema_synth";
 import type { SynthFieldSource, SynthFieldSources } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
 import { useEffect, useRef } from "preact/hooks";
-import type { SynthPreviewState } from "./SynthPreviewController";
+import { sameSynthDeclaration, type SynthDeclarationIdentity, type SynthPreviewState } from "./SynthPreviewController";
 import {
   effectChain,
   moveEffect,
@@ -23,6 +23,13 @@ export interface SynthEditor {
   cancelDraft(): void;
   commit(change: SynthChange): Promise<boolean>;
   restorable(group: string): SynthDraftValues | undefined;
+}
+
+interface HeldSynth {
+  declaration: SynthDeclarationIdentity;
+  synth?: Record<string, unknown>;
+  fields?: SynthFieldSources;
+  audio?: SynthPreviewState["audio"];
 }
 
 interface FieldSpec {
@@ -452,21 +459,38 @@ export function SynthInspector({
   onBack: () => void;
 }) {
   const fieldsRef = useRef<HTMLDivElement>(null);
+  const held = useRef<HeldSynth>({ declaration: state.target });
+  const followed = useRef<{ line?: number; property?: string }>();
   const { target, draft } = state;
-  const audio = draft?.audio ?? state.audio;
-  const base = target.synth;
+  const fresh = draft?.audio ?? state.audio;
+  if (sameSynthDeclaration(held.current.declaration, target)) {
+    held.current = { ...held.current, declaration: target };
+  } else {
+    held.current = { declaration: target };
+    followed.current = undefined;
+  }
+  if (target.synth) held.current = { ...held.current, synth: target.synth, fields: target.fields };
+  if (fresh) held.current.audio = fresh;
+  const pending = !target.synth;
+  const audio = fresh ?? held.current.audio;
+  const base = target.synth ?? held.current.synth;
   const shown = (draft?.synth ?? base) as Record<string, unknown> | undefined;
-  const fields = target.fields;
-  const editable = editor != null && fields != null && !target.diagnostic;
+  const fields = pending ? held.current.fields : target.fields;
+  const editable = editor != null && !pending && fields != null && !target.diagnostic;
+  const status = state.message ?? (audio ? undefined : base ? "Rendering waveform…" : "Waiting for synth definition…");
   const noEditor: SynthEditor = { beginGesture() {}, draftValues() {}, cancelDraft() {}, commit: async () => false, restorable: () => undefined };
   const edit = editor ?? noEditor;
   useEffect(() => {
-    if (!target.property || !fieldsRef.current) return;
-    const section = GROUPS[0]!.fields.some(({ key }) => key === target.property) ? "general" : target.property;
+    if (!fieldsRef.current || base == null) return;
+    const property = target.property;
+    const previous = followed.current;
+    followed.current = { line: state.line, property };
+    if (!property || (previous && (state.edited || previous.line === state.line || previous.property === property))) return;
+    const section = GROUPS[0]!.fields.some(({ key }) => key === property) ? "general" : property;
     const group = Array.from(fieldsRef.current.querySelectorAll<HTMLElement>("[data-synth-group]"))
       .find((element) => element.dataset["synthGroup"] === section);
     if (group) fieldsRef.current.scrollTop = group.offsetTop;
-  }, [target.uri, target.name, target.property, base != null]);
+  }, [target.uri, target.name, target.property, state.line, state.edited, base != null]);
   const chain = shown ? effectChain(shown) : [...REORDERABLE_EFFECTS];
   const ordered = [
     ...GROUPS.filter(({ key }) => !reorderable.has(key) && GROUPS.findIndex((g) => g.key === key) < GROUPS.findIndex((g) => g.key === "tremolo")),
@@ -480,23 +504,21 @@ export function SynthInspector({
         <strong>{target.name}</strong>
         <span class="synth-inspector-tab" aria-current="true">Edit</span>
         <button type="button" disabled>Randomize</button>
-        <button type="button" onClick={onPlay} disabled={!audio || state.muted}>Play</button>
+        <button type="button" onClick={onPlay} disabled={!fresh || state.muted}>Play</button>
         {state.explicit ? <button type="button" onClick={onBack}>Back to Game Preview</button> : null}
       </header>
-      <figure class="synth-wave">
+      <figure class="synth-wave" data-stale={fresh ? undefined : ""}>
         <figcaption>Wave</figcaption>
-        {audio ? (
-          <>
-            <WavePlot values={audio.samples} min={waveformRange[0]} max={waveformRange[1]} label="Waveform" />
-            <div class="synth-time-axis">
-              <span>0 ms</span>
-              <span>{Math.round(1000 * audio.samples.length / audio.sampleRate)} ms</span>
-            </div>
-          </>
-        ) : <p role="status">{state.message ?? (base ? "Rendering waveform…" : "Waiting for synth definition…")}</p>}
+        <div class="synth-wave-plot">
+          {audio ? <WavePlot values={audio.samples} min={waveformRange[0]} max={waveformRange[1]} label="Waveform" /> : null}
+          <p class="synth-status" role="status" tabIndex={status ? 0 : undefined}>{status ?? ""}</p>
+        </div>
+        <div class="synth-time-axis">
+          <span>0 ms</span>
+          <span>{audio ? `${Math.round(1000 * audio.samples.length / audio.sampleRate)} ms` : ""}</span>
+        </div>
       </figure>
-      {audio && state.message ? <p class="synth-status" role="status">{state.message}</p> : null}
-      <div class="synth-inspector-fields" ref={fieldsRef}>
+      <div class="synth-inspector-fields" ref={fieldsRef} data-stale={pending ? "" : undefined}>
         {base && shown ? <>
           {ordered.map(({ key, title, fields: specs }) => {
             const general = key === "general";

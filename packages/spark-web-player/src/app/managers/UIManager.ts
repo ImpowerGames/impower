@@ -2493,13 +2493,11 @@ export default class UIManager extends Manager {
     }
     this.endPreviewCutscene(msg);
     if (ConfigureAssetsMessage.type.isNotification(msg)) {
-      const { beatTimeout, restoreTimeout, morphFrameRate } = msg.params;
+      const { beatTimeout, restoreTimeout } = msg.params;
       this._drawTimeouts = {
         beat: Number.isFinite(beatTimeout) && beatTimeout >= 0 ? beatTimeout : this._drawTimeouts.beat,
         restore: Number.isFinite(restoreTimeout) && restoreTimeout >= 0 ? restoreTimeout : this._drawTimeouts.restore,
       };
-      const morphs = this.morphs;
-      if (morphs && Number.isFinite(morphFrameRate) && morphFrameRate >= 0) morphs.frameRate = morphFrameRate;
       return;
     }
     if (MorphArtifactMessage.type.isNotification(msg)) {

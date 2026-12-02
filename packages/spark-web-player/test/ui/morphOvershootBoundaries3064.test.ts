@@ -46,7 +46,7 @@ async function start(easing: string, options: { appear?: boolean; poses?: number
     requestFrame: () => 0,
     cancelFrame: () => {},
   });
-  const canvases = drawPosesOnCanvases(playback, { files, frameRate: 24 });
+  const canvases = drawPosesOnCanvases(playback, { files });
   if (options.poses !== undefined) {
     const budget = options.poses * 400 * 300 * 4;
     Object.defineProperty(playback, "frameBudget", { configurable: true, get: () => () => budget, set: () => {} });
@@ -71,7 +71,10 @@ async function start(easing: string, options: { appear?: boolean; poses?: number
     const last = shadow();
     await display();
     for (let clock = 0; clock < 1000; clock += 1) {
-      if (shadow() !== last && y() !== undefined) return;
+      if (shadow() !== last && y() !== undefined) {
+        playback.advance(0);
+        return;
+      }
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
     throw new Error("Replacement portrait did not draw");

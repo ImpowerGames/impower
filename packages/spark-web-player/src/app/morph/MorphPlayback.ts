@@ -20,7 +20,7 @@ import { morphMotionKeyframes, type MorphMotionFrame } from "../../../../sparkdo
 import { own } from "../../../../sparkdown/src/morph/own";
 import { MorphBakeService } from "../../../../sparkdown/src/morph/service";
 import { MorphTimeline, morphRandom } from "../../../../sparkdown/src/morph/timeline";
-import type { MorphArtifact, MorphRef, MorphTiming } from "../../../../sparkdown/src/morph/types";
+import { MORPH_DEFAULT_FRAME_RATE, type MorphArtifact, type MorphRef, type MorphTiming } from "../../../../sparkdown/src/morph/types";
 import type { MorphStillParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MorphStillMessage";
 import type {
   LayeredPicture,
@@ -572,6 +572,7 @@ export interface Occurrence {
   users: number;
   preempted: number;
   preemptedAt: number;
+  unpainted?: boolean;
   resume?: { offset: number; skip: number; from: number; hull?: MorphEasingRange };
 }
 
@@ -769,7 +770,6 @@ export class MorphPlayback {
   readPose: MorphPoseReader;
   rasterizeSvgLayer: SvgLayerRasterizer;
   encodeOutline: OutlineEncoder;
-  frameRate = 24;
   frameBudget?: () => number;
   reportStill?: (params: MorphStillParams) => void;
   reportChangeBake?: (ref: MorphRef, artifact: MorphArtifact) => void;
@@ -1282,10 +1282,27 @@ export class MorphPlayback {
   }
 
   advance(seconds: number) {
-    if (!Number.isFinite(seconds) || seconds <= 0 || this.paused) return;
+    if (!Number.isFinite(seconds) || seconds < 0 || this.paused) return;
     this.time += seconds;
+    const unpainted = this.holdUnpainted();
+    if (!unpainted && seconds === 0) return;
     this.render();
+    if (unpainted) for (const layer of this.layers) layer.paintedChanges();
     this.wakeWaiters();
+  }
+
+  protected holdUnpainted(): boolean {
+    let held = false;
+    for (const occurrence of this.occurrences.values()) {
+      if (!occurrence.unpainted || occurrence.preempted) continue;
+      occurrence.start = this.time;
+      held = true;
+    }
+    return held;
+  }
+
+  painted(occurrence: Occurrence) {
+    if (!occurrence.preempted) delete occurrence.unpainted;
   }
 
   protected waiters: { at: number; resolve: () => void }[] = [];
@@ -1330,6 +1347,7 @@ export class MorphPlayback {
 
   startChange(occurrence: Occurrence, offset?: number) {
     this.restart(occurrence);
+    occurrence.unpainted = true;
     if (offset === undefined || !Number.isFinite(offset)) return;
     const reach = morphEasingRange(occurrence.timing.easing);
     const overshoots = reach.min < 0 || reach.max > 1;
@@ -1368,7 +1386,7 @@ export class MorphPlayback {
       const seconds = now / 1000;
       const last = this.frameTime;
       this.frameTime = seconds;
-      if (last !== undefined && !this.clockOwner && !this.paused) this.advance(Math.max(0, seconds - last));
+      if (!this.clockOwner && !this.paused) this.advance(last === undefined ? 0 : Math.max(0, seconds - last));
       this.schedule();
     });
   }
@@ -2638,6 +2656,40 @@ export class MorphLayer {
     this.playback.track(this);
   }
 
+  paintedChanges() {
+    if (this.frozen || this.disposed) return;
+    const waiting = this.images.filter((image) => image.plays.some(({ occurrence }) => occurrence?.unpainted));
+    if (waiting.length === 0 || this.hidden()) return;
+    for (const image of waiting) {
+      if (!this.changeShown(image)) continue;
+      for (const { occurrence } of image.plays) if (occurrence) this.playback.painted(occurrence);
+    }
+  }
+
+  protected hidden(): boolean {
+    if (!this.span.isConnected) return true;
+    const view = this.span.ownerDocument.defaultView;
+    if (!view) return false;
+    if (view.getComputedStyle(this.span).visibility === "hidden") return true;
+    for (let el: Element | null = this.span; el; el = el.parentElement) if (view.getComputedStyle(el).display === "none") return true;
+    return false;
+  }
+
+  protected changeShown(image: ImageState): boolean {
+    if (this.arealess) return false;
+    const poses = image.poses;
+    if (poses) {
+      const set = poses.showing ?? (poses.shown === REST_POSE ? this.readyPoseSet(poses, this.poseShown(poses).want) : undefined);
+      const painted = poses.still
+        ? !!poses.still.canvases?.some((view) => view.segment.layers.includes(poses.index) && view.painted !== undefined)
+        : image.canvas?.painted !== undefined;
+      if (set && !set.released && poseSetFinished(set) && painted) return true;
+    } else if (image.canvas?.painted !== undefined) {
+      return true;
+    }
+    return this.drawn;
+  }
+
   protected startChanges() {
     for (const image of this.images) {
       if (image.slot.state !== "ready" || image.slot.artifact?.status !== "live" || (image.picture && (!image.files || image.broken))) continue;
@@ -3565,7 +3617,6 @@ export class MorphLayer {
 
   protected planPoses(owner: PoseOwner, artifact: MorphArtifact, size: { width: number; height: number }): PoseSet {
     const plays = owner.plays.map(({ play }) => play);
-    const rate = Number.isFinite(this.playback.frameRate) && this.playback.frameRate > 0 ? this.playback.frameRate : 0;
     const cut = plays.map((play) => cutMorph(artifact, play));
     const plans = plays.map((play) => playPlan(artifact, play));
     const planned = new Map<string, number[]>();
@@ -3583,7 +3634,9 @@ export class MorphLayer {
       const jumps = morphEasingJumps(play.timing.easing);
       if (jumps !== undefined) return Math.min(MAX_POSE_FRAMES, jumps);
       const duration = Number.isFinite(play.timing.duration) && play.timing.duration > 0 ? play.timing.duration : 0;
-      return rate > 0 ? Math.min(MAX_POSE_FRAMES, Math.max(1, Math.round(duration * rate))) : 0;
+      const written = play.timing.frame_rate;
+      const rate = written !== undefined && Number.isFinite(written) && written > 0 ? written : MORPH_DEFAULT_FRAME_RATE;
+      return Math.min(MAX_POSE_FRAMES, Math.max(1, Math.round(duration * rate)));
     });
     const bytes = size.width * size.height * FRAME_BYTES_PER_PIXEL;
     const own = this.forecast === undefined ? this.targetPoseBytes(owner) : 0;
@@ -3754,7 +3807,7 @@ export class MorphLayer {
 
   protected readyPoseSet(poses: PoseFrames, size: { width: number; height: number } | undefined): PoseSet | undefined {
     if (!size) return undefined;
-    return poses.sets.find((set) => !set.released && set.width === size.width && set.height === size.height && !set.running && set.queue.length === 0);
+    return poses.sets.find((set) => !set.released && set.width === size.width && set.height === size.height && poseSetFinished(set));
   }
 
   protected renderPoses(owner: PoseOwner) {
@@ -3806,7 +3859,7 @@ export class MorphLayer {
     if (!poses) return false;
     const sizes = this.poseSizes(poses, true);
     if (!poses.still && sizes.length === 0) return false;
-    return sizes.every((size) => poses.sets.some((set) => set.width === size.width && set.height === size.height && !set.running && set.queue.length === 0));
+    return sizes.every((size) => poses.sets.some((set) => set.width === size.width && set.height === size.height && poseSetFinished(set)));
   }
 
   protected liveArtifact(slot: MorphArtifactSlot): MorphArtifact | undefined {
@@ -4437,6 +4490,10 @@ function poseOffsets(plays: readonly MorphPlay[], heads: readonly PoseHead[]): R
     if (at !== undefined && at !== REST_POSE) offsets[play.morph] = at;
   });
   return Object.keys(offsets).length ? offsets : undefined;
+}
+
+function poseSetFinished(set: PoseSet): boolean {
+  return !set.running && set.queue.length === 0;
 }
 
 function quantizePose(head: PoseHead, grid: number | undefined, plan: readonly number[] | undefined): PoseHead {

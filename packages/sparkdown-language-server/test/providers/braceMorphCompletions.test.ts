@@ -96,6 +96,7 @@ describe("morph completion in brace bodies", () => {
       "duration",
       "delay",
       "easing",
+      "frame_rate",
       "iterations",
       "direction",
       "iteration_delay_min",

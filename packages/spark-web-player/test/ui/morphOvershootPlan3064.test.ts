@@ -70,7 +70,7 @@ end
     requestFrame: () => 0,
     cancelFrame: () => {},
   });
-  const canvases = drawPosesOnCanvases(playback, { files: art, frameRate: 24 });
+  const canvases = drawPosesOnCanvases(playback, { files: art });
   await harness.ready;
   harness.jumpTo("start");
 
@@ -89,7 +89,10 @@ end
     await flushMicrotasks(10);
     if (!hasMorph) return;
     for (let attempt = 0; attempt < 1000; attempt++) {
-      if (shadow() !== old && path() !== undefined) return;
+      if (shadow() !== old && path() !== undefined) {
+        playback.advance(0);
+        return;
+      }
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
     throw new Error("The expected morph frame did not draw");

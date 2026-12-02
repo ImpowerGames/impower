@@ -1852,7 +1852,7 @@ export class GamePlayerController {
           if (this.synthPreviewEligible() && !this.isCurrentPreviewBeat(this._synthCaret)) {
             this.prepareBeatDestination(this._synthCaret);
           }
-          this._synth.move(this._synthCaret);
+          this._synth.move(this._synthCaret, m.params.docChanged);
         }
         this._selectionVersion++;
         this._previewPosition = null;

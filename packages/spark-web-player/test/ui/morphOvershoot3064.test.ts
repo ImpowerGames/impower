@@ -96,7 +96,7 @@ async function played(source: string, beats: number, budget?: (poses: number) =>
   unlayOut = layOutPictures(h.overlay.ownerDocument);
   const playback = MorphPlayback.for(h.overlay);
   playback.configure({ host: inProcessHost(() => h.game.program), seed: "test", requestFrame: () => 0, cancelFrame: () => {} });
-  const poses = drawPosesOnCanvases(playback, { files: FILES, frameRate: 24 });
+  const poses = drawPosesOnCanvases(playback, { files: FILES });
   if (budget) Object.defineProperty(playback, "frameBudget", { configurable: true, get: () => () => budget(400 * 300 * 4), set: () => {} });
   await h.ready;
   h.jumpTo("start");
@@ -200,6 +200,7 @@ describe("a change whose easing ends past 1 (#3064)", () => {
   test("swells past its end and settles on the end drawing", async () => {
     const { playback, ready, lips } = await played(CHANGE.replace("linear(0, 1.2 50%, 1)", "linear(0, 1.5 50%, 1.2)"), 2);
     await until(() => ready() && lips().length > 0, "the change's view");
+    playback.advance(0);
     playback.advance(0.25);
     expect(offsetOf(lips()[0]!)).toBeCloseTo(1.5, 3);
     playback.advance(0.5);
@@ -211,6 +212,7 @@ describe("a change that reverses an overshooting change (#3064)", () => {
   test("keeps exactly the frame the turned-back change drew when it is reversed between grid steps", async () => {
     const { playback, shadow, ready, lips, next } = await played(CHANGE, 2);
     await until(() => ready() && lips().length > 0, "the first change's view");
+    playback.advance(0);
     playback.advance(0.15);
     const before = lips()[0]!;
     expect(offsetOf(before)).toBeGreaterThan(0.6);
@@ -218,18 +220,21 @@ describe("a change that reverses an overshooting change (#3064)", () => {
     const interrupted = shadow();
     await next();
     await until(() => shadow() !== interrupted && ready() && lips().length > 0, "the turning change's view");
+    playback.advance(0);
     expect(lips()[0]).toBe(before);
   });
 
   test("resumes from the frame on screen, which its own play draws, and draws no frame outside both plays", async () => {
     const { playback, shadow, ready, lips, next, layer } = await played(CHANGE, 2);
     await until(() => ready() && lips().length > 0, "the first change's view");
+    playback.advance(0);
     playback.advance(0.25);
     const between = lips()[0]!;
     expect(offsetOf(between)).toBeCloseTo(1.2, 3);
     const interrupted = shadow();
     await next();
     await until(() => shadow() !== interrupted && ready() && lips().length > 0, "the turning change's view");
+    playback.advance(0);
     const first = lips()[0]!;
     numbers(first).forEach((value, i) => expect(value).toBeCloseTo(numbers(between)[i]!, 0));
     expect(plannedOffsets(layer()).some((offset) => Math.abs(offset - offsetOf(first)) < 1e-3)).toBe(true);

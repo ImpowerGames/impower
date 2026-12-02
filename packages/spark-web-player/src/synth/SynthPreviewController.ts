@@ -33,10 +33,19 @@ export interface SynthPreviewState {
   explicit: boolean;
   muted: boolean;
   draft?: SynthDraft;
+  line?: number;
+  edited?: boolean;
 }
 
 const targetKey = ({ uri, name, parent, range }: NonNullable<InspectSynthResult>) =>
   JSON.stringify([uri, name, parent ?? null, range.start.line]);
+
+export type SynthDeclarationIdentity = Pick<NonNullable<InspectSynthResult>, "uri" | "name" | "declarationId">;
+
+export const sameSynthDeclaration = (a: SynthDeclarationIdentity, b: SynthDeclarationIdentity) =>
+  a.uri === b.uri && (a.declarationId != null && b.declarationId != null
+    ? a.declarationId === b.declarationId
+    : a.name === b.name);
 
 interface DraftRecord extends SynthDraft {
   key: string;
@@ -111,8 +120,17 @@ export class SynthPreviewController {
   private auditioning?: { uri: string; version: number; scripts?: Readonly<Record<string, number>>; playing: boolean; cancel(): void };
   private removed?: { key: string; version?: number; group: string; values: SynthDraftValues };
   private gestureStart?: { key: string; base: Record<string, string> };
+  private editedPoint?: SynthPreviewPoint;
 
   constructor(private readonly host: SynthPreviewHost) {}
+
+  private covers(point: SynthPreviewPoint) {
+    const target = this.state?.target;
+    if (!target || target.uri !== point.uri) return false;
+    const version = this.host.sourceVersion?.(point.uri);
+    if (version != null && version !== target.version) return true;
+    return point.line >= target.range.start.line && point.line <= target.range.end.line;
+  }
 
   private show(state: SynthPreviewState | null) {
     this.state = state;
@@ -575,9 +593,7 @@ export class SynthPreviewController {
       return false;
     }
     this.replacingTarget = true;
-    if (previous?.target.uri !== point.uri ||
-        point.line < previous.target.range.start.line ||
-        point.line > previous.target.range.end.line) {
+    if (!previous || !this.covers(point)) {
       this.cancelAudio(true);
       this.show(null);
     } else {
@@ -605,7 +621,9 @@ export class SynthPreviewController {
       const target = result && "compileUri" in result ? result.target : result;
       if (compile && !target) return { compileUri: compile.compileUri, showing: false, point };
       const held = this.explicitTarget;
-      if (!target || (held && (target.name !== held.name || target.parent !== held.parent))) {
+      const unresolved = target?.unresolved === true;
+      if (!target || (unresolved && !(this.state && sameSynthDeclaration(this.state.target, target))) ||
+          (!unresolved && held && (target.name !== held.name || target.parent !== held.parent))) {
         if (explicit) {
           this.point = undefined;
           this.explicit = false;
@@ -616,7 +634,7 @@ export class SynthPreviewController {
         return false;
       }
       if (explicit) {
-        this.explicitTarget = { name: target.name, parent: target.parent };
+        if (!unresolved) this.explicitTarget = { name: target.name, parent: target.parent };
         this.shownGeneration = generation;
       }
       const id = targetId(target);
@@ -629,6 +647,8 @@ export class SynthPreviewController {
         muted: !this.playInspectorAudio,
         message: target.diagnostic ?? target.hint,
         audio,
+        line: point.line,
+        edited: this.editedPoint?.uri === point.uri && this.editedPoint.line === point.line,
       });
       if (target.synth && !audio) {
         this.rendering = request;
@@ -728,14 +748,14 @@ export class SynthPreviewController {
     return false;
   }
 
-  move(point: SynthPreviewPoint) {
-    const target = this.state?.target;
+  move(point: SynthPreviewPoint, edited = false) {
     this.retireCommands();
     this.point = point;
+    const stayed = this.editedPoint?.uri === point.uri && this.editedPoint.line === point.line;
+    this.editedPoint = edited || stayed ? point : undefined;
     this.explicit = false;
     this.explicitTarget = undefined;
-    if (!target || target.uri !== point.uri || point.line < target.range.start.line ||
-        point.line > target.range.end.line) {
+    if (!this.state || !this.covers(point)) {
       this.replacingTarget ||= this.showing;
       ++this.request;
       this.cancelAudio(true);

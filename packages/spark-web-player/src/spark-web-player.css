@@ -101,7 +101,6 @@ spark-web-player .synth-inspector-header button:focus-visible {
 
 spark-web-player .synth-wave {
   flex: none;
-  min-height: 4.25rem;
   margin: 0;
   padding: 0.4rem var(--panel-head-padding-x, 0.625rem) 0.5rem;
   border-bottom-width: 1px;
@@ -115,6 +114,15 @@ spark-web-player .synth-inspector canvas {
   color: var(--accent, LinkText);
 }
 
+spark-web-player .synth-wave-plot {
+  height: clamp(2.5rem, 10cqw, 5.5rem);
+  overflow: hidden;
+}
+
+spark-web-player .synth-wave-plot canvas {
+  height: 100%;
+}
+
 spark-web-player .synth-time-axis {
   flex-direction: row;
   justify-content: space-between;
@@ -123,8 +131,44 @@ spark-web-player .synth-time-axis {
 }
 
 spark-web-player .synth-status {
-  padding-inline: var(--panel-head-padding-x, 0.625rem);
-  color: var(--muted, GrayText);
+  position: absolute;
+  inset: auto 0 0;
+  display: block;
+  max-height: 100%;
+  margin: 0;
+  padding: 0.15rem 0.35rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  touch-action: pan-y;
+  font-size: 0.85em;
+  background: color-mix(in srgb, var(--panel, Canvas) 88%, transparent);
+}
+
+spark-web-player .synth-wave-plot:not(:has(canvas)) .synth-status {
+  inset: 0;
+  display: flex;
+  justify-content: safe center;
+  background: none;
+}
+
+spark-web-player .synth-status:focus-visible {
+  outline: 2px solid var(--swp-focus-color, Highlight);
+  outline-offset: -2px;
+}
+
+spark-web-player .synth-status:empty {
+  padding: 0;
+  background: none;
+}
+
+spark-web-player :is(.synth-wave-plot canvas, .synth-inspector-fields) {
+  transition: opacity 0.15s;
+}
+
+spark-web-player :is(.synth-wave[data-stale] .synth-wave-plot canvas, .synth-inspector-fields[data-stale]) {
+  opacity: 0.6;
+  transition-delay: 0.4s;
 }
 
 spark-web-player .synth-inspector-fields {
