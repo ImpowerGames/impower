@@ -1333,11 +1333,16 @@ export class MorphPlayback {
   protected waiters: { at: number; seconds: number; spans: readonly Element[]; resolve: () => void }[] = [];
 
   after(seconds: number, spans: readonly Element[] = []): Promise<void> {
-    if (!(seconds > 0) || !this.animating) return Promise.resolve();
+    if (!this.animating || (!(seconds > 0) && !this.changing(spans))) return Promise.resolve();
+    const wait = Math.max(0, seconds);
     return new Promise((resolve) => {
-      this.waiters.push({ at: this.time + seconds, seconds, spans, resolve });
+      this.waiters.push({ at: this.time + wait, seconds: wait, spans, resolve });
       this.schedule();
     });
+  }
+
+  protected changing(spans: readonly Element[]): boolean {
+    return spans.length > 0 && [...this.layers].some((layer) => spans.includes(layer.span) && layer.changing());
   }
 
   protected holdWaiters() {
@@ -1351,7 +1356,7 @@ export class MorphPlayback {
 
   protected wakeWaiters(all = false) {
     if (this.waiters.length === 0) return;
-    const due = this.waiters.filter((waiter) => all || waiter.at <= this.time);
+    const due = this.waiters.filter((waiter) => all || (waiter.at <= this.time && !this.changing(waiter.spans)));
     this.waiters = this.waiters.filter((waiter) => !due.includes(waiter));
     for (const waiter of due) waiter.resolve();
   }
@@ -2870,6 +2875,18 @@ export class MorphLayer {
   holdsChange(): boolean {
     if (this.frozen || this.disposed) return false;
     return this.images.some((image) => image.plays.some(({ occurrence }) => !!occurrence?.unpainted && !occurrence.preempted));
+  }
+
+  changing(): boolean {
+    if (this.frozen || this.disposed) return false;
+    return this.images.some((image) =>
+      image.plays.some(({ play, started, occurrence }) => {
+        if (!started || !occurrence || occurrence.preempted || play.timing.trigger !== "change") return false;
+        if (occurrence.unpainted) return true;
+        const head = this.playback.playhead(occurrence);
+        return head.phase === "waiting" || (head.phase === "playing" && head.play === 0);
+      }),
+    );
   }
 
   protected hidden(): boolean {

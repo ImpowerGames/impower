@@ -3,6 +3,7 @@ import type { InkObject } from "../runtime/Object";
 import {
   type AbstractValue,
   ObjectValue,
+  Value,
   VariablePointerValue,
 } from "../runtime/Value";
 import type { ImageBarrier } from "../runtime/VariablesState";
@@ -893,7 +894,8 @@ class ValueHasher {
       const parts = (multi.values as InkObject[]).map((v) => this.hash(v));
       return `M${parts.length}(${parts.map((h) => `${h.length}:${h}`).join("")})`;
     }
-    const text = String(obj);
+    const text =
+      obj instanceof Value && Object.is(obj.value, -0) ? "-0" : String(obj);
     return `${obj.constructor.name}:${text.length}:${text}`;
   }
 
