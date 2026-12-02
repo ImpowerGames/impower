@@ -7,6 +7,7 @@ import { readJson } from "../../../scripts/review-job-store.mjs";
 import { removeJobDir } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, MAIN_WORKFLOW } from "./issue-run.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch } from "./checkpoint.mjs";
+import { narrowCi, readNarrow, suiteJobsAt } from "./narrow-tail.mjs";
 import { FIRST_CHECKPOINT_ROUND, roundState, readJournals, restore, acceptanceApplies, checkpointEvidence, trustedCoordinators, writersOf, localGit, threadName } from "./review-checkpoint.mjs";
 
 export { parseCriteria, mainVerdict };
@@ -99,7 +100,17 @@ export function gatherFacts({ record, ticket, pr, client, git }) {
   const originMain = git.main();
   const containsMain = git.isAncestor(originMain, pull.head);
   const redRepairFacts = redRepair(mainVerdict(mainRuns), client, git, pull.head);
-  return { pull, originMain, protection, comments, state, mainRuns, redRepair: redRepairFacts, filed, chain: git.cleanChain(pull.head, originMain), containsMain, ciMain: containsMain ? originMain : git.mergeBase(pull.head, originMain) };
+  const chain = git.cleanChain(pull.head, originMain);
+  return { pull, originMain, protection, comments, state, mainRuns, redRepair: redRepairFacts, filed, chain, containsMain, ciMain: containsMain ? originMain : git.mergeBase(pull.head, originMain), narrow: narrowFacts({ record, ticket, pr, pull, comments, chain, client, git }) };
+}
+
+function narrowFacts({ record, ticket, pr, pull, comments, chain, client, git }) {
+  if (!pull.checks.some((c) => classifyChecks([c], [])[0].result !== "passed")) return null;
+  let decisions;
+  try { decisions = restore(comments, { trusted: trustedCoordinators(record, ticket), record, pr }); } catch { return null; }
+  const a = acceptanceOn(decisions, chain);
+  if (!a.applies || !SHA.test(a.decision.range?.from ?? "") || !git.tree || !client.suiteJobs) return null;
+  return readNarrow({ tree: git.tree, from: a.decision.range.from, head: pull.head, basisJobs: client.suiteJobs });
 }
 
 function acceptanceOn(decisions, chain) {
@@ -185,13 +196,16 @@ export function admission(record, { ticket: number, pr, snapshot, facts, git, ru
   }
   const required = [...new Set([...REPOSITORY_GATES, ...protection.required])];
   const checks = classifyChecks(pull.checks, required);
-  blockers.push(...ciBlockers(checks, required, head));
+  const narrowRead = disposition === "accepted-unreviewed" && facts.narrow?.from === acceptance.range?.from && facts.narrow?.head === head ? facts.narrow : null;
+  const narrow = disposition === "accepted-unreviewed" && checks.some((c) => c.result !== "passed") ? narrowCi({ checks: pull.checks, required: protection.required, narrow: narrowRead }) : null;
+  const tolerated = new Set(narrow?.applies ? narrow.tolerated : []);
+  blockers.push(...ciBlockers(checks.filter((c) => !tolerated.has(label(c))), required.filter((name) => !checks.some((c) => c.name === name && tolerated.has(label(c)))), head));
   const verdict = mainVerdict(facts.mainRuns);
   const unrepaired = verdict.verdict === "red" ? repairGaps(verdict, facts.redRepair, checks, head) : [];
   const mainCi = verdict.verdict === "red" ? { ...verdict, repair: unrepaired.length === 0 } : verdict;
   if (unrepaired.length) blockers.push(`${TARGET}'s own CI is red: the latest completed push run of ${REPOSITORY_WORKFLOW} on ${TARGET} concluded ${mainCi.conclusion} at ${mainCi.head ?? "an unknown commit"}${mainCi.url ? ` (${mainCi.url})` : ""}; only a PR that repairs it merges on a red ${TARGET}, and this one does not: ${unrepaired.join("; ")}`);
   if (pull.mergeable === "CONFLICTING") blockers.push(`PR #${pr} conflicts with ${TARGET}`);
-  if (!MERGEABLE.has(pull.mergeState)) blockers.push(mergeStateBlocker(pull.mergeState));
+  if (!MERGEABLE.has(pull.mergeState) && !(tolerated.size && pull.mergeState === "UNSTABLE")) blockers.push(mergeStateBlocker(pull.mergeState));
   if (protection.mergeQueue) blockers.push(`${TARGET} requires a merge queue, which this gate does not drive; the maintainer merges`);
   const unique = [...new Set(blockers)];
   return {
@@ -199,11 +213,11 @@ export function admission(record, { ticket: number, pr, snapshot, facts, git, ru
     disposition, reviewedHead: e.reviewedHead, completedRound: e.completedRound, ...(acceptance && { acceptance }),
     mergedSince: covered ? chain.slice(0, chain.indexOf(covered)) : [],
     ciMain, containsMain, mainCi,
-    checks, required, requiredFrom: protection.source, blockers: unique,
+    checks, required, requiredFrom: protection.source, ...(narrow && { narrow: narrow.applies ? { applies: true, packages: narrow.packages, testOnly: narrow.testOnly, basis: narrow.basis, tolerated: narrow.tolerated } : { applies: false, reasons: narrow.reasons } }), blockers: unique,
   };
 }
 
-const gateSummary = (g) => ({ disposition: g.disposition, reviewedHead: g.reviewedHead, completedRound: g.completedRound, ...(g.acceptance && { acceptance: g.acceptance }), mergedSince: g.mergedSince, originMain: g.originMain, ciMain: g.ciMain, containsMain: g.containsMain, mainCi: g.mainCi, checks: g.checks.map(({ name, workflow, result }) => ({ name, workflow, result })) });
+const gateSummary = (g) => ({ disposition: g.disposition, reviewedHead: g.reviewedHead, completedRound: g.completedRound, ...(g.acceptance && { acceptance: g.acceptance }), ...(g.narrow?.applies && { narrow: g.narrow }), mergedSince: g.mergedSince, originMain: g.originMain, ciMain: g.ciMain, containsMain: g.containsMain, mainCi: g.mainCi, checks: g.checks.map(({ name, workflow, result }) => ({ name, workflow, result })) });
 
 export function remoteOwnership(record, opId) {
   const state = fetchState(record.checkout, record.checkpoints.remote, record.repository, record.issue, repositoriesOf(record).tickets);
@@ -693,6 +707,7 @@ export function integrationClient(names, checkout, { exec = execFileSync, spawn 
     },
     mainRuns: (branch) => JSON.parse(run(["run", "list", "--repo", repository, "--workflow", REPOSITORY_WORKFLOW, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
     mainRunJobs: (id) => JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/actions/runs/${id}/jobs?per_page=100`])).flatMap((p) => p.jobs ?? []).map((j) => ({ name: j.name, conclusion: j.conclusion })),
+    suiteJobs: suiteJobsAt(run, repository),
     merge: (pr, head) => {
       const r = spawn("gh", mergeArgs(repository, pr, head), { cwd: checkout, encoding: "utf8", windowsHide: true, timeout: 120000 });
       if (r.error) throw r.error;
@@ -744,13 +759,14 @@ const abs = (v, name) => { if (typeof v !== "string" || !path.isAbsolute(v)) thr
 const liveSnapshot = (record, scope = null) => () => takeSnapshot({ repository: record.repository, issue: record.issue, tickets: repositoriesOf(record).tickets, scope }, githubClient(record, record.checkout));
 
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-export function waitForChecks({ client, pr, seconds, interval = 15, sleep = pause, now = Date.now }) {
+export function waitForChecks({ client, pr, seconds, interval = 15, sleep = pause, now = Date.now, settled = () => false }) {
   const deadline = now() + seconds * 1000;
   const first = client.pull(pr).head;
   for (;;) {
     const pull = client.pull(pr);
     if (pull.head !== first) return { head: first, moved: pull.head, pending: [] };
     const pending = classifyChecks(pull.checks, []).filter((c) => c.result === "pending").map(label);
+    if (pending.length && settled(pull)) return { head: first, pending: [], tolerated: pending };
     if (!pending.length || now() >= deadline) return { head: first, pending };
     sleep(Math.min(interval * 1000, Math.max(0, deadline - now())));
   }
@@ -776,7 +792,9 @@ export function main(argv, { clientFor = integrationClient, gitFor = integration
       if (o.wait !== undefined) {
         const seconds = Number(o.wait);
         if (!Number.isFinite(seconds) || seconds < 0) throw new Error("--wait must be a number of seconds, 0 or more");
-        waited = waitForChecks({ client, pr, seconds });
+        const facts = gatherFacts({ record, ticket, pr, client, git });
+        const settled = (pull) => pull.head === facts.pull.head && Boolean(facts.narrow) && narrowCi({ checks: pull.checks, required: facts.protection.required, narrow: facts.narrow }).applies;
+        waited = waitForChecks({ client, pr, seconds, settled });
         if (waited.moved) return { admitted: false, merged: false, waited, gate: { blockers: [`the head moved from ${waited.head} to ${waited.moved} while its checks were awaited`] } };
       }
       const result = mergeAdmitted(file(), { coordinator: o.coordinator, expectRevision, ticket, pr, expectHead: waited?.head, takeSnapshot: snapshotFor(record, ticket), readScope: scopeNow, client, git, afterIntent: saved });

@@ -7,6 +7,7 @@ import { checkReviewRound, checkReviewerPlace, plannedReviewerPending, recoverHa
 import { readRepos } from "../../../../.agents/repos.mjs";
 import * as run from "../../../../.agents/skills/orchestrate-issues/issue-run.mjs";
 import * as rc from "../../../../.agents/skills/orchestrate-issues/review-checkpoint.mjs";
+import * as nt from "../../../../.agents/skills/orchestrate-issues/narrow-tail.mjs";
 
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "review-checkpoint-")));
 console.log(`scratch: ${tmp}`);
@@ -242,6 +243,17 @@ try {
   });
   e = evidence();
   assert.throws(() => change((r) => rc.decide(r, { ticket: 42, kind: "accept-unreviewed", maintainerRequest: released9043, assessment: acceptance, inspected: e.range.diffSha256, evidence: e })), /Every CI check .* must have passed: test-suite pending/);
+  {
+    const graph = { workspaces: ["packages/core", "packages/ui"], edges: [["packages/core", "packages/ui"]], jobs: ["packages/core", "packages/ui"] };
+    const checks = [{ name: "test-suite", workflow: "Test Suite", state: "IN_PROGRESS", result: "pending" }, { name: "packages/core", workflow: "Test Suite", state: "SUCCESS", result: "passed" }, { name: "packages/ui", workflow: "Test Suite", state: "QUEUED", result: "pending" }];
+    const narrowE = (files, jobs = [{ name: "packages/ui", conclusion: "success" }]) => ({ ...e, checks, narrow: { from: e.range.from, head: e.head, graph, affected: nt.affectedPackages(files, graph), basis: { sha: e.range.from, jobs } } });
+    const tryDecide = (ev) => rc.decide(structuredClone(record()), { ticket: 42, kind: "accept-unreviewed", maintainerRequest: released9043, assessment: acceptance, inspected: e.range.diffSha256, evidence: ev });
+    const narrow = tryDecide(narrowE(["packages/core/test/core.test.ts"]));
+    assert.match(narrow.body, new RegExp(`The unreviewed tail is narrow \\(test files only\\): it affects packages/core, whose Test Suite jobs passed on the head, and every other package's jobs passed on \`${e.range.from}\` or the head; still pending: Test Suite / packages/ui, Test Suite / test-suite\\.`), "an acceptance of a test-only tail records the packages it relied on");
+    assert.throws(() => tryDecide(narrowE(["packages/core/src/core.ts"])), /must have passed: test-suite pending, packages\/ui pending; a narrow tail could rely on its affected packages' results instead, but affected package job Test Suite \/ packages\/ui is pending on the head/, "a package change waits for its dependent");
+    assert.throws(() => tryDecide(narrowE(["packages/core/test/core.test.ts", "README.md"])), /README\.md, outside every workspace package/, "a tail touching anything else waits for the full suite");
+    assert.throws(() => tryDecide(narrowE(["packages/core/test/core.test.ts"], [])), /unaffected package job packages\/ui has not passed on the head or on/, "an unaffected package needs a pass on the reviewed head");
+  }
   pull.checks = [{ name: "test-suite", state: "SUCCESS" }, { name: "skills-checks", state: "SKIPPED" }];
   e = evidence();
   assert.throws(() => change((r) => rc.decide(r, { ticket: 42, kind: "accept-unreviewed", maintainerRequest: released9043, assessment: acceptance, inspected: "0".repeat(64), evidence: e })), /--inspected must be the SHA-256 of the unreviewed diff/);

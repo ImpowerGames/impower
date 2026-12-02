@@ -37,6 +37,7 @@ test/agents/skills/orchestrate-issues/container-close.test.mjs
 test/agents/skills/orchestrate-issues/coordinator-address.test.mjs
 test/agents/skills/orchestrate-issues/integration.test.mjs
 test/agents/skills/orchestrate-issues/issue-run.test.mjs
+test/agents/skills/orchestrate-issues/narrow-tail.test.mjs
 test/agents/skills/orchestrate-issues/review-checkpoint.test.mjs
 test/agents/skills/orchestrate-issues/review-jobs-walk.test.mjs
 test/agents/skills/orchestrate-issues/snapshot-reads.test.mjs

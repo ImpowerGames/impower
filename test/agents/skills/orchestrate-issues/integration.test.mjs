@@ -10,6 +10,7 @@ import * as run from "../../../../.agents/skills/orchestrate-issues/issue-run.mj
 import * as cp from "../../../../.agents/skills/orchestrate-issues/checkpoint.mjs";
 import * as rc from "../../../../.agents/skills/orchestrate-issues/review-checkpoint.mjs";
 import * as ig from "../../../../.agents/skills/orchestrate-issues/integration.mjs";
+import * as nt from "../../../../.agents/skills/orchestrate-issues/narrow-tail.mjs";
 
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "integration-")));
 console.log(`scratch: ${tmp}`);
@@ -165,6 +166,7 @@ try {
     protection: () => structuredClone(gh.protection),
     mainRuns: () => { if (gh.mainRunsFail) throw new Error(gh.mainRunsFail); return structuredClone(gh.mainRuns ?? []); },
     mainRunJobs: () => { if (gh.mainRunJobsFail) throw new Error(gh.mainRunJobsFail); return structuredClone(gh.mainRunJobs ?? []); },
+    suiteJobs: (sha) => structuredClone(gh.suiteJobs?.[sha] ?? []),
     merge: (pr, head) => {
       gh.mergeCalls.push(ig.mergeArgs(REPO, pr, head));
       gh.beforeMerge?.(pr, head);
@@ -682,6 +684,39 @@ try {
   const split42 = threadGate(42, true).result;
   assert.deepEqual([split42.admitted, split42.disposition, split42.acceptance?.id], [true, "accepted-unreviewed", decided.id], split42.blockers.join(" | "));
   blocked(threadGate(42, false).result, /no acceptance covers it/, "an acceptance left on the PR alone, once tickets live apart");
+  {
+    const pull42 = gh.pulls.get(142), kept = { checks: pull42.checks, mergeState: pull42.mergeState };
+    const suite = (name, state) => ({ name, workflow: "Test Suite", state, startedAt: at() });
+    pull42.checks = [suite("test-suite", "IN_PROGRESS"), suite("packages/core", "SUCCESS"), suite("packages/ui (1/2)", "IN_PROGRESS"), suite("app", "QUEUED"), { name: "hook-tests", workflow: "Hook Tests", state: "SUCCESS", startedAt: at() }];
+    pull42.mergeState = "UNSTABLE";
+    const facts = ig.gatherFacts({ record: record(), ticket: 42, pr: 142, client, git: gitOf(src) });
+    assert.deepEqual([facts.narrow.from, facts.narrow.head, facts.narrow.affected.narrow], [h42[3], correction, false], "the gate reads the accepted tail from the acceptance's range to the head");
+    const wide = gate(42, record(), facts);
+    blocked(wide, /checks Test Suite \/ test-suite, Test Suite \/ packages\/ui \(1\/2\), Test Suite \/ app still pending/, "a tail touching anything else waits for the full suite");
+    assert.match(wide.narrow.reasons.join("; "), /beta\.txt, outside every workspace package/);
+    const graph = { workspaces: ["app", "packages/core", "packages/ui"], edges: [["packages/core", "packages/ui"], ["packages/ui", "app"]], jobs: ["app", "packages/core", "packages/ui"] };
+    const basis = [{ name: "app", conclusion: "success" }, { name: "packages/ui (1/2)", conclusion: "success" }, { name: "packages/ui (2/2)", conclusion: "success" }];
+    const narrowed = (files, jobs = basis, more = {}) => ({ ...facts, pull: client.pull(142), ...more, narrow: { ...facts.narrow, graph, affected: nt.affectedPackages(files, graph), basis: { sha: facts.narrow.from, jobs } } });
+    const testOnly = gate(42, record(), narrowed(["packages/core/test/core.test.ts"]));
+    trace("gate-42-narrow", testOnly);
+    assert.deepEqual([testOnly.admitted, testOnly.disposition, testOnly.narrow], [true, "accepted-unreviewed", { applies: true, packages: ["packages/core"], testOnly: true, basis: h42[3], tolerated: ["Test Suite / app", "Test Suite / packages/ui (1/2)", "Test Suite / test-suite"] }], `a test-only tail merges on its package's green jobs: ${testOnly.blockers.join(" | ")}`);
+    pull42.checks = pull42.checks.map((c) => (c.name === "app" ? suite("app", "SUCCESS") : c.name === "packages/ui (1/2)" ? suite("packages/ui (1/2)", "SUCCESS") : c)).concat(suite("packages/ui (2/2)", "SUCCESS"));
+    const named = gate(42, record(), narrowed(["packages/core/src/core.ts"]));
+    assert.deepEqual([named.admitted, named.narrow?.packages, named.narrow?.testOnly, named.narrow?.tolerated], [true, ["app", "packages/core", "packages/ui"], false, ["Test Suite / test-suite"]], `a tail confined to named packages merges once they and their dependents are green: ${named.blockers.join(" | ")}`);
+    pull42.checks = pull42.checks.map((c) => (c.name === "app" ? suite("app", "IN_PROGRESS") : c));
+    blocked(gate(42, record(), narrowed(["packages/core/src/core.ts"])), /Test Suite \/ app still pending/, "a dependent package's job that has not passed holds a package change");
+    blocked(gate(42, record(), narrowed(["packages/core/test/core.test.ts"], basis.filter((j) => j.name !== "app"))), /Test Suite \/ app still pending/, "an unaffected job that never passed on the reviewed head holds the merge");
+    blocked(gate(42, record(), narrowed(["packages/core/test/core.test.ts"], basis, { protection: { ...facts.protection, required: ["test-suite"] } })), /test-suite still pending|checks .*test-suite.* still pending/, "a gate branch protection requires is never tolerated");
+    blocked(gate(42, record(), { ...narrowed(["packages/core/test/core.test.ts"]), narrow: { ...narrowed(["packages/core/test/core.test.ts"]).narrow, from: h42[2] } }), /still pending/, "a tail read from another range does not count");
+    const corePending = { head: correction, checks: pull42.checks.map((c) => (c.name === "packages/core" ? suite("packages/core", "IN_PROGRESS") : c)) };
+    const narrowFacts = narrowed(["packages/core/test/core.test.ts"]);
+    const settled = (p) => nt.narrowCi({ checks: p.checks, required: narrowFacts.protection.required, narrow: narrowFacts.narrow }).applies;
+    const timeline = [corePending, corePending, corePending, { head: correction, checks: pull42.checks }];
+    let polls = 0;
+    const waited = ig.waitForChecks({ client: { pull: () => timeline[Math.min(polls++, timeline.length - 1)] }, pr: 142, seconds: 600, sleep: () => {}, now: () => 0, settled });
+    assert.deepEqual([waited, polls], [{ head: correction, pending: [], tolerated: ["Test Suite / test-suite", "Test Suite / app"] }, 4], "the wait holds while the affected package runs and ends once only checks a narrow tail tolerates are pending");
+    Object.assign(pull42, kept);
+  }
   const stale = commitIn(worktrees[42], "beta.txt", "late change\n", "fix: late change (#42)");
   setHead(42, stale);
   blocked(gate(42), /applies to .*but the PR's head is/, "a head pushed after the acceptance");
