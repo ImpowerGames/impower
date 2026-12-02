@@ -1,0 +1,478 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "record.schema.json",
+  "title": "One expected record of a corpus case (a line of expected.jsonl)",
+  "type": "object",
+  "required": ["op"],
+  "properties": {
+    "op": {
+      "enum": [
+        "createVm",
+        "setProgram",
+        "reset",
+        "start",
+        "run",
+        "choose",
+        "call",
+        "standing",
+        "global",
+        "setGlobal",
+        "toSave",
+        "loadSave"
+      ]
+    }
+  },
+  "allOf": [
+    { "if": { "properties": { "op": { "const": "createVm" } } }, "then": { "$ref": "#/$defs/createVm" } },
+    { "if": { "properties": { "op": { "const": "setProgram" } } }, "then": { "$ref": "#/$defs/setProgram" } },
+    { "if": { "properties": { "op": { "const": "reset" } } }, "then": { "$ref": "#/$defs/reset" } },
+    { "if": { "properties": { "op": { "const": "start" } } }, "then": { "$ref": "#/$defs/start" } },
+    { "if": { "properties": { "op": { "const": "run" } } }, "then": { "$ref": "#/$defs/run" } },
+    { "if": { "properties": { "op": { "const": "choose" } } }, "then": { "$ref": "#/$defs/choose" } },
+    { "if": { "properties": { "op": { "const": "call" } } }, "then": { "$ref": "#/$defs/call" } },
+    { "if": { "properties": { "op": { "const": "standing" } } }, "then": { "$ref": "#/$defs/standing" } },
+    { "if": { "properties": { "op": { "const": "global" } } }, "then": { "$ref": "#/$defs/global" } },
+    { "if": { "properties": { "op": { "const": "setGlobal" } } }, "then": { "$ref": "#/$defs/setGlobal" } },
+    { "if": { "properties": { "op": { "const": "toSave" } } }, "then": { "$ref": "#/$defs/toSave" } },
+    { "if": { "properties": { "op": { "const": "loadSave" } } }, "then": { "$ref": "#/$defs/loadSave" } }
+  ],
+  "$defs": {
+    "whole": { "type": "integer", "minimum": 0 },
+    "position": { "type": "string", "pattern": "^(start|.+:[1-9][0-9]*:[1-9][0-9]*)$" },
+    "placed": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/position" }] },
+    "texts": { "type": "array", "items": { "type": "string" } },
+    "plain": {
+      "anyOf": [
+        { "type": ["null", "boolean", "number", "string"] },
+        { "type": "array", "items": { "$ref": "#/$defs/plain" } },
+        {
+          "type": "object",
+          "properties": { "$number": { "enum": ["nan", "inf", "-inf", "-0"] } },
+          "dependentSchemas": { "$number": { "maxProperties": 1 } },
+          "additionalProperties": { "$ref": "#/$defs/plain" }
+        }
+      ]
+    },
+    "beat": {
+      "type": "object",
+      "required": ["text", "styledText", "tags", "display"],
+      "additionalProperties": false,
+      "properties": {
+        "text": { "type": "string" },
+        "styledText": { "type": "string" },
+        "tags": { "$ref": "#/$defs/texts" },
+        "display": { "type": "array", "items": { "$ref": "#/$defs/plain" } }
+      }
+    },
+    "shownBeat": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/beat" }] },
+    "choice": {
+      "type": "object",
+      "required": ["index", "address", "text", "styledText", "tags"],
+      "additionalProperties": false,
+      "properties": {
+        "index": { "$ref": "#/$defs/whole" },
+        "address": { "$ref": "#/$defs/position" },
+        "text": { "type": "string" },
+        "styledText": { "type": "string" },
+        "tags": { "$ref": "#/$defs/texts" }
+      }
+    },
+    "choices": { "type": "array", "items": { "$ref": "#/$defs/choice" } },
+    "stop": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": { "kind": { "enum": ["beat", "choices", "ended", "stepLimit", "depthLimit"] } },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "beat" } } },
+          "then": {
+            "required": ["beat"],
+            "additionalProperties": false,
+            "properties": { "kind": true, "beat": { "$ref": "#/$defs/beat" } }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "choices" } } },
+          "then": {
+            "required": ["site", "caption", "choices"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": true,
+              "site": { "$ref": "#/$defs/position" },
+              "caption": { "$ref": "#/$defs/shownBeat" },
+              "choices": { "$ref": "#/$defs/choices" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "ended" } } },
+          "then": {
+            "required": ["ending", "last", "address", "tunnelReturn"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": true,
+              "ending": { "enum": ["fin", "out", "error", null] },
+              "last": { "$ref": "#/$defs/shownBeat" },
+              "address": { "$ref": "#/$defs/placed" },
+              "tunnelReturn": { "type": "boolean" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "enum": ["stepLimit", "depthLimit"] } } },
+          "then": { "additionalProperties": false, "properties": { "kind": true } }
+        }
+      ]
+    },
+    "standingFields": {
+      "required": ["status", "untouched", "at", "previous", "restsAfter", "callDepth"],
+      "properties": {
+        "status": { "enum": ["ready", "paused", "choosing", "stopped"] },
+        "untouched": { "type": "boolean" },
+        "at": { "$ref": "#/$defs/placed" },
+        "previous": { "$ref": "#/$defs/placed" },
+        "restsAfter": { "$ref": "#/$defs/placed" },
+        "callDepth": { "$ref": "#/$defs/whole" }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "required": ["severity", "message", "address"],
+      "additionalProperties": false,
+      "properties": {
+        "severity": { "enum": ["error", "warning"] },
+        "message": { "type": "string" },
+        "address": { "$ref": "#/$defs/placed" }
+      }
+    },
+    "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } },
+    "declarationDiagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["severity", "message", "address", "declaration", "global"],
+        "additionalProperties": false,
+        "properties": {
+          "severity": { "enum": ["error", "warning"] },
+          "message": { "type": "string" },
+          "address": { "$ref": "#/$defs/placed" },
+          "declaration": { "$ref": "#/$defs/position" },
+          "global": { "$ref": "#/$defs/whole" }
+        }
+      }
+    },
+    "callFields": {
+      "required": ["diagnostics", "conditions", "draws", "ambientReads"],
+      "properties": {
+        "diagnostics": { "$ref": "#/$defs/diagnostics" },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["site", "value"],
+            "additionalProperties": false,
+            "properties": {
+              "site": { "$ref": "#/$defs/position" },
+              "value": { "type": "boolean" }
+            }
+          }
+        },
+        "draws": { "$ref": "#/$defs/whole" },
+        "ambientReads": { "$ref": "#/$defs/whole" }
+      }
+    },
+    "done": {
+      "type": "object",
+      "required": ["ok"],
+      "additionalProperties": false,
+      "properties": { "op": true, "ok": { "const": true } }
+    },
+    "declined": {
+      "type": "object",
+      "required": ["ok", "failure"],
+      "additionalProperties": false,
+      "properties": {
+        "op": true,
+        "ok": { "const": false },
+        "failure": { "type": "object", "required": ["kind"], "properties": { "kind": { "type": "string" } } }
+      }
+    },
+    "programFailure": {
+      "oneOf": [
+        {
+          "required": ["message"],
+          "additionalProperties": false,
+          "properties": { "kind": { "const": "malformed" }, "message": { "type": "string" } }
+        },
+        {
+          "required": ["name", "message"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "unknownFunction" },
+            "name": { "type": "string" },
+            "message": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "createVm": {
+      "oneOf": [
+        {
+          "required": ["ok", "diagnostics"],
+          "additionalProperties": false,
+          "properties": {
+            "op": true,
+            "ok": { "const": true },
+            "diagnostics": { "$ref": "#/$defs/declarationDiagnostics" }
+          }
+        },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": { "failure": { "$ref": "#/$defs/programFailure" } }
+        }
+      ]
+    },
+    "setProgram": {
+      "oneOf": [
+        {
+          "required": ["ok", "declarations", "diagnostics"],
+          "additionalProperties": false,
+          "properties": {
+            "op": true,
+            "ok": { "const": true },
+            "declarations": { "enum": ["carried", "rerun"] },
+            "diagnostics": { "$ref": "#/$defs/declarationDiagnostics" }
+          }
+        },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "anyOf": [
+                { "$ref": "#/$defs/programFailure" },
+                {
+                  "required": ["message"],
+                  "additionalProperties": false,
+                  "properties": { "kind": { "const": "wrongBase" }, "message": { "type": "string" } }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "reset": {
+      "required": ["diagnostics"],
+      "additionalProperties": false,
+      "properties": { "op": true, "diagnostics": { "$ref": "#/$defs/declarationDiagnostics" } }
+    },
+    "start": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "required": ["name"],
+              "additionalProperties": false,
+              "properties": { "kind": { "const": "unknownFlow" }, "name": { "type": "string" } }
+            }
+          }
+        }
+      ]
+    },
+    "run": {
+      "$ref": "#/$defs/callFields",
+      "required": ["stop", "standing"],
+      "unevaluatedProperties": false,
+      "properties": {
+        "op": true,
+        "stop": { "$ref": "#/$defs/stop" },
+        "standing": {
+          "type": "object",
+          "$ref": "#/$defs/standingFields",
+          "unevaluatedProperties": false
+        }
+      }
+    },
+    "choose": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "oneOf": [
+                { "additionalProperties": false, "properties": { "kind": { "const": "noMenu" } } },
+                {
+                  "required": ["choices"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": { "const": "noSuchChoice" },
+                    "choices": { "$ref": "#/$defs/whole" }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "call": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/callFields",
+          "required": ["ok", "values"],
+          "unevaluatedProperties": false,
+          "properties": {
+            "op": true,
+            "ok": { "const": true },
+            "values": { "type": "array", "items": { "$ref": "#/$defs/plain" } }
+          }
+        },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": { "kind": { "enum": ["unknownFunction", "paused"] } }
+                },
+                {
+                  "$ref": "#/$defs/callFields",
+                  "unevaluatedProperties": false,
+                  "properties": { "kind": { "const": "raised" } }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "standing": {
+      "$ref": "#/$defs/standingFields",
+      "unevaluatedProperties": false,
+      "properties": { "op": true }
+    },
+    "global": {
+      "oneOf": [
+        {
+          "required": ["ok", "value"],
+          "additionalProperties": false,
+          "properties": { "op": true, "ok": { "const": true }, "value": { "$ref": "#/$defs/plain" } }
+        },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "additionalProperties": false,
+              "properties": { "kind": { "const": "unknownGlobal" } }
+            }
+          }
+        }
+      ]
+    },
+    "setGlobal": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "additionalProperties": false,
+              "properties": { "kind": { "enum": ["unknownGlobal", "constant"] } }
+            }
+          }
+        }
+      ]
+    },
+    "toSave": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "additionalProperties": false,
+              "properties": { "kind": { "const": "noBeatStart" } }
+            }
+          }
+        }
+      ]
+    },
+    "loadSave": {
+      "oneOf": [
+        {
+          "required": ["ok", "report", "chose", "diagnostics"],
+          "additionalProperties": false,
+          "properties": {
+            "op": true,
+            "ok": { "const": true },
+            "report": {
+              "type": "object",
+              "required": ["beat", "beats", "exact", "warnings", "chosen"],
+              "additionalProperties": false,
+              "properties": {
+                "beat": { "$ref": "#/$defs/whole" },
+                "beats": { "$ref": "#/$defs/whole" },
+                "exact": { "type": "boolean" },
+                "warnings": { "$ref": "#/$defs/texts" },
+                "chosen": { "enum": ["taken", "unplaced", null] }
+              }
+            },
+            "chose": {
+              "anyOf": [
+                { "type": "null" },
+                {
+                  "type": "object",
+                  "required": ["site", "caption", "choices", "index"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "site": { "$ref": "#/$defs/position" },
+                    "caption": { "$ref": "#/$defs/shownBeat" },
+                    "choices": { "$ref": "#/$defs/choices" },
+                    "index": { "$ref": "#/$defs/whole" }
+                  }
+                }
+              ]
+            },
+            "diagnostics": { "$ref": "#/$defs/diagnostics" }
+          }
+        },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "oneOf": [
+                {
+                  "required": ["message"],
+                  "additionalProperties": false,
+                  "properties": { "kind": { "const": "unreadable" }, "message": { "type": "string" } }
+                },
+                {
+                  "required": ["format", "message"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": { "const": "newerFormat" },
+                    "format": { "type": "integer" },
+                    "message": { "type": "string" }
+                  }
+                },
+                {
+                  "required": ["flow", "message"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": { "const": "unplaced" },
+                    "flow": { "type": ["string", "null"] },
+                    "message": { "type": "string" }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

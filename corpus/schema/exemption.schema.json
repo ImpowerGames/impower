@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "exemption.schema.json",
+  "title": "One exemption (a line of exemptions/<area>.jsonl)",
+  "type": "object",
+  "required": ["case", "reason", "ticket"],
+  "additionalProperties": false,
+  "properties": {
+    "case": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "reason": { "type": "string", "minLength": 1 },
+    "ticket": { "type": "string", "pattern": "^I-[1-9][0-9]*$" }
+  }
+}

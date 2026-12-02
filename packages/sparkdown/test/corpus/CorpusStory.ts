@@ -1,0 +1,278 @@
+import type { Scalar, Value } from "../../src/vm";
+import { callingTestExternals, type TestExternals } from "../engineUnderTest";
+import type {
+  BeatRecord,
+  ChoiceRecord,
+  DiagnosticRecord,
+  Files,
+  RecordOf,
+  StandingRecord,
+  Step,
+  StepOf,
+  StepOp,
+  StepRecord,
+  StopRecord,
+} from "./caseFormat";
+import { CasePlayer } from "./CasePlayer";
+import type { CaseProgram } from "./CaseProgram";
+import { fromPlain, isScalar, toPlain } from "./plainValues";
+
+const ERROR = 1;
+const WARNING = 2;
+
+export type StoryErrorHandler = (message: string, type: number) => void;
+
+const NO_EDITS: ReadonlyMap<string, Files> = new Map();
+
+export class CorpusStory {
+  onError: StoryErrorHandler | null = null;
+
+  readonly state = {
+    ToJson: (): string => this.save(),
+    toJson: (): string => this.save(),
+    LoadJson: (save: string): void => this.load(save),
+  };
+
+  readonly variablesState: Record<string, unknown> = new Proxy(
+    {},
+    {
+      get: (_target, name) => (typeof name === "string" ? this.globalNamed(name) : undefined),
+      set: (_target, name, value: unknown) => {
+        this.setGlobalNamed(String(name), value);
+        return true;
+      },
+    },
+  );
+
+  protected readonly _player: CasePlayer;
+  protected readonly _steps: Step[] = [];
+  protected readonly _records: StepRecord[] = [];
+  protected readonly _externals: TestExternals = new Map();
+  protected readonly _externalResults = new Map<string, unknown[]>();
+  protected readonly _saveNames = new Map<string, string>();
+  protected _status: StandingRecord["status"] | null = null;
+  protected _shown: BeatRecord | null = null;
+  protected _menu: readonly ChoiceRecord[] | null = [];
+
+  constructor(
+    program: CaseProgram,
+    readonly sources: Files,
+  ) {
+    this._player = new CasePlayer(program, NO_EDITS);
+  }
+
+  get steps(): readonly Step[] {
+    return this._steps;
+  }
+
+  get records(): readonly StepRecord[] {
+    return this._records;
+  }
+
+  get externalResults(): ReadonlyMap<string, readonly unknown[]> {
+    return this._externalResults;
+  }
+
+  get canContinue(): boolean {
+    const status = this.status();
+    return status === "ready" || status === "paused";
+  }
+
+  get currentText(): string {
+    return this._shown?.text ?? "";
+  }
+
+  get currentTags(): readonly string[] {
+    return this._shown?.tags ?? [];
+  }
+
+  get currentChoices(): readonly ChoiceRecord[] {
+    if (this._menu === null) {
+      this._menu = [];
+      if (this.status() === "choosing") {
+        this.ran(this.play({ op: "run" }));
+      }
+    }
+    return this._menu;
+  }
+
+  Continue(): string {
+    if (!this.canContinue) {
+      throw new Error("Can't continue - should check canContinue before calling Continue");
+    }
+    const record = this.play({ op: "run" });
+    this.ran(record);
+    this.report(record.diagnostics);
+    return this.currentText;
+  }
+
+  ContinueMaximally(): string {
+    let text = "";
+    while (this.canContinue) {
+      text += this.Continue();
+    }
+    return text;
+  }
+
+  ChooseChoiceIndex(index: number): void {
+    const record = this.play({ op: "choose", index });
+    if (!record.ok) {
+      throw new Error("choice out of range");
+    }
+    this._status = "ready";
+    this._shown = null;
+    this._menu = [];
+  }
+
+  ChoosePathString(name: string, resetCallstack = true, args: readonly unknown[] = []): void {
+    if (!resetCallstack) {
+      throw new Error("The VM surface starts a flow with an empty call stack, so ChoosePathString cannot keep the stack.");
+    }
+    const record = this.play({
+      op: "start",
+      target: { kind: "flow", name, ...(args.length > 0 ? { args: args.map((arg) => toPlain(this.scalar(arg))) } : {}) },
+    });
+    if (!record.ok) {
+      throw new Error(`The story holds no flow named ${record.failure.name}.`);
+    }
+    this.moved();
+  }
+
+  ResetState(): void {
+    this.play({ op: "reset" });
+    this.moved();
+  }
+
+  EvaluateFunction(name: string, args: readonly unknown[] = [], returnTextOutput = false): unknown {
+    if (returnTextOutput) {
+      throw new Error("The VM surface discards the text a call writes, so EvaluateFunction cannot return it.");
+    }
+    const record = this.play({ op: "call", name, args: args.map((arg) => toPlain(arg as Value)) });
+    if (record.ok) {
+      this.report(record.diagnostics);
+      return record.values.length > 0 ? fromPlain(record.values[0]!) : null;
+    }
+    const failure = record.failure;
+    if (failure.kind === "raised") {
+      this._status = null;
+      this.report(failure.diagnostics);
+    }
+    throw new Error(`The function ${name} could not be called: ${failure.kind}.`);
+  }
+
+  BindExternalFunction(name: string, external: (...args: any[]) => unknown): void {
+    const results: unknown[] = [];
+    this._externalResults.set(name, results);
+    this._externals.set(name, (...args) => {
+      const result = external(...args);
+      results.push(result);
+      return result;
+    });
+  }
+
+  protected play<Op extends StepOp>(step: StepOf<Op>): RecordOf<Op> {
+    if (this._steps.length === 0 && step.op !== "createVm") {
+      this.play({ op: "createVm" });
+    }
+    const record = callingTestExternals(this._externals, () => this._player.play(step));
+    this._steps.push(step);
+    this._records.push(record);
+    return record as RecordOf<Op>;
+  }
+
+  protected status(): StandingRecord["status"] {
+    this._status ??= this.play({ op: "standing" }).status;
+    return this._status;
+  }
+
+  protected ran(record: RecordOf<"run">): void {
+    const stop = record.stop;
+    this._status = record.standing.status;
+    this._shown = shownBy(stop);
+    this._menu = stop.kind === "choices" ? stop.choices : [];
+  }
+
+  protected moved(): void {
+    this._status = null;
+    this._shown = null;
+    this._menu = null;
+  }
+
+  protected report(diagnostics: readonly DiagnosticRecord[]): void {
+    if (diagnostics.length === 0) {
+      return;
+    }
+    const onError = this.onError;
+    if (!onError) {
+      throw new Error(
+        `The story raised an error or a warning, and the test gave it no onError handler. The first was: ${diagnostics[0]!.message}`,
+      );
+    }
+    for (const [severity, type] of [
+      ["error", ERROR],
+      ["warning", WARNING],
+    ] as const) {
+      for (const diagnostic of diagnostics) {
+        if (diagnostic.severity === severity) {
+          onError(diagnostic.message, type);
+        }
+      }
+    }
+  }
+
+  protected save(): string {
+    const name = `save-${this._saveNames.size + 1}`;
+    const record = this.play({ op: "toSave", gameVersion: "", as: name });
+    if (!record.ok) {
+      throw new Error(`The story cannot be saved where it stands: ${record.failure.kind}.`);
+    }
+    const save = this._player.saveNamed(name);
+    this._saveNames.set(save, name);
+    return save;
+  }
+
+  protected load(save: string): void {
+    const name = this._saveNames.get(save);
+    if (name === undefined) {
+      throw new Error("A recorded story loads only a save it wrote, and this one was given another.");
+    }
+    const record = this.play({ op: "loadSave", save: name });
+    if (!record.ok) {
+      throw new Error(`The save could not be loaded: ${record.failure.message}`);
+    }
+    this.moved();
+    this.report(record.diagnostics);
+  }
+
+  protected globalNamed(name: string): unknown {
+    const record = this.play({ op: "global", name });
+    return record.ok ? fromPlain(record.value) : null;
+  }
+
+  protected setGlobalNamed(name: string, value: unknown): void {
+    const record = this.play({ op: "setGlobal", name, value: toPlain(value as Value) });
+    if (!record.ok) {
+      throw new Error(`The global ${name} could not be set: ${record.failure.kind}.`);
+    }
+  }
+
+  protected readonly scalar = (value: unknown): Scalar => {
+    if (!isScalar(value)) {
+      throw new Error("A recorded story starts a flow with nil, boolean, number and string arguments only.");
+    }
+    return value;
+  };
+}
+
+const shownBy = (stop: StopRecord): BeatRecord | null => {
+  switch (stop.kind) {
+    case "beat":
+      return stop.beat;
+    case "choices":
+      return stop.caption;
+    case "ended":
+      return stop.last;
+    default:
+      throw new Error(`A run with no limit stopped at a ${stop.kind}.`);
+  }
+};

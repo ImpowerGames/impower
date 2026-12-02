@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { testCompiler, testStory, type TestStory } from "../engineUnderTest";
 
@@ -15,13 +16,18 @@ export interface RuntimeTestContext {
   root: ProgramRoot;
 }
 
+export function fixtureSource(feature: string, name: string): string {
+  return readFileSync(join(FIXTURE_ROOT, feature, `${name}.sd`), "utf8");
+}
+
 export function makeRuntimeStoryFromFile(
   feature: string,
   name: string,
 ): RuntimeTestContext {
-  const path = join(FIXTURE_ROOT, feature, `${name}.sd`);
-  const source = readFileSync(path, "utf8");
-  return makeRuntimeStoryFromSource(source, `inmemory://${feature}/${name}.sd`);
+  return makeRuntimeStoryFromSource(
+    fixtureSource(feature, name),
+    `inmemory://${feature}/${name}.sd`,
+  );
 }
 
 export function makeRuntimeStoryFromDirectory(
@@ -96,16 +102,12 @@ export function makeRuntimeStoryFromSource(
   return runCompiledStory(compiler, uri);
 }
 
-function runCompiledStory(
-  compiler: SparkdownCompiler,
-  uri: string,
-): RuntimeTestContext {
+export function compileMessages(program: SparkProgram): {
+  errorMessages: string[];
+  warningMessages: string[];
+} {
   const errorMessages: string[] = [];
   const warningMessages: string[] = [];
-
-  const result = compiler.compile({ textDocument: { uri } });
-  const program = result.program;
-
   for (const docDiagnostics of Object.values(program.diagnostics ?? {})) {
     for (const diag of docDiagnostics) {
       let message: string;
@@ -131,6 +133,15 @@ function runCompiledStory(
       } else errorMessages.push(message);
     }
   }
+  return { errorMessages, warningMessages };
+}
+
+function runCompiledStory(
+  compiler: SparkdownCompiler,
+  uri: string,
+): RuntimeTestContext {
+  const program = compiler.compile({ textDocument: { uri } }).program;
+  const { errorMessages, warningMessages } = compileMessages(program);
 
   if (!program.chunks) {
     throw new Error(
@@ -204,9 +215,8 @@ export function collectDiagnosticsFromFile(
   feature: string,
   name: string,
 ): { errorMessages: string[]; warningMessages: string[] } {
-  const path = join(FIXTURE_ROOT, feature, `${name}.sd`);
   return collectDiagnostics(
-    readFileSync(path, "utf8"),
+    fixtureSource(feature, name),
     `inmemory://${feature}/${name}.sd`,
   );
 }

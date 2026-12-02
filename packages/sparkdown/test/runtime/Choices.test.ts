@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   collectDiagnostics,
   makeRuntimeStoryFromFile,
-} from "./runtimeTestHarness";
+} from "./runtimeRecordingHarness";
 
 describe("Choices (ported from inkjs)", () => {
   test("choice text appears in currentChoices[0].text", () => {
