@@ -21,10 +21,10 @@ const FRAME = 1 / 60;
 
 type Trim = "none" | "inside" | "beside";
 
-const source = (trim: Trim) => `define HERO as character with
+const source = (trim: Trim, beatTimeout?: number) => `define HERO as character with
   name = "HERO"
 end
-
+${beatTimeout === undefined ? "" : `\ndefine assets as config with\n  beat_timeout = ${beatTimeout}\nend\n`}
 define ui as config with
   layouts_initial = { "textbox" }
 end
@@ -80,10 +80,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: boolean } = {}) {
+async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: boolean; beatTimeout?: number } = {}) {
   const trim = options.trim ?? "none";
   const sent: Message[] = [];
-  const h = createDOMHarness(source(trim), 0, { files: FILES, autoOpenAll: false, reactive: true, afterEachMessage: (message) => sent.push(message) });
+  const h = createDOMHarness(source(trim, options.beatTimeout), 0, { files: FILES, autoOpenAll: false, reactive: true, afterEachMessage: (message) => sent.push(message) });
   const playback = MorphPlayback.for(h.overlay);
   unlayOut = layOutPictures(h.overlay.ownerDocument);
   const host = createMorphHost({
@@ -199,7 +199,6 @@ async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: b
     frames: (steps: number, frame = FRAME) => tick(line, steps, frame),
     reveal: () => box.style.removeProperty("opacity"),
     click: () => line.onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never)),
-    drawn,
     openGate,
     state: () => [pose(box), released()],
     trimPose: () => pose(decoration!),
@@ -243,19 +242,14 @@ describe("a text-box bend releases its line only after the bend plays where it c
     expect([...bend.state(), bend.trimPose()]).toEqual([100, true, 40]);
   });
 
-  test("the line stays held while the bend's artwork is still loading, and follows the bend once it plays", async () => {
-    const bend = await bending({ slowArtwork: true });
-    let releasedWhileLoading: boolean;
+  test("artwork that is still loading when the beat's drawing timeout passes does not hold the line", async () => {
+    const bend = await bending({ slowArtwork: true, beatTimeout: 0.2 });
     try {
-      await bend.frames(15);
-      releasedWhileLoading = bend.released();
+      await bend.frames(24);
+      expect(bend.released()).toBe(true);
     } finally {
       bend.openGate();
     }
-    await bend.drawn();
-    expect([bend.state()[0], releasedWhileLoading]).toEqual([40, false]);
-    await bend.frames(12);
-    expect(bend.state()).toEqual([100, true]);
   });
 
   test("a click settles the line while its bend is still held out of sight", async () => {

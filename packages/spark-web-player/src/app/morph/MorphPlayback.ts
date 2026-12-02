@@ -1307,10 +1307,12 @@ export class MorphPlayback {
     if (!Number.isFinite(seconds) || seconds < 0 || this.paused) return;
     this.time += seconds;
     const unpainted = this.holdUnpainted();
-    this.holdWaiters();
     if (!unpainted && seconds === 0) return;
     this.render();
-    if (unpainted) for (const layer of this.layers) layer.paintedChanges();
+    if (unpainted) {
+      this.holdWaiters();
+      for (const layer of this.layers) layer.paintedChanges();
+    }
     this.wakeWaiters();
   }
 
@@ -2867,14 +2869,7 @@ export class MorphLayer {
 
   holdsChange(): boolean {
     if (this.frozen || this.disposed) return false;
-    return this.images.some(
-      (image) =>
-        !this.uncomposited(image) &&
-        image.plays.some(
-          ({ play, started, occurrence }) =>
-            play.timing.trigger === "change" && !!occurrence && (!started || (!!occurrence.unpainted && !occurrence.preempted)),
-        ),
-    );
+    return this.images.some((image) => image.plays.some(({ occurrence }) => !!occurrence?.unpainted && !occurrence.preempted));
   }
 
   protected hidden(): boolean {
