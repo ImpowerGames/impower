@@ -3694,7 +3694,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const pending = this._leaving.get(element);
     this._leaving.delete(element);
     const outgoing = pending ?? this._presence.get(element)?.leave;
-    if (outgoing && outgoing.kind !== kind) {
+    if (outgoing && (outgoing.kind !== kind || (pending && kind === "text"))) {
       outgoing.hide(true);
     }
     const shown = Boolean(pending) || contents.size > 0;
