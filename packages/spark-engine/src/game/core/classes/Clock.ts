@@ -81,7 +81,9 @@ export class Clock {
 
   protected _prevFrameTime = 0;
 
-  protected _frameReserve = 0;
+  protected _frameReserveSeconds = 0;
+
+  protected _tickedSinceStart = false;
 
   protected _requestFrame: (callback: FrameRequestCallback) => number;
 
@@ -132,7 +134,8 @@ export class Clock {
     this._prevTime = now;
     this._startTime = now;
     this._prevFrameTime = this._frameClock.currentTime;
-    this._frameReserve = FRAME_START_CREDIT * this.getFrameInterval();
+    this._frameReserveSeconds = FRAME_START_CREDIT * this.getFrameInterval();
+    this._tickedSinceStart = false;
     const generation = ++this._generation;
     const frame = () => {
       if (!this._running || generation !== this._generation) {
@@ -154,13 +157,13 @@ export class Clock {
     if (!Number.isFinite(frameTime)) {
       return;
     }
-    if (frameTime < this._prevFrameTime) {
+    if (!(frameTime >= this._prevFrameTime)) {
       this._prevFrameTime = frameTime - frameInterval;
     }
     const frameElapsed = frameTime - this._prevFrameTime;
     let frameCredit = 0;
     if (frameInterval > 0) {
-      frameCredit = (this._frameReserve + frameElapsed) / frameInterval;
+      frameCredit = (this._frameReserveSeconds + frameElapsed) / frameInterval;
       if (
         !(frameCredit >= 1 - FRAME_CREDIT_TOLERANCE) ||
         !(frameElapsed >= frameInterval * FRAME_MIN_SPACING_FRACTION)
@@ -170,14 +173,21 @@ export class Clock {
     }
 
     const currentTime = this.getCurrentTime();
+    if (!Number.isFinite(this._prevTime)) {
+      this._prevTime = currentTime;
+      return;
+    }
     const rawDeltaTime = currentTime - this._prevTime;
     if (!(rawDeltaTime > 0)) {
       return;
     }
 
-    this._frameReserve =
-      Math.min(Math.max(frameCredit - 1, 0), FRAME_RESERVE_LIMIT) *
-      frameInterval;
+    const reserve = this._tickedSinceStart
+      ? frameCredit - 1
+      : Math.max(frameCredit - 1, FRAME_START_CREDIT);
+    this._frameReserveSeconds =
+      Math.min(Math.max(reserve, 0), FRAME_RESERVE_LIMIT) * frameInterval;
+    this._tickedSinceStart = true;
     this._prevFrameTime = frameTime;
     this._prevTime = currentTime;
     this._deltaTime = rawDeltaTime * this._speed;

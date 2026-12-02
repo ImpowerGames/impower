@@ -332,28 +332,121 @@ describe("Clock", () => {
       expect(h.ticks.length).toBeGreaterThanOrEqual(120);
     });
 
-    it("skips a source reading that is not a number", () => {
-      const readings = [0, 0.02, NaN, 0.06];
-      let index = 0;
-      const ticks: number[] = [];
+    const createSyncedHarness = () => {
+      let displayNow = 0;
+      let audioNow = 3;
       const pending: (() => void)[] = [];
       const clock = new Clock(
         {
           get currentTime() {
-            return readings[index]!;
+            return displayNow;
           },
         },
         (callback) => pending.push(callback),
       );
+      const ticks: number[] = [];
       clock.add((c) => ticks.push(c.deltaTime));
-      clock.start();
-      for (index = 1; index < readings.length; index += 1) {
-        pending.shift()?.();
+      return {
+        clock,
+        ticks,
+        syncAudio() {
+          clock.syncToClock({
+            get currentTime() {
+              return audioNow;
+            },
+          });
+        },
+        frame(display: number, audio: number) {
+          displayNow = display;
+          audioNow = audio;
+          pending.shift()?.();
+        },
+        drain() {
+          pending.shift()?.();
+        },
+      };
+    };
+
+    it("skips a frame whose display clock reading is not finite", () => {
+      const h = createSyncedHarness();
+      h.clock.start();
+      h.syncAudio();
+      h.frame(0.02, 3.02);
+      h.frame(Infinity, 3.04);
+      h.frame(0.06, 3.06);
+      expect(h.ticks).toHaveLength(2);
+      expect(h.ticks[0]).toBeCloseTo(0.02, 10);
+      expect(h.ticks[1]).toBeCloseTo(0.04, 10);
+    });
+
+    it("refuses a delta source reading that is not a number", () => {
+      const h = createSyncedHarness();
+      h.clock.start();
+      h.syncAudio();
+      h.frame(0.02, 3.02);
+      h.frame(0.04, NaN);
+      h.frame(0.06, 3.06);
+      expect(h.ticks).toHaveLength(2);
+      expect(h.ticks[0]).toBeCloseTo(0.02, 10);
+      expect(h.ticks[1]).toBeCloseTo(0.04, 10);
+      expect(h.clock.elapsedTime).toBeCloseTo(0.06, 10);
+    });
+
+    it("recovers when the display clock reads NaN as the clock restarts", () => {
+      const h = createSyncedHarness();
+      h.clock.start();
+      h.syncAudio();
+      h.frame(0.02, 3.02);
+      h.clock.stop();
+      h.drain();
+      h.frame(NaN, 3.03);
+      h.clock.start();
+      const before = h.ticks.length;
+      h.frame(0.05, 3.05);
+      h.frame(0.07, 3.07);
+      h.frame(0.09, 3.09);
+      expect(h.ticks.slice(before)).toHaveLength(3);
+      for (const delta of h.ticks.slice(before)) {
+        expect(delta).toBeCloseTo(0.02, 10);
       }
-      expect(ticks).toHaveLength(2);
-      expect(ticks[0]).toBeCloseTo(0.02, 10);
-      expect(ticks[1]).toBeCloseTo(0.04, 10);
-      expect(clock.elapsedTime).toBeCloseTo(0.06, 10);
+    });
+
+    it("recovers when its only source reads NaN as the clock starts", () => {
+      const h = createHarness();
+      h.setNow(NaN);
+      h.clock.start();
+      h.setNow(0);
+      h.tick(0.02);
+      h.tick(0.02);
+      h.tick(0.02);
+      expect(h.ticks.length).toBeGreaterThanOrEqual(2);
+      for (const delta of h.ticks) {
+        expect(delta).toBeCloseTo(0.02, 10);
+      }
+    });
+
+    it("ticks on every frame of a steady 60 Hz display whose first callbacks are delivered 1 ms late", () => {
+      const interval = 1000 / 60;
+      const times = Array.from(
+        { length: 8 },
+        (_, k) => 11.5 + k * interval + (k < 4 ? 1 : 0),
+      );
+      const h = run(times.map((t, i) => (i === 0 ? t : t - times[i - 1]!)));
+      expect(h.ticks).toHaveLength(8);
+      expect(h.ticks[4]).toBeCloseTo(0.015667, 5);
+    });
+
+    it("ticks on every frame of a steady 60 Hz display whose delivery shifts by 3 ms", () => {
+      const interval = 1000 / 60;
+      const times = Array.from(
+        { length: 600 },
+        (_, k) => 16 + k * interval + (Math.floor(k / 4) % 2 ? 3 : 0),
+      );
+      const h = run(times.map((t, i) => (i === 0 ? t : t - times[i - 1]!)));
+      expect(h.ticks).toHaveLength(600);
+      for (const delta of h.ticks) {
+        expect(delta).toBeLessThan(0.02);
+      }
     });
 
     it("applies a raised maxFPS on the next frame", () => {
