@@ -619,6 +619,38 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     connection.receive = wrapped;
   });
 
+  test("a save taken between the `@initial` write and the settled write leaves the passing picture out", async () => {
+    const p = await player();
+    p.h.game.module.ui.setMotion(true);
+    const connection = p.h.game.connection as any;
+    const wrapped = connection.receive;
+    let answered = 0;
+    const stalled: any[] = [];
+    connection.receive = (message: any) => {
+      if (message?.method === "ui/style-images" && "id" in message && ("result" in message || "error" in message)) {
+        answered += 1;
+        if (answered > 1) {
+          stalled.push(message);
+          return;
+        }
+      }
+      return wrapped(message);
+    };
+    const coordinator = new Coordinator(p.h.game, { end: 0, layout: { menu: [{ control: "open", name: "menu" }] } } as any);
+    for (let i = 0; i < 10; i += 1) {
+      await p.pump(1);
+      (coordinator as any)._onTick?.(100);
+    }
+    const ui = p.h.game.module.ui as any;
+    const box = ui.findIds("box")[0] as string;
+    expect(writesTo(p, "box").map(shown)).toEqual(["ui_box:shape.folded"]);
+    expect(ui._state.styleImage?.[box]?.wrote).toBe("ui_box:shape.folded");
+    const checkpoint = p.h.game.save();
+    expect(JSON.parse(checkpoint).modules.ui.styleImage?.[box]).toBeUndefined();
+    connection.receive = wrapped;
+    stalled.forEach((message) => wrapped(message));
+  });
+
   test("with motion off the element shows its settled picture at once", async () => {
     const p = await player();
     const ui = p.h.game.module.ui;
