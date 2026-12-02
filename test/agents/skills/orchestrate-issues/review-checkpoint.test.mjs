@@ -7,6 +7,7 @@ import { checkReviewRound, checkReviewerPlace, plannedReviewerPending, recoverHa
 import { readRepos } from "../../../../.agents/repos.mjs";
 import * as run from "../../../../.agents/skills/orchestrate-issues/issue-run.mjs";
 import * as rc from "../../../../.agents/skills/orchestrate-issues/review-checkpoint.mjs";
+import { classifyChecks } from "../../../../.agents/skills/orchestrate-issues/suite-run.mjs";
 
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "review-checkpoint-")));
 console.log(`scratch: ${tmp}`);
@@ -259,6 +260,12 @@ try {
   e = evidence();
   assert.deepEqual(e.checks.map((x) => [x.name, x.result]), [["test-suite", "passed"], ["skills-checks", "passed"]], "a failed or pending dispatched run, which the merge gate ignores, neither blocks nor holds the checkpoint");
   assert.ok(!e.blockers.some((b) => /CI failed/.test(b)), e.blockers.join(" | "));
+  pull.checks = [ownRun("FAILURE", { startedAt: "2026-12-02T10:00:00Z" }), ownRun("SUCCESS", { startedAt: "2026-12-02T11:00:00Z" })];
+  e = evidence();
+  assert.deepEqual([e.checks.map((x) => x.result), e.suiteGate.result, e.blockers.some((b) => /CI failed/.test(b))], [["passed"], "passed", false], "a failed run of the PR's own gate that a later run passed is superseded, as the merge gate reads it");
+  pull.checks = [ownRun("SUCCESS", { startedAt: "2026-12-02T11:00:00Z" }), ownRun("SKIPPED", { startedAt: "2026-12-02T12:00:00Z" })];
+  assert.equal(evidence().suiteGate.result, "passed", "a draft run's skipped gate recorded after the ready run's never supersedes the run that executed");
+  assert.deepEqual(classifyChecks([{ name: "lint", workflow: "Other", state: "SUCCESS", startedAt: "2026-12-02T11:00:00Z" }, { name: "lint", workflow: "Other", state: "SKIPPED", startedAt: "2026-12-02T12:00:00Z" }], []).map((x) => x.result), ["skipped"], "only Test Suite checks keep an executed run over a later skipped one");
   pull.checks = [ownRun("SUCCESS"), { name: "skills-checks", state: "SKIPPED" }];
   e = evidence();
   assert.deepEqual(e.suiteGate, { result: "passed", state: "SUCCESS" });

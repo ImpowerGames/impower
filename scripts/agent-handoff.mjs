@@ -160,7 +160,8 @@ export function launchEvidence(rows, index) {
   const find = (event) => of.find((row) => row.event === event) ?? null;
   const exited = find("exited");
   const drainConfirmation = exited ? of.slice(of.indexOf(exited) + 1).find((row) => row.event === "execution-drained") ?? null : null;
-  return { exited, service: find("execution-service"), drained: exited?.executionDrained === true || drainConfirmation !== null, drainConfirmation, running: find("running"), identified: find("identified"), confirmedAbsent: Boolean(find("confirmed-absent")), reserved: Boolean(find("reserved")), last: of.at(-1) ?? null };
+  const notStarted = find("not-started");
+  return { exited, notStarted, service: find("execution-service"), drained: exited?.executionDrained === true || drainConfirmation !== null || notStarted?.executionDrained === true, drainConfirmation, running: find("running"), identified: find("identified"), confirmedAbsent: Boolean(find("confirmed-absent")), reserved: Boolean(find("reserved")), last: of.at(-1) ?? null };
 }
 
 const TERMINAL_ROWS = new Set(["finished", "blocked", "report-posted"]);
@@ -1333,6 +1334,8 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
         }
         const launch=()=>{
           if (step.role === "review" && config.reportPosting !== "coordinator") checkPullForReview(readPull(config.pr, cwd), head, config.pr);
+          const frozen = gitHead(cwd);
+          if (frozen !== head || gitStatus(cwd)) throw new Error(`The worktree moved to ${frozen}${gitStatus(cwd) ? " with uncommitted changes" : ""} after this step froze ${head}; no reviewer starts on a head other than the one it was given`);
           assertFreshCompletion();
           child=spawn(step.executable,args,{cwd,env,shell:false,windowsHide:true,stdio:['pipe',log,stderr]});
           activeChild=child;
@@ -1341,7 +1344,12 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
         if(automaticJob)await retryBusy(()=>{if(child)throw new Error('Spawn completed but admission cleanup failed; preserve owned child');return withJob(automaticJob.jobDir,rows=>{if(rows.some(row=>row.event==='workflow-cancelled'))throw new Error('Automatic review workflow cancelled');launch();});});else launch();
       } catch(error){
         if(child)launchError=error;
-        else {closeLogs();discardAuth();await drainExecution();if(executionFailure)error.message+=`; delegated execution: ${executionFailure.message}`;if(slot){try{releaseReviewerSlot(slot);}catch(releaseError){error.message+=`; reservation retained at ${slot.file}: ${releaseError.message}`;}}throw error;}
+        else {
+          closeLogs();discardAuth();await drainExecution();if(executionFailure)error.message+=`; delegated execution: ${executionFailure.message}`;
+          let slotReleased=null;if(slot){try{releaseReviewerSlot(slot);slotReleased=true;}catch(releaseError){slotReleased=false;error.message+=`; reservation retained at ${slot.file}: ${releaseError.message}`;}}
+          try{append({event:"not-started",index,step:current,reason:error.message,slotReleased,executionDrained:executionService?!executionFailure:null});}catch(journalError){error.message+=`; not-started row not journalled: ${journalError.message}`;}
+          throw error;
+        }
       }
       let result;
       const reportFlag = args.findIndex((arg) => ["--output-last-message", "-o"].includes(arg));

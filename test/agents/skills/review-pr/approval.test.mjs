@@ -16,8 +16,9 @@ const identity = Object.freeze({ mode: "app", token: "ghs_fixture", login, appId
 const scratch = mkdtempSync(path.join(tmpdir(), "approval-test-"));
 console.log(`Scratch directory: ${scratch}`);
 
-const github = ({ pull = { state: "open", draft: false, head: { sha: head } }, reviews = [], moveTo = null, approveAs = "APPROVED", afterList = null, closeAfterPost = false } = {}) => {
+const github = ({ pull = { state: "open", draft: false, head: { sha: head } }, reviews = [], moveTo = null, approveAs = "APPROVED", afterList = null, closeAfterPost = false, onPullGet = null } = {}) => {
   const calls = [];
+  let pullGets = 0;
   let current = { ...pull };
   const list = reviews.map((r) => ({ ...r }));
   const reply = (status, data, link) => ({ ok: status >= 200 && status < 300, status, json: async () => data, headers: { get: (name) => (name.toLowerCase() === "link" ? link ?? null : null) } });
@@ -26,7 +27,12 @@ const github = ({ pull = { state: "open", draft: false, head: { sha: head } }, r
     const body = init.body ? JSON.parse(init.body) : undefined;
     calls.push({ method, url, body, auth: init.headers?.Authorization });
     const route = url.replace("https://api.github.com/", "");
-    if (method === "GET" && route === "repos/acme/widgets/pulls/7") return reply(200, current);
+    if (method === "GET" && route === "repos/acme/widgets/pulls/7") {
+      pullGets += 1;
+      const change = onPullGet?.({ count: pullGets, list, current });
+      if (change) current = { ...current, ...change };
+      return reply(200, current);
+    }
     if (method === "GET" && route.startsWith("repos/acme/widgets/pulls/7/reviews")) {
       const page = route.includes("page=2") ? 2 : 1;
       if (afterList && (page === 2 || list.length <= 1)) { const change = afterList({ list, current }); if (change) current = { ...current, ...change }; }
@@ -83,6 +89,8 @@ try {
     await refuses(approve({ pr: 7, head, repos, identity, fetch: closed.fetch }), /Review 900 approves a{40}, but pull request #7 is now closed at a{40}/, "a pull request closed at the same head after the approval is refused");
     const draftedWhileListing = github({ reviews: [approval(31, head)], afterList: () => ({ draft: true }) });
     await refuses(approve({ pr: 7, head, repos, identity, fetch: draftedWhileListing.fetch }), /is now a draft at a{40}/);
+    const dismissedDuringReadBack = github({ reviews: [approval(32, head)], onPullGet: ({ count, list }) => { if (count === 2) list.find((r) => r.id === 32).state = "DISMISSED"; } });
+    await refuses(approve({ pr: 7, head, repos, identity, fetch: dismissedDuringReadBack.fetch }), /Review 32 approved a{40}, but pull request #7 no longer carries an approval of that head by impower-agents\[bot\]; it was dismissed meanwhile/, "an approval dismissed during the final read-back is reported, never success");
     await refuses(approve({ pr: 7, head, repos, identity, fetch: github({ approveAs: "COMMENTED" }).fetch }), /as COMMENTED .* not an approval of/);
     console.log("ok: the tool refuses a draft, a head other than the current head, a closed pull request and a machine without the App's key, naming the reason");
   }
@@ -106,6 +114,9 @@ try {
     let next = 40;
     const flooding = github({ pull: drafted, reviews: [approval(39, head)], afterList: ({ list }) => { list.push(approval(next++, head)); } });
     await refuses(dismiss({ pr: 7, repos, identity, fetch: flooding.fetch }), /Approvals by impower-agents\[bot\] kept appearing on pull request #7 while it was dismissing them/, "approvals that keep appearing are reported, never success");
+    const readied = github({ pull: drafted, reviews: [approval(60, older), approval(61, head)], onPullGet: ({ count }) => (count === 3 ? { draft: false } : null) });
+    await refuses(dismiss({ pr: 7, repos, identity, fetch: readied.fetch }), /Pull request #7 was marked ready while its approvals were being dismissed \(dismissed so far: review 60\); return it to draft and dismiss again/, "a pull request marked ready during dismissal stops the next dismissal");
+    assert.equal(readied.reviews.find((r) => r.id === 61).state, "APPROVED", "no approval is dismissed once the pull request is ready again");
     const closedPull = github({ pull: { state: "closed", draft: false, head: { sha: head } }, reviews: [approval(50, head)] });
     assert.deepEqual((await dismiss({ pr: 7, repos, identity, fetch: closedPull.fetch })).dismissed.map((d) => d.review), [50], "a closed pull request's approval may be dismissed");
     console.log("ok: dismiss removes the App's approvals from a draft or closed pull request, refuses a ready one, one it has not approved and a machine without the key, and reports approvals that keep appearing");

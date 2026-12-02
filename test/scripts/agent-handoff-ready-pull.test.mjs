@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import * as handoff from "../../scripts/agent-handoff.mjs";
 import { readRepos } from "../../.agents/repos.mjs";
 import { reviewerSlotStatus } from "../../scripts/reviewer-slots.mjs";
+import { roundState } from "../../.agents/skills/orchestrate-issues/review-checkpoint.mjs";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-ready-pull-"));
 console.log(`Scratch directory: ${scratch}`);
@@ -79,6 +80,17 @@ try {
     assert.deepEqual(draftedAtSpawn.slotHeld, [false, false, true], "the last read happens after the route probe and with the reviewer's slot already held, right before the spawn");
     assert.equal(draftedAtSpawn.launched, false, "a pull request returned to draft while the launcher probed the route or waited for a slot launches no reviewer");
     assert.equal(draftedAtSpawn.slotLeft, false, "a refusal at the spawn releases the reviewer's slot");
+    const journalFile = path.join(scratch, "drafted-at-spawn.jsonl");
+    const rows = handoff.readJournalRows(journalFile);
+    const notStarted = rows.find((row) => row.event === "not-started");
+    assert.deepEqual([notStarted?.slotReleased, notStarted?.executionDrained, /is a draft/.test(notStarted?.reason ?? "")], [true, null, true], "a launch refused before its reviewer started records that, with its slot released");
+    const state = roundState([{ file: journalFile, rows, plan: JSON.parse(fs.readFileSync(path.join(scratch, "drafted-at-spawn.json"), "utf8")) }]);
+    assert.deepEqual(state.blockers.filter((b) => /may still run|reserved a slot|has no exited row|shutdown is not confirmed/.test(b)), [], "checkpoint accounting reads a launch refused before its reviewer started as settled, never as a reviewer that may still run");
+    const movedHere = [];
+    const moved = await launch("moved-at-spawn", [readyState, readyState, (() => { const answer = readyState; return answer; })()].map((answer, i) => (i === 2 ? new Proxy(answer, { get: (target, key) => { if (!movedHere.length) { movedHere.push(true); git("commit", "-q", "--allow-empty", "-m", "moved during the last read"); } return target[key]; } }) : answer)));
+    assert.match(moved.error?.message ?? "", new RegExp(`The worktree moved to [0-9a-f]{40} after this step froze ${head}; no reviewer starts on a head other than the one it was given`), "a checkout that moves during the last pull read starts no reviewer, even while GitHub still reports the frozen head");
+    assert.equal(moved.launched, false);
+    git("reset", "-q", "--hard", head);
     console.log("ok: a pull request that turns draft or moves between any earlier read and the spawn launches no reviewer and keeps no slot");
   }
   {

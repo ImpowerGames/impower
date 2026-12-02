@@ -40,7 +40,9 @@ export function classifyChecks(checks, required) {
   const latest = new Map();
   for (const c of checks) {
     const key = `${c.workflow ?? ""}/${c.name}`, seen = latest.get(key);
-    if (!seen || when(c) >= when(seen)) latest.set(key, c);
+    const skippedOverRun = c.workflow === SUITE_WORKFLOW && String(c.state ?? "").toUpperCase() === "SKIPPED" && seen && String(seen.state ?? "").toUpperCase() !== "SKIPPED";
+    const runOverSkipped = c.workflow === SUITE_WORKFLOW && seen && String(seen.state ?? "").toUpperCase() === "SKIPPED" && String(c.state ?? "").toUpperCase() !== "SKIPPED";
+    if (!seen || runOverSkipped || (!skippedOverRun && when(c) >= when(seen))) latest.set(key, c);
   }
   return [...latest.values()].map((c) => {
     const s = String(c.state ?? "").toUpperCase();

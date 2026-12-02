@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -90,6 +92,25 @@ assert.match(detector, /^ {10}PR_HEAD: \$\{\{ github\.event\.pull_request\.head\
 const prBranch = /if \[ "\$EVENT" = "pull_request" \]; then\n([\s\S]*?)\n {10}else/.exec(detector)?.[1] ?? "";
 assert.match(prBranch, /gh api "repos\/\$GITHUB_REPOSITORY\/compare\/\$PR_BASE\.\.\.\$PR_HEAD" --jq '\.files'/, "a pull_request run lists the files between the event's own commits");
 assert.doesNotMatch(detector, /pulls\/\$PR_NUMBER\/files/, "no run lists the pull request's live files, which a later push changes while an earlier run still waits");
-assert.match(prBranch, /limit=300/, "the comparison's 300-file cap is treated as a listing that may be incomplete");
+const limitOf = (branch) => Number(/^\s*limit=(\d+)$/m.exec(branch)?.[1]);
+const detect = (count, limit) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "detector-"));
+  try {
+    const list = path.join(dir, "changed.txt");
+    fs.writeFileSync(list, Array.from({ length: count }, (_, i) => `docs/unrelated-${i}.md`).join("\n") + "\n");
+    const out = execFileSync(process.execPath, [path.join(root, ".github", "scripts", "changed-paths.mjs"), "--files", list, "--count", String(count), "--limit", String(limit), "packages/**"], { encoding: "utf8", windowsHide: true, env: { ...process.env, GITHUB_OUTPUT: "" } });
+    return /^relevant=(true|false)$/m.exec(out)?.[1];
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+};
+const COMPARE_CAP = 300;
+assert.match(detector, /^ {10}count=\$\(jq 'length' "\$records"\)$/m, "the detector counts the records the comparison returned");
+assert.match(detector, /^ {10}node \.github\/scripts\/changed-paths\.mjs --files "\$list" --count "\$count" --limit "\$limit" "\$\{patterns\[@\]\}"$/m, "the detector passes the branch's limit and the returned count to the decision");
+assert.equal(detect(COMPARE_CAP, limitOf(prBranch)), "true", "a pull_request comparison that returns the compare API's 300-file cap is treated as possibly incomplete, so a package file past the cap still runs the suite");
+assert.equal(detect(COMPARE_CAP - 1, limitOf(prBranch)), "false", "a comparison under the cap is complete");
+const pushBranch = /\n {10}else\n([\s\S]*?)\n {10}fi\n/.exec(detector)?.[1] ?? "";
+assert.equal(detect(COMPARE_CAP, limitOf(pushBranch)), "true", "the push comparison treats the cap the same way");
+assert.match(pushBranch, /gh api "repos\/\$GITHUB_REPOSITORY\/compare\/\$PUSH_BEFORE\.\.\.\$PUSH_HEAD" > "\$comparison"\n\s*if \[ "\$\(jq -r '\.status' "\$comparison"\)" != "ahead" \]; then\n[^\n]*\n\s*echo "relevant=true" >> "\$GITHUB_OUTPUT"; exit 0/, "a push that rewinds or diverges, whose comparison from the merge base can miss restored files, is treated as relevant");
 
 console.log("PASS: the Test Suite skips drafts, runs on ready_for_review, on pushes to ready pull requests, on main and on dispatch, and a draft's run never cancels a ready head's run");

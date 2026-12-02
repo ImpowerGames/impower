@@ -88,6 +88,8 @@ export async function approve({ pr, head, repos = readRepos(), identity, fetch =
   }
   const after = await gh.get(pullUrl);
   if (after?.state !== "open" || after.draft || after.head?.sha !== head) throw new ApprovalRefusal(`Review ${id} approves ${head}, but pull request #${pr} is now ${stateOf(after)} at ${after?.head?.sha ?? "an unreadable head"}, so the approval does not count for it; once the pull request is a draft, dismiss the approval with the dismiss command`);
+  const standing = approvalOf(await gh.pages(`${pullUrl}/reviews?per_page=100`), { login: identity.login, head });
+  if (!standing) throw new ApprovalRefusal(`Review ${id} approved ${head}, but pull request #${pr} no longer carries an approval of that head by ${identity.login}; it was dismissed meanwhile, so nothing is approved`);
   return { pr, head, review: id, login: identity.login, already: Boolean(existing) };
 }
 
@@ -105,6 +107,8 @@ export async function dismiss({ pr, repos = readRepos(), identity, fetch = globa
     const approvals = approvalsBy(await gh.pages(`${pullUrl}/reviews?per_page=100`), identity.login);
     if (!approvals.length) break;
     for (const review of approvals) {
+      const now = await gh.get(pullUrl);
+      if (now?.state === "open" && !now.draft) throw new ApprovalRefusal(`Pull request #${pr} was marked ready while its approvals were being dismissed${dismissed.length ? ` (dismissed so far: ${dismissed.map((d) => `review ${d.review}`).join(", ")})` : ""}; return it to draft and dismiss again`);
       const result = await gh.send("PUT", `${pullUrl}/reviews/${review.id}/dismissals`, { message, event: "DISMISS" });
       if (result?.state !== "DISMISSED") throw new ApprovalRefusal(`GitHub left review ${review.id} on pull request #${pr} ${result?.state ?? "in an unknown state"} after the dismissal`);
       dismissed.push({ review: review.id, head: review.commit_id });

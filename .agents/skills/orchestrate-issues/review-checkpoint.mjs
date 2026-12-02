@@ -1,4 +1,4 @@
-import { countedChecks, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
+import { classifyChecks, countedChecks, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -59,11 +59,11 @@ export function roundState(journals) {
     if (j.unconfirmedChild) blockers.push(`${j.file}: its launcher reported a child whose exit is unconfirmed`);
   }
   for (const l of accounting.launches) {
-    const { exited, service, drained, running, confirmedAbsent, reserved } = l.evidence;
+    const { exited, notStarted, service, drained, running, confirmedAbsent, reserved } = l.evidence;
     const where = `${l.file}: reviewer launch ${l.index} of round ${l.round}`;
     if (service && !drained) blockers.push(`${where} started a delegated execution service whose shutdown is not confirmed (executionDrained ${exited?.executionDrained ?? "missing"}), so its commands may still run${exited ? `; once they have exited, record that with node scripts/agent-handoff.mjs confirm-drained ${l.file}` : ""}`);
     else if (!exited && running && !confirmedAbsent) blockers.push(`${where} has no exited row`);
-    else if (!exited && !running && reserved && l.terminal) blockers.push(`${where} reserved a slot but recorded neither its start nor its exit, so a reviewer may still run`);
+    else if (!exited && !running && reserved && l.terminal && notStarted?.slotReleased !== true) blockers.push(`${where} reserved a slot but recorded neither its start nor its exit, so a reviewer may still run`);
     l.exitedAt = exited?.time ?? null;
   }
   for (const r of accounting.rounds) {
@@ -201,7 +201,7 @@ export function checkpointEvidence({ pr, state, pull, comments, git, trusted, re
     if (!adjudication) blockers.push(`report ${r.comment} (round ${r.round}, ${r.reviewerId ?? "reviewer"}) has no adjudication comment naming it`);
     return { ...r, adjudication: adjudication?.id ?? null, adjudicatedAt: adjudication?.created_at ?? null };
   });
-  const checks = countedChecks(pull.checks, { pr, head: pull.head }).map((c) => ({ name: c.name, state: c.state, result: checkResult(c.state) }));
+  const checks = classifyChecks(countedChecks(pull.checks, { pr, head: pull.head }), []).map((c) => ({ name: c.name, state: c.state, result: checkResult(c.state) }));
   const gate = suiteGate(pull.checks, { pr, head: pull.head });
   if (ci && !checks.length) blockers.push(`no CI check has started on ${pull.head}`);
   const failed = checks.filter((c) => c.result === "failed");
