@@ -3668,10 +3668,9 @@ export default class UIManager extends Manager {
     ];
     const removed = Promise.all([played, ...removals]);
     if (!reportsExit) {
+      const bent = bends ? this.bendEnded(instructions, targetEls, toDestroy) : undefined;
       await removed;
-      if (bends) {
-        await this.bendEnded(instructions, targetEls);
-      }
+      await bent;
       return;
     }
     const shown = targetEls.flatMap((targetEl) =>
@@ -3686,7 +3685,11 @@ export default class UIManager extends Manager {
     await Promise.race([removed, whenUnseen(shown, removed)]);
   }
 
-  protected bendEnded(instructions: WriteImageInstruction[], targetEls: readonly HTMLElement[]): Promise<void> {
+  protected bendEnded(
+    instructions: WriteImageInstruction[],
+    targetEls: readonly HTMLElement[],
+    leaving: readonly HTMLElement[],
+  ): Promise<void> {
     const span = Math.max(
       0,
       ...instructions.flatMap((instruction) =>
@@ -3698,7 +3701,9 @@ export default class UIManager extends Manager {
     const morphs = this.morphs;
     if (!(span > 0) || !morphs) return Promise.resolve();
     const pictures = targetEls.flatMap((targetEl) =>
-      this.getContentElements(targetEl, "image").flatMap((contentEl) => Array.from(contentEl.children)),
+      this.getContentElements(targetEl, "image").flatMap((contentEl) =>
+        Array.from(contentEl.children).filter((child) => !leaving.includes(child as HTMLElement)),
+      ),
     );
     return morphs.after(span, pictures);
   }
