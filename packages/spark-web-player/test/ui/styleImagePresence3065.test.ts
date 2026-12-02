@@ -55,6 +55,8 @@ const FOLDING = source(`  @initial { image = ui_box:shape.folded }
 
 const HOLDING = source(`  @show { image = ui_box:shape.folded }`);
 
+const FADING = source(`  @initial { opacity = 0 }`);
+
 const PRESENCE = "data-presence";
 
 const cascaded = (el: Element, folded: readonly string[]): string => {
@@ -223,6 +225,36 @@ describe("a box whose style sets `image` in `@show` (#3065)", () => {
       arrive();
       finishBend();
       play.mockRestore();
+      after.mockRestore();
+    }
+  });
+});
+
+describe("a style picture on an arriving element opened outside a line (#3065)", () => {
+  test("an `@show` picture reported at the show mark is written, then the box bends to the settled picture", async () => {
+    const { h, sent, finishBend, after } = await open(HOLDING, ["show"]);
+    try {
+      after.mockReturnValue(Promise.resolve());
+      void h.game.module.ui.openLayout("talk");
+      await pass(15);
+      expect(boxWrites(sent).map((write) => [shown(write), write.params.instant, Boolean(write.params.bends)])).toEqual([
+        ["ui_box:shape.folded", true, false],
+        ["ui_box", false, true],
+      ]);
+    } finally {
+      finishBend();
+      after.mockRestore();
+    }
+  });
+
+  test("a holder whose blocks set no `image` still gets its picture when it arrives", async () => {
+    const { h, sent, finishBend, after } = await open(FADING, []);
+    try {
+      void h.game.module.ui.openLayout("talk");
+      await pass(15);
+      expect(boxWrites(sent).map(shown)).toEqual(["ui_box"]);
+    } finally {
+      finishBend();
       after.mockRestore();
     }
   });

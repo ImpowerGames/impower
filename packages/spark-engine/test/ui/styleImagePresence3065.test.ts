@@ -33,12 +33,21 @@ style tag {
   @show { image = ui_box:shape.folded }
 }
 
+style plain {
+  image = ui_box
+  @initial { opacity = 0 }
+}
+
 layout menu {
   box { image }
 }
 
 layout badge {
   tag { image }
+}
+
+layout frame {
+  plain { image }
 }
 
 layout main {
@@ -51,6 +60,7 @@ layout main {
 const PICTURES: Record<string, Partial<Record<"initial" | "show" | "hide" | "settled", string>>> = {
   box: { initial: "ui_box:shape.folded", hide: "ui_box:shape.folded", settled: "ui_box" },
   tag: { show: "ui_box:shape.folded", settled: "ui_box" },
+  plain: { settled: "ui_box" },
 };
 
 const PRESENCE = "data-presence";
@@ -125,13 +135,11 @@ async function player(): Promise<Player> {
             shows.push(effect.element);
             const within = (id: string): boolean =>
               id === effect.element || (tree.has(id) && within(tree.get(id)!.parent ?? ""));
-            const marked = [...holders].filter(within).map((id) => [id, pictureOf(id)] as const);
-            queueMicrotask(() => {
-              for (const [id, image] of marked) {
-                reported.set(id, image);
-                receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: id, image, presence: "show" } });
-              }
-            });
+            for (const id of [...holders].filter(within)) {
+              const image = pictureOf(id);
+              reported.set(id, image);
+              receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: id, image, presence: "show" } });
+            }
           }
         }
       }
@@ -412,6 +420,49 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect(arriving(root)).toBe(false);
   });
 
+  test("an arriving holder whose blocks set no `image` still gets its picture from the show-mark report", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui;
+    ui.setMotion(true);
+    await ui.openLayout("frame");
+    await p.releasePresence();
+    await p.pump();
+    expect(p.sent.filter((m) => m?.method === "ui/presence").length).toBeGreaterThan(0);
+    expect(writesTo(p, "plain").map(shown)).toEqual(["ui_box"]);
+  });
+
+  test("a picture departure bends to the `@hide` picture, then hides the element, and the bend leaves the saved record as the hide left it", async () => {
+    const p = await opened();
+    const ui = p.h.game.module.ui;
+    const box = (ui as any).findIds("box")[0] as string;
+    p.sent.length = 0;
+    p.holdBends();
+    const coordinator = new Coordinator(p.h.game, { end: 0, image: { box: [{ control: "hide" }] } } as any);
+    for (let i = 0; i < 10; i += 1) {
+      await p.pump(1);
+      (coordinator as any)._onTick?.(100);
+    }
+    expect(p.sent.filter((m) => m?.method === "ui/presence").flatMap((m) => m.params.effects)).toEqual([
+      { element: box, presence: "hide" },
+    ]);
+    const saved = structuredClone((ui as any)._state.styleImage?.[box]);
+    expect(saved?.wrote).toBe("ui_box");
+    await p.releasePresence();
+    const bend = writesTo(p, "box");
+    expect(bend.map((w) => [shown(w), Boolean(w.params.bends), w.params.elements])).toEqual([["ui_box:shape.folded", true, [box]]]);
+    expect(morphs(bend[0])).toEqual(["unfold"]);
+    const display = () =>
+      p.sent.filter((m) => (m?.method === "ui/update" || m?.method === "ui/create") && m.params.element === box && m.params.style && "display" in m.params.style).at(-1)?.params.style.display;
+    expect(display()).not.toBe("none");
+    await p.releaseBends();
+    for (let i = 0; i < 5; i += 1) {
+      await p.pump(1);
+      (coordinator as any)._onTick?.(100);
+    }
+    expect(display()).toBe("none");
+    expect((ui as any)._state.styleImage?.[box]).toEqual(saved);
+  });
+
   test("an `image` in `@show` is written at the show mark even when the arrival has no motion to wait for", async () => {
     const p = await player();
     const ui = p.h.game.module.ui;
@@ -459,6 +510,29 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect(writes.at(-1) && [shown(writes.at(-1)), writes.at(-1).params.instant]).toEqual(["ui_box", true]);
     expect(writes.some((write) => write.params.bends)).toBe(false);
     expect(p.sent.filter((m) => m?.method === "ui/presence")).toEqual([]);
+  });
+
+  test("a save taken while the arrival's bend plays restores the settled picture with no motion", async () => {
+    const p = await player();
+    p.h.game.module.ui.setMotion(true);
+    p.holdBends();
+    const coordinator = new Coordinator(p.h.game, { end: 0, layout: { menu: [{ control: "open", name: "menu" }] } } as any);
+    for (let i = 0; i < 10; i += 1) {
+      await p.pump(1);
+      (coordinator as any)._onTick?.(100);
+    }
+    await p.releasePresence();
+    expect(writesTo(p, "box").map(shown)).toEqual(["ui_box:shape.folded", "ui_box"]);
+    expect((p.h.game.module.ui as any)._mountedLayouts.has("menu")).toBe(true);
+    const checkpoint = p.h.game.save();
+    const h = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false, assets: ASSETS, loadCheckpoint: checkpoint });
+    await h.ready;
+    await flushMicrotasks(20);
+    const restored = wire(h.messages).filter(
+      (m: any) => m?.method === "ui/write-image" && m.params.target === "box" && m.params.instructions.length > 0,
+    );
+    expect(restored.length).toBeGreaterThan(0);
+    expect(restored.map((m: any) => [shown(m), morphs(m)])).toEqual(restored.map(() => ["ui_box", []]));
   });
 
   test("with motion off the element shows its settled picture at once", async () => {
