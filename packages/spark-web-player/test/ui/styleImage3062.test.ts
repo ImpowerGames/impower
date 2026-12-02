@@ -152,6 +152,24 @@ describe("the player reports a style's `image` (#3062)", () => {
     expect(await watched(`layout main {\n  box { image }\n  other { image }\n}\n\nstyle box {\n  opacity = 0.5\n}\n\nscene start\n  Hello.\nend\n`)).toEqual([]);
   });
 
+  test("starts reading a standing holder once an update marks it", async () => {
+    const h = createDOMHarness(`layout main {\n  other { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
+    await h.ready;
+    await flushMicrotasks(10);
+    const ui = h.ui as any;
+    const holder = element(h, "other");
+    expect(ui._imageHolders.has(holder)).toBe(false);
+    await ui.onReceiveRequest({
+      jsonrpc: "2.0",
+      id: "mark",
+      method: "ui/update",
+      params: { element: (holder as HTMLElement & { __sdId: string }).__sdId, attributes: { "data-style-image": "" } },
+    });
+    await flushMicrotasks(10);
+    expect(holder.hasAttribute("data-style-image")).toBe(true);
+    expect(ui._imageHolders.has(holder)).toBe(true);
+  });
+
   test("stops reading a reused holder once a reconcile removes its mark", async () => {
     const h = createDOMHarness(`layout main {\n  box #image=ui_box { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
     await h.ready;

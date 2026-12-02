@@ -301,7 +301,14 @@ import {
   usingRefusalOf,
 } from "../utils/clauseWordKind";
 import { closeMatch, closeMatchData, type CloseMatchData } from "../utils/closeMatch";
-import { imageHolders, layoutElementNames, layoutNames, showingNames, subjectHolds } from "../utils/layoutElementNames";
+import {
+  imageHolders,
+  layoutElementNames,
+  layoutNames,
+  showingNames,
+  subjectHolds,
+  type ImageHolderEntry,
+} from "../utils/layoutElementNames";
 import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
 import { readStylePictureProp, stylePictureTargets } from "../utils/stylePictureProp";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
@@ -5666,11 +5673,8 @@ export class SparkdownCompiler {
     const found = collectStyleImages(program.context?.["style"]);
     const sparkle = program.sparkle;
     const inline = collectInlineImages([sparkle?.layouts, sparkle?.screens, sparkle?.components]);
-    for (const [name, shows] of inline) {
-      const conditions = (found[name] ??= {});
-      if (shows) {
-        conditions.always = true;
-      }
+    for (const name of inline) {
+      found[name] ??= {};
     }
     if (Object.keys(found).length > 0) {
       program.styleImages = found;
@@ -5682,7 +5686,7 @@ export class SparkdownCompiler {
   validateStyleImages(program: SparkProgram) {
     const uri = program.uri;
     profile("start", this._profilerId, "validateStyleImages", uri);
-    const holders = imageHolders(program);
+    let holders: ImageHolderEntry[] | undefined;
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       const tree = doc ? this.documents.tree(scriptUri) : undefined;
@@ -5697,7 +5701,9 @@ export class SparkdownCompiler {
           if (prop?.property !== "image") {
             return false;
           }
-          for (const target of stylePictureTargets(node.node, read).filter((subject) => subjectHolds(holders, subject) === false)) {
+          holders ??= imageHolders(program);
+          const known = holders;
+          for (const target of stylePictureTargets(node.node, read).filter((subject) => subjectHolds(known, subject) === false)) {
             ((program.diagnostics ??= {})[scriptUri] ??= []).push({
               range: doc.range(prop.key.from, prop.key.to),
               code: "style-image-holder",

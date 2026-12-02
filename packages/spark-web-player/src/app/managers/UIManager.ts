@@ -2307,6 +2307,12 @@ export default class UIManager extends Manager {
             if (element.getAttribute("data-follow") === "end") {
               this.followEnd(element);
             }
+            if (
+              params.attributes[STYLE_IMAGE_ATTRIBUTE] != null &&
+              Array.from(element.children).some((child) => child.classList.contains("image"))
+            ) {
+              this.holdImage(element);
+            }
           } else {
             Array.from(element.attributes).forEach((attr) =>
               element.removeAttribute(attr.name),

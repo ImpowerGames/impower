@@ -88,16 +88,38 @@ const directChildElements = (children: readonly BodyNode[] | undefined): Element
 export interface ImageHolderEntry {
   words: string[];
   parent?: ImageHolderEntry;
-  previous: ImageHolderEntry[];
+  siblings: ImageHolderEntry[];
+  index: number;
   holds: boolean;
   root: string;
   branch: boolean;
+  inline: boolean;
 }
 
 export const IMAGE_HOLDER_TREE: StyleSubjectTree<ImageHolderEntry> = {
   words: (entry) => entry.words,
   parent: (entry) => entry.parent,
-  previousSiblings: (entry) => entry.previous,
+  previousSiblings: (entry) => entry.siblings.slice(0, entry.index).reverse(),
+};
+
+export const inlinePicture = (value: unknown): string | undefined => {
+  if (!value || typeof value !== "object") {
+    return undefined;
+  }
+  const prop = value as { kind?: unknown; value?: unknown; content?: unknown };
+  if (prop.kind === "literal") {
+    return String(prop.value).trim();
+  }
+  if (prop.kind === "content" && Array.isArray(prop.content)) {
+    const parts = prop.content as { kind?: unknown; text?: unknown }[];
+    return parts.every((part) => part.kind === "literal") ? parts.map((part) => String(part.text)).join("").trim() : undefined;
+  }
+  return undefined;
+};
+
+const showsInline = (node: ElementNode): boolean => {
+  const picture = inlinePicture((node.props as Record<string, unknown> | undefined)?.["image"]);
+  return picture !== undefined && picture !== "" && picture !== "none";
 };
 
 export const subjectHolds = (holders: readonly ImageHolderEntry[], key: string): boolean | undefined => {
@@ -113,7 +135,7 @@ export const subjectHolds = (holders: readonly ImageHolderEntry[], key: string):
 export const imageHolders = (program: SparkProgram | undefined): ImageHolderEntry[] => {
   const holders: ImageHolderEntry[] = [];
   const components = program?.sparkle?.components ?? {};
-  const componentOf = (tag: unknown, seen: Set<string>): Record<string, unknown> | undefined => {
+  const componentOf = (tag: unknown, seen: ReadonlySet<string>): Record<string, unknown> | undefined => {
     const component = typeof tag === "string" && !seen.has(tag) ? (components as Record<string, unknown>)[tag] : undefined;
     return component && typeof component === "object" ? (component as Record<string, unknown>) : undefined;
   };
@@ -129,7 +151,13 @@ export const imageHolders = (program: SparkProgram | undefined): ImageHolderEntr
     const component = componentOf(tag, seen);
     return component ? holdsImage(component, new Set([...seen, tag as string])) : false;
   };
-  const visit = (children: readonly BodyNode[] | undefined, parent: ImageHolderEntry | undefined, root: string, branch: boolean): void => {
+  const visit = (
+    children: readonly BodyNode[] | undefined,
+    parent: ImageHolderEntry | undefined,
+    root: string,
+    branch: boolean,
+    seen: ReadonlySet<string>,
+  ): void => {
     const siblings: ImageHolderEntry[] = [];
     const walk = (nodes: readonly BodyNode[] | undefined, inBranch: boolean): void => {
       for (const node of nodes ?? []) {
@@ -137,16 +165,22 @@ export const imageHolders = (program: SparkProgram | undefined): ImageHolderEntr
           const entry: ImageHolderEntry = {
             words: elementWords(node as unknown as Record<string, unknown>),
             ...(parent ? { parent } : {}),
-            previous: [...siblings].reverse(),
+            siblings,
+            index: siblings.length,
             holds: holdsImage(node as unknown as Record<string, unknown>, new Set()),
             root,
             branch: inBranch,
+            inline: showsInline(node),
           };
           holders.push(entry);
           siblings.push(entry);
-          visit(node.children, entry, root, inBranch);
+          const component = componentOf(node.tag, seen);
+          if (component) {
+            visit(component["children"] as BodyNode[] | undefined, entry, root, inBranch, new Set([...seen, node.tag]));
+          }
+          visit(node.children, entry, root, inBranch, seen);
           if (node.templates?.length) {
-            visit(node.templates, entry, root, true);
+            visit(node.templates, entry, root, true, seen);
           }
         } else if (node.kind === "if" || node.kind === "match" || node.kind === "for") {
           for (const body of controlFlowBodies(node)) {
@@ -161,7 +195,13 @@ export const imageHolders = (program: SparkProgram | undefined): ImageHolderEntr
   };
   for (const kind of ["layouts", "screens", "components"] as const) {
     for (const [name, root] of Object.entries(program?.sparkle?.[kind] ?? {})) {
-      visit((root as { children?: BodyNode[] } | undefined)?.children, undefined, `${kind}:${name}`, false);
+      visit(
+        (root as { children?: BodyNode[] } | undefined)?.children,
+        undefined,
+        `${kind}:${name}`,
+        false,
+        kind === "components" ? new Set([name]) : new Set(),
+      );
     }
   }
   return holders;

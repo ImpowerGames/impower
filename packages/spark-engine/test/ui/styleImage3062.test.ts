@@ -1095,7 +1095,8 @@ end
     const cue = wire(play.messages).findLast(
       (m: any) => m?.method === "ui/write-image" && m.params.instructions.some((entry: any) => entry.content?.imageNames === "scripted"),
     );
-    expect(cue?.params.elements ?? play.game.module.ui.textElements("box").map((el) => el.id)).toEqual([boxes[0]]);
+    expect(cue).toBeDefined();
+    expect(cue.params.elements ?? play.game.module.ui.textElements("box").map((el) => el.id)).toEqual([boxes[0]]);
     const loaded = createHarness(source, 0, { ...options, loadCheckpoint: play.game.save() });
     await loaded.ready;
     expect(drawnOn(loaded, boxes)).toEqual(["scripted", "raised"]);
@@ -1279,5 +1280,274 @@ end
     preview.reset();
     await report(preview, "resting", box);
     expect(drawnOn(preview, [box])).toEqual([expires ? "resting" : ""]);
+  });
+});
+
+describe("a style's `image` beside cast cues, moves, sibling selectors and the preview's open tree (#3062)", () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>';
+  const assets = ["resting", "raised", "scripted", "mia@seed", "mia@scripted"].map((name) => ({
+    uri: `inmemory:///${name}.svg`,
+    type: "image",
+    name,
+    ext: "svg",
+    data: svg,
+  })) as any[];
+  const options = { assets, reactive: true, autoOpenAll: false };
+
+  const named = (h: UIHarness, target: string): string[] =>
+    wire(h.messages)
+      .filter((m: any) => m?.method === "ui/write-image" && m.params.target === target)
+      .flatMap((m: any) => m.params.instructions.map((entry: any) => entry.content?.imageNames).filter(Boolean));
+
+  const createdId = (h: UIHarness, name: string): string => {
+    const id = wire(h.messages).find((m: any) => m?.method === "ui/create" && m.params.name.split(" ")[0] === name)?.params.element;
+    expect(id).toBeDefined();
+    return id;
+  };
+
+  const sampleOn = async (h: UIHarness, element: string, image: string) => {
+    h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element, image } } as any);
+    await flushMicrotasks(30);
+  };
+
+  const sampleFirst = async (h: UIHarness, name: string, image: string) => {
+    const [element] = h.game.module.ui.findIds(name);
+    expect(element).toBeDefined();
+    await sampleOn(h, element!, image);
+  };
+
+  const castLine = async (h: UIHarness) => {
+    const next = h.nextBeat();
+    expect(next).toBeDefined();
+    const coordinator = new Coordinator(h.game, next!);
+    for (let i = 0; i < 10; i++) {
+      await flushMicrotasks(25);
+      coordinator.onUpdate({ deltaMS: 100 } as Clock);
+    }
+  };
+
+  const previewLast = async (source: string): Promise<string[]> => {
+    const line = source.split("\n").findIndex((row) => row.includes("Last cue."));
+    expect(line).toBeGreaterThan(-1);
+    const h = createHarness(source, line, { ...options, connect: false });
+    h.game.setStartFrom({ file: MAIN_URI, line });
+    h.game.simulate();
+    expect(h.game.simulation).toBe("success");
+    await h.reconnect();
+    await h.preview(line);
+    await flushMicrotasks(25);
+    expect(named(h, "box")).toContain("scripted");
+    h.reset();
+    await sampleFirst(h, "box", "resting");
+    return named(h, "box");
+  };
+
+  const showingStory = (hud: string, style: string, showing: string, extra = "") => `layout main {
+  box { image }
+}
+layout hud { ${hud} }
+${extra}
+style box {
+  image = resting
+  @showing(${showing}) { image = raised }
+}
+${style}
+scene start
+  [[show box scripted]] First cue.
+  [[open hud]] Open it.
+  [[close hud]] Close it.
+  Last cue.
+end
+`;
+
+  const castSource = `define mia as character with
+  name = "MIA"
+end
+layout main {
+  stage {
+    cast {
+      actor { portrait { image } }
+    }
+  }
+}
+style portrait { image = resting; @hovered { image = raised } }
+scene start
+  [[mia@seed]] First cue.
+  [[mia@scripted]] Second cue.
+end
+`;
+
+  test("a cast cue holds its new portrait through the first style sample", async () => {
+    const play = createHarness(castSource, 0, { assets, reactive: true });
+    await play.ready;
+    play.jumpToFlow("start");
+    await castLine(play);
+    const portrait = createdId(play, "portrait");
+    expect(named(play, "portrait").at(-1)).toBe("mia@seed");
+    await sampleOn(play, portrait, "resting");
+    expect(named(play, "portrait").at(-1)).toBe("mia@seed");
+  });
+
+  test("a load restores a later cast cue over an earlier style picture", async () => {
+    const play = createHarness(castSource, 0, { assets, reactive: true });
+    await play.ready;
+    play.jumpToFlow("start");
+    await castLine(play);
+    const portrait = createdId(play, "portrait");
+    await sampleOn(play, portrait, "resting");
+    await sampleOn(play, portrait, "raised");
+    expect(named(play, "portrait").at(-1)).toBe("raised");
+    await castLine(play);
+    expect(named(play, "portrait").at(-1)).toBe("mia@scripted");
+    const loaded = createHarness(castSource, 0, { assets, reactive: true, loadCheckpoint: play.game.save() });
+    await loaded.ready;
+    expect(named(loaded, "portrait").at(-1)).toBe("mia@scripted");
+  });
+
+  test("a line that only moves style pictures sends each element its own travel", async () => {
+    const source = `layout main {
+  box #image=resting { image }
+  box #image=raised { image }
+}
+scene start
+  [[animate box to left over 1s]] Move.
+end
+`;
+    const play = createHarness(source, 0, options);
+    await play.ready;
+    const elements = play.game.module.ui.findIds("box");
+    expect(elements).toHaveLength(2);
+    await sampleOn(play, elements[0]!, "resting");
+    await sampleOn(play, elements[1]!, "raised");
+    play.jumpToFlow("start");
+    const next = play.nextBeat();
+    expect(next).toBeDefined();
+    await play.display(next!, true);
+    const destination = play.game.module.ui.getFraming("left");
+    expect(destination).toBeDefined();
+    const travels = wire(play.messages)
+      .filter((m: any) => m?.method === "ui/write-image" && m.params.target === "box")
+      .flatMap((m: any) =>
+        m.params.instructions.filter((entry: any) => entry.control === "animate").map((entry: any) => [m.params.elements, entry.travel?.framing]),
+      );
+    expect(travels).toEqual([
+      [[elements[0]], destination],
+      [[elements[1]], destination],
+    ]);
+  });
+
+  test("a preview counts the elements an always-shown picture sits in as showing, as play does", async () => {
+    const source = showingStory("frame { badge { image } }", "style badge { image = raised }", "frame");
+    const play = createHarness(source, 0, options);
+    await play.ready;
+    play.jumpToFlow("start");
+    for (let i = 0; i < 2; i++) {
+      const next = play.nextBeat();
+      expect(next).toBeDefined();
+      await play.display(next!, true);
+    }
+    await sampleFirst(play, "badge", "raised");
+    expect(play.game.module.ui.showingNames()).toContain("frame");
+    expect(await previewLast(source)).toEqual(["resting"]);
+  });
+
+  test("a preview counts an always-shown picture a component places in an open layout", async () => {
+    const source = showingStory("emblem", "style badge { image = raised }", "badge", "component emblem {\n  badge { image }\n}");
+    expect(await previewLast(source)).toEqual(["resting"]);
+  });
+
+  test("a preview reads each element's own inline picture, not another same-name element's", async () => {
+    const source = showingStory("badge #image=none { image }", "", "badge", "layout never { badge #image=raised { image } }");
+    expect(await previewLast(source)).toEqual([]);
+  });
+
+  test("a holder starts being watched when a sibling its selector needs is built before it", async () => {
+    const source = `store occupied = false
+layout main {
+  frame {
+    if occupied then
+      lead { text "Lead" }
+    end
+    box { image }
+  }
+}
+style frame { > lead + box { image = raised } }
+scene start
+  First cue.
+end
+`;
+    const play = createHarness(source, 0, options);
+    await play.ready;
+    const [box] = play.game.module.ui.findIds("box");
+    expect(box).toBeDefined();
+    play.reset();
+    play.game.story.variablesState.$("occupied", true);
+    play.game.module.ui.refreshLayouts();
+    await flushMicrotasks(25);
+    expect(play.game.module.ui.findIds("lead")).toHaveLength(1);
+    expect(play.game.module.ui.findIds("box")).toEqual([box]);
+    expect(
+      wire(play.messages).some(
+        (m: any) =>
+          (m?.method === "ui/update" || m?.method === "ui/create") &&
+          m.params.element === box &&
+          m.params.attributes?.["data-style-image"] === "",
+      ),
+    ).toBe(true);
+    await sampleOn(play, box!, "raised");
+    expect(named(play, "box")).toContain("raised");
+  });
+
+  test("a holder's style picture is cleared when a sibling its selector needs is removed", async () => {
+    const source = `store occupied = true
+layout main {
+  frame {
+    if occupied then
+      lead { text "Lead" }
+    end
+    box { image }
+  }
+}
+style frame { > lead + box { image = raised } }
+scene start
+  First cue.
+end
+`;
+    const play = createHarness(source, 0, options);
+    await play.ready;
+    const [box] = play.game.module.ui.findIds("box");
+    await sampleOn(play, box!, "raised");
+    expect(named(play, "box")).toContain("raised");
+    play.reset();
+    play.game.story.variablesState.$("occupied", false);
+    play.game.module.ui.refreshLayouts();
+    await flushMicrotasks(25);
+    expect(play.game.module.ui.findIds("lead")).toEqual([]);
+    expect(play.game.module.ui.findIds("box")).toEqual([box]);
+    await sampleOn(play, box!, "");
+    expect(
+      wire(play.messages).some(
+        (m: any) => m?.method === "ui/write-image" && m.params.target === "box" && m.params.instructions.length === 0,
+      ),
+    ).toBe(true);
+  });
+
+  test("a descendant written between two names in one selector is watched", async () => {
+    const source = `layout main {
+  frame { group { box { image } } }
+}
+style frame { group >> box { image = raised } }
+scene start
+  First cue.
+end
+`;
+    const play = createHarness(source, 0, options);
+    await play.ready;
+    const [box] = play.game.module.ui.findIds("box");
+    expect(box).toBeDefined();
+    expect(play.game.program?.styleImages).toHaveProperty(["frame group box"]);
+    expect(
+      wire(play.messages).find((m: any) => m?.method === "ui/create" && m.params.element === box)?.params.attributes,
+    ).toHaveProperty("data-style-image");
   });
 });

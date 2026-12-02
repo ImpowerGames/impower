@@ -41,7 +41,16 @@ const withoutGroups = (text: string): string => {
 const wordsOf = (compound: string): string[] => compound.match(ELEMENT_WORDS) ?? [];
 
 const resolveItem = (item: string, outer: StyleSubject): StyleSubject => {
-  const pieces = withoutGroups(item).replace(NAME_TOKEN, "").trim().split(/\s*([>+~])\s*/);
+  const pieces = withoutGroups(item)
+    .replace(NAME_TOKEN, "")
+    .trim()
+    .split(/\s*([>+~])\s*|(\s)\s*/)
+    .reduce<string[]>((parts, piece, index) => {
+      const slot = index % 3;
+      if (slot === 0) parts.push(piece ?? "");
+      else if (piece !== undefined) parts.push(piece);
+      return parts;
+    }, []);
   const first = pieces[0] ?? "";
   if (pieces.slice(2).some((piece, index) => index % 2 === 0 && piece.includes("&"))) {
     return outer;
@@ -105,23 +114,8 @@ export const subjectsAlong = (readings: readonly SparkleSelectorReading[], name:
   ...new Set(followPaths(readings, name).map((path) => formatStyleSubject(path.subject))),
 ];
 
-const inlinePicture = (value: unknown): string | undefined => {
-  if (!value || typeof value !== "object") {
-    return undefined;
-  }
-  const prop = value as { kind?: unknown; value?: unknown; content?: unknown };
-  if (prop.kind === "literal") {
-    return String(prop.value).trim();
-  }
-  if (prop.kind === "content" && Array.isArray(prop.content)) {
-    const parts = prop.content as { kind?: unknown; text?: unknown }[];
-    return parts.every((part) => part.kind === "literal") ? parts.map((part) => String(part.text)).join("").trim() : undefined;
-  }
-  return undefined;
-};
-
-export const collectInlineImages = (trees: readonly unknown[]): Map<string, boolean> => {
-  const names = new Map<string, boolean>();
+export const collectInlineImages = (trees: readonly unknown[]): Set<string> => {
+  const names = new Set<string>();
   const visit = (value: unknown): void => {
     if (Array.isArray(value)) {
       value.forEach(visit);
@@ -131,9 +125,7 @@ export const collectInlineImages = (trees: readonly unknown[]): Map<string, bool
     const node = value as Record<string, unknown>;
     const props = node["props"];
     if (node["kind"] === "element" && typeof node["tag"] === "string" && props && typeof props === "object" && "image" in props) {
-      const shown = inlinePicture((props as Record<string, unknown>)["image"]);
-      const shows = shown !== undefined && shown !== "" && shown !== "none";
-      names.set(node["tag"], (names.get(node["tag"]) ?? false) || shows);
+      names.add(node["tag"]);
     }
     for (const v of Object.values(node)) {
       if (v !== null && typeof v === "object") visit(v);
