@@ -2657,11 +2657,14 @@ export class MorphLayer {
   }
 
   protected changeShown(image: ImageState): boolean {
+    if (this.arealess) return false;
     const poses = image.poses;
     if (poses) {
-      const set = poses.showing;
-      const showing = !!set && !set.released && poseSetFinished(set);
-      if (showing && (poses.still ? !!poses.still.canvases?.some((view) => view.painted !== undefined) : image.canvas?.painted !== undefined)) return true;
+      const set = poses.showing ?? (poses.shown === REST_POSE ? this.readyPoseSet(poses, this.poseShown(poses).want) : undefined);
+      const painted = poses.still
+        ? !!poses.still.canvases?.some((view) => view.segment.layers.includes(poses.index) && view.painted !== undefined)
+        : image.canvas?.painted !== undefined;
+      if (set && !set.released && poseSetFinished(set) && painted) return true;
     } else if (image.canvas?.painted !== undefined) {
       return true;
     }
