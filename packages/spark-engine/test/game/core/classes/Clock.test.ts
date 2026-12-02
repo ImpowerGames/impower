@@ -358,8 +358,8 @@ describe("Clock", () => {
       },
     );
 
-    it("paces by display frames when the audio clock runs faster than the display clock", () => {
-      const { h, audioAdvance } = runWithAudio(60, 600, 48000, 512, 1.05);
+    it("paces by display frames when the audio clock runs slower than the display clock", () => {
+      const { h, audioAdvance } = runWithAudio(60, 600, 48000, 512, 0.95);
       expect(h.ticks).toHaveLength(600);
       expect(h.clock.elapsedTime).toBeCloseTo(audioAdvance, 10);
     });
