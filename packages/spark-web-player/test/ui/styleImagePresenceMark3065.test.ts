@@ -15,6 +15,22 @@ describe("the presence player's show mark (#3065)", () => {
     expect(element.hasAttribute(PRESENCE)).toBe(false);
   });
 
+  test("a show for an element that is leaving leaves its departure running", async () => {
+    const element = document.createElement("div");
+    document.body.append(element);
+    element.setAttribute(PRESENCE, "hide");
+    const player = new PresencePlayer({ add: () => Promise.resolve() } as any, () => false);
+    const ended: Element[] = [];
+    const end = player.end.bind(player);
+    player.end = (target: Element) => {
+      ended.push(target);
+      end(target);
+    };
+    await player.play(element, "show");
+    expect(ended).toEqual([]);
+    expect(element.getAttribute(PRESENCE)).toBe("hide");
+  });
+
   test("does not call back when the element was not marked initial", async () => {
     const element = document.createElement("div");
     document.body.append(element);

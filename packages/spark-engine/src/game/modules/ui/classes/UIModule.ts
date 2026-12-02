@@ -547,6 +547,7 @@ export interface StyleImageRecord {
   shows?: ImageState[];
   held?: true;
   due?: true;
+  passing?: true;
 }
 
 export interface StyleImageNameState {
@@ -1088,6 +1089,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onReset() {
+    this._transientStyleImages?.clear();
     this.settleLine();
     this._exits.clear();
     this._inlineLayout = false;
@@ -1099,6 +1101,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override async onLoad() {
+    this._transientStyleImages?.clear();
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
     this.page.loaded();
@@ -1487,7 +1490,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._styleImageSeen = new WeakSet();
     this._styleImageRestored = new WeakSet();
     this._bends.clear();
-    this._transientStyleImages.clear();
+    this.revertPassingStyleImages();
     this._tree = undefined;
     this._building = {
       build: ++this._treeBuilds,
@@ -1853,6 +1856,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _transientStyleImages = new Map<string, StyleImageRecord | undefined>();
 
+  protected revertPassingStyleImages(): void {
+    const records = this._state.styleImage;
+    for (const [id, prior] of this._transientStyleImages) {
+      if (!records) {
+        break;
+      }
+      if (prior) {
+        records[id] = prior;
+      } else {
+        delete records[id];
+      }
+    }
+    this._transientStyleImages?.clear();
+  }
+
   override get state() {
     const base = super.state;
     const records = this._state.styleImage;
@@ -2171,6 +2189,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const element of elements) {
       if (this.holdsStyleImage(element)) {
         const record = this.styleImageRecord(element);
+        this._transientStyleImages.delete(element.id);
         record.held = true;
         delete record.due;
         record.shows = structuredClone(state ?? []);
@@ -2208,10 +2227,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected pruneStyleImageRecords(): void {
     const records = this._state.styleImage;
-    if (!records || !this._root || this._game.replaying || this.context?.system?.simulating) {
+    if ((!records && !this._transientStyleImages.size) || !this._root || this._game.replaying || this.context?.system?.simulating) {
       return;
     }
     const live = new Map(this.styleImageElements().map((element) => [element.id, element]));
+    for (const key of [...this._transientStyleImages.keys()]) {
+      if (!live.has(key)) {
+        this._transientStyleImages.delete(key);
+      }
+    }
+    if (!records) {
+      return;
+    }
     for (const [key, record] of Object.entries(records)) {
       const element = live.get(key);
       if (element) {
@@ -2342,6 +2369,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       delete record.held;
       record.due = true;
     }
+    if (!transient && record.passing) {
+      delete record.passing;
+      if (record.held) {
+        record.wrote = picture;
+        return undefined;
+      }
+    }
     const wrote = record.wrote;
     const restored = first && !appeared;
     const drawn = picture && picture !== "none" ? picture : undefined;
@@ -2365,6 +2399,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this.pruneStyleImageRecords();
     record.shows = drawn ? this.image.recorded([], [{ control: "show", assets: [drawn], speaker: "" }]) : [];
+    if (transient) {
+      record.passing = true;
+    }
     const instant = first || settled || !this.moving();
     return this.image.writeStyle(target, element, drawn, before, instant, !instant);
   }
@@ -2391,9 +2428,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (release) {
       bend.sampled = true;
     }
+    const askedSettled = bend.settled;
     this.flushUIBatch();
     return this.emitSettled(StyleImagesMessage.type.request({ elements: elements.map((element) => element.id) })).then(
-      (values) => this.endStyleBend(bend, values ?? {}, release, instant, elements),
+      (values) => this.endStyleBend(bend, values ?? {}, release, instant, elements, askedSettled),
     );
   }
 
@@ -2454,9 +2492,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (bend.settled) {
       return;
     }
-    const sampled = bend.sampled;
     this.settleStyleBend(bend);
-    if (!sampled && !bend.leaving) {
+    if (!bend.leaving) {
       this._bends.add(bend);
       void this.sampleStyleBend(bend);
     }
@@ -2476,6 +2513,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     release = true,
     instant: (element: Element) => boolean = () => false,
     elements: Iterable<Element> = bend.elements,
+    askedSettled = bend.settled,
   ): Promise<string[]> {
     if (release) {
       this._bends.delete(bend);
@@ -2490,7 +2528,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (picture === undefined || !(bend.leaving || this.attached(element))) {
         continue;
       }
-      if (bend.presence && (bend.settled ? !release : !this.ownsPresence(bend, element))) {
+      if (bend.presence && (bend.settled ? !release || !askedSettled : !this.ownsPresence(bend, element))) {
         continue;
       }
       const settled = instant(element) || bend.settled || (bend.line !== undefined && this._line !== bend.line);
@@ -2516,8 +2554,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected ownsPresence(bend: StyleBend, element: Element): boolean {
     for (let node: Element | null = element; node; node = node.parent) {
-      if (this._presence.get(node)?.bend === bend) {
-        return true;
+      const record = this._presence.get(node);
+      if (record) {
+        return record.bend === bend;
       }
     }
     return false;
@@ -3796,7 +3835,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const starting = bend && presence === "show" ? [...bend.elements].filter((element) => this.presenceImages(element).has("initial")) : [];
     const initial = starting.length > 0 ? this.sampleStyleBend(bend!, false, () => true, starting) : undefined;
     const play = initial
-      ? () => initial.then(() => (bend!.settled ? new Set<Element>() : this.emitPresence(elements, presence, motions, bend)))
+      ? () =>
+          initial.then(() => {
+            const owned = elements.filter((element) => this._presence.get(element) === motions.get(element));
+            return bend!.settled || owned.length === 0
+              ? new Set<Element>()
+              : this.emitPresence(owned, presence, motions, bend);
+          })
       : () => this.emitPresence(elements, presence, motions, bend);
     if (!line) {
       return play();
