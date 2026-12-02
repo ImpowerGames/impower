@@ -462,13 +462,16 @@ const holdAfterFinalizer = async value => {
 const heldOptions = {...options,files:["a.test.ts"],stdio:"ignore",ownedChild:holdAfterFinalizer,
   identify:processIdentity,
   enginePath:fileURLToPath(new URL("../../scripts/fixtures/test-suite-engine-control.mjs",import.meta.url))};
-const linkFile = fs.linkSync;
+const linkFile = fs.linkSync, realNow = Date.now;
 let refusedGuard = 0;
 let freeOnFirstRefusal = false;
 fs.linkSync = function(source, target, ...args) {
   try { return linkFile.call(this, source, target, ...args); }
   catch (error) {
-    if (error.code === "EEXIST" && path.resolve(String(target)) === guardFile && ++refusedGuard === 1 && freeOnFirstRefusal) fs.writeFileSync(freeGuard, "");
+    if (error.code === "EEXIST" && path.resolve(String(target)) === guardFile && ++refusedGuard === 1) {
+      if (freeOnFirstRefusal) fs.writeFileSync(freeGuard, "");
+      else Date.now = () => realNow() + 15000;
+    }
     throw error;
   }
 };
@@ -484,13 +487,13 @@ try {
   fs.unlinkSync(freeGuard);
   refusedGuard = 0;
   freeOnFirstRefusal = false;
-  const stuck = await runVitest({...heldOptions,guardWaitMs:200});
+  const stuck = await runVitest(heldOptions).finally(() => { Date.now = realNow; });
   assert.ok(refusedGuard >= 1, "release met the held guard");
   assert.equal(stuck.exit, 0, "the test result survives a release that cannot complete");
   assert.match(stuck.releaseError, /Reservation transaction unavailable.*guard\.json/, "the unreleased reservation is reported separately");
   assert.match(stuck.releaseError, /slot still holds this token.*recover-reservation/, "the terminal diagnostic names slot state and guarded recovery");
 } finally {
-  fs.linkSync = linkFile; fs.writeFileSync(freeGuard, "");
+  fs.linkSync = linkFile; Date.now = realNow; fs.writeFileSync(freeGuard, "");
   for(const holder of guardHolders)assert.deepEqual(await holder.close,{exit:0,signal:null});
 }
 for (const holder of guardHolders) assert.deepEqual(await holder.close,{exit:0,signal:null});
@@ -678,13 +681,21 @@ if (process.platform === "win32") {
   assert.equal(fs.existsSync(unknownProbe), true, "a probe with uncertain identity remains for inspection");
   fs.unlinkSync(unknownProbe);
   fs.writeFileSync(path.join(store, "reservation.json"), peer);
+  const now = Date.now;
+  let clock = now(), replacementAttempts = 0;
+  Date.now = () => clock;
   fs.renameSync = (source, target) => {
-    if (target === path.join(store, "reservation.json")) throw Object.assign(new Error("replacement denied"), { code: "EACCES" });
+    if (target === path.join(store, "reservation.json")) {
+      replacementAttempts++;
+      clock++;
+      throw Object.assign(new Error("replacement denied"), { code: "EACCES" });
+    }
     return original(source, target);
   };
   try { await assert.rejects(acquireWaiting("preserve old record", { root: store, waitMs: 1, memory: plenty, census: () => [],
     identify: pid => pid === 42 ? null : processIdentity(pid) }), /Reservation files busy/); }
-  finally { fs.renameSync = original; }
+  finally { fs.renameSync = original; Date.now = now; }
+  assert.equal(replacementAttempts, 1);
   assert.equal(fs.existsSync(path.join(store, "reservation.json")), false, "a safely archived abandoned slot is removed even when successor publication fails");
   const { recoveredAt: peerRecoveredAt, ...archivedPeer } = read(path.join(store, "recovered-peer.json"));
   assert.deepEqual(archivedPeer, JSON.parse(peer), "the old record survives in its recovery archive");
@@ -839,9 +850,10 @@ fs.writeFileSync(guardFile, abandoned);
 let nestedFailure = null, nestedBegan = false, guardDuringNested = null, claimDuringRecovery = null;
 const outer = acquire("first recoverer", { root: lockRoot, slots: 1, memory: plenty, census: () => [], guardWaitMs: 2000, identify: pid => {
   if (pid !== deadOwner.pid) return processIdentity(pid);
-  if (!nestedBegan) {
+  const claim = path.join(lockRoot, "guard-recovery.json");
+  if (!nestedBegan && fs.existsSync(claim)) {
     nestedBegan = true;
-    claimDuringRecovery = JSON.parse(fs.readFileSync(path.join(lockRoot, "guard-recovery.json"), "utf8"));
+    claimDuringRecovery = JSON.parse(fs.readFileSync(claim, "utf8"));
     try { acquire("second recoverer", { root: lockRoot, slots: 1, memory: plenty, census: () => [], guardWaitMs: 100, identify: owner => owner === deadOwner.pid ? null : processIdentity(owner) }); }
     catch (error) { nestedFailure = error; }
     guardDuringNested = fs.readFileSync(guardFile, "utf8");

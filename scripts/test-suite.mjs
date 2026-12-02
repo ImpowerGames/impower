@@ -310,7 +310,7 @@ const queue = async (run, { pool = "writer", ...options }) => {
 };
 
 const underUnit = async (reservation, { waitMs = 0, ...dependencies }, unit) => {
-  await waitForUnit(reservation, { ...dependencies, deadline: Date.now() + waitMs, onWait: reportWait });
+  await waitForUnit(reservation, { ...dependencies, deadline: waitMs > 0 ? Date.now() + waitMs : undefined, onWait: reportWait });
   return unit();
 };
 
