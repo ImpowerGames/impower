@@ -364,7 +364,7 @@ for (const command of [
   verifyAdapters(command, "PowerShell", main, true); chainPreserved();
 }
 for (const [shell, command] of [
-  ["Bash", `npm --prefix '${setupTree}' install`],
+  ["Bash", `cd '${setupTree}' && npm install`],
   ["Bash", `git worktree add '${freshLink}'`],
   ["PowerShell", `New-Item -ItemType Directory -Path '${setupTree}/Junction'`],
   ["PowerShell", `New-Item -Path Junction`],
@@ -973,7 +973,7 @@ for (const command of ["rm -rf $target", "Remove-Item -Recurse $p", "$item.Delet
 assert.ok(cleanup(`Set-Location '${scratch}'; Remove-Item -Recurse $unknown`, "powershell", owned.tree));
 const fixtureHookDir = path.join(main, ".agents", "hooks");
 fs.mkdirSync(fixtureHookDir, { recursive: true });
-for (const name of ["hooks/worktree-cleanup.mjs", "hooks/typed-issue-hook.mjs", "repos.mjs"]) fs.copyFileSync(path.join(root, ".agents", name), path.join(main, ".agents", name));
+for (const name of ["hooks/worktree-cleanup.mjs", "hooks/npm-options.mjs", "hooks/typed-issue-hook.mjs", "repos.mjs"]) fs.copyFileSync(path.join(root, ".agents", name), path.join(main, ".agents", name));
 for (const [command, refused] of [[`Remove-Item -Recurse '${owned.tree}'`, true], [`Remove-Item -Recurse '${sibling}'`, false]]) {
   const payload = JSON.stringify({ tool_name: "PowerShell", cwd: scratch, tool_input: { command } });
   const r = spawnSync(process.execPath, [path.join(fixtureHookDir, "worktree-cleanup.mjs")], { cwd: scratch, input: payload, encoding: "utf8", windowsHide: true });
@@ -1190,7 +1190,7 @@ console.log("PASS: actual configured cleanup launcher blocks missing runtime/ada
 const workflow = fs.readFileSync(path.join(root, ".github/workflows/hook-tests.yml"), "utf8");
 const driverPatterns = workflow.match(/  driver-changes:[\s\S]*?patterns: \|\r?\n([\s\S]*?)(?=\r?\n  \w)/)?.[1].trim().split(/\r?\n/).map(line => line.trim());
 assert.ok(driverPatterns, "driver selection must be readable");
-for (const dependency of [".agents/hooks/worktree-cleanup.mjs", ".agents/hooks/typed-issue-hook.mjs", ".agents/hooks/policy.mjs", ".agents/hooks/pre-tool-use.mjs", ".claude/hooks/worktree-cleanup.mjs", ".claude/settings.json"]) {
+for (const dependency of [".agents/hooks/worktree-cleanup.mjs", ".agents/hooks/npm-options.mjs", ".agents/hooks/typed-issue-hook.mjs", ".agents/hooks/policy.mjs", ".agents/hooks/pre-tool-use.mjs", ".claude/hooks/worktree-cleanup.mjs", ".claude/settings.json"]) {
   assert.deepEqual(relevantFiles([dependency], driverPatterns), [dependency], `hook-only change must select preservation fixture: ${dependency}`);
 }
 assert.deepEqual(relevantFiles(["README.md"], driverPatterns), [], "unrelated documentation does not select drivers");

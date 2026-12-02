@@ -691,9 +691,10 @@ assert.throws(() => normalize({}, "unknown"), /adapter/);
   assert.match(git(["worktree", "list", "--porcelain"]), /prunable/);
   const slash = value => value.split(path.sep).join("/");
   for (const shell of ["bash", "powershell"]) {
-    const judge = command => decide({ kind: "shell", command, shell, cwd: main });
+    const judge = (command, cwd = main) => decide({ kind: "shell", command, shell, cwd });
     assert.equal(judge(`git worktree add -b writer '${slash(path.join(scratch, "new writer"))}' HEAD`), null, `${shell}: unrelated stale registration allows setup`);
-    assert.equal(judge(`npm --prefix '${slash(live)}' install`), null, `${shell}: existing checkout setup survives an unrelated stale registration`);
+    assert.equal(judge("npm install", live), null, `${shell}: existing checkout setup survives an unrelated stale registration`);
+    if (process.platform !== "win32") assert.equal(judge(`npm --prefix '${slash(live)}' install`), null, `${shell}: non-Windows checkout prefix setup survives an unrelated stale registration`);
     for (const target of [stale, path.join(stale, "child"), scratch]) {
       assert.match(judge(`git worktree add -b writer '${slash(target)}' HEAD`) ?? "", /overlaps missing registered checkout/, `${shell}: missing target and ancestor/descendant overlaps stay protected`);
     }
@@ -774,6 +775,73 @@ for (const [command, blocked] of [
   const slash = value => value.replaceAll(path.sep, "/");
   const msys = value => process.platform === "win32" ? slash(value).replace(/^([A-Za-z]):/, (_, drive) => `/${drive.toLowerCase()}`) : value;
   const judge = (command, shell, cwd = main) => decide({ kind: "shell", command, shell, cwd });
+  if (process.platform === "win32") {
+    const nested = path.join(main, "nested writer");
+    git(["worktree", "add", "--detach", nested, "HEAD"]);
+    const nestedAdmin = git(["-C", nested, "rev-parse", "--absolute-git-dir"]);
+    const command = `npm ci --prefix='${slash(nested)}'`;
+    const leadingBoolean = `npm --save-dev true install --prefix='${slash(nested)}'`;
+    const nativeHelp = `npm ci --legacy-bundling --help --prefix='${slash(nested)}'`;
+    assert.equal(fs.existsSync(path.join(nested, "node_modules")), false);
+    for (const shell of ["bash", "powershell", undefined]) {
+      assert.match(judge(command, shell) ?? "", /npm prefix.*registered checkout.*direct Git Bash: cd/, command);
+      assert.match(judge(leadingBoolean, shell) ?? "", /npm prefix.*registered checkout/, "leading Boolean setup keeps its destination check");
+      assert.equal(judge(`npm ci --registry=https://registry.npmjs.org/ --help --prefix='${slash(nested)}'`, shell), null, "npm help accepts an inline registry URL before install");
+    }
+    fs.writeFileSync(path.join(nestedAdmin, "filer-owner.json"), "{}");
+    for (const shell of ["bash", "powershell", undefined]) {
+      assert.match(judge(command, shell) ?? "", /owned filing tree/, command);
+      assert.match(judge(leadingBoolean, shell) ?? "", /owned filing tree/, "leading Boolean setup keeps its ownership check");
+      assert.match(judge(`${command} --registry=https://registry.npmjs.org/ --help`, shell) ?? "", /owned filing tree/, "registry help keeps its configured path ownership check");
+    }
+    fs.unlinkSync(path.join(nestedAdmin, "filer-owner.json"));
+    for (const shell of ["bash", "powershell", undefined]) {
+      assert.equal(judge(`npm ci --help --prefix='${slash(nested)}'`, shell), null, "read-only npm help honors the prefix");
+      assert.equal(judge(`npm --usage ci --prefix='${slash(nested)}'`, shell), null, "read-only npm usage honors the prefix");
+      assert.equal(judge(`npm ci -h --prefix='${slash(nested)}'`, shell), null, "short npm help honors the prefix");
+      assert.equal(judge(`npm -H ci --prefix='${slash(nested)}'`, shell), null, "uppercase npm help alias honors the prefix");
+      assert.equal(judge(`npm ci '-?' --prefix='${slash(nested)}'`, shell), null, "quoted npm help alias honors the prefix");
+      assert.equal(judge(`npm install lodash --help --prefix='${slash(nested)}'`, shell), null, "npm help with a package operand honors the prefix");
+      assert.equal(judge(`npm install '@scope/example@latest' --help --prefix='${slash(nested)}'`, shell), null, "npm help with a scoped package honors the prefix");
+      assert.equal(judge(`npm install --save-dev --help --prefix='${slash(nested)}'`, shell), null, "npm help with an install flag honors the prefix");
+      assert.equal(judge(`npm ci --help=true --prefix='${slash(nested)}'`, shell), null, "explicit npm help honors the prefix");
+      assert.equal(judge(`npm --usage true ci --prefix='${slash(nested)}'`, shell), null, "explicit npm usage before the selector honors the prefix");
+      assert.equal(judge(`npm install --no-save --help --prefix='${slash(nested)}'`, shell), null, "npm help with no-save honors the prefix");
+      assert.equal(judge(`npm install --save-dev true --help --prefix='${slash(nested)}'`, shell), null, "npm help with an explicit install Boolean honors the prefix");
+      assert.equal(judge(`${leadingBoolean} --help`, shell), null, "leading Boolean help honors the prefix");
+      assert.equal(judge(`npm ci --omit=dev --help --prefix='${slash(nested)}'`, shell), null, "npm help with a value option honors the prefix");
+      assert.equal(judge(nativeHelp, shell), null, "installed npm metadata recognizes legacy-bundling help before install");
+      assert.equal(judge(`npm --https-proxy 'http://localhost:3128' ci --help --prefix='${slash(nested)}'`, shell), null, "npm help accepts a separate proxy URL before install");
+      assert.match(judge(`${command} --registry=https://registry.npmjs.org/`, shell) ?? "", /npm prefix.*registered checkout/);
+      assert.equal(judge(`npm --legacy-bundling ci --help --prefix='${slash(nested)}'`, shell), null, "installed npm metadata recognizes a leading install option");
+      assert.equal(judge(`npm install prefix --help --prefix='${slash(nested)}'`, shell), null, "package named prefix stays a positional operand");
+      assert.equal(judge(`npm ci --offline --help --prefix='${slash(nested)}'`, shell), null, "npm offline help honors the prefix");
+      assert.equal(judge(`npm --loglevel warn ci --help --prefix='${slash(nested)}'`, shell), null, "npm help with a leading value option honors the prefix");
+      assert.match(judge(`npm ci --omit=dev --prefix='${slash(nested)}'`, shell) ?? "", /npm prefix.*registered checkout/);
+      assert.match(judge(`npm ci --omit --help --prefix='${slash(nested)}'`, shell) ?? "", /npm option value is missing/);
+      assert.match(judge(`${command} --help false`, shell) ?? "", /npm prefix.*registered checkout/);
+      assert.match(judge(`npm --usage false ci --prefix='${slash(nested)}'`, shell) ?? "", /npm prefix.*registered checkout/);
+      assert.match(judge(`${command} --help --usage=false`, shell) ?? "", /npm prefix.*registered checkout/);
+      assert.match(judge(`npm install --save-dev --prefix='${slash(nested)}'`, shell) ?? "", /npm prefix.*registered checkout/);
+      assert.match(judge(`${command} --help --no-usage`, shell) ?? "", /npm prefix.*registered checkout/);
+      assert.match(judge(`${command} -- --help`, shell) ?? "", /npm prefix.*registered checkout/);
+    }
+    assert.match(judge(`${command} -?`, "bash") ?? "", /npm prefix.*registered checkout/);
+    const alternateBin = path.join(scratch, "alternate npm");
+    fs.mkdirSync(alternateBin);
+    fs.writeFileSync(path.join(alternateBin, "npm.cmd"), "fixture");
+    const originalPath = process.env.PATH;
+    try {
+      process.env.PATH = alternateBin + path.delimiter + originalPath;
+      for (const shell of ["bash", "powershell", undefined]) {
+        assert.equal(judge("npm ci", shell, nested), null, "direct setup works without verified npm metadata");
+        assert.match(judge(nativeHelp, shell) ?? "", /npm prefix.*registered checkout/, "unverified npm metadata cannot authorize prefixed help");
+        assert.match(judge(command, shell) ?? "", /npm prefix.*registered checkout/, "prefix protection works without verified npm metadata");
+      }
+    } finally {
+      process.env.PATH = originalPath;
+    }
+  }
   const run = (command, shell) => {
     assert.equal(judge(command, shell), null, command);
     console.log(`Accepted ${shell} setup: ${command}`);
@@ -812,7 +880,25 @@ for (const [command, blocked] of [
       `${location} npm ci > '$computed'`,
       `${location} npm ci >`,
       shell === "bash" ? "cd '$unknown' && npm ci" : "Set-Location $unknown; npm ci",
-    ]) assert.match(judge(command, shell) ?? "", /direct Git Bash: cd.*npm ci.*direct PowerShell:/, command);
+    ]) {
+      const refusal = judge(command, shell) ?? "";
+      assert.match(refusal, /direct Git Bash: cd.*npm ci.*direct PowerShell:/, command);
+      assert.doesNotMatch(refusal, /filer-worktree|clean-worktrees/, command);
+      assert.ok(refusal.includes(".agents/skills/resolve-issue/references/worktree.md"), command);
+    }
+    if (process.platform === "win32") {
+      for (const command of [
+        `npm install --prefix '${spelling}'`,
+        `npm --prefix='${spelling}' ci`,
+        `npm -C '${spelling}' ci`,
+        `npm i -C='${spelling}'`,
+      ]) {
+        assert.match(judge(command, shell) ?? "", /npm prefix.*registered checkout.*direct Git Bash: cd/, command);
+      }
+      assert.equal(judge(`npm --prefix '${spelling}' --version`, shell), null);
+      assert.equal(judge(`npm ci --prefix '${slash(path.join(scratch, "package fixture"))}'`, shell), null);
+      assert.equal(judge(`npm ci --prefix '${slash(path.join(tree, "package fixture"))}'`, shell), null);
+    }
     const admin = git(["-C", tree, "rev-parse", "--absolute-git-dir"]);
     fs.writeFileSync(path.join(admin, "filer-owner.json"), "{}");
     assert.match(judge(`${location} npm ci`, shell) ?? "", /owned filing/, "setup cannot bypass filer ownership");
@@ -833,6 +919,15 @@ for (const [command, blocked] of [
   if (process.platform === "win32") {
     assert.match(judge('cmd /c "npm install"', "powershell") ?? "", /Explicit CMD execution is refused.*direct PowerShell:/);
     assert.match(judge("npm --prefix /unqualified ci", "bash") ?? "", /no volume.*npm ci/);
+    const tree = slash(path.join(scratch, "writer 1"));
+    const bashInstall = `cd "${tree}" && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci > "${slash(log)}" 2>&1`;
+    const powerShellInstall = `Set-Location '${tree}'; $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD='1'; npm ci > '${slash(log)}'`;
+    assert.equal(judge(bashInstall, undefined), null);
+    assert.equal(judge(powerShellInstall, undefined), null);
+    const download = slash(path.join(scratch, "dl"));
+    assert.equal(judge(`New-Item -ItemType Directory -Force "${download}"; Invoke-WebRequest https://example.test/fixture.zip -OutFile "${download}/fixture.zip"`, "powershell"), null);
+    const unpack = slash(path.join(scratch, "code"));
+    assert.equal(judge(`mkdir "${unpack}" && cd "${unpack}" && unzip -q "${download}/fixture.zip"`, "bash"), null);
   } else console.log("SKIP: Windows PowerShell and drive-qualified/MSYS setup spellings require Windows");
 }
 console.log("PASS: shared policy, complete multi-file patches, native hook configuration, nested cwd and blocking failures");
