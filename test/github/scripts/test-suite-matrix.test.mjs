@@ -1,22 +1,11 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { readMatrix, runVitestStep } from "../../../.github/scripts/test-suite-matrix.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "test-suite.yml"), "utf8");
-
-const lines = workflow.split(/\r?\n/);
-const start = lines.findIndex((line) => /^\s+include:\s*$/.test(line));
-assert.ok(start >= 0, "test-suite.yml declares an include matrix");
-const jobs = [];
-for (const line of lines.slice(start + 1)) {
-  const item = /^\s+-\s+\{\s*package:\s*(\S+),\s*shard:\s*(\d+),\s*shards:\s*(\d+)\s*\}\s*$/.exec(line);
-  if (item) jobs.push({ package: item[1], shard: Number(item[2]), shards: Number(item[3]) });
-  else if (!/^\s*#/.test(line)) break;
-}
-assert.ok(jobs.length > 0, "the include matrix lists at least one job");
+const jobs = readMatrix();
 
 const byPackage = new Map();
 for (const job of jobs) byPackage.set(job.package, [...(byPackage.get(job.package) ?? []), job]);
@@ -30,8 +19,7 @@ for (const [pkg, list] of byPackage) {
 }
 const matrix = [...byPackage.keys()];
 
-const runVitest = workflow.slice(workflow.indexOf("- name: Run vitest"), workflow.indexOf("- name: Require summary lines"));
-assert.ok(runVitest.includes("- name: Run vitest"), "test-suite.yml has a Run vitest step");
+const runVitest = runVitestStep();
 assert.ok(runVitest.includes("SHARD: ${{ matrix.shard }}/${{ matrix.shards }}"), "the Run vitest step binds SHARD to the matrix shard and shards");
 assert.match(runVitest, /npx vitest run [^\n]*--shard="\$SHARD"/, "the Run vitest step passes --shard=$SHARD to vitest");
 

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DurationSequencer, partition, readDurations, weigh } from "../../../scripts/vitest-duration-shards.mjs";
-import { combine, parseLog, sequencedPackages } from "../../../scripts/refresh-test-durations.mjs";
+import { DURATION_SHARDS_ENV, DurationSequencer, durationShards, partition, readDurations, weigh } from "../../../scripts/vitest-duration-shards.mjs";
+import { collectRuns, combine, parseLog, sequencedPackages, usesDurationShards } from "../../../scripts/refresh-test-durations.mjs";
+import { readMatrix, runVitestStep } from "../../../.github/scripts/test-suite-matrix.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const SHARD_BUDGET_MINUTES = 10;
@@ -19,16 +19,25 @@ const WORKERS = 2;
     assert.deepEqual(partition([...files].reverse(), known, count), shards, `${count} shards do not depend on the input order`);
   }
   assert.deepEqual(partition(files, known, 2).map((s) => s.load), [15, 15], "greedy packing balances the recorded durations");
-  assert.equal(weigh(files, known).find((w) => w.file === "new.test.ts").weight, 5, "a file with no recorded duration weighs the median");
+  assert.equal(weigh(files, known).find((w) => w.item === "new.test.ts").weight, 5, "a file with no recorded duration weighs the median");
   assert.deepEqual(weigh(["x", "y"], {}).map((w) => w.weight), [1, 1], "a package with no recorded durations weighs every file alike");
   assert.throws(() => partition(files, known, 0), /positive integer/);
 }
 
 {
+  assert.deepEqual(durationShards({}), {}, "without the variable the configs keep vitest's own sequencer");
+  assert.deepEqual(durationShards({ [DURATION_SHARDS_ENV]: "0" }), {});
+  assert.equal(durationShards({ [DURATION_SHARDS_ENV]: "1" }).sequencer, DurationSequencer, "the Test Suite's variable selects the duration sequencer");
+  assert.match(runVitestStep(), new RegExp(`^\\s+${DURATION_SHARDS_ENV}: 1\\s*$`, "m"), "the Run vitest step sets the variable");
+}
+
+{
   const pkgRoot = path.join(root, "packages", "sparkdown");
   const durations = readDurations()["packages/sparkdown"];
-  const [heavy, light] = Object.entries(durations).sort((a, b) => b[1] - a[1]).map(([file]) => file).filter((_, i, a) => i === 0 || i === a.length - 1);
-  const spec = (file) => ({ moduleId: path.join(pkgRoot, file), project: { name: "" } });
+  const sortedFiles = Object.entries(durations).sort((a, b) => b[1] - a[1]).map(([file]) => file);
+  const heavy = sortedFiles[0];
+  const light = sortedFiles[sortedFiles.length - 1];
+  const spec = (file, project = "") => ({ moduleId: path.join(pkgRoot, file), project: { name: project } });
   const ctx = (index, count, failed = new Set()) => ({
     config: { root: pkgRoot, shard: { index, count } },
     cache: { getFileTestResults: (key) => (failed.has(key) ? { failed: true } : undefined) },
@@ -42,6 +51,13 @@ const WORKERS = 2;
   assert.equal(sorted[0].moduleId, spec(heavy).moduleId, "the longest file runs first");
   const failedFirst = await new DurationSequencer(ctx(1, 1, new Set([`:${light}`]))).sort(specs);
   assert.equal(failedFirst[0].moduleId, spec(light).moduleId, "a file that failed last time runs first");
+
+  const shared = [spec(light, "first"), spec(light, "second"), spec(heavy, "first")];
+  const sharedShards = [];
+  for (let index = 1; index <= 3; index++) sharedShards.push(...(await new DurationSequencer(ctx(index, 3)).shard(shared)));
+  assert.equal(sharedShards.length, 3, "a file two projects include runs once for each project across the shards");
+  assert.deepEqual(new Set(sharedShards), new Set(shared));
+  assert.deepEqual(new Set(await new DurationSequencer(ctx(1, 1)).sort(shared)), new Set(shared), "sort keeps a file two projects include once for each project");
 }
 
 {
@@ -62,17 +78,29 @@ const WORKERS = 2;
   assert.equal(parseLog(log, ["impower-dev"]), undefined, "a log of a package without the sequencer is skipped");
   const second = { pkg: "packages/sparkdown", files: new Map([["test/a.test.ts", 7]]) };
   assert.deepEqual(combine([parsed, second]), { "packages/sparkdown": { "test/a.test.ts": 6, "test/b.test.ts": 1, "test/c.test.ts": 2 } }, "runs are averaged per file");
+
+  const logs = { skipped: [], other: ["RUN  v2.1.9 /w/impower-dev\n ✓ test/x.test.ts (1 test) 5ms"], one: [log], two: [log], three: [log] };
+  const options = (extra) => ({ packages: ["packages/sparkdown"], readRun: (run) => logs[run], ...extra });
+  assert.deepEqual(collectRuns(["skipped", "one", "other", "two", "three"], options({ named: false, count: 2 })).used, ["one", "two"],
+    "the latest runs are sampled past a successful run whose package jobs were skipped or ran other packages");
+  assert.throws(() => collectRuns(["one", "skipped"], options({ named: true, count: 3 })), /Run skipped has no vitest log/, "a named run with no log is an error");
+  assert.throws(() => collectRuns(["skipped", "other"], options({ named: false, count: 3 })), /No run among 2/);
+}
+
+{
+  const config = (sequence) => `import { durationShards } from "../../scripts/vitest-duration-shards.mjs";\n\nexport default defineConfig({\n  test: {\n${sequence}    include: ["test/**"],\n  },\n});\n`;
+  assert.ok(usesDurationShards(config("    sequence: durationShards(),\n")));
+  assert.ok(!usesDurationShards(config("")), "an import alone does not make a package sequenced");
+  assert.ok(!usesDurationShards(config("    sequence: {},\n")), "another sequence setting does not either");
 }
 
 {
   const durations = readDurations();
   const packages = sequencedPackages(root);
-  assert.ok(packages.length > 0, "at least one vitest.config.ts uses DurationSequencer");
-  assert.deepEqual(Object.keys(durations).sort(), packages, "scripts/test-durations.json records exactly the packages whose vitest.config.ts uses DurationSequencer");
+  assert.deepEqual(packages, ["impower-dev", "packages/spark-engine", "packages/spark-web-player", "packages/sparkdown"], "the four slowest packages' configs set sequence: durationShards()");
+  assert.deepEqual(Object.keys(durations).sort(), packages, "scripts/test-durations.json records exactly the packages whose vitest.config.ts sets sequence: durationShards()");
 
-  const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "test-suite.yml"), "utf8");
-  const shardCounts = new Map();
-  for (const m of workflow.matchAll(/-\s+\{\s*package:\s*(\S+),\s*shard:\s*\d+,\s*shards:\s*(\d+)\s*\}/g)) shardCounts.set(m[1], Number(m[2]));
+  const shardCounts = new Map(readMatrix().map((job) => [job.package, job.shards]));
   const serial = new Set(["impower-dev"]);
   for (const pkg of packages) {
     const count = shardCounts.get(pkg);
@@ -85,4 +113,4 @@ const WORKERS = 2;
   }
 }
 
-console.log("PASS: duration-weighted shards cover every file once and keep each sequenced package's shards within budget");
+console.log("PASS: duration-weighted shards cover every file once per project and keep each sequenced package's recorded shard time within budget");

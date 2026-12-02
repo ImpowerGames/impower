@@ -103,6 +103,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=1024
           NO_COLOR: 1
           SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
+          IMPOWER_DURATION_SHARDS: 1
         run: |
           set -o pipefail
           npx vitest run --minWorkers=1 --maxWorkers=2 --reporter=default --shard="$SHARD" 2>&1 | tee "$RUNNER_TEMP/vitest.log"

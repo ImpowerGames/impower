@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
-import { DurationSequencer } from "../scripts/vitest-duration-shards.mjs";
+import { durationShards } from "../scripts/vitest-duration-shards.mjs";
 import { markdownHtmlPlugin } from "./src/build/markdownHtml";
 
 export default defineConfig({
@@ -17,7 +17,7 @@ export default defineConfig({
     mainFields: ["module", "main"],
   },
   test: {
-    sequence: { sequencer: DurationSequencer },
+    sequence: durationShards(),
     include: ["test/**/*.test.ts"],
     exclude: ["**/node_modules/**", "**/dist/**", "**/out/**"],
     environment: "jsdom",

@@ -12,12 +12,17 @@ const FILE_LINE = /^ [✓×❯↓] (\S+\.(?:test|spec)\.[cm]?[jt]sx?) \([^)]*\)(
 const RUN_LINE = /^\s*RUN\s+v\S+\s+(\S+)/;
 const DURATION_LINE = /^\s*Duration\s+[\d.]+m?s\s+\((.*)\)/;
 const PHASE = /(\w+) ([\d.]+)(m?s)/g;
+const SEQUENCE_LINE = /^\s*sequence:\s*durationShards\(\),?\s*$/m;
+
+export function usesDurationShards(config) {
+  return SEQUENCE_LINE.test(config);
+}
 
 export function sequencedPackages(root = ROOT) {
   return execFileSync("git", ["ls-files", "-z", "--", "*vitest.config.ts", "**/vitest.config.ts"], { cwd: root, encoding: "utf8", windowsHide: true })
     .split("\0")
     .filter((file) => file && !file.includes("node_modules/"))
-    .filter((file) => fs.readFileSync(path.join(root, file), "utf8").includes("DurationSequencer"))
+    .filter((file) => usesDurationShards(fs.readFileSync(path.join(root, file), "utf8")))
     .map((file) => path.posix.dirname(file))
     .sort();
 }
@@ -58,13 +63,40 @@ export function combine(parsed) {
   return result;
 }
 
+export function collectRuns(candidates, { named, count, packages, readRun }) {
+  const parsed = [];
+  const used = [];
+  for (const run of candidates) {
+    if (!named && used.length >= count) break;
+    const found = readRun(run).map((text) => parseLog(text, packages)).filter(Boolean);
+    if (!found.length) {
+      if (named) throw new Error(`Run ${run} has no vitest log of ${packages.join(", ")}`);
+      continue;
+    }
+    parsed.push(...found);
+    used.push(run);
+  }
+  if (!used.length) throw new Error(`No run among ${candidates.length} has vitest logs of ${packages.join(", ")}`);
+  return { parsed, used };
+}
+
 function gh(args) {
   return execFileSync("gh", args, { cwd: ROOT, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
 }
 
-function latestRuns(count) {
-  const out = gh(["run", "list", "--workflow", "Test Suite", "--branch", "main", "--event", "push", "--status", "success", "--limit", String(count), "--json", "databaseId", "--jq", ".[].databaseId"]);
+function successfulMainRuns(limit) {
+  const out = gh(["run", "list", "--workflow", "Test Suite", "--branch", "main", "--event", "push", "--status", "success", "--limit", String(limit), "--json", "databaseId", "--jq", ".[].databaseId"]);
   return out.trim().split(/\s+/).filter(Boolean);
+}
+
+function download(run, dir) {
+  try {
+    gh(["run", "download", run, "--pattern", "vitest-[0-9]*", "--dir", dir]);
+    return true;
+  } catch (error) {
+    if (/no valid artifacts/i.test(`${error.stderr ?? ""}${error.message}`)) return false;
+    throw error;
+  }
 }
 
 function logFiles(dir) {
@@ -79,25 +111,22 @@ function main(argv) {
     else if (argv[i] === "--runs" && argv[i + 1]) count = Number(argv[++i]);
     else throw new Error(`Unknown argument ${argv[i]}; use --run <id> (repeatable) or --runs <n>`);
   }
-  if (!runs.length) runs.push(...latestRuns(count));
-  if (!runs.length) throw new Error("No successful Test Suite run on main to read durations from");
+  if (!Number.isSafeInteger(count) || count < 1) throw new Error(`--runs must be a positive integer, not ${count}`);
+  const named = runs.length > 0;
+  const candidates = named ? runs : successfulMainRuns(Math.max(count * 10, 30));
   const packages = sequencedPackages();
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "test-durations-"));
   try {
-    const parsed = [];
-    for (const run of runs) {
+    const readRun = (run) => {
       const dir = path.join(scratch, run);
-      gh(["run", "download", run, "--pattern", "vitest-[0-9]*", "--dir", dir]);
-      for (const log of logFiles(dir)) {
-        const entry = parseLog(fs.readFileSync(log, "utf8"), packages);
-        if (entry) parsed.push(entry);
-      }
-    }
+      return download(run, dir) ? logFiles(dir).map((log) => fs.readFileSync(log, "utf8")) : [];
+    };
+    const { parsed, used } = collectRuns(candidates, { named, count, packages, readRun });
     const durations = combine(parsed);
     const missing = packages.filter((pkg) => !durations[pkg] || !Object.keys(durations[pkg]).length);
-    if (missing.length) throw new Error(`No file durations found for ${missing.join(", ")} in runs ${runs.join(", ")}`);
+    if (missing.length) throw new Error(`No file durations found for ${missing.join(", ")} in runs ${used.join(", ")}`);
     fs.writeFileSync(DURATIONS_FILE, `${JSON.stringify(durations, null, 2)}\n`);
-    console.log(`Wrote ${path.relative(ROOT, DURATIONS_FILE)} from runs ${runs.join(", ")}: ${packages.map((pkg) => `${pkg} ${Object.keys(durations[pkg]).length} files`).join(", ")}`);
+    console.log(`Wrote ${path.relative(ROOT, DURATIONS_FILE)} from runs ${used.join(", ")}: ${packages.map((pkg) => `${pkg} ${Object.keys(durations[pkg]).length} files`).join(", ")}`);
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }
