@@ -1,6 +1,8 @@
 type TickerCallback = (time: Clock) => void;
 
-const MIN_FRAME_INTERVAL_FRACTION = 0.9;
+const FRAME_EARLY_FRACTION = 0.25;
+
+const FRAME_MIN_SPACING_FRACTION = 0.5;
 
 export interface FrameRequestCallback {
   (): void;
@@ -71,6 +73,12 @@ export class Clock {
 
   protected _clock: ClockSource;
 
+  protected _frameClock: ClockSource;
+
+  protected _prevFrameTime = 0;
+
+  protected _nextFrameTime = 0;
+
   protected _requestFrame: (callback: FrameRequestCallback) => number;
 
   protected _timeOffset = 0;
@@ -84,6 +92,7 @@ export class Clock {
     requestFrame: (callback: FrameRequestCallback) => number,
   ) {
     this._clock = clock;
+    this._frameClock = clock;
     this._requestFrame = requestFrame;
   }
 
@@ -109,11 +118,17 @@ export class Clock {
     this._timeOffset = oldEffective - clock.currentTime;
   }
 
+  protected getFrameInterval(): number {
+    return this._maxFPS > 0 ? 1 / this._maxFPS : 0;
+  }
+
   start() {
     this._running = true;
     const now = this.getCurrentTime();
     this._prevTime = now;
     this._startTime = now;
+    this._prevFrameTime = this._frameClock.currentTime;
+    this._nextFrameTime = this._prevFrameTime + this.getFrameInterval();
     const generation = ++this._generation;
     const frame = () => {
       if (!this._running || generation !== this._generation) {
@@ -130,22 +145,36 @@ export class Clock {
   }
 
   protected tick(): void {
-    const minFrameInterval =
-      this._maxFPS > 0 ? MIN_FRAME_INTERVAL_FRACTION / this._maxFPS : 0;
-    const currentTime = this.getCurrentTime();
-
-    const rawDeltaTime = currentTime - this._prevTime;
-
-    if (rawDeltaTime > minFrameInterval) {
-      this._prevTime = currentTime;
-      this._deltaTime = rawDeltaTime * this._speed;
-      if (this._speed !== 0) {
-        this._elapsedTime += this._deltaTime;
-        this._elapsedFrames += 1;
-      }
-      this._callbacks.forEach((callback) => {
-        callback(this);
-      });
+    const frameInterval = this.getFrameInterval();
+    const frameTime = this._frameClock.currentTime;
+    if (
+      frameInterval > 0 &&
+      (frameTime < this._nextFrameTime - frameInterval * FRAME_EARLY_FRACTION ||
+        frameTime - this._prevFrameTime <
+          frameInterval * FRAME_MIN_SPACING_FRACTION)
+    ) {
+      return;
     }
+
+    const currentTime = this.getCurrentTime();
+    const rawDeltaTime = currentTime - this._prevTime;
+    if (rawDeltaTime <= 0) {
+      return;
+    }
+
+    this._nextFrameTime = Math.max(
+      this._nextFrameTime + frameInterval,
+      frameTime,
+    );
+    this._prevFrameTime = frameTime;
+    this._prevTime = currentTime;
+    this._deltaTime = rawDeltaTime * this._speed;
+    if (this._speed !== 0) {
+      this._elapsedTime += this._deltaTime;
+      this._elapsedFrames += 1;
+    }
+    this._callbacks.forEach((callback) => {
+      callback(this);
+    });
   }
 }
