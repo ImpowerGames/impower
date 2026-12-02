@@ -17,8 +17,6 @@ export const MAX_REVIEW_ROUNDS = 10;
 export const KINDS = ["finish", "repair", "extend", "accept-unreviewed", "maintainer"];
 export const ASSESSMENT_FIELDS = ["mechanisms", "regressions", "repairOptions", "residualRisk", "coverage", "nextRoundValue", "rationale", "next"];
 export const DISPOSITIONS = ["accepted", "rejected", "covered", "deferred", "none", "open"];
-const PASSED = new Set(["SUCCESS", "NEUTRAL", "SKIPPED"]);
-const PENDING = new Set(["PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING", "REQUESTED"]);
 const MARK = "orchestrate-issues-checkpoint";
 const MAX_COMMENT = 65536;
 const BLOCK = new RegExp(`<!-- ${MARK}\\r?\\n([\\s\\S]*?)\\r?\\n-->`, "g");
@@ -183,7 +181,6 @@ export function acceptanceApplies(decisions, head) {
   return { applies: true, decision: d, reason: `acceptance ${d.id} applies to head ${head}, with ${d.range.from}..${d.range.to} unreviewed` };
 }
 
-const checkResult = (state) => { const s = String(state ?? "").toUpperCase(); return PASSED.has(s) ? "passed" : PENDING.has(s) ? "pending" : "failed"; };
 
 export const threadName = (thread) => `review thread ${thread.repo}#${thread.number}`;
 export function checkpointEvidence({ pr, state, pull, comments, git, trusted, record = null, firstRound = FIRST_CHECKPOINT_ROUND, ci = true, where = `PR #${pr}` }) {
@@ -201,7 +198,7 @@ export function checkpointEvidence({ pr, state, pull, comments, git, trusted, re
     if (!adjudication) blockers.push(`report ${r.comment} (round ${r.round}, ${r.reviewerId ?? "reviewer"}) has no adjudication comment naming it`);
     return { ...r, adjudication: adjudication?.id ?? null, adjudicatedAt: adjudication?.created_at ?? null };
   });
-  const checks = classifyChecks(countedChecks(pull.checks, { pr, head: pull.head }), []).map((c) => ({ name: c.name, state: c.state, result: checkResult(c.state) }));
+  const checks = classifyChecks(countedChecks(pull.checks, { pr, head: pull.head }), []).map((c) => ({ name: c.name, state: c.state, result: c.result === "skipped" ? "passed" : c.result }));
   const gate = suiteGate(pull.checks, { pr, head: pull.head });
   if (ci && !checks.length) blockers.push(`no CI check has started on ${pull.head}`);
   const failed = checks.filter((c) => c.result === "failed");

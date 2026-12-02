@@ -64,6 +64,11 @@ try {
     assert.throws(() => handoff.checkPullForReview(undefined, head, 531), /is unreadable/);
     assert.throws(() => handoff.checkPullForReview({ state: "OPEN", headRefOid: head }, head, 531), /is a draft/, "a pull request whose draft state is not read as false is treated as a draft");
     assert.doesNotThrow(() => handoff.checkPullForReview({ state: "OPEN", isDraft: false, headRefOid: head }, head, 531));
+    const unread = [];
+    assert.doesNotThrow(() => handoff.pullForReview({ coordinatorPosts: true, readPull: () => { throw new Error("gh: To get started with GitHub CLI, please run: gh auth login\nmore"); }, pr: 531, cwd: repo, head, unread: (reason) => unread.push(reason) }), "a coordinator-posted launch whose coordinator cannot read GitHub goes ahead on the writer's own read-back");
+    assert.deepEqual(unread, ["gh: To get started with GitHub CLI, please run: gh auth login"], "and records why the pull request went unread");
+    assert.throws(() => handoff.pullForReview({ coordinatorPosts: true, readPull: () => ({ state: "OPEN", isDraft: true, headRefOid: head }), pr: 531, cwd: repo, head }), /is a draft/, "a coordinator-posted launch whose coordinator can read GitHub is refused on a draft like any other");
+    assert.throws(() => handoff.pullForReview({ coordinatorPosts: false, readPull: () => { throw new Error("HTTP 502"); }, pr: 531, cwd: repo, head }), /HTTP 502/, "any other launch refuses a pull request it cannot read");
     console.log("ok: a closed or unreadable pull request is refused, and only an open, ready pull request at the worktree's head passes");
   }
   {

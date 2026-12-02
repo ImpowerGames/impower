@@ -86,10 +86,10 @@ export async function approve({ pr, head, repos = readRepos(), identity, fetch =
     if (review?.state !== "APPROVED" || review.commit_id !== head) throw new ApprovalRefusal(`GitHub recorded review ${review?.id ?? "(no id)"} on pull request #${pr} as ${review?.state ?? "unknown"} at ${review?.commit_id ?? "an unknown commit"}, not an approval of ${head}; read the pull request's reviews before retrying`);
     id = review.id;
   }
-  const after = await gh.get(pullUrl);
-  if (after?.state !== "open" || after.draft || after.head?.sha !== head) throw new ApprovalRefusal(`Review ${id} approves ${head}, but pull request #${pr} is now ${stateOf(after)} at ${after?.head?.sha ?? "an unreadable head"}, so the approval does not count for it; once the pull request is a draft, dismiss the approval with the dismiss command`);
   const standing = approvalOf(await gh.pages(`${pullUrl}/reviews?per_page=100`), { login: identity.login, head });
   if (!standing) throw new ApprovalRefusal(`Review ${id} approved ${head}, but pull request #${pr} no longer carries an approval of that head by ${identity.login}; it was dismissed meanwhile, so nothing is approved`);
+  const after = await gh.get(pullUrl);
+  if (after?.state !== "open" || after.draft || after.head?.sha !== head) throw new ApprovalRefusal(`Review ${id} approves ${head}, but pull request #${pr} is now ${stateOf(after)} at ${after?.head?.sha ?? "an unreadable head"}, so the approval does not count for it; once the pull request is a draft, dismiss the approval with the dismiss command`);
   return { pr, head, review: id, login: identity.login, already: Boolean(existing) };
 }
 

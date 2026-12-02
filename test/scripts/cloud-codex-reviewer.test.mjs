@@ -390,9 +390,9 @@ if(process.env.FIXTURE_FAILED_EXIT)process.exitCode=9;
     await assert.rejects(runHandoff(partialFile,{jobRoot:scratch,slotRoot:slots,probeCleanup:removeProbeCheckouts}),/--strict-config/);
     assert.equal(fs.existsSync(slots),false,'a refused plan reserves no slot');assert.equal(fs.existsSync(path.join(handoff,'partial.jsonl')),false);
     fs.writeFileSync(planFile,JSON.stringify(plan));
-    let ghCalls=0,versionProbeSawSecret;
+    let ghArgs=[],versionProbeSawSecret;
     childProcess.execFileSync=(exe,args,options)=>{
-      if(exe==='gh'){ghCalls++;throw new Error('fixture: no gh login in the container');}
+      if(exe==='gh'){ghArgs.push(args.slice(0,2).join(' '));throw new Error('fixture: no gh login in the container');}
       if(exe===process.execPath&&args[0]==='--version'){versionProbeSawSecret=Object.hasOwn(options?.env??process.env,secretName);return `codex-cli ${minimumFullAccessCodexVersion}`;}
       return originalExec(exe,args,options);
     };
@@ -410,7 +410,8 @@ if(process.env.FIXTURE_FAILED_EXIT)process.exitCode=9;
     finally {restore();}
     const rows=fs.readFileSync(journal,'utf8').trim().split('\n').map(line=>JSON.parse(line)),observed=JSON.parse(fs.readFileSync(capture,'utf8'));
     const at=event=>rows.findIndex(row=>row.event===event);
-    assert.equal(ghCalls,0,'a coordinator-posted report needs no gh login');
+    assert.ok(ghArgs.every(call=>call==='pr view'),`a coordinator-posted report needs no gh login: gh was asked only for the pull request's state (${ghArgs.join(', ')})`);
+    assert.deepEqual(rows.filter(row=>row.event==='pull-unread').map(row=>[row.stage,row.reason]),[['before-probe','fixture: no gh login in the container'],['spawn','fixture: no gh login in the container']],"the launch went ahead on the writer's read-back and journalled each pull state it could not read");
     assert.equal(versionProbeSawSecret,false,'the version probe the launcher runs does not inherit the secret');
     assert.equal(process.env[secretName],ambient[secretName],'the launcher restores its environment after the run');
     createdHomes.add(observed.home);

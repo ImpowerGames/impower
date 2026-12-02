@@ -42,7 +42,7 @@ try {
   let clock = 0;
   const at = () => new Date(Date.UTC(2026, 9, 12, 0, clock++)).toISOString();
   const pull = { state: "OPEN", head: c.round3, branch: "feat/42-thing", checks: [] };
-  const ownRun = (state, more = {}) => ({ name: "test-suite", workflow: "Test Suite", state, event: "pull_request", runHead: pull.head, runPrs: [500], followsHead: !("runHead" in more), ...more });
+  const ownRun = (state, more = {}) => ({ name: "test-suite", workflow: "Test Suite", state, event: "pull_request", runHead: pull.head, runPath: ".github/workflows/test-suite.yml", runPrs: [500], followsHead: !("runHead" in more), ...more });
   pull.checks = [ownRun("IN_PROGRESS")];
   const comments = [];
   let nextId = 1000;
@@ -266,6 +266,7 @@ try {
   pull.checks = [ownRun("SUCCESS", { startedAt: "2026-12-02T11:00:00Z" }), ownRun("SKIPPED", { startedAt: "2026-12-02T12:00:00Z" })];
   assert.equal(evidence().suiteGate.result, "passed", "a draft run's skipped gate recorded after the ready run's never supersedes the run that executed");
   assert.deepEqual(classifyChecks([{ name: "lint", workflow: "Other", state: "SUCCESS", startedAt: "2026-12-02T11:00:00Z" }, { name: "lint", workflow: "Other", state: "SKIPPED", startedAt: "2026-12-02T12:00:00Z" }], []).map((x) => x.result), ["skipped"], "only Test Suite checks keep an executed run over a later skipped one");
+  assert.deepEqual(classifyChecks([{ name: "packages (sparkdown)", workflow: "Test Suite", state: "FAILURE", startedAt: "2026-12-02T11:00:00Z" }, { name: "packages (sparkdown)", workflow: "Test Suite", state: "SKIPPED", startedAt: "2026-12-02T12:00:00Z" }], []).map((x) => x.result), ["skipped"], "a package job a later ready run legitimately skipped supersedes its earlier failure; only the gate keeps an executed run over a skip");
   pull.checks = [ownRun("SUCCESS"), { name: "skills-checks", state: "SKIPPED" }];
   e = evidence();
   assert.deepEqual(e.suiteGate, { result: "passed", state: "SUCCESS" });
@@ -702,9 +703,9 @@ try {
     rc.checkpointClient({ repository: "acme/widgets" }, checkout, { run: ghRun }).comments(500, 42);
     assert.deepEqual(calls, ["gh pr view 500 --repo acme/widgets --json state,isDraft,headRefOid,headRefName,statusCheckRollup", `gh api --paginate --slurp repos/${INTERNAL}/issues/42/comments`, "gh api --paginate --slurp repos/acme/widgets/issues/500/comments"]);
     const runCalls = [];
-    const withRun = rc.checkpointClient({ repository: "acme/widgets" }, checkout, { run: (cmd, args) => { runCalls.push(args.join(" ")); return args[0] === "pr" ? JSON.stringify({ state: "OPEN", isDraft: false, headRefOid: "h", headRefName: "feat/42-thing", statusCheckRollup: [{ name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/9/job/1" }] }) : JSON.stringify({ id: 9, event: "pull_request", head_sha: "h", pull_requests: [{ number: 500 }] }); } }).pull(500);
+    const withRun = rc.checkpointClient({ repository: "acme/widgets" }, checkout, { run: (cmd, args) => { runCalls.push(args.join(" ")); return args[0] === "pr" ? JSON.stringify({ state: "OPEN", isDraft: false, headRefOid: "h", headRefName: "feat/42-thing", statusCheckRollup: [{ name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/9/job/1" }] }) : JSON.stringify({ id: 9, event: "pull_request", head_sha: "h", path: ".github/workflows/test-suite.yml", pull_requests: [{ number: 500 }] }); } }).pull(500);
     assert.deepEqual(runCalls.slice(1), ["api repos/acme/widgets/actions/runs/9"], "the checkpoint client reads each Test Suite run by its id");
-    assert.deepEqual(withRun.checks[0], { name: "test-suite", workflow: "Test Suite", state: "SUCCESS", startedAt: null, completedAt: null, event: "pull_request", runHead: "h", runPrs: [500] });
+    assert.deepEqual(withRun.checks[0], { name: "test-suite", workflow: "Test Suite", state: "SUCCESS", startedAt: null, completedAt: null, event: "pull_request", runHead: "h", runPath: ".github/workflows/test-suite.yml", runPrs: [500] });
     assert.equal(rc.checkpointEvidence({ pr: 500, state: rc.roundState([]), pull: withRun, comments: [], git: {}, trusted: [] }).suiteGate.result, "passed");
     assert.equal(rc.postCommand(split, 500, 42, "body.md"), `gh issue comment 42 -R ${INTERNAL} --body-file body.md`);
     assert.equal(rc.postCommand({ repository: "acme/widgets" }, 500, 42, "body.md"), "gh pr comment 500 --body-file body.md", "with one repository the decision is posted on the PR, as before");
@@ -762,7 +763,7 @@ try {
     const posts = [];
     const post = (body) => { const time = at(); const posted = { id: nextId++, created_at: time, updated_at: time, body }; posts.push(posted); return posted; };
     const head = { value: c.round3 };
-    const scClient = { pull: () => ({ state: "OPEN", head: head.value, branch: `feat/${number}-thing`, checks: [{ name: "test-suite", workflow: "Test Suite", state: "SUCCESS", event: "pull_request", runHead: head.value, runPrs: [pr] }] }), comments: () => structuredClone(posts) };
+    const scClient = { pull: () => ({ state: "OPEN", head: head.value, branch: `feat/${number}-thing`, checks: [{ name: "test-suite", workflow: "Test Suite", state: "SUCCESS", event: "pull_request", runHead: head.value, runPath: ".github/workflows/test-suite.yml", runPrs: [pr] }] }), comments: () => structuredClone(posts) };
     const findings = [];
     const round = (n, reviewedHead, counts, plan = {}) => {
       post(`### Review round ${n} state\n\nplanned: corrections, undirected`);

@@ -72,6 +72,13 @@ export const configuredRoute = (value) => value.replace(/\[[^\]]+\]$/, "");
 const readReviewComment = (thread, id, cwd) => JSON.parse(execFileSync("gh", ["api", `repos/${thread.repo}/issues/comments/${id}`], { cwd, encoding: "utf8", windowsHide: true }));
 const readPullState = (repos, pr, cwd) => JSON.parse(execFileSync("gh", ["pr", "view", String(pr), "--repo", repos.code, "--json", "state,isDraft,headRefOid"], { cwd, encoding: "utf8", windowsHide: true }));
 
+export function pullForReview({ coordinatorPosts, readPull, pr, cwd, head, unread = () => {} }) {
+  if (!coordinatorPosts) return checkPullForReview(readPull(pr, cwd), head, pr);
+  let pull;
+  try { pull = readPull(pr, cwd); } catch (error) { unread(String(error?.message ?? error).split("\n")[0]); return; }
+  checkPullForReview(pull, head, pr);
+}
+
 export function checkPullForReview(pull, head, pr) {
   if (pull?.state !== "OPEN") throw new Error(`Pull request #${pr} is ${pull?.state ?? "unreadable"}; a reviewer launches only on an open pull request`);
   if (pull.headRefOid !== head) throw new Error(`Pull request #${pr}'s pushed head is ${pull.headRefOid ?? "unreadable"}, not the worktree's head ${head}; push the head the reviewer freezes, mark the pull request ready on it with gh pr ready, then launch`);
@@ -1196,7 +1203,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
     const preflight = await editorPreflight({ cwd, env: probeEnv });
     if (!preflight?.passed) throw new Error(`Editor driver preflight failed before launch: ${(preflight?.failing ?? []).join("; ") || "no passing result"}; repair the coordinator environment (run node .agents/skills/drive-web-editor/driver.mjs preflight) before granting an editor operation`);
   }
-  if (config.steps[config.first]?.role === "review" && config.reportPosting !== "coordinator") checkPullForReview(readPull(config.pr, cwd), gitHead(cwd), config.pr);
+  if (config.steps[config.first]?.role === "review") pullForReview({ coordinatorPosts: config.reportPosting === "coordinator", readPull, pr: config.pr, cwd, head: gitHead(cwd) });
   fs.mkdirSync(path.dirname(journal), { recursive: true });
   const lock =git(cwd,['rev-parse','--path-format=absolute','--git-path','agent-handoff.lock']);
   let owner;
@@ -1258,7 +1265,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       const head = gitHead(cwd), status = gitStatus(cwd);
       if (status) throw new Error("Handoff requires a clean committed worktree");
       const install = step.role === "review" ? installFingerprint(cwd) : null;
-      if (step.role === "review" && config.reportPosting !== "coordinator") checkPullForReview(readPull(config.pr, cwd), head, config.pr);
+      if (step.role === "review") pullForReview({ coordinatorPosts, readPull, pr: config.pr, cwd, head, unread: (reason) => append({ event: "pull-unread", index, stage: "before-probe", reason }) });
       if (step.role === "review" && step.round === completedRound && head !== reviewedHead && !plannedPending) throw new Error("A pending lens in the same round requires the recorded reviewed head unless the round still plans a reviewer (the step's reviewers above completedRoundReviews); corrections after its last planned reviewer need a new round");
       const artifacts = fs.mkdtempSync(path.join(path.dirname(journal), `handoff-${index}-${step.role}-`));
       if(step.nativeResult==='codex-jsonl')protectPrivatePath(artifacts);
@@ -1333,7 +1340,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
           append({ event: "execution-service", index, head, directory, operations: step.execution });
         }
         const launch=()=>{
-          if (step.role === "review" && config.reportPosting !== "coordinator") checkPullForReview(readPull(config.pr, cwd), head, config.pr);
+          if (step.role === "review") pullForReview({ coordinatorPosts, readPull, pr: config.pr, cwd, head, unread: (reason) => append({ event: "pull-unread", index, stage: "spawn", reason }) });
           const frozen = gitHead(cwd);
           if (frozen !== head || gitStatus(cwd)) throw new Error(`The worktree moved to ${frozen}${gitStatus(cwd) ? " with uncommitted changes" : ""} after this step froze ${head}; no reviewer starts on a head other than the one it was given`);
           assertFreshCompletion();

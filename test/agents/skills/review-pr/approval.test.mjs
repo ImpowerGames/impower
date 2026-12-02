@@ -89,7 +89,11 @@ try {
     await refuses(approve({ pr: 7, head, repos, identity, fetch: closed.fetch }), /Review 900 approves a{40}, but pull request #7 is now closed at a{40}/, "a pull request closed at the same head after the approval is refused");
     const draftedWhileListing = github({ reviews: [approval(31, head)], afterList: () => ({ draft: true }) });
     await refuses(approve({ pr: 7, head, repos, identity, fetch: draftedWhileListing.fetch }), /is now a draft at a{40}/);
-    const dismissedDuringReadBack = github({ reviews: [approval(32, head)], onPullGet: ({ count, list }) => { if (count === 2) list.find((r) => r.id === 32).state = "DISMISSED"; } });
+    let lists = 0;
+    const movedDuringReviewsRead = github({ afterList: () => (++lists === 2 ? { head: { sha: older } } : null) });
+    await refuses(approve({ pr: 7, head, repos, identity, fetch: movedDuringReviewsRead.fetch }), /Review 900 approves a{40}, but pull request #7 is now ready at b{40}/, "a head superseded while the reviews are read back is caught by the pull read that follows them");
+    let readBacks = 0;
+    const dismissedDuringReadBack = github({ reviews: [approval(32, head)], afterList: ({ list }) => { if (++readBacks === 2) list.find((r) => r.id === 32).state = "DISMISSED"; } });
     await refuses(approve({ pr: 7, head, repos, identity, fetch: dismissedDuringReadBack.fetch }), /Review 32 approved a{40}, but pull request #7 no longer carries an approval of that head by impower-agents\[bot\]; it was dismissed meanwhile/, "an approval dismissed during the final read-back is reported, never success");
     await refuses(approve({ pr: 7, head, repos, identity, fetch: github({ approveAs: "COMMENTED" }).fetch }), /as COMMENTED .* not an approval of/);
     console.log("ok: the tool refuses a draft, a head other than the current head, a closed pull request and a machine without the App's key, naming the reason");

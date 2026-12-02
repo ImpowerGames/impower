@@ -64,10 +64,12 @@ function writerAccountingChecks() {
     assert.match(owned.remaining[0], /^main is red at 9842ba8b7, this run's merge of PR #2411 for #102 \(Test Suite push run 41810405236 on 9842ba8b7[0-9]* \(https:[^)]*\), failing jobs: packages \(impower-dev\), test-suite\); before any ticket action, find or dispatch the fix/, "the owned red leads the remaining work and names the run and its failing jobs");
     assert.deepEqual(owned.main.fix, [], "no open PR yet");
     assert.match(owned.remaining[0], /no open PR in this run passes every failing job yet$/);
-    const repairPr = (number, impowerDev) => ({ number, state: "OPEN", isDraft: false, branch: `fix/101-repair-${number}`, head: `h${number}`, checks: [{ name: "packages (impower-dev)", state: impowerDev }, { name: "test-suite", state: "SUCCESS" }] });
+    const suiteCheck = (number, name, state, event = "pull_request") => ({ name, workflow: "Test Suite", state, event, runHead: `h${number}`, runPath: ".github/workflows/test-suite.yml", runPrs: event === "pull_request" ? [number] : [] });
+    const repairPr = (number, impowerDev, event = "pull_request") => ({ number, state: "OPEN", isDraft: false, branch: `fix/101-repair-${number}`, head: `h${number}`, checks: [suiteCheck(number, "packages (impower-dev)", impowerDev, event), suiteCheck(number, "test-suite", "SUCCESS", event)] });
     const withRepair = run.planDispatch({ record: { ...record, tickets: {}, operations: [ownMerge] }, snapshot: { repository: record.repository, issue: { number: 100, state: "open" }, mainCi: red, tickets: [{ ...ticket(101), prs: [repairPr(2417, "SUCCESS"), repairPr(2418, "SKIPPED")] }] }, preflights: [{ route: "claude-cli", model: record.writer.model, verdicts: [{ ticket: 101, effort: "medium", verdict: "available" }] }], freeBytes: 100 * GB, defaults, census: () => [], observations });
     assert.deepEqual(withRepair.main.fix, [{ ticket: 101, pr: 2417, head: "h2417" }], "the plan names the open PR whose checks pass every failing job, and not one that skipped a job");
     assert.match(withRepair.remaining[0], /to confirm with the gate: #2417 for #101$/);
+    assert.deepEqual(run.repairCandidates({ tickets: [{ number: 101, prs: [repairPr(2419, "SUCCESS", "workflow_dispatch"), { ...repairPr(2420, "SUCCESS"), checks: [{ name: "packages (impower-dev)", state: "SUCCESS" }, { name: "test-suite", state: "SUCCESS" }] }] }] }, ["packages (impower-dev)", "test-suite"]), [], "a dispatched run or same-name statuses, which the merge gate does not count, nominate no repair");
     const other = withMain(red, [{ ...ownMerge, mergeCommit: "a".repeat(40), evidence: "PR #2400 reads back merged" }]);
     assert.deepEqual([other.main?.action, other.main?.owned], ["hold-merges", false], "a red main on another run's merge is no action for this run, which holds its merges");
     assert.match(other.main.reason, /do not wait on the maintainer/);
@@ -994,9 +996,9 @@ try {
     });
     gh.prefetch({ checks: [11, 12, 11], blockedBy: [5] });
     assert.equal(fanned.length, 3, "the prefetch fans out each distinct read once");
-    assert.deepEqual([gh.checks(11), gh.checks(12), gh.blockedBy(5)], [[{ name: "batched 11", state: "SUCCESS" }], [{ name: "batched 12", state: "SUCCESS" }], [{ number: 7, state: "open" }]], "prefetched reads are served from the fan-out");
+    assert.deepEqual([gh.checks(11), gh.checks(12), gh.blockedBy(5)], [[{ name: "batched 11", workflow: null, state: "SUCCESS", startedAt: null, completedAt: null }], [{ name: "batched 12", workflow: null, state: "SUCCESS", startedAt: null, completedAt: null }], [{ number: 7, state: "open" }]], "prefetched reads are served from the fan-out");
     assert.deepEqual(ran, [], "no read ran serially");
-    assert.deepEqual(gh.checks(11), [{ name: "direct", state: "SUCCESS" }], "a prefetched read is used once, then read fresh");
+    assert.deepEqual(gh.checks(11), [{ name: "direct", workflow: null, state: "SUCCESS", startedAt: null, completedAt: null }], "a prefetched read is used once, then read fresh");
     const { runJobs, runParallel } = await import("../../../../.agents/skills/orchestrate-issues/gh-parallel.mjs");
     let live = 0, peak = 0;
     const exec = (cmd, args, options, done) => { live++; peak = Math.max(peak, live); setTimeout(() => { live--; if (args[0] === "fail") done(new Error("boom"), "", "denied"); else done(null, `out ${args[0]}`, ""); }, 5); };

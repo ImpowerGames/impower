@@ -20,7 +20,7 @@ import { autoCheckpoint, ensureSaved } from "./checkpoint.mjs";
 import { runWatch } from "./watch.mjs";
 import { runParallel } from "./gh-parallel.mjs";
 import { approvalOf, approverLogin } from "../review-pr/approval.mjs";
-import { SUITE_WORKFLOW } from "./suite-run.mjs";
+import { SUITE_WORKFLOW, classifyChecks, countedChecks, rollupChecks, suiteRunsOf } from "./suite-run.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const RECORD_VERSION = 2;
@@ -676,7 +676,7 @@ export function githubClient(names, checkout, { run = (cmd, args) => execFileSyn
       parse: (out) => fieldOptions(pagesOf(out)),
     },
     comments: { args: ([pr, ticket]) => { const t = thread(pr, ticket); return pagesArgs([`repos/${t.repo}/issues/${t.number}/comments`]); }, parse: pagesOf },
-    checks: { args: (pr) => ["pr", "view", String(pr), "--repo", code, "--json", "statusCheckRollup"], parse: (out) => JSON.parse(out).statusCheckRollup.map((c) => ({ name: c.name ?? c.context, state: c.conclusion || c.state || c.status })) },
+    checks: { args: (pr) => ["pr", "view", String(pr), "--repo", code, "--json", "statusCheckRollup"], parse: (out) => { const rollup = JSON.parse(out).statusCheckRollup; return rollupChecks(rollup, suiteRunsOf(rollup, (id) => JSON.parse(run("gh", ["api", `repos/${code}/actions/runs/${id}`])))); } },
     reviews: { args: (pr) => pagesArgs([`repos/${code}/pulls/${pr}/reviews?per_page=100`]), parse: pagesOf },
   };
   const fetched = new Map();
@@ -810,10 +810,9 @@ export function mainState(client) {
 }
 
 const mergedAt = (op, sha) => op.kind === "merge" && op.state === "confirmed" && typeof sha === "string" && sha.length >= 7 && (String(op.mergeCommit ?? "").startsWith(sha) || sha.startsWith(String(op.mergeCommit ?? "-")) || String(op.evidence ?? "").includes(sha));
-const PASSING_CHECK = new Set(["SUCCESS", "NEUTRAL"]);
 export function repairCandidates(snapshot, failedJobs) {
   if (!Array.isArray(failedJobs) || !failedJobs.length) return [];
-  return (snapshot?.tickets ?? []).flatMap((t) => (t.prs ?? []).filter((p) => p.state === "OPEN" && failedJobs.every((name) => (p.checks ?? []).some((c) => c.name === name && PASSING_CHECK.has(String(c.state).toUpperCase())))).map((p) => ({ ticket: t.number, pr: p.number, head: p.head ?? null })));
+  return (snapshot?.tickets ?? []).flatMap((t) => (t.prs ?? []).filter((p) => p.state === "OPEN" && failedJobs.every((name) => classifyChecks(countedChecks(p.checks ?? [], { pr: p.number, head: p.head }), []).some((c) => c.name === name && c.result === "passed"))).map((p) => ({ ticket: t.number, pr: p.number, head: p.head ?? null })));
 }
 export function redMain(record, mainCi, snapshot = null) {
   if (mainCi?.verdict !== "red") return null;
@@ -1190,8 +1189,8 @@ export function remainingFor(record, complete) {
   return [
     `A writer's review reaches a checkpoint after round 3's verified fixes and after every later round's, and an acceptance of verified final corrections may be decided after any completed round; the coordinator decides each with review-checkpoint.mjs and publishes it on ${repositoriesOf(record).split ? "the slice's ticket, its review thread" : "the PR"}.`,
     coordinatorMerges(record)
-      ? "A ready PR merges only through integration.mjs's merge gate. The head must be the last independently reviewed head or the head covered by a valid published coordinator acceptance, with only clean merges of main and tree-identical commits allowed on top. Every reviewer must exit, every report must be adjudicated, and required CI must pass. Current main's relevant push Test Suite state must not be red. The PR head need only contain current main if branch protection requires it. Main's post-merge push run checks the combination that lands. Dependent tickets become eligible once a blocker's merge commit is on origin/main."
-      : "Ready PRs wait for the maintainer to merge them, since the invocation stops at ready; dependent tickets become eligible only once a blocker's merged deliverable is on origin/main.",
+      ? "A PR ready and approved at its current head merges only through integration.mjs's merge gate; a ready PR without that approval is still under review. The head must be the last independently reviewed head or the head covered by a valid published coordinator acceptance, with only clean merges of main and tree-identical commits allowed on top. Every reviewer must exit, every report must be adjudicated, and required CI must pass. Current main's relevant push Test Suite state must not be red. The PR head need only contain current main if branch protection requires it. Main's post-merge push run checks the combination that lands. Dependent tickets become eligible once a blocker's merge commit is on origin/main."
+      : "PRs ready and approved at their current head wait for the maintainer to merge them, since the invocation stops at finished pull requests; a ready PR without that approval is still under review; dependent tickets become eligible only once a blocker's merged deliverable is on origin/main.",
     "The run record is local to this coordinator's machine; another machine, account or harness continues only from a checkpoint saved on the parent issue's state branch, and work a writer has not pushed or snapshotted stays on its own host.",
     "Once every slice is merged, the parent issue's own acceptance criteria are verified on main with integration.mjs verify-issue; the parent issue is complete only when that verification passes, never from merged PRs alone. A parent whose body has no \"Acceptance criteria\" section is refused there, with the section to add named, and stays open.",
     ...(record.operations ?? []).filter((o) => o.kind === "close" && OPEN_OPERATION.has(o.state)).map((o) => `Closing issue #${o.pr} (${o.id}) is ${o.state}: settle it with checkpoint.mjs reconcile-operations from a fresh snapshot before any other attempt.`),

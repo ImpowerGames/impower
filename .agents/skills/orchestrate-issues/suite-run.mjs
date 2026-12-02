@@ -1,5 +1,6 @@
 export const SUITE_WORKFLOW = "Test Suite";
 export const SUITE_GATES = ["test-suite"];
+export const SUITE_PATH = ".github/workflows/test-suite.yml";
 export const PULL_REQUEST_EVENT = "pull_request";
 
 export const runOf = (url) => Number(/\/actions\/runs\/(\d+)/.exec(url ?? "")?.[1]) || null;
@@ -8,18 +9,18 @@ export function suiteRunsOf(rollup, readRun) {
   const ids = [...new Set((rollup ?? []).filter((c) => c.workflowName === SUITE_WORKFLOW).map((c) => runOf(c.detailsUrl)).filter(Boolean))];
   return new Map(ids.map((id) => {
     const r = readRun(id);
-    return [id, { event: r?.event ?? null, head: r?.head_sha ?? null, prs: (r?.pull_requests ?? []).map((p) => p.number).filter(Number.isSafeInteger) }];
+    return [id, { event: r?.event ?? null, head: r?.head_sha ?? null, path: r?.path ?? null, prs: (r?.pull_requests ?? []).map((p) => p.number).filter(Number.isSafeInteger) }];
   }));
 }
 
 export function rollupChecks(rollup, runs = new Map()) {
   return (rollup ?? []).map((c) => {
     const run = c.workflowName === SUITE_WORKFLOW ? runs.get(runOf(c.detailsUrl)) : undefined;
-    return { name: c.name ?? c.context, workflow: c.workflowName ?? null, state: c.conclusion || c.state || c.status, startedAt: c.startedAt ?? null, completedAt: c.completedAt ?? null, ...(c.workflowName === SUITE_WORKFLOW && { event: run?.event ?? null, runHead: run?.head ?? null, runPrs: run?.prs ?? [] }) };
+    return { name: c.name ?? c.context, workflow: c.workflowName ?? null, state: c.conclusion || c.state || c.status, startedAt: c.startedAt ?? null, completedAt: c.completedAt ?? null, ...(c.workflowName === SUITE_WORKFLOW && { event: run?.event ?? null, runHead: run?.head ?? null, runPath: run?.path ?? null, runPrs: run?.prs ?? [] }) };
   });
 }
 
-export const ownSuiteRun = (c, { pr, head }) => c.workflow === SUITE_WORKFLOW && c.event === PULL_REQUEST_EVENT && c.runHead === head && (c.runPrs ?? []).includes(pr);
+export const ownSuiteRun = (c, { pr, head }) => c.workflow === SUITE_WORKFLOW && c.runPath === SUITE_PATH && c.event === PULL_REQUEST_EVENT && c.runHead === head && (c.runPrs ?? []).includes(pr);
 
 export const countedCheck = (c, where) => (c.workflow === SUITE_WORKFLOW ? ownSuiteRun(c, where) : !SUITE_GATES.includes(c.name));
 
@@ -27,6 +28,7 @@ export const countedChecks = (checks, where) => checks.filter((c) => countedChec
 
 export function foreignReason(c, { pr, head }) {
   if (c.workflow !== SUITE_WORKFLOW) return `a ${c.name} check from ${c.workflow ? `the ${c.workflow} workflow` : "a status outside GitHub Actions"}`;
+  if (c.runPath !== SUITE_PATH) return `a run of ${c.runPath ?? "a workflow file that could not be read"}, not ${SUITE_PATH}`;
   if (c.event !== PULL_REQUEST_EVENT) return `a ${c.event ?? "run whose event could not be read"}${c.event ? " run" : ""}`;
   if (c.runHead !== head) return `a run of ${c.runHead ?? "an unread commit"}`;
   return `a run of pull request${c.runPrs?.length === 1 ? "" : "s"} ${c.runPrs?.length ? c.runPrs.map((n) => `#${n}`).join(", ") : "none"}, not #${pr}`;
@@ -40,8 +42,9 @@ export function classifyChecks(checks, required) {
   const latest = new Map();
   for (const c of checks) {
     const key = `${c.workflow ?? ""}/${c.name}`, seen = latest.get(key);
-    const skippedOverRun = c.workflow === SUITE_WORKFLOW && String(c.state ?? "").toUpperCase() === "SKIPPED" && seen && String(seen.state ?? "").toUpperCase() !== "SKIPPED";
-    const runOverSkipped = c.workflow === SUITE_WORKFLOW && seen && String(seen.state ?? "").toUpperCase() === "SKIPPED" && String(c.state ?? "").toUpperCase() !== "SKIPPED";
+    const gate = c.workflow === SUITE_WORKFLOW && SUITE_GATES.includes(c.name);
+    const skippedOverRun = gate && String(c.state ?? "").toUpperCase() === "SKIPPED" && seen && String(seen.state ?? "").toUpperCase() !== "SKIPPED";
+    const runOverSkipped = gate && seen && String(seen.state ?? "").toUpperCase() === "SKIPPED" && String(c.state ?? "").toUpperCase() !== "SKIPPED";
     if (!seen || runOverSkipped || (!skippedOverRun && when(c) >= when(seen))) latest.set(key, c);
   }
   return [...latest.values()].map((c) => {
