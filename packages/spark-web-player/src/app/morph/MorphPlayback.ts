@@ -2648,14 +2648,19 @@ export class MorphLayer {
   }
 
   protected hidden(): boolean {
+    if (!this.span.isConnected) return true;
     const view = this.span.ownerDocument.defaultView;
-    return !this.span.isConnected || (!!view && view.getComputedStyle(this.span).visibility === "hidden");
+    if (!view) return false;
+    if (view.getComputedStyle(this.span).visibility === "hidden") return true;
+    for (let el: Element | null = this.span; el; el = el.parentElement) if (view.getComputedStyle(el).display === "none") return true;
+    return false;
   }
 
   protected changeShown(image: ImageState): boolean {
     const poses = image.poses;
     if (poses) {
-      const showing = !!poses.showing && !poses.showing.released;
+      const set = poses.showing;
+      const showing = !!set && !set.released && !set.running && set.queue.length === 0;
       if (showing && (poses.still ? !!poses.still.canvases?.some((view) => view.painted !== undefined) : image.canvas?.painted !== undefined)) return true;
     } else if (image.canvas?.painted !== undefined) {
       return true;

@@ -55,7 +55,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function changed(options: { slowSibling?: boolean } = {}) {
+async function changed(options: { slowSibling?: boolean; gatePoses?: boolean } = {}) {
   const h = createDOMHarness(SOURCE, 0, { files: FILES });
   unlayOut = layOutPictures(h.overlay.ownerDocument);
   const playback = MorphPlayback.for(h.overlay);
@@ -90,6 +90,16 @@ async function changed(options: { slowSibling?: boolean } = {}) {
       ], held, ahead);
     });
   }
+  let unblock = () => {};
+  let rasters = 0;
+  if (options.gatePoses) {
+    const gate = new Promise<void>((resolve) => (unblock = resolve));
+    const raster = playback.raster.bind(playback);
+    vi.spyOn(playback, "raster").mockImplementation(async (...args) => {
+      if (args[6] && ++rasters > 1) await gate;
+      return raster(...args);
+    });
+  }
   const poses = drawPosesOnCanvases(playback, { files: FILES });
   await h.ready;
   h.jumpTo("start");
@@ -110,7 +120,7 @@ async function changed(options: { slowSibling?: boolean } = {}) {
     run?.(now * 1000);
   };
   const portrait = () => h.overlay.querySelector(".portrait") as HTMLElement;
-  return { h, playback, edge, posed, ready, tick, running: () => !!frame, layer: () => span()?.__sdMorph, portrait };
+  return { h, playback, edge, posed, ready, tick, running: () => !!frame, layer: () => span()?.__sdMorph, portrait, unblock, rasters: () => rasters };
 }
 
 const samples = (step: () => void, read: () => number | undefined, count = 4) => {
@@ -175,6 +185,31 @@ describe("a change morph's play starts at the first frame it paints (#3105)", ()
     portrait().style.setProperty("visibility", "hidden", "important");
     expect(samples(() => playback.advance(FRAME), edge, 6)).toEqual([40, 40, 40, 40, 40, 40]);
     portrait().style.removeProperty("visibility");
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
+  });
+
+  test("a change drawn while its picture is not displayed starts at the first frame after it is displayed", async () => {
+    const { h, playback, edge, ready, portrait } = await changed();
+    playback.attachClock(h);
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(ready, "the change morph's view");
+    portrait().style.setProperty("display", "none", "important");
+    samples(() => playback.advance(FRAME), edge, 6);
+    portrait().style.removeProperty("display");
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
+  });
+
+  test("a change whose start pose is shown while its later poses are still drawing waits for them", async () => {
+    const { h, playback, edge, posed, ready, unblock, rasters } = await changed({ gatePoses: true });
+    playback.attachClock(h);
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(() => posed() && edge() === 40 && rasters() >= 2, "the change's start pose");
+    expect(ready()).toBe(false);
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 40, 40, 40]);
+    unblock();
+    await until(ready, "the change's later poses");
     expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
   });
 
