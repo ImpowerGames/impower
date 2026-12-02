@@ -43,6 +43,7 @@ import {
   parentScene,
   type SequenceKind,
 } from "./ProgramSymbols";
+import { holdsLabel } from "./packedProgram";
 import type {
   KeyedSection,
   ListSection,
@@ -620,7 +621,7 @@ class ProgramLoad {
 
   protected checkLabels(added: readonly string[]): void {
     for (const { key, value } of this._sections.labels?.records ?? []) {
-      if (value === this.nameOf(key, added)) {
+      if (!holdsLabel(value, this.nameOf(key, added))) {
         this.refuse(
           "malformed",
           `gives symbol ${key} its own name as its label, and a label is held where it differs from the name.`,
@@ -752,7 +753,7 @@ class ProgramLoad {
     const shown =
       table instanceof LoadedTable
         ? labels
-        : new Map([...labels].filter(([symbol, label]) => label !== table.symbols[symbol]));
+        : new Map([...labels].filter(([symbol, label]) => holdsLabel(label, table.symbols[symbol])));
     return this.entries("labels", shown);
   }
 

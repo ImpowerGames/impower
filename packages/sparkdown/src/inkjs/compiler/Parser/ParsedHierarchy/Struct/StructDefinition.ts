@@ -70,7 +70,7 @@ export class StructDefinition extends ParsedObject {
     const seen = new Set<string>();
     for (const prop of propertyDefinitions) {
       const name = prop.identifier?.name;
-      if (!name) {
+      if (name === undefined) {
         continue;
       }
       if (seen.has(name)) {

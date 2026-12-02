@@ -13,6 +13,7 @@ import {
 import { nextLuauToken } from "../../typecheck/readLuauAst";
 import { checkerReadsOnTo } from "../../typecheck/LuauUnitNodes";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
+import { setStructField } from "../../../runtime/StructDefinition";
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { Argument } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Argument";
@@ -300,7 +301,7 @@ function expressionToContextValue(expr: Expression | null): unknown {
       if (typeof entry.key !== "string") return undefined;
       const value = expressionToContextValue(entry.value);
       if (value === undefined) return undefined;
-      obj[entry.key] = value;
+      setStructField(obj, entry.key, value);
     }
     return obj;
   }
@@ -541,7 +542,7 @@ export function lowerLuauDefine(
           value = expressionToContextValue(prop.expr);
         }
         if (value !== undefined) {
-          struct[prop.name] = value;
+          setStructField(struct, prop.name, value);
         }
       }
       block.context = { [type]: { [name]: struct } };
@@ -559,7 +560,7 @@ export function lowerLuauDefine(
           value = expressionToContextValue(prop.expr);
         }
         if (value !== undefined) {
-          struct[prop.name] = value;
+          setStructField(struct, prop.name, value);
         }
       }
       block.context = { [type]: { ["$default"]: struct } };

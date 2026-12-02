@@ -6,6 +6,9 @@ export const PACKED_PROGRAM_VERSION = 2;
 
 export const NO_BASE = -1;
 
+export const holdsLabel = (label: string, name: string | undefined): boolean =>
+  label !== name;
+
 export interface PackedHeader {
   readonly generation: number;
   readonly id: number;

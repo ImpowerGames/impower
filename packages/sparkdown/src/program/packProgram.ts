@@ -11,6 +11,7 @@ import { UNDEFINED_KIND } from "./ProgramSymbols";
 import type { ProgramTableSnapshot } from "./ProgramTable";
 import {
   NO_BASE,
+  holdsLabel,
   type EncodedSections,
   type KeyedRecord,
   type KeyedSection,
@@ -123,7 +124,8 @@ const sameRecord = <K extends KeyedSectionName>(
   before: PackedRecord<K> | undefined,
 ): boolean =>
   before !== undefined &&
-  (value === before || sameBytes(encodeRecord(name, value), encodeRecord(name, before)));
+  (Object.is(value, before) ||
+    sameBytes(encodeRecord(name, value), encodeRecord(name, before)));
 
 interface Records<T> {
   keys(): Iterable<number>;
@@ -167,7 +169,9 @@ const labelsOf = (parts: ProgramRootParts): Records<string> => ({
   keys: () => parts.labels.keys(),
   get: (symbol) => {
     const label = parts.labels.get(symbol);
-    return label === parts.table.symbols[symbol] ? undefined : label;
+    return label !== undefined && holdsLabel(label, parts.table.symbols[symbol])
+      ? label
+      : undefined;
   },
 });
 
@@ -281,7 +285,10 @@ const sameDefinitions = (held: StructDefinitions, before: StructDefinitions): bo
     sameBytes(parts.names, partsBefore.names) &&
     parts.definitions.every((definition, at) => {
       const was = partsBefore.definitions[at]!;
-      return definition.value === was.value || sameBytes(definition.encoded(), was.encoded());
+      return (
+        Object.is(definition.value, was.value) ||
+        sameBytes(definition.encoded(), was.encoded())
+      );
     })
   );
 };

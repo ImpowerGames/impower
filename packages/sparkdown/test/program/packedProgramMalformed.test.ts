@@ -1771,6 +1771,11 @@ describe("an update's records replace the program's by key, whatever else the up
     const root = editing().compile()!;
     const first = { title: "one", tags: [1, 2] };
     const second = { title: "two" };
+    const scalars = (zero: number, text: string, flag: boolean | null) => ({
+      item: { first, second },
+      empty: {},
+      plain: { zero, text, flag, missing: Number.NaN },
+    });
     const holding = (
       structDefinitions: Record<string, Record<string, unknown>>,
       id: number,
@@ -1783,10 +1788,10 @@ describe("an update's records replace the program's by key, whatever else the up
         tables: { ...root.tables!, structDefinitions, constantNames },
       });
     const base = holding({ item: { first, second }, empty: {} }, root.id);
-    const loaded = loadProgram(packProgram(base));
-    const sent = (next: ProgramRoot): string[] => {
-      const update = packProgramUpdate(next, base);
-      expect(firstDifference(packProgram(loadProgramUpdate(loaded, update)), packProgram(next))).toBe(-1);
+    const sent = (next: ProgramRoot, from = base): string[] => {
+      const update = packProgramUpdate(next, from);
+      const applied = loadProgramUpdate(loadProgram(packProgram(from)), update);
+      expect(firstDifference(packProgram(applied), packProgram(next))).toBe(-1);
       return Object.keys(decodePacked(update).sections);
     };
     const next = root.id + 1;
@@ -1811,6 +1816,20 @@ describe("an update's records replace the program's by key, whatever else the up
       anEmptyTypeGone: ["structDefinitions"],
       anEmptyTypeRenamed: ["structDefinitions"],
       aConstantNamed: ["constantNames"],
+    });
+    const plain = holding(scalars(0, "a", true), root.id);
+    expect({
+      theSameScalars: sent(holding(scalars(0, "a", true), next), plain),
+      aZeroOfTheOtherSign: sent(holding(scalars(-0, "a", true), next), plain),
+      aTextChanged: sent(holding(scalars(0, "b", true), next), plain),
+      aFlagChanged: sent(holding(scalars(0, "a", false), next), plain),
+      aFlagGone: sent(holding(scalars(0, "a", null), next), plain),
+    }).toEqual({
+      theSameScalars: [],
+      aZeroOfTheOtherSign: ["structDefinitions"],
+      aTextChanged: ["structDefinitions"],
+      aFlagChanged: ["structDefinitions"],
+      aFlagGone: ["structDefinitions"],
     });
   });
 
@@ -1841,6 +1860,12 @@ describe("a root the packed form cannot hold is refused by the packer", () => {
       message: `A root's generation is a count from 0 to 4294967295, and root ${root.id + 1} is of generation 4294967296.`,
     });
     expect(refusal(() => packProgramUpdate(of(2 ** 32), root))).toEqual(refused);
+    const sound = new ProgramRoot({ ...root.parts, id: root.id + 2 });
+    expect(refusal(() => packProgramUpdate(sound, of(2 ** 32)))).toEqual(refused);
+    expect(refusal(() => packProgramUpdate(sound, of(-1)))).toEqual({
+      problem: "unpackable",
+      message: `A root's generation is a count from 0 to 4294967295, and root ${root.id + 1} is of generation -1.`,
+    });
     expect(refusal(() => packProgram(of(-1)))?.problem).toBe("unpackable");
     expect(refusal(() => packProgram(of(0.5)))?.problem).toBe("unpackable");
   });

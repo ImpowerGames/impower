@@ -16,6 +16,7 @@ import { describeRoot } from "./describeRoot";
 import {
   editingSession,
   firstDifference,
+  quietly,
   runtimeFixtureProjects,
   scriptProject,
   shows,
@@ -399,6 +400,58 @@ describe("the packed form of a program's values", () => {
     const loaded = loadProgram(packed);
     expect(held(loaded)).toEqual(expected);
     expect(firstDifference(packProgram(loaded), packed)).toBe(-1);
+  });
+
+  test.each([
+    [
+      "named __proto__ beside a reference to another define",
+      'details = { __proto__ = "kept", sound = audio.example }',
+      "object.cfg.details.__proto__",
+      ["details", "__proto__"],
+    ],
+    ["named __proto__ at the top of a definition", '__proto__ = "kept"', "object.cfg.__proto__", ["__proto__"]],
+    ["named by an empty text", '[""] = "kept"', 'object.cfg[""]', [""]],
+    ["of an ordinary name", 'plain = "kept"', "object.cfg.plain", ["plain"]],
+  ])("a field %s is in the record, in the compiler's context and in what a story reads, compiled and loaded", (_name, property, read, path) => {
+    const source = [
+      "define cfg as object with",
+      `  ${property}`,
+      "end",
+      "scene start",
+      `  Read {${read}}.`,
+      "end",
+      "",
+    ].join("\n");
+    const project = scriptProject("fields", [["main.sd", source]]);
+    const { compiler } = editingSession(project);
+    const program = quietly(() => compiler.compile({ textDocument: { uri: project.mainUri } }).program);
+    const root = program.chunks!;
+    const field = (record: unknown): unknown => {
+      let holder = record as Record<string, unknown>;
+      for (const name of path.slice(0, -1)) {
+        holder = holder[name] as Record<string, unknown>;
+      }
+      const last = path.at(-1)!;
+      return Object.hasOwn(holder, last) ? holder[last] : "no own field";
+    };
+    const shown = (played: ProgramRoot) => transcriptOf(played).beats.map((beat) => beat.text.trim());
+    const packed = packProgram(root);
+    const loaded = loadProgram(packed);
+    expect({
+      record: field(root.tables!.structDefinitions["object"]!["cfg"]),
+      context: field(program.context?.["object"]?.["cfg"]),
+      compiled: shown(root),
+      loadedRecord: field(loaded.tables!.structDefinitions["object"]!["cfg"]),
+      loaded: shown(loaded),
+      repacked: firstDifference(packProgram(loaded), packed),
+    }).toEqual({
+      record: "kept",
+      context: "kept",
+      compiled: ["Read kept."],
+      loadedRecord: "kept",
+      loaded: ["Read kept."],
+      repacked: -1,
+    });
   });
 
   test("a string keeps every code unit, a lone surrogate, a NUL and a leading byte order mark among them", () => {
