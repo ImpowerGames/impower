@@ -396,7 +396,40 @@ assert.match(changedState.reason ?? "", /left the reviewed head, worktree or ins
   assert.equal(damagedResult.confirmed.event, "execution-drained", "the drain of a review that changed the install is still confirmed");
   assert.equal(damagedResult.ended, "blocked", "a review that changed the install is never completed");
   assert.equal(journalRows(damaged.journal).some((row) => row.event === "completed"), false);
+  console.log("PASS: a review is completed only on the launcher's own check of the reviewed head, worktree and install");
+
+  const refusedJournal = path.join(jobs, "launch-refused", "journal.jsonl");
+  fs.mkdirSync(path.dirname(refusedJournal), { recursive: true });
+  const refusedPlan = path.join(path.dirname(refusedJournal), "plan.json");
+  fs.writeFileSync(refusedPlan, JSON.stringify({ worktree: repo, pr: 962, writer: "writer-test", writerEffort: "medium", reviewer: "reviewer-test", completedReviewRound: 0, maxSteps: 1, first: "review", journal: refusedJournal, steps: { review: { role: "review", round: 1, model: "reviewer-test", executable: process.execPath, args: [reviewerScript, "--model", "reviewer-test"], prompt, next: [null], execution: [{ id: "ui", kind: "editor", maxRequests: 1, timeoutSeconds: 60 }] } } }));
+  let serviceStarted = false;
+  const refusedStart = async ({ directory }) => {
+    const session = path.join(directory, "editor-ui-x");
+    fs.mkdirSync(session);
+    fs.writeFileSync(path.join(session, "up.started.json"), JSON.stringify({ phase: "running", pid: upChild.pid, identity: upChild }));
+    fs.utimesSync(path.join(session, "up.started.json"), recordedAt, recordedAt);
+    serviceStarted = true;
+    return { environment: {}, close: async () => { throw new Error(`Editor shutdown unverified; preserve ${session} and inspect ${path.join(session, "down.log")}`); } };
+  };
+  const draftOnceServed = () => ({ state: "OPEN", isDraft: serviceStarted, headRefOid: repoHead });
+  await assert.rejects(handoff.runHandoff(refusedPlan, { repos: OFF, jobRoot: scratch, slotRoot: path.join(scratch, "exec-slots"), editorPreflight: async () => ({ passed: true, failing: [] }), startExecution: refusedStart, readPull: draftOnceServed }), /draft[\s\S]*Editor shutdown unverified/, "a launch refused at spawn after its service started reports the failed drain");
+  const refusedRows = journalRows(refusedJournal);
+  assert.equal(refusedRows.some((row) => row.event === "running"), false, "no reviewer started");
+  const refusal = refusedRows.find((row) => row.event === "not-started");
+  assert.deepEqual([refusal?.executionDrained, refusal?.slotReleased], [false, true], "the refusal records the failed drain and the released slot");
+  assert.equal(refusedRows.at(-1).event, "blocked", "the journal ends blocked");
+  const refusedBlockers = roundState(readJournals(path.dirname(jobs))).blockers.filter((b) => b.includes("launch-refused"));
+  assert.ok(refusedBlockers.some((b) => /shutdown is not confirmed \(executionDrained false\).*confirm-drained/.test(b)), `the checkpoint names the failed drain and its confirmation command: ${refusedBlockers.join("; ")}`);
+  const refusedResult = await confirmWith(refusedJournal, { identifyProcess: gone, census: quietCensus });
+  assert.equal(refusedResult.confirmed.event, "execution-drained", "the drain of a refused launch is confirmed");
+  assert.equal(refusedResult.ended, "blocked", "a refused launch is never completed");
+  assert.match(refusedResult.reason, /launch 0 was refused before its reviewer started \([^)]*draft[\s\S]*\); its execution service has drained/);
+  const confirmedRows = journalRows(refusedJournal);
+  assert.equal(confirmedRows.some((row) => row.event === "completed"), false, "no completion is recorded");
+  assert.equal(confirmedRows.filter((row) => row.event === "execution-drained").length, 1, "the drain is confirmed once");
+  assert.ok(!roundState(readJournals(path.dirname(jobs))).blockers.some((b) => b.includes("launch-refused") && /shutdown is not confirmed/.test(b)), "the checkpoint accepts the confirmed drain");
+  await refusedUnchanged(refusedJournal, () => confirmWith(refusedJournal, { identifyProcess: gone, census: quietCensus }), /already confirmed/, "a refused launch whose drain is confirmed");
 }
-console.log("PASS: a review is completed only on the launcher's own check of the reviewed head, worktree and install");
+console.log("PASS: confirm-drained confirms the failed drain of a launch refused before its reviewer started and leaves it blocked");
 
 fs.rmSync(scratch, { recursive: true });
