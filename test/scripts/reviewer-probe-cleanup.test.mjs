@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawnSync} from 'node:child_process';
 import {testScratch} from '../../scripts/review-job-root.mjs';
 import {removeProbeCheckouts,cleanupFromJournal} from '../../scripts/reviewer-probe-cleanup.mjs';
 
@@ -66,8 +66,9 @@ const unicode=path.join(directory,'unicode-probe','snow ☃');
 fs.mkdirSync(path.join(directory,'unicode-probe','.git'),{recursive:true});
 fs.mkdirSync(unicode);fs.writeFileSync(path.join(unicode,'index.html'),'');
 if(process.platform==='win32'){
-  const compressed=execFileSync('compact.exe',['/c','index.html'],{cwd:unicode,encoding:'utf8',windowsHide:true});
-  console.log(`Windows compression control: ${compressed.trim()}`);
+  const compressed=spawnSync('compact.exe',['/c','index.html'],{cwd:unicode,encoding:'utf8',windowsHide:true});
+  console.log(`Windows compression control: ${`${compressed.stdout}${compressed.stderr}`.trim()}`);
+  if(compressed.status!==0&&!/The request is not supported/.test(compressed.stdout+compressed.stderr))throw new Error(`compact.exe exited ${compressed.status}`);
   const attributes=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',"(Get-Item -LiteralPath 'index.html').Attributes.ToString()"],{cwd:unicode,encoding:'utf8',windowsHide:true}).trim();
   if(!attributes.includes('Compressed'))console.log(`SKIP: compressed-attribute control unavailable (${attributes})`);
   else console.log('PASS: Windows residual fixture has the Compressed attribute');

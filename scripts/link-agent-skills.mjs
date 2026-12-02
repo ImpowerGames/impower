@@ -8,21 +8,31 @@ export const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.met
 
 function copiedTree(directory, canonical) {
   const rows = [];
+  let failure;
+  const reject = (entry, condition) => { failure = `${entry} (${condition})`; return false; };
   function visit(local, shared) {
-    if ([".state.json", ".state.json.tmp", ".chrome-profile"].includes(path.basename(local))) return false;
+    if ([".state.json", ".state.json.tmp", ".chrome-profile"].includes(path.basename(local))) return reject(local, "driver state");
     const stat = fs.lstatSync(local);
     const source = fs.lstatSync(shared, { throwIfNoEntry: false });
-    if (!source || stat.isSymbolicLink() || source.isSymbolicLink()) return false;
+    if (!source) return reject(local, "no canonical counterpart");
+    if (stat.isSymbolicLink() || source.isSymbolicLink()) return reject(local, "link");
     if (stat.isDirectory() && source.isDirectory()) {
-      if (fs.realpathSync(local) !== local || fs.realpathSync(shared) !== shared) return false;
+      const localReal = fs.realpathSync(local);
+      if (localReal !== local) return reject(local, `resolves to ${localReal}`);
+      const sharedReal = fs.realpathSync(shared);
+      if (sharedReal !== shared) return reject(shared, `resolves to ${sharedReal}`);
       rows.push([local, stat.dev, stat.ino]);
       return fs.readdirSync(local).every((name) => visit(path.join(local, name), path.join(shared, name)));
     }
-    if (!stat.isFile() || !source.isFile() || stat.nlink !== 1 || source.nlink !== 1 || (stat.dev === source.dev && stat.ino === source.ino)) return false;
+    if (!stat.isFile() || !source.isFile()) return reject(local, "type differs from canonical entry");
+    if (stat.nlink !== 1 || source.nlink !== 1) return reject(local, `link counts ${stat.nlink} and ${source.nlink}`);
+    if (stat.dev === source.dev && stat.ino === source.ino) return reject(local, `shares file identity ${stat.dev}:${stat.ino} with its canonical file`);
     rows.push([local, stat.dev, stat.ino, createHash("sha256").update(fs.readFileSync(local)).digest("hex")]);
     return true;
   }
-  return visit(directory, canonical) && rows.some((row) => row.length === 4) ? JSON.stringify(rows) : null;
+  if (!visit(directory, canonical)) return { failure };
+  if (!rows.some((row) => row.length === 4)) return { failure: `${directory} (no files)` };
+  return { snapshot: JSON.stringify(rows) };
 }
 
 function backupDirectory(parent, root) {
@@ -60,14 +70,14 @@ export function linkAgentSkills(root = repositoryRoot, { repairLinks = false, ad
       }
       return { destination, action: "exists" };
     }
-    const populated = () => new Error(`Refusing populated directory or file: ${destination}. Preserve and reconcile its local skills and driver artifacts using .agents/skills/references/runner-recovery.md, then run node scripts/link-agent-skills.mjs from this checkout; no data was replaced.`);
+    const populated = (failure) => new Error(`Refusing populated directory or file: ${destination}${failure ? `; not an exact copy at ${failure}` : ""}. Preserve and reconcile its local skills and driver artifacts using .agents/skills/references/runner-recovery.md, then run node scripts/link-agent-skills.mjs from this checkout; no data was replaced.`);
     if (stat && !stat.isDirectory()) throw populated();
     const entries = stat ? fs.readdirSync(destination) : [];
     if (entries.length) {
       const links = entries.filter((name) => fs.lstatSync(path.join(destination, name)).isSymbolicLink());
       if (links.length !== entries.length) {
-        const snapshot = copiedTree(destination, source);
-        if (!snapshot) throw populated();
+        const { snapshot, failure } = copiedTree(destination, source);
+        if (!snapshot) throw populated(failure);
         if (!adoptCopy) throw new Error(`Refusing copied canonical skills directory: ${destination}. To preserve the entire copy in an existing private backup parent outside the checkout and install the shared link, run node scripts/link-agent-skills.mjs --adopt-copy <absolute-backup-parent> from this checkout. See .agents/skills/references/runner-recovery.md.`);
         return { destination, action: "adopt", snapshot };
       }
@@ -83,7 +93,7 @@ export function linkAgentSkills(root = repositoryRoot, { repairLinks = false, ad
   }
   reportPlan(plans.map(({ snapshot, ...plan }) => ({ ...plan, target: source })));
   for (const plan of copies) {
-    if (copiedTree(plan.destination, source) !== plan.snapshot) throw new Error(`Copied skills changed during planning: ${plan.destination}; no links were changed`);
+    if (copiedTree(plan.destination, source).snapshot !== plan.snapshot) throw new Error(`Copied skills changed during planning: ${plan.destination}; no links were changed`);
   }
   for (const plan of plans) {
     if (plan.action === "exists") continue;
