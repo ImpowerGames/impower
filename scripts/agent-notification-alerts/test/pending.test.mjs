@@ -30,7 +30,7 @@ test("acknowledgement is scoped, idempotent, and cannot clear a newer alert", ()
 test("a crashed broker releases its endpoint and restores pending alerts", async () => {
   const folder = await mkdtemp(join(tmpdir(), "agent-alerts-crash-"));
   const config = join(folder, "config.json");
-  await writeFile(config, JSON.stringify({ keyboard: false, speech: false }));
+  await writeFile(config, JSON.stringify({ keyboard: true, shortcuts: { codex: 1, claude: 1 }, speech: false }));
   process.env.AGENT_ALERT_STATE_DIR = folder;
   process.env.AGENT_ALERT_CONFIG = config;
   delete process.env.AGENT_ALERT_PYTHON;
@@ -64,7 +64,7 @@ test("session links only accept recognized IDs", () => {
 test("background receiver retains alerts across restart and clears exactly one", async () => {
   const folder = await mkdtemp(join(tmpdir(), "agent-alerts-test-"));
   const config = join(folder, "config.json");
-  await writeFile(config, JSON.stringify({ keyboard: false, speech: false }));
+  await writeFile(config, JSON.stringify({ speech: false }));
   process.env.AGENT_ALERT_STATE_DIR = folder;
   process.env.AGENT_ALERT_CONFIG = config;
   delete process.env.AGENT_ALERT_PYTHON;
@@ -122,7 +122,7 @@ test("background receiver retains alerts across restart and clears exactly one",
 test("a Discord credentials file saved after the broker is already running is picked up without a restart", async () => {
   const folder = await mkdtemp(join(tmpdir(), "agent-alerts-discord-creds-"));
   const config = join(folder, "config.json");
-  await writeFile(config, JSON.stringify({ keyboard: false, speech: false }));
+  await writeFile(config, JSON.stringify({ speech: false }));
   process.env.AGENT_ALERT_STATE_DIR = folder;
   process.env.AGENT_ALERT_CONFIG = config;
   delete process.env.AGENT_ALERT_PYTHON;

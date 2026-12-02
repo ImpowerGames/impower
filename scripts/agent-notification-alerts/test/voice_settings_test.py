@@ -4,18 +4,9 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
-from voice_settings import read_voice, save_voice, voice_label, save_bindings
+from voice_settings import read_voice, save_voice, voice_label
 
 class VoiceSelectionTests(unittest.TestCase):
-    def test_key_bindings_reject_conflicts_and_preserve_saved_choice(self):
-        import json
-        with tempfile.TemporaryDirectory() as directory:
-            save_bindings(directory, {'codex': 8, 'claude': 9})
-            for invalid in [{'codex': 8, 'claude': 8}, {'codex': 0, 'claude': 13}, {'codex': True, 'claude': 2}]:
-                with self.assertRaises(ValueError):
-                    save_bindings(directory, invalid)
-            self.assertEqual(json.loads((Path(directory) / 'key-bindings.json').read_text()), {'codex': 8, 'claude': 9})
-
     def test_selection_persists_and_invalid_values_do_not_replace_it(self):
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(read_voice(directory, 'bm_lewis'), 'bm_lewis')

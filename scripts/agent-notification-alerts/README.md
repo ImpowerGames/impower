@@ -1,16 +1,14 @@
 # Agent notification alerts
 
-A local MCP tool and command that flashes a SteelSeries keyboard until acknowledged and
-reads an agent's message aloud using Windows speech. No speech API or API key.
-Notification text is passed to the speech process as JSON over stdin, never as
-executable PowerShell. Device failures are reported independently.
+A local MCP tool and command that reads agent messages aloud on Windows.
+Notification text is passed to the speech process as JSON over stdin.
 
-For optional offline Kokoro voices and a Windows desktop/tray app with voice,
-keyboard-light and pause-all controls, see [Local voice and desktop controls](LOCAL-VOICE.md).
+For offline Kokoro voices and the Windows desktop and tray controls, see
+[Local voice and desktop controls](LOCAL-VOICE.md).
 
 ## Run
 
-Requires Node.js 20.8+, Windows for speech, and SteelSeries GG / Engine for lighting.
+Requires Node.js 20.8+ and Windows.
 From this directory:
 
 ```powershell
@@ -91,8 +89,7 @@ codex mcp add agent-alerts --env AGENT_ALERT_APP=codex -- node "C:/path/to/impow
 codex mcp get agent-alerts
 ```
 
-`AGENT_ALERT_APP=codex` selects F1; `AGENT_ALERT_APP=claude` selects F2. Without
-that variable, manual calls use the configured zone. The app identity is set by
+`AGENT_ALERT_APP` identifies which app owns a pending alert. The app identity is set by
 the local registration, not supplied by the model. Restart the client after
 registration and permit the notification tool if prompted. Claude Code's local
 Desktop Code sessions share its CLI registration; ordinary Claude Chat has a
@@ -109,7 +106,7 @@ MCP tool result and mark delivery failures with `isError: true`. The server can
 route that call to any automation the developer configures. Those destinations
 and credentials stay in the developer's personal setup, not shared agent rules.
 
-The message/category contract is independent of RGB colors, keys, speech and OS.
+The message/category contract is independent of speech and OS.
 This repository provides one implementation; it does not broadcast MCP events
 to disconnected listeners. With no connected receiver there is no tool call,
 no queued event, and nothing to configure for developers who only want chat.
@@ -129,10 +126,7 @@ An old ID cannot clear a newer alert or an alert from the other app. Acknowledgi
 receipt does not grant approval or establish that the underlying task is resolved.
 The agent can issue a new alert at its next handoff if more input is needed.
 
-Lighting persists; speech plays once. For several pending tasks in one app, the
-latest determines the key's color and shortcut target. Clearing it reveals the
-next pending task. This requires an agent tool call after the reply: no automatic
-user-message hook is installed. Abandoned sessions can be cleared manually:
+Abandoned sessions can be cleared manually:
 
 ```powershell
 node src/main.mjs status
@@ -141,8 +135,8 @@ node src/main.mjs acknowledge NOTIFICATION_UUID
 node src/main.mjs stop
 ```
 
-`stop` releases lighting and shortcuts but retains pending alerts for restart.
-Queued delivery is not proof that hardware or speech succeeded; `status` reports
+`stop` stops the background process and retains pending alerts for restart.
+Queued delivery is not proof that speech succeeded; `status` reports
 channel state. Custom receivers should return an ID and expose the same
 acknowledgement tool. They choose what acknowledgement does in their automations.
 
@@ -153,54 +147,14 @@ Copy `config.example.json` to ignored `config.local.json`, or set
 are supported. A private launcher can set that
 environment variable and invoke the shared entry point.
 
-- `keyboard` / `speech`: enable each channel independently.
-- `shortcutModifiers`: `ctrl-alt` (default) or `ctrl-shift`; applies to both apps.
-- `zone`: `function-keys` or `all`, for manual calls without an app identity.
-- `durationMs`: retained for the legacy timed delivery helper; MCP/CLI alerts now persist until acknowledged. Lighting flashes once per second.
+- `speech` enables spoken announcements.
 - `volume`: Windows speech volume, 0–100; default 70.
 - `rate`: Windows speech rate, -10–10.
-- `colors`: RGB arrays keyed by `done`, `user_input_needed`, and `blocked`.
-- `keys`: HID key arrays keyed by `codex` (default `[58]`, F1) and `claude`
-  (default `[59]`, F2). These are per-computer preferences.
-- `shortcuts`: function-key numbers for Ctrl+Alt shortcuts (1–12, different for
-  each app). Defaults: `{ "codex": 1, "claude": 2 }`. For F8/F9 use
-  `{ "codex": 8, "claude": 9 }` and lighting `keys` of
-  `{ "codex": [65], "claude": [66] }`. Stop the helper after changing settings;
-  the next notification starts it with the new configuration.
-
-The message-only prototype's singular `color` override still works by setting
-all three categories to that color; remove it to use category colors. The older
-PR-specific `reason`/`source` arguments are not supported.
-
-Speech uses the default Windows audio output (headphones if selected). Lighting
-discovers Engine's loopback address from ProgramData and releases its GameSense
-effect when the alert ends. Engine's normal event timeout provides a fallback
-if a process dies. Another active GameSense app can affect lighting priority.
-
-Local invocations share an automatically launched background process over a
-Windows named pipe. Speech is serialized; F1 and F2 can flash simultaneously.
-Pending alerts are saved under `AGENT_ALERT_STATE_DIR` (default:
-`~/.agent-notification-alerts`). State contains notification messages and optional
-session IDs, not transcripts. Restarting the process restores lights without
-replaying speech. There is no automatic login service or PR polling.
-Remote/cloud agents require a separate secure bridge to this computer.
-
-## Opening the notifying session
-
-Set `AGENT_ALERT_PYTHON` to a Windows Python executable to enable Ctrl+Alt+F1
-(Codex) and Ctrl+Alt+F2 (Claude). No Python packages are required. The helper runs
-hidden and registers shortcuts while the background process runs. Conflicts are
-reported by `status`. It does not read window contents or detect focus.
-
-Include optional `session: { "id": "..." }` in `notify_user`, or
-`--session ID` on the CLI, using verified desktop metadata. Codex accepts a
-thread UUID; Claude accepts a Desktop `local_`, `session_`, or `cse_` ID.
-Do not guess IDs or use a CLI session ID. Without desktop metadata the alert still
-works, but its shortcut has no target. Opening a task does not clear its alert.
-
-Link routes were checked against the installed Windows app code on 2026-09-11.
-They are app internals and may change; actual navigation still needs a live
-check with the installed app. No focus-detection dependency is required.
+Older configuration files can still be loaded. Speech uses the default Windows audio output.
+Local invocations share a background process over a Windows named pipe. Speech is serialized.
+Pending alerts are saved under AGENT_ALERT_STATE_DIR (default ~/.agent-notification-alerts).
+The desktop controls can dismiss pending alerts individually or all at once.
+Restarting the background process retains pending alerts without replaying their speech.
 
 ## Existing projects considered
 
@@ -220,24 +174,7 @@ Research date: 2026-09-11. Reviewed documentation, not full security audits.
   Windows setup uses the extension. No documented spoken-message or SteelSeries
   integration.
 
-This small adapter reuses the official MCP SDK, Windows speech, and the
-[SteelSeries GameSense API](https://github.com/SteelSeries/gamesense-sdk). Adding
-an existing notifier would currently still require the hardware adapter, so no
-third-party notifier is installed.
-
 ## Verification
 
-`npm test` exercises notification and acknowledgement through an actual MCP
-client/server exchange in dry-run mode, persistent state across process restarts,
-app isolation, idempotent acknowledgement, and retention of unrelated alerts.
-It also covers
-invalid input rejection, independent device failure handling, and mutual
-exclusion including release after an error. On the initial MSI GS75 Windows
-machine, a live demo returned successful Engine and speech results; the user
-confirmed seeing the amber keys and hearing the message. Other machines and
-keyboard models have not been tested. There is no visual UI to render.
-
-The later category/key test was also confirmed by the user on that machine:
-only F1 green, then only F2 orange, then only F1 red, each with successful
-speech and Engine responses. The automated suite additionally checks category
-validation, message-only compatibility, per-app key routing, and CLI parsing.
+`npm test` covers MCP and CLI dry runs, input validation, persistent state across
+process restarts, app isolation, idempotent acknowledgement, and voice mute.

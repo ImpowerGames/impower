@@ -1,16 +1,14 @@
 import { createServer, createConnection } from 'node:net';
-import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createInterface } from 'node:readline';
 import { spawnDetached } from '../../detached-launch.mjs';
 import { z } from 'zod';
-import { alertSchema, readConfig, binding, findEngine, speak } from './alerts.mjs';
+import { alertSchema, readConfig, speak } from './alerts.mjs';
 import { PendingAlerts } from './pending.mjs';
-import { voiceMuted, lightsMuted } from './voice-control.mjs';
+import { voiceMuted } from './voice-control.mjs';
 import { readDiscordCredentials, startDiscordVoiceWatcher } from './discord-voice.mjs';
 
 const stateDir = process.env.AGENT_ALERT_STATE_DIR || join(homedir(), '.agent-notification-alerts');
@@ -74,7 +72,7 @@ export async function runBroker() {
   const config = await readConfig();
   await mkdir(stateDir, { recursive: true });
   let pending = new PendingAlerts();
-  const status = { keyboard: config.keyboard ? 'starting' : 'disabled', speech: config.speech ? 'idle' : 'disabled', shortcuts: 'disabled' };
+  const status = { speech: config.speech ? 'idle' : 'disabled' };
   let discord, discordCredentialSignature;
   const syncDiscordWatcher = async () => {
     if (process.platform !== 'win32') return;
@@ -86,65 +84,18 @@ export async function runBroker() {
     discordCredentialSignature = nextSignature;
   };
   await syncDiscordWatcher();
-  let bridge, timer, address, signature = '', queue = Promise.resolve(), speechQueue = Promise.resolve();
+  let timer, queue = Promise.resolve(), stopping = false, speechQueue = Promise.resolve();
   const persist = async () => {
     await writeFile(stateFile + '.tmp', JSON.stringify(pending.entries), { mode: 0o600 });
     await rename(stateFile + '.tmp', stateFile);
   };
-  const post = async (route, body) => {
-    address ||= await findEngine();
-    const response = await fetch(address + '/' + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(3000) });
-    if (!response.ok) throw new Error('SteelSeries ' + route + ': ' + response.status);
-  };
-  const refresh = async () => {
-    await syncDiscordWatcher();
-    try {
-      const selected = z.object({ codex: z.number().int().min(1).max(12), claude: z.number().int().min(1).max(12) }).strict().refine(value => value.codex !== value.claude).parse(JSON.parse(await readFile(join(stateDir, 'key-bindings.json'), 'utf8')));
-      if (JSON.stringify(selected) !== JSON.stringify(config.shortcuts)) {
-        config.shortcuts = selected;
-        config.keys = { codex: [57 + selected.codex], claude: [57 + selected.claude] };
-        signature = '';
-        bridge?.stdin.write(JSON.stringify({ type: 'rebind', shortcuts: selected }) + '\n');
-      }
-    } catch (error) {
-      if (error.code !== 'ENOENT') status.shortcuts = 'Invalid saved key bindings: ' + error.message;
-    }
-    if (!config.keyboard) return;
-    if (lightsMuted()) {
-      if (status.keyboard !== 'muted') {
-        try {
-          await post('stop_game', { game: 'AGENT_NOTIFICATION_ALERTS' });
-          signature = '';
-          status.keyboard = 'muted';
-        } catch (error) { address = undefined; status.keyboard = error.message; }
-      }
-      return;
-    }
-    const entries = ['codex', 'claude', 'other'].map(app => pending.latest(app)).filter(Boolean);
-    const next = JSON.stringify(entries.map(entry => [entry.app, entry.alert.category]));
-    try {
-      if (next !== signature) {
-        await post('stop_game', { game: 'AGENT_NOTIFICATION_ALERTS' });
-        if (entries.length) {
-          const payload = binding(config);
-          payload.handlers = entries.flatMap(entry => binding(config, entry.alert.category, entry.app).handlers);
-          await post('game_metadata', { game: payload.game, game_display_name: 'Agent Notification Alerts', developer: 'Local agent tools' });
-          await post('bind_game_event', payload);
-        }
-        signature = next;
-      }
-      if (entries.length) await post('game_event', { game: 'AGENT_NOTIFICATION_ALERTS', event: 'ATTENTION', data: { value: 1 } });
-      status.keyboard = entries.length ? 'flashing' : 'idle';
-    } catch (error) { address = undefined; signature = ''; status.keyboard = error.message; }
-  };
   const enqueue = fn => { const job = queue.then(fn); queue = job.catch(() => {}); return job; };
   const handle = async request => {
-    if (request.type === 'status') return { pending: pending.entries, channels: { ...status, ...(voiceMuted() ? { speech: 'muted' } : {}) }, discord: discord ? discord.getStatus() : 'disabled' };
+    if (request.type === 'status') return { pending: pending.entries, channels: { ...status, ...(config.speech && voiceMuted() ? { speech: 'muted' } : {}) }, discord: discord ? discord.getStatus() : 'disabled' };
     if (request.type === 'stop') {
-      clearInterval(timer);
-      bridge?.stdin.end();
+      stopping = true;
+      clearTimeout(timer);
       await discord?.stop();
-      if (config.keyboard) await post('stop_game', { game: 'AGENT_NOTIFICATION_ALERTS' }).catch(() => {});
       server.close(() => process.exit(0));
       return { stopped: true, pendingRetained: true };
     }
@@ -182,27 +133,15 @@ export async function runBroker() {
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(endpoint, resolve); });
   try { pending = new PendingAlerts(z.array(entrySchema).parse(JSON.parse(await readFile(stateFile, 'utf8')))); }
   catch (error) { if (error.code !== 'ENOENT') { server.close(); throw error; } }
-  if (process.platform === 'win32' && process.env.AGENT_ALERT_PYTHON) {
-    status.shortcuts = 'starting';
-    bridge = spawn(process.env.AGENT_ALERT_PYTHON, [fileURLToPath(new URL('./windows-session.py', import.meta.url)), JSON.stringify(config.shortcuts), config.shortcutModifiers], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
-    bridge.stdin.on('error', () => {});
-    bridge.on('error', error => { status.shortcuts = error.message; });
-    bridge.on('exit', () => { status.shortcuts = 'stopped'; });
-    createInterface({ input: bridge.stdout }).on('line', line => {
-      try {
-        const event = JSON.parse(line);
-        if (event.type === 'ready') status.shortcuts = event.hotkeys;
-        if (event.type === 'error') status.shortcuts = event.message;
-        if (event.type === 'hotkey') {
-          const entry = pending.latest(event.app);
-          if (entry?.alert.session) bridge.stdin.write(JSON.stringify({ type: 'open', app: event.app, id: entry.alert.session.id }) + '\n');
-        }
-      } catch {}
-    });
-  }
   markReady();
   process.send?.({ type: 'ready' });
-  const tick = () => { timer = setTimeout(() => enqueue(refresh).finally(tick), 1000); };
+  const tick = () => {
+    if (!stopping && process.platform === 'win32') {
+      timer = setTimeout(() => enqueue(async () => {
+        if (!stopping) await syncDiscordWatcher();
+      }).catch(() => {}).finally(tick), 1000);
+    }
+  };
   tick();
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
