@@ -1,4 +1,8 @@
-export type StyleImageReport = { element: string; image: string; presence?: string };
+import {
+  StyleImageMessage,
+  type StyleImageParams,
+} from "../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
+import type { IApplication } from "../../src/app/IApplication";
 
 export function cascadeStyleImages(overlay: HTMLElement, imageOf: (el: Element) => string): void {
   const view = overlay.ownerDocument.defaultView!;
@@ -16,16 +20,16 @@ export function cascadeStyleImages(overlay: HTMLElement, imageOf: (el: Element) 
 
 export function captureStyleImageReports(
   ui: unknown,
-  keep: (report: StyleImageReport) => boolean = () => true,
-): StyleImageReport[] {
-  const reports: StyleImageReport[] = [];
-  const app = (ui as { app: { emit: (message: any) => unknown } }).app;
+  keep: (report: StyleImageParams) => boolean = () => true,
+): StyleImageParams[] {
+  const reports: StyleImageParams[] = [];
+  const app = (ui as { app: IApplication }).app;
   const emit = app.emit.bind(app);
-  app.emit = (message: any) => {
-    if (message?.method === "ui/style-image" && keep(message.params)) {
+  app.emit = (message, transfer) => {
+    if (StyleImageMessage.type.isNotification(message) && keep(message.params)) {
       reports.push(message.params);
     }
-    return emit(message);
+    return emit(message, transfer);
   };
   return reports;
 }

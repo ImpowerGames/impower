@@ -3,7 +3,8 @@ import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordinator";
 import { MorphPlayback } from "../../src/app/morph/MorphPlayback";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
-import { cascadeStyleImages, captureStyleImageReports, type StyleImageReport } from "./styleImageBridge";
+import { cascadeStyleImages, captureStyleImageReports } from "./styleImageBridge";
+import type { StyleImageParams } from "../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -82,7 +83,7 @@ const read = async (h: DOMHarness) => {
   await flushMicrotasks(10);
 };
 
-const named = (h: DOMHarness, reports: StyleImageReport[]) =>
+const named = (h: DOMHarness, reports: StyleImageParams[]) =>
   reports.map((report) => [h.overlay.ownerDocument.getElementById(report.element)?.classList[0], report.image]);
 
 describe("the player reports a style's `image` (#3062)", () => {
