@@ -93,14 +93,9 @@ async function changed(source = SOURCE, files = FILES) {
   const raster = playback.raster.bind(playback);
   let held = 0;
   let holding = true;
-  const drawnTexts = new Set<string>();
   const release: (() => void)[] = [];
   vi.spyOn(playback, "raster").mockImplementation((...args) => {
-    const key = `${args[2]}x${args[3]} ${args[0].text}`;
-    if (!args[6] || !holding || drawnTexts.has(key)) {
-      if (args[6]) drawnTexts.add(key);
-      return raster(...args);
-    }
+    if (!args[6] || !holding || !new Error().stack?.includes("drawPoses")) return raster(...args);
     held++;
     return new Promise((resolve) => release.push(() => resolve(raster(...args))));
   });
