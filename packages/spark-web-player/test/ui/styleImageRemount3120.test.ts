@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
+import { cascadeStyleImages, captureStyleImageReports } from "./styleImageBridge";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -44,38 +45,25 @@ end
 
 const OPEN_LINE = SOURCE.split("\n").findIndex((line) => line.includes("[[open card]]"));
 
-type Report = { element: string; image: string };
-
 async function previewed() {
   const h = createDOMHarness(SOURCE, 0, { files: FILES, autoOpenAll: false, reactive: true });
   await h.ready;
   await flushMicrotasks(10);
-  const view = h.overlay.ownerDocument.defaultView!;
-  const computed = view.getComputedStyle.bind(view);
-  view.getComputedStyle = ((el: Element) => {
-    const style = computed(el);
-    return new Proxy(style, {
-      get(target, key) {
-        if (key === "getPropertyValue") {
-          return (name: string) =>
-            name === "--image" ? (el.classList.contains("box") ? '"ui_box"' : "") : target.getPropertyValue(name);
-        }
-        return Reflect.get(target, key);
-      },
-    });
-  }) as typeof view.getComputedStyle;
-  const reports: Report[] = [];
-  const app = (h.ui as any).app;
-  const emit = app.emit.bind(app);
-  app.emit = (message: any) => {
-    if (message?.method === "ui/style-image") {
-      reports.push(message.params);
+  const checkpoint = h.game.save();
+  cascadeStyleImages(h.overlay, (el) => (el.classList.contains("box") ? '"ui_box"' : ""));
+  const frames: FrameRequestCallback[] = [];
+  h.overlay.ownerDocument.defaultView!.requestAnimationFrame = (frame: FrameRequestCallback) => frames.push(frame);
+  const tick = async () => {
+    for (const frame of frames.splice(0)) {
+      frame(0);
     }
-    return emit(message);
+    await flushMicrotasks(25);
   };
+  const reports = captureStyleImageReports(h.ui);
   await h.preview(OPEN_LINE);
   await flushMicrotasks(40);
-  return { h, reports };
+  await tick();
+  return { h, reports, tick, checkpoint };
 }
 
 const box = (h: DOMHarness): HTMLElement => {
@@ -86,23 +74,68 @@ const box = (h: DOMHarness): HTMLElement => {
   return found;
 };
 
-const read = async (h: DOMHarness) => {
-  (h.ui as any).readStyleImages();
-  await flushMicrotasks(20);
-};
+const drawn = (holder: HTMLElement) => ({
+  display: holder.style.display,
+  pictures: [...holder.querySelectorAll(".image > .instance")].map((instance) => ({
+    image: instance.getAttribute("image"),
+    shown: instance.querySelector("img.object") != null,
+  })),
+});
 
-describe("a style-drawn picture after a new player manager takes over the same elements (#3120)", () => {
-  test("the reused holder reports its picture to the new manager, so the engine draws it", async () => {
-    const { h, reports } = await previewed();
-    await read(h);
-    expect(reports.map((report) => report.image)).toEqual(["ui_box"]);
-    expect(box(h).style.display).not.toBe("none");
+const DRAWN = { display: "", pictures: [{ image: "ui_box", shown: true }] };
+
+describe("a style-drawn picture after the player's elements are reused by a rebuilt game (#3120)", () => {
+  test("is drawn again when a new player manager takes over the same elements", async () => {
+    const { h, reports, tick } = await previewed();
     const before = box(h);
+    expect(reports.map((report) => report.image)).toEqual(["ui_box"]);
+    expect(drawn(before)).toEqual(DRAWN);
     reports.length = 0;
     await h.rerender(SOURCE, OPEN_LINE);
     expect(box(h)).toBe(before);
-    await read(h);
+    await tick();
     expect(reports.map((report) => report.image)).toEqual(["ui_box"]);
-    expect(box(h).style.display).not.toBe("none");
+    expect(drawn(before)).toEqual(DRAWN);
+  });
+
+  test("is drawn again when the player samples it before the reconnected game rebuilds it", async () => {
+    const { h, reports, tick, checkpoint } = await previewed();
+    const before = box(h);
+    expect(drawn(before)).toEqual(DRAWN);
+    reports.length = 0;
+    expect(h.game.load(checkpoint)).toBe(true);
+    await h.game.connect((message) => h.router.receive(message));
+    expect(h.overlay.querySelector(".box")).toBe(before);
+    expect((h.game.module.ui as any).findElementById((before as any).__sdId)).toBeUndefined();
+    await tick();
+    expect(reports.map((report) => report.image)).toEqual(["ui_box"]);
+    await h.preview(OPEN_LINE);
+    h.game.module.ui.sweepReconcile();
+    await flushMicrotasks(25);
+    expect(box(h)).toBe(before);
+    await tick();
+    expect(drawn(before)).toEqual(DRAWN);
+  });
+
+  test("is drawn again when a request from the game it replaced is answered after the reconnect", async () => {
+    const { h, tick, checkpoint } = await previewed();
+    const before = box(h);
+    expect(drawn(before)).toEqual(DRAWN);
+    const engine = h.game.module.ui as any;
+    const id = (before as any).__sdId;
+    const replaced = engine.findElementById(id);
+    const pending = engine.sampleStyleBend({ elements: new Set([replaced]), queued: new Map(), pending: new Map(), settled: false });
+    h.game.context.system.composeBeats = true;
+    expect(h.game.load(checkpoint)).toBe(true);
+    await h.game.connect((message) => h.router.receive(message));
+    await h.preview(OPEN_LINE);
+    h.game.module.ui.sweepReconcile();
+    await flushMicrotasks(40);
+    expect(engine.findElementById(id)).not.toBe(replaced);
+    expect(box(h)).toBe(before);
+    await tick();
+    expect(await pending).toEqual([]);
+    await tick();
+    expect(drawn(before)).toEqual(DRAWN);
   });
 });

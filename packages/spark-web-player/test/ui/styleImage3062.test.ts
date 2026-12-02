@@ -3,6 +3,7 @@ import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordinator";
 import { MorphPlayback } from "../../src/app/morph/MorphPlayback";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
+import { cascadeStyleImages, captureStyleImageReports, type StyleImageReport } from "./styleImageBridge";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -45,8 +46,6 @@ scene start
 end
 `;
 
-type Report = { element: string; image: string };
-
 const cascaded = (el: Element): string => {
   const inline = (el as HTMLElement).style?.getPropertyValue("--image");
   if (inline) {
@@ -65,28 +64,8 @@ async function open() {
   const h = createDOMHarness(SOURCE, 0, { files: FILES, autoOpenAll: false });
   await h.ready;
   await flushMicrotasks(10);
-  const view = h.overlay.ownerDocument.defaultView!;
-  const computed = view.getComputedStyle.bind(view);
-  view.getComputedStyle = ((el: Element) => {
-    const style = computed(el);
-    return new Proxy(style, {
-      get(target, key) {
-        if (key === "getPropertyValue") {
-          return (name: string) => (name === "--image" ? cascaded(el) : target.getPropertyValue(name));
-        }
-        return Reflect.get(target, key);
-      },
-    });
-  }) as typeof view.getComputedStyle;
-  const reports: Report[] = [];
-  const app = (h.ui as any).app;
-  const emit = app.emit.bind(app);
-  app.emit = (message: any) => {
-    if (message?.method === "ui/style-image") {
-      reports.push(message.params);
-    }
-    return emit(message);
-  };
+  cascadeStyleImages(h.overlay, cascaded);
+  const reports = captureStyleImageReports(h.ui);
   return { h, reports };
 }
 
@@ -103,7 +82,7 @@ const read = async (h: DOMHarness) => {
   await flushMicrotasks(10);
 };
 
-const named = (h: DOMHarness, reports: Report[]) =>
+const named = (h: DOMHarness, reports: StyleImageReport[]) =>
   reports.map((report) => [h.overlay.ownerDocument.getElementById(report.element)?.classList[0], report.image]);
 
 describe("the player reports a style's `image` (#3062)", () => {
@@ -179,14 +158,8 @@ describe("the player reports a style's `image` (#3062)", () => {
     const view = badge.ownerDocument.defaultView!;
     const frames: FrameRequestCallback[] = [];
     view.requestAnimationFrame = (frame: FrameRequestCallback) => frames.push(frame);
-    const pictures: string[] = [];
-    const emit = ui.app.emit.bind(ui.app);
-    ui.app.emit = (message: any) => {
-      if (message?.method === "ui/style-image" && message.params.element === badge.__sdId) {
-        pictures.push(message.params.image);
-      }
-      return emit(message);
-    };
+    const reports = captureStyleImageReports(ui, (report) => report.element === badge.__sdId);
+    const pictures = () => reports.map((report) => report.image);
     let request = 0;
     const mark = (value: string | null) =>
       ui.onReceiveRequest({
@@ -202,12 +175,12 @@ describe("the player reports a style's `image` (#3062)", () => {
     badge.style.setProperty("--image", '"ui_box"');
     await mark("");
     await tick();
-    expect(pictures).toEqual(["ui_box"]);
+    expect(pictures()).toEqual(["ui_box"]);
     await mark(null);
     await tick();
     await mark("");
     await tick();
-    expect(pictures).toEqual(["ui_box", "ui_box"]);
+    expect(pictures()).toEqual(["ui_box", "ui_box"]);
   });
 
   test("stops reading a reused holder once a reconcile removes its mark", async () => {
@@ -400,17 +373,7 @@ end
     });
     await h.ready;
     await flushMicrotasks(10);
-    const view = h.overlay.ownerDocument.defaultView!;
-    const computed = view.getComputedStyle.bind(view);
-    view.getComputedStyle = ((el: Element) =>
-      new Proxy(computed(el), {
-        get(target, key) {
-          if (key === "getPropertyValue") {
-            return (name: string) => (name === "--image" ? cascaded(el) : target.getPropertyValue(name));
-          }
-          return Reflect.get(target, key);
-        },
-      })) as typeof view.getComputedStyle;
+    cascadeStyleImages(h.overlay, cascaded);
     (h.game.context.system as any).composeBeats = true;
     (h.game.context.system as any).previewing = undefined;
     h.jumpTo("start");
@@ -439,17 +402,7 @@ end
     });
     await h.ready;
     await flushMicrotasks(10);
-    const view = h.overlay.ownerDocument.defaultView!;
-    const computed = view.getComputedStyle.bind(view);
-    view.getComputedStyle = ((el: Element) =>
-      new Proxy(computed(el), {
-        get(target, key) {
-          if (key === "getPropertyValue") {
-            return (name: string) => (name === "--image" ? cascaded(el) : target.getPropertyValue(name));
-          }
-          return Reflect.get(target, key);
-        },
-      })) as typeof view.getComputedStyle;
+    cascadeStyleImages(h.overlay, cascaded);
     (h.game.context.system as any).composeBeats = true;
     (h.game.context.system as any).previewing = undefined;
     h.jumpTo("start");

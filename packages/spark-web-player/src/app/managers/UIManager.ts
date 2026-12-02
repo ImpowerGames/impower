@@ -574,7 +574,13 @@ export default class UIManager extends Manager {
   }
 
   beginReconcilePass(content = false) {
-    this._styleImageSampled = new WeakMap();
+    if (content) {
+      for (const holder of this._imageHolders) {
+        this._styleImageSampled.delete(holder);
+      }
+    } else {
+      this._styleImageSampled = new WeakMap();
+    }
     this._staleIds.clear();
     this._staleImageTargets.clear();
     this._staleTextTargets.clear();
@@ -733,6 +739,7 @@ export default class UIManager extends Manager {
 
   protected holdImage(holder: HTMLElement) {
     this._imageHolders.add(holder);
+    this._styleImageSampled.delete(holder);
     this.watchStyleImages();
   }
 
@@ -764,9 +771,10 @@ export default class UIManager extends Manager {
     for (const id of elements) {
       this._styleImagesAsked.set(id, (this._styleImagesAsked.get(id) ?? 0) + 1);
     }
+    const sampled = this._styleImageSampled;
     try {
       await this.nextFrame();
-      return this.readStyleImages(new Set(elements));
+      return this.readStyleImages(new Set(elements), sampled);
     } finally {
       for (const id of elements) {
         const count = (this._styleImagesAsked.get(id) ?? 1) - 1;
@@ -789,15 +797,21 @@ export default class UIManager extends Manager {
     return id;
   }
 
-  protected sampleStyleImage(holder: HTMLElement): { picture: string; last: string | undefined } {
+  protected sampleStyleImage(
+    holder: HTMLElement,
+    sampled = this._styleImageSampled,
+  ): { picture: string; last: string | undefined } {
     const view = holder.ownerDocument.defaultView;
     const picture = view ? readCssPictureName(view.getComputedStyle(holder).getPropertyValue("--image")) : "";
-    const last = this._styleImageSampled.get(holder);
-    this._styleImageSampled.set(holder, picture);
+    const last = sampled.get(holder);
+    sampled.set(holder, picture);
     return { picture, last };
   }
 
-  protected readStyleImages(asked?: ReadonlySet<string>): Record<string, string> {
+  protected readStyleImages(
+    asked?: ReadonlySet<string>,
+    askedSampled = this._styleImageSampled,
+  ): Record<string, string> {
     const values: Record<string, string> = {};
     for (const holder of this._imageHolders) {
       const id = this.styleImageHolderId(holder);
@@ -805,7 +819,7 @@ export default class UIManager extends Manager {
         continue;
       }
       if (asked?.has(id)) {
-        values[id] = this.sampleStyleImage(holder).picture;
+        values[id] = this.sampleStyleImage(holder, askedSampled).picture;
         continue;
       }
       if (!asked && this._styleImagesAsked.has(id)) {
