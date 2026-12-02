@@ -476,6 +476,7 @@ interface StyleBend {
   pending: Map<Element, string>;
   settled: boolean;
   sampled?: boolean;
+  presence?: true;
   leaving?: Map<Element, StyleImageRecord>;
   showing?: { elements: Set<Element>; writes: Promise<unknown>[] };
 }
@@ -2295,6 +2296,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (!showing?.elements.delete(element)) {
         continue;
       }
+      if (bend.settled || !this.ownsPresence(bend, element)) {
+        return true;
+      }
       const settled =
         !this.presenceImages(element).has("initial") ||
         bend.settled ||
@@ -2430,6 +2434,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       queued: new Map(),
       pending: new Map(),
       settled: false,
+      presence: true,
       ...(presence === "hide"
         ? {
             leaving: new Map(
@@ -2485,6 +2490,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (picture === undefined || !(bend.leaving || this.attached(element))) {
         continue;
       }
+      if (bend.presence && (bend.settled ? !release : !this.ownsPresence(bend, element))) {
+        continue;
+      }
       const settled = instant(element) || bend.settled || (bend.line !== undefined && this._line !== bend.line);
       if (bend.leaving) {
         const departed = settled ? undefined : this.bendDeparture(element, picture, bend.leaving.get(element));
@@ -2504,6 +2512,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const done = await Promise.all(writes);
     bend.pending.clear();
     return done;
+  }
+
+  protected ownsPresence(bend: StyleBend, element: Element): boolean {
+    for (let node: Element | null = element; node; node = node.parent) {
+      if (this._presence.get(node)?.bend === bend) {
+        return true;
+      }
+    }
+    return false;
   }
 
   protected bendDeparture(element: Element, picture: string, record: StyleImageRecord | undefined): Promise<void> | undefined {

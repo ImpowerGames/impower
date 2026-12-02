@@ -6,6 +6,7 @@ import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTest
 const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
 <g data-name="shape.dialogue default"><path data-name="rim" d="M0,0 L100,0 L100,100 L0,100Z" fill="#000"/></g>
 <g data-name="shape.folded"><path data-name="rim" d="M10,10 L90,10 L90,90 L10,90Z" fill="#000"/></g>
+<g data-name="shape.wide"><path data-name="rim" d="M0,30 L100,30 L100,70 L0,70Z" fill="#000"/></g>
 </svg>`;
 
 const ASSETS = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }] as any[];
@@ -84,6 +85,7 @@ interface Player {
   holdBends(): void;
   releaseBends(): Promise<void>;
   releasePresence(): Promise<void>;
+  raw(message: any): void;
 }
 
 
@@ -242,6 +244,10 @@ async function player(): Promise<Player> {
         receive(message);
       }
       await pump();
+    },
+    raw(message: any) {
+      answered.add(message.id);
+      receive(message);
     },
     async releasePresence() {
       for (const id of shows.splice(0)) {
@@ -560,6 +566,57 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: loadedTag, image: "ui_box" } } as any);
     await flushMicrotasks(20);
     expect(restored().map((m: any) => [shown(m), m.params.instant, morphs(m)])).toEqual([["ui_box", true, []]]);
+  });
+
+  test("an `@initial` sample captured before the arrival is settled and answered after it draws nothing", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui;
+    ui.setMotion(true);
+    const connection = p.h.game.connection as any;
+    const wrapped = connection.receive;
+    const stalled: any[] = [];
+    connection.receive = (message: any) =>
+      message?.method === "ui/style-images" && "id" in message ? stalled.push(message) : wrapped(message);
+    await ui.openLayout("menu");
+    await flushMicrotasks(20);
+    expect(stalled.length).toBe(1);
+    const box = (ui as any).findIds("box")[0] as string;
+    ui.setMotion(false);
+    connection.receive = wrapped;
+    const before = writesTo(p, "box").length;
+    for (const message of stalled) {
+      p.raw({ ...message, result: { [box]: "ui_box:shape.folded" } });
+    }
+    await p.pump();
+    expect(writesTo(p, "box").slice(before).map(shown)).toEqual(["ui_box"]);
+  });
+
+  test("a departure whose sample is answered after a new picture claimed the holder leaves that picture alone", async () => {
+    const p = await opened();
+    const ui = p.h.game.module.ui;
+    const box = (ui as any).findIds("box")[0] as string;
+    const connection = p.h.game.connection as any;
+    const wrapped = connection.receive;
+    const stalled: any[] = [];
+    connection.receive = (message: any) =>
+      message?.method === "ui/style-images" && "id" in message ? stalled.push(message) : wrapped(message);
+    void ui.image.write("box", [{ control: "hide" }] as any, false);
+    await flushMicrotasks(20);
+    expect(p.sent.filter((m) => m?.method === "ui/presence").flatMap((m) => m.params.effects)).toContainEqual({
+      element: box,
+      presence: "hide",
+    });
+    expect(stalled.length).toBe(1);
+    const hideSample = stalled.splice(0);
+    void ui.image.write("box", [{ control: "show", assets: ["ui_box:shape.wide"] }] as any, false);
+    await flushMicrotasks(20);
+    const before = writesTo(p, "box").length;
+    for (const message of hideSample) {
+      p.raw({ ...message, result: { [box]: "ui_box:shape.folded" } });
+    }
+    await flushMicrotasks(20);
+    expect(writesTo(p, "box").slice(before).map(shown)).not.toContain("ui_box:shape.folded");
+    connection.receive = wrapped;
   });
 
   test("with motion off the element shows its settled picture at once", async () => {
