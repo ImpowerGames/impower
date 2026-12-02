@@ -7,7 +7,7 @@ import { readJson } from "../../../scripts/review-job-store.mjs";
 import { removeJobDir } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, MAIN_WORKFLOW } from "./issue-run.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch } from "./checkpoint.mjs";
-import { narrowCi, narrowText, readNarrow, suiteRunAt } from "./narrow-tail.mjs";
+import { latestChecks, narrowCi, narrowText, readNarrow, readProtection, resultOf, suiteRunAt } from "./narrow-tail.mjs";
 import { FIRST_CHECKPOINT_ROUND, roundState, readJournals, restore, acceptanceApplies, checkpointEvidence, trustedCoordinators, writersOf, localGit, threadName } from "./review-checkpoint.mjs";
 
 export { parseCriteria, mainVerdict };
@@ -30,20 +30,8 @@ export const invokes = (record) => {
   return new RegExp(`(?<![0-9])${Number(record.issue)}(?![0-9])`).test(text);
 };
 
-const PASSED = new Set(["SUCCESS", "NEUTRAL"]);
-const PENDING = new Set(["", "PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING", "REQUESTED"]);
 export function classifyChecks(checks, required) {
-  const when = (c) => Date.parse(c.startedAt ?? c.completedAt ?? "") || 0;
-  const latest = new Map();
-  for (const c of checks) {
-    const key = `${c.workflow ?? ""}/${c.name}`, seen = latest.get(key);
-    if (!seen || when(c) >= when(seen)) latest.set(key, c);
-  }
-  return [...latest.values()].map((c) => {
-    const s = String(c.state ?? "").toUpperCase();
-    const result = PASSED.has(s) ? "passed" : s === "SKIPPED" ? "skipped" : PENDING.has(s) ? "pending" : "failed";
-    return { name: c.name, workflow: c.workflow ?? null, state: c.state ?? null, result, required: required.includes(c.name) };
-  });
+  return latestChecks(checks).map((c) => ({ name: c.name, workflow: c.workflow ?? null, state: c.state ?? null, result: resultOf(c.state), required: required.includes(c.name) }));
 }
 const label = (c) => (c.workflow ? `${c.workflow} / ${c.name}` : c.name);
 function ciBlockers(checks, required, head) {
@@ -110,7 +98,7 @@ function narrowFacts({ record, ticket, pr, pull, comments, chain, client, git, p
   try { decisions = restore(comments, { trusted: trustedCoordinators(record, ticket), record, pr }); } catch { return null; }
   const a = acceptanceOn(decisions, chain);
   if (!a.applies || !SHA.test(a.decision.range?.from ?? "") || !git.tree || !client.suiteRun) return null;
-  const requiredChecks = () => { if (/unreadable/.test(protection.source)) throw new Error(protection.source); return protection.required; };
+  const requiredChecks = () => { if (protection.unreadable || /unreadable/.test(protection.source)) throw new Error(protection.source); return protection.required; };
   return readNarrow({ tree: git.tree, from: a.decision.range.from, head: pull.head, basisRun: client.suiteRun, requiredChecks });
 }
 
@@ -688,25 +676,7 @@ export function integrationClient(names, checkout, { exec = execFileSync, spawn 
       };
     },
     comments: (n, ticket) => { const t = ticket === undefined ? { repo: tickets, number: n } : thread(n, ticket); return JSON.parse(run(["api", "--paginate", "--slurp", `repos/${t.repo}/issues/${t.number}/comments`])).flat(); },
-    protection: (branch) => {
-      const required = new Set(), sources = [];
-      try {
-        const p = JSON.parse(run(["api", `repos/${repository}/branches/${branch}/protection/required_status_checks`]));
-        for (const c of p.contexts ?? []) required.add(c);
-        for (const c of p.checks ?? []) required.add(c.context);
-        sources.push("branch protection");
-      } catch (error) {
-        if (/HTTP 404|not enabled|not protected/i.test(`${error.stderr ?? ""} ${error.message}`)) sources.push("branch protection (no required checks)");
-        else sources.push(`branch protection unreadable (${String(error.stderr || error.message).trim().split("\n")[0]}); GitHub's merge state still applies it`);
-      }
-      let mergeQueue = false;
-      for (const rule of JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/rules/branches/${branch}`])).flat()) {
-        if (rule.type === "required_status_checks") for (const c of rule.parameters?.required_status_checks ?? []) required.add(c.context);
-        if (rule.type === "merge_queue") mergeQueue = true;
-      }
-      sources.push("rulesets");
-      return { required: [...required], mergeQueue, source: sources.join("; ") };
-    },
+    protection: (branch) => readProtection(run, repository, branch),
     mainRuns: (branch) => JSON.parse(run(["run", "list", "--repo", repository, "--workflow", REPOSITORY_WORKFLOW, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
     mainRunJobs: (id) => JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/actions/runs/${id}/jobs?per_page=100`])).flatMap((p) => p.jobs ?? []).map((j) => ({ name: j.name, conclusion: j.conclusion })),
     suiteRun: suiteRunAt(run, repository),
@@ -773,6 +743,10 @@ export function waitForChecks({ client, pr, seconds, interval = 15, sleep = paus
     sleep(Math.min(interval * 1000, Math.max(0, deadline - now())));
   }
 }
+export function waitForMerge({ client, pr, seconds, facts, ...timing }) {
+  const settled = (pull) => pull.head === facts.pull.head && Boolean(facts.narrow) && narrowCi({ checks: pull.checks, required: facts.protection.required, narrow: facts.narrow }).applies;
+  return waitForChecks({ client, pr, seconds, settled, ...timing });
+}
 const liveScope = (record) => () => readIssueScope({ issue: record.issue, tickets: repositoriesOf(record).tickets, split: repositoriesOf(record).split }, githubClient(record, record.checkout));
 
 export function main(argv, { clientFor = integrationClient, gitFor = integrationGit, github, snapshotFor = liveSnapshot, scopeFor = liveScope } = {}) {
@@ -794,9 +768,7 @@ export function main(argv, { clientFor = integrationClient, gitFor = integration
       if (o.wait !== undefined) {
         const seconds = Number(o.wait);
         if (!Number.isFinite(seconds) || seconds < 0) throw new Error("--wait must be a number of seconds, 0 or more");
-        const facts = gatherFacts({ record, ticket, pr, client, git });
-        const settled = (pull) => pull.head === facts.pull.head && Boolean(facts.narrow) && narrowCi({ checks: pull.checks, required: facts.protection.required, narrow: facts.narrow }).applies;
-        waited = waitForChecks({ client, pr, seconds, settled });
+        waited = waitForMerge({ client, pr, seconds, facts: gatherFacts({ record, ticket, pr, client, git }) });
         if (waited.moved) return { admitted: false, merged: false, waited, gate: { blockers: [`the head moved from ${waited.head} to ${waited.moved} while its checks were awaited`] } };
       }
       const result = mergeAdmitted(file(), { coordinator: o.coordinator, expectRevision, ticket, pr, expectHead: waited?.head, takeSnapshot: snapshotFor(record, ticket), readScope: scopeNow, client, git, afterIntent: saved });

@@ -254,8 +254,8 @@ try {
     const sourceHead = tail("packages/core/src/core.ts", "export const more = 2;\n", "fix: source tail");
     const wideHead = tail("change.txt", "wide\n", "fix: wide tail");
     git(checkout, "checkout", "-q", "main");
-    const suite = (name, state) => ({ name, workflow: "Test Suite", state });
-    pull.checks = [suite("test-suite", "IN_PROGRESS"), suite("packages/core", "SUCCESS"), suite("packages/ui", "QUEUED")];
+    const suite = (name, state, startedAt = "2026-11-01T00:01:00Z") => ({ name, workflow: "Test Suite", state, startedAt });
+    pull.checks = [suite("packages/core", "FAILURE", "2026-11-01T00:00:00Z"), suite("test-suite", "IN_PROGRESS"), suite("packages/core", "SUCCESS"), suite("packages/ui", "QUEUED")];
     pull.basis = { [from]: { run: 31, jobs: [{ name: "packages/core", conclusion: "success" }, { name: "packages/ui", conclusion: "success" }, { name: "test-suite", conclusion: "success" }] } };
     const decideAt = (head) => { pull.head = head; const ev = evidence(); return rc.decide(structuredClone(record()), { ticket: 42, kind: "accept-unreviewed", maintainerRequest: released9043, assessment: acceptance, inspected: ev.range.diffSha256, evidence: ev }); };
     const narrow = decideAt(testHead);

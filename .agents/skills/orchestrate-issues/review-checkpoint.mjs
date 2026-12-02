@@ -9,7 +9,7 @@ import { reviewJobFiles } from "../../../scripts/review-job-root.mjs";
 import { readJournalRows, reviewAccounting } from "../../../scripts/agent-handoff.mjs";
 import { readRepos } from "../../repos.mjs";
 import { requestFacts } from "../ask-maintainer/maintainer-request.mjs";
-import { narrowCi, narrowText, readNarrow, requiredChecksOf, suiteRunAt, treeReader } from "./narrow-tail.mjs";
+import { latestChecks, narrowCi, narrowText, readNarrow, requiredChecksOf, suiteRunAt, treeReader } from "./narrow-tail.mjs";
 import { MAIN_BRANCH, branchTicket, heldRequest, releaseRaised, launchDirOf, postedReviewRounds, readRecord, repositoriesOf, requestsTracker, startRepositories, updateRecord } from "./issue-run.mjs";
 
 export const FIRST_CHECKPOINT_ROUND = 3;
@@ -201,7 +201,7 @@ export function checkpointEvidence({ pr, state, pull, comments, git, trusted, re
     if (!adjudication) blockers.push(`report ${r.comment} (round ${r.round}, ${r.reviewerId ?? "reviewer"}) has no adjudication comment naming it`);
     return { ...r, adjudication: adjudication?.id ?? null, adjudicatedAt: adjudication?.created_at ?? null };
   });
-  const checks = pull.checks.map((c) => ({ name: c.name, ...(c.workflow !== undefined && { workflow: c.workflow }), state: c.state, ...(c.startedAt && { startedAt: c.startedAt }), ...(c.completedAt && { completedAt: c.completedAt }), result: checkResult(c.state) }));
+  const checks = latestChecks(pull.checks).map((c) => ({ name: c.name, ...(c.workflow !== undefined && { workflow: c.workflow }), state: c.state, ...(c.startedAt && { startedAt: c.startedAt }), ...(c.completedAt && { completedAt: c.completedAt }), result: checkResult(c.state) }));
   if (ci && !checks.length) blockers.push(`no CI check has started on ${pull.head}`);
   const failed = checks.filter((c) => c.result === "failed");
   if (ci && failed.length) blockers.push(`CI failed on ${pull.head}: ${failed.map((c) => `${c.name} ${c.state}`).join(", ")}`);

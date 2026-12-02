@@ -719,11 +719,15 @@ try {
     blocked(gate(42, record(), { ...narrowed(["packages/core/test/core.test.ts"]), narrow: { ...narrowed(["packages/core/test/core.test.ts"]).narrow, from: h42[2] } }), /still pending/, "a tail read from another range does not count");
     const corePending = { head: correction, checks: pull42.checks.map((c) => (c.name === "packages/core" ? suite("packages/core", "IN_PROGRESS") : c)) };
     const narrowFacts = narrowed(["packages/core/test/core.test.ts"]);
-    const settled = (p) => nt.narrowCi({ checks: p.checks, required: narrowFacts.protection.required, narrow: narrowFacts.narrow }).applies;
     const timeline = [corePending, corePending, corePending, { head: correction, checks: pull42.checks }];
     let polls = 0;
-    const waited = ig.waitForChecks({ client: { pull: () => timeline[Math.min(polls++, timeline.length - 1)] }, pr: 142, seconds: 600, sleep: () => {}, now: () => 0, settled });
-    assert.deepEqual([waited, polls], [{ head: correction, pending: [], tolerated: ["Test Suite / test-suite", "Test Suite / app"] }, 4], "the wait holds while the affected package runs and ends once only checks a narrow tail tolerates are pending");
+    const waited = ig.waitForMerge({ client: { pull: () => timeline[Math.min(polls++, timeline.length - 1)] }, pr: 142, seconds: 600, facts: narrowFacts, sleep: () => {}, now: () => 0 });
+    assert.deepEqual([waited, polls], [{ head: correction, pending: [], tolerated: ["Test Suite / test-suite", "Test Suite / app"] }, 4], "the merge wait holds while the affected package runs and ends once only checks a narrow tail waives are pending");
+    polls = 0;
+    const wideWait = ig.waitForMerge({ client: { pull: () => timeline[Math.min(polls++, timeline.length - 1)] }, pr: 142, seconds: 60, facts: { ...narrowFacts, narrow: null }, sleep: () => {}, now: () => polls * 15000 });
+    assert.deepEqual(wideWait.pending, ["Test Suite / test-suite", "Test Suite / app"], "without a narrow tail the merge wait runs until no check is pending or the time is up");
+    const mergeCase = source.slice(source.indexOf(`case "merge": {`), source.indexOf(`case "criteria":`));
+    assert.match(mergeCase, /waited = waitForMerge\(\{ client, pr, seconds, facts: gatherFacts\(/, "the merge command waits through waitForMerge with the gate's own facts");
     Object.assign(pull42, kept);
   }
   const stale = commitIn(worktrees[42], "beta.txt", "late change\n", "fix: late change (#42)");
