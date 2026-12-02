@@ -46,11 +46,35 @@ const CHANGE_MORPHS = {
   phone_out: { to: { shape: "box" } },
 };
 
+const pictures = (style: Record<string, any> | undefined): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(style ?? {}).flatMap(([key, value]) =>
+      key === "image" ? [["", value]] : value && typeof value === "object" && "image" in value ? [[key, value.image]] : [],
+    ),
+  );
+
+const BOX_PICTURES = {
+  "": "ui_box",
+  "@showing(action)": "ui_box:rim.action",
+  "@showing(display)": "ui_box:screen.on",
+  "@showing(simultaneous)": "ui_box:header.on",
+  "@showing(phone)": "ui_box:shape.phone",
+};
+
+const BUTTON_PICTURES = {
+  "": "ui_button",
+  "@hovered": "ui_button:pose.raised",
+  "@pressed": "ui_button:pose.pressed",
+};
+
 describe("the bending box sample and its worked example in Screens (#3066)", () => {
   test("the sample project compiles with no diagnostics, and its box follows the kinds of line", () => {
     const program = compile(SAMPLE_SCRIPT);
     expect(diagnosticsOf(program)).toEqual([]);
     expect(program.styleImages?.["box"]).toEqual({ showing: ["action", "display", "phone", "simultaneous"], always: true });
+    expect(pictures(program.context?.["style"]?.["box"])).toEqual(BOX_PICTURES);
+    expect(pictures(program.context?.["style"]?.["menu_button"])).toEqual(BUTTON_PICTURES);
+    expect(pictures(program.context?.["style"]?.["continue_indicator"])).toEqual({ "": "ui_arrow" });
     expect(program.morphs?.change).toMatchObject(CHANGE_MORPHS);
   });
 
@@ -68,6 +92,8 @@ describe("the bending box sample and its worked example in Screens (#3066)", () 
       expect(diagnosticsOf(compile(`${example}\nscene start\n  Hello.\nend\n`))).toEqual([]);
     }
     expect(diagnosticsOf(compile(`define ben as character with\n  name = "BEN"\nend\n${screen}\n${story}`))).toEqual([]);
+    expect(pictures(compile(`${screen}\nscene start\n  Hello.\nend\n`).context?.["style"]?.["box"])).toEqual(BOX_PICTURES);
+    expect(pictures(compile(`${screen}\n${around}\nscene start\n  Hello.\nend\n`).context?.["style"]?.["menu_button"])).toEqual(BUTTON_PICTURES);
     expect(compile(bends!).morphs?.change).toEqual(CHANGE_MORPHS);
   });
 

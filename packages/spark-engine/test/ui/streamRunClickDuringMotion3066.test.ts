@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { wire } from "./harness/wireMessages";
 
 const SOURCE = `define ui as config with
   layouts_initial = { "textbox" }
@@ -55,13 +56,6 @@ const said = (h: Harness): string =>
   Object.values(coordinator(h)?._instructions?.text ?? {})
     .flatMap((events: any) => events.map((e: any) => e.text))
     .join("");
-
-const wire = (messages: any[]): any[] =>
-  messages.flatMap((m: any) =>
-    (m?.method === "ui/batch" || m?.method === "ui/beat") && Array.isArray(m.params?.messages)
-      ? wire(m.params.messages)
-      : [m],
-  );
 
 const BUBBLE = /dialogue_bubble-(\d+)$/;
 

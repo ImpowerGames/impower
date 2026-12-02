@@ -169,7 +169,7 @@ shape.box default
 - `header` is a switch. With it off, the wedge's three points lie on the frame's top edge, so it covers nothing; with it on, they rise above the frame on the right.
 - `shape.phone` draws the rim, the frame and the paper on one black slab that fills the picture.
 
-Each state pairs with every other by the labels `rim`, `frame`, `paper` and `wedge`, so any change of state bends the same four shapes.
+Every state draws `rim`, `frame` and `paper`, so any change of state pairs those three labels and bends each shape into its counterpart. Only the box with its screen off draws `wedge`. A change into the display screen or the phone leaves the wedge with no counterpart, so it goes through the morph's `fallback`, a fade ([Drawings that should not pair](./PortraitMorphs.md#drawings-that-should-not-pair)); with `header` off it lies flat on the frame's edge and the fade shows nothing, and with `header` on the raised wedge fades while the rest bends.
 
 #### The screen and the style
 
