@@ -79,7 +79,7 @@ const launch = (mode) => {
 
 {
   const { planFile, plan, rows, journal } = launch("post-then-refuse");
-  await runHandoff(planFile);
+  await assert.doesNotReject(runHandoff(planFile), "a reviewer that posted its report before a refused final turn completes its launch");
   const list = rows();
   assert.deepEqual(list.map((row) => row.event).slice(-2), ["completed", "finished"], "the journal ends completed then finished");
   assert.equal(list.find((row) => row.event === "exited").code, 1);
@@ -179,6 +179,10 @@ refuses(/does not end/, "a launch that exited 0 and was blocked for another reas
 refuses(/stopped/, "a launch the launcher stopped is refused", withRows((list) => { list.find((row) => row.event === "exited").stopped = true; }));
 refuses(/changed/, "a launch whose reviewer changed the reviewed worktree is refused", withRows((list) => { list.splice(list.findIndex((row) => row.event === "exited") + 1, 0, { time: "2026-12-03T06:03:37.000Z", event: "review-state-checked", index: 0, step: "review", headUnchanged: true, changedPaths: 3, installChanges: [] }); }));
 refuses(/no launcher plan/, "a journal no plan names is refused", () => fs.writeFileSync(blockedPlanFile, JSON.stringify({ ...blockedPlan, journal: path.join(blockedDir, "other.jsonl") })));
+refuses(/another reason/, "a nonzero exit blocked by a delegated execution failure is refused", withRows((list) => { list.at(-1).reason = "Delegated test run failed to drain; inspect the service log"; }));
+refuses(/another reason/, "a nonzero exit blocked for another step is refused", withRows((list) => { list.at(-1).reason = list.at(-1).reason.replace("Role review failed", "Role implement failed"); }));
+refuses(/journalled no check/, "a report checked after the exit with no journalled worktree check is refused", withRows((list) => { list.at(-1).reason += "; its report is not counted: git status failed"; }));
+refuses(/drain is not confirmed/, "a launch with an undrained execution service is refused", withRows((list) => { list.splice(list.findIndex((row) => row.event === "running"), 0, { time: "2026-12-03T05:46:42.900Z", event: "execution-service", index: 0, step: "review", directory: path.join(scratch, "service") }); }));
 refuses(/does not end/, "a journal with no exited row is refused", withRows((list) => { list.splice(list.findIndex((row) => row.event === "exited"), 1); }));
 console.log("PASS: record-report refuses a nonzero exit without a valid artifact, the launch's own report on its thread during its run, or an unchanged worktree");
 
@@ -211,5 +215,9 @@ assert.deepEqual(reviewAccounting(after).rounds[0].pending, [], "the round count
 assert.deepEqual(reviewAccounting(after).completions.find((entry) => entry.file === blockedJournal).comments, [7369398317]);
 assert.deepEqual(roundState(after).blockers, []);
 assert.throws(() => recordCoordinatorReport(blockedJournal, 7369398317, readBack), /does not end/, "a recorded journal is not recorded twice");
+reset();
+fs.writeFileSync(completionFile, JSON.stringify({ ...completion, commentIds: [7369398316, 7369398317] }));
+recordCoordinatorReport(blockedJournal, 7369398317, readBack);
+assert.deepEqual(readJournalRows(blockedJournal).map((row) => row.event).slice(-3), ["completed", "report-posted", "finished"], "an artifact naming the report among several comments completes from the report's read-back");
 console.log("PASS: record-report completes a journal blocked by a nonzero exit after the reviewer posted, and the round counts the reviewer");
 fs.rmSync(scratch, { recursive: true, force: true });

@@ -474,7 +474,7 @@ function reviewerPostedCompletion(review, posted, body, commentId) {
   let next, summary;
   if (review.wroteArtifact) {
     const done = review.done;
-    if (done?.head !== review.head || typeof done.summary !== "string" || !done.summary.trim() || !Array.isArray(done.commentIds) || !done.commentIds.every((id) => id === commentId) || !review.next.includes(done.next)) throw new Error(`Launch ${review.index} completion artifact at ${review.launching.completion} must name head ${review.head}, a summary, a declared transition and no comment but ${commentId}`);
+    if (done?.head !== review.head || typeof done.summary !== "string" || !done.summary.trim() || !Array.isArray(done.commentIds) || !(review.failedExit ? done.commentIds.includes(commentId) : done.commentIds.every((id) => id === commentId)) || !review.next.includes(done.next)) throw new Error(`Launch ${review.index} completion artifact at ${review.launching.completion} must name head ${review.head}, a summary, a declared transition and ${review.failedExit ? `comment ${commentId} among its comments` : `no comment but ${commentId}`}`);
     ({ next, summary } = done);
   } else {
     if (review.next.length !== 1) throw new Error(`Launch ${review.index} wrote no completion artifact and its step declares ${review.next.length} transitions, so the transition its report takes is unknown`);
@@ -493,9 +493,14 @@ function failedExitReview(rows, blocked, journalFile) {
   const exited = rows.find((row) => row.event === "exited" && row.index === index);
   if (!exited || exited.code === 0 || !Number.isFinite(Date.parse(exited.time))) throw notAwaiting(`launch ${index} records no nonzero exit, and its blocked reason is not "${NEEDS_POSTED_IDS}"`);
   if (exited.stopped) throw new Error(`Launch ${index}'s reviewer was stopped by its launcher (${blocked.reason ?? "no reason recorded"}), so its report is not counted`);
+  const exitBlock = /^Role (.+?) failed(?:; route unavailable: .*?)?; inspect [^;]+?(; its report is not counted: .*)?$/s.exec(blocked.reason ?? "");
+  if (!exitBlock || exitBlock[1] !== launching.step) throw notAwaiting(`launch ${index} exited with code ${exited.code}, but its launcher blocked it for another reason (${blocked.reason ?? "no reason recorded"}), which a report cannot answer`);
+  const evidence = launchEvidence(rows, index);
+  if (evidence.service && !evidence.drained) throw new Error(`Launch ${index} started a delegated execution service whose drain is not confirmed, so its commands may still run; resolve that with confirm-drained, not record-report`);
   if (launching.reportPosting === "coordinator") throw new Error(`Launch ${index}'s reviewer had no GitHub access and exited with code ${exited.code}, so it posted no report of its own`);
   if (rows.some((row) => row.event === "completed" && row.index === index)) throw new Error(`Launch ${index} already has a completed row`);
   const state = rows.find((row) => row.event === "review-state-checked" && row.index === index);
+  if (!state && exitBlock[2]) throw new Error(`Launch ${index}'s launcher checked its report after the exit but journalled no check of the reviewed head, worktree and install, so the review is not counted`);
   if (state && (state.error || state.headUnchanged !== true || state.changedPaths !== 0 || !Array.isArray(state.installChanges) || state.installChanges.length)) throw new Error(`Launch ${index}'s reviewer left the reviewed head, worktree or install changed or unchecked (${JSON.stringify({ headUnchanged: state.headUnchanged, changedPaths: state.changedPaths, installChanges: state.installChanges, error: state.error })})`);
   const thread = rows.find((row) => row.event === "coordinator")?.thread;
   if (typeof thread?.repo !== "string" || !Number.isSafeInteger(thread.number) || typeof thread.issueUrl !== "string") throw new Error("Journal's coordinator row names no review thread on which its reviewer posted");
