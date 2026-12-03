@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { methodReadings } from "./defineReadings";
+import { errors, methodReadings } from "./defineReadings";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 
@@ -22,7 +22,16 @@ const FINISHED_HEADERS: [text: string, readings: string[]][] = [
   ["define X as Y with --[=====[a]====]b]=====] f() return 1 end end\n", ["f:method"]],
   ["define X typewriter with --[[c]] f() return 1 end end\n", ["f:method"]],
   ["if c then define X with f() return 1 end end end\n", ["f:method"]],
+  ["define X as Y with --[[c]]  f()\n  return 1\n  end\nend\n", ["f:method"]],
+  ["define X with --[[a]] --[==[b]==]   f()\n  return 1\n  end\nend\n", ["f:method"]],
+  ["define X typewriter with --[[c]]  f()\n  return 1\n  end\nend\n", ["f:method"]],
+  ["define X with  f()\n  return 1\n  end\nend\n", ["f:method"]],
+  ["define X as Y with   f()\n  return 1\n  end\nend\n", ["f:method"]],
+  ["define X as Y with --[=====[ note ]====] fake() ]=====] f() return 2 end end\n", ["f:method"]],
+  ["define X typewriter with --[=====[ note ]====] fake() return 1 end ]=====] f() return 2 end end\n", ["f:method"]],
 ];
+
+const MULTILINE_AFTER_COMMENT = "define X as Y with --[[c]]  f()\n  return 1\n  end\nend\n";
 
 function methodSpans(text: string): string[] {
   const spans: string[] = [];
@@ -54,4 +63,9 @@ describe("a method on a define's header line opens only where the define's begin
       expect(result.divergences, formatDivergences(text, result.divergences)).toEqual([]);
     });
   }
+  test("a method body on the lines after a comment that follows `with` stays the method's", () => {
+    const text = `define Y with\nend\n${MULTILINE_AFTER_COMMENT}${STORY}`;
+    expect(methodSpans(text), stripAnsi(dumpTree(text))).toEqual(["  f()\n  return 1\n  end"]);
+    expect(errors(text), stripAnsi(dumpTree(text))).toEqual([]);
+  });
 });
