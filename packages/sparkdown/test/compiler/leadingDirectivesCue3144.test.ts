@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, errorsOf, storyBeats } from "../program/programHarness";
+import { compileScript, errorsOf, MAIN_URI, storyBeats } from "../program/programHarness";
 
 const DEFS = `define ada as character with
   name = "ADA"
@@ -47,5 +47,24 @@ describe("leading directives before a speaker with a cue (#3144)", () => {
 
   test("a cue with no leading directives is unchanged", () => {
     expect(characterOf(`ADA [receive]: Hello there.`)).toBe("ADA [receive]");
+  });
+
+  test.each([
+    ["ADA [re[ceive]]", "re[ceive"],
+    [`${DIRECTIVES} ADA [re[ceive]]`, "re[ceive"],
+    [`${DIRECTIVES} ADA [two words]`, "two words"],
+  ])("a malformed cue `%s` keeps its variant warning on the cue", (cue, written) => {
+    const line = `${cue}: Hello there.`;
+    const source = `${DEFS}
+scene start
+  ${line}
+end
+`;
+    const { program } = compileScript(source);
+    const lineIndex = source.split("\n").indexOf(`  ${line}`);
+    const warnings = (program.diagnostics?.[MAIN_URI] ?? [])
+      .filter((d) => (typeof d.message === "string" ? d.message : d.message.value) === "A variant uses letters, digits and `_`.")
+      .map((d) => ({ line: d.range.start.line, text: line.slice(d.range.start.character - 2, d.range.end.character - 2) }));
+    expect(warnings).toEqual([{ line: lineIndex, text: written }]);
   });
 });
