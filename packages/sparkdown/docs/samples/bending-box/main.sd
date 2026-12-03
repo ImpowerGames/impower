@@ -10,6 +10,10 @@ define ben as character with
   name = "BEN"
 end
 
+define display as typewriter with
+  letter_pause = 0.04
+end
+
 screen textbox {
   frame {
     box { image }
@@ -350,7 +354,7 @@ scene start
   ADA: This box is one picture. A dialogue line shows its gold rim.
   The rim tucks in behind the black frame for a line of action.
   ADA: It springs back out for dialogue, past its shape and back again.
-  @display: <wait=0.05>PLATFORM 4 -- DEPARTING
+  @display: PLATFORM 4 -- DEPARTING
   ADA: The screen opens back into the box on its own timing.
   Narration tucks the rim in once more.
   ADA [left]: An exchange raises the wedge beside the rim.
