@@ -74,7 +74,7 @@ end
     const story = compileStory(SOURCE);
     const narrator = findDefine(story, "narrator", "typewriter");
     expect(narrator).toBeDefined();
-    const root = story.filter((define) => define.name === "typewriter" && define.type === null);
+    const root = story.filter((define: Define) => define.name === "typewriter" && define.type === null);
     expect(root).toHaveLength(1);
     expect(narrator!.levels[1]).toEqual(root[0]!.levels[0]);
   });
