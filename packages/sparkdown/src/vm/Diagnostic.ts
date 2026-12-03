@@ -1,4 +1,5 @@
 import type { ProgramAddress } from "../compiler/types/ProgramAddress";
+import type { ConditionTaken } from "./VmRunning";
 
 export interface Diagnostic {
   readonly severity: "error" | "warning";
@@ -13,4 +14,5 @@ export interface DeclarationDiagnostic extends Diagnostic {
 
 export interface Declared {
   readonly diagnostics: readonly DeclarationDiagnostic[];
+  readonly conditions: readonly ConditionTaken[];
 }

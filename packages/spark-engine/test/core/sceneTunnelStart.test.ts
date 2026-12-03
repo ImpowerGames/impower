@@ -24,7 +24,11 @@ const START_TUNNEL = [
 
 const watch = (game: any) => {
   const errors: string[] = [];
-  game.story.onError = (message: string) => errors.push(message);
+  const reported = game.Error.bind(game);
+  game.Error = (message: string, ...rest: unknown[]) => {
+    errors.push(String(message));
+    return reported(message, ...rest);
+  };
   return errors;
 };
 

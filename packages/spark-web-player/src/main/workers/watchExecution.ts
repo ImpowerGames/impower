@@ -1,17 +1,15 @@
-import type { WatchedStory } from "@impower/sparkdown/src/runtime/ExecutionWatch";
-
 export const BUSY_NOTICE_AFTER_MS = 250;
 
 export const BUSY_NOTICE_EVERY_MS = 250;
 
-export function watchExecution(options: {
+export function watchExecution<Subject>(options: {
   now: () => number;
   afterYield: (callback: () => void) => void;
-  notice: (story: WatchedStory, busyMs: number) => void;
-}): (story: WatchedStory) => void {
+  notice: (subject: Subject, busyMs: number) => void;
+}): (subject: Subject) => void {
   let stretchStart: number | undefined;
   let lastNotice = 0;
-  return (story) => {
+  return (subject) => {
     const now = options.now();
     if (stretchStart === undefined) {
       stretchStart = now;
@@ -27,7 +25,7 @@ export function watchExecution(options: {
       (lastNotice === stretchStart || now - lastNotice >= BUSY_NOTICE_EVERY_MS)
     ) {
       lastNotice = now;
-      options.notice(story, busyMs);
+      options.notice(subject, busyMs);
     }
   };
 }
