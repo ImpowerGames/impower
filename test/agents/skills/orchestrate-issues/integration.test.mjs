@@ -597,6 +597,11 @@ try {
   const watchDied = ig.mergeAdmitted(recordFile, { coordinator: "local_coord", expectRevision: record().revision, ticket: 41, pr: 141, takeSnapshot: () => snapshotNow(), readScope: () => scopeNow(), client, git: gitOf(src), afterIntent: () => { cp.ensureSaved(recordFile, { coordinator: "local_coord", github: statusGithub, host: SRC }); watchAlive = false; }, checkWatch: () => { if (!watchAlive) throw new Error("This run's check-in is the watch, and no live watch is observed: the watch exited"); } });
   assert.deepEqual([watchDied.merged, watchDied.state, gh.mergeCalls.length], [false, "failed", callsBeforeSave], watchDied.evidence);
   assert.match(watchDied.evidence, /not run: .*no live watch is observed: the watch exited/, "the final gate checks the watch again before the merge call");
+  watchAlive = true;
+  let armed = false, snapshots = 0;
+  const diesLate = ig.mergeAdmitted(recordFile, { coordinator: "local_coord", expectRevision: record().revision, ticket: 41, pr: 141, takeSnapshot: () => { if (armed && ++snapshots === 2) watchAlive = false; return snapshotNow(); }, readScope: () => scopeNow(), client, git: gitOf(src), afterIntent: () => { cp.ensureSaved(recordFile, { coordinator: "local_coord", github: statusGithub, host: SRC }); armed = true; }, checkWatch: () => { if (!watchAlive) throw new Error("This run's check-in is the watch, and no live watch is observed: the watch exited during the final reads"); } });
+  assert.deepEqual([diesLate.merged, diesLate.state, gh.mergeCalls.length, snapshots >= 2], [false, "failed", callsBeforeSave, true], diesLate.evidence);
+  assert.match(diesLate.evidence, /not run: .*the watch exited during the final reads/, "the watch check follows the final gate's last reads");
   const leftDuringOwnership = ig.mergeAdmitted(recordFile, { coordinator: "local_coord", expectRevision: record().revision, ticket: 41, pr: 141, takeSnapshot: () => snapshotNow(), readScope: () => scopeNow(), client, git: gitOf(src), afterIntent: () => cp.ensureSaved(recordFile, { coordinator: "local_coord", github: statusGithub, host: SRC }), ownership: (r, id) => { gh.slices.delete(41); return ig.remoteOwnership(r, id); } });
   gh.slices.add(41);
   assert.deepEqual([leftDuringOwnership.merged, leftDuringOwnership.state, gh.mergeCalls.length], [false, "failed", callsBeforeSave], leftDuringOwnership.evidence);

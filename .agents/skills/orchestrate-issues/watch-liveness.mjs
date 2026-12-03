@@ -1,12 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { alive, currentIdentity, writeExclusive } from "../../../scripts/review-job-store.mjs";
+import { alive, currentIdentity } from "../../../scripts/review-job-store.mjs";
 import { processIdentity } from "../../../scripts/reviewer-slots.mjs";
 
 const S_IFSOCK = 0o140000;
 export const HEARTBEAT_FILE = "watch-heartbeat.json";
-export const LOCK_FILE = "watch.lock";
 const HEARTBEAT_GRACE_MINUTES = 10;
 const WATCH_START = "node .agents/skills/orchestrate-issues/issue-run.mjs watch --record <run.json> --coordinator <session> --work-dir <the record's folder> --observations <file> --preflight <file,file>, started as a background task whose exit wakes this session (never detached, hidden or redirected to nothing)";
 
@@ -28,30 +27,47 @@ export function stdoutTarget({ fstat = () => fs.fstatSync(1), readlink = (p) => 
 }
 
 function watchMode(record) {
-  return record?.checkIn?.state === "none" && record.checkIn.none === "watch";
+  return record?.checkIn?.none === "watch";
 }
 
-const generationOf = (name) => { const m = /^watch\.lock\.(\d+)$/.exec(name); return m ? Number(m[1]) : null; };
+export function samePath(a, b) {
+  const canonical = (p) => { let real; try { real = fs.realpathSync.native(path.resolve(p)); } catch { real = path.resolve(p); } return process.platform === "win32" ? real.toLowerCase() : real; };
+  return canonical(a) === canonical(b);
+}
+
+const LOCK_PREFIX = "watch.lock.";
+const generationOf = (name) => (name.startsWith(LOCK_PREFIX) && /^\d+$/.test(name.slice(LOCK_PREFIX.length)) ? Number(name.slice(LOCK_PREFIX.length)) : null);
+
+function holders(workDir, identify) {
+  return fs.readdirSync(workDir).map((name) => ({ name, n: generationOf(name) })).filter((g) => g.n !== null).sort((a, b) => a.n - b.n).flatMap(({ name, n }) => {
+    const file = path.join(workDir, name), holder = readOptional(file);
+    return holder === undefined ? [] : [{ n, file, holder, state: holder ? running(holder.identity, identify) : "unknown" }];
+  });
+}
+
+function refuseHeld(workDir, held) {
+  const live = held.find((h) => h.state === "running");
+  if (live) throw new Error(`a watch is already running for ${workDir} (pid ${live.holder.identity.pid}); stop it or let it end before starting another`);
+  const unknown = held.find((h) => h.state === "unknown");
+  if (unknown) throw new Error(`the watch lock ${unknown.file} names an owner whose state cannot be read; inspect it before removing it by hand`);
+}
 
 export function acquireWatchLock(workDir, { identity = currentIdentity(), identify = processIdentity, afterRead = () => {} } = {}) {
   const token = randomUUID();
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    const generations = fs.readdirSync(workDir).map(generationOf).filter((n) => n !== null).sort((a, b) => a - b);
-    const top = generations.at(-1) ?? 0;
-    if (top) {
-      const file = path.join(workDir, `${LOCK_FILE}.${top}`), holder = readOptional(file);
-      if (holder !== undefined) {
-        const state = holder ? running(holder.identity, identify) : "unknown";
-        if (state === "running") throw new Error(`a watch is already running for ${workDir} (pid ${holder.identity.pid}); stop it or let it end before starting another`);
-        if (state === "unknown") throw new Error(`the watch lock ${file} names an owner whose state cannot be read; inspect it before removing it by hand`);
-      }
-    }
+    const before = holders(workDir, identify);
+    refuseHeld(workDir, before);
     afterRead();
-    const file = path.join(workDir, `${LOCK_FILE}.${top + 1}`);
-    try { writeExclusive(file, { identity, token }); }
+    const file = path.join(workDir, `${LOCK_PREFIX}${(before.at(-1)?.n ?? 0) + 1}`), temp = path.join(workDir, `.watch-lock-${token}.tmp`);
+    fs.writeFileSync(temp, JSON.stringify({ identity, token }) + "\n");
+    try { fs.linkSync(temp, file); }
     catch (error) { if (error.code === "EEXIST") continue; throw error; }
-    for (const n of generations) fs.rmSync(path.join(workDir, `${LOCK_FILE}.${n}`), { force: true });
-    return { file, release: () => { if (readOptional(file)?.token === token) fs.rmSync(file, { force: true }); } };
+    finally { fs.rmSync(temp, { force: true }); }
+    const release = () => { if (readOptional(file)?.token === token) fs.rmSync(file, { force: true }); };
+    const others = holders(workDir, identify).filter((h) => h.file !== file);
+    try { refuseHeld(workDir, others); } catch (error) { release(); throw error; }
+    for (const h of others) if (readOptional(h.file)?.token === h.holder.token) fs.rmSync(h.file, { force: true });
+    return { file, release };
   }
   throw new Error(`could not take the watch lock in ${workDir}; other starts kept taking it first`);
 }
@@ -76,7 +92,7 @@ export function watchLiveness(recordFile, { now = Date.now(), identify = process
   const file = path.join(path.dirname(recordFile), HEARTBEAT_FILE);
   const beat = readOptional(file);
   if (!beat) return { live: false, reason: beat === undefined ? `no watch heartbeat at ${file}` : `the watch heartbeat ${file} is unreadable` };
-  if (beat.record !== path.resolve(recordFile)) return { live: false, reason: `the watch heartbeat ${file} belongs to the watch of ${beat.record ?? "no record"}, not ${path.resolve(recordFile)}`, beat };
+  if (typeof beat.record !== "string" || !samePath(beat.record, recordFile)) return { live: false, reason: `the watch heartbeat ${file} belongs to the watch of ${beat.record ?? "no record"}, not ${path.resolve(recordFile)}`, beat };
   const limit = ((beat.intervalMinutes ?? 30) + HEARTBEAT_GRACE_MINUTES) * 60000;
   const age = now - Date.parse(beat.checkedAt);
   if (!(age <= limit)) return { live: false, reason: `the watch heartbeat was last written at ${beat.checkedAt}, more than ${Math.round(limit / 60000)} minutes ago`, beat };

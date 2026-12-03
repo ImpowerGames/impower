@@ -71,6 +71,9 @@ for (const [command, invoke, downstream] of gated) {
   beatAt(live.dir);
   assert.throws(() => invoke(live.file), (e) => downstream.test(e.message), `${command} passes the gate with a live watch and reaches its own checks`);
 
+  const carried = recordIn(`${command}-carried`, { interval: 30, job: null, none: "watch", state: "recreate on this coordinator's runner" });
+  assert.throws(() => invoke(carried.file), (e) => refusal.test(e.message) && /no watch heartbeat/.test(e.message), `${command} stays gated while a taken-over watch run recreates its check-in`);
+
   const scheduled = recordIn(`${command}-scheduled`, { interval: 30, job: "job-1", none: null, state: "scheduled" });
   assert.throws(() => invoke(scheduled.file), (e) => downstream.test(e.message), `${command} is not gated on a scheduled check-in`);
 }
@@ -122,6 +125,14 @@ assert.ok(Date.parse(seen.at(-1).checkedAt) > Date.parse(seen[0].checkedAt), "th
 assert.deepEqual(locks(cli.dir), [], "the CLI watch releases its lock when it ends");
 assert.equal(watchLiveness(cli.file, { identify, now: clock }).live, true);
 
+const dotted = recordIn("start-dotted", watchCheckIn);
+fs.writeFileSync(path.join(dotted.dir, "watch.lock.1"), JSON.stringify({ identity: LIVE, token: "t-live" }));
+assert.throws(() => run.main(["watch", "--record", path.join(dotted.dir, ".", "run.json"), "--coordinator", "coord-1", "--work-dir", dotted.dir], { liveness: { stdout: pipe, identity: { pid: 5555, start: "s" }, identify } }), /a watch is already running/, "a record path with a dot segment is the same folder as the work directory");
+const spelled = recordIn("gate-spelled", watchCheckIn);
+beatAt(spelled.dir);
+assert.equal(watchLiveness(path.join(spelled.dir, ".", "run.json"), { identify }).live, true, "an equivalent record path finds its watch");
+if (process.platform === "win32") assert.equal(watchLiveness(path.join(spelled.dir, "RUN.JSON"), { identify }).live, true, "another casing of the record path finds its watch on Windows");
+
 const elsewhere = recordIn("start-elsewhere", watchCheckIn), otherDir = recordIn("start-other-dir", watchCheckIn);
 assert.throws(() => run.main(["watch", "--record", elsewhere.file, "--coordinator", "coord-1", "--work-dir", otherDir.dir], { liveness: { stdout: pipe, identity: LIVE, identify } }), /--work-dir must be the record.s folder/);
 assert.deepEqual([locks(otherDir.dir), fs.existsSync(path.join(otherDir.dir, HEARTBEAT_FILE))], [[], false], "a watch pointed at another run's folder writes nothing there");
@@ -147,7 +158,18 @@ const pausedA = () => { pausedA.calls = (pausedA.calls ?? 0) + 1; if (pausedA.ca
 assert.throws(() => acquireWatchLock(lockDir, { identity: LIVE, identify, afterRead: pausedA }), /a watch is already running .* \(pid 8888\)/, "a start whose dead holder was superseded while it paused refuses the new live holder");
 assert.deepEqual([locks(lockDir), lockOf(lockDir).identity.start], [["watch.lock.2"], B.start], "only B holds the lock after the interleaving");
 held.forEach((h) => h.release());
+held.length = 0;
+
+fs.writeFileSync(path.join(lockDir, "watch.lock.1"), JSON.stringify({ identity: DEAD, token: "t-dead" }));
+const resetA = () => { resetA.calls = (resetA.calls ?? 0) + 1; if (resetA.calls === 1) { acquireWatchLock(lockDir, { identity: B, identify }).release(); assert.deepEqual(locks(lockDir), [], "B cleared the dead generation and released its own"); held.push(acquireWatchLock(lockDir, { identity: C, identify })); assert.deepEqual(locks(lockDir), ["watch.lock.1"], "C restarted the numbering at 1"); } };
+assert.throws(() => acquireWatchLock(lockDir, { identity: LIVE, identify, afterRead: resetA }), /a watch is already running .* \(pid 9999\)/, "a start whose number was reused while it paused backs out on the live holder");
+assert.deepEqual([locks(lockDir), lockOf(lockDir).identity.start], [["watch.lock.1"], C.start], "C keeps its lock and the backed-out start leaves nothing");
+held.forEach((h) => h.release());
 table.delete(B.pid); table.delete(C.pid);
+
+fs.writeFileSync(path.join(lockDir, ".watch-lock-interrupted.tmp"), "");
+acquireWatchLock(lockDir, { identity: LIVE, identify }).release();
+assert.deepEqual(locks(lockDir), [], "a start interrupted before publishing its lock leaves nothing that blocks the next start");
 const sameRed = { ...quiet, main: { action: "hold-merges", head: "a".repeat(40), run: 1, failedJobs: ["typecheck"] } };
 const baseline = watchFingerprint(sameRed, []);
 assert.equal(watchVerdict({ plan: sameRed, baseline }).escalate, false, "a red main already present at the first check does not end a restarted watch");
