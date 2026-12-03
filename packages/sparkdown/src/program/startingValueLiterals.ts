@@ -631,3 +631,56 @@ export const unresolvedName = (key: string): string => {
   }
   return key.slice(key.indexOf(":") + 1);
 };
+
+export interface StartSetting {
+  readonly from: string;
+  readonly seed: number;
+  readonly values: readonly { readonly key: string; readonly value: Literal }[];
+  readonly args?: readonly Literal[];
+}
+
+const PRESET_PREFIXES = ["store:", "visits:", "place:"];
+
+export const startSettingOf = (
+  from: string,
+  set: Readonly<StartingValueSet> | undefined,
+  parameters: readonly string[],
+): StartSetting => {
+  let seed = 0;
+  const values: { key: string; value: Literal }[] = [];
+  const args: Literal[] = [];
+  let lastArg = -1;
+  for (const [key, text] of Object.entries(set ?? {})) {
+    const parsed = parseLiteral(text);
+    if (!parsed.ok) {
+      continue;
+    }
+    const value = parsed.value;
+    if (key === SEED_KEY) {
+      if (typeof value === "number" && Number.isInteger(value)) {
+        seed = value;
+      }
+    } else if (key.startsWith("param:")) {
+      const param = parameters.findIndex((name) => paramKey(name) === key);
+      if (param >= 0) {
+        args[param] = value;
+        lastArg = Math.max(lastArg, param);
+      }
+    } else if (PRESET_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+      values.push({ key, value });
+    }
+  }
+  return {
+    from,
+    seed,
+    values,
+    ...(lastArg >= 0 ? { args: Array.from({ length: lastArg + 1 }, (_, i) => args[i] ?? null) } : {}),
+  };
+};
+
+export const startSettingKey = (setting: StartSetting | null | undefined): string =>
+  JSON.stringify(setting ?? null, (_key, value) =>
+    typeof value === "number" && (!Number.isFinite(value) || Object.is(value, -0))
+      ? { number: formatLiteral(value) }
+      : value,
+  );

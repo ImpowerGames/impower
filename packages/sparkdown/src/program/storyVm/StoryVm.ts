@@ -113,14 +113,18 @@ import {
   statementSave,
 } from "../ProgramSave";
 import { SymbolKind, UNDEFINED_KIND } from "../ProgramSymbols";
-import { bindStartArguments, valueOfLiteral } from "../startingValues";
+import {
+  applyStartPreset,
+  bindStartArguments,
+  carryStoreListing,
+  valueOfLiteral,
+} from "../startingValues";
 import { framesOf, setVariableIn, threadsOf, variablesOf } from "./debugView";
 import { DecisionScript } from "./DecisionScript";
 import { snapshotsSize } from "./snapshotSize";
 import { definesOf } from "./storyDefines";
 import { StoryRefs, type TableMap } from "./StoryRefs";
 import {
-  applyPreset,
   applySaveValuesTo,
   placedKeyOf,
   saveValuesOf,
@@ -419,6 +423,8 @@ export class StoryVm implements Vm {
       this._untouched = declarations === null;
       if (declarations === null) {
         this.tablesReplaced();
+      } else {
+        carryStoreListing(previous.root, root);
       }
       return {
         ok: true,
@@ -479,7 +485,7 @@ export class StoryVm implements Vm {
           story.resetSeed = seed;
           declared = this.declare();
         }
-        skipped = applyPreset(story, preset);
+        skipped = applyStartPreset(story, preset);
       }
       this.place(target);
       this._loaded = null;
@@ -1330,13 +1336,7 @@ export class StoryVm implements Vm {
     const root = story.root;
     const flow = root.flowAt(target.address);
     if (target.args && flow && flow.flow >= 0) {
-      bindStartArguments(story, {
-        from: root.table.symbols[flow.flow]!,
-        seed: story.state.storySeed,
-        stores: [],
-        counts: [],
-        args: [...target.args],
-      });
+      bindStartArguments(story, root.table.symbols[flow.flow]!, target.args);
     }
   }
 

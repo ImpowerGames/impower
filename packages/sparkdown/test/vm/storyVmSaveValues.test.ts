@@ -138,4 +138,28 @@ describe("the story VM's save value operations over ProgramStory", () => {
     expect(other.applySaveValues([{ key: `local:${frame}:item`, value: 2 }]).skipped).toEqual([]);
     expect(other.saveValues().frames[frame]!.scopes.flat()).toContainEqual({ name: "item", value: 2 });
   });
+
+  test("lists a store and a local whose tables hold a function as partial literals", () => {
+    const story = script(
+      "store kit = {count = 2, use = function() return 1 end}",
+      "scene start",
+      "  local pack = {size = 3, open = function() return 2 end}",
+      "  First.",
+      "  Second.",
+      "end",
+    );
+    const { vm } = vmOf(story);
+    vm.run();
+    const { values, frames } = vm.saveValues();
+    expect(values).toContainEqual({
+      key: "store:kit",
+      value: { entries: [{ key: "count", value: 2 }], partial: true },
+    });
+    expect(frames.flatMap((frame) => frame.scopes.flat())).toContainEqual({
+      name: "pack",
+      value: { entries: [{ key: "size", value: 3 }], partial: true },
+    });
+    expect(vm.applySaveValues([{ key: "store:kit", value: { entries: [{ key: "count", value: 4 }], partial: true } }]).skipped).toEqual([]);
+    expect(vm.global("kit")).toEqual({ ok: true, value: { count: 4 } });
+  });
 });
