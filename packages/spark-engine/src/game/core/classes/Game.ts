@@ -19,6 +19,7 @@ import type {
   Diagnostic,
   Ending as StoryEnding,
   Host,
+  Literal,
   RunResult,
   SnapshotId,
   Standing,
@@ -107,7 +108,12 @@ import {
 import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
 import { uuid } from "@impower/sparkdown/src/compiler/utils/uuid";
 import { rootLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
-import { executionWatch } from "@impower/sparkdown/src/runtime/ExecutionWatch";
+import {
+  executionWatch,
+  type WatchedStory,
+} from "@impower/sparkdown/src/runtime/ExecutionWatch";
+import { ambientReads } from "@impower/sparkdown/src/runtime/AmbientReads";
+import { storyDraws } from "@impower/sparkdown/src/runtime/StoryRandom";
 import { ErrorType as InkErrorType } from "@impower/sparkdown/src/runtime/Error";
 import type { CallStack } from "@impower/sparkdown/src/runtime/CallStack";
 import { InkObject } from "@impower/sparkdown/src/runtime/Object";
@@ -381,7 +387,6 @@ export class Game<T extends M = {}> {
 
   protected _seed: number | undefined;
 
-  protected _runCounts = { draws: 0, ambientReads: 0 };
 
   protected _scripts: string[] = [];
   get scripts() {
@@ -604,8 +609,6 @@ export class Game<T extends M = {}> {
     return this._entryCode.addresses;
   }
 
-  protected _executedLog: number[] = [];
-  protected _beatLog: number[] = [];
 
   protected _dataWatches: {
     dataId: string;
@@ -846,6 +849,7 @@ export class Game<T extends M = {}> {
     this._rewindBeats = options.rewindBeats ?? 128;
     this._host = this.storyHost(options.progress);
     this._program = this.updateProgram(options.program);
+    this.watchDirectRuns();
 
     this._connection = new Connection({
       onReceive: (msg) => this.onReceive(msg),
@@ -984,6 +988,7 @@ export class Game<T extends M = {}> {
       const set = this._vm.setProgramRoot(chunks, {
         initializersChanged: !Game.initializersKept(before, program),
       });
+      Game.refuseDeclared(set.diagnostics);
       this.loseTargetWatch();
       this._declarationsCarried = set.declarations === "carried";
       if (set.declarations === "rerun") {
@@ -997,12 +1002,14 @@ export class Game<T extends M = {}> {
         );
       }
     } else {
-      this._vm = createStoryVm(chunks, this._host, {
+      const created = createStoryVm(chunks, this._host, {
         saveHistory: this._saveHistory,
         rewindBeats: this._rewindBeats,
         processEscapes: false,
         collapseWhitespace: false,
-      }).vm;
+      });
+      Game.refuseDeclared(created.diagnostics);
+      this._vm = created.vm;
       this._declarationsRun += 1;
     }
     this._vm.trackChanges(program.sparkle?.layouts ? "on" : "off");
@@ -1250,6 +1257,13 @@ export class Game<T extends M = {}> {
     this._definesContextRevision = revision;
     this._definesContextBuilds++;
     this._definesContextBuilt = true;
+  }
+
+  protected static refuseDeclared(diagnostics: readonly Diagnostic[]): void {
+    const first = diagnostics[0];
+    if (first) {
+      throw new Error(first.message);
+    }
   }
 
   protected static initializersKept(
@@ -2059,16 +2073,41 @@ export class Game<T extends M = {}> {
     to: ProgramAddress,
     budget?: Parameters<typeof Game.planRoute>[4],
   ): RoutePlan | null {
-    const outer = executionWatch.listener;
-    executionWatch.listener = (running) => {
-      const at = (running as ProgramStory).currentAddress;
-      this._host.progress(at >= 0 ? at : null);
-      outer?.(running);
-    };
-    try {
-      return Game.planRoute(this.story, this._program, from, to, budget);
-    } finally {
-      executionWatch.listener = outer;
+    return Game.planRoute(this.story, this._program, from, to, budget);
+  }
+
+  protected static readonly _directlyRun = new Set<WeakRef<Game<any>>>();
+
+  protected static readonly noticeDirectRun = (running: WatchedStory): void => {
+    for (const ref of Game._directlyRun) {
+      const game = ref.deref();
+      if (!game) {
+        Game._directlyRun.delete(ref);
+      } else if (game.story === running) {
+        const at = (running as ProgramStory).currentAddress;
+        game._host.progress(at >= 0 ? at : null);
+        return;
+      }
+    }
+  };
+
+  protected _directRunRef?: WeakRef<Game<any>>;
+
+  protected watchDirectRuns(): void {
+    this._directRunRef = new WeakRef(this);
+    Game._directlyRun.add(this._directRunRef);
+    executionWatch.listener = Game.noticeDirectRun;
+  }
+
+  protected unwatchDirectRuns(): void {
+    if (this._directRunRef) {
+      Game._directlyRun.delete(this._directRunRef);
+    }
+    if (
+      Game._directlyRun.size === 0 &&
+      executionWatch.listener === Game.noticeDirectRun
+    ) {
+      executionWatch.listener = null;
     }
   }
 
@@ -2165,7 +2204,8 @@ export class Game<T extends M = {}> {
     this._routeTargetWrote = undefined;
     this._routeTargetVisits = undefined;
     this._routeUnrepeatable = undefined;
-    const counted = { ...this._runCounts };
+    const drawn = storyDraws.count;
+    const read = ambientReads.count;
 
     const previewing = this._context.system.previewing;
     this._context.system.previewing = undefined;
@@ -2177,7 +2217,7 @@ export class Game<T extends M = {}> {
         this._modules[k]?.onReplay();
       }
       this.replayRoute(route, fromCheckpoint);
-      unrepeatable = this.countedSince(counted);
+      unrepeatable = storyDraws.count !== drawn || ambientReads.count !== read;
       this.noteRouteTarget();
     } finally {
       if (this._simulation === "simulating") {
@@ -2189,7 +2229,9 @@ export class Game<T extends M = {}> {
         this._routeTargetWrote = undefined;
         this._routeTargetVisits = undefined;
       }
-      this._routeUnrepeatable = unrepeatable ?? this.countedSince(counted);
+      this._routeUnrepeatable =
+        unrepeatable ??
+        (storyDraws.count !== drawn || ambientReads.count !== read);
       this._replaying = false;
       this._context.system.simulating = undefined;
       this._context.system.previewing = previewing;
@@ -2197,13 +2239,6 @@ export class Game<T extends M = {}> {
         this._modules[k]?.onReplayEnd();
       }
     }
-  }
-
-  protected countedSince(counted: { draws: number; ambientReads: number }): boolean {
-    return (
-      this._runCounts.draws !== counted.draws ||
-      this._runCounts.ambientReads !== counted.ambientReads
-    );
   }
 
   protected noteRouteTarget(): void {
@@ -2817,6 +2852,7 @@ export class Game<T extends M = {}> {
 
   destroy(): void {
     this.cancelPreview();
+    this.unwatchDirectRuns();
     this._destroyed = true;
     this._settleDestroyed();
     this._clock?.stop();
@@ -3607,7 +3643,8 @@ export class Game<T extends M = {}> {
     if (seed !== undefined) {
       this._seed = seed;
     }
-    this._vm.reset(this._seed);
+    const { diagnostics } = this._vm.reset(this._seed);
+    diagnostics.forEach((diagnostic) => this.reportDiagnostic(diagnostic));
     this.loseTargetWatch();
     this._storyEnded = null;
   }
@@ -4028,8 +4065,6 @@ export class Game<T extends M = {}> {
   }
 
   protected noteRun(run: RunResult, overran: boolean): void {
-    this._runCounts.draws += run.draws;
-    this._runCounts.ambientReads += run.ambientReads;
     const diagnostics = overran ? run.diagnostics.slice(0, -1) : run.diagnostics;
     for (const diagnostic of diagnostics) {
       this.reportDiagnostic(diagnostic);
@@ -4287,6 +4322,9 @@ export class Game<T extends M = {}> {
       return;
     }
     const menu = this.menuShowing();
+    if (!Number.isInteger(index) || index < 0 || index >= menu.length) {
+      throw new Error("choice out of range");
+    }
     const beat = this._run.current;
     let made: { checkpoint: number; text: string } | null = null;
     if (beat?.shown.choices?.length) {
@@ -4308,9 +4346,7 @@ export class Game<T extends M = {}> {
     const picked = menu[index]?.address;
     const option = picked === undefined ? null : this.documentLocationOf(picked);
     this._shownChoices = [];
-    if (!this._vm.choose(index).ok) {
-      return;
-    }
+    this._vm.choose(index);
     this.noteChoiceTaken(menu, index);
     this.checkpoint();
     this.notifyChosePathToContinue(option, made);
@@ -4339,12 +4375,18 @@ export class Game<T extends M = {}> {
       this.resetStory(plan.seed);
       applyStartValues(this.story, plan);
       this._tunnelEndsAtBase = this.jumpEndsTunnelAtBase(address);
-      this._positions.jumpTo(address, plan.args ?? []);
+      this.placeStory(address, plan.args ?? []);
       return;
     }
     this.resetStory();
     this._tunnelEndsAtBase = this.jumpEndsTunnelAtBase(address);
-    this._positions.jumpTo(address);
+    this.placeStory(address);
+  }
+
+  protected placeStory(address: ProgramAddress, args?: readonly Literal[]): void {
+    if (this._positions.jumpTo(address, args)) {
+      throw new Error(`Address not found: ${address}`);
+    }
   }
 
   protected jumpEndsTunnelAtBase(address: ProgramAddress): boolean {

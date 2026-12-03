@@ -231,8 +231,9 @@ const withProgress = <T>(
     if (running === story()) {
       const at = (running as SurfaceStory).currentAddress;
       host.progress(at >= 0 ? at : null);
+    } else {
+      outer?.(running);
     }
-    outer?.(running);
   };
   try {
     return countedWhile(work);
@@ -695,7 +696,7 @@ export class StoryVm implements Vm {
   }
 
   releaseSnapshot(snapshot: SnapshotId): void {
-    this.operate(() => this._snapshots.release(snapshot));
+    this.operate(() => this._snapshots.release(snapshot), false);
   }
 
   snapshotNeeds(snapshot: SnapshotId): readonly SnapshotId[] | null {
@@ -1097,7 +1098,7 @@ export class StoryVm implements Vm {
   protected readonly namesFunction = (value: SymbolValue): boolean =>
     this._story.FunctionTargetOf(value) !== null;
 
-  protected operate<T>(work: () => T): T {
+  protected operate<T>(work: () => T, settleReleases = true): T {
     if (this._busy) {
       throw new Error("A host function called the story VM that is calling it, and a VM is not re-entrant.");
     }
@@ -1107,6 +1108,9 @@ export class StoryVm implements Vm {
     story.onError = null;
     try {
       this.attach();
+      if (settleReleases) {
+        this._snapshots.settle();
+      }
       return work();
     } finally {
       story.onError = onError;

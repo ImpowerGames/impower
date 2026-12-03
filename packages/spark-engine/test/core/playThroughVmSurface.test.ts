@@ -2,9 +2,168 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { Game } from "../../src/game/core/classes/Game";
 
 const CORE = join(dirname(fileURLToPath(import.meta.url)), "../../src/game/core");
+
+const MAIN = "file:///local/main.sd";
+
+const MENU_STORY = [
+  "scene start",
+  "  First.",
+  "  choose",
+  "    * Left",
+  "      Went left.",
+  "    * Right",
+  "      Went right.",
+  "  end",
+  "  Last.",
+  "  fin",
+  "end",
+  "",
+].join("\n");
+
+const compiled = (text: string): SparkProgram => {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [
+      { uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" },
+    ] as never,
+    seedBuiltinsIntoStory: true,
+  });
+  return compiler.compile({ textDocument: { uri: MAIN } }).program as SparkProgram;
+};
+
+const created = (
+  program: SparkProgram,
+  progress?: (game: Game, at: number | null) => void,
+): Game =>
+  new Game({
+    program,
+    progress,
+    now: () => 0,
+    setTimeout: (() => 0) as never,
+    resolve: (path: string) => path,
+    fetch: async () => "",
+    log: () => {},
+  } as never);
+
+const playing = (text: string): Game => {
+  const game = created(compiled(text));
+  game.start();
+  return game;
+};
+
+const atSecond = <T>(second: number, work: () => T): T => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(second * 1000);
+  try {
+    return work();
+  } finally {
+    now.mockRestore();
+  }
+};
+
+const errorsOf = (game: Game): string[] => {
+  const errors: string[] = [];
+  const reported = (game as any).Error.bind(game);
+  (game as any).Error = (message: string, ...rest: unknown[]) => {
+    errors.push(String(message));
+    return reported(message, ...rest);
+  };
+  return errors;
+};
+
+const SPIN = [
+  "function spin()",
+  "  local n = 0",
+  "  for i = 1, 4000 do",
+  "    n = n + 1",
+  "  end",
+  "  return n",
+  "end",
+  "",
+  "scene start",
+  "  Ready.",
+  "end",
+  "",
+].join("\n");
+
+const EXPIRING = [
+  'store check = assert(os.time() < 2, "expired initializer")',
+  "scene start",
+  "  Hello.",
+  "end",
+  "",
+].join("\n");
+
+const STAMPED = [
+  "store stamp = os.time()",
+  "scene start",
+  "  A",
+  "  Stamp {stamp}.",
+  "end",
+  "",
+].join("\n");
+
+const clickUntil = (game: Game, reached: () => boolean): void => {
+  for (let guard = 0; guard < 20 && !reached(); guard += 1) {
+    game.clickedToContinue();
+  }
+  expect(reached()).toBe(true);
+};
+
+const choosing = (game: Game) => () => game.vm.standing().status === "choosing";
+
+const ended = (game: Game) => () => game.ending !== null;
+
+describe("a game played through the story VM's surface", () => {
+  test("takes the choice the menu shows, records it, and ends the story with fin", () => {
+    const game = playing(MENU_STORY);
+    clickUntil(game, choosing(game));
+    const chosen = game.checkpoints.length;
+    game.chosePathToContinue(1);
+    expect(game.checkpoints.checkpointAt(chosen)?.runtime.ce.at(-1)).toEqual({
+      options: ["Left", "Right"],
+      selected: 1,
+    });
+    clickUntil(game, ended(game));
+    expect(game.ending?.kind).toBe("fin");
+    expect(JSON.parse(game.save()).ending).toBe("fin");
+  });
+
+  test("rewinds to the menu, shows its choices again and takes the other one", async () => {
+    const game = playing(MENU_STORY);
+    const chosen: { checkpoint: number; text: string }[] = [];
+    game.connection.outgoing.addListener("*", (message: any) => {
+      if (message.method === "game/chosePathToContinue") {
+        chosen.push(message.params);
+      }
+    });
+    clickUntil(game, choosing(game));
+    game.chosePathToContinue(1);
+    clickUntil(game, ended(game));
+    const rolled = await game.rollBack("choice", chosen[0]!.checkpoint);
+    expect(rolled).toMatchObject({
+      moved: true,
+      restored: { choices: ["Left", "Right"], chosen: 1 },
+    });
+    expect(choosing(game)()).toBe(true);
+    game.chosePathToContinue(0);
+    expect(chosen.map((made) => made.text)).toEqual(["Right", "Left"]);
+    clickUntil(game, ended(game));
+    expect(game.ending?.kind).toBe("fin");
+  });
+
+  test("refuses a choice the menu does not hold, leaving the menu showing", () => {
+    const game = playing(MENU_STORY);
+    clickUntil(game, choosing(game));
+    expect(() => game.chosePathToContinue(2)).toThrow("choice out of range");
+    expect(choosing(game)()).toBe(true);
+  });
+});
 
 const SPARKDOWN = "@impower/sparkdown/src/";
 
@@ -38,15 +197,13 @@ describe("play, choices, endings and checkpoints reach the story VM through its 
     expect(existsSync(join(CORE, "utils/imageParts.ts"))).toBe(false);
   });
 
-  test("the game imports none of the VM's images, positions, step limit or process-wide counters", () => {
+  test("the game imports none of the VM's images, positions or step limit", () => {
     expect(
       internalsImportedBy(sourceOf("classes/Game.ts")).filter((module) =>
         [
           "program/ProgramImages",
           "program/ProgramStoryState",
           "runtime/StoryException",
-          "runtime/AmbientReads",
-          "runtime/StoryRandom",
         ].includes(module),
       ),
     ).toEqual([]);
@@ -67,5 +224,44 @@ describe("the scan the check is held to", () => {
       "program/ProgramImages",
       "runtime/Value",
     ]);
+  });
+});
+
+describe("what the game hears of its story outside the VM's runs", () => {
+  test("hears the progress of a function its story runs directly, as a layout's handler does", () => {
+    const heard: (number | null)[] = [];
+    const game = created(compiled(SPIN), (_game, at) => heard.push(at));
+    try {
+      heard.length = 0;
+      game.story.EvaluateFunction("spin", []);
+      expect(heard.length).toBeGreaterThan(0);
+    } finally {
+      game.destroy();
+    }
+  });
+
+  test("refuses to start a story whose declarations raise an error", () => {
+    const program = atSecond(1, () => compiled(EXPIRING));
+    expect(() => atSecond(3, () => created(program))).toThrow("expired initializer");
+  });
+
+  test("reports an error the declarations raise when a jump resets the story", () => {
+    const program = atSecond(1, () => compiled(EXPIRING));
+    const game = atSecond(1, () => created(program));
+    const errors = errorsOf(game);
+    atSecond(3, () => game.jumpToFlow("start"));
+    expect(errors.join(" ")).toContain("expired initializer");
+  });
+
+  test("counts a clock read in the declarations a route replays as making the route unrepeatable", () => {
+    const program = compiled(STAMPED);
+    const game: any = created(program);
+    game.setStartFrom({ file: MAIN, line: STAMPED.split("\n").indexOf("  Stamp {stamp}.") });
+    const to = game.startAddress;
+    const route = Game.planRoute(game.story, program, game.routeStartOf(to), to);
+    expect(route).not.toBeNull();
+    game.patchAndSimulateRoute(route!);
+    expect(game.simulation).toBe("success");
+    expect(game._routeUnrepeatable).toBe(true);
   });
 });

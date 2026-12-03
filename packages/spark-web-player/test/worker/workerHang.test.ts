@@ -211,9 +211,10 @@ describe("the worker's notices", () => {
     try {
       await h.compile();
       await h.select(LAST);
+      const earlier = busyNotices(h).length;
       runFor(h, h.workerState.gameState.game!, BUSY_NOTICE_AFTER_MS);
       await settle();
-      const [notice] = busyNotices(h);
+      const notice = busyNotices(h)[earlier];
       expect(notice.params.busyMs).toBe(BUSY_NOTICE_AFTER_MS);
       expect(notice.params.routingTo).toEqual({ file: MAIN_URI, line: LAST });
       expect(notice.params.location?.uri).toBe(MAIN_URI);
@@ -235,9 +236,10 @@ describe("the worker's notices", () => {
       await settle();
       const running = h.playing();
       expect(running != null).toBe(true);
+      const earlier = busyNotices(h).length;
       runFor(h, running!, BUSY_NOTICE_AFTER_MS);
       await settle();
-      const [notice] = busyNotices(h);
+      const notice = busyNotices(h)[earlier];
       expect(notice.params.routingTo).toBeNull();
       await h.controller.stopGame("quit");
     } finally {

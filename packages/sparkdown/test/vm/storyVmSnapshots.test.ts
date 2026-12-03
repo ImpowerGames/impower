@@ -114,4 +114,15 @@ describe("the story VM's snapshot operations over ProgramStory", () => {
     expect(vm.loadSnapshot(after)).toEqual({ ok: false, failure: { kind: "unloadable" } });
     expect(vm.loadSnapshot(-1)).toEqual({ ok: false, failure: { kind: "staleSnapshot" } });
   });
+
+  test("gives a released snapshot that nothing needs a new id when the same story is captured again", () => {
+    const { vm } = vmOf(STORY);
+    expect(vm.history()).toEqual([]);
+    const first = vm.captureBeat("delta");
+    vm.releaseSnapshot(first);
+    const again = vm.captureBeat("delta");
+    expect(again).not.toBe(first);
+    expect(vm.canRestore(first)).toBe(false);
+    expect(vm.canRestore(again)).toBe(true);
+  });
 });

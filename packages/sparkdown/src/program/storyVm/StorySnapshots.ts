@@ -18,6 +18,7 @@ export class StorySnapshots {
   protected _owned = new Map<SnapshotId, ProgramImage>();
   protected _paused = new WeakSet<ProgramImage>();
   protected _released = new Set<SnapshotId>();
+  protected _unsettled = new Set<SnapshotId>();
 
   constructor(protected readonly recorded: () => readonly ProgramImage[]) {}
 
@@ -26,6 +27,7 @@ export class StorySnapshots {
     const id = this.idOf(image);
     this._owned.set(id, image);
     this._released.delete(id);
+    this._unsettled.delete(id);
     if (!known) {
       this.notePaused(image, paused);
     }
@@ -74,15 +76,33 @@ export class StorySnapshots {
     this._owned.delete(id);
     if (this._images.has(id)) {
       this._released.add(id);
+      this._unsettled.add(id);
     }
   }
 
+  settle(): void {
+    if (this._unsettled.size === 0) {
+      return;
+    }
+    const needed = this.needed();
+    for (const id of this._unsettled) {
+      this.forgetUnless(id, needed);
+    }
+    this._unsettled.clear();
+  }
+
   protected forgetIfReleased(id: SnapshotId): void {
+    if (this._released.has(id)) {
+      this.forgetUnless(id, this.needed());
+    }
+  }
+
+  protected forgetUnless(id: SnapshotId, needed: ReadonlySet<ProgramImage>): void {
     if (!this._released.has(id)) {
       return;
     }
     const image = this._images.get(id)?.deref();
-    if (image && this.needed().has(image)) {
+    if (image && needed.has(image)) {
       return;
     }
     this._released.delete(id);
@@ -112,6 +132,7 @@ export class StorySnapshots {
       if (!ref.deref() && !this._owned.has(id)) {
         this._images.delete(id);
         this._released.delete(id);
+        this._unsettled.delete(id);
       }
     }
   }
