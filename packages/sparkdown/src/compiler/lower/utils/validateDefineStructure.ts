@@ -127,6 +127,25 @@ export function validateDefineStructure(
     !!headerEnd && !!getDescendent("LuauWithKeyword", headerEnd);
   const endNode = findChildByName(node, "LuauDefine_end");
   const hasEnd = !!endNode && !!getDescendent("LuauEndKeyword", endNode);
+  const diagnostics: InkDiagnostic[] = [];
+  const parentNode = header ? getDescendent("LuauDefineParentName", header) : null;
+  const parentType = parentNode ? ctx.read(parentNode.from, parentNode.to).trim() : "";
+  const nameNode = header ? getDescendent("LuauDefineName", header) : null;
+  if (
+    nameNode &&
+    parentNode &&
+    header &&
+    getDescendent("LuauInheritanceMissingAs", header)
+  ) {
+    const name = ctx.read(nameNode.from, nameNode.to);
+    diagnostics.push(
+      error(
+        `This define header is missing \`as\` between \`${name}\` and \`${parentType}\`: \`define ${name} as ${parentType} with\`.`,
+        nameNode.from,
+        parentNode.to,
+      ),
+    );
+  }
   let rest = header ? (content?.firstChild ?? null) : null;
   while (rest && isTrivia(rest)) rest = rest.nextSibling;
   if (
@@ -138,6 +157,7 @@ export function validateDefineStructure(
   ) {
     const readable = lineTextSpan(headerLine.from, header.to, ctx) ?? headerLine;
     return [
+      ...diagnostics,
       error(
         reachedWith
           ? `This define cannot be read past \`${readable.text}\`. Its properties go on the lines below the header, and it closes with \`end\`.`
@@ -148,9 +168,6 @@ export function validateDefineStructure(
     ];
   }
 
-  const diagnostics: InkDiagnostic[] = [];
-  const parentNode = header ? getDescendent("LuauDefineParentName", header) : null;
-  const parentType = parentNode ? ctx.read(parentNode.from, parentNode.to).trim() : "";
   if (parentNode && STRUCT_KEYWORD_TYPES.has(parentType)) {
     diagnostics.push(
       error(

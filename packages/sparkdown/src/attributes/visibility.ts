@@ -57,16 +57,6 @@ export const evaluateAttributeVisibility = (
   for (const layer of vocabulary.layers) visit(layer);
   for (const [key, scope] of Object.entries(vocabulary.folders)) {
     if (key !== ATTRIBUTE_ROOT && !visible[key]) continue;
-    for (const [group, options] of Object.entries(scope.options)) {
-      if (options.length && !vocabulary.defaultsOptional && !vocabulary.groups[group]?.switch && !choices(group, key).length) {
-        diagnostics.push({
-          code: "missing-folder-default", severity: "warning", group,
-          folder: scope.name,
-          path: key,
-          message: 'Folder "' + scope.name + '" has no resting choice for ' + group + '; its layers are hidden. Mark one ' + group + ' layer default or select ' + group + '.' + options[0] + ' in the script.',
-        });
-      }
-    }
     if (
       Object.hasOwn(selection, "look") &&
       Object.hasOwn(scope.options, "look") &&

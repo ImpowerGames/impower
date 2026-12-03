@@ -82,7 +82,6 @@ export const createBesideImageDefinitions = (
           ? conflictingDefaults(picture, keys, diagnostic, layers)
           : [diagnostic],
       );
-      vocabulary.defaultsOptional = true;
       layeredImages[picture.name] = {
         $type: "layered_image",
         $name: picture.name,

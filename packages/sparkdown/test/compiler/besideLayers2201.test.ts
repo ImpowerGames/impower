@@ -323,9 +323,10 @@ describe("the problems a picture's layer files can have (#1039)", () => {
     expect(warnings(program)).toEqual([]);
   });
 
-  it("keeps the folder stack's warning for a group with no resting choice", () => {
+  it("raises no warning for a group with no default in a folder stack, and shows none of its layers", () => {
     const program = compile([`${P}/mia/90 body.png`, `${P}/mia/30 face.happy.png`, `${P}/mia/30 face.sad.png`], scene("[[mia]]"));
-    expect(warnings(program).map(({ message }) => message).join("\n")).toContain("has no resting choice for face");
+    expect(drawn(program, "mia")).toEqual(["90 body.png"]);
+    expect(warnings(program)).toEqual([]);
   });
 
   it("warns, naming both, for one thing stacked two ways: a file beside a folder stack of its name", () => {

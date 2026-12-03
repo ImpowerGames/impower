@@ -558,7 +558,6 @@ The editor checks the portrait files and the script and reports these in the pro
 - A layer name that does not follow the rules, including one that holds a space character that is not an ordinary space.
 - Two different options marked `default` in the same group in the same folder. Only one can be the default.
 - A one-off option or group spelling close to a repeatedly used name, such as `eybrows.angry` beside `eyebrows.angry`. A unique expression alone is not treated as a typo.
-- A visible folder with named options but no selected or inherited default. Those layers stay hidden until you mark a resting option or select one in the script.
 - An image file missing its stacking-number prefix inside an otherwise numbered raster portrait folder or layer folder.
 - A folder without a number holding layer files inside a portrait folder. It is not a layer of that portrait; start its name with a number and a space to make it one.
 - A numbered folder directly in `assets`. It is in no portrait folder, so it is neither a layer nor a portrait; move it into the portrait folder it belongs to.
