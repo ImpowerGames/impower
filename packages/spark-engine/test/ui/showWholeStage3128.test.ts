@@ -1,0 +1,197 @@
+import { describe, expect, test } from "vitest";
+import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
+import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { wire } from "./harness/wireMessages";
+
+type Harness = ReturnType<typeof createHarness>;
+
+const coordinator = (h: Harness): any => (h.game as any)._coordinator;
+
+async function update(h: Harness, deltaMS = 0) {
+  h.game.update({ deltaMS } as never);
+  await flushMicrotasks(20);
+}
+
+async function press(h: Harness) {
+  await h.game.onReceive(
+    EventMessage.type.notification({ type: "pointerdown", button: 0 } as never),
+  );
+  await update(h);
+}
+
+async function finishLine(h: Harness) {
+  for (let i = 0; i < 80 && !coordinator(h)?._finishedExecution; i++) {
+    h.releasePresence();
+    h.releaseLayout();
+    await flushMicrotasks(20);
+    await update(h, 100);
+  }
+  expect(coordinator(h)?._finishedExecution).toBe(true);
+}
+
+const ANIMATED = `define ada as character with
+  name = "ADA"
+end
+
+define sky as image with
+  src = "https://example.com/sky.png"
+end
+
+define ui as config with
+  layouts_initial = { "textbox" }
+end
+
+screen textbox {
+  frame {
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  character_name #clear { text }
+  dialogue #clear {
+    stroke
+    text
+  }
+}
+
+scene start
+  [[show backdrop sky]]
+  ADA: Ready.
+  [[animate backdrop with shake]] ADA: This is a long line that keeps typing for a good while so a click lands in the middle of it.
+  ADA: Done. >
+end
+`;
+
+const HELD = (advance: string) => `define ui as config with
+  layouts_initial = { "textbox" }
+end
+
+define ada as character with
+  name = "ADA"
+end
+
+define first_picture as image with
+  src = "https://example.com/first.png"
+end
+
+define second_picture as image with
+  src = "https://example.com/second.png"
+end
+
+screen textbox {
+  frame {
+    illustration { image }
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  dialogue #clear { text }
+}
+
+layout phone in textbox {
+  thread {
+    stream {
+      dialogue.bubble #variant=receive { text }
+    }
+  }
+}
+
+stream phone {
+${advance}
+}
+
+style frame {
+  min-height = 160px
+  transition = layout 0.2s
+  @showing(phone) { min-height = 340px }
+}
+
+style illustration {
+  image = first_picture
+}
+
+scene start
+  [[show illustration first_picture]]
+  ADA: Ready.
+  [[show illustration second_picture]] ADA [receive]: The new picture, on a line long enough to still be typing when the click lands.
+  ADA [receive]: Read this as well.
+  ADA [receive]: And this.
+end
+`;
+
+describe("a click that shows a started line whole leaves its picture writes as they were (#3128)", () => {
+  test("a picture animation on a typing line is saved once", async () => {
+    const h = createHarness(ANIMATED, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+      },
+    });
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    const animates = () =>
+      (h.game.module.ui.state.image?.["backdrop"] ?? []).filter((i: any) => i.control === "animate");
+    h.game.start();
+    await flushMicrotasks(20);
+    await finishLine(h);
+    await press(h);
+    await update(h, 100);
+    expect(coordinator(h)._finishedExecution).toBe(false);
+    expect(animates()).toHaveLength(1);
+    await press(h);
+    expect(coordinator(h)._finishedExecution).toBe(true);
+    expect(animates()).toHaveLength(1);
+  });
+
+  for (const [path, advance] of [
+    ["a plain line", "  advance = click"],
+    ["a stream run", "  advance = auto"],
+  ] as const) {
+    test(`a click on ${path} while its frame moves delivers the picture the line held`, async () => {
+      const h = createHarness(HELD(advance), 0, {
+        reactive: true,
+        autoOpenAll: false,
+        holdPresence: true,
+        holdLayout: true,
+        beforeConnect: (game) => {
+          game.context.system.previewing = undefined;
+          game.context.system.composeBeats = true;
+        },
+      });
+      const pictureWrites = () =>
+        wire(h.messages).filter(
+          (message) =>
+            message?.method === "ui/write-image" &&
+            message.params.target === "illustration" &&
+            JSON.stringify(message.params.instructions).includes("second.png"),
+        );
+      await h.ready;
+      expect(h.errors).toEqual([]);
+      h.game.start();
+      await flushMicrotasks(20);
+      await finishLine(h);
+      h.reset();
+      await press(h);
+      for (let i = 0; i < 12 && h.heldLayout().length === 0; i++) {
+        h.releasePresence();
+        await update(h);
+      }
+      expect(h.heldLayout().length).toBeGreaterThan(0);
+      expect(coordinator(h)._lineStartedMS).toBeNull();
+      expect(pictureWrites()).toHaveLength(0);
+
+      await press(h);
+      for (let i = 0; i < 12; i++) {
+        h.releasePresence();
+        h.releaseLayout();
+        await update(h);
+      }
+      expect(pictureWrites()).toHaveLength(1);
+      expect(h.game.module.ui.state.image?.["illustration"]?.at(-1)?.assets).toEqual(["second_picture"]);
+    });
+  }
+});

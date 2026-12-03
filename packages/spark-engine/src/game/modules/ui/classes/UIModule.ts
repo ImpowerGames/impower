@@ -459,6 +459,12 @@ interface OwnedMotion {
   settle: () => void;
 }
 
+interface LinePicture {
+  elements: Element[];
+  narrowed: boolean;
+  write: RequestMessage<string, WriteImageParams>;
+}
+
 interface LineWait {
   time: number;
   presenting: boolean;
@@ -950,6 +956,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _lineRemovals = false;
 
   protected _lineTimed = new WeakSet<IMessage>();
+
+  protected _linePictures?: LinePicture[];
+
+  protected _collectingLinePictures = false;
 
   protected _realizationChange?: { promise: Promise<void>; resolve: () => void };
 
@@ -3425,6 +3435,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   beginLine(time: number): Promise<number | null> | undefined {
     this.abandonLine();
+    this._linePictures = [];
+    this._collectingLinePictures = true;
     if (!this.context?.system?.composeBeats || !this.moving()) {
       return undefined;
     }
@@ -3440,6 +3452,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   closeLine(): void {
+    this._collectingLinePictures = false;
     const line = this._line;
     if (line) {
       line.presenting = false;
@@ -3542,6 +3555,41 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       motion.started ??= motion.start();
     }
     return due;
+  }
+
+  settleLinePictures(): void {
+    const pictures = this._linePictures ?? [];
+    this._linePictures = undefined;
+    if (pictures.length === 0) {
+      return;
+    }
+    const settled = new Set(pictures.flatMap((picture) => picture.elements));
+    this.dropExits((element) => settled.has(element));
+    this.flushUIBatch();
+    this._uiOps += 1;
+    void super.emit(
+      BeatMessage.type.notification({
+        messages: pictures.map(({ elements, narrowed, write }) =>
+          narrowed
+            ? { ...write, params: { ...write.params, elements: elements.map((el) => el.id) } }
+            : write,
+        ),
+      }),
+    );
+  }
+
+  protected supersedeLinePictures(elements: Element[]): void {
+    const pictures = this._linePictures;
+    if (!pictures || elements.length === 0) {
+      return;
+    }
+    this._linePictures = pictures.flatMap((picture) => {
+      const kept = picture.elements.filter((el) => !elements.includes(el));
+      if (kept.length === picture.elements.length) {
+        return [picture];
+      }
+      return kept.length > 0 ? [{ ...picture, elements: kept, narrowed: true }] : [];
+    });
   }
 
   protected settleLine(line = this._line): void {
@@ -9330,6 +9378,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         departing = false,
       ) {
         const targetEls = elements ?? $.textElements(target);
+        $.supersedeLinePictures(targetEls);
         if (instant) {
           $.dropExits((el) => targetEls.includes(el));
         }
@@ -9416,6 +9465,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 sequence?.some((e) => e.control === "animate" || timed(e)),
               )),
         );
+        if (sequence && $._collectingLinePictures && $._lineTimed.has(request)) {
+          $._linePictures?.push({
+            elements: writing,
+            narrowed: false,
+            write: WriteImageMessage.type.request({
+              target,
+              instructions: this.resolve(sequence, true, view, targetEls[0]?.name),
+              instant: true,
+              ...(request.params.elements ? { elements: request.params.elements } : {}),
+            }),
+          });
+        }
         const written = request.params.bends && !$._compose ? $.emitBend(request) : $.emitSettled(request);
         if (exit) {
           const report = $._exitReports.get(request);

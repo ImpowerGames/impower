@@ -76,6 +76,7 @@ const createGame = (
         setMotion: () => {},
         beginLine: () => undefined,
         closeLine: () => {},
+        settleLinePictures: () => {},
         line: () => {},
         beginPresentation: () => 0,
         layoutHolds: () => true,

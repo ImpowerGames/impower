@@ -370,7 +370,7 @@ export class Coordinator<G extends Game> {
     ) {
       this._interacted = false;
       if (this._startedExecution && !this._finishedExecution) {
-        this.showWholeText();
+        this.showWhole();
       }
       return 3;
     }
@@ -442,12 +442,7 @@ export class Coordinator<G extends Game> {
 
   protected showWhole(): void {
     this._startLine?.();
-    this.display({ instant: true });
-    this.finishExecution();
-  }
-
-  protected showWholeText(): void {
-    this._startLine?.();
+    this._game.module.ui.settleLinePictures();
     this.display({ instant: true, textOnly: true });
     this.finishExecution();
   }

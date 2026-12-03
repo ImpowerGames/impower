@@ -75,6 +75,7 @@ const createGame = (previewing?: boolean) => {
     setMotion: () => {},
     beginLine: () => undefined,
     closeLine: () => {},
+    settleLinePictures: () => {},
     line: () => {},
     afterCompose: (work: () => void) => work(),
     getTransientTargets: () => {
