@@ -156,7 +156,7 @@ const CONFIG_WORKER_LINES = { "impower-dev": ['pool: "forks",', "fileParallelism
     fs.mkdirSync(pkg);
     fs.writeFileSync(path.join(bin, "npx"), `#!/usr/bin/env bash\nprintf '%s\\n' "$@" > "$ARGS_RECORD"\necho " Test Files  1 passed (1)"\n`, { mode: 0o755 });
     const bash = process.env.AGENT_TOOLING_BASH || "bash";
-    const posix = (p) => (process.platform === "win32" ? execFileSync(bash, ["-c", 'cygpath -u "$1"', "_", p], { encoding: "utf8" }).trim() : p);
+    const posix = (p) => (process.platform === "win32" ? execFileSync(bash, ["-c", 'cygpath -u "$1"', "_", p], { encoding: "utf8", windowsHide: true }).trim() : p);
     const received = (shard) => {
       execFileSync(bash, ["-c", `PATH="${posix(bin)}:$PATH" bash "$1" run`, "_", posix(PACKAGES_SCRIPT)], {
         env: { ...process.env, PACKAGES: posix(pkg), SHARD: shard, RUNNER_TEMP: posix(scratch), ARGS_RECORD: posix(record) },
