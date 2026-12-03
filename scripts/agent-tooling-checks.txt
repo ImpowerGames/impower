@@ -74,6 +74,7 @@ test/scripts/agent-handoff-blocked-report.test.mjs
 test/scripts/agent-handoff-drain.test.mjs
 test/scripts/agent-handoff-lock.test.mjs
 test/scripts/agent-handoff-ready-pull.test.mjs
+test/scripts/agent-handoff-refused-exit.test.mjs
 test/scripts/agent-handoff.test.mjs
 test/scripts/bench/engine-bench.test.mjs
 test/scripts/bench/preview-fixture.test.mjs

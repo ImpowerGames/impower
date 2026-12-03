@@ -370,7 +370,7 @@ export class Coordinator<G extends Game> {
     ) {
       this._interacted = false;
       if (this._startedExecution && !this._finishedExecution) {
-        this.showWholeText();
+        this.showWhole();
       }
       return 3;
     }
@@ -442,12 +442,6 @@ export class Coordinator<G extends Game> {
 
   protected showWhole(): void {
     this._startLine?.();
-    this.display({ instant: true });
-    this.finishExecution();
-  }
-
-  protected showWholeText(): void {
-    this._startLine?.();
     this.display({ instant: true, textOnly: true });
     this.finishExecution();
   }
@@ -509,9 +503,7 @@ export class Coordinator<G extends Game> {
       instructions,
       streamRun(game, [instructions, ...game.module.interpreter.queuedBeats]),
     );
-    if (!options?.textOnly) {
-      game.module.ui.casts.record(instructions);
-    }
+    game.module.ui.casts.record(instructions);
     const presenter = {
       present: (time?: number) => {
         game.module.ui.line(instructions);
