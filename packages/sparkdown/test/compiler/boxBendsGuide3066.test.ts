@@ -71,6 +71,7 @@ describe("the bending box sample and its worked example in Screens (#3066)", () 
   test("the sample project compiles with no diagnostics, and its box follows the kinds of line", () => {
     const program = compile(SAMPLE_SCRIPT);
     expect(diagnosticsOf(program)).toEqual([]);
+    expect(program.context?.["typewriter"]?.["display"]?.["letter_pause"]).toBe(0.04);
     expect(program.styleImages?.["box"]).toEqual({ showing: ["action", "display", "phone", "simultaneous"], always: true });
     expect(pictures(program.context?.["style"]?.["box"])).toEqual(BOX_PICTURES);
     expect(pictures(program.context?.["style"]?.["menu_button"])).toEqual(BUTTON_PICTURES);
