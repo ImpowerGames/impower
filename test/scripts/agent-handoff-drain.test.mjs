@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import net from "node:net";
+import { once } from "node:events";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
 import { processIdentity } from "../../scripts/reviewer-slots.mjs";
@@ -154,26 +155,44 @@ const refusedUnchanged = async (journal, act, pattern, label) => {
 const plain = fixture("launch-plain", { state: {} });
 assert.ok(roundState(readJournals(plain.jobDir)).blockers.some((b) => /shutdown is not confirmed \(executionDrained false\)/.test(b)), "the checkpoint refuses the journal before the confirmation");
 
-const live = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", plain.execution], { stdio: "ignore", windowsHide: true });
 const handoff = await import("../../scripts/agent-handoff.mjs");
 const quietCensus = () => [{ pid: process.pid, ppid: process.ppid, start: null, commandLine: "node" }];
 const standInPids = new Set([launcherGone, upChild, stopped, serverLauncher].map((identity) => identity.pid));
 const probeStandIns = (pid) => (standInPids.has(pid) ? null : processIdentity(pid));
 const confirmWith = (journal, options) => handoff.confirmExecutionDrained(journal, { identifyProcess: probeStandIns, env, ...options });
-try {
-  const liveIdentity = processIdentity(live.pid);
+
+const withLiveProcess = async (args, check) => {
+  const child = spawn(process.execPath, ["-e", "process.on('disconnect', () => process.exit(0)); process.send(process.pid)", ...args], {
+    stdio: ["ignore", "ignore", "ignore", "ipc"], windowsHide: true,
+  });
+  const exited = once(child, "exit");
+  try {
+    const [pid] = await Promise.race([
+      once(child, "message", { signal: AbortSignal.timeout(30_000) }),
+      exited.then(([code]) => { throw new Error(`child exited before reporting its PID (${code})`); }),
+    ]);
+    assert.equal(pid, child.pid);
+    const identity = processIdentity(pid);
+    assert.equal(identity?.pid, pid, "the ready child has a process identity");
+    const identifyProcess = candidate => candidate === pid ? processIdentity(pid) : probeStandIns(candidate);
+    return await check(identity, identifyProcess);
+  } finally {
+    if (child.connected) child.disconnect();
+    await exited;
+  }
+};
+await withLiveProcess([plain.execution], async (identity, identifyProcess) => {
   await refusedUnchanged(plain.journal, () => confirm(plain.journal), /name the execution directory/, "a process naming the execution directory");
   const started = path.join(plain.session, "attempt.started.json");
-  fs.writeFileSync(started, JSON.stringify({ phase: "running", pid: live.pid, identity: liveIdentity }));
-  await refusedUnchanged(plain.journal, () => confirmWith(plain.journal, { census: quietCensus, env }), /recorded in .*attempt\.started\.json, is still running/, "a recorded identity still running");
+  fs.writeFileSync(started, JSON.stringify({ phase: "running", pid: identity.pid, identity }));
+  await refusedUnchanged(plain.journal, () => confirmWith(plain.journal, { census: quietCensus, identifyProcess }), /recorded in .*attempt\.started\.json, is still running/, "a recorded identity still running");
   fs.rmSync(started);
   const laterLog = path.join(plain.session, "retry", "down.log");
   fs.mkdirSync(path.dirname(laterLog));
-  fs.writeFileSync(laterLog, `ERROR: The process with PID ${live.pid} could not be terminated.\n`);
-  await refusedUnchanged(plain.journal, () => confirmWith(plain.journal, { census: quietCensus, env }), /named in .*down\.log, is in use by a process that may predate that record/, "a down.log PID still in use");
+  fs.writeFileSync(laterLog, `ERROR: The process with PID ${identity.pid} could not be terminated.\n`);
+  await refusedUnchanged(plain.journal, () => confirmWith(plain.journal, { census: quietCensus, identifyProcess }), /named in .*down\.log, is in use by a process that may predate that record/, "a down.log PID still in use");
   fs.rmSync(path.dirname(laterLog), { recursive: true });
-} finally { live.kill(); }
-await new Promise((resolve) => (live.exitCode !== null || live.signalCode !== null ? resolve() : live.once("exit", resolve)));
+});
 await refusedUnchanged(plain.journal, () => confirmWith(plain.journal, { census: () => { throw new Error("CIM unavailable"); }, env }), /process census failed \(CIM unavailable\)/, "a census that fails");
 await refusedUnchanged(plain.journal, () => confirmWith(plain.journal, { census: quietCensus, env, identifyProcess: () => { throw new Error("Process start identity unavailable"); } }), /cannot be probed|start identity/, "an identity probe that fails");
 await refusedUnchanged(plain.journal, () => confirmWith(plain.journal, { census: quietCensus, env, probePort: async () => { throw new Error("no answer"); } }), /port \d+, recorded in .*, cannot be probed \(no answer\)/, "a port that cannot be probed");
@@ -329,14 +348,12 @@ console.log("PASS: a clean review blocked only by its drain completes once the d
 
 for (const probeCleanup of ["failed", "skipped"]) {
   const cleanup = fixture(`launch-probe-${probeCleanup}`, { probeCleanup });
-  const holder = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore", windowsHide: true });
-  try {
+  await withLiveProcess([], async (identity, identifyProcess) => {
     const started = path.join(cleanup.session, "attempt.started.json");
-    fs.writeFileSync(started, JSON.stringify({ phase: "running", pid: holder.pid, identity: processIdentity(holder.pid) }));
-    await refusedUnchanged(cleanup.journal, () => confirmWith(cleanup.journal, { census: quietCensus, env }), new RegExp(`PID ${holder.pid}.*recorded in .*attempt\\.started\\.json, is still running`), `a probe cleanup ${probeCleanup} with a recorded process still running`);
+    fs.writeFileSync(started, JSON.stringify({ phase: "running", pid: identity.pid, identity }));
+    await refusedUnchanged(cleanup.journal, () => confirmWith(cleanup.journal, { census: quietCensus, identifyProcess }), new RegExp(`PID ${identity.pid}.*recorded in .*attempt\\.started\\.json, is still running`), `a probe cleanup ${probeCleanup} with a recorded process still running`);
     fs.rmSync(started);
-  } finally { holder.kill(); }
-  await new Promise((resolve) => (holder.exitCode !== null || holder.signalCode !== null ? resolve() : holder.once("exit", resolve)));
+  });
   const confirmed = await confirmWith(cleanup.journal, { census: quietCensus, env });
   assert.equal(confirmed.confirmed.event, "execution-drained", `a probe cleanup ${probeCleanup} does not hold the drain confirmation`);
   assert.equal(journalRows(cleanup.journal).filter((row) => row.event === "execution-drained").length, 1);

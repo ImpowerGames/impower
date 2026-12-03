@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { withReservationClock } from "./fixtures/reservation-clock.mjs";
 import { acquire, acquireWaiting, processIdentity, read, withProbeCleanupGuard } from "../../scripts/test-suite-process.mjs";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-bounded-contention-"));
@@ -115,7 +116,7 @@ await check("a guard replaced during recovery is never archived or removed", asy
   assert.equal(fs.readdirSync(root).some(name => name.startsWith("recovered-guard-")), false);
 });
 
-await check("cleanup and release preserve replacement guard and reservation owners", async () => {
+await check("cleanup and release preserve replacement guard and reservation owners", () => withReservationClock(async () => {
   const root = path.join(scratch, "cleanup-replacement");fs.mkdirSync(root);
   const guard = path.join(root, "guard.json"), peer = { owner: { pid: 800002, start: "live" } };
   await assert.rejects(acquireWaiting("cleanup must refuse", { ...options(root), waitMs: 500,
@@ -126,7 +127,7 @@ await check("cleanup and release preserve replacement guard and reservation owne
   fs.writeFileSync(reservation.file, JSON.stringify({ token: "new owner", owner: peer.owner }));
   assert.throws(() => reservation.release(), /ownership changed/);
   assert.equal(read(reservation.file).token, "new owner");
-});
+}));
 
 await check("a denied private write probe refuses without retrying admission", async () => {
   const root = path.join(scratch, "denied"), open = fs.openSync;let waits = 0;
@@ -163,7 +164,7 @@ await check("a transient queue read cannot let a newcomer overtake an eligible w
   assert.ok(waits >= 2);reservation.release();
 });
 
-await check("an update retries only its own file operation and preserves a same-token replacement", () => {
+await check("an update retries only its own file operation and preserves a same-token replacement", () => withReservationClock(async () => {
   const root = path.join(scratch, "update"), reservation = acquire("update owner", options(root));
   const write = fs.writeFileSync, open = fs.openSync;let fd, failures = 0;
   fs.openSync = (file, ...args) => { const value = open(file, ...args);if (String(file).startsWith(reservation.file + ".")) fd = value;return value; };
@@ -176,7 +177,7 @@ await check("an update retries only its own file operation and preserves a same-
   assert.throws(() => reservation.update({ exit: 1 }), /ownership changed/);
   assert.throws(() => reservation.release(), /ownership changed/);
   assert.equal(read(reservation.file).run, "replacement");assert.equal(read(reservation.file).exit, 0);
-});
+}));
 
 await check("ownership loss takes priority over an unconfirmed local phase", () => {
   const root = path.join(scratch, "release-priority"), reservation = acquire("old owner", options(root));
@@ -187,10 +188,11 @@ await check("ownership loss takes priority over an unconfirmed local phase", () 
 });
 
 for (const boundary of ["claim", "atomic"]) {
-  await check(`${boundary} cleanup cannot extend a bounded admission or admit after expiry`, async () => {
+  await check(`${boundary} cleanup cannot extend a bounded admission or admit after expiry`, () => withReservationClock(async () => {
     const root = path.join(scratch, `deadline-${boundary}`);fs.mkdirSync(root);
     if (boundary === "claim") fs.writeFileSync(path.join(root, "guard.json"), JSON.stringify({ owner: { pid: 800001, start: "gone" } }));
     const unlink = fs.unlinkSync, write = fs.writeFileSync, open = fs.openSync;let began, fd, publications = 0;
+    const started = Date.now();
     fs.openSync = (file, ...args) => { const value = open(file, ...args);if (String(file).startsWith(path.join(root, "reservation.json."))) fd = value;return value; };
     fs.writeFileSync = (target, ...args) => { if (boundary === "atomic" && target === fd && publications++ === 0) throw fault("EBUSY");return write(target, ...args); };
     fs.unlinkSync = file => {
@@ -200,9 +202,10 @@ for (const boundary of ["claim", "atomic"]) {
     };
     try { await assert.rejects(acquireWaiting("deadline", { ...options(root), waitMs: 100, pollMs: 5 }), /EBUSY|expired|waited/); }
     finally { fs.unlinkSync = unlink;fs.writeFileSync = write;fs.openSync = open; }
-    assert.ok(began);assert.ok(Date.now() - began < 300, "nested cleanup must share the original bound");
+    assert.ok(began);
+    assert.equal(Date.now() - started, 100, "nested cleanup must share the original admission deadline");
     assert.equal(fs.existsSync(path.join(root, "reservation.json")), false);
-  });
+  }));
 }
 
 await check("a failed slot publication does not consume a pool turn", async () => {
@@ -347,19 +350,19 @@ for (const code of ["EPERM", "EACCES", "EBUSY", "ENOENT"]) {
   });
 }
 
-await check("a waiting-row publication fault retains withdrawal bookkeeping at expiry", async () => {
+await check("a waiting-row publication fault retains withdrawal bookkeeping at expiry", () => withReservationClock(async (advance) => {
   const root = path.join(scratch, "published-waiter"), config = { ...options(root), slots: 1 }, holder = acquire("occupied", config);
   const rename = fs.renameSync;let injected = false;
   fs.renameSync = (from, to) => {
     const result = rename(from, to);
-    if (path.basename(to).startsWith("waiting-") && !injected) { injected = true;Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 90);throw fault("EBUSY"); }
+    if (path.basename(to).startsWith("waiting-") && !injected) { injected = true;advance(90);throw fault("EBUSY"); }
     return result;
   };
   try { await assert.rejects(acquireWaiting("no child", { ...config, waitMs: 60 }), /EBUSY|waited/); }
   finally { fs.renameSync = rename; }
   assert.equal(injected, true);assert.equal(fs.readdirSync(root).some(file => file.startsWith("waiting-")), false);
   assert.equal(read(holder.file).token, holder.record.token);holder.release();
-});
+}));
 
 for (const method of ["lstatSync", "readFileSync"]) for (const code of ["EPERM", "EACCES", "EBUSY"]) {
   await check(`a published generation survives ${method} ${code} through authentication expiry`, () => {

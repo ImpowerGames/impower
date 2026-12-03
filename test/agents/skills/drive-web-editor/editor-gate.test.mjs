@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import assert from "node:assert/strict";
+import { mock } from "node:test";
 import vm from "node:vm";
 import crypto from "node:crypto";
 import { editorAbsentReason, editorExpectedHere, editorGate, ensureScriptEditor, scriptEditorPresent, switchScreen, waitForEditor, focusEditor } from "../../../../.agents/skills/drive-web-editor/driver.mjs";
@@ -320,10 +321,17 @@ await check("--screen scripts goes to #scripts and waits for the Scripts page, w
   assert.deepEqual(await switchScreen(page, "scripts"), { screen: "scripts", active: true, settled: true });
   assert.equal(page.state.hash, "#scripts");
   assert.equal(await editorExpectedHere(page), false);
-  const absent = await scriptEditorPresent(page, 20_000);
-  assert.equal(absent.present, false);
-  assert.equal(absent.reason, "the script editor is not on screen (active screen: logic, page: scripts); put --screen main before this step");
-  assert.deepEqual(page.waited, [500]);
+  let now = 1000;
+  const clock = mock.method(Date, "now", () => now);
+  page.waitForFunction = async () => { now += 1; };
+  try {
+    const absent = await scriptEditorPresent(page, 20_000);
+    assert.equal(absent.present, false);
+    assert.equal(absent.reason, "the script editor is not on screen (active screen: logic, page: scripts); put --screen main before this step");
+    assert.deepEqual(page.waited, [499]);
+  } finally {
+    clock.mock.restore();
+  }
   assert.equal(await editorExpectedHere(logicPage({ uri: MAIN_URI })), true);
 });
 
