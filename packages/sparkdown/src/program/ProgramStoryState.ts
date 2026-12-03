@@ -567,8 +567,12 @@ export class ProgramStoryState {
 
   ResetErrors(): void {
     this._currentErrors = null;
-    this._currentWarnings = null;
     this._raisedErrors = [];
+    this.ResetWarnings();
+  }
+
+  ResetWarnings(): void {
+    this._currentWarnings = null;
     this._raisedWarnings = [];
   }
 

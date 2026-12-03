@@ -103,6 +103,10 @@ export class SurfaceStory extends ProgramStory {
     this.ResetErrors();
   }
 
+  protected override reportDeclarationIssues(): void {
+    this.reportErrors();
+  }
+
   takeDiagnostics(): Diagnostic[] {
     this.reportErrors();
     const pending = pendingDiagnostics.get(this) ?? [];

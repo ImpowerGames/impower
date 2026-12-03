@@ -3207,6 +3207,11 @@ export class ProgramStory implements StoryEngine {
     state.previousAddress = -1;
     state.evaluationStack.length = 0;
     this._declarationsClean = !state.hasError && !state.hasWarning;
+    this.reportDeclarationIssues();
+  }
+
+  protected reportDeclarationIssues(): void {
+    this._state.ResetWarnings();
     this.reportErrors();
   }
 

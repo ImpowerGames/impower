@@ -4,7 +4,9 @@ import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import { chunkId } from "../../src/program/ProgramChunk";
-import { compileScript, MAIN_URI, programCompiler } from "./programHarness";
+import { compileScript, MAIN_URI, programCompiler, storyBeats } from "./programHarness";
+import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
+import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 
 function posAt(text: string, offset: number) {
   let line = 0;
@@ -22,10 +24,14 @@ function session(initial: string) {
   const c = programCompiler({ [MAIN_URI]: initial });
   let text = initial;
   let version = 1;
-  let root = c.compile().program.chunks!;
+  let program = c.compile().program;
+  let root = program.chunks!;
   return {
     get root() {
       return root;
+    },
+    get program() {
+      return program;
     },
     get text() {
       return text;
@@ -53,7 +59,7 @@ function session(initial: string) {
         ],
       });
       text = text.slice(0, offset) + replace + text.slice(offset + find.length);
-      const program = c.compile().program;
+      program = c.compile().program;
       expect(program.chunks).toBeDefined();
       root = program.chunks!;
       return root;
@@ -356,21 +362,76 @@ describe("a bad initializer", () => {
     }
   });
 
-  it("reports an initializer's warning at the initializer's line", () => {
-    const text =
-      'function trigger()\n  display({text = "A", continues = true})\n  return 0\nend\n\nstore a = trigger()\n\nscene start\nend\n';
+  it("reports an initializer's warning at the initializer's line and still emits the program", () => {
+    const { program } = compileScript(WARNING_SCRIPT);
+    expect(program.chunks).toBeDefined();
+    expect(reportsOf(program)).toEqual([JOIN_WARNING_AT(5)]);
+  });
+
+  it("plays a program whose initializer warned, leaving the warning to the compile", () => {
+    const { program } = compileScript(WARNING_SCRIPT.replace("scene start\n", "scene start\n  Played.\n"));
+    const { beats, errors } = storyBeats(new ProgramStory(program.chunks!));
+    expect(beats.map((beat) => beat.text)).toEqual(["Played.\n"]);
+    expect(errors).toEqual([]);
+  });
+
+  it("reports an initializer's warning and a later initializer's error, and stops", () => {
+    const text = `${WARNING_SCRIPT}store b = a * 3 + "x"\n`;
     const { error } = console;
     console.error = () => {};
     try {
-      expect(diagnostics(text)).toEqual([
+      const { program } = compileScript(text);
+      expect(program.chunks).toBeUndefined();
+      expect(reportsOf(program)).toEqual([
+        JOIN_WARNING_AT(5),
         {
-          line: 5,
+          line: 9,
+          severity: DiagnosticSeverity.Error,
           message:
-            "The compile stopped at this statement, so no program was made: This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.",
+            "The compile stopped at this statement, so no program was made: attempt to perform arithmetic (add) on number and string",
         },
       ]);
     } finally {
       console.error = error;
     }
   });
+
+  it("keeps an initializer's warning through recompiles that do not rerun the initializers", () => {
+    const s = session(WARNING_SCRIPT);
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+    const runs = s.store.initializerRuns;
+    s.edit("scene start\n", "scene start\n  Hello.\n");
+    expect(s.build.declarationsChanged).toBe(false);
+    expect(s.store.initializerRuns).toBe(runs);
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+    s.edit("function trigger()", "\nfunction trigger()");
+    expect(s.store.initializerRuns).toBe(runs);
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(6)]);
+  });
+
+  it("clears an initializer's warning once an edit removes it", () => {
+    const s = session(WARNING_SCRIPT);
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+    s.edit("continues = true", "continues = false");
+    expect(reportsOf(s.program)).toEqual([]);
+  });
 });
+
+const WARNING_SCRIPT =
+  'function trigger()\n  display({text = "A", continues = true})\n  return 0\nend\n\nstore a = trigger()\n\nscene start\nend\n';
+
+const JOIN_WARNING_AT = (line: number) => ({
+  line,
+  severity: DiagnosticSeverity.Warning,
+  message:
+    "This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.",
+});
+
+const reportsOf = (program: SparkProgram) =>
+  Object.values(program.diagnostics ?? {})
+    .flat()
+    .map((d) => ({
+      line: d.range.start.line,
+      severity: d.severity,
+      message: typeof d.message === "string" ? d.message : d.message.value,
+    }));

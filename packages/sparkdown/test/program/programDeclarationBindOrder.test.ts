@@ -9,6 +9,7 @@ import {
   errorsOf,
   programSession,
   storyBeats,
+  warningsOf,
 } from "./programHarness";
 
 const play = (text: string) => {
@@ -190,12 +191,24 @@ describe("an issue a store's value raises", () => {
     vi.restoreAllMocks();
   });
 
-  const linesOf = (text: string) => {
+  const errorLinesOf = (text: string) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { program } = compileScript(text);
     expect(program.chunks).toBeUndefined();
     return errorsOf(program).map(([line]) => line);
   };
+
+  const warningLinesOf = (text: string) => {
+    const { program } = compileScript(text);
+    expect(program.chunks).toBeDefined();
+    expect(errorsOf(program)).toEqual([]);
+    return warningsOf(program)
+      .filter(([, message]) => message === JOIN_WARNING)
+      .map(([line]) => line);
+  };
+
+  const JOIN_WARNING =
+    "This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.";
 
   const FAIL = "1 // nil";
   const WARN = "trigger()";
@@ -205,29 +218,35 @@ describe("an issue a store's value raises", () => {
     `${TRIGGER}function holder()\n  store c = 1\n  store a, b, e = ${values}\n  store d = ${after}\n  return 0\nend\nscene start\n  Hello.\nend\n`;
 
   it.each([
-    ["an error in the first value", `${FAIL}, 2, 3`],
-    ["an error in a middle value", `1, ${FAIL}, 3`],
-    ["an error in the last value", `1, 2, ${FAIL}`],
-    ["a warning in the first value", `${WARN}, 2, 3`],
-    ["a warning in a middle value", `1, ${WARN}, 3`],
-    ["a warning in the last value", `1, 2, ${WARN}`],
-    ["an error in a value after the last name", `1, 2, 3, ${FAIL}`],
-  ])("reports %s at that store", (_, values) => {
-    expect(linesOf(holder(values))).toEqual([6]);
+    ["the first value", `${FAIL}, 2, 3`],
+    ["a middle value", `1, ${FAIL}, 3`],
+    ["the last value", `1, 2, ${FAIL}`],
+    ["a value after the last name", `1, 2, 3, ${FAIL}`],
+  ])("reports an error in %s at that store", (_, values) => {
+    expect(errorLinesOf(holder(values))).toEqual([6]);
   });
 
   it.each([
-    ["an error", FAIL],
-    ["a warning", WARN],
-  ])("reports %s in the store after it at that store", (_, value) => {
-    expect(linesOf(holder("1, 2, 3", value))).toEqual([7]);
+    ["the first value", `${WARN}, 2, 3`],
+    ["a middle value", `1, ${WARN}, 3`],
+    ["the last value", `1, 2, ${WARN}`],
+  ])("reports a warning in %s at that store", (_, values) => {
+    expect(warningLinesOf(holder(values))).toEqual([6]);
+  });
+
+  it("reports an error in the store after it at that store", () => {
+    expect(errorLinesOf(holder("1, 2, 3", FAIL))).toEqual([7]);
+  });
+
+  it("reports a warning in the store after it at that store", () => {
+    expect(warningLinesOf(holder("1, 2, 3", WARN))).toEqual([7]);
   });
 
   it("reports an error in a spread call's values at that store, and in the store after it there", () => {
     const pair = "function pair()\n  return 3, 4\nend\n";
     const script = (values: string, after: string) =>
       `${pair}function holder()\n  store c = 1\n  store a, b, e = ${values}\n  store d = ${after}\n  return 0\nend\nscene start\n  Hello.\nend\n`;
-    expect(linesOf(script(`${FAIL}, pair()`, "2"))).toEqual([5]);
-    expect(linesOf(script(`1, pair()`, FAIL))).toEqual([6]);
+    expect(errorLinesOf(script(`${FAIL}, pair()`, "2"))).toEqual([5]);
+    expect(errorLinesOf(script(`1, pair()`, FAIL))).toEqual([6]);
   });
 });
