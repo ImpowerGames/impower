@@ -211,7 +211,17 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
     locations.set(key, { ticket: before.ticket, worktree: before.worktree, branch: before.branch, held: false, ...locations.get(key), before });
   }
   const work = {};
-  let heads = null;
+  const heads = new Map();
+  const commonDir = (dir) => path.resolve(dir, git(dir, ["rev-parse", "--git-common-dir"]));
+  let checkoutRepo = null;
+  const pushTarget = (worktree, branch) => {
+    checkoutRepo ??= commonDir(record.checkout);
+    const repo = commonDir(worktree);
+    if (repo === checkoutRepo) return { dir: record.checkout, remote, key: `${repo}\0${remote}` };
+    let own = "origin";
+    try { own = git(worktree, ["config", `branch.${branch}.remote`]) || own; } catch {}
+    return { dir: worktree, remote: own, key: `${repo}\0${own}`, url: git(worktree, ["remote", "get-url", own]).replaceAll("\\", "/") };
+  };
   const now = new Date().toISOString();
   for (const [key, { ticket: number, worktree, branch, held, before }] of locations) {
     const ticket = record.tickets[number] ?? {};
@@ -219,9 +229,11 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
     const entry = { ticket: number, host, worktree, branch: branch ?? before?.branch ?? snap?.branch ?? null, observedAt: now, held };
     if (worktree && fs.existsSync(worktree)) {
       try {
-        heads ??= remoteHeads(record.checkout, remote, "refs/heads/*");
+        const target = pushTarget(worktree, entry.branch);
+        if (!heads.has(target.key)) heads.set(target.key, remoteHeads(target.dir, target.remote, "refs/heads/*"));
+        if (target.url) entry.comparedRemote = `${target.remote} (${target.url})`;
         entry.head = git(worktree, ["rev-parse", "HEAD"]);
-        const pushed = heads.get(entry.branch) ?? null;
+        const pushed = heads.get(target.key).get(entry.branch) ?? null;
         entry.remoteHead = pushed;
         entry.unpushed = pushed === entry.head ? false : pushed && spawnOk(worktree, ["merge-base", "--is-ancestor", entry.head, pushed]) ? false : true;
         entry.dirty = statusOf(worktree).length > 0 || rawEdits(worktree).length > 0;
@@ -252,7 +264,7 @@ export function onlyHereDetails(w, snap) {
   const saved = snap && !snap.clean ? `; snapshot ${snap.commit} holds only what was saved at ${snap.time ?? "the handoff"}` : "";
   const what = [s.dirty && "unfinished files", s.unpushed && "unpushed commits"].filter(Boolean);
   const details = [];
-  if (what.length) details.push(`as of ${s.at}, ${w.host} held ${what.join(" and ")} in ${w.worktree}${gone} that may exist only there${saved}`);
+  if (what.length) details.push(`as of ${s.at}, ${w.host} held ${what.join(" and ")} in ${w.worktree}${gone}${w.comparedRemote ? ` (compared with ${w.comparedRemote})` : ""} that may exist only there${saved}`);
   if (s.unknown) details.push(`the state of ${w.worktree} on ${w.host} could not be observed (${w.error}); treat its work as existing only there`);
   return details;
 }

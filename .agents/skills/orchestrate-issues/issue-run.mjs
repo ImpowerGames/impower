@@ -949,7 +949,58 @@ export function closedBeforeRun(record, t) {
   return !(t.prs ?? []).some((p) => branchTicket(p.branch) === t.number && (p.state === "OPEN" || p.state === "MERGED"));
 }
 
+export function recordedDelivery(record, t) {
+  const d = record.tickets?.[t.number]?.delivery;
+  if (!d || t.container || t.state !== "closed") return null;
+  return t.stateReason === (d.duplicateOf ? "duplicate" : "completed") ? d : null;
+}
+
+export const deliveryText = (d) => (d.pull ? `delivered by ${d.pull.repository}#${d.pull.number}, merged as ${d.pull.mergeCommit}` : d.duplicateOf ? `a duplicate of #${d.duplicateOf}, which is delivered` : "delivered without code") + ` (evidence ${d.evidence}; maintainer request #${d.maintainerRequest.request})`;
+
+export function withDeliveries(record, snapshot) {
+  if (!snapshot?.tickets || snapshot.deliveriesApplied) return snapshot;
+  const recorded = new Map(snapshot.tickets.map((t) => [t.number, recordedDelivery(record, t)]).filter(([, d]) => d));
+  const tickets = snapshot.tickets.map((t) => ({
+    ...t,
+    ...(recorded.has(t.number) && !t.delivered && { delivered: true, recordedDelivery: recorded.get(t.number) }),
+    blockers: (t.blockers ?? []).map((b) => (recorded.has(b.number) && !b.delivered ? { ...b, delivered: true } : b)),
+  }));
+  return { ...snapshot, tickets, deliveriesApplied: true };
+}
+
+export function externalDelivery(record, { ticket: number, snapshot, evidence, pull, duplicateOf, maintainerRequest }) {
+  if (!isTicketNumber(number)) throw new Error("--ticket must be the delivered sub-issue's number");
+  if (!/^https:\/\/\S+$/.test(evidence ?? "")) throw new Error("--evidence must be the URL where the delivery's acceptance evidence is published");
+  if (snapshot?.repository !== record.repository || snapshot.issue?.number !== record.issue) throw new Error("--snapshot must be a snapshot of this run's parent issue");
+  const t = snapshot.tickets.find((x) => x.number === number);
+  if (!t) throw new Error(`#${number} is not a sub-issue of #${record.issue} in the snapshot of ${snapshot.observedAt}`);
+  if (t.container) throw new Error(`#${number} has sub-issues of its own, which are delivered individually`);
+  if (pull && duplicateOf !== undefined) throw new Error("--pr and --duplicate-of are exclusive: a duplicate is delivered by its canonical ticket");
+  const reason = duplicateOf !== undefined ? "duplicate" : "completed";
+  if (t.state !== "closed" || t.stateReason !== reason) throw new Error(`GitHub shows #${number} ${t.state}${t.stateReason ? ` (${t.stateReason})` : ""} in the snapshot of ${snapshot.observedAt}; a recorded delivery needs it closed as ${reason}`);
+  if (t.delivered) throw new Error(`#${number} already has its merged deliverable on origin/main`);
+  if (record.tickets?.[number]?.delivery) throw new Error(`#${number}'s delivery was already recorded at ${record.tickets[number].delivery.time}`);
+  if (duplicateOf !== undefined) {
+    const canonical = withDeliveries(record, snapshot).tickets.find((x) => x.number === duplicateOf);
+    if (!canonical) throw new Error(`#${duplicateOf} is not a sub-issue of #${record.issue}; record the canonical ticket's delivery in the run that holds it`);
+    if (canonical.number === number) throw new Error(`#${number} cannot be a duplicate of itself`);
+    if (!(canonical.state === "closed" && canonical.delivered) && !closedBeforeRun(record, canonical)) throw new Error(`#${duplicateOf} is not delivered: record its delivery first`);
+  }
+  if (pull) {
+    if (!pull.repository || !isTicketNumber(pull.number)) throw new Error("--repo and --pr must name the delivering pull request");
+    if (pull.state !== "MERGED" || !/^[0-9a-f]{40}$/.test(pull.mergeCommit ?? "")) throw new Error(`${pull.repository}#${pull.number} reads back ${pull.state ?? "unknown"}, not merged`);
+    if (pull.base !== pull.defaultBranch) throw new Error(`${pull.repository}#${pull.number} merged into ${pull.base}, not ${pull.repository}'s default branch ${pull.defaultBranch}`);
+    if (pull.onDefault !== true) throw new Error(`${pull.repository}#${pull.number}'s merge commit ${pull.mergeCommit} is not on ${pull.defaultBranch}`);
+  }
+  const answer = recordedAnswer(maintainerRequest, number, { what: "external-delivery", kinds: ["decision", "task"] });
+  const own = (record.tickets[number] ??= {});
+  own.delivery = { ...(pull && { pull: { repository: pull.repository, number: pull.number, mergeCommit: pull.mergeCommit, url: pull.url ?? null } }), ...(duplicateOf !== undefined && { duplicateOf }), evidence, maintainerRequest: { request: answer.request, url: answer.url, state: answer.state }, observedAt: snapshot.observedAt, time: new Date().toISOString() };
+  log(record, "external-delivery", { ticket: number, ...(pull && { pull: `${pull.repository}#${pull.number}` }), ...(duplicateOf !== undefined && { duplicateOf }), request: answer.request });
+  return own.delivery;
+}
+
 export function finishedContainers(record, snapshot) {
+  snapshot = withDeliveries(record, snapshot);
   const tickets = snapshot.tickets ?? [], childrenOf = new Map();
   for (const t of tickets) { if (!childrenOf.has(t.parent)) childrenOf.set(t.parent, []); childrenOf.get(t.parent).push(t); }
   const subIssuesFinished = (c) => !c.truncated && (childrenOf.get(c.number) ?? []).length > 0 && childrenOf.get(c.number).every(finished);
@@ -1167,6 +1218,7 @@ const sameCriteria = (a, b) => JSON.stringify(a.map((c) => c.text ?? c.criterion
 export function verificationGaps(record, snapshot, { running = null } = {}) {
   const v = (record.verifications ?? []).at(-1);
   if (v?.verdict !== "complete") return ["the latest verification is not complete"];
+  snapshot = withDeliveries(record, snapshot);
   const gaps = [];
   if (snapshot.originMain !== v.mainSha) gaps.push(`origin/main is ${snapshot.originMain}, not the verified ${v.mainSha}`);
   if (!Array.isArray(snapshot.issue?.criteria) || !sameCriteria(snapshot.issue.criteria, v.criteria) || snapshot.issue.acceptanceSha256 !== v.acceptanceSha256) gaps.push("the parent issue's acceptance criteria changed");
@@ -1298,6 +1350,7 @@ const RANKED_ACTIONS = new Set(["dispatch", "adopt-pr", "adopt-worktree"]);
 
 export function planDispatch({ record, snapshot, observations = {}, preflights = [], freeBytes, defaults, host = os.hostname(), identify = processIdentity, now = Date.now(), reviewJobs = `${record.checkout}.review-jobs`, census = processCensus, env = process.env, machine }) {
   if (snapshot.repository !== record.repository || snapshot.issue.number !== record.issue) throw new Error("The snapshot is of another repository or parent issue");
+  snapshot = withDeliveries(record, snapshot);
   const routes = routeOptions(record.writer.model, defaults);
   const tickets = [], eligible = [], existingWork = [];
   const sweep = { read: [], notRead: [], deadLaunches: [] }, reviewed = [];
@@ -1433,7 +1486,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
       if (own.pending) { add(t, "reconcile-pending", `closed, but ${pendingNext(own.pending)}`, { pending: own.pending }); continue; }
       const lingering = !own.owner && !own.pending && t.worktrees.length > 0 && !writerKnownEnded(own);
       if (lingering) holdPlace(t.number, own);
-      const base = t.delivered ? "closed with its merged deliverable on origin/main" : `closed${t.stateReason === "not_planned" ? " as not planned" : ""} without a merged deliverable on origin/main; confirm whether the ticket is complete`;
+      const base = t.recordedDelivery ? `closed, ${deliveryText(t.recordedDelivery)}` : t.delivered ? "closed with its merged deliverable on origin/main" : `closed${t.stateReason === "not_planned" ? " as not planned" : ""} without a merged deliverable on origin/main; confirm whether the ticket is complete`;
       if (own.owner?.resuming) { add(t, "reconcile-pending", `${base}; resume ${own.owner.resuming.id} of its writer has no recorded outcome; run reconcile before anything else, since the resumed writer may still run`, { owner: { route: own.owner.route, launchId: own.owner.launchId ?? null, sessionId: sessionOf(own.owner), handle: own.owner.handle, status: statusOf(t.number, own.owner).status } }); continue; }
       if (own.owner && statusOf(t.number, own.owner).status === "exited") { add(t, "release", `${base}; its writer ended (${statusOf(t.number, own.owner).reason}): read its transcript, then record release with that evidence`, { owner: { route: own.owner.route, launchId: own.owner.launchId ?? null, sessionId: sessionOf(own.owner), handle: own.owner.handle, status: "exited" }, transcript: { from: transcriptOf(own.owner) } }); continue; }
       const report = own.owner && idleReleaseReport(own, statusOf(t.number, own.owner), observations);
@@ -1485,6 +1538,8 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
       add(t, action, s.reason + advice, extra);
       continue;
     }
+    const landed = t.prs.find((p) => p.state === "MERGED" && p.onMain && (p.closes ?? []).includes(t.number));
+    if (landed) { add(t, "decision-needed", `its PR #${landed.number} is merged with ${landed.mergeCommit} on origin/main and closes it, but GitHub has not closed it; close it by hand with that merge as evidence, never dispatch it again`, { decides: "coordinator", pr: landed.number, mergeCommit: landed.mergeCommit }); continue; }
     if (open.length > 1) { holdPlace(t.number, own); add(t, "decision-needed", `open PRs ${open.map((p) => `#${p.number}`).join(", ")} all belong to this ticket`, { decides: "maintainer" }); continue; }
     if (open.length === 1) {
       const pr = open[0];
@@ -2501,7 +2556,16 @@ const SIDE_EFFECTS = new Set(["launch", "open", "resume"]);
 const TYPED_DECISION = "takes no typed decision text: file the question with ask-maintainer, record its answer with maintainer-request.mjs record, and pass the request's number with --maintainer-request, whose recorded words are carried";
 export const requestsTracker = (record) => ghTracker(repositoriesOf(record).tickets);
 
-export function main(argv, { defaults = readWriterDefaults(), github, runners = {}, repos, clientFor = githubClient, requestsFor = requestsTracker } = {}) {
+export function readMergedPull(repository, pr) {
+  const gh = (args) => JSON.parse(execFileSync("gh", args, { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }));
+  const p = gh(["pr", "view", String(pr), "-R", repository, "--json", "state,mergeCommit,baseRefName,url"]);
+  const defaultBranch = gh(["repo", "view", repository, "--json", "defaultBranchRef"]).defaultBranchRef?.name ?? null;
+  const mergeCommit = p.mergeCommit?.oid ?? null;
+  const onDefault = Boolean(mergeCommit && defaultBranch) && ["identical", "behind"].includes(gh(["api", `repos/${repository}/compare/${defaultBranch}...${mergeCommit}`]).status);
+  return { repository, number: pr, state: p.state, mergeCommit, base: p.baseRefName, defaultBranch, onDefault, url: p.url };
+}
+
+export function main(argv, { defaults = readWriterDefaults(), github, runners = {}, repos, clientFor = githubClient, requestsFor = requestsTracker, pullFor = readMergedPull } = {}) {
   const { command, options: o } = parseArgs(argv);
   const transition = () => `${command}${o.ticket ? ` of #${o.ticket}` : ""}`;
   if (SIDE_EFFECTS.has(command)) ensureSaved(absolute(o.record, "record"), { coordinator: o.coordinator, github });
@@ -2598,6 +2662,13 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
     case "disk-recovery": return mutate((r) => diskRecovery(r, { removed: o.removed, branch: o.branch, classifier: o.classifier }));
     case "clean-artifacts": return mutate((r) => cleanArtifacts(r, { ticket: number() }));
     case "filed": return mutate((r) => filed(r, { filed: integer(o.filed, "filed"), ticket: o.ticket === undefined ? undefined : number(), pr: o.pr === undefined ? undefined : integer(o.pr, "pr"), source: o.source, reading: o.reading }));
+    case "external-delivery": {
+      if ((o.repo === undefined) !== (o.pr === undefined)) throw new Error("--repo and --pr go together: they name the pull request that delivered the ticket");
+      const pull = o.pr === undefined ? undefined : pullFor(o.repo, integer(o.pr, "pr"));
+      const request = oneRequest(number());
+      const snapshot = readJson(absolute(o.snapshot, "snapshot"));
+      return mutate((r) => externalDelivery(r, { ticket: number(), snapshot, evidence: o.evidence, pull, duplicateOf: o.duplicateOf === undefined ? undefined : integer(o.duplicateOf, "duplicate-of"), maintainerRequest: request }));
+    }
     case "dismiss": return mutate((r) => dismiss(r, { filed: integer(o.filed, "filed"), ticket: o.ticket === undefined ? undefined : number(), evidence: o.evidence }));
     case "triage": { const filed = oneRequest(integer(o.filed, "filed")); return mutate((r) => triage(r, { filed: integer(o.filed, "filed"), outcome: o.outcome, slice: o.slice === undefined ? undefined : integer(o.slice, "slice"), under: o.under === undefined ? undefined : integer(o.under, "under"), reason: o.reason, question: o.question, maintainerRequest: filed })); }
     case "interim": {
