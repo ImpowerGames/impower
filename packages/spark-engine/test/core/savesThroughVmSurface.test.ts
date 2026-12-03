@@ -45,7 +45,8 @@ const storyReachesIn = (text: string, methods: readonly string[]): string[] => {
   const visit = (node: ts.Node, method: string) => {
     if (
       ts.isPropertyAccessExpression(node) &&
-      ["story", "programStory"].includes(node.name.text)
+      ["story", "programStory"].includes(node.name.text) &&
+      ["this", "this._vm"].includes(node.expression.getText())
     ) {
       reached.push(`${method}: ${node.getText()}`);
     }
@@ -113,7 +114,7 @@ describe("saves, save editing and starting values reach the story VM through its
   test("the scan names a story reached inside a listed method and passes one outside them", () => {
     const text = [
       "class Game {",
-      "  saveHere() { return this.story.toSave(); }",
+      "  saveHere() { return this.story.toSave(saveData.story); }",
       "  editSave() { const s = new ProgramStory(root); }",
       "  other() { return this.programStory.state; }",
       "}",
