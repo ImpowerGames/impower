@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { readCue } from "../../src/compiler/utils/readCue";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import { compileScript, errorsOf, MAIN_URI, storyBeats } from "../program/programHarness";
 
@@ -67,5 +68,15 @@ end
       .filter((d) => (typeof d.message === "string" ? d.message : d.message.value) === "A variant uses letters, digits and `_`.")
       .map((d) => ({ line: d.range.start.line, text: line.slice(d.range.start.character - 2, d.range.end.character - 2) }));
     expect(warnings).toEqual([{ line: lineIndex, text: written }]);
+  });
+
+  test.each([
+    ["a line separator", " "],
+    ["a paragraph separator", " "],
+  ])("the game reads the cue after leading directives joined by %s, as VS Code's grammar does", (_label, separator) => {
+    const header = `[[show illustration a]]${separator}[[animate backdrop with shake]] ADA [angry]`;
+    const reading = readCue(` ${header}`);
+    expect(reading.name.text).toBe(`[[show illustration a]]${separator}[[animate backdrop with shake]] ADA`);
+    expect(reading.variant?.text).toBe("angry");
   });
 });
