@@ -1,17 +1,17 @@
-text.source.sparkdown [0..188]
+text.source.sparkdown [0..329]
  ├─ keyword.control.scene.sd [0..5]: "scene"
  ├─ punctuation.whitespace.required.sd [5..6]: " "
  ├─ keyword.control.section.sd [6..11]: "start"
  ├─ Newline [11..12]: "\n"
  ├─ string.display.dialogue.inline.sd [12..38]
  │   ├─ punctuation.whitespace.optional.sd [12..14]: "  "
- │   ├─ meta.image.sd [14..27]
+ │   ├─ meta.image.sd [14..26]
  │   │   ├─ keyword.operator.expression.begin.image.sd [14..16]: "[["
  │   │   ├─ keyword.control.asset.control.sd [16..20]: "open"
  │   │   ├─ punctuation.whitespace.required.sd [20..21]: " "
  │   │   ├─ entity.name.type.asset.target.sd [21..24]: "hud"
- │   │   ├─ keyword.operator.expression.end.image.sd [24..26]: "]]"
- │   │   └─ punctuation.whitespace.optional.sd [26..27]: " "
+ │   │   └─ keyword.operator.expression.end.image.sd [24..26]: "]]"
+ │   ├─ punctuation.whitespace.sd [26..27]: " "
  │   ├─ entity.name.type.dialogue.character.name.sd [27..30]
  │   │   └─ markup.raw.text.sd [27..30]: "ADA"
  │   ├─ meta.template.expression.operator.colon.sd [30..31]: ":"
@@ -29,13 +29,13 @@ text.source.sparkdown [0..188]
  │   │   ├─ entity.name.type.asset.target.sd [48..51]: "hud"
  │   │   ├─ keyword.operator.expression.end.image.sd [51..53]: "]]"
  │   │   └─ punctuation.whitespace.optional.sd [53..54]: " "
- │   ├─ meta.audio.sd [54..69]
+ │   ├─ meta.audio.sd [54..68]
  │   │   ├─ keyword.operator.expression.begin.audio.sd [54..56]: "(("
  │   │   ├─ keyword.control.asset.control.sd [56..60]: "play"
  │   │   ├─ punctuation.whitespace.required.sd [60..61]: " "
  │   │   ├─ entity.name.type.asset.target.sd [61..66]: "music"
- │   │   ├─ keyword.operator.expression.end.audio.sd [66..68]: "))"
- │   │   └─ punctuation.whitespace.optional.sd [68..69]: " "
+ │   │   └─ keyword.operator.expression.end.audio.sd [66..68]: "))"
+ │   ├─ punctuation.whitespace.sd [68..69]: " "
  │   ├─ entity.name.type.dialogue.character.name.sd [69..72]
  │   │   └─ markup.raw.text.sd [69..72]: "ADA"
  │   ├─ constant.character.escape.dialogue.character.position.sd [72..80]
@@ -51,13 +51,13 @@ text.source.sparkdown [0..188]
  ├─ Newline [88..89]: "\n"
  ├─ string.display.dialogue.block.sd [89..115]
  │   ├─ punctuation.whitespace.optional.sd [89..91]: "  "
- │   ├─ meta.image.sd [91..104]
+ │   ├─ meta.image.sd [91..103]
  │   │   ├─ keyword.operator.expression.begin.image.sd [91..93]: "[["
  │   │   ├─ keyword.control.asset.control.sd [93..97]: "open"
  │   │   ├─ punctuation.whitespace.required.sd [97..98]: " "
  │   │   ├─ entity.name.type.asset.target.sd [98..101]: "hud"
- │   │   ├─ keyword.operator.expression.end.image.sd [101..103]: "]]"
- │   │   └─ punctuation.whitespace.optional.sd [103..104]: " "
+ │   │   └─ keyword.operator.expression.end.image.sd [101..103]: "]]"
+ │   ├─ punctuation.whitespace.sd [103..104]: " "
  │   ├─ entity.name.type.dialogue.character.name.sd [104..107]
  │   │   ├─ markup.raw.punctuation.sd [104..105]: "?"
  │   │   ├─ markup.raw.punctuation.sd [105..106]: "?"
@@ -76,13 +76,12 @@ text.source.sparkdown [0..188]
  ├─ Newline [126..127]: "\n"
  ├─ string.display.dialogue.inline.sd [127..156]
  │   ├─ punctuation.whitespace.optional.sd [127..129]: "  "
- │   ├─ entity.name.type.dialogue.character.name.sd [129..141]
- │   │   └─ meta.image.sd [129..141]
- │   │       ├─ keyword.operator.expression.begin.image.sd [129..131]: "[["
- │   │       ├─ keyword.control.asset.control.sd [131..135]: "open"
- │   │       ├─ punctuation.whitespace.required.sd [135..136]: " "
- │   │       ├─ entity.name.type.asset.target.sd [136..139]: "hud"
- │   │       └─ keyword.operator.expression.end.image.sd [139..141]: "]]"
+ │   ├─ meta.image.sd [129..141]
+ │   │   ├─ keyword.operator.expression.begin.image.sd [129..131]: "[["
+ │   │   ├─ keyword.control.asset.control.sd [131..135]: "open"
+ │   │   ├─ punctuation.whitespace.required.sd [135..136]: " "
+ │   │   ├─ entity.name.type.asset.target.sd [136..139]: "hud"
+ │   │   └─ keyword.operator.expression.end.image.sd [139..141]: "]]"
  │   ├─ constant.character.escape.dialogue.character.parenthetical.sd [141..148]
  │   │   ├─ punctuation.whitespace.sd [141..142]: " "
  │   │   ├─ meta.brace.round.open.sd [142..143]: "("
@@ -97,22 +96,105 @@ text.source.sparkdown [0..188]
  │       ├─ markup.raw.text.sd [150..155]: "Hello"
  │       └─ markup.raw.punctuation.sd [155..156]: "."
  ├─ Newline [156..157]: "\n"
- ├─ string.display.dialogue.inline.sd [157..183]
+ ├─ string.display.dialogue.inline.sd [157..186]
  │   ├─ punctuation.whitespace.optional.sd [157..159]: "  "
- │   ├─ entity.name.type.dialogue.character.name.sd [159..175]
- │   │   ├─ markup.raw.text.sd [159..162]: "ADA"
- │   │   ├─ markup.raw.space.sd [162..163]: " "
- │   │   └─ meta.image.sd [163..175]
- │   │       ├─ keyword.operator.expression.begin.image.sd [163..165]: "[["
- │   │       ├─ keyword.control.asset.control.sd [165..169]: "open"
- │   │       ├─ punctuation.whitespace.required.sd [169..170]: " "
- │   │       ├─ entity.name.type.asset.target.sd [170..173]: "hud"
- │   │       └─ keyword.operator.expression.end.image.sd [173..175]: "]]"
- │   ├─ meta.template.expression.operator.colon.sd [175..176]: ":"
- │   ├─ punctuation.whitespace.required.sd [176..177]: " "
- │   └─ string.display.text.chunk.sd [177..183]
- │       ├─ markup.raw.text.sd [177..182]: "Hello"
- │       └─ markup.raw.punctuation.sd [182..183]: "."
- ├─ Newline [183..184]: "\n"
- ├─ keyword.control.end.luau [184..187]: "end"
- └─ Newline [187..188]: "\n"
+ │   ├─ meta.image.sd [159..171]
+ │   │   ├─ keyword.operator.expression.begin.image.sd [159..161]: "[["
+ │   │   ├─ keyword.control.asset.control.sd [161..165]: "open"
+ │   │   ├─ punctuation.whitespace.required.sd [165..166]: " "
+ │   │   ├─ entity.name.type.asset.target.sd [166..169]: "hud"
+ │   │   └─ keyword.operator.expression.end.image.sd [169..171]: "]]"
+ │   ├─ punctuation.whitespace.sd [171..172]: " "
+ │   ├─ keyword.control.as.sd [172..174]: "as"
+ │   ├─ punctuation.whitespace.sd [174..175]: " "
+ │   ├─ variable.other.character.speaker.sd [175..178]: "ada"
+ │   ├─ meta.template.expression.operator.colon.sd [178..179]: ":"
+ │   ├─ punctuation.whitespace.required.sd [179..180]: " "
+ │   └─ string.display.text.chunk.sd [180..186]
+ │       ├─ markup.raw.text.sd [180..185]: "Hello"
+ │       └─ markup.raw.punctuation.sd [185..186]: "."
+ ├─ Newline [186..187]: "\n"
+ ├─ string.display.dialogue.inline.sd [187..228]
+ │   ├─ punctuation.whitespace.optional.sd [187..189]: "  "
+ │   ├─ meta.audio.sd [189..216]
+ │   │   ├─ keyword.operator.expression.begin.audio.sd [189..191]: "(("
+ │   │   ├─ keyword.control.asset.control.sd [191..195]: "stop"
+ │   │   ├─ punctuation.whitespace.required.sd [195..196]: " "
+ │   │   ├─ entity.name.type.asset.target.sd [196..201]: "music"
+ │   │   ├─ comment.line.sd [201..214]
+ │   │   │   └─ entity.tag.sd [201..214]
+ │   │   │       ├─ punctuation.whitespace.required.sd [201..202]: " "
+ │   │   │       └─ comment.line.sd [202..214]
+ │   │   │           └─ entity.tag.sd [202..214]
+ │   │   │               ├─ punctuation.definition.comment.sd [202..203]
+ │   │   │               │   └─ comment.line.sd [202..203]
+ │   │   │               │       └─ entity.tag.begin.sd [202..203]: "#"
+ │   │   │               └─ punctuation.definition.comment.content.sd [203..214]
+ │   │   │                   └─ punctuation.definition.comment.content.sd [203..214]: " wait) here"
+ │   │   └─ keyword.operator.expression.end.audio.sd [214..216]: "))"
+ │   ├─ punctuation.whitespace.sd [216..217]: " "
+ │   ├─ entity.name.type.dialogue.character.name.sd [217..220]
+ │   │   └─ markup.raw.text.sd [217..220]: "ADA"
+ │   ├─ meta.template.expression.operator.colon.sd [220..221]: ":"
+ │   ├─ punctuation.whitespace.required.sd [221..222]: " "
+ │   └─ string.display.text.chunk.sd [222..228]
+ │       ├─ markup.raw.text.sd [222..227]: "Hello"
+ │       └─ markup.raw.punctuation.sd [227..228]: "."
+ ├─ Newline [228..229]: "\n"
+ ├─ string.display.dialogue.inline.sd [229..259]
+ │   ├─ punctuation.whitespace.optional.sd [229..231]: "  "
+ │   ├─ meta.image.sd [231..247]
+ │   │   ├─ keyword.operator.expression.begin.image.sd [231..233]: "[["
+ │   │   ├─ keyword.control.asset.control.sd [233..237]: "show"
+ │   │   ├─ punctuation.whitespace.required.sd [237..238]: " "
+ │   │   ├─ entity.name.type.asset.target.sd [238..245]: "a:night"
+ │   │   └─ keyword.operator.expression.end.image.sd [245..247]: "]]"
+ │   ├─ punctuation.whitespace.sd [247..248]: " "
+ │   ├─ entity.name.type.dialogue.character.name.sd [248..251]
+ │   │   └─ markup.raw.text.sd [248..251]: "ADA"
+ │   ├─ meta.template.expression.operator.colon.sd [251..252]: ":"
+ │   ├─ punctuation.whitespace.required.sd [252..253]: " "
+ │   └─ string.display.text.chunk.sd [253..259]
+ │       ├─ markup.raw.text.sd [253..258]: "Hello"
+ │       └─ markup.raw.punctuation.sd [258..259]: "."
+ ├─ Newline [259..260]: "\n"
+ ├─ string.display.dialogue.inline.sd [260..297]
+ │   ├─ punctuation.whitespace.optional.sd [260..262]: "  "
+ │   ├─ meta.image.sd [262..274]
+ │   │   ├─ keyword.operator.expression.begin.image.sd [262..264]: "[["
+ │   │   ├─ keyword.control.asset.control.sd [264..268]: "open"
+ │   │   ├─ punctuation.whitespace.required.sd [268..269]: " "
+ │   │   ├─ entity.name.type.asset.target.sd [269..272]: "hud"
+ │   │   └─ keyword.operator.expression.end.image.sd [272..274]: "]]"
+ │   ├─ punctuation.whitespace.sd [274..275]: " "
+ │   ├─ entity.name.type.dialogue.character.name.sd [275..289]
+ │   │   ├─ markup.raw.punctuation.sd [275..276]: "["
+ │   │   ├─ markup.raw.text.sd [276..279]: "Ada"
+ │   │   ├─ markup.raw.punctuation.sd [279..280]: "]"
+ │   │   ├─ markup.raw.space.sd [280..281]: " "
+ │   │   └─ markup.raw.text.sd [281..289]: "Lovelace"
+ │   ├─ meta.template.expression.operator.colon.sd [289..290]: ":"
+ │   ├─ punctuation.whitespace.required.sd [290..291]: " "
+ │   └─ string.display.text.chunk.sd [291..297]
+ │       ├─ markup.raw.text.sd [291..296]: "Hello"
+ │       └─ markup.raw.punctuation.sd [296..297]: "."
+ ├─ Newline [297..298]: "\n"
+ ├─ string.display.dialogue.inline.sd [298..324]
+ │   ├─ punctuation.whitespace.optional.sd [298..300]: "  "
+ │   ├─ entity.name.type.dialogue.character.name.sd [300..316]
+ │   │   ├─ markup.raw.text.sd [300..303]: "ADA"
+ │   │   ├─ markup.raw.space.sd [303..304]: " "
+ │   │   └─ meta.image.sd [304..316]
+ │   │       ├─ keyword.operator.expression.begin.image.sd [304..306]: "[["
+ │   │       ├─ keyword.control.asset.control.sd [306..310]: "open"
+ │   │       ├─ punctuation.whitespace.required.sd [310..311]: " "
+ │   │       ├─ entity.name.type.asset.target.sd [311..314]: "hud"
+ │   │       └─ keyword.operator.expression.end.image.sd [314..316]: "]]"
+ │   ├─ meta.template.expression.operator.colon.sd [316..317]: ":"
+ │   ├─ punctuation.whitespace.required.sd [317..318]: " "
+ │   └─ string.display.text.chunk.sd [318..324]
+ │       ├─ markup.raw.text.sd [318..323]: "Hello"
+ │       └─ markup.raw.punctuation.sd [323..324]: "."
+ ├─ Newline [324..325]: "\n"
+ ├─ keyword.control.end.luau [325..328]: "end"
+ └─ Newline [328..329]: "\n"

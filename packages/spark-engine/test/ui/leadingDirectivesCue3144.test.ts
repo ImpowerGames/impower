@@ -70,9 +70,11 @@ async function play(line: string) {
 }
 
 describe("every directive before a speaker runs when the speaker has a cue (#3144)", () => {
-  for (const [cue, variant] of [
-    ["ADA", undefined],
-    ["ADA [angry]", "angry"],
+  for (const [cue, variant, name] of [
+    ["ADA", undefined, "ADA"],
+    ["ADA [angry]", "angry", "ADA"],
+    ["ADA (V.O.)", undefined, "ADA"],
+    ["??? as ada", undefined, "???"],
   ] as const) {
     test(`\`${cue}\` runs both leading directives and keeps its speaker`, async () => {
       const { image, names, variantsOf, speakersOf } = await play(
@@ -80,7 +82,7 @@ describe("every directive before a speaker runs when the speaker has a cue (#314
       );
       expect((image["illustration"] ?? []).some((record) => record.assets?.includes("picture"))).toBe(true);
       expect((image["backdrop"] ?? []).filter((record) => record.control === "animate")).toHaveLength(1);
-      expect(names).toContain("ADA");
+      expect(names).toContain(name);
       expect(speakersOf("dialogue")).toEqual(["ada"]);
       expect(variantsOf("dialogue")).toEqual([variant]);
       expect(variantsOf("character_name")).toEqual([variant]);

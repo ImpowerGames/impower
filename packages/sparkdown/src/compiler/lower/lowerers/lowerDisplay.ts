@@ -1002,6 +1002,7 @@ const CUE_PARTS: readonly SparkdownNodeName[] = [
   "DialogueCharacterParenthetical",
   "DialogueCharacterSpeaker",
   "DialogueCharacterName",
+  "DialogueCharacterDirectives",
 ];
 
 function readCueSource(
@@ -1009,14 +1010,15 @@ function readCueSource(
   ctx: Pick<LowerContext, "read">,
 ): string | null {
   const cue = getDescendent("DialogueCharacter", node);
-  const name = cue && getDescendent("DialogueCharacterName", cue);
-  if (!cue || !name) return null;
-  const from =
-    getDescendent("DialogueCharacterDirectives", cue)?.from ?? name.from;
+  const head =
+    cue &&
+    (getDescendent("DialogueCharacterDirectives", cue) ??
+      getDescendent("DialogueCharacterName", cue));
+  if (!cue || !head) return null;
   const to = Math.max(
-    ...CUE_PARTS.map((part) => getDescendent(part, cue)?.to ?? name.to),
+    ...CUE_PARTS.map((part) => getDescendent(part, cue)?.to ?? head.to),
   );
-  return readStyledSource(cue, from, to, ctx).trim();
+  return readStyledSource(cue, head.from, to, ctx).trim();
 }
 
 export function lowerInlineDialogue(

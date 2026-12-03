@@ -1,11 +1,12 @@
 import { describe, expect, test } from "vitest";
+import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
 import { characterNames, cueCharacter } from "../../src/compiler/utils/cueCharacter";
 import { readCue } from "../../src/compiler/utils/readCue";
 import { compileScript, MAIN_URI } from "../program/programHarness";
 
 const DEFS = `define ada as character with
   name = "ADA"
-  aliases = { "Ada Lovelace" }
+  aliases = { "Ada Lovelace", "[Ada] Lovelace" }
 end
 
 define a as image with
@@ -23,50 +24,90 @@ scene start
 end
 `;
   const { program } = compileScript(source);
-  const messages = (program.diagnostics?.[MAIN_URI] ?? []).map((d) => ({
-    message: typeof d.message === "string" ? d.message : d.message.value,
-    line: d.range.start.line,
-  }));
-  return { program, messages, lineIndex: source.split("\n").indexOf(`  ${line}: Hello.`) };
+  const lineIndex = source.split("\n").indexOf(`  ${line}: Hello.`);
+  const messages = (program.diagnostics?.[MAIN_URI] ?? [])
+    .map((d) => ({
+      message: typeof d.message === "string" ? d.message : d.message.value,
+      line: d.range.start.line,
+    }))
+    .filter((m) => m.line === lineIndex);
+  const lineFrom = source.split("\n").slice(0, lineIndex).join("\n").length + 1;
+  const lineTo = lineFrom + line.length + 2;
+  const cue: Record<string, string> = {};
+  createSparkdownParser()
+    .parse(source)
+    .iterate({
+      enter: (node) => {
+        if (node.from < lineFrom || node.to > lineTo) return undefined;
+        if (node.name === "DialogueCharacterDirectives" || node.name === "DialogueCharacterName") {
+          cue[node.name] = source.slice(node.from, node.to);
+          return false;
+        }
+        return undefined;
+      },
+    });
+  return { program, messages, cue };
 }
+
+const warnings = (messages: { message: string }[]) =>
+  messages
+    .map((m) => m.message)
+    .filter((m) => m.startsWith("Cannot find character") || m.startsWith("A variant uses"));
 
 describe("a dialogue line that starts with directives keeps its character (#3148)", () => {
   test.each([
-    [`${LEAD} ADA`],
-    [`${TWO} ADA`],
-    [`${TWO} ADA [angry]`],
-    [`${TWO} ADA (V.O.) [angry]`],
-    [`${LEAD} Ada Lovelace`],
-    [`${LEAD}ADA`],
-    [`((play music a)) ADA`],
-    [`${LEAD} ((play music a)) ADA [angry]`],
-  ])("`%s` resolves ada with no character or variant warning", (cue) => {
-    const { program, messages, lineIndex } = compileLine(cue);
-    expect(
-      messages.filter(
-        (m) =>
-          m.line === lineIndex &&
-          (m.message.startsWith("Cannot find character") || m.message.startsWith("A variant uses")),
-      ),
-    ).toEqual([]);
+    [`${LEAD} ADA`, LEAD, "ADA"],
+    [`${TWO} ADA`, TWO, "ADA"],
+    [`${TWO} ADA [angry]`, TWO, "ADA"],
+    [`${TWO} ADA (V.O.) [angry]`, TWO, "ADA"],
+    [`${LEAD} Ada Lovelace`, LEAD, "Ada Lovelace"],
+    [`${LEAD} [Ada] Lovelace`, LEAD, "[Ada] Lovelace"],
+    [`${LEAD}ADA`, LEAD, "ADA"],
+    [`((play music a)) ADA`, "((play music a))", "ADA"],
+    [`${LEAD} ((play music a)) ADA [angry]`, `${LEAD} ((play music a))`, "ADA"],
+    [`((stop music # wait) here)) ADA`, "((stop music # wait) here))", "ADA"],
+    [`[[show illustration a:night]] ADA`, "[[show illustration a:night]]", "ADA"],
+  ])("`%s` reads its directives apart from the name and resolves ada with no warning", (line, directives, name) => {
+    const { program, messages, cue } = compileLine(line);
+    expect(cue).toEqual({ DialogueCharacterDirectives: directives, DialogueCharacterName: name });
+    expect(warnings(messages)).toEqual([]);
     const context = (program as any).context;
-    expect(cueCharacter(context, characterNames(context), cue)).toBe("ada");
-  });
-
-  test("an unknown name after directives warns about the name alone", () => {
-    const { messages, lineIndex } = compileLine(`${TWO} BOB`);
-    expect(messages.filter((m) => m.line === lineIndex && m.message.startsWith("Cannot find character"))).toEqual([
-      { message: "Cannot find character named `BOB`", line: lineIndex },
-    ]);
+    expect(cueCharacter(context, characterNames(context), line)).toBe("ada");
   });
 
   test.each([
-    [`${TWO} ADA [angry]`, { directives: `${TWO} `, name: "ADA", variant: "angry" }],
-    [`${LEAD} ??? as ada (O.S.)`, { directives: `${LEAD} `, name: "???", as: "as", speaker: "ada", parenthetical: "(O.S.)" }],
+    [`${LEAD} as ada`],
+    [`${LEAD} (O.S.)`],
+    [`${LEAD}`],
+  ])("`%s` keeps its directives with no name and no character warning", (line) => {
+    const { messages, cue } = compileLine(line);
+    expect(cue).toEqual({ DialogueCharacterDirectives: LEAD });
+    expect(warnings(messages)).toEqual([]);
+  });
+
+  test.each([
+    [`${TWO} BOB`, "BOB", { DialogueCharacterDirectives: TWO }],
+    [`[show illustration a] ADA`, "[show illustration a] ADA", {}],
+    [`[[show illustration a] ADA`, "[[show illustration a] ADA", {}],
+    [`ADA ${LEAD}`, `ADA ${LEAD}`, {}],
+  ])("`%s` is read as the name `%s` and warns about that name alone", (line, name, directives) => {
+    const { messages, cue } = compileLine(line);
+    expect(cue).toEqual({ ...directives, DialogueCharacterName: name });
+    expect(warnings(messages)).toEqual([`Cannot find character named \`${name}\``]);
+  });
+
+  test.each([
+    [`${TWO} ADA [angry]`, { directives: TWO, name: "ADA", variant: "angry" }],
+    [`${LEAD} ??? as ada (O.S.)`, { directives: LEAD, name: "???", as: "as", speaker: "ada", parenthetical: "(O.S.)" }],
+    [`((stop music # wait) here)) ADA`, { directives: "((stop music # wait) here))", name: "ADA" }],
+    [`${LEAD} [Ada] Lovelace`, { directives: LEAD, name: "[Ada] Lovelace" }],
+    [`${LEAD} as ada`, { directives: LEAD, name: "", as: "as", speaker: "ada" }],
+    [`${LEAD} (O.S.)`, { directives: LEAD, name: "", parenthetical: "(O.S.)" }],
+    [`${LEAD} [angry]`, { directives: LEAD, name: "", variant: "angry" }],
+    [`${LEAD}`, { directives: LEAD, name: "" }],
     [`ADA ${LEAD}`, { name: `ADA ${LEAD}` }],
-    [`${LEAD}`, { name: LEAD }],
-    [`${LEAD} (O.S.)`, { name: LEAD, parenthetical: "(O.S.)" }],
-  ])("readCue separates the leading directives of `%s` from the name", (cue, expected) => {
+    [`[[show illustration a] ADA`, { name: "[[show illustration a] ADA" }],
+  ])("readCue reads `%s` as the grammar does", (cue, expected) => {
     const reading = readCue(cue);
     const parts = Object.fromEntries(
       Object.entries(reading).map(([key, part]) => {

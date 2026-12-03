@@ -41,6 +41,11 @@ const CUES: readonly (readonly [label: string, cue: string])[] = [
   ["a bracket inside the variant", "[[hide portrait]] Mia [re[ceive]]"],
   ["a variant with no closing bracket", "[[hide portrait]] Mia [receive"],
   ["a directive after the speaker", "Mia [[hide portrait]]"],
+  ["leading directives and only a parenthetical", "[[hide portrait]] [[hide backdrop]] (O.S.)"],
+  ["a leading directive and only a speaker", "[[hide portrait]] as raffles"],
+  ["a leading directive and only a variant", "[[hide portrait]] [<]"],
+  ["a leading audio directive holding a parenthesis", "((stop music # x) y)) Mia [<]"],
+  ["a bracketed name after a leading directive", "[[hide portrait]] [Mia] Smith"],
   ["a next-line character before the variant", "Mia\u0085[<]"],
   ["a byte order mark before the variant", "Mia﻿[<]"],
   ["leading directives and a line separator inside the variant", "[[hide portrait]] [[hide backdrop]] Mia [< ]"],
@@ -109,7 +114,7 @@ function grammarColouring(): string[][] {
 function readingColouring(reading: CueReading): string[] {
   const words: Coloured[] = [];
   const colour = (role: string, part: { from: number; text: string } | undefined) => {
-    if (part) words.push([part.from, `${role} ${part.text.trim()}`]);
+    if (part?.text) words.push([part.from, `${role} ${part.text}`]);
   };
   colour("directives", reading.directives);
   colour("name", reading.name);
@@ -120,10 +125,10 @@ function readingColouring(reading: CueReading): string[] {
   return inOrder(words);
 }
 
-const expectedCue = (reading: CueReading): Cue => {
+const expectedCue = (written: string, reading: CueReading): Cue => {
   const variant = reading.variant ? cueVariant(reading.variant.text) : undefined;
   const cue: Cue = {
-    name: (reading.directives?.text ?? "") + reading.name.text,
+    name: written.slice(reading.directives?.from ?? reading.name.from, reading.name.from) + reading.name.text,
     parenthetical: reading.parenthetical?.text ?? "",
     ...(variant ? { variant } : {}),
   };
@@ -163,7 +168,7 @@ describe("the grammar splits a cue as the game reads it (#2283)", () => {
   test.each(ROWS.map(([label, cue], i) => [label, cue, i] as const))(
     "the engine resolves the cue the compiler hands it as the reading splits it, %s: `%s:`",
     (_label, cue, i) => {
-      expect(resolved[i]).toEqual(expectedCue(readCue(cue)));
+      expect(resolved[i]).toEqual(expectedCue(cue, readCue(cue)));
     },
   );
 
