@@ -3903,7 +3903,7 @@ export class SparkdownCompiler {
   ): void {
     for (const { message, site } of warnings) {
       onDiagnostic(
-        message,
+        `This starting value raised a warning when it ran: ${message}`,
         ErrorType.Warning,
         this.lineSource(site?.uri ?? uri, site?.line ?? 0),
       );

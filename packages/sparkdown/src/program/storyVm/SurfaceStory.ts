@@ -103,8 +103,8 @@ export class SurfaceStory extends ProgramStory {
     this.ResetErrors();
   }
 
-  protected override reportDeclarationIssues(): void {
-    this.reportErrors();
+  protected override get reportsDeclarationWarnings(): boolean {
+    return true;
   }
 
   takeDiagnostics(): Diagnostic[] {

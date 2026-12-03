@@ -3206,13 +3206,15 @@ export class ProgramStory implements StoryEngine {
     state.blockStack = [];
     state.previousAddress = -1;
     state.evaluationStack.length = 0;
+    if (!this.reportsDeclarationWarnings) {
+      state.ResetWarnings();
+    }
     this._declarationsClean = !state.hasError && !state.hasWarning;
-    this.reportDeclarationIssues();
+    this.reportErrors();
   }
 
-  protected reportDeclarationIssues(): void {
-    this._state.ResetWarnings();
-    this.reportErrors();
+  protected get reportsDeclarationWarnings(): boolean {
+    return false;
   }
 
   protected callStd(name: string, arity: number, discard: boolean): void {

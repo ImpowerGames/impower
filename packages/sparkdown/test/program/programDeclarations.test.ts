@@ -375,6 +375,12 @@ describe("a bad initializer", () => {
     expect(errors).toEqual([]);
   });
 
+  it("lets a story built from a program whose initializer warned carry its declarations to the next program", () => {
+    const { program } = compileScript(WARNING_SCRIPT);
+    const story = new ProgramStory(program.chunks!);
+    expect(story.declarationsFor(program.chunks!)).not.toBeNull();
+  });
+
   it("reports an initializer's warning and a later initializer's error, and stops", () => {
     const text = `${WARNING_SCRIPT}store b = a * 3 + "x"\n`;
     const { error } = console;
@@ -424,7 +430,7 @@ const JOIN_WARNING_AT = (line: number) => ({
   line,
   severity: DiagnosticSeverity.Warning,
   message:
-    "This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.",
+    "This starting value raised a warning when it ran: This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.",
 });
 
 const reportsOf = (program: SparkProgram) =>
