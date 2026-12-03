@@ -44,6 +44,24 @@ describe("@show(name) points to @showing(name) (#3129)", () => {
     );
   });
 
+  it("keeps a name's @ alternates in the hint", () => {
+    const warning = messages("style box {\n  @show(menu@pause) {\n    opacity = 1\n  }\n}\n").find((m) =>
+      m.startsWith("`@show` takes no arguments"),
+    );
+    expect(warning).toBe(
+      "`@show` takes no arguments, so this block never applies\n> Write `@showing(menu@pause)` to apply while `menu@pause` is on screen, or remove the parentheses after `@show`",
+    );
+  });
+
+  it.each(["@showing", "@showing: action"])("asks for parentheses after %s", (state) => {
+    const warning = messages(`style box {\n  ${state} {\n    opacity = 1\n  }\n}\n`).find((m) =>
+      m.startsWith("`@showing`"),
+    );
+    expect(warning).toBe(
+      "`@showing` needs its arguments in parentheses right after it, so this block never applies\n> e.g. `@showing(…)`, with no space before `(`",
+    );
+  });
+
   it("keeps the plain hint for @hide()", () => {
     const warning = messages("style box {\n  @hide() {\n    opacity = 1\n  }\n}\n").find((m) =>
       m.startsWith("`@hide` takes no arguments"),
