@@ -36,6 +36,8 @@ const CUES: readonly (readonly [label: string, cue: string])[] = [
   ["an empty variant", "Mia []"],
   ["a variant with spaces inside", "Mia [ > ]"],
   ["a tag after the speaker", "??? as raffles # note"],
+  ["two leading directives and a variant", "[[hide portrait]] [[hide backdrop]] Mia [<]"],
+  ["two leading directives, a speaker, a parenthetical and a variant", "[[hide portrait]] [[hide backdrop]] ??? as raffles (O.S.) [>]"],
 ];
 
 const ROWS = CUES.flatMap(([label, cue]) => [
