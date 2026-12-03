@@ -127,7 +127,7 @@ Declared in `VmProgram.ts`.
 
 Constructs a VM. It is the `CreateVm` function each implementation exports, not an operation of `Vm`. It reads and checks the packed program, links every library function the program names, and runs the declarations, which give the globals their first values. A program compiled from a Luau script runs none of them (see [Terms](#terms)).
 
-- **Returns:** `vm`, and `diagnostics`, what the declarations raised.
+- **Returns:** `vm`; `diagnostics`, what the declarations raised; and `conditions`, each decision condition the declarations evaluated, as a run lists them.
 - **Fails:** `malformed`, when the bytes are not a packed program this VM reads; `unknownFunction`, when the program names a library function the VM does not have. Each carries a `message`.
 - **Afterwards:** the story stands at its beginning, `ready`, with no turn begun, and a run plays it from there. A program that has no beginning leaves it `stopped`.
 
@@ -148,14 +148,14 @@ Replaces the program with its next version. `update` is the packed update that t
 
 - **Does:** leaves the story as `reset` leaves it, with one difference. When the declarations carry, every global keeps the value it has and the declarations do not run. The VM decides whether they carry and says which happened in its answer. They carry when the update changes no declaration and no constant and nothing else stands in the way, and what else can is for [the corpus](#what-the-corpus-settles).
 - **Keeps:** the snapshots and the beat history. A position in either that the new program no longer holds as it was is placed by its saved form when it is restored. What else of a snapshot, a record or a count survives into the new program is for the corpus.
-- **Returns:** `declarations`, `"carried"` or `"rerun"`, and `diagnostics`, what the declarations raised when they ran again.
+- **Returns:** `declarations`, `"carried"` or `"rerun"`, and `diagnostics` and `conditions`, as `createVm`, from the declarations when they ran again.
 - **Fails:** `malformed` and `unknownFunction`, as `createVm`; `wrongBase`, when the update was not made from the program this VM holds.
 
 #### `sibling(host, options?)`
 
 Constructs another VM over the program this one holds, as `createVm` would from the same packed program, without reading the program again. The two share nothing else: a snapshot id or a table id of one is stale in the other.
 
-- **Returns:** `vm` and `diagnostics`, as `createVm`. It cannot fail, because the program is already linked.
+- **Returns:** `vm`, `diagnostics` and `conditions`, as `createVm`. It cannot fail, because the program is already linked.
 
 Editing a save uses a sibling: it loads the save, applies the changes and writes the save back, and the VM the game plays on is untouched.
 
@@ -167,7 +167,7 @@ Declared in `VmRunning.ts`.
 
 Returns the story to what construction gives: the declarations run again, and the story stands at its beginning with no turn begun. `seed` is a whole number that seeds the story's random generator. Without it the VM takes a seed from `host.unixTime()`.
 
-- **Returns:** `diagnostics`, what the declarations raised.
+- **Returns:** `diagnostics` and `conditions`, as `createVm`.
 
 #### `start(target, preset?)`
 
@@ -185,7 +185,7 @@ Without `preset`, the story is placed with the globals, counts and seed it has. 
 
 An untouched story (see [`standing`](#standing)) keeps the values its declarations gave it, and the declarations do not run again: it takes the preset's seed as it stands, unless the seed differs and the declarations drew from the random generator, when they run again under the new seed. Any other story is first reset as `reset(preset.seed)` does. So an initializer that reads the clock keeps its value across every start that does not run the declarations again.
 
-- **Returns:** `diagnostics`, what the declarations raised when a preset reset the story, and `skipped`, the preset values that were not applied, in the order given.
+- **Returns:** `diagnostics` and `conditions`, as `createVm`, from the declarations when a preset reset the story, and `skipped`, the preset values that were not applied, in the order given.
 - **Fails:** `unknownFlow`, `unknownAddress`.
 
 #### `run(options?)`
@@ -544,7 +544,7 @@ Writes one entry of a table. A nil value removes it. The write is seen as `setGl
 Declared in `VmSearch.ts`. The route planner and the game's route replay force decisions by handing the VM a script of verdicts.
 
 - Every verdict is keyed by the address of its decision site, and a site's verdicts are consumed in the order given.
-- A condition verdict is `{ kind: "condition", site, value }`. When the story evaluates the condition at a site with a verdict waiting, the condition takes the verdict's value.
+- A condition verdict is `{ kind: "condition", site, value }`. When the story evaluates the condition at a site with a verdict waiting, the condition takes the verdict's value. This holds wherever the condition is evaluated, the declarations included: a `reset`, a `start` whose preset runs them again and a program update that runs them again consume the verdicts waiting at their sites, and the `conditions` they return carry the forced values.
 - A menu verdict is `{ kind: "choice", site, choice }`, where `site` is the menu's site and `choice` is the address of the choice to take. Whenever a menu is showing and a verdict is waiting at its site, the VM consumes the verdict and takes the choice with that address as `choose` would, the first in the menu's order when several share it, and the run stops with `chose`. When the menu shows no choice with that address, the verdict is consumed all the same and the menu waits.
 - A run with `decisions: "pause"` stops before a decision site that has no condition verdict waiting, and takes every other decision without stopping.
 - A decision site met inside a library function, in the script it calls back, cannot pause the run, which stops only between instructions of the story's own code. What becomes of its condition and of a verdict waiting for it is for [the corpus](#what-the-corpus-settles).
@@ -659,7 +659,9 @@ for (;;) {
 
 ## The adapter over the current VM
 
-`packages/sparkdown/src/program/storyVm` implements `Vm` over `ProgramStory` until I-3032 replaces it. The adapter takes its program by reference: `createStoryVm(root, host, options)` constructs a VM over a `ProgramRoot`, and `setProgramRoot(root)` replaces the program and answers as `setProgram` does. `setProgram` declines every packed update as `malformed`, and the adapter exports no `createVm`. A caller that holds a packed program or update loads it with `loadProgram` or `loadProgramUpdate` and hands the adapter the root it returns, which is how the corpus runner plays packed programs (`corpus/README.md`).
+`packages/sparkdown/src/program/storyVm` implements `Vm` over `ProgramStory` until I-3032 replaces it. The adapter takes its program by reference: `createStoryVm(root, host, options)` constructs a VM over a `ProgramRoot`, and `setProgramRoot(root, compiled?)` replaces the program and answers as `setProgram` does. `compiled.initializersChanged` is the compile's word that the code the declarations run changed, a top-level function they call included, and makes the declarations run again where comparing the two roots cannot tell. `setProgram` declines every packed update as `malformed`, and the adapter exports no `createVm`. A caller that holds a packed program or update loads it with `loadProgram` or `loadProgramUpdate` and hands the adapter the root it returns, which is how the corpus runner plays packed programs (`corpus/README.md`).
+
+The game's saves, debugger, interface and route planner still drive the story itself until I-3017 to I-3020 move them onto this surface. For them the adapter lends `story`, the `ProgramStory` it holds, and `imageOf(snapshot)`, the image behind a snapshot id; neither is part of `Vm`. While a `Vm` operation runs, the adapter sets aside an `onError` handler such a caller left on the story, so the operation's result carries the script's errors, and outside its operations the story hands its errors to that handler.
 
 The adapter reaches its host for `progress` and for the seed that construction, `reset` and a replaced program take from `unixTime`. The script's `log`, its clock and its local-time reads still reach the process directly until I-3022 moves them behind the host.
 
@@ -851,7 +853,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `executedLog` | `RunResult.executed`, and `RunOptions.breakpoints` for the scan the game makes of it. |
 | `beatLog` | `RunResult.beatAddresses`. |
 | `onMakeChoice` | The `chose` stop for a choice a verdict took, and `SaveLoaded.chose` for one a load took again. A caller knows a choice it made with `choose`. |
-| `onEvaluateCondition` | `RunResult.conditions`, and `CallRecord.conditions` for a call. |
+| `onEvaluateCondition` | `RunResult.conditions`, `CallRecord.conditions` for a call, and `Declared.conditions` for the declarations. |
 | `simulator` | `setDecisions`, `extendDecisions`. |
 | `pauseBeforeEvaluatingConditions` | `RunOptions.decisions`. |
 | `pausedBeforeCondition` | `site` of a `decision` stop. |

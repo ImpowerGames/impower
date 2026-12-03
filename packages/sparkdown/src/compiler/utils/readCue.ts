@@ -1,3 +1,10 @@
+import {
+  classBody,
+  type CodeRange,
+  ONIGURUMA_SPACE_RANGES,
+  parseRanges,
+} from "@impower/textmate-grammar-tree/src/grammar/utils/onigurumaRanges";
+
 export interface CuePart {
   text: string;
   from: number;
@@ -12,7 +19,22 @@ export interface CueReading {
   variant?: CuePart;
 }
 
-const WS = "[^\\S\\n\\r]";
+const LINE_BREAKS = [0x0a, 0x0d];
+
+const withoutLineBreaks = (ranges: CodeRange[]): CodeRange[] =>
+  ranges.flatMap(([from, to]) => {
+    const kept: CodeRange[] = [];
+    let start = from;
+    for (const code of LINE_BREAKS) {
+      if (code < start || code > to) continue;
+      if (code > start) kept.push([start, code - 1]);
+      start = code + 1;
+    }
+    if (start <= to) kept.push([start, to]);
+    return kept;
+  });
+
+const WS = `[${classBody(withoutLineBreaks(parseRanges(ONIGURUMA_SPACE_RANGES)))}]`;
 
 const LUAU_NAME_END = "(?![a-zA-Z0-9_]|@[a-zA-Z0-9_])";
 
@@ -20,22 +42,24 @@ const LUAU_KEYWORD = `(?:and|break|do|else|elseif|end|false|for|function|if|in|l
 
 const DEFINE_NAME = `(?!${LUAU_KEYWORD})[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*${LUAU_NAME_END}`;
 
-const END_OF_CUE = `(?:$|${WS}*$|${WS}*[#]+(?=$|${WS}).*$)`;
+const END_OF_CUE = `(?:$|${WS}*$|${WS}*[#]+(?=$|${WS})[^\\r\\n]*$)`;
 
-const CUE_TAIL = `(${WS}*)(${WS}[(][^()\\r\\n]*?[)])?($|${WS}*)(${WS}\\[.*?\\])?`;
+const CUE_TAIL = `(${WS}*)(${WS}[(][^()\\r\\n]*?[)])?($|${WS}*)(${WS}\\[(?:[^\\[\\r\\n][^\\r\\n]*?)?\\])?`;
 
 const CUE = new RegExp(
-  `^(${WS}*)(.*?)(?:(${WS}+)(as)(${WS}+)(${DEFINE_NAME}))?${CUE_TAIL}(${END_OF_CUE})$`,
+  `^(${WS}*)([^\\r\\n]*?)(?:(${WS}+)(as)(${WS}+)(${DEFINE_NAME}))?${CUE_TAIL}(${END_OF_CUE})$`,
+  "u",
 );
 
-const ONLY_CUE_TAIL = new RegExp(`^${CUE_TAIL}${WS}*$`);
+const ONLY_CUE_TAIL = new RegExp(`^${CUE_TAIL}${WS}*$`, "u");
 
-const PARENTHETICAL = new RegExp(`^(${WS})([(]${WS}*[^()\\r\\n]*?${WS}*[)])`);
+const PARENTHETICAL = new RegExp(`^(${WS})([(]${WS}*[^()\\r\\n]*?${WS}*[)])`, "u");
 
-const VARIANT = new RegExp(`^(${WS}\\[${WS}*)(.*?)${WS}*\\]`);
+const VARIANT = new RegExp(`^(${WS}\\[${WS}*)([^\\r\\n]*?)${WS}*\\]`, "u");
 
 const SPEAKER_BEING_WRITTEN = new RegExp(
-  `^(.*[^\\s])${WS}+as${WS}+((?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]*)*)?)$`,
+  `^([^\\r\\n]*[^\\s])${WS}+as${WS}+((?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]*)*)?)$`,
+  "u",
 );
 
 const SPEAKER_REST = /^[a-zA-Z0-9_@]*/;

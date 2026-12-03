@@ -1,11 +1,9 @@
+import type { StoryVm } from "@impower/sparkdown/src/program/storyVm/StoryVm";
 import { describe, expect, it } from "vitest";
 import { buildChunksFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import {
-  keyedStateOf,
-  type ProgramImage,
-} from "@impower/sparkdown/src/program/ProgramImages";
+import { keyedStateOf } from "@impower/sparkdown/src/program/ProgramImages";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import { Game } from "../../src/game/core/classes/Game";
 
@@ -115,7 +113,7 @@ describe("the checkpoints of a game on the program engine", () => {
     expect(store.length).toBeGreaterThan(80);
     expect(store.stats.keyframes).toBe(Math.ceil(store.length / 10));
     for (let i = 0; i < store.length; i += 1) {
-      const image = store.imageAt(i)!.image as ProgramImage;
+      const image = (game.vm as StoryVm).imageOf(store.snapshotAt(i)!.snapshot)!;
       expect(image.keyframe === image).toBe(i % 10 === 0);
     }
   });
@@ -127,7 +125,7 @@ describe("the checkpoints of a game on the program engine", () => {
     const store = game.checkpoints;
     const images = Array.from(
       { length: store.length },
-      (_, i) => store.imageAt(i)!.image as ProgramImage,
+      (_, i) => (game.vm as StoryVm).imageOf(store.snapshotAt(i)!.snapshot)!,
     );
     const sizes: number[] = [];
     images.forEach((image, i) => {

@@ -42,7 +42,8 @@ import {
 import { MemoizedStatementNeeded } from "../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import { StatementFailure, UnsupportedConstruct } from "./ProgramEmitter";
 import { createStoryVm } from "./storyVm/StoryVm";
-import type { DeclarationDiagnostic, Host } from "../vm";
+import type { DeclarationDiagnostic, Diagnostic, Host } from "../vm";
+import { declaresGlobal } from "./declaresGlobal";
 import {
   ChunkTable,
   emptyDefinitions,
@@ -187,9 +188,9 @@ const clashAt = (
 });
 
 interface DeclarationSite {
-  uri: string;
-  line: number;
-  endLine: number;
+  readonly uri: string;
+  readonly line: number;
+  readonly endLine: number;
 }
 
 const DECLARATION_HOST: Host = {
@@ -214,6 +215,31 @@ const declarationSiteOf = (
   const line = metadata.startLineNumber - 1;
   return { uri: source.uri, line, endLine: Math.max(line, metadata.endLineNumber - 1) };
 };
+
+const locateDeclarationDiagnostic = (
+  diagnostic: DeclarationDiagnostic,
+  sources: ReadonlyMap<number, DeclarationSource>,
+  root: ProgramRoot,
+): DeclarationSite | undefined => {
+  const site = declarationSiteOf(
+    sources.get(chunkOfAddress(diagnostic.declaration)),
+    diagnostic.global,
+  );
+  if (site) {
+    return site;
+  }
+  const at = diagnostic.address === null ? undefined : root.locationOf(diagnostic.address);
+  return at ? { uri: at.uri, line: at.startLine, endLine: at.startLine } : undefined;
+};
+
+const isError = (diagnostic: Diagnostic): boolean => diagnostic.severity === "error";
+
+const isWarning = (diagnostic: Diagnostic): boolean => diagnostic.severity === "warning";
+
+export interface DeclarationWarning {
+  readonly message: string;
+  readonly site: DeclarationSite | undefined;
+}
 
 export interface ProgramCoverage {
   statements: number;
@@ -306,6 +332,8 @@ export class ChunkStore {
 
   handedOnLastBuild: BodyHandOff[] = [];
 
+  declarationWarningsLastBuild: readonly DeclarationWarning[] = [];
+
   initializerRuns = 0;
 
   protected _writer: BinaryProgramWriter;
@@ -362,6 +390,7 @@ export class ChunkStore {
     const passes = emptyPasses();
     this.passesLastBuild = passes;
     this.handedOnLastBuild = [];
+    this.declarationWarningsLastBuild = [];
     this.lastBuild = undefined;
     const coverage: ProgramCoverage = {
       statements: 0,
@@ -873,30 +902,48 @@ export class ChunkStore {
           build.placedFor?.get(statement) ?? build.chunkOf.get(statement),
       );
     }
+    let warnings = this._declarationWarnings;
+    let failure: DeclarationDiagnostic | undefined;
     if (declarationsChanged || this._declarationsFailed) {
       this.initializerRuns += 1;
+      const { diagnostics } = createStoryVm(root, DECLARATION_HOST);
+      const declarationChunksById = new Map(
+        declarationChunks.map((chunk) => [chunkId(chunk), chunk] as const),
+      );
+      const fromStartingValue = (diagnostic: DeclarationDiagnostic) => {
+        const chunk = declarationChunksById.get(chunkOfAddress(diagnostic.declaration));
+        return isWarning(diagnostic) && chunk !== undefined && declaresGlobal(chunk);
+      };
+      warnings = diagnostics.filter(fromStartingValue);
+      failure =
+        diagnostics.find(isError) ??
+        diagnostics.find((diagnostic) => !fromStartingValue(diagnostic));
+      if (commit) {
+        this._declarationsFailed = failure !== undefined;
+      }
+    }
+    if (warnings.length > 0 || failure) {
       const sources = new Map<number, DeclarationSource>();
       for (const list of byScript.values()) {
         for (const { source, chunk } of list) {
           sources.set(chunkId(chunk), source);
         }
       }
-      const issue = this.runDeclarations(root);
-      if (commit) {
-        this._declarationsFailed = issue !== null;
-      }
-      if (issue) {
-        const error = new Error(issue.message);
-        const site = declarationSiteOf(sources.get(chunkOfAddress(issue.declaration)), issue.global);
-        if (site) {
-          throw new StatementFailure(site.uri, site.line, error, site.endLine);
-        }
-        const at = issue.address === null ? undefined : root.locationOf(issue.address);
-        throw at ? new StatementFailure(at.uri, at.startLine, error) : error;
+      const locate = (diagnostic: DeclarationDiagnostic) =>
+        locateDeclarationDiagnostic(diagnostic, sources, root);
+      this.declarationWarningsLastBuild = warnings.map((warning) => ({
+        message: warning.message,
+        site: locate(warning),
+      }));
+      if (failure) {
+        const error = new Error(failure.message);
+        const site = locate(failure);
+        throw site ? new StatementFailure(site.uri, site.line, error, site.endLine) : error;
       }
     }
     if (commit) {
       this.commit(root, build, dropped, facts, functionChunks, everyStatement);
+      this._declarationWarnings = warnings;
     }
     this.lastBuild = {
       previous,
@@ -1140,6 +1187,8 @@ export class ChunkStore {
 
   protected _declarationsFailed = false;
 
+  protected _declarationWarnings: readonly DeclarationDiagnostic[] = [];
+
   protected _symbolRemaps: Int32Array[] = [];
 
   reseed(): void {
@@ -1196,15 +1245,6 @@ export class ChunkStore {
         });
       }
     }
-  }
-
-  protected runDeclarations(root: ProgramRoot): DeclarationDiagnostic | null {
-    const { diagnostics } = createStoryVm(root, DECLARATION_HOST);
-    return (
-      diagnostics.find((diagnostic) => diagnostic.severity === "error") ??
-      diagnostics[0] ??
-      null
-    );
   }
 
   protected _definitions = new Map<number, Readonly<Record<string, string>>>();

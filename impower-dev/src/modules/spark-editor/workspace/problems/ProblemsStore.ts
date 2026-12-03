@@ -397,7 +397,6 @@ export class ProblemsStore {
       {
         openForFix: (fix) => openForFix(opening, fix),
         openScript: async (fix) => (await openScript(opening, fix)) !== null,
-        recordScriptChange: () => Workspace.window.recordScriptChange(),
         runCommand: runEditorCommand,
         refreshDiagnostics: async (uri) => {
           const pulled = await Workspace.ls.pullDiagnostics(uri);

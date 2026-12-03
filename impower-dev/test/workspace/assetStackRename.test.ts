@@ -8,8 +8,6 @@ const services = vi.hoisted(() => ({
   ls: null as any,
   autoRenameFiles: () => true,
   window: {
-    recordScriptChange: async () => undefined,
-    recordAssetChange: async () => undefined,
     openFileEditor: () => undefined,
     getActiveEditorForFile: () => undefined,
   },
@@ -139,7 +137,7 @@ async function harness(stored: Record<string, string>) {
   services.ls = ls;
   services.autoRenameFiles = () => true;
   workspace.current = { ...workspace.current, project: { ...workspace.current.project, id: PROJECT } };
-  const deps = { fs, ls, window: services.window, autoRenameFiles: () => services.autoRenameFiles() };
+  const deps = { fs, ls, autoRenameFiles: () => services.autoRenameFiles() };
   const assets = new WorkspaceAssets(deps as never);
   const uri = (path: string) => fs.getFileUri(PROJECT, path);
   const read = async (path: string) => new TextDecoder().decode(await fs.readFile({ file: { uri: uri(path) } }));

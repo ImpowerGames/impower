@@ -69,14 +69,22 @@ export function programCompiler(
   };
 }
 
-export function errorsOf(program: SparkProgram): [number, string][] {
+function diagnosticsOf(program: SparkProgram, severity: number): [number, string][] {
   return Object.values(program.diagnostics ?? {})
     .flat()
-    .filter((d) => d.severity === 1)
+    .filter((d) => d.severity === severity)
     .map((d) => [
       d.range.start.line,
       typeof d.message === "string" ? d.message : d.message.value,
     ]);
+}
+
+export function errorsOf(program: SparkProgram): [number, string][] {
+  return diagnosticsOf(program, 1);
+}
+
+export function warningsOf(program: SparkProgram): [number, string][] {
+  return diagnosticsOf(program, 2);
 }
 
 export function compileScript(

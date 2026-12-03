@@ -8,7 +8,6 @@ import { DISCONNECTED } from "@impower/spark-engine/src/game/core/classes/Connec
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import type { StoredCheckpoint } from "@impower/spark-engine/src/game/core/classes/CheckpointStore";
 import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEncounteredRuntimeError";
-import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types/DocumentLocation";
 import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
 import type {
   PreviewRoute,
@@ -33,10 +32,6 @@ import {
 } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
 import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import {
-  executionWatch,
-  type WatchedStory,
-} from "@impower/sparkdown/src/runtime/ExecutionWatch";
 import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSparkdownWorker";
 import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { EditSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/EditSynthMessage";
@@ -987,42 +982,19 @@ export function installPlayerWorker(connection: MessageConnection) {
     return current;
   };
 
-  const programOf = (story: WatchedStory): SparkProgram | undefined => {
-    for (const game of [gameState.running, gameState.game]) {
-      if (game && (game.story as unknown) === story) {
-        return game.program;
-      }
-    }
-    return canonicalId ? displayable.get(canonicalId)?.program : undefined;
-  };
-
-  executionWatch.listener = watchExecution({
+  const busy = watchExecution<{ game: Game; at: ProgramAddress | null }>({
     now: () => performance.now(),
     afterYield: (callback) => queueMicrotask(callback),
-    notice: (story, busyMs) => {
-      let location: DocumentLocation | null = null;
-      try {
-        const program = programOf(story);
-        if (program) {
-          location = Game.storyLocation(story as never, program);
-        }
-        location ??=
-          [gameState.running, gameState.game]
-            .find((game) => game && (game.story as unknown) === story)
-            ?.getLastExecutedDocumentLocation() ?? null;
-      } catch (e) {
-        console.warn("Could not locate the running story:", e);
-      }
-      const playing =
-        gameState.running != null &&
-        (gameState.running.story as unknown) === story;
+    notice: ({ game, at }, busyMs) => {
       connection.sendNotification(WorkerBusyMessage.type, {
         busyMs: Math.round(busyMs),
-        location,
-        routingTo: playing ? null : routingTo,
+        location:
+          game.documentLocationOf(at) ?? game.getLastExecutedDocumentLocation(),
+        routingTo: gameState.running === game ? null : routingTo,
       });
     },
   });
+  gameState.systemConfiguration.progress = (game, at) => busy({ game, at });
 
   connection.addEventListener("message", (e: MessageEvent) => {
     const message = e.data;

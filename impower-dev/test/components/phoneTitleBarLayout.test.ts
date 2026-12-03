@@ -70,7 +70,7 @@ const markupOn = async (
   workspace.state.value = {
     ...state,
     project: { ...state.project, id, name },
-    sync: { ...state.sync, status: "cached" },
+    storage: { ...state.storage, status: "cached" },
   } as WorkspaceCache;
   const host = document.body.appendChild(document.createElement("div"));
   await act(async () => render(h(PhoneTitleBar, { scrolled: false }), host));
@@ -521,7 +521,7 @@ describe("renaming the project from the phone title bar under touch", () => {
     workspace.state.value = {
       ...workspace.state.value,
       project: { ...workspace.state.value.project, name: "The Midnight Jukebox" },
-      sync: { ...workspace.state.value.sync, status: "cached" },
+      storage: { ...workspace.state.value.storage, status: "cached" },
     } as WorkspaceCache;
     const host = document.body.appendChild(document.createElement("div"));
     try {
@@ -559,7 +559,7 @@ describe("renaming the project from the phone title bar under touch", () => {
       workspace.state.value = {
         ...workspace.state.value,
         project: { ...workspace.state.value.project, name: "The Midnight Jukebox" },
-        sync: { ...workspace.state.value.sync, status: "cached" },
+        storage: { ...workspace.state.value.storage, status: "cached" },
       } as WorkspaceCache;
       const host = document.body.appendChild(document.createElement("div"));
       let markup = "";

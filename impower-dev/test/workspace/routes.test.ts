@@ -27,7 +27,7 @@ const base = (): WorkspaceCache => ({
     modes: { page: {}, game: {}, screenplay: {}, file: {} },
   },
   screen: {},
-  sync: {},
+  storage: {},
   debug: {},
 });
 

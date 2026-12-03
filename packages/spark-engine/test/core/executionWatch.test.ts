@@ -1,9 +1,5 @@
-import { afterEach, describe, expect, test } from "vitest";
-import {
-  EXECUTION_WATCH_STEPS,
-  executionWatch,
-  type WatchedStory,
-} from "@impower/sparkdown/src/runtime/ExecutionWatch";
+import { describe, expect, test } from "vitest";
+import { EXECUTION_WATCH_STEPS } from "@impower/sparkdown/src/runtime/ExecutionWatch";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import { Game } from "../../src/game/core/classes/Game";
 import { createHarness, MAIN_URI } from "../ui/harness/uiTestHarness";
@@ -50,16 +46,19 @@ const runtimeErrors = (messages: any[]) =>
     .map((m) => String(m.params.message));
 
 const playWatched = async (source: string, line: number) => {
-  const heard: { story: WatchedStory; line: number | null }[] = [];
-  const h = createHarness(source, line);
+  const heard: { game: Game; line: number | null }[] = [];
+  const h = createHarness(source, line, {
+    progress: (game, at) => {
+      heard.push({
+        game,
+        line: game.documentLocationOf(at)?.range.start.line ?? null,
+      });
+    },
+  });
   await h.ready;
   h.reset();
   const game = h.game as any;
   game._executionStepLimit = STEP_LIMIT;
-  executionWatch.listener = (story) => {
-    const location = Game.storyLocation(story as any, game.program);
-    heard.push({ story, line: location?.range.start.line ?? null });
-  };
   game.setStartFrom({ file: MAIN_URI, line }, "first");
   game.start();
   heard.length = 0;
@@ -73,17 +72,13 @@ const playWatched = async (source: string, line: number) => {
   };
 };
 
-afterEach(() => {
-  executionWatch.listener = null;
-});
-
 describe("the execution watch (#679)", () => {
   test("hears a Luau loop inside one function call, on the loop's lines", async () => {
     const { game, heard, errors } = await playWatched(LUAU_LOOP, 10);
     expect(game.story).toBeInstanceOf(ProgramStory);
     expect(errors.join("\n")).toContain("possible infinite loop");
     expect(heard.length).toBeGreaterThanOrEqual(LEAST_CALLS);
-    expect(heard.every((h) => h.story === game.story)).toBe(true);
+    expect(heard.every((h) => h.game === game)).toBe(true);
     const inLoop = heard.filter((h) => h.line != null && h.line >= 1 && h.line <= 5);
     expect(inLoop.length).toBeGreaterThanOrEqual(LEAST_CALLS - 2);
     expect(inLoop.at(-1)).toBe(heard.at(-1));
@@ -93,7 +88,7 @@ describe("the execution watch (#679)", () => {
     const { game, heard, errors } = await playWatched(DIVERT_LOOP, 1);
     expect(errors.join("\n")).toContain("possible infinite loop");
     expect(heard.length).toBeGreaterThanOrEqual(LEAST_CALLS);
-    expect(heard.every((h) => h.story === game.story)).toBe(true);
+    expect(heard.every((h) => h.game === game)).toBe(true);
     const lines = new Set(heard.map((h) => h.line));
     expect([...lines].every((l) => l === 7 || l === 8)).toBe(true);
   }, 120_000);

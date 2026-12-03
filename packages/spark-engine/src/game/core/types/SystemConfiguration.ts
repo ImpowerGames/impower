@@ -1,4 +1,6 @@
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
 import type { FrameRequestCallback } from "../classes/Clock";
+import type { Game } from "../classes/Game";
 
 export interface SystemConfiguration {
   /** The current time in milliseconds. */
@@ -13,4 +15,5 @@ export interface SystemConfiguration {
    *  the beat's text starts revealing. The worker that shows the preview and
    *  PLAY sets it; a host that does not leaves every op sent as it happens. */
   composeBeats?: boolean;
+  progress?: (game: Game, at: ProgramAddress | null) => void;
 }

@@ -8,7 +8,7 @@ import {
 import { useLayout } from "@impower/impower-ui/layout";
 import { useComputed } from "@preact/signals";
 import { storyScriptOf, useScriptMode } from "../../workspace/useActiveEditor";
-import { SyncButton, SyncStatusLine } from "../drive-sync";
+import SaveStatusLine from "../local-storage/SaveStatusLine";
 import ImportProgressBar from "../import-progress-bar/ImportProgressBar";
 import { FoldedScriptHeader } from "../script-header";
 import EditHistory from "./EditHistory";
@@ -43,14 +43,13 @@ function CompactTopBar() {
           <ProjectNameField />
           <div class="w-full min-w-0">
             <div class="z-[2] flex items-center fade-edge-over">
-              <SyncStatusLine />
+              <SaveStatusLine />
               <StoryProblemCount />
             </div>
           </div>
         </div>
       )}
       <div class="flex flex-none items-center gap-[7px]">
-        {!editing && <SyncButton />}
         {collapsed && <TitleBarSearch />}
         {editing && (
           <>
@@ -77,7 +76,7 @@ export default function TopBar() {
     return <CompactTopBar />;
   }
   return (
-    <header class="hit-bound relative grid h-[var(--title-bar-height)] grid-cols-[var(--sidebar-width)_minmax(0,1fr)_auto] items-center border-b border-edge bg-bg pr-[26px]">
+    <header class="hit-bound relative grid h-[var(--title-bar-height)] grid-cols-[var(--sidebar-width)_minmax(0,1fr)] items-center border-b border-edge bg-bg pr-[26px]">
       <div class="flex min-w-0 items-center">
         <SparkLogo size="md" class="ml-[27px] group-data-[sidebar=collapsed]/sidebar:hidden" />
         <SparkLogo
@@ -89,11 +88,8 @@ export default function TopBar() {
       <div class="flex min-w-0 flex-col items-start gap-[1px] pl-[1px] -ml-[7px]">
         <ProjectNameField />
         <div class="flex items-center pl-1.5">
-          <SyncStatusLine />
+          <SaveStatusLine />
         </div>
-      </div>
-      <div class="flex items-center">
-        <SyncButton />
       </div>
       <ImportProgressBar />
     </header>

@@ -63,6 +63,7 @@ describe("the story VM's program operations over ProgramStory", () => {
       ok: true,
       declarations: "carried",
       diagnostics: [],
+      conditions: [],
     });
     expect(vm.standing().untouched).toBe(false);
     expect(vm.global("count")).toEqual({ ok: true, value: 9 });
@@ -151,5 +152,76 @@ describe("the story VM's program operations over ProgramStory", () => {
     vmRef = vm;
     vm.run();
     expect(thrown.length).toBeGreaterThan(0);
+  });
+
+  test("runs the declarations again when the compile says the code they run changed, though the two roots match", () => {
+    const session = programSession(
+      script(
+        "function boost()",
+        "  return 2",
+        "end",
+        "store boosted = boost()",
+        "scene start",
+        "  Boosted {boosted}.",
+        "end",
+      ),
+    );
+    const { vm } = testVm(session.root);
+    expect(vm.global("boosted")).toEqual({ ok: true, value: 2 });
+    const edited = session.edit("return 2", "return 7");
+    expect(vm.setProgramRoot(edited, { initializersChanged: true })).toMatchObject({
+      ok: true,
+      declarations: "rerun",
+    });
+    expect(vm.global("boosted")).toEqual({ ok: true, value: 7 });
+  });
+
+  test("reports the conditions of declarations an update runs again, and lets a waiting verdict decide them as a reset does", () => {
+    const session = programSession(
+      script(
+        "function pick(value)",
+        "  if value then",
+        "    return 1",
+        "  end",
+        "  return 0",
+        "end",
+        "store flag = pick(true)",
+        "store other = 1",
+        "scene start",
+        "  Flag {flag}.",
+        "end",
+      ),
+    );
+    const { vm } = testVm(session.root);
+    const natural = vm.reset(1).conditions;
+    expect(natural).toEqual([{ site: expect.any(Number), value: true }]);
+    const site = natural[0]!.site;
+
+    vm.setDecisions([{ kind: "condition", site, value: false }]);
+    expect(vm.reset(1).conditions).toEqual([{ site, value: false }]);
+    expect(vm.global("flag")).toEqual({ ok: true, value: 0 });
+
+    expect(vm.setProgramRoot(session.edit("store other = 1", "store other = 2"))).toEqual({
+      ok: true,
+      declarations: "rerun",
+      diagnostics: [],
+      conditions: [{ site, value: true }],
+    });
+    expect(vm.global("flag")).toEqual({ ok: true, value: 1 });
+
+    vm.setDecisions([{ kind: "condition", site, value: false }]);
+    expect(vm.setProgramRoot(session.edit("store other = 2", "store other = 3"))).toMatchObject({
+      declarations: "rerun",
+      conditions: [{ site, value: false }],
+    });
+    expect(vm.global("flag")).toEqual({ ok: true, value: 0 });
+    expect(vm.decisionCursors().taken).toBe(1);
+
+    expect(vm.setProgramRoot(session.edit("  Flag {flag}.", "  Flagged {flag}."))).toEqual({
+      ok: true,
+      declarations: "carried",
+      diagnostics: [],
+      conditions: [],
+    });
   });
 });

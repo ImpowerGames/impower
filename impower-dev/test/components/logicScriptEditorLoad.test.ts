@@ -84,7 +84,6 @@ vi.mock("../../src/modules/spark-editor/workspace/Workspace", () => ({
     window: {
       getActiveEditorForFile: () =>
         mocks.editor ?? { uri: "file:///project/main.sd" },
-      recordScriptChange: async () => {},
     },
     fs: {
       writeTextDocument: async (params: (typeof mocks.writes)[number]) => {
@@ -160,7 +159,7 @@ const mount = async () => {
   workspace.state.value = {
     ...workspace.state.peek(),
     project: { ...workspace.state.peek().project, id: "project" },
-    sync: {},
+    storage: {},
   } as typeof workspace.state.value;
   host = document.body.appendChild(document.createElement("div"));
   await act(async () => {
