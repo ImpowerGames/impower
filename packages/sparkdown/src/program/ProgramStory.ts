@@ -3311,25 +3311,11 @@ export class ProgramStory implements StoryEngine {
   tunnelEndedAt: number | null = null;
 
   startsAwayFromStoryStart(path: string): boolean {
-    const symbol = this.root.table.symbolIds.get(path);
-    if (symbol === undefined) {
-      return false;
-    }
-    const kind = this.root.kindOf(symbol);
-    return (
-      kind === SymbolKind.Branch ||
-      (kind === SymbolKind.Scene && symbol !== this.startSymbol())
-    );
+    return this.root.startsAwayFromStart(path);
   }
 
   protected startSymbol(): number | undefined {
-    if (this.root.tables?.luauEntry) {
-      return undefined;
-    }
-    const symbol = this.root.table.symbolIds.get(START_FLOW_NAME);
-    return symbol !== undefined && this.root.kindOf(symbol) === SymbolKind.Scene
-      ? symbol
-      : undefined;
+    return this.root.startSymbol();
   }
 
   protected _start: {

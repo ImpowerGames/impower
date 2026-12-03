@@ -253,6 +253,40 @@ describe("what the game hears of its story outside the VM's runs", () => {
     expect(errors.join(" ")).toContain("expired initializer");
   });
 
+  test("installs an edit whose declarations raise an error and reports the error", () => {
+    const first = atSecond(1, () => compiled(EXPIRING));
+    const game = atSecond(1, () => created(first));
+    game.start();
+    const errors = errorsOf(game);
+    const edited = atSecond(1, () => compiled(EXPIRING.replace("< 2", "< 3")));
+    atSecond(4, () => game.updateProgram(edited));
+    expect(errors.join(" ")).toContain("expired initializer");
+    expect(game.program).toBe(edited);
+    expect(game.story.root).toBe(edited.chunks);
+  });
+
+  test("records a condition a function its story runs directly evaluates, as a layout's handler does", () => {
+    const game = created(
+      compiled(
+        [
+          "store flag = true",
+          "function handler()",
+          "  if flag then",
+          "    flag = false",
+          "  end",
+          "end",
+          "scene start",
+          "  Ready.",
+          "end",
+          "",
+        ].join("\n"),
+      ),
+    );
+    const before = game.runtimeState.conditionsEncountered.length;
+    game.story.EvaluateFunction("handler", []);
+    expect(game.runtimeState.conditionsEncountered.slice(before)).toEqual([{ selected: true }]);
+  });
+
   test("counts a clock read in the declarations a route replays as making the route unrepeatable", () => {
     const program = compiled(STAMPED);
     const game: any = created(program);

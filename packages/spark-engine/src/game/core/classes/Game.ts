@@ -584,7 +584,7 @@ export class Game<T extends M = {}> {
   set simulateFlow(value) {
     this._simulateFlow = value;
     this._tunnelEndsAtBase =
-      value != null && this._positions.startsAwayFromStart(value);
+      value != null && this.root.startsAwayFromStart(value);
   }
 
   protected _playedMenus: { sources: string[]; taken: string }[] = [];
@@ -984,11 +984,12 @@ export class Game<T extends M = {}> {
     }
     this._scripts = Object.keys(this._program.scripts);
     this._locator = rootLocator(chunks);
+    let declared: readonly Diagnostic[] = [];
     if (this._vm) {
       const set = this._vm.setProgramRoot(chunks, {
         initializersChanged: !Game.initializersKept(before, program),
       });
-      Game.refuseDeclared(set.diagnostics);
+      declared = set.diagnostics;
       this.loseTargetWatch();
       this._declarationsCarried = set.declarations === "carried";
       if (set.declarations === "rerun") {
@@ -1016,7 +1017,8 @@ export class Game<T extends M = {}> {
     this._storyEnded = null;
     this.noteChangedFlows(before, program);
     this._positions = storyPositions(this._vm, chunks);
-    this.reportDirectStoryErrors(this._vm.story);
+    this.hookDirectStoryRuns(this._vm.story);
+    declared.forEach((diagnostic) => this.reportDiagnostic(diagnostic));
     this.resolveBreakpoints();
     if (this._moduleNames && this._moduleNames.length > 0) {
       this.assignContextChannels();
@@ -1291,7 +1293,10 @@ export class Game<T extends M = {}> {
     };
   }
 
-  protected reportDirectStoryErrors(story: ProgramStory): void {
+  protected hookDirectStoryRuns(story: ProgramStory): void {
+    story.onEvaluateCondition = (value) => {
+      this._runtimeState.recordCondition(value);
+    };
     story.onError = (message, type, _source, raised) => {
       this.Error(
         raised?.message ?? message,
@@ -4391,14 +4396,14 @@ export class Game<T extends M = {}> {
 
   protected jumpEndsTunnelAtBase(address: ProgramAddress): boolean {
     const flow = this.root.branchAt(address) ?? this.root.sceneAt(address);
-    return flow !== undefined && this._positions.startsAwayFromStart(flow);
+    return flow !== undefined && this.root.startsAwayFromStart(flow);
   }
 
   jumpToFlow(flow: string) {
     this.discardOpenStoryLine();
     const plan = this.startPlan(flow);
     this.resetStory(plan.seed);
-    this._tunnelEndsAtBase = this._positions.startsAwayFromStart(flow);
+    this._tunnelEndsAtBase = this.root.startsAwayFromStart(flow);
     startStoryAt(this.story, plan);
   }
 

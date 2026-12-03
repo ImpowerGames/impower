@@ -1105,7 +1105,9 @@ export class StoryVm implements Vm {
     this._busy = true;
     const story = this._story;
     const onError = story.onError;
+    const onEvaluateCondition = story.onEvaluateCondition;
     story.onError = null;
+    story.onEvaluateCondition = null;
     try {
       this.attach();
       if (settleReleases) {
@@ -1114,6 +1116,7 @@ export class StoryVm implements Vm {
       return work();
     } finally {
       story.onError = onError;
+      story.onEvaluateCondition = onEvaluateCondition;
       this.attach();
       this._busy = false;
     }

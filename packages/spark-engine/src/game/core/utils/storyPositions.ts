@@ -3,10 +3,6 @@ import {
   type ProgramAddress,
 } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
-import {
-  START_FLOW_NAME,
-  SymbolKind,
-} from "@impower/sparkdown/src/program/ProgramSymbols";
 import type { Literal, StartFailure, Vm } from "@impower/sparkdown/src/vm";
 
 export type PositionedVm = Pick<Vm, "standing" | "stack" | "start">;
@@ -20,7 +16,6 @@ export interface StoryPositions {
     address: ProgramAddress,
     args?: readonly Literal[],
   ): StartFailure | null;
-  startsAwayFromStart(flow: string): boolean;
 }
 
 export const storyPositions = (
@@ -45,17 +40,5 @@ export const storyPositions = (
         : { kind: "address", address, ...(args ? { args } : {}) },
     );
     return started.ok ? null : started.failure;
-  },
-  startsAwayFromStart: (flow) => {
-    const symbol = root.table.symbolIds.get(flow);
-    if (symbol === undefined) {
-      return false;
-    }
-    const kind = root.kindOf(symbol);
-    return (
-      kind === SymbolKind.Branch ||
-      (kind === SymbolKind.Scene &&
-        (flow !== START_FLOW_NAME || Boolean(root.tables?.luauEntry)))
-    );
   },
 });
