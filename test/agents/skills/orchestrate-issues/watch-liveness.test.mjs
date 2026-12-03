@@ -179,7 +179,7 @@ assert.equal(watchVerdict({ plan: { ...sameRed, main: { ...sameRed.main, fix: [{
 
 const issueRun = fileURLToPath(new URL("../../../../.agents/skills/orchestrate-issues/issue-run.mjs", import.meta.url));
 const discarded = recordIn("start-discarded", watchCheckIn);
-const child = spawnSync(process.execPath, [issueRun, ...startArgs(discarded)], { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", timeout: 60000 });
+const child = spawnSync(process.execPath, [issueRun, ...startArgs(discarded)], { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", timeout: 60000, windowsHide: true });
 assert.equal(child.status, 1, `a watch started with its output discarded exits 1: ${child.stderr}`);
 assert.match(child.stderr, /neither a file nor a pipe/, "the real stdout probe refuses a discarded output");
 assert.deepEqual(locks(discarded.dir), [], "the refused real start takes no lock");
