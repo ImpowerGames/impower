@@ -5,7 +5,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { testShell } from "../skills/drive-web-editor/redgreen.mjs";
 import { toolDirectories } from "./link-agent-skills.mjs";
-import { tierOf } from "./agent-tooling-tiers.mjs";
+import { tierOf } from "./tooling-tiers.mjs";
 import { useWorktreeTemp } from "../skills/drive-web-editor/worktree-temp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");

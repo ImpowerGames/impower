@@ -4,7 +4,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { relevantFiles } from "../../.github/scripts/changed-paths.mjs";
-import { DRIVER_TEST_PREFIXES } from "../scripts/agent-tooling-tiers.mjs";
+import { DRIVER_TEST_PREFIXES } from "../scripts/tooling-tiers.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "hook-tests.yml"), "utf8").split(/\r?\n/);
