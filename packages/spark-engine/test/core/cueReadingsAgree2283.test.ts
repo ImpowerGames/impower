@@ -38,6 +38,11 @@ const CUES: readonly (readonly [label: string, cue: string])[] = [
   ["a tag after the speaker", "??? as raffles # note"],
   ["two leading directives and a variant", "[[hide portrait]] [[hide backdrop]] Mia [<]"],
   ["two leading directives, a speaker, a parenthetical and a variant", "[[hide portrait]] [[hide backdrop]] ??? as raffles (O.S.) [>]"],
+  ["a bracket inside the variant", "[[hide portrait]] Mia [re[ceive]]"],
+  ["a variant with no closing bracket", "[[hide portrait]] Mia [receive"],
+  ["a directive after the speaker", "Mia [[hide portrait]]"],
+  ["a next-line character before the variant", "Mia\u0085[<]"],
+  ["a byte order mark before the variant", "Mia﻿[<]"],
 ];
 
 const ROWS = CUES.flatMap(([label, cue]) => [

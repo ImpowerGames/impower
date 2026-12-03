@@ -12,7 +12,7 @@ export interface CueReading {
   variant?: CuePart;
 }
 
-const WS = "[^\\S\\n\\r]";
+const WS = "[\\t\\v\\f \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]";
 
 const LUAU_NAME_END = "(?![a-zA-Z0-9_]|@[a-zA-Z0-9_])";
 

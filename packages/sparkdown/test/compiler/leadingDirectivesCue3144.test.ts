@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-
-const URI = "file:///main.sd";
+import { ProgramStory } from "../../src/program/ProgramStory";
+import { compileScript, errorsOf, storyBeats } from "../program/programHarness";
 
 const DEFS = `define ada as character with
   name = "ADA"
@@ -12,19 +11,20 @@ define a as image with
 end
 `;
 
-function characterOf(line: string): string | undefined {
-  const text = `${DEFS}
+function characterOf(line: string): unknown {
+  const { program } = compileScript(`${DEFS}
 scene start
   ${line}
 end
-`;
-  const compiler = new SparkdownCompiler();
-  compiler.configure({
-    files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
-  } as any);
-  const program = compiler.compile({ textDocument: { uri: URI } }).program;
-  const match = JSON.stringify(program.chunks).match(/"target","dialogue","character","((?:[^"\\]|\\.)*)"/);
-  return match ? JSON.parse(`"${match[1]}"`) : undefined;
+`);
+  expect(errorsOf(program)).toEqual([]);
+  const { beats, errors } = storyBeats(new ProgramStory(program.chunks!));
+  expect(errors).toEqual([]);
+  const characters = beats
+    .flatMap((beat) => beat.tables as [string, unknown][][])
+    .flatMap((table) => table.filter(([key]) => key === "character").map(([, value]) => value));
+  expect(characters).toHaveLength(1);
+  return characters[0];
 }
 
 const DIRECTIVES = "[[show illustration a]] [[animate backdrop with shake]]";
@@ -36,7 +36,7 @@ describe("leading directives before a speaker with a cue (#3144)", () => {
     ["ADA (V.O.) [receive]", `${DIRECTIVES} ADA (V.O.) [receive]`],
     ["??? as ada [receive]", `${DIRECTIVES} ??? as ada [receive]`],
     ["ADA", `${DIRECTIVES} ADA`],
-  ])("the compiled character keeps every directive, the speaker and the cue of `%s`", (cue, expected) => {
+  ])("the played line's character keeps every directive, the speaker and the cue of `%s`", (cue, expected) => {
     expect(characterOf(`${DIRECTIVES} ${cue}: Hello there.`)).toBe(expected);
   });
 
