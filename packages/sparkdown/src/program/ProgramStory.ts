@@ -52,6 +52,7 @@ import { CallStack } from "../runtime/CallStack";
 import type { StructDefinitionTable } from "../runtime/StructDefinition";
 import { Void } from "../runtime/Void";
 import { BinaryProgramReader } from "./BinaryProgramReader";
+import { declaresGlobal } from "./declaresGlobal";
 import {
   BEAT_WAITED,
   checkSave,
@@ -396,6 +397,7 @@ export class ProgramStory implements StoryEngine {
   protected _declarationRunning: number | null = null;
   protected _declarationDepth = 0;
   protected _declarationGlobals = 0;
+  protected _declarationDeclaresGlobals = false;
 
   protected _state!: ProgramStoryState;
   protected _reader: BinaryProgramReader;
@@ -1682,6 +1684,14 @@ export class ProgramStory implements StoryEngine {
     useEndLineNumber = false,
     raisedAddress: number | null = null,
   ): void {
+    if (
+      isWarning &&
+      this._declarationRunning !== null &&
+      this._declarationDeclaresGlobals &&
+      !this.reportsDeclarationWarnings
+    ) {
+      return;
+    }
     const raised: RaisedError = { message, path: null };
     const address = raisedAddress ?? this.runningAddress();
     if (address !== undefined) {
@@ -3160,6 +3170,7 @@ export class ProgramStory implements StoryEngine {
     for (const chunk of initialization) {
       this._declarationRunning = chunkId(chunk);
       this._declarationGlobals = 0;
+      this._declarationDeclaresGlobals = declaresGlobal(chunk);
       const at = this.root.position(chunkId(chunk));
       if (!at) {
         state.position = null;
@@ -3208,6 +3219,10 @@ export class ProgramStory implements StoryEngine {
     state.evaluationStack.length = 0;
     this._declarationsClean = !state.hasError && !state.hasWarning;
     this.reportErrors();
+  }
+
+  protected get reportsDeclarationWarnings(): boolean {
+    return false;
   }
 
   protected callStd(name: string, arity: number, discard: boolean): void {
