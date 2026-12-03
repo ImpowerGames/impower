@@ -16,7 +16,7 @@ export default function ProjectNameField() {
   const ready = useComputed(
     () =>
       !!workspace.state.value.project?.name &&
-      !!workspace.state.value.sync?.status,
+      !!workspace.state.value.storage?.status,
   ).value;
   const coarse = useCoarsePointer();
 

@@ -18,8 +18,9 @@ import {
   type ChunkPartKind,
 } from "./chunkParts";
 import { hash64 } from "./hash64";
+import { declaresGlobal } from "./declaresGlobal";
+import { Op, opOf } from "./ProgramInstructions";
 import { entryParameters } from "./rootStartingValues";
-import { Op, SET_DECLARE, SET_GLOBAL, flagsOf, opOf } from "./ProgramInstructions";
 import { copyCell, putCell, type CellCopy, type ProgramImage } from "./ProgramImages";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import {
@@ -211,16 +212,6 @@ const merged = (ranges: [number, number][]): [number, number][] => {
     }
   }
   return out;
-};
-
-const declaresGlobal = (chunk: ProgramChunk): boolean => {
-  for (let at = 0; at < codeWords(chunk); at += 2) {
-    const w0 = chunk[HEADER_WORDS + at]!;
-    if (opOf(w0) === Op.SetVar && (flagsOf(w0) & (SET_DECLARE | SET_GLOBAL)) === (SET_DECLARE | SET_GLOBAL)) {
-      return true;
-    }
-  }
-  return false;
 };
 
 const roleView = (

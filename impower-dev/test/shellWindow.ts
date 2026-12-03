@@ -7,7 +7,6 @@ export function shellWindow(
   overrides: Record<string, unknown> = {},
 ) {
   return {
-    setAccount: () => {},
     loadProject: async () => {},
     refreshDeviceStorage: async () => {},
     navigateTo: () => {},

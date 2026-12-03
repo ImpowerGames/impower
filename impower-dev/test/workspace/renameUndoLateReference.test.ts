@@ -54,8 +54,6 @@ Object.assign(fs, {
 });
 const ls = { getFileReferences: async (u: string) => referencesTo(relative(u)), getScriptReferences: async () => [] };
 const window = {
-  recordScriptChange: async () => undefined,
-  recordAssetChange: async () => undefined,
   getActiveEditorForFile: () => undefined,
   openFileEditor: () => undefined,
 };

@@ -47,7 +47,6 @@ vi.mock("../../src/modules/spark-editor/workspace/Workspace", () => ({
   Workspace: {
     window: {
       getActiveEditorForFile: () => ({ uri: "file:///project/main.sd" }),
-      recordScriptChange: async () => {},
     },
     fs: {
       writeTextDocument: async () => {},
@@ -140,7 +139,7 @@ describe("script editor loading bar", { timeout: 60_000 }, () => {
     workspace.state.value = {
       ...workspace.state.peek(),
       project: { ...workspace.state.peek().project, id: "project" },
-      sync: {},
+      storage: {},
     } as typeof workspace.state.value;
     host = document.body.appendChild(document.createElement("div"));
     await act(async () => {

@@ -149,8 +149,6 @@ export default function TrashPanel() {
       if (pid) {
         const { Workspace } = await import("../../workspace/Workspace");
         await Workspace.fs.restoreTrash(pid, batch.batchId);
-        await Workspace.window.recordScriptChange();
-        await Workspace.window.recordAssetChange();
       }
     } catch (error) {
       console.error(error);

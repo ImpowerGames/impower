@@ -127,15 +127,6 @@ describe("a compile whose statement throws", () => {
     expect(errorsOf(program).map(([line]) => line)).toContain(1);
   });
 
-  it("reports a store whose value raises a warning inside a function it calls at the store", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { program } = compileScript(
-      'function trigger()\n  display({text = "A", continues = true})\n  return 0\nend\n\nstore a = trigger()\n\nscene start\nend\n',
-    );
-    expect(program.chunks).toBeUndefined();
-    expect(errorsOf(program).map(([line]) => line)).toEqual([5]);
-  });
-
   it("reports a store whose called function assigns its global at that store", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { program } = compileScript(

@@ -5,15 +5,8 @@ import {
   codeWords,
   type ProgramChunk,
 } from "./ProgramChunk";
-import {
-  CHOICE_ONCE,
-  Op,
-  SET_DECLARE,
-  SET_GLOBAL,
-  SET_VARARGS,
-  flagsOf,
-  opOf,
-} from "./ProgramInstructions";
+import { isGlobalDeclaration } from "./declaresGlobal";
+import { CHOICE_ONCE, Op, SET_VARARGS, flagsOf, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import { SymbolKind, UNDEFINED_KIND, countIdOf } from "./ProgramSymbols";
 import { placeKey } from "./startingValueLiterals";
@@ -21,11 +14,7 @@ import { placeKey } from "./startingValueLiterals";
 export const globalsDeclaredBy = (root: ProgramRoot, chunk: ProgramChunk): string[] => {
   const names: string[] = [];
   for (let at = 0; at < codeWords(chunk); at += 2) {
-    const w0 = chunk[HEADER_WORDS + at]!;
-    if (
-      opOf(w0) === Op.SetVar &&
-      (flagsOf(w0) & (SET_DECLARE | SET_GLOBAL)) === (SET_DECLARE | SET_GLOBAL)
-    ) {
+    if (isGlobalDeclaration(chunk[HEADER_WORDS + at]!)) {
       names.push(root.table.strings[chunk[HEADER_WORDS + at + 1]!]!);
     }
   }

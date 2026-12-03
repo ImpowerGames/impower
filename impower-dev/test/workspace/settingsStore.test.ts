@@ -376,7 +376,6 @@ const zipHarness = (initial: Record<string, string>) => {
     writeProjectMetadata: async () => {},
     foldersOutside: (WorkspaceFileSystem.prototype as any).foldersOutside,
     replaceFiles: (WorkspaceFileSystem.prototype as any).replaceFiles,
-    replaceBundle: (WorkspaceFileSystem.prototype as any).replaceBundle,
     folderPlan: (WorkspaceFileSystem.prototype as any).folderPlan,
     isStored: (WorkspaceFileSystem.prototype as any).isStored,
     storedFiles: (WorkspaceFileSystem.prototype as any).storedFiles,

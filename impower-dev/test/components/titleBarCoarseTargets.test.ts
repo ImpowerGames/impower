@@ -78,7 +78,7 @@ const markupOn = async (
   workspace.state.value = {
     ...state,
     project: { ...state.project, name: "The Midnight Jukebox" },
-    sync: { ...state.sync, status: "cached" },
+    storage: { ...state.storage, status: "cached" },
   } as WorkspaceCache;
   const range = {
     start: { line: 1, character: 0 },

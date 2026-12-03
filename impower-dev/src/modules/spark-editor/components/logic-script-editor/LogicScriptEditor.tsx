@@ -56,10 +56,6 @@ export default function LogicScriptEditor({
     (filenameRef.current || "main.sd").split("/").pop() || "main.sd";
   const loadFileRef = useRef<() => Promise<void>>(async () => {});
 
-  const textPulledAt = useComputed(
-    () => workspace.state.value.sync?.textPulledAt || "",
-  ).value;
-
   const coarsePointer = useCoarsePointer();
 
   const appearance = workspaceSettings.scriptAppearance.value;
@@ -210,7 +206,6 @@ export default function LogicScriptEditor({
           if (save > keptAfterSave) {
             storedTexts.set(uri, text);
           }
-          await Workspace.window.recordScriptChange();
         }
       }, AUTOSAVE_DELAY);
 
@@ -352,7 +347,7 @@ export default function LogicScriptEditor({
   useEffect(() => {
     if (!uriRef.current) return;
     loadFileRef.current?.();
-  }, [filename, textPulledAt]);
+  }, [filename]);
 
   return (
     <div
