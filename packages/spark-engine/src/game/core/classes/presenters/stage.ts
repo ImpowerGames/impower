@@ -38,31 +38,30 @@ export function writeStage(
   layoutsApplied = false,
   textOnly = false,
 ): void {
-  if (textOnly) {
-    game.module.ui.streams.show(Boolean(instant), time);
-    game.module.ui.refreshLayouts();
-    return;
-  }
-  if (instructions.image) {
-    Object.entries(instructions.image).forEach(([target, events]) =>
-      game.module.ui.image.write(
-        target,
-        events,
-        instant,
-        time,
-        instructions.speaker?.character,
-      ),
-    );
-  }
+  if (!textOnly) {
+    if (instructions.image) {
+      Object.entries(instructions.image).forEach(([target, events]) =>
+        game.module.ui.image.write(
+          target,
+          events,
+          instant,
+          time,
+          instructions.speaker?.character,
+        ),
+      );
+    }
 
-  game.module.ui.speak(instructions.speech, instant, time);
+    game.module.ui.speak(instructions.speech, instant, time);
 
-  if (!layoutsApplied) {
-    applyLayoutDirectives(game, instructions, instant);
+    if (!layoutsApplied) {
+      applyLayoutDirectives(game, instructions, instant);
+    }
   }
 
   game.module.ui.streams.show(Boolean(instant), time);
-  game.module.ui.casts.show(Boolean(instant), time);
+  if (!textOnly) {
+    game.module.ui.casts.show(Boolean(instant), time);
+  }
 
   game.module.ui.refreshLayouts();
 }
