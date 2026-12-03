@@ -425,6 +425,77 @@ describe("a click that shows a started line whole leaves its picture writes as t
     ]);
   });
 
+  test("a click with beat composition off finishes the line's animated layout close at once", async () => {
+    const h = createHarness(HUD, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      holdAnimations: true,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = false;
+      },
+    });
+    const lineIsWhole = () =>
+      wire(h.messages).some(
+        (message) =>
+          message?.method === "ui/write-text" &&
+          message.params.instant &&
+          message.params.instructions
+            .map((part: { text?: string }) => part.text ?? "")
+            .join("")
+            .includes("This line is long enough"),
+      );
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.game.start();
+    await flushMicrotasks(25);
+    for (let i = 0; i < 20; i++) {
+      h.releaseAnimations();
+      await update(h, 100);
+    }
+    expect(h.game.module.ui.findIds("hud_label")).toHaveLength(1);
+    h.reset();
+    await press(h);
+    await update(h, 100);
+    expect(wire(h.messages).some((message) => message?.method === "ui/animate")).toBe(true);
+    expect(h.game.module.ui.findIds("hud_label")).toHaveLength(1);
+    expect(lineIsWhole()).toBe(false);
+    await press(h);
+    expect(lineIsWhole()).toBe(true);
+    expect(h.game.module.ui.findIds("hud_label")).toEqual([]);
+    h.releaseAnimations();
+  });
+
+  test("a click leaves a cast entry's picture animation saved once", async () => {
+    const h = createHarness(CAST_ANIMATED, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+      },
+    });
+    const animates = () =>
+      Object.values(h.game.module.ui.state.casts ?? {})
+        .flatMap((cast) => cast.entries.flatMap((entry) => entry.image?.["portrait"] ?? []))
+        .filter((picture) => picture.control === "animate").length;
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.game.start();
+    await flushMicrotasks(25);
+    for (let i = 0; i < 12; i++) {
+      await update(h, 100);
+    }
+    h.reset();
+    await press(h);
+    await update(h, 100);
+    expect(animates()).toBe(1);
+    expect(coordinator(h)._finishedExecution).toBe(false);
+    await press(h);
+    expect(coordinator(h)._finishedExecution).toBe(true);
+    expect(animates()).toBe(1);
+  });
+
   test("a click keeps a holder empty when the line shows a picture in it and then hides every holder", async () => {
     const h = createHarness(MIXED, 0, {
       reactive: true,
@@ -703,6 +774,49 @@ style frame { transition = layout 0.2s }
 scene start
   ADA: Ready. [[show portrait first_picture]]
   ADA: This line still has words to reveal when the next click arrives.
+  ADA: Done. >
+end
+`;
+
+const HUD = `layout main {
+  textbox { dialogue #clear { text } }
+}
+
+layout hud {
+  hud_label { text "HUD" }
+}
+
+scene start
+  [[open hud]] Ready.
+  [[close hud with fadeout over 3s]] This line is long enough for the player to click while the words are still coming up on the screen.
+  Done. >
+end
+`;
+
+const CAST_ANIMATED = `define ada as character with
+  name = "ADA"
+end
+
+define portrait_asset as image with
+  src = "https://example.com/portrait.png"
+end
+
+define ui as config with
+  layouts_initial = { "textbox" }
+end
+
+screen textbox {
+  frame { slot }
+}
+
+layout dialogue in textbox {
+  dialogue #clear { text }
+  cast { actor { portrait { image } } }
+}
+
+scene start
+  [[show portrait portrait_asset]] ADA: Ready.
+  [[animate portrait with shake]] ADA: This line is long enough for the player to click while the words are still coming up on the screen.
   ADA: Done. >
 end
 `;

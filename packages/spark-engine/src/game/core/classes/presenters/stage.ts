@@ -56,7 +56,7 @@ export function writeStage(
 
   game.module.ui.speak(instructions.speech, instant, time);
 
-  if (!textOnly && !layoutsApplied) {
+  if (!layoutsApplied) {
     applyLayoutDirectives(game, instructions, instant);
   }
 

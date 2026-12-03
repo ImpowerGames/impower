@@ -11315,7 +11315,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       showText(): void {
-        const pending = [...this._pending.values()].filter((write) => write.kind === "text");
+        const pending = [...this._pending.values()];
         this._pending.clear();
         if ($.context?.system?.simulating) {
           return;
@@ -11437,7 +11437,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const signature = (key: string, held: unknown) =>
           `${JSON.stringify(held)}${entry.emptied?.includes(key) ? "|emptied" : ""}`;
         const now = new Set<string>();
-        for (const write of writes) {
+        for (const write of writes.filter((queued) => kinds.includes(queued.kind))) {
           const key = `${write.kind}|${write.target}`;
           now.add(key);
           const held = entry[write.kind]?.[write.target];
