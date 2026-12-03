@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { testVm } from "../engineUnderTest";
 import { MAIN_URI } from "../program/programHarness";
 import { runToStop, script, vmOf } from "./storyVmHarness";
 
@@ -78,7 +79,7 @@ describe("the story VM's running operations over ProgramStory", () => {
     });
     expect(vm.standing().untouched).toBe(true);
 
-    expect(vm.start({ kind: "flow", name: "start" })).toEqual({ ok: true, diagnostics: [], skipped: [] });
+    expect(vm.start({ kind: "flow", name: "start" })).toEqual({ ok: true, diagnostics: [], conditions: [], skipped: [] });
     expect(vm.standing().untouched).toBe(false);
     const at = vm.standing().at;
     expect(at).not.toBeNull();
@@ -120,6 +121,7 @@ describe("the story VM's running operations over ProgramStory", () => {
     expect(started).toEqual({
       ok: true,
       diagnostics: [],
+      conditions: [],
       skipped: [
         { key: "visits:start", reason: "wrongType" },
         { key: "store:silver", reason: "unknownKey" },
@@ -134,10 +136,35 @@ describe("the story VM's running operations over ProgramStory", () => {
     const { vm } = vmOf(MENU);
     vm.setGlobal("gold", 9);
     expect(vm.standing().untouched).toBe(false);
-    expect(vm.reset(3)).toEqual({ diagnostics: [] });
+    expect(vm.reset(3)).toEqual({ diagnostics: [], conditions: [] });
     expect(vm.global("gold")).toEqual({ ok: true, value: 3 });
     expect(vm.standing()).toMatchObject({ status: "ready", untouched: true });
     expect(vm.saveValues().values).toContainEqual({ key: "seed", value: 3 });
+  });
+
+  test("reports the decision conditions the declarations evaluate, wherever they run", () => {
+    const { vm, root } = vmOf(
+      script(
+        "function pick(value)",
+        "  if value then",
+        "    return 1",
+        "  end",
+        "  return 0",
+        "end",
+        "store flag = pick(true)",
+        "scene start",
+        "  Flag {flag}.",
+        "end",
+      ),
+    );
+    const taken = [{ site: expect.any(Number), value: true }];
+    expect(testVm(root).conditions).toEqual(taken);
+    expect(vm.reset(3).conditions).toEqual(taken);
+    vm.setGlobal("flag", 0);
+    expect(vm.start({ kind: "beginning" }, { seed: 4, values: [] })).toMatchObject({ ok: true, conditions: taken });
+    const { texts, last } = runToStop(vm);
+    expect(texts).toEqual(["Flag 1."]);
+    expect(last.conditions).toEqual([]);
   });
 
   test("ends where it stands, keeping its values", () => {

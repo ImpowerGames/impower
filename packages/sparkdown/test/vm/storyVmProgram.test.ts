@@ -63,6 +63,7 @@ describe("the story VM's program operations over ProgramStory", () => {
       ok: true,
       declarations: "carried",
       diagnostics: [],
+      conditions: [],
     });
     expect(vm.standing().untouched).toBe(false);
     expect(vm.global("count")).toEqual({ ok: true, value: 9 });

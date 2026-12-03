@@ -25,7 +25,6 @@ import type {
   ConditionTaken,
   Beat,
   DecisionCursors,
-  DeclarationDiagnostic,
   Declared,
   Define,
   Deps,
@@ -303,15 +302,23 @@ const refusalOf = (error: unknown): SaveFailure => {
   throw error;
 };
 
+const recordConditions = (story: SurfaceStory): ConditionTaken[] => {
+  const conditions: ConditionTaken[] = [];
+  story.onEvaluateCondition = (value) => {
+    conditions.push({ site: story.state.previousAddress, value });
+  };
+  return conditions;
+};
 const constructStory = (
   root: ProgramRoot,
   host: Host,
   options: VmOptions,
   carried: Pick<SurfaceStory, "images" | "history"> | null,
   declarations: ReturnType<SurfaceStory["declarationsFor"]>,
-): { story: SurfaceStory; diagnostics: DeclarationDiagnostic[] } => {
+): { story: SurfaceStory } & Declared => {
   const seed = seedFrom(host.unixTime());
   let constructing: SurfaceStory | null = null;
+  let conditions: ConditionTaken[] = [];
   const { value: story } = withProgress(
     host,
     () => constructing,
@@ -327,13 +334,15 @@ const constructStory = (
         seed,
         (begun) => {
           constructing = begun;
+          conditions = recordConditions(begun);
         },
       ),
   );
+  story.onEvaluateCondition = null;
   story.collapseWhitespace = options.collapseWhitespace ?? true;
   story.processEscapes = options.processEscapes ?? true;
   story.keepBeatImages = true;
-  return { story, diagnostics: story.takeDeclarationDiagnostics() };
+  return { story, diagnostics: story.takeDeclarationDiagnostics(), conditions };
 };
 
 export interface StoryVmCreated extends VmCreated {
@@ -345,8 +354,8 @@ export const createStoryVm = (
   host: Host,
   options: VmOptions = {},
 ): StoryVmCreated => {
-  const { story, diagnostics } = constructStory(root, host, options, null, null);
-  return { ok: true, vm: new StoryVm(story, host, options), diagnostics };
+  const { story, ...declared } = constructStory(root, host, options, null, null);
+  return { ok: true, vm: new StoryVm(story, host, options), ...declared };
 };
 
 export class StoryVm implements Vm {
@@ -395,7 +404,7 @@ export class StoryVm implements Vm {
     return this.operate(() => {
       const previous = this._story;
       const declarations = compiled.initializersChanged ? null : previous.declarationsFor(root);
-      const { story, diagnostics } = constructStory(
+      const { story, ...declared } = constructStory(
         root,
         this._host,
         this._options,
@@ -412,7 +421,7 @@ export class StoryVm implements Vm {
       return {
         ok: true,
         declarations: declarations === null ? "rerun" : "carried",
-        diagnostics,
+        ...declared,
       };
     });
   }
@@ -435,10 +444,16 @@ export class StoryVm implements Vm {
     return this.operate(() => {
       const story = this._story;
       story.resetSeed = seed === undefined ? seedFrom(this._host.unixTime()) : Math.floor(seed);
-      this.script(() => story.ResetState());
-      this.replaced();
-      return { diagnostics: story.takeDeclarationDiagnostics() };
+      return this.declare();
     });
+  }
+
+  protected declare(): Declared {
+    const story = this._story;
+    const conditions = recordConditions(story);
+    this.script(() => story.ResetState());
+    this.replaced();
+    return { diagnostics: story.takeDeclarationDiagnostics(), conditions };
   }
 
   start(target: StartTarget, preset?: StartPreset): Started | Failed<StartFailure> {
@@ -449,7 +464,7 @@ export class StoryVm implements Vm {
       }
       const story = this._story;
       story.CancelAsyncContinue();
-      let diagnostics: DeclarationDiagnostic[] = [];
+      let declared: Declared = { diagnostics: [], conditions: [] };
       let skipped: Started["skipped"] = [];
       if (preset) {
         const seed = Math.floor(preset.seed);
@@ -460,16 +475,14 @@ export class StoryVm implements Vm {
           state.storySeed = seed;
         } else {
           story.resetSeed = seed;
-          this.script(() => story.ResetState());
-          this.replaced();
-          diagnostics = story.takeDeclarationDiagnostics();
+          declared = this.declare();
         }
         skipped = applyPreset(story, preset);
       }
       this.place(target);
       this._loaded = null;
       this._untouched = false;
-      return { ok: true, diagnostics, skipped };
+      return { ok: true, ...declared, skipped };
     });
   }
 
@@ -1346,7 +1359,7 @@ export class StoryVm implements Vm {
   } {
     const story = this._story;
     const variables = story.state.variablesState;
-    const conditions = this.recordConditions();
+    const conditions = recordConditions(this._story);
     const reading = tracked && this._changes;
     this._refs.forgetRecent();
     this._untouched = false;
@@ -1377,14 +1390,6 @@ export class StoryVm implements Vm {
     return { returned, raised, diagnostics, conditions, reads, counted };
   }
 
-  protected recordConditions(): ConditionTaken[] {
-    const story = this._story;
-    const conditions: ConditionTaken[] = [];
-    story.onEvaluateCondition = (value) => {
-      conditions.push({ site: story.state.previousAddress, value });
-    };
-    return conditions;
-  }
 
   protected depsOf(read: { globals: Set<string>; tables: Set<object> }): Deps {
     return {
@@ -1572,7 +1577,7 @@ export class StoryVm implements Vm {
     const beatAddresses: ProgramAddress[] = [];
     const stepLog: ProgramAddress[] = [];
     const extra: Diagnostic[] = [];
-    const conditions = this.recordConditions();
+    const conditions = recordConditions(this._story);
     let breaks: Break[] = [];
     story.keepBeatImages = (options.history ?? "record") === "record";
     story.endsTunnelAtBase = options.tunnelAtBase === "end";

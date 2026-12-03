@@ -172,7 +172,10 @@ import type { StackFrame } from "../types/StackFrame";
 import type { SystemConfiguration } from "../types/SystemConfiguration";
 import type { Thread } from "../types/Thread";
 import type { Variable,VariablePresentationHint } from "../types/Variable";
-import { buildDefinesContext } from "../utils/buildContextFromStory";
+import {
+  buildDefinesContext,
+  declaresGlobals,
+} from "../utils/buildContextFromStory";
 import { lineRanges } from "../utils/executedLineRanges";
 import {
   programAssignmentAddresses,
@@ -1235,8 +1238,7 @@ export class Game<T extends M = {}> {
   }
 
   protected assignRuntimeDefines() {
-    const globals = this.story?.state?.variablesState?.["_globalVariables"];
-    if (!globals || globals.size === 0) {
+    if (!declaresGlobals(this.story)) {
       return;
     }
     const revision = this._program?.contextRevision;
@@ -3648,8 +3650,11 @@ export class Game<T extends M = {}> {
     if (seed !== undefined) {
       this._seed = seed;
     }
-    const { diagnostics } = this._vm.reset(this._seed);
+    const { diagnostics, conditions } = this._vm.reset(this._seed);
     diagnostics.forEach((diagnostic) => this.reportDiagnostic(diagnostic));
+    for (const condition of conditions) {
+      this._runtimeState.recordCondition(condition.value);
+    }
     this.loseTargetWatch();
     this._storyEnded = null;
   }

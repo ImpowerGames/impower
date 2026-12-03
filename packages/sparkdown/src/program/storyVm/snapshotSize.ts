@@ -52,7 +52,14 @@ const valueParts = (value: unknown, images: ProgramImages): Parts => {
   return { bytes: OBJECT_BYTES, children: Array.isArray(values) ? values : NO_CHILDREN };
 };
 
-const imageParts = (image: ProgramImage): { bytes: number; roots: Set<unknown> } => {
+interface ImageParts {
+  readonly bytes: number;
+  readonly roots: ReadonlySet<unknown>;
+}
+
+const measuredImages = new WeakMap<ProgramImage, ImageParts>();
+
+const measureImage = (image: ProgramImage): ImageParts => {
   const roots = new Set<unknown>();
   let bytes = OBJECT_BYTES;
   const hold = (value: unknown) => {
@@ -114,6 +121,15 @@ const imageParts = (image: ProgramImage): { bytes: number; roots: Set<unknown> }
     thread(choice.thread);
   }
   return { bytes, roots };
+};
+
+const imageParts = (image: ProgramImage): ImageParts => {
+  let parts = measuredImages.get(image);
+  if (!parts) {
+    parts = measureImage(image);
+    measuredImages.set(image, parts);
+  }
+  return parts;
 };
 
 export const snapshotsSize = (owner: ProgramImages, images: readonly ProgramImage[]): number => {

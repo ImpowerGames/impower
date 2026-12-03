@@ -127,7 +127,7 @@ Declared in `VmProgram.ts`.
 
 Constructs a VM. It is the `CreateVm` function each implementation exports, not an operation of `Vm`. It reads and checks the packed program, links every library function the program names, and runs the declarations, which give the globals their first values. A program compiled from a Luau script runs none of them (see [Terms](#terms)).
 
-- **Returns:** `vm`, and `diagnostics`, what the declarations raised.
+- **Returns:** `vm`; `diagnostics`, what the declarations raised; and `conditions`, each decision condition the declarations evaluated, as a run lists them.
 - **Fails:** `malformed`, when the bytes are not a packed program this VM reads; `unknownFunction`, when the program names a library function the VM does not have. Each carries a `message`.
 - **Afterwards:** the story stands at its beginning, `ready`, with no turn begun, and a run plays it from there. A program that has no beginning leaves it `stopped`.
 
@@ -148,14 +148,14 @@ Replaces the program with its next version. `update` is the packed update that t
 
 - **Does:** leaves the story as `reset` leaves it, with one difference. When the declarations carry, every global keeps the value it has and the declarations do not run. The VM decides whether they carry and says which happened in its answer. They carry when the update changes no declaration and no constant and nothing else stands in the way, and what else can is for [the corpus](#what-the-corpus-settles).
 - **Keeps:** the snapshots and the beat history. A position in either that the new program no longer holds as it was is placed by its saved form when it is restored. What else of a snapshot, a record or a count survives into the new program is for the corpus.
-- **Returns:** `declarations`, `"carried"` or `"rerun"`, and `diagnostics`, what the declarations raised when they ran again.
+- **Returns:** `declarations`, `"carried"` or `"rerun"`, and `diagnostics` and `conditions`, as `createVm`, from the declarations when they ran again.
 - **Fails:** `malformed` and `unknownFunction`, as `createVm`; `wrongBase`, when the update was not made from the program this VM holds.
 
 #### `sibling(host, options?)`
 
 Constructs another VM over the program this one holds, as `createVm` would from the same packed program, without reading the program again. The two share nothing else: a snapshot id or a table id of one is stale in the other.
 
-- **Returns:** `vm` and `diagnostics`, as `createVm`. It cannot fail, because the program is already linked.
+- **Returns:** `vm`, `diagnostics` and `conditions`, as `createVm`. It cannot fail, because the program is already linked.
 
 Editing a save uses a sibling: it loads the save, applies the changes and writes the save back, and the VM the game plays on is untouched.
 
@@ -167,7 +167,7 @@ Declared in `VmRunning.ts`.
 
 Returns the story to what construction gives: the declarations run again, and the story stands at its beginning with no turn begun. `seed` is a whole number that seeds the story's random generator. Without it the VM takes a seed from `host.unixTime()`.
 
-- **Returns:** `diagnostics`, what the declarations raised.
+- **Returns:** `diagnostics` and `conditions`, as `createVm`.
 
 #### `start(target, preset?)`
 
@@ -185,7 +185,7 @@ Without `preset`, the story is placed with the globals, counts and seed it has. 
 
 An untouched story (see [`standing`](#standing)) keeps the values its declarations gave it, and the declarations do not run again: it takes the preset's seed as it stands, unless the seed differs and the declarations drew from the random generator, when they run again under the new seed. Any other story is first reset as `reset(preset.seed)` does. So an initializer that reads the clock keeps its value across every start that does not run the declarations again.
 
-- **Returns:** `diagnostics`, what the declarations raised when a preset reset the story, and `skipped`, the preset values that were not applied, in the order given.
+- **Returns:** `diagnostics` and `conditions`, as `createVm`, from the declarations when a preset reset the story, and `skipped`, the preset values that were not applied, in the order given.
 - **Fails:** `unknownFlow`, `unknownAddress`.
 
 #### `run(options?)`
@@ -853,7 +853,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `executedLog` | `RunResult.executed`, and `RunOptions.breakpoints` for the scan the game makes of it. |
 | `beatLog` | `RunResult.beatAddresses`. |
 | `onMakeChoice` | The `chose` stop for a choice a verdict took, and `SaveLoaded.chose` for one a load took again. A caller knows a choice it made with `choose`. |
-| `onEvaluateCondition` | `RunResult.conditions`, and `CallRecord.conditions` for a call. |
+| `onEvaluateCondition` | `RunResult.conditions`, `CallRecord.conditions` for a call, and `Declared.conditions` for the declarations. |
 | `simulator` | `setDecisions`, `extendDecisions`. |
 | `pauseBeforeEvaluatingConditions` | `RunOptions.decisions`. |
 | `pausedBeforeCondition` | `site` of a `decision` stop. |

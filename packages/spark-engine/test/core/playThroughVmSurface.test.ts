@@ -185,7 +185,7 @@ describe("a game played through the story VM's surface", () => {
     );
   });
 
-  test("plays through a library call that runs 40,000 callbacks while a breakpoint is set", () => {
+  test("plays through a library call that runs 40,000 callbacks while a breakpoint is set, and stops at the breakpoint", () => {
     const lines = [
       "store count = 0",
       "scene start",
@@ -197,11 +197,21 @@ describe("a game played through the story VM's surface", () => {
       "",
     ];
     const game = playing(lines.join("\n"));
+    const hits: number[] = [];
+    game.connection.outgoing.addListener("game/hitBreakpoint", (event: any) => {
+      hits.push(event.params.location?.range.start.line);
+    });
+    game.startDebugging();
     expect(shownText(game)).toBe("Ready.");
-    const [breakpoint] = game.setBreakpoints([{ file: MAIN, line: lines.indexOf("  After.") }]);
+    const after = lines.indexOf("  After.");
+    const [breakpoint] = game.setBreakpoints([{ file: MAIN, line: after }]);
     expect(breakpoint?.verified).toBe(true);
     game.continue();
     expect(shownText(game)).toBe("Count 40000.");
+    for (let turn = 0; turn < 4 && hits.length === 0 && !game.ending; turn += 1) {
+      game.continue();
+    }
+    expect(hits).toEqual([after]);
   });
 
   test("refuses a choice the menu does not hold, leaving the menu showing", () => {
@@ -344,5 +354,30 @@ describe("what the game hears of its story outside the VM's runs", () => {
     game.patchAndSimulateRoute(route!);
     expect(game.simulation).toBe("success");
     expect(game._routeUnrepeatable).toBe(true);
+  });
+
+  test("keeps the condition a store's initializer evaluates in the record of a route it replays", () => {
+    const text = [
+      "function chooseFlag(value)",
+      "  if value then",
+      "    return 1",
+      "  end",
+      "  return 0",
+      "end",
+      "store flag = chooseFlag(true)",
+      "scene start",
+      "  Ready.",
+      "  Flag {flag}.",
+      "end",
+      "",
+    ].join("\n");
+    const game = created(compiled(text));
+    game.setStartFrom({ file: MAIN, line: text.split("\n").indexOf("  Flag {flag}.") });
+    const to = game.startAddress!;
+    const route = game.searchRoute(game.routeStartOf(to), to);
+    expect(route).not.toBeNull();
+    const checkpoint = game.replayPatchedRoute(route!);
+    expect(game.simulation).toBe("success");
+    expect(checkpoint?.runtime.cde).toEqual([{ selected: true }]);
   });
 });
