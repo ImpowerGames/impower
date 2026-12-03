@@ -28,6 +28,8 @@ jobs:
         .github/workflows/changed-paths.yml
         .github/scripts/changed-paths.mjs
         .github/scripts/vitest-packages.sh
+        scripts/vitest-duration-shards.mjs
+        scripts/test-durations.json
 
   vitest:
     needs: changes
@@ -36,17 +38,28 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { package: impower-dev, shard: 1, shards: 1 }
+          - { package: impower-dev, shard: 1, shards: 2 }
+          - { package: impower-dev, shard: 2, shards: 2 }
           - { name: small packages, package: packages/codemirror-vscode-lsp-client packages/impower-ui packages/jsonrpc packages/opfs-workspace packages/spark-debug-adapter packages/spark-editor-protocol packages/spark-morph packages/sparkle-screen-renderer vscode-sparkdown, shard: 1, shards: 1 }
-          - { package: packages/spark-engine, shard: 1, shards: 3 }
-          - { package: packages/spark-engine, shard: 2, shards: 3 }
-          - { package: packages/spark-engine, shard: 3, shards: 3 }
-          - { package: packages/spark-web-player, shard: 1, shards: 2 }
-          - { package: packages/spark-web-player, shard: 2, shards: 2 }
-          - { package: packages/sparkdown, shard: 1, shards: 4 }
-          - { package: packages/sparkdown, shard: 2, shards: 4 }
-          - { package: packages/sparkdown, shard: 3, shards: 4 }
-          - { package: packages/sparkdown, shard: 4, shards: 4 }
+          - { package: packages/spark-engine, shard: 1, shards: 6 }
+          - { package: packages/spark-engine, shard: 2, shards: 6 }
+          - { package: packages/spark-engine, shard: 3, shards: 6 }
+          - { package: packages/spark-engine, shard: 4, shards: 6 }
+          - { package: packages/spark-engine, shard: 5, shards: 6 }
+          - { package: packages/spark-engine, shard: 6, shards: 6 }
+          - { package: packages/spark-web-player, shard: 1, shards: 5 }
+          - { package: packages/spark-web-player, shard: 2, shards: 5 }
+          - { package: packages/spark-web-player, shard: 3, shards: 5 }
+          - { package: packages/spark-web-player, shard: 4, shards: 5 }
+          - { package: packages/spark-web-player, shard: 5, shards: 5 }
+          - { package: packages/sparkdown, shard: 1, shards: 8 }
+          - { package: packages/sparkdown, shard: 2, shards: 8 }
+          - { package: packages/sparkdown, shard: 3, shards: 8 }
+          - { package: packages/sparkdown, shard: 4, shards: 8 }
+          - { package: packages/sparkdown, shard: 5, shards: 8 }
+          - { package: packages/sparkdown, shard: 6, shards: 8 }
+          - { package: packages/sparkdown, shard: 7, shards: 8 }
+          - { package: packages/sparkdown, shard: 8, shards: 8 }
           - { package: packages/sparkdown-document-views, shard: 1, shards: 2 }
           - { package: packages/sparkdown-document-views, shard: 2, shards: 2 }
           - { package: packages/sparkdown-language-server, shard: 1, shards: 1 }
@@ -82,6 +95,7 @@ jobs:
           NO_COLOR: 1
           PACKAGES: ${{ matrix.package }}
           SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
+          IMPOWER_DURATION_SHARDS: 1
         run: bash .github/scripts/vitest-packages.sh run
 
       - name: Require summary lines
