@@ -227,6 +227,29 @@ describe("a top-level run", () => {
     expect(errors[0]![1]).toContain("does not join it");
   });
 
+  it("hands a story's error handler a warning its file raises only under the story's seed", () => {
+    const { program } = quiet(() =>
+      programCompiler({
+        [MAIN]: lines("run helpers", "scene start", "  After.", "end"),
+        [HELPERS]: lines(
+          "if math.random(1, 100) == 72 then",
+          '  display({ text = "Noted", continues = true })',
+          "end",
+        ),
+      }).compile(MAIN),
+    );
+    expect(errorsOf(program)).toEqual([]);
+    const story = new ProgramStory(program.chunks!);
+    const handled: string[] = [];
+    story.onError = (message) => {
+      handled.push(message);
+    };
+    story.resetSeed = 1;
+    story.ResetState();
+    expect(handled).toHaveLength(1);
+    expect(handled[0]).toContain("does not join it");
+  });
+
   it("runs a run inside a scene where its line stands", () => {
     const story = storyOf({
       [MAIN]: lines(

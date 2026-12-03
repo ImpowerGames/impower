@@ -951,7 +951,6 @@ export class ChunkStore {
         diagnostics.find((diagnostic) => !fromStartingValue(diagnostic));
       if (commit) {
         this._declarationsFailed = failure !== undefined;
-        this._declarationWarnings = warnings;
       }
     }
     publishWarnings(warnings, root);
@@ -962,6 +961,7 @@ export class ChunkStore {
     }
     if (commit) {
       this.commit(root, build, dropped, facts, functionChunks, everyStatement);
+      this._declarationWarnings = warnings;
     }
     this.lastBuild = {
       previous,

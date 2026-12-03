@@ -3942,7 +3942,7 @@ export class SparkdownCompiler {
   }
 
   protected lineSource(uri: string, line: number): SourceMetadata {
-    const text = this.documents.get(uri)?.getText().split("\n")[line] ?? "";
+    const text = this.documents.get(uri)?.getLineText(line).replace(/\r?\n$|\r$/, "") ?? "";
     const blank = text.trim() === "";
     return {
       filePath: uri,

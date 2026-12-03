@@ -396,6 +396,8 @@ export class ProgramStory implements StoryEngine {
   protected _declarationRunning: number | null = null;
   protected _declarationDepth = 0;
   protected _declarationGlobals = 0;
+  protected _declarationRunsFile = false;
+  protected _startingValueWarnings = new Set<RaisedError>();
 
   protected _state!: ProgramStoryState;
   protected _reader: BinaryProgramReader;
@@ -1696,6 +1698,9 @@ export class ProgramStory implements StoryEngine {
       message = `RUNTIME ${kind}: ${message}`;
     }
     this._state.AddError(message, isWarning, raised);
+    if (isWarning && this._declarationRunning !== null && !this._declarationRunsFile) {
+      this._startingValueWarnings.add(raised);
+    }
     if (!isWarning) {
       this._state.ForceEnd();
       this.ending = "error";
@@ -2321,6 +2326,13 @@ export class ProgramStory implements StoryEngine {
         break;
       case Op.Call: {
         this.callsMade += 1;
+        if (
+          this._declarationRunning !== null &&
+          state.callStack.elements.length <= this._declarationDepth &&
+          this.root.runFileOf(arg)
+        ) {
+          this._declarationRunsFile = true;
+        }
         if (flags & CALL_TUNNEL) {
           if (!(flags & JUMP_ARGUMENTS)) {
             this.padVariadicFlow(arg);
@@ -3160,6 +3172,7 @@ export class ProgramStory implements StoryEngine {
     for (const chunk of initialization) {
       this._declarationRunning = chunkId(chunk);
       this._declarationGlobals = 0;
+      this._declarationRunsFile = false;
       const at = this.root.position(chunkId(chunk));
       if (!at) {
         state.position = null;
@@ -3207,8 +3220,10 @@ export class ProgramStory implements StoryEngine {
     state.previousAddress = -1;
     state.evaluationStack.length = 0;
     if (!this.reportsDeclarationWarnings) {
-      state.ResetWarnings();
+      const startingValueWarnings = this._startingValueWarnings;
+      state.DropWarnings((raised) => startingValueWarnings.has(raised));
     }
+    this._startingValueWarnings.clear();
     this._declarationsClean = !state.hasError && !state.hasWarning;
     this.reportErrors();
   }
