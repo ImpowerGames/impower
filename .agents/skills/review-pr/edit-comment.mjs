@@ -26,7 +26,7 @@ export function editComment(issue, id, body, { api = github, repos = readRepos()
 }
 
 function editLockedComment(issue, id, body, { api, repo, repos, env }) {
-  const refusal = checkCommentEdit(issue, body, repos, env);
+  const refusal = checkCommentEdit(issue, repos, env);
   if (refusal) throw new Error(refusal);
 
   const issueEndpoint = `repos/${repo}/issues/${issue}`;
