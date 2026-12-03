@@ -4,7 +4,9 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { TOP_LEVEL_START } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { paramKey } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { Game } from "../../src/game/core/classes/Game";
 
 const CORE = join(dirname(fileURLToPath(import.meta.url)), "../../src/game/core");
@@ -119,12 +121,17 @@ const choosing = (game: Game) => () => game.vm.standing().status === "choosing";
 
 const ended = (game: Game) => () => game.ending !== null;
 
+const shownText = (game: Game): string => (game.story.currentText ?? "").trim();
+
 describe("a game played through the story VM's surface", () => {
   test("takes the choice the menu shows, records it, and ends the story with fin", () => {
     const game = playing(MENU_STORY);
     clickUntil(game, choosing(game));
     const chosen = game.checkpoints.length;
     game.chosePathToContinue(1);
+    expect(shownText(game)).toBe("Right");
+    game.clickedToContinue();
+    expect(shownText(game)).toBe("Went right.");
     expect(game.checkpoints.checkpointAt(chosen)?.runtime.ce.at(-1)).toEqual({
       options: ["Left", "Right"],
       selected: 1,
@@ -153,8 +160,48 @@ describe("a game played through the story VM's surface", () => {
     expect(choosing(game)()).toBe(true);
     game.chosePathToContinue(0);
     expect(chosen.map((made) => made.text)).toEqual(["Right", "Left"]);
+    expect(shownText(game)).toBe("Left");
+    game.clickedToContinue();
+    expect(shownText(game)).toBe("Went left.");
     clickUntil(game, ended(game));
     expect(game.ending?.kind).toBe("fin");
+  });
+
+  test("jumps into a start scene with parameters, binding its starting values", () => {
+    const program = compiled(["scene start(a)", "  At the start {a}.", "end", ""].join("\n"));
+    const game = new Game({
+      program,
+      startingValues: { start: { [paramKey("a")]: "42" } },
+      now: () => 0,
+      setTimeout: (() => 0) as never,
+      resolve: (path: string) => path,
+      fetch: async () => "",
+      log: () => {},
+    } as never);
+    game.jumpTo(TOP_LEVEL_START, true);
+    const run = game.vm.run();
+    expect(run.stop.kind === "beat" ? run.stop.beat.text.trim() : run.stop.kind).toBe(
+      "At the start 42.",
+    );
+  });
+
+  test("plays through a library call that runs 40,000 callbacks while a breakpoint is set", () => {
+    const lines = [
+      "store count = 0",
+      "scene start",
+      "  Ready.",
+      "  & table.foreach(table.create(40000, 1), function(k, value) count = count + value end)",
+      "  Count {count}.",
+      "  After.",
+      "end",
+      "",
+    ];
+    const game = playing(lines.join("\n"));
+    expect(shownText(game)).toBe("Ready.");
+    const [breakpoint] = game.setBreakpoints([{ file: MAIN, line: lines.indexOf("  After.") }]);
+    expect(breakpoint?.verified).toBe(true);
+    game.continue();
+    expect(shownText(game)).toBe("Count 40000.");
   });
 
   test("refuses a choice the menu does not hold, leaving the menu showing", () => {

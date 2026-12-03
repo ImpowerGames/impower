@@ -1,3 +1,4 @@
+import { nextBeat } from "../../harness/nextBeat";
 import type { SystemConfiguration } from "../../../src/game/core/types/SystemConfiguration";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
@@ -293,30 +294,7 @@ export function createHarness(
       game.jumpToFlow(flow);
     },
     nextBeat() {
-      const interpreter: any = game.module.interpreter;
-      const engine: any = game;
-      let guard = 0;
-      while (
-        ["ready", "paused"].includes(game.vm.standing().status) &&
-        !interpreter.shouldFlush() &&
-        guard < 1000
-      ) {
-        const run = game.vm.run({
-          steps: 1,
-          tunnelAtBase: engine._tunnelEndsAtBase ? "end" : "error",
-        });
-        engine.noteRun(run, false);
-        const shown = engine.constructor.shownBy(run.stop);
-        if (shown) {
-          interpreter.queue(
-            shown.display,
-            shown.choices.map((c: any) => c.styledText),
-            shown.styledText,
-          );
-        }
-        guard++;
-      }
-      return interpreter.flush();
+      return nextBeat(game);
     },
     async display(instructions: Instructions, instant: boolean) {
       if (!instructions) {

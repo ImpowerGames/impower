@@ -1418,7 +1418,9 @@ export class StoryVm implements Vm {
     for (const thread of state.callStack._threads) {
       for (const element of thread.callstack) {
         for (const scope of element.temporaryScopes) {
-          pending.push(...scope.values());
+          for (const bound of scope.values()) {
+            pending.push(bound);
+          }
         }
       }
     }
@@ -1435,7 +1437,9 @@ export class StoryVm implements Vm {
         if (value.value === map) {
           return value;
         }
-        pending.push(...value.value.values());
+        for (const entry of value.value.values()) {
+          pending.push(entry);
+        }
         if (value.metatable) {
           pending.push(value.metatable);
         }
@@ -1613,7 +1617,9 @@ export class StoryVm implements Vm {
           story.stepLimit = null;
         }
         if (options.recordExecuted) {
-          executed.push(...stepLog);
+          for (const address of stepLog) {
+            executed.push(address);
+          }
         }
         if (story.pausedBeforeCondition !== null && story.stepCount === stepBefore) {
           stop = this.decisionStop(story.pausedBeforeCondition);
