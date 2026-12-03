@@ -127,27 +127,6 @@ export function validateDefineStructure(
     !!headerEnd && !!getDescendent("LuauWithKeyword", headerEnd);
   const endNode = findChildByName(node, "LuauDefine_end");
   const hasEnd = !!endNode && !!getDescendent("LuauEndKeyword", endNode);
-  let rest = header ? (content?.firstChild ?? null) : null;
-  while (rest && isTrivia(rest)) rest = rest.nextSibling;
-  if (
-    header &&
-    rest &&
-    onHeaderLine(rest.from) &&
-    UNREAD_TOKENS.has(rest.name) &&
-    (reachedWith || rest.from === header.to)
-  ) {
-    const readable = lineTextSpan(headerLine.from, header.to, ctx) ?? headerLine;
-    return [
-      error(
-        reachedWith
-          ? `This define cannot be read past \`${readable.text}\`. Its properties go on the lines below the header, and it closes with \`end\`.`
-          : `${NAME_RULE} This define header cannot be read past \`${readable.text}\`.`,
-        readable.from,
-        readable.to,
-      ),
-    ];
-  }
-
   const diagnostics: InkDiagnostic[] = [];
   const parentNode = header ? getDescendent("LuauDefineParentName", header) : null;
   const parentType = parentNode ? ctx.read(parentNode.from, parentNode.to).trim() : "";
@@ -167,6 +146,28 @@ export function validateDefineStructure(
       ),
     );
   }
+  let rest = header ? (content?.firstChild ?? null) : null;
+  while (rest && isTrivia(rest)) rest = rest.nextSibling;
+  if (
+    header &&
+    rest &&
+    onHeaderLine(rest.from) &&
+    UNREAD_TOKENS.has(rest.name) &&
+    (reachedWith || rest.from === header.to)
+  ) {
+    const readable = lineTextSpan(headerLine.from, header.to, ctx) ?? headerLine;
+    return [
+      ...diagnostics,
+      error(
+        reachedWith
+          ? `This define cannot be read past \`${readable.text}\`. Its properties go on the lines below the header, and it closes with \`end\`.`
+          : `${NAME_RULE} This define header cannot be read past \`${readable.text}\`.`,
+        readable.from,
+        readable.to,
+      ),
+    ];
+  }
+
   if (parentNode && STRUCT_KEYWORD_TYPES.has(parentType)) {
     diagnostics.push(
       error(

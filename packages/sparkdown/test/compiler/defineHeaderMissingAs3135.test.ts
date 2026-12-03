@@ -55,11 +55,20 @@ describe("a define header missing `as`", () => {
     }
   });
 
-  test("a `with`, an `as` or a comment after the parent is not read as a header before a method", () => {
+  test("the corrected header is still named when an unread token follows `with`", () => {
+    const reported = errorsIn("define X typewriter with )\nend");
+    expect(reported[0]).toBe(
+      "0:7-19 This define header is missing `as` between `X` and `typewriter`: `define X as typewriter with`.",
+    );
+  });
+
+  test("a header the begin does not finish opens no method on its line", () => {
     for (const define of [
       "define X with with f() return 1 end end",
       "define X as with f() return 1 end end",
       "define X typewriter --[[note]] with f() return 1 end end",
+      "define X true with f() return 1 end end",
+      "define X nil with f() return 1 end end",
     ]) {
       expect(parseSource(define).toString(), define).not.toContain("LuauMethodDefinition");
     }
