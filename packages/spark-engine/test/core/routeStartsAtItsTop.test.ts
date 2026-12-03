@@ -80,13 +80,17 @@ const run = (game: any, start: () => void) => {
   start();
   const errors: string[] = [];
   const text: string[] = [];
-  game.story.onError = (message: string) => errors.push(message);
-  try {
-    while (game.story.canContinue) {
-      text.push(game.story.Continue() ?? "");
+  for (let guard = 0; guard < 1000; guard += 1) {
+    const result = game.vm.run({
+      tunnelAtBase: game._tunnelEndsAtBase ? "end" : "error",
+    });
+    errors.push(...result.diagnostics.map((diagnostic: any) => diagnostic.message));
+    const stop = result.stop;
+    const beat = stop.kind === "beat" ? stop.beat : stop.kind === "ended" ? stop.last : null;
+    text.push(beat?.text ?? "");
+    if (stop.kind !== "beat") {
+      break;
     }
-  } catch (e) {
-    errors.push(String(e));
   }
   return { errors, text: text.join("") };
 };

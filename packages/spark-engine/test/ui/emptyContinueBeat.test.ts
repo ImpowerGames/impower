@@ -1,11 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import {
-  BoolValue,
-  ObjectValue,
-  StringValue,
-  type AbstractValue,
-} from "@impower/sparkdown/src/runtime/Value";
+import type { ValueMap } from "@impower/sparkdown/src/vm";
 import { Game } from "../../src/game/core/classes/Game";
 import { createHarness } from "./harness/uiTestHarness";
 import { requireChunks } from "../harness/compileProgram";
@@ -41,17 +36,9 @@ layout main {
 }
 `;
 
-const table = (fields: Record<string, string | boolean>) =>
-  new ObjectValue(
-    new Map<string, AbstractValue>(
-      Object.entries(fields).map(([key, value]) => [
-        key,
-        typeof value === "boolean"
-          ? new BoolValue(value)
-          : new StringValue(value),
-      ]),
-    ),
-  );
+const table = (fields: Record<string, string | boolean>): ValueMap => ({
+  ...fields,
+});
 
 const cue = (beat: any): string =>
   ((beat?.text?.character_name ?? []) as any[])
@@ -59,7 +46,7 @@ const cue = (beat: any): string =>
     .join("");
 
 describe("a beat of choices alone", () => {
-  const inheritedCue = async (between: ObjectValue[]) => {
+  const inheritedCue = async (between: ValueMap[]) => {
     const harness = createHarness(`${DEFS}\n-> start\n\nscene start\n  Hi.\nend\n`);
     await harness.ready;
     const interpreter: any = harness.game.module.interpreter;

@@ -1,6 +1,5 @@
 import { GameExitedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExitedMessage";
 import { GameWorkerRestartedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameWorkerRestartedMessage";
-import { executionWatch } from "@impower/sparkdown/src/runtime/ExecutionWatch";
 import { describe, expect, it, vi } from "vitest";
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { WorkerBusyMessage } from "../../src/main/workers/messages/WorkerBusyMessage";
@@ -82,11 +81,10 @@ describe("timing a stretch of story execution", () => {
       afterYield: (callback) => yields.push(callback),
       notice: (_story, busyMs) => notices.push(busyMs),
     });
-    const story = { state: { previousPointer: { path: null } } };
     return {
       step(ms: number) {
         now += ms;
-        listener(story);
+        listener(null);
       },
       yieldThread() {
         for (const callback of yields.splice(0)) callback();
@@ -188,13 +186,15 @@ describe("the page's watchdog", () => {
 });
 
 describe("the worker's notices", () => {
-  const runFor = (story: any, busyMs: number) => {
+  const runFor = (h: any, game: any, busyMs: number) => {
+    const progress = h.workerState.gameState.systemConfiguration.progress;
+    const at = game.vm.standing().previous;
     const now = vi.spyOn(performance, "now");
     try {
       now.mockReturnValue(1_000);
-      executionWatch.listener!(story);
+      progress(game, at);
       now.mockReturnValue(1_000 + busyMs);
-      executionWatch.listener!(story);
+      progress(game, at);
     } finally {
       now.mockRestore();
     }
@@ -211,9 +211,10 @@ describe("the worker's notices", () => {
     try {
       await h.compile();
       await h.select(LAST);
-      runFor(h.workerState.gameState.game!.story, BUSY_NOTICE_AFTER_MS);
+      const earlier = busyNotices(h).length;
+      runFor(h, h.workerState.gameState.game!, BUSY_NOTICE_AFTER_MS);
       await settle();
-      const [notice] = busyNotices(h);
+      const notice = busyNotices(h)[earlier];
       expect(notice.params.busyMs).toBe(BUSY_NOTICE_AFTER_MS);
       expect(notice.params.routingTo).toEqual({ file: MAIN_URI, line: LAST });
       expect(notice.params.location?.uri).toBe(MAIN_URI);
@@ -235,9 +236,10 @@ describe("the worker's notices", () => {
       await settle();
       const running = h.playing();
       expect(running != null).toBe(true);
-      runFor(running!.story, BUSY_NOTICE_AFTER_MS);
+      const earlier = busyNotices(h).length;
+      runFor(h, running!, BUSY_NOTICE_AFTER_MS);
       await settle();
-      const [notice] = busyNotices(h);
+      const notice = busyNotices(h)[earlier];
       expect(notice.params.routingTo).toBeNull();
       await h.controller.stopGame("quit");
     } finally {

@@ -117,6 +117,8 @@ export class Coordinator<G extends Game> {
 
   protected _executes = false;
 
+  protected _finishingBeforeStart = false;
+
   constructor(
     game: G,
     instructions: Instructions,
@@ -368,8 +370,12 @@ export class Coordinator<G extends Game> {
       (!instructions.onward ||
         advancesInStream(game, instructions, game.module.interpreter.queuedBeats))
     ) {
+      if (!this._startedExecution) {
+        this._finishingBeforeStart = true;
+        return 0;
+      }
       this._interacted = false;
-      if (this._startedExecution && !this._finishedExecution) {
+      if (!this._finishedExecution) {
         this.showWhole();
       }
       return 3;
@@ -602,9 +608,9 @@ export class Coordinator<G extends Game> {
         loadTriggerId = assets.runLoad(pendingLoad);
         pendingLoad = null;
       }
-      const audioReady = audioTriggerIds.every((n) =>
-        game.module.audio.isReady(n),
-      );
+      const audioReady =
+        this._finishingBeforeStart ||
+        audioTriggerIds.every((n) => game.module.audio.isReady(n));
       const assetsReady =
         assetTriggerId == null || assets.isReady(assetTriggerId);
       const loadReady = loadTriggerId == null || assets.isReady(loadTriggerId);
