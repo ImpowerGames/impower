@@ -5,11 +5,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readRepos } from "../../../../.agents/repos.mjs";
-import { KEY_VARIABLE, KeyError, TOOL_MARK, actorOf, commentAuthor, insideRepository, isMarked, readKey, resolveIdentity, tokenEnv } from "../../../../.agents/skills/ask-maintainer/github-app.mjs";
-import { buildRequest, ghTracker, main, markComment, validateRequest } from "../../../../.agents/skills/ask-maintainer/maintainer-request.mjs";
+import { readRepos } from "../../.agents/repos.mjs";
+import { KEY_VARIABLE, KeyError, insideRepository, readKey, resolveIdentity, tokenEnv } from "../../.agents/github-app.mjs";
+import { TOOL_MARK, actorOf, commentAuthor, isMarked, maintainerIdentity } from "../../.agents/skills/ask-maintainer/authorship.mjs";
+import { buildRequest, ghTracker, main, markComment, validateRequest } from "../../.agents/skills/ask-maintainer/maintainer-request.mjs";
 
-const here = fileURLToPath(new URL("../../../../.agents/skills/ask-maintainer", import.meta.url));
+const here = fileURLToPath(new URL("../../.agents/skills/ask-maintainer", import.meta.url));
 process.env.IMPOWER_MAINTAINER_REQUEST_INDEX = mkdtempSync(path.join(tmpdir(), "request-index-"));
 const repos = readRepos();
 const login = repos.maintainer.login;
@@ -38,7 +39,7 @@ const tokenServer = (status = 201, reply = { token, expires_at: "2026-11-13T16:3
 try {
   {
     const server = tokenServer();
-    const identity = await resolveIdentity({ repo: "ImpowerGames/impower-internal", app, env, fetch: server.fetch, now, inRepository: outside });
+    const identity = await resolveIdentity({ repo: "ImpowerGames/impower-internal", app, permissions: { issues: "write" }, env, fetch: server.fetch, now, inRepository: outside });
     assert.equal(server.calls.length, 1);
     const [{ url, init }] = server.calls;
     assert.equal(url, `https://api.github.com/app/installations/${app.installationId}/access_tokens`);
@@ -108,13 +109,13 @@ try {
   }
 
   {
-    const unset = await resolveIdentity({ repo: "ImpowerGames/impower-internal", app, env: { PATH: process.env.PATH }, fetch: () => assert.fail("no key, no request") });
+    const unset = await resolveIdentity({ repo: "ImpowerGames/impower-internal", app, permissions: { issues: "write" }, env: { PATH: process.env.PATH }, fetch: () => assert.fail("no key, no request") });
     assert.deepEqual(unset, { mode: "maintainer", reason: `${KEY_VARIABLE} is not set on this machine` });
-    const unconfigured = await resolveIdentity({ repo: "ImpowerGames/impower-internal", app: { slug: null, id: null, installationId: null }, env, fetch: () => assert.fail("no App, no request"), inRepository: outside });
+    const unconfigured = await resolveIdentity({ repo: "ImpowerGames/impower-internal", app: { slug: null, id: null, installationId: null }, permissions: { issues: "write" }, env, fetch: () => assert.fail("no App, no request"), inRepository: outside });
     assert.match(unconfigured.reason, /the App is not configured in \.agents\/repos\.json/);
-    const refused = await resolveIdentity({ repo: "ImpowerGames/impower-internal", app, env, fetch: tokenServer(401, { message: "A JSON web token could not be decoded" }).fetch, now, inRepository: outside });
+    const refused = await resolveIdentity({ repo: "ImpowerGames/impower-internal", app, permissions: { issues: "write" }, env, fetch: tokenServer(401, { message: "A JSON web token could not be decoded" }).fetch, now, inRepository: outside });
     assert.deepEqual(refused, { mode: "maintainer", reason: "GitHub refused the App's token request for ImpowerGames/impower-internal (HTTP 401: A JSON web token could not be decoded)" });
-    const offline = await resolveIdentity({ repo: "ImpowerGames/impower-internal", app, env, fetch: async () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } }); }, now, inRepository: outside });
+    const offline = await resolveIdentity({ repo: "ImpowerGames/impower-internal", app, permissions: { issues: "write" }, env, fetch: async () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } }); }, now, inRepository: outside });
     assert.match(offline.reason, /did not reach GitHub \(ENOTFOUND\)/);
 
     const checked = validateRequest(JSON.parse(readFileSync(path.join(here, "fixtures", "task.json"), "utf8")), { pictures: () => ({ path: path.join(scratch, "x.png"), width: 840 }) });
@@ -186,7 +187,7 @@ try {
     const notRepository = (dir) => (asked.push(dir), false);
     assert.equal(readKey({ [KEY_VARIABLE]: keyFile }, { inRepository: notRepository }).asymmetricKeyType, "rsa", "a key outside every repository is read");
     assert.deepEqual(asked, [path.dirname(keyFile)], "the key's directory is the one checked");
-    await assert.rejects(resolveIdentity({ repo: "ImpowerGames/impower-internal", app, env: { [KEY_VARIABLE]: garbled }, fetch: () => assert.fail("a bad key makes no request"), inRepository: outside }), (error) => error instanceof KeyError && !error.message.includes(secret));
+    await assert.rejects(resolveIdentity({ repo: "ImpowerGames/impower-internal", app, permissions: { issues: "write" }, env: { [KEY_VARIABLE]: garbled }, fetch: () => assert.fail("a bad key makes no request"), inRepository: outside }), (error) => error instanceof KeyError && !error.message.includes(secret));
     console.log("ok: a relative, pasted, unreadable, garbled or in-repository key (in the work tree, in .git, through a symlink, or under a misrouted GIT_DIR) is an error that names the variable and never the key; a repository check that cannot run refuses the key");
   }
 
@@ -228,6 +229,32 @@ try {
     assert.throws(withApp({ ...app, id: "123" }), /"maintainer\.app\.id"/);
     assert.throws(withApp({ ...app, slug: "Not A Slug" }), /"maintainer\.app\.slug"/);
     console.log("ok: .agents/repos.json names the App's slug, id and installation id, all null until it exists, and refuses a partial entry");
+  }
+
+  {
+    const server = tokenServer();
+    const configured = { ...repos, maintainer: { ...repos.maintainer, app } };
+    const identity = await maintainerIdentity(configured, { env, fetch: server.fetch, now, inRepository: outside });
+    assert.equal(identity.mode, "app");
+    assert.equal(server.calls.length, 1);
+    const name = repos.internal.split("/")[1];
+    assert.deepEqual(JSON.parse(server.calls[0].init.body), { repositories: [name], permissions: { issues: "write" } }, "ask-maintainer's token names the tickets repository and Issues write, nothing else");
+    for (const permissions of [undefined, {}, [], { issues: "admin" }, { "Pull requests": "write" }]) {
+      await assert.rejects(resolveIdentity({ repo: "ImpowerGames/impower", app, permissions, env, fetch: () => assert.fail("no permissions, no request"), now, inRepository: outside }), /Name the token's permissions/);
+    }
+    await assert.rejects(resolveIdentity({ repo: "impower", app, permissions: { issues: "write" }, env, fetch: () => assert.fail("no repository, no request"), now, inRepository: outside }), /Name the token's repository as owner\/name/);
+    console.log("ok: every token request names its repository and permissions from its caller, and ask-maintainer asks for Issues write on the tickets repository only");
+  }
+
+  {
+    assert.equal(KEY_VARIABLE, "ASK_MAINTAINER_APP_KEY", "the key keeps its variable through the App's rename");
+    assert.equal(repos.maintainer.app.slug, "impower-agents", "repos.json names the App by its current slug");
+    const renamed = { maintainerLogin: login, app: { ...app, slug: "impower-agents" } };
+    const earlier = { user: { login: "impower-ask-maintainer[bot]" }, body: "Recorded.", performed_via_github_app: { id: app.id, slug: "impower-ask-maintainer" } };
+    assert.equal(commentAuthor(earlier, renamed), "tool", "a comment the App posted before its rename is still the tool's, by the App's id");
+    assert.equal(commentAuthor({ ...earlier, user: { login: "impower-agents[bot]" } }, renamed), "tool");
+    assert.equal(actorOf({ login: "impower-agents[bot]" }, renamed), "tool");
+    console.log("ok: after the rename to impower-agents the App's earlier comments are still recognised as the tool's");
   }
 } finally {
   rmSync(scratch, { recursive: true, force: true });

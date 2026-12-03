@@ -1,6 +1,6 @@
 ---
 name: resolve-issue
-description: Resolve a specified GitHub ticket through reproduction, an isolated fix, regression and live verification, a draft PR, independent review and readiness. Use when asked to implement or fix an issue by number.
+description: Resolve a specified GitHub ticket through reproduction, an isolated fix, regression and live verification, a draft PR, independent review and approval. Use when asked to implement or fix an issue by number.
 ---
 
 # Resolve a GitHub issue
@@ -38,7 +38,7 @@ Make the scoped change. Follow repository-wide artifact, generated-source, concu
 
 ## 5. Regression test
 
-Invoke `/write-regression-test` now (skill name `write-regression-test`). Use full verification for fixes; for tooling, run the checks that exercise the change. Record the failing assertion and green result; wait at most 600 seconds locally, and on `test-suite: not run` push and read the Test Suite workflow rather than queue again. Package suites and the unfiltered typecheck run in their workflows once the PR is open; locally run the test files under work and the typecheck filtered to the projects you touched.
+Invoke `/write-regression-test` now (skill name `write-regression-test`). Use full verification for fixes; for tooling, run the checks that exercise the change. Record the failing assertion and green result; wait at most 600 seconds locally, and on `test-suite: not run` push and read the Test Suite workflow rather than queue again. The unfiltered typecheck runs in its workflow once the PR is open, and package suites in the Test Suite workflow once it is marked ready; locally run the test files under work and the typecheck filtered to the projects you touched.
 
 ## 6. See the change where it runs
 
@@ -50,13 +50,13 @@ For `vscode-sparkdown/` changes and the shared language server, invoke `/drive-v
 
 Read [commit and publishing](references/publishing.md) before publishing. Stage deliberately by path, remove only your scratch files, read the commit back, push and create a draft from its template. Include the closing reference, test evidence, limitations and any known performance cost. Read the PR back.
 
-Opening the PR starts the Test Suite workflow. Its package jobs run when the change touches a path its `changes` job lists and are otherwise skipped; its `test-suite` gate job is the required check and passes either way. Without waiting, read its state for the current head with `gh pr checks`, cite each check as passed, failed or pending and whether the package jobs ran in Testing and verification, and fix any failure it reports as your own correction, even after the PR is ready. Every later push starts a new run.
+Opening the draft starts the other workflows; the Test Suite workflow skips a draft and runs when review-pr marks the PR ready for a reviewer and on every push while it is ready, as [commit and publishing](references/publishing.md) describes with its dispatch for an earlier result. Without waiting, read the checks for the current head with `gh pr checks`, cite each as passed, failed or pending and whether the package jobs ran in Testing and verification, and fix any failure as your own correction, even after approval.
 
 ## 8. Adversarial review
 
 Check CI for the current head. For cancelled/timed-out runs, read [CI evidence](references/ci-evidence.md) and diagnose before rerunning or changing bounds; an unexplained cancellation is not a verified gate.
 
-Invoke `/review-pr` now (skill name `review-pr`), supplying the writer identity and effort read from the runner. The launcher resolves a missing reviewer route from the reviewer defaults; an explicit cross-vendor route from the user or caller overrides it. It owns reviewer counts, risk selection, correction rounds and readiness. Do not mark ready before its gates pass; invoking it again does not reset the cycle count. The default review cap is three rounds; only an explicit user request (a named bounded limit or a delegated choice) may extend it.
+Invoke `/review-pr` now (skill name `review-pr`), supplying the writer identity and effort read from the runner. The launcher resolves a missing reviewer route from the reviewer defaults; an explicit cross-vendor route from the user or caller overrides it. It owns reviewer counts, risk selection, correction rounds, readiness and approval. Do not approve before its gates pass; invoking it again does not reset the cycle count. The default review cap is three rounds; only an explicit user request (a named bounded limit or a delegated choice) may extend it.
 
 ## Waiting on the maintainer
 
@@ -64,12 +64,12 @@ A stand-alone session that would stop for the maintainer's decision or action fi
 
 ## The completion gate
 
-Implementation is ready for human review only when a behavior test is red on the base and green on the fix (or the relevant tooling check proves the change); live or measured evidence is inspected and limitations disclosed; the PR carries its closing reference and verification; and review has satisfied its gates and marked it ready.
+Implementation is ready for human review only when a behavior test is red on the base and green on the fix (or the relevant tooling check proves the change); live or measured evidence is inspected and limitations disclosed; the PR carries its closing reference and verification; and review has approved its final head.
 
-Report the last independently reviewed commit, rounds used, outstanding findings or verification gaps (or None), changes after that commit, and whether each CI check on the final head passed, failed or was pending. Where the runner wakes the session on check failures, fix a later failure as a correction under the later-round rules; otherwise the pending state in the handoff is the notice. If a gate remains unfinished, keep the PR draft and describe the remaining work and next action. Disclosing blockers does not make the implementation complete or the ticket resolved.
+Report the last independently reviewed commit, rounds used, outstanding findings or verification gaps (or None), changes after that commit, and whether each CI check on the final head passed, failed or was pending. Where the runner wakes the session on check failures, fix a later failure as a correction under the later-round rules; otherwise the pending state in the handoff is the notice. If a gate remains unfinished, leave the PR unapproved and describe the remaining work and next action. Disclosing blockers does not make the implementation complete or the ticket resolved.
 
-After review's last correction is adjudicated, just before marking the PR ready or asking the user to authorize more rounds, read [outstanding work](references/follow-ups.md) once: fix what this PR can carry and ticket only the rest.
+After review's last correction is adjudicated, just before approving the PR or asking the user to authorize more rounds, read [outstanding work](references/follow-ups.md) once: fix what this PR can carry and ticket only the rest.
 
-Before a completion or incomplete draft handoff, read [feedback reporting](../references/feedback-reporting.md) and post to the inbox any friction from this session that meets its bar.
+Before a completion or incomplete handoff, read [feedback reporting](../references/feedback-reporting.md) and post to the inbox any friction from this session that meets its bar.
 
 At completion, or when yielding for input or help, provide the normal chat handoff and invoke [notify-user](../notify-user/SKILL.md) for an optional companion alert identifying the work and next action. Use `done` when no action is needed, `user_input_needed` for a question or review/merge request, or `blocked` when progress requires help. Preserve this workflow's gates and include evidence, links and missing information in chat.

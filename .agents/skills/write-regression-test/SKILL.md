@@ -10,7 +10,7 @@ Commands run from the worktree root unless a package directory is specified.
 ## Choose the mode
 
 - **Reproduction-only:** for file-bug or initial investigation, use an existing harness, write the smallest assertion matching the symptom, run that file under the resource limits, inspect the failure and retain the evidence. Stop here: do not install a new package harness, run full verification, or require a fix merely to file a bug.
-- **Full verification:** for a fix or feature, complete test writing, red/green proof and the typecheck and tooling gates below. Package suites run in the Test Suite workflow once the PR is open.
+- **Full verification:** for a fix or feature, complete test writing, red/green proof and the typecheck and tooling gates below. Package suites run in the Test Suite workflow once the PR is marked ready.
 
 ## 1. Write the test
 

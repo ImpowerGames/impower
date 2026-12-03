@@ -8,6 +8,7 @@ import { testCompiler, testStory, type TestExternals, type TestStory } from "../
 import type { Edit } from "../incremental/incremental";
 import { positionAt } from "../textPositions";
 import { storyRun } from "./programHarness";
+import { addressOf } from "../../src/program/ProgramChunk";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const RUNTIME_FIXTURES = join(HERE, "..", "runtime", "fixtures");
@@ -150,6 +151,22 @@ export const firstDifference = (a: Uint8Array, b: Uint8Array): number => {
   }
   return a.length === b.length ? -1 : shared;
 };
+
+export const bodyRowsAwayFromTheirHolder = (root: ProgramRoot): string[] =>
+  [...root.sequences()].flatMap((row) => {
+    if (row.owner < 0) {
+      return [];
+    }
+    const holder = root.flowAt(addressOf(row.owner, 0));
+    if (!holder) {
+      return [`row ${row.id} is owned by chunk ${row.owner}, which no top-level sequence holds`];
+    }
+    return holder.flow !== row.flow || holder.kind !== row.kind || holder.uri !== row.uri
+      ? [
+          `row ${row.id} names ${root.table.symbols[row.flow]}, its statement stands in ${root.table.symbols[holder.flow]}`,
+        ]
+      : [];
+  });
 
 type StoryRun = ReturnType<typeof storyRun>;
 

@@ -70,6 +70,21 @@ const gitHead = (cwd) => git(cwd,['rev-parse','HEAD']);
 const gitStatus = (cwd) => git(cwd,['status','--porcelain']);
 export const configuredRoute = (value) => value.replace(/\[[^\]]+\]$/, "");
 const readReviewComment = (thread, id, cwd) => JSON.parse(execFileSync("gh", ["api", `repos/${thread.repo}/issues/comments/${id}`], { cwd, encoding: "utf8", windowsHide: true }));
+const readPullState = (repos, pr, cwd) => JSON.parse(execFileSync("gh", ["pr", "view", String(pr), "--repo", repos.code, "--json", "state,isDraft,headRefOid"], { cwd, encoding: "utf8", windowsHide: true }));
+
+export function pullForReview({ coordinatorPosts, readPull, pr, cwd, head, unread = () => {} }) {
+  if (!coordinatorPosts) return checkPullForReview(readPull(pr, cwd), head, pr);
+  let pull;
+  try { pull = readPull(pr, cwd); } catch (error) { unread(String(error?.message ?? error).split("\n")[0]); return; }
+  checkPullForReview(pull, head, pr);
+}
+
+export function checkPullForReview(pull, head, pr) {
+  if (pull?.state !== "OPEN") throw new Error(`Pull request #${pr} is ${pull?.state ?? "unreadable"}; a reviewer launches only on an open pull request`);
+  if (pull.headRefOid !== head) throw new Error(`Pull request #${pr}'s pushed head is ${pull.headRefOid ?? "unreadable"}, not the worktree's head ${head}; push the head the reviewer freezes, mark the pull request ready on it with gh pr ready, then launch`);
+  if (pull.isDraft !== false) throw new Error(`Pull request #${pr} is a draft at ${head}; mark it ready on the head the reviewer freezes with gh pr ready, which starts its Test Suite run, then launch`);
+}
+
 const onThread = (comment, thread) => typeof comment?.issue_url === "string" && comment.issue_url.toLowerCase() === thread.issueUrl.toLowerCase();
 
 export async function verifyReviewComment(id, thread, head, cwd, { readComment = readReviewComment, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), attempts = 6, notBefore } = {}) {
@@ -151,8 +166,10 @@ export function launchEvidence(rows, index) {
   const of = rows.filter((row) => row.index === index);
   const find = (event) => of.find((row) => row.event === event) ?? null;
   const exited = find("exited");
-  const drainConfirmation = exited ? of.slice(of.indexOf(exited) + 1).find((row) => row.event === "execution-drained") ?? null : null;
-  return { exited, service: find("execution-service"), drained: exited?.executionDrained === true || drainConfirmation !== null, drainConfirmation, running: find("running"), identified: find("identified"), confirmedAbsent: Boolean(find("confirmed-absent")), reserved: Boolean(find("reserved")), last: of.at(-1) ?? null };
+  const notStarted = find("not-started");
+  const settledAt = exited ?? (find("running") ? null : notStarted);
+  const drainConfirmation = settledAt ? of.slice(of.indexOf(settledAt) + 1).find((row) => row.event === "execution-drained") ?? null : null;
+  return { exited, notStarted, ended: settledAt, service: find("execution-service"), drained: settledAt?.executionDrained === true || drainConfirmation !== null, drainConfirmation, running: find("running"), identified: find("identified"), confirmedAbsent: Boolean(find("confirmed-absent")), reserved: Boolean(find("reserved")), last: of.at(-1) ?? null };
 }
 
 const TERMINAL_ROWS = new Set(["finished", "blocked", "report-posted"]);
@@ -587,23 +604,24 @@ async function confirmDrainedOnce(journalFile, { identifyProcess = processIdenti
   if (!serviceRow) throw refuse("it records no delegated execution service");
   const index = serviceRow.index;
   const evidence = launchEvidence(rows, index);
-  const { exited } = evidence;
-  if (!exited) throw refuse(`launch ${index}'s exit was never journalled, so its reviewer may still run`);
+  const { exited, ended } = evidence;
+  if (!ended) throw refuse(`launch ${index}'s exit was never journalled, so its reviewer may still run`);
   const now = new Date().toISOString();
   const blockedReason = rows.find((row, i) => i > rows.indexOf(exited) && row.event === "blocked")?.reason;
-  const complete = async () => settledCompletion(rows, exited, journalFile, { readComment, cwd, blockedReason }).then((completed) => [{ ...completed, recordedAt: now, drainConfirmed: true }, { event: "finished" }], (error) => [{ event: "blocked", reason: COMPLETION_PENDING + error.message }]);
+  const complete = async () => !exited ? [{ event: "blocked", reason: `launch ${index} was refused before its reviewer started (${ended.reason ?? "no reason recorded"}); its execution service has drained` }] : settledCompletion(rows, exited, journalFile, { readComment, cwd, blockedReason }).then((completed) => [{ ...completed, recordedAt: now, drainConfirmed: true }, { event: "finished" }], (error) => [{ event: "blocked", reason: COMPLETION_PENDING + error.message }]);
   const outcome = (ending) => ({ ended: ending.at(-1).event, ...(ending[0].event === "blocked" ? { reason: ending[0].reason } : {}) });
   if (evidence.drainConfirmation) {
-    if (!rows.at(-1)?.reason?.startsWith(COMPLETION_PENDING) || rows.at(-1).event !== "blocked") throw refuse(`launch ${index}'s drain was already confirmed at ${evidence.drainConfirmation.time}`);
+    const unfinished = rows.at(-1) === evidence.drainConfirmation || (rows.at(-1)?.event === "blocked" && rows.at(-1).reason?.startsWith(COMPLETION_PENDING));
+    if (!unfinished) throw refuse(`launch ${index}'s drain was already confirmed at ${evidence.drainConfirmation.time}`);
     const ending = await complete();
     appendRows(journalFile, ending, now);
     return { journal: journalFile, index, confirmed: evidence.drainConfirmation, ...outcome(ending) };
   }
-  if (exited.executionDrained !== false) throw refuse(`launch ${index}'s exit row records executionDrained ${exited.executionDrained ?? "missing"}, not a failed drain`);
-  const exitAt = rows.indexOf(exited);
+  if (ended.executionDrained !== false) throw refuse(`launch ${index}'s ${exited ? "exit" : "not-started"} row records executionDrained ${ended.executionDrained ?? "missing"}, not a failed drain`);
+  const exitAt = rows.indexOf(ended);
   const blockedAt = rows.findIndex((row, i) => i > exitAt && row.event === "blocked");
-  if (blockedAt < 0 || blockedAt !== rows.length - 1) throw refuse("it does not end blocked after that exit, so its launcher may not have finished");
-  if (rows.slice(exitAt + 1, blockedAt).some((row) => !["probe-checkouts-removed", "probe-cleanup-skipped", "probe-cleanup-failed", "review-state-checked"].includes(row.event))) throw refuse("rows other than probe cleanup and the review state check follow that exit; inspect it by hand");
+  if (blockedAt >= 0 && blockedAt !== rows.length - 1) throw refuse("rows follow the blocked row after that exit; inspect it by hand");
+  if (rows.slice(exitAt + 1, blockedAt < 0 ? rows.length : blockedAt).some((row) => !["probe-checkouts-removed", "probe-cleanup-skipped", "probe-cleanup-failed", "review-state-checked"].includes(row.event))) throw refuse("rows other than probe cleanup and the review state check follow that exit; inspect it by hand");
   const directory = serviceRow.directory;
   if (typeof directory !== "string" || !path.isAbsolute(directory)) throw refuse("its execution-service row names no absolute directory");
   let files;
@@ -738,7 +756,7 @@ async function confirmDrainedOnce(journalFile, { identifyProcess = processIdenti
   if (orphans.length) throw refuse(`${orphans.map((p) => `PID ${p.pid} (descended from recorded PID ${serviceRoot(p)})`).join(", ")} still ${orphans.length > 1 ? "run" : "runs"}; only a recorded PID now held by a process newer than the records, and older than its child, shows that child is not the service's`);
   let confirmer = null;
   try { confirmer = os.userInfo().username; } catch {}
-  const drained = { event: "execution-drained", index, step: exited.step, directory, confirmedBy: { pid: process.pid, processIdentity: identifyProcess(process.pid), host, user: confirmer }, census: { processes: processes.length, namingDirectory: 0, childrenOfRecorded: 0, identities, downLogs, pids, servers, ports: checkedPorts } };
+  const drained = { event: "execution-drained", index, step: ended.step, directory, confirmedBy: { pid: process.pid, processIdentity: identifyProcess(process.pid), host, user: confirmer }, census: { processes: processes.length, namingDirectory: 0, childrenOfRecorded: 0, identities, downLogs, pids, servers, ports: checkedPorts } };
   const ending = await complete();
   appendRows(journalFile, [drained, ...ending], now);
   return { journal: journalFile, index, confirmed: drained, ...outcome(ending) };
@@ -753,6 +771,7 @@ export function onlyDrainFailures(reason) {
 async function settledCompletion(rows, exited, journalFile, { readComment, cwd, blockedReason }) {
   const launching = rows.find((row) => row.event === "launching" && row.index === exited.index);
   if (launching?.role !== "review") throw new Error(`launch ${exited.index} is not a review`);
+  if (blockedReason === undefined) throw new Error("its launcher ended without journalling why the launch blocked, so the review is not counted; relaunch that reviewer with a higher attempt");
   if (!onlyDrainFailures(blockedReason)) throw new Error(`its launcher was blocked by more than the drain, which confirming the drain does not answer: ${blockedReason ?? "no reason recorded"}`);
   if (exited.code !== 0 || exited.signal) throw new Error(`its reviewer exited with code ${exited.code}${exited.signal ? ` (signal ${exited.signal})` : ""}`);
   if (rows.some((row) => row.event === "completed" && row.index === exited.index)) throw new Error(`launch ${exited.index} already has a completed row`);
@@ -778,7 +797,7 @@ async function settledCompletion(rows, exited, journalFile, { readComment, cwd, 
 function appendRows(file, rows, time) {
   const fd = fs.openSync(file, "a");
   try {
-    for (const row of rows) fs.writeSync(fd, JSON.stringify({ time, ...row }) + "\n");
+    fs.writeSync(fd, rows.map((row) => JSON.stringify({ time, ...row }) + "\n").join(""));
     fs.fsyncSync(fd);
   } finally { fs.closeSync(fd); }
 }
@@ -915,11 +934,11 @@ function recoverMarkedLock(lock, identifyProcess, host) {
   const evidence = launch ? launchEvidence(rows, launch.index) : null;
   const exited = evidence?.exited;
   const service = evidence?.service;
-  if (service && !evidence.drained) throw refuse(`step ${launch.step} started a delegated execution service (${service.directory}) ${exited ? "whose shutdown failed or was not recorded" : "and its exit was never journalled"}, so its commands may still run; ${exited ? `once they have exited, record that with node scripts/agent-handoff.mjs confirm-drained ${record.journal}` : "confirm they have exited by hand"}`);
+  if (service && !evidence.drained) throw refuse(`step ${launch.step} started a delegated execution service (${service.directory}) ${evidence.ended ? "whose shutdown failed or was not recorded" : "and its exit was never journalled"}, so its commands may still run; ${evidence.ended ? `once they have exited, record that with node scripts/agent-handoff.mjs confirm-drained ${record.journal}` : "confirm they have exited by hand"}`);
   if (launch && !exited) {
     const running = evidence.running;
     if (!running) {
-      if (!["waiting", "route-probed"].includes(evidence.last.event)) throw refuse(`step ${launch.step} may have spawned a child before its running row; confirm no child of the coordinator runs and inspect it by hand`);
+      if (!evidence.notStarted && !["waiting", "route-probed"].includes(evidence.last.event)) throw refuse(`step ${launch.step} may have spawned a child before its running row; confirm no child of the coordinator runs and inspect it by hand`);
     } else if (!evidence.confirmedAbsent) {
       const identified = evidence.identified;
       const child = identified?.childIdentity;
@@ -1127,7 +1146,7 @@ export async function runHandoff(configFile, options = {}) {
   finally { withheld.restore(); }
 }
 
-async function runHandoffWithheld(configFile, config, { slotRoot, identifyProcess = processIdentity, automaticJob, jobRoot, repos = readRepos(), listComments = listThreadComments, probeTimeoutMs, editorPreflight = driverPreflight, probeCleanup = removeProbeCheckouts, startExecution = startExecutionService } = {}, withheld) {
+async function runHandoffWithheld(configFile, config, { slotRoot, identifyProcess = processIdentity, automaticJob, jobRoot, repos = readRepos(), listComments = listThreadComments, readPull = (pr, dir) => readPullState(repos, pr, dir), probeTimeoutMs, editorPreflight = driverPreflight, probeCleanup = removeProbeCheckouts, startExecution = startExecutionService } = {}, withheld) {
   if (config.continuation) throw new Error('Automatic continuation requires review-supervisor capability preflight');
   applyLensEditorGrant(config);
   validatePlanShape(config);
@@ -1187,6 +1206,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
     const preflight = await editorPreflight({ cwd, env: probeEnv });
     if (!preflight?.passed) throw new Error(`Editor driver preflight failed before launch: ${(preflight?.failing ?? []).join("; ") || "no passing result"}; repair the coordinator environment (run node .agents/skills/drive-web-editor/driver.mjs preflight) before granting an editor operation`);
   }
+  if (config.steps[config.first]?.role === "review") pullForReview({ coordinatorPosts: config.reportPosting === "coordinator", readPull, pr: config.pr, cwd, head: gitHead(cwd) });
   fs.mkdirSync(path.dirname(journal), { recursive: true });
   const lock =git(cwd,['rev-parse','--path-format=absolute','--git-path','agent-handoff.lock']);
   let owner;
@@ -1248,6 +1268,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       const head = gitHead(cwd), status = gitStatus(cwd);
       if (status) throw new Error("Handoff requires a clean committed worktree");
       const install = step.role === "review" ? installFingerprint(cwd) : null;
+      if (step.role === "review") pullForReview({ coordinatorPosts, readPull, pr: config.pr, cwd, head, unread: (reason) => append({ event: "pull-unread", index, stage: "before-probe", reason }) });
       if (step.role === "review" && step.round === completedRound && head !== reviewedHead && !plannedPending) throw new Error("A pending lens in the same round requires the recorded reviewed head unless the round still plans a reviewer (the step's reviewers above completedRoundReviews); corrections after its last planned reviewer need a new round");
       const artifacts = fs.mkdtempSync(path.join(path.dirname(journal), `handoff-${index}-${step.role}-`));
       if(step.nativeResult==='codex-jsonl')protectPrivatePath(artifacts);
@@ -1270,8 +1291,8 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       const args=step.nativeResult==='codex-jsonl'?nativeCodexArgs(step,writable):step.args;
       const reportFile = coordinatorPosts ? args[args.findIndex((arg) => ["--output-last-message", "-o"].includes(arg)) + 1] : undefined;
       const prompt = fs.readFileSync(step.prompt, "utf8") + (coordinatorPosts
-        ? `\n\nHandoff contract: role=${step.role}, configured model=${step.model}, reviewed head=${head}. This launch gives you no GitHub access: do not post, and do not run gh. Your final message is your complete report, which the coordinator posts verbatim on your behalf; end it with the line \`${reportToken}\`. Write ${completion} with the editor tool as JSON: {"head":"<actual HEAD>","next":null,"commentIds":[],"summary":"<result>"}. Do not mark ready or merge. Do not modify repository files during review.\n`
-        : `\n\nHandoff contract: role=${step.role}, configured model=${step.model}, reviewed head=${head}.${step.role === "review" ? ` End your posted report with the line \`${reportToken}\`.` : ""} Write ${completion} with the editor tool as JSON: {"head":"<actual HEAD>","next":"<declared transition or null>","commentIds":[<numeric GitHub comment IDs>],"summary":"<result>"}. Allowed next steps: ${JSON.stringify(step.next)}. Review and adjudication must post their complete report/dispositions before completion; include those IDs. Do not mark ready or merge. Do not modify repository files during review.\n`);
+        ? `\n\nHandoff contract: role=${step.role}, configured model=${step.model}, reviewed head=${head}. This launch gives you no GitHub access: do not post, and do not run gh. Your final message is your complete report, which the coordinator posts verbatim on your behalf; end it with the line \`${reportToken}\`. Write ${completion} with the editor tool as JSON: {"head":"<actual HEAD>","next":null,"commentIds":[],"summary":"<result>"}. ${step.role === "implement" ? "Return the pull request to draft (gh pr ready --undo) before your first edit, and mark it ready (gh pr ready) on your pushed head before you finish. " : "Do not change the pull request's draft state. "}Do not approve or merge. Do not modify repository files during review.\n`
+        : `\n\nHandoff contract: role=${step.role}, configured model=${step.model}, reviewed head=${head}.${step.role === "review" ? ` End your posted report with the line \`${reportToken}\`.` : ""} Write ${completion} with the editor tool as JSON: {"head":"<actual HEAD>","next":"<declared transition or null>","commentIds":[<numeric GitHub comment IDs>],"summary":"<result>"}. Allowed next steps: ${JSON.stringify(step.next)}. Review and adjudication must post their complete report/dispositions before completion; include those IDs. ${step.role === "implement" ? "Return the pull request to draft (gh pr ready --undo) before your first edit, and mark it ready (gh pr ready) on your pushed head before you finish. " : "Do not change the pull request's draft state. "}Do not approve or merge. Do not modify repository files during review.\n`);
       const diagnostics=step.nativeResult?path.join(artifacts,'stderr.log'):output;
       const reportNotBefore=new Date().toISOString();
       const reviewerHad = step.role === "review" && isCodexStep(step) ? snapshotReviewerDirectory(reviewerDirectory) : null;
@@ -1305,6 +1326,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
         }
       }
       let child,childError,exited,launchError,executionService,executionClose,executionFailure;
+      const executionDrained = () => !executionFailure || executionFailure.drained === true;
       const drainExecution = async () => {
         if (!executionService) return;
         executionClose ??= executionService.close().catch(error => { executionFailure = error; });
@@ -1322,6 +1344,9 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
           append({ event: "execution-service", index, head, directory, operations: step.execution });
         }
         const launch=()=>{
+          if (step.role === "review") pullForReview({ coordinatorPosts, readPull, pr: config.pr, cwd, head, unread: (reason) => append({ event: "pull-unread", index, stage: "spawn", reason }) });
+          const frozen = gitHead(cwd);
+          if (frozen !== head || gitStatus(cwd)) throw new Error(`The worktree moved to ${frozen}${gitStatus(cwd) ? " with uncommitted changes" : ""} after this step froze ${head}; no reviewer starts on a head other than the one it was given`);
           assertFreshCompletion();
           child=spawn(step.executable,args,{cwd,env,shell:false,windowsHide:true,stdio:['pipe',log,stderr]});
           activeChild=child;
@@ -1330,7 +1355,12 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
         if(automaticJob)await retryBusy(()=>{if(child)throw new Error('Spawn completed but admission cleanup failed; preserve owned child');return withJob(automaticJob.jobDir,rows=>{if(rows.some(row=>row.event==='workflow-cancelled'))throw new Error('Automatic review workflow cancelled');launch();});});else launch();
       } catch(error){
         if(child)launchError=error;
-        else {closeLogs();discardAuth();await drainExecution();if(executionFailure)error.message+=`; delegated execution: ${executionFailure.message}`;if(slot){try{releaseReviewerSlot(slot);}catch(releaseError){error.message+=`; reservation retained at ${slot.file}: ${releaseError.message}`;}}throw error;}
+        else {
+          closeLogs();discardAuth();await drainExecution();if(executionFailure)error.message+=`; delegated execution: ${executionFailure.message}`;
+          let slotReleased=null;if(slot){try{releaseReviewerSlot(slot);slotReleased=true;}catch(releaseError){slotReleased=false;error.message+=`; reservation retained at ${slot.file}: ${releaseError.message}`;}}
+          try{append({event:"not-started",index,step:current,reason:error.message,slotReleased,executionDrained:executionService?executionDrained():null});}catch(journalError){error.message+=`; not-started row not journalled: ${journalError.message}`;}
+          throw error;
+        }
       }
       let result;
       const reportFlag = args.findIndex((arg) => ["--output-last-message", "-o"].includes(arg));
@@ -1384,7 +1414,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
         if (!activeChild) discardAuth();
         await drainExecution();
       }
-      try { append({ event: "exited", index, step: current, ...result, ...(executionService ? { executionDrained: !executionFailure } : {}) }); }
+      try { append({ event: "exited", index, step: current, ...result, ...(executionService ? { executionDrained: executionDrained() } : {}) }); }
       catch(error){
         error.message=`Child exit confirmed (code ${result.code}); exit journal write failed: ${error.message}; completion and report validation has not run`;
         if(executionFailure)error.message += `; delegated execution: ${executionFailure.message}`;

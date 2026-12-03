@@ -1,4 +1,5 @@
 // agent-tooling-timeout-ms: 900000
+import "./fixtures/ready-pull.mjs";
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -339,7 +340,7 @@ const plan={worktree:repo,jobDir:path.join(scratch,'job'),head,base:head,pr:548,
         if(doctorMode==='malformed')return '{}';
         return JSON.stringify({codexVersion:doctorMode==='stale-build'?'0.154.0-alpha.6.2':'0.154.0',checks:{'sandbox.helpers':{status:'ok',details:{'sandbox backend':'elevated','sandbox provisioning':doctorMode}}}});
       }
-      if(exe==='gh')reportReads.push(args[1]);
+      if(exe==='gh'&&args[0]==='pr')return originalExec(exe,args,options);if(exe==='gh')reportReads.push(args[1]);
       return exe==='gh'?JSON.stringify({issue_url:`https://api.github.com/repos/${ON.internal}/issues/12`,body:`Fixture full report ${head}`}):originalExec(exe,args,options);
     };
     childProcess.spawn=(exe,args,options)=>{

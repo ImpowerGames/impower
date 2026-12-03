@@ -35,14 +35,14 @@ import {
   parameterKinds,
   UNDEFINED_FACT,
 } from "./ProgramFacts";
-import { StoryException } from "../runtime/StoryException";
 import {
   StatementMemoRetry,
   type StatementMemoEntry,
 } from "../compiler/lower/statementMemo";
 import { MemoizedStatementNeeded } from "../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import { StatementFailure, UnsupportedConstruct } from "./ProgramEmitter";
-import { ProgramStory } from "./ProgramStory";
+import { createStoryVm } from "./storyVm/StoryVm";
+import type { DeclarationDiagnostic, Host } from "../vm";
 import {
   ChunkTable,
   emptyDefinitions,
@@ -81,6 +81,7 @@ import {
   blockField,
   blockFlags,
   chunkId,
+  chunkOfAddress,
   codeWords,
   exportCount,
   exportOffset,
@@ -190,6 +191,29 @@ interface DeclarationSite {
   line: number;
   endLine: number;
 }
+
+const DECLARATION_HOST: Host = {
+  log: () => {},
+  unixTime: () => 0,
+  clock: () => 0,
+  localOffset: () => 0,
+  progress: () => {},
+};
+
+const declarationSiteOf = (
+  source: DeclarationSource | undefined,
+  globalIndex: number,
+): DeclarationSite | undefined => {
+  if (!source) {
+    return undefined;
+  }
+  const metadata = source.globals[globalIndex]?.assignment.debugMetadata;
+  if (!metadata) {
+    return { uri: source.uri, line: source.firstLine, endLine: lastLineOf(source) };
+  }
+  const line = metadata.startLineNumber - 1;
+  return { uri: source.uri, line, endLine: Math.max(line, metadata.endLineNumber - 1) };
+};
 
 export interface ProgramCoverage {
   statements: number;
@@ -857,31 +881,17 @@ export class ChunkStore {
           sources.set(chunkId(chunk), source);
         }
       }
-      const failure = this.runDeclarations(root, (chunk, globalIndex) => {
-        const source = sources.get(chunk);
-        if (!source) {
-          return undefined;
-        }
-        const global = source.globals[globalIndex];
-        const metadata = global?.assignment.debugMetadata;
-        if (!metadata) {
-          return { uri: source.uri, line: source.firstLine, endLine: lastLineOf(source) };
-        }
-        const line = metadata.startLineNumber - 1;
-        return { uri: source.uri, line, endLine: Math.max(line, metadata.endLineNumber - 1) };
-      });
+      const issue = this.runDeclarations(root);
       if (commit) {
-        this._declarationsFailed = failure !== null;
+        this._declarationsFailed = issue !== null;
       }
-      if (failure) {
-        const { error, site } = failure;
+      if (issue) {
+        const error = new Error(issue.message);
+        const site = declarationSiteOf(sources.get(chunkOfAddress(issue.declaration)), issue.global);
         if (site) {
           throw new StatementFailure(site.uri, site.line, error, site.endLine);
         }
-        const at =
-          error instanceof StoryException && error.raisedAddress !== null
-            ? root.locationOf(error.raisedAddress)
-            : undefined;
+        const at = issue.address === null ? undefined : root.locationOf(issue.address);
         throw at ? new StatementFailure(at.uri, at.startLine, error) : error;
       }
     }
@@ -1188,32 +1198,13 @@ export class ChunkStore {
     }
   }
 
-  protected runDeclarations(
-    root: ProgramRoot,
-    locate: (
-      declarationChunk: number,
-      globalIndex: number,
-    ) => DeclarationSite | undefined,
-  ): { error: unknown; site: DeclarationSite | undefined } | null {
-    let error: { site: DeclarationSite | undefined } | undefined;
-    let warning: { site: DeclarationSite | undefined } | undefined;
-    try {
-      new ProgramStory(root, {
-        onDeclarationIssue: (chunk, isWarning, globalIndex) => {
-          if (isWarning) {
-            warning ??= { site: locate(chunk, globalIndex) };
-          } else {
-            error ??= { site: locate(chunk, globalIndex) };
-          }
-        },
-      });
-      return null;
-    } catch (thrown) {
-      if (thrown instanceof StoryException || error || warning) {
-        return { error: thrown, site: (error ?? warning)?.site };
-      }
-      throw thrown;
-    }
+  protected runDeclarations(root: ProgramRoot): DeclarationDiagnostic | null {
+    const { diagnostics } = createStoryVm(root, DECLARATION_HOST);
+    return (
+      diagnostics.find((diagnostic) => diagnostic.severity === "error") ??
+      diagnostics[0] ??
+      null
+    );
   }
 
   protected _definitions = new Map<number, Readonly<Record<string, string>>>();
@@ -1618,10 +1609,7 @@ export class ChunkStore {
     const statements = slot.statements;
     const chunks: ProgramChunk[] = [];
     const lineStarts: number[] = [];
-    const moved =
-      !before ||
-      !sameHome(before, home) ||
-      this._sequenceInFunction.get(id) !== inFunction;
+    const moved = this.rowMoved(before, id, home, inFunction);
     build.inFunction.set(id, inFunction);
     const reuse =
       moved || !build.changed
@@ -1653,7 +1641,11 @@ export class ChunkStore {
       build.placedFor?.set(statement, chunk);
       chunks.push(chunk);
       lineStarts.push(statement.firstLine - firstLine);
-      if (build.unsettled.has(statement) || moved) {
+      if (
+        build.unsettled.has(statement) ||
+        moved ||
+        this.bodiesMoved(build, statement, chunk, home, inFunction)
+      ) {
         this.buildBodies(build, statement, chunk, home, inFunction);
       }
     }
@@ -1856,6 +1848,37 @@ export class ChunkStore {
     }
   }
 
+  protected rowMoved(
+    before: SequenceRow | undefined,
+    id: number,
+    home: SequenceHome,
+    inFunction: boolean,
+  ): boolean {
+    return (
+      !before ||
+      !sameHome(before, home) ||
+      this._sequenceInFunction.get(id) !== inFunction
+    );
+  }
+
+  protected bodiesMoved(
+    build: SequenceBuild,
+    statement: StatementSource,
+    chunk: ProgramChunk,
+    home: SequenceHome,
+    inFunction: boolean,
+  ): boolean {
+    return (statement.bodies ?? []).some((body, k) => {
+      const id = blockField(chunk, k, B_SEQUENCE);
+      return this.rowMoved(
+        build.previous?.sequence(id),
+        id,
+        home,
+        inFunction || !!body.fn,
+      );
+    });
+  }
+
   protected buildBodies(
     build: SequenceBuild,
     statement: StatementSource,
@@ -1962,8 +1985,12 @@ export class ChunkStore {
     build: SequenceBuild,
     dropped: ReadonlySet<ProgramChunk>,
   ): ChunkTable {
-    const writer = (previous?.chunkIndex ?? new ChunkTable()).fork();
+    const index = previous?.chunkIndex;
+    const writer = (index ?? new ChunkTable()).fork();
     for (const [chunk, place] of build.placed) {
+      if (index?.get(chunkId(chunk)) === place.sequence) {
+        continue;
+      }
       this.passesLastBuild.chunkTable += 1;
       writer.set(chunkId(chunk), place.sequence);
     }

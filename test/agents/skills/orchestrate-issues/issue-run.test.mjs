@@ -9,6 +9,9 @@ import { reserveFreeze, worktreePaths } from "../../../../scripts/review-job-sto
 import { writerRoutes } from "../../../../scripts/writer-route-preflight.mjs";
 import { readRepos } from "../../../../.agents/repos.mjs";
 import * as run from "../../../../.agents/skills/orchestrate-issues/issue-run.mjs";
+import { approverLogin } from "../../../../.agents/skills/review-pr/approval.mjs";
+
+const APPROVER = approverLogin(readRepos());
 
 const here = fileURLToPath(new URL("../../../../.agents/skills/orchestrate-issues", import.meta.url));
 const script = path.join(here, "issue-run.mjs");
@@ -61,10 +64,17 @@ function writerAccountingChecks() {
     assert.match(owned.remaining[0], /^main is red at 9842ba8b7, this run's merge of PR #2411 for #102 \(Test Suite push run 41810405236 on 9842ba8b7[0-9]* \(https:[^)]*\), failing jobs: packages \(impower-dev\), test-suite\); before any ticket action, find or dispatch the fix/, "the owned red leads the remaining work and names the run and its failing jobs");
     assert.deepEqual(owned.main.fix, [], "no open PR yet");
     assert.match(owned.remaining[0], /no open PR in this run passes every failing job yet$/);
-    const repairPr = (number, impowerDev) => ({ number, state: "OPEN", isDraft: false, branch: `fix/101-repair-${number}`, head: `h${number}`, checks: [{ name: "packages (impower-dev)", state: impowerDev }, { name: "test-suite", state: "SUCCESS" }] });
+    const suiteCheck = (number, name, state, event = "pull_request") => ({ name, workflow: "Test Suite", state, event, runHead: `h${number}`, runPath: ".github/workflows/test-suite.yml", runPrs: event === "pull_request" ? [number] : [] });
+    const repairPr = (number, impowerDev, event = "pull_request") => ({ number, state: "OPEN", isDraft: false, branch: `fix/101-repair-${number}`, head: `h${number}`, checks: [suiteCheck(number, "packages (impower-dev)", impowerDev, event), suiteCheck(number, "test-suite", "SUCCESS", event)] });
     const withRepair = run.planDispatch({ record: { ...record, tickets: {}, operations: [ownMerge] }, snapshot: { repository: record.repository, issue: { number: 100, state: "open" }, mainCi: red, tickets: [{ ...ticket(101), prs: [repairPr(2417, "SUCCESS"), repairPr(2418, "SKIPPED")] }] }, preflights: [{ route: "claude-cli", model: record.writer.model, verdicts: [{ ticket: 101, effort: "medium", verdict: "available" }] }], freeBytes: 100 * GB, defaults, census: () => [], observations });
     assert.deepEqual(withRepair.main.fix, [{ ticket: 101, pr: 2417, head: "h2417" }], "the plan names the open PR whose checks pass every failing job, and not one that skipped a job");
     assert.match(withRepair.remaining[0], /to confirm with the gate: #2417 for #101$/);
+    assert.deepEqual(run.repairCandidates({ tickets: [{ number: 101, prs: [repairPr(2419, "SUCCESS", "workflow_dispatch"), { ...repairPr(2420, "SUCCESS"), checks: [{ name: "packages (impower-dev)", state: "SUCCESS" }, { name: "test-suite", state: "SUCCESS" }] }] }] }, ["packages (impower-dev)", "test-suite"]), [], "a dispatched run or same-name statuses, which the merge gate does not count, nominate no repair");
+    const mixed = { ...repairPr(2421, "SUCCESS"), checks: [suiteCheck(2421, "test-suite", "SUCCESS"), suiteCheck(2421, "packages (impower-dev)", "SUCCESS", "workflow_dispatch")] };
+    assert.deepEqual(run.repairCandidates({ tickets: [{ number: 101, prs: [mixed] }] }, ["packages (impower-dev)", "test-suite"]), [], "with the PR's own gate eligible, a failing package job passed only by a dispatched run still nominates no repair");
+    assert.deepEqual(run.repairCandidates({ tickets: [{ number: 101, prs: [repairPr(2422, "SUCCESS")] }] }, ["packages (impower-dev)", "test-suite"]).map((c) => c.pr), [2422], "the PR's own run passing every failing job nominates it");
+    const detector = { ...repairPr(2423, "SUCCESS"), checks: [suiteCheck(2423, "changes / detect", "FAILURE"), { name: "changes / detect", workflow: "Typecheck", state: "SUCCESS" }] };
+    assert.deepEqual(run.repairCandidates({ tickets: [{ number: 101, prs: [detector] }] }, ["changes / detect"]), [], "a job of the same name in another workflow does not stand in for the Test Suite's own");
     const other = withMain(red, [{ ...ownMerge, mergeCommit: "a".repeat(40), evidence: "PR #2400 reads back merged" }]);
     assert.deepEqual([other.main?.action, other.main?.owned], ["hold-merges", false], "a red main on another run's merge is no action for this run, which holds its merges");
     assert.match(other.main.reason, /do not wait on the maintainer/);
@@ -515,7 +525,7 @@ try {
       ticket(102, { blockers: [{ number: 101, state: "open", delivered: false }] }),
       ticket(103, { blockers: [{ number: 90, state: "closed", delivered: true }], effort: "High", priority: "Urgent" }),
       ticket(104, { prs: [{ number: 504, state: "OPEN", isDraft: true, branch: "fix/104-thing", head: "d4", rounds: 2 }], priority: "High" }),
-      ticket(105, { prs: [{ number: 505, state: "OPEN", isDraft: false, branch: "fix/105-thing", head: "d5", rounds: 3 }] }),
+      ticket(105, { prs: [{ number: 505, state: "OPEN", isDraft: false, approved: true, branch: "fix/105-thing", head: "d5", rounds: 3 }] }),
       ticket(106, { blockers: [{ number: 91, state: "closed", delivered: false }] }),
       ticket(107, { effort: null }),
       ticket(108), ticket(109),
@@ -530,6 +540,20 @@ try {
   const plan = (r, more = {}) => run.planDispatch({ record: settled105(run.readRecord(record)), snapshot, preflights: [available("claude-cli", "claude-opus-5-5", all)], freeBytes: 100 * GB, defaults, census: () => [], ...more, ...r });
   const actions = (p) => Object.fromEntries(p.tickets.map((t) => [t.number, t.action]));
   const p1 = plan();
+  {
+    const unapproved = plan({ snapshot: { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === 105 ? { ...t, prs: t.prs.map((p) => ({ ...p, approved: false })) } : t)) } });
+    assert.equal(actions(unapproved)[105], "adopt-pr", "a ready pull request without an approval of its head is under review, never merge-gate or await-maintainer");
+    assert.match(unapproved.tickets.find((t) => t.number === 105).reason, /^ready and unapproved PR #505 at d5 is under review and has started 3 review rounds/);
+    const mergingRecord = { ...settled105(run.readRecord(record)), invocation: { ...run.readRecord(record).invocation, merging: "coordinator" }, authority: { ...run.readRecord(record).authority, merge: run.MERGE_GRANT } };
+    assert.equal(actions(plan({ record: mergingRecord }))[105], "merge-gate", "under a merging invocation an approved head goes to the merge gate");
+    const merging = plan({ record: mergingRecord, snapshot: { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === 105 ? { ...t, prs: t.prs.map((p) => ({ ...p, approved: false })) } : t)) } });
+    assert.equal(actions(merging)[105], "adopt-pr", "under a merging invocation a ready, unapproved pull request is not sent to the merge gate");
+    const pendingReady = plan({ record: { ...settled105(run.readRecord(record)), operations: [{ id: "r1", kind: "ready", ticket: 105, pr: 505, expectHead: "d5", state: "intent" }] }, snapshot: { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === 105 ? { ...t, prs: t.prs.map((p) => ({ ...p, approved: false })) } : t)) } });
+    assert.equal(actions(pendingReady)[105], "reconcile-pending", "a coordinator approval saved but not seen on GitHub is reconciled before the ready, unapproved PR is offered to a writer");
+    assert.match(pendingReady.tickets.find((t) => t.number === 105).reason, /ready r1 of PR #505 at d5 is intent; settle it with checkpoint\.mjs reconcile-operations/);
+    assert.equal(run.finishedPull({ state: "OPEN", isDraft: false, approved: true }), true);
+    for (const pr of [{ state: "OPEN", isDraft: true, approved: true }, { state: "OPEN", isDraft: false, approved: false }, { state: "OPEN", isDraft: false }, { state: "MERGED", isDraft: false, approved: true }]) assert.equal(run.finishedPull(pr), false, JSON.stringify(pr));
+  }
   assert.deepEqual(actions(p1), { 101: "dispatch", 102: "wait-dependency", 103: "dispatch", 104: "adopt-pr", 105: "await-maintainer", 106: "wait-dependency", 107: "assign-effort", 108: "dispatch", 109: "dispatch", 110: "adopt-worktree", 111: "done", 112: "container" }, "one free place admits every ready ticket, and the coordinator chooses among them");
   assert.deepEqual([p1.concurrency.active, p1.concurrency.capacityNow], [2, 1], "existing PR and worktree work occupies capacity");
   const facts = (p, n) => { const { priority, effort, dependents } = p.tickets.find((t) => t.number === n); return { priority, effort, dependents }; };
@@ -927,11 +951,13 @@ try {
     })[n] ?? [],
     comments: () => [{ body: "### Review round 1 state\n" }, { body: "intro\n### Review round 3 state\n" }, { body: "Round 4 is not a heading" }],
     checks: () => [{ name: "hook-tests", state: "SUCCESS" }],
+    reviews: (pr) => ({ 401: [{ id: 1, user: { login: APPROVER }, state: "APPROVED", commit_id: "h0" }], 407: [{ id: 2, user: { login: APPROVER }, state: "APPROVED", commit_id: "h7" }] })[pr] ?? [],
     onMain: (sha) => sha === "on-main",
   };
   const snap = run.takeSnapshot({ repository: "acme/widgets", issue: 200 }, client);
   const byNumber = Object.fromEntries(snap.tickets.map((t) => [t.number, t]));
   assert.deepEqual(byNumber[201].prs.map((p) => [p.number, p.rounds]), [[401, 3]], "the PR of another ticket is not adopted");
+  assert.deepEqual([byNumber[201].prs[0].approved, byNumber[227].prs[0].approved], [false, true], "the snapshot reads an approval by the App only when it names the open PR's current head");
   assert.deepEqual(byNumber[201].blockers, [{ number: 190, state: "closed", delivered: true }]);
   assert.deepEqual(byNumber[202].blockers, [{ number: 191, state: "closed", delivered: false }]);
   assert.deepEqual(byNumber[202].worktrees.map((w) => w.branch), ["codex/fix/202-thing"]);
@@ -978,9 +1004,9 @@ try {
     });
     gh.prefetch({ checks: [11, 12, 11], blockedBy: [5] });
     assert.equal(fanned.length, 3, "the prefetch fans out each distinct read once");
-    assert.deepEqual([gh.checks(11), gh.checks(12), gh.blockedBy(5)], [[{ name: "batched 11", state: "SUCCESS" }], [{ name: "batched 12", state: "SUCCESS" }], [{ number: 7, state: "open" }]], "prefetched reads are served from the fan-out");
+    assert.deepEqual([gh.checks(11), gh.checks(12), gh.blockedBy(5)], [[{ name: "batched 11", workflow: null, state: "SUCCESS", startedAt: null, completedAt: null }], [{ name: "batched 12", workflow: null, state: "SUCCESS", startedAt: null, completedAt: null }], [{ number: 7, state: "open" }]], "prefetched reads are served from the fan-out");
     assert.deepEqual(ran, [], "no read ran serially");
-    assert.deepEqual(gh.checks(11), [{ name: "direct", state: "SUCCESS" }], "a prefetched read is used once, then read fresh");
+    assert.deepEqual(gh.checks(11), [{ name: "direct", workflow: null, state: "SUCCESS", startedAt: null, completedAt: null }], "a prefetched read is used once, then read fresh");
     const { runJobs, runParallel } = await import("../../../../.agents/skills/orchestrate-issues/gh-parallel.mjs");
     let live = 0, peak = 0;
     const exec = (cmd, args, options, done) => { live++; peak = Math.max(peak, live); setTimeout(() => { live--; if (args[0] === "fail") done(new Error("boom"), "", "denied"); else done(null, `out ${args[0]}`, ""); }, 5); };
@@ -1080,7 +1106,7 @@ try {
       200: [task(301, "slice"), task(303, "blocker slice"), task(311, "claiming container", "Closes #313."), bug(313, "claimed by a container"), task(321, "slice with a claiming bug"), bug(323, "claimed by a delivered bug"), task(331, "url claimant", "Closes https://github.com/acme/widgets/issues/334, and closes https://github.com/other/repo/issues/336."), task(333, "url umbrella"), task(335, "foreign url umbrella")],
       301: [bug(302, "blocked bug")], 311: [task(312, "inner task")], 321: [bug(322, "claiming bug", "Closes #323.")], 333: [bug(334, "url-claimed bug")], 335: [bug(336, "bug a foreign url names")],
     };
-    const mini = { fetchMain: () => "m1", worktrees: () => [], onMain: () => false, issue: () => ({ state: "open", title: "Widgets", type: { name: "Task" }, body: "" }), subIssues: (n) => miniTree[n] ?? [], blockedBy: (n) => (n === 302 ? [{ number: 303, state: "open" }] : []), fields: () => ({ effort: "Medium", priority: null }), pulls: () => [], comments: () => [], checks: () => [] };
+    const mini = { fetchMain: () => "m1", worktrees: () => [], onMain: () => false, issue: () => ({ state: "open", title: "Widgets", type: { name: "Task" }, body: "" }), subIssues: (n) => miniTree[n] ?? [], blockedBy: (n) => (n === 302 ? [{ number: 303, state: "open" }] : []), fields: () => ({ effort: "Medium", priority: null }), pulls: () => [], comments: () => [], checks: () => [], reviews: () => [] };
     const miniSnap = run.takeSnapshot({ repository: "acme/widgets", issue: 200 }, mini);
     const m = Object.fromEntries(miniSnap.tickets.map((t) => [t.number, t]));
     assert.deepEqual([m[311].container, m[313].claimInvalid, m[313].deliveredBy], [true, { ticket: 311, via: "body", reason: "a container, planned through its own sub-issues" }, undefined], "a container's claim delivers nothing");
@@ -1300,7 +1326,7 @@ try {
       const stale = { number: 1357, state: "MERGED", isDraft: false, headRefName: "codex/refactor/1322-x", headRefOid: "h", baseRefName: "main", mergeCommit: { oid: "c" }, closingIssuesReferences: [ref(INTERNAL, 873)] };
       const fresh = { number: 1400, state: "OPEN", isDraft: true, headRefName: "feat/7-x", headRefOid: "f", baseRefName: "main", mergeCommit: null, closingIssuesReferences: [] };
       const tree = { 6: [{ number: 1322, state: "open", title: "slice", type: { name: "Task" }, body: "" }, { number: 7, state: "open", title: "fresh slice", type: { name: "Task" }, body: "" }], 1322: [{ number: 900, state: "open", title: "bug", type: { name: "Bug" }, body: "" }] };
-      const staleClient = { fetchMain: () => "m1", worktrees: () => [], onMain: () => true, issue: () => ({ state: "open", title: "T", body: "", type: { name: "Task" } }), subIssues: (n) => tree[n] ?? [], blockedBy: () => [], fields: () => ({ effort: "Low", priority: null }), comments: () => [], checks: () => [], pulls: (n) => (n === 1322 ? [stale] : n === 7 ? [fresh] : []) };
+      const staleClient = { fetchMain: () => "m1", worktrees: () => [], onMain: () => true, issue: () => ({ state: "open", title: "T", body: "", type: { name: "Task" } }), subIssues: (n) => tree[n] ?? [], blockedBy: () => [], fields: () => ({ effort: "Low", priority: null }), comments: () => [], checks: () => [], reviews: () => [], pulls: (n) => (n === 1322 ? [stale] : n === 7 ? [fresh] : []) };
       const staleSnap = run.takeSnapshot({ repository: "acme/widgets", issue: 6, tickets: INTERNAL }, staleClient);
       const of = (n) => staleSnap.tickets.find((t) => t.number === n);
       assert.deepEqual([of(1322).prs, of(900).deliveredBy?.ticket, of(900).deliveredBy?.pr, of(7).prs.map((p) => p.number)], [[], 1322, null, [1400]], "a PR that closes another internal ticket is not the one its old branch names; a draft with no references is found by its branch");
@@ -1321,7 +1347,7 @@ try {
       assert.equal(run.ownsPull(fresh, 8, true, "2026-10-20T00:00:00Z"), true, "a no-reference PR opened after its branch's ticket is that ticket's");
       const created = { 6: "2026-10-01T00:00:00Z", 1389: "2026-10-20T00:00:00Z", 8: "2026-10-20T00:00:00Z" };
       const tree = { 6: [{ number: 1389, state: "open", title: "slice", type: { name: "Task" }, body: "", created_at: created[1389] }, { number: 8, state: "open", title: "fresh slice", type: { name: "Task" }, body: "", created_at: created[8] }] };
-      const oldClient = { fetchMain: () => "m1", worktrees: () => [], onMain: () => true, issue: (n) => ({ number: n, state: "open", title: "T", body: "", type: { name: "Task" }, created_at: created[n] }), subIssues: (n) => tree[n] ?? [], blockedBy: () => [], fields: () => ({ effort: "Low", priority: null }), comments: () => [], checks: () => [], pulls: (n) => (n === 1389 ? [old] : n === 8 ? [fresh] : []) };
+      const oldClient = { fetchMain: () => "m1", worktrees: () => [], onMain: () => true, issue: (n) => ({ number: n, state: "open", title: "T", body: "", type: { name: "Task" }, created_at: created[n] }), subIssues: (n) => tree[n] ?? [], blockedBy: () => [], fields: () => ({ effort: "Low", priority: null }), comments: () => [], checks: () => [], reviews: () => [], pulls: (n) => (n === 1389 ? [old] : n === 8 ? [fresh] : []) };
       const oldSnap = run.takeSnapshot({ repository: "acme/widgets", issue: 6, tickets: INTERNAL }, oldClient);
       const of = (n) => oldSnap.tickets.find((t) => t.number === n);
       assert.deepEqual([of(1389).prs, of(8).prs.map((p) => p.number)], [[], [1401]], "the snapshot gives the old draft to no ticket and the fresh draft to its branch's");
@@ -1668,7 +1694,7 @@ try {
     const f = fresh("r18");
     const pre = [available("claude-cli", "claude-opus-5-5", [2201, 2202, 2204]), { route: "claude-cli", model: "claude-opus-5-5", verdicts: [{ ticket: 2203, effort: "high", verdict: "available" }] }];
     const snap = snapshotOf(300, [
-      { ...ticket(2201), parent: 300, prs: [{ number: 2301, state: "OPEN", isDraft: false, branch: "fix/2201-thing", head: "h", rounds: 2 }] },
+      { ...ticket(2201), parent: 300, prs: [{ number: 2301, state: "OPEN", isDraft: false, approved: true, branch: "fix/2201-thing", head: "h", rounds: 2 }] },
       { ...ticket(2202), parent: 300 },
     ]);
     const one = (rec) => ({ ...rec, concurrency: { limit: 1, basis: "test" } });
@@ -1795,7 +1821,7 @@ try {
       const maintainer = readRepos().maintainer;
       const isRequest = run.maintainerRequest(maintainer);
       const labelled = (name, state) => ({ number: name === "plain" ? 2299 : 2290, state, labels: name === "plain" ? [{ name: "workflow: skills" }] : [{ name: maintainer.labels[name] }] });
-      const requestClient = { fetchMain: () => "m1", worktrees: () => [], onMain: () => false, issue: (n) => ({ number: n, state: "open", title: "T", body: "", type: { name: "Task" } }), subIssues: (n) => (n === 300 ? [{ number: 1107, state: "open", title: "slice" }] : []), blockedBy: () => [labelled("decision", "closed"), labelled("plain", "closed")], fields: () => ({ effort: "Medium", priority: null }), pulls: () => [], comments: () => [], checks: () => [] };
+      const requestClient = { fetchMain: () => "m1", worktrees: () => [], onMain: () => false, issue: (n) => ({ number: n, state: "open", title: "T", body: "", type: { name: "Task" } }), subIssues: (n) => (n === 300 ? [{ number: 1107, state: "open", title: "slice" }] : []), blockedBy: () => [labelled("decision", "closed"), labelled("plain", "closed")], fields: () => ({ effort: "Medium", priority: null }), pulls: () => [], comments: () => [], checks: () => [], reviews: () => [] };
       const read = run.takeSnapshot({ repository: "acme/widgets", issue: 300 }, requestClient).tickets.find((t) => t.number === 1107);
       assert.deepEqual(read.blockers, [{ number: 2290, state: "closed", delivered: false, request: true }, { number: 2299, state: "closed", delivered: false }], "the snapshot marks a blocker labelled as a maintainer request");
       assert.deepEqual([labelled("decision"), labelled("task"), labelled("decidedWithoutYou"), labelled("plain")].map(isRequest), [true, true, false, false], "a decision or task label marks a request; the decided-without-you label alone does not");
@@ -1879,7 +1905,7 @@ try {
     assert.match(p.tickets.find((t) => t.number === 3002).reason, /completes #3001's fix .*makes the proper fix in its PR with a closing reference to #3002/);
     const issues = { 300: { title: "parent", state: "open", body: "## Acceptance criteria\n\n- [ ] done\n" }, 3001: { title: "slice", state: "open", type: { name: "Bug" }, body: "" }, 3002: { title: "filed", state: "open", type: { name: "Bug" }, body: "" } };
     const prNode = { number: 3901, state: "OPEN", isDraft: true, headRefName: "fix/3001-thing", headRefOid: "h", baseRefName: "main", closingIssuesReferences: [{ number: 3001 }, { number: 3002 }], mergeCommit: null };
-    const client = { fetchMain: () => "abc", worktrees: () => [], issue: (n) => issues[n], subIssues: (n) => (n === 300 ? [3001, 3002].map((k) => ({ number: k, ...issues[k] })) : []), pulls: (n) => ([3001, 3002].includes(n) ? [prNode] : []), fields: () => ({ effort: "Medium", priority: null }), blockedBy: () => [], comments: () => [], checks: () => [], onMain: () => false };
+    const client = { fetchMain: () => "abc", worktrees: () => [], issue: (n) => issues[n], subIssues: (n) => (n === 300 ? [3001, 3002].map((k) => ({ number: k, ...issues[k] })) : []), pulls: (n) => ([3001, 3002].includes(n) ? [prNode] : []), fields: () => ({ effort: "Medium", priority: null }), blockedBy: () => [], comments: () => [], checks: () => [], reviews: () => [], onMain: () => false };
     const walked = run.takeSnapshot({ repository: "acme/widgets", issue: 300 }, client);
     assert.deepEqual(walked.tickets.find((t) => t.number === 3002).deliveredBy, { ticket: 3001, via: "pr", pr: 3901, merged: false });
     p = planOf(f, walked, { observations: { sessions: { local_w3001: { state: "running" } } } });

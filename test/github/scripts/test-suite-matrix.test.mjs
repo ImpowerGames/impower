@@ -1,23 +1,13 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { readMatrix, trackedVitestPackages } from "../../../.github/scripts/test-suite-matrix.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "test-suite.yml"), "utf8");
 const script = fs.readFileSync(path.join(root, ".github", "scripts", "vitest-packages.sh"), "utf8");
-
-const lines = workflow.split(/\r?\n/);
-const start = lines.findIndex((line) => /^\s+include:\s*$/.test(line));
-assert.ok(start >= 0, "test-suite.yml declares an include matrix");
-const jobs = [];
-for (const line of lines.slice(start + 1)) {
-  const item = /^\s+-\s+\{\s*(?:name:\s*([^,]+?),\s*)?package:\s*([^,]+?),\s*shard:\s*(\d+),\s*shards:\s*(\d+)\s*\}\s*$/.exec(line);
-  if (item) jobs.push({ name: item[1], packages: item[2].split(/\s+/), shard: Number(item[3]), shards: Number(item[4]) });
-  else if (!/^\s*#/.test(line)) break;
-}
-assert.ok(jobs.length > 0, "the include matrix lists at least one job");
+const jobs = readMatrix(workflow);
 
 const expectedGroups = {
   "small packages": [
@@ -32,7 +22,7 @@ const expectedGroups = {
     "vscode-sparkdown",
   ],
 };
-const expectedShards = { "packages/sparkdown": 4, "packages/spark-engine": 3, "packages/spark-web-player": 2, "packages/sparkdown-document-views": 2 };
+const expectedShards = { "impower-dev": 2, "packages/sparkdown": 8, "packages/spark-engine": 6, "packages/spark-web-player": 5, "packages/sparkdown-document-views": 2 };
 
 const groups = jobs.filter((job) => job.packages.length > 1 || job.name);
 assert.deepEqual(Object.fromEntries(groups.map((job) => [job.name, [...job.packages].sort()])), expectedGroups,
@@ -66,7 +56,7 @@ for (const block of vitestBlocks) {
 }
 const vitestJob = vitestBlocks.find((block) => block.includes("vitest-packages.sh run"));
 assert.ok(vitestJob, "the package matrix runs vitest through vitest-packages.sh run");
-assert.ok(vitestJob.includes("PACKAGES: ${{ matrix.package }}\n          SHARD: ${{ matrix.shard }}/${{ matrix.shards }}\n        run: bash .github/scripts/vitest-packages.sh run"),
+assert.match(vitestJob, /PACKAGES: \$\{\{ matrix\.package \}\}\n\s+SHARD: \$\{\{ matrix\.shard \}\}\/\$\{\{ matrix\.shards \}\}\n(?:\s+[A-Z_]+: .+\n)*\s+run: bash \.github\/scripts\/vitest-packages\.sh run/,
   "the Run vitest step binds PACKAGES and SHARD to the matrix entry");
 assert.match(vitestJob, /PACKAGES: \$\{\{ matrix\.package \}\}\n\s+run: bash \.github\/scripts\/vitest-packages\.sh check/, "the summary step checks the matrix entry's packages");
 assert.match(script, /npx vitest run [^\n]*--shard="\$\{SHARD/, "vitest-packages.sh passes the shard to vitest");
@@ -74,12 +64,9 @@ const luau = vitestBlocks.find((block) => block !== vitestJob);
 assert.match(luau, /tee "\$RUNNER_TEMP\/vitest-logs\/packages\/sparkdown\/vitest\.log"/, "the Luau corpus gate writes the log its summary step reads");
 assert.match(luau, /PACKAGES: packages\/sparkdown\n/, "the Luau corpus gate checks the sparkdown log");
 
-const tracked = execFileSync("git", ["ls-files", "-z", "--", "*vitest.config.ts", "**/vitest.config.ts"], { cwd: root, encoding: "utf8", windowsHide: true })
-  .split("\0").filter(Boolean)
-  .filter((file) => !file.includes("node_modules/"))
-  .map((file) => path.posix.dirname(file));
+const tracked = trackedVitestPackages(root);
 
 assert.ok(tracked.length > 0, "git tracks at least one vitest.config.ts");
-assert.deepEqual([...matrix].sort(), [...new Set(tracked)].sort(),
+assert.deepEqual([...matrix].sort(), tracked,
   "the package matrix in test-suite.yml must list exactly the directories with a tracked vitest.config.ts");
 console.log(`PASS: test-suite.yml matrix covers the ${tracked.length} tracked vitest.config.ts directories in ${jobs.length} jobs`);

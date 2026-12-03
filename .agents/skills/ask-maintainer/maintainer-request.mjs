@@ -7,7 +7,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { readRepos, ticketsRepo } from "../../repos.mjs";
 import { ghClient as dependencyClient } from "../references/record-blockers.mjs";
 import { findTypedWords } from "./chat-transcript.mjs";
-import { TOOL_MARK, actorOf, commentAuthor, resolveIdentity, tokenEnv } from "./github-app.mjs";
+import { tokenEnv } from "../../github-app.mjs";
+import { TOOL_MARK, actorOf, commentAuthor, maintainerIdentity } from "./authorship.mjs";
 import { ANSWERED_STATES as ANSWERED, forgetUntagged, noteRequests, withRequestIssueLock } from "./request-index.mjs";
 
 export const TEMPLATE_FILES = Object.freeze({
@@ -977,7 +978,7 @@ export function readAnswer(issue, timeline, repos = readRepos()) {
   if (closing?.note.kind === "withdrawn") return { ...base, state: "withdrawn", closed, reason: closing.note.reason ?? null, words: [] };
   if (revision && floorPos > closedPos) return { ...base, state: "unclear", closed, why: "closed before its latest revision, so the close does not answer it", words: [] };
   const relay = closing?.note.kind === "relayed" ? closing : null;
-  const closer = actorOf(closeEvent.actor ?? issue.closed_by, who);
+  const closer = who.app?.id && closeEvent.performed_via_github_app?.id === who.app.id ? "tool" : actorOf(closeEvent.actor ?? issue.closed_by, who);
   if (closer === "other") return { ...base, state: "unclear", closed, why: `closed by ${closed.by ?? "an account GitHub did not name"}, not by the maintainer`, words };
   if (closer === "tool" && !relay) return { ...base, state: "unclear", closed, why: "closed by the tool with no withdrawal or relayed answer to explain it", words };
   const said = relay ? [{ id: relay.comment.id, url: relay.comment.html_url, at: relay.note.at, body: relay.note.words, relayed: { session: relay.note.session, runner: relay.note.runner, postedAt: relay.comment.created_at } }] : words;
@@ -1573,7 +1574,7 @@ export function main(argv, { repos = readRepos(), identity = AS_MAINTAINER, trac
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
     const repos = readRepos();
-    const resolve = () => resolveIdentity({ repo: ticketsRepo(repos), app: repos.maintainer.app });
+    const resolve = () => maintainerIdentity(repos);
     const identity = await resolve();
     process.exitCode = await main(process.argv.slice(2), { repos, identity, resolve });
   } catch (error) {

@@ -1,7 +1,7 @@
+test/agents/github-app.test.mjs
 test/agents/hooks/maintainer-request-hook.test.mjs
 test/agents/hooks/policy.test.mjs
 test/agents/hooks/session-title.test.mjs
-test/agents/skills/ask-maintainer/github-app.test.mjs
 test/agents/skills/ask-maintainer/maintainer-answer.test.mjs
 test/agents/skills/ask-maintainer/maintainer-fallback.test.mjs
 test/agents/skills/ask-maintainer/maintainer-request.test.mjs
@@ -35,8 +35,10 @@ test/agents/skills/mechanism-counts.test.mjs
 test/agents/skills/orchestrate-issues/checkpoint.test.mjs
 test/agents/skills/orchestrate-issues/container-close.test.mjs
 test/agents/skills/orchestrate-issues/coordinator-address.test.mjs
+test/agents/skills/orchestrate-issues/cross-repo-push-state.test.mjs
 test/agents/skills/orchestrate-issues/integration.test.mjs
 test/agents/skills/orchestrate-issues/issue-run.test.mjs
+test/agents/skills/orchestrate-issues/recorded-delivery.test.mjs
 test/agents/skills/orchestrate-issues/review-checkpoint.test.mjs
 test/agents/skills/orchestrate-issues/review-jobs-walk.test.mjs
 test/agents/skills/orchestrate-issues/snapshot-reads.test.mjs
@@ -47,6 +49,7 @@ test/agents/skills/references/record-blockers.test.mjs
 test/agents/skills/resolve-issue/landing-pad.test.sh
 test/agents/skills/resolve-issue/writer-artifacts.test.mjs
 test/agents/skills/review-feature-experience/interface-exercise.test.mjs
+test/agents/skills/review-pr/approval.test.mjs
 test/agents/skills/triage-skill-feedback/feedback-archive.test.mjs
 test/agents/skills/triage-skill-feedback/feedback-reports.test.mjs
 test/agents/skills/triage-skill-feedback/triage-skill-feedback.test.mjs
@@ -62,11 +65,14 @@ test/github/scripts/check-linked-issue.test.mjs
 test/github/scripts/check-no-tasklist.test.mjs
 test/github/scripts/pr-template-no-tasklist.test.mjs
 test/github/scripts/sparkle-custom-data-retired.test.mjs
+test/github/scripts/test-suite-durations.test.mjs
 test/github/scripts/test-suite-guard.test.sh
 test/github/scripts/test-suite-matrix.test.mjs
+test/github/scripts/test-suite-triggers.test.mjs
 test/scripts/agent-handoff-blocked-report.test.mjs
 test/scripts/agent-handoff-drain.test.mjs
 test/scripts/agent-handoff-lock.test.mjs
+test/scripts/agent-handoff-ready-pull.test.mjs
 test/scripts/agent-handoff.test.mjs
 test/scripts/bench/engine-bench.test.mjs
 test/scripts/bench/preview-fixture.test.mjs
