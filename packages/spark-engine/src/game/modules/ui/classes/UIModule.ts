@@ -11321,10 +11321,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return;
         }
         for (const mount of this.live()) {
-          for (const write of pending) {
-            const view = write.key === mount.key ? mount.views.get(write.id) : undefined;
+          for (const entry of $._state.casts?.[mount.key]?.entries ?? []) {
+            const view = mount.views.get(entry.id);
             if (view) {
-              this.apply(view, write, true);
+              const writes = pending.filter((write) => write.key === mount.key && write.id === entry.id);
+              this.sync(view, entry, writes, true, undefined, false, ["text"]);
             }
           }
         }
@@ -11431,6 +11432,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         instant: boolean,
         time?: number,
         force = false,
+        kinds: readonly CastWrite["kind"][] = ["image", "text"],
       ): void {
         const signature = (key: string, held: unknown) =>
           `${JSON.stringify(held)}${entry.emptied?.includes(key) ? "|emptied" : ""}`;
@@ -11446,7 +11448,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             view.written.delete(key);
           }
         }
-        for (const kind of ["image", "text"] as const) {
+        for (const kind of kinds) {
           for (const [target, held] of Object.entries(entry[kind] ?? {})) {
             const key = `${kind}|${target}`;
             if (now.has(key)) {
@@ -11466,8 +11468,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
         }
         for (const key of [...view.written.keys()]) {
-          if (!now.has(key)) {
-            const [kind, target] = key.split("|") as [CastWrite["kind"], string];
+          const [kind, target] = key.split("|") as [CastWrite["kind"], string];
+          if (!now.has(key) && kinds.includes(kind)) {
             this.apply(view, { id: entry.id, kind, target, [kind]: null }, true);
             view.written.delete(key);
           }

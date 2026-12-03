@@ -377,6 +377,54 @@ describe("a click that shows a started line whole leaves its picture writes as t
     });
   }
 
+  test("a click sends a held show to the holder a style left alone and not to the one it hovered", async () => {
+    const h = createHarness(HOLDERS.replace("store extra = false", "store extra = true").replace("slot\n  }\n}", "slot\n  }\n}\n\nstyle frame {\n  transition = layout 0.2s\n}"), 0, {
+      reactive: true,
+      autoOpenAll: false,
+      holdLayout: true,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+      },
+    });
+    const ui = h.game.module.ui;
+    const writes = (name: string) =>
+      wire(h.messages).filter(
+        (message) =>
+          message?.method === "ui/write-image" &&
+          message.params.instructions.some((instruction: any) => instruction.content?.imageNames === name),
+      );
+    const style = async (element: string, image: string) => {
+      h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element, image } } as never);
+      await flushMicrotasks(30);
+    };
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.game.start();
+    await flushMicrotasks(30);
+    await finishLine(h);
+    const ids = ui.findIds("picture");
+    expect(ids).toHaveLength(2);
+    const [unchanged, hovered] = ids as [string, string];
+    await style(unchanged, "resting");
+    await style(hovered, "resting");
+    h.reset();
+    await press(h);
+    for (let i = 0; i < 20 && h.heldLayout().length === 0; i++) {
+      await update(h, 10);
+    }
+    expect(h.heldLayout().length).toBeGreaterThan(0);
+    expect(writes("scripted")).toEqual([]);
+    await style(hovered, "hovered");
+    expect(writes("hovered").at(-1)?.params.elements).toEqual([hovered]);
+    h.reset();
+    await press(h);
+    expect(coordinator(h)._finishedExecution).toBe(true);
+    expect(writes("scripted").map((write) => ({ instant: write.params.instant, elements: write.params.elements }))).toEqual([
+      { instant: true, elements: [unchanged] },
+    ]);
+  });
+
   test("a click keeps a holder empty when the line shows a picture in it and then hides every holder", async () => {
     const h = createHarness(MIXED, 0, {
       reactive: true,
