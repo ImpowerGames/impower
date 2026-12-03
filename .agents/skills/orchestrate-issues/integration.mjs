@@ -178,6 +178,7 @@ export function admission(record, { ticket: number, pr, snapshot, facts, git, ru
   const checks = classifyChecks(counted, required);
   blockers.push(...ciBlockers(checks, required, head));
   const foreign = pull.checks.filter((c) => !counted.includes(c));
+  if (pull.checks.some((c) => c.runUnread)) blockers.push(`a ${REPOSITORY_WORKFLOW} run in PR #${pr}'s checks could not be read, so it may be the PR's own run of ${head} and newer than any run that passed; read the pull request again`);
   if (foreign.length && suiteGate(pull.checks, where).result !== "passed") blockers.push(`only the PR's own ${REPOSITORY_WORKFLOW} run counts, a pull_request run of ${head} that names PR #${pr}, and the checks here come from ${[...new Set(foreign.map((c) => foreignReason(c, where)))].join("; ")}; a dispatched run informs its writer but never stands in for the PR's own run, which starts when the PR is marked ready on that head`);
   const verdict = mainVerdict(facts.mainRuns);
   const unrepaired = verdict.verdict === "red" ? repairGaps(verdict, facts.redRepair, checks, head) : [];

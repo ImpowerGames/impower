@@ -169,7 +169,7 @@ export function launchEvidence(rows, index) {
   const notStarted = find("not-started");
   const settledAt = exited ?? (find("running") ? null : notStarted);
   const drainConfirmation = settledAt ? of.slice(of.indexOf(settledAt) + 1).find((row) => row.event === "execution-drained") ?? null : null;
-  return { exited, notStarted, service: find("execution-service"), drained: exited?.executionDrained === true || drainConfirmation !== null || notStarted?.executionDrained === true, drainConfirmation, running: find("running"), identified: find("identified"), confirmedAbsent: Boolean(find("confirmed-absent")), reserved: Boolean(find("reserved")), last: of.at(-1) ?? null };
+  return { exited, notStarted, ended: settledAt, service: find("execution-service"), drained: settledAt?.executionDrained === true || drainConfirmation !== null, drainConfirmation, running: find("running"), identified: find("identified"), confirmedAbsent: Boolean(find("confirmed-absent")), reserved: Boolean(find("reserved")), last: of.at(-1) ?? null };
 }
 
 const TERMINAL_ROWS = new Set(["finished", "blocked", "report-posted"]);
@@ -604,15 +604,15 @@ async function confirmDrainedOnce(journalFile, { identifyProcess = processIdenti
   if (!serviceRow) throw refuse("it records no delegated execution service");
   const index = serviceRow.index;
   const evidence = launchEvidence(rows, index);
-  const { exited } = evidence;
-  const ended = exited ?? (evidence.running ? null : evidence.notStarted);
+  const { exited, ended } = evidence;
   if (!ended) throw refuse(`launch ${index}'s exit was never journalled, so its reviewer may still run`);
   const now = new Date().toISOString();
   const blockedReason = rows.find((row, i) => i > rows.indexOf(exited) && row.event === "blocked")?.reason;
   const complete = async () => !exited ? [{ event: "blocked", reason: `launch ${index} was refused before its reviewer started (${ended.reason ?? "no reason recorded"}); its execution service has drained` }] : settledCompletion(rows, exited, journalFile, { readComment, cwd, blockedReason }).then((completed) => [{ ...completed, recordedAt: now, drainConfirmed: true }, { event: "finished" }], (error) => [{ event: "blocked", reason: COMPLETION_PENDING + error.message }]);
   const outcome = (ending) => ({ ended: ending.at(-1).event, ...(ending[0].event === "blocked" ? { reason: ending[0].reason } : {}) });
   if (evidence.drainConfirmation) {
-    if (!rows.at(-1)?.reason?.startsWith(COMPLETION_PENDING) || rows.at(-1).event !== "blocked") throw refuse(`launch ${index}'s drain was already confirmed at ${evidence.drainConfirmation.time}`);
+    const unfinished = rows.at(-1) === evidence.drainConfirmation || (rows.at(-1)?.event === "blocked" && rows.at(-1).reason?.startsWith(COMPLETION_PENDING));
+    if (!unfinished) throw refuse(`launch ${index}'s drain was already confirmed at ${evidence.drainConfirmation.time}`);
     const ending = await complete();
     appendRows(journalFile, ending, now);
     return { journal: journalFile, index, confirmed: evidence.drainConfirmation, ...outcome(ending) };
@@ -620,8 +620,8 @@ async function confirmDrainedOnce(journalFile, { identifyProcess = processIdenti
   if (ended.executionDrained !== false) throw refuse(`launch ${index}'s ${exited ? "exit" : "not-started"} row records executionDrained ${ended.executionDrained ?? "missing"}, not a failed drain`);
   const exitAt = rows.indexOf(ended);
   const blockedAt = rows.findIndex((row, i) => i > exitAt && row.event === "blocked");
-  if (blockedAt < 0 || blockedAt !== rows.length - 1) throw refuse("it does not end blocked after that exit, so its launcher may not have finished");
-  if (rows.slice(exitAt + 1, blockedAt).some((row) => !["probe-checkouts-removed", "probe-cleanup-skipped", "probe-cleanup-failed", "review-state-checked"].includes(row.event))) throw refuse("rows other than probe cleanup and the review state check follow that exit; inspect it by hand");
+  if (blockedAt >= 0 && blockedAt !== rows.length - 1) throw refuse("rows follow the blocked row after that exit; inspect it by hand");
+  if (rows.slice(exitAt + 1, blockedAt < 0 ? rows.length : blockedAt).some((row) => !["probe-checkouts-removed", "probe-cleanup-skipped", "probe-cleanup-failed", "review-state-checked"].includes(row.event))) throw refuse("rows other than probe cleanup and the review state check follow that exit; inspect it by hand");
   const directory = serviceRow.directory;
   if (typeof directory !== "string" || !path.isAbsolute(directory)) throw refuse("its execution-service row names no absolute directory");
   let files;
@@ -771,6 +771,7 @@ export function onlyDrainFailures(reason) {
 async function settledCompletion(rows, exited, journalFile, { readComment, cwd, blockedReason }) {
   const launching = rows.find((row) => row.event === "launching" && row.index === exited.index);
   if (launching?.role !== "review") throw new Error(`launch ${exited.index} is not a review`);
+  if (blockedReason === undefined) throw new Error("its launcher ended without journalling why the launch blocked, so the review is not counted; relaunch that reviewer with a higher attempt");
   if (!onlyDrainFailures(blockedReason)) throw new Error(`its launcher was blocked by more than the drain, which confirming the drain does not answer: ${blockedReason ?? "no reason recorded"}`);
   if (exited.code !== 0 || exited.signal) throw new Error(`its reviewer exited with code ${exited.code}${exited.signal ? ` (signal ${exited.signal})` : ""}`);
   if (rows.some((row) => row.event === "completed" && row.index === exited.index)) throw new Error(`launch ${exited.index} already has a completed row`);
@@ -796,7 +797,7 @@ async function settledCompletion(rows, exited, journalFile, { readComment, cwd, 
 function appendRows(file, rows, time) {
   const fd = fs.openSync(file, "a");
   try {
-    for (const row of rows) fs.writeSync(fd, JSON.stringify({ time, ...row }) + "\n");
+    fs.writeSync(fd, rows.map((row) => JSON.stringify({ time, ...row }) + "\n").join(""));
     fs.fsyncSync(fd);
   } finally { fs.closeSync(fd); }
 }
@@ -933,7 +934,7 @@ function recoverMarkedLock(lock, identifyProcess, host) {
   const evidence = launch ? launchEvidence(rows, launch.index) : null;
   const exited = evidence?.exited;
   const service = evidence?.service;
-  if (service && !evidence.drained) throw refuse(`step ${launch.step} started a delegated execution service (${service.directory}) ${exited ? "whose shutdown failed or was not recorded" : "and its exit was never journalled"}, so its commands may still run; ${exited ? `once they have exited, record that with node scripts/agent-handoff.mjs confirm-drained ${record.journal}` : "confirm they have exited by hand"}`);
+  if (service && !evidence.drained) throw refuse(`step ${launch.step} started a delegated execution service (${service.directory}) ${evidence.ended ? "whose shutdown failed or was not recorded" : "and its exit was never journalled"}, so its commands may still run; ${evidence.ended ? `once they have exited, record that with node scripts/agent-handoff.mjs confirm-drained ${record.journal}` : "confirm they have exited by hand"}`);
   if (launch && !exited) {
     const running = evidence.running;
     if (!running) {
@@ -1325,6 +1326,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
         }
       }
       let child,childError,exited,launchError,executionService,executionClose,executionFailure;
+      const executionDrained = () => !executionFailure || executionFailure.drained === true;
       const drainExecution = async () => {
         if (!executionService) return;
         executionClose ??= executionService.close().catch(error => { executionFailure = error; });
@@ -1356,7 +1358,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
         else {
           closeLogs();discardAuth();await drainExecution();if(executionFailure)error.message+=`; delegated execution: ${executionFailure.message}`;
           let slotReleased=null;if(slot){try{releaseReviewerSlot(slot);slotReleased=true;}catch(releaseError){slotReleased=false;error.message+=`; reservation retained at ${slot.file}: ${releaseError.message}`;}}
-          try{append({event:"not-started",index,step:current,reason:error.message,slotReleased,executionDrained:executionService?!executionFailure:null});}catch(journalError){error.message+=`; not-started row not journalled: ${journalError.message}`;}
+          try{append({event:"not-started",index,step:current,reason:error.message,slotReleased,executionDrained:executionService?executionDrained():null});}catch(journalError){error.message+=`; not-started row not journalled: ${journalError.message}`;}
           throw error;
         }
       }
@@ -1412,7 +1414,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
         if (!activeChild) discardAuth();
         await drainExecution();
       }
-      try { append({ event: "exited", index, step: current, ...result, ...(executionService ? { executionDrained: !executionFailure } : {}) }); }
+      try { append({ event: "exited", index, step: current, ...result, ...(executionService ? { executionDrained: executionDrained() } : {}) }); }
       catch(error){
         error.message=`Child exit confirmed (code ${result.code}); exit journal write failed: ${error.message}; completion and report validation has not run`;
         if(executionFailure)error.message += `; delegated execution: ${executionFailure.message}`;

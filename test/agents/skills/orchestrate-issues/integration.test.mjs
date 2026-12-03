@@ -491,6 +491,8 @@ try {
   blocked(gate(41), /checks here come from a run whose event could not be read/, "a Test Suite run whose event could not be read does not count");
   setHead(41, h41, [...passing(), dispatched("FAILURE")]);
   assert.ok(gate(41).admitted, "a later dispatched run neither stands in for the PR's own green run nor overrides it");
+  setHead(41, h41, [...passing(), { name: "test-suite", workflow: "Test Suite", state: "FAILURE", startedAt: at(), runUnread: true, event: null, runHead: null, runPath: null, runPrs: [] }]);
+  blocked(gate(41), /a Test Suite run in PR #141's checks could not be read, so it may be the PR's own run of [0-9a-f]{40} and newer than any run that passed/, "a run that cannot be read holds the gate even beside the PR's own green run");
   const nonSuite = passing().filter((c) => c.workflow !== "Test Suite");
   setHead(41, h41, [...nonSuite, { name: "test-suite", workflow: null, state: "SUCCESS", startedAt: at() }]);
   blocked(gate(41), /required check test-suite has not run on/, "a same-name commit status does not satisfy the Test Suite gate");

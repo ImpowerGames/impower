@@ -9,16 +9,16 @@ export const runOf = (url) => Number(/\/actions\/runs\/(\d+)/.exec(url ?? "")?.[
 export function suiteRunsOf(rollup, readRun) {
   const ids = [...new Set((rollup ?? []).filter((c) => c.workflowName === SUITE_WORKFLOW).map((c) => runOf(c.detailsUrl)).filter(Boolean))];
   return new Map(ids.map((id) => {
-    let r = null;
-    try { r = readRun(id); } catch {}
-    return [id, { event: r?.event ?? null, head: r?.head_sha ?? null, path: r?.path ?? null, prs: (r?.pull_requests ?? []).map((p) => p.number).filter(Number.isSafeInteger) }];
+    let r = null, unread = false;
+    try { r = readRun(id); } catch { unread = true; }
+    return [id, { unread, event: r?.event ?? null, head: r?.head_sha ?? null, path: r?.path ?? null, prs: (r?.pull_requests ?? []).map((p) => p.number).filter(Number.isSafeInteger) }];
   }));
 }
 
 export function rollupChecks(rollup, runs = new Map()) {
   return (rollup ?? []).map((c) => {
     const run = c.workflowName === SUITE_WORKFLOW ? runs.get(runOf(c.detailsUrl)) : undefined;
-    return { name: c.name ?? c.context, workflow: c.workflowName ?? null, state: c.conclusion || c.state || c.status, startedAt: c.startedAt ?? null, completedAt: c.completedAt ?? null, ...(c.workflowName === SUITE_WORKFLOW && { event: run?.event ?? null, runHead: run?.head ?? null, runPath: run?.path ?? null, runPrs: run?.prs ?? [] }) };
+    return { name: c.name ?? c.context, workflow: c.workflowName ?? null, state: c.conclusion || c.state || c.status, startedAt: c.startedAt ?? null, completedAt: c.completedAt ?? null, ...(c.workflowName === SUITE_WORKFLOW && { runUnread: run?.unread === true, event: run?.event ?? null, runHead: run?.head ?? null, runPath: run?.path ?? null, runPrs: run?.prs ?? [] }) };
   });
 }
 
@@ -57,6 +57,7 @@ export function classifyChecks(checks, required) {
 }
 
 export function suiteGate(checks, where) {
+  if (checks.some((c) => c.workflow === SUITE_WORKFLOW && c.runUnread)) return { result: "unread", state: null };
   const own = classifyChecks(checks.filter((c) => SUITE_GATES.includes(c.name) && ownSuiteRun(c, where)), SUITE_GATES);
   return own.length ? { result: own[0].result, state: own[0].state } : { result: "missing", state: null };
 }

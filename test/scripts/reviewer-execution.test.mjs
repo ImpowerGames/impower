@@ -404,7 +404,11 @@ try {
 const changed = await startExecutionService({ operations, root, directory: evidence, head });
 write("packages/example/a.test.ts", "// changed\n");
 await assert.rejects(requestExecution("tests", { env: changed.environment }), /worktree changed/);
-await assert.rejects(changed.close(), /worktree changed/);
+await assert.rejects(changed.close(), (error) => /worktree changed/.test(error.message) && error.drained === true, "a refused request ran nothing, so the service closes drained while the changed worktree is still reported");
+git("restore", "packages/example/a.test.ts");
+const changedAtClose = await startExecutionService({ operations, root, directory: evidence, head });
+write("packages/example/a.test.ts", "// changed\n");
+await assert.rejects(changedAtClose.close(), (error) => /worktree changed/.test(error.message) && error.drained === true, "a worktree found changed at close is reported apart from the shutdown, which completed");
 git("restore", "packages/example/a.test.ts");
 
 const serialDirectory = path.join(scratch, "serial"); fs.mkdirSync(serialDirectory);
@@ -450,7 +454,7 @@ for (const containmentConfirmed of [false, undefined]) {
   const result = await requestExecution("tests", { env: unknown.environment, pollMs: 10 });
   assert.equal(result.passed, false);
   await assert.rejects(requestExecution("preview", { env: unknown.environment, pollMs: 10 }), /unknown owned disposition/);
-  await assert.rejects(unknown.close(), /unknown owned disposition/);
+  await assert.rejects(unknown.close(), (error) => /unknown owned disposition/.test(error.message) && error.drained === false, "an unconfirmed containment leaves the service undrained");
   assert.equal(admissions, 1, "unknown fulfilled result blocks the next operation and service release");
 }
 

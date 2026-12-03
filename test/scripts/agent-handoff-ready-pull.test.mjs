@@ -97,6 +97,14 @@ try {
     let recovered;
     assert.doesNotThrow(() => { recovered = handoff.recoverHandoffLock(repo, { identifyProcess: () => null, host: os.hostname() }); }, "recover-lock accepts a journal whose launch was refused before its reviewer started");
     assert.equal(fs.existsSync(lockFile), false, `a lock left by a coordinator that died after a launch refused before its reviewer started is recovered: ${JSON.stringify(recovered)}`);
+    const undrainedFile = path.join(scratch, "drafted-at-spawn-undrained.jsonl");
+    const refusedAt = rows.findIndex((row) => row.event === "not-started");
+    const undrainedRows = [...rows.slice(0, refusedAt), { time: rows[refusedAt].time, event: "execution-service", index: rows[refusedAt].index, head, directory: path.join(scratch, "execution-undrained"), operations: [] }, { ...rows[refusedAt], executionDrained: false }, ...rows.slice(refusedAt + 1)];
+    fs.writeFileSync(undrainedFile, undrainedRows.map((row) => JSON.stringify(row)).join("\n") + "\n");
+    fs.writeFileSync(lockFile, JSON.stringify({ pid: coordinatorRow.processIdentity.pid, processIdentity: coordinatorRow.processIdentity, host: os.hostname(), startedAt: coordinatorRow.time, journal: undrainedFile }));
+    assert.throws(() => handoff.recoverHandoffLock(repo, { identifyProcess: () => null, host: os.hostname() }), /whose shutdown failed or was not recorded, so its commands may still run; once they have exited, record that with node scripts\/agent-handoff\.mjs confirm-drained/, "recover-lock directs a refused launch whose service did not drain to confirm-drained, as the checkpoint does");
+    assert.equal(fs.existsSync(lockFile), true, "the refusal keeps the lock");
+    fs.rmSync(lockFile);
     const movedHere = [];
     const moved = await launch("moved-at-spawn", [readyState, readyState, (() => { const answer = readyState; return answer; })()].map((answer, i) => (i === 2 ? new Proxy(answer, { get: (target, key) => { if (!movedHere.length) { movedHere.push(true); git("commit", "-q", "--allow-empty", "-m", "moved during the last read"); } return target[key]; } }) : answer)));
     assert.match(moved.error?.message ?? "", new RegExp(`The worktree moved to [0-9a-f]{40} after this step froze ${head}; no reviewer starts on a head other than the one it was given`), "a checkout that moves during the last pull read starts no reviewer, even while GitHub still reports the frozen head");

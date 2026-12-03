@@ -347,6 +347,12 @@ assert.match(historical.reason ?? "", /recorded no check of the reviewed head, w
 const stateChanged = fixture("launch-state-changed", { thread, stateRow: { installChanges: ["node_modules added 1 (added-by-review)"] } });
 const changedState = await confirmWith(stateChanged.journal, { census: quietCensus, readComment: goodComment });
 assert.match(changedState.reason ?? "", /left the reviewed head, worktree or install changed or unchecked/, "a recorded install change holds the completion even when the reason names only the drain");
+const exitUnblocked = fixture("launch-exit-unblocked", { thread });
+fs.writeFileSync(exitUnblocked.journal, journalRows(exitUnblocked.journal).slice(0, -1).map((row) => JSON.stringify(row)).join("\n") + "\n");
+const exitUnblockedResult = await confirmWith(exitUnblocked.journal, { census: quietCensus, readComment: goodComment });
+assert.equal(exitUnblockedResult.confirmed.event, "execution-drained", "the drain of a launch whose launcher died before its blocked row is confirmed");
+assert.match(exitUnblockedResult.reason ?? "", /ended without journalling why the launch blocked/, "a review whose blocked reason was never journalled is not counted");
+assert.equal(journalRows(exitUnblocked.journal).at(-1).event, "blocked");
 {
   const OFF = readRepos((() => { const file = path.join(scratch, "repos-off.json"); fs.writeFileSync(file, JSON.stringify({ ...readRepos(), cutover: false })); return file; })());
   const repo = path.join(scratch, "exec-repo");
@@ -420,16 +426,47 @@ assert.match(changedState.reason ?? "", /left the reviewed head, worktree or ins
   assert.equal(refusedRows.at(-1).event, "blocked", "the journal ends blocked");
   const refusedBlockers = roundState(readJournals(path.dirname(jobs))).blockers.filter((b) => b.includes("launch-refused"));
   assert.ok(refusedBlockers.some((b) => /shutdown is not confirmed \(executionDrained false\).*confirm-drained/.test(b)), `the checkpoint names the failed drain and its confirmation command: ${refusedBlockers.join("; ")}`);
+  const unconfirmedRows = journalRows(refusedJournal);
+  const copyJournal = (name, rows) => {
+    const file = path.join(jobs, name, "journal.jsonl");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
+    return file;
+  };
   const refusedResult = await confirmWith(refusedJournal, { identifyProcess: gone, census: quietCensus });
   assert.equal(refusedResult.confirmed.event, "execution-drained", "the drain of a refused launch is confirmed");
   assert.equal(refusedResult.ended, "blocked", "a refused launch is never completed");
   assert.match(refusedResult.reason, /launch 0 was refused before its reviewer started \([^)]*draft[\s\S]*\); its execution service has drained/);
   const confirmedRows = journalRows(refusedJournal);
+  assert.deepEqual(confirmedRows.slice(-2).map((row) => row.event), ["execution-drained", "blocked"], "the journal ends with the confirmation and a blocked row");
+  assert.equal(confirmedRows.at(-1).reason, refusedResult.reason, "the blocked row saved in the journal carries the refusal");
   assert.equal(confirmedRows.some((row) => row.event === "completed"), false, "no completion is recorded");
   assert.equal(confirmedRows.filter((row) => row.event === "execution-drained").length, 1, "the drain is confirmed once");
-  assert.ok(!roundState(readJournals(path.dirname(jobs))).blockers.some((b) => b.includes("launch-refused") && /shutdown is not confirmed/.test(b)), "the checkpoint accepts the confirmed drain");
+  assert.deepEqual(roundState(readJournals(path.dirname(jobs))).blockers.filter((b) => b.includes("launch-refused")), [], "the checkpoint accepts the confirmed drain and the ended launch");
   await refusedUnchanged(refusedJournal, () => confirmWith(refusedJournal, { identifyProcess: gone, census: quietCensus }), /already confirmed/, "a refused launch whose drain is confirmed");
+
+  const unblocked = copyJournal("launch-died-unblocked", unconfirmedRows.slice(0, -1));
+  assert.equal(journalRows(unblocked).at(-1).event, "not-started", "the launcher died after its refusal row");
+  const unblockedResult = await confirmWith(unblocked, { identifyProcess: gone, census: quietCensus });
+  assert.deepEqual(journalRows(unblocked).slice(-2).map((row) => row.event), ["execution-drained", "blocked"], `a refusal whose launcher died before its blocked row is confirmed and ended: ${unblockedResult.reason ?? ""}`);
+  assert.match(journalRows(unblocked).at(-1).reason, /refused before its reviewer started/);
+  const interrupted = copyJournal("launch-confirm-interrupted", [...unconfirmedRows, confirmedRows.find((row) => row.event === "execution-drained")]);
+  const resumed = await confirmWith(interrupted, { identifyProcess: gone, census: quietCensus });
+  assert.deepEqual([resumed.ended, journalRows(interrupted).filter((row) => row.event === "execution-drained").length, journalRows(interrupted).at(-1).event], ["blocked", 1, "blocked"], "a confirmation interrupted after its drain row is finished by running it again");
+  await refusedUnchanged(interrupted, () => confirmWith(interrupted, { identifyProcess: gone, census: quietCensus }), /already confirmed/, "a finished interrupted confirmation");
+  assert.deepEqual(roundState(readJournals(path.dirname(jobs))).blockers.filter((b) => /launch-died-unblocked|launch-confirm-interrupted/.test(b) && /may still run|shutdown is not confirmed|has not finished/.test(b)), [], "the checkpoint accepts both recovered journals as ended and drained");
+
+  const frozenJournal = path.join(jobs, "launch-frozen-at-close", "journal.jsonl");
+  fs.mkdirSync(path.dirname(frozenJournal), { recursive: true });
+  const frozenPlan = path.join(path.dirname(frozenJournal), "plan.json");
+  fs.writeFileSync(frozenPlan, JSON.stringify({ ...JSON.parse(fs.readFileSync(refusedPlan, "utf8")), journal: frozenJournal }));
+  let frozenStarted = false;
+  const frozenStart = async () => { frozenStarted = true; return { environment: {}, close: async () => { throw Object.assign(new Error("Execution refused: reviewed head or worktree changed"), { drained: true }); } }; };
+  await assert.rejects(handoff.runHandoff(frozenPlan, { repos: OFF, jobRoot: scratch, slotRoot: path.join(scratch, "exec-slots"), editorPreflight: async () => ({ passed: true, failing: [] }), startExecution: frozenStart, readPull: () => ({ state: "OPEN", isDraft: frozenStarted, headRefOid: repoHead }) }), /draft[\s\S]*Execution refused: reviewed head or worktree changed/, "the changed worktree joins the refusal");
+  const frozenRefusal = journalRows(frozenJournal).find((row) => row.event === "not-started");
+  assert.equal(frozenRefusal?.executionDrained, true, "a service that shut down but found the worktree changed records its drain");
+  assert.deepEqual(roundState(readJournals(path.dirname(jobs))).blockers.filter((b) => b.includes("launch-frozen-at-close") && /shutdown is not confirmed|may still run/.test(b)), [], "the checkpoint holds no drain blocker for it");
 }
-console.log("PASS: confirm-drained confirms the failed drain of a launch refused before its reviewer started and leaves it blocked");
+console.log("PASS: confirm-drained confirms the failed drain of a launch refused before its reviewer started, finishes interrupted journals, and a worktree change at close is no drain failure");
 
 fs.rmSync(scratch, { recursive: true });

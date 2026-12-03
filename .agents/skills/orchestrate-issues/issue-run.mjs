@@ -1271,11 +1271,10 @@ export function asked(record, { plan: planFile, ticket: number, maintainerReques
 
 export const finishedPull = (pr) => pr?.state === "OPEN" && pr.isDraft === false && pr.approved === true;
 const reviewState = (pr) => (pr.isDraft ? "draft" : "ready and unapproved");
-const unsettledOperation = (record, pr) => (record.operations ?? []).some((o) => o.pr === pr.number && o.kind !== "close" && OPEN_OPERATION.has(o.state));
-
 function readyAction(record, pr, why = "") {
   const op = (record.operations ?? []).find((o) => o.pr === pr.number && o.kind !== "close" && OPEN_OPERATION.has(o.state));
   if (op) return ["reconcile-pending", `${op.kind} ${op.id} of PR #${pr.number} at ${op.expectHead} is ${op.state}; settle it with checkpoint.mjs reconcile-operations from a fresh snapshot before any retry`];
+  if (!finishedPull(pr)) return null;
   if (coordinatorMerges(record)) return ["merge-gate", `PR #${pr.number} is ready and approved at ${pr.head}${why}; run integration.mjs gate, and merge only when it admits that head`];
   return ["await-maintainer", `PR #${pr.number} is ready and approved at ${pr.head}${why}; the invocation stops at finished pull requests, so the maintainer merges it`];
 }
@@ -1484,7 +1483,8 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
           continue;
         }
       }
-      if (s.status === "exited" && open.length === 1 && (finishedPull(open[0]) || unsettledOperation(record, open[0]))) { const [action, reason] = readyAction(record, open[0], `; ${s.reason}`); add(t, action, reason, extra); continue; }
+      const ready = s.status === "exited" && open.length === 1 ? readyAction(record, open[0], `; ${s.reason}`) : null;
+      if (ready) { add(t, ready[0], ready[1], extra); continue; }
       if (resumable && !reportedSince(own)) { holdPlace(t.number, own); add(t, "collect-report", `${s.reason}; its turn ended with no final report recorded since its last start: read its transcript at ${transcriptOf(own.owner)}, then record its report with result and release it, record its request and answer it by resume, or, when it stopped with work left (a wait on a background task), resume it with a prompt to continue`, extra); continue; }
       holdPlace(t.number, own);
       const action = { live: "observe", waiting: "collect-report", unknown: "blocked-owner-unknown", exited: "release" }[s.status];
@@ -1495,10 +1495,11 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     if (open.length > 1) { holdPlace(t.number, own); add(t, "decision-needed", `open PRs ${open.map((p) => `#${p.number}`).join(", ")} all belong to this ticket`, { decides: "maintainer" }); continue; }
     if (open.length === 1) {
       const pr = open[0];
-      if (finishedPull(pr) || unsettledOperation(record, pr)) {
+      const ready = readyAction(record, pr, ` after ${pr.rounds} review rounds`);
+      if (ready) {
         const reserves = !writerKnownEnded(own);
         if (reserves) holdPlace(t.number, own);
-        const [action, reason] = readyAction(record, pr, ` after ${pr.rounds} review rounds`);
+        const [action, reason] = ready;
         add(t, action, `${reason}${reserves ? "; its writer is not settled in the record and may still be running, so find it and record it with adopt, then release it once it ends" : ""}`, { pr: pr.number, rounds: pr.rounds, branch: pr.branch, worktrees: t.worktrees, ...(reserves && { reserves: true }) });
         continue;
       }

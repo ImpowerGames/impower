@@ -7,7 +7,7 @@ import { checkReviewRound, checkReviewerPlace, plannedReviewerPending, recoverHa
 import { readRepos } from "../../../../.agents/repos.mjs";
 import * as run from "../../../../.agents/skills/orchestrate-issues/issue-run.mjs";
 import * as rc from "../../../../.agents/skills/orchestrate-issues/review-checkpoint.mjs";
-import { classifyChecks, suiteRunsOf } from "../../../../.agents/skills/orchestrate-issues/suite-run.mjs";
+import { classifyChecks, rollupChecks, suiteGate, suiteRunsOf } from "../../../../.agents/skills/orchestrate-issues/suite-run.mjs";
 
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "review-checkpoint-")));
 console.log(`scratch: ${tmp}`);
@@ -268,7 +268,13 @@ try {
   assert.deepEqual(classifyChecks([{ name: "lint", workflow: "Other", state: "SUCCESS", startedAt: "2026-12-02T11:00:00Z" }, { name: "lint", workflow: "Other", state: "SKIPPED", startedAt: "2026-12-02T12:00:00Z" }], []).map((x) => x.result), ["skipped"], "only Test Suite checks keep an executed run over a later skipped one");
   let readable;
   assert.doesNotThrow(() => { readable = suiteRunsOf([{ workflowName: "Test Suite", detailsUrl: "https://github.com/o/r/actions/runs/1/job/1" }, { workflowName: "Test Suite", detailsUrl: "https://github.com/o/r/actions/runs/2/job/2" }], (id) => { if (id === 1) throw new Error("HTTP 404: Not Found"); return { event: "pull_request", head_sha: "h", path: ".github/workflows/test-suite.yml", pull_requests: [{ number: 500 }] }; }); }, "reading the runs survives one that can no longer be read");
-  assert.deepEqual([readable.get(1), readable.get(2)], [{ event: null, head: null, path: null, prs: [] }, { event: "pull_request", head: "h", path: ".github/workflows/test-suite.yml", prs: [500] }], "a run that can no longer be read, such as a deleted one, counts as unread and never aborts the read of the others");
+  assert.deepEqual([readable.get(1), readable.get(2)], [{ unread: true, event: null, head: null, path: null, prs: [] }, { unread: false, event: "pull_request", head: "h", path: ".github/workflows/test-suite.yml", prs: [500] }], "a run that can no longer be read, such as a deleted one, is marked unread and never aborts the read of the others");
+  const rollup = [{ name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", startedAt: "2026-12-02T11:00:00Z", detailsUrl: "https://github.com/o/r/actions/runs/2/job/2" }, { name: "test-suite", workflowName: "Test Suite", conclusion: "FAILURE", startedAt: "2026-12-02T12:00:00Z", detailsUrl: "https://github.com/o/r/actions/runs/3/job/3" }];
+  const runReader = (failing) => (id) => { if (id === failing) throw new Error("HTTP 503: Service Unavailable"); return { event: "pull_request", head_sha: pull.head, path: ".github/workflows/test-suite.yml", pull_requests: [{ number: 500 }] }; };
+  assert.equal(suiteGate(rollupChecks(rollup, suiteRunsOf(rollup, runReader(null))), { pr: 500, head: pull.head }).result, "failed", "with every run readable the newer failure stands");
+  assert.equal(suiteGate(rollupChecks(rollup, suiteRunsOf(rollup, runReader(3))), { pr: 500, head: pull.head }).result, "unread", "a newer run that cannot be read leaves the gate unread, never the older success");
+  pull.checks = rollupChecks(rollup, suiteRunsOf(rollup, runReader(3)));
+  assert.equal(evidence().suiteGate.result, "unread", "checkpoint evidence never accepts on an older success while a run cannot be read");
   assert.deepEqual(classifyChecks([{ name: "packages (sparkdown)", workflow: "Test Suite", state: "FAILURE", startedAt: "2026-12-02T11:00:00Z" }, { name: "packages (sparkdown)", workflow: "Test Suite", state: "SKIPPED", startedAt: "2026-12-02T12:00:00Z" }], []).map((x) => x.result), ["skipped"], "a package job a later ready run legitimately skipped supersedes its earlier failure; only the gate keeps an executed run over a skip");
   pull.checks = [ownRun("SUCCESS"), { name: "skills-checks", state: "SKIPPED" }];
   e = evidence();
@@ -708,7 +714,7 @@ try {
     const runCalls = [];
     const withRun = rc.checkpointClient({ repository: "acme/widgets" }, checkout, { run: (cmd, args) => { runCalls.push(args.join(" ")); return args[0] === "pr" ? JSON.stringify({ state: "OPEN", isDraft: false, headRefOid: "h", headRefName: "feat/42-thing", statusCheckRollup: [{ name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/9/job/1" }] }) : JSON.stringify({ id: 9, event: "pull_request", head_sha: "h", path: ".github/workflows/test-suite.yml", pull_requests: [{ number: 500 }] }); } }).pull(500);
     assert.deepEqual(runCalls.slice(1), ["api repos/acme/widgets/actions/runs/9"], "the checkpoint client reads each Test Suite run by its id");
-    assert.deepEqual(withRun.checks[0], { name: "test-suite", workflow: "Test Suite", state: "SUCCESS", startedAt: null, completedAt: null, event: "pull_request", runHead: "h", runPath: ".github/workflows/test-suite.yml", runPrs: [500] });
+    assert.deepEqual(withRun.checks[0], { name: "test-suite", workflow: "Test Suite", state: "SUCCESS", startedAt: null, completedAt: null, runUnread: false, event: "pull_request", runHead: "h", runPath: ".github/workflows/test-suite.yml", runPrs: [500] });
     assert.equal(rc.checkpointEvidence({ pr: 500, state: rc.roundState([]), pull: withRun, comments: [], git: {}, trusted: [] }).suiteGate.result, "passed");
     assert.equal(rc.postCommand(split, 500, 42, "body.md"), `gh issue comment 42 -R ${INTERNAL} --body-file body.md`);
     assert.equal(rc.postCommand({ repository: "acme/widgets" }, 500, 42, "body.md"), "gh pr comment 500 --body-file body.md", "with one repository the decision is posted on the PR, as before");
