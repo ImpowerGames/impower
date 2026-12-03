@@ -43,6 +43,7 @@ import { MemoizedStatementNeeded } from "../inkjs/compiler/Parser/ParsedHierarch
 import { StatementFailure, UnsupportedConstruct } from "./ProgramEmitter";
 import { createStoryVm } from "./storyVm/StoryVm";
 import type { DeclarationDiagnostic, Diagnostic, Host } from "../vm";
+import { declaresGlobals } from "./declaresGlobals";
 import {
   ChunkTable,
   emptyDefinitions,
@@ -230,13 +231,6 @@ const locateDeclarationDiagnostic = (
   const at = diagnostic.address === null ? undefined : root?.locationOf(diagnostic.address);
   return at ? { uri: at.uri, line: at.startLine, endLine: at.startLine } : undefined;
 };
-
-const raisedByStartingValue = (
-  diagnostic: DeclarationDiagnostic,
-  sources: ReadonlyMap<number, DeclarationSource>,
-): boolean =>
-  sources.get(chunkOfAddress(diagnostic.declaration))?.globals[diagnostic.global] !==
-  undefined;
 
 const isError = (diagnostic: Diagnostic): boolean => diagnostic.severity === "error";
 
@@ -943,8 +937,13 @@ export class ChunkStore {
     if (declarationsChanged || this._declarationsFailed) {
       this.initializerRuns += 1;
       const { diagnostics } = createStoryVm(root, DECLARATION_HOST);
-      const fromStartingValue = (diagnostic: DeclarationDiagnostic) =>
-        isWarning(diagnostic) && raisedByStartingValue(diagnostic, sourcesByChunk());
+      const declarationChunksById = new Map(
+        declarationChunks.map((chunk) => [chunkId(chunk), chunk] as const),
+      );
+      const fromStartingValue = (diagnostic: DeclarationDiagnostic) => {
+        const chunk = declarationChunksById.get(chunkOfAddress(diagnostic.declaration));
+        return isWarning(diagnostic) && chunk !== undefined && declaresGlobals(chunk);
+      };
       warnings = diagnostics.filter(fromStartingValue);
       failure =
         diagnostics.find(isError) ??

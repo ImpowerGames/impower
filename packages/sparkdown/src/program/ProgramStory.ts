@@ -52,6 +52,7 @@ import { CallStack } from "../runtime/CallStack";
 import type { StructDefinitionTable } from "../runtime/StructDefinition";
 import { Void } from "../runtime/Void";
 import { BinaryProgramReader } from "./BinaryProgramReader";
+import { declaresGlobals } from "./declaresGlobals";
 import {
   BEAT_WAITED,
   checkSave,
@@ -3371,21 +3372,6 @@ const isLabelChunk = (chunk: ProgramChunk | undefined): boolean =>
   opOf(chunk[HEADER_WORDS]!) === Op.Visit &&
   exportCount(chunk) === 1 &&
   exportSymbol(chunk, 0) === chunk[HEADER_WORDS + 1];
-
-const declaringChunks = new WeakMap<ProgramChunk, boolean>();
-
-const declaresGlobals = (chunk: ProgramChunk): boolean => {
-  let declares = declaringChunks.get(chunk);
-  if (declares === undefined) {
-    declares = false;
-    for (let offset = 0; offset < codeWords(chunk) && !declares; offset += 2) {
-      const { op, flags } = BinaryProgramReader.instructionAt(chunk, offset);
-      declares = op === Op.SetVar && (flags & SET_DECLARE) !== 0 && (flags & SET_GLOBAL) !== 0;
-    }
-    declaringChunks.set(chunk, declares);
-  }
-  return declares;
-};
 
 const isEmptyChunk = (chunk: ProgramChunk | undefined): boolean =>
   !!chunk && codeWords(chunk) === 0 && exportCount(chunk) === 0;
