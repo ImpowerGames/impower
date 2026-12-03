@@ -617,8 +617,8 @@ const isStoryRef = (value: unknown): value is StoryRef =>
   value !== null &&
   ((value as ValueRef).kind === "table" || (value as ValueRef).kind === "function");
 
-const refKey = (ref: StoryRef): string =>
-  ref.kind === "table" ? `table:${ref.table}` : `function:${ref.function}`;
+const refKey = (ref: StoryRef): bigint =>
+  ref.kind === "table" ? BigInt(ref.table) * 2n : BigInt(ref.function) * 2n + 1n;
 
 const sameResult = (a: unknown, b: unknown): boolean =>
   isStoryRef(a) && isStoryRef(b) ? refKey(a) === refKey(b) : a === b;
@@ -6581,7 +6581,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return [];
     }
     return (this._game.vm.entries(collection.table) ?? []).map(
-      ({ key, value }) => [key, resultOf(value)],
+      ({ key, value }) => [String(key), resultOf(value)],
     );
   }
 

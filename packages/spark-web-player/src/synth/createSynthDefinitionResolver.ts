@@ -8,9 +8,9 @@ import type { Define, Host } from "@impower/sparkdown/src/vm";
 
 const DEFINES_HOST: Host = {
   log: () => {},
-  unixTime: () => 0,
-  clock: () => 0,
-  localOffset: () => 0,
+  unixTime: () => Date.now() / 1000,
+  clock: () => performance.now() / 1000,
+  localOffset: (unixTime) => -new Date(unixTime * 1000).getTimezoneOffset() * 60,
   progress: () => {},
 };
 

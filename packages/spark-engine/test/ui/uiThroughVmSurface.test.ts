@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, test, vi } from "vitest";
-import type { ValueRef } from "@impower/sparkdown/src/vm";
+import type { ValueRef, Vm } from "@impower/sparkdown/src/vm";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), "../../src/game");
@@ -25,6 +25,51 @@ const spanTexts = (h: UIHarness, prefix: string): unknown[] =>
     .snapshotFiltered(prefix)
     .map((m: any) => m.params?.content?.text)
     .filter((text) => typeof text === "string");
+
+const expiringUnheld = (vm: Vm): void => {
+  const held = new Map<number, number>();
+  const fresh = new Set<number>();
+  const expired = new Set<number>();
+  const callTracked = vm.callTracked.bind(vm);
+  const entries = vm.entries.bind(vm);
+  const holdRef = vm.holdRef.bind(vm);
+  const releaseRef = vm.releaseRef.bind(vm);
+  vi.spyOn(vm, "callTracked").mockImplementation((name, args) => {
+    const index = args.findIndex((arg) => arg.kind === "table" && expired.has(arg.table));
+    if (index >= 0) {
+      return { ok: false, failure: { kind: "staleArgument", index } };
+    }
+    for (const id of fresh) {
+      if (!held.get(id)) expired.add(id);
+    }
+    fresh.clear();
+    const called = callTracked(name, args);
+    if (called.ok) {
+      for (const value of called.values) {
+        if (value.kind === "table") fresh.add(value.table);
+      }
+    }
+    return called;
+  });
+  vi.spyOn(vm, "entries").mockImplementation((table) => {
+    if (expired.has(table)) return null;
+    const found = entries(table);
+    for (const { value } of found ?? []) {
+      if (value.kind === "table") fresh.add(value.table);
+    }
+    return found;
+  });
+  vi.spyOn(vm, "holdRef").mockImplementation((ref) => {
+    if (ref.kind === "table" && expired.has(ref.table)) return false;
+    const ok = holdRef(ref);
+    if (ok && ref.kind === "table") held.set(ref.table, (held.get(ref.table) ?? 0) + 1);
+    return ok;
+  });
+  vi.spyOn(vm, "releaseRef").mockImplementation((ref) => {
+    if (ref.kind === "table") held.set(ref.table, (held.get(ref.table) ?? 0) - 1);
+    releaseRef(ref);
+  });
+};
 
 const runtimeErrors = (h: UIHarness): string[] =>
   h.messages
@@ -145,6 +190,50 @@ layout main {
     await flushMicrotasks(10);
     expect(spanTexts(h, "ui/create")).toEqual(expect.arrayContaining(["sword", "shield"]));
     expect([...holds.values()].filter((n) => n > 0)).toEqual([1, 1]);
+  });
+
+  test("a list's items stay good while the loop mounts each of them", async () => {
+    const source = `layout main {
+  for it in { {name = "sword"}, {name = "shield"} } do
+    text "row: {it.name}"
+  end
+}
+`;
+    const h = createHarness(source, 0, { reactive: true, connect: false });
+    expiringUnheld(h.game.vm);
+    await h.reconnect();
+    await flushMicrotasks(10);
+    expect(spanTexts(h, "ui/create")).toEqual(
+      expect.arrayContaining(["row: sword", "row: shield"]),
+    );
+    expect(runtimeErrors(h)).toEqual([]);
+
+    h.reset();
+    (h.game.module.ui as any).refreshLayouts();
+    expect(spanTexts(h, "ui/create")).toEqual(
+      expect.arrayContaining(["row: sword", "row: shield"]),
+    );
+    expect(runtimeErrors(h)).toEqual([]);
+  });
+
+  test("a loop's key over a list reaches its bindings as the text of its index", async () => {
+    const h = createHarness(
+      `store items = { "apple" }
+layout main {
+  for key, item in items do
+    if key == "1" then
+      text "first: {item}"
+    else
+      text "other: {item}"
+    end
+  end
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    expect(spanTexts(h, "ui/create")).toContain("first: apple");
   });
 
   test("an event handler reads the event's fields", async () => {
