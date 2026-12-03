@@ -385,6 +385,18 @@ describe("a bad initializer", () => {
     expect(story.declarationsFor(program.chunks!)).not.toBeNull();
   });
 
+  it("leaves a starting value's warning to the compile when a story resets under an error handler", () => {
+    const { program } = compileScript(WARNING_SCRIPT);
+    const story = new ProgramStory(program.chunks!);
+    const handled: string[] = [];
+    story.onError = (message) => {
+      handled.push(message);
+    };
+    story.ResetState();
+    expect(story.declarationsRun).toBeGreaterThan(0);
+    expect(handled).toEqual([]);
+  });
+
   it("reports an initializer's warning and a later initializer's error, and stops", () => {
     const text = `${WARNING_SCRIPT}store b = a * 3 + "x"\n`;
     const { error } = console;
