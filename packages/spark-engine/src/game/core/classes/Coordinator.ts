@@ -442,7 +442,6 @@ export class Coordinator<G extends Game> {
 
   protected showWhole(): void {
     this._startLine?.();
-    this._game.module.ui.settleLinePictures();
     this.display({ instant: true, textOnly: true });
     this.finishExecution();
   }
@@ -504,9 +503,7 @@ export class Coordinator<G extends Game> {
       instructions,
       streamRun(game, [instructions, ...game.module.interpreter.queuedBeats]),
     );
-    if (!options?.textOnly) {
-      game.module.ui.casts.record(instructions);
-    }
+    game.module.ui.casts.record(instructions);
     const presenter = {
       present: (time?: number) => {
         game.module.ui.line(instructions);

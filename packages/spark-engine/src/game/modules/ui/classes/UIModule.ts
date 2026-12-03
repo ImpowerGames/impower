@@ -3566,16 +3566,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const settled = new Set(pictures.flatMap((picture) => picture.elements));
     this.dropExits((element) => settled.has(element));
     this.flushUIBatch();
-    this._uiOps += 1;
-    void super.emit(
-      BeatMessage.type.notification({
-        messages: pictures.map(({ elements, narrowed, write }) =>
-          narrowed
-            ? { ...write, params: { ...write.params, elements: elements.map((el) => el.id) } }
-            : write,
-        ),
-      }),
-    );
+    for (const { elements, narrowed, write } of pictures) {
+      void this.emitSettled(
+        narrowed ? { ...write, params: { ...write.params, elements: elements.map((el) => el.id) } } : write,
+      );
+    }
   }
 
   protected supersedeLinePictures(elements: Element[]): void {
@@ -9378,7 +9373,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         departing = false,
       ) {
         const targetEls = elements ?? $.textElements(target);
-        $.supersedeLinePictures(targetEls);
+        if (!$._collectingLinePictures) {
+          $.supersedeLinePictures(targetEls);
+        }
         if (instant) {
           $.dropExits((el) => targetEls.includes(el));
         }
@@ -9434,6 +9431,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.noteContent("image", writing, !sequence);
         }
         if (writing.length === 0) {
+          if ($._collectingLinePictures) {
+            $.supersedeLinePictures(targetEls);
+          }
           return;
         }
         const exit: PictureExit | undefined =
@@ -9465,7 +9465,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 sequence?.some((e) => e.control === "animate" || timed(e)),
               )),
         );
-        if (sequence && $._collectingLinePictures && $._lineTimed.has(request)) {
+        if ($._collectingLinePictures && (!sequence || !$._lineTimed.has(request))) {
+          $.supersedeLinePictures(targetEls);
+        } else if ($._collectingLinePictures && sequence) {
           $._linePictures?.push({
             elements: writing,
             narrowed: false,
@@ -11318,6 +11320,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         for (const mount of this.live()) {
           this.render(mount, instant, time, pending);
+        }
+      }
+
+      showText(): void {
+        const pending = [...this._pending.values()].filter((write) => write.kind === "text");
+        this._pending.clear();
+        if ($.context?.system?.simulating) {
+          return;
+        }
+        for (const mount of this.live()) {
+          for (const write of pending) {
+            const view = write.key === mount.key ? mount.views.get(write.id) : undefined;
+            if (view) {
+              this.apply(view, write, true);
+            }
+          }
         }
       }
 

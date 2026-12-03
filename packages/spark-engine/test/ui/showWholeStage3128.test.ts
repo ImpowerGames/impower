@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
@@ -194,4 +194,192 @@ describe("a click that shows a started line whole leaves its picture writes as t
       expect(h.game.module.ui.state.image?.["illustration"]?.at(-1)?.assets).toEqual(["second_picture"]);
     });
   }
+
+  test("a click before the line's beat reaches the player sends the settled picture after the timed one", async () => {
+    const h = createHarness(PICTURE(), 0, {
+      reactive: true,
+      autoOpenAll: false,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+      },
+    });
+    const pictureWrites = () =>
+      wire(h.messages).filter(
+        (message) =>
+          message?.method === "ui/write-image" &&
+          message.params.target === "picture" &&
+          JSON.stringify(message.params.instructions).includes("new.png"),
+      );
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.game.start();
+    await flushMicrotasks(20);
+    await finishLine(h);
+    h.reset();
+    let release!: () => void;
+    const realization = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const ui = h.game.module.ui;
+    const closeLine = ui.closeLine.bind(ui);
+    vi.spyOn(ui, "closeLine").mockImplementationOnce(() => {
+      ui.composeWait(realization);
+      closeLine();
+    });
+    await press(h);
+    for (let i = 0; i < 20 && coordinator(h)._lineStartedMS !== null; i++) {
+      await update(h, 100);
+    }
+    expect(coordinator(h)._lineStartedMS).toBeNull();
+    expect(pictureWrites()).toEqual([]);
+    await press(h);
+    release();
+    await flushMicrotasks(30);
+    expect(coordinator(h)._finishedExecution).toBe(true);
+    expect(pictureWrites().map((write) => write.params.instant)).toEqual([false, true]);
+    expect(ui.state.image?.["picture"]?.at(-1)?.assets).toEqual(["new_picture"]);
+  });
+
+  test("a held show reaches every holder when an indexed animation on one holder follows it", async () => {
+    const h = createHarness(PICTURE(true), 0, {
+      reactive: true,
+      autoOpenAll: false,
+      holdLayout: true,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+      },
+    });
+    const pictureWrites = () =>
+      wire(h.messages).filter(
+        (message) => message?.method === "ui/write-image" && JSON.stringify(message.params.instructions).includes("new.png"),
+      );
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.game.start();
+    await flushMicrotasks(20);
+    await finishLine(h);
+    const ui = h.game.module.ui;
+    const ids = ui.findIds("picture");
+    expect(ids).toHaveLength(2);
+    h.reset();
+    await press(h);
+    for (let i = 0; i < 20 && h.heldLayout().length === 0; i++) {
+      await update(h, 100);
+    }
+    expect(h.heldLayout().length).toBeGreaterThan(0);
+    expect(pictureWrites()).toEqual([]);
+    await press(h);
+    h.releaseLayout();
+    await flushMicrotasks(30);
+    expect(ui.state.image?.["picture"]?.at(-1)?.assets).toEqual(["new_picture"]);
+    expect(pictureWrites().flatMap((write) => write.params.elements ?? ids).sort()).toEqual([...ids].sort());
+  });
+
+  test("a click during the frame's motion shows the line whole in its cast entry", async () => {
+    const h = createHarness(CAST, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      holdLayout: true,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+      },
+    });
+    const line = "This line still has words to reveal when the next click arrives.";
+    const castWrites = () =>
+      wire(h.messages).filter(
+        (message) =>
+          message?.method === "ui/write-text" &&
+          message.params.target !== "dialogue" &&
+          message.params.instructions.map((part: { text?: string }) => part.text ?? "").join("") === line,
+      );
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.game.start();
+    await flushMicrotasks(20);
+    await finishLine(h);
+    h.reset();
+    await press(h);
+    for (let i = 0; i < 20 && h.heldLayout().length === 0; i++) {
+      await update(h, 100);
+    }
+    expect(h.heldLayout().length).toBeGreaterThan(0);
+    expect(castWrites().at(-1)?.params.held).toBe(true);
+    await press(h);
+    h.releaseLayout();
+    await flushMicrotasks(30);
+    expect(coordinator(h)._finishedExecution).toBe(true);
+    expect(castWrites().at(-1)?.params.instant).toBe(true);
+  });
 });
+
+const PICTURE = (holders = false) => `define ada as character with
+  name = "ADA"
+end
+
+define old_picture as image with
+  src = "https://example.com/old.png"
+end
+
+define new_picture as image with
+  src = "https://example.com/new.png"
+end
+
+define ui as config with
+  layouts_initial = { "textbox" }
+end
+
+screen textbox {
+  frame {
+    picture { image }
+${holders ? "    picture { image }\n" : ""}    slot
+  }
+}
+
+layout dialogue in textbox {
+  dialogue #clear { text }
+}
+${holders ? "\nstyle frame {\n  transition = layout 0.2s\n}\n" : ""}
+scene start
+  [[show picture old_picture]]
+  ADA: Ready.
+  [[show picture new_picture with fadein over 1s]] ${holders ? "[[animate picture#0 with shake]] " : ""}ADA: This line is long enough to be typing when the player clicks again.
+  ADA: Done. >
+end
+`;
+
+const CAST = `define ada as character with
+  name = "ADA"
+end
+
+define landscape as image with
+  src = "https://example.com/landscape.png"
+end
+
+define ui as config with
+  layouts_initial = { "textbox" }
+end
+
+screen textbox {
+  frame {
+    picture { image }
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  dialogue #clear { text }
+  cast { actor { dialogue { text } } }
+}
+
+style frame { transition = layout 0.2s }
+
+scene start
+  [[show picture landscape]]
+  ADA: Ready.
+  ADA: This line still has words to reveal when the next click arrives.
+  ADA: Done. >
+end
+`;

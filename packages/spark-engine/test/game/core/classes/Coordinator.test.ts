@@ -67,7 +67,7 @@ const createGame = (
         initialLayoutsOpened: true,
         page: { shown: () => {} },
         streams: { shown: () => {}, record: () => {}, show: () => {} },
-        casts: { shown: () => {}, record: () => {}, show: () => {} },
+        casts: { shown: () => {}, record: () => {}, show: () => {}, showText: () => {} },
         openedLayoutsAfter: () => ["main"],
         isScreen: () => false,
         screensClosedAfter: () => [],
