@@ -414,7 +414,6 @@ export class StoryVm implements Vm {
         declarations,
         this._decisions,
       );
-      story.simulator = this._decisions;
       this._story = story;
       this._loaded = null;
       this._untouched = declarations === null;

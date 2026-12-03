@@ -1022,7 +1022,7 @@ export class Game<T extends M = {}> {
     this.noteChangedFlows(before, program);
     this._positions = storyPositions(this._vm, chunks);
     this.hookDirectStoryRuns(this._vm.story);
-    declared.forEach((diagnostic) => this.reportDiagnostic(diagnostic));
+    this.reportDiagnostics(declared);
     this.resolveBreakpoints();
     if (this._moduleNames && this._moduleNames.length > 0) {
       this.assignContextChannels();
@@ -3655,7 +3655,7 @@ export class Game<T extends M = {}> {
     for (const condition of conditions) {
       this._runtimeState.recordCondition(condition.value);
     }
-    diagnostics.forEach((diagnostic) => this.reportDiagnostic(diagnostic));
+    this.reportDiagnostics(diagnostics);
     this.loseTargetWatch();
     this._storyEnded = null;
   }
@@ -4079,18 +4079,27 @@ export class Game<T extends M = {}> {
     for (const condition of run.conditions) {
       this._runtimeState.recordCondition(condition.value);
     }
-    const diagnostics = overran ? run.diagnostics.slice(0, -1) : run.diagnostics;
-    for (const diagnostic of diagnostics) {
-      this.reportDiagnostic(diagnostic);
-    }
-    for (const address of run.beatAddresses) {
-      this._runtimeState.recordExecution(address);
-    }
     const stop = run.stop;
     if (stop.kind === "ended" && stop.ending !== null) {
       this._storyEnded = stop.ending;
       if (stop.tunnelReturn) {
         this._tunnelEndedAt = stop.address;
+      }
+    }
+    this.reportDiagnostics(
+      overran ? run.diagnostics.slice(0, -1) : run.diagnostics,
+    );
+    for (const address of run.beatAddresses) {
+      this._runtimeState.recordExecution(address);
+    }
+  }
+
+  protected reportDiagnostics(diagnostics: readonly Diagnostic[]): void {
+    for (const severity of ["error", "warning"] as const) {
+      for (const diagnostic of diagnostics) {
+        if (diagnostic.severity === severity) {
+          this.reportDiagnostic(diagnostic);
+        }
       }
     }
   }
@@ -4109,7 +4118,7 @@ export class Game<T extends M = {}> {
       const run = this._vm.run({
         tunnelAtBase: this._tunnelEndsAtBase ? "end" : "error",
       });
-      run.diagnostics.forEach((diagnostic) => this.reportDiagnostic(diagnostic));
+      this.reportDiagnostics(run.diagnostics);
       if (run.stop.kind === "choices") {
         return run.stop.choices;
       }

@@ -434,6 +434,44 @@ describe("what the game hears of its story outside the VM's runs", () => {
     expect(seen).toEqual([[{ selected: true }]]);
   });
 
+  test("has ended the story with the error by the time its error report goes out, so a save made then holds the ending", () => {
+    const game = created(compiled(["scene start", "  Before.", '  Bad {error("broken")}.', "  After.", "end", ""].join("\n")));
+    const endings: unknown[] = [];
+    game.connection.outgoing.addListener("game/runtimeError", () => {
+      endings.push(JSON.parse(game.save()).ending);
+    });
+    game.start();
+    clickUntil(game, () => endings.length > 0);
+    expect(game.ending?.kind).toBe("error");
+    expect(endings).toEqual(["error"]);
+  });
+
+  test("reports a run's error before its warning, as the story reported them", () => {
+    const game = created(
+      compiled(
+        [
+          "function compare(a, b)",
+          "  display({ continues = true })",
+          '  error("broken comparator")',
+          "end",
+          "store items = {3, 1, 2}",
+          "scene start",
+          "  Before.",
+          "  & table.sort(items, compare)",
+          "end",
+          "",
+        ].join("\n"),
+      ),
+    );
+    const types: string[] = [];
+    game.connection.outgoing.addListener("game/runtimeError", (message: any) => {
+      types.push(message.params.type === 1 ? "error" : "warning");
+    });
+    game.start();
+    clickUntil(game, () => types.length > 0);
+    expect(types).toEqual(["error", "warning"]);
+  });
+
   test("draws a reset after an edit from a fresh seed, not from the seed of the jump before the edit", () => {
     const text = ["store draw = math.random(1, 100000)", "scene start", "  Draw {draw}.", "end", ""].join("\n");
     const seeded = (program: SparkProgram): Game =>
