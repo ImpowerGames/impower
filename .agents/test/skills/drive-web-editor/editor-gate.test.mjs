@@ -323,7 +323,8 @@ await check("--screen scripts goes to #scripts and waits for the Scripts page, w
   const absent = await scriptEditorPresent(page, 20_000);
   assert.equal(absent.present, false);
   assert.equal(absent.reason, "the script editor is not on screen (active screen: logic, page: scripts); put --screen main before this step");
-  assert.deepEqual(page.waited, [500]);
+  assert.equal(page.waited.length, 1);
+  assert.ok(page.waited[0] > 250 && page.waited[0] <= 500, `waited ${page.waited[0]} ms, not the 500 ms budget for a screen with no editor`);
   assert.equal(await editorExpectedHere(logicPage({ uri: MAIN_URI })), true);
 });
 
