@@ -197,6 +197,7 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "[undefined]",
     20,
     "[undefined]",
+    false,
   ],
   [
     "ui.refreshLayouts",
@@ -1034,6 +1035,7 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "[undefined]",
     20,
     "[undefined]",
+    false,
   ],
   [
     "ui.refreshLayouts",
@@ -1849,6 +1851,7 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
     true,
     "[undefined]",
     "[undefined]",
+    false,
   ],
   [
     "ui.refreshLayouts",

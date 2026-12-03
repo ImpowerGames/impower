@@ -489,6 +489,10 @@ export class Game<T extends M = {}> {
 
   protected _resumedBeat?: Instructions;
 
+  protected _resumeStaged = false;
+
+  protected _resumedMenu = false;
+
   protected _savesSceneEntries = false;
 
   protected _runtimeErrorsReported = 0;
@@ -1457,7 +1461,10 @@ export class Game<T extends M = {}> {
       this._coordinator &&
       !this._context.system.previewing
     ) {
-      this._coordinator = new Coordinator(this, shown, { settled: "restored" });
+      this._coordinator = new Coordinator(this, shown, {
+        settled: "restored",
+        recorded: this._coordinator.staged,
+      });
     }
     const ending = this.shownEnding;
     if (ending) {
@@ -2754,9 +2761,12 @@ export class Game<T extends M = {}> {
       if (resumed && !resumed.choices?.length) {
         this.module.interpreter.requeue(resumed);
         this._resumeRequeued = true;
+      } else if (resumed) {
+        this._resumedMenu = this._resumeStaged;
       }
       this.continue(true);
       this._resumeStill = false;
+      this._resumedMenu = false;
       this.endResumedEnding();
     } else if (this._simulation === "success") {
       this.observeStanding();
@@ -3229,6 +3239,9 @@ export class Game<T extends M = {}> {
     delete saveData.simulatedFrom;
     if (this._shownBeatOnScreen) {
       saveData.shown = this._shownBeatOnScreen;
+      if (!this._coordinator?.staged) {
+        saveData.shownUnstaged = true;
+      }
     }
     const beat = this.lastExecutedAddress();
     const statement =
@@ -3269,8 +3282,10 @@ export class Game<T extends M = {}> {
     if (!this.load(saveJSON)) {
       return false;
     }
-    const shown = (JSON.parse(saveJSON) as SaveData).shown ?? null;
+    const saveData = JSON.parse(saveJSON) as SaveData;
+    const shown = saveData.shown ?? null;
     this._resumeShown = shown;
+    this._resumeStaged = !saveData.shownUnstaged;
     const ui = this.module.ui;
     ui.keepThroughConnect(
       shown ? keptThroughMenu(this, shown, ui.savedTargets()) : [],
@@ -4208,7 +4223,7 @@ export class Game<T extends M = {}> {
     const counted = this._resumeRequeued;
     this._resumeRequeued = false;
     const marked = beat && markRun(this, beat, interpreter.queuedBeats, counted);
-    if (counted) {
+    if (counted && this._resumeStaged) {
       this._resumedBeat = marked;
     }
     return marked;
@@ -4239,7 +4254,9 @@ export class Game<T extends M = {}> {
         settled: drawing === "settled" ? "presented" : undefined,
         held: drawing === "held",
         still: this._resumeStill,
-        recorded: instructions === this._resumedBeat,
+        recorded:
+          instructions === this._resumedBeat ||
+          (this._resumedMenu && Boolean(instructions.choices?.length)),
         ...(drawing === "whole"
           ? { whole: true, audio: this._finishingRun?.audio ?? {} }
           : {}),
@@ -4247,6 +4264,7 @@ export class Game<T extends M = {}> {
       this._resumeStill = false;
       this._resumeRequeued = false;
       this._resumedBeat = undefined;
+      this._resumedMenu = false;
       if (this._simulation !== "simulating") {
         this.noteShownChoices(instructions);
         this._shownBeatOnScreen = instructions;

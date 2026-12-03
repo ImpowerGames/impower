@@ -89,6 +89,11 @@ export class Coordinator<G extends Game> {
 
   protected _recorded = false;
 
+  protected _staged = false;
+  get staged(): boolean {
+    return this._staged;
+  }
+
   protected _lineStartedMS: number | null = 0;
 
   protected _presenters: Presenter[] = [];
@@ -137,8 +142,7 @@ export class Coordinator<G extends Game> {
   ) {
     this._game = game;
     this._still = Boolean(options?.still);
-    this._recorded =
-      Boolean(options?.recorded) || options?.settled === "restored";
+    this._recorded = Boolean(options?.recorded);
     this._whole = Boolean(options?.whole);
     this._playId = options?.playId;
     this._carriedAudio = options?.audio;
@@ -521,6 +525,9 @@ export class Coordinator<G extends Game> {
         game.module.ui.line(instructions);
         for (const p of presenters) {
           p.present(time);
+        }
+        if (!options?.textOnly) {
+          this._staged = true;
         }
       },
       finish: () => {

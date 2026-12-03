@@ -9564,14 +9564,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.pictureShown($._state.image?.[target]) ||
           $.exiting(target) ||
           sequence.some((e) => e.control === "show" && e.assets?.length);
-        if (!recorded) {
-          this.saveState(target, sequence);
-        }
+        const replays = recorded && Boolean($._state.image?.[target]);
         const replaces = sequence.some((e) => e.assets?.length || e.control === "hide");
-        if (replaces) {
-          $.holdStyleImages(target);
-        } else if (!recorded) {
-          $.followStyleImageShows(target, sequence);
+        if (!replays) {
+          this.saveState(target, sequence);
+          if (replaces) {
+            $.holdStyleImages(target);
+          } else {
+            $.followStyleImageShows(target, sequence);
+          }
         }
         if ($._state.pictureCleared) {
           const refilled = new Set($.markedPaths(target));
