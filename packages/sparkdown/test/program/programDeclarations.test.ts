@@ -441,67 +441,19 @@ describe("a bad initializer", () => {
     expect(reportsOf(s.program)).toEqual([]);
   });
 
-  it("keeps an initializer's warning while an edit elsewhere leaves the script with no program", () => {
+  it("reports no initializer warning while an edit elsewhere leaves the script with no program, and reports it again with the next program", () => {
     const s = session(
       WARNING_SCRIPT.replace("scene start\n", "store scores = { 1 }\n\nscene start\n  Hello.\n"),
     );
     expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
     const broken = s.recompile("  Hello.", "  You have {LIST_COUNT(scores)}.");
     expect(broken.chunks).toBeUndefined();
-    expect(reportsOf(broken).filter(({ severity }) => severity === DiagnosticSeverity.Warning)).toEqual([
-      JOIN_WARNING_AT(5),
-    ]);
-    const extended = s.recompile(
-      "  You have {LIST_COUNT(scores)}.\nend\n",
-      "  You have {LIST_COUNT(scores)}.\nend\n\nfunction unused()\n  return 1\nend\n",
-    );
-    expect(extended.chunks).toBeUndefined();
-    expect(
-      reportsOf(extended).filter(
-        ({ severity, message }) => severity === DiagnosticSeverity.Warning && message === JOIN_WARNING_AT(5).message,
-      ),
-    ).toEqual([JOIN_WARNING_AT(5)]);
-    s.edit("  You have {LIST_COUNT(scores)}.\nend\n\nfunction unused()\n  return 1\nend\n", "  Hello.\nend\n");
+    expect(reportsOf(broken).filter(({ severity }) => severity === DiagnosticSeverity.Warning)).toEqual([]);
+    const runs = s.store.initializerRuns;
+    s.edit("  You have {LIST_COUNT(scores)}.", "  Hello.");
+    expect(s.store.initializerRuns).toBe(runs);
     expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
-  });
-
-  it("clears an initializer's warning once an edit removes its cause, while an edit elsewhere leaves no program", () => {
-    const s = session(
-      WARNING_SCRIPT.replace("scene start\n", "store scores = { 1 }\n\nscene start\n  Hello.\n"),
-    );
-    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
-    expect(s.recompile("  Hello.", "  You have {LIST_COUNT(scores)}.").chunks).toBeUndefined();
-    const fixed = s.recompile("continues = true", "continues = false");
-    expect(fixed.chunks).toBeUndefined();
-    expect(reportsOf(fixed).filter(({ severity }) => severity === DiagnosticSeverity.Warning)).toEqual([]);
-  });
-
-  it("keeps the last program's initializer warning through a failed compile and a later edit that leaves no program", () => {
-    const s = session(
-      WARNING_SCRIPT.replace("scene start\n", "store scores = { 1 }\n\nscene start\n  Hello.\n"),
-    );
-    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
-    const { error } = console;
-    console.error = () => {};
-    try {
-      const failed = s.recompile(
-        "continues = true})\n  return 0\nend\n\nstore a = trigger()\n",
-        "continues = false})\n  return 0\nend\n\nstore a = trigger()\nstore bad = 1 // nil\n",
-      );
-      expect(failed.chunks).toBeUndefined();
-    } finally {
-      console.error = error;
-    }
-    const broken = s.recompile(
-      "continues = false})\n  return 0\nend\n\nstore a = trigger()\nstore bad = 1 // nil\n\nstore scores = { 1 }\n\nscene start\n  Hello.",
-      "continues = true})\n  return 0\nend\n\nstore a = trigger()\n\nstore scores = { 1 }\n\nscene start\n  You have {LIST_COUNT(scores)}.",
-    );
-    expect(broken.chunks).toBeUndefined();
-    expect(reportsOf(broken).filter(({ severity }) => severity === DiagnosticSeverity.Warning)).toEqual([
-      JOIN_WARNING_AT(5),
-    ]);
-  });
-});
+  });});
 
 const WARNING_SCRIPT =
   'function trigger()\n  display({text = "A", continues = true})\n  return 0\nend\n\nstore a = trigger()\n\nscene start\nend\n';

@@ -219,7 +219,7 @@ const declarationSiteOf = (
 const locateDeclarationDiagnostic = (
   diagnostic: DeclarationDiagnostic,
   sources: ReadonlyMap<number, DeclarationSource>,
-  root: ProgramRoot | undefined,
+  root: ProgramRoot,
 ): DeclarationSite | undefined => {
   const site = declarationSiteOf(
     sources.get(chunkOfAddress(diagnostic.declaration)),
@@ -228,7 +228,7 @@ const locateDeclarationDiagnostic = (
   if (site) {
     return site;
   }
-  const at = diagnostic.address === null ? undefined : root?.locationOf(diagnostic.address);
+  const at = diagnostic.address === null ? undefined : root.locationOf(diagnostic.address);
   return at ? { uri: at.uri, line: at.startLine, endLine: at.startLine } : undefined;
 };
 
@@ -827,70 +827,36 @@ export class ChunkStore {
       declarationIds.set(uri, id);
     }
 
-    let sources: Map<number, DeclarationSource> | undefined;
-    const sourcesByChunk = (): ReadonlyMap<number, DeclarationSource> => {
-      if (!sources) {
-        sources = new Map();
-        for (const list of byScript.values()) {
-          for (const { source, chunk } of list) {
-            sources.set(chunkId(chunk), source);
-          }
-        }
-      }
-      return sources;
-    };
-    const keptWarnings = (): readonly DeclarationDiagnostic[] =>
-      this._declarationWarnings.filter((warning) =>
-        sourcesByChunk().has(chunkOfAddress(warning.declaration)),
-      );
-    const locate = (diagnostic: DeclarationDiagnostic, root?: ProgramRoot) =>
-      locateDeclarationDiagnostic(diagnostic, sourcesByChunk(), root);
-    const publishWarnings = (
-      warnings: readonly DeclarationDiagnostic[],
-      root?: ProgramRoot,
-    ): void => {
-      this.declarationWarningsLastBuild = warnings.map((warning) => ({
-        message: warning.message,
-        site: locate(warning, root),
-      }));
-    };
-
     coverage.emitted = this._writer.emitted - emittedBefore;
     passes.emitted = coverage.emitted;
     this.emittedLastBuild = coverage.emitted;
     const dropped = this.droppedChunks(build);
     coverage.statements = build.statements + build.failed;
+    if (unsupported) {
+      return { unsupported, coverage, declarationsChanged: true };
+    }
     const functionChunks = new Set(this._functionChunks);
-    let functionsAdded = false;
-    let functionsLost = false;
+    let functionsChanged = false;
     for (const chunk of dropped) {
-      functionsLost = functionChunks.delete(chunk) || functionsLost;
+      functionsChanged = functionChunks.delete(chunk) || functionsChanged;
     }
     for (const [chunk, place] of build.placed) {
       const holds = place.inFunction || exportsFunction(chunk);
       if (holds !== functionChunks.has(chunk)) {
+        functionsChanged = true;
         if (holds) {
-          functionsAdded = true;
           functionChunks.add(chunk);
         } else {
-          functionsLost = true;
           functionChunks.delete(chunk);
         }
       }
     }
-    const initializersChanged =
+    const declarationsChanged =
       !previous ||
       declarationsEmitted ||
       !sameChunks(oldDeclarations, declarationChunks) ||
-      functionsLost ||
+      functionsChanged ||
       !previous.tables?.luauEntry !== !tables?.luauEntry;
-    const declarationsChanged = initializersChanged || functionsAdded;
-    const warningsWithoutRun = (): readonly DeclarationDiagnostic[] =>
-      initializersChanged ? [] : keptWarnings();
-    if (unsupported) {
-      publishWarnings(warningsWithoutRun());
-      return { unsupported, coverage, declarationsChanged: true };
-    }
     const definitions = this.definitionArrays(
       flows,
       symbols,
@@ -903,7 +869,6 @@ export class ChunkStore {
       },
     );
     if (unsupported || !definitions) {
-      publishWarnings(warningsWithoutRun());
       return { unsupported, coverage, declarationsChanged };
     }
     const root = new ProgramRoot({
@@ -937,7 +902,7 @@ export class ChunkStore {
           build.placedFor?.get(statement) ?? build.chunkOf.get(statement),
       );
     }
-    let warnings = keptWarnings();
+    let warnings = this._declarationWarnings;
     let failure: DeclarationDiagnostic | undefined;
     if (declarationsChanged || this._declarationsFailed) {
       this.initializerRuns += 1;
@@ -957,11 +922,24 @@ export class ChunkStore {
         this._declarationsFailed = failure !== undefined;
       }
     }
-    publishWarnings(warnings, root);
-    if (failure) {
-      const error = new Error(failure.message);
-      const site = locate(failure, root);
-      throw site ? new StatementFailure(site.uri, site.line, error, site.endLine) : error;
+    if (warnings.length > 0 || failure) {
+      const sources = new Map<number, DeclarationSource>();
+      for (const list of byScript.values()) {
+        for (const { source, chunk } of list) {
+          sources.set(chunkId(chunk), source);
+        }
+      }
+      const locate = (diagnostic: DeclarationDiagnostic) =>
+        locateDeclarationDiagnostic(diagnostic, sources, root);
+      this.declarationWarningsLastBuild = warnings.map((warning) => ({
+        message: warning.message,
+        site: locate(warning),
+      }));
+      if (failure) {
+        const error = new Error(failure.message);
+        const site = locate(failure);
+        throw site ? new StatementFailure(site.uri, site.line, error, site.endLine) : error;
+      }
     }
     if (commit) {
       this.commit(root, build, dropped, facts, functionChunks, everyStatement);
