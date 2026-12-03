@@ -6,7 +6,7 @@ import { caseFilesOf, listCases, readCase, writeCase, writeCaseFiles, type CaseR
 import { MAIN_FILE, type CorpusCase, type Files, type Step } from "./caseFormat";
 import { CasePlayer } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
-import { announce, CaseRecorder, passedFinally, recordedStory, testUnrecordableReason } from "./recordedStory";
+import { announce, CaseRecorder, passedFinally, recordedStory, testUnrecordableReason, untrustedFile } from "./recordedStory";
 import { replayCase } from "./replayCase";
 
 const AREA = "corpus-recorder";
@@ -50,18 +50,17 @@ describe("which tests the recorder writes cases for", () => {
     expect(testUnrecordableReason({ ...passing, retry: 2 }, false)).toMatch(/retried or repeated/);
     expect(testUnrecordableReason({ ...passing, repeats: 1 }, false)).toMatch(/retried or repeated/);
   });
+
+  test("distrusts a file in which any test failed or is expected to fail, however deep in its suites", () => {
+    const pass = { result: { state: "pass" } };
+    expect(untrustedFile({ ...pass, tasks: [pass, { ...pass, tasks: [pass] }] })).toBe(false);
+    expect(untrustedFile({ ...pass, tasks: [pass, { ...pass, tasks: [{ result: { state: "fail" } }] }] })).toBe(true);
+    expect(untrustedFile({ ...pass, tasks: [{ ...pass, tasks: [{ ...pass, fails: true }] }] })).toBe(true);
+    expect(untrustedFile({ ...pass, tasks: [{ result: { state: "skip" } }] })).toBe(false);
+  });
 });
 
 describe("recording a case from a test", () => {
-  test.fails("a test that plays a story and then fails", () => {
-    const { story } = recordedStory(GREETING, "story", recording);
-    expect(story.Continue()).toBe("Goodbye.\n");
-  });
-
-  test("writes no case for a test that failed", () => {
-    expect(finishRecording()).toEqual([]);
-  });
-
   test("a test that plays a story and then skips itself", (context) => {
     const { story } = recordedStory(GREETING, "story", recording);
     expect(story.Continue()).toBe("Hello.\n");
@@ -314,6 +313,15 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(typeof story.variablesState["stamp"]).toBe("number");
   });
 
+  test("a test whose VM returns half of a surrogate pair", () => {
+    const { story } = recordedStory(
+      project("function half()", '  return string.sub("\u{1F600}", 1, 1)', "end", "scene start", "  Hello.", "end"),
+      "story",
+      recording,
+    );
+    expect(story.EvaluateFunction("half")).toHaveLength(1);
+  });
+
   test("a test whose source ends its lines with carriage returns", () => {
     const { story } = recordedStory(
       new Map([[MAIN_FILE, "scene start\r\n  Hello.\r\nend\r\n"]]),
@@ -341,6 +349,10 @@ describe("recording a test's externals and what reaches the machine", () => {
       [
         "a-test-whose-script-reads-the-clock-while-its-vm-is-made",
         "its script read the clock or the time zone, which reach the machine and not the case's host",
+      ],
+      [
+        "a-test-whose-vm-returns-half-of-a-surrogate-pair",
+        "the VM returned a string with a lone UTF-16 surrogate, which a case cannot carry",
       ],
       [
         "a-test-whose-source-ends-its-lines-with-carriage-returns",

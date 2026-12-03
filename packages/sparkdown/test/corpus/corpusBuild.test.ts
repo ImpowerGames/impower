@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,7 +9,7 @@ import { listCases, readCase, readExemptions, writeCase } from "./caseFiles";
 import { caseIdOf, MAIN_FILE, type CorpusCase, type Files, type Step } from "./caseFormat";
 import { CasePlayer } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
-import { CORPUS_ROOT } from "./corpusRoot";
+import { CORPUS_ROOT, REPO_ROOT } from "./corpusRoot";
 import { replayCase, replayExemptedCase } from "./replayCase";
 
 const scratch = mkdtempSync(join(tmpdir(), "corpus-pack-"));
@@ -116,6 +117,22 @@ describe("the packed-program command", () => {
       writeFileSync(file, held);
     }
   });
+
+  test("is the command the README names, which packs every case of the corpus into corpus/build", () => {
+    rmSync(join(CORPUS_ROOT, "build"), { recursive: true, force: true });
+    const run = spawnSync(process.execPath, [join(REPO_ROOT, "packages", "sparkdown", "scripts", "packCorpus.mjs")], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+    });
+    expect(run.status, run.stderr).toBe(0);
+    const cases = listCases(CORPUS_ROOT);
+    expect(run.stdout).toContain(`Packed ${cases.length} cases`);
+    for (const { area, name } of cases) {
+      for (const file of ["program.bin", "program.positions.json"]) {
+        expect(existsSync(join(CORPUS_ROOT, "build", area, name, file))).toBe(true);
+      }
+    }
+  }, 120_000);
 
   test("writes, for every case of the corpus, the files a runner with no compiler replays it from", () => {
     const build = join(scratch, "whole");

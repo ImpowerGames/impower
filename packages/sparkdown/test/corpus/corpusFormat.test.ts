@@ -306,7 +306,12 @@ describe("reading a case from its files", () => {
   test("refuses a file path that is not a path inside the case's folder", () => {
     const files = new Map(filesOf([{ op: "createVm" }], [CREATED]));
     files.set("wrong//path.sd", "x\n");
-    expect(() => parseCase(REF, files)).toThrow("saves/a-case names a file wrong//path.sd, which is not a path inside its folder.");
+    expect(() => parseCase(REF, files)).toThrow("saves/a-case names a file wrong//path.sd, which is not a portable path inside its folder.");
+    for (const path of ["notes\\intro.sd", "notes/intro.sd.", "chap:1.sd", "CON.sd", "notes/lpt1", ".hidden.sd"]) {
+      const odd = new Map(filesOf([{ op: "createVm" }], [CREATED]));
+      odd.set(path, "x\n");
+      expect(() => parseCase(REF, odd)).toThrow(`saves/a-case names a file ${path}, which is not a portable path inside its folder.`);
+    }
   });
 
   test("refuses two paths one file system would hold as one, or a reserved name in other letters", () => {
@@ -376,6 +381,12 @@ describe("reading a case from its files", () => {
     expect(() => parseCase(REF, files)).toThrow('saves/a-case/expected.jsonl line 2 writes the key "value" twice in one object.');
     files.set("expected.jsonl", `${JSON.stringify(CREATED)}\n{"op":"global","ok":true,"value":{"a":1,"b":{"a":2}}}\n`);
     parseCase(REF, files);
+    files.set("expected.jsonl", `${JSON.stringify(CREATED)}\n{"op":"global","ok":true,"value":[1e-01,1e-0,-1.5e-3,0]}\n`);
+    expect(parseCase(REF, files).expected[1]).toMatchObject({ value: [0.1, 1, -0.0015, 0] });
+    files.set("expected.jsonl", `${JSON.stringify(CREATED)}\n{"op":"global","ok":true,"value":-0e+1}\n`);
+    expect(() => parseCase(REF, files)).toThrow(/negative zero as the bare number -0e\+1/);
+    files.set("expected.jsonl", `${JSON.stringify(CREATED)}\n{"op":"global","ok":true,"value":"\\ud800"}\n`);
+    expect(() => parseCase(REF, files)).toThrow("saves/a-case/expected.jsonl line 2 holds a string with a lone UTF-16 surrogate, which a case cannot carry.");
   });
 
   test("refuses negative zero written as a bare number", () => {

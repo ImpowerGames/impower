@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   EDITS_FOLDER,
@@ -25,6 +25,12 @@ const EXEMPTIONS_FOLDER = "exemptions";
 const EXEMPTIONS_EXTENSION = ".jsonl";
 
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+const PATH_PART = /^[A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$/;
+
+const DEVICE_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
+
+const LOCK_SUFFIX = ".lock";
 
 const RESERVED = new Set([MARKS_FILE, STEPS_FILE, EXPECTED_FILE, EDITS_FOLDER]);
 
@@ -91,7 +97,9 @@ const checkName = (kind: string, name: string): void => {
 
 const checkSegments = (path: string, fail: () => never): string[] => {
   const segments = path.split("/");
-  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) {
+  const portable = (segment: string): boolean =>
+    PATH_PART.test(segment) && !DEVICE_NAME.test(segment.split(".")[0]!.toLowerCase());
+  if (!segments.every(portable)) {
     fail();
   }
   return segments;
@@ -173,7 +181,7 @@ const checkPaths = (id: string, files: Files): void => {
   const folded = new Map<string, string>();
   for (const path of files.keys()) {
     const segments = checkSegments(path, () => {
-      throw new Error(`${id} names a file ${path}, which is not a path inside its folder.`);
+      throw new Error(`${id} names a file ${path}, which is not a portable path inside its folder.`);
     });
     const other = folded.get(path.toLowerCase());
     if (other !== undefined) {
@@ -239,9 +247,6 @@ export const parseCase = (ref: CaseRef, files: Files): CorpusCase => {
         throw new Error(`${id} names a file ${path} inside ${first}, which is a file.`);
       }
     } else {
-      if (path.includes(":")) {
-        throw new Error(`${id}/${path} has a colon in its path, which a position cannot name.`);
-      }
       project.set(path, text);
     }
   }
@@ -308,13 +313,27 @@ const sameSource = (held: CaseMarks["recordedFrom"], written: CaseMarks["recorde
   held?.file === written?.file && held?.test === written?.test;
 
 const checkLeftovers = (folder: string, ref: CaseRef, id: string): void => {
-  const area = dirname(folder);
-  if (!existsSync(area)) {
-    return;
-  }
-  const leftover = readdirSync(area).find((entry) => entry.startsWith(`${ref.name}.`));
+  const lock = `${ref.name}${LOCK_SUFFIX}`;
+  const leftover = readdirSync(dirname(folder)).find((entry) => entry.startsWith(`${ref.name}.`) && entry !== lock);
   if (leftover !== undefined) {
     throw new Error(`${id} has ${leftover} beside it, which an interrupted write left; restore or remove it first.`);
+  }
+};
+
+const holdingLock = (folder: string, id: string, work: () => void): void => {
+  mkdirSync(dirname(folder), { recursive: true });
+  const lock = `${folder}${LOCK_SUFFIX}`;
+  let handle: number;
+  try {
+    handle = openSync(lock, "wx");
+  } catch {
+    throw new Error(`${id} is locked by ${lock}: another write of it is under way, or one was interrupted and left the lock.`);
+  }
+  try {
+    work();
+  } finally {
+    closeSync(handle);
+    rmSync(lock, { force: true });
   }
 };
 
@@ -337,8 +356,12 @@ export const writeCaseFiles = (corpusRoot: string, ref: CaseRef, files: Files): 
   const written = parseCase(ref, files);
   const folder = caseFolder(corpusRoot, ref);
   const id = caseIdOf(ref);
+  holdingLock(folder, id, () => publish(folder, ref, id, written.marks, files));
+};
+
+const publish = (folder: string, ref: CaseRef, id: string, marks: CaseMarks, files: Files): void => {
   checkLeftovers(folder, ref, id);
-  checkOwner(folder, id, written.marks);
+  checkOwner(folder, id, marks);
   const token = randomUUID();
   const staged = `${folder}.writing-${token}`;
   try {

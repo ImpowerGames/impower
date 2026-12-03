@@ -5,15 +5,18 @@ import { afterAll, describe, expect, test, vi } from "vitest";
 import { readCase, writeCase } from "./caseFiles";
 import { MAIN_FILE, type CorpusCase } from "./caseFormat";
 
-const publishing = vi.hoisted(() => ({ fail: false }));
+const publishing = vi.hoisted(() => ({ fail: false, lockedWhilePublishing: [] as boolean[] }));
 
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
   return {
     ...actual,
     renameSync: (from: fs.PathLike, to: fs.PathLike) => {
-      if (publishing.fail && String(from).includes(".writing-")) {
-        throw new Error("The file system refused the rename.");
+      if (String(from).includes(".writing-")) {
+        publishing.lockedWhilePublishing.push(actual.existsSync(`${String(to)}.lock`));
+        if (publishing.fail) {
+          throw new Error("The file system refused the rename.");
+        }
       }
       actual.renameSync(from, to);
     },
@@ -64,9 +67,21 @@ describe("publishing a case", () => {
     fs.rmSync(leftover, { recursive: true });
   });
 
-  test("replaces the case once nothing is left beside it", () => {
+  test("replaces the case once nothing is left beside it, holding the case's lock while it publishes", () => {
+    publishing.lockedWhilePublishing.length = 0;
     writeCase(corpusRoot, caseOf("scene other\nend\n"));
     expect(readCase(corpusRoot, caseOf("")).project.get(MAIN_FILE)).toBe("scene other\nend\n");
+    expect(publishing.lockedWhilePublishing).toEqual([true]);
     expect(besideCase()).toEqual(["a-case"]);
+  });
+
+  test("refuses to write a case another write holds the lock of", () => {
+    const lock = join(corpusRoot, "cases", AREA, "a-case.lock");
+    fs.writeFileSync(lock, "");
+    expect(() => writeCase(corpusRoot, caseOf("scene third\nend\n"))).toThrow(
+      `${AREA}/a-case is locked by ${lock}: another write of it is under way, or one was interrupted and left the lock.`,
+    );
+    expect(readCase(corpusRoot, caseOf("")).project.get(MAIN_FILE)).toBe("scene other\nend\n");
+    fs.rmSync(lock);
   });
 });

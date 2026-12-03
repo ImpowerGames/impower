@@ -3,6 +3,7 @@ import { withExternalBodies } from "../engineUnderTest";
 import { caseFilesOf, parseCase, writeCaseFiles } from "./caseFiles";
 import { caseIdOf, type CorpusCase, type Layer, type RecordedFrom } from "./caseFormat";
 import type { CorpusStory } from "./CorpusStory";
+import { firstMalformedString } from "./corpusText";
 import { isScalar } from "./plainValues";
 import { replayCase } from "./replayCase";
 
@@ -34,6 +35,9 @@ export const storyUnrecordableReason = (story: CorpusStory): string | null => {
     if (text.includes("\r")) {
       return `its source ${path} holds a carriage return, and a case's files end their lines with line feeds alone`;
     }
+  }
+  if (firstMalformedString(story.records) !== null) {
+    return "the VM returned a string with a lone UTF-16 surrogate, which a case cannot carry";
   }
   if (story.ambientReads > 0) {
     return "its script read the clock or the time zone, which reach the machine and not the case's host";

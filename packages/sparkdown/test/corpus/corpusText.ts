@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 
 const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-const BYTE_ORDER_MARK = "﻿";
+const BYTE_ORDER_MARK = String.fromCharCode(0xfeff);
 
-const NEGATIVE_NUMBER = /-(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y;
+const NUMBER = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y;
 
 export const checkCorpusText = (text: string, where: string): void => {
   if (!text.isWellFormed()) {
@@ -30,8 +30,27 @@ export const readCorpusText = (file: string, where: string = file): string => {
   return text;
 };
 
+export const firstMalformedString = (value: unknown): string | null => {
+  if (typeof value === "string") {
+    return value.isWellFormed() ? null : value;
+  }
+  if (value === null || typeof value !== "object") {
+    return null;
+  }
+  for (const [key, entry] of Object.entries(value)) {
+    const malformed = key.isWellFormed() ? firstMalformedString(entry) : key;
+    if (malformed !== null) {
+      return malformed;
+    }
+  }
+  return null;
+};
+
 export const parseCorpusJson = (text: string, where: string): unknown => {
   const value: unknown = JSON.parse(text);
+  if (firstMalformedString(value) !== null) {
+    throw new Error(`${where} holds a string with a lone UTF-16 surrogate, which a case cannot carry.`);
+  }
   const containers: (Set<string> | null)[] = [];
   let expectingKey = false;
   let index = 0;
@@ -67,9 +86,9 @@ export const parseCorpusJson = (text: string, where: string): unknown => {
     } else if (char === ",") {
       expectingKey = containers.at(-1) instanceof Set;
       index += 1;
-    } else if (char === "-") {
-      NEGATIVE_NUMBER.lastIndex = index;
-      const numeral = NEGATIVE_NUMBER.exec(text)![0];
+    } else if (char === "-" || (char >= "0" && char <= "9")) {
+      NUMBER.lastIndex = index;
+      const numeral = NUMBER.exec(text)![0];
       if (Object.is(Number(numeral), -0)) {
         throw new Error(`${where} writes negative zero as the bare number ${numeral}, and a case writes it { "$number": "-0" }.`);
       }
