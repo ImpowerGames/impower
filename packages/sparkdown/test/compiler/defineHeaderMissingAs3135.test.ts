@@ -55,6 +55,12 @@ describe("a define header missing `as`", () => {
     }
   });
 
+  test("a header whose name was erased is not read as a missing `as`", () => {
+    const reported = errors("define as tone with");
+    expect(reported.some((e) => e.includes("missing `as`")), reported.join("\n")).toBe(false);
+    expect(parseSource("define as tone with\nend\n").toString()).not.toContain("LuauInheritanceMissingAs");
+  });
+
   test("the corrected header is still named when an unread token follows `with`", () => {
     const reported = errorsIn("define X typewriter with )\nend");
     expect(reported[0]).toBe(
