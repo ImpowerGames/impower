@@ -66,13 +66,9 @@ function fakeWorkspace(paths: Record<string, string>, folders: string[] = []) {
     deleteFolder: vi.fn(async () => ({ files: [], folders: [] })),
   };
   const ls = { getAssetUsage: vi.fn(async () => null) };
-  const window = {
-    recordScriptChange: vi.fn(async () => undefined),
-    recordAssetChange: vi.fn(async () => undefined),
-  };
   const settings = { autoRenameFiles: true };
-  const assets = new WorkspaceAssets({ fs, ls, window, autoRenameFiles: () => settings.autoRenameFiles } as never);
-  return { assets, fs, ls, window, files, settings };
+  const assets = new WorkspaceAssets({ fs, ls, autoRenameFiles: () => settings.autoRenameFiles } as never);
+  return { assets, fs, ls, files, settings };
 }
 
 const dropped = (name: string) => ({ name, getBuffer: async () => new ArrayBuffer(1) });
@@ -241,11 +237,10 @@ describe("the Assets page's file intents", () => {
   });
 
   it("renames a file in place, keeping its extension, and moves its references when scripts use it", async () => {
-    const { assets, fs, window, settings } = fakeWorkspace({ "Assets/Audio/theme.wav": "wav", "Assets/Audio/rain.wav": "wav" });
+    const { assets, fs, settings } = fakeWorkspace({ "Assets/Audio/theme.wav": "wav", "Assets/Audio/rain.wav": "wav" });
     await assets.load();
     expect(await assets.rename("Assets/Audio/theme.wav", "harbor")).toBe("Assets/Audio/harbor.wav");
     expect(fs.renameFileWithReferences).toHaveBeenCalledWith(PROJECT, "Assets/Audio/theme.wav", "Assets/Audio/harbor.wav");
-    expect(window.recordScriptChange).toHaveBeenCalledTimes(1);
     expect(mocks.recordMove).toHaveBeenCalledWith(PROJECT, "Assets/Audio/theme.wav", "Assets/Audio/harbor.wav", false);
     settings.autoRenameFiles = false;
     await assets.rename("Assets/Audio/harbor.wav", "bay");

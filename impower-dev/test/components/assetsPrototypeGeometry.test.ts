@@ -218,7 +218,7 @@ describe("Assets page parts against the Folio prototype (I-2415)", () => {
     workspace.state.value = {
       ...state,
       project: { ...state.project, name: "The Midnight Jukebox" },
-      sync: { ...state.sync, status: "cached" },
+      storage: { ...state.storage, status: "cached" },
     } as WorkspaceCache;
     return h(
       ui.SidebarLayout,

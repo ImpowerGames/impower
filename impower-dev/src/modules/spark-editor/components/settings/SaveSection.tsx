@@ -1,6 +1,5 @@
 import {
   Button,
-  CloudIcon,
   DeviceIcon,
   DownloadIcon,
   FolderIcon,
@@ -8,15 +7,12 @@ import {
   SettingsList,
   SettingsRow,
   SettingsSection,
-  SignOutIcon,
 } from "@impower/impower-ui/components";
-import { useComputed } from "@preact/signals";
 import { useRef, useState } from "preact/hooks";
 import { downloadProjectZip } from "../../utils/downloadProjectZip";
-import { WorkspaceConstants } from "../../workspace/WorkspaceConstants";
 import { importOutcomeSentence } from "../../workspace/projectImport";
 import workspace from "../../workspace/WorkspaceStore";
-import { useLocalSaveLabel, useSaveStatus } from "../drive-sync";
+import { localSaveLabel } from "../../workspace/saveStatus";
 import type { SettingsSectionInfo } from "./sections";
 
 type WorkspaceWindow =
@@ -38,17 +34,9 @@ const BACKUP_DETAIL: Record<Backup, string> = {
 const IMPORT_DETAIL =
   "Replace this project with the contents of a backup. Files the backup lacks are removed.";
 
-const CLOUD_DETAIL =
-  "Keep a copy on Google Drive for online backup, revision history and working on other devices. Optional; nothing here needs an account.";
-
-export default function SaveSyncSection({ section }: { section: SettingsSectionInfo }) {
-  const localLabel = useLocalSaveLabel();
-  const syncStatus = useComputed(() => workspace.signals.syncStatus.value).value;
-  const account = workspace.signals.account.value;
-  const projectId = workspace.signals.projectId.value;
-  const onDrive =
-    !!projectId && projectId !== WorkspaceConstants.LOCAL_PROJECT_ID;
-  const driveStatus = useSaveStatus();
+export default function SaveSection({ section }: { section: SettingsSectionInfo }) {
+  const storageStatus = workspace.signals.storageStatus.value;
+  const localLabel = localSaveLabel(storageStatus);
   const [backup, setBackup] = useState<Backup>("idle");
   const picker = useRef<HTMLInputElement | null>(null);
 
@@ -68,9 +56,9 @@ export default function SaveSyncSection({ section }: { section: SettingsSectionI
   const importOutcome = workspace.signals.importOutcome.value;
   const outcomeSentence = importOutcome && importOutcomeSentence(importOutcome);
   const importDetail =
-    syncStatus === "importing" ? (
+    storageStatus === "importing" ? (
       "Replacing the project…"
-    ) : syncStatus === "import_error" || importOutcome?.status === "failed" ? (
+    ) : storageStatus === "import_error" || importOutcome?.status === "failed" ? (
       <span class="text-error-strong">
         {outcomeSentence ?? "Could not import that backup."}
       </span>
@@ -135,7 +123,7 @@ export default function SaveSyncSection({ section }: { section: SettingsSectionI
               />
               <Button
                 variant="quiet"
-                disabled={syncStatus === "importing"}
+                disabled={storageStatus === "importing"}
                 onClick={() => picker.current?.click()}
               >
                 <FolderIcon />
@@ -144,65 +132,6 @@ export default function SaveSyncSection({ section }: { section: SettingsSectionI
             </>
           }
         />
-        {account ? (
-          <SettingsRow
-            id="save-cloud"
-            icon={<CloudIcon />}
-            name="Backup & sync online"
-            wrap
-            detail={
-              <>
-                <span data-account-name class="block font-semibold text-ink">
-                  {account.displayName || account.email}
-                </span>
-                <span data-drive-status class="block">
-                  {onDrive && driveStatus ? driveStatus.text : account.email}
-                </span>
-              </>
-            }
-            control={
-              <div class="ml-auto flex flex-none flex-wrap justify-end gap-1">
-                <Button
-                  variant="quiet"
-                  disabled={!!account.offline}
-                  onClick={() =>
-                    void withWindow((win) => win.openProjectFromDrive())
-                  }
-                >
-                  <DownloadIcon />
-                  <span>Open a project from Drive</span>
-                </Button>
-                <Button
-                  variant="quiet"
-                  onClick={() =>
-                    void withWindow((win) => win.signOutOfGoogleDrive())
-                  }
-                >
-                  <SignOutIcon />
-                  <span>Disconnect</span>
-                </Button>
-              </div>
-            }
-          />
-        ) : (
-          <SettingsRow
-            id="save-cloud"
-            icon={<CloudIcon />}
-            name="Backup & sync online"
-            detail={CLOUD_DETAIL}
-            control={
-              <Button
-                variant="quiet"
-                onClick={() =>
-                  void withWindow((win) => win.signInToGoogleDrive())
-                }
-              >
-                <CloudIcon />
-                <span>Connect Google Drive</span>
-              </Button>
-            }
-          />
-        )}
       </SettingsList>
     </SettingsSection>
   );

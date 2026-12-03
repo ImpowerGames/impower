@@ -12,7 +12,7 @@ import AppearanceSection from "./AppearanceSection";
 import FileTypesSection from "./FileTypesSection";
 import MetadataSection from "./MetadataSection";
 import PreviewSection from "./PreviewSection";
-import SaveSyncSection from "./SaveSyncSection";
+import SaveSection from "./SaveSection";
 import ScreenplaySection from "./ScreenplaySection";
 import ScriptEditorSection from "./ScriptEditorSection";
 import {
@@ -36,7 +36,7 @@ const SECTION_BODIES: Partial<
   "screenplay-settings": ScreenplaySection,
   "add-folder-preferences": AddMenuSection,
   "file-types": FileTypesSection,
-  "save-settings": SaveSyncSection,
+  "save-settings": SaveSection,
 };
 
 const SETTINGS_PAGE_ID = "settings-page";

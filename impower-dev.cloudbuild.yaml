@@ -1,16 +1,6 @@
-availableSecrets:
-  secretManager:
-    - versionName: projects/$PROJECT_ID/secrets/GOOGLE_API_KEY/versions/1
-      env: BROWSER_GOOGLE_API_KEY
-    - versionName: projects/$PROJECT_ID/secrets/GOOGLE_OAUTH_CLIENT_ID/versions/1
-      env: BROWSER_GOOGLE_OAUTH_CLIENT_ID
-
 steps:
   - name: gcr.io/cloud-builders/docker
     entrypoint: bash
-    secretEnv:
-      - BROWSER_GOOGLE_API_KEY
-      - BROWSER_GOOGLE_OAUTH_CLIENT_ID
     args:
       - -lc
       - |
@@ -19,8 +9,6 @@ steps:
           -t "$_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$REPO_NAME/$_SERVICE_NAME:$COMMIT_SHA" \
           -f impower-dev/Dockerfile \
           --build-arg VITE_SPARKDOWN_PLAYER_ORIGIN="$_VITE_SPARKDOWN_PLAYER_ORIGIN" \
-          --build-arg BROWSER_GOOGLE_API_KEY="$$BROWSER_GOOGLE_API_KEY" \
-          --build-arg BROWSER_GOOGLE_OAUTH_CLIENT_ID="$$BROWSER_GOOGLE_OAUTH_CLIENT_ID" \
           .
     id: Build
   - name: gcr.io/cloud-builders/docker
