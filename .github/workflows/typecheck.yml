@@ -99,6 +99,9 @@ jobs:
       patterns: |
         scripts/**
         test/**
+        .agents/test/hook-tests-placement.test.mjs
+        .agents/test/scripts/windows-hide.test.mjs
+        .github/workflows/hook-tests.yml
         .github/workflows/typecheck.yml
         .github/workflows/changed-paths.yml
         .github/scripts/changed-paths.mjs
@@ -119,16 +122,24 @@ jobs:
             /scripts/
             /test/
             /package.json
+            /.agents/test/hook-tests-placement.test.mjs
+            /.agents/test/scripts/windows-hide.test.mjs
+            /.github/workflows/hook-tests.yml
+            /.github/scripts/changed-paths.mjs
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Test the esbuild watch helper
         run: node test/scripts/esbuild-watch.test.mjs
-      - name: Test the benchmarks without the workspace install
-        run: |
-          node test/scripts/bench/engine-bench.test.mjs
-          node test/scripts/bench/preview-fixture.test.mjs
+      - name: Test the engine benchmark without the workspace install
+        run: node test/scripts/bench/engine-bench.test.mjs
+      - name: Test the preview benchmark fixture without the workspace install
+        run: node test/scripts/bench/preview-fixture.test.mjs
+      - name: Check that product scripts import no agent tooling
+        run: node .agents/test/hook-tests-placement.test.mjs
+      - name: Check that product scripts hide the processes they start
+        run: node .agents/test/scripts/windows-hide.test.mjs
 
   typecheck:
     needs: [changes, tsc, script-changes, script-tests]

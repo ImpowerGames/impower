@@ -45,6 +45,7 @@ jobs:
         CLAUDE.md
         .gitignore
         package.json
+        packages/sparkle/package.json
         .vscode/settings.json
         vscode-sparkdown/package.json
         vscode-sparkdown/scripts/f5.mjs
@@ -98,6 +99,12 @@ jobs:
         .agents/skills/drive-vscode-web/**
         .agents/skills/drive-web-editor/**
         .agents/skills/review-pr/**
+        .agents/skills/orchestrate-issues/*.mjs
+        .agents/skills/ask-maintainer/*.mjs
+        .agents/skills/references/*.mjs
+        .agents/skills/file-task/SKILL.md
+        .agents/templates/issues/**
+        .agents/github-app.mjs
         .claude/agents/**
         .claude/reviewer-defaults.json
         .claude/reviewer-models.json
@@ -129,6 +136,7 @@ jobs:
         .vscode/tasks.json
         .github/workflows/hook-tests.yml
         .github/workflows/changed-paths.yml
+        .github/scripts/changed-paths.mjs
         packages/codemirror-vscode-lsp-client/src/shortcutTable.ts
 
   skills-checks:
@@ -184,6 +192,8 @@ jobs:
             /vscode-sparkdown/package.json
             /vscode-sparkdown/scripts/f5.mjs
             vitest.config.ts
+            *.yaml
+            *.yml
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:

@@ -21,6 +21,7 @@ const runnerDocs = new Set([
   ".agents/skills/references/runner-reviewer-defaults.md",
   ".agents/skills/references/runner-filing.md",
   ".agents/skills/references/runner-writing.md",
+  ".agents/scripts/agent-notification-alerts/README.md",
 ]);
 const vendoredAllowances = new Map([
   [".agents/skills/modern-web-guidance/SKILL.md", ["CLAUDE.md"]],

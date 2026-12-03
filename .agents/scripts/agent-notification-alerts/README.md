@@ -68,7 +68,7 @@ change; a running session may need to restart to discover them.
 For Claude Code, register an absolute path to this program (replace the example):
 
 ```powershell
-claude mcp add --transport stdio --scope user agent-alerts --env AGENT_ALERT_APP=claude -- node "C:/path/to/impower/scripts/agent-notification-alerts/src/main.mjs" mcp
+claude mcp add --transport stdio --scope user agent-alerts --env AGENT_ALERT_APP=claude -- node "C:/path/to/impower/.agents/scripts/agent-notification-alerts/src/main.mjs" mcp
 claude mcp get agent-alerts
 ```
 
@@ -87,7 +87,7 @@ timeout to allow queued notifications if you run many agents.
 For Codex (CLI and desktop share its MCP config):
 
 ```powershell
-codex mcp add agent-alerts --env AGENT_ALERT_APP=codex -- node "C:/path/to/impower/scripts/agent-notification-alerts/src/main.mjs" mcp
+codex mcp add agent-alerts --env AGENT_ALERT_APP=codex -- node "C:/path/to/impower/.agents/scripts/agent-notification-alerts/src/main.mjs" mcp
 codex mcp get agent-alerts
 ```
 

@@ -378,14 +378,14 @@ try {
     const output = await new Promise((resolve, reject) => execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", fileURLToPath(new URL("../../scripts/reviewer-execution-client.ps1", import.meta.url)), "tests"], { env: { ...process.env, ...service.environment }, windowsHide: true }, (error, stdout) => error ? reject(error) : resolve(stdout)));
     assert.equal(JSON.parse(output).passed, true, "Windows client requires no sandbox access to the Node installation");
     const quotedRoot = path.join(scratch, "client ' $(Write-Output unexpected)");
-    fs.mkdirSync(path.join(quotedRoot, "scripts"), { recursive: true });
+    fs.mkdirSync(path.join(quotedRoot, ".agents", "scripts"), { recursive: true });
     fs.copyFileSync(fileURLToPath(new URL("../../scripts/reviewer-execution-client.ps1", import.meta.url)), path.join(quotedRoot, ".agents/scripts/reviewer-execution-client.ps1"));
     const quotedOutput = await new Promise((resolve, reject) => execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", executionClientCommand(quotedRoot) + " tests"], { env: { ...process.env, ...service.environment }, windowsHide: true }, (error, stdout) => error ? reject(error) : resolve(stdout)));
     assert.equal(JSON.parse(quotedOutput).passed, true, "the supplied PowerShell command preserves literal shell metacharacters in paths");
   } else console.log("SKIP: Windows PowerShell client runs in the Windows matrix leg");
   if (process.platform !== "win32") {
     const quotedRoot = path.join(scratch, "client ' $(printf unexpected)");
-    fs.mkdirSync(path.join(quotedRoot, "scripts"), { recursive: true });
+    fs.mkdirSync(path.join(quotedRoot, ".agents", "scripts"), { recursive: true });
     fs.copyFileSync(fileURLToPath(new URL("../../scripts/reviewer-execution-client.mjs", import.meta.url)), path.join(quotedRoot, ".agents/scripts/reviewer-execution-client.mjs"));
     const quotedOutput = await new Promise((resolve, reject) => execFile("sh", ["-c", executionClientCommand(quotedRoot) + " tests"], { env: { ...process.env, ...service.environment }, windowsHide: true }, (error, stdout) => error ? reject(error) : resolve(stdout)));
     assert.equal(JSON.parse(quotedOutput).passed, true, "the supplied POSIX command preserves literal shell metacharacters in paths");

@@ -213,12 +213,12 @@ function enclosingObject(text, index) {
   return text.slice(open);
 }
 
-const listed = execFileSync("git", ["ls-files", "-z", "--", ".agents", ".claude/hooks", ".github/scripts", "scripts"], { cwd: root, encoding: "utf8", windowsHide: true })
+const listed = execFileSync("git", ["ls-files", "-z", "--", ".agents", ".claude/hooks", ".github/scripts", "scripts", "test"], { cwd: root, encoding: "utf8", windowsHide: true })
   .split("\0")
   .filter((f) => /\.(?:mjs|cjs|js)$/.test(f) && !f.includes("/node_modules/") && f !== ".agents/test/scripts/windows-hide.test.mjs");
 const files = listed.filter((f) => fs.existsSync(path.join(root, f)));
-if (files.length < listed.length) console.log(`SKIP: ${listed.length - files.length} product scripts under scripts/ are outside this checkout`);
-assert.ok(files.includes("scripts/typecheck.mjs") && files.includes(".agents/test/scripts/test-suite.test.mjs"), "tooling script discovery is incomplete");
+if (files.length < listed.length) console.log(`SKIP: ${listed.length - files.length} scripts are outside this checkout; Hook Tests scans the agent tooling and the Typecheck script-tests job scans scripts/ and test/`);
+assert.ok(files.includes("scripts/typecheck.mjs") && listed.includes(".agents/test/scripts/test-suite.test.mjs") && listed.includes("test/scripts/esbuild-watch.test.mjs"), "tooling script discovery is incomplete");
 
 const problems = [];
 const detached = [];
