@@ -2,7 +2,7 @@
 
 The corpus states what a story VM does as data. Each case is a story, a list of operations to perform on it, and what each operation returns. A VM is right when it replays every case and returns what the case expects.
 
-The operations are those of the VM's surface, which `docs/engine/vm-surface.md` specifies. This document specifies the files: where a case is, what each file holds, how a runner performs a step and how it compares what the VM returned. A runner in any language can be written from this document, the surface's specification and the schemas under `schema/`.
+The operations are those of the VM's surface, which `docs/engine/vm-surface.md` specifies. This document specifies the files: where a case is, what each file holds, how a runner performs a step and how it compares what the VM returned. A runner in any language can be written from this document, the surface's specification, `docs/engine/binary-program.md` for the packed programs, and the schemas under `schema/`.
 
 ## Layout
 
@@ -17,7 +17,7 @@ corpus/
 
 An area groups cases about one subject, and a case's name says what it shows. Both are lowercase words and numbers joined by hyphens. A case is named everywhere by `<area>/<name>`.
 
-Every file is UTF-8 text with line feeds as line ends.
+Every file under `cases/` and `exemptions/`, and every JSON file under `build/`, is UTF-8 text whose lines end in a line feed alone, with no carriage return anywhere. The `.bin` files under `build/` are bytes.
 
 ## A case
 
@@ -27,11 +27,15 @@ A case is one folder.
 | --- | --- | --- |
 | `case.json` | the case's marks | `schema/case.schema.json` |
 | `steps.json` | the steps, a JSON array in the order they are performed | `schema/steps.schema.json` |
-| `expected.jsonl` | the expected records, one JSON object on each line, the first line for the first step | `schema/record.schema.json`, for each line |
+| `expected.jsonl` | the expected records, one JSON object on each line | `schema/record.schema.json`, for each line |
 | `edits/<edit>/` | the files of one edit to the project, each at the path of the project file it replaces | |
 | every other file | the project: `main.sd`, which is the script the story is compiled from, and any file beside it or in a folder below | |
 
-A case holds as many records as steps. Steps and records are numbered from 1, so record 3 is on line 3 of `expected.jsonl` and belongs to the third step.
+A case holds as many records as steps. Steps and records are numbered from 1: record 3 is on line 3 of `expected.jsonl`, belongs to the third step, and has that step's `op`. `expected.jsonl` has no blank line, and its last line ends in a line feed.
+
+A project file's path has no colon, since a [position](#positions) uses the colon to end the path. An edit's folder name is a name as areas' are. Every folder under `edits/` is the edit of some `setProgram` step, and every file in it replaces a file the project holds.
+
+A reader refuses a case that breaks any rule of this document, as well as one its schemas refuse.
 
 ### Marks
 
@@ -41,7 +45,7 @@ A case holds as many records as steps. Steps and records are numbered from 1, so
 | --- | --- |
 | `area` | the area the case is filed under, the same as its folder's |
 | `layer` | `"story"` for a case whose records were recorded from the TypeScript VM, or `"luau"` for a case whose records state what Luau does |
-| `tolerance` | absent, or `"one-ulp"` for a case whose numbers are compared with the tolerance [Comparing](#comparing) gives |
+| `tolerance` | absent, or `"one-ulp"` for a case whose story numbers are compared with the tolerance [Comparing](#comparing) gives |
 | `recordedFrom` | absent, or the test the case was recorded from: `file`, the test file's path in the repository, and `test`, the test's full name |
 
 ### The project and its program
@@ -69,7 +73,7 @@ An operation that declines does not fail a case. Its record says that it decline
 
 The VM is constructed with a host that gives the same answers on every machine: `unixTime()`, `clock()` and `localOffset(unixTime)` return 0, and `log` and `progress` do nothing.
 
-A step that produces something only its own VM can read gives it a name in the field `as`, and a later step refers to it by that name. The text of a save is such a thing: the record of the step that wrote it leaves the text out, and the runner keeps the text under the name. Names are unique within a case.
+A step that produces something only its own VM can read gives it a name in the field `as`, and a later step refers to it by that name. The text of a save is such a thing: the record of the step that wrote it leaves the text out, and the runner keeps the text under the name. No two `toSave` steps of a case take the same name, even when the first declined, and a `loadSave` step names the save of an earlier `toSave` step whose record is a success.
 
 ## Steps
 
@@ -90,13 +94,15 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `toSave` | `gameVersion`, and `as`, the name the save takes | `toSave(gameVersion)` |
 | `loadSave` | `save`, the name an earlier `toSave` step gave | `loadSave(save)` with that save's text |
 
-The `args` of a `start` step are literals, as the surface's `Literal`: nil, a boolean, a number, a string, or a table written `{ "entries": [...] }`. Their numbers are written as [values](#values) write them.
+The `args` of a `start` step are literals, as the surface's `Literal`: nil, a boolean, a number, a string, or a table written `{ "entries": [...] }`, each entry `{ "value": ... }` or `{ "key": ..., "value": ... }` with a key that is not nil. Their numbers are written as [values](#values) write them.
+
+The budgets of a `run` step's options are whole numbers, and the surface says what a negative one means. `steps` and `callbackSteps` count instructions of the packed program, so a case that sets either holds for the program the pack step writes from the current compiler, and a change to how the compiler lays out that program can move where the run stops.
 
 ### An edit
 
 A `setProgram` step applies an edited source as a program update. The files under `edits/<edit>/` are the new text of the project files at the same paths, and every other project file stays as it is.
 
-The pack step makes the update the way an editor would. For each file of the edit, in the order of their paths, it replaces one stretch of the file's text: the text between the longest prefix the old and the new text share and the longest suffix they share after that prefix. It then compiles the project again and packs the update from the program before to the program after. A runner that has no compiler takes `update-<n>.bin`.
+The pack step makes the update the way an editor would. For each file of the edit, in the order of their paths, it replaces one stretch of the file's text: the text between the longest prefix the old and the new text share and the longest suffix they share after that prefix. It then compiles the project again and packs the update from the program before to the program after. Paths are ordered, and the prefix and suffix measured, in UTF-16 code units. A runner that has no compiler takes `update-<n>.bin`.
 
 ## Records
 
@@ -107,10 +113,12 @@ A record is one object. `op` repeats the step's `op`, and the other fields are w
 - A value is written as [Values](#values) gives it.
 - What belongs to one VM or to one build of the compiler is left out, since two VMs that both play the story correctly differ in it. The table below says what each record leaves out.
 
+A case's program and its updates are built from its own sources, so a VM accepts them. The records of `createVm` and `setProgram` are therefore always successes, and the format has no record of either declining.
+
 | `op` | The record holds | Left out |
 | --- | --- | --- |
-| `createVm` | `ok`; on success `diagnostics`, a list of [declaration diagnostics](#shared-shapes) | `vm` |
-| `setProgram` | `ok`; on success `declarations`, `"carried"` or `"rerun"`, and `diagnostics`, a list of declaration diagnostics | |
+| `createVm` | `"ok": true` and `diagnostics`, a list of [declaration diagnostics](#shared-shapes) | `vm` |
+| `setProgram` | `"ok": true`, `declarations`, `"carried"` or `"rerun"`, and `diagnostics`, a list of declaration diagnostics | |
 | `reset` | `diagnostics`, a list of declaration diagnostics | |
 | `start` | `ok` | `diagnostics` and `skipped`, which are empty for a start with no preset |
 | `run` | `stop`, `standing`, `diagnostics`, `conditions`, `draws` and `ambientReads` | `steps`, a count of instructions, which belongs to one build of the compiler; `breaks`, `executed` and `beatAddresses`, which are empty for a run that asks for none of them |
@@ -131,7 +139,7 @@ A save is compared by what it loads and never by its text: a case writes a save,
 | beat | `text`, `styledText`, `tags` (a list of strings) and `display` (a list of values, one for each display table) |
 | choice | `index`, `address` (a position), `text`, `styledText` and `tags` |
 | menu | `site` (a position), `caption` (a beat or `null`) and `choices` (a list of choices) |
-| standing | `status`, `untouched`, `at`, `previous`, `restsAfter` (each a position or `null`) and `callDepth` |
+| standing | `status`, `untouched`, `at`, `previous` and `restsAfter` (each a position or `null`), and `callDepth` |
 | diagnostic | `severity`, `message` and `address` (a position or `null`) |
 | declaration diagnostic | a diagnostic, with `declaration` (a position) and `global` |
 | condition | `site` (a position) and `value` |
@@ -151,29 +159,29 @@ Every list in a record is in the order the operation returned it, and is compare
 
 An address names an instruction of one compiled program, so its number changes whenever the compiler lays a program out differently. A record therefore writes an address as a position: the place in the source where the instruction's range begins, as the program's line rows give it.
 
-A position is the text `<file>:<line>:<column>`. `<file>` is the path of the project file, `<line>` and `<column>` are counted from 1, and an instruction whose line row gives no range takes column 1 of its statement's line. The address `TOP_LEVEL_START`, which a menu's `site` holds when the story has executed nothing since it was placed, is written `start`.
+A position is the text `<file>:<line>:<column>`. `<file>` is the path of the project file, `<line>` and `<column>` are counted from 1, and the column counts UTF-16 code units. An instruction whose line row gives no range takes column 1 of its statement's line. The address `TOP_LEVEL_START` (-1), which a menu's `site` holds when the story has executed nothing since it was placed, is written `start`.
 
-A runner turns each address the VM returns into its position before it compares. `program.positions.json` gives the position of every address of a case's program as one object, each key an address in decimal and each value its position. After a `setProgram` step the addresses are those of the new program, which `update-<n>.positions.json` gives.
+A runner turns each address the VM returns into its position before it compares. `program.positions.json` is one object: each key is an address in decimal, and each value is that address's position. Its keys are, for every chunk of the program, the address of each of its instructions (each even word offset below the length of its code) and, for a chunk with no code, the address of offset 0, which is where a story rests after a statement whose last instruction ends a beat. It has no key for `TOP_LEVEL_START`, which a runner writes `start` itself. After a `setProgram` step the addresses are those of the new program, which `update-<n>.positions.json` gives.
 
 ## Values
 
 A value is nil, a boolean, a number, a string, a list or a map, as the surface's `Value`, and it is written as the JSON of the same shape with two additions:
 
-- A number JSON cannot write is the object `{ "$number": <text> }`, where the text is `"nan"`, `"inf"`, `"-inf"` or `"-0"`.
-- A map key that begins with `$` is written with one more `$` before it, and read with that one taken off, so no map is mistaken for such a number.
+- A number JSON cannot write is the object `{ "$number": <text> }`, where the text is `"nan"`, `"inf"`, `"-inf"` or `"-0"`, and the object has no other key. Negative zero is written only so: a bare `-0` in a case's JSON reads as negative zero in some readers and as zero in others, so a reader refuses it.
+- A map key that begins with `$` is written with one more `$` before it, and read with that one taken off, so no map is mistaken for such a number. A map key written with a single leading `$` is refused.
 
 ## Comparing
 
-Two records match when they hold the same fields and every field's value matches. Maps match by their keys, in any order. Lists match entry by entry, in order. Strings, booleans and `null` match themselves. A number matches the same number only: negative zero does not match zero, and `nan` matches `nan`.
+Two records match when they hold the same fields and every field's value matches. A field is present only as a record's own key. Maps match by their keys, in any order. Lists match entry by entry, in order. Strings, booleans and `null` match themselves. A number matches the same number only: negative zero does not match zero, and `nan` matches `nan`.
 
-A case marked `"tolerance": "one-ulp"` compares numbers more loosely, for results of functions such as `math.sin`, `math.exp` and `math.pow`, which two correct VMs can round differently in the last place:
+A case marked `"tolerance": "one-ulp"` compares the story's own numbers more loosely, for results of functions such as `math.sin`, `math.exp` and `math.pow`, which two correct VMs can round differently in the last place. The story's own numbers are those in the fields named `text`, `styledText`, `display`, `values` and `value`, and in everything inside them. Every other field, a position, a count, an index or a diagnostic's message among them, is compared exactly.
 
 - Two numbers match when they are equal or are neighbouring doubles, with no double between them. Zero matches negative zero. An infinity and `nan` match only themselves.
-- Two strings match when they are equal apart from their numerals. A numeral is an optional minus sign, digits with an optional decimal point (or a decimal point and digits), and an optional exponent of `e` or `E`, an optional sign and digits. The strings must hold the same number of numerals with the same text between them, and each pair of numerals must match as numbers when read as doubles.
+- Two strings match when they are equal apart from their numerals. A numeral is an optional minus sign, digits with an optional decimal point (or a decimal point and digits), and an optional exponent of `e` or `E`, an optional sign and digits. The strings must hold the same number of numerals with the same text between them, and each pair of numerals must be the same text, or must read as two different finite doubles that are neighbours. A numeral too large for a double, such as `1e999`, therefore matches only itself, and `1` does not match `1.0` or `01`.
 
 ## Exemptions
 
-Where the TypeScript VM differs from what a case expects, the case is on the exemption list of its area, `exemptions/<area>.jsonl`. Each line is one object, which `schema/exemption.schema.json` checks:
+Where the TypeScript VM differs from what a case expects, the case is on the exemption list of its area, `exemptions/<area>.jsonl`. Each line is one object, which `schema/exemption.schema.json` checks, with no blank line and a line feed after the last:
 
 | Field | Holds |
 | --- | --- |
@@ -181,7 +189,7 @@ Where the TypeScript VM differs from what a case expects, the case is on the exe
 | `reason` | how the TypeScript VM differs |
 | `ticket` | the ticket that tracks the difference, written `I-<number>` |
 
-The TypeScript runner skips the cases on the list. Every other VM runs them.
+A case is listed at most once. The TypeScript runner skips the cases on the list. Every other VM runs them.
 
 ## Recording a case
 
@@ -191,10 +199,15 @@ Expected records are recorded from tests and never typed. A test that drives its
 SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown test/runtime/Choices.test.ts
 ```
 
-- A case is written only when its test passed, and only after the written case has replayed with the same records, so a case never holds an answer its own test rejected.
+- The harness writes a file's cases after the last of its tests has finished, and writes the case of a test only when the test's final result is a pass. A test marked as expected to fail is never recorded.
+- Before it writes a case, the harness reads the case back from the files it is about to write and replays it, so a written case has replayed with the records it holds.
 - A test that makes a story and never plays it writes no case.
-- The area is the test file's name and the case's name is the test's title, both lowered and joined by hyphens. A title longer than 72 characters is cut and ends in a hash of the whole title. The second story a test plays takes the name with `-2` after it, and so on.
-- A test may bind a function of its script from outside, declared in the test's source as `external name(parameters)`. A case holds no such declaration: its source holds each one as a function that returns the constant the test's function returned. A test whose external returns different values, or a table, is not recorded.
+- The area is the test file's name and the case's name is the test's title, both lowered and joined by hyphens. A name longer than 72 characters is cut and ends in a hash of the whole title. The stories a test played are numbered in the order the test made them, counting only those it played: the second takes the name with `-2` after it, and so on.
+- The harness replaces a case only when the case it replaces was recorded from the same test, so two test files of one name in different folders cannot overwrite each other's cases.
+- A test may bind a function of its script from outside, declared in the test's source as `external name(parameters)`. A case holds no such declaration: its source holds each one as a function that returns the constant the test's function returned. A test whose external returns different values over the test, a binding made again included, or a table, is not recorded.
+- The script's clock and time-zone functions reach the machine and not the host until I-3022 moves them behind it, so a test whose records count such a read in `ambientReads` is not recorded. A test whose source holds a carriage return is not recorded either.
+
+A case proves what the VM returned for the steps the test made. What the compiler reports for the source, its error and warning messages, stays with the test, which goes on checking it in its ordinary run.
 
 ## The TypeScript runner
 
@@ -203,3 +216,5 @@ SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown tes
 ```sh
 node scripts/test-suite.mjs run packages/sparkdown test/corpus/corpusRunner.test.ts
 ```
+
+`packages/sparkdown/test/corpus/corpusBuild.test.ts` replays the same cases as a runner with no compiler would, from the files the pack step writes into a build folder and nothing else.

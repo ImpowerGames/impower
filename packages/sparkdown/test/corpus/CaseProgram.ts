@@ -5,7 +5,9 @@ import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
 import { addressOf, chunkId, codeWords } from "../../src/program/ProgramChunk";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
+import { positionAt } from "../textPositions";
 import { MAIN_FILE, TOP_LEVEL_POSITION, type Files, type Position } from "./caseFormat";
+import type { CaseSource } from "./CasePlayer";
 
 const PROJECT_URI = "inmemory:///";
 
@@ -20,11 +22,6 @@ const fileOf = (uri: string): string => {
 
 const byPath = (files: Files): [string, string][] =>
   [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-
-const positionAt = (text: string, offset: number): { line: number; character: number } => {
-  const before = text.slice(0, offset).split("\n");
-  return { line: before.length - 1, character: before.at(-1)!.length };
-};
 
 interface Replacement {
   readonly from: number;
@@ -52,7 +49,7 @@ const replacementOf = (before: string, after: string): Replacement => {
   };
 };
 
-export class CaseProgram {
+export class CaseProgram implements CaseSource {
   protected readonly _compiler = new SparkdownCompiler();
   protected readonly _texts: Map<string, string>;
   protected readonly _versions = new Map<string, number>();
@@ -61,7 +58,10 @@ export class CaseProgram {
   protected _loaded: ProgramRoot;
   protected _packed: Uint8Array;
 
-  constructor(project: Files) {
+  constructor(
+    project: Files,
+    protected readonly _edits: ReadonlyMap<string, Files> = new Map(),
+  ) {
     if (!project.has(MAIN_FILE)) {
       throw new Error(`A case's project holds ${MAIN_FILE}, and this one does not.`);
     }
@@ -99,7 +99,15 @@ export class CaseProgram {
     return this._packed;
   }
 
-  edit(files: Files): void {
+  update(_step: number, edit: string): void {
+    const files = this._edits.get(edit);
+    if (!files) {
+      throw new Error(`The case holds no edit named ${edit}.`);
+    }
+    this.edit(files);
+  }
+
+  protected edit(files: Files): void {
     for (const [path, text] of byPath(files)) {
       const before = this._texts.get(path);
       if (before === undefined) {

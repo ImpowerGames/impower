@@ -12,6 +12,7 @@ import type { ProgramRoot } from "../src/program/ProgramRoot";
 import { ProgramStory } from "../src/program/ProgramStory";
 import { createStoryVm, type StoryVmCreated } from "../src/program/storyVm/StoryVm";
 import type { Host, VmOptions } from "../src/vm";
+import { CORPUS_HOST } from "./corpus/CasePlayer";
 
 const TEST_EXTERNAL = "__test_external";
 
@@ -115,14 +116,7 @@ export function testStory(
   return story;
 }
 
-export const fixedHost = (host: Partial<Host> = {}): Host => ({
-  log: () => {},
-  unixTime: () => 0,
-  clock: () => 0,
-  localOffset: () => 0,
-  progress: () => {},
-  ...host,
-});
+export const fixedHost = (host: Partial<Host> = {}): Host => ({ ...CORPUS_HOST, ...host });
 
 export function testVm(
   root: ProgramRoot | undefined,

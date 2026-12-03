@@ -7,6 +7,14 @@ export interface Difference {
   readonly actual: Plain | undefined;
 }
 
+export const TOLERANT_FIELDS: ReadonlySet<string> = new Set([
+  "text",
+  "styledText",
+  "display",
+  "values",
+  "value",
+]);
+
 const NUMERAL = /-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
 
 const SIGN_BIT = 1n << 63n;
@@ -29,14 +37,25 @@ const withinOneUlp = (expected: number, actual: number): boolean => {
   return distance >= -1n && distance <= 1n;
 };
 
-const sameNumber = (expected: number, actual: number, tolerance: Tolerance | undefined): boolean =>
-  tolerance === "one-ulp" ? withinOneUlp(expected, actual) : Object.is(expected, actual);
-
-const sameText = (expected: string, actual: string, tolerance: Tolerance | undefined): boolean => {
+const sameNumeral = (expected: string, actual: string): boolean => {
   if (expected === actual) {
     return true;
   }
-  if (tolerance !== "one-ulp") {
+  const expectedNumber = Number(expected);
+  const actualNumber = Number(actual);
+  return (
+    Number.isFinite(expectedNumber) &&
+    Number.isFinite(actualNumber) &&
+    !Object.is(expectedNumber, actualNumber) &&
+    withinOneUlp(expectedNumber, actualNumber)
+  );
+};
+
+const sameText = (expected: string, actual: string, tolerant: boolean): boolean => {
+  if (expected === actual) {
+    return true;
+  }
+  if (!tolerant) {
     return false;
   }
   const expectedNumerals = expected.match(NUMERAL) ?? [];
@@ -46,9 +65,7 @@ const sameText = (expected: string, actual: string, tolerance: Tolerance | undef
   return (
     expectedNumerals.length === actualNumerals.length &&
     expectedRest.every((text, index) => text === actualRest[index]) &&
-    expectedNumerals.every((numeral, index) =>
-      withinOneUlp(Number(numeral), Number(actualNumerals[index])),
-    )
+    expectedNumerals.every((numeral, index) => sameNumeral(numeral, actualNumerals[index]!))
   );
 };
 
@@ -57,36 +74,36 @@ type NumberLike = number | { readonly $number: "nan" | "inf" | "-inf" | "-0" };
 const isNumberLike = (plain: Plain | undefined): plain is NumberLike =>
   typeof plain === "number" || (plain !== undefined && isSpecialNumber(plain));
 
-type PlainMap = { readonly [key: string]: Plain | undefined };
+type PlainMap = { readonly [key: string]: Plain };
 
 const mapOf = (plain: Plain | undefined): PlainMap | null =>
   plain !== undefined && plain !== null && typeof plain === "object" && !Array.isArray(plain)
     ? (plain as PlainMap)
     : null;
 
-export const firstDifference = (
+const entryOf = (map: PlainMap, key: string): Plain | undefined =>
+  Object.hasOwn(map, key) ? map[key] : undefined;
+
+const differenceIn = (
   expected: Plain | undefined,
   actual: Plain | undefined,
-  tolerance?: Tolerance,
-  field = "",
+  tolerant: boolean,
+  tolerance: Tolerance | undefined,
+  field: string,
 ): Difference | null => {
   if (isNumberLike(expected) && isNumberLike(actual)) {
-    return sameNumber(numberOf(expected), numberOf(actual), tolerance)
-      ? null
-      : { field, expected, actual };
+    const expectedNumber = numberOf(expected);
+    const actualNumber = numberOf(actual);
+    const same = tolerant ? withinOneUlp(expectedNumber, actualNumber) : Object.is(expectedNumber, actualNumber);
+    return same ? null : { field, expected, actual };
   }
   if (typeof expected === "string" && typeof actual === "string") {
-    return sameText(expected, actual, tolerance) ? null : { field, expected, actual };
+    return sameText(expected, actual, tolerant) ? null : { field, expected, actual };
   }
   if (Array.isArray(expected) && Array.isArray(actual)) {
     const length = Math.max(expected.length, actual.length);
     for (let index = 0; index < length; index += 1) {
-      const difference = firstDifference(
-        expected[index],
-        actual[index],
-        tolerance,
-        `${field}[${index}]`,
-      );
+      const difference = differenceIn(expected[index], actual[index], tolerant, tolerance, `${field}[${index}]`);
       if (difference) {
         return difference;
       }
@@ -97,9 +114,10 @@ export const firstDifference = (
   const actualMap = mapOf(actual);
   if (expectedMap && actualMap) {
     for (const key of new Set([...Object.keys(expectedMap), ...Object.keys(actualMap)])) {
-      const difference = firstDifference(
-        expectedMap[key],
-        actualMap[key],
+      const difference = differenceIn(
+        entryOf(expectedMap, key),
+        entryOf(actualMap, key),
+        tolerant || (tolerance === "one-ulp" && TOLERANT_FIELDS.has(key)),
         tolerance,
         field === "" ? key : `${field}.${key}`,
       );
@@ -111,3 +129,9 @@ export const firstDifference = (
   }
   return expected === actual ? null : { field, expected, actual };
 };
+
+export const firstDifference = (
+  expected: Plain | undefined,
+  actual: Plain | undefined,
+  tolerance?: Tolerance,
+): Difference | null => differenceIn(expected, actual, false, tolerance, "");

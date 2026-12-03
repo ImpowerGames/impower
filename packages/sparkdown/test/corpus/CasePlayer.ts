@@ -1,4 +1,5 @@
 import type { ProgramAddress } from "../../src/compiler/types/ProgramAddress";
+import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { createStoryVm, type StoryVm } from "../../src/program/storyVm/StoryVm";
 import type {
   Beat,
@@ -7,7 +8,6 @@ import type {
   DeclarationDiagnostic,
   Diagnostic,
   Host,
-  Literal,
   Menu,
   Standing,
   StartTarget,
@@ -19,7 +19,6 @@ import type {
   ChoiceRecord,
   DeclarationDiagnosticRecord,
   DiagnosticRecord,
-  Files,
   MenuRecord,
   Position,
   RecordOf,
@@ -30,8 +29,13 @@ import type {
   StepRecord,
   StopRecord,
 } from "./caseFormat";
-import type { CaseProgram } from "./CaseProgram";
-import { fromPlain, toPlain } from "./plainValues";
+import { fromPlain, fromPlainLiteral, toPlain } from "./plainValues";
+
+export interface CaseSource {
+  readonly loaded: ProgramRoot;
+  positionOf(address: ProgramAddress): Position;
+  update(step: number, edit: string): void;
+}
 
 export const CORPUS_HOST: Host = {
   log: () => {},
@@ -43,14 +47,14 @@ export const CORPUS_HOST: Host = {
 
 export class CasePlayer {
   protected _vm: StoryVm | null = null;
+  protected _played = 0;
+  protected readonly _saveNames = new Set<string>();
   protected readonly _saves = new Map<string, string>();
 
-  constructor(
-    protected readonly _program: CaseProgram,
-    protected readonly _edits: ReadonlyMap<string, Files>,
-  ) {}
+  constructor(protected readonly _program: CaseSource) {}
 
   play(step: Step): StepRecord {
+    this._played += 1;
     switch (step.op) {
       case "createVm":
         return this.createVm(step);
@@ -105,11 +109,7 @@ export class CasePlayer {
 
   protected setProgram(step: StepOf<"setProgram">): RecordOf<"setProgram"> {
     const vm = this.vm;
-    const files = this._edits.get(step.edit);
-    if (!files) {
-      throw new Error(`The case holds no edit named ${step.edit}.`);
-    }
-    this._program.edit(files);
+    this._program.update(this._played, step.edit);
     const set = vm.setProgramRoot(this._program.loaded);
     return {
       op: "setProgram",
@@ -177,9 +177,10 @@ export class CasePlayer {
   }
 
   protected toSave(step: StepOf<"toSave">): RecordOf<"toSave"> {
-    if (this._saves.has(step.as)) {
+    if (this._saveNames.has(step.as)) {
       throw new Error(`Two steps of the case name a save ${step.as}.`);
     }
+    this._saveNames.add(step.as);
     const saved = this.vm.toSave(step.gameVersion);
     if (!saved.ok) {
       return { op: "toSave", ok: false, failure: saved.failure };
@@ -294,4 +295,4 @@ const beatRecordOf = (beat: Beat): BeatRecord => ({
 const startTargetOf = (target: StartTargetStep): StartTarget =>
   target.kind === "beginning"
     ? target
-    : { kind: "flow", name: target.name, args: (target.args ?? []).map(fromPlain) as Literal[] };
+    : { kind: "flow", name: target.name, args: (target.args ?? []).map(fromPlainLiteral) };

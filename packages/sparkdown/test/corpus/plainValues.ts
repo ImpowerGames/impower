@@ -1,5 +1,5 @@
-import type { Scalar, Value } from "../../src/vm";
-import type { Plain, SpecialNumber } from "./caseFormat";
+import type { Literal, LiteralEntry, Scalar, Value } from "../../src/vm";
+import type { Plain, PlainLiteral, PlainLiteralEntry, SpecialNumber } from "./caseFormat";
 
 export const isScalar = (value: unknown): value is Scalar =>
   value === null || ["boolean", "number", "string"].includes(typeof value);
@@ -32,16 +32,20 @@ export const isSpecialNumber = (plain: Plain): plain is SpecialNumber => {
   }
   const keys = Object.keys(plain);
   const name = (plain as { [key: string]: Plain })[SPECIAL_KEY];
-  return keys.length === 1 && typeof name === "string" && name in SPECIAL_NUMBERS;
+  return keys.length === 1 && typeof name === "string" && Object.hasOwn(SPECIAL_NUMBERS, name);
 };
 
 export const numberOf = (plain: number | SpecialNumber): number =>
   typeof plain === "number" ? plain : SPECIAL_NUMBERS[plain.$number];
 
+const plainNumber = (value: number): number | SpecialNumber => {
+  const special = specialNameOf(value);
+  return special === null ? value : { [SPECIAL_KEY]: special };
+};
+
 export const toPlain = (value: Value): Plain => {
   if (typeof value === "number") {
-    const special = specialNameOf(value);
-    return special === null ? value : { [SPECIAL_KEY]: special };
+    return plainNumber(value);
   }
   if (value === null || typeof value === "boolean" || typeof value === "string") {
     return value;
@@ -68,9 +72,45 @@ export const fromPlain = (plain: Plain): Value => {
     return numberOf(plain);
   }
   return Object.fromEntries(
-    Object.entries(plain as { [key: string]: Plain }).map(([key, entry]) => [
-      key.startsWith("$") ? key.slice(1) : key,
-      fromPlain(entry),
-    ]),
+    Object.entries(plain as { [key: string]: Plain }).map(([key, entry]) => {
+      if (key.startsWith("$") && !key.startsWith("$$")) {
+        throw new Error(`The map key ${key} begins with one dollar sign, and a case writes such a key with two.`);
+      }
+      return [key.startsWith("$") ? key.slice(1) : key, fromPlain(entry)];
+    }),
   );
+};
+
+export const toPlainLiteral = (literal: Literal): PlainLiteral => {
+  if (typeof literal === "number") {
+    return plainNumber(literal);
+  }
+  if (literal === null || typeof literal !== "object") {
+    return literal;
+  }
+  return {
+    entries: literal.entries.map(
+      (entry): PlainLiteralEntry =>
+        "key" in entry
+          ? { key: toPlainLiteral(entry.key) as Exclude<PlainLiteral, null>, value: toPlainLiteral(entry.value) }
+          : { value: toPlainLiteral(entry.value) },
+    ),
+  };
+};
+
+export const fromPlainLiteral = (plain: PlainLiteral): Literal => {
+  if (plain === null || typeof plain !== "object") {
+    return plain;
+  }
+  if ("$number" in plain) {
+    return numberOf(plain);
+  }
+  return {
+    entries: plain.entries.map(
+      (entry): LiteralEntry =>
+        "key" in entry
+          ? { key: fromPlainLiteral(entry.key) as Exclude<Literal, null>, value: fromPlainLiteral(entry.value) }
+          : { value: fromPlainLiteral(entry.value) },
+    ),
+  };
 };

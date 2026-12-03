@@ -6,6 +6,7 @@ import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { SymbolKind } from "../../src/program/ProgramSymbols";
 import { testCompiler, testStory, type TestExternals, type TestStory } from "../engineUnderTest";
 import type { Edit } from "../incremental/incremental";
+import { positionAt } from "../textPositions";
 import { storyRun } from "./programHarness";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -88,11 +89,6 @@ export const quietly = <T>(run: () => T): T => {
     console.warn = warn;
     console.error = error;
   }
-};
-
-const positionAt = (text: string, offset: number) => {
-  const before = text.slice(0, offset).split("\n");
-  return { line: before.length - 1, character: before.at(-1)!.length };
 };
 
 export interface EditingSession {

@@ -1,5 +1,5 @@
 import { caseIdOf, type CorpusCase, type Plain, type StepRecord } from "./caseFormat";
-import { CasePlayer } from "./CasePlayer";
+import { CasePlayer, type CaseSource } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
 import { firstDifference, type Difference } from "./compareRecords";
 
@@ -22,8 +22,11 @@ export class CaseMismatch extends Error {
 
 const plainOf = (record: StepRecord): Plain => record as unknown as Plain;
 
-export const replayCase = (corpusCase: CorpusCase): void => {
-  const player = new CasePlayer(new CaseProgram(corpusCase.project), corpusCase.edits);
+export const replayCase = (
+  corpusCase: CorpusCase,
+  source: CaseSource = new CaseProgram(corpusCase.project, corpusCase.edits),
+): void => {
+  const player = new CasePlayer(source);
   corpusCase.steps.forEach((step, index) => {
     const difference = firstDifference(
       plainOf(corpusCase.expected[index]!),

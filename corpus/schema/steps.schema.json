@@ -8,16 +8,46 @@
   "items": { "$ref": "#/$defs/laterStep" },
   "$defs": {
     "name": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
-    "whole": { "type": "integer", "minimum": 0 },
+    "specialNumber": {
+      "type": "object",
+      "required": ["$number"],
+      "additionalProperties": false,
+      "properties": { "$number": { "enum": ["nan", "inf", "-inf", "-0"] } }
+    },
     "plain": {
       "anyOf": [
         { "type": ["null", "boolean", "number", "string"] },
+        { "$ref": "#/$defs/specialNumber" },
         { "type": "array", "items": { "$ref": "#/$defs/plain" } },
         {
           "type": "object",
-          "properties": { "$number": { "enum": ["nan", "inf", "-inf", "-0"] } },
-          "dependentSchemas": { "$number": { "maxProperties": 1 } },
+          "propertyNames": { "pattern": "^($|[^$]|[$][$])" },
           "additionalProperties": { "$ref": "#/$defs/plain" }
+        }
+      ]
+    },
+    "literal": {
+      "anyOf": [
+        { "type": ["null", "boolean", "number", "string"] },
+        { "$ref": "#/$defs/specialNumber" },
+        {
+          "type": "object",
+          "required": ["entries"],
+          "additionalProperties": false,
+          "properties": {
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["value"],
+                "additionalProperties": false,
+                "properties": {
+                  "key": { "allOf": [{ "$ref": "#/$defs/literal" }, { "not": { "type": "null" } }] },
+                  "value": { "$ref": "#/$defs/literal" }
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -78,7 +108,7 @@
               "properties": {
                 "kind": { "const": "flow" },
                 "name": { "type": "string" },
-                "args": { "type": "array", "items": { "$ref": "#/$defs/plain" } }
+                "args": { "type": "array", "items": { "$ref": "#/$defs/literal" } }
               }
             }
           ]
@@ -95,9 +125,9 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "steps": { "$ref": "#/$defs/whole" },
-            "callbackSteps": { "$ref": "#/$defs/whole" },
-            "callDepth": { "$ref": "#/$defs/whole" },
+            "steps": { "type": "integer" },
+            "callbackSteps": { "type": "integer" },
+            "callDepth": { "type": "integer" },
             "history": { "enum": ["record", "skip"] },
             "tunnelAtBase": { "enum": ["error", "end"] }
           }

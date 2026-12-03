@@ -15,14 +15,12 @@ import type {
 } from "./caseFormat";
 import { CasePlayer } from "./CasePlayer";
 import type { CaseProgram } from "./CaseProgram";
-import { fromPlain, isScalar, toPlain } from "./plainValues";
+import { fromPlain, isScalar, toPlain, toPlainLiteral } from "./plainValues";
 
 const ERROR = 1;
 const WARNING = 2;
 
 export type StoryErrorHandler = (message: string, type: number) => void;
-
-const NO_EDITS: ReadonlyMap<string, Files> = new Map();
 
 export class CorpusStory {
   onError: StoryErrorHandler | null = null;
@@ -50,6 +48,7 @@ export class CorpusStory {
   protected readonly _externals: TestExternals = new Map();
   protected readonly _externalResults = new Map<string, unknown[]>();
   protected readonly _saveNames = new Map<string, string>();
+  protected _saves = 0;
   protected _status: StandingRecord["status"] | null = null;
   protected _shown: BeatRecord | null = null;
   protected _menu: readonly ChoiceRecord[] | null = [];
@@ -58,7 +57,7 @@ export class CorpusStory {
     program: CaseProgram,
     readonly sources: Files,
   ) {
-    this._player = new CasePlayer(program, NO_EDITS);
+    this._player = new CasePlayer(program);
   }
 
   get steps(): readonly Step[] {
@@ -130,7 +129,7 @@ export class CorpusStory {
     }
     const record = this.play({
       op: "start",
-      target: { kind: "flow", name, ...(args.length > 0 ? { args: args.map((arg) => toPlain(this.scalar(arg))) } : {}) },
+      target: { kind: "flow", name, ...(args.length > 0 ? { args: args.map((arg) => toPlainLiteral(this.scalar(arg))) } : {}) },
     });
     if (!record.ok) {
       throw new Error(`The story holds no flow named ${record.failure.name}.`);
@@ -161,7 +160,7 @@ export class CorpusStory {
   }
 
   BindExternalFunction(name: string, external: (...args: any[]) => unknown): void {
-    const results: unknown[] = [];
+    const results = this._externalResults.get(name) ?? [];
     this._externalResults.set(name, results);
     this._externals.set(name, (...args) => {
       const result = external(...args);
@@ -221,7 +220,8 @@ export class CorpusStory {
   }
 
   protected save(): string {
-    const name = `save-${this._saveNames.size + 1}`;
+    this._saves += 1;
+    const name = `save-${this._saves}`;
     const record = this.play({ op: "toSave", gameVersion: "", as: name });
     if (!record.ok) {
       throw new Error(`The story cannot be saved where it stands: ${record.failure.kind}.`);

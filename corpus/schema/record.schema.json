@@ -38,17 +38,23 @@
   ],
   "$defs": {
     "whole": { "type": "integer", "minimum": 0 },
-    "position": { "type": "string", "pattern": "^(start|.+:[1-9][0-9]*:[1-9][0-9]*)$" },
+    "position": { "type": "string", "pattern": "^(start|[^:]+:[1-9][0-9]*:[1-9][0-9]*)$" },
     "placed": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/position" }] },
     "texts": { "type": "array", "items": { "type": "string" } },
+    "specialNumber": {
+      "type": "object",
+      "required": ["$number"],
+      "additionalProperties": false,
+      "properties": { "$number": { "enum": ["nan", "inf", "-inf", "-0"] } }
+    },
     "plain": {
       "anyOf": [
         { "type": ["null", "boolean", "number", "string"] },
+        { "$ref": "#/$defs/specialNumber" },
         { "type": "array", "items": { "$ref": "#/$defs/plain" } },
         {
           "type": "object",
-          "properties": { "$number": { "enum": ["nan", "inf", "-inf", "-0"] } },
-          "dependentSchemas": { "$number": { "maxProperties": 1 } },
+          "propertyNames": { "pattern": "^($|[^$]|[$][$])" },
           "additionalProperties": { "$ref": "#/$defs/plain" }
         }
       ]
@@ -197,69 +203,24 @@
         "failure": { "type": "object", "required": ["kind"], "properties": { "kind": { "type": "string" } } }
       }
     },
-    "programFailure": {
-      "oneOf": [
-        {
-          "required": ["message"],
-          "additionalProperties": false,
-          "properties": { "kind": { "const": "malformed" }, "message": { "type": "string" } }
-        },
-        {
-          "required": ["name", "message"],
-          "additionalProperties": false,
-          "properties": {
-            "kind": { "const": "unknownFunction" },
-            "name": { "type": "string" },
-            "message": { "type": "string" }
-          }
-        }
-      ]
-    },
     "createVm": {
-      "oneOf": [
-        {
-          "required": ["ok", "diagnostics"],
-          "additionalProperties": false,
-          "properties": {
-            "op": true,
-            "ok": { "const": true },
-            "diagnostics": { "$ref": "#/$defs/declarationDiagnostics" }
-          }
-        },
-        {
-          "$ref": "#/$defs/declined",
-          "properties": { "failure": { "$ref": "#/$defs/programFailure" } }
-        }
-      ]
+      "required": ["ok", "diagnostics"],
+      "additionalProperties": false,
+      "properties": {
+        "op": true,
+        "ok": { "const": true },
+        "diagnostics": { "$ref": "#/$defs/declarationDiagnostics" }
+      }
     },
     "setProgram": {
-      "oneOf": [
-        {
-          "required": ["ok", "declarations", "diagnostics"],
-          "additionalProperties": false,
-          "properties": {
-            "op": true,
-            "ok": { "const": true },
-            "declarations": { "enum": ["carried", "rerun"] },
-            "diagnostics": { "$ref": "#/$defs/declarationDiagnostics" }
-          }
-        },
-        {
-          "$ref": "#/$defs/declined",
-          "properties": {
-            "failure": {
-              "anyOf": [
-                { "$ref": "#/$defs/programFailure" },
-                {
-                  "required": ["message"],
-                  "additionalProperties": false,
-                  "properties": { "kind": { "const": "wrongBase" }, "message": { "type": "string" } }
-                }
-              ]
-            }
-          }
-        }
-      ]
+      "required": ["ok", "declarations", "diagnostics"],
+      "additionalProperties": false,
+      "properties": {
+        "op": true,
+        "ok": { "const": true },
+        "declarations": { "enum": ["carried", "rerun"] },
+        "diagnostics": { "$ref": "#/$defs/declarationDiagnostics" }
+      }
     },
     "reset": {
       "required": ["diagnostics"],

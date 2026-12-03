@@ -15,7 +15,7 @@ if (process.argv.length > 2) {
 
 const scratch = mkdtempSync(path.join(os.tmpdir(), "pack-corpus-"));
 try {
-  const outfile = await bundleBench(path.join(HERE, "packCorpus.ts"), scratch);
+  const outfile = await bundleBench(path.join(HERE, "corpusBuild.ts"), scratch);
   const { main } = await import(pathToFileURL(outfile).href);
   main(REPO);
 } finally {

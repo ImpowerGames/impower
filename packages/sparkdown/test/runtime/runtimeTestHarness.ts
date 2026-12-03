@@ -164,8 +164,6 @@ export function collectDiagnostics(
   source: string,
   uri: string = "inmemory:///main.sd",
 ): { errorMessages: string[]; warningMessages: string[] } {
-  const errorMessages: string[] = [];
-  const warningMessages: string[] = [];
   const compiler = testCompiler();
   compiler.configure({
     files: [
@@ -180,28 +178,7 @@ export function collectDiagnostics(
       },
     ],
   });
-  const result = compiler.compile({ textDocument: { uri } });
-  for (const docDiagnostics of Object.values(
-    result.program.diagnostics ?? {},
-  )) {
-    for (const diag of docDiagnostics) {
-      let message: string;
-      if (typeof diag === "string") {
-        message = diag;
-      } else {
-        const raw = (diag as { message?: unknown }).message;
-        if (typeof raw === "string") message = raw;
-        else if (raw && typeof (raw as { value?: unknown }).value === "string")
-          message = (raw as { value: string }).value;
-        else message = JSON.stringify(diag);
-      }
-      const severity = (diag as { severity?: number }).severity;
-      if (severity === 1) errorMessages.push(message);
-      else if (severity === 2) warningMessages.push(message);
-      else errorMessages.push(message);
-    }
-  }
-  return { errorMessages, warningMessages };
+  return compileMessages(compiler.compile({ textDocument: { uri } }).program);
 }
 
 export function visitCountOf(story: TestStory, name: string): number {

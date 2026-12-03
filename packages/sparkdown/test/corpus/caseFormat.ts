@@ -2,12 +2,10 @@ import type {
   ChooseFailure,
   Ending,
   GlobalFailure,
-  ProgramFailure,
   SaveFailure,
   SaveWriteFailure,
   SetGlobalFailure,
   Standing,
-  UpdateFailure,
   VmOptions,
 } from "../../src/vm";
 
@@ -44,13 +42,25 @@ export type Plain =
   | readonly Plain[]
   | { readonly [key: string]: Plain };
 
+export type PlainLiteral =
+  | null
+  | boolean
+  | number
+  | string
+  | SpecialNumber
+  | { readonly entries: readonly PlainLiteralEntry[] };
+
+export type PlainLiteralEntry =
+  | { readonly value: PlainLiteral }
+  | { readonly key: Exclude<PlainLiteral, null>; readonly value: PlainLiteral };
+
 export type Position = string;
 
 export const TOP_LEVEL_POSITION: Position = "start";
 
 export type StartTargetStep =
   | { readonly kind: "beginning" }
-  | { readonly kind: "flow"; readonly name: string; readonly args?: readonly Plain[] };
+  | { readonly kind: "flow"; readonly name: string; readonly args?: readonly PlainLiteral[] };
 
 export interface RunStepOptions {
   readonly steps?: number;
@@ -173,14 +183,12 @@ export type StepRecord =
       readonly ok: true;
       readonly diagnostics: readonly DeclarationDiagnosticRecord[];
     }
-  | Declined<"createVm", ProgramFailure>
   | {
       readonly op: "setProgram";
       readonly ok: true;
       readonly declarations: "carried" | "rerun";
       readonly diagnostics: readonly DeclarationDiagnosticRecord[];
     }
-  | Declined<"setProgram", UpdateFailure>
   | { readonly op: "reset"; readonly diagnostics: readonly DeclarationDiagnosticRecord[] }
   | { readonly op: "start"; readonly ok: true }
   | Declined<"start", { readonly kind: "unknownFlow"; readonly name: string }>

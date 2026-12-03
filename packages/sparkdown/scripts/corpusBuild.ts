@@ -1,5 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { BASE_PROGRAM, binaryFile, positionsFile, updateProgram } from "../test/corpus/buildFiles";
 import { listCases, readCase } from "../test/corpus/caseFiles";
 import { CaseProgram } from "../test/corpus/CaseProgram";
 
@@ -12,11 +13,8 @@ export interface PackedCorpus {
 }
 
 const writeProgram = (folder: string, name: string, program: CaseProgram): void => {
-  writeFileSync(join(folder, `${name}.bin`), program.packed);
-  writeFileSync(
-    join(folder, `${name}.positions.json`),
-    `${JSON.stringify(program.positions(), null, 2)}\n`,
-  );
+  writeFileSync(join(folder, binaryFile(name)), program.packed);
+  writeFileSync(join(folder, positionsFile(name)), `${JSON.stringify(program.positions(), null, 2)}\n`);
 };
 
 export function packCorpus(corpusRoot: string, buildRoot: string): PackedCorpus {
@@ -27,12 +25,12 @@ export function packCorpus(corpusRoot: string, buildRoot: string): PackedCorpus 
     const corpusCase = readCase(corpusRoot, ref);
     const folder = join(buildRoot, ref.area, ref.name);
     mkdirSync(folder, { recursive: true });
-    const program = new CaseProgram(corpusCase.project);
-    writeProgram(folder, "program", program);
+    const program = new CaseProgram(corpusCase.project, corpusCase.edits);
+    writeProgram(folder, BASE_PROGRAM, program);
     corpusCase.steps.forEach((step, index) => {
       if (step.op === "setProgram") {
-        program.edit(corpusCase.edits.get(step.edit)!);
-        writeProgram(folder, `update-${index + 1}`, program);
+        program.update(index + 1, step.edit);
+        writeProgram(folder, updateProgram(index + 1), program);
         updates += 1;
       }
     });
@@ -43,7 +41,5 @@ export function packCorpus(corpusRoot: string, buildRoot: string): PackedCorpus 
 export function main(repo: string): void {
   const corpusRoot = join(repo, CORPUS_FOLDER);
   const packed = packCorpus(corpusRoot, join(corpusRoot, BUILD_FOLDER));
-  console.log(
-    `Packed ${packed.cases} cases and ${packed.updates} updates into ${CORPUS_FOLDER}/${BUILD_FOLDER}.`,
-  );
+  console.log(`Packed ${packed.cases} cases and ${packed.updates} updates into ${CORPUS_FOLDER}/${BUILD_FOLDER}.`);
 }

@@ -2,12 +2,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
-import { readExemptions } from "./caseFiles";
-import type { Plain } from "./caseFormat";
+import { parseCase, readExemptions } from "./caseFiles";
+import type { Files, Plain } from "./caseFormat";
 import { areaOfTestFile, caseNameOfTest } from "./caseNames";
 import { checkedExemption, checkedMarks, checkedRecord, checkedSteps } from "./caseSchema";
 import { firstDifference } from "./compareRecords";
-import { fromPlain, toPlain } from "./plainValues";
+import { fromPlain, fromPlainLiteral, toPlain, toPlainLiteral } from "./plainValues";
 
 describe("values a case holds as JSON", () => {
   test("writes the numbers JSON cannot write as tagged text, and reads them back", () => {
@@ -28,10 +28,21 @@ describe("values a case holds as JSON", () => {
   });
 
   test("keeps a map key that begins with a dollar sign apart from the number tag", () => {
-    const value = { $number: "nan", $$: 1, plain: null };
+    const value = { $number: "nan", $$: 1, $: 2, plain: null };
     const plain = toPlain(value);
-    expect(plain).toEqual({ $$number: "nan", $$$: 1, plain: null });
+    expect(plain).toEqual({ $$number: "nan", $$$: 1, $$: 2, plain: null });
     expect(fromPlain(plain)).toEqual(value);
+  });
+
+  test("refuses a map key with one dollar sign, which no case writes", () => {
+    expect(() => fromPlain({ count: 1, $count: 2 })).toThrow(/begins with one dollar sign/);
+  });
+
+  test("writes a start's literal tables as entries, and reads them back", () => {
+    const literal = { entries: [{ value: 1 }, { key: "name", value: { entries: [{ value: Number.NaN }] } }] };
+    const plain = toPlainLiteral(literal);
+    expect(plain).toEqual({ entries: [{ value: 1 }, { key: "name", value: { entries: [{ value: { $number: "nan" } }] } }] });
+    expect(fromPlainLiteral(plain)).toEqual(literal);
   });
 });
 
@@ -58,27 +69,54 @@ describe("comparing a record with what the VM gave", () => {
     expect(firstDifference({ a: 1, b: 2 }, { a: 1 })).toEqual({ field: "b", expected: 2, actual: undefined });
   });
 
+  test("tells an absent key from one an object inherits", () => {
+    const expected = JSON.parse('{"value":{"__proto__":{}}}') as Plain;
+    expect(firstDifference(expected, { value: {} })).toEqual({ field: "value.__proto__", expected: {}, actual: undefined });
+    expect(firstDifference({ value: {} }, expected)).toEqual({ field: "value.__proto__", expected: undefined, actual: {} });
+  });
+
   test("tells a number from one beside it, and negative zero from zero", () => {
     expect(firstDifference(0.1 + 0.2, 0.3)).not.toBeNull();
     expect(firstDifference({ $number: "-0" }, 0)).not.toBeNull();
     expect(firstDifference({ $number: "nan" }, { $number: "nan" })).toBeNull();
   });
 
-  test("lets a number differ by one unit in the last place under the one-ulp tolerance", () => {
-    expect(firstDifference(0.1 + 0.2, 0.3, "one-ulp")).toBeNull();
-    expect(firstDifference(-(0.1 + 0.2), -0.3, "one-ulp")).toBeNull();
-    expect(firstDifference({ $number: "-0" }, 0, "one-ulp")).toBeNull();
-    expect(firstDifference(0.3, 0.30000000000000016, "one-ulp")).not.toBeNull();
-    expect(firstDifference({ $number: "inf" }, 1.7976931348623157e308, "one-ulp")).not.toBeNull();
-    expect(firstDifference(1, -1, "one-ulp")).not.toBeNull();
+  test("lets a story's number differ by one unit in the last place under the one-ulp tolerance", () => {
+    const value = (number: Plain): Plain => ({ op: "global", ok: true, value: number });
+    expect(firstDifference(value(0.1 + 0.2), value(0.3), "one-ulp")).toBeNull();
+    expect(firstDifference(value(-(0.1 + 0.2)), value(-0.3), "one-ulp")).toBeNull();
+    expect(firstDifference(value({ $number: "-0" }), value(0), "one-ulp")).toBeNull();
+    expect(firstDifference({ values: [[0.1 + 0.2]] }, { values: [[0.3]] }, "one-ulp")).toBeNull();
+    expect(firstDifference(value(0.3), value(0.30000000000000016), "one-ulp")).not.toBeNull();
+    expect(firstDifference(value({ $number: "inf" }), value(1.7976931348623157e308), "one-ulp")).not.toBeNull();
+    expect(firstDifference(value(1), value(-1), "one-ulp")).not.toBeNull();
   });
 
-  test("applies the tolerance to the numerals inside a text, and to nothing else in it", () => {
-    expect(firstDifference("sin 0.8414709848078965.", "sin 0.8414709848078966.", "one-ulp")).toBeNull();
-    expect(firstDifference("sin 0.8414709848078965.", "sin 0.8414709848078966.")).not.toBeNull();
-    expect(firstDifference("sin 0.8414709848078965.", "cos 0.8414709848078965.", "one-ulp")).not.toBeNull();
-    expect(firstDifference("x 0.5 y", "x 0.6 y", "one-ulp")).not.toBeNull();
-    expect(firstDifference("1 and 2", "1 and 2 and 3", "one-ulp")).not.toBeNull();
+  test("keeps every other field exact under the tolerance", () => {
+    expect(firstDifference({ index: 0.1 + 0.2 }, { index: 0.3 }, "one-ulp")).not.toBeNull();
+    expect(firstDifference({ draws: 1 }, { draws: 1.0000000000000002 }, "one-ulp")).not.toBeNull();
+    expect(firstDifference({ site: "chap1.sd:1:1" }, { site: "chap01.sd:1:1" }, "one-ulp")).not.toBeNull();
+    expect(
+      firstDifference({ diagnostics: [{ message: "0.30000000000000004" }] }, { diagnostics: [{ message: "0.3" }] }, "one-ulp"),
+    ).not.toBeNull();
+  });
+
+  test("applies the tolerance to the numerals inside a story's text, and to nothing else in it", () => {
+    const beat = (text: string): Plain => ({ beat: { text } });
+    expect(firstDifference(beat("sin 0.8414709848078965."), beat("sin 0.8414709848078966."), "one-ulp")).toBeNull();
+    expect(firstDifference(beat("sin 0.8414709848078965."), beat("sin 0.8414709848078966."))).not.toBeNull();
+    expect(firstDifference(beat("sin 0.8414709848078965."), beat("cos 0.8414709848078965."), "one-ulp")).not.toBeNull();
+    expect(firstDifference(beat("x 0.5 y"), beat("x 0.6 y"), "one-ulp")).not.toBeNull();
+    expect(firstDifference(beat("1 and 2"), beat("1 and 2 and 3"), "one-ulp")).not.toBeNull();
+    expect(firstDifference({ display: [{ line: "0.30000000000000004" }] }, { display: [{ line: "0.3" }] }, "one-ulp")).toBeNull();
+  });
+
+  test("matches two numerals of a text only when they are the same text or neighbouring finite doubles", () => {
+    const beat = (text: string): Plain => ({ beat: { text } });
+    expect(firstDifference(beat("chapter 1"), beat("chapter 01"), "one-ulp")).not.toBeNull();
+    expect(firstDifference(beat("1"), beat("1.0"), "one-ulp")).not.toBeNull();
+    expect(firstDifference(beat("1e999"), beat("9e999"), "one-ulp")).not.toBeNull();
+    expect(firstDifference(beat("1e999"), beat("1e999"), "one-ulp")).toBeNull();
   });
 });
 
@@ -89,10 +127,11 @@ describe("the schema of a case's files", () => {
         { op: "createVm", options: { collapseWhitespace: false } },
         { op: "setProgram", edit: "first-edit" },
         { op: "reset", seed: 7 },
-        { op: "start", target: { kind: "flow", name: "main", args: [1, "two", { $number: "nan" }] } },
+        { op: "start", target: { kind: "flow", name: "main", args: [1, "two", { $number: "nan" }, { entries: [{ key: "a", value: null }] }] } },
         { op: "run", options: { steps: 3, history: "skip" } },
+        { op: "run", options: { steps: -1, callDepth: -1 } },
         { op: "choose", index: 0 },
-        { op: "call", name: "double", args: [[1, 2], { a: null }] },
+        { op: "call", name: "double", args: [[1, 2], { a: null, $$b: 1 }] },
         { op: "standing" },
         { op: "global", name: "count" },
         { op: "setGlobal", name: "count", value: 2 },
@@ -115,6 +154,17 @@ describe("the schema of a case's files", () => {
     expect(() => checkedSteps([{ op: "createVm" }, { op: "choose" }], "steps")).toThrow();
   });
 
+  test("refuses a start argument that is no literal, and a value with a key no case writes", () => {
+    const start = (args: unknown[]) => [{ op: "createVm" }, { op: "start", target: { kind: "flow", name: "f", args } }];
+    expect(() => checkedSteps(start([[1]]), "steps")).toThrow();
+    expect(() => checkedSteps(start([{ a: 1 }]), "steps")).toThrow();
+    expect(() => checkedSteps(start([{ entries: [{ key: null, value: 1 }] }]), "steps")).toThrow();
+    const call = (args: unknown[]) => [{ op: "createVm" }, { op: "call", name: "f", args }];
+    expect(() => checkedSteps(call([{ count: 1, $count: 2 }]), "steps")).toThrow();
+    expect(() => checkedSteps(call([{ $number: "nan", other: 1 }]), "steps")).toThrow();
+    expect(() => checkedSteps(call([{ $number: "zero" }]), "steps")).toThrow();
+  });
+
   test("refuses a record with a field the format does not give it", () => {
     const beat = { text: "Hi.\n", styledText: "Hi.\n", tags: [], display: [] };
     const standing = { status: "ready", untouched: false, at: "main.sd:2:1", previous: null, restsAfter: null, callDepth: 1 };
@@ -131,8 +181,14 @@ describe("the schema of a case's files", () => {
     expect(() => checkedRecord({ ...run, steps: 4 }, "record")).toThrow(/record is not an expected record/);
     expect(() => checkedRecord({ ...run, stop: { kind: "beat", beat: { ...beat, address: 4 } } }, "record")).toThrow();
     expect(() => checkedRecord({ ...run, standing: { ...standing, at: 2097152 } }, "record")).toThrow();
+    expect(() => checkedRecord({ ...run, standing: { ...standing, at: "a:b.sd:2:1" } }, "record")).toThrow();
     expect(() => checkedRecord({ op: "choose", ok: false, failure: { kind: "noSuchChoice" } }, "record")).toThrow();
     expect(() => checkedRecord({ op: "restore", ok: true }, "record")).toThrow();
+  });
+
+  test("has no record for a VM that declined its program or an update", () => {
+    expect(() => checkedRecord({ op: "createVm", ok: false, failure: { kind: "malformed", message: "bad" } }, "record")).toThrow();
+    expect(() => checkedRecord({ op: "setProgram", ok: false, failure: { kind: "wrongBase", message: "bad" } }, "record")).toThrow();
   });
 
   test("refuses marks without an area or a layer, and a tolerance it does not know", () => {
@@ -146,6 +202,115 @@ describe("the schema of a case's files", () => {
     checkedExemption({ case: "a-case", reason: "The current VM sorts by text.", ticket: "I-3025" }, "exemption");
     expect(() => checkedExemption({ case: "a-case", reason: "", ticket: "I-3025" }, "exemption")).toThrow();
     expect(() => checkedExemption({ case: "a-case", reason: "Sorts by text.", ticket: "3025" }, "exemption")).toThrow();
+  });
+});
+
+describe("reading a case from its files", () => {
+  const REF = { area: "saves", name: "a-case" };
+  const ENDED = {
+    op: "run",
+    stop: { kind: "ended", ending: "out", last: null, address: null, tunnelReturn: false },
+    standing: { status: "stopped", untouched: false, at: null, previous: null, restsAfter: null, callDepth: 0 },
+    diagnostics: [],
+    conditions: [],
+    draws: 0,
+    ambientReads: 0,
+  };
+
+  const filesOf = (steps: object[], records: object[], more: [string, string][] = []): Files =>
+    new Map([
+      ["main.sd", "scene start\nend\n"],
+      ["case.json", '{ "area": "saves", "layer": "story" }\n'],
+      ["steps.json", `${JSON.stringify(steps)}\n`],
+      ["expected.jsonl", records.map((record) => `${JSON.stringify(record)}\n`).join("")],
+      ...more,
+    ]);
+
+  const CREATED = { op: "createVm", ok: true, diagnostics: [] };
+
+  test("reads a case that follows every rule", () => {
+    const read = parseCase(
+      REF,
+      filesOf(
+        [{ op: "createVm" }, { op: "run" }, { op: "toSave", gameVersion: "", as: "first" }, { op: "loadSave", save: "first" }],
+        [CREATED, ENDED, { op: "toSave", ok: true }, { op: "loadSave", ok: false, failure: { kind: "unreadable", message: "x" } }],
+      ),
+    );
+    expect(read.steps).toHaveLength(4);
+    expect([...read.project.keys()]).toEqual(["main.sd"]);
+  });
+
+  test("refuses a blank line in the records, naming the line as it stands in the file", () => {
+    const files = new Map(filesOf([{ op: "createVm" }], [CREATED]));
+    files.set("expected.jsonl", `\n${JSON.stringify(CREATED)}\n`);
+    expect(() => parseCase(REF, files)).toThrow("saves/a-case/expected.jsonl line 1 is blank");
+  });
+
+  test("refuses records whose last line has no line feed", () => {
+    const files = new Map(filesOf([{ op: "createVm" }], [CREATED]));
+    files.set("expected.jsonl", JSON.stringify(CREATED));
+    expect(() => parseCase(REF, files)).toThrow(/does not end its last line with a line feed/);
+  });
+
+  test("refuses a record that is not of its step's operation", () => {
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }, { op: "standing" }], [CREATED, ENDED]))).toThrow(
+      "saves/a-case/expected.jsonl line 2 is the record of run, and step 2 is standing.",
+    );
+  });
+
+  test("refuses a carriage return in any file", () => {
+    const files = new Map(filesOf([{ op: "createVm" }], [CREATED]));
+    files.set("main.sd", "scene start\r\nend\r\n");
+    expect(() => parseCase(REF, files)).toThrow(/main\.sd holds a carriage return/);
+  });
+
+  test("refuses negative zero written as a bare number", () => {
+    const files = new Map(filesOf([{ op: "createVm" }, { op: "setGlobal", name: "x", value: 0 }], [CREATED, { op: "setGlobal", ok: true }]));
+    files.set("steps.json", '[{ "op": "createVm" }, { "op": "setGlobal", "name": "x", "value": -0 }]\n');
+    expect(() => parseCase(REF, files)).toThrow(/writes negative zero as a bare number/);
+  });
+
+  test("refuses an area or a case name that is not lowercase words joined by hyphens", () => {
+    const files = filesOf([{ op: "createVm" }], [CREATED]);
+    expect(() => parseCase({ area: "saves", name: "Choices" }, files)).toThrow(/case name Choices is not/);
+    expect(() => parseCase({ area: "Saves", name: "a-case" }, files)).toThrow(/area Saves is not/);
+  });
+
+  test("refuses two saves of one name, even when the first declined", () => {
+    expect(() =>
+      parseCase(
+        REF,
+        filesOf(
+          [{ op: "createVm" }, { op: "toSave", gameVersion: "", as: "first" }, { op: "toSave", gameVersion: "", as: "first" }],
+          [CREATED, { op: "toSave", ok: false, failure: { kind: "noBeatStart" } }, { op: "toSave", ok: true }],
+        ),
+      ),
+    ).toThrow("Step 3 of saves/a-case names its save first, and an earlier step took that name.");
+  });
+
+  test("refuses a load of a save that no earlier step wrote, or whose step declined", () => {
+    expect(() =>
+      parseCase(REF, filesOf([{ op: "createVm" }, { op: "loadSave", save: "later" }], [CREATED, { op: "loadSave", ok: false, failure: { kind: "unreadable", message: "x" } }])),
+    ).toThrow(/loads the save later, and no earlier step wrote it/);
+    expect(() =>
+      parseCase(
+        REF,
+        filesOf(
+          [{ op: "createVm" }, { op: "toSave", gameVersion: "", as: "first" }, { op: "loadSave", save: "first" }],
+          [CREATED, { op: "toSave", ok: false, failure: { kind: "noBeatStart" } }, { op: "loadSave", ok: false, failure: { kind: "unreadable", message: "x" } }],
+        ),
+      ),
+    ).toThrow(/the step that would have written it declined/);
+  });
+
+  test("refuses an edit no step applies, and an edit of a file the project lacks", () => {
+    const set = { op: "setProgram", ok: true, declarations: "carried", diagnostics: [] };
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [["edits/unused/main.sd", "x\n"]]))).toThrow(
+      "saves/a-case holds the edit unused, and no step applies it.",
+    );
+    expect(() =>
+      parseCase(REF, filesOf([{ op: "createVm" }, { op: "setProgram", edit: "more" }], [CREATED, set], [["edits/more/other.sd", "x\n"]])),
+    ).toThrow("The edit more of saves/a-case replaces other.sd, and the project holds no such file.");
   });
 });
 
@@ -174,6 +339,15 @@ describe("the exemption list", () => {
     expect([...readExemptions(corpusRoot)]).toEqual([["tables/sorts-mixed-keys", exemption]]);
   });
 
+  test("refuses a case listed twice", () => {
+    const exemption = { case: "sorts-mixed-keys", reason: "The current VM sorts by text.", ticket: "I-3025" };
+    writeList("tables", [exemption, { ...exemption, reason: "Another reason." }]);
+    expect(() => readExemptions(corpusRoot)).toThrow(
+      "exemptions/tables.jsonl line 2 exempts tables/sorts-mixed-keys, and an earlier line already does.",
+    );
+    rmSync(join(corpusRoot, "exemptions", "tables.jsonl"));
+  });
+
   test("refuses a line that does not follow the schema, naming the file and the line", () => {
     writeList("strings", [{ case: "a-case", reason: "Differs.", ticket: "I-1" }, { case: "another" }]);
     expect(() => readExemptions(corpusRoot)).toThrow(/exemptions\/strings\.jsonl line 2 is not an exemption/);
@@ -196,7 +370,7 @@ describe("the name a recorded case takes", () => {
     expect(caseNameOfTest("plays twice", 2)).toBe("plays-twice-2");
   });
 
-  test("shortens a long title to a fixed length that still tells two titles apart", () => {
+  test("shortens a long name to a fixed length that still tells two titles apart", () => {
     const title = "a very long title ".repeat(8);
     const name = caseNameOfTest(`${title}one`, 1);
     expect(name).toHaveLength(72);

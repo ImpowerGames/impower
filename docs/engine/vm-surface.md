@@ -659,7 +659,7 @@ for (;;) {
 
 ## The adapter over the current VM
 
-`packages/sparkdown/src/program/storyVm` implements `Vm` over `ProgramStory` until I-3032 replaces it. Programs have no packed form yet, so the adapter takes its program by reference: `createStoryVm(root, host, options)` constructs a VM over a compiled `ProgramRoot`, and `setProgramRoot(root)` replaces the program and answers as `setProgram` does. `setProgram` declines every packed update as `malformed` until I-3015 gives programs their byte form, and the adapter exports no `createVm`.
+`packages/sparkdown/src/program/storyVm` implements `Vm` over `ProgramStory` until I-3032 replaces it. The adapter takes its program by reference: `createStoryVm(root, host, options)` constructs a VM over a `ProgramRoot`, and `setProgramRoot(root)` replaces the program and answers as `setProgram` does. `setProgram` declines every packed update as `malformed`, and the adapter exports no `createVm`. A caller that holds a packed program or update loads it with `loadProgram` or `loadProgramUpdate` and hands the adapter the root it returns, which is how the corpus runner plays packed programs (`corpus/README.md`).
 
 The adapter reaches its host for `progress` and for the seed that construction, `reset` and a replaced program take from `unixTime`. The script's `log`, its clock and its local-time reads still reach the process directly until I-3022 moves them behind the host.
 

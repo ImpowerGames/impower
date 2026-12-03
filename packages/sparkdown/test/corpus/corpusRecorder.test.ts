@@ -1,12 +1,12 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import { listCases, readCase, writeCase, type CaseRef } from "./caseFiles";
 import { MAIN_FILE, type CorpusCase, type Files, type Step } from "./caseFormat";
 import { CasePlayer } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
-import { recordedStory, type Recording } from "./recordedStory";
+import { announce, CaseRecorder, recordedStory } from "./recordedStory";
 import { replayCase } from "./replayCase";
 
 const AREA = "corpus-recorder";
@@ -17,11 +17,16 @@ const project = (...lines: string[]): Files => new Map([[MAIN_FILE, `${lines.joi
 const GREETING = project("scene start", "  Hello.", "  World.", "end");
 
 const corpusRoot = mkdtempSync(join(tmpdir(), "corpus-recorder-"));
-const recording: Recording = { corpusRoot };
+const recording = new CaseRecorder(corpusRoot);
 
 const caseNamed = (name: string): CaseRef => ({ area: AREA, name });
 
 const namesWritten = (): string[] => listCases(corpusRoot).map((ref) => ref.name);
+
+const finishRecording = (): string[] => {
+  announce(recording.finish());
+  return namesWritten();
+};
 
 afterAll(() => {
   rmSync(corpusRoot, { recursive: true, force: true });
@@ -34,7 +39,7 @@ describe("recording a case from a test", () => {
   });
 
   test("writes no case for a test that failed", () => {
-    expect(namesWritten()).toEqual([]);
+    expect(finishRecording()).toEqual([]);
   });
 
   test("a test that makes a story and never plays it", () => {
@@ -43,18 +48,22 @@ describe("recording a case from a test", () => {
   });
 
   test("writes no case for a story that was never played", () => {
-    expect(namesWritten()).toEqual([]);
+    expect(finishRecording()).toEqual([]);
   });
 
   test("a test that plays a story and passes", () => {
+    onTestFinished(() => {
+      expect(namesWritten()).toEqual([]);
+    });
     const { story } = recordedStory(GREETING, "story", recording);
     expect(story.ContinueMaximally()).toBe("Hello.\nWorld.\n");
     expect(story.canContinue).toBe(false);
   });
 
-  test("writes the case of a test that passed, named after the test, and the case replays", () => {
+  test("writes the case of a test that passed once the test and its finished hooks are over, and the case replays", () => {
+    expect(namesWritten()).toEqual([]);
     const ref = caseNamed("a-test-that-plays-a-story-and-passes");
-    expect(listCases(corpusRoot)).toEqual([ref]);
+    expect(finishRecording()).toEqual([ref.name]);
     const written = readCase(corpusRoot, ref);
     expect(written.marks).toEqual({
       area: AREA,
@@ -70,21 +79,64 @@ describe("recording a case from a test", () => {
     replayCase(written);
   });
 
-  test("a test that plays two stories", () => {
+  test("a test that plays two stories after making one it never plays", () => {
+    recordedStory(GREETING, "story", recording);
     for (const lines of [["  First."], ["  Second."]]) {
       const { story } = recordedStory(project("scene start", ...lines, "end"), "story", recording);
       story.Continue();
     }
   });
 
-  test("names the second story of a test after the test and its place in it", () => {
-    expect(namesWritten()).toContain("a-test-that-plays-two-stories");
-    const second = readCase(corpusRoot, caseNamed("a-test-that-plays-two-stories-2"));
-    expect(second.expected.at(-1)).toMatchObject({ stop: { beat: { text: "Second.\n" } } });
+  test("numbers the stories a test played by their place among the played ones", () => {
+    const name = "a-test-that-plays-two-stories-after-making-one-it-never-plays";
+    const names = finishRecording();
+    expect(names).toContain(name);
+    expect(names).toContain(`${name}-2`);
+    expect(names).not.toContain(`${name}-3`);
+    expect(readCase(corpusRoot, caseNamed(name)).expected.at(-1)).toMatchObject({
+      stop: { beat: { text: "First.\n" } },
+    });
+    expect(readCase(corpusRoot, caseNamed(`${name}-2`)).expected.at(-1)).toMatchObject({
+      stop: { beat: { text: "Second.\n" } },
+    });
+  });
+
+  test("a test that saves one standing three times", () => {
+    const { story } = recordedStory(GREETING, "story", recording);
+    story.Continue();
+    const saves = [story.state.ToJson(), story.state.ToJson(), story.state.ToJson()];
+    expect(new Set(saves).size).toBe(1);
+    story.state.LoadJson(saves[2]!);
+    expect(story.Continue()).toBe("World.\n");
+  });
+
+  test("names each save by its place among the test's saves", () => {
+    finishRecording();
+    const written = readCase(corpusRoot, caseNamed("a-test-that-saves-one-standing-three-times"));
+    expect(written.steps.filter((step) => step.op === "toSave" || step.op === "loadSave")).toEqual([
+      { op: "toSave", gameVersion: "", as: "save-1" },
+      { op: "toSave", gameVersion: "", as: "save-2" },
+      { op: "toSave", gameVersion: "", as: "save-3" },
+      { op: "loadSave", save: "save-3" },
+    ]);
+  });
+
+  test("refuses to replace a case that another test recorded", () => {
+    const ref = caseNamed("a-test-that-plays-a-story-and-passes");
+    const held = readCase(corpusRoot, ref);
+    const test = held.marks.recordedFrom!.test;
+    const other: CorpusCase = {
+      ...held,
+      marks: { ...held.marks, recordedFrom: { file: "elsewhere/corpusRecorder.test.ts", test } },
+    };
+    expect(() => writeCase(corpusRoot, other)).toThrow(
+      `${AREA}/${ref.name} is already the case of ${FILE} > ${test}, so another source cannot replace it.`,
+    );
+    expect(readCase(corpusRoot, ref)).toEqual(held);
   });
 });
 
-describe("recording a test's externals", () => {
+describe("recording a test's externals and what reaches the machine", () => {
   const warned = vi.spyOn(console, "warn");
 
   beforeAll(() => {
@@ -106,6 +158,7 @@ describe("recording a test's externals", () => {
   });
 
   test("writes a constant external into the case's source as a function that returns it", () => {
+    finishRecording();
     const written = readCase(corpusRoot, caseNamed("a-test-whose-external-returns-one-constant"));
     const source = written.project.get(MAIN_FILE)!;
     expect(source).toContain("function price(...)\n  return 15\nend");
@@ -123,11 +176,60 @@ describe("recording a test's externals", () => {
     expect(story.Continue()).toBe("4 and 8.\n");
   });
 
-  test("writes no case for an external that computes its result, and says why", () => {
-    expect(namesWritten()).not.toContain("a-test-whose-external-computes-its-result");
-    expect(warned).toHaveBeenCalledWith(
-      `corpus: ${AREA}/a-test-whose-external-computes-its-result was not recorded, because its external double computes its result, and a case holds an external as one constant.`,
+  test("a test that binds its external again with another constant", () => {
+    const { story } = recordedStory(
+      project("external price(item)", "scene start", '  It costs {price("lamp")}.', '  Now {price("lamp")}.', "end"),
+      "story",
+      recording,
     );
+    story.BindExternalFunction("price", () => 15);
+    expect(story.Continue()).toBe("It costs 15.\n");
+    story.BindExternalFunction("price", () => 16);
+    expect(story.Continue()).toBe("Now 16.\n");
+  });
+
+  test("a test whose script reads the clock", () => {
+    const { story } = recordedStory(
+      project("function tick()", "  return os.clock()", "end", "scene start", "  Hello.", "end"),
+      "story",
+      recording,
+    );
+    expect(typeof story.EvaluateFunction("tick")).toBe("number");
+  });
+
+  test("a test whose source ends its lines with carriage returns", () => {
+    const { story } = recordedStory(
+      new Map([[MAIN_FILE, "scene start\r\n  Hello.\r\nend\r\n"]]),
+      "story",
+      recording,
+    );
+    expect(story.Continue()).toBe("Hello.\n");
+  });
+
+  test("writes no case for those tests, and says why", () => {
+    const names = finishRecording();
+    const unrecorded: [string, string][] = [
+      [
+        "a-test-whose-external-computes-its-result",
+        "its external double returns more than one value or a table, and a case holds an external as one constant",
+      ],
+      [
+        "a-test-that-binds-its-external-again-with-another-constant",
+        "its external price returns more than one value or a table, and a case holds an external as one constant",
+      ],
+      [
+        "a-test-whose-script-reads-the-clock",
+        "its script read the clock or the time zone, which reach the machine and not the case's host",
+      ],
+      [
+        "a-test-whose-source-ends-its-lines-with-carriage-returns",
+        "its source main.sd holds a carriage return, and a case's files end their lines with line feeds alone",
+      ],
+    ];
+    for (const [name, reason] of unrecorded) {
+      expect(names).not.toContain(name);
+      expect(warned).toHaveBeenCalledWith(`corpus: ${AREA}/${name} was not recorded, because ${reason}.`);
+    }
   });
 });
 
@@ -159,6 +261,7 @@ describe("the story object a recorded test drives", () => {
   });
 
   test("records each of those as a step of the surface, and the case replays", () => {
+    finishRecording();
     const written = readCase(
       corpusRoot,
       caseNamed("a-test-that-uses-globals-a-call-a-start-and-a-reset"),
@@ -228,7 +331,7 @@ describe("a case with an edit step", () => {
 
   test("applies the edited source as a program update, and round-trips through its files", () => {
     const edits = new Map([["reworded", after]]);
-    const player = new CasePlayer(new CaseProgram(before), edits);
+    const player = new CasePlayer(new CaseProgram(before, edits));
     const corpusCase: CorpusCase = {
       area: "edits",
       name: "a-reworded-line",
