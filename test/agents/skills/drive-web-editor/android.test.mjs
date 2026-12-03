@@ -1169,6 +1169,7 @@ await check("a peer reset reaches the listener, and a reset or anonymous reply s
     let lookup;
     try {
       lookup = askHolder(port);
+      assert.equal(lookupTimer.mock.callCount(), 1, "the test must intercept the lookup fallback timer");
     } finally {
       lookupTimer.mock.restore();
     }
