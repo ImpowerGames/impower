@@ -179,31 +179,7 @@ export function appendJournalRow(fd, row) {
   fs.fsyncSync(fd);
 }
 
-export function settleLaunch(journal, { identifyProcess = processIdentity, holdingRecovery = false } = {}) {
-  const refuse = (why) => new Error(`Journal ${journal} not settled: ${why}`);
-  if (typeof journal !== "string" || !path.isAbsolute(journal)) throw refuse("give the journal as an absolute path");
-  let rows;
-  try { rows = readJournalRows(journal); } catch (error) { throw refuse(`it is unreadable (${error.message})`); }
-  if (!rows.length) throw refuse("it is empty");
-  const lastRow = rows.at(-1).event;
-  if (TERMINAL_ROWS.has(lastRow)) throw refuse(`it already ends in a terminal ${lastRow} row`);
-  const coordinator = rows.find((row) => row.event === "coordinator")?.processIdentity;
-  if (!validIdentity(coordinator)) throw refuse("its coordinator row records no OS start identity");
-  const launch = rows.findLast((row) => row.event === "launching");
-  if (!launch || !Number.isSafeInteger(launch.index)) throw refuse("it records no launch with a step index");
-  const evidence = launchEvidence(rows, launch.index);
-  if (evidence.exited) throw refuse(`step ${launch.step} has an exited row; its launch ended on record`);
-  if (evidence.service) throw refuse(`step ${launch.step} started a delegated execution service (${evidence.service.directory}) whose drain was never journalled, so its commands may still run; confirm they have exited by hand`);
-  const running = evidence.running;
-  if (!running) throw refuse(`step ${launch.step} records no running row, so there is no started child to settle; inspect it by hand`);
-  if (sameIdentity(coordinator, identifyProcess(coordinator.pid))) throw refuse(`its coordinator (PID ${coordinator.pid}) is still running; await its exit`);
-  const identified = evidence.identified;
-  const child = identified?.childIdentity ?? null;
-  if (identified && (!validIdentity(child) || child.pid !== running.pid)) throw refuse(`it records a malformed OS identity for child PID ${running.pid}; confirm the child's exit by hand`);
-  if (!evidence.confirmedAbsent) {
-    const live = identifyProcess(child ? child.pid : running.pid);
-    if (child ? sameIdentity(child, live) : live) throw refuse(child ? `its child (PID ${child.pid}) is still running; await its exit` : `PID ${running.pid} of its child is in use and the journal records no OS start identity to tell reuse apart; confirm the child's exit by hand`);
-  }
+function assertLockRecovered(journal, coordinator, refuse, holdingRecovery) {
   const dir = path.dirname(journal);
   const names = fs.readdirSync(dir);
   const same = (a, b) => typeof a === "string" && path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
@@ -217,6 +193,44 @@ export function settleLaunch(journal, { identifyProcess = processIdentity, holdi
     try { lock = git(fs.realpathSync.native(plan.worktree), ["rev-parse", "--path-format=absolute", "--git-path", "agent-handoff.lock"]); } catch { continue; }
     if (same(readJson(lock)?.journal, journal) || (!holdingRecovery && fs.existsSync(lockRecoveryMarker(lock)))) throw refuse(`the worktree lock ${lock} still names it or is being recovered; run recover-lock first`);
   }
+}
+
+export function settleLaunch(journal, { identifyProcess = processIdentity, holdingRecovery = false } = {}) {
+  const refuse = (why) => new Error(`Journal ${journal} not settled: ${why}`);
+  if (typeof journal !== "string" || !path.isAbsolute(journal)) throw refuse("give the journal as an absolute path");
+  let rows;
+  try { rows = readJournalRows(journal); } catch (error) { throw refuse(`it is unreadable (${error.message})`); }
+  if (!rows.length) throw refuse("it is empty");
+  const lastRow = rows.at(-1).event;
+  if (TERMINAL_ROWS.has(lastRow)) throw refuse(`it already ends in a terminal ${lastRow} row`);
+  const coordinator = rows.find((row) => row.event === "coordinator")?.processIdentity;
+  if (!validIdentity(coordinator)) throw refuse("its coordinator row records no OS start identity");
+  const launch = rows.findLast((row) => row.event === "launching");
+  if (!launch || !Number.isSafeInteger(launch.index)) throw refuse("it records no launch with a step index");
+  const evidence = launchEvidence(rows, launch.index);
+  const exited = evidence.exited;
+  if (exited && rows.at(-1) !== exited) throw refuse(`step ${launch.step} has rows after its exited row, so its launcher went on past the exit; inspect it by hand`);
+  if (exited && evidence.service && !evidence.drained) throw refuse(`step ${launch.step} started a delegated execution service (${evidence.service.directory}) whose shutdown failed or was not recorded, so its commands may still run; once they have exited, record that with node scripts/agent-handoff.mjs confirm-drained ${journal}`);
+  if (!exited && evidence.service) throw refuse(`step ${launch.step} started a delegated execution service (${evidence.service.directory}) whose drain was never journalled, so its commands may still run; confirm they have exited by hand`);
+  const running = evidence.running;
+  if (!running && !exited) throw refuse(`step ${launch.step} records no running row, so there is no started child to settle; inspect it by hand`);
+  if (sameIdentity(coordinator, identifyProcess(coordinator.pid))) throw refuse(`its coordinator (PID ${coordinator.pid}) is still running; await its exit`);
+  if (exited) {
+    assertLockRecovered(journal, coordinator, refuse, holdingRecovery);
+    const verifiedAt = new Date().toISOString();
+    const fd = fs.openSync(journal, "a");
+    try { appendJournalRow(fd, { event: "blocked", reason: `The launcher (PID ${coordinator.pid}) died after journalling that step ${launch.step}'s child exited with code ${exited.code}${exited.signal ? ` (signal ${exited.signal})` : ""}; its coordinator was verified absent by start identity at ${verifiedAt} and the launch was settled by settle-launch`, exitCode: exited.code, coordinatorIdentity: coordinator, verifiedAt, settledBy: "settle-launch" }); }
+    finally { fs.closeSync(fd); }
+    return { settled: journal, index: launch.index, step: launch.step, coordinator, child: evidence.identified?.childIdentity ?? null, exitCode: exited.code, verifiedAt };
+  }
+  const identified = evidence.identified;
+  const child = identified?.childIdentity ?? null;
+  if (identified && (!validIdentity(child) || child.pid !== running.pid)) throw refuse(`it records a malformed OS identity for child PID ${running.pid}; confirm the child's exit by hand`);
+  if (!evidence.confirmedAbsent) {
+    const live = identifyProcess(child ? child.pid : running.pid);
+    if (child ? sameIdentity(child, live) : live) throw refuse(child ? `its child (PID ${child.pid}) is still running; await its exit` : `PID ${running.pid} of its child is in use and the journal records no OS start identity to tell reuse apart; confirm the child's exit by hand`);
+  }
+  assertLockRecovered(journal, coordinator, refuse, holdingRecovery);
   const verifiedAt = new Date().toISOString();
   const fd = fs.openSync(journal, "a");
   try {
@@ -441,7 +455,7 @@ function settledReview(rows, journalFile) {
   if (!launching || launching.role !== "review" || typeof launching.reportToken !== "string" || !Number.isSafeInteger(launching.index) || !Number.isFinite(Date.parse(launching.reportNotBefore))) throw new Error("Settled journal records no review launch with a report token and launch time");
   const { index } = launching;
   const evidence = launchEvidence(rows, index);
-  if (evidence.exited) throw new Error(`Launch ${index} has an exited row, which settle-launch never settles; inspect the journal by hand`);
+  if (evidence.exited) throw new Error(`Launch ${index} has an exited row, so record-report has no unjournalled exit to settle; inspect the journal by hand`);
   const absent = rows.find((row) => row.event === "confirmed-absent" && row.index === index);
   if (!absent || !Number.isFinite(Date.parse(absent.time))) throw new Error(`Launch ${index} records no child confirmed absent, so its reviewer may still run`);
   if (evidence.running?.head !== launching.head) throw new Error(`Launch ${index} records no running row for reviewed head ${launching.head}`);
@@ -969,7 +983,7 @@ function recoverMarkedLock(lock, identifyProcess, host) {
   let result = { recovered: lock, copy, coordinator: owner };
   try { fs.unlinkSync(claimed); }
   catch (error) { result = { ...result, leftover: claimed, leftoverError: error.message }; }
-  if (launch && evidence.running && !exited && !TERMINAL_ROWS.has(rows.at(-1)?.event)) {
+  if (launch && ((evidence.running && !exited) || (exited && rows.at(-1) === exited)) && !TERMINAL_ROWS.has(rows.at(-1)?.event)) {
     try { result.settled = settleLaunch(record.journal, { identifyProcess, holdingRecovery: true }); }
     catch (error) { result.settleError = error.message; }
   }
