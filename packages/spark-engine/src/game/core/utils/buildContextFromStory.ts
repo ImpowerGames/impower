@@ -92,7 +92,8 @@ export function readRuntimeDefine(
   type: string,
   defaults: unknown,
 ): Record<string, unknown> | undefined {
-  const define = defines.findLast((d) => d.name === name && d.type === type);
+  const named = defines.filter((d) => d.name === name && d.type === type);
+  const define = named.find((d) => d.within.includes(type)) ?? named.at(-1);
   return define ? inheritDefaults(convertDefine(define), defaults) : undefined;
 }
 

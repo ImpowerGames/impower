@@ -27,10 +27,9 @@ function compileStory(source: string): any {
   return programDefinesOf(result.program);
 }
 
-function findDefine(defines: readonly Define[], name: string, parent?: string): Define | undefined {
-  return defines.findLast(
-    (define) => define.name === name && (parent === undefined || define.type === parent),
-  );
+function findDefine(defines: readonly Define[], name: string, parent: string): Define | undefined {
+  const named = defines.filter((define) => define.name === name && define.type === parent);
+  return named.find((define) => define.within.includes(parent)) ?? named.at(-1);
 }
 
 describe("same-TYPE builtin override with a choice in the story", () => {
