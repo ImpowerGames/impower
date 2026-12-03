@@ -4,7 +4,7 @@ import { EventMessage } from "@impower/spark-engine/src/game/core/classes/messag
 import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
 import LayoutMotion, { namesLayoutTransition } from "../../../../spark-dom/src/classes/LayoutMotion";
-import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
+import PresencePlayer, { moves } from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreviews, scheduleTravel, travelAnimations, travelPicture, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
 import {
@@ -1536,6 +1536,14 @@ export default class UIManager extends Manager {
     if (!overlay) {
       return;
     }
+    const transitions = this.reducesMotion() ? this.styleTransitions() : undefined;
+    this.markShowing(overlay, params);
+    if (transitions) {
+      this.finishMoves(transitions);
+    }
+  }
+
+  protected markShowing(overlay: OverlayWithShowing, params: ShowingParams) {
     const counts = params.reset || !overlay.__sdShowing ? new Map<string, number>() : overlay.__sdShowing;
     overlay.__sdShowing = counts;
     for (const [name, change] of Object.entries(params.changes)) {
@@ -1667,11 +1675,15 @@ export default class UIManager extends Manager {
       this._beatMarks.fired(params);
     }
     const layouts = this.measureLayouts(params, ops);
+    const transitions = this.reducesMotion() ? this.styleTransitions() : undefined;
     for (const op of ops) {
       const decision = plan.get(op);
       if (decision !== "skip") {
         this.applyBeatMessage(op, decision);
       }
+    }
+    if (transitions) {
+      this.finishMoves(transitions);
     }
     this._beatApplied = true;
     this.settleClears();
@@ -1684,6 +1696,28 @@ export default class UIManager extends Manager {
     this._layoutMotion.play(layouts);
     if (before) {
       this.veilMade(params, before);
+    }
+  }
+
+  protected styleTransitions(): Set<globalThis.Animation> {
+    const overlay = this.app.overlay;
+    const doc = overlay?.ownerDocument as (Document & { getAnimations?: () => globalThis.Animation[] }) | undefined;
+    if (!overlay || typeof doc?.getAnimations !== "function") {
+      return new Set();
+    }
+    return new Set(
+      doc.getAnimations().filter((animation) => {
+        const target = (animation.effect as KeyframeEffect | null)?.target;
+        return "transitionProperty" in animation && target != null && overlay.contains(target);
+      }),
+    );
+  }
+
+  protected finishMoves(before: Set<globalThis.Animation>) {
+    for (const transition of this.styleTransitions()) {
+      if (!before.has(transition) && moves(transition)) {
+        transition.finish();
+      }
     }
   }
 

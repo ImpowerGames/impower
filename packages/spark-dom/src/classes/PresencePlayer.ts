@@ -25,7 +25,7 @@ const finite = (animation: Animation) =>
 const cssName = (key: string) =>
   key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
-const moves = (animation: Animation): boolean => {
+export const moves = (animation: Animation): boolean => {
   if ("transitionProperty" in animation) {
     return MOVES.test(String((animation as CSSTransition).transitionProperty));
   }
