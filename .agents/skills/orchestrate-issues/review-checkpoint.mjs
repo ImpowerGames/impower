@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { readJson } from "../../../scripts/review-job-store.mjs";
 import { assertLiveWatch } from "./watch-liveness.mjs";
 import { reviewJobFiles } from "../../../scripts/review-job-root.mjs";
-import { readJournalRows, reviewAccounting } from "../../../scripts/agent-handoff.mjs";
+import { readJournalRows, reviewAccounting, tallyRounds } from "../../../scripts/agent-handoff.mjs";
 import { readRepos } from "../../repos.mjs";
 import { requestFacts } from "../ask-maintainer/maintainer-request.mjs";
 import { branchTicket, heldRequest, releaseRaised, launchDirOf, postedReviewRounds, readRecord, repositoriesOf, requestsTracker, startRepositories, updateRecord } from "./issue-run.mjs";
@@ -24,6 +24,7 @@ const BLOCK = new RegExp(`<!-- ${MARK}\\r?\\n([\\s\\S]*?)\\r?\\n-->`, "g");
 const SHA = /^[0-9a-f]{40}$/;
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 const byTime = (a, b) => Date.parse(a.time) - Date.parse(b.time);
+const tieRank = (e) => (e.kind === "launching" ? 1 : e.kind === "completed" && e.recordedAt ? 2 : 0);
 
 function firstLine(file) {
   const fd = fs.openSync(file, "r");
@@ -155,23 +156,16 @@ export function audit(state, decisions) {
   const events = [
     ...state.completions.map((c) => ({ ...c, kind: "reached" })),
     ...state.completions.map((c) => ({ ...c, exitedAt: c.time, time: c.recordedAt ?? c.time, kind: "completed" })),
-    ...state.launches.map((l) => ({ ...l, kind: "launching" })),
-  ].sort(byTime);
+    ...state.launches.map((l) => ({ ...l, launch: true, kind: "launching" })),
+  ].sort((a, b) => byTime(a, b) || tieRank(a) - tieRank(b));
+  tallyRounds(events.filter((e) => e.kind !== "reached"));
   let highest = 0;
-  const completeOn = new Map(), progress = new Map();
+  const completeOn = new Map(), latest = new Map();
   for (const e of events) {
     if (e.kind === "reached") { highest = Math.max(highest, e.round); continue; }
     if (e.kind === "completed") {
-      const p = progress.get(e.round) ?? { ids: new Set(), counted: 0, seen: 0, latest: null, planned: null, plannedCount: null };
-      progress.set(e.round, p);
-      p.planned ??= e.plannedRoundReviewers ?? null;
-      p.plannedCount ??= e.plannedCount ?? null;
-      if (e.reviewerId) p.ids.add(e.reviewerId);
-      p.counted = Math.max(p.counted, e.completedRoundReviews ?? 0);
-      p.seen++;
-      if (!p.latest || Date.parse(e.exitedAt) >= Date.parse(p.latest.exitedAt)) p.latest = e;
-      const complete = p.planned ? p.planned.every((id) => p.ids.has(id)) : p.plannedCount !== null && Math.min(p.counted, p.seen) >= p.plannedCount;
-      if (complete) completeOn.set(e.round, p.latest.reviewedHead);
+      if (!latest.has(e.round) || Date.parse(e.exitedAt) >= Date.parse(latest.get(e.round).exitedAt)) latest.set(e.round, e);
+      if (e.complete) completeOn.set(e.round, latest.get(e.round).reviewedHead);
       continue;
     }
     if (completeOn.has(e.round) && e.head && e.head !== completeOn.get(e.round)) violations.push(`${e.file} launched a round ${e.round} reviewer on ${e.head} at ${e.time}, after round ${e.round} completed on ${completeOn.get(e.round)}; a reviewer on a corrected head is a new round`);
