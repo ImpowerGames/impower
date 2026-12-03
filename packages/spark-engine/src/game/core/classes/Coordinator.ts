@@ -90,8 +90,8 @@ export class Coordinator<G extends Game> {
   protected _recorded = false;
 
   protected _staged = false;
-  get staged(): boolean {
-    return this._staged;
+  get recordsHeld(): boolean {
+    return this._recorded || this._staged;
   }
 
   protected _lineStartedMS: number | null = 0;

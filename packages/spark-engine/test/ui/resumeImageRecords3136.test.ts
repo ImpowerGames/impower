@@ -46,6 +46,17 @@ const HOLDER = SOURCE.replace("scene start", "style picture { image = landscape 
   "  [[show picture landscape]] [[animate picture#0 with shake]] ADA: Ready.",
 );
 
+const MIXED_HOLDERS = SOURCE.replace("picture { image }", "picture #clear { image }\n    picture { image }")
+  .replace("scene start", "style picture { image = landscape }\n\nscene start")
+  .replace("[[show picture landscape]]\n  ADA: Ready.", "[[show picture landscape]] [[animate picture with shake]] ADA: Ready.");
+
+const POSTER = SOURCE.replace(
+  "define ui as config",
+  'define poster_art as image with\n  src = "https://example.com/poster.png"\nend\n\ndefine ui as config',
+)
+  .replace("picture { image }", "picture { image }\n    poster #clear { image }")
+  .replace("[[animate picture with shake]]", "[[show poster poster_art]] [[animate picture with shake]]");
+
 const settle = async (h: Harness) => {
   for (let i = 0; i < 5; i += 1) {
     h.game.update({ deltaMS: 10000 } as any);
@@ -53,7 +64,7 @@ const settle = async (h: Harness) => {
   }
 };
 
-const open = async (source: string, save?: string) => {
+const open = async (source: string, save?: string, beforeStart?: (h: Harness) => void) => {
   const h = createHarness(source, 0, {
     beforeConnect: (game) => {
       if (save !== undefined) {
@@ -64,6 +75,7 @@ const open = async (source: string, save?: string) => {
   await h.ready;
   expect(h.errors).toEqual([]);
   h.game.context.system.previewing = undefined;
+  beforeStart?.(h);
   h.game.start();
   await settle(h);
   return h;
@@ -116,6 +128,7 @@ describe("redrawing a beat keeps its saved picture records (#3136)", () => {
     expect(animates(records)).toHaveLength(1);
     const save = original.game.saveHere()!.data;
     expect(JSON.parse(save).shown).toBeDefined();
+    expect(JSON.parse(save).shownStaged).toBe(true);
 
     const resumed = await open(SOURCE, save);
     expect(pictureRecords(resumed)).toEqual(records);
@@ -172,7 +185,7 @@ describe("redrawing a beat keeps its saved picture records (#3136)", () => {
     original.game.clickedToContinue();
     const save = saved(original);
     expect(save.shown.image.picture[0].control).toBe("animate");
-    expect(save.shownUnstaged).toBe(true);
+    expect(save.shownStaged).toBeUndefined();
     expect(animates(save.modules.ui.image.picture)).toHaveLength(0);
 
     const resumed = await open(SOURCE, JSON.stringify(save));
@@ -214,5 +227,45 @@ describe("redrawing a beat keeps its saved picture records (#3136)", () => {
     expect((await h.game.rollForward("beat")).moved).toBe(true);
     await settle(h);
     expect(animates(pictureRecords(h))).toHaveLength(1);
+  });
+
+  test("a resume keeps both holders of a shared picture when connect cleared one of them", async () => {
+    const counts = (data: any) =>
+      Object.values(data.modules.ui.styleImage ?? {})
+        .map((entry: any) => (entry.shows ?? []).filter((r: any) => r.control === "animate").length)
+        .sort();
+    const original = await open(MIXED_HOLDERS);
+    const save = saved(original);
+    expect(save.modules.ui.image.picture.map((r: any) => r.control)).toEqual(["show", "animate"]);
+    expect(counts(save)).toEqual([1, 1]);
+
+    const resumed = await open(MIXED_HOLDERS, JSON.stringify(save));
+    const after = saved(resumed);
+    expect(after.modules.ui.image.picture).toEqual(save.modules.ui.image.picture);
+    expect(counts(after)).toEqual([1, 1]);
+  });
+
+  test("a display switch or a save while a resumed beat waits for its assets records nothing again", async () => {
+    const original = await open(POSTER);
+    await click(original);
+    const save = saved(original);
+    expect(save.modules.ui.image.poster[0].assets).toEqual(["poster_art"]);
+    expect(animates(save.modules.ui.image.picture)).toHaveLength(1);
+
+    const switched = await open(POSTER, JSON.stringify(save), (h) => {
+      gateNextBeat(h);
+    });
+    expect(animates(pictureRecords(switched))).toHaveLength(1);
+    expect(switched.game.setStartingDisplayMode("textstream")).toBe(true);
+    await settle(switched);
+    expect(animates(pictureRecords(switched))).toHaveLength(1);
+
+    const waiting = await open(POSTER, JSON.stringify(save), (h) => {
+      gateNextBeat(h);
+    });
+    const again = saved(waiting);
+    expect(again.shownStaged).toBe(true);
+    const reopened = await open(POSTER, JSON.stringify(again));
+    expect(animates(pictureRecords(reopened))).toHaveLength(1);
   });
 });

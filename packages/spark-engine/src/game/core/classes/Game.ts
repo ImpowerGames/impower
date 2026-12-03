@@ -1463,7 +1463,7 @@ export class Game<T extends M = {}> {
     ) {
       this._coordinator = new Coordinator(this, shown, {
         settled: "restored",
-        recorded: this._coordinator.staged,
+        recorded: this._coordinator.recordsHeld,
       });
     }
     const ending = this.shownEnding;
@@ -3239,8 +3239,8 @@ export class Game<T extends M = {}> {
     delete saveData.simulatedFrom;
     if (this._shownBeatOnScreen) {
       saveData.shown = this._shownBeatOnScreen;
-      if (!this._coordinator?.staged) {
-        saveData.shownUnstaged = true;
+      if (this._coordinator?.recordsHeld) {
+        saveData.shownStaged = true;
       }
     }
     const beat = this.lastExecutedAddress();
@@ -3285,7 +3285,7 @@ export class Game<T extends M = {}> {
     const saveData = JSON.parse(saveJSON) as SaveData;
     const shown = saveData.shown ?? null;
     this._resumeShown = shown;
-    this._resumeStaged = !saveData.shownUnstaged;
+    this._resumeStaged = Boolean(saveData.shownStaged);
     const ui = this.module.ui;
     ui.keepThroughConnect(
       shown ? keptThroughMenu(this, shown, ui.savedTargets()) : [],

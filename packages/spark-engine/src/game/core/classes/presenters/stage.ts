@@ -43,6 +43,7 @@ export function writeStage(
     game.module.ui.settleLinePictures();
   } else {
     if (instructions.image) {
+      const replay = recorded ? game.module.ui.emptyStyleImageHolders() : undefined;
       Object.entries(instructions.image).forEach(([target, events]) =>
         game.module.ui.image.write(
           target,
@@ -50,7 +51,7 @@ export function writeStage(
           instant,
           time,
           instructions.speaker?.character,
-          recorded,
+          replay,
         ),
       );
     }

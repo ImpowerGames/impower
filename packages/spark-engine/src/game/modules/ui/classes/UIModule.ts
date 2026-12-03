@@ -2217,6 +2217,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.followStyleImageElements(this.styleImageReach(target), sequence);
   }
 
+  emptyStyleImageHolders(): Set<string> {
+    return new Set(
+      this.styleImageElements()
+        .filter((element) => this.holdsStyleImage(element) && !this._state.styleImage?.[element.id]?.shows?.length)
+        .map((element) => element.id),
+    );
+  }
+
   followStyleImageElements(elements: readonly Element[], sequence: ImageInstruction[]): void {
     for (const element of elements) {
       const record = this._state.styleImage?.[element.id];
@@ -9535,7 +9543,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         instant = false,
         time?: number,
         speaker?: string,
-        recorded = false,
+        replay?: ReadonlySet<string>,
       ) {
         const view = this.viewAfter($._state.image?.[target] ?? []);
         const pinnedViews = new Map<Element, PictureView>();
@@ -9564,7 +9572,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.pictureShown($._state.image?.[target]) ||
           $.exiting(target) ||
           sequence.some((e) => e.control === "show" && e.assets?.length);
-        const replays = recorded && Boolean($._state.image?.[target]);
+        const replays = replay !== undefined && Boolean($._state.image?.[target]);
         const replaces = sequence.some((e) => e.assets?.length || e.control === "hide");
         if (!replays) {
           this.saveState(target, sequence);
@@ -9572,6 +9580,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             $.holdStyleImages(target);
           } else {
             $.followStyleImageShows(target, sequence);
+          }
+        } else {
+          const emptied = $.styleImageReach(target).filter((el) => replay.has(el.id));
+          if (replaces) {
+            $.holdStyleImageElements(emptied, $._state.image?.[target] ?? []);
+          } else {
+            $.followStyleImageElements(emptied, sequence);
           }
         }
         if ($._state.pictureCleared) {
