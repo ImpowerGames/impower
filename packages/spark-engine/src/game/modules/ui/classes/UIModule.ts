@@ -6347,11 +6347,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.mountForElse(region, parentEnv, before);
       return;
     }
-    for (const [entryKey, value] of entries) {
-      region.iterations.push(
-        this.mountIteration(region, parentEnv, entryKey, value, before),
-      );
+    const release = this.holdEntries(entries);
+    try {
+      for (const [entryKey, value] of entries) {
+        region.iterations.push(
+          this.mountIteration(region, parentEnv, entryKey, value, before),
+        );
+      }
+    } finally {
+      release();
     }
+  }
+
+  protected holdEntries(entries: [unknown, unknown][]): () => void {
+    const vm = this._game.vm;
+    const held = entries.flat().filter(isStoryRef).filter((ref) => vm.holdRef(ref));
+    return () => held.forEach((ref) => vm.releaseRef(ref));
   }
 
   protected mountForElse(
@@ -6873,33 +6884,38 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
 
     const next: ForIteration[] = [];
-    for (const [entryKey, value] of entries) {
-      const key = this.keyForEntry(region.node, entryKey, value);
-      const q = oldByKey.get(key);
-      const reused = q && q.length > 0 ? q.shift() : undefined;
-      if (reused) {
-        for (const key of Object.keys(parentEnv)) {
-          reused.scope.env[key] = parentEnv[key];
+    const release = this.holdEntries(entries);
+    try {
+      for (const [entryKey, value] of entries) {
+        const key = this.keyForEntry(region.node, entryKey, value);
+        const q = oldByKey.get(key);
+        const reused = q && q.length > 0 ? q.shift() : undefined;
+        if (reused) {
+          for (const key of Object.keys(parentEnv)) {
+            reused.scope.env[key] = parentEnv[key];
+          }
+          this.bindLoopVars(
+            region.node.bindings,
+            reused.scope.env,
+            entryKey,
+            value,
+          );
+          this.refreshScope(reused.scope, changes);
+          next.push(reused);
+        } else {
+          const iteration = this.mountIteration(
+            region,
+            parentEnv,
+            entryKey,
+            value,
+            this.anchorFor(region),
+          );
+          this.arriveGroup(iteration.content);
+          next.push(iteration);
         }
-        this.bindLoopVars(
-          region.node.bindings,
-          reused.scope.env,
-          entryKey,
-          value,
-        );
-        this.refreshScope(reused.scope, changes);
-        next.push(reused);
-      } else {
-        const iteration = this.mountIteration(
-          region,
-          parentEnv,
-          entryKey,
-          value,
-          this.anchorFor(region),
-        );
-        this.arriveGroup(iteration.content);
-        next.push(iteration);
       }
+    } finally {
+      release();
     }
 
     for (const q of oldByKey.values()) {

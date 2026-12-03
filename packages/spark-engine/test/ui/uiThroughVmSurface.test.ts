@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, test, vi } from "vitest";
+import type { ValueRef } from "@impower/sparkdown/src/vm";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), "../../src/game");
@@ -125,11 +126,25 @@ layout main {
 }
 `;
     const h = createHarness(source, 0, { reactive: true, connect: false });
-    const held = vi.spyOn(h.game.vm, "holdRef");
+    const holds = new Map<number, number>();
+    const count = (ref: ValueRef, by: number) => {
+      if (ref.kind === "table") holds.set(ref.table, (holds.get(ref.table) ?? 0) + by);
+    };
+    const hold = h.game.vm.holdRef.bind(h.game.vm);
+    const release = h.game.vm.releaseRef.bind(h.game.vm);
+    vi.spyOn(h.game.vm, "holdRef").mockImplementation((ref) => {
+      const held = hold(ref);
+      if (held) count(ref, 1);
+      return held;
+    });
+    vi.spyOn(h.game.vm, "releaseRef").mockImplementation((ref) => {
+      count(ref, -1);
+      release(ref);
+    });
     await h.reconnect();
     await flushMicrotasks(10);
     expect(spanTexts(h, "ui/create")).toEqual(expect.arrayContaining(["sword", "shield"]));
-    expect(held.mock.calls.filter(([ref]) => ref.kind === "table").length).toBe(2);
+    expect([...holds.values()].filter((n) => n > 0)).toEqual([1, 1]);
   });
 
   test("an event handler reads the event's fields", async () => {
