@@ -3916,6 +3916,7 @@ export class Game<T extends M = {}> {
             this.insideSteppedFrame(traversal, initialCallstackDepth)
           ) {
             this.module.interpreter.flush();
+            this.markResumed(next);
             this.showBeat(next, "settled", true);
             this.pause();
             continue;
@@ -4221,12 +4222,16 @@ export class Game<T extends M = {}> {
     const interpreter = this.module.interpreter;
     const beat = interpreter.flush();
     const counted = this._resumeRequeued;
-    this._resumeRequeued = false;
     const marked = beat && markRun(this, beat, interpreter.queuedBeats, counted);
-    if (counted && this._resumeStaged) {
-      this._resumedBeat = marked;
-    }
+    this.markResumed(marked);
+    this._resumeRequeued = false;
     return marked;
+  }
+
+  protected markResumed(beat: Instructions | undefined): void {
+    if (beat && this._resumeRequeued && this._resumeStaged) {
+      this._resumedBeat = beat;
+    }
   }
 
   protected insideSteppedFrame(
@@ -4320,6 +4325,7 @@ export class Game<T extends M = {}> {
       return "none";
     }
     const beat = this.module.interpreter.flush()!;
+    this.markResumed(beat);
     const settled = drawsSettled(beat);
     this.showBeat(beat, settled ? "settled" : "held");
     this.pause();
