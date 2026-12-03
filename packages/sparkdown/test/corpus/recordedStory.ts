@@ -7,7 +7,7 @@ import { areaOfTestFile, caseNameOfTest } from "./caseNames";
 import { CaseProgram } from "./CaseProgram";
 import { CORPUS_ROOT, REPO_ROOT } from "./corpusRoot";
 import { CorpusStory } from "./CorpusStory";
-import { recordCase, type CaseIdentity, type RecordOutcome } from "./recordCase";
+import { recordCase, storyUnrecordableReason, type CaseIdentity, type RecordOutcome } from "./recordCase";
 
 export interface RecordedStory {
   readonly story: CorpusStory;
@@ -30,14 +30,32 @@ const titlesOf = (test: RunningTest): string[] => {
   return titles;
 };
 
-const passed = (test: RunningTest): boolean => test.result?.state === "pass" && !test.fails;
+export interface RecordedTask {
+  readonly result?: { readonly state?: string };
+  readonly fails?: boolean;
+  readonly concurrent?: boolean;
+  readonly retry?: number;
+  readonly repeats?: number;
+}
 
-const unrecordableReason = (test: RunningTest): string | null =>
-  test.concurrent
-    ? "it runs concurrently with other tests, so its stories cannot be told apart from theirs"
-    : (test.retry ?? 0) > 0 || (test.repeats ?? 0) > 0
-      ? "it is retried or repeated, so its stories cannot be tied to the run that passed"
-      : null;
+export const passedFinally = (test: RecordedTask): boolean => test.result?.state === "pass" && !test.fails;
+
+export const testUnrecordableReason = (test: RecordedTask, fileFailed: boolean): string | null => {
+  if (fileFailed) {
+    return "a test of its file failed, so no story of the file can be tied for certain to the test that made it";
+  }
+  if (test.concurrent) {
+    return "it runs concurrently with other tests, so its stories cannot be told apart from theirs";
+  }
+  if ((test.retry ?? 0) > 0 || (test.repeats ?? 0) > 0) {
+    return "it is retried or repeated, so its stories cannot be tied to the run that passed";
+  }
+  return null;
+};
+
+const anyFailed = (task: { readonly result?: { readonly state?: string }; readonly tasks?: readonly unknown[] }): boolean =>
+  task.result?.state === "fail" ||
+  (task.tasks ?? []).some((inner) => anyFailed(inner as Parameters<typeof anyFailed>[0]));
 
 export class CaseRecorder {
   protected readonly _made: MadeStory[] = [];
@@ -53,7 +71,8 @@ export class CaseRecorder {
   }
 
   finish(): RecordOutcome[] {
-    const kept = this._made.splice(0).filter(({ test, story }) => passed(test) && story.steps.length > 0);
+    const kept = this._made.splice(0).filter(({ test, story }) => passedFinally(test) && story.steps.length > 0);
+    const failedFiles = new Map<unknown, boolean>();
     const ordinals = new Map<RunningTest, number>();
     const owners = new Map<string, RunningTest>();
     return kept.map(({ test, story, layer }) => {
@@ -61,7 +80,9 @@ export class CaseRecorder {
       ordinals.set(test, ordinal);
       const identity = identityOf(test, layer, ordinal);
       const id = caseIdOf(identity);
-      const reason = unrecordableReason(test);
+      const fileFailed = failedFiles.get(test.file) ?? anyFailed(test.file);
+      failedFiles.set(test.file, fileFailed);
+      const reason = testUnrecordableReason(test, fileFailed) ?? storyUnrecordableReason(story);
       if (reason !== null) {
         return { kind: "unrecordable", id, reason };
       }

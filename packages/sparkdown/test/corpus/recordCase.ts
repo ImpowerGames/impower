@@ -24,7 +24,7 @@ const returnsOneConstant = (results: readonly unknown[]): boolean =>
 const constantBodyOf = (results: readonly unknown[]): string =>
   isScalar(results[0]) ? `return ${formatLiteral(results[0])}` : "";
 
-const unrecordableReason = (story: CorpusStory): string | null => {
+export const storyUnrecordableReason = (story: CorpusStory): string | null => {
   for (const [name, results] of story.externalResults) {
     if (!returnsOneConstant(results)) {
       return `its external ${name} returns more than one value or a table, and a case holds an external as one constant`;
@@ -47,10 +47,6 @@ export const recordCase = (
   identity: CaseIdentity,
 ): RecordOutcome => {
   const id = caseIdOf(identity);
-  const reason = unrecordableReason(story);
-  if (reason !== null) {
-    return { kind: "unrecordable", id, reason };
-  }
   const corpusCase: CorpusCase = {
     area: identity.area,
     name: identity.name,

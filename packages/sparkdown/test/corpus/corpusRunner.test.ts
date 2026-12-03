@@ -89,6 +89,18 @@ describe("a case that the VM does not match", () => {
     );
   });
 
+  test("fails an exempted case that differs at its step but in another field, or in its field at another step", () => {
+    const changed = withRecord(readCase(CORPUS_ROOT, TAGS_IN_CHOICE), 3, (record) => {
+      record.stop.choices[0].tags[1] = "three";
+    });
+    expect(() => replayExemptedCase(changed, { ...EXEMPTION, field: "stop.choices[0].text" })).toThrow(
+      /for step 3, field stop\.choices\[0\]\.text, and it now first differs elsewhere/,
+    );
+    expect(() => replayExemptedCase(changed, { ...EXEMPTION, step: 4 })).toThrow(
+      /for step 4, field stop\.choices\[0\]\.tags\[1\], and it now first differs elsewhere/,
+    );
+  });
+
   test("fails an exempted case that differs somewhere its exemption does not name", () => {
     const changed = withRecord(readCase(CORPUS_ROOT, TAGS_IN_CHOICE), 1, (record) => {
       record.diagnostics = [{ severity: "warning", message: "Elsewhere.", address: null, declaration: "main.sd:1:1", global: 0 }];

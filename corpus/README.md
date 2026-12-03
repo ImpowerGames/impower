@@ -17,7 +17,7 @@ corpus/
 
 An area groups cases about one subject, and a case's name says what it shows. Both are lowercase words and numbers joined by hyphens. A case is named everywhere by `<area>/<name>`.
 
-Every file under `cases/` and `exemptions/`, and every JSON file under `build/`, is UTF-8 text whose lines are separated by line feeds alone, with no carriage return anywhere. A `.jsonl` file also ends its last line with a line feed. The `.bin` files under `build/` are bytes.
+Every file under `cases/` and `exemptions/`, and every JSON file under `build/`, is UTF-8 text with no byte order mark, whose lines are separated by line feeds alone, with no carriage return anywhere. A `.jsonl` file also ends its last line with a line feed. No JSON object in these files writes the same key twice. The `.bin` files under `build/` are bytes.
 
 ## A case
 
@@ -33,7 +33,7 @@ A case is one folder.
 
 A case holds as many records as steps. Steps and records are numbered from 1: record 3 is on line 3 of `expected.jsonl`, belongs to the third step, and has that step's `op`. `expected.jsonl` has no blank line, and its last line ends in a line feed.
 
-The project holds `main.sd`. A file's path inside the case is its folder names and file name joined by `/`, with no empty, `.` or `..` part and no part that is itself a file of the case (so nothing lies inside `case.json`), and a project file's path has no colon, since a [position](#positions) uses the colon to end the path. An edit's folder name is a name as areas' are. Every folder under `edits/` is the edit of some `setProgram` step, and every file in it replaces a file the project holds. Every position in a record names a file the project holds.
+The project holds `main.sd`. A file's path inside the case is its folder names and file name joined by `/`, with no empty, `.` or `..` part and no part that is itself a file of the case (so nothing lies inside `case.json`). No two paths of a case are the same when letter case is ignored, and no path begins with a reserved name (`case.json`, `steps.json`, `expected.jsonl`, `edits`) in other letters, since a file system that ignores case would hold them as one. A case holds no empty folder. A project file's path has no colon, since a [position](#positions) uses the colon to end the path. An edit's folder name is a name as areas' are. Every folder under `edits/` is the edit of some `setProgram` step, and every file in it replaces a file the project holds. Every position in a record names a file the project holds.
 
 The schemas check the shape of each JSON file and each line. The rules of this document that relate a case's files, steps and records to one another, and the rules on encoding and line ends, are no schema's to check. A reader checks them all and refuses a case that breaks any of them, as well as one the schemas refuse.
 
@@ -172,9 +172,9 @@ A value is nil, a boolean, a number, a string, a list or a map, as the surface's
 
 ## Comparing
 
-Two records match when they hold the same fields and every field's value matches. A field is present only as a record's own key. Maps match by their keys, in any order.
+Two records match when they hold the same fields and every field's value matches. A field is present only as a record's own key. Maps match by their keys, in any order. Lists match entry by entry, in order. Strings, booleans and `null` match themselves. A number, written bare or as a `$number` object, matches the same number only: negative zero does not match zero, and `nan` matches `nan`. A number never matches a value of another kind.
 
-Where two records differ, the runner names the first difference, which the comparison finds by walking the record depth first: a map's keys in the order of their names in UTF-16 code units, and a list's entries by index. The order the file writes its keys in therefore changes nothing. A field is named by its path, keys joined by `.` and list indexes in brackets (`stop.choices[0].text`). Lists match entry by entry, in order. Strings, booleans and `null` match themselves. A number matches the same number only: negative zero does not match zero, and `nan` matches `nan`.
+Where two records differ, the runner names the first difference, which the comparison finds by walking the record depth first: a map's keys in the order of their names in UTF-16 code units, and a list's entries by index. The order the file writes its keys in therefore changes nothing. A `$number` object is one value, so a difference that involves one is named at the field that holds it. A field is named by its path from the record: a key that is an identifier (a letter, `_` or `$`, then letters, digits, `_` or `$`) follows a `.`, or begins the path; any other key is written in brackets as a JSON string; and a list index is written in brackets. So `stop.choices[0].text` and `value["a.b"]` name two fields that no other path names.
 
 A case marked `"tolerance": "one-ulp"` compares the story's own numbers more loosely, for results of functions such as `math.sin`, `math.exp` and `math.pow`, which two correct VMs can round differently in the last place. The story's own numbers are those in the fields named `text`, `styledText`, `display`, `values` and `value`, and in everything inside them. Every other field, a position, a count, an index or a diagnostic's message among them, is compared exactly.
 
@@ -183,7 +183,7 @@ A case marked `"tolerance": "one-ulp"` compares the story's own numbers more loo
 
 ## Exemptions
 
-Where the TypeScript VM differs from what a case expects, the case is on the exemption list of its area, `exemptions/<area>.jsonl`. Each line is one object, which `schema/exemption.schema.json` checks, with no blank line and a line feed after the last:
+Where the TypeScript VM differs from what a case expects, the case is on the exemption list of its area, `exemptions/<area>.jsonl`, whose file name before `.jsonl` is the name of an area. Each line is one object, which `schema/exemption.schema.json` checks, with no blank line and a line feed after the last:
 
 | Field | Holds |
 | --- | --- |
@@ -193,7 +193,7 @@ Where the TypeScript VM differs from what a case expects, the case is on the exe
 | `reason` | how the TypeScript VM differs |
 | `ticket` | the ticket that tracks the difference, written `I-<number>` |
 
-A case is listed at most once. Every other VM runs the cases on the list like any other. The TypeScript runner replays them as well and requires each to differ first at the step and field its line names: a case that now matches every record fails as a stale exemption, so the line comes off the list once the difference is fixed, and a case that first differs anywhere else fails too.
+A case is listed at most once, and only a case the corpus holds is listed. Every other VM runs the cases on the list like any other. The TypeScript runner replays them as well and requires each to differ first at the step and field its line names: a case that now matches every record fails as a stale exemption, so the line comes off the list once the difference is fixed, and a case that first differs anywhere else fails too.
 
 ## Recording a case
 
@@ -203,15 +203,15 @@ Expected records are recorded from tests and never typed. A test that drives its
 SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown test/runtime/Choices.test.ts
 ```
 
-- The harness writes a file's cases after the last of its tests has finished, and writes the case of a test only when the test's final result is a pass. A test marked as expected to fail is never recorded.
+- The harness writes a file's cases after the last of its tests has finished, and writes the case of a test only when the test's final result is a pass. A test marked as expected to fail is never recorded. When any test of the file failed, the harness writes no case for the file at all: a test that fails or times out can go on running after the next test starts and make a story that would be credited to that next test.
 - Before it writes a case, the harness reads the case back from the files it is about to write and replays it, so a written case has replayed with the records it holds.
 - A test that makes a story and never plays it writes no case.
 - The area is the test file's name and the case's name is the test's title, both lowered and joined by hyphens. A name longer than 72 characters is cut and ends in a hash of the whole title. The stories a test played are numbered in the order the test made them, counting only those it played: the second takes the name with `-2` after it, and so on.
 - The harness replaces a case only when the case it replaces was recorded from the same test, so two test files of one name in different folders cannot overwrite each other's cases.
-- The harness writes a case into a folder beside it, `<name>.writing-<process>`, moves the old case aside as `<name>.replaced-<process>`, moves the new one into place and then deletes the old one. A write that is interrupted therefore leaves the old case or the new one whole, and the leftover folder beside it fails any runner that lists the area, because its name is no case name, until someone removes it.
+- The harness writes a case into a folder beside it, `<name>.writing-<id>`, moves the old case aside as `<name>.replaced-<id>`, moves the new one into place and then deletes the old one, `<id>` being new for each write. If the new case cannot be moved into place, the old one is moved back. A write that is interrupted leaves the case or a whole copy of it in one of those folders beside it: before the old case is moved aside, the case is the old one; between that move and the next, the case's own folder is missing and `<name>.replaced-<id>` holds the old case; after it, the case is the new one. Any leftover folder fails a runner that lists the area, because its name is no case name, and the harness refuses to write the case again until someone restores or removes it.
 - A test may bind a function of its script from outside, declared in the test's source as `external name(parameters)`. A case holds no such declaration: its source holds each one as a function that returns the constant the test's function returned. A test whose external returns different values over the test, a binding made again included, or a table, is not recorded.
 - The script's clock and time-zone functions reach the machine and not the host until I-3022 moves them behind it, so a test whose story made such a read during any step, the creation of its VM included, is not recorded. A test whose source holds a carriage return is not recorded either.
-- A test that runs concurrently with others, or that is retried or repeated, is not recorded, since its stories cannot be tied to one run that passed.
+- A test that runs concurrently with others, or that is retried or repeated, is not recorded, since its stories cannot be tied to one run that passed. The harness decides whether a test and its story can be recorded before the case takes its name, so a test that is not recorded never keeps another test from its name.
 
 A case proves what the VM returned for the steps the test made. What the compiler reports for the source, its error and warning messages, stays with the test, which goes on checking it in its ordinary run.
 

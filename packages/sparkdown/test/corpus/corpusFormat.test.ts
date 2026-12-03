@@ -80,6 +80,17 @@ describe("comparing a record with what the VM gave", () => {
     expect(firstDifference({ status: "ready", untouched: true }, { untouched: false, status: "paused" })).toMatchObject({ field: "status" });
   });
 
+  test("names a key that is no identifier in brackets, so two fields never share a name", () => {
+    const expected = { value: { a: { b: 10 }, "a.b": 20 } } as Plain;
+    expect(firstDifference(expected, { value: { a: { b: 10 }, "a.b": 21 } })).toMatchObject({ field: 'value["a.b"]' });
+    expect(firstDifference(expected, { value: { a: { b: 11 }, "a.b": 20 } })).toMatchObject({ field: "value.a.b" });
+  });
+
+  test("tells a number from a value of another kind at the field that holds them", () => {
+    expect(firstDifference({ value: { $number: "-0" } }, { value: { $$number: "-0" } })).toMatchObject({ field: "value" });
+    expect(firstDifference({ value: 1 }, { value: "1" })).toMatchObject({ field: "value" });
+  });
+
   test("tells an absent key from one an object inherits", () => {
     const expected = JSON.parse('{"value":{"__proto__":{}}}') as Plain;
     expect(firstDifference(expected, { value: {} })).toEqual({ field: "value.__proto__", expected: {}, actual: undefined });
@@ -298,6 +309,44 @@ describe("reading a case from its files", () => {
     expect(() => parseCase(REF, files)).toThrow("saves/a-case names a file wrong//path.sd, which is not a path inside its folder.");
   });
 
+  test("refuses two paths one file system would hold as one, or a reserved name in other letters", () => {
+    const alias = new Map(filesOf([{ op: "createVm" }], [CREATED]));
+    alias.set("CASE.JSON", "{}\n");
+    expect(() => parseCase(REF, alias)).toThrow("saves/a-case names the files case.json and CASE.JSON, which a file system that ignores case holds as one.");
+    const edits = new Map(filesOf([{ op: "createVm" }], [CREATED]));
+    edits.set("Edits/more/main.sd", "x\n");
+    expect(() => parseCase(REF, edits)).toThrow("saves/a-case names a file Edits/more/main.sd, which a file system that ignores case puts at edits.");
+  });
+
+  test("refuses text a case's files cannot hold as UTF-8 that reads back the same", () => {
+    const surrogate = new Map(filesOf([{ op: "createVm" }], [CREATED]));
+    surrogate.set("notes.sd", "\ud800\n");
+    expect(() => parseCase(REF, surrogate)).toThrow("saves/a-case/notes.sd holds a lone UTF-16 surrogate");
+    const marked = new Map(filesOf([{ op: "createVm" }], [CREATED]));
+    marked.set("notes.sd", "\ufeffscene notes\nend\n");
+    expect(() => parseCase(REF, marked)).toThrow("saves/a-case/notes.sd begins with a byte order mark");
+  });
+
+  test("refuses marks that record the case from a path outside the repository", () => {
+    const files = new Map(filesOf([{ op: "createVm" }], [CREATED]));
+    files.set("case.json", `${JSON.stringify({ area: "saves", layer: "story", recordedFrom: { file: "../outside.test.ts", test: "t" } })}\n`);
+    expect(() => parseCase(REF, files)).toThrow("saves/a-case/case.json records the case from ../outside.test.ts, which is not a path inside the repository.");
+  });
+
+  test("refuses an empty folder in a case", () => {
+    const corpusRoot = mkdtempSync(join(tmpdir(), "corpus-empty-"));
+    try {
+      const folder = join(corpusRoot, "cases", "saves", "a-case");
+      mkdirSync(join(folder, "edits", "unused"), { recursive: true });
+      for (const [path, text] of filesOf([{ op: "createVm" }], [CREATED])) {
+        writeFileSync(join(folder, path), text);
+      }
+      expect(() => readCase(corpusRoot, REF)).toThrow("saves/a-case/edits/unused is an empty folder, and a case holds none.");
+    } finally {
+      rmSync(corpusRoot, { recursive: true, force: true });
+    }
+  });
+
   test("refuses a file that is not UTF-8", () => {
     const corpusRoot = mkdtempSync(join(tmpdir(), "corpus-utf8-"));
     try {
@@ -319,10 +368,20 @@ describe("reading a case from its files", () => {
     expect(() => parseCase(REF, files)).toThrow(/main\.sd holds a carriage return/);
   });
 
+  test("refuses a key written twice in one object, which would hide what the first one held", () => {
+    const files = new Map(filesOf([{ op: "createVm" }, { op: "global", name: "x" }], [CREATED, { op: "global", ok: true, value: 1 }]));
+    files.set("expected.jsonl", `${JSON.stringify(CREATED)}\n{"op":"global","ok":true,"value":-0,"value":1}\n`);
+    expect(() => parseCase(REF, files)).toThrow(/negative zero as the bare number -0/);
+    files.set("expected.jsonl", `${JSON.stringify(CREATED)}\n{"op":"global","ok":true,"value":2,"value":1}\n`);
+    expect(() => parseCase(REF, files)).toThrow('saves/a-case/expected.jsonl line 2 writes the key "value" twice in one object.');
+    files.set("expected.jsonl", `${JSON.stringify(CREATED)}\n{"op":"global","ok":true,"value":{"a":1,"b":{"a":2}}}\n`);
+    parseCase(REF, files);
+  });
+
   test("refuses negative zero written as a bare number", () => {
     const files = new Map(filesOf([{ op: "createVm" }, { op: "setGlobal", name: "x", value: 0 }], [CREATED, { op: "setGlobal", ok: true }]));
     files.set("steps.json", '[{ "op": "createVm" }, { "op": "setGlobal", "name": "x", "value": -0 }]\n');
-    expect(() => parseCase(REF, files)).toThrow(/writes negative zero as a bare number/);
+    expect(() => parseCase(REF, files)).toThrow(/writes negative zero as the bare number -0/);
   });
 
   test("refuses an area or a case name that is not lowercase words joined by hyphens", () => {
@@ -417,6 +476,14 @@ describe("the exemption list", () => {
       "exemptions/tables.jsonl line 1 exempts tables/no-such-case, and the corpus holds no such case.",
     );
     rmSync(join(corpusRoot, "exemptions", "tables.jsonl"));
+  });
+
+  test("refuses a list whose file name is no area", () => {
+    holdCase("choices", "a-case");
+    mkdirSync(join(corpusRoot, "exemptions"), { recursive: true });
+    writeFileSync(join(corpusRoot, "exemptions", ".jsonl"), `${JSON.stringify({ case: "choices", ...EXEMPT })}\n`);
+    expect(() => readExemptions(corpusRoot)).toThrow("The area of an exemption list  is not lowercase words and numbers joined by hyphens.");
+    rmSync(join(corpusRoot, "exemptions", ".jsonl"));
   });
 
   test("refuses a carriage return in the list", () => {

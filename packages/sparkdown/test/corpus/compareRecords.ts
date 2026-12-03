@@ -75,6 +75,11 @@ const mapOf = (plain: Plain | undefined): PlainMap | null =>
 const entryOf = (map: PlainMap, key: string): Plain | undefined =>
   Object.hasOwn(map, key) ? map[key] : undefined;
 
+const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+
+const fieldOf = (field: string, key: string): string =>
+  IDENTIFIER.test(key) ? (field === "" ? key : `${field}.${key}`) : `${field}[${JSON.stringify(key)}]`;
+
 const differenceIn = (
   expected: Plain | undefined,
   actual: Plain | undefined,
@@ -82,7 +87,10 @@ const differenceIn = (
   tolerance: Tolerance | undefined,
   field: string,
 ): Difference | null => {
-  if (isNumberLike(expected) && isNumberLike(actual)) {
+  if (isNumberLike(expected) || isNumberLike(actual)) {
+    if (!isNumberLike(expected) || !isNumberLike(actual)) {
+      return { field, expected, actual };
+    }
     const expectedNumber = numberOf(expected);
     const actualNumber = numberOf(actual);
     const same = tolerant ? withinOneUlp(expectedNumber, actualNumber) : Object.is(expectedNumber, actualNumber);
@@ -113,7 +121,7 @@ const differenceIn = (
         entryOf(actualMap, key),
         tolerant || (tolerance === "one-ulp" && STORY_FIELDS.has(key)),
         tolerance,
-        field === "" ? key : `${field}.${key}`,
+        fieldOf(field, key),
       );
       if (difference) {
         return difference;

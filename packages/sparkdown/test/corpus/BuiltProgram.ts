@@ -6,6 +6,7 @@ import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { BASE_PROGRAM, binaryFile, positionsFile, updateProgram } from "./buildFiles";
 import { TOP_LEVEL_POSITION, type Position } from "./caseFormat";
 import type { CaseSource } from "./CasePlayer";
+import { parseCorpusJson, readCorpusText } from "./corpusText";
 import { addressesOf } from "./programAddresses";
 
 const POSITION = /^[^:]+:[1-9][0-9]*:[1-9][0-9]*$/;
@@ -46,7 +47,8 @@ export class BuiltProgram implements CaseSource {
 
   protected positionsOf(name: string): Record<string, Position> {
     const file = positionsFile(name);
-    const positions: unknown = JSON.parse(readFileSync(join(this._folder, file), "utf8"));
+    const where = `${this._folder}/${file}`;
+    const positions: unknown = parseCorpusJson(readCorpusText(join(this._folder, file), where), where);
     if (positions === null || typeof positions !== "object" || Array.isArray(positions)) {
       throw new Error(`${file} in ${this._folder} is not one object.`);
     }

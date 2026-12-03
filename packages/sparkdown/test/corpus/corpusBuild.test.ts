@@ -110,6 +110,8 @@ describe("the packed-program command", () => {
       expect(() => new BuiltProgram(folder).update(4)).toThrow("missing none, extra 9007199254740991");
       writeFileSync(file, JSON.stringify({ ...positions, [first!]: "main.sd:0:1" }));
       expect(() => new BuiltProgram(folder).update(4)).toThrow(`gives address ${first} the position "main.sd:0:1"`);
+      writeFileSync(file, held.replaceAll("\n", "\r\n"));
+      expect(() => new BuiltProgram(folder).update(4)).toThrow("update-4.positions.json holds a carriage return");
     } finally {
       writeFileSync(file, held);
     }

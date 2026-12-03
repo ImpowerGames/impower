@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   EDITS_FOLDER,
@@ -17,6 +18,7 @@ import {
   type StepRecord,
 } from "./caseFormat";
 import { checkedExemption, checkedMarks, checkedRecord, checkedSteps } from "./caseSchema";
+import { checkCorpusText, parseCorpusJson, readCorpusText } from "./corpusText";
 
 const CASES_FOLDER = "cases";
 const EXEMPTIONS_FOLDER = "exemptions";
@@ -27,16 +29,6 @@ const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const RESERVED = new Set([MARKS_FILE, STEPS_FILE, EXPECTED_FILE, EDITS_FOLDER]);
 
 const POSITION_FIELDS = new Set(["site", "address", "at", "previous", "restsAfter", "declaration"]);
-
-const UTF8 = new TextDecoder("utf-8", { fatal: true });
-
-const textOf = (file: string): string => {
-  try {
-    return UTF8.decode(readFileSync(file));
-  } catch {
-    throw new Error(`${file} is not UTF-8 text.`);
-  }
-};
 
 export interface CaseRef {
   readonly area: string;
@@ -57,15 +49,19 @@ const foldersIn = (folder: string): string[] =>
         .sort()
     : [];
 
-const filesUnder = (folder: string): Map<string, string> => {
+const filesUnder = (folder: string, id: string): Map<string, string> => {
   const files: [string, string][] = [];
   const walk = (inside: string, prefix: string) => {
-    for (const entry of readdirSync(inside, { withFileTypes: true })) {
+    const entries = readdirSync(inside, { withFileTypes: true });
+    if (entries.length === 0 && prefix !== "") {
+      throw new Error(`${id}/${prefix.slice(0, -1)} is an empty folder, and a case holds none.`);
+    }
+    for (const entry of entries) {
       const path = `${prefix}${entry.name}`;
       if (entry.isDirectory()) {
         walk(join(inside, entry.name), `${path}/`);
       } else {
-        files.push([path, textOf(join(inside, entry.name))]);
+        files.push([path, readCorpusText(join(inside, entry.name), `${id}/${path}`)]);
       }
     }
   };
@@ -74,9 +70,7 @@ const filesUnder = (folder: string): Map<string, string> => {
 };
 
 const linesOf = (text: string, where: string): string[] => {
-  if (text.includes("\r")) {
-    throw new Error(`${where} holds a carriage return, and its lines end with line feeds alone.`);
-  }
+  checkCorpusText(text, where);
   if (text !== "" && !text.endsWith("\n")) {
     throw new Error(`${where} does not end its last line with a line feed.`);
   }
@@ -89,24 +83,18 @@ const linesOf = (text: string, where: string): string[] => {
   return lines;
 };
 
-const parsedJson = (text: string, where: string): unknown => {
-  const value: unknown = JSON.parse(text);
-  const visit = (inside: unknown): void => {
-    if (Object.is(inside, -0)) {
-      throw new Error(`${where} writes negative zero as a bare number, and a case writes it { "$number": "-0" }.`);
-    }
-    if (inside !== null && typeof inside === "object") {
-      Object.values(inside).forEach(visit);
-    }
-  };
-  visit(value);
-  return value;
-};
-
 const checkName = (kind: string, name: string): void => {
   if (!NAME.test(name)) {
     throw new Error(`The ${kind} ${name} is not lowercase words and numbers joined by hyphens.`);
   }
+};
+
+const checkSegments = (path: string, fail: () => never): string[] => {
+  const segments = path.split("/");
+  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) {
+    fail();
+  }
+  return segments;
 };
 
 const checkEdits = (
@@ -182,17 +170,39 @@ const checkPositions = (id: string, project: Files, expected: readonly StepRecor
 };
 
 const checkPaths = (id: string, files: Files): void => {
+  const folded = new Map<string, string>();
+  for (const path of files.keys()) {
+    const segments = checkSegments(path, () => {
+      throw new Error(`${id} names a file ${path}, which is not a path inside its folder.`);
+    });
+    const other = folded.get(path.toLowerCase());
+    if (other !== undefined) {
+      throw new Error(`${id} names the files ${other} and ${path}, which a file system that ignores case holds as one.`);
+    }
+    folded.set(path.toLowerCase(), path);
+    const first = segments[0]!;
+    if (!RESERVED.has(first) && RESERVED.has(first.toLowerCase())) {
+      throw new Error(`${id} names a file ${path}, which a file system that ignores case puts at ${first.toLowerCase()}.`);
+    }
+  }
   for (const path of files.keys()) {
     const segments = path.split("/");
-    if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) {
-      throw new Error(`${id} names a file ${path}, which is not a path inside its folder.`);
-    }
     for (let end = 1; end < segments.length; end += 1) {
       const folder = segments.slice(0, end).join("/");
-      if (files.has(folder)) {
-        throw new Error(`${id} names a file ${path} inside ${folder}, which is a file.`);
+      const file = folded.get(folder.toLowerCase());
+      if (file !== undefined) {
+        throw new Error(`${id} names a file ${path} inside ${file}, which is a file.`);
       }
     }
+  }
+};
+
+const checkRecordedFrom = (id: string, marks: CaseMarks): void => {
+  const file = marks.recordedFrom?.file;
+  if (file !== undefined) {
+    checkSegments(file, () => {
+      throw new Error(`${id}/${MARKS_FILE} records the case from ${file}, which is not a path inside the repository.`);
+    });
   }
 };
 
@@ -212,9 +222,7 @@ export const parseCase = (ref: CaseRef, files: Files): CorpusCase => {
   const edits = new Map<string, Map<string, string>>();
   checkPaths(id, files);
   for (const [path, text] of files) {
-    if (text.includes("\r")) {
-      throw new Error(`${id}/${path} holds a carriage return, and a case's files end their lines with line feeds alone.`);
-    }
+    checkCorpusText(text, `${id}/${path}`);
     const [first, ...rest] = path.split("/");
     if (first === EDITS_FOLDER) {
       const [edit, ...inside] = rest;
@@ -240,15 +248,18 @@ export const parseCase = (ref: CaseRef, files: Files): CorpusCase => {
   if (!project.has(MAIN_FILE)) {
     throw new Error(`${id} holds no ${MAIN_FILE}, the script its story is compiled from.`);
   }
-  const marks = checkedMarks(parsedJson(required(files, MARKS_FILE, id), `${id}/${MARKS_FILE}`), `${id}/${MARKS_FILE}`);
+  const marksWhere = `${id}/${MARKS_FILE}`;
+  const marks = checkedMarks(parseCorpusJson(required(files, MARKS_FILE, id), marksWhere), marksWhere);
   if (marks.area !== ref.area) {
-    throw new Error(`${id}/${MARKS_FILE} marks the case as area ${marks.area}, and it is filed under ${ref.area}.`);
+    throw new Error(`${marksWhere} marks the case as area ${marks.area}, and it is filed under ${ref.area}.`);
   }
-  const steps = checkedSteps(parsedJson(required(files, STEPS_FILE, id), `${id}/${STEPS_FILE}`), `${id}/${STEPS_FILE}`);
+  checkRecordedFrom(id, marks);
+  const stepsWhere = `${id}/${STEPS_FILE}`;
+  const steps = checkedSteps(parseCorpusJson(required(files, STEPS_FILE, id), stepsWhere), stepsWhere);
   const expectedWhere = `${id}/${EXPECTED_FILE}`;
   const expected = linesOf(required(files, EXPECTED_FILE, id), expectedWhere).map((line, index) => {
     const where = `${expectedWhere} line ${index + 1}`;
-    return checkedRecord(parsedJson(line, where), where);
+    return checkedRecord(parseCorpusJson(line, where), where);
   });
   if (expected.length !== steps.length) {
     throw new Error(
@@ -291,20 +302,31 @@ export const listCases = (corpusRoot: string): CaseRef[] =>
   );
 
 export const readCase = (corpusRoot: string, ref: CaseRef): CorpusCase =>
-  parseCase(ref, filesUnder(caseFolder(corpusRoot, ref)));
+  parseCase(ref, filesUnder(caseFolder(corpusRoot, ref), caseIdOf(ref)));
 
 const sameSource = (held: CaseMarks["recordedFrom"], written: CaseMarks["recordedFrom"]): boolean =>
   held?.file === written?.file && held?.test === written?.test;
 
+const checkLeftovers = (folder: string, ref: CaseRef, id: string): void => {
+  const area = dirname(folder);
+  if (!existsSync(area)) {
+    return;
+  }
+  const leftover = readdirSync(area).find((entry) => entry.startsWith(`${ref.name}.`));
+  if (leftover !== undefined) {
+    throw new Error(`${id} has ${leftover} beside it, which an interrupted write left; restore or remove it first.`);
+  }
+};
+
 const checkOwner = (folder: string, id: string, marks: CaseMarks): void => {
-  const marksFile = join(folder, MARKS_FILE);
   if (!existsSync(folder)) {
     return;
   }
+  const marksFile = join(folder, MARKS_FILE);
   if (!existsSync(marksFile)) {
     throw new Error(`${id} would replace a folder that holds no ${MARKS_FILE}, so it is no case to replace.`);
   }
-  const held = (JSON.parse(readFileSync(marksFile, "utf8")) as Partial<CaseMarks>).recordedFrom;
+  const held = (parseCorpusJson(readCorpusText(marksFile), marksFile) as Partial<CaseMarks>).recordedFrom;
   if (!sameSource(held, marks.recordedFrom)) {
     const owner = held ? `${held.file} > ${held.test}` : "no test";
     throw new Error(`${id} is already the case of ${owner}, so another source cannot replace it.`);
@@ -314,9 +336,11 @@ const checkOwner = (folder: string, id: string, marks: CaseMarks): void => {
 export const writeCaseFiles = (corpusRoot: string, ref: CaseRef, files: Files): void => {
   const written = parseCase(ref, files);
   const folder = caseFolder(corpusRoot, ref);
-  checkOwner(folder, caseIdOf(ref), written.marks);
-  const staged = `${folder}.writing-${process.pid}`;
-  rmSync(staged, { recursive: true, force: true });
+  const id = caseIdOf(ref);
+  checkLeftovers(folder, ref, id);
+  checkOwner(folder, id, written.marks);
+  const token = randomUUID();
+  const staged = `${folder}.writing-${token}`;
   try {
     for (const [path, text] of files) {
       const file = join(staged, ...path.split("/"));
@@ -327,12 +351,20 @@ export const writeCaseFiles = (corpusRoot: string, ref: CaseRef, files: Files): 
     rmSync(staged, { recursive: true, force: true });
     throw error;
   }
-  const replaced = `${folder}.replaced-${process.pid}`;
-  rmSync(replaced, { recursive: true, force: true });
-  if (existsSync(folder)) {
+  const replaced = `${folder}.replaced-${token}`;
+  const held = existsSync(folder);
+  if (held) {
     renameSync(folder, replaced);
   }
-  renameSync(staged, folder);
+  try {
+    renameSync(staged, folder);
+  } catch (error) {
+    if (held) {
+      renameSync(replaced, folder);
+    }
+    rmSync(staged, { recursive: true, force: true });
+    throw error;
+  }
   rmSync(replaced, { recursive: true, force: true });
 };
 
@@ -345,20 +377,22 @@ export const readExemptions = (corpusRoot: string): Map<string, Exemption> => {
   if (!existsSync(folder)) {
     return exemptions;
   }
+  const cases = new Set(listCases(corpusRoot).map(caseIdOf));
   for (const file of readdirSync(folder).sort()) {
     if (!file.endsWith(EXEMPTIONS_EXTENSION)) {
       continue;
     }
     const area = file.slice(0, -EXEMPTIONS_EXTENSION.length);
     const where = `${EXEMPTIONS_FOLDER}/${file}`;
-    linesOf(textOf(join(folder, file)), where).forEach((line, index) => {
+    checkName("area of an exemption list", area);
+    linesOf(readCorpusText(join(folder, file), where), where).forEach((line, index) => {
       const lineWhere = `${where} line ${index + 1}`;
-      const exemption = checkedExemption(parsedJson(line, lineWhere), lineWhere);
+      const exemption = checkedExemption(parseCorpusJson(line, lineWhere), lineWhere);
       const id = caseIdOf({ area, name: exemption.case });
       if (exemptions.has(id)) {
         throw new Error(`${lineWhere} exempts ${id}, and an earlier line already does.`);
       }
-      if (!existsSync(join(caseFolder(corpusRoot, { area, name: exemption.case }), MARKS_FILE))) {
+      if (!cases.has(id)) {
         throw new Error(`${lineWhere} exempts ${id}, and the corpus holds no such case.`);
       }
       exemptions.set(id, exemption);
