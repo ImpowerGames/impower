@@ -4,6 +4,7 @@ import { START_FLOW_NAME } from "../../src/program/ProgramSymbols";
 import { startStoryAt } from "../../src/program/startingValues";
 import {
   makeRuntimeStoryFromFile,
+  makeRuntimeStoryFromSource,
   runToEnd,
   visitCountOf,
 } from "./runtimeTestHarness";
@@ -27,6 +28,20 @@ describe("Builtins (ported from inkjs)", () => {
     runToEnd(ctx.story);
     startStoryAt(ctx.story, { from: START_FLOW_NAME, seed: 7, stores: [], counts: [] });
     expect(runToEnd(ctx.story)).toBe("0\n");
+  });
+
+  test("a start plan with arguments binds the start scene's parameters and begins a turn", () => {
+    const ctx = makeRuntimeStoryFromSource(
+      "scene start(a)\n  Value {a} turn {count.turns()}.\n  done\nend\n",
+    );
+    startStoryAt(ctx.story, {
+      from: START_FLOW_NAME,
+      seed: 7,
+      stores: [],
+      counts: [],
+      args: [42],
+    });
+    expect(runToEnd(ctx.story)).toBe("Value 42 turn 1.\n");
   });
 
   test("math.floor and math.ceil", () => {
