@@ -1011,10 +1011,12 @@ function readCueSource(
   const cue = getDescendent("DialogueCharacter", node);
   const name = cue && getDescendent("DialogueCharacterName", cue);
   if (!cue || !name) return null;
+  const from =
+    getDescendent("DialogueCharacterDirectives", cue)?.from ?? name.from;
   const to = Math.max(
     ...CUE_PARTS.map((part) => getDescendent(part, cue)?.to ?? name.to),
   );
-  return readStyledSource(cue, name.from, to, ctx).trim();
+  return readStyledSource(cue, from, to, ctx).trim();
 }
 
 export function lowerInlineDialogue(

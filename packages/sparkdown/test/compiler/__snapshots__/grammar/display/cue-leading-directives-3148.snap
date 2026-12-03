@@ -1,0 +1,414 @@
+sparkdown [0..188]
+ ├─ Scene [0..11]
+ │   ├─ Scene_begin [0..6]
+ │   │   ├─ Scene_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   └─ Scene_begin_c3 [5..6]
+ │   │       └─ RequiredWhitespace [5..6]: " "
+ │   ├─ Scene_content [6..11]
+ │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   └─ Scene_end 11
+ ├─ Newline [11..12]: "\n"
+ ├─ InlineDialogue [12..38]
+ │   ├─ InlineDialogue_begin [12..32]
+ │   │   ├─ InlineDialogue_begin_c1 [12..14]
+ │   │   │   └─ OptionalWhitespace [12..14]: "  "
+ │   │   ├─ InlineDialogue_begin_c2 [14..30]
+ │   │   │   └─ DialogueCharacter [14..30]
+ │   │   │       ├─ DialogueCharacter_c1 14
+ │   │   │       ├─ DialogueCharacter_c2 [14..27]
+ │   │   │       │   └─ DialogueCharacterDirectives [14..27]
+ │   │   │       │       └─ DialogueCharacterDirectives_c1 [14..27]
+ │   │   │       │           └─ ImageCommand [14..27]
+ │   │   │       │               ├─ ImageCommand_begin [14..16]
+ │   │   │       │               │   ├─ ImageCommand_begin_c1 [14..16]
+ │   │   │       │               │   │   └─ ImageBeginMark [14..16]: "[["
+ │   │   │       │               │   └─ ImageCommand_begin_c2 16
+ │   │   │       │               ├─ ImageCommand_content [16..24]
+ │   │   │       │               │   └─ ImageCommandContent [16..24]
+ │   │   │       │               │       └─ ImageCommandContent_c1 [16..24]
+ │   │   │       │               │           └─ ImageCommandControlled [16..24]
+ │   │   │       │               │               ├─ ImageCommandControlled_c1 [16..20]
+ │   │   │       │               │               │   └─ AssetCommandControl [16..20]: "open"
+ │   │   │       │               │               ├─ ImageCommandControlled_c2 [20..21]
+ │   │   │       │               │               │   └─ RequiredWhitespace [20..21]: " "
+ │   │   │       │               │               ├─ ImageCommandControlled_c3 [21..24]
+ │   │   │       │               │               │   └─ AssetCommandTarget [21..24]: "hud"
+ │   │   │       │               │               ├─ ImageCommandControlled_c4 24
+ │   │   │       │               │               ├─ ImageCommandControlled_c5 24
+ │   │   │       │               │               ├─ ImageCommandControlled_c6 24
+ │   │   │       │               │               └─ ImageCommandControlled_c7 24
+ │   │   │       │               └─ ImageCommand_end [24..27]
+ │   │   │       │                   ├─ ImageCommand_end_c1 24
+ │   │   │       │                   ├─ ImageCommand_end_c2 [24..26]
+ │   │   │       │                   │   └─ ImageEndMark [24..26]: "]]"
+ │   │   │       │                   └─ ImageCommand_end_c3 [26..27]
+ │   │   │       │                       └─ ImageCommand_end_c3 [26..27]
+ │   │   │       │                           └─ OptionalWhitespace [26..27]: " "
+ │   │   │       ├─ DialogueCharacter_c3 [27..30]
+ │   │   │       │   └─ DialogueCharacterName [27..30]
+ │   │   │       │       └─ DialogueCharacterName_c1 [27..30]
+ │   │   │       │           └─ Word [27..30]: "ADA"
+ │   │   │       ├─ DialogueCharacter_c4 30
+ │   │   │       ├─ DialogueCharacter_c5 30
+ │   │   │       ├─ DialogueCharacter_c6 30
+ │   │   │       ├─ DialogueCharacter_c7 30
+ │   │   │       ├─ DialogueCharacter_c8 30
+ │   │   │       ├─ DialogueCharacter_c9 30
+ │   │   │       ├─ DialogueCharacter_c10 30
+ │   │   │       ├─ DialogueCharacter_c11 30
+ │   │   │       └─ DialogueCharacter_c12 30
+ │   │   ├─ InlineDialogue_begin_c3 [30..31]
+ │   │   │   └─ ColonSeparator [30..31]: ":"
+ │   │   ├─ InlineDialogue_begin_c4 [31..32]
+ │   │   │   └─ RequiredWhitespace [31..32]: " "
+ │   │   └─ InlineDialogue_begin_c5 32
+ │   ├─ InlineDialogue_content [32..38]
+ │   │   └─ LineEnd [32..38]
+ │   │       ├─ LineEnd_begin 32
+ │   │       │   └─ LineEnd_begin_c1 32
+ │   │       │       └─ OptionalWhitespace 32
+ │   │       ├─ LineEnd_content [32..38]
+ │   │       │   └─ TextChunk [32..38]
+ │   │       │       ├─ TextChunk_begin 32
+ │   │       │       ├─ TextChunk_content [32..38]
+ │   │       │       │   ├─ Word [32..37]: "Hello"
+ │   │       │       │   └─ Punctuation [37..38]: "."
+ │   │       │       └─ TextChunk_end 38
+ │   │       └─ LineEnd_end 38
+ │   └─ InlineDialogue_end 38
+ ├─ Newline [38..39]: "\n"
+ ├─ InlineDialogue [39..88]
+ │   ├─ InlineDialogue_begin [39..82]
+ │   │   ├─ InlineDialogue_begin_c1 [39..41]
+ │   │   │   └─ OptionalWhitespace [39..41]: "  "
+ │   │   ├─ InlineDialogue_begin_c2 [41..80]
+ │   │   │   └─ DialogueCharacter [41..80]
+ │   │   │       ├─ DialogueCharacter_c1 41
+ │   │   │       ├─ DialogueCharacter_c2 [41..69]
+ │   │   │       │   └─ DialogueCharacterDirectives [41..69]
+ │   │   │       │       └─ DialogueCharacterDirectives_c1 [41..69]
+ │   │   │       │           ├─ ImageCommand [41..54]
+ │   │   │       │           │   ├─ ImageCommand_begin [41..43]
+ │   │   │       │           │   │   ├─ ImageCommand_begin_c1 [41..43]
+ │   │   │       │           │   │   │   └─ ImageBeginMark [41..43]: "[["
+ │   │   │       │           │   │   └─ ImageCommand_begin_c2 43
+ │   │   │       │           │   ├─ ImageCommand_content [43..51]
+ │   │   │       │           │   │   └─ ImageCommandContent [43..51]
+ │   │   │       │           │   │       └─ ImageCommandContent_c1 [43..51]
+ │   │   │       │           │   │           └─ ImageCommandControlled [43..51]
+ │   │   │       │           │   │               ├─ ImageCommandControlled_c1 [43..47]
+ │   │   │       │           │   │               │   └─ AssetCommandControl [43..47]: "open"
+ │   │   │       │           │   │               ├─ ImageCommandControlled_c2 [47..48]
+ │   │   │       │           │   │               │   └─ RequiredWhitespace [47..48]: " "
+ │   │   │       │           │   │               ├─ ImageCommandControlled_c3 [48..51]
+ │   │   │       │           │   │               │   └─ AssetCommandTarget [48..51]: "hud"
+ │   │   │       │           │   │               ├─ ImageCommandControlled_c4 51
+ │   │   │       │           │   │               ├─ ImageCommandControlled_c5 51
+ │   │   │       │           │   │               ├─ ImageCommandControlled_c6 51
+ │   │   │       │           │   │               └─ ImageCommandControlled_c7 51
+ │   │   │       │           │   └─ ImageCommand_end [51..54]
+ │   │   │       │           │       ├─ ImageCommand_end_c1 51
+ │   │   │       │           │       ├─ ImageCommand_end_c2 [51..53]
+ │   │   │       │           │       │   └─ ImageEndMark [51..53]: "]]"
+ │   │   │       │           │       └─ ImageCommand_end_c3 [53..54]
+ │   │   │       │           │           └─ ImageCommand_end_c3 [53..54]
+ │   │   │       │           │               └─ OptionalWhitespace [53..54]: " "
+ │   │   │       │           └─ AudioCommand [54..69]
+ │   │   │       │               ├─ AudioCommand_begin [54..56]
+ │   │   │       │               │   ├─ AudioCommand_begin_c1 [54..56]
+ │   │   │       │               │   │   └─ AudioBeginMark [54..56]: "(("
+ │   │   │       │               │   └─ AudioCommand_begin_c2 56
+ │   │   │       │               ├─ AudioCommand_content [56..66]
+ │   │   │       │               │   └─ AudioCommandContent [56..66]
+ │   │   │       │               │       └─ AudioCommandContent_c1 [56..66]
+ │   │   │       │               │           └─ AudioCommandControlled [56..66]
+ │   │   │       │               │               ├─ AudioCommandControlled_c1 [56..60]
+ │   │   │       │               │               │   └─ AssetCommandControl [56..60]: "play"
+ │   │   │       │               │               ├─ AudioCommandControlled_c2 [60..61]
+ │   │   │       │               │               │   └─ RequiredWhitespace [60..61]: " "
+ │   │   │       │               │               ├─ AudioCommandControlled_c3 [61..66]
+ │   │   │       │               │               │   └─ AssetCommandTarget [61..66]: "music"
+ │   │   │       │               │               ├─ AudioCommandControlled_c4 66
+ │   │   │       │               │               ├─ AudioCommandControlled_c5 66
+ │   │   │       │               │               ├─ AudioCommandControlled_c6 66
+ │   │   │       │               │               └─ AudioCommandControlled_c7 66
+ │   │   │       │               └─ AudioCommand_end [66..69]
+ │   │   │       │                   ├─ AudioCommand_end_c1 66
+ │   │   │       │                   ├─ AudioCommand_end_c2 [66..68]
+ │   │   │       │                   │   └─ AudioEndMark [66..68]: "))"
+ │   │   │       │                   └─ AudioCommand_end_c3 [68..69]
+ │   │   │       │                       └─ AudioCommand_end_c3 [68..69]
+ │   │   │       │                           └─ OptionalWhitespace [68..69]: " "
+ │   │   │       ├─ DialogueCharacter_c3 [69..72]
+ │   │   │       │   └─ DialogueCharacterName [69..72]
+ │   │   │       │       └─ DialogueCharacterName_c1 [69..72]
+ │   │   │       │           └─ Word [69..72]: "ADA"
+ │   │   │       ├─ DialogueCharacter_c4 72
+ │   │   │       ├─ DialogueCharacter_c5 72
+ │   │   │       ├─ DialogueCharacter_c6 72
+ │   │   │       ├─ DialogueCharacter_c7 72
+ │   │   │       ├─ DialogueCharacter_c8 72
+ │   │   │       ├─ DialogueCharacter_c9 72
+ │   │   │       ├─ DialogueCharacter_c10 72
+ │   │   │       ├─ DialogueCharacter_c11 [72..80]
+ │   │   │       │   └─ DialogueCharacterPosition [72..80]
+ │   │   │       │       ├─ DialogueCharacterPosition_c1 [72..73]
+ │   │   │       │       │   └─ Whitespace [72..73]: " "
+ │   │   │       │       ├─ DialogueCharacterPosition_c2 [73..74]: "["
+ │   │   │       │       ├─ DialogueCharacterPosition_c3 74
+ │   │   │       │       ├─ DialogueCharacterPosition_c4 [74..79]
+ │   │   │       │       │   └─ DialogueCharacterPositionContent [74..79]: "angry"
+ │   │   │       │       ├─ DialogueCharacterPosition_c5 79
+ │   │   │       │       └─ DialogueCharacterPosition_c6 [79..80]: "]"
+ │   │   │       └─ DialogueCharacter_c12 80
+ │   │   ├─ InlineDialogue_begin_c3 [80..81]
+ │   │   │   └─ ColonSeparator [80..81]: ":"
+ │   │   ├─ InlineDialogue_begin_c4 [81..82]
+ │   │   │   └─ RequiredWhitespace [81..82]: " "
+ │   │   └─ InlineDialogue_begin_c5 82
+ │   ├─ InlineDialogue_content [82..88]
+ │   │   └─ LineEnd [82..88]
+ │   │       ├─ LineEnd_begin 82
+ │   │       │   └─ LineEnd_begin_c1 82
+ │   │       │       └─ OptionalWhitespace 82
+ │   │       ├─ LineEnd_content [82..88]
+ │   │       │   └─ TextChunk [82..88]
+ │   │       │       ├─ TextChunk_begin 82
+ │   │       │       ├─ TextChunk_content [82..88]
+ │   │       │       │   ├─ Word [82..87]: "Hello"
+ │   │       │       │   └─ Punctuation [87..88]: "."
+ │   │       │       └─ TextChunk_end 88
+ │   │       └─ LineEnd_end 88
+ │   └─ InlineDialogue_end 88
+ ├─ Newline [88..89]: "\n"
+ ├─ BlockDialogue [89..127]
+ │   ├─ BlockDialogue_begin [89..115]
+ │   │   ├─ BlockDialogue_begin_c3 [89..91]
+ │   │   │   └─ OptionalWhitespace [89..91]: "  "
+ │   │   ├─ BlockDialogue_begin_c4 [91..114]
+ │   │   │   └─ DialogueCharacter [91..114]
+ │   │   │       ├─ DialogueCharacter_c1 91
+ │   │   │       ├─ DialogueCharacter_c2 [91..104]
+ │   │   │       │   └─ DialogueCharacterDirectives [91..104]
+ │   │   │       │       └─ DialogueCharacterDirectives_c1 [91..104]
+ │   │   │       │           └─ ImageCommand [91..104]
+ │   │   │       │               ├─ ImageCommand_begin [91..93]
+ │   │   │       │               │   ├─ ImageCommand_begin_c1 [91..93]
+ │   │   │       │               │   │   └─ ImageBeginMark [91..93]: "[["
+ │   │   │       │               │   └─ ImageCommand_begin_c2 93
+ │   │   │       │               ├─ ImageCommand_content [93..101]
+ │   │   │       │               │   └─ ImageCommandContent [93..101]
+ │   │   │       │               │       └─ ImageCommandContent_c1 [93..101]
+ │   │   │       │               │           └─ ImageCommandControlled [93..101]
+ │   │   │       │               │               ├─ ImageCommandControlled_c1 [93..97]
+ │   │   │       │               │               │   └─ AssetCommandControl [93..97]: "open"
+ │   │   │       │               │               ├─ ImageCommandControlled_c2 [97..98]
+ │   │   │       │               │               │   └─ RequiredWhitespace [97..98]: " "
+ │   │   │       │               │               ├─ ImageCommandControlled_c3 [98..101]
+ │   │   │       │               │               │   └─ AssetCommandTarget [98..101]: "hud"
+ │   │   │       │               │               ├─ ImageCommandControlled_c4 101
+ │   │   │       │               │               ├─ ImageCommandControlled_c5 101
+ │   │   │       │               │               ├─ ImageCommandControlled_c6 101
+ │   │   │       │               │               └─ ImageCommandControlled_c7 101
+ │   │   │       │               └─ ImageCommand_end [101..104]
+ │   │   │       │                   ├─ ImageCommand_end_c1 101
+ │   │   │       │                   ├─ ImageCommand_end_c2 [101..103]
+ │   │   │       │                   │   └─ ImageEndMark [101..103]: "]]"
+ │   │   │       │                   └─ ImageCommand_end_c3 [103..104]
+ │   │   │       │                       └─ ImageCommand_end_c3 [103..104]
+ │   │   │       │                           └─ OptionalWhitespace [103..104]: " "
+ │   │   │       ├─ DialogueCharacter_c3 [104..107]
+ │   │   │       │   └─ DialogueCharacterName [104..107]
+ │   │   │       │       └─ DialogueCharacterName_c1 [104..107]
+ │   │   │       │           ├─ Punctuation [104..105]: "?"
+ │   │   │       │           ├─ Punctuation [105..106]: "?"
+ │   │   │       │           └─ Punctuation [106..107]: "?"
+ │   │   │       ├─ DialogueCharacter_c4 [107..108]
+ │   │   │       │   └─ Whitespace [107..108]: " "
+ │   │   │       ├─ DialogueCharacter_c5 [108..110]
+ │   │   │       │   └─ DialogueCharacterAsKeyword [108..110]: "as"
+ │   │   │       ├─ DialogueCharacter_c6 [110..111]
+ │   │   │       │   └─ Whitespace [110..111]: " "
+ │   │   │       ├─ DialogueCharacter_c7 [111..114]
+ │   │   │       │   └─ DialogueCharacterSpeaker [111..114]: "ada"
+ │   │   │       ├─ DialogueCharacter_c8 114
+ │   │   │       ├─ DialogueCharacter_c9 114
+ │   │   │       ├─ DialogueCharacter_c10 114
+ │   │   │       ├─ DialogueCharacter_c11 114
+ │   │   │       └─ DialogueCharacter_c12 114
+ │   │   ├─ BlockDialogue_begin_c5 [114..115]
+ │   │   │   └─ ColonSeparator [114..115]: ":"
+ │   │   └─ BlockDialogue_begin_c6 115
+ │   ├─ BlockDialogue_content [115..127]
+ │   │   ├─ Newline [115..116]: "\n"
+ │   │   ├─ BlockLineContinue [116..126]
+ │   │   │   ├─ BlockLineContinue_begin [116..120]
+ │   │   │   │   ├─ BlockLineContinue_begin_c1 [116..120]
+ │   │   │   │   │   └─ OptionalWhitespace [116..120]: "    "
+ │   │   │   │   └─ BlockLineContinue_begin_c2 120
+ │   │   │   ├─ BlockLineContinue_content [120..126]
+ │   │   │   │   └─ TextChunk [120..126]
+ │   │   │   │       ├─ TextChunk_begin 120
+ │   │   │   │       ├─ TextChunk_content [120..126]
+ │   │   │   │       │   ├─ Word [120..125]: "Hello"
+ │   │   │   │       │   └─ Punctuation [125..126]: "."
+ │   │   │   │       └─ TextChunk_end 126
+ │   │   │   └─ BlockLineContinue_end 126
+ │   │   │       └─ BlockLineContinue_end_c1 126
+ │   │   └─ Newline [126..127]: "\n"
+ │   └─ BlockDialogue_end 127
+ ├─ InlineDialogue [127..156]
+ │   ├─ InlineDialogue_begin [127..150]
+ │   │   ├─ InlineDialogue_begin_c1 [127..129]
+ │   │   │   └─ OptionalWhitespace [127..129]: "  "
+ │   │   ├─ InlineDialogue_begin_c2 [129..148]
+ │   │   │   └─ DialogueCharacter [129..148]
+ │   │   │       ├─ DialogueCharacter_c1 129
+ │   │   │       ├─ DialogueCharacter_c2 129
+ │   │   │       ├─ DialogueCharacter_c3 [129..141]
+ │   │   │       │   └─ DialogueCharacterName [129..141]
+ │   │   │       │       └─ DialogueCharacterName_c1 [129..141]
+ │   │   │       │           └─ ImageCommand [129..141]
+ │   │   │       │               ├─ ImageCommand_begin [129..131]
+ │   │   │       │               │   ├─ ImageCommand_begin_c1 [129..131]
+ │   │   │       │               │   │   └─ ImageBeginMark [129..131]: "[["
+ │   │   │       │               │   └─ ImageCommand_begin_c2 131
+ │   │   │       │               ├─ ImageCommand_content [131..139]
+ │   │   │       │               │   └─ ImageCommandContent [131..139]
+ │   │   │       │               │       └─ ImageCommandContent_c1 [131..139]
+ │   │   │       │               │           └─ ImageCommandControlled [131..139]
+ │   │   │       │               │               ├─ ImageCommandControlled_c1 [131..135]
+ │   │   │       │               │               │   └─ AssetCommandControl [131..135]: "open"
+ │   │   │       │               │               ├─ ImageCommandControlled_c2 [135..136]
+ │   │   │       │               │               │   └─ RequiredWhitespace [135..136]: " "
+ │   │   │       │               │               ├─ ImageCommandControlled_c3 [136..139]
+ │   │   │       │               │               │   └─ AssetCommandTarget [136..139]: "hud"
+ │   │   │       │               │               ├─ ImageCommandControlled_c4 139
+ │   │   │       │               │               ├─ ImageCommandControlled_c5 139
+ │   │   │       │               │               ├─ ImageCommandControlled_c6 139
+ │   │   │       │               │               └─ ImageCommandControlled_c7 139
+ │   │   │       │               └─ ImageCommand_end [139..141]
+ │   │   │       │                   ├─ ImageCommand_end_c1 139
+ │   │   │       │                   ├─ ImageCommand_end_c2 [139..141]
+ │   │   │       │                   │   └─ ImageEndMark [139..141]: "]]"
+ │   │   │       │                   └─ ImageCommand_end_c3 141
+ │   │   │       │                       └─ ImageCommand_end_c3 141
+ │   │   │       │                           └─ OptionalWhitespace 141
+ │   │   │       ├─ DialogueCharacter_c4 141
+ │   │   │       ├─ DialogueCharacter_c5 141
+ │   │   │       ├─ DialogueCharacter_c6 141
+ │   │   │       ├─ DialogueCharacter_c7 141
+ │   │   │       ├─ DialogueCharacter_c8 141
+ │   │   │       ├─ DialogueCharacter_c9 [141..148]
+ │   │   │       │   └─ DialogueCharacterParenthetical [141..148]
+ │   │   │       │       ├─ DialogueCharacterParenthetical_c1 [141..142]
+ │   │   │       │       │   └─ Whitespace [141..142]: " "
+ │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [142..143]: "("
+ │   │   │       │       ├─ DialogueCharacterParenthetical_c3 143
+ │   │   │       │       ├─ DialogueCharacterParenthetical_c4 [143..147]
+ │   │   │       │       │   ├─ Word [143..144]: "O"
+ │   │   │       │       │   ├─ Punctuation [144..145]: "."
+ │   │   │       │       │   ├─ Word [145..146]: "S"
+ │   │   │       │       │   └─ Punctuation [146..147]: "."
+ │   │   │       │       ├─ DialogueCharacterParenthetical_c5 147
+ │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [147..148]: ")"
+ │   │   │       │       └─ DialogueCharacterParenthetical_c7 148
+ │   │   │       ├─ DialogueCharacter_c10 148
+ │   │   │       ├─ DialogueCharacter_c11 148
+ │   │   │       └─ DialogueCharacter_c12 148
+ │   │   ├─ InlineDialogue_begin_c3 [148..149]
+ │   │   │   └─ ColonSeparator [148..149]: ":"
+ │   │   ├─ InlineDialogue_begin_c4 [149..150]
+ │   │   │   └─ RequiredWhitespace [149..150]: " "
+ │   │   └─ InlineDialogue_begin_c5 150
+ │   ├─ InlineDialogue_content [150..156]
+ │   │   └─ LineEnd [150..156]
+ │   │       ├─ LineEnd_begin 150
+ │   │       │   └─ LineEnd_begin_c1 150
+ │   │       │       └─ OptionalWhitespace 150
+ │   │       ├─ LineEnd_content [150..156]
+ │   │       │   └─ TextChunk [150..156]
+ │   │       │       ├─ TextChunk_begin 150
+ │   │       │       ├─ TextChunk_content [150..156]
+ │   │       │       │   ├─ Word [150..155]: "Hello"
+ │   │       │       │   └─ Punctuation [155..156]: "."
+ │   │       │       └─ TextChunk_end 156
+ │   │       └─ LineEnd_end 156
+ │   └─ InlineDialogue_end 156
+ ├─ Newline [156..157]: "\n"
+ ├─ InlineDialogue [157..183]
+ │   ├─ InlineDialogue_begin [157..177]
+ │   │   ├─ InlineDialogue_begin_c1 [157..159]
+ │   │   │   └─ OptionalWhitespace [157..159]: "  "
+ │   │   ├─ InlineDialogue_begin_c2 [159..175]
+ │   │   │   └─ DialogueCharacter [159..175]
+ │   │   │       ├─ DialogueCharacter_c1 159
+ │   │   │       ├─ DialogueCharacter_c2 159
+ │   │   │       ├─ DialogueCharacter_c3 [159..175]
+ │   │   │       │   └─ DialogueCharacterName [159..175]
+ │   │   │       │       └─ DialogueCharacterName_c1 [159..175]
+ │   │   │       │           ├─ Word [159..162]: "ADA"
+ │   │   │       │           ├─ Space [162..163]: " "
+ │   │   │       │           └─ ImageCommand [163..175]
+ │   │   │       │               ├─ ImageCommand_begin [163..165]
+ │   │   │       │               │   ├─ ImageCommand_begin_c1 [163..165]
+ │   │   │       │               │   │   └─ ImageBeginMark [163..165]: "[["
+ │   │   │       │               │   └─ ImageCommand_begin_c2 165
+ │   │   │       │               ├─ ImageCommand_content [165..173]
+ │   │   │       │               │   └─ ImageCommandContent [165..173]
+ │   │   │       │               │       └─ ImageCommandContent_c1 [165..173]
+ │   │   │       │               │           └─ ImageCommandControlled [165..173]
+ │   │   │       │               │               ├─ ImageCommandControlled_c1 [165..169]
+ │   │   │       │               │               │   └─ AssetCommandControl [165..169]: "open"
+ │   │   │       │               │               ├─ ImageCommandControlled_c2 [169..170]
+ │   │   │       │               │               │   └─ RequiredWhitespace [169..170]: " "
+ │   │   │       │               │               ├─ ImageCommandControlled_c3 [170..173]
+ │   │   │       │               │               │   └─ AssetCommandTarget [170..173]: "hud"
+ │   │   │       │               │               ├─ ImageCommandControlled_c4 173
+ │   │   │       │               │               ├─ ImageCommandControlled_c5 173
+ │   │   │       │               │               ├─ ImageCommandControlled_c6 173
+ │   │   │       │               │               └─ ImageCommandControlled_c7 173
+ │   │   │       │               └─ ImageCommand_end [173..175]
+ │   │   │       │                   ├─ ImageCommand_end_c1 173
+ │   │   │       │                   ├─ ImageCommand_end_c2 [173..175]
+ │   │   │       │                   │   └─ ImageEndMark [173..175]: "]]"
+ │   │   │       │                   └─ ImageCommand_end_c3 175
+ │   │   │       │                       └─ ImageCommand_end_c3 175
+ │   │   │       │                           └─ OptionalWhitespace 175
+ │   │   │       ├─ DialogueCharacter_c4 175
+ │   │   │       ├─ DialogueCharacter_c5 175
+ │   │   │       ├─ DialogueCharacter_c6 175
+ │   │   │       ├─ DialogueCharacter_c7 175
+ │   │   │       ├─ DialogueCharacter_c8 175
+ │   │   │       ├─ DialogueCharacter_c9 175
+ │   │   │       ├─ DialogueCharacter_c10 175
+ │   │   │       ├─ DialogueCharacter_c11 175
+ │   │   │       └─ DialogueCharacter_c12 175
+ │   │   ├─ InlineDialogue_begin_c3 [175..176]
+ │   │   │   └─ ColonSeparator [175..176]: ":"
+ │   │   ├─ InlineDialogue_begin_c4 [176..177]
+ │   │   │   └─ RequiredWhitespace [176..177]: " "
+ │   │   └─ InlineDialogue_begin_c5 177
+ │   ├─ InlineDialogue_content [177..183]
+ │   │   └─ LineEnd [177..183]
+ │   │       ├─ LineEnd_begin 177
+ │   │       │   └─ LineEnd_begin_c1 177
+ │   │       │       └─ OptionalWhitespace 177
+ │   │       ├─ LineEnd_content [177..183]
+ │   │       │   └─ TextChunk [177..183]
+ │   │       │       ├─ TextChunk_begin 177
+ │   │       │       ├─ TextChunk_content [177..183]
+ │   │       │       │   ├─ Word [177..182]: "Hello"
+ │   │       │       │   └─ Punctuation [182..183]: "."
+ │   │       │       └─ TextChunk_end 183
+ │   │       └─ LineEnd_end 183
+ │   └─ InlineDialogue_end 183
+ ├─ Newline [183..184]: "\n"
+ ├─ LuauEndKeyword [184..187]: "end"
+ └─ Newline [187..188]: "\n"

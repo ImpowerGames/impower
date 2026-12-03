@@ -65,7 +65,8 @@ async function play(line: string) {
     .filter((message) => message?.method === "ui/write-text" && message.params.target === "character_name")
     .map((message) => message.params.instructions.map((part: { text?: string }) => part.text ?? "").join("").trim());
   const variantsOf = (target: string) => (state.lineText?.[target] ?? []).map((line) => line.variant);
-  return { image: state.image ?? {}, names, variantsOf };
+  const speakersOf = (target: string) => (state.lineText?.[target] ?? []).map((line) => line.speaker);
+  return { image: state.image ?? {}, names, variantsOf, speakersOf };
 }
 
 describe("every directive before a speaker runs when the speaker has a cue (#3144)", () => {
@@ -74,14 +75,15 @@ describe("every directive before a speaker runs when the speaker has a cue (#314
     ["ADA [angry]", "angry"],
   ] as const) {
     test(`\`${cue}\` runs both leading directives and keeps its speaker`, async () => {
-      const { image, names, variantsOf } = await play(
+      const { image, names, variantsOf, speakersOf } = await play(
         `[[show illustration picture]] [[animate backdrop with shake]] ${cue}`,
       );
       expect((image["illustration"] ?? []).some((record) => record.assets?.includes("picture"))).toBe(true);
       expect((image["backdrop"] ?? []).filter((record) => record.control === "animate")).toHaveLength(1);
       expect(names).toContain("ADA");
-      expect(variantsOf("dialogue")).toEqual(variant ? [variant] : []);
-      expect(variantsOf("character_name")).toEqual(variant ? [variant] : []);
+      expect(speakersOf("dialogue")).toEqual(["ada"]);
+      expect(variantsOf("dialogue")).toEqual([variant]);
+      expect(variantsOf("character_name")).toEqual([variant]);
     });
   }
 

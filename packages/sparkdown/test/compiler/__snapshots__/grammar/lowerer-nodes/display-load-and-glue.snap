@@ -181,11 +181,11 @@ sparkdown [0..193]
  │   │   ├─ InlineDialogue_begin_c2 [93..97]
  │   │   │   └─ DialogueCharacter [93..97]
  │   │   │       ├─ DialogueCharacter_c1 93
- │   │   │       ├─ DialogueCharacter_c2 [93..97]
+ │   │   │       ├─ DialogueCharacter_c2 93
+ │   │   │       ├─ DialogueCharacter_c3 [93..97]
  │   │   │       │   └─ DialogueCharacterName [93..97]
  │   │   │       │       └─ DialogueCharacterName_c1 [93..97]
  │   │   │       │           └─ Word [93..97]: "HERO"
- │   │   │       ├─ DialogueCharacter_c3 97
  │   │   │       ├─ DialogueCharacter_c4 97
  │   │   │       ├─ DialogueCharacter_c5 97
  │   │   │       ├─ DialogueCharacter_c6 97
@@ -193,7 +193,8 @@ sparkdown [0..193]
  │   │   │       ├─ DialogueCharacter_c8 97
  │   │   │       ├─ DialogueCharacter_c9 97
  │   │   │       ├─ DialogueCharacter_c10 97
- │   │   │       └─ DialogueCharacter_c11 97
+ │   │   │       ├─ DialogueCharacter_c11 97
+ │   │   │       └─ DialogueCharacter_c12 97
  │   │   ├─ InlineDialogue_begin_c3 [97..98]
  │   │   │   └─ ColonSeparator [97..98]: ":"
  │   │   ├─ InlineDialogue_begin_c4 [98..99]

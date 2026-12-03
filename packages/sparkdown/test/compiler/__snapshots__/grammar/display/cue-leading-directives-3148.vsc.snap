@@ -1,0 +1,118 @@
+text.source.sparkdown [0..188]
+ ├─ keyword.control.scene.sd [0..5]: "scene"
+ ├─ punctuation.whitespace.required.sd [5..6]: " "
+ ├─ keyword.control.section.sd [6..11]: "start"
+ ├─ Newline [11..12]: "\n"
+ ├─ string.display.dialogue.inline.sd [12..38]
+ │   ├─ punctuation.whitespace.optional.sd [12..14]: "  "
+ │   ├─ meta.image.sd [14..27]
+ │   │   ├─ keyword.operator.expression.begin.image.sd [14..16]: "[["
+ │   │   ├─ keyword.control.asset.control.sd [16..20]: "open"
+ │   │   ├─ punctuation.whitespace.required.sd [20..21]: " "
+ │   │   ├─ entity.name.type.asset.target.sd [21..24]: "hud"
+ │   │   ├─ keyword.operator.expression.end.image.sd [24..26]: "]]"
+ │   │   └─ punctuation.whitespace.optional.sd [26..27]: " "
+ │   ├─ entity.name.type.dialogue.character.name.sd [27..30]
+ │   │   └─ markup.raw.text.sd [27..30]: "ADA"
+ │   ├─ meta.template.expression.operator.colon.sd [30..31]: ":"
+ │   ├─ punctuation.whitespace.required.sd [31..32]: " "
+ │   └─ string.display.text.chunk.sd [32..38]
+ │       ├─ markup.raw.text.sd [32..37]: "Hello"
+ │       └─ markup.raw.punctuation.sd [37..38]: "."
+ ├─ Newline [38..39]: "\n"
+ ├─ string.display.dialogue.inline.sd [39..88]
+ │   ├─ punctuation.whitespace.optional.sd [39..41]: "  "
+ │   ├─ meta.image.sd [41..54]
+ │   │   ├─ keyword.operator.expression.begin.image.sd [41..43]: "[["
+ │   │   ├─ keyword.control.asset.control.sd [43..47]: "open"
+ │   │   ├─ punctuation.whitespace.required.sd [47..48]: " "
+ │   │   ├─ entity.name.type.asset.target.sd [48..51]: "hud"
+ │   │   ├─ keyword.operator.expression.end.image.sd [51..53]: "]]"
+ │   │   └─ punctuation.whitespace.optional.sd [53..54]: " "
+ │   ├─ meta.audio.sd [54..69]
+ │   │   ├─ keyword.operator.expression.begin.audio.sd [54..56]: "(("
+ │   │   ├─ keyword.control.asset.control.sd [56..60]: "play"
+ │   │   ├─ punctuation.whitespace.required.sd [60..61]: " "
+ │   │   ├─ entity.name.type.asset.target.sd [61..66]: "music"
+ │   │   ├─ keyword.operator.expression.end.audio.sd [66..68]: "))"
+ │   │   └─ punctuation.whitespace.optional.sd [68..69]: " "
+ │   ├─ entity.name.type.dialogue.character.name.sd [69..72]
+ │   │   └─ markup.raw.text.sd [69..72]: "ADA"
+ │   ├─ constant.character.escape.dialogue.character.position.sd [72..80]
+ │   │   ├─ punctuation.whitespace.sd [72..73]: " "
+ │   │   ├─ punctuation.definition.position.sd [73..74]: "["
+ │   │   ├─ entity.name.label.dialogue.character.variant.sd [74..79]: "angry"
+ │   │   └─ punctuation.definition.position.sd [79..80]: "]"
+ │   ├─ meta.template.expression.operator.colon.sd [80..81]: ":"
+ │   ├─ punctuation.whitespace.required.sd [81..82]: " "
+ │   └─ string.display.text.chunk.sd [82..88]
+ │       ├─ markup.raw.text.sd [82..87]: "Hello"
+ │       └─ markup.raw.punctuation.sd [87..88]: "."
+ ├─ Newline [88..89]: "\n"
+ ├─ string.display.dialogue.block.sd [89..115]
+ │   ├─ punctuation.whitespace.optional.sd [89..91]: "  "
+ │   ├─ meta.image.sd [91..104]
+ │   │   ├─ keyword.operator.expression.begin.image.sd [91..93]: "[["
+ │   │   ├─ keyword.control.asset.control.sd [93..97]: "open"
+ │   │   ├─ punctuation.whitespace.required.sd [97..98]: " "
+ │   │   ├─ entity.name.type.asset.target.sd [98..101]: "hud"
+ │   │   ├─ keyword.operator.expression.end.image.sd [101..103]: "]]"
+ │   │   └─ punctuation.whitespace.optional.sd [103..104]: " "
+ │   ├─ entity.name.type.dialogue.character.name.sd [104..107]
+ │   │   ├─ markup.raw.punctuation.sd [104..105]: "?"
+ │   │   ├─ markup.raw.punctuation.sd [105..106]: "?"
+ │   │   └─ markup.raw.punctuation.sd [106..107]: "?"
+ │   ├─ punctuation.whitespace.sd [107..108]: " "
+ │   ├─ keyword.control.as.sd [108..110]: "as"
+ │   ├─ punctuation.whitespace.sd [110..111]: " "
+ │   ├─ variable.other.character.speaker.sd [111..114]: "ada"
+ │   └─ meta.template.expression.operator.colon.sd [114..115]: ":"
+ ├─ Newline [115..116]: "\n"
+ ├─ string.display.dialogue.block.sd [116..126]
+ │   ├─ punctuation.whitespace.optional.sd [116..120]: "    "
+ │   └─ string.display.text.chunk.sd [120..126]
+ │       ├─ markup.raw.text.sd [120..125]: "Hello"
+ │       └─ markup.raw.punctuation.sd [125..126]: "."
+ ├─ Newline [126..127]: "\n"
+ ├─ string.display.dialogue.inline.sd [127..156]
+ │   ├─ punctuation.whitespace.optional.sd [127..129]: "  "
+ │   ├─ entity.name.type.dialogue.character.name.sd [129..141]
+ │   │   └─ meta.image.sd [129..141]
+ │   │       ├─ keyword.operator.expression.begin.image.sd [129..131]: "[["
+ │   │       ├─ keyword.control.asset.control.sd [131..135]: "open"
+ │   │       ├─ punctuation.whitespace.required.sd [135..136]: " "
+ │   │       ├─ entity.name.type.asset.target.sd [136..139]: "hud"
+ │   │       └─ keyword.operator.expression.end.image.sd [139..141]: "]]"
+ │   ├─ constant.character.escape.dialogue.character.parenthetical.sd [141..148]
+ │   │   ├─ punctuation.whitespace.sd [141..142]: " "
+ │   │   ├─ meta.brace.round.open.sd [142..143]: "("
+ │   │   ├─ markup.raw.text.sd [143..144]: "O"
+ │   │   ├─ markup.raw.punctuation.sd [144..145]: "."
+ │   │   ├─ markup.raw.text.sd [145..146]: "S"
+ │   │   ├─ markup.raw.punctuation.sd [146..147]: "."
+ │   │   └─ meta.brace.round.close.sd [147..148]: ")"
+ │   ├─ meta.template.expression.operator.colon.sd [148..149]: ":"
+ │   ├─ punctuation.whitespace.required.sd [149..150]: " "
+ │   └─ string.display.text.chunk.sd [150..156]
+ │       ├─ markup.raw.text.sd [150..155]: "Hello"
+ │       └─ markup.raw.punctuation.sd [155..156]: "."
+ ├─ Newline [156..157]: "\n"
+ ├─ string.display.dialogue.inline.sd [157..183]
+ │   ├─ punctuation.whitespace.optional.sd [157..159]: "  "
+ │   ├─ entity.name.type.dialogue.character.name.sd [159..175]
+ │   │   ├─ markup.raw.text.sd [159..162]: "ADA"
+ │   │   ├─ markup.raw.space.sd [162..163]: " "
+ │   │   └─ meta.image.sd [163..175]
+ │   │       ├─ keyword.operator.expression.begin.image.sd [163..165]: "[["
+ │   │       ├─ keyword.control.asset.control.sd [165..169]: "open"
+ │   │       ├─ punctuation.whitespace.required.sd [169..170]: " "
+ │   │       ├─ entity.name.type.asset.target.sd [170..173]: "hud"
+ │   │       └─ keyword.operator.expression.end.image.sd [173..175]: "]]"
+ │   ├─ meta.template.expression.operator.colon.sd [175..176]: ":"
+ │   ├─ punctuation.whitespace.required.sd [176..177]: " "
+ │   └─ string.display.text.chunk.sd [177..183]
+ │       ├─ markup.raw.text.sd [177..182]: "Hello"
+ │       └─ markup.raw.punctuation.sd [182..183]: "."
+ ├─ Newline [183..184]: "\n"
+ ├─ keyword.control.end.luau [184..187]: "end"
+ └─ Newline [187..188]: "\n"

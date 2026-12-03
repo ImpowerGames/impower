@@ -165,11 +165,11 @@ sparkdown [0..338]
  │   │   ├─ InlineDialogue_begin_c2 [125..132]
  │   │   │   └─ DialogueCharacter [125..132]
  │   │   │       ├─ DialogueCharacter_c1 125
- │   │   │       ├─ DialogueCharacter_c2 [125..132]
+ │   │   │       ├─ DialogueCharacter_c2 125
+ │   │   │       ├─ DialogueCharacter_c3 [125..132]
  │   │   │       │   └─ DialogueCharacterName [125..132]
  │   │   │       │       └─ DialogueCharacterName_c1 [125..132]
  │   │   │       │           └─ Word [125..132]: "RAFFLES"
- │   │   │       ├─ DialogueCharacter_c3 132
  │   │   │       ├─ DialogueCharacter_c4 132
  │   │   │       ├─ DialogueCharacter_c5 132
  │   │   │       ├─ DialogueCharacter_c6 132
@@ -177,7 +177,8 @@ sparkdown [0..338]
  │   │   │       ├─ DialogueCharacter_c8 132
  │   │   │       ├─ DialogueCharacter_c9 132
  │   │   │       ├─ DialogueCharacter_c10 132
- │   │   │       └─ DialogueCharacter_c11 132
+ │   │   │       ├─ DialogueCharacter_c11 132
+ │   │   │       └─ DialogueCharacter_c12 132
  │   │   ├─ InlineDialogue_begin_c3 [132..133]
  │   │   │   └─ ColonSeparator [132..133]: ":"
  │   │   ├─ InlineDialogue_begin_c4 [133..134]

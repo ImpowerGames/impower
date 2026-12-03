@@ -344,7 +344,7 @@ export class InterpreterModule extends Module<
         : characterNameMatch;
     const variant = cue.variant ? cueVariant(cue.variant.text) : undefined;
     return {
-      name: characterName,
+      name: (cue.directives?.text ?? "") + characterName,
       parenthetical: cue.parenthetical?.text ?? "",
       ...(variant ? { variant } : {}),
       character: characterObj?.$name,

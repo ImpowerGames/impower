@@ -77,6 +77,7 @@ const cueLineStarts: number[] = [];
 type Coloured = readonly [from: number, word: string];
 
 const COLOURED_ROLES: Readonly<Record<string, string>> = {
+  DialogueCharacterDirectives: "directives",
   DialogueCharacterName: "name",
   DialogueCharacterAsKeyword: "as",
   DialogueCharacterSpeaker: "speaker",
@@ -108,8 +109,9 @@ function grammarColouring(): string[][] {
 function readingColouring(reading: CueReading): string[] {
   const words: Coloured[] = [];
   const colour = (role: string, part: { from: number; text: string } | undefined) => {
-    if (part) words.push([part.from, `${role} ${part.text}`]);
+    if (part) words.push([part.from, `${role} ${part.text.trim()}`]);
   };
+  colour("directives", reading.directives);
   colour("name", reading.name);
   colour("as", reading.as);
   colour("speaker", reading.speaker);
@@ -121,7 +123,7 @@ function readingColouring(reading: CueReading): string[] {
 const expectedCue = (reading: CueReading): Cue => {
   const variant = reading.variant ? cueVariant(reading.variant.text) : undefined;
   const cue: Cue = {
-    name: reading.name.text,
+    name: (reading.directives?.text ?? "") + reading.name.text,
     parenthetical: reading.parenthetical?.text ?? "",
     ...(variant ? { variant } : {}),
   };

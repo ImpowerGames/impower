@@ -84,11 +84,11 @@ sparkdown [0..124]
  │   │   │   │   ├─ InlineDialogue_begin_c2 [59..60]
  │   │   │   │   │   └─ DialogueCharacter [59..60]
  │   │   │   │   │       ├─ DialogueCharacter_c1 59
- │   │   │   │   │       ├─ DialogueCharacter_c2 [59..60]
+ │   │   │   │   │       ├─ DialogueCharacter_c2 59
+ │   │   │   │   │       ├─ DialogueCharacter_c3 [59..60]
  │   │   │   │   │       │   └─ DialogueCharacterName [59..60]
  │   │   │   │   │       │       └─ DialogueCharacterName_c1 [59..60]
  │   │   │   │   │       │           └─ Word [59..60]: "N"
- │   │   │   │   │       ├─ DialogueCharacter_c3 60
  │   │   │   │   │       ├─ DialogueCharacter_c4 60
  │   │   │   │   │       ├─ DialogueCharacter_c5 60
  │   │   │   │   │       ├─ DialogueCharacter_c6 60
@@ -96,7 +96,8 @@ sparkdown [0..124]
  │   │   │   │   │       ├─ DialogueCharacter_c8 60
  │   │   │   │   │       ├─ DialogueCharacter_c9 60
  │   │   │   │   │       ├─ DialogueCharacter_c10 60
- │   │   │   │   │       └─ DialogueCharacter_c11 60
+ │   │   │   │   │       ├─ DialogueCharacter_c11 60
+ │   │   │   │   │       └─ DialogueCharacter_c12 60
  │   │   │   │   ├─ InlineDialogue_begin_c3 [60..61]
  │   │   │   │   │   └─ ColonSeparator [60..61]: ":"
  │   │   │   │   ├─ InlineDialogue_begin_c4 [61..62]

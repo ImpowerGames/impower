@@ -62,7 +62,7 @@ describe("a dialogue line that starts with directives keeps its character (#3148
 
   test.each([
     [`${TWO} ADA [angry]`, { directives: `${TWO} `, name: "ADA", variant: "angry" }],
-    [`${LEAD} ??? as ada (O.S.)`, { directives: `${LEAD} `, name: "???", speaker: "ada", parenthetical: "(O.S.)" }],
+    [`${LEAD} ??? as ada (O.S.)`, { directives: `${LEAD} `, name: "???", as: "as", speaker: "ada", parenthetical: "(O.S.)" }],
     [`ADA ${LEAD}`, { name: `ADA ${LEAD}` }],
     [`${LEAD}`, { name: LEAD }],
     [`${LEAD} (O.S.)`, { name: LEAD, parenthetical: "(O.S.)" }],

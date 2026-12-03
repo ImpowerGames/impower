@@ -31,11 +31,11 @@ sparkdown [0..169]
  │   │   ├─ BlockDialogue_begin_c4 [20..27]
  │   │   │   └─ DialogueCharacter [20..27]
  │   │   │       ├─ DialogueCharacter_c1 20
- │   │   │       ├─ DialogueCharacter_c2 [20..27]
+ │   │   │       ├─ DialogueCharacter_c2 20
+ │   │   │       ├─ DialogueCharacter_c3 [20..27]
  │   │   │       │   └─ DialogueCharacterName [20..27]
  │   │   │       │       └─ DialogueCharacterName_c1 [20..27]
  │   │   │       │           └─ Word [20..27]: "SPEAKER"
- │   │   │       ├─ DialogueCharacter_c3 27
  │   │   │       ├─ DialogueCharacter_c4 27
  │   │   │       ├─ DialogueCharacter_c5 27
  │   │   │       ├─ DialogueCharacter_c6 27
@@ -43,7 +43,8 @@ sparkdown [0..169]
  │   │   │       ├─ DialogueCharacter_c8 27
  │   │   │       ├─ DialogueCharacter_c9 27
  │   │   │       ├─ DialogueCharacter_c10 27
- │   │   │       └─ DialogueCharacter_c11 27
+ │   │   │       ├─ DialogueCharacter_c11 27
+ │   │   │       └─ DialogueCharacter_c12 27
  │   │   ├─ BlockDialogue_begin_c5 [27..28]
  │   │   │   └─ ColonSeparator [27..28]: ":"
  │   │   └─ BlockDialogue_begin_c6 28
