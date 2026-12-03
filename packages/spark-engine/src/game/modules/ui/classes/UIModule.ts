@@ -9390,6 +9390,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         for (const targetEl of leaving) {
           $.noteHidden(targetEl, !sequence);
         }
+        if ($._collectingLinePictures) {
+          $.supersedeLinePictures(leaving);
+        }
         const writing = targetEls.filter((el) => !leaving.includes(el));
         for (const targetEl of departing ? [] : writing) {
           if (hides) {
@@ -9424,9 +9427,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.noteContent("image", writing, !sequence);
         }
         if (writing.length === 0) {
-          if ($._collectingLinePictures) {
-            $.supersedeLinePictures(targetEls);
-          }
           return;
         }
         const exit: PictureExit | undefined =
@@ -9458,14 +9458,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 sequence?.some((e) => e.control === "animate" || timed(e)),
               )),
         );
-        if ($._collectingLinePictures && (!sequence || !$._lineTimed.has(request))) {
+        if ($._collectingLinePictures && !$._lineTimed.has(request)) {
           $.supersedeLinePictures(targetEls);
-        } else if ($._collectingLinePictures && sequence) {
+        } else if ($._collectingLinePictures) {
           $._linePictures?.push({
             elements: writing,
             write: WriteImageMessage.type.request({
               target,
-              instructions: this.resolve(sequence, true, view, targetEls[0]?.name),
+              instructions: sequence ? this.resolve(sequence, true, view, targetEls[0]?.name) : [],
               instant: true,
             }),
           });

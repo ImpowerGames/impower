@@ -185,8 +185,19 @@ describe("a click that shows a started line whole leaves its picture writes as t
       expect(h.heldLayout().length).toBeGreaterThan(0);
       expect(coordinator(h)._lineStartedMS).toBeNull();
       expect(pictureWrites()).toHaveLength(0);
+      const line = "The new picture, on a line long enough to still be typing when the click lands.";
+      const lineWrites = () =>
+        wire(h.messages).filter(
+          (message) =>
+            message?.method === "ui/write-text" &&
+            message.params.instructions.map((part: { text?: string }) => part.text ?? "").join("").trim() === line,
+        );
+      expect(lineWrites().some((write) => write.params.held)).toBe(true);
+      const entries = structuredClone(h.game.module.ui.streams.entries("phone"));
 
       await press(h);
+      expect(lineWrites().some((write) => !write.params.held && write.params.instant)).toBe(true);
+      expect(h.game.module.ui.streams.entries("phone")).toEqual(entries);
       for (let i = 0; i < 12; i++) {
         h.releasePresence();
         h.releaseLayout();
@@ -366,6 +377,85 @@ describe("a click that shows a started line whole leaves its picture writes as t
     });
   }
 
+  test("a click keeps a holder empty when the line shows a picture in it and then hides every holder", async () => {
+    const h = createHarness(MIXED, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      holdLayout: true,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+      },
+    });
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.game.start();
+    await flushMicrotasks(20);
+    await finishLine(h);
+    const ids = h.game.module.ui.findIds("picture");
+    expect(ids).toHaveLength(2);
+    h.reset();
+    await press(h);
+    for (let i = 0; i < 20 && h.heldLayout().length === 0; i++) {
+      await update(h, 100);
+    }
+    expect(h.heldLayout().length).toBeGreaterThan(0);
+    expect(Object.keys(coordinator(h)._instructions.image)).toEqual(["picture#0", "picture"]);
+    await press(h);
+    h.releaseLayout();
+    await flushMicrotasks(30);
+    const first = ids[0];
+    const writes = wire(h.messages).filter(
+      (message) =>
+        message?.method === "ui/write-image" &&
+        (message.params.elements?.includes(first) ?? message.params.target.startsWith("picture")),
+    );
+    expect(writes.at(-1)?.params.instructions.map((entry: any) => entry.control)).toEqual(["hide"]);
+  });
+
+  test("a click during the frame's motion sends the cast's held picture clear at once", async () => {
+    const h = createHarness(CAST_CLEAR, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      holdPresence: true,
+      holdLayout: true,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+      },
+    });
+    const imageWrites = () =>
+      wire(h.messages)
+        .filter((message) => message?.method === "ui/write-image")
+        .map((message) => message.params);
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.game.start();
+    await flushMicrotasks(20);
+    await finishLine(h);
+    const drawn = imageWrites().findLast(
+      (write) => write.target === "portrait" && JSON.stringify(write.instructions).includes("first.png"),
+    );
+    expect(drawn?.elements).toHaveLength(1);
+    const holder = drawn.elements[0];
+    h.reset();
+    await press(h);
+    for (let i = 0; i < 12 && h.heldLayout().length === 0; i++) {
+      h.releasePresence();
+      await update(h);
+    }
+    expect(h.heldLayout().length).toBeGreaterThan(0);
+    const clears = () =>
+      imageWrites().filter(
+        (write) => write.target === "portrait" && write.elements?.includes(holder) && write.instructions.length === 0,
+      );
+    expect(clears()).toEqual([]);
+    await press(h);
+    expect(coordinator(h)._finishedExecution).toBe(true);
+    expect(clears()).toHaveLength(1);
+    expect(clears()[0]?.instant).toBe(true);
+  });
+
   test("a click during the frame's motion shows the line whole in its cast entry", async () => {
     const h = createHarness(CAST, 0, {
       reactive: true,
@@ -483,6 +573,88 @@ style picture {
 scene start
   ADA: Ready.
   [[show picture scripted with fadein over 4s]] ADA: A long line the player will complete early, after another holder has arrived with its own picture.
+  ADA: Done. >
+end
+`;
+
+const MIXED = `define ada as character with
+  name = "ADA"
+end
+
+define old_picture as image with
+  src = "https://example.com/old.png"
+end
+
+define new_picture as image with
+  src = "https://example.com/new.png"
+end
+
+define ui as config with
+  layouts_initial = { "textbox" }
+end
+
+screen textbox {
+  frame {
+    picture { image }
+    picture { image }
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  dialogue #clear { text }
+}
+
+style frame {
+  transition = layout 0.2s
+}
+
+style picture {
+  @hide {
+    opacity = 0
+    transition = opacity 0.2s
+  }
+}
+
+scene start
+  [[show picture#0 old_picture]]
+  ADA: Ready.
+  [[show picture#0 new_picture with fadein over 1s]] [[hide picture]] ADA: This line is long enough to still be typing when the player clicks again.
+  ADA: Done. >
+end
+`;
+
+const CAST_CLEAR = `define ada as character with
+  name = "ADA"
+end
+
+define first_picture as image with
+  src = "https://example.com/first.png"
+end
+
+define ui as config with
+  layouts_initial = { "textbox" }
+end
+
+screen textbox {
+  frame { slot }
+}
+
+layout dialogue in textbox {
+  dialogue #clear { text }
+  cast {
+    actor {
+      portrait #clear { image }
+      dialogue { text }
+    }
+  }
+}
+
+style frame { transition = layout 0.2s }
+
+scene start
+  ADA: Ready. [[show portrait first_picture]]
+  ADA: This line still has words to reveal when the next click arrives.
   ADA: Done. >
 end
 `;
