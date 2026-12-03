@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   changes:
+    if: github.event_name == 'pull_request'
     uses: ./.github/workflows/changed-paths.yml
     with:
       patterns: |
@@ -44,7 +45,7 @@ jobs:
 
   tsc:
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.relevant == 'true'
+    if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -101,8 +102,12 @@ jobs:
       patterns: |
         scripts/**
         test/**
-        .agents/test/hook-tests-placement.test.mjs
-        .agents/test/scripts/windows-hide.test.mjs
+        .agents/**
+        .claude/**
+        .codex/**
+        AGENTS.md
+        CLAUDE.md
+        .github/workflows/agent-notification-tests.yml
         .github/workflows/hook-tests.yml
         .github/workflows/typecheck.yml
         .github/workflows/changed-paths.yml
@@ -141,12 +146,13 @@ jobs:
     steps:
       - name: Gate on detection and typecheck result
         env:
+          EVENT: ${{ github.event_name }}
           CHANGES: ${{ needs.changes.result }}
           TSC: ${{ needs.tsc.result }}
           SCRIPT_CHANGES: ${{ needs.script-changes.result }}
           SCRIPTS: ${{ needs.script-tests.result }}
         run: |
-          test "$CHANGES" = "success" || { echo "Change detection did not succeed: $CHANGES"; exit 1; }
+          test "$CHANGES" = "success" || { test "$EVENT" = "push" && test "$CHANGES" = "skipped"; } || { echo "Change detection did not succeed: $CHANGES"; exit 1; }
           test "$SCRIPT_CHANGES" = "success" || { echo "Script change detection did not succeed: $SCRIPT_CHANGES"; exit 1; }
           status=0
           case "$TSC" in
@@ -156,7 +162,7 @@ jobs:
           esac
           case "$SCRIPTS" in
             success) echo "Product script tests passed on both platforms";;
-            skipped) echo "Product script tests skipped: the change touches nothing under scripts/ or test/";;
+            skipped) echo "Product script tests skipped: the change touches nothing under scripts/, test/ or the agent folders";;
             *) echo "Product script tests did not pass: $SCRIPTS"; status=1;;
           esac
           exit "$status"

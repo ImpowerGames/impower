@@ -177,19 +177,32 @@ let placed = 0;
 if (tracked.every((file) => fs.existsSync(path.join(root, file)))) {
   const pending = new Map(tracked.filter((file) => underProduct(file) && !shared.has(file) && !OPAQUE.test(file)).map((file) => {
     const base = path.posix.basename(file);
-    return [file, { base, stem: new RegExp(`[/"'\`]${escape(base.replace(/\.[^.]+$/, ""))}["'\`]`), agent: null, product: false }];
+    return [file, {
+      base,
+      stem: new RegExp(`[/"'\`]${escape(base.replace(/\.[^.]+$/, ""))}["'\`]`),
+      rooted: new RegExp(`(?:^|[^\\w.\\-/\\\\@])(?:\\./)?${escape(file)}(?![\\w\\-/])`),
+      agent: null,
+      product: false,
+    }];
   }));
+  const resolvedSpecifiers = (file, text) => {
+    const out = new Set();
+    for (const match of text.matchAll(/(["'`])(\.{1,2}\/[^"'`\s$?#]+)\1/g)) out.add(path.posix.normalize(path.posix.join(path.posix.dirname(file), match[2])));
+    return out;
+  };
   for (const file of tracked) {
     if (OPAQUE.test(file)) continue;
     const text = read(file);
     if (text === null || text.length > 4e6) continue;
     const side = agentSide(file);
+    let specifiers = null;
     for (const [candidate, state] of pending) {
       if (candidate === file || state.product || (side && state.agent)) continue;
-      if (text.includes(state.base) || state.stem.test(text)) {
-        if (side) state.agent = file;
-        else state.product = true;
-      }
+      if (!text.includes(state.base) && !state.stem.test(text)) continue;
+      specifiers ??= resolvedSpecifiers(file, text);
+      if (!(state.rooted.test(text) || specifiers.has(candidate) || specifiers.has(candidate.replace(/\.[^./]+$/, "")) || path.posix.dirname(file) === path.posix.dirname(candidate))) continue;
+      if (side) state.agent = file;
+      else state.product = true;
     }
   }
   for (const [candidate, state] of pending) check(!state.agent || state.product, `${candidate} is agent-only: ${state.agent} names it and no product file does, so it belongs under .agents/`);
