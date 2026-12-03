@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
@@ -156,6 +156,17 @@ describe("recording a case from a test", () => {
     const nested = new Map([...caseFilesOf(held), ["scenes.sd", "x\n"], ["scenes.sd/more.sd", "x\n"]]);
     expect(() => writeCaseFiles(corpusRoot, ref, nested)).toThrow(/names a file scenes\.sd\/more\.sd inside scenes\.sd, which is a file/);
     expect(readCase(corpusRoot, ref)).toEqual(held);
+  });
+
+  test("replaces a case it owns and leaves nothing but the case beside it", () => {
+    const ref = caseNamed("a-test-that-plays-a-story-and-passes");
+    const held = readCase(corpusRoot, ref);
+    const before = readdirSync(join(corpusRoot, "cases", AREA)).sort();
+    writeCase(corpusRoot, { ...held, project: new Map([...held.project, ["notes.sd", "scene notes\nend\n"]]) });
+    expect(readCase(corpusRoot, ref).project.get("notes.sd")).toBe("scene notes\nend\n");
+    writeCase(corpusRoot, held);
+    expect(readCase(corpusRoot, ref)).toEqual(held);
+    expect(readdirSync(join(corpusRoot, "cases", AREA)).sort()).toEqual(before);
   });
 
   test("a test that is retried", { retry: 1 }, () => {

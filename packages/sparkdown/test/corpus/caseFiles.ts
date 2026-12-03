@@ -327,8 +327,13 @@ export const writeCaseFiles = (corpusRoot: string, ref: CaseRef, files: Files): 
     rmSync(staged, { recursive: true, force: true });
     throw error;
   }
-  rmSync(folder, { recursive: true, force: true });
+  const replaced = `${folder}.replaced-${process.pid}`;
+  rmSync(replaced, { recursive: true, force: true });
+  if (existsSync(folder)) {
+    renameSync(folder, replaced);
+  }
   renameSync(staged, folder);
+  rmSync(replaced, { recursive: true, force: true });
 };
 
 export const writeCase = (corpusRoot: string, corpusCase: CorpusCase): void =>
