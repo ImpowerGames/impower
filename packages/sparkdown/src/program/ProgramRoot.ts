@@ -5,6 +5,7 @@ import type {
 } from "../compiler/types/ProgramAddress";
 import type { StructDefinitionTable } from "../runtime/StructDefinition";
 import {
+  START_FLOW_NAME,
   SymbolKind,
   UNDEFINED_KIND,
   readableSymbolLabel,
@@ -428,6 +429,28 @@ export class ProgramRoot {
 
   kindOf(symbol: number): number {
     return this.parts.definitions.kind[symbol] ?? UNDEFINED_KIND;
+  }
+
+  startSymbol(): number | undefined {
+    if (this.tables?.luauEntry) {
+      return undefined;
+    }
+    const symbol = this.table.symbolIds.get(START_FLOW_NAME);
+    return symbol !== undefined && this.kindOf(symbol) === SymbolKind.Scene
+      ? symbol
+      : undefined;
+  }
+
+  startsAwayFromStart(path: string): boolean {
+    const symbol = this.table.symbolIds.get(path);
+    if (symbol === undefined) {
+      return false;
+    }
+    const kind = this.kindOf(symbol);
+    return (
+      kind === SymbolKind.Branch ||
+      (kind === SymbolKind.Scene && symbol !== this.startSymbol())
+    );
   }
 
   parentOf(symbol: number): number {

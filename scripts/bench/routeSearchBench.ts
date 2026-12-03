@@ -33,12 +33,9 @@ function main() {
   let stepsUsed = 0;
   let found = false;
   for (let i = 0; i < config.warmup + config.samples; i++) {
-    game.story.CancelAsyncContinue();
-    game.story.ResetState();
+    game.vm.reset();
     const t0 = performance.now();
-    const route = Game.planRoute(game.story, game.program, from, to, {
-      callerResetsStory: true,
-    });
+    const route = game.searchRoute(from, to, { callerResetsStory: true });
     const ms = performance.now() - t0;
     if (i >= config.warmup) times.push(ms);
     found = route != null;

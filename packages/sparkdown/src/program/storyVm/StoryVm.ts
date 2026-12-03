@@ -25,7 +25,6 @@ import type {
   ConditionTaken,
   Beat,
   DecisionCursors,
-  DeclarationDiagnostic,
   Declared,
   Define,
   Deps,
@@ -231,8 +230,9 @@ const withProgress = <T>(
     if (running === story()) {
       const at = (running as SurfaceStory).currentAddress;
       host.progress(at >= 0 ? at : null);
+    } else {
+      outer?.(running);
     }
-    outer?.(running);
   };
   try {
     return countedWhile(work);
@@ -302,15 +302,24 @@ const refusalOf = (error: unknown): SaveFailure => {
   throw error;
 };
 
+const recordConditions = (story: SurfaceStory): ConditionTaken[] => {
+  const conditions: ConditionTaken[] = [];
+  story.onEvaluateCondition = (value) => {
+    conditions.push({ site: story.state.previousAddress, value });
+  };
+  return conditions;
+};
 const constructStory = (
   root: ProgramRoot,
   host: Host,
   options: VmOptions,
   carried: Pick<SurfaceStory, "images" | "history"> | null,
   declarations: ReturnType<SurfaceStory["declarationsFor"]>,
-): { story: SurfaceStory; diagnostics: DeclarationDiagnostic[] } => {
+  decisions: DecisionScript | null,
+): { story: SurfaceStory } & Declared => {
   const seed = seedFrom(host.unixTime());
   let constructing: SurfaceStory | null = null;
+  let conditions: ConditionTaken[] = [];
   const { value: story } = withProgress(
     host,
     () => constructing,
@@ -326,13 +335,16 @@ const constructStory = (
         seed,
         (begun) => {
           constructing = begun;
+          begun.simulator = decisions;
+          conditions = recordConditions(begun);
         },
       ),
   );
+  story.onEvaluateCondition = null;
   story.collapseWhitespace = options.collapseWhitespace ?? true;
   story.processEscapes = options.processEscapes ?? true;
   story.keepBeatImages = true;
-  return { story, diagnostics: story.takeDeclarationDiagnostics() };
+  return { story, diagnostics: story.takeDeclarationDiagnostics(), conditions };
 };
 
 export interface StoryVmCreated extends VmCreated {
@@ -344,8 +356,8 @@ export const createStoryVm = (
   host: Host,
   options: VmOptions = {},
 ): StoryVmCreated => {
-  const { story, diagnostics } = constructStory(root, host, options, null, null);
-  return { ok: true, vm: new StoryVm(story, host, options), diagnostics };
+  const { story, ...declared } = constructStory(root, host, options, null, null, null);
+  return { ok: true, vm: new StoryVm(story, host, options), ...declared };
 };
 
 export class StoryVm implements Vm {
@@ -379,18 +391,29 @@ export class StoryVm implements Vm {
     this.attach();
   }
 
-  setProgramRoot(root: ProgramRoot): ProgramSet {
+  get story(): SurfaceStory {
+    return this._story;
+  }
+
+  imageOf(snapshot: SnapshotId): ProgramImage | null {
+    return this.operate(() => this._snapshots.image(snapshot));
+  }
+
+  setProgramRoot(
+    root: ProgramRoot,
+    compiled: { readonly initializersChanged: boolean } = { initializersChanged: false },
+  ): ProgramSet {
     return this.operate(() => {
       const previous = this._story;
-      const declarations = previous.declarationsFor(root);
-      const { story, diagnostics } = constructStory(
+      const declarations = compiled.initializersChanged ? null : previous.declarationsFor(root);
+      const { story, ...declared } = constructStory(
         root,
         this._host,
         this._options,
         previous,
         declarations,
+        this._decisions,
       );
-      story.simulator = this._decisions;
       this._story = story;
       this._loaded = null;
       this._untouched = declarations === null;
@@ -400,7 +423,7 @@ export class StoryVm implements Vm {
       return {
         ok: true,
         declarations: declarations === null ? "rerun" : "carried",
-        diagnostics,
+        ...declared,
       };
     });
   }
@@ -423,10 +446,16 @@ export class StoryVm implements Vm {
     return this.operate(() => {
       const story = this._story;
       story.resetSeed = seed === undefined ? seedFrom(this._host.unixTime()) : Math.floor(seed);
-      this.script(() => story.ResetState());
-      this.replaced();
-      return { diagnostics: story.takeDeclarationDiagnostics() };
+      return this.declare();
     });
+  }
+
+  protected declare(): Declared {
+    const story = this._story;
+    const conditions = recordConditions(story);
+    this.script(() => story.ResetState());
+    this.replaced();
+    return { diagnostics: story.takeDeclarationDiagnostics(), conditions };
   }
 
   start(target: StartTarget, preset?: StartPreset): Started | Failed<StartFailure> {
@@ -437,7 +466,7 @@ export class StoryVm implements Vm {
       }
       const story = this._story;
       story.CancelAsyncContinue();
-      let diagnostics: DeclarationDiagnostic[] = [];
+      let declared: Declared = { diagnostics: [], conditions: [] };
       let skipped: Started["skipped"] = [];
       if (preset) {
         const seed = Math.floor(preset.seed);
@@ -448,16 +477,14 @@ export class StoryVm implements Vm {
           state.storySeed = seed;
         } else {
           story.resetSeed = seed;
-          this.script(() => story.ResetState());
-          this.replaced();
-          diagnostics = story.takeDeclarationDiagnostics();
+          declared = this.declare();
         }
         skipped = applyPreset(story, preset);
       }
       this.place(target);
       this._loaded = null;
       this._untouched = false;
-      return { ok: true, diagnostics, skipped };
+      return { ok: true, ...declared, skipped };
     });
   }
 
@@ -684,7 +711,7 @@ export class StoryVm implements Vm {
   }
 
   releaseSnapshot(snapshot: SnapshotId): void {
-    this.operate(() => this._snapshots.release(snapshot));
+    this.operate(() => this._snapshots.release(snapshot), false);
   }
 
   snapshotNeeds(snapshot: SnapshotId): readonly SnapshotId[] | null {
@@ -888,7 +915,10 @@ export class StoryVm implements Vm {
   }
 
   setWatches(watches: readonly Watch[]): void {
-    this.operate(() => this._watches.set(watches, this._story));
+    this.operate(() => {
+      this._watches.set(watches, this._story);
+      this.syncWriteWatch();
+    });
   }
 
   threads(): readonly ThreadInfo[] {
@@ -986,6 +1016,7 @@ export class StoryVm implements Vm {
         calls: this._story.callsMade,
         random: this.randomState(),
       };
+      this.syncWriteWatch();
     });
   }
 
@@ -1082,15 +1113,25 @@ export class StoryVm implements Vm {
   protected readonly namesFunction = (value: SymbolValue): boolean =>
     this._story.FunctionTargetOf(value) !== null;
 
-  protected operate<T>(work: () => T): T {
+  protected operate<T>(work: () => T, settleReleases = true): T {
     if (this._busy) {
       throw new Error("A host function called the story VM that is calling it, and a VM is not re-entrant.");
     }
     this._busy = true;
+    const story = this._story;
+    const onError = story.onError;
+    const onEvaluateCondition = story.onEvaluateCondition;
+    story.onError = null;
+    story.onEvaluateCondition = null;
     try {
       this.attach();
+      if (settleReleases) {
+        this._snapshots.settle();
+      }
       return work();
     } finally {
+      story.onError = onError;
+      story.onEvaluateCondition = onEvaluateCondition;
       this.attach();
       this._busy = false;
     }
@@ -1107,11 +1148,16 @@ export class StoryVm implements Vm {
     }
     this._attached = state;
     const variables = state.variablesState;
-    variables.writeWatch = this.noteWrite;
     variables.reactiveDepsEnabled = this._changes;
     variables.trackWrites = false;
     state.visitLog = null;
     this._writes = null;
+    this.syncWriteWatch();
+  }
+
+  protected syncWriteWatch(): void {
+    this._story.state.variablesState.writeWatch =
+      this._watches.size > 0 || this._writes !== null ? this.noteWrite : null;
   }
 
   protected readonly noteWrite = (binding: VariableBinding, name: string): void => {
@@ -1187,6 +1233,7 @@ export class StoryVm implements Vm {
     state.variablesState.trackWrites = false;
     state.visitLog = null;
     this._writes = null;
+    this.syncWriteWatch();
   }
 
   protected randomState(): string {
@@ -1275,21 +1322,20 @@ export class StoryVm implements Vm {
       story.ChooseStart();
       return;
     }
-    const args = target.args ?? [];
     if (target.kind === "flow") {
-      story.ChoosePathString(target.name, true, args.map(valueOfLiteral));
+      story.ChoosePathString(target.name, true, (target.args ?? []).map(valueOfLiteral));
       return;
     }
     story.ChooseAddress(target.address);
     const root = story.root;
     const flow = root.flowAt(target.address);
-    if (args.length > 0 && flow && flow.flow >= 0) {
+    if (target.args && flow && flow.flow >= 0) {
       bindStartArguments(story, {
         from: root.table.symbols[flow.flow]!,
         seed: story.state.storySeed,
         stores: [],
         counts: [],
-        args: [...args],
+        args: [...target.args],
       });
     }
   }
@@ -1315,7 +1361,7 @@ export class StoryVm implements Vm {
   } {
     const story = this._story;
     const variables = story.state.variablesState;
-    const conditions = this.recordConditions();
+    const conditions = recordConditions(this._story);
     const reading = tracked && this._changes;
     this._refs.forgetRecent();
     this._untouched = false;
@@ -1346,14 +1392,6 @@ export class StoryVm implements Vm {
     return { returned, raised, diagnostics, conditions, reads, counted };
   }
 
-  protected recordConditions(): ConditionTaken[] {
-    const story = this._story;
-    const conditions: ConditionTaken[] = [];
-    story.onEvaluateCondition = (value) => {
-      conditions.push({ site: story.state.previousAddress, value });
-    };
-    return conditions;
-  }
 
   protected depsOf(read: { globals: Set<string>; tables: Set<object> }): Deps {
     return {
@@ -1387,7 +1425,9 @@ export class StoryVm implements Vm {
     for (const thread of state.callStack._threads) {
       for (const element of thread.callstack) {
         for (const scope of element.temporaryScopes) {
-          pending.push(...scope.values());
+          for (const bound of scope.values()) {
+            pending.push(bound);
+          }
         }
       }
     }
@@ -1404,7 +1444,9 @@ export class StoryVm implements Vm {
         if (value.value === map) {
           return value;
         }
-        pending.push(...value.value.values());
+        for (const entry of value.value.values()) {
+          pending.push(entry);
+        }
         if (value.metatable) {
           pending.push(value.metatable);
         }
@@ -1537,7 +1579,7 @@ export class StoryVm implements Vm {
     const beatAddresses: ProgramAddress[] = [];
     const stepLog: ProgramAddress[] = [];
     const extra: Diagnostic[] = [];
-    const conditions = this.recordConditions();
+    const conditions = recordConditions(this._story);
     let breaks: Break[] = [];
     story.keepBeatImages = (options.history ?? "record") === "record";
     story.endsTunnelAtBase = options.tunnelAtBase === "end";
@@ -1582,7 +1624,9 @@ export class StoryVm implements Vm {
           story.stepLimit = null;
         }
         if (options.recordExecuted) {
-          executed.push(...stepLog);
+          for (const address of stepLog) {
+            executed.push(address);
+          }
         }
         if (story.pausedBeforeCondition !== null && story.stepCount === stepBefore) {
           stop = this.decisionStop(story.pausedBeforeCondition);
