@@ -951,15 +951,27 @@ export function closedBeforeRun(record, t) {
 
 export function recordedDelivery(record, t) {
   const d = record.tickets?.[t.number]?.delivery;
-  if (!d || t.container || t.state !== "closed") return null;
+  if (!d || t.container || t.state !== "closed" || !t.closedAt || t.closedAt !== d.closedAt) return null;
   return t.stateReason === (d.duplicateOf ? "duplicate" : "completed") ? d : null;
 }
 
-export const deliveryText = (d) => (d.pull ? `delivered by ${d.pull.repository}#${d.pull.number}, merged as ${d.pull.mergeCommit}` : d.duplicateOf ? `a duplicate of #${d.duplicateOf}, which is delivered` : "delivered without code") + ` (evidence ${d.evidence}; maintainer request #${d.maintainerRequest.request})`;
+export const deliveryText = (d) => (d.pull ? `delivered by ${d.pull.repository}#${d.pull.number}, merged as ${d.pull.mergeCommit} on its default branch when recorded` : d.duplicateOf ? `a duplicate of #${d.duplicateOf}, which is delivered` : "delivered without code") + ` (evidence ${d.evidence}; maintainer request #${d.maintainerRequest.request})`;
+
+function resolvedDeliveries(record, tickets) {
+  const byNumber = new Map(tickets.map((t) => [t.number, t]));
+  const candidates = new Map(tickets.map((t) => [t.number, recordedDelivery(record, t)]).filter(([, d]) => d));
+  const resolved = new Map();
+  const delivered = (n) => { const c = byNumber.get(n); return Boolean(c && ((c.state === "closed" && c.delivered) || resolved.has(n) || closedBeforeRun(record, c))); };
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const [n, d] of candidates) if (!resolved.has(n) && (!d.duplicateOf || delivered(d.duplicateOf))) { resolved.set(n, d); changed = true; }
+  }
+  return resolved;
+}
 
 export function withDeliveries(record, snapshot) {
   if (!snapshot?.tickets || snapshot.deliveriesApplied) return snapshot;
-  const recorded = new Map(snapshot.tickets.map((t) => [t.number, recordedDelivery(record, t)]).filter(([, d]) => d));
+  const recorded = resolvedDeliveries(record, snapshot.tickets);
   const tickets = snapshot.tickets.map((t) => ({
     ...t,
     ...(recorded.has(t.number) && !t.delivered && { delivered: true, recordedDelivery: recorded.get(t.number) }),
@@ -968,7 +980,7 @@ export function withDeliveries(record, snapshot) {
   return { ...snapshot, tickets, deliveriesApplied: true };
 }
 
-export function externalDelivery(record, { ticket: number, snapshot, evidence, pull, duplicateOf, maintainerRequest }) {
+export function externalDelivery(record, { ticket: number, snapshot, evidence, pull, duplicateOf, duplicateMarked, maintainerRequest }) {
   if (!isTicketNumber(number)) throw new Error("--ticket must be the delivered sub-issue's number");
   if (!/^https:\/\/\S+$/.test(evidence ?? "")) throw new Error("--evidence must be the URL where the delivery's acceptance evidence is published");
   if (snapshot?.repository !== record.repository || snapshot.issue?.number !== record.issue) throw new Error("--snapshot must be a snapshot of this run's parent issue");
@@ -979,8 +991,10 @@ export function externalDelivery(record, { ticket: number, snapshot, evidence, p
   const reason = duplicateOf !== undefined ? "duplicate" : "completed";
   if (t.state !== "closed" || t.stateReason !== reason) throw new Error(`GitHub shows #${number} ${t.state}${t.stateReason ? ` (${t.stateReason})` : ""} in the snapshot of ${snapshot.observedAt}; a recorded delivery needs it closed as ${reason}`);
   if (t.delivered) throw new Error(`#${number} already has its merged deliverable on origin/main`);
-  if (record.tickets?.[number]?.delivery) throw new Error(`#${number}'s delivery was already recorded at ${record.tickets[number].delivery.time}`);
+  const prior = record.tickets?.[number]?.delivery;
+  if (prior && prior.closedAt === t.closedAt) throw new Error(`#${number}'s delivery for its closure at ${t.closedAt} was already recorded at ${prior.time}`);
   if (duplicateOf !== undefined) {
+    if (duplicateMarked !== duplicateOf) throw new Error(`GitHub's closure of #${number} names ${Number.isSafeInteger(duplicateMarked) ? `#${duplicateMarked}` : "no canonical issue"} as its original, not #${duplicateOf}`);
     const canonical = withDeliveries(record, snapshot).tickets.find((x) => x.number === duplicateOf);
     if (!canonical) throw new Error(`#${duplicateOf} is not a sub-issue of #${record.issue}; record the canonical ticket's delivery in the run that holds it`);
     if (canonical.number === number) throw new Error(`#${number} cannot be a duplicate of itself`);
@@ -992,9 +1006,10 @@ export function externalDelivery(record, { ticket: number, snapshot, evidence, p
     if (pull.base !== pull.defaultBranch) throw new Error(`${pull.repository}#${pull.number} merged into ${pull.base}, not ${pull.repository}'s default branch ${pull.defaultBranch}`);
     if (pull.onDefault !== true) throw new Error(`${pull.repository}#${pull.number}'s merge commit ${pull.mergeCommit} is not on ${pull.defaultBranch}`);
   }
+  heldRequest(record, maintainerRequest, number, { what: "external-delivery", kinds: ["decision", "task"] });
   const answer = recordedAnswer(maintainerRequest, number, { what: "external-delivery", kinds: ["decision", "task"] });
   const own = (record.tickets[number] ??= {});
-  own.delivery = { ...(pull && { pull: { repository: pull.repository, number: pull.number, mergeCommit: pull.mergeCommit, url: pull.url ?? null } }), ...(duplicateOf !== undefined && { duplicateOf }), evidence, maintainerRequest: { request: answer.request, url: answer.url, state: answer.state }, observedAt: snapshot.observedAt, time: new Date().toISOString() };
+  own.delivery = { ...(pull && { pull: { repository: pull.repository, number: pull.number, mergeCommit: pull.mergeCommit, url: pull.url ?? null } }), ...(duplicateOf !== undefined && { duplicateOf }), evidence, closedAt: t.closedAt, maintainerRequest: { request: answer.request, url: answer.url, state: answer.state, answer: answer.text }, ...(prior && { replaces: { closedAt: prior.closedAt, time: prior.time } }), observedAt: snapshot.observedAt, time: new Date().toISOString() };
   log(record, "external-delivery", { ticket: number, ...(pull && { pull: `${pull.repository}#${pull.number}` }), ...(duplicateOf !== undefined && { duplicateOf }), request: answer.request });
   return own.delivery;
 }
@@ -1448,7 +1463,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
       if (own.owner || own.pending) { holdPlace(t.number, own); add(t, "decision-needed", `the record holds a writer or pending start for it, but ${by} delivers it (${how}); settle that writer, since the ticket is never dispatched, and #${d.ticket} waits until it is settled`, { decides: "coordinator", deliveredBy: d }); continue; }
       if (t.worktrees.length && !writerKnownEnded(own)) { holdPlace(t.number, own); add(t, "adopt-worktree", `worktree ${t.worktrees.map((w) => w.path).join(", ")} holds work on it although ${by} delivers it (${how}); find that writer and record it with adopt, then release it once it ends, and #${d.ticket} waits until it is settled`, { worktrees: t.worktrees, reserves: true, deliveredBy: d }); continue; }
       if (t.state === "closed" && !t.delivered && closedBeforeRun(record, t)) { add(t, "done", HISTORY, { history: true }); continue; }
-      if (t.state === "closed") { add(t, t.delivered ? "done" : "decision-needed", t.delivered ? `delivered by ${by}, merged on origin/main` : `closed without a merged deliverable on origin/main, although ${by} delivers it; confirm whether the ticket is complete`, { decides: "maintainer", deliveredBy: d }); continue; }
+      if (t.state === "closed") { add(t, t.delivered ? "done" : "decision-needed", t.recordedDelivery ? deliveryText(t.recordedDelivery) : t.delivered ? `delivered by ${by}, merged on origin/main` : `closed without a merged deliverable on origin/main, although ${by} delivers it; confirm whether the ticket is complete`, { decides: "maintainer", deliveredBy: d }); continue; }
       if (d.merged) { add(t, "decision-needed", `${by} is merged on origin/main, but GitHub left it open, so that PR's body may lack its closing reference; close it by hand once the merge delivers it, or confirm what remains`, { decides: "coordinator", deliveredBy: d }); continue; }
       add(t, "delivered-by", `${by} delivers it (${how}): it is never dispatched and holds no writer place, and it is done once that PR's merge commit is on origin/main and GitHub has closed it`, { deliveredBy: d });
       continue;
@@ -1538,8 +1553,6 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
       add(t, action, s.reason + advice, extra);
       continue;
     }
-    const landed = t.prs.find((p) => p.state === "MERGED" && p.onMain && (p.closes ?? []).includes(t.number));
-    if (landed) { add(t, "decision-needed", `its PR #${landed.number} is merged with ${landed.mergeCommit} on origin/main and closes it, but GitHub has not closed it; close it by hand with that merge as evidence, never dispatch it again`, { decides: "coordinator", pr: landed.number, mergeCommit: landed.mergeCommit }); continue; }
     if (open.length > 1) { holdPlace(t.number, own); add(t, "decision-needed", `open PRs ${open.map((p) => `#${p.number}`).join(", ")} all belong to this ticket`, { decides: "maintainer" }); continue; }
     if (open.length === 1) {
       const pr = open[0];
@@ -1556,6 +1569,8 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
       continue;
     }
     if (t.worktrees.length) { const reserves = !writerKnownEnded(own); if (reserves) holdPlace(t.number, own); existingWork.push({ t, reserves, entry: add(t, "adopt-worktree", `worktree ${t.worktrees.map((w) => w.path).join(", ")} already holds this ticket's work; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue`, { worktrees: t.worktrees }) }); continue; }
+    const landed = t.stateReason === "reopened" ? null : t.prs.find((p) => p.state === "MERGED" && p.onMain && (p.closes ?? []).includes(t.number));
+    if (landed) { add(t, "decision-needed", `its PR #${landed.number} is merged with ${landed.mergeCommit} on origin/main and closes it, but GitHub has not closed it; close it by hand with that merge as evidence, never dispatch it again`, { decides: "coordinator", pr: landed.number, mergeCommit: landed.mergeCommit }); continue; }
     if (!t.effort) { add(t, "assign-effort", "the ticket has no Effort value: estimate one, publish and read it back through the issue-fields procedure, then snapshot and plan again"); continue; }
     if (!writerEffortOf(t.effort)) { add(t, "decision-needed", `Effort ${t.effort} has no writer effort`, { decides: "maintainer" }); continue; }
     const hold = triageHold(t);
@@ -2565,7 +2580,13 @@ export function readMergedPull(repository, pr) {
   return { repository, number: pr, state: p.state, mergeCommit, base: p.baseRefName, defaultBranch, onDefault, url: p.url };
 }
 
-export function main(argv, { defaults = readWriterDefaults(), github, runners = {}, repos, clientFor = githubClient, requestsFor = requestsTracker, pullFor = readMergedPull } = {}) {
+export function readDuplicateMark(repository, issue) {
+  const pages = JSON.parse(execFileSync("gh", ["api", "--paginate", "--slurp", `repos/${repository}/issues/${issue}/timeline?per_page=100`], { encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] }));
+  const marks = pages.flat().filter((e) => e.event === "commented").map((e) => /^Duplicate of #(\d+)\b/m.exec(e.body ?? "")).filter(Boolean);
+  return marks.length ? Number(marks.at(-1)[1]) : null;
+}
+
+export function main(argv, { defaults = readWriterDefaults(), github, runners = {}, repos, clientFor = githubClient, requestsFor = requestsTracker, pullFor = readMergedPull, duplicateFor = readDuplicateMark } = {}) {
   const { command, options: o } = parseArgs(argv);
   const transition = () => `${command}${o.ticket ? ` of #${o.ticket}` : ""}`;
   if (SIDE_EFFECTS.has(command)) ensureSaved(absolute(o.record, "record"), { coordinator: o.coordinator, github });
@@ -2667,7 +2688,8 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
       const pull = o.pr === undefined ? undefined : pullFor(o.repo, integer(o.pr, "pr"));
       const request = oneRequest(number());
       const snapshot = readJson(absolute(o.snapshot, "snapshot"));
-      return mutate((r) => externalDelivery(r, { ticket: number(), snapshot, evidence: o.evidence, pull, duplicateOf: o.duplicateOf === undefined ? undefined : integer(o.duplicateOf, "duplicate-of"), maintainerRequest: request }));
+      const duplicateMarked = o.duplicateOf === undefined ? undefined : duplicateFor(repositoriesOf(readRecord(absolute(o.record, "record"))).tickets, number());
+      return mutate((r) => externalDelivery(r, { ticket: number(), snapshot, evidence: o.evidence, pull, duplicateOf: o.duplicateOf === undefined ? undefined : integer(o.duplicateOf, "duplicate-of"), duplicateMarked, maintainerRequest: request }));
     }
     case "dismiss": return mutate((r) => dismiss(r, { filed: integer(o.filed, "filed"), ticket: o.ticket === undefined ? undefined : number(), evidence: o.evidence }));
     case "triage": { const filed = oneRequest(integer(o.filed, "filed")); return mutate((r) => triage(r, { filed: integer(o.filed, "filed"), outcome: o.outcome, slice: o.slice === undefined ? undefined : integer(o.slice, "slice"), under: o.under === undefined ? undefined : integer(o.under, "under"), reason: o.reason, question: o.question, maintainerRequest: filed })); }

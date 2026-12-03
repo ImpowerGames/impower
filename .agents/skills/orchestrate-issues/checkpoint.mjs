@@ -199,6 +199,12 @@ export function reviewJobs(checkout, pr) {
 export const locationKey = (host, worktree) => `${host}|${worktree}`;
 export const workFor = (checkpoint, ticket) => Object.values(checkpoint?.work ?? {}).filter((w) => String(w.ticket) === String(ticket));
 
+export function displayUrl(url) {
+  const plain = url.replaceAll("\\", "/");
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(plain)) return plain.replace(/^[^@/]+@(?=[^:/]+:)/, "");
+  try { const u = new URL(plain); u.username = ""; u.password = ""; return u.toString(); } catch { return plain.replace(/\/\/[^@/]*@/, "//"); }
+}
+
 export function inventoryWork(record, { host = os.hostname(), remote, snapshots = {}, prs = {}, previousWork = {} } = {}) {
   const locations = new Map();
   for (const [number, ticket] of Object.entries(record.tickets)) {
@@ -217,10 +223,12 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
   const pushTarget = (worktree, branch) => {
     checkoutRepo ??= commonDir(record.checkout);
     const repo = commonDir(worktree);
-    if (repo === checkoutRepo) return { dir: record.checkout, remote, key: `${repo}\0${remote}` };
-    let own = "origin";
-    try { own = git(worktree, ["config", `branch.${branch}.remote`]) || own; } catch {}
-    return { dir: worktree, remote: own, key: `${repo}\0${own}`, url: git(worktree, ["remote", "get-url", own]).replaceAll("\\", "/") };
+    if (repo === checkoutRepo) return { dir: record.checkout, remote, ref: branch, key: `${repo}\0${remote}` };
+    const config = (key) => { try { return git(worktree, ["config", key]); } catch { return ""; } };
+    const upstream = config(`branch.${branch}.remote`), merge = config(`branch.${branch}.merge`);
+    const own = upstream || "origin";
+    const url = git(worktree, ["remote", "get-url", own]);
+    return { dir: worktree, remote: own, ref: upstream && merge.startsWith("refs/heads/") ? merge.slice("refs/heads/".length) : branch, key: `${repo}\0${url}`, url: displayUrl(url) };
   };
   const now = new Date().toISOString();
   for (const [key, { ticket: number, worktree, branch, held, before }] of locations) {
@@ -233,7 +241,7 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
         if (!heads.has(target.key)) heads.set(target.key, remoteHeads(target.dir, target.remote, "refs/heads/*"));
         if (target.url) entry.comparedRemote = `${target.remote} (${target.url})`;
         entry.head = git(worktree, ["rev-parse", "HEAD"]);
-        const pushed = heads.get(target.key).get(entry.branch) ?? null;
+        const pushed = heads.get(target.key).get(target.ref) ?? null;
         entry.remoteHead = pushed;
         entry.unpushed = pushed === entry.head ? false : pushed && spawnOk(worktree, ["merge-base", "--is-ancestor", entry.head, pushed]) ? false : true;
         entry.dirty = statusOf(worktree).length > 0 || rawEdits(worktree).length > 0;

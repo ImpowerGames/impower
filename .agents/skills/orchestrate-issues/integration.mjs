@@ -111,6 +111,28 @@ function acceptanceOn(decisions, chain) {
 
 const requiresDependencies = (record, t, ticket) => t.number === ticket || (!t.delivered && !closedBeforeRun(record, t));
 
+export function dependencyBlockers(record, snapshot, { t, number, pr, pull }) {
+  snapshot = withDeliveries(record, snapshot);
+  const blockers = [];
+  const delivered = snapshot.tickets.filter((x) => x.deliveredBy?.ticket === number);
+  const carried = new Set([number, ...delivered.map((x) => x.number)]);
+  const historic = new Set(snapshot.tickets.filter((x) => closedBeforeRun(record, x)).map((x) => x.number));
+  for (const n of finishedContainers(record, snapshot).closed) historic.add(n);
+  for (const x of [t, ...delivered].filter(Boolean)) {
+    const dependencies = requiresDependencies(record, x, number);
+    if (!dependencies && !x.recordedDelivery) continue;
+    if (dependencies) for (const b of x.blockers ?? []) {
+      if (b.delivered || requestMet(b) || historic.has(b.number) || (x.number !== number && carried.has(b.number))) continue;
+      blockers.push(b.request ? `#${x.number} is held by maintainer request #${b.number}, which is open; PR #${pr} merges once the maintainer closes it or it goes ahead without them` : `#${x.number} is blocked by #${b.number} (${b.state}); its deliverable must be on origin/${TARGET} before PR #${pr} merges`);
+    }
+    if (x.number === number) continue;
+    if (dependencies && !(pull.closes ?? []).includes(x.number)) blockers.push(`PR #${pr} delivers #${x.number} but does not close it`);
+    const held = record.tickets[x.number] ?? {};
+    if (held.owner || held.pending || (x.worktrees?.length && !writerKnownEnded(held))) blockers.push(`#${x.number}, delivered by #${number}, still holds a writer, pending start or unsettled worktree`);
+  }
+  return blockers;
+}
+
 export function admission(record, { ticket: number, pr, snapshot, facts, git, running = null }) {
   snapshot = withDeliveries(record, snapshot);
   const { pull, state, comments, originMain, chain, protection, ciMain, containsMain } = facts;
@@ -133,21 +155,7 @@ export function admission(record, { ticket: number, pr, snapshot, facts, git, ru
   if (branchTicket(pull.branch) !== number) blockers.push(`PR #${pr}'s branch ${pull.branch} is not #${number}'s`);
   const names = repositoriesOf(record), ref = names.split ? `${names.tickets}#${number}` : `#${number}`;
   if (!(pull.closes ?? []).includes(number)) blockers.push(`PR #${pr} does not close ${ref} (its body has no Closes ${ref}), so merging it would leave the ticket open`);
-  const delivered = snapshot.tickets.filter((x) => x.deliveredBy?.ticket === number);
-  const carried = new Set([number, ...delivered.map((x) => x.number)]);
-  const historic = new Set(snapshot.tickets.filter((x) => closedBeforeRun(record, x)).map((x) => x.number));
-  for (const n of finishedContainers(record, snapshot).closed) historic.add(n);
-  for (const x of [t, ...delivered].filter(Boolean)) {
-    if (!requiresDependencies(record, x, number)) continue;
-    for (const b of x.blockers ?? []) {
-      if (b.delivered || requestMet(b) || historic.has(b.number) || (x.number !== number && carried.has(b.number))) continue;
-      blockers.push(b.request ? `#${x.number} is held by maintainer request #${b.number}, which is open; PR #${pr} merges once the maintainer closes it or it goes ahead without them` : `#${x.number} is blocked by #${b.number} (${b.state}); its deliverable must be on origin/${TARGET} before PR #${pr} merges`);
-    }
-    if (x.number === number) continue;
-    if (!(pull.closes ?? []).includes(x.number)) blockers.push(`PR #${pr} delivers #${x.number} but does not close it`);
-    const held = record.tickets[x.number] ?? {};
-    if (held.owner || held.pending || (x.worktrees?.length && !writerKnownEnded(held))) blockers.push(`#${x.number}, delivered by #${number}, still holds a writer, pending start or unsettled worktree`);
-  }
+  blockers.push(...dependencyBlockers(record, snapshot, { t, number, pr, pull }));
   for (const e of completingTickets(record, number)) {
     const fref = names.split ? `${names.tickets}#${e.number}` : `#${e.number}`;
     if (e.outcome.kind === "maintainer") { const asked = e.outcome.maintainerRequest; blockers.push(`${fref}, filed during the run, waits on the maintainer's answer to "${e.outcome.question}"${asked ? ` in maintainer request ${names.split ? `${names.tickets}#${asked.number}` : `#${asked.number}`} (${asked.url})` : ""}, and the PR holds until it is recorded (triage, or interim for an accepted narrow fix)`); continue; }
@@ -347,7 +355,7 @@ export function finalReport(record, snapshot, v) {
       : s.gate.disposition === "reviewed" ? `merged by the coordinator as \`${short(s.mergeCommit)}\`; independently reviewed through \`${short(s.gate.reviewedHead)}\`${s.gate.mergedSince.length ? ` plus ${s.gate.mergedSince.length} content-preserving commit${s.gate.mergedSince.length > 1 ? "s" : ""} (clean merges of ${TARGET} or tree-identical commits)` : ""}`
       : `merged by the coordinator as \`${short(s.mergeCommit)}\` under acceptance \`${s.gate.acceptance.id}\`: reviewed through \`${short(s.gate.reviewedHead)}\`, \`${short(s.gate.acceptance.range?.from)}..${short(s.gate.acceptance.range?.to)}\` accepted unreviewed`;
     const landed = !s.gate ? "" : s.baseMoved ? `; it landed on ${TARGET} \`${short(s.mergedOnto)}\`, while its CI covered ${TARGET} \`${short(s.gate.ciMain ?? s.gate.originMain)}\`, so CI never ran on that combination before ${TARGET}'s own run` : s.baseMoved === null ? `; where it landed on ${TARGET} could not be read` : "";
-    const by = s.deliveredBy && !s.history ? `delivered by #${s.deliveredBy.ticket}'s PR: ` : "";
+    const by = s.deliveredBy && !s.history && !s.recorded ? `delivered by #${s.deliveredBy.ticket}'s PR: ` : "";
     return `| #${s.number} | ${s.delivered ? "delivered" : s.state} | ${s.pr ? prRef(names, s.pr) : ""} | ${qualifyPrs(names, by + how + landed).replace(/\|/g, "/")} |`;
   });
   const accepted = acceptances(record, snapshot), containers = containerLines(record, snapshot).map((line) => qualifyPrs(names, line));
@@ -382,7 +390,7 @@ export function finalReport(record, snapshot, v) {
     "",
     "### Next action",
     "",
-    v.verdict === "complete" ? `None: every slice is delivered on ${TARGET} and every criterion has evidence, so this report accompanies the parent issue's closure.` : `The parent issue stays open. Resolve the incomplete work and the unmet criteria above, then verify again.`,
+    v.verdict === "complete" ? `None: every slice is delivered, on ${TARGET} or as the Slices table records, and every criterion has evidence, so this report accompanies the parent issue's closure.` : `The parent issue stays open. Resolve the incomplete work and the unmet criteria above, then verify again.`,
   ].join("\n");
 }
 
@@ -522,7 +530,7 @@ export function containerComment(number, rows, mainSha, coordinator) {
     `<!-- orchestrate-issues container closure: #${number} at ${mainSha} -->`,
     "## Container closed",
     "",
-    `Every sub-issue is closed with its deliverable on ${TARGET}. Coordinator \`${coordinator}\` checked this container's acceptance criteria on ${TARGET} at \`${mainSha}\`.`,
+    `Every sub-issue is closed with its deliverable on ${TARGET} or a delivery the run recorded with the maintainer's confirmation. Coordinator \`${coordinator}\` checked this container's acceptance criteria on ${TARGET} at \`${mainSha}\`.`,
     "",
     ...(rows.length ? rows.map((r) => (r.status === "met" ? `- [x] ${r.criterion} Evidence: ${r.evidence.map(norm).join("; ")}` : `- [ ] ${r.criterion} Moved to #${r.movedTo}, which this container blocks and which now owns this criterion: ${norm(r.reason)}`)) : ["This container lists no acceptance criteria."]),
   ].join("\n");

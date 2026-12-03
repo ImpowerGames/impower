@@ -44,6 +44,37 @@ try {
   assert.match(detail, /unpushed commits/);
   assert.ok(detail.includes(of(386).comparedRemote), "the limitation names the remote it compared against");
   assert.equal(cp.onlyHereDetails(of(385), null).length, 0, "a pushed worktree reports no limitation");
+
+  const renamedTree = path.join(tmp, "other-renamed");
+  git(other, "worktree", "add", "-q", "-b", "feat/387-prep", renamedTree);
+  git(renamedTree, "commit", "-q", "--allow-empty", "-m", "shared");
+  git(renamedTree, "push", "-q", "origin", "HEAD:feat/387-shared");
+  git(renamedTree, "branch", "-q", "--set-upstream-to", "origin/feat/387-shared");
+
+  const mirror = path.join(tmp, "mirror.git");
+  git(tmp, "init", "-q", "--bare", "-b", "main", mirror);
+  git(other, "config", "extensions.worktreeConfig", "true");
+  const mirroredTree = path.join(tmp, "other-mirrored");
+  git(other, "worktree", "add", "-q", "-b", "feat/388-mirror", mirroredTree);
+  git(mirroredTree, "config", "--worktree", "remote.mirror.url", mirror);
+  git(mirroredTree, "commit", "-q", "--allow-empty", "-m", "mirrored");
+  git(mirroredTree, "push", "-q", "-u", "mirror", "feat/388-mirror");
+
+  const tickets = {
+    385: record.tickets[385],
+    387: { owner: { worktree: renamedTree, branch: "feat/387-prep", handle: { host } } },
+    388: { owner: { worktree: mirroredTree, branch: "feat/388-mirror", handle: { host } } },
+  };
+  const more = cp.inventoryWork({ checkout: code, tickets }, { host, remote: "origin" });
+  const at = (n) => Object.values(more).find((w) => w.ticket === n);
+  assert.equal(at(387).unpushed, false, "a branch whose upstream has another name reads as pushed");
+  assert.equal(at(385).unpushed, false);
+  assert.equal(at(388).unpushed, false, "a worktree-specific remote URL is compared on its own endpoint");
+  assert.equal(at(388).comparedRemote, `mirror (${mirror.replaceAll("\\", "/")})`);
+
+  assert.equal(cp.displayUrl("https://user:secret@github.com/acme/screenplay.git"), "https://github.com/acme/screenplay.git", "credentials never reach the work entry");
+  assert.equal(cp.displayUrl("git@github.com:acme/screenplay.git"), "github.com:acme/screenplay.git");
+  assert.equal(cp.displayUrl("C:\\repos\\other.git"), "C:/repos/other.git");
   console.log("cross-repo push state: ok");
 } finally {
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (error) { console.log(`scratch kept: ${error.message}`); }
