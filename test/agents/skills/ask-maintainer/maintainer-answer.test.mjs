@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readRepos } from "../../../../.agents/repos.mjs";
 import { findRun, findTypedWords, transcriptMessages } from "../../../../.agents/skills/ask-maintainer/chat-transcript.mjs";
-import { TOOL_MARK, commentAuthor } from "../../../../.agents/skills/ask-maintainer/github-app.mjs";
+import { TOOL_MARK, commentAuthor } from "../../../../.agents/skills/ask-maintainer/authorship.mjs";
 import {
   RequestRefused,
   answerFromChat,
@@ -622,6 +622,13 @@ try {
     assert.equal(withdrawn.state, "withdrawn");
     const bare = answerOf(issue(botClose), [], withApp);
     assert.deepEqual([bare.state, bare.why], ["unclear", "closed by the tool with no withdrawal or relayed answer to explain it"], "a close by the App with no note is never the maintainer's acceptance");
+    const renamed = { ...repos, maintainer: { ...repos.maintainer, app: { ...app, slug: "renamed-tool" } } };
+    const closeBefore = [{ event: "closed", created_at: botClose.closed_at, actor: bot, performed_via_github_app: { id: app.id } }];
+    const relayedBefore = answerOf(issue(botClose), [byBot(213, "Relayed.", { kind: "relayed", words: "Go with B", session: "s", at: "2026-11-13T16:00:00Z", runner: "codex" }, "2026-11-13T16:10:04Z")], renamed, closeBefore);
+    assert.equal(relayedBefore.state, "answered", "a close and relay the App made under its earlier name are still the tool's, by the App's id");
+    assert.equal(relayedBefore.words[0].body, "Go with B");
+    const bareBefore = answerOf(issue(botClose), [], renamed, closeBefore);
+    assert.equal(bareBefore.why, "closed by the tool with no withdrawal or relayed answer to explain it");
     const botWords = answerOf(issue(closedBy("completed")), [{ ...comment(212, "B", "2026-11-13T16:10:00Z"), user: bot, performed_via_github_app: { id: app.id } }], withApp);
     assert.equal(botWords.state, "accepted", "a comment the App posted, even unmarked, is never the maintainer's words");
     const signed = toolText("Recorded.", { kind: "recorded" }, { mode: "app", login: bot.login });

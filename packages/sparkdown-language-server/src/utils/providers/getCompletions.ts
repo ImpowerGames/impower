@@ -89,7 +89,7 @@ import {
   streamBlockCompletion,
   templatedElementCompletions,
 } from "./streamElementHelp";
-import { presenceBlockDocumentation } from "./presenceBlockHelp";
+import { presenceBlockDocumentation, SHOWING_DOCUMENTATION } from "./presenceBlockHelp";
 import {
   isValuelessAttribute,
   labelKindOfProp,
@@ -2639,6 +2639,15 @@ const completionsAt = (
           },
         });
       }
+      completions.set("@showing(…)", {
+        label: "@showing(…)",
+        filterText: "@showing",
+        textEdit: { range, newText: "@showing($0)" },
+        insertTextFormat: InsertTextFormat.Snippet,
+        labelDetails: { description: "while on screen" },
+        kind: CompletionItemKind.Keyword,
+        documentation: { kind: MarkupKind.Markdown, value: SHOWING_DOCUMENTATION },
+      });
       for (const [state, value] of Object.entries(STREAM_ENTRY_STATE_DOCS)) {
         completions.set(`@${state}`, {
           label: `@${state}`,

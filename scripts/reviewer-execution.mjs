@@ -150,7 +150,7 @@ export async function startExecutionService({ operations, root, directory, head 
   const token = randomBytes(32).toString("hex");
   const results = new Map();
   const requests = new Map(), editors = new Map();
-  let pending, accepting = true, failure;
+  let pending, accepting = true, failure, undrained = false;
   const frozen = () => {
     if (git(root, ["rev-parse", "HEAD"]) !== head || git(root, ["status", "--porcelain"])) throw new Error("Execution refused: reviewed head or worktree changed");
   };
@@ -210,8 +210,10 @@ export async function startExecutionService({ operations, root, directory, head 
         return editors.get(command.id).run(request);
       }).then(result => {
         frozen();
-        if (command.kind === "vitest" && result.containmentConfirmed !== true)
+        if (command.kind === "vitest" && result.containmentConfirmed !== true) {
           failure = result.containmentError || "Vitest owned cleanup remains unconfirmed; preserve execution evidence";
+          undrained = true;
+        }
         const notRun = command.kind === "vitest" && vitestNotRun(result);
         const terminal = { ...result, id: command.id, head, state: "complete",
           passed: !failure && !notRun && executionPassed(result), ...(notRun ? { notRun: true } : {}) };
@@ -220,6 +222,7 @@ export async function startExecutionService({ operations, root, directory, head 
         results.set(key, terminal);
       }).catch(error => {
         failure = error.message;
+        undrained = true;
         results.set(key, { id: command.id, head, state: "failed", error: failure, passed: false });
       }).finally(() => { pending = undefined; });
     }
@@ -254,9 +257,9 @@ export async function startExecutionService({ operations, root, directory, head 
       await new Promise(resolve => server.close(resolve));
       await pending;
       const cleanup = await Promise.allSettled([...editors.values()].map(editor => editor.close()));
-      for (const result of cleanup) if (result.status === "rejected") failure = [failure, result.reason.message].filter(Boolean).join("; ");
+      for (const result of cleanup) if (result.status === "rejected") { failure = [failure, result.reason.message].filter(Boolean).join("; "); undrained = true; }
       try { frozen(); } catch (error) { failure = [failure, error.message].filter(Boolean).join("; "); }
-      if (failure) throw new Error(failure);
+      if (failure) throw Object.assign(new Error(failure), { drained: !undrained });
       })();
     },
   };

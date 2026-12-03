@@ -5,15 +5,18 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readJson } from "../../../scripts/review-job-store.mjs";
 import { removeJobDir } from "../clean-worktrees/clean-worktrees.mjs";
-import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, MAIN_WORKFLOW } from "./issue-run.mjs";
+import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH } from "./issue-run.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch } from "./checkpoint.mjs";
+import { approvalOf, approverLogin, readApproval } from "../review-pr/approval.mjs";
+import { SUITE_FILE, SUITE_GATES, SUITE_WORKFLOW, classifyChecks, countedChecks, foreignReason, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
+import { readRepos } from "../../repos.mjs";
 import { FIRST_CHECKPOINT_ROUND, roundState, readJournals, restore, acceptanceApplies, checkpointEvidence, trustedCoordinators, writersOf, localGit, threadName } from "./review-checkpoint.mjs";
 
 export { parseCriteria, mainVerdict };
 
 export const TARGET = MAIN_BRANCH;
-export const REPOSITORY_GATES = ["test-suite"];
-export const REPOSITORY_WORKFLOW = MAIN_WORKFLOW;
+export const REPOSITORY_GATES = SUITE_GATES;
+export const REPOSITORY_WORKFLOW = SUITE_WORKFLOW;
 const MERGEABLE = new Set(["CLEAN", "HAS_HOOKS"]);
 const OPEN = new Set(["intent", "uncertain"]);
 const SHA = /^[0-9a-f]{40}$/;
@@ -29,21 +32,6 @@ export const invokes = (record) => {
   return new RegExp(`(?<![0-9])${Number(record.issue)}(?![0-9])`).test(text);
 };
 
-const PASSED = new Set(["SUCCESS", "NEUTRAL"]);
-const PENDING = new Set(["", "PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING", "REQUESTED"]);
-export function classifyChecks(checks, required) {
-  const when = (c) => Date.parse(c.startedAt ?? c.completedAt ?? "") || 0;
-  const latest = new Map();
-  for (const c of checks) {
-    const key = `${c.workflow ?? ""}/${c.name}`, seen = latest.get(key);
-    if (!seen || when(c) >= when(seen)) latest.set(key, c);
-  }
-  return [...latest.values()].map((c) => {
-    const s = String(c.state ?? "").toUpperCase();
-    const result = PASSED.has(s) ? "passed" : s === "SKIPPED" ? "skipped" : PENDING.has(s) ? "pending" : "failed";
-    return { name: c.name, workflow: c.workflow ?? null, state: c.state ?? null, result, required: required.includes(c.name) };
-  });
-}
 const label = (c) => (c.workflow ? `${c.workflow} / ${c.name}` : c.name);
 function ciBlockers(checks, required, head) {
   const out = [];
@@ -155,7 +143,8 @@ export function admission(record, { ticket: number, pr, snapshot, facts, git, ru
     blockers.push(`${fref}, filed during the run, completes #${number}'s fix (${e.outcome.reason}) and is ${seen}, but PR #${pr} does not close it; send the PR back to its writer for the proper fix with Closes ${fref}, or record the maintainer's interim decision with issue-run.mjs interim`);
   }
   if (pull.state !== "OPEN") blockers.push(`PR #${pr} is ${pull.state}`);
-  if (pull.isDraft) blockers.push(`PR #${pr} is a draft; it merges only once marked ready`);
+  if (pull.isDraft) blockers.push(`PR #${pr} is a draft; it merges only once it is ready and approved at its head`);
+  else if (pull.approved !== true) blockers.push(`PR #${pr} is ready but carries no approval of its head ${head} by ${pull.approver ?? "the App"}, so it is still under review or unfinished; its writer approves the head through review-pr's approval tool once every readiness condition holds`);
   if (pull.base !== TARGET) blockers.push(`PR #${pr} targets ${pull.base}, not ${TARGET}`);
   for (const op of (record.operations ?? []).filter((o) => o.pr === pr && o.kind !== "close" && OPEN.has(o.state) && o.id !== running)) blockers.push(`${operationText(op)} ${op.id} at ${op.expectHead} is ${op.state}; settle it with checkpoint.mjs reconcile-operations before any new merge`);
   const trusted = writers === null ? [] : trustedCoordinators(record, number);
@@ -184,8 +173,13 @@ export function admission(record, { ticket: number, pr, snapshot, facts, git, ru
     }
   }
   const required = [...new Set([...REPOSITORY_GATES, ...protection.required])];
-  const checks = classifyChecks(pull.checks, required);
+  const where = { pr, head };
+  const counted = countedChecks(pull.checks, where);
+  const checks = classifyChecks(counted, required);
   blockers.push(...ciBlockers(checks, required, head));
+  const foreign = pull.checks.filter((c) => !counted.includes(c));
+  if (pull.checks.some((c) => c.runUnread)) blockers.push(`a ${REPOSITORY_WORKFLOW} run in PR #${pr}'s checks could not be read, so it may be the PR's own run of ${head} and newer than any run that passed; read the pull request again`);
+  if (foreign.length && suiteGate(pull.checks, where).result !== "passed") blockers.push(`only the PR's own ${REPOSITORY_WORKFLOW} run counts, a pull_request run of ${head} that names PR #${pr}, and the checks here come from ${[...new Set(foreign.map((c) => foreignReason(c, where)))].join("; ")}; a dispatched run informs its writer but never stands in for the PR's own run, which starts when the PR is marked ready on that head`);
   const verdict = mainVerdict(facts.mainRuns);
   const unrepaired = verdict.verdict === "red" ? repairGaps(verdict, facts.redRepair, checks, head) : [];
   const mainCi = verdict.verdict === "red" ? { ...verdict, repair: unrepaired.length === 0 } : verdict;
@@ -278,7 +272,12 @@ export function mergeAdmitted(file, { coordinator, expectRevision, ticket, pr, e
       const blockers = !again.admitted ? again.blockers : again.head !== gate.head ? [`the head moved from ${gate.head} to ${again.head}`] : [];
       return { blockers, again };
     },
-    call: () => client.merge(pr, gate.head),
+    call: () => {
+      let last;
+      try { last = client.approval(pr); } catch (error) { return { ok: false, notCalled: true, message: `right before the merge call PR #${pr}'s state and approval could not be read (${String(error.stderr || error.message).trim().split("\n")[0]})` }; }
+      if (last.state !== "OPEN" || last.isDraft || last.approved !== true || last.head !== gate.head) return { ok: false, notCalled: true, message: `right before the merge call PR #${pr} was ${last.state === "OPEN" ? (last.isDraft ? "a draft" : last.approved !== true ? "ready without an approval of its head" : "ready") : last.state} at ${last.head}, not ready and approved at ${gate.head}` };
+      return client.merge(pr, gate.head);
+    },
   });
   if (!final.called && final.error) { notRun(`the gate could not be checked again after the intent was saved: ${final.error.message}`); throw final.error; }
   if (!final.called) {
@@ -293,7 +292,8 @@ export function mergeAdmitted(file, { coordinator, expectRevision, ticket, pr, e
   const refused = !call.ok && !call.interrupted && GITHUB_REFUSAL.test(call.message ?? "");
   const said = call.ok ? "returned success" : `${refused ? "was refused by GitHub" : call.interrupted ? "was interrupted" : "failed without GitHub's answer"} (${call.message})`;
   let state, evidence, merged = null;
-  if (!back) { state = "uncertain"; evidence = `the merge call ${said}, and PR #${pr} could not be read back (${readError})`; }
+  if (call.notCalled) { state = "failed"; evidence = `not run: ${call.message}; nothing was merged`; }
+  else if (!back) { state = "uncertain"; evidence = `the merge call ${said}, and PR #${pr} could not be read back (${readError})`; }
   else if (back.state === "MERGED" && back.head === gate.head && back.mergeCommit) {
     let onMain = null;
     try { git.fetch(); onMain = git.isAncestor(back.mergeCommit, git.main()); } catch (error) { onMain = null; readError = error.message; }
@@ -658,18 +658,24 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
 export const GITHUB_REFUSAL = /GraphQL:|HTTP 4[0-9][0-9]/;
 export const mergeArgs = (repository, pr, head) => ["pr", "merge", String(pr), "--repo", repository, "--merge", "--match-head-commit", head];
 
-export function integrationClient(names, checkout, { exec = execFileSync, spawn = spawnSync } = {}) {
+export function integrationClient(names, checkout, { exec = execFileSync, spawn = spawnSync, approver = approverLogin(readRepos()) } = {}) {
   const { code: repository, tickets, split, thread } = repositoriesOf(names);
   const run = (args, input) => exec("gh", args, { cwd: checkout, encoding: "utf8", windowsHide: true, maxBuffer: 256 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"], ...(input !== undefined && { input }) });
   const shape = (c) => ({ id: c.id, body: c.body ?? "", url: c.html_url });
   return {
     pull: (pr) => {
       const p = JSON.parse(run(["pr", "view", String(pr), "--repo", repository, "--json", "state,isDraft,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,mergeCommit,closingIssuesReferences,statusCheckRollup"]));
+      const reviews = JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/pulls/${pr}/reviews?per_page=100`])).flat();
+      const runs = suiteRunsOf(p.statusCheckRollup, (id) => JSON.parse(run(["api", `repos/${repository}/actions/runs/${id}`])));
       return {
-        state: p.state, isDraft: p.isDraft, head: p.headRefOid, branch: p.headRefName, base: p.baseRefName, mergeable: p.mergeable, mergeState: p.mergeStateStatus, mergeCommit: p.mergeCommit?.oid ?? null,
+        state: p.state, isDraft: p.isDraft, head: p.headRefOid, approver, approved: approvalOf(reviews, { login: approver, head: p.headRefOid }) !== null, branch: p.headRefName, base: p.baseRefName, mergeable: p.mergeable, mergeState: p.mergeStateStatus, mergeCommit: p.mergeCommit?.oid ?? null,
         closes: (split ? closingIn(p.closingIssuesReferences, tickets, repository) : p.closingIssuesReferences ?? []).map((r) => r.number),
-        checks: (p.statusCheckRollup ?? []).map((c) => ({ name: c.name ?? c.context, workflow: c.workflowName ?? null, state: c.conclusion || c.state || c.status, startedAt: c.startedAt ?? null, completedAt: c.completedAt ?? null })),
+        checks: rollupChecks(p.statusCheckRollup, runs),
       };
+    },
+    approval: (pr) => {
+      const read = readApproval(pr, { repos: { code: repository }, login: approver, run });
+      return { state: read.state, isDraft: read.isDraft, head: read.head, approved: read.approval !== null };
     },
     comments: (n, ticket) => { const t = ticket === undefined ? { repo: tickets, number: n } : thread(n, ticket); return JSON.parse(run(["api", "--paginate", "--slurp", `repos/${t.repo}/issues/${t.number}/comments`])).flat(); },
     protection: (branch) => {
@@ -691,7 +697,7 @@ export function integrationClient(names, checkout, { exec = execFileSync, spawn 
       sources.push("rulesets");
       return { required: [...required], mergeQueue, source: sources.join("; ") };
     },
-    mainRuns: (branch) => JSON.parse(run(["run", "list", "--repo", repository, "--workflow", REPOSITORY_WORKFLOW, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
+    mainRuns: (branch) => JSON.parse(run(["run", "list", "--repo", repository, "--workflow", SUITE_FILE, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
     mainRunJobs: (id) => JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/actions/runs/${id}/jobs?per_page=100`])).flatMap((p) => p.jobs ?? []).map((j) => ({ name: j.name, conclusion: j.conclusion })),
     merge: (pr, head) => {
       const r = spawn("gh", mergeArgs(repository, pr, head), { cwd: checkout, encoding: "utf8", windowsHide: true, timeout: 120000 });
@@ -750,7 +756,7 @@ export function waitForChecks({ client, pr, seconds, interval = 15, sleep = paus
   for (;;) {
     const pull = client.pull(pr);
     if (pull.head !== first) return { head: first, moved: pull.head, pending: [] };
-    const pending = classifyChecks(pull.checks, []).filter((c) => c.result === "pending").map(label);
+    const pending = classifyChecks(countedChecks(pull.checks, { pr, head: pull.head }), []).filter((c) => c.result === "pending").map(label);
     if (!pending.length || now() >= deadline) return { head: first, pending };
     sleep(Math.min(interval * 1000, Math.max(0, deadline - now())));
   }

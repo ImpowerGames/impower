@@ -807,8 +807,8 @@ export function reconcileOperations(record, { snapshot, firstParent }) {
       else if (pr.state === "OPEN") { state = "superseded"; evidence = `PR #${op.pr} moved to ${pr.head}; a decision for ${op.expectHead} does not apply to it`; }
       else { state = "not-applied"; evidence = `PR #${op.pr} is ${pr.state} without a merge`; }
     } else if (pr && op.kind === "ready") {
-      if (pr.state === "OPEN" && !pr.isDraft && pr.head === op.expectHead) { state = "confirmed"; evidence = `PR #${op.pr} is ready at ${pr.head}`; }
-      else if (pr.state === "OPEN" && pr.isDraft && pr.head === op.expectHead) { state = "not-applied"; retry = true; evidence = `PR #${op.pr} is still a draft at ${pr.head}`; }
+      if (pr.state === "OPEN" && !pr.isDraft && pr.approved === true && pr.head === op.expectHead) { state = "confirmed"; evidence = `PR #${op.pr} is ready and approved at ${pr.head}`; }
+      else if (pr.state === "OPEN" && pr.head === op.expectHead) { state = "not-applied"; retry = true; evidence = `PR #${op.pr} is still ${pr.isDraft ? "a draft" : "ready without an approval of its head"} at ${pr.head}`; }
       else { state = "superseded"; evidence = `PR #${op.pr} is ${pr.state}${pr.isDraft ? " (draft)" : ""} at ${pr.head}`; }
     }
     if (state !== "uncertain") Object.assign(op, { state, evidence, settled: new Date().toISOString(), retry, ...landed });
