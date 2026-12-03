@@ -20,7 +20,7 @@ import { autoCheckpoint, ensureSaved } from "./checkpoint.mjs";
 import { runWatch, WATCH_DEFAULTS } from "./watch.mjs";
 import { assertLiveWatch, startWatch } from "./watch-liveness.mjs";
 
-export const WATCH_GATED = new Set(["claim", "launch", "start-check", "open", "resume", "release", "result"]);
+const WATCH_GATED = new Set(["claim", "launch", "start-check", "open", "resume", "release", "result"]);
 import { runParallel } from "./gh-parallel.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");

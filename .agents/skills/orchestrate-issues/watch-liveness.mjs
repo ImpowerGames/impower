@@ -7,9 +7,8 @@ import { processIdentity } from "../../../scripts/reviewer-slots.mjs";
 const S_IFSOCK = 0o140000;
 export const HEARTBEAT_FILE = "watch-heartbeat.json";
 export const LOCK_FILE = "watch.lock";
-export const TAKEOVER_FILE = "watch.lock.takeover";
-export const HEARTBEAT_GRACE_MINUTES = 10;
-export const WATCH_START = "node .agents/skills/orchestrate-issues/issue-run.mjs watch --record <run.json> --coordinator <session> --work-dir <the record's folder> --observations <file> --preflight <file,file>, started as a background task whose exit wakes this session (never detached, hidden or redirected to nothing)";
+const HEARTBEAT_GRACE_MINUTES = 10;
+const WATCH_START = "node .agents/skills/orchestrate-issues/issue-run.mjs watch --record <run.json> --coordinator <session> --work-dir <the record's folder> --observations <file> --preflight <file,file>, started as a background task whose exit wakes this session (never detached, hidden or redirected to nothing)";
 
 function running(identity, identify) {
   try { return alive(identity, identify) ? "running" : "gone"; } catch { return "unknown"; }
@@ -28,32 +27,24 @@ export function stdoutTarget({ fstat = () => fs.fstatSync(1), readlink = (p) => 
   return { kind, dev: stat.dev, ino: stat.ino, ...(target && { path: target }) };
 }
 
-export function watchMode(record) {
+function watchMode(record) {
   return record?.checkIn?.state === "none" && record.checkIn.none === "watch";
 }
 
-function takeOver(workDir, lock, identity, identify) {
-  const marker = path.join(workDir, TAKEOVER_FILE), token = randomUUID();
-  try { writeExclusive(marker, { identity, token }); }
-  catch (error) {
-    if (error.code !== "EEXIST") throw error;
-    const other = readOptional(marker);
-    if (other === undefined) return;
-    if (!other || running(other.identity, identify) !== "gone") throw new Error(`another watch start is taking over ${lock} (${marker}); retry once it has finished, or inspect the marker if its process is gone`);
-    if (readOptional(marker)?.token === other.token) fs.rmSync(marker, { force: true });
-    return;
-  }
-  try {
-    const holder = readOptional(lock);
-    if (holder === undefined) return;
-    const state = holder ? running(holder.identity, identify) : "unknown";
-    if (state === "running") throw new Error(`a watch is already running for ${workDir} (pid ${holder.identity.pid}); stop it or let it end before starting another`);
-    if (state === "unknown") throw new Error(`the watch lock ${lock} names an owner whose state cannot be read; inspect it before removing it by hand`);
-    if (readOptional(lock)?.token === holder.token) fs.rmSync(lock);
-  } finally { if (readOptional(marker)?.token === token) fs.rmSync(marker, { force: true }); }
+function takeOver(workDir, lock, identify, afterRead) {
+  const holder = readOptional(lock);
+  if (holder === undefined) return;
+  const state = holder ? running(holder.identity, identify) : "unknown";
+  if (state === "running") throw new Error(`a watch is already running for ${workDir} (pid ${holder.identity.pid}); stop it or let it end before starting another`);
+  if (state === "unknown") throw new Error(`the watch lock ${lock} names an owner whose state cannot be read; inspect it before removing it by hand`);
+  afterRead();
+  const aside = `${lock}.stale-${randomUUID()}`;
+  try { fs.renameSync(lock, aside); } catch (error) { if (error.code === "ENOENT") return; throw error; }
+  if (readOptional(aside)?.token === holder.token) { fs.rmSync(aside, { force: true }); return; }
+  try { fs.linkSync(aside, lock); } catch (error) { throw new Error(`another watch start replaced ${lock} during this takeover and a third start took it before it could be restored (${aside}, ${error.code}); inspect both before starting a watch`); }
+  fs.rmSync(aside, { force: true });
 }
-
-export function acquireWatchLock(workDir, { identity = currentIdentity(), identify = processIdentity } = {}) {
+export function acquireWatchLock(workDir, { identity = currentIdentity(), identify = processIdentity, afterRead = () => {} } = {}) {
   const file = path.join(workDir, LOCK_FILE), token = randomUUID();
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
@@ -61,7 +52,7 @@ export function acquireWatchLock(workDir, { identity = currentIdentity(), identi
       return { file, release: () => { if (readOptional(file)?.token === token) fs.rmSync(file, { force: true }); } };
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
-      takeOver(workDir, file, identity, identify);
+      takeOver(workDir, file, identify, afterRead);
     }
   }
   throw new Error(`could not take the watch lock ${file}; another start took it first`);

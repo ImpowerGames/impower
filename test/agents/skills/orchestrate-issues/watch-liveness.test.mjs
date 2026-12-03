@@ -5,8 +5,10 @@ import path from "node:path";
 import * as run from "../../../../.agents/skills/orchestrate-issues/issue-run.mjs";
 import * as integration from "../../../../.agents/skills/orchestrate-issues/integration.mjs";
 import * as checkpoints from "../../../../.agents/skills/orchestrate-issues/review-checkpoint.mjs";
-import { watchVerdict } from "../../../../.agents/skills/orchestrate-issues/watch.mjs";
-import { HEARTBEAT_FILE, LOCK_FILE, TAKEOVER_FILE, acquireWatchLock, stdoutTarget, watchLiveness, writeHeartbeat } from "../../../../.agents/skills/orchestrate-issues/watch-liveness.mjs";
+import { watchFingerprint, watchVerdict } from "../../../../.agents/skills/orchestrate-issues/watch.mjs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { HEARTBEAT_FILE, LOCK_FILE, acquireWatchLock, stdoutTarget, watchLiveness, writeHeartbeat } from "../../../../.agents/skills/orchestrate-issues/watch-liveness.mjs";
 
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "watch-liveness-")));
 const LIVE = { pid: 4242, start: "live-start" }, DEAD = { pid: 4343, start: "dead-start" }, REUSED = { pid: 4242, start: "earlier-start" };
@@ -28,18 +30,18 @@ const common = (file) => ["--record", file, "--coordinator", "coord-1", "--expec
 const past = () => { throw new Error("past the gate"); };
 
 const gated = [
-  ["claim", (file) => run.main(["claim", ...common(file), "--plan", path.join(tmp, "absent-plan.json")], { liveness: { identify } })],
-  ["launch", (file) => run.main(["launch", ...common(file)], { liveness: { identify } })],
-  ["start-check", (file) => run.main(["start-check", ...common(file)], { liveness: { identify } })],
-  ["open", (file) => run.main(["open", ...common(file)], { liveness: { identify } })],
-  ["resume", (file) => run.main(["resume", ...common(file)], { liveness: { identify } })],
-  ["release", (file) => run.main(["release", ...common(file)], { liveness: { identify } })],
-  ["result", (file) => run.main(["result", ...common(file), "--report", path.join(tmp, "absent-report.json")], { liveness: { identify } })],
-  ["merge", (file) => integration.main(["merge", ...common(file), "--pr", "70"], { liveness: { identify }, clientFor: past })],
-  ["decide", (file) => checkpoints.main(["decide", ...common(file), "--pr", "70"], { liveness: { identify }, clientFor: past })],
+  ["claim", (file) => run.main(["claim", ...common(file), "--plan", path.join(tmp, "absent-plan.json")], { liveness: { identify } }), /coordinator pointer for issue/],
+  ["launch", (file) => run.main(["launch", ...common(file)], { liveness: { identify } }), /coordinator pointer for issue/],
+  ["start-check", (file) => run.main(["start-check", ...common(file)], { liveness: { identify } }), /reading .replace./],
+  ["open", (file) => run.main(["open", ...common(file)], { liveness: { identify } }), /--executable must be the absolute Claude CLI path/],
+  ["resume", (file) => run.main(["resume", ...common(file)], { liveness: { identify } }), /--executable and --prompt must be absolute paths/],
+  ["release", (file) => run.main(["release", ...common(file)], { liveness: { identify } }), /coordinator pointer for issue/],
+  ["result", (file) => run.main(["result", ...common(file), "--report", path.join(tmp, "absent-report.json")], { liveness: { identify } }), /coordinator pointer for issue/],
+  ["merge", (file) => integration.main(["merge", ...common(file), "--pr", "70"], { liveness: { identify }, clientFor: past }), /^past the gate$/],
+  ["decide", (file) => checkpoints.main(["decide", ...common(file), "--pr", "70"], { liveness: { identify }, clientFor: past }), /^past the gate$/],
 ];
 
-for (const [command, invoke] of gated) {
+for (const [command, invoke, downstream] of gated) {
   const missing = recordIn(`${command}-missing`, watchCheckIn);
   assert.throws(() => invoke(missing.file), (e) => refusal.test(e.message) && /no watch heartbeat/.test(e.message), `${command} refuses with no heartbeat`);
 
@@ -61,10 +63,10 @@ for (const [command, invoke] of gated) {
 
   const live = recordIn(`${command}-live`, watchCheckIn);
   beatAt(live.dir);
-  assert.throws(() => invoke(live.file), (e) => !/no live watch/.test(e.message), `${command} passes the gate with a live watch`);
+  assert.throws(() => invoke(live.file), (e) => downstream.test(e.message), `${command} passes the gate with a live watch and reaches its own checks`);
 
   const scheduled = recordIn(`${command}-scheduled`, { interval: 30, job: "job-1", none: null, state: "scheduled" });
-  assert.throws(() => invoke(scheduled.file), (e) => !/no live watch/.test(e.message), `${command} is not gated on a scheduled check-in`);
+  assert.throws(() => invoke(scheduled.file), (e) => downstream.test(e.message), `${command} is not gated on a scheduled check-in`);
 }
 
 const waitDies = recordIn("merge-wait-dies", watchCheckIn);
@@ -116,18 +118,27 @@ acquireWatchLock(lockDir, { identity: LIVE, identify }).release();
 assert.equal(fs.existsSync(path.join(lockDir, LOCK_FILE)), false, "a lock whose pid another process now holds is taken over");
 
 fs.writeFileSync(path.join(lockDir, LOCK_FILE), JSON.stringify({ identity: DEAD, token: "t-dead" }));
-fs.writeFileSync(path.join(lockDir, TAKEOVER_FILE), JSON.stringify({ identity: LIVE, token: "t-other" }));
-assert.throws(() => acquireWatchLock(lockDir, { identity: { pid: 7777, start: "y" }, identify }), /another watch start is taking over/, "a second start leaves a live takeover alone instead of removing the lock itself");
-assert.equal(JSON.parse(fs.readFileSync(path.join(lockDir, LOCK_FILE), "utf8")).token, "t-dead", "the refused start leaves the lock to the takeover in progress");
-fs.writeFileSync(path.join(lockDir, TAKEOVER_FILE), JSON.stringify({ identity: DEAD, token: "t-gone" }));
-acquireWatchLock(lockDir, { identity: LIVE, identify }).release();
-assert.equal(fs.existsSync(path.join(lockDir, TAKEOVER_FILE)), false, "a takeover marker left by a dead process is cleared");
+const B = { pid: 8888, start: "b-start" };
+table.set(B.pid, B);
+const afterRead = () => { const b = acquireWatchLock(lockDir, { identity: B, identify }); assert.equal(JSON.parse(fs.readFileSync(path.join(lockDir, LOCK_FILE), "utf8")).identity.start, B.start); afterRead.held = b; };
+assert.throws(() => acquireWatchLock(lockDir, { identity: LIVE, identify, afterRead }), /a watch is already running .* \(pid 8888\)/, "a start whose dead holder was replaced while it paused refuses the new live holder");
+assert.equal(JSON.parse(fs.readFileSync(path.join(lockDir, LOCK_FILE), "utf8")).identity.start, B.start, "the paused start restores the lock it set aside");
+assert.deepEqual(fs.readdirSync(lockDir).filter((n) => n.includes("stale")), [], "no set-aside lock is left behind");
+afterRead.held.release();
+table.delete(B.pid);
 
-const red = { ...quiet, main: { action: "repair-main" } };
-const baseline = JSON.stringify({ tickets: [[1, "done", "merged"]], read: [], filed: [], main: "repair-main", requests: [] });
-assert.equal(watchVerdict({ plan: red, baseline }).escalate, false, "a red main already present at the first check does not end a restarted watch");
-assert.equal(watchVerdict({ plan: red, baseline: JSON.stringify({ ...JSON.parse(baseline), main: null }) }).escalate, true, "main turning red wakes the coordinator");
+const sameRed = { ...quiet, main: { action: "hold-merges", head: "a".repeat(40), run: 1, failedJobs: ["typecheck"] } };
+const baseline = watchFingerprint(sameRed, []);
+assert.equal(watchVerdict({ plan: sameRed, baseline }).escalate, false, "a red main already present at the first check does not end a restarted watch");
+assert.equal(watchVerdict({ plan: { ...sameRed, main: { ...sameRed.main, head: "b".repeat(40), run: 2, failedJobs: ["tests"] } }, baseline }).escalate, true, "a later failing run under the same action wakes the coordinator");
+assert.equal(watchVerdict({ plan: sameRed, baseline: watchFingerprint(quiet, []) }).escalate, true, "main turning red wakes the coordinator");
 
+const issueRun = fileURLToPath(new URL("../../../../.agents/skills/orchestrate-issues/issue-run.mjs", import.meta.url));
+const discarded = recordIn("start-discarded", watchCheckIn);
+const child = spawnSync(process.execPath, [issueRun, ...startArgs(discarded)], { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", timeout: 60000 });
+assert.equal(child.status, 1, `a watch started with its output discarded exits 1: ${child.stderr}`);
+assert.match(child.stderr, /neither a file nor a pipe/, "the real stdout probe refuses a discarded output");
+assert.equal(fs.existsSync(path.join(discarded.dir, LOCK_FILE)), false, "the refused real start takes no lock");
 const fake = (kind) => () => ({ mode: { file: fs.constants.S_IFREG, fifo: fs.constants.S_IFIFO, tty: fs.constants.S_IFCHR }[kind] | 0o644, isFile: () => false, isFIFO: () => false, dev: 3, ino: 9 });
 assert.equal(stdoutTarget({ fstat: fake("file"), readlink: () => "/tmp/watch.log" }).path, "/tmp/watch.log");
 assert.equal(stdoutTarget({ fstat: fake("fifo"), readlink: () => { throw new Error("no proc"); } }).kind, "pipe");
