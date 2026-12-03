@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -119,7 +119,7 @@ describe("the packed-program command", () => {
   });
 
   test("is the command the README names, which packs every case of the corpus into corpus/build", () => {
-    rmSync(join(CORPUS_ROOT, "build"), { recursive: true, force: true });
+    const started = Date.now();
     const run = spawnSync(process.execPath, [join(REPO_ROOT, "packages", "sparkdown", "scripts", "packCorpus.mjs")], {
       cwd: REPO_ROOT,
       encoding: "utf8",
@@ -129,7 +129,7 @@ describe("the packed-program command", () => {
     expect(run.stdout).toContain(`Packed ${cases.length} cases`);
     for (const { area, name } of cases) {
       for (const file of ["program.bin", "program.positions.json"]) {
-        expect(existsSync(join(CORPUS_ROOT, "build", area, name, file))).toBe(true);
+        expect(statSync(join(CORPUS_ROOT, "build", area, name, file)).mtimeMs).toBeGreaterThanOrEqual(started - 1000);
       }
     }
   }, 120_000);

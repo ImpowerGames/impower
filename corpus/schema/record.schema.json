@@ -38,7 +38,8 @@
   ],
   "$defs": {
     "whole": { "type": "integer", "minimum": 0 },
-    "position": { "type": "string", "pattern": "^(start|[^:]+:[1-9][0-9]*:[1-9][0-9]*)$" },
+    "position": { "type": "string", "pattern": "^([A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?/)*[A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?:[1-9][0-9]*:[1-9][0-9]*$" },
+    "menuSite": { "anyOf": [{ "const": "start" }, { "$ref": "#/$defs/position" }] },
     "placed": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/position" }] },
     "texts": { "type": "array", "items": { "type": "string" } },
     "beat": {
@@ -86,7 +87,7 @@
             "additionalProperties": false,
             "properties": {
               "kind": true,
-              "site": { "$ref": "#/$defs/position" },
+              "site": { "$ref": "#/$defs/menuSite" },
               "caption": { "$ref": "#/$defs/shownBeat" },
               "choices": { "$ref": "#/$defs/choices" }
             }
@@ -372,7 +373,7 @@
                   "required": ["site", "caption", "choices", "index"],
                   "additionalProperties": false,
                   "properties": {
-                    "site": { "$ref": "#/$defs/position" },
+                    "site": { "$ref": "#/$defs/menuSite" },
                     "caption": { "$ref": "#/$defs/shownBeat" },
                     "choices": { "$ref": "#/$defs/choices" },
                     "index": { "$ref": "#/$defs/whole" }

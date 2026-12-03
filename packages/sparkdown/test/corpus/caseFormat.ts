@@ -60,6 +60,12 @@ export type Position = string;
 
 export const TOP_LEVEL_POSITION: Position = "start";
 
+const PATH_PART = "[A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?";
+
+export const PORTABLE_PATH_PART = new RegExp(`^${PATH_PART}$`);
+
+export const SOURCE_POSITION = new RegExp(`^(${PATH_PART}/)*${PATH_PART}:[1-9][0-9]*:[1-9][0-9]*$`);
+
 export type StartTargetStep =
   | { readonly kind: "beginning" }
   | { readonly kind: "flow"; readonly name: string; readonly args?: readonly PlainLiteral[] };

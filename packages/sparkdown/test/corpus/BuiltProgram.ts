@@ -4,12 +4,10 @@ import { TOP_LEVEL_START, type ProgramAddress } from "../../src/compiler/types/P
 import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { BASE_PROGRAM, binaryFile, positionsFile, updateProgram } from "./buildFiles";
-import { TOP_LEVEL_POSITION, type Position } from "./caseFormat";
+import { SOURCE_POSITION, TOP_LEVEL_POSITION, type Position } from "./caseFormat";
 import type { CaseSource } from "./CasePlayer";
 import { parseCorpusJson, readCorpusText } from "./corpusText";
 import { addressesOf } from "./programAddresses";
-
-const POSITION = /^[^:]+:[1-9][0-9]*:[1-9][0-9]*$/;
 
 export class BuiltProgram implements CaseSource {
   protected _loaded: ProgramRoot;
@@ -61,7 +59,7 @@ export class BuiltProgram implements CaseSource {
       );
     }
     for (const [key, position] of Object.entries(positions)) {
-      if (typeof position !== "string" || !POSITION.test(position)) {
+      if (typeof position !== "string" || !SOURCE_POSITION.test(position)) {
         throw new Error(`${file} in ${this._folder} gives address ${key} the position ${JSON.stringify(position)}.`);
       }
     }

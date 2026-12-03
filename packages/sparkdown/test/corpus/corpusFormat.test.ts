@@ -211,6 +211,20 @@ describe("the schema of a case's files", () => {
     expect(() => checkedRecord({ op: "restore", ok: true }, "record")).toThrow();
   });
 
+  test("writes a source position as a portable path, and the beginning only as a menu's site", () => {
+    const diagnostic = { severity: "warning", message: "m", address: null, declaration: "main.sd:1:1", global: 0 };
+    checkedRecord({ op: "createVm", ok: true, diagnostics: [diagnostic] }, "record");
+    for (const declaration of ["start", "../outside.sd:1:1", "a\\b.sd:1:1", "main.sd:0:1"]) {
+      expect(() => checkedRecord({ op: "createVm", ok: true, diagnostics: [{ ...diagnostic, declaration }] }, "record")).toThrow();
+    }
+    const menu = { kind: "choices", site: "start", caption: null, choices: [] };
+    const standing = { status: "choosing", untouched: false, at: null, previous: null, restsAfter: null, callDepth: 1 };
+    checkedRecord({ op: "run", stop: menu, standing, diagnostics: [], conditions: [], draws: 0, ambientReads: 0 }, "record");
+    expect(() =>
+      checkedRecord({ op: "run", stop: menu, standing: { ...standing, at: "start" }, diagnostics: [], conditions: [], draws: 0, ambientReads: 0 }, "record"),
+    ).toThrow();
+  });
+
   test("has no record for a VM that declined its program or an update", () => {
     expect(() => checkedRecord({ op: "createVm", ok: false, failure: { kind: "malformed", message: "bad" } }, "record")).toThrow();
     expect(() => checkedRecord({ op: "setProgram", ok: false, failure: { kind: "wrongBase", message: "bad" } }, "record")).toThrow();
@@ -321,6 +335,10 @@ describe("reading a case from its files", () => {
     const edits = new Map(filesOf([{ op: "createVm" }], [CREATED]));
     edits.set("Edits/more/main.sd", "x\n");
     expect(() => parseCase(REF, edits)).toThrow("saves/a-case names a file Edits/more/main.sd, which a file system that ignores case puts at edits.");
+    const folders = new Map(filesOf([{ op: "createVm" }], [CREATED]));
+    folders.set("Assets/a.sd", "x\n");
+    folders.set("assets/b.sd", "x\n");
+    expect(() => parseCase(REF, folders)).toThrow("saves/a-case spells one folder both Assets and assets, which a file system that ignores case holds as one.");
   });
 
   test("refuses text a case's files cannot hold as UTF-8 that reads back the same", () => {

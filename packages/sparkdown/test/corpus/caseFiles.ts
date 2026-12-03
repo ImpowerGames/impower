@@ -6,6 +6,7 @@ import {
   EXPECTED_FILE,
   MAIN_FILE,
   MARKS_FILE,
+  PORTABLE_PATH_PART,
   STORY_FIELDS,
   TOP_LEVEL_POSITION,
   STEPS_FILE,
@@ -25,8 +26,6 @@ const EXEMPTIONS_FOLDER = "exemptions";
 const EXEMPTIONS_EXTENSION = ".jsonl";
 
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-
-const PATH_PART = /^[A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$/;
 
 const DEVICE_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
 
@@ -98,7 +97,7 @@ const checkName = (kind: string, name: string): void => {
 const checkSegments = (path: string, fail: () => never): string[] => {
   const segments = path.split("/");
   const portable = (segment: string): boolean =>
-    PATH_PART.test(segment) && !DEVICE_NAME.test(segment.split(".")[0]!.toLowerCase());
+    PORTABLE_PATH_PART.test(segment) && !DEVICE_NAME.test(segment.split(".")[0]!.toLowerCase());
   if (!segments.every(portable)) {
     fail();
   }
@@ -193,6 +192,7 @@ const checkPaths = (id: string, files: Files): void => {
       throw new Error(`${id} names a file ${path}, which a file system that ignores case puts at ${first.toLowerCase()}.`);
     }
   }
+  const folders = new Map<string, string>();
   for (const path of files.keys()) {
     const segments = path.split("/");
     for (let end = 1; end < segments.length; end += 1) {
@@ -201,6 +201,11 @@ const checkPaths = (id: string, files: Files): void => {
       if (file !== undefined) {
         throw new Error(`${id} names a file ${path} inside ${file}, which is a file.`);
       }
+      const spelled = folders.get(folder.toLowerCase());
+      if (spelled !== undefined && spelled !== folder) {
+        throw new Error(`${id} spells one folder both ${spelled} and ${folder}, which a file system that ignores case holds as one.`);
+      }
+      folders.set(folder.toLowerCase(), folder);
     }
   }
 };
@@ -375,16 +380,15 @@ const publish = (folder: string, ref: CaseRef, id: string, marks: CaseMarks, fil
     throw error;
   }
   const replaced = `${folder}.replaced-${token}`;
-  const held = existsSync(folder);
-  if (held) {
-    renameSync(folder, replaced);
-  }
   try {
+    if (existsSync(folder)) {
+      renameSync(folder, replaced);
+    }
     renameSync(staged, folder);
   } catch (error) {
-    const old = held ? `the old case is in ${replaced}` : "there was no old case";
+    const left = [folder, staged, replaced].filter((path) => existsSync(path)).join(", ");
     throw new Error(
-      `${id} could not be moved into place: the new case is in ${staged}, and ${old}; move one of them to ${folder} by hand.`,
+      `${id} could not be moved into place, and what is left is ${left || "nothing"}; check which copy is whole, move it to ${folder} and remove the rest by hand.`,
       { cause: error },
     );
   }

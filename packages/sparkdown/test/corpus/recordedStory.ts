@@ -31,34 +31,29 @@ const titlesOf = (test: RunningTest): string[] => {
 };
 
 export interface RecordedTask {
-  readonly result?: { readonly state?: string };
+  readonly result?: { readonly state?: string; readonly retryCount?: number };
   readonly fails?: boolean;
   readonly concurrent?: boolean;
   readonly retry?: number;
   readonly repeats?: number;
+  readonly tasks?: readonly RecordedTask[];
 }
+
+export const FILE_UNRECORDABLE =
+  "a test of its file failed, is expected to fail, is retried or repeated, or runs concurrently, so no story of the file can be tied for certain to the test that made it";
 
 export const passedFinally = (test: RecordedTask): boolean => test.result?.state === "pass" && !test.fails;
 
-export const testUnrecordableReason = (test: RecordedTask, fileUntrusted: boolean): string | null => {
-  if (fileUntrusted) {
-    return "a test of its file failed or is expected to fail, so no story of the file can be tied for certain to the test that made it";
-  }
-  if (test.concurrent) {
-    return "it runs concurrently with other tests, so its stories cannot be told apart from theirs";
-  }
-  if ((test.retry ?? 0) > 0 || (test.repeats ?? 0) > 0) {
-    return "it is retried or repeated, so its stories cannot be tied to the run that passed";
-  }
-  return null;
-};
+const ranOnceAlone = (task: RecordedTask): boolean =>
+  task.result?.state !== "fail" &&
+  task.fails !== true &&
+  task.concurrent !== true &&
+  (task.retry ?? 0) === 0 &&
+  (task.repeats ?? 0) === 0 &&
+  (task.result?.retryCount ?? 0) === 0;
 
-interface TaskTree extends RecordedTask {
-  readonly tasks?: readonly TaskTree[];
-}
-
-export const untrustedFile = (file: TaskTree): boolean =>
-  file.result?.state === "fail" || file.fails === true || (file.tasks ?? []).some(untrustedFile);
+export const recordableFile = (file: RecordedTask): boolean =>
+  ranOnceAlone(file) && (file.tasks ?? []).every(recordableFile);
 
 export class CaseRecorder {
   protected readonly _made: MadeStory[] = [];
@@ -75,7 +70,7 @@ export class CaseRecorder {
 
   finish(): RecordOutcome[] {
     const kept = this._made.splice(0).filter(({ test, story }) => passedFinally(test) && story.steps.length > 0);
-    const untrustedFiles = new Map<unknown, boolean>();
+    const recordableFiles = new Map<unknown, boolean>();
     const ordinals = new Map<RunningTest, number>();
     const owners = new Map<string, RunningTest>();
     return kept.map(({ test, story, layer }) => {
@@ -83,9 +78,9 @@ export class CaseRecorder {
       ordinals.set(test, ordinal);
       const identity = identityOf(test, layer, ordinal);
       const id = caseIdOf(identity);
-      const fileUntrusted = untrustedFiles.get(test.file) ?? untrustedFile(test.file);
-      untrustedFiles.set(test.file, fileUntrusted);
-      const reason = testUnrecordableReason(test, fileUntrusted) ?? storyUnrecordableReason(story);
+      const fileRecordable = recordableFiles.get(test.file) ?? recordableFile(test.file);
+      recordableFiles.set(test.file, fileRecordable);
+      const reason = fileRecordable ? storyUnrecordableReason(story) : FILE_UNRECORDABLE;
       if (reason !== null) {
         return { kind: "unrecordable", id, reason };
       }

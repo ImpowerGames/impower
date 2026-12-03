@@ -6,7 +6,7 @@ import { caseFilesOf, listCases, readCase, writeCase, writeCaseFiles, type CaseR
 import { MAIN_FILE, type CorpusCase, type Files, type Step } from "./caseFormat";
 import { CasePlayer } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
-import { announce, CaseRecorder, passedFinally, recordedStory, testUnrecordableReason, untrustedFile } from "./recordedStory";
+import { announce, CaseRecorder, passedFinally, recordableFile, recordedStory } from "./recordedStory";
 import { replayCase } from "./replayCase";
 
 const AREA = "corpus-recorder";
@@ -42,21 +42,17 @@ describe("which tests the recorder writes cases for", () => {
     expect(passedFinally({ result: { state: "pass" }, fails: true })).toBe(false);
   });
 
-  test("refuses every test of a file in which a test failed, and concurrent, retried and repeated tests", () => {
-    const passing = { result: { state: "pass" } };
-    expect(testUnrecordableReason(passing, false)).toBeNull();
-    expect(testUnrecordableReason(passing, true)).toMatch(/a test of its file failed/);
-    expect(testUnrecordableReason({ ...passing, concurrent: true }, false)).toMatch(/runs concurrently/);
-    expect(testUnrecordableReason({ ...passing, retry: 2 }, false)).toMatch(/retried or repeated/);
-    expect(testUnrecordableReason({ ...passing, repeats: 1 }, false)).toMatch(/retried or repeated/);
-  });
-
-  test("distrusts a file in which any test failed or is expected to fail, however deep in its suites", () => {
+  test("records a file only when every test in it, however deep in its suites, ran once, alone, and did not fail", () => {
     const pass = { result: { state: "pass" } };
-    expect(untrustedFile({ ...pass, tasks: [pass, { ...pass, tasks: [pass] }] })).toBe(false);
-    expect(untrustedFile({ ...pass, tasks: [pass, { ...pass, tasks: [{ result: { state: "fail" } }] }] })).toBe(true);
-    expect(untrustedFile({ ...pass, tasks: [{ ...pass, tasks: [{ ...pass, fails: true }] }] })).toBe(true);
-    expect(untrustedFile({ ...pass, tasks: [{ result: { state: "skip" } }] })).toBe(false);
+    const fileOf = (task: object) => ({ ...pass, tasks: [pass, { ...pass, tasks: [task] }] });
+    expect(recordableFile(fileOf(pass))).toBe(true);
+    expect(recordableFile(fileOf({ result: { state: "skip" } }))).toBe(true);
+    expect(recordableFile(fileOf({ result: { state: "fail" } }))).toBe(false);
+    expect(recordableFile(fileOf({ ...pass, fails: true }))).toBe(false);
+    expect(recordableFile(fileOf({ ...pass, concurrent: true }))).toBe(false);
+    expect(recordableFile(fileOf({ ...pass, retry: 1 }))).toBe(false);
+    expect(recordableFile(fileOf({ ...pass, repeats: 1 }))).toBe(false);
+    expect(recordableFile(fileOf({ result: { state: "pass", retryCount: 1 } }))).toBe(false);
   });
 });
 
@@ -188,11 +184,6 @@ describe("recording a case from a test", () => {
     expect(readdirSync(join(corpusRoot, "cases", AREA)).sort()).toEqual(before);
   });
 
-  test("a test that is retried", { retry: 1 }, () => {
-    const { story } = recordedStory(GREETING, "story", recording);
-    expect(story.Continue()).toBe("Hello.\n");
-  });
-
   test("Greets with a carriage return!", () => {
     const { story } = recordedStory(new Map([[MAIN_FILE, "scene start\r\n  Hello.\r\nend\r\n"]]), "story", recording);
     expect(story.Continue()).toBe("Hello.\n");
@@ -203,39 +194,12 @@ describe("recording a case from a test", () => {
     expect(story.Continue()).toBe("Hello.\n");
   });
 
-  test("Plays a greeting!", { retry: 1 }, () => {
-    const { story } = recordedStory(GREETING, "story", recording);
-    expect(story.Continue()).toBe("Hello.\n");
-  });
-
-  test("Plays a greeting?", () => {
-    const { story } = recordedStory(GREETING, "story", recording);
-    expect(story.Continue()).toBe("Hello.\n");
-  });
-
-  test.concurrent("a test that runs concurrently", () => {
-    const { story } = recordedStory(GREETING, "story", recording);
-    expect(story.Continue()).toBe("Hello.\n");
-  });
-
-  test("writes no case for a retried or concurrent test, and says why", () => {
+  test("lets the test that is recorded keep a name an unrecordable story shares", () => {
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
-      const names = finishRecording();
-      expect(names).not.toContain("a-test-that-is-retried");
-      expect(names).not.toContain("a-test-that-runs-concurrently");
-      expect(names).toContain("plays-a-greeting");
+      finishRecording();
       expect(readCase(corpusRoot, caseNamed("greets-with-a-carriage-return")).marks.recordedFrom?.test).toBe(
         "recording a case from a test > Greets with a carriage return?",
-      );
-      expect(readCase(corpusRoot, caseNamed("plays-a-greeting")).marks.recordedFrom?.test).toBe(
-        "recording a case from a test > Plays a greeting?",
-      );
-      expect(warned).toHaveBeenCalledWith(
-        `corpus: ${AREA}/a-test-that-is-retried was not recorded, because it is retried or repeated, so its stories cannot be tied to the run that passed.`,
-      );
-      expect(warned).toHaveBeenCalledWith(
-        `corpus: ${AREA}/a-test-that-runs-concurrently was not recorded, because it runs concurrently with other tests, so its stories cannot be told apart from theirs.`,
       );
     } finally {
       warned.mockRestore();

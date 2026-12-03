@@ -23,10 +23,12 @@ vi.mock("node:fs", async (importOriginal) => {
   };
 });
 
-const corpusRoot = fs.mkdtempSync(join(tmpdir(), "corpus-writes-"));
+const roots: string[] = [];
 
 afterAll(() => {
-  fs.rmSync(corpusRoot, { recursive: true, force: true });
+  for (const root of roots) {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 const AREA = "writes";
@@ -41,62 +43,69 @@ const caseOf = (text: string): CorpusCase => ({
   expected: [{ op: "createVm", ok: true, diagnostics: [] }],
 });
 
-const besideCase = (): string[] => fs.readdirSync(join(corpusRoot, "cases", AREA)).sort();
+const START = "scene start\nend\n";
+
+const corpusWithCase = (): { root: string; area: string } => {
+  const root = fs.mkdtempSync(join(tmpdir(), "corpus-writes-"));
+  roots.push(root);
+  writeCase(root, caseOf(START));
+  return { root, area: join(root, "cases", AREA) };
+};
+
+const mainOf = (root: string): string | undefined => readCase(root, caseOf("")).project.get(MAIN_FILE);
 
 describe("publishing a case", () => {
-  test("leaves both copies whole and names them when the new case cannot be moved into place", () => {
-    writeCase(corpusRoot, caseOf("scene start\nend\n"));
+  test("leaves what it could not finish and names it when the new case cannot be moved into place", () => {
+    const { root, area } = corpusWithCase();
     publishing.fail = true;
     let message = "";
     try {
-      writeCase(corpusRoot, caseOf("scene other\nend\n"));
+      writeCase(root, caseOf("scene other\nend\n"));
     } catch (error) {
       message = (error as Error).message;
     } finally {
       publishing.fail = false;
     }
-    const [replaced, staged] = besideCase();
+    const left = fs.readdirSync(area).sort();
+    expect(left).toHaveLength(2);
+    const [replaced, staged] = left;
     expect(replaced).toMatch(/^a-case\.replaced-/);
     expect(staged).toMatch(/^a-case\.writing-/);
-    expect(message).toContain(`${AREA}/a-case could not be moved into place`);
+    expect(message).toContain(`${AREA}/a-case could not be moved into place, and what is left is`);
     expect(message).toContain(staged);
-    expect(message).toContain(`the old case is in`);
     expect(message).toContain(replaced);
-    const area = join(corpusRoot, "cases", AREA);
-    expect(fs.readFileSync(join(area, replaced!, MAIN_FILE), "utf8")).toBe("scene start\nend\n");
+    expect(fs.readFileSync(join(area, replaced!, MAIN_FILE), "utf8")).toBe(START);
     expect(fs.readFileSync(join(area, staged!, MAIN_FILE), "utf8")).toBe("scene other\nend\n");
-    expect(() => writeCase(corpusRoot, caseOf("scene third\nend\n"))).toThrow(/which an interrupted write left/);
-    fs.renameSync(join(area, replaced!), join(area, "a-case"));
-    fs.rmSync(join(area, staged!), { recursive: true });
-    expect(readCase(corpusRoot, caseOf("")).project.get(MAIN_FILE)).toBe("scene start\nend\n");
+    expect(() => writeCase(root, caseOf("scene third\nend\n"))).toThrow(/which an interrupted write left/);
   });
 
-  test("refuses to write beside what an interrupted write left, and leaves it for recovery", () => {
-    const leftover = join(corpusRoot, "cases", AREA, "a-case.replaced-0f2c");
+  test("refuses to write beside what an interrupted write left, and leaves it in place", () => {
+    const { root, area } = corpusWithCase();
+    const leftover = join(area, "a-case.replaced-0f2c");
     fs.mkdirSync(leftover);
-    expect(() => writeCase(corpusRoot, caseOf("scene other\nend\n"))).toThrow(
+    expect(() => writeCase(root, caseOf("scene other\nend\n"))).toThrow(
       `${AREA}/a-case has a-case.replaced-0f2c beside it, which an interrupted write left; restore or remove it first.`,
     );
     expect(fs.existsSync(leftover)).toBe(true);
-    expect(readCase(corpusRoot, caseOf("")).project.get(MAIN_FILE)).toBe("scene start\nend\n");
-    fs.rmSync(leftover, { recursive: true });
+    expect(mainOf(root)).toBe(START);
   });
 
-  test("replaces the case once nothing is left beside it, holding the case's lock while it publishes", () => {
+  test("replaces the case and leaves nothing beside it, holding the case's lock while it publishes", () => {
+    const { root, area } = corpusWithCase();
     publishing.lockedWhilePublishing.length = 0;
-    writeCase(corpusRoot, caseOf("scene other\nend\n"));
-    expect(readCase(corpusRoot, caseOf("")).project.get(MAIN_FILE)).toBe("scene other\nend\n");
+    writeCase(root, caseOf("scene other\nend\n"));
+    expect(mainOf(root)).toBe("scene other\nend\n");
     expect(publishing.lockedWhilePublishing).toEqual([true]);
-    expect(besideCase()).toEqual(["a-case"]);
+    expect(fs.readdirSync(area)).toEqual(["a-case"]);
   });
 
   test("refuses to write a case another write holds the lock of", () => {
-    const lock = join(corpusRoot, "cases", AREA, "a-case.lock");
+    const { root, area } = corpusWithCase();
+    const lock = join(area, "a-case.lock");
     fs.writeFileSync(lock, "");
-    expect(() => writeCase(corpusRoot, caseOf("scene third\nend\n"))).toThrow(
+    expect(() => writeCase(root, caseOf("scene third\nend\n"))).toThrow(
       `${AREA}/a-case is locked by ${lock}: another write of it is under way, or one was interrupted and left the lock.`,
     );
-    expect(readCase(corpusRoot, caseOf("")).project.get(MAIN_FILE)).toBe("scene other\nend\n");
-    fs.rmSync(lock);
+    expect(mainOf(root)).toBe(START);
   });
 });
