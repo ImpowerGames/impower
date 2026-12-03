@@ -572,20 +572,6 @@ export class ProgramStoryState {
     this._raisedWarnings = [];
   }
 
-  DropWarnings(drop: (raised: RaisedError) => boolean): void {
-    const messages: string[] = [];
-    const raisedWarnings: RaisedError[] = [];
-    this._currentWarnings?.forEach((message, i) => {
-      const raised = this._raisedWarnings[i]!;
-      if (!drop(raised)) {
-        messages.push(message);
-        raisedWarnings.push(raised);
-      }
-    });
-    this._currentWarnings = messages.length > 0 ? messages : null;
-    this._raisedWarnings = raisedWarnings;
-  }
-
   get currentChoices(): ProgramChoice[] {
     return this.canContinue ? [] : this.generatedChoices;
   }

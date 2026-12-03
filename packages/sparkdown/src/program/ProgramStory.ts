@@ -398,7 +398,6 @@ export class ProgramStory implements StoryEngine {
   protected _declarationDepth = 0;
   protected _declarationGlobals = 0;
   protected _declarationDeclaresGlobals = false;
-  protected _startingValueWarnings = new Set<RaisedError>();
 
   protected _state!: ProgramStoryState;
   protected _reader: BinaryProgramReader;
@@ -1685,6 +1684,14 @@ export class ProgramStory implements StoryEngine {
     useEndLineNumber = false,
     raisedAddress: number | null = null,
   ): void {
+    if (
+      isWarning &&
+      this._declarationRunning !== null &&
+      this._declarationDeclaresGlobals &&
+      !this.reportsDeclarationWarnings
+    ) {
+      return;
+    }
     const raised: RaisedError = { message, path: null };
     const address = raisedAddress ?? this.runningAddress();
     if (address !== undefined) {
@@ -1699,9 +1706,6 @@ export class ProgramStory implements StoryEngine {
       message = `RUNTIME ${kind}: ${message}`;
     }
     this._state.AddError(message, isWarning, raised);
-    if (isWarning && this._declarationRunning !== null && this._declarationDeclaresGlobals) {
-      this._startingValueWarnings.add(raised);
-    }
     if (!isWarning) {
       this._state.ForceEnd();
       this.ending = "error";
@@ -3213,11 +3217,6 @@ export class ProgramStory implements StoryEngine {
     state.blockStack = [];
     state.previousAddress = -1;
     state.evaluationStack.length = 0;
-    if (!this.reportsDeclarationWarnings) {
-      const startingValueWarnings = this._startingValueWarnings;
-      state.DropWarnings((raised) => startingValueWarnings.has(raised));
-    }
-    this._startingValueWarnings.clear();
     this._declarationsClean = !state.hasError && !state.hasWarning;
     this.reportErrors();
   }

@@ -4,7 +4,7 @@ import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import { chunkId } from "../../src/program/ProgramChunk";
-import { compileScript, MAIN_URI, programCompiler, storyBeats } from "./programHarness";
+import { compileScript, MAIN_URI, programCompiler, programSession, storyBeats } from "./programHarness";
 import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 
@@ -24,34 +24,10 @@ function session(initial: string) {
   const c = programCompiler({ [MAIN_URI]: initial });
   let text = initial;
   let version = 1;
-  let program = c.compile().program;
-  let root = program.chunks!;
-  const recompile = (find: string, replace: string) => {
-    const offset = text.indexOf(find);
-    expect(offset, `"${find}" is in the script`).toBeGreaterThanOrEqual(0);
-    version += 1;
-    c.compiler.updateDocument({
-      textDocument: { uri: MAIN_URI, version },
-      contentChanges: [
-        {
-          range: {
-            start: posAt(text, offset),
-            end: posAt(text, offset + find.length),
-          },
-          text: replace,
-        },
-      ],
-    });
-    text = text.slice(0, offset) + replace + text.slice(offset + find.length);
-    program = c.compile().program;
-    return program;
-  };
+  let root = c.compile().program.chunks!;
   return {
     get root() {
       return root;
-    },
-    get program() {
-      return program;
     },
     get text() {
       return text;
@@ -62,9 +38,25 @@ function session(initial: string) {
     get build() {
       return c.compiler.lastProgramBuild!;
     },
-    recompile,
     edit(find: string, replace: string) {
-      expect(recompile(find, replace).chunks).toBeDefined();
+      const offset = text.indexOf(find);
+      expect(offset, `"${find}" is in the script`).toBeGreaterThanOrEqual(0);
+      version += 1;
+      c.compiler.updateDocument({
+        textDocument: { uri: MAIN_URI, version },
+        contentChanges: [
+          {
+            range: {
+              start: posAt(text, offset),
+              end: posAt(text, offset + find.length),
+            },
+            text: replace,
+          },
+        ],
+      });
+      text = text.slice(0, offset) + replace + text.slice(offset + find.length);
+      const program = c.compile().program;
+      expect(program.chunks).toBeDefined();
       root = program.chunks!;
       return root;
     },
@@ -380,11 +372,11 @@ describe("a bad initializer", () => {
   });
 
   it("lets a story built from a program whose initializer warned carry its declarations to the next program", () => {
-    const s = session(WARNING_SCRIPT.replace("scene start\n", "scene start\n  Hello.\n"));
+    const s = programSession(WARNING_SCRIPT.replace("scene start\n", "scene start\n  Hello.\n"));
     const story = new ProgramStory(s.root);
     const next = s.edit("  Hello.", "  Hello there.");
     expect(next).not.toBe(story.root);
-    expect(s.build.declarationsChanged).toBe(false);
+    expect(s.compiler.lastProgramBuild!.declarationsChanged).toBe(false);
     expect(story.declarationsFor(next)).not.toBeNull();
   });
 
@@ -422,36 +414,37 @@ describe("a bad initializer", () => {
   });
 
   it("keeps an initializer's warning through recompiles that do not rerun the initializers", () => {
-    const s = session(WARNING_SCRIPT);
+    const s = programSession(WARNING_SCRIPT);
     expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
-    const runs = s.store.initializerRuns;
+    const runs = s.compiler.chunkStore!.initializerRuns;
     s.edit("scene start\n", "scene start\n  Hello.\n");
-    expect(s.build.declarationsChanged).toBe(false);
-    expect(s.store.initializerRuns).toBe(runs);
+    expect(s.compiler.lastProgramBuild!.declarationsChanged).toBe(false);
+    expect(s.compiler.chunkStore!.initializerRuns).toBe(runs);
     expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
     s.edit("function trigger()", "\nfunction trigger()");
-    expect(s.store.initializerRuns).toBe(runs);
+    expect(s.compiler.chunkStore!.initializerRuns).toBe(runs);
     expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(6)]);
   });
 
   it("clears an initializer's warning once an edit removes it", () => {
-    const s = session(WARNING_SCRIPT);
+    const s = programSession(WARNING_SCRIPT);
     expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
     s.edit("continues = true", "continues = false");
     expect(reportsOf(s.program)).toEqual([]);
   });
 
   it("reports no initializer warning while an edit elsewhere leaves the script with no program, and reports it again with the next program", () => {
-    const s = session(
+    const s = programSession(
       WARNING_SCRIPT.replace("scene start\n", "store scores = { 1 }\n\nscene start\n  Hello.\n"),
     );
     expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
-    const broken = s.recompile("  Hello.", "  You have {LIST_COUNT(scores)}.");
+    s.edit("  Hello.", "  You have {LIST_COUNT(scores)}.");
+    const broken = s.program;
     expect(broken.chunks).toBeUndefined();
     expect(reportsOf(broken).filter(({ severity }) => severity === DiagnosticSeverity.Warning)).toEqual([]);
-    const runs = s.store.initializerRuns;
+    const runs = s.compiler.chunkStore!.initializerRuns;
     s.edit("  You have {LIST_COUNT(scores)}.", "  Hello.");
-    expect(s.store.initializerRuns).toBe(runs);
+    expect(s.compiler.chunkStore!.initializerRuns).toBe(runs);
     expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
   });});
 
