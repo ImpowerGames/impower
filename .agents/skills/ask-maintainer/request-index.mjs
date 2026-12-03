@@ -66,8 +66,6 @@ export function openRequestIndex(repo, env = process.env) {
   };
 }
 
-export const isAnswered = (entry) => Boolean(entry) && ANSWERED_STATES.includes(entry.state);
-
 function readEntry(dir, number) {
   try {
     return JSON.parse(readFileSync(entryFile(dir, number), "utf8"));
