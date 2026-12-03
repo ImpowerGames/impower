@@ -380,4 +380,82 @@ describe("what the game hears of its story outside the VM's runs", () => {
     expect(game.simulation).toBe("success");
     expect(checkpoint?.runtime.cde).toEqual([{ selected: true }]);
   });
+
+  test("replays a route whose decision shares its site with a store's initializer as play shows it", () => {
+    const text = [
+      "function pick(value)",
+      "  if value then",
+      "    return 1",
+      "  end",
+      "  return 0",
+      "end",
+      "store flag = pick(true)",
+      "scene start",
+      "  Ready.",
+      "  & pick(false)",
+      "  Flag {flag}.",
+      "end",
+      "",
+    ].join("\n");
+    const program = compiled(text);
+    const played = created(program);
+    played.start();
+    clickUntil(played, () => shownText(played) === "Flag 1.");
+
+    const game = created(program);
+    game.setStartFrom({ file: MAIN, line: text.split("\n").indexOf("  Flag {flag}.") });
+    const to = game.startAddress!;
+    const route = game.searchRoute(game.routeStartOf(to), to);
+    expect(route?.decisions).toEqual([{ kind: "condition", site: expect.any(Number), value: false }]);
+    const checkpoint = game.replayPatchedRoute(route!);
+    expect(game.simulation).toBe("success");
+    expect(game.vm.global("flag")).toEqual({ ok: true, value: 1 });
+    expect(checkpoint?.runtime.cde).toEqual([{ selected: true }, { selected: false }]);
+  });
+
+  test("records the conditions the declarations evaluated before it reports the error they raised", () => {
+    const text = [
+      "function pick(value)",
+      "  if value then",
+      "    return 1",
+      "  end",
+      "  return 0",
+      "end",
+      "store flag = pick(true)",
+      EXPIRING,
+    ].join("\n");
+    const program = atSecond(1, () => compiled(text));
+    const game = atSecond(1, () => created(program));
+    const seen: unknown[] = [];
+    game.connection.outgoing.addListener("game/runtimeError", () => {
+      seen.push(game.runtimeState.conditionsEncountered.slice());
+    });
+    atSecond(3, () => game.jumpToFlow("start"));
+    expect(seen).toEqual([[{ selected: true }]]);
+  });
+
+  test("draws a reset after an edit from a fresh seed, not from the seed of the jump before the edit", () => {
+    const text = ["store draw = math.random(1, 100000)", "scene start", "  Draw {draw}.", "end", ""].join("\n");
+    const seeded = (program: SparkProgram): Game =>
+      new Game({
+        program,
+        startingValues: { start: { seed: "7" } },
+        now: () => 0,
+        setTimeout: (() => 0) as never,
+        resolve: (path: string) => path,
+        fetch: async () => "",
+        log: () => {},
+      } as never);
+    const edited = atSecond(1, () => compiled(text.replace("Draw", "Edited draw")));
+    const game = atSecond(1, () => seeded(compiled(text)));
+    atSecond(1, () => game.jumpToFlow("start"));
+    expect(game.story.state.storySeed).toBe(7);
+    atSecond(2, () => game.updateProgram(edited));
+    atSecond(2, () => game.reset());
+
+    const fresh = atSecond(1, () => seeded(edited));
+    atSecond(2, () => fresh.reset());
+    expect(game.story.state.storySeed).not.toBe(7);
+    expect(game.story.state.storySeed).toBe(fresh.story.state.storySeed);
+  });
 });

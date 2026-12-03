@@ -993,6 +993,7 @@ export class Game<T extends M = {}> {
         initializersChanged: !Game.initializersKept(before, program),
       });
       declared = set.diagnostics;
+      this._seed = undefined;
       this.loseTargetWatch();
       this._declarationsCarried = set.declarations === "carried";
       if (set.declarations === "rerun") {
@@ -3651,10 +3652,10 @@ export class Game<T extends M = {}> {
       this._seed = seed;
     }
     const { diagnostics, conditions } = this._vm.reset(this._seed);
-    diagnostics.forEach((diagnostic) => this.reportDiagnostic(diagnostic));
     for (const condition of conditions) {
       this._runtimeState.recordCondition(condition.value);
     }
+    diagnostics.forEach((diagnostic) => this.reportDiagnostic(diagnostic));
     this.loseTargetWatch();
     this._storyEnded = null;
   }
@@ -4075,12 +4076,12 @@ export class Game<T extends M = {}> {
   }
 
   protected noteRun(run: RunResult, overran: boolean): void {
+    for (const condition of run.conditions) {
+      this._runtimeState.recordCondition(condition.value);
+    }
     const diagnostics = overran ? run.diagnostics.slice(0, -1) : run.diagnostics;
     for (const diagnostic of diagnostics) {
       this.reportDiagnostic(diagnostic);
-    }
-    for (const condition of run.conditions) {
-      this._runtimeState.recordCondition(condition.value);
     }
     for (const address of run.beatAddresses) {
       this._runtimeState.recordExecution(address);

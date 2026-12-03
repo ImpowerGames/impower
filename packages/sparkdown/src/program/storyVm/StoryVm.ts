@@ -315,6 +315,7 @@ const constructStory = (
   options: VmOptions,
   carried: Pick<SurfaceStory, "images" | "history"> | null,
   declarations: ReturnType<SurfaceStory["declarationsFor"]>,
+  decisions: DecisionScript | null,
 ): { story: SurfaceStory } & Declared => {
   const seed = seedFrom(host.unixTime());
   let constructing: SurfaceStory | null = null;
@@ -334,6 +335,7 @@ const constructStory = (
         seed,
         (begun) => {
           constructing = begun;
+          begun.simulator = decisions;
           conditions = recordConditions(begun);
         },
       ),
@@ -354,7 +356,7 @@ export const createStoryVm = (
   host: Host,
   options: VmOptions = {},
 ): StoryVmCreated => {
-  const { story, ...declared } = constructStory(root, host, options, null, null);
+  const { story, ...declared } = constructStory(root, host, options, null, null, null);
   return { ok: true, vm: new StoryVm(story, host, options), ...declared };
 };
 
@@ -410,6 +412,7 @@ export class StoryVm implements Vm {
         this._options,
         previous,
         declarations,
+        this._decisions,
       );
       story.simulator = this._decisions;
       this._story = story;
