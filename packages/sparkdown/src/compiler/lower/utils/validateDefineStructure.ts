@@ -151,6 +151,22 @@ export function validateDefineStructure(
   const diagnostics: InkDiagnostic[] = [];
   const parentNode = header ? getDescendent("LuauDefineParentName", header) : null;
   const parentType = parentNode ? ctx.read(parentNode.from, parentNode.to).trim() : "";
+  const nameNode = header ? getDescendent("LuauDefineName", header) : null;
+  if (
+    nameNode &&
+    parentNode &&
+    header &&
+    getDescendent("LuauInheritanceMissingAs", header)
+  ) {
+    const name = ctx.read(nameNode.from, nameNode.to);
+    diagnostics.push(
+      error(
+        `This define header is missing \`as\` between \`${name}\` and \`${parentType}\`: \`define ${name} as ${parentType} with\`.`,
+        nameNode.from,
+        parentNode.to,
+      ),
+    );
+  }
   if (parentNode && STRUCT_KEYWORD_TYPES.has(parentType)) {
     diagnostics.push(
       error(
