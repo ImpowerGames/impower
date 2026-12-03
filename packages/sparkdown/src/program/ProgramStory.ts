@@ -52,7 +52,7 @@ import { CallStack } from "../runtime/CallStack";
 import type { StructDefinitionTable } from "../runtime/StructDefinition";
 import { Void } from "../runtime/Void";
 import { BinaryProgramReader } from "./BinaryProgramReader";
-import { declaresGlobals } from "./declaresGlobals";
+import { declaresGlobal } from "./declaresGlobal";
 import {
   BEAT_WAITED,
   checkSave,
@@ -3166,7 +3166,7 @@ export class ProgramStory implements StoryEngine {
     for (const chunk of initialization) {
       this._declarationRunning = chunkId(chunk);
       this._declarationGlobals = 0;
-      this._declarationDeclaresGlobals = declaresGlobals(chunk);
+      this._declarationDeclaresGlobals = declaresGlobal(chunk);
       const at = this.root.position(chunkId(chunk));
       if (!at) {
         state.position = null;

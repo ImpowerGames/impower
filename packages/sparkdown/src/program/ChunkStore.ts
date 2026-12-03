@@ -43,7 +43,7 @@ import { MemoizedStatementNeeded } from "../inkjs/compiler/Parser/ParsedHierarch
 import { StatementFailure, UnsupportedConstruct } from "./ProgramEmitter";
 import { createStoryVm } from "./storyVm/StoryVm";
 import type { DeclarationDiagnostic, Diagnostic, Host } from "../vm";
-import { declaresGlobals } from "./declaresGlobals";
+import { declaresGlobal } from "./declaresGlobal";
 import {
   ChunkTable,
   emptyDefinitions,
@@ -861,29 +861,34 @@ export class ChunkStore {
     const dropped = this.droppedChunks(build);
     coverage.statements = build.statements + build.failed;
     const functionChunks = new Set(this._functionChunks);
-    let functionsChanged = false;
+    let functionsAdded = false;
+    let functionsLost = false;
     for (const chunk of dropped) {
-      functionsChanged = functionChunks.delete(chunk) || functionsChanged;
+      functionsLost = functionChunks.delete(chunk) || functionsLost;
     }
     for (const [chunk, place] of build.placed) {
       const holds = place.inFunction || exportsFunction(chunk);
       if (holds !== functionChunks.has(chunk)) {
-        functionsChanged = true;
         if (holds) {
+          functionsAdded = true;
           functionChunks.add(chunk);
         } else {
+          functionsLost = true;
           functionChunks.delete(chunk);
         }
       }
     }
-    const declarationsChanged =
+    const initializersChanged =
       !previous ||
       declarationsEmitted ||
       !sameChunks(oldDeclarations, declarationChunks) ||
-      functionsChanged ||
+      functionsLost ||
       !previous.tables?.luauEntry !== !tables?.luauEntry;
+    const declarationsChanged = initializersChanged || functionsAdded;
+    const warningsWithoutRun = (): readonly DeclarationDiagnostic[] =>
+      initializersChanged ? [] : keptWarnings();
     if (unsupported) {
-      publishWarnings(declarationsChanged ? [] : keptWarnings());
+      publishWarnings(warningsWithoutRun());
       return { unsupported, coverage, declarationsChanged: true };
     }
     const definitions = this.definitionArrays(
@@ -898,7 +903,7 @@ export class ChunkStore {
       },
     );
     if (unsupported || !definitions) {
-      publishWarnings(declarationsChanged ? [] : keptWarnings());
+      publishWarnings(warningsWithoutRun());
       return { unsupported, coverage, declarationsChanged };
     }
     const root = new ProgramRoot({
@@ -942,7 +947,7 @@ export class ChunkStore {
       );
       const fromStartingValue = (diagnostic: DeclarationDiagnostic) => {
         const chunk = declarationChunksById.get(chunkOfAddress(diagnostic.declaration));
-        return isWarning(diagnostic) && chunk !== undefined && declaresGlobals(chunk);
+        return isWarning(diagnostic) && chunk !== undefined && declaresGlobal(chunk);
       };
       warnings = diagnostics.filter(fromStartingValue);
       failure =

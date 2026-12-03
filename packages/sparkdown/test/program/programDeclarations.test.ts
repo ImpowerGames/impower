@@ -451,7 +451,17 @@ describe("a bad initializer", () => {
     expect(reportsOf(broken).filter(({ severity }) => severity === DiagnosticSeverity.Warning)).toEqual([
       JOIN_WARNING_AT(5),
     ]);
-    s.edit("  You have {LIST_COUNT(scores)}.", "  Hello.");
+    const extended = s.recompile(
+      "  You have {LIST_COUNT(scores)}.\nend\n",
+      "  You have {LIST_COUNT(scores)}.\nend\n\nfunction unused()\n  return 1\nend\n",
+    );
+    expect(extended.chunks).toBeUndefined();
+    expect(
+      reportsOf(extended).filter(
+        ({ severity, message }) => severity === DiagnosticSeverity.Warning && message === JOIN_WARNING_AT(5).message,
+      ),
+    ).toEqual([JOIN_WARNING_AT(5)]);
+    s.edit("  You have {LIST_COUNT(scores)}.\nend\n\nfunction unused()\n  return 1\nend\n", "  Hello.\nend\n");
     expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
   });
 
