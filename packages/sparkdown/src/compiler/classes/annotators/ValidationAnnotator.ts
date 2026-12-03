@@ -1881,7 +1881,12 @@ export class ValidationAnnotator extends SparkdownAnnotator<
               ? `takes no arguments`
               : undefined;
         if (problem) {
-          const hint = called
+          const argument = called
+            ? /^\(\s*([\p{L}\p{N}_@-]+)\s*\)/u.exec(this.read(nodeRef.to, nodeRef.to + 200))?.[1]
+            : undefined;
+          const hint = state === "show" && argument
+            ? `> Write \`@showing(${argument})\` to apply while \`${argument}\` is on screen, or remove the parentheses after \`@show\``
+            : called
             ? `> Remove the parentheses after \`@${state}\``
             : `> e.g. \`@${state}(…)\`, with no space before \`(\``;
           annotations.push(

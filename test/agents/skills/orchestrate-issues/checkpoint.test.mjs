@@ -262,6 +262,15 @@ try {
   assert.deepEqual(pick(reconciled({ number: 604, state: "MERGED", head: mergeHead, mergeCommit: "d".repeat(40) })), ["confirmed", false]);
   assert.deepEqual(pick(reconciled({ number: 604, state: "OPEN", isDraft: false, head: "e".repeat(40) })), ["superseded", false]);
   assert.equal(cp.reconcileOperations(structuredClone(run.readRecord(rec500d)), { snapshot: { observedAt: "now", tickets: [] } })[0].state, "uncertain", "a PR GitHub did not report leaves the outcome uncertain");
+  {
+    const expectHead = "a".repeat(40);
+    const readyOp = (pr) => { const result = cp.reconcileOperations({ operations: [{ id: "r1", kind: "ready", ticket: 9, pr: 7, expectHead, state: "intent" }], log: [] }, { snapshot: { observedAt: "now", tickets: [{ number: 9, prs: [{ number: 7, state: "OPEN", head: expectHead, ...pr }] }] } })[0]; return [result.state, result.retry, result.evidence]; };
+    assert.deepEqual(readyOp({ isDraft: false, approved: true }), ["confirmed", false, `PR #7 is ready and approved at ${expectHead}`], "a ready operation is confirmed by an approval of the expected head");
+    assert.deepEqual(readyOp({ isDraft: false, approved: false }), ["not-applied", true, `PR #7 is still ready without an approval of its head at ${expectHead}`], "a ready, unapproved head has not applied the operation");
+    assert.deepEqual(readyOp({ isDraft: false }).slice(0, 2), ["not-applied", true], "a snapshot that read no approval is not an approval");
+    assert.deepEqual(readyOp({ isDraft: true, approved: true }).slice(0, 2), ["not-applied", true]);
+    assert.deepEqual(readyOp({ isDraft: false, approved: true, head: "b".repeat(40) }).slice(0, 2), ["superseded", false], "a moved head ends the operation");
+  }
   assert.throws(() => mutate(rec500d, "local_dst", (r) => cp.intent(r, { kind: "merge", ticket: 504, pr: 604, expectHead: mergeHead })), /is intent; reconcile it/, "no second merge while the first is unsettled");
 
   fs.renameSync(path.join(tmp, "src-private-unreachable"), srcPrivate);

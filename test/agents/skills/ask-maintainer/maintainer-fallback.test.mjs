@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readRepos } from "../../../../.agents/repos.mjs";
-import { TOOL_MARK } from "../../../../.agents/skills/ask-maintainer/github-app.mjs";
+import { TOOL_MARK } from "../../../../.agents/skills/ask-maintainer/authorship.mjs";
 import { RequestRefused, dataLine, fallbackCommitted, fallbackRequest, fetchAnswer, formatAnswer, listRequests, main, readDataLine, readNote, recordAnswer, reviseRequest, waitForRequests, withMarker, withdrawRequest } from "../../../../.agents/skills/ask-maintainer/maintainer-request.mjs";
 
 const here = fileURLToPath(new URL("../../../../.agents/skills/ask-maintainer", import.meta.url));
