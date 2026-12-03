@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readRepos, ticketsRepo } from "../../../.agents/repos.mjs";
-import { fetchAnswer, listRequests, recordBody, tagTicket } from "../../../.agents/skills/ask-maintainer/maintainer-request.mjs";
+import { fetchAnswer, listRequests, tagTicket } from "../../../.agents/skills/ask-maintainer/maintainer-request.mjs";
 import { noteRequests, openRequestIndex, requestIndexDir } from "../../../.agents/skills/ask-maintainer/request-index.mjs";
 import { decide } from "../../../.agents/hooks/policy.mjs";
 import { normalize } from "../../../.agents/hooks/pre-tool-use.mjs";
@@ -192,7 +192,9 @@ const touching = (n) => [
   ["gh issue comment under a host-qualified -R", `gh issue comment ${n} -R github.com/${repo} --body ok`],
   ["gh issue close under a repository address", `gh issue close ${n} --repo https://github.com/${repo}.git`],
   ["gh issue edit naming the request after another issue", `gh issue edit 4243 ${n} -R ${repo} --add-label x`],
-  ["a curl data call with --request", `curl --request PATCH --data '{"state":"closed"}' https://api.github.com/repos/${repo}/issues/${n}`],
+  ["a curl post implied by -d", `curl -d '{"body":"ok"}' https://api.github.com/repos/${repo}/issues/${n}/comments`],
+  ["a curl post implied by --json", `curl --json '{"body":"ok"}' https://api.github.com/repos/${repo}/issues/${n}/comments`],
+  ["a curl data call with --request",`curl --request PATCH --data '{"state":"closed"}' https://api.github.com/repos/${repo}/issues/${n}`],
   ["Invoke-RestMethod with an -InFile body", `Invoke-RestMethod -Uri https://api.github.com/repos/${repo}/issues/${n}/comments -Method Post -InFile body.json`],
   ["Invoke-RestMethod by position with a body", `Invoke-RestMethod https://api.github.com/repos/${repo}/issues/${n}/comments -Method Post -Body '{"body":"ok"}'`],
   ["Invoke-RestMethod with -CustomMethod", `Invoke-RestMethod -Uri https://api.github.com/repos/${repo}/issues/${n}/labels -CustomMethod DELETE`],
