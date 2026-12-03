@@ -1138,20 +1138,34 @@ await check("a listener that keeps trickling bytes without ending cannot stretch
   }
 });
 
-await check("a listener that does not identify itself still holds the port", async () => {
+await check("a peer reset reaches the listener, and a reset or anonymous reply still identifies an occupied port", async () => {
+  let respond = socket => socket.resume();
   const foreign = net.createServer(socket => {
-    socket.on("error", error => assert.equal(error.code, "ECONNRESET"));
-    socket.end("hello");
+    socket.on("error", error => {
+      assert.equal(error.code, "ECONNRESET");
+      foreign.emit("peerReset", error.code);
+    });
+    respond(socket);
   });
-  await new Promise((resolve, reject) => foreign.once("error", reject).listen(0, "127.0.0.1", resolve));
+  foreign.listen(0, "127.0.0.1");
+  await once(foreign, "listening");
   const port = foreign.address().port;
   try {
-    const accepted = once(foreign, "connection");
+    const accepted = once(foreign, "connection", { signal: AbortSignal.timeout(10_000) });
     const peer = net.connect(port, "127.0.0.1");
-    const [[socket]] = await Promise.all([accepted, once(peer, "connect")]);
-    const closed = new Promise(resolve => socket.once("close", resolve));
-    peer.resetAndDestroy();
-    await closed;
+    try {
+      await Promise.all([accepted, once(peer, "connect")]);
+      const reset = once(foreign, "peerReset", { signal: AbortSignal.timeout(10_000) });
+      peer.resetAndDestroy();
+      assert.deepEqual(await reset, ["ECONNRESET"]);
+    } finally {
+      peer.destroy();
+    }
+
+    respond = socket => socket.resetAndDestroy();
+    assert.deepEqual(await askHolder(port), { holder: null });
+
+    respond = socket => socket.end("hello");
     assert.deepEqual(await askHolder(port), { holder: null });
     await assert.rejects(acquireDevice("emulator-5554", { port, waitSeconds: 0 }), /held by another process/);
   } finally {
