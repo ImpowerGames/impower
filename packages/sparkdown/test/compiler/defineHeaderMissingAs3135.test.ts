@@ -47,10 +47,19 @@ describe("a define header missing `as`", () => {
     ]);
   });
 
-  test("a `with` or `as` after the name is not read as a parent before a method", () => {
+  test("a parent named with an `@` part keeps a method on the header line", () => {
+    for (const parent of ["with@night", "as@night"]) {
+      expect(errorsIn(`define X ${parent} with render() return 1 end end`), parent).toEqual([
+        `0:7-${9 + parent.length} This define header is missing \`as\` between \`X\` and \`${parent}\`: \`define X as ${parent} with\`.`,
+      ]);
+    }
+  });
+
+  test("a `with`, an `as` or a comment after the parent is not read as a header before a method", () => {
     for (const define of [
       "define X with with f() return 1 end end",
       "define X as with f() return 1 end end",
+      "define X typewriter --[[note]] with f() return 1 end end",
     ]) {
       expect(parseSource(define).toString(), define).not.toContain("LuauMethodDefinition");
     }
