@@ -2221,9 +2221,12 @@ export class Game<T extends M = {}> {
       return;
     }
     const last = this._checkpoints.length - 1;
-    const ahead = this.lookingAhead((story) =>
-      runAhead(story, undefined, this._callDepthLimit),
-    );
+    const ahead: RunAhead =
+      this.endedAs() === "error"
+        ? { kind: "error", message: null, at: null }
+        : this.lookingAhead((story) =>
+            runAhead(story, undefined, this._callDepthLimit),
+          );
     const shows = ahead.kind === "beat";
     this._routeTargetEnding = this.endingAhead(ahead);
     this.restoreCheckpoint(last);

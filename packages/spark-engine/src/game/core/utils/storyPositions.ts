@@ -34,7 +34,7 @@ export const storyPositions = (
     if (standing.status === "stopped" || standing.status === "choosing") {
       return undefined;
     }
-    const address = standing.at ?? standing.previous;
+    const address = standing.at ?? standing.restsAfter ?? standing.previous;
     return address === null ? undefined : root.sceneAt(address);
   },
   stack: () => vm.stack(),

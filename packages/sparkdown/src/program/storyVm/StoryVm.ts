@@ -899,7 +899,10 @@ export class StoryVm implements Vm {
   }
 
   setWatches(watches: readonly Watch[]): void {
-    this.operate(() => this._watches.set(watches, this._story));
+    this.operate(() => {
+      this._watches.set(watches, this._story);
+      this.syncWriteWatch();
+    });
   }
 
   threads(): readonly ThreadInfo[] {
@@ -997,6 +1000,7 @@ export class StoryVm implements Vm {
         calls: this._story.callsMade,
         random: this.randomState(),
       };
+      this.syncWriteWatch();
     });
   }
 
@@ -1122,11 +1126,16 @@ export class StoryVm implements Vm {
     }
     this._attached = state;
     const variables = state.variablesState;
-    variables.writeWatch = this.noteWrite;
     variables.reactiveDepsEnabled = this._changes;
     variables.trackWrites = false;
     state.visitLog = null;
     this._writes = null;
+    this.syncWriteWatch();
+  }
+
+  protected syncWriteWatch(): void {
+    this._story.state.variablesState.writeWatch =
+      this._watches.size > 0 || this._writes !== null ? this.noteWrite : null;
   }
 
   protected readonly noteWrite = (binding: VariableBinding, name: string): void => {
@@ -1202,6 +1211,7 @@ export class StoryVm implements Vm {
     state.variablesState.trackWrites = false;
     state.visitLog = null;
     this._writes = null;
+    this.syncWriteWatch();
   }
 
   protected randomState(): string {

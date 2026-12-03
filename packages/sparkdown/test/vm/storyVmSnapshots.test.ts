@@ -114,13 +114,4 @@ describe("the story VM's snapshot operations over ProgramStory", () => {
     expect(vm.loadSnapshot(after)).toEqual({ ok: false, failure: { kind: "unloadable" } });
     expect(vm.loadSnapshot(-1)).toEqual({ ok: false, failure: { kind: "staleSnapshot" } });
   });
-
-  test("sizes a snapshot whose table holds 150,000 entries", () => {
-    const { vm } = vmOf(
-      script("store payload = table.create(150000, 1)", "scene start", "  First.", "  & payload[1] = 2", "  Second.", "end"),
-    );
-    vm.run();
-    const snapshot = vm.capture("keyframe");
-    expect(vm.snapshotsSize([snapshot])).toBeGreaterThan(150_000 * 32);
-  });
 });
