@@ -58,7 +58,7 @@ jobs:
         run: npm ci
 
       - name: Verify installed test-suite runner
-        run: node test/scripts/test-suite.test.mjs
+        run: node .agents/test/scripts/test-suite.test.mjs
 
       - name: Test the ListRow overflow scanner
         run: node --test test/scripts/check-listrow-overflow.test.mjs
@@ -93,8 +93,45 @@ jobs:
       - name: Typecheck
         run: npm run typecheck -- --jobs 2
 
+  script-changes:
+    uses: ./.github/workflows/changed-paths.yml
+    with:
+      patterns: |
+        scripts/**
+        test/**
+        .github/workflows/typecheck.yml
+        .github/workflows/changed-paths.yml
+        .github/scripts/changed-paths.mjs
+
+  script-tests:
+    needs: script-changes
+    if: needs.script-changes.outputs.relevant == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /scripts/
+            /test/
+            /package.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test the esbuild watch helper
+        run: node test/scripts/esbuild-watch.test.mjs
+      - name: Test the benchmarks without the workspace install
+        run: |
+          node test/scripts/bench/engine-bench.test.mjs
+          node test/scripts/bench/preview-fixture.test.mjs
+
   typecheck:
-    needs: [changes, tsc]
+    needs: [changes, tsc, script-changes, script-tests]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -103,10 +140,20 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           TSC: ${{ needs.tsc.result }}
+          SCRIPT_CHANGES: ${{ needs.script-changes.result }}
+          SCRIPTS: ${{ needs.script-tests.result }}
         run: |
           test "$CHANGES" = "success" || { echo "Change detection did not succeed: $CHANGES"; exit 1; }
+          test "$SCRIPT_CHANGES" = "success" || { echo "Script change detection did not succeed: $SCRIPT_CHANGES"; exit 1; }
+          status=0
           case "$TSC" in
             success) echo "Typecheck passed";;
             skipped) echo "Typecheck skipped: the change touches nothing it covers";;
-            *) echo "Typecheck did not pass: $TSC"; exit 1;;
+            *) echo "Typecheck did not pass: $TSC"; status=1;;
           esac
+          case "$SCRIPTS" in
+            success) echo "Product script tests passed on both platforms";;
+            skipped) echo "Product script tests skipped: the change touches nothing under scripts/ or test/";;
+            *) echo "Product script tests did not pass: $SCRIPTS"; status=1;;
+          esac
+          exit "$status"
