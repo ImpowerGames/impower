@@ -41,9 +41,10 @@ function changes(before, after) {
   return out.length ? out : ["a ticket's reason changed since the coordinator last acted"];
 }
 
-export async function runWatch({ observe, recordQuiet, sleep, now = () => new Date(), intervalMinutes = WATCH_DEFAULTS.intervalMinutes, maxHours = WATCH_DEFAULTS.maxHours }) {
+export async function runWatch({ observe, recordQuiet, sleep, beat = () => {}, now = () => new Date(), intervalMinutes = WATCH_DEFAULTS.intervalMinutes, maxHours = WATCH_DEFAULTS.maxHours }) {
   if (!(intervalMinutes > 0) || !(maxHours > 0)) throw new Error("--interval-minutes and --max-hours must be positive");
   const started = now().getTime();
+  beat(0);
   let first;
   try { first = observe(); } catch (error) { return { escalate: true, reasons: [`the first check failed: ${error.message}`], checks: 1 }; }
   const baseline = watchFingerprint(first.plan, first.requests, now());
@@ -53,6 +54,7 @@ export async function runWatch({ observe, recordQuiet, sleep, now = () => new Da
     let seen;
     try { seen = checks === 0 ? first : observe(); } catch (error) { return { escalate: true, reasons: [`a check failed: ${error.message}`], checks: checks + 1 }; }
     checks += 1;
+    beat(checks);
     const verdict = watchVerdict({ plan: seen.plan, requests: seen.requests, baseline, now: at });
     if (verdict.escalate) return { escalate: true, reasons: verdict.reasons, checks };
     recordQuiet(`no change (watch check ${checks})`);

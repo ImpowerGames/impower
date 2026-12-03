@@ -40,6 +40,7 @@ test/agents/skills/orchestrate-issues/issue-run.test.mjs
 test/agents/skills/orchestrate-issues/review-checkpoint.test.mjs
 test/agents/skills/orchestrate-issues/review-jobs-walk.test.mjs
 test/agents/skills/orchestrate-issues/snapshot-reads.test.mjs
+test/agents/skills/orchestrate-issues/watch-liveness.test.mjs
 test/agents/skills/orchestrate-issues/watch.test.mjs
 test/agents/skills/orchestrate-issues/writer-contact.test.mjs
 test/agents/skills/portability.test.mjs

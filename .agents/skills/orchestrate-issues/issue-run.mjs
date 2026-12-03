@@ -17,7 +17,10 @@ import { readRepos, reviewThread, ticketsRepo } from "../../repos.mjs";
 import { ACCOUNT_PULL_METADATA_QUERY, requestAccountPullMetadata } from "../../hooks/typed-issue-hook.mjs";
 import { answerText, fallbackCommitted, ghTracker, listRequests, readDataLine, requestFacts, stamp } from "../ask-maintainer/maintainer-request.mjs";
 import { autoCheckpoint, ensureSaved } from "./checkpoint.mjs";
-import { runWatch } from "./watch.mjs";
+import { runWatch, WATCH_DEFAULTS } from "./watch.mjs";
+import { acquireWatchLock, assertLiveWatch, stdoutTarget, writeHeartbeat } from "./watch-liveness.mjs";
+
+export const WATCH_GATED = new Set(["claim", "launch", "release", "result"]);
 import { runParallel } from "./gh-parallel.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -2501,8 +2504,9 @@ const SIDE_EFFECTS = new Set(["launch", "open", "resume"]);
 const TYPED_DECISION = "takes no typed decision text: file the question with ask-maintainer, record its answer with maintainer-request.mjs record, and pass the request's number with --maintainer-request, whose recorded words are carried";
 export const requestsTracker = (record) => ghTracker(repositoriesOf(record).tickets);
 
-export function main(argv, { defaults = readWriterDefaults(), github, runners = {}, repos, clientFor = githubClient, requestsFor = requestsTracker } = {}) {
+export function main(argv, { defaults = readWriterDefaults(), github, runners = {}, repos, clientFor = githubClient, requestsFor = requestsTracker, liveness = {} } = {}) {
   const { command, options: o } = parseArgs(argv);
+  if (WATCH_GATED.has(command)) { const file = absolute(o.record, "record"); assertLiveWatch(readRecord(file), file, liveness); }
   const transition = () => `${command}${o.ticket ? ` of #${o.ticket}` : ""}`;
   if (SIDE_EFFECTS.has(command)) ensureSaved(absolute(o.record, "record"), { coordinator: o.coordinator, github });
   const saveIntent = () => ensureSaved(absolute(o.record, "record"), { coordinator: o.coordinator, github });
@@ -2627,7 +2631,15 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
         updateRecord(file, { expectRevision: record.revision, coordinator: o.coordinator }, (r) => checkedIn(r, { outcome }));
         autoCheckpoint(file, { coordinator: o.coordinator, transition: "a quiet watch check", github });
       };
-      return runWatch({ observe, recordQuiet, sleep: (ms) => new Promise((done) => setTimeout(done, ms)), intervalMinutes: o.intervalMinutes === undefined ? undefined : Number(o.intervalMinutes), maxHours: o.maxHours === undefined ? undefined : Number(o.maxHours) });
+      const stdout = (liveness.stdoutTarget ?? stdoutTarget)();
+      if (!stdout) throw new Error("watch refuses to start: its output is neither a file nor a pipe, so its exit would wake no one; start it as a background task whose exit wakes this session");
+      const intervalMinutes = o.intervalMinutes === undefined ? undefined : Number(o.intervalMinutes);
+      const lock = acquireWatchLock(work, { pid: liveness.pid ?? process.pid, alive: liveness.alive });
+      const startedAt = new Date().toISOString();
+      const beat = () => writeHeartbeat(work, { pid: liveness.pid ?? process.pid, startedAt, stdout, intervalMinutes: intervalMinutes ?? WATCH_DEFAULTS.intervalMinutes, checkedAt: new Date().toISOString() });
+      try {
+        return runWatch({ observe, recordQuiet, beat, sleep: liveness.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms))), intervalMinutes, maxHours: o.maxHours === undefined ? undefined : Number(o.maxHours) }).finally(() => lock.release());
+      } catch (error) { lock.release(); throw error; }
     }
     default: throw new Error("Usage: issue-run.mjs init|snapshot|allowance|plan|watch|claim|launch|launched|acknowledged|deliver|delivered|request|relay|asked|answer|answered|adopt|reconcile|withdraw|verify|writer-session|release|result|open|opened|resume|contact|contacted|schedule|check-in|checked-in|disk-recovery|clean-artifacts|filed|dismiss|triage|interim|brief|recover-lock --option value ...");
   }
