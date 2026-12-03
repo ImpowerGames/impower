@@ -7,6 +7,8 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { mock } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   ANDROID_SETUP,
@@ -1163,7 +1165,20 @@ await check("a peer reset reaches the listener, and a reset or anonymous reply s
     }
 
     respond = socket => socket.resetAndDestroy();
-    assert.deepEqual(await askHolder(port), { holder: null });
+    const lookupTimer = mock.method(globalThis, "setTimeout", () => undefined);
+    let lookup;
+    try {
+      lookup = askHolder(port);
+    } finally {
+      lookupTimer.mock.restore();
+    }
+    const watchdog = new AbortController();
+    try {
+      const stalled = wait(10_000, "lookup still pending after the socket reset", { signal: watchdog.signal });
+      assert.deepEqual(await Promise.race([lookup, stalled]), { holder: null });
+    } finally {
+      watchdog.abort();
+    }
 
     respond = socket => socket.end("hello");
     assert.deepEqual(await askHolder(port), { holder: null });
