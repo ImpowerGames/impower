@@ -3558,7 +3558,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   settleLinePictures(): void {
-    const pictures = this._linePictures ?? [];
+    const pictures = (this._linePictures ?? []).flatMap((picture) => {
+      const attached = picture.elements.filter((el) => this.attached(el));
+      if (attached.length === picture.elements.length) {
+        return [picture];
+      }
+      return attached.length > 0 ? [{ ...picture, elements: attached, narrowed: true }] : [];
+    });
     this._linePictures = undefined;
     if (pictures.length === 0) {
       return;

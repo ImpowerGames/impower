@@ -277,6 +277,40 @@ describe("a click that shows a started line whole leaves its picture writes as t
     expect(pictureWrites().flatMap((write) => write.params.elements ?? ids).sort()).toEqual([...ids].sort());
   });
 
+  test("a click after a reconnect rebuilt the screen settles no picture on an element the line never wrote", async () => {
+    const h = createHarness(PICTURE(), 0, {
+      reactive: true,
+      autoOpenAll: false,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+      },
+    });
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.game.start();
+    await flushMicrotasks(20);
+    await finishLine(h);
+    await press(h);
+    await update(h, 100);
+    expect(coordinator(h)._finishedExecution).toBe(false);
+    const ui = h.game.module.ui as any;
+    const recorded = (ui._linePictures ?? []).flatMap((picture: any) => picture.elements);
+    expect(recorded.length).toBeGreaterThan(0);
+    await h.reconnect();
+    await flushMicrotasks(30);
+    h.reset();
+    expect(recorded.every((el: any) => !ui.attached(el))).toBe(true);
+    expect(recorded.every((el: any) => ui.findIds("picture").includes(el.id))).toBe(true);
+    await press(h);
+    expect(coordinator(h)._finishedExecution).toBe(true);
+    const settled = wire(h.messages).filter(
+      (message) => message?.method === "ui/write-image" && message.params.target === "picture",
+    );
+    expect(settled).toEqual([]);
+    expect(ui.state.image?.["picture"]?.at(-1)?.assets).toEqual(["new_picture"]);
+  });
+
   test("a click during the frame's motion shows the line whole in its cast entry", async () => {
     const h = createHarness(CAST, 0, {
       reactive: true,
