@@ -44,16 +44,31 @@ const caseOf = (text: string): CorpusCase => ({
 const besideCase = (): string[] => fs.readdirSync(join(corpusRoot, "cases", AREA)).sort();
 
 describe("publishing a case", () => {
-  test("keeps the old case whole when the new one cannot be moved into place", () => {
+  test("leaves both copies whole and names them when the new case cannot be moved into place", () => {
     writeCase(corpusRoot, caseOf("scene start\nend\n"));
     publishing.fail = true;
+    let message = "";
     try {
-      expect(() => writeCase(corpusRoot, caseOf("scene other\nend\n"))).toThrow("The file system refused the rename.");
+      writeCase(corpusRoot, caseOf("scene other\nend\n"));
+    } catch (error) {
+      message = (error as Error).message;
     } finally {
       publishing.fail = false;
     }
+    const [replaced, staged] = besideCase();
+    expect(replaced).toMatch(/^a-case\.replaced-/);
+    expect(staged).toMatch(/^a-case\.writing-/);
+    expect(message).toContain(`${AREA}/a-case could not be moved into place`);
+    expect(message).toContain(staged);
+    expect(message).toContain(`the old case is in`);
+    expect(message).toContain(replaced);
+    const area = join(corpusRoot, "cases", AREA);
+    expect(fs.readFileSync(join(area, replaced!, MAIN_FILE), "utf8")).toBe("scene start\nend\n");
+    expect(fs.readFileSync(join(area, staged!, MAIN_FILE), "utf8")).toBe("scene other\nend\n");
+    expect(() => writeCase(corpusRoot, caseOf("scene third\nend\n"))).toThrow(/which an interrupted write left/);
+    fs.renameSync(join(area, replaced!), join(area, "a-case"));
+    fs.rmSync(join(area, staged!), { recursive: true });
     expect(readCase(corpusRoot, caseOf("")).project.get(MAIN_FILE)).toBe("scene start\nend\n");
-    expect(besideCase()).toEqual(["a-case"]);
   });
 
   test("refuses to write beside what an interrupted write left, and leaves it for recovery", () => {

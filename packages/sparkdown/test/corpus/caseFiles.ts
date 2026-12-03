@@ -382,11 +382,11 @@ const publish = (folder: string, ref: CaseRef, id: string, marks: CaseMarks, fil
   try {
     renameSync(staged, folder);
   } catch (error) {
-    if (held) {
-      renameSync(replaced, folder);
-    }
-    rmSync(staged, { recursive: true, force: true });
-    throw error;
+    const old = held ? `the old case is in ${replaced}` : "there was no old case";
+    throw new Error(
+      `${id} could not be moved into place: the new case is in ${staged}, and ${old}; move one of them to ${folder} by hand.`,
+      { cause: error },
+    );
   }
   rmSync(replaced, { recursive: true, force: true });
 };
