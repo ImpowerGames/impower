@@ -775,6 +775,7 @@ export function githubClient(names, checkout, { run = (cmd, args) => execFileSyn
       mainCommits ??= new Set(run("git", ["rev-list", "origin/main"]).split("\n").map((s) => s.trim()).filter(Boolean));
       return mainCommits.has(sha) || (!/^[0-9a-f]{40}$/.test(sha) && spawnSync("git", ["merge-base", "--is-ancestor", sha, "origin/main"], { cwd: checkout, windowsHide: true }).status === 0);
     },
+    commitTime: (sha) => run("git", ["show", "-s", "--format=%cI", sha]).trim(),
     worktrees: () => parseWorktrees(run("git", ["worktree", "list", "--porcelain"])),
     mainRuns: (branch) => JSON.parse(run("gh", ["run", "list", "--repo", code, "--workflow", MAIN_WORKFLOW, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
     mainRunJobs: (id) => pages([`repos/${code}/actions/runs/${id}/jobs?per_page=100`]).flatMap((p) => p.jobs ?? []).map((j) => ({ name: j.name, conclusion: j.conclusion })),
@@ -969,6 +970,10 @@ function resolvedDeliveries(record, tickets) {
   return resolved;
 }
 
+export function deliveryIdentities(record, snapshot) {
+  return Object.fromEntries(withDeliveries(record, snapshot).tickets.filter((t) => t.recordedDelivery).map((t) => [t.number, `${t.recordedDelivery.closedAt} ${t.recordedDelivery.time}`]).sort(([a], [b]) => a - b));
+}
+
 export function withDeliveries(record, snapshot) {
   if (!snapshot?.tickets || snapshot.deliveriesApplied) return snapshot;
   const recorded = resolvedDeliveries(record, snapshot.tickets);
@@ -1106,6 +1111,14 @@ export function takeSnapshot({ repository, issue, tickets: ticketsRepository = r
   const tickets = walked.map((node) => {
     const n = node.number, full = inScope(n), detailed = members === null;
     const prs = pullsOf(n).map((p) => ({ number: p.number, state: p.state, isDraft: p.isDraft, branch: p.headRefName, head: p.headRefOid, base: p.baseRefName, mergeCommit: p.mergeCommit?.oid ?? null, closes: (p.closingIssuesReferences ?? []).map((r) => r.number), ...(p.state === "MERGED" && { onMain: mergedOnMain(p) }), ...(p.state === "OPEN" && detailed && { rounds: reviewRounds(client.comments(p.number, n)), checks: client.checks(p.number) }) }));
+    if (node.state === "open" && node.stateReason === "reopened" && full) {
+      const landed = prs.filter((p) => p.onMain && p.closes.includes(n));
+      if (landed.length && client.commitTime) {
+        const reopens = (client.timeline(n) ?? []).filter((e) => e.event === "reopened").map((e) => Date.parse(e.created_at)).filter(Number.isFinite);
+        const lastReopen = reopens.length ? Math.max(...reopens) : null;
+        for (const p of landed) p.reopenedAfter = lastReopen !== null && lastReopen > Date.parse(client.commitTime(p.mergeCommit));
+      }
+    }
     const { effort, priority } = !detailed ? { effort: null, priority: null } : fieldValues(n) ? fieldOptions(fieldValues(n)) : client.fields(n);
     return {
       ...node, effort, priority,
@@ -1235,6 +1248,7 @@ export function verificationGaps(record, snapshot, { running = null } = {}) {
   if (v?.verdict !== "complete") return ["the latest verification is not complete"];
   snapshot = withDeliveries(record, snapshot);
   const gaps = [];
+  if (JSON.stringify(deliveryIdentities(record, snapshot)) !== JSON.stringify(v.deliveries ?? {})) gaps.push("the recorded deliveries changed since the verification");
   if (snapshot.originMain !== v.mainSha) gaps.push(`origin/main is ${snapshot.originMain}, not the verified ${v.mainSha}`);
   if (!Array.isArray(snapshot.issue?.criteria) || !sameCriteria(snapshot.issue.criteria, v.criteria) || snapshot.issue.acceptanceSha256 !== v.acceptanceSha256) gaps.push("the parent issue's acceptance criteria changed");
   const slices = (snapshot.tickets ?? []).filter((t) => !t.container);
@@ -1568,9 +1582,9 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
       existingWork.push({ t, reserves, entry: add(t, "adopt-pr", `draft PR #${pr.number} at ${pr.head} has started ${pr.rounds} review rounds; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue so a new writer continues the PR from round ${pr.rounds}`, { pr: pr.number, rounds: pr.rounds, branch: pr.branch, worktrees: t.worktrees }) });
       continue;
     }
+    const landed = t.prs.find((p) => p.state === "MERGED" && p.onMain && (p.closes ?? []).includes(t.number) && !p.reopenedAfter && t.worktrees.every((x) => x.branch === p.branch));
+    if (landed) { if (t.worktrees.length && !writerKnownEnded(own)) holdPlace(t.number, own); add(t, "decision-needed", `its PR #${landed.number} is merged with ${landed.mergeCommit} on origin/main and closes it, but GitHub has not closed it; close it by hand with that merge as evidence, never dispatch or continue it${t.worktrees.length ? `, and remove its merged worktree ${t.worktrees.map((w) => w.path).join(", ")} through clean-worktrees once its writer has ended` : ""}`, { decides: "coordinator", pr: landed.number, mergeCommit: landed.mergeCommit, ...(t.worktrees.length && { worktrees: t.worktrees }) }); continue; }
     if (t.worktrees.length) { const reserves = !writerKnownEnded(own); if (reserves) holdPlace(t.number, own); existingWork.push({ t, reserves, entry: add(t, "adopt-worktree", `worktree ${t.worktrees.map((w) => w.path).join(", ")} already holds this ticket's work; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue`, { worktrees: t.worktrees }) }); continue; }
-    const landed = t.stateReason === "reopened" ? null : t.prs.find((p) => p.state === "MERGED" && p.onMain && (p.closes ?? []).includes(t.number));
-    if (landed) { add(t, "decision-needed", `its PR #${landed.number} is merged with ${landed.mergeCommit} on origin/main and closes it, but GitHub has not closed it; close it by hand with that merge as evidence, never dispatch it again`, { decides: "coordinator", pr: landed.number, mergeCommit: landed.mergeCommit }); continue; }
     if (!t.effort) { add(t, "assign-effort", "the ticket has no Effort value: estimate one, publish and read it back through the issue-fields procedure, then snapshot and plan again"); continue; }
     if (!writerEffortOf(t.effort)) { add(t, "decision-needed", `Effort ${t.effort} has no writer effort`, { decides: "maintainer" }); continue; }
     const hold = triageHold(t);
@@ -2582,8 +2596,20 @@ export function readMergedPull(repository, pr) {
 
 export function readDuplicateMark(repository, issue) {
   const pages = JSON.parse(execFileSync("gh", ["api", "--paginate", "--slurp", `repos/${repository}/issues/${issue}/timeline?per_page=100`], { encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] }));
-  const marks = pages.flat().filter((e) => e.event === "commented").map((e) => /^Duplicate of #(\d+)\b/m.exec(e.body ?? "")).filter(Boolean);
-  return marks.length ? Number(marks.at(-1)[1]) : null;
+  return duplicateMark(pages.flat());
+}
+
+export function duplicateMark(events) {
+  let pending = null, mark = null;
+  for (const e of events) {
+    if (e.event === "commented") {
+      const prose = (e.body ?? "").replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, "");
+      const found = /^Duplicate of #(\d+)\b/m.exec(prose);
+      if (found) pending = Number(found[1]);
+    } else if (e.event === "closed") { mark = e.state_reason === "duplicate" ? pending : null; pending = null; }
+    else if (e.event === "reopened") { mark = null; pending = null; }
+  }
+  return mark;
 }
 
 export function main(argv, { defaults = readWriterDefaults(), github, runners = {}, repos, clientFor = githubClient, requestsFor = requestsTracker, pullFor = readMergedPull, duplicateFor = readDuplicateMark } = {}) {

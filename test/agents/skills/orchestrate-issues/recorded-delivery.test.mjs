@@ -81,9 +81,25 @@ try {
   assert.equal(again.tickets[102].delivery.replaces.closedAt, closedAt, "a later closure is recorded anew and names the one it replaces");
   assert.equal(run.withDeliveries(again, reclosed).tickets.find((t) => t.number === 102).delivered, true);
 
-  const reopenedOwn = { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === 105 ? { ...t, stateReason: "reopened" } : t)) };
-  const reopenedPlan = run.planDispatch({ record, snapshot: reopenedOwn, preflights: [{ route: "claude-cli", model: record.writer.model, verdicts: [104, 105].map((n) => ({ ticket: n, effort: "medium", verdict: "available" })) }], freeBytes: 100 * GB, defaults, census: () => [] });
-  assert.equal(entry(reopenedPlan, 105).action, "dispatch", "a ticket reopened after its PR merged is planned like any open ticket");
+  const planWith = (tickets) => run.planDispatch({ record, snapshot: { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === 105 ? { ...t, ...tickets } : t)) }, preflights: [{ route: "claude-cli", model: record.writer.model, verdicts: [104, 105].map((n) => ({ ticket: n, effort: "medium", verdict: "available" })) }], freeBytes: 100 * GB, defaults, census: () => [] });
+  const own105 = snapshot.tickets.find((t) => t.number === 105).prs[0];
+  assert.equal(entry(planWith({ stateReason: "reopened", prs: [{ ...own105, reopenedAfter: true }] }), 105).action, "dispatch", "a ticket reopened after its PR merged is planned like any open ticket");
+  assert.equal(entry(planWith({ stateReason: "reopened", prs: [{ ...own105, reopenedAfter: false }] }), 105).action, "decision-needed", "a ticket reopened before its PR merged is still never dispatched");
+  const sameTree = entry(planWith({ worktrees: [{ path: "C:/w/fix-105-x", branch: "fix/105-x" }] }), 105);
+  assert.equal(sameTree.action, "decision-needed", "the merged PR's own worktree never makes it continuable");
+  assert.match(sameTree.reason, /never dispatch or continue it, and remove its merged worktree/);
+  assert.equal(entry(planWith({ worktrees: [{ path: "C:/w/fix-105-more", branch: "fix/105-more" }] }), 105).action, "adopt-worktree", "a follow-up worktree on another branch is adopted");
+
+  const reopenTime = (at) => [{ event: "reopened", created_at: at }];
+  const snapClient = (events, merged) => ({ fetchMain: () => "m1", worktrees: () => [], onMain: () => true, commitTime: () => merged, timeline: () => events, issue: () => ({ state: "open", title: "Parent", type: { name: "Task" }, body: "" }), subIssues: (n) => (n === 100 ? [{ number: 105, state: "open", state_reason: "reopened", title: "ticket 105" }] : []), blockedBy: () => [], fields: () => ({ effort: "Medium", priority: null }), pulls: () => [{ number: 2492, state: "MERGED", isDraft: false, headRefName: "fix/105-x", headRefOid: sha("b"), baseRefName: "main", mergeCommit: { oid: sha("b") }, closingIssuesReferences: [{ number: 105 }] }], comments: () => [], checks: () => [] });
+  const read = (events, merged) => run.takeSnapshot({ repository: "acme/widgets", issue: 100 }, snapClient(events, merged)).tickets.find((t) => t.number === 105).prs[0].reopenedAfter;
+  assert.equal(read(reopenTime("2026-11-20T10:00:00Z"), "2026-11-20T09:00:00Z"), true, "the snapshot reads a reopen after the merge commit");
+  assert.equal(read(reopenTime("2026-11-20T08:00:00Z"), "2026-11-20T09:00:00Z"), false, "and a reopen before it");
+
+  const fence = "```";
+  assert.equal(run.duplicateMark([{ event: "commented", body: "Duplicate of #101, same defect." }, { event: "closed", state_reason: "duplicate" }, { event: "commented", body: `Example:\n${fence}\nDuplicate of #102\n${fence}` }, { event: "commented", body: "Duplicate of #102" }]), 101, "the mark is the comment before the closure, not a later one");
+  assert.equal(run.duplicateMark([{ event: "commented", body: `${fence}\nDuplicate of #102\n${fence}` }, { event: "closed", state_reason: "duplicate" }]), null, "fenced code is no mark");
+  assert.equal(run.duplicateMark([{ event: "commented", body: "Duplicate of #101" }, { event: "closed", state_reason: "duplicate" }, { event: "reopened" }]), null, "a reopen clears the mark");
   const adoptable = { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === 105 ? { ...t, prs: [...t.prs, { number: 2500, state: "OPEN", isDraft: true, branch: "fix/105-more", head: sha("d"), closes: [105], rounds: 0, checks: [] }] } : t)) };
   const adoptPlan = run.planDispatch({ record, snapshot: adoptable, preflights: [], freeBytes: 100 * GB, defaults, census: () => [] });
   assert.equal(entry(adoptPlan, 105).action, "adopt-pr", "a follow-up draft PR is adopted, not closed by hand");
@@ -100,10 +116,18 @@ try {
   const evidenceFile = { criteria: [{ criterion: "The art is migrated.", status: "met", evidence: ["acme/screenplay#7"] }] };
   const v = ig.verifyIssue(structuredClone(record), { snapshot: finished, evidence: evidenceFile, mainSha });
   assert.equal(v.verdict, "complete", `verify-issue counts recorded deliveries: ${JSON.stringify(v.incomplete)}`);
-  assert.match(v.report, /#101 \| delivered \|.*delivered outside the code repository: delivered by acme\/screenplay#7/);
+  assert.match(v.report, /#101 \| delivered \|.*recorded delivery, not merged through this run: delivered by acme\/screenplay#7/);
   assert.match(v.report, /#103 \| delivered \|.*a duplicate of #101/);
   const unrecorded = ig.verifyIssue(structuredClone(base), { snapshot: finished, evidence: evidenceFile, mainSha });
   assert.equal(unrecorded.verdict, "incomplete");
+
+  const verified = structuredClone(record);
+  ig.verifyIssue(verified, { snapshot: finished, evidence: evidenceFile, mainSha });
+  assert.deepEqual(run.verificationGaps(verified, finished), [], "the verification holds while its deliveries are unchanged");
+  const laterClose = new Date(Date.now() + 180000).toISOString();
+  const reclosedFinished = { ...finished, tickets: finished.tickets.map((t) => (t.number === 102 ? { ...t, closedAt: laterClose } : t)) };
+  run.externalDelivery(verified, { ticket: 102, snapshot: reclosedFinished, evidence, maintainerRequest: request([102]) });
+  assert.ok(run.verificationGaps(verified, reclosedFinished).includes("the recorded deliveries changed since the verification"), "a delivery recorded after the verification stops it holding");
   console.log("recorded delivery: ok");
 } finally {
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (error) { console.log(`scratch kept: ${error.message}`); }

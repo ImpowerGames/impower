@@ -227,8 +227,8 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
     const config = (key) => { try { return git(worktree, ["config", key]); } catch { return ""; } };
     const upstream = config(`branch.${branch}.remote`), merge = config(`branch.${branch}.merge`);
     const own = upstream || "origin";
-    const url = git(worktree, ["remote", "get-url", own]);
-    return { dir: worktree, remote: own, ref: upstream && merge.startsWith("refs/heads/") ? merge.slice("refs/heads/".length) : branch, key: `${repo}\0${url}`, url: displayUrl(url) };
+    const url = git(worktree, ["remote", "get-url", "--push", own]);
+    return { dir: worktree, remote: url, name: own, ref: upstream && merge.startsWith("refs/heads/") ? merge.slice("refs/heads/".length) : branch, key: `${repo}\0${url}`, url: displayUrl(url) };
   };
   const now = new Date().toISOString();
   for (const [key, { ticket: number, worktree, branch, held, before }] of locations) {
@@ -239,7 +239,7 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
       try {
         const target = pushTarget(worktree, entry.branch);
         if (!heads.has(target.key)) heads.set(target.key, remoteHeads(target.dir, target.remote, "refs/heads/*"));
-        if (target.url) entry.comparedRemote = `${target.remote} (${target.url})`;
+        if (target.url) entry.comparedRemote = `${target.name} (${target.url})`;
         entry.head = git(worktree, ["rev-parse", "HEAD"]);
         const pushed = heads.get(target.key).get(target.ref) ?? null;
         entry.remoteHead = pushed;

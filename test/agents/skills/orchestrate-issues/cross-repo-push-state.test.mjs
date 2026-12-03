@@ -72,6 +72,45 @@ try {
   assert.equal(at(388).unpushed, false, "a worktree-specific remote URL is compared on its own endpoint");
   assert.equal(at(388).comparedRemote, `mirror (${mirror.replaceAll("\\", "/")})`);
 
+  const pushOnly = path.join(tmp, "push-only.git");
+  git(tmp, "init", "-q", "--bare", "-b", "main", pushOnly);
+  const pushTree = path.join(tmp, "other-pushurl");
+  git(other, "worktree", "add", "-q", "-b", "feat/389-pushurl", pushTree);
+  git(pushTree, "config", "--worktree", "remote.origin.pushurl", pushOnly);
+  git(pushTree, "commit", "-q", "--allow-empty", "-m", "pushed elsewhere");
+  git(pushTree, "push", "-q", "origin", "feat/389-pushurl");
+  git(pushTree, "config", "--worktree", "branch.feat/389-pushurl.remote", "origin");
+  git(pushTree, "config", "--worktree", "branch.feat/389-pushurl.merge", "refs/heads/feat/389-pushurl");
+
+  const solo = path.join(tmp, "solo");
+  git(tmp, "init", "-q", "-b", "main", solo);
+  git(solo, "config", "user.email", "t@example.invalid");
+  git(solo, "config", "user.name", "t");
+  git(solo, "config", "extensions.worktreeConfig", "true");
+  git(solo, "commit", "-q", "--allow-empty", "-m", "root");
+  const endpoint = (name) => { const bare = path.join(tmp, `${name}.git`); git(tmp, "init", "-q", "--bare", "-b", "main", bare); return bare; };
+  const firstEnd = endpoint("solo-first"), secondEnd = endpoint("solo-second");
+  const soloTree = (name, url) => {
+    const tree = path.join(tmp, `solo-${name}`);
+    git(solo, "worktree", "add", "-q", "-b", `feat/39${name}-solo`, tree);
+    git(tree, "config", "--worktree", "remote.origin.url", url);
+    git(tree, "commit", "-q", "--allow-empty", "-m", name);
+    git(tree, "push", "-q", "origin", `feat/39${name}-solo`);
+    return tree;
+  };
+  const soloFirst = soloTree("1", firstEnd), soloSecond = soloTree("2", secondEnd);
+
+  const endpoints = cp.inventoryWork({ checkout: code, tickets: {
+    389: { owner: { worktree: pushTree, branch: "feat/389-pushurl", handle: { host } } },
+    391: { owner: { worktree: soloFirst, branch: "feat/391-solo", handle: { host } } },
+    392: { owner: { worktree: soloSecond, branch: "feat/392-solo", handle: { host } } },
+  } }, { host, remote: "origin" });
+  const on = (n) => Object.values(endpoints).find((w) => w.ticket === n);
+  assert.equal(on(389).unpushed, false, "a branch pushed through a separate push URL reads as pushed");
+  assert.equal(on(391).unpushed, false);
+  assert.equal(on(392).unpushed, false, "two worktrees whose origin names different endpoints are each read on their own");
+  assert.equal(on(392).comparedRemote, `origin (${secondEnd.replaceAll("\\", "/")})`);
+
   assert.equal(cp.displayUrl("https://user:secret@github.com/acme/screenplay.git"), "https://github.com/acme/screenplay.git", "credentials never reach the work entry");
   assert.equal(cp.displayUrl("git@github.com:acme/screenplay.git"), "github.com:acme/screenplay.git");
   assert.equal(cp.displayUrl("C:\\repos\\other.git"), "C:/repos/other.git");
