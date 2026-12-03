@@ -186,7 +186,7 @@ const clashAt = (
         : row.arrays.lineStarts[entry]!,
 });
 
-export interface DeclarationSite {
+interface DeclarationSite {
   readonly uri: string;
   readonly line: number;
   readonly endLine: number;
@@ -218,7 +218,7 @@ const declarationSiteOf = (
 const locateDeclarationDiagnostic = (
   diagnostic: DeclarationDiagnostic,
   sources: ReadonlyMap<number, DeclarationSource>,
-  root: ProgramRoot,
+  root: ProgramRoot | undefined,
 ): DeclarationSite | undefined => {
   const site = declarationSiteOf(
     sources.get(chunkOfAddress(diagnostic.declaration)),
@@ -227,7 +227,7 @@ const locateDeclarationDiagnostic = (
   if (site) {
     return site;
   }
-  const at = diagnostic.address === null ? undefined : root.locationOf(diagnostic.address);
+  const at = diagnostic.address === null ? undefined : root?.locationOf(diagnostic.address);
   return at ? { uri: at.uri, line: at.startLine, endLine: at.startLine } : undefined;
 };
 
@@ -833,12 +833,41 @@ export class ChunkStore {
       declarationIds.set(uri, id);
     }
 
+    let sources: Map<number, DeclarationSource> | undefined;
+    const sourcesByChunk = (): ReadonlyMap<number, DeclarationSource> => {
+      if (!sources) {
+        sources = new Map();
+        for (const list of byScript.values()) {
+          for (const { source, chunk } of list) {
+            sources.set(chunkId(chunk), source);
+          }
+        }
+      }
+      return sources;
+    };
+    const keptWarnings = (): readonly DeclarationDiagnostic[] =>
+      this._declarationWarnings.filter((warning) =>
+        sourcesByChunk().has(chunkOfAddress(warning.declaration)),
+      );
+    const locate = (diagnostic: DeclarationDiagnostic, root?: ProgramRoot) =>
+      locateDeclarationDiagnostic(diagnostic, sourcesByChunk(), root);
+    const publishWarnings = (
+      warnings: readonly DeclarationDiagnostic[],
+      root?: ProgramRoot,
+    ): void => {
+      this.declarationWarningsLastBuild = warnings.map((warning) => ({
+        message: warning.message,
+        site: locate(warning, root),
+      }));
+    };
+
     coverage.emitted = this._writer.emitted - emittedBefore;
     passes.emitted = coverage.emitted;
     this.emittedLastBuild = coverage.emitted;
     const dropped = this.droppedChunks(build);
     coverage.statements = build.statements + build.failed;
     if (unsupported) {
+      publishWarnings(keptWarnings());
       return { unsupported, coverage, declarationsChanged: true };
     }
     const functionChunks = new Set(this._functionChunks);
@@ -875,6 +904,7 @@ export class ChunkStore {
       },
     );
     if (unsupported || !definitions) {
+      publishWarnings(keptWarnings());
       return { unsupported, coverage, declarationsChanged };
     }
     const root = new ProgramRoot({
@@ -908,19 +938,7 @@ export class ChunkStore {
           build.placedFor?.get(statement) ?? build.chunkOf.get(statement),
       );
     }
-    let sources: Map<number, DeclarationSource> | undefined;
-    const sourcesByChunk = (): ReadonlyMap<number, DeclarationSource> => {
-      if (!sources) {
-        sources = new Map();
-        for (const list of byScript.values()) {
-          for (const { source, chunk } of list) {
-            sources.set(chunkId(chunk), source);
-          }
-        }
-      }
-      return sources;
-    };
-    let warnings = this._declarationWarnings;
+    let warnings = keptWarnings();
     let failure: DeclarationDiagnostic | undefined;
     if (declarationsChanged || this._declarationsFailed) {
       this.initializerRuns += 1;
@@ -936,15 +954,10 @@ export class ChunkStore {
         this._declarationWarnings = warnings;
       }
     }
-    const locate = (diagnostic: DeclarationDiagnostic) =>
-      locateDeclarationDiagnostic(diagnostic, sourcesByChunk(), root);
-    this.declarationWarningsLastBuild = warnings.map((warning) => ({
-      message: warning.message,
-      site: locate(warning),
-    }));
+    publishWarnings(warnings, root);
     if (failure) {
       const error = new Error(failure.message);
-      const site = locate(failure);
+      const site = locate(failure, root);
       throw site ? new StatementFailure(site.uri, site.line, error, site.endLine) : error;
     }
     if (commit) {

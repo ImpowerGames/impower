@@ -26,6 +26,26 @@ function session(initial: string) {
   let version = 1;
   let program = c.compile().program;
   let root = program.chunks!;
+  const recompile = (find: string, replace: string) => {
+    const offset = text.indexOf(find);
+    expect(offset, `"${find}" is in the script`).toBeGreaterThanOrEqual(0);
+    version += 1;
+    c.compiler.updateDocument({
+      textDocument: { uri: MAIN_URI, version },
+      contentChanges: [
+        {
+          range: {
+            start: posAt(text, offset),
+            end: posAt(text, offset + find.length),
+          },
+          text: replace,
+        },
+      ],
+    });
+    text = text.slice(0, offset) + replace + text.slice(offset + find.length);
+    program = c.compile().program;
+    return program;
+  };
   return {
     get root() {
       return root;
@@ -42,25 +62,9 @@ function session(initial: string) {
     get build() {
       return c.compiler.lastProgramBuild!;
     },
+    recompile,
     edit(find: string, replace: string) {
-      const offset = text.indexOf(find);
-      expect(offset, `"${find}" is in the script`).toBeGreaterThanOrEqual(0);
-      version += 1;
-      c.compiler.updateDocument({
-        textDocument: { uri: MAIN_URI, version },
-        contentChanges: [
-          {
-            range: {
-              start: posAt(text, offset),
-              end: posAt(text, offset + find.length),
-            },
-            text: replace,
-          },
-        ],
-      });
-      text = text.slice(0, offset) + replace + text.slice(offset + find.length);
-      program = c.compile().program;
-      expect(program.chunks).toBeDefined();
+      expect(recompile(find, replace).chunks).toBeDefined();
       root = program.chunks!;
       return root;
     },
@@ -420,6 +424,20 @@ describe("a bad initializer", () => {
     expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
     s.edit("continues = true", "continues = false");
     expect(reportsOf(s.program)).toEqual([]);
+  });
+
+  it("keeps an initializer's warning while an edit elsewhere leaves the script with no program", () => {
+    const s = session(
+      WARNING_SCRIPT.replace("scene start\n", "store scores = { 1 }\n\nscene start\n  Hello.\n"),
+    );
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+    const broken = s.recompile("  Hello.", "  You have {LIST_COUNT(scores)}.");
+    expect(broken.chunks).toBeUndefined();
+    expect(reportsOf(broken).filter(({ severity }) => severity === DiagnosticSeverity.Warning)).toEqual([
+      JOIN_WARNING_AT(5),
+    ]);
+    s.edit("  You have {LIST_COUNT(scores)}.", "  Hello.");
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
   });
 });
 
