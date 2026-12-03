@@ -1,5 +1,7 @@
+import vm from "node:vm";
 import { describe, expect, test } from "vitest";
 import grammar from "../../language/sparkdown.language-grammar.json";
+import { parseSource } from "./grammarSnapshot";
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 import { programCompiler } from "../program/programHarness";
 
@@ -45,12 +47,26 @@ describe("a define header missing `as`", () => {
     ]);
   });
 
+  test("a `with` or `as` after the name is not read as a parent before a method", () => {
+    for (const define of [
+      "define X with with f() return 1 end end",
+      "define X as with f() return 1 end end",
+    ]) {
+      expect(parseSource(define).toString(), define).not.toContain("LuauMethodDefinition");
+    }
+    expect(parseSource("define X typewriter with f() return 1 end end").toString()).toContain(
+      "LuauMethodDefinition",
+    );
+  });
+
   test("an unfinished header with trailing spaces is read without backtracking", () => {
-    const begin = new RegExp(grammar.repository.LuauDefine.begin, "muy");
     const line = `define display${" ".repeat(64)}`;
-    const started = performance.now();
-    expect(begin.exec(line)?.[0]).toBe(line);
-    expect(performance.now() - started).toBeLessThan(1000);
+    const matched = vm.runInNewContext(
+      'new RegExp(begin, "muy").exec(line)?.[0]',
+      { begin: grammar.repository.LuauDefine.begin, line },
+      { timeout: 1000 },
+    );
+    expect(matched).toBe(line);
   });
 
   test("a word after a parent is not read as a missing `as`", () => {
