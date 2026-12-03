@@ -1,16 +1,10 @@
-import { readFileSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { readRepos, ticketsRepo } from "../repos.mjs";
-import { RequestIndexUnreadable, isAnswered, openRequestIndex } from "../skills/ask-maintainer/request-index.mjs";
+import { RequestIndexUnreadable, openRequestIndex } from "../skills/ask-maintainer/request-index.mjs";
 import { baseName, isShellCommandString, programBefore, readCommand } from "./typed-issue-hook.mjs";
 
 const TOOL = "node .agents/skills/ask-maintainer/maintainer-request.mjs";
 const MUTATING_ISSUE_ACTIONS = new Set(["comment", "edit", "close", "reopen", "delete", "lock", "unlock", "pin", "unpin", "transfer"]);
-const PUBLISHING = { issue: new Set(["create", "new", "comment", "edit", "close", "reopen"]), pr: new Set(["create", "new", "comment", "edit", "review", "close", "merge", "reopen"]) };
-const TEXT_FLAGS = new Set(["-b", "--body", "-t", "--title", "-c", "--comment", "--subject"]);
-const FILE_FLAGS = new Set(["-F", "--body-file"]);
 const GH_VALUE_FLAGS = new Set([
   "-R", "--repo", "-b", "--body", "-F", "--body-file", "-t", "--title", "-c", "--comment", "-r", "--reason", "-l", "--label", "-a", "--assignee",
   "-m", "--milestone", "-p", "--project", "-T", "--template", "-B", "--base", "-H", "--head", "--subject", "--add-label", "--remove-label",
@@ -151,10 +145,10 @@ const WEB_REQUEST = new Set(["invoke-restmethod", "irm", "invoke-webrequest", "i
 const CURL_SHORT_VALUE = "AbcCdDeEFHKmoQrtTuUwxXyYzP";
 const CURL_LONG_VALUE = new Set(["--header", "--output", "--user", "--user-agent", "--referer", "--write-out", "--config", "--cookie", "--cookie-jar", "--cacert", "--cert", "--key", "--proxy", "--max-time", "--connect-timeout", "--retry", "--range", "--resolve", "--connect-to", "--oauth2-bearer", "--variable", "--expand-url"]);
 const CURL_LONG_DATA = /^--(data(-ascii|-raw|-binary|-urlencode)?|form(-string)?|json)$/;
-const CURL_SHORT_DATA = { d: "data", F: "form" };
+const CURL_SHORT_DATA = new Set(["d", "F"]);
 
 function curlRequest(args) {
-  const request = { urls: [], method: null, data: [], get: false, upload: false };
+  const request = { urls: [], method: null, data: false, get: false, upload: false };
   for (let i = 0; i < args.length; i++) {
     const t = args[i].text;
     const eq = t.startsWith("--") ? t.indexOf("=") : -1;
@@ -166,7 +160,10 @@ function curlRequest(args) {
     else if (name === "--upload-file") {
       value();
       request.upload = true;
-    } else if (CURL_LONG_DATA.test(name)) request.data.push({ kind: name === "--json" ? "json" : name.startsWith("--form") ? "form" : name === "--data-raw" ? "raw" : "data", value: value() });
+    } else if (CURL_LONG_DATA.test(name)) {
+      value();
+      request.data = true;
+    }
     else if (CURL_LONG_VALUE.has(name) || t.startsWith("--")) {
       if (CURL_LONG_VALUE.has(name)) value();
     } else if (/^-[A-Za-z]$/.test(t)) {
@@ -174,7 +171,7 @@ function curlRequest(args) {
       if (letter === "G") request.get = true;
       if (!CURL_SHORT_VALUE.includes(letter)) continue;
       const v = args[++i]?.text ?? "";
-      if (CURL_SHORT_DATA[letter]) request.data.push({ kind: CURL_SHORT_DATA[letter], value: v });
+      if (CURL_SHORT_DATA.has(letter)) request.data = true;
       else if (letter === "X") request.method = v.toUpperCase();
       else if (letter === "T") request.upload = true;
     } else if (!t.startsWith("-")) request.urls.push(t);
@@ -185,7 +182,7 @@ function curlRequest(args) {
 const WEB_NAMED = { "-uri": "uri", "-method": "method", "-custommethod": "method", "-body": "body", "-infile": "infile" };
 
 function webRequest(args) {
-  const request = { urls: [], method: null, data: [], files: [], get: false, upload: false, unread: false, defaultMethod: "GET" };
+  const request = { urls: [], method: null, defaultMethod: "GET" };
   for (let k = 0; k < args.length; k++) {
     const text = args[k].text;
     if (!text.startsWith("-")) {
@@ -197,15 +194,6 @@ function webRequest(args) {
     const token = args[++k];
     if (name === "uri") request.urls.push(token?.text ?? "");
     else if (name === "method") request.method = (token?.text ?? "").toUpperCase();
-    else if (name === "body") {
-      if (token?.quoted && !/^\$/.test(token.text)) request.data.push(token.text);
-      else request.unread = true;
-      request.body = true;
-    } else {
-      if (token && !/^\$/.test(token.text)) request.files.push(token.text);
-      else request.unread = true;
-      request.body = true;
-    }
   }
   return request;
 }
@@ -325,7 +313,7 @@ function refusedForm(scanned, methods, plain, example, methodFlag) {
 function changes(request) {
   if (request.method) return !["GET", "HEAD"].includes(request.method);
   if (request.defaultMethod === "GET") return false;
-  return request.upload || ((request.data.length > 0 || Boolean(request.body)) && !request.get);
+  return request.upload || (request.data && !request.get);
 }
 
 function indexFailure(problem) {
@@ -344,234 +332,7 @@ function touchReason({ number, action }, repo) {
   return `${repo}#${number} is a maintainer request, and only the ask-maintainer tool comments on, edits, closes or reopens one: an agent posts with the maintainer's login, so a direct comment or close would read as the maintainer's own answer. ${next} Read the answer with \`${TOOL} read ${number}\` and record it with \`${TOOL} record ${number}\`.`;
 }
 
-function localPath(file) {
-  if (file === "~" || file.startsWith("~/")) return path.join(os.homedir(), file.slice(1));
-  const msys = process.platform === "win32" ? /^\/([a-zA-Z])(\/.*|)$/.exec(file) : null;
-  return msys ? `${msys[1]}:${msys[2] || "/"}` : file;
-}
-
-function readBodyFiles(file, cwds) {
-  const local = localPath(file);
-  const places = path.isAbsolute(local) ? [path.resolve(local)] : cwds.filter((cwd) => cwd !== null).map((cwd) => path.resolve(cwd, local));
-  const texts = [];
-  for (const place of new Set(places)) {
-    try {
-      texts.push(readFileSync(place, "utf8"));
-    } catch {
-    }
-  }
-  return texts;
-}
-
-const CHANGES_DIRECTORY = new Set(["cd", "chdir", "set-location", "sl"]);
-const PUSHES_DIRECTORY = new Set(["pushd", "push-location"]);
-const POPS_DIRECTORY = new Set(["popd", "pop-location"]);
-
-function moveTo(cwd, args) {
-  const rest = args.filter((a) => !/^-(?:LiteralPath|Path)$/i.test(a.text) && a.text !== "--");
-  const target = rest[0]?.text;
-  if (rest.length !== 1 || !target || target === "-" || /^[+-]\d+$/.test(target) || /[$`*?]/.test(target)) return null;
-  const local = localPath(target);
-  if (path.isAbsolute(local)) return path.resolve(local);
-  return cwd === null ? null : path.resolve(cwd, local);
-}
-
-const union = (...lists) => [...new Set(lists.flat())];
-
-function nextDirectory(seg, positions, place) {
-  const at = [...positions].find((k) => k < seg.length && !/^[A-Za-z_][A-Za-z0-9_]*=/.test(seg[k].text));
-  const name = at === undefined ? null : baseName(seg[at]);
-  const args = at === undefined ? [] : seg.slice(at + 1);
-  const moved = () => union(place.cwds, place.cwds.map((cwd) => moveTo(cwd, args)));
-  if (CHANGES_DIRECTORY.has(name)) return { cwds: moved(), stack: place.stack };
-  if (PUSHES_DIRECTORY.has(name)) return { cwds: moved(), stack: [...place.stack, place.cwds] };
-  if (POPS_DIRECTORY.has(name)) return args.length || !place.stack.length ? { cwds: union(place.cwds, [null]), stack: [] } : { cwds: union(place.cwds, place.stack.at(-1)), stack: place.stack.slice(0, -1) };
-  return place;
-}
-
-function transportValues(text) {
-  const trimmed = text.trim();
-  try {
-    const data = JSON.parse(trimmed);
-    if (data && typeof data === "object" && !Array.isArray(data)) return { texts: ["body", "title"].map((key) => data[key]).filter((value) => typeof value === "string"), raw: [] };
-  } catch {
-  }
-  if (/^[\w.[\]-]+=[^&]*(?:&[\w.[\]-]+=[^&]*)*$/.test(trimmed)) {
-    const form = new URLSearchParams(trimmed);
-    return { texts: ["body", "title"].flatMap((key) => form.getAll(key)), raw: [] };
-  }
-  return { texts: [], raw: [text] };
-}
-
-function oneRepo(urls) {
-  const repos = [...new Set(urls.map(endpointRepo).filter(Boolean).map(normalizeRepo))];
-  return repos.length === 1 && urls.every((url) => endpointRepo(url)) ? repos[0] : null;
-}
-
-function publishedText(seg, i, command, cwds) {
-  const base = baseName(seg[i]);
-  const args = seg.slice(i + 1);
-  if (base === "curl" || WEB_REQUEST.has(base)) {
-    const requests = [base === "curl" ? curlRequest(args) : webRequest(args)];
-    return requests
-      .map((request) => ({ ...request, urls: request.urls.filter(githubUrl) }))
-      .filter((request) => request.urls.length && changes(request))
-      .map((request) => {
-        const texts = [];
-        const raw = [];
-        let whole = request.unread === true;
-        const scan = (payload) => {
-          const values = transportValues(payload);
-          texts.push(...values.texts);
-          raw.push(...values.raw);
-        };
-        const entries = request.data.map((entry) => (typeof entry === "string" ? { kind: "body", value: entry } : entry));
-        const isFile = (entry) => base === "curl" && entry.kind !== "raw" && entry.kind !== "form" && entry.value.startsWith("@");
-        if (entries.some((entry) => isFile(entry) && entry.value === "@-")) whole = true;
-        const places = entries.some((entry) => isFile(entry) && entry.value !== "@-") ? cwds : [null];
-        let assembled = false;
-        for (const cwd of places) {
-          const resolved = entries.map((entry) => (!isFile(entry) ? entry.value : entry.value === "@-" ? "" : (readBodyFiles(entry.value.slice(1), [cwd])[0] ?? null)));
-          if (resolved.some((value) => value === null)) continue;
-          assembled = true;
-          const json = [];
-          const data = [];
-          entries.forEach((entry, k) => {
-            if (entry.kind === "json") json.push(resolved[k]);
-            else if (entry.kind === "data" || entry.kind === "raw") data.push(resolved[k]);
-            else scan(resolved[k]);
-          });
-          if (json.length) scan(json.join(""));
-          if (data.length) scan(data.join("&"));
-        }
-        if (!assembled) whole = true;
-        for (const name of request.files ?? []) {
-          const found = readBodyFiles(name, cwds);
-          if (!found.length) whole = true;
-          found.forEach(scan);
-        }
-        return { texts, raw: [...raw, ...(whole ? [command] : [])], destination: oneRepo(request.urls) };
-      });
-  }
-  const texts = [];
-  const raw = [];
-  let whole = false;
-  let destination = null;
-  const file = (name, decode) => {
-    if (name === "-" || name === "@-" || name === "") {
-      whole = true;
-      return;
-    }
-    const found = readBodyFiles(name.replace(/^@/, ""), cwds);
-    if (!found.length) whole = true;
-    for (const text of found) {
-      if (!decode) texts.push(text);
-      else {
-        const values = transportValues(text);
-        texts.push(...values.texts);
-        raw.push(...values.raw);
-      }
-    }
-  };
-  if (base === "gh") {
-    const parsed = ghParse(args);
-    const [group, action, selector] = parsed.positional.map((p, k) => (k < 2 ? p.toLowerCase() : p));
-    if (PUBLISHING[group]?.has(action)) {
-      const url = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/\s]+\/[^/\s]+)\/(?:issues|pull)\/\d+/i.exec(selector ?? "");
-      destination = url?.[1] ?? parsed.values("-R", "--repo").at(-1) ?? envRepo(seg, i);
-      texts.push(...parsed.values(...TEXT_FLAGS));
-      for (const name of parsed.values(...FILE_FLAGS)) file(name, false);
-    } else if (group === "api") {
-      const methods = parsed.values("-X", "--method");
-      if (methods.length && methods.every((m) => READ_METHODS.has(m.toUpperCase()))) return [];
-      destination = endpointRepo(parsed.positional[1] ?? "");
-      const input = parsed.values("--input").length > 0;
-      for (const [name, value] of parsed.flags) {
-        if (GH_API_FIELD_FLAGS.has(name) && !input) {
-          const m = /^(body|title)=([\s\S]*)$/.exec(value);
-          if (!m) continue;
-          if (name !== "-f" && name !== "--raw-field" && m[2].startsWith("@")) file(m[2], false);
-          else texts.push(m[2]);
-        } else if (name === "--input") file(value, true);
-      }
-    } else return [];
-  } else return [];
-  return [{ texts, raw: [...raw, ...(whole ? [command] : [])], destination }];
-}
-
-function unquoted(text, quotes) {
-  const prose = text
-    .replace(/^ {0,3}(```|~~~)[\s\S]*?^ {0,3}\1[^\n]*$/gm, " ")
-    .replace(/`[^`\n]*`/g, " ")
-    .split(/\r?\n/)
-    .filter((line) => !/^\s*>/.test(line))
-    .join("\n");
-  if (!quotes) return prose;
-  return prose
-    .replace(/"[^"\n]*"/g, " ")
-    .replace(/“[^”\n]*”/g, " ");
-}
-
-const VERBS = "decided|decides|approved|approves|agreed|agrees|chose|chosen|chooses|accepted|accepts|confirmed|confirms|signed\\s+off|okayed";
-const HEDGE = /\b(not|never|no|yet|whether|if|to|should|would|will|may|might|can|could|must|once|until|unless|before)\b|n['’]t\b/i;
-
-export function decisionClaim(text, login, { quotes = true } = {}) {
-  const who = `(?:maintainer|${login.replace(/[-]/g, "\\-")})`;
-  const plain = unquoted(text, quotes);
-  const active = new RegExp(`\\b${who}(?:['’]s)?\\b((?:[ \\t]+[\\w'’-]+){0,3}?)[ \\t]+(?:${VERBS})\\b`, "gi");
-  for (const m of plain.matchAll(active)) if (!HEDGE.test(m[1])) return m[0].trim();
-  const fixed = [
-    new RegExp(`\\b(?:${VERBS})\\b(?:[ \\t]+[\\w'’-]+){0,2}?[ \\t]+(?:by|with)[ \\t]+(?:the[ \\t]+)?${who}\\b`, "gi"),
-    new RegExp(`\\bper[ \\t]+(?:the[ \\t]+)?${who}\\b`, "gi"),
-    new RegExp(`\\b${who}['’]s[ \\t]+(?:decision|choice|approval|ruling|sign-off|instruction)\\b`, "gi"),
-  ];
-  for (const pattern of fixed) {
-    for (const m of plain.matchAll(pattern)) {
-      const sentence = plain.slice(0, m.index).split(/[.!?\n]/).at(-1);
-      if (!PENDING.test(sentence.trim().split(/\s+/).slice(-4).join(" "))) return m[0].trim();
-    }
-  }
-  return null;
-}
-
-const PENDING = new RegExp(`${HEDGE.source}|\\b(waiting|awaiting|pending|without|needs?|asks?|asking|requires?)\\b`, "i");
-
-export function citedRequests(text, repos = readRepos(), destination = ticketsRepo(repos)) {
-  const repo = ticketsRepo(repos);
-  const [owner, name] = repo.split("/").map((part) => part.replace(/[.-]/g, (c) => `\\${c}`));
-  const prefix = repos.autolinkPrefix.replace(/-/g, "\\-");
-  const patterns = [
-    new RegExp(`(?<![\\w./-])${prefix}([1-9]\\d*)\\b`, "g"),
-    new RegExp(`(?<![\\w./-])${owner}/${name}#([1-9]\\d*)\\b`, "gi"),
-    new RegExp(`(?<![\\w.-])(?:https?://)?(?:www\\.)?github\\.com/${owner}/${name}/issues/([1-9]\\d*)\\b`, "gi"),
-  ];
-  if (sameRepo(destination, repo)) patterns.push(/(?<![\w/&.-])#([1-9]\d*)\b/g);
-  return [...new Set(patterns.flatMap((pattern) => [...text.matchAll(pattern)].map((m) => Number(m[1]))))];
-}
-
-function claimReason(published, repos, env) {
-  if (!published) return null;
-  const login = repos.maintainer.login;
-  const claim = [...published.texts.map((text) => decisionClaim(text, login)), ...published.raw.map((text) => decisionClaim(text, login, { quotes: false }))].find(Boolean);
-  if (!claim) return null;
-  const cited = [...new Set([...published.texts, ...published.raw].flatMap((text) => citedRequests(text, repos, published.destination)))];
-  const repo = ticketsRepo(repos);
-  const advice = `A decision is the maintainer's only when they answered a maintainer request: cite that request (after \`${TOOL} record <N>\` has read its answer), file one with \`${TOOL} file\`, or write "decided by fallback" when an agent went ahead because no answer came. Quoting an existing record in a blockquote or in quotation marks passes.`;
-  if (!cited.length) return `This text claims a maintainer decision ("${claim}") and cites no answered maintainer request in ${repo}. ${advice}`;
-  let index;
-  try {
-    index = openRequestIndex(repo, env);
-    if (cited.some((number) => isAnswered(index.entry(number)))) return null;
-  } catch (error) {
-    if (error instanceof RequestIndexUnreadable) return indexFailure(error.message);
-    throw error;
-  }
-  const known = cited.map((number) => [number, index.entry(number)]).filter(([, entry]) => entry);
-  const states = known.length ? ` The index has ${known.map(([number, entry]) => `#${number} as ${entry.state}`).join(", ")}; \`${TOOL} read <N>\` refreshes it.` : "";
-  return `This text claims a maintainer decision ("${claim}") and none of the issues it cites (${cited.map((n) => `#${n}`).join(", ")}) is an answered maintainer request in ${repo}.${states} ${advice}`;
-}
-
-export function checkCommentEdit(issue, body, repos, env) {
+export function checkCommentEdit(issue, repos, env) {
   const repo = ticketsRepo(repos);
   try {
     if (openRequestIndex(repo, env).entry(issue)) return touchReason({ number: issue, action: "comment" }, repo);
@@ -579,33 +340,24 @@ export function checkCommentEdit(issue, body, repos, env) {
     if (error instanceof RequestIndexUnreadable) return indexFailure(error.message);
     throw error;
   }
-  return claimReason({ texts: [body], raw: [], destination: repo }, repos, env);
+  return null;
 }
 
 function decideAt(command, shell, depth, context) {
   if (typeof command !== "string" || command.length === 0 || depth > 3) return null;
   if (shell !== "powershell" && shell !== "bash") return decideAt(command, "bash", depth, context) ?? decideAt(command, "powershell", depth, context);
   const { segments, subs } = readCommand(command, shell);
-  const start = context.place ?? { cwds: [context.cwd === undefined ? process.cwd() : context.cwd], stack: [] };
-  let visited = start.cwds;
-  for (let walk = start, k = 0; k < segments.length; k++) {
-    walk = nextDirectory(segments[k].tokens, segments[k].positions, walk);
-    visited = union(visited, walk.cwds);
-  }
   for (const sub of subs) {
-    const inner = decideAt(sub, shell, depth + 1, { ...context, place: { cwds: visited, stack: [] } });
+    const inner = decideAt(sub, shell, depth + 1, context);
     if (inner) return inner;
   }
-  let place = start;
   for (const { tokens: seg, positions } of segments) {
-    place = nextDirectory(seg, positions, place);
-    const cwds = place.cwds;
     for (let i = 0; i < seg.length; i++) {
       const tok = seg[i];
       if (tok.quoted && isShellCommandString(seg, i, positions)) {
         const program = programBefore(seg, i - 1);
         const innerShell = program >= 0 && /^(pwsh|powershell)$/.test(baseName(seg[program])) ? "powershell" : program >= 0 ? "bash" : shell;
-        const inner = decideAt(tok.text, innerShell, depth + 1, { ...context, place });
+        const inner = decideAt(tok.text, innerShell, depth + 1, context);
         if (inner) return inner;
       }
       if (!positions.has(i) || !["gh", "curl", "invoke-restmethod", "irm", "invoke-webrequest", "iwr"].includes(baseName(tok))) continue;
@@ -623,17 +375,13 @@ function decideAt(command, shell, depth, context) {
           throw error;
         }
       }
-      for (const published of publishedText(seg, i, command, cwds)) {
-        const claim = claimReason(published, context.repos, context.env);
-        if (claim) return claim;
-      }
     }
   }
   return null;
 }
 
-export function decide(command, shell, { cwd, repos = readRepos(), env = process.env } = {}) {
-  return decideAt(command, shell, 0, { cwd, repos, repo: ticketsRepo(repos), env });
+export function decide(command, shell, { repos = readRepos(), env = process.env } = {}) {
+  return decideAt(command, shell, 0, { repo: ticketsRepo(repos), env });
 }
 
 export async function main() {
@@ -642,7 +390,7 @@ export async function main() {
   const payload = JSON.parse(raw);
   const tool = String(payload?.tool_name ?? "").toLowerCase();
   const command = payload?.tool_input?.command;
-  const reason = decide(command, tool === "powershell" ? "powershell" : tool === "bash" ? "bash" : undefined, { cwd: typeof payload.cwd === "string" && payload.cwd ? payload.cwd : undefined });
+  const reason = decide(command, tool === "powershell" ? "powershell" : tool === "bash" ? "bash" : undefined);
   if (reason) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } }));
 }
 
