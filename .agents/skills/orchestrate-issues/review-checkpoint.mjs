@@ -152,11 +152,18 @@ export function audit(state, decisions) {
     else if (!(Date.parse(inForce.publishedAt) <= launch)) violations.push(`round ${r} launched at ${first.time}, before extension ${inForce.id} was published at ${inForce.publishedAt}`);
   }
   for (const c of state.changedPlans ?? []) violations.push(`${c.file} declares round ${c.round}'s planned reviewers as ${c.declared}, but the round was planned with ${c.planned}; a round's planned reviewers never change`);
-  const events = [...state.completions.map((c) => ({ ...c, kind: "completed" })), ...state.launches.map((l) => ({ ...l, kind: "launching" }))].sort(byTime);
+  const events = [...state.completions.map((c) => ({ ...c, time: c.recordedAt ?? c.time, kind: "completed" })), ...state.launches.map((l) => ({ ...l, kind: "launching" }))].sort(byTime);
   let highest = 0;
-  const completeOn = new Map();
+  const completeOn = new Map(), completedIds = new Map();
   for (const e of events) {
-    if (e.kind === "completed") { highest = Math.max(highest, e.round); if (e.complete) completeOn.set(e.round, e.reviewedHead); continue; }
+    if (e.kind === "completed") {
+      highest = Math.max(highest, e.round);
+      const ids = completedIds.get(e.round) ?? new Set();
+      if (e.reviewerId) ids.add(e.reviewerId);
+      completedIds.set(e.round, ids);
+      if (e.plannedRoundReviewers ? e.plannedRoundReviewers.every((id) => ids.has(id)) : e.complete) completeOn.set(e.round, e.reviewedHead);
+      continue;
+    }
     if (completeOn.has(e.round) && e.head && e.head !== completeOn.get(e.round)) violations.push(`${e.file} launched a round ${e.round} reviewer on ${e.head} at ${e.time}, after round ${e.round} completed on ${completeOn.get(e.round)}; a reviewer on a corrected head is a new round`);
     if (e.round < highest) violations.push(`${e.file} launched a round ${e.round} reviewer at ${e.time}, after round ${highest} completed; a restarted count is not a new round`);
   }
