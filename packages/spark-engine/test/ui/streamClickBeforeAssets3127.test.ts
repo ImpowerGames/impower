@@ -6,7 +6,7 @@ import { wire } from "./harness/wireMessages";
 const LONG = "The first message has plenty of words to type slowly.";
 const FINAL = "The final message.";
 
-const SOURCE = `define ui as config with
+const source = (line: string) => `define ui as config with
   layouts_initial = { "textbox" }
 end
 
@@ -16,6 +16,10 @@ end
 
 define painting as image with
   src = "https://example.com/painting.png"
+end
+
+define chime as audio with
+  src = "https://example.com/chime.wav"
 end
 
 screen textbox {
@@ -44,7 +48,7 @@ stream handset {
 
 scene start
   JO: Ready to go.
-  [[show backdrop painting]] JO [message]: ${LONG}
+${line}
   JO [message]: The following message.
   JO [message]: ${FINAL}
 end
@@ -70,8 +74,8 @@ async function release(h: Harness) {
   await flushMicrotasks(20);
 }
 
-async function start() {
-  const h = createHarness(SOURCE, 0, {
+async function start(line: string) {
+  const h = createHarness(source(line), 0, {
     reactive: true,
     autoOpenAll: false,
     holdPresence: true,
@@ -116,7 +120,7 @@ const firstBubble = (h: Harness) =>
 
 describe("a click while a gathered stream run's first line waits for its images (#3127)", () => {
   test("keeps the line's picture and still finishes the run once the line presents", async () => {
-    const h = await start();
+    const h = await start(`  [[show backdrop painting]] JO [message]: ${LONG}`);
     const gate = holdPaintingReadiness(h);
     await click(h);
     const waiting = current(h);
@@ -137,6 +141,40 @@ describe("a click while a gathered stream run's first line waits for its images 
     expect(first?.instructions.map((i: any) => i.text).join("")).toBe(LONG);
     expect(first?.instant).toBe(true);
     expect(heldUntilReady).toBe(true);
+    expect(current(h) === waiting).toBe(false);
+    expect((current(h)?._instructions?.text?.["dialogue"] ?? []).map((i: any) => i.text).join("")).toBe(FINAL);
+  });
+
+  test("finishes the run with the line's picture when the line's sound never loads", async () => {
+    const h = await start(`  ((play music chime))
+  [[show backdrop painting]] JO [message]: ${LONG}`);
+    const audio = h.game.module.audio;
+    const schedule = audio.schedule.bind(audio);
+    const isReady = audio.isReady.bind(audio);
+    const stalled = new Set<number>();
+    vi.spyOn(audio, "schedule").mockImplementation((channel, sequence, autoTrigger) => {
+      const id = schedule(channel, sequence, autoTrigger);
+      if (JSON.stringify(sequence).includes("chime")) {
+        stalled.add(id);
+      }
+      return id;
+    });
+    vi.spyOn(audio, "isReady").mockImplementation((id) => !stalled.has(id) && isReady(id));
+    await click(h);
+    const waiting = current(h);
+    expect(waiting?._instructions?.auto).toBe(true);
+    expect(waiting?._startedExecution).toBe(false);
+    expect(stalled.size).toBeGreaterThan(0);
+    await click(h);
+    for (let count = 0; count < 12; count++) {
+      await release(h);
+      await tick(h, 10);
+    }
+    expect(h.game.module.ui.image.shown("backdrop")?.assets).toEqual(["painting"]);
+    expect(backdropShows(h)).toHaveLength(1);
+    const first = firstBubble(h);
+    expect(first?.instructions.map((i: any) => i.text).join("")).toBe(LONG);
+    expect(first?.instant).toBe(true);
     expect(current(h) === waiting).toBe(false);
     expect((current(h)?._instructions?.text?.["dialogue"] ?? []).map((i: any) => i.text).join("")).toBe(FINAL);
   });
