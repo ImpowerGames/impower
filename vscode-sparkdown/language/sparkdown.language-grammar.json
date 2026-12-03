@@ -5087,7 +5087,7 @@
     "DialogueCharacterPosition": {
       "tag": "meta",
       "name": "constant.character.escape.dialogue.character.position.sd",
-      "match": "((?:[^\\S\\n\\r]))(\\[)((?:[^\\S\\n\\r])*)(.*?)((?:[^\\S\\n\\r])*)(\\])",
+      "match": "((?:[^\\S\\n\\r]))(\\[)((?:[^\\S\\n\\r])*)([^\\r\\n]*?)((?:[^\\S\\n\\r])*)(\\])",
       "captures": {
         "1": {
           "patterns": [
@@ -5130,7 +5130,7 @@
     "DialogueCharacterPositionContent": {
       "tag": "labelName",
       "name": "entity.name.label.dialogue.character.variant.sd",
-      "match": "(.+$)"
+      "match": "([^\\r\\n]+$)"
     },
     "Action": {
       "patterns": [

@@ -45,6 +45,8 @@ const CUES: readonly (readonly [label: string, cue: string])[] = [
   ["a byte order mark before the variant", "Mia﻿[<]"],
   ["leading directives and a line separator inside the variant", "[[hide portrait]] [[hide backdrop]] Mia [< ]"],
   ["a paragraph separator inside the variant", "Mia [> ]"],
+  ["leading directives and a line separator between variant words", "[[hide portrait]] Mia [two words]"],
+  ["a paragraph separator between variant words", "Mia [two words]"],
 ];
 
 const ROWS = CUES.flatMap(([label, cue]) => [

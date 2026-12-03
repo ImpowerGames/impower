@@ -1,3 +1,5 @@
+import { ONIGURUMA_SPACE_RANGES } from "@impower/textmate-grammar-tree/src/grammar/utils/onigurumaRanges";
+
 export interface CuePart {
   text: string;
   from: number;
@@ -12,7 +14,16 @@ export interface CueReading {
   variant?: CuePart;
 }
 
-const WS = "[\\t\\v\\f \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]";
+const LINE_BREAKS = new Set([0x0a, 0x0d]);
+
+const WS = `[${ONIGURUMA_SPACE_RANGES.split(",")
+  .flatMap((range) => {
+    const [from, to = from] = range.split("-").map((hex) => parseInt(hex, 16)) as [number, number?];
+    return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  })
+  .filter((code) => !LINE_BREAKS.has(code))
+  .map((code) => `\\u${code.toString(16).padStart(4, "0")}`)
+  .join("")}]`;
 
 const LUAU_NAME_END = "(?![a-zA-Z0-9_]|@[a-zA-Z0-9_])";
 
@@ -32,7 +43,7 @@ const ONLY_CUE_TAIL = new RegExp(`^${CUE_TAIL}${WS}*$`);
 
 const PARENTHETICAL = new RegExp(`^(${WS})([(]${WS}*[^()\\r\\n]*?${WS}*[)])`);
 
-const VARIANT = new RegExp(`^(${WS}\\[${WS}*)(.*?)${WS}*\\]`);
+const VARIANT = new RegExp(`^(${WS}\\[${WS}*)([^\\r\\n]*?)${WS}*\\]`);
 
 const SPEAKER_BEING_WRITTEN = new RegExp(
   `^(.*[^\\s])${WS}+as${WS}+((?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]*)*)?)$`,

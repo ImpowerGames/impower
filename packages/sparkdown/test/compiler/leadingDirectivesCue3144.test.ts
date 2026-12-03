@@ -53,6 +53,7 @@ describe("leading directives before a speaker with a cue (#3144)", () => {
     ["ADA [re[ceive]]", "re[ceive"],
     [`${DIRECTIVES} ADA [re[ceive]]`, "re[ceive"],
     [`${DIRECTIVES} ADA [two words]`, "two words"],
+    [`${DIRECTIVES} ADA [two words]`, "two words"],
   ])("a malformed cue `%s` keeps its variant warning on the cue", (cue, written) => {
     const line = `${cue}: Hello there.`;
     const source = `${DEFS}

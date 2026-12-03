@@ -47,7 +47,10 @@ end
 `;
 
 describe("every directive before a speaker runs when the speaker has a cue (#3144)", () => {
-  for (const cue of ["ADA", "ADA [angry]"]) {
+  for (const [cue, variant] of [
+    ["ADA", undefined],
+    ["ADA [angry]", "angry"],
+  ] as const) {
     test(`\`${cue}\` runs both leading directives and keeps its speaker`, async () => {
       const h = createHarness(STORY(cue), 0, {
         reactive: true,
@@ -69,6 +72,10 @@ describe("every directive before a speaker runs when the speaker has a cue (#314
         .filter((message) => message?.method === "ui/write-text" && message.params.target === "character_name")
         .map((message) => message.params.instructions.map((part: { text?: string }) => part.text ?? "").join("").trim());
       expect(names).toContain("ADA");
+      const lines = (h.game.module.ui as any)._state.lineText ?? {};
+      const variantsOf = (target: string) => (lines[target] ?? []).map((line: any) => line.variant);
+      expect(variantsOf("dialogue")).toEqual(variant ? [variant] : []);
+      expect(variantsOf("character_name")).toEqual(variant ? [variant] : []);
     });
   }
 });
