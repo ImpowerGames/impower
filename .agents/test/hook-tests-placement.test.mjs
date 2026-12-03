@@ -50,8 +50,9 @@ const checkedOut = (pattern, file) => {
 
 const read = (file) => { try { return fs.readFileSync(path.join(root, file), "utf8"); } catch (error) { if (error.code === "ENOENT") return null; throw error; } };
 const agentTests = tracked.filter((file) => file.startsWith(".agents/test/"));
+const hookComplete = tracked.filter(underHook).every((file) => fs.existsSync(path.join(root, file)));
 const agentTestText = agentTests.filter((test) => test !== SELF).map(read).filter((text) => text !== null);
-const namedByAgentCheck = (file) => !agentTestText.length || agentTestText.some((text) => text.includes(file));
+const namedByAgentCheck = (file) => !hookComplete || agentTestText.some((text) => text.includes(file));
 
 const shared = new Set();
 for (const [job, patterns] of Object.entries(filters)) {
@@ -129,7 +130,7 @@ while (queue.length) {
     if (underProduct(target) && !needed.has(target)) { needed.set(target, file); queue.push(target); }
   }
 }
-if (hookText.size) {
+if (hookComplete) {
   for (const [target, by] of needed) check(shared.has(target), `${by} uses ${target}, which is neither under .agents/ nor a shared file the Hook Tests filters name; move agent-only tooling under .agents/ or name the shared file`);
   for (const file of shared) check(needed.has(file), `the Hook Tests filters name ${file}, but no agent tooling uses it; a product file joins the filters only when a check reads it`);
   for (const [file, targets] of DATA_MENTIONS) for (const target of targets) check(usedData.has(`${file} ${target}`), `${file} no longer names ${target}; drop it from the data mentions`);
@@ -158,14 +159,14 @@ for (const file of tracked) {
   for (const target of relativeTargets(file, text)) check(!underHook(target), `${file} imports agent tooling ${target}; product code under scripts/ and test/ that the Hook Tests filters do not name does not depend on .agents/, .claude/ or .codex/`);
 }
 if (absentProduct) console.log(`SKIP: ${absentProduct} product files under scripts/ and test/ are outside this checkout, so the Typecheck script-tests job checks their imports`);
-check(hookText.size > 0 || readProduct > 0, "neither agent tooling nor product scripts are in this checkout");
+check(hookComplete || readProduct > 0, "neither agent tooling nor product scripts are in this checkout");
 
 if (failures.length) {
   for (const failure of failures) console.log(`FAIL: ${failure}`);
   process.exitCode = 1;
 } else {
   console.log(`PASS: Hook Tests filters name ${shared.size} shared files individually, each checked out where its jobs run, and no scripts/** or test/**`);
-  if (hookText.size) console.log(`PASS: the ${shared.size} shared files are exactly the product files ${hookText.size} agent tooling files use, and every file a driver check imports starts the driver checks`);
+  if (hookComplete) console.log(`PASS: the ${shared.size} shared files are exactly the product files ${hookText.size} agent tooling files use, and every file a driver check imports starts the driver checks`);
   console.log(`PASS: ${readProduct} product files import no agent tooling`);
   console.log(`PASS: ${toolingFiles.length} files under .agents/scripts/ and .agents/test/ start their Hook Tests jobs; a packages/, docs/ and scripts/bench/ change starts none`);
 }
