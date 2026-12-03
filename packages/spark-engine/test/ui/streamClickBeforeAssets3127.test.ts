@@ -118,6 +118,14 @@ const firstBubble = (h: Harness) =>
     .filter((m: any) => m?.method === "ui/write-text" && /dialogue_bubble-0$/.test(m.params?.target ?? "") && !m.params.held)
     .at(-1)?.params;
 
+const wroteText = (h: Harness, text: string) =>
+  wire(h.messages).some(
+    (m: any) =>
+      m?.method === "ui/write-text" &&
+      !m.params?.held &&
+      (m.params?.instructions ?? []).map((i: any) => i.text).join("") === text,
+  );
+
 describe("a click while a gathered stream run's first line waits for its images (#3127)", () => {
   test("keeps the line's picture and still finishes the run once the line presents", async () => {
     const h = await start(`  [[show backdrop painting]] JO [message]: ${LONG}`);
@@ -143,6 +151,8 @@ describe("a click while a gathered stream run's first line waits for its images 
     expect(heldUntilReady).toBe(true);
     expect(current(h) === waiting).toBe(false);
     expect((current(h)?._instructions?.text?.["dialogue"] ?? []).map((i: any) => i.text).join("")).toBe(FINAL);
+    expect(current(h)?._startedExecution).toBe(true);
+    expect(wroteText(h, FINAL)).toBe(true);
   });
 
   test("finishes the run with the line's picture when the line's sound never loads", async () => {
@@ -177,5 +187,7 @@ describe("a click while a gathered stream run's first line waits for its images 
     expect(first?.instant).toBe(true);
     expect(current(h) === waiting).toBe(false);
     expect((current(h)?._instructions?.text?.["dialogue"] ?? []).map((i: any) => i.text).join("")).toBe(FINAL);
+    expect(current(h)?._startedExecution).toBe(true);
+    expect(wroteText(h, FINAL)).toBe(true);
   });
 });
