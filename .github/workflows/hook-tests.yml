@@ -103,6 +103,8 @@ jobs:
         .agents/skills/ask-maintainer/*.mjs
         .agents/skills/references/*.mjs
         .agents/skills/file-task/SKILL.md
+        .agents/skills/file-bug/references/diagnosis.md
+        .agents/skills/references/runner-filing.md
         .agents/templates/issues/**
         .agents/github-app.mjs
         .claude/agents/**
