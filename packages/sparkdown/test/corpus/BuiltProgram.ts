@@ -13,7 +13,10 @@ export class BuiltProgram implements CaseSource {
   protected _loaded: ProgramRoot;
   protected _positions: Readonly<Record<string, Position>>;
 
-  constructor(protected readonly _folder: string) {
+  constructor(
+    protected readonly _folder: string,
+    protected readonly _projectFiles: ReadonlySet<string>,
+  ) {
     this._loaded = loadProgram(this.bytesOf(binaryFile(BASE_PROGRAM)));
     this._positions = this.positionsOf(BASE_PROGRAM);
   }
@@ -59,7 +62,11 @@ export class BuiltProgram implements CaseSource {
       );
     }
     for (const [key, position] of Object.entries(positions)) {
-      if (typeof position !== "string" || !SOURCE_POSITION.test(position)) {
+      if (
+        typeof position !== "string" ||
+        !SOURCE_POSITION.test(position) ||
+        !this._projectFiles.has(position.slice(0, position.indexOf(":")))
+      ) {
         throw new Error(`${file} in ${this._folder} gives address ${key} the position ${JSON.stringify(position)}.`);
       }
     }

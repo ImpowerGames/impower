@@ -31,6 +31,7 @@ const titlesOf = (test: RunningTest): string[] => {
 };
 
 export interface RecordedTask {
+  readonly pending?: boolean;
   readonly result?: { readonly state?: string; readonly retryCount?: number };
   readonly fails?: boolean;
   readonly concurrent?: boolean;
@@ -40,12 +41,13 @@ export interface RecordedTask {
 }
 
 export const FILE_UNRECORDABLE =
-  "a test of its file failed, is expected to fail, is retried or repeated, or runs concurrently, so no story of the file can be tied for certain to the test that made it";
+  "a test of its file failed, skipped itself, is expected to fail, is retried or repeated, or runs concurrently, so no story of the file can be tied for certain to the test that made it";
 
 export const passedFinally = (test: RecordedTask): boolean => test.result?.state === "pass" && !test.fails;
 
 const ranOnceAlone = (task: RecordedTask): boolean =>
   task.result?.state !== "fail" &&
+  task.pending !== true &&
   task.fails !== true &&
   task.concurrent !== true &&
   (task.retry ?? 0) === 0 &&

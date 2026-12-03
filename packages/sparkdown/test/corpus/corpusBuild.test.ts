@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -81,7 +81,8 @@ describe("the packed-program command", () => {
     expect(edits.expected[2]).toMatchObject({ at: "main.sd:4:1", previous: "main.sd:3:1" });
     expect(edits.expected[6]).toMatchObject({ at: "main.sd:5:1", previous: "main.sd:4:1" });
     for (const corpusCase of [plays, edits]) {
-      replayCase(readCase(corpusRoot, corpusCase), new BuiltProgram(join(buildRoot, "packing", corpusCase.name)));
+      const read = readCase(corpusRoot, corpusCase);
+      replayCase(read, new BuiltProgram(join(buildRoot, "packing", corpusCase.name), new Set(read.project.keys())));
     }
   });
 
@@ -103,35 +104,42 @@ describe("the packed-program command", () => {
     const held = readFileSync(file, "utf8");
     const positions = JSON.parse(held) as Record<string, string>;
     const [first] = Object.keys(positions);
+    const projectFiles = new Set(edits.project.keys());
+    const built = () => new BuiltProgram(folder, projectFiles);
     try {
       const { [first!]: _dropped, ...fewer } = positions;
       writeFileSync(file, JSON.stringify(fewer));
-      expect(() => new BuiltProgram(folder).update(4)).toThrow(`missing ${first}, extra none`);
+      expect(() => built().update(4)).toThrow(`missing ${first}, extra none`);
       writeFileSync(file, JSON.stringify({ ...positions, "9007199254740991": "main.sd:1:1" }));
-      expect(() => new BuiltProgram(folder).update(4)).toThrow("missing none, extra 9007199254740991");
+      expect(() => built().update(4)).toThrow("missing none, extra 9007199254740991");
       writeFileSync(file, JSON.stringify({ ...positions, [first!]: "main.sd:0:1" }));
-      expect(() => new BuiltProgram(folder).update(4)).toThrow(`gives address ${first} the position "main.sd:0:1"`);
+      expect(() => built().update(4)).toThrow(`gives address ${first} the position "main.sd:0:1"`);
+      for (const position of ["missing.sd:1:1", "con.sd:1:1"]) {
+        writeFileSync(file, JSON.stringify({ ...positions, [first!]: position }));
+        expect(() => built().update(4)).toThrow(`gives address ${first} the position "${position}"`);
+      }
       writeFileSync(file, held.replaceAll("\n", "\r\n"));
-      expect(() => new BuiltProgram(folder).update(4)).toThrow("update-4.positions.json holds a carriage return");
+      expect(() => built().update(4)).toThrow("update-4.positions.json holds a carriage return");
     } finally {
       writeFileSync(file, held);
     }
   });
 
-  test("is the command the README names, which packs every case of the corpus into corpus/build", () => {
-    const started = Date.now();
-    const run = spawnSync(process.execPath, [join(REPO_ROOT, "packages", "sparkdown", "scripts", "packCorpus.mjs")], {
-      cwd: REPO_ROOT,
+  test("is the command the README names, which packs a repository's corpus into its corpus/build", () => {
+    const repository = join(scratch, "repository");
+    writeCase(join(repository, "corpus"), plays);
+    writeCase(join(repository, "corpus"), edits);
+    const run = spawnSync(process.execPath, [join(REPO_ROOT, "packages", "sparkdown", "scripts", "packCorpus.mjs"), repository], {
+      cwd: repository,
       encoding: "utf8",
     });
     expect(run.status, run.stderr).toBe(0);
-    const cases = listCases(CORPUS_ROOT);
-    expect(run.stdout).toContain(`Packed ${cases.length} cases`);
-    for (const { area, name } of cases) {
-      for (const file of ["program.bin", "program.positions.json"]) {
-        expect(statSync(join(CORPUS_ROOT, "build", area, name, file)).mtimeMs).toBeGreaterThanOrEqual(started - 1000);
-      }
+    expect(run.stdout).toContain("Packed 2 cases and 1 updates into corpus/build.");
+    const build = join(repository, "corpus", "build", "packing");
+    for (const file of ["plays/program.bin", "plays/program.positions.json", "edits/update-4.bin", "edits/update-4.positions.json"]) {
+      expect(existsSync(join(build, file))).toBe(true);
     }
+    replayCase(readCase(join(repository, "corpus"), edits), new BuiltProgram(join(build, "edits"), new Set(edits.project.keys())));
   }, 120_000);
 
   test("writes, for every case of the corpus, the files a runner with no compiler replays it from", () => {
@@ -141,7 +149,7 @@ describe("the packed-program command", () => {
     expect(packCorpus(CORPUS_ROOT, build).cases).toBe(cases.length);
     for (const ref of cases) {
       const corpusCase = readCase(CORPUS_ROOT, ref);
-      const built = new BuiltProgram(join(build, ref.area, ref.name));
+      const built = new BuiltProgram(join(build, ref.area, ref.name), new Set(corpusCase.project.keys()));
       const exemption = exemptions.get(caseIdOf(ref));
       if (exemption) {
         replayExemptedCase(corpusCase, exemption, built);

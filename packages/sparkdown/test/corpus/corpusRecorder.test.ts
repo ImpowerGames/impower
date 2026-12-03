@@ -46,7 +46,8 @@ describe("which tests the recorder writes cases for", () => {
     const pass = { result: { state: "pass" } };
     const fileOf = (task: object) => ({ ...pass, tasks: [pass, { ...pass, tasks: [task] }] });
     expect(recordableFile(fileOf(pass))).toBe(true);
-    expect(recordableFile(fileOf({ result: { state: "skip" } }))).toBe(true);
+    expect(recordableFile(fileOf({ mode: "skip", result: { state: "skip" } }))).toBe(true);
+    expect(recordableFile(fileOf({ mode: "skip", pending: true, result: { state: "skip" } }))).toBe(false);
     expect(recordableFile(fileOf({ result: { state: "fail" } }))).toBe(false);
     expect(recordableFile(fileOf({ ...pass, fails: true }))).toBe(false);
     expect(recordableFile(fileOf({ ...pass, concurrent: true }))).toBe(false);
@@ -57,16 +58,6 @@ describe("which tests the recorder writes cases for", () => {
 });
 
 describe("recording a case from a test", () => {
-  test("a test that plays a story and then skips itself", (context) => {
-    const { story } = recordedStory(GREETING, "story", recording);
-    expect(story.Continue()).toBe("Hello.\n");
-    context.skip();
-  });
-
-  test("writes no case for a test whose final result is not a pass", () => {
-    expect(finishRecording()).toEqual([]);
-  });
-
   test("a test that makes a story and never plays it", () => {
     const { program } = recordedStory(GREETING, "story", recording);
     expect(program.compiled).toBeDefined();

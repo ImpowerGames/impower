@@ -5,13 +5,16 @@ import { afterAll, describe, expect, test, vi } from "vitest";
 import { readCase, writeCase } from "./caseFiles";
 import { MAIN_FILE, type CorpusCase } from "./caseFormat";
 
-const publishing = vi.hoisted(() => ({ fail: false, lockedWhilePublishing: [] as boolean[] }));
+const publishing = vi.hoisted(() => ({ fail: false, failAside: false, lockedWhilePublishing: [] as boolean[] }));
 
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
   return {
     ...actual,
     renameSync: (from: fs.PathLike, to: fs.PathLike) => {
+      if (publishing.failAside && String(to).includes(".replaced-")) {
+        throw new Error("The file system refused to move the old case aside.");
+      }
       if (String(from).includes(".writing-")) {
         publishing.lockedWhilePublishing.push(actual.existsSync(`${String(to)}.lock`));
         if (publishing.fail) {
@@ -77,6 +80,46 @@ describe("publishing a case", () => {
     expect(fs.readFileSync(join(area, replaced!, MAIN_FILE), "utf8")).toBe(START);
     expect(fs.readFileSync(join(area, staged!, MAIN_FILE), "utf8")).toBe("scene other\nend\n");
     expect(() => writeCase(root, caseOf("scene third\nend\n"))).toThrow(/which an interrupted write left/);
+  });
+
+  test("leaves the old case where it is and names what is left when it cannot be moved aside", () => {
+    const { root, area } = corpusWithCase();
+    publishing.failAside = true;
+    let message = "";
+    try {
+      writeCase(root, caseOf("scene other\nend\n"));
+    } catch (error) {
+      message = (error as Error).message;
+    } finally {
+      publishing.failAside = false;
+    }
+    const [live, staged] = fs.readdirSync(area).sort();
+    expect(live).toBe("a-case");
+    expect(staged).toMatch(/^a-case\.writing-/);
+    expect(message).toContain(`${AREA}/a-case could not be moved into place, and what is left is`);
+    expect(message).toContain(join(area, "a-case"));
+    expect(message).toContain(staged);
+    expect(mainOf(root)).toBe(START);
+  });
+
+  test("refuses to write a case through a linked area, and writes nothing on the other side", () => {
+    const root = fs.mkdtempSync(join(tmpdir(), "corpus-writes-"));
+    const elsewhere = fs.mkdtempSync(join(tmpdir(), "corpus-elsewhere-"));
+    roots.push(root, elsewhere);
+    fs.mkdirSync(join(root, "cases"), { recursive: true });
+    fs.symlinkSync(elsewhere, join(root, "cases", AREA), "junction");
+    expect(() => writeCase(root, caseOf(START))).toThrow(
+      `${AREA}/a-case would be written through ${join(root, "cases", AREA)}, which is a link, so the write could land outside the corpus.`,
+    );
+    expect(fs.readdirSync(elsewhere)).toEqual([]);
+    const link = join(root, "cases", AREA);
+    if (process.platform === "win32") {
+      fs.rmdirSync(link);
+    } else {
+      fs.unlinkSync(link);
+    }
+    expect(fs.existsSync(join(root, "cases", AREA))).toBe(false);
+    expect(fs.existsSync(elsewhere)).toBe(true);
   });
 
   test("refuses to write beside what an interrupted write left, and leaves it in place", () => {

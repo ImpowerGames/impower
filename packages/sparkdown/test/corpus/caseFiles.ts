@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   EDITS_FOLDER,
@@ -357,10 +357,20 @@ const checkOwner = (folder: string, id: string, marks: CaseMarks): void => {
   }
 };
 
+const checkNoLinks = (corpusRoot: string, ref: CaseRef, id: string): void => {
+  const cases = join(corpusRoot, CASES_FOLDER);
+  for (const path of [cases, join(cases, ref.area), caseFolder(corpusRoot, ref)]) {
+    if (existsSync(path) && lstatSync(path).isSymbolicLink()) {
+      throw new Error(`${id} would be written through ${path}, which is a link, so the write could land outside the corpus.`);
+    }
+  }
+};
+
 export const writeCaseFiles = (corpusRoot: string, ref: CaseRef, files: Files): void => {
   const written = parseCase(ref, files);
   const folder = caseFolder(corpusRoot, ref);
   const id = caseIdOf(ref);
+  checkNoLinks(corpusRoot, ref, id);
   holdingLock(folder, id, () => publish(folder, ref, id, written.marks, files));
 };
 
