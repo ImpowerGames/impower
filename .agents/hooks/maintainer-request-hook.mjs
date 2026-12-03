@@ -145,10 +145,10 @@ const WEB_REQUEST = new Set(["invoke-restmethod", "irm", "invoke-webrequest", "i
 const CURL_SHORT_VALUE = "AbcCdDeEFHKmoQrtTuUwxXyYzP";
 const CURL_LONG_VALUE = new Set(["--header", "--output", "--user", "--user-agent", "--referer", "--write-out", "--config", "--cookie", "--cookie-jar", "--cacert", "--cert", "--key", "--proxy", "--max-time", "--connect-timeout", "--retry", "--range", "--resolve", "--connect-to", "--oauth2-bearer", "--variable", "--expand-url"]);
 const CURL_LONG_DATA = /^--(data(-ascii|-raw|-binary|-urlencode)?|form(-string)?|json)$/;
-const CURL_SHORT_DATA = { d: "data", F: "form" };
+const CURL_SHORT_DATA = new Set(["d", "F"]);
 
 function curlRequest(args) {
-  const request = { urls: [], method: null, data: [], get: false, upload: false };
+  const request = { urls: [], method: null, data: false, get: false, upload: false };
   for (let i = 0; i < args.length; i++) {
     const t = args[i].text;
     const eq = t.startsWith("--") ? t.indexOf("=") : -1;
@@ -160,7 +160,10 @@ function curlRequest(args) {
     else if (name === "--upload-file") {
       value();
       request.upload = true;
-    } else if (CURL_LONG_DATA.test(name)) request.data.push({ kind: name === "--json" ? "json" : name.startsWith("--form") ? "form" : name === "--data-raw" ? "raw" : "data", value: value() });
+    } else if (CURL_LONG_DATA.test(name)) {
+      value();
+      request.data = true;
+    }
     else if (CURL_LONG_VALUE.has(name) || t.startsWith("--")) {
       if (CURL_LONG_VALUE.has(name)) value();
     } else if (/^-[A-Za-z]$/.test(t)) {
@@ -168,7 +171,7 @@ function curlRequest(args) {
       if (letter === "G") request.get = true;
       if (!CURL_SHORT_VALUE.includes(letter)) continue;
       const v = args[++i]?.text ?? "";
-      if (CURL_SHORT_DATA[letter]) request.data.push({ kind: CURL_SHORT_DATA[letter], value: v });
+      if (CURL_SHORT_DATA.has(letter)) request.data = true;
       else if (letter === "X") request.method = v.toUpperCase();
       else if (letter === "T") request.upload = true;
     } else if (!t.startsWith("-")) request.urls.push(t);
@@ -179,7 +182,7 @@ function curlRequest(args) {
 const WEB_NAMED = { "-uri": "uri", "-method": "method", "-custommethod": "method", "-body": "body", "-infile": "infile" };
 
 function webRequest(args) {
-  const request = { urls: [], method: null, data: [], files: [], get: false, upload: false, unread: false, defaultMethod: "GET" };
+  const request = { urls: [], method: null, defaultMethod: "GET" };
   for (let k = 0; k < args.length; k++) {
     const text = args[k].text;
     if (!text.startsWith("-")) {
@@ -191,15 +194,6 @@ function webRequest(args) {
     const token = args[++k];
     if (name === "uri") request.urls.push(token?.text ?? "");
     else if (name === "method") request.method = (token?.text ?? "").toUpperCase();
-    else if (name === "body") {
-      if (token?.quoted && !/^\$/.test(token.text)) request.data.push(token.text);
-      else request.unread = true;
-      request.body = true;
-    } else {
-      if (token && !/^\$/.test(token.text)) request.files.push(token.text);
-      else request.unread = true;
-      request.body = true;
-    }
   }
   return request;
 }
@@ -319,7 +313,7 @@ function refusedForm(scanned, methods, plain, example, methodFlag) {
 function changes(request) {
   if (request.method) return !["GET", "HEAD"].includes(request.method);
   if (request.defaultMethod === "GET") return false;
-  return request.upload || ((request.data.length > 0 || Boolean(request.body)) && !request.get);
+  return request.upload || (request.data && !request.get);
 }
 
 function indexFailure(problem) {
