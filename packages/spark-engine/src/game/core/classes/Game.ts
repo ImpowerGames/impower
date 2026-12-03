@@ -27,6 +27,7 @@ import type {
   Stop,
   Value,
   Vm,
+  WatchedCapture,
 } from "@impower/sparkdown/src/vm";
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
@@ -102,10 +103,6 @@ import {
   ObjectValue,
   VariablePointerValue,
 } from "@impower/sparkdown/src/runtime/Value";
-import type {
-  VariableBinding,
-  WriteWatch,
-} from "@impower/sparkdown/src/runtime/VariablesState";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
 import { beatIndexIn } from "../../modules/assets/utils/previewWindow";
 import type { UIState } from "../../modules/ui/classes/UIModule";
@@ -598,26 +595,7 @@ export class Game<T extends M = {}> {
   }
 
 
-  protected _dataWatches: {
-    dataId: string;
-    scope?: string;
-    name: string;
-    blockScope: Map<string, InkObject> | null;
-    pointer: VariablePointerValue | null;
-    pointerState: object | null;
-    binding: VariableBinding | undefined;
-    bindingName: string;
-    last: unknown;
-    written: boolean;
-  }[] = [];
-
-  protected _noteWrite: WriteWatch = (binding, name) => {
-    for (const watch of this._dataWatches) {
-      if (watch.binding === binding && watch.bindingName === name) {
-        watch.written = true;
-      }
-    }
-  };
+  protected _dataWatches: { dataId: string; scope?: string; name: string }[] = [];
 
   protected _simulation?: "none" | "simulating" | "success" | "fail";
   get simulation() {
@@ -1777,116 +1755,6 @@ export class Game<T extends M = {}> {
     ]);
   }
 
-  protected locateWatch(
-    program: ProgramStory,
-    watch: (typeof this._dataWatches)[number],
-  ) {
-    const variablesState = program.state.variablesState;
-    watch.written = false;
-    if (watch.scope === undefined) {
-      watch.binding = null;
-      watch.bindingName = watch.name;
-      watch.last =
-        variablesState.GetGlobalVariableValue(watch.name) ?? undefined;
-      return;
-    }
-    const callStack = program.state.callStack;
-    const frames =
-      program.debugFrames(callStack.currentThread.threadIndex) ?? [];
-    const named = frames.filter((frame) => frame.scope === watch.scope);
-    const held = watch.blockScope;
-    let scope: Map<string, InkObject> | null = null;
-    if (
-      held &&
-      held.has(watch.name) &&
-      named.some((frame) => frame.element.temporaryScopes.includes(held))
-    ) {
-      scope = held;
-    } else {
-      const scopes = named.at(-1)?.element.temporaryScopes ?? [];
-      for (let s = scopes.length - 1; s >= 0 && !scope; s -= 1) {
-        if (scopes[s]!.has(watch.name)) {
-          scope = scopes[s]!;
-        }
-      }
-    }
-    watch.blockScope = scope;
-    if (scope) {
-      const bound = scope.get(watch.name);
-      watch.pointer = bound instanceof VariablePointerValue ? bound : null;
-      watch.pointerState = variablesState;
-    } else if (!watch.pointer || watch.pointerState !== variablesState) {
-      watch.pointer = null;
-      watch.binding = undefined;
-      watch.bindingName = watch.name;
-      watch.last = undefined;
-      return;
-    }
-    const { binding, name } = scope
-      ? variablesState.BindingOf(scope, watch.name)
-      : variablesState.BindingThrough(watch.pointer!);
-    watch.binding = binding;
-    watch.bindingName = name;
-    watch.last = this.valueAtBinding(program, binding, name);
-  }
-
-  protected valueAtBinding(
-    program: ProgramStory,
-    binding: VariableBinding,
-    name: string,
-  ): unknown {
-    if (binding === null) {
-      return (
-        program.state.variablesState.GetGlobalVariableValue(name) ?? undefined
-      );
-    }
-    if (binding instanceof VariablePointerValue) {
-      return binding.closedValue ?? undefined;
-    }
-    return binding.get(name);
-  }
-
-  protected noticingWatchedWrites<T>(work: () => T): T {
-    if (this._dataWatches.length === 0) {
-      return work();
-    }
-    const variables = this.story.state.variablesState;
-    const watching = variables.writeWatch;
-    variables.writeWatch = (binding, name) => {
-      watching?.(binding, name);
-      this._noteWrite(binding, name);
-    };
-    try {
-      return work();
-    } finally {
-      variables.writeWatch = watching;
-    }
-  }
-
-  protected refreshDataWatches() {
-    const program = this.programStory;
-    for (const watch of this._dataWatches) {
-      this.locateWatch(program, watch);
-    }
-  }
-
-  protected dataWatchesChanged(): boolean {
-    const program = this.programStory;
-    let changed = false;
-    for (const watch of this._dataWatches) {
-      if (
-        watch.written &&
-        watch.binding !== undefined &&
-        this.valueAtBinding(program, watch.binding, watch.bindingName) !==
-          watch.last
-      ) {
-        changed = true;
-      }
-      this.locateWatch(program, watch);
-    }
-    return changed;
-  }
-
   protected programBreakpoint(
     address: number | undefined,
     message: string,
@@ -2023,18 +1891,7 @@ export class Game<T extends M = {}> {
           "No variable found at the breakpoint",
         );
       }
-      watches.push({
-        dataId: b.dataId,
-        scope,
-        name,
-        blockScope: null,
-        pointer: null,
-        pointerState: null,
-        binding: undefined,
-        bindingName: name,
-        last: undefined,
-        written: false,
-      });
+      watches.push({ dataId: b.dataId, scope, name });
       const first =
         scope === undefined
           ? (this.firstInSource(declarations) ??
@@ -2046,7 +1903,9 @@ export class Game<T extends M = {}> {
         : this.programBreakpoint(first, "No variable found at the breakpoint");
     });
     this._dataWatches = watches;
-    this.refreshDataWatches();
+    this._vm.setWatches(
+      watches.map((watch) => ({ scope: watch.scope ?? null, name: watch.name })),
+    );
     this.joinBreakAddresses();
     return actual;
   }
@@ -3126,10 +2985,16 @@ export class Game<T extends M = {}> {
 
   protected buildSave(omitDeltaState: boolean, withStory = true): string {
     let story = "";
+    let watchedCells: SaveData["watchedCells"] = [];
     if (withStory) {
       const saved = this._vm.toSave(this._version);
       if (saved.ok) {
         story = saved.save;
+        watchedCells = saved.watched.map((capture) => ({
+          dataId: this._dataWatches[capture.watch]!.dataId,
+          savedAs: capture.savedAs,
+          lineage: capture.lineage,
+        }));
       } else {
         this.Error(
           "The story stands inside a line whose start it did not keep, so it cannot be saved there.",
@@ -3148,6 +3013,9 @@ export class Game<T extends M = {}> {
       simulatedFrom:
         this._simulation !== "none" ? this._simulateFlow : undefined,
     };
+    if (watchedCells.length > 0) {
+      saveData.watchedCells = watchedCells;
+    }
     const ending = this._ending?.kind ?? this.endedAs();
     if (ending) {
       saveData.ending = ending;
@@ -3471,10 +3339,6 @@ export class Game<T extends M = {}> {
         const json = this.checkpointJson(checkpoint);
         return json !== null && this.load(json);
       }
-      for (const watch of this._dataWatches) {
-        watch.pointer = null;
-        watch.pointerState = null;
-      }
       this.finishLoad(saveData, runtime);
       return true;
     } catch (e) {
@@ -3526,6 +3390,25 @@ export class Game<T extends M = {}> {
       : null;
   }
 
+  protected watchedInSave(saveData: SaveData): WatchedCapture[] {
+    const watched: WatchedCapture[] = [];
+    if (!Array.isArray(saveData.watchedCells)) {
+      return watched;
+    }
+    for (const entry of saveData.watchedCells) {
+      const watch = this._dataWatches.findIndex((w) => w.dataId === entry?.dataId);
+      if (
+        watch >= 0 &&
+        Number.isInteger(entry?.savedAs) &&
+        Number.isInteger(entry?.lineage) &&
+        !watched.some((capture) => capture.watch === watch)
+      ) {
+        watched.push({ watch, savedAs: entry.savedAs, lineage: entry.lineage });
+      }
+    }
+    return watched;
+  }
+
   protected loadProgramSave(saveJSON: string): boolean {
     try {
       const saveData: SaveData =
@@ -3545,7 +3428,9 @@ export class Game<T extends M = {}> {
       runtime.pathsExecutedThisFrame = RecencySet.from(
         this.placedExecuted(runtime.pathsExecutedThisFrame.toArray()),
       );
-      const loaded = this._vm.loadSave(saveData.story);
+      const loaded = this._vm.loadSave(saveData.story, {
+        watched: this.watchedInSave(saveData),
+      });
       if (!loaded.ok) {
         throw new Error(loaded.failure.message);
       }
@@ -3553,10 +3438,6 @@ export class Game<T extends M = {}> {
         this.noteChoiceTaken(loaded.chose.choices, loaded.chose.index);
       }
       this.reportDiagnostics(loaded.diagnostics);
-      for (const watch of this._dataWatches) {
-        watch.pointer = null;
-        watch.pointerState = null;
-      }
       this.finishLoad(saveData, runtime);
       return true;
     } catch (e) {
@@ -3672,7 +3553,6 @@ export class Game<T extends M = {}> {
     this._awaiting = null;
 
     this.resetExecutionBudget();
-    this.refreshDataWatches();
 
     this.clearVariableReferences();
     this._coordinator = null;
@@ -3763,7 +3643,6 @@ export class Game<T extends M = {}> {
     this.cancelPreview();
     this._awaiting = null;
     this.resetExecutionBudget();
-    this.refreshDataWatches();
     const origin = {
       depth: this.stoppedDepth(),
       location: this._executingLocation,
@@ -3918,28 +3797,24 @@ export class Game<T extends M = {}> {
           );
         }
         const budget = this._executionStepsRemaining;
-        const run = this.noticingWatchedWrites(() =>
-          this._vm.run({
-            steps: 1,
-            callbackSteps: budget,
-            callDepth: this._callDepthLimit,
-            tunnelAtBase: this._tunnelEndsAtBase ? "end" : "error",
-            recordExecuted: this._breakAddresses.size > 0,
-            recordBeatAddresses: true,
-          }),
-        );
+        const run = this._vm.run({
+          steps: 1,
+          callbackSteps: budget,
+          callDepth: this._callDepthLimit,
+          tunnelAtBase: this._tunnelEndsAtBase ? "end" : "error",
+          recordExecuted: this._breakAddresses.size > 0,
+          recordBeatAddresses: true,
+          watches: this._dataWatches.length > 0 ? "check" : "ignore",
+        });
         this._executionStepsRemaining -= Math.max(0, run.steps - 1);
         const overran = run.steps - 1 > budget;
         this.noteRun(run, overran);
         if (overran) {
           continue;
         }
-        let hit = run.executed.some((address) =>
-          this._breakAddresses.has(address),
-        );
-        if (this._dataWatches.length > 0 && this.dataWatchesChanged()) {
-          hit = true;
-        }
+        const hit =
+          run.executed.some((address) => this._breakAddresses.has(address)) ||
+          run.breaks.some((hit) => hit.kind === "write");
         if (run.stop.kind === "depthLimit") {
           this._vm.end();
           this.Error(
