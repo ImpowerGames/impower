@@ -42,9 +42,16 @@ describe("a define header missing `as`", () => {
   });
 
   test("a method on the header line still reads as a method", () => {
-    expect(errorsIn("define display typewriter with render() return 1 end end")).toEqual([
-      "0:7-25 This define header is missing `as` between `display` and `typewriter`: `define display as typewriter with`.",
-    ]);
+    for (const define of [
+      "define display typewriter with render() return 1 end end",
+      "define display typewriter with --[[note]] render() return 1 end end",
+      "define display typewriter with --[[a]] --[[b]]render() return 1 end end",
+    ]) {
+      expect(errorsIn(define), define).toEqual([
+        "0:7-25 This define header is missing `as` between `display` and `typewriter`: `define display as typewriter with`.",
+      ]);
+      expect(parseSource(define).toString(), define).toContain("LuauMethodDefinition");
+    }
   });
 
   test("a parent named with an `@` part keeps a method on the header line", () => {

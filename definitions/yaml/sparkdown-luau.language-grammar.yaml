@@ -726,14 +726,13 @@ variables:
   _LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_10_: (?:--\[(=*)\[(?:(?!\]\10\])[^\r\n])*\]\10\]{{WS}}*)+
   LUAU_LINE_LEADING_BLOCK_COMMENTS: (?:{{LUAU_PLAIN_BLOCK_COMMENTS}}|{{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*{{LUAU_LONGER_LEVEL_COMMENT_TO_LAST_CLOSE}}{{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*)
   LUAU_DEFINE_HEADER_TO_WITH: (?:{{LUAU_CODE_BEFORE_DEFINE_HEADER}}{{LUAU_NAME_START_BEHIND}}define{{LUAU_DEFINE_HEADER_GAP}}{{LUAU_NAME_BEHIND}}{{LUAU_DEFINE_HEADER_PARENT}}*{{LUAU_DEFINE_HEADER_GAP}}with{{WS}}*{{LUAU_LINE_LEADING_BLOCK_COMMENTS}}?)
-  # lookaround: `\G` is where LuauDefine's begin stopped, so this branch of LuauMethodDefinition's begin opens a method only right after a header the begin itself read; `(?<={{WS}}with)` asks that the begin stopped on its `with` rather than on the trailing space of a header it took without one, and `(?<!{{WS}}as{{WS}}+with)` leaves out `define X as with`, whose `with` LuauInheritanceOperation reads as the parent. It serves the header whose parent is written without its `as` (`define X typewriter with f()`), which LUAU_DEFINE_HEADER_TO_WITH does not rediscover: that rediscovery would have to leave out reserved words, and Oniguruma refuses a lookaround inside a lookbehind. The begin's own LUAU_IDENTIFIER makes that choice here instead.
-  LUAU_AFTER_DEFINE_HEADER_WITH: (?:\G(?<={{WS}}with)(?<!{{WS}}as{{WS}}+with))
-  LUAU_DEFINE_HEADER_NAME_TO_WITH: (?:{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_AS_PARENT_NAMED}}*{{LUAU_DEFINE_HEADER_WITH}}|{{LUAU_DEFINE_HEADER_NAME_NOT_AS}}{{LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS}}|{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*)
-  # lookaround: `(?!as{{LUAU_NAME_END}})` keeps a header whose name was erased (`define as tone with`, the name gone from `define bell as tone with`) from being read as the name `as` with a parent written without its `as`; the third alternative of LUAU_DEFINE_HEADER_NAME_TO_WITH reads it as before, with `tone` left unread. Reordering cannot decide it, since the missing-`as` form must be tried before that bare form; and no tighter name variable exists, since `as` is no Luau keyword and LUAU_IDENTIFIER accepts it.
-  LUAU_DEFINE_HEADER_NAME_NOT_AS: (?:(?!as{{LUAU_NAME_END}}){{LUAU_IDENTIFIER}})
+  # lookaround: `\G` is where LuauDefine's begin stopped, so this branch of LuauMethodDefinition's begin opens a method only right after a header the begin itself read, which LUAU_DEFINE_HEADER_TO_WITH cannot rediscover for a parent written without its `as` (that would mean leaving out reserved words inside a lookbehind, and Oniguruma refuses a lookaround there). `(?<=…)` tells a begin that stopped on its `with`, or on the block comments the missing-`as` form takes after it, from one that stopped on the trailing whitespace of a header it took without `with`, since both leave `\G` before the method's name. Reordering cannot decide it, since the begin has chosen before any child is tried; the define's `end:` cannot, since it does not govern where a child opens; and a scope for the finished header that owns `with` would change the tree of every define, which LuauDefine_begin's readers depend on.
+  LUAU_AFTER_DEFINE_HEADER_WITH: (?:\G(?<={{WS}}with{{LUAU_DEFINE_HEADER_TRAILING_BLOCK_COMMENTS}}))
+  LUAU_DEFINE_HEADER_NAME_TO_WITH: (?:{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_AS_PARENT_NAMED}}*{{LUAU_DEFINE_HEADER_WITH}}|as{{LUAU_NAME_END}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*|{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_AS_PARENT}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*|{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS}}|{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*)
   LUAU_DEFINE_HEADER_TAIL_PART: (?:{{LUAU_DEFINE_HEADER_AS_PARENT}}|{{WS}}+)
   LUAU_DEFINE_HEADER_AS_PARENT_NAMED: (?:{{WS}}+as{{LUAU_NAME_END}}{{WS}}*{{LUAU_IDENTIFIER}})
-  LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS: (?:{{WS}}+{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_WITH}})
+  LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS: (?:{{WS}}+{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_WITH}}{{LUAU_DEFINE_HEADER_TRAILING_BLOCK_COMMENTS}})
+  LUAU_DEFINE_HEADER_TRAILING_BLOCK_COMMENTS: (?:{{WS}}*{{LUAU_PLAIN_BLOCK_COMMENT}})*
   LUAU_DEFINE_HEADER_AS_PARENT: (?:{{WS}}*as{{LUAU_NAME_END}}{{WS}}*{{LUAU_INHERITANCE_PARENT_NAME}}{{LUAU_INHERITANCE_PARENT_GAP}})
   LUAU_INHERITANCE_PARENT_NAME: (?:$|{{LUAU_IDENTIFIER}})
   LUAU_INHERITANCE_PARENT_GAP: (?:$|{{WS}}*)
@@ -1138,6 +1137,7 @@ repository:
       7:
         patterns:
           - { include: "#LuauDefineNameAndInheritance" }
+          - { include: "#LuauComment" }
     patterns:
       - { include: "#LuauComment" }
       - { include: "#LuauPropertyDefinition" }
