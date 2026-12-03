@@ -152,16 +152,26 @@ export function audit(state, decisions) {
     else if (!(Date.parse(inForce.publishedAt) <= launch)) violations.push(`round ${r} launched at ${first.time}, before extension ${inForce.id} was published at ${inForce.publishedAt}`);
   }
   for (const c of state.changedPlans ?? []) violations.push(`${c.file} declares round ${c.round}'s planned reviewers as ${c.declared}, but the round was planned with ${c.planned}; a round's planned reviewers never change`);
-  const events = [...state.completions.map((c) => ({ ...c, time: c.recordedAt ?? c.time, kind: "completed" })), ...state.launches.map((l) => ({ ...l, kind: "launching" }))].sort(byTime);
+  const events = [
+    ...state.completions.map((c) => ({ ...c, kind: "reached" })),
+    ...state.completions.map((c) => ({ ...c, exitedAt: c.time, time: c.recordedAt ?? c.time, kind: "completed" })),
+    ...state.launches.map((l) => ({ ...l, kind: "launching" })),
+  ].sort(byTime);
   let highest = 0;
-  const completeOn = new Map(), completedIds = new Map();
+  const completeOn = new Map(), progress = new Map();
   for (const e of events) {
+    if (e.kind === "reached") { highest = Math.max(highest, e.round); continue; }
     if (e.kind === "completed") {
-      highest = Math.max(highest, e.round);
-      const ids = completedIds.get(e.round) ?? new Set();
-      if (e.reviewerId) ids.add(e.reviewerId);
-      completedIds.set(e.round, ids);
-      if (e.plannedRoundReviewers ? e.plannedRoundReviewers.every((id) => ids.has(id)) : e.complete) completeOn.set(e.round, e.reviewedHead);
+      const p = progress.get(e.round) ?? { ids: new Set(), counted: 0, seen: 0, latest: null, planned: null, plannedCount: null };
+      progress.set(e.round, p);
+      p.planned ??= e.plannedRoundReviewers ?? null;
+      p.plannedCount ??= e.plannedCount ?? null;
+      if (e.reviewerId) p.ids.add(e.reviewerId);
+      p.counted = Math.max(p.counted, e.completedRoundReviews ?? 0);
+      p.seen++;
+      if (!p.latest || Date.parse(e.exitedAt) >= Date.parse(p.latest.exitedAt)) p.latest = e;
+      const complete = p.planned ? p.planned.every((id) => p.ids.has(id)) : p.plannedCount !== null && Math.min(p.counted, p.seen) >= p.plannedCount;
+      if (complete) completeOn.set(e.round, p.latest.reviewedHead);
       continue;
     }
     if (completeOn.has(e.round) && e.head && e.head !== completeOn.get(e.round)) violations.push(`${e.file} launched a round ${e.round} reviewer on ${e.head} at ${e.time}, after round ${e.round} completed on ${completeOn.get(e.round)}; a reviewer on a corrected head is a new round`);

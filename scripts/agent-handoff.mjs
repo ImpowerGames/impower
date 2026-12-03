@@ -653,7 +653,7 @@ async function confirmDrainedOnce(journalFile, { identifyProcess = processIdenti
   if (!ended) throw refuse(`launch ${index}'s exit was never journalled, so its reviewer may still run`);
   const now = new Date().toISOString();
   const blockedReason = rows.find((row, i) => i > rows.indexOf(exited) && row.event === "blocked")?.reason;
-  const complete = async () => !exited ? [{ event: "blocked", reason: `launch ${index} was refused before its reviewer started (${ended.reason ?? "no reason recorded"}); its execution service has drained` }] : settledCompletion(rows, exited, journalFile, { readComment, cwd, blockedReason }).then((completed) => [{ ...completed, recordedAt: now, drainConfirmed: true }, { event: "finished" }], (error) => [{ event: "blocked", reason: COMPLETION_PENDING + error.message }]);
+  const complete = async () => !exited ? [{ event: "blocked", reason: `launch ${index} was refused before its reviewer started (${ended.reason ?? "no reason recorded"}); its execution service has drained` }] : settledCompletion(rows, exited, journalFile, { readComment, cwd, blockedReason }).then((completed) => [{ ...completed, recordedAt: new Date().toISOString(), drainConfirmed: true }, { event: "finished" }], (error) => [{ event: "blocked", reason: COMPLETION_PENDING + error.message }]);
   const outcome = (ending) => ({ ended: ending.at(-1).event, ...(ending[0].event === "blocked" ? { reason: ending[0].reason } : {}) });
   if (evidence.drainConfirmation) {
     const unfinished = rows.at(-1) === evidence.drainConfirmation || (rows.at(-1)?.event === "blocked" && rows.at(-1).reason?.startsWith(COMPLETION_PENDING));

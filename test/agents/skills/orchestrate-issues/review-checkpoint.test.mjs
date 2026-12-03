@@ -474,6 +474,18 @@ try {
   assert.deepEqual(evidence().audit, [], "a replaced reviewer's settled completion does not complete the round before its settlement, even when another reviewer completed in between");
   fs.writeFileSync(path.join(firstReviewer.dir, "journal.jsonl"), firstRows);
   fs.rmSync(firstReplacement.dir, { recursive: true });
+  const t = (n) => new Date(Date.UTC(2026, 11, 1, 0, n)).toISOString();
+  const auditOf = (launches, completions) => rc.audit({ startedRound: 0, changedPlans: [], plans: [], launches: launches.map((l) => ({ file: `launch-${l.reviewerId ?? "x"}`, ...l })), completions }, []);
+  const named = (reviewerId, round, time, reviewedHead, recordedAt = null) => ({ reviewerId, round, time, recordedAt, reviewedHead, plannedRoundReviewers: ["a", "b"], plannedCount: 2, completedRoundReviews: 0 });
+  const lateSettledFirst = [named("a", 1, t(1), "h1", t(9)), named("a", 1, t(4), "h2"), named("b", 1, t(5), "h2")];
+  const lateLaunches = [{ round: 1, reviewerId: "a", time: t(0), head: "h1" }, { round: 1, reviewerId: "a", time: t(2), head: "h2" }, { round: 1, reviewerId: "b", time: t(3), head: "h2" }];
+  assert.deepEqual(auditOf([...lateLaunches, { round: 1, reviewerId: "b", time: t(10), head: "h2" }], lateSettledFirst), [], "a superseded attempt's late settlement leaves the round complete on the head its newest attempt reviewed");
+  assert.ok(auditOf([...lateLaunches, { round: 1, reviewerId: "b", time: t(10), head: "h1" }], lateSettledFirst).some((v) => /on h1 .* after round 1 completed on h2; a reviewer on a corrected head/.test(v)), "a launch back on the superseded head is a new round");
+  const counted = (round, time, reviewedHead, recordedAt, completedRoundReviews) => ({ reviewerId: null, round, time, recordedAt, reviewedHead, plannedRoundReviewers: null, plannedCount: 2, completedRoundReviews });
+  assert.deepEqual(auditOf([{ round: 1, time: t(0), head: "h1" }, { round: 1, time: t(1), head: "h1" }, { round: 1, time: t(12), head: "h2" }], [counted(1, t(5), "h1", t(25), 1), counted(1, t(10), "h1", null, 2)]), [], "a count-form round is complete only once its settled completion is recorded");
+  assert.ok(auditOf([{ round: 1, time: t(0), head: "h1" }, { round: 1, time: t(1), head: "h1" }, { round: 1, time: t(12), head: "h2" }], [counted(1, t(5), "h1", null, 1), counted(1, t(10), "h1", null, 2)]).some((v) => /corrected head is a new round/.test(v)), "a count-form round complete before the launch still flags a corrected head");
+  const restartCompletions = [named("a", 2, t(1), "h1"), named("b", 2, t(2), "h1"), { ...named("a", 3, t(10), "h2", t(25)), plannedRoundReviewers: ["a"] }];
+  assert.ok(auditOf([{ round: 2, reviewerId: "a", time: t(0), head: "h1" }, { round: 3, reviewerId: "a", time: t(5), head: "h2" }, { round: 2, reviewerId: "a", time: t(15), head: "h1" }], restartCompletions).some((v) => /launched a round 2 reviewer .* after round 3 completed; a restarted count/.test(v)), "a later round's settlement does not delay the restarted-count rule");
   const settledEarly = at();
   const afterSettlement = journal(5, "undirected", ["corrections", "undirected"], { head: c.final, pending: [], completed: { corrections: 1, undirected: 2 }, attempt: 2 });
   settle(originalJournal, settledEarly);
