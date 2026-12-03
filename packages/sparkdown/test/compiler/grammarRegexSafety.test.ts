@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import onig from "vscode-oniguruma";
-import { beforeAll, describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { parseSource } from "./grammarSnapshot";
 import { tokenize } from "./vscodeGrammarSnapshot";
@@ -81,6 +81,10 @@ describe("grammar regex safety (#280)", () => {
         re = new RegExp(source, "muy");
       } catch {
         continue;
+      }
+      for (let warm = 0; warm < 2; warm++) {
+        re.lastIndex = 0;
+        re.exec("warm");
       }
       for (const line of adversarials) {
         re.lastIndex = 0;
@@ -164,33 +168,27 @@ const SPAN_CLOSE_SEARCHES: [string, string][] = [
   ["a long backtick run before a word", "`".repeat(8000) + "x"],
 ];
 
-function bestSpanTime(run: () => void): number {
-  let best = Infinity;
-  for (let pass = 0; pass < 3; pass++) {
-    const start = performance.now();
-    run();
-    best = Math.min(best, performance.now() - start);
-  }
-  return best;
-}
-
 const closedSpan = "*" + "word ".repeat(4000) + "end*";
 const plainSpanPattern = /^\*(?:[a-z]+ )+[a-z]+\*$/u;
-let closedSpanMs: number;
-beforeAll(() => {
-  expect(plainSpanPattern.test(closedSpan)).toBe(true);
-  let matches = 0;
-  closedSpanMs = bestSpanTime(() => {
-    for (let i = 0; i < 2048; i++) {
+
+function expectBoundedSpanSearch(rule: string, search: () => void) {
+  const samples = Array.from({ length: 3 }, () => {
+    const start = performance.now();
+    search();
+    const searched = performance.now();
+    let matches = 0;
+    for (let i = 0; i < 128; i++) {
       if (plainSpanPattern.test(closedSpan)) matches++;
     }
+    const controlMs = performance.now() - searched;
+    expect(matches).toBe(128);
+    const searchMs = searched - start;
+    return { searchMs, controlMs, ratio: searchMs / controlMs };
   });
-  expect(matches).toBe(3 * 2048);
-});
-
-function expectBoundedSpanTime(rule: string, ms: number) {
-  expect(ms, `${rule} took ${ms.toFixed(1)} ms, closed-span control ${closedSpanMs.toFixed(1)} ms`)
-    .toBeLessThan(8 * closedSpanMs);
+  samples.sort((a, b) => a.ratio - b.ratio);
+  const { searchMs, controlMs, ratio } = samples[1]!;
+  expect(ratio, `${rule} took ${searchMs.toFixed(1)} ms, 128 closed spans took ${controlMs.toFixed(2)} ms (median pair)`)
+    .toBeLessThan(128);
 }
 
 describe("searching for a missing span closer stays within the closed-span control budget (#2196)", () => {
@@ -202,14 +200,13 @@ describe("searching for a missing span closer stays within the closed-span contr
       const re = new RegExp(source, "muy");
       re.lastIndex = 0;
       re.exec("warm");
-      const ms = bestSpanTime(() => {
+      expectBoundedSpanSearch(rule, () => {
         for (let i = 0; i < line.length; i++) {
           if (!"*_^~:`".includes(line[i]!)) continue;
           re.lastIndex = i;
           re.exec(line);
         }
       });
-      expectBoundedSpanTime(rule, ms);
     },
   );
 });
@@ -317,23 +314,31 @@ describe("a choice text rule that reads a code span whole searches a long line i
 });
 
 describe("building a parser compiles no pattern before it is used (#2196)", () => {
-  test("the sparkdown grammar's parser is built in well under the time its patterns take to compile", () => {
+  test("constructing the Sparkdown parser defers grammar regex compilation until parsing", () => {
+    const marker = "(?:(?:))";
     const unseen = (node: unknown): unknown => {
       if (Array.isArray(node)) return node.map(unseen);
       if (!node || typeof node !== "object") return node;
       return Object.fromEntries(
         Object.entries(node).map(([k, v]) => [
           k,
-          typeof v === "string" && ["match", "begin", "end", "while"].includes(k) ? `(?:)${v}` : unseen(v),
+          typeof v === "string" && ["match", "begin", "end", "while"].includes(k) ? marker + v : unseen(v),
         ]),
       );
     };
     const fresh = unseen(grammar) as typeof grammar;
-    new TextmateGrammarParser({ scopeName: "source.warm", patterns: [], repository: {} });
-    const t0 = performance.now();
-    new TextmateGrammarParser(fresh);
-    const ms = performance.now() - t0;
-    expect(ms, `took ${ms.toFixed(1)}ms`).toBeLessThan(100);
+    const constructors = vi.spyOn(globalThis, "RegExp");
+    const compiledGrammarPattern = () => constructors.mock.calls.some(
+      ([pattern]) => typeof pattern === "string" && pattern.includes(marker),
+    );
+    try {
+      const parser = new TextmateGrammarParser(fresh);
+      expect(compiledGrammarPattern()).toBe(false);
+      parser.parse("scene start\nend\n");
+      expect(compiledGrammarPattern()).toBe(true);
+    } finally {
+      constructors.mockRestore();
+    }
   });
 });
 
@@ -350,12 +355,11 @@ describe("matching a span over unclosed doubled openers stays within the closed-
     const line = "*a " + unit!.repeat(4000) + "z*";
     re.exec("*warm*");
     let matched: string | undefined;
-    const ms = bestSpanTime(() => {
+    expectBoundedSpanSearch(rule, () => {
       re.lastIndex = 0;
       matched = re.exec(line)?.[0];
     });
     expect(matched).toBe(line);
-    expectBoundedSpanTime(rule, ms);
   });
 });
 

@@ -961,7 +961,6 @@ await check("a live holder excludes a second device user until it releases the p
   } finally {
     held.release();
   }
-  held.release();
   const again = await acquireDevice("emulator-5554", { port, waitSeconds: 0 });
   again.release();
 });
@@ -993,14 +992,22 @@ const fakeQueue = ({ waitSeconds, holds, askAnswer = () => ({ holder: { pid: 77,
 
 for (const named of [true, false]) {
   await check(`the timeout reports the final ${named ? "named" : "anonymous"} holder lookup`, async () => {
-    const holder = { pid: 77, serial: "emulator-5554", session: "mine", worktree: "/w", command: "screenshot story", acquiredAt: "t" };
-    const { options, trace } = fakeQueue({ waitSeconds: 1, pollMs: 200, askMs: 500, holds: () => null,
-      askAnswer: n => ({ holder: n === 1 || named ? holder : null }) });
+    const initial = { pid: 77, serial: "emulator-5554", session: "mine", worktree: "/w", command: "screenshot story", acquiredAt: "t" };
+    const last = named ? { pid: 88, serial: "emulator-5554", session: "next", acquiredAt: "later" } : null;
+    const { options, trace } = fakeQueue({
+      waitSeconds: 1,
+      pollMs: 200,
+      askMs: 500,
+      holds: () => null,
+      askAnswer: n => ({ holder: n === 1 ? initial : last }),
+    });
     const lines = [];
     const description = "pid 77, device emulator-5554, session mine, worktree /w, running `screenshot story`, since t";
-    const finalHolder = named ? description : "a process that did not say who it is";
+    const finalHolder = named ? "pid 88, device emulator-5554, session next, since later" : "a process that did not say who it is";
+    const timeout = "timed out after 1 s waiting for Android device emulator-5554, held by " + finalHolder;
+    const port = " (the hold is a listener on 127.0.0.1:1 and ends with that process)";
     await assert.rejects(acquireDevice("emulator-5554", { ...options, log: line => lines.push(line) }), error => {
-      assert.ok(error.message.includes("timed out after 1 s waiting for Android device emulator-5554, held by " + finalHolder + " (the hold is a listener on 127.0.0.1:1 and ends with that process)"), error.message);
+      assert.ok(error.message.startsWith(timeout + port), error.message);
       return true;
     });
     assert.deepEqual(lines, ["waiting for Android device emulator-5554: held by " + description + "; waiting up to 1 s"]);
@@ -1042,10 +1049,13 @@ await check("a bind that leaves no wait does not ask who holds the port, and a z
   await assert.rejects(acquireDevice("emulator-5554", zero.options), /timed out after 0 s/);
   assert.deepEqual([zero.trace.binds, zero.trace.asks.length, zero.trace.sleeps.length], [1, 0, 0]);
 
-  const free = fakeQueue({ waitSeconds: 0, holds: () => ({ close: () => {} }) });
+  let closes = 0;
+  const free = fakeQueue({ waitSeconds: 0, holds: () => ({ close: () => closes++ }) });
   const held = await acquireDevice("emulator-5554", free.options);
   assert.equal(free.trace.binds, 1);
   held.release();
+  held.release();
+  assert.equal(closes, 1);
 });
 
 await check("holders that keep letting go while the waiter asks still end the wait at its deadline, and one that lets go once is followed at once", async () => {
