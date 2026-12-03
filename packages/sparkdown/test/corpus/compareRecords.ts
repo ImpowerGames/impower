@@ -1,4 +1,4 @@
-import type { Plain, Tolerance } from "./caseFormat";
+import { STORY_FIELDS, type Plain, type Tolerance } from "./caseFormat";
 import { isSpecialNumber, numberOf } from "./plainValues";
 
 export interface Difference {
@@ -6,14 +6,6 @@ export interface Difference {
   readonly expected: Plain | undefined;
   readonly actual: Plain | undefined;
 }
-
-export const TOLERANT_FIELDS: ReadonlySet<string> = new Set([
-  "text",
-  "styledText",
-  "display",
-  "values",
-  "value",
-]);
 
 const NUMERAL = /-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
 
@@ -112,11 +104,14 @@ const differenceIn = (
   const expectedMap = mapOf(expected);
   const actualMap = mapOf(actual);
   if (expectedMap && actualMap) {
-    for (const key of new Set([...Object.keys(expectedMap), ...Object.keys(actualMap)])) {
+    const keys = [...new Set([...Object.keys(expectedMap), ...Object.keys(actualMap)])].sort((a, b) =>
+      a < b ? -1 : a > b ? 1 : 0,
+    );
+    for (const key of keys) {
       const difference = differenceIn(
         entryOf(expectedMap, key),
         entryOf(actualMap, key),
-        tolerant || (tolerance === "one-ulp" && TOLERANT_FIELDS.has(key)),
+        tolerant || (tolerance === "one-ulp" && STORY_FIELDS.has(key)),
         tolerance,
         field === "" ? key : `${field}.${key}`,
       );

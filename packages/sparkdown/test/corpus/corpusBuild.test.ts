@@ -56,16 +56,18 @@ describe("the packed-program command", () => {
     { op: "run" },
   ]);
 
+  let packed: ReturnType<typeof packCorpus>;
+
   beforeAll(() => {
     writeCase(corpusRoot, plays);
     writeCase(corpusRoot, edits);
+    mkdirSync(join(buildRoot, "packing", "gone"), { recursive: true });
+    writeFileSync(join(buildRoot, "packing", "gone", "program.bin"), "stale");
+    packed = packCorpus(corpusRoot, buildRoot);
   });
 
   test("writes each case's packed program, and the packed update of each edit step, beside their positions", () => {
-    mkdirSync(join(buildRoot, "packing", "gone"), { recursive: true });
-    writeFileSync(join(buildRoot, "packing", "gone", "program.bin"), "stale");
-
-    expect(packCorpus(corpusRoot, buildRoot)).toEqual({ cases: 2, updates: 1 });
+    expect(packed).toEqual({ cases: 2, updates: 1 });
 
     expect(existsSync(join(buildRoot, "packing", "gone"))).toBe(false);
     for (const file of ["program.bin", "program.positions.json", "update-4.bin", "update-4.positions.json"]) {

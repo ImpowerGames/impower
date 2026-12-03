@@ -15,6 +15,8 @@ export const STEPS_FILE = "steps.json";
 export const EXPECTED_FILE = "expected.jsonl";
 export const EDITS_FOLDER = "edits";
 
+export const STORY_FIELDS: ReadonlySet<string> = new Set(["text", "styledText", "display", "values", "value"]);
+
 export type Layer = "story" | "luau";
 
 export type Tolerance = "one-ulp";

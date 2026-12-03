@@ -61,13 +61,16 @@ export class CaseRecorder {
       ordinals.set(test, ordinal);
       const identity = identityOf(test, layer, ordinal);
       const id = caseIdOf(identity);
+      const reason = unrecordableReason(test);
+      if (reason !== null) {
+        return { kind: "unrecordable", id, reason };
+      }
       const owner = owners.get(id);
       if (owner !== undefined && owner !== test) {
         throw new Error(`Two tests of ${identity.recordedFrom.file} would record the case ${id}; give one of them another name.`);
       }
       owners.set(id, test);
-      const reason = unrecordableReason(test);
-      return reason === null ? recordCase(this.corpusRoot, story, identity) : { kind: "unrecordable", id, reason };
+      return recordCase(this.corpusRoot, story, identity);
     });
   }
 }

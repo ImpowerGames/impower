@@ -33,7 +33,7 @@ A case is one folder.
 
 A case holds as many records as steps. Steps and records are numbered from 1: record 3 is on line 3 of `expected.jsonl`, belongs to the third step, and has that step's `op`. `expected.jsonl` has no blank line, and its last line ends in a line feed.
 
-The project holds `main.sd`. A file's path inside the case is its folder names and file name joined by `/`, with no empty, `.` or `..` part, and a project file's path has no colon, since a [position](#positions) uses the colon to end the path. An edit's folder name is a name as areas' are. Every folder under `edits/` is the edit of some `setProgram` step, and every file in it replaces a file the project holds. Every position in a record names a file the project holds.
+The project holds `main.sd`. A file's path inside the case is its folder names and file name joined by `/`, with no empty, `.` or `..` part and no part that is itself a file of the case (so nothing lies inside `case.json`), and a project file's path has no colon, since a [position](#positions) uses the colon to end the path. An edit's folder name is a name as areas' are. Every folder under `edits/` is the edit of some `setProgram` step, and every file in it replaces a file the project holds. Every position in a record names a file the project holds.
 
 The schemas check the shape of each JSON file and each line. The rules of this document that relate a case's files, steps and records to one another, and the rules on encoding and line ends, are no schema's to check. A reader checks them all and refuses a case that breaks any of them, as well as one the schemas refuse.
 
@@ -172,7 +172,9 @@ A value is nil, a boolean, a number, a string, a list or a map, as the surface's
 
 ## Comparing
 
-Two records match when they hold the same fields and every field's value matches. A field is present only as a record's own key. Maps match by their keys, in any order. Lists match entry by entry, in order. Strings, booleans and `null` match themselves. A number matches the same number only: negative zero does not match zero, and `nan` matches `nan`.
+Two records match when they hold the same fields and every field's value matches. A field is present only as a record's own key. Maps match by their keys, in any order.
+
+Where two records differ, the runner names the first difference, which the comparison finds by walking the record depth first: a map's keys in the order of their names in UTF-16 code units, and a list's entries by index. The order the file writes its keys in therefore changes nothing. A field is named by its path, keys joined by `.` and list indexes in brackets (`stop.choices[0].text`). Lists match entry by entry, in order. Strings, booleans and `null` match themselves. A number matches the same number only: negative zero does not match zero, and `nan` matches `nan`.
 
 A case marked `"tolerance": "one-ulp"` compares the story's own numbers more loosely, for results of functions such as `math.sin`, `math.exp` and `math.pow`, which two correct VMs can round differently in the last place. The story's own numbers are those in the fields named `text`, `styledText`, `display`, `values` and `value`, and in everything inside them. Every other field, a position, a count, an index or a diagnostic's message among them, is compared exactly.
 
@@ -187,7 +189,7 @@ Where the TypeScript VM differs from what a case expects, the case is on the exe
 | --- | --- |
 | `case` | the name of a case of the area |
 | `step` | the number of the step at which the TypeScript VM first differs |
-| `field` | the field of that step's record that differs first, written as the runner names it (`stop.choices[0].text`) |
+| `field` | the field of that step's record that differs first, as [Comparing](#comparing) finds and names it |
 | `reason` | how the TypeScript VM differs |
 | `ticket` | the ticket that tracks the difference, written `I-<number>` |
 

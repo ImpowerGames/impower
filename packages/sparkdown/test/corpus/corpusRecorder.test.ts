@@ -42,6 +42,16 @@ describe("recording a case from a test", () => {
     expect(finishRecording()).toEqual([]);
   });
 
+  test("a test that plays a story and then skips itself", (context) => {
+    const { story } = recordedStory(GREETING, "story", recording);
+    expect(story.Continue()).toBe("Hello.\n");
+    context.skip();
+  });
+
+  test("writes no case for a test whose final result is not a pass", () => {
+    expect(finishRecording()).toEqual([]);
+  });
+
   test("a test that makes a story and never plays it", () => {
     const { program } = recordedStory(GREETING, "story", recording);
     expect(program.compiled).toBeDefined();
@@ -141,9 +151,24 @@ describe("recording a case from a test", () => {
     const files = new Map([["wrong//path.sd", "x\n"], ...caseFilesOf(held)]);
     expect(() => writeCaseFiles(corpusRoot, ref, files)).toThrow(/names a file wrong\/\/path\.sd/);
     expect(readCase(corpusRoot, ref)).toEqual(held);
+    const inside = new Map([...caseFilesOf(held), ["case.json/note.txt", "x\n"]]);
+    expect(() => writeCaseFiles(corpusRoot, ref, inside)).toThrow(/names a file case\.json\/note\.txt inside case\.json, which is a file/);
+    const nested = new Map([...caseFilesOf(held), ["scenes.sd", "x\n"], ["scenes.sd/more.sd", "x\n"]]);
+    expect(() => writeCaseFiles(corpusRoot, ref, nested)).toThrow(/names a file scenes\.sd\/more\.sd inside scenes\.sd, which is a file/);
+    expect(readCase(corpusRoot, ref)).toEqual(held);
   });
 
   test("a test that is retried", { retry: 1 }, () => {
+    const { story } = recordedStory(GREETING, "story", recording);
+    expect(story.Continue()).toBe("Hello.\n");
+  });
+
+  test("Plays a greeting!", { retry: 1 }, () => {
+    const { story } = recordedStory(GREETING, "story", recording);
+    expect(story.Continue()).toBe("Hello.\n");
+  });
+
+  test("Plays a greeting?", () => {
     const { story } = recordedStory(GREETING, "story", recording);
     expect(story.Continue()).toBe("Hello.\n");
   });
@@ -159,6 +184,10 @@ describe("recording a case from a test", () => {
       const names = finishRecording();
       expect(names).not.toContain("a-test-that-is-retried");
       expect(names).not.toContain("a-test-that-runs-concurrently");
+      expect(names).toContain("plays-a-greeting");
+      expect(readCase(corpusRoot, caseNamed("plays-a-greeting")).marks.recordedFrom?.test).toBe(
+        "recording a case from a test > Plays a greeting?",
+      );
       expect(warned).toHaveBeenCalledWith(
         `corpus: ${AREA}/a-test-that-is-retried was not recorded, because it is retried or repeated, so its stories cannot be tied to the run that passed.`,
       );

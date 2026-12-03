@@ -1,10 +1,11 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   EDITS_FOLDER,
   EXPECTED_FILE,
   MAIN_FILE,
   MARKS_FILE,
+  STORY_FIELDS,
   TOP_LEVEL_POSITION,
   STEPS_FILE,
   caseIdOf,
@@ -16,7 +17,6 @@ import {
   type StepRecord,
 } from "./caseFormat";
 import { checkedExemption, checkedMarks, checkedRecord, checkedSteps } from "./caseSchema";
-import { TOLERANT_FIELDS } from "./compareRecords";
 
 const CASES_FOLDER = "cases";
 const EXEMPTIONS_FOLDER = "exemptions";
@@ -165,7 +165,7 @@ const checkPositions = (id: string, project: Files, expected: readonly StepRecor
       return;
     }
     for (const [key, value] of Object.entries(inside)) {
-      if (TOLERANT_FIELDS.has(key)) {
+      if (STORY_FIELDS.has(key)) {
         continue;
       }
       if (POSITION_FIELDS.has(key) && typeof value === "string" && value !== TOP_LEVEL_POSITION) {
@@ -181,9 +181,18 @@ const checkPositions = (id: string, project: Files, expected: readonly StepRecor
   expected.forEach((record, index) => visit(record, index));
 };
 
-const checkPath = (id: string, path: string): void => {
-  if (path.split("/").some((segment) => segment === "" || segment === "." || segment === "..")) {
-    throw new Error(`${id} names a file ${path}, which is not a path inside its folder.`);
+const checkPaths = (id: string, files: Files): void => {
+  for (const path of files.keys()) {
+    const segments = path.split("/");
+    if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) {
+      throw new Error(`${id} names a file ${path}, which is not a path inside its folder.`);
+    }
+    for (let end = 1; end < segments.length; end += 1) {
+      const folder = segments.slice(0, end).join("/");
+      if (files.has(folder)) {
+        throw new Error(`${id} names a file ${path} inside ${folder}, which is a file.`);
+      }
+    }
   }
 };
 
@@ -201,8 +210,8 @@ export const parseCase = (ref: CaseRef, files: Files): CorpusCase => {
   const id = caseIdOf(ref);
   const project = new Map<string, string>();
   const edits = new Map<string, Map<string, string>>();
+  checkPaths(id, files);
   for (const [path, text] of files) {
-    checkPath(id, path);
     if (text.includes("\r")) {
       throw new Error(`${id}/${path} holds a carriage return, and a case's files end their lines with line feeds alone.`);
     }
@@ -217,7 +226,11 @@ export const parseCase = (ref: CaseRef, files: Files): CorpusCase => {
         edits.set(edit, new Map());
       }
       edits.get(edit)!.set(inside.join("/"), text);
-    } else if (!RESERVED.has(first!)) {
+    } else if (RESERVED.has(first!)) {
+      if (rest.length > 0) {
+        throw new Error(`${id} names a file ${path} inside ${first}, which is a file.`);
+      }
+    } else {
       if (path.includes(":")) {
         throw new Error(`${id}/${path} has a colon in its path, which a position cannot name.`);
       }
@@ -302,12 +315,20 @@ export const writeCaseFiles = (corpusRoot: string, ref: CaseRef, files: Files): 
   const written = parseCase(ref, files);
   const folder = caseFolder(corpusRoot, ref);
   checkOwner(folder, caseIdOf(ref), written.marks);
-  rmSync(folder, { recursive: true, force: true });
-  for (const [path, text] of files) {
-    const file = join(folder, ...path.split("/"));
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, text);
+  const staged = `${folder}.writing-${process.pid}`;
+  rmSync(staged, { recursive: true, force: true });
+  try {
+    for (const [path, text] of files) {
+      const file = join(staged, ...path.split("/"));
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, text);
+    }
+  } catch (error) {
+    rmSync(staged, { recursive: true, force: true });
+    throw error;
   }
+  rmSync(folder, { recursive: true, force: true });
+  renameSync(staged, folder);
 };
 
 export const writeCase = (corpusRoot: string, corpusCase: CorpusCase): void =>

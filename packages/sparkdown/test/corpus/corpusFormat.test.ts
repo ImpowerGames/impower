@@ -75,6 +75,11 @@ describe("comparing a record with what the VM gave", () => {
     expect(firstDifference({ a: 1, b: 2 }, { a: 1 })).toEqual({ field: "b", expected: 2, actual: undefined });
   });
 
+  test("finds the first difference in the order of field names, whatever order the record writes them in", () => {
+    expect(firstDifference({ untouched: true, status: "ready" }, { untouched: false, status: "paused" })).toMatchObject({ field: "status" });
+    expect(firstDifference({ status: "ready", untouched: true }, { untouched: false, status: "paused" })).toMatchObject({ field: "status" });
+  });
+
   test("tells an absent key from one an object inherits", () => {
     const expected = JSON.parse('{"value":{"__proto__":{}}}') as Plain;
     expect(firstDifference(expected, { value: {} })).toEqual({ field: "value.__proto__", expected: {}, actual: undefined });
