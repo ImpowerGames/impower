@@ -349,6 +349,14 @@ try {
       if (completion === "unfinished") assert.notDeepEqual(ig.mergeScope(snapshot, 41, record()), ig.mergeScope(changed, 41, record()), "unfinished child dependencies remain final-check premises");
       else assert.deepEqual(ig.mergeScope(snapshot, 41, record()), ig.mergeScope(changed, 41, record()), `${completion} child dependencies are excluded from the final comparison`);
     }
+    const recordedAt = "2030-01-01T00:00:00Z";
+    const recordedSnapshot = snapshotNow();
+    recordedSnapshot.tickets.push({ number: 49, state: "closed", stateReason: "completed", closedAt: recordedAt, deliveredBy: { ticket: 41, via: "sub-issue", pr: null }, delivered: false, prs: [], worktrees: [], blockers: [] });
+    const withDelivery = (extra = {}) => { const r = structuredClone(record()); r.tickets[49] = { delivery: { closedAt: recordedAt, time: "2030-01-02T00:00:00Z", evidence: "https://example.invalid/49", maintainerRequest: { request: 1 } }, history: [], results: [], ...extra }; return r; };
+    blocked(ig.admission(withDelivery({ owner: { route: "claude-cli", handle: { kind: "process", pid: 1, host: os.hostname() } } }), { ticket: 41, pr: 141, snapshot: recordedSnapshot, facts, git: gitOf(src) }), /#49, delivered by #41, still holds a writer/, "a recorded delivery's held writer still blocks the carrying PR's merge");
+    blocked(ig.admission(withDelivery({ pending: { operation: "dispatch", launchId: "L49", route: "claude-cli", host: os.hostname() } }), { ticket: 41, pr: 141, snapshot: recordedSnapshot, facts, git: gitOf(src) }), /#49, delivered by #41, still holds a writer/, "and so does its pending start");
+    const settled = ig.admission(withDelivery(), { ticket: 41, pr: 141, snapshot: recordedSnapshot, facts, git: gitOf(src) });
+    assert.ok(!settled.blockers.some((b) => /#49/.test(b)), `a settled recorded delivery adds no blocker: ${settled.blockers.join(" | ")}`);
   }
   const split41 = threadGate(41, true);
   assert.deepEqual([split41.result.blockers, split41.asked], [[], [[141, 41]]], "the gate asks for PR #141's review thread on ticket #41 and admits the head from it");
@@ -663,6 +671,15 @@ try {
   const disowned = ig.mergeAdmitted(recordFile, { coordinator: "local_coord", expectRevision: record().revision, ticket: 41, pr: 141, takeSnapshot: () => snapshotNow(), readScope: () => scopeNow(), client, git: gitOf(src), afterIntent: () => cp.ensureSaved(recordFile, { coordinator: "local_coord", github: statusGithub, host: SRC }), ownership: () => ["issue #40 has been taken over: checkpoint 99 names coordinator local_other"] });
   assert.deepEqual([disowned.merged, disowned.state, gh.mergeCalls.length], [false, "failed", callsBeforeSave], disowned.evidence);
   assert.match(disowned.evidence, /not run: issue #40 has been taken over/);
+  let watchAlive = true;
+  const watchDied = ig.mergeAdmitted(recordFile, { coordinator: "local_coord", expectRevision: record().revision, ticket: 41, pr: 141, takeSnapshot: () => snapshotNow(), readScope: () => scopeNow(), client, git: gitOf(src), afterIntent: () => { cp.ensureSaved(recordFile, { coordinator: "local_coord", github: statusGithub, host: SRC }); watchAlive = false; }, checkWatch: () => { if (!watchAlive) throw new Error("This run's check-in is the watch, and no live watch is observed: the watch exited"); } });
+  assert.deepEqual([watchDied.merged, watchDied.state, gh.mergeCalls.length], [false, "failed", callsBeforeSave], watchDied.evidence);
+  assert.match(watchDied.evidence, /not run: .*no live watch is observed: the watch exited/, "the final gate checks the watch again before the merge call");
+  watchAlive = true;
+  let armed = false, snapshots = 0;
+  const diesLate = ig.mergeAdmitted(recordFile, { coordinator: "local_coord", expectRevision: record().revision, ticket: 41, pr: 141, takeSnapshot: () => { if (armed && ++snapshots === 2) watchAlive = false; return snapshotNow(); }, readScope: () => scopeNow(), client, git: gitOf(src), afterIntent: () => { cp.ensureSaved(recordFile, { coordinator: "local_coord", github: statusGithub, host: SRC }); armed = true; }, checkWatch: () => { if (!watchAlive) throw new Error("This run's check-in is the watch, and no live watch is observed: the watch exited during the final reads"); } });
+  assert.deepEqual([diesLate.merged, diesLate.state, gh.mergeCalls.length, snapshots >= 2], [false, "failed", callsBeforeSave, true], diesLate.evidence);
+  assert.match(diesLate.evidence, /not run: .*the watch exited during the final reads/, "the watch check follows the final gate's last reads");
   const dismissedBeforeCall = merge(41, recordFile, "local_coord", src, () => { cp.ensureSaved(recordFile, { coordinator: "local_coord", github: statusGithub, host: SRC }); gh.onFetch = (pr) => { if (pr === undefined) { gh.onFetch = null; gh.pulls.get(141).approvedHead = undefined; } }; });
   assert.deepEqual([dismissedBeforeCall.merged, dismissedBeforeCall.state, gh.mergeCalls.length], [false, "failed", callsBeforeSave], dismissedBeforeCall.evidence);
   assert.match(dismissedBeforeCall.evidence, /not run: right before the merge call PR #141 was ready without an approval of its head at [0-9a-f]{40}, not ready and approved at [0-9a-f]{40}; nothing was merged/, "an approval dismissed after the final checks read it stops the merge before it is called");
