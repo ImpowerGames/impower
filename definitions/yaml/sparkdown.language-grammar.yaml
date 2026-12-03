@@ -3412,7 +3412,7 @@ repository:
       - { include: "#LineEnd" }
     end: (?=^{{WS}}*$)|(?=\r\n|\r|\n)
   DialogueCharacter:
-    match: ({{WS}}*)(.*?)(?:({{WS}}+)(as)({{WS}}+)({{LUAU_IDENTIFIER}}))?({{WS}}*)({{WS}}[(][^()\r\n]*?[)])?($|{{WS}}*)({{WS}}\[(?:[^\[\r\n].*?)?\])?({{EOL}})
+    match: ({{WS}}*)(.*?)(?:({{WS}}+)(as)({{WS}}+)({{LUAU_IDENTIFIER}}))?({{WS}}*)({{WS}}[(][^()\r\n]*?[)])?($|{{WS}}*)({{WS}}\[(?:[^\[\r\n][^\r\n]*?)?\])?({{EOL}})
     captures:
       1:
         patterns:
