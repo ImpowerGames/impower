@@ -205,6 +205,8 @@ export function displayUrl(url) {
   try { const u = new URL(plain); u.username = ""; u.password = ""; return u.toString(); } catch { return plain.replace(/\/\/[^@/]*@/, "//"); }
 }
 
+export const redactCredentials = (text) => String(text).replace(/([a-z][a-z0-9+.-]*:\/\/)[^@\s/]*@/gi, "$1");
+
 export function inventoryWork(record, { host = os.hostname(), remote, snapshots = {}, prs = {}, previousWork = {} } = {}) {
   const locations = new Map();
   for (const [number, ticket] of Object.entries(record.tickets)) {
@@ -226,9 +228,12 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
     if (repo === checkoutRepo) return { dir: record.checkout, remote, ref: branch, key: `${repo}\0${remote}` };
     const config = (key) => { try { return git(worktree, ["config", key]); } catch { return ""; } };
     const upstream = config(`branch.${branch}.remote`), merge = config(`branch.${branch}.merge`);
-    const own = upstream || "origin";
-    const url = git(worktree, ["remote", "get-url", "--push", own]);
-    return { dir: worktree, remote: url, name: own, ref: upstream && merge.startsWith("refs/heads/") ? merge.slice("refs/heads/".length) : branch, key: `${repo}\0${url}`, url: displayUrl(url) };
+    const pushRemote = config(`branch.${branch}.pushRemote`) || config("remote.pushDefault");
+    const own = pushRemote || upstream || "origin";
+    const tracked = !pushRemote || pushRemote === upstream;
+    const raw = git(worktree, ["remote", "get-url", "--push", own]);
+    const url = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) || /^[^/\\]+:/.test(raw.replace(/^[a-z]:[/\\]/i, "")) || path.isAbsolute(raw) ? raw : path.resolve(worktree, raw);
+    return { dir: worktree, remote: url, name: own, ref: tracked && upstream && merge.startsWith("refs/heads/") ? merge.slice("refs/heads/".length) : branch, key: `${repo}\0${url}`, url: displayUrl(url) };
   };
   const now = new Date().toISOString();
   for (const [key, { ticket: number, worktree, branch, held, before }] of locations) {
@@ -247,7 +252,7 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
         entry.dirty = statusOf(worktree).length > 0 || rawEdits(worktree).length > 0;
         const lock = path.join(git(worktree, ["rev-parse", "--path-format=absolute", "--git-dir"]), "agent-handoff.lock");
         if (fs.existsSync(lock)) { let owner = null; try { owner = readJson(lock); } catch {} entry.handoffLock = owner ? { host: owner.host ?? null, pid: owner.processIdentity?.pid ?? owner.pid ?? null } : { unreadable: true }; }
-      } catch (error) { entry.error = error.message; }
+      } catch (error) { entry.error = redactCredentials(error.message); }
     } else {
       if (worktree) entry.exists = false;
       const last = before ? (before.lastObserved ?? { at: before.observedAt, head: before.head, dirty: before.dirty, unpushed: before.unpushed }) : null;

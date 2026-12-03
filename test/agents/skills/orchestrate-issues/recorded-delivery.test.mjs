@@ -89,17 +89,28 @@ try {
   assert.equal(sameTree.action, "decision-needed", "the merged PR's own worktree never makes it continuable");
   assert.match(sameTree.reason, /never dispatch or continue it, and remove its merged worktree/);
   assert.equal(entry(planWith({ worktrees: [{ path: "C:/w/fix-105-more", branch: "fix/105-more" }] }), 105).action, "adopt-worktree", "a follow-up worktree on another branch is adopted");
+  const mixed = entry(planWith({ worktrees: [{ path: "C:/w/fix-105-x", branch: "fix/105-x" }, { path: "C:/w/fix-105-more", branch: "fix/105-more" }] }), 105);
+  assert.equal(mixed.action, "adopt-worktree");
+  assert.deepEqual(mixed.worktrees.map((w) => w.branch), ["fix/105-more"], "the merged PR's own worktree is never offered beside a follow-up");
 
   const reopenTime = (at) => [{ event: "reopened", created_at: at }];
-  const snapClient = (events, merged) => ({ fetchMain: () => "m1", worktrees: () => [], onMain: () => true, commitTime: () => merged, timeline: () => events, issue: () => ({ state: "open", title: "Parent", type: { name: "Task" }, body: "" }), subIssues: (n) => (n === 100 ? [{ number: 105, state: "open", state_reason: "reopened", title: "ticket 105" }] : []), blockedBy: () => [], fields: () => ({ effort: "Medium", priority: null }), pulls: () => [{ number: 2492, state: "MERGED", isDraft: false, headRefName: "fix/105-x", headRefOid: sha("b"), baseRefName: "main", mergeCommit: { oid: sha("b") }, closingIssuesReferences: [{ number: 105 }] }], comments: () => [], checks: () => [] });
+  const snapClient = (events, merged) => ({ fetchMain: () => "m1", worktrees: () => [], onMain: () => true, mergedAt: () => merged, timeline: () => events, issue: () => ({ state: "open", title: "Parent", type: { name: "Task" }, body: "" }), subIssues: (n) => (n === 100 ? [{ number: 105, state: "open", state_reason: "reopened", title: "ticket 105" }] : []), blockedBy: () => [], fields: () => ({ effort: "Medium", priority: null }), pulls: () => [{ number: 2492, state: "MERGED", isDraft: false, headRefName: "fix/105-x", headRefOid: sha("b"), baseRefName: "main", mergeCommit: { oid: sha("b") }, closingIssuesReferences: [{ number: 105 }] }], comments: () => [], checks: () => [] });
   const read = (events, merged) => run.takeSnapshot({ repository: "acme/widgets", issue: 100 }, snapClient(events, merged)).tickets.find((t) => t.number === 105).prs[0].reopenedAfter;
-  assert.equal(read(reopenTime("2026-11-20T10:00:00Z"), "2026-11-20T09:00:00Z"), true, "the snapshot reads a reopen after the merge commit");
-  assert.equal(read(reopenTime("2026-11-20T08:00:00Z"), "2026-11-20T09:00:00Z"), false, "and a reopen before it");
+  assert.equal(read(reopenTime("2026-11-20T10:00:00Z"), "2026-11-20T09:00:00Z"), true, "the snapshot reads a reopen after GitHub merged the PR");
+  assert.equal(read(reopenTime("2026-11-20T17:45:45Z"), "2026-11-20T17:45:46Z"), false, "and a reopen one second before the merge, whatever the commit's own time");
+  assert.equal(read(reopenTime("2026-11-20T10:00:00Z"), null), false, "an unreadable merge time never lifts the guard");
 
   const fence = "```";
   assert.equal(run.duplicateMark([{ event: "commented", body: "Duplicate of #101, same defect." }, { event: "closed", state_reason: "duplicate" }, { event: "commented", body: `Example:\n${fence}\nDuplicate of #102\n${fence}` }, { event: "commented", body: "Duplicate of #102" }]), 101, "the mark is the comment before the closure, not a later one");
   assert.equal(run.duplicateMark([{ event: "commented", body: `${fence}\nDuplicate of #102\n${fence}` }, { event: "closed", state_reason: "duplicate" }]), null, "fenced code is no mark");
   assert.equal(run.duplicateMark([{ event: "commented", body: "Duplicate of #101" }, { event: "closed", state_reason: "duplicate" }, { event: "reopened" }]), null, "a reopen clears the mark");
+  assert.equal(run.duplicateMark([{ event: "commented", body: "Duplicate of #101" }, { event: "commented", body: "No, #101 is a different defect." }, { event: "closed", state_reason: "duplicate" }]), null, "only the last comment before the closure counts");
+  assert.equal(run.duplicateMark([{ event: "commented", body: `  ${fence}\nDuplicate of #102\n  ${fence}` }, { event: "closed", state_reason: "duplicate" }]), null, "an indented fence is no mark");
+  assert.equal(run.duplicateMark([{ event: "commented", body: `${fence}\nDuplicate of #102` }, { event: "closed", state_reason: "duplicate" }]), null, "an unterminated fence is no mark");
+  assert.equal(run.duplicateMark([{ event: "commented", body: "Closing.\nDuplicate of #101" }, { event: "closed", state_reason: "duplicate" }]), 101);
+
+  const contested = run.planDispatch({ record, snapshot: { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === 101 ? { ...t, deliveryConflict: [104, 105] } : t)) }, preflights: [], freeBytes: 100 * GB, defaults, census: () => [] });
+  assert.equal(entry(contested, 101).action, "done", "a recorded delivery settles a ticket two slices claim");
   const adoptable = { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === 105 ? { ...t, prs: [...t.prs, { number: 2500, state: "OPEN", isDraft: true, branch: "fix/105-more", head: sha("d"), closes: [105], rounds: 0, checks: [] }] } : t)) };
   const adoptPlan = run.planDispatch({ record, snapshot: adoptable, preflights: [], freeBytes: 100 * GB, defaults, census: () => [] });
   assert.equal(entry(adoptPlan, 105).action, "adopt-pr", "a follow-up draft PR is adopted, not closed by hand");
@@ -111,6 +122,13 @@ try {
   const blockersFor = (r) => ig.dependencyBlockers(r, carrier, { t: carrier.tickets.find((t) => t.number === 106), number: 106, pr: 2600, pull: carrierPull });
   assert.ok(blockersFor(withHolder).some((b) => /#102, delivered by #106, still holds a writer/.test(b)), `a recorded delivery does not settle the delivered ticket's writer: ${JSON.stringify(blockersFor(withHolder))}`);
   assert.ok(!blockersFor(withHolder).some((b) => /does not close it/.test(b)), "a recorded delivery needs no closing reference from the carrying PR");
+  const ownerOnly = { ...carrier, tickets: carrier.tickets.map((t) => (t.number === 102 ? { ...t, worktrees: [] } : t)) };
+  const held = (r) => ig.dependencyBlockers(r, ownerOnly, { t: ownerOnly.tickets.find((t) => t.number === 106), number: 106, pr: 2600, pull: carrierPull });
+  assert.ok(held(withHolder).some((b) => /#102, delivered by #106, still holds a writer/.test(b)), "a held owner alone blocks");
+  const pendingOnly = structuredClone(record);
+  pendingOnly.tickets[102].pending = { operation: "dispatch", launchId: "L1", route: "claude-cli", host: os.hostname() };
+  assert.ok(held(pendingOnly).some((b) => /#102, delivered by #106, still holds a writer/.test(b)), "a pending start alone blocks");
+  assert.ok(!held(record).some((b) => /still holds a writer/.test(b)), "a settled recorded ticket does not");
 
   const finished = { ...snapshot, tickets: snapshot.tickets.filter((t) => t.number <= 103) };
   const evidenceFile = { criteria: [{ criterion: "The art is migrated.", status: "met", evidence: ["acme/screenplay#7"] }] };

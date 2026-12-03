@@ -111,6 +111,49 @@ try {
   assert.equal(on(392).unpushed, false, "two worktrees whose origin names different endpoints are each read on their own");
   assert.equal(on(392).comparedRemote, `origin (${secondEnd.replaceAll("\\", "/")})`);
 
+  const fork = endpoint("solo-fork");
+  const forkTree = path.join(tmp, "solo-fork-tree");
+  git(solo, "worktree", "add", "-q", "-b", "feat/393-fork", forkTree);
+  git(forkTree, "config", "--worktree", "remote.origin.url", firstEnd);
+  git(forkTree, "config", "--worktree", "remote.fork.url", fork);
+  git(forkTree, "config", "--worktree", "branch.feat/393-fork.remote", "origin");
+  git(forkTree, "config", "--worktree", "branch.feat/393-fork.merge", "refs/heads/main");
+  git(forkTree, "config", "--worktree", "branch.feat/393-fork.pushRemote", "fork");
+  git(forkTree, "commit", "-q", "--allow-empty", "-m", "fork");
+  git(forkTree, "push", "-q", "fork", "feat/393-fork");
+
+  const relative = (name) => {
+    const dir = path.join(tmp, `rel-${name}`);
+    fs.mkdirSync(dir);
+    git(dir, "init", "-q", "--bare", "-b", "main", path.join(dir, "published.git"));
+    const tree = path.join(dir, "tree");
+    git(solo, "worktree", "add", "-q", "-b", `feat/39${name}-rel`, tree);
+    git(tree, "config", "--worktree", "remote.origin.url", "../published.git");
+    git(tree, "commit", "-q", "--allow-empty", "-m", name);
+    git(tree, "push", "-q", "origin", `feat/39${name}-rel`);
+    return tree;
+  };
+  const relFirst = relative("4"), relSecond = relative("5");
+
+  const secret = "s3cr3t-token";
+  const brokenTree = path.join(tmp, "solo-broken");
+  git(solo, "worktree", "add", "-q", "-b", "feat/396-broken", brokenTree);
+  git(brokenTree, "config", "--worktree", "remote.origin.url", `https://agent:${secret}@127.0.0.1:9/none.git`);
+
+  const more2 = cp.inventoryWork({ checkout: code, tickets: {
+    393: { owner: { worktree: forkTree, branch: "feat/393-fork", handle: { host } } },
+    394: { owner: { worktree: relFirst, branch: "feat/394-rel", handle: { host } } },
+    395: { owner: { worktree: relSecond, branch: "feat/395-rel", handle: { host } } },
+    396: { owner: { worktree: brokenTree, branch: "feat/396-broken", handle: { host } } },
+  } }, { host, remote: "origin" });
+  const by = (n) => Object.values(more2).find((w) => w.ticket === n);
+  assert.equal(by(393).unpushed, false, "a branch pushed to its push remote reads as pushed");
+  assert.equal(by(394).unpushed, false);
+  assert.equal(by(395).unpushed, false, "relative remote URLs resolve against each worktree");
+  assert.ok(by(396).error, "an unreachable remote is reported");
+  assert.ok(!JSON.stringify(more2).includes(secret), "a failed read never records the remote's credentials");
+  assert.ok(!cp.onlyHereDetails(by(396), null).join(" ").includes(secret));
+
   assert.equal(cp.displayUrl("https://user:secret@github.com/acme/screenplay.git"), "https://github.com/acme/screenplay.git", "credentials never reach the work entry");
   assert.equal(cp.displayUrl("git@github.com:acme/screenplay.git"), "github.com:acme/screenplay.git");
   assert.equal(cp.displayUrl("C:\\repos\\other.git"), "C:/repos/other.git");

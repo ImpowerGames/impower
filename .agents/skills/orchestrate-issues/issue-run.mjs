@@ -775,7 +775,7 @@ export function githubClient(names, checkout, { run = (cmd, args) => execFileSyn
       mainCommits ??= new Set(run("git", ["rev-list", "origin/main"]).split("\n").map((s) => s.trim()).filter(Boolean));
       return mainCommits.has(sha) || (!/^[0-9a-f]{40}$/.test(sha) && spawnSync("git", ["merge-base", "--is-ancestor", sha, "origin/main"], { cwd: checkout, windowsHide: true }).status === 0);
     },
-    commitTime: (sha) => run("git", ["show", "-s", "--format=%cI", sha]).trim(),
+    mergedAt: (pr) => JSON.parse(run("gh", ["api", `repos/${code}/pulls/${pr}`])).merged_at ?? null,
     worktrees: () => parseWorktrees(run("git", ["worktree", "list", "--porcelain"])),
     mainRuns: (branch) => JSON.parse(run("gh", ["run", "list", "--repo", code, "--workflow", MAIN_WORKFLOW, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
     mainRunJobs: (id) => pages([`repos/${code}/actions/runs/${id}/jobs?per_page=100`]).flatMap((p) => p.jobs ?? []).map((j) => ({ name: j.name, conclusion: j.conclusion })),
@@ -1113,10 +1113,10 @@ export function takeSnapshot({ repository, issue, tickets: ticketsRepository = r
     const prs = pullsOf(n).map((p) => ({ number: p.number, state: p.state, isDraft: p.isDraft, branch: p.headRefName, head: p.headRefOid, base: p.baseRefName, mergeCommit: p.mergeCommit?.oid ?? null, closes: (p.closingIssuesReferences ?? []).map((r) => r.number), ...(p.state === "MERGED" && { onMain: mergedOnMain(p) }), ...(p.state === "OPEN" && detailed && { rounds: reviewRounds(client.comments(p.number, n)), checks: client.checks(p.number) }) }));
     if (node.state === "open" && node.stateReason === "reopened" && full) {
       const landed = prs.filter((p) => p.onMain && p.closes.includes(n));
-      if (landed.length && client.commitTime) {
+      if (landed.length && client.mergedAt) {
         const reopens = (client.timeline(n) ?? []).filter((e) => e.event === "reopened").map((e) => Date.parse(e.created_at)).filter(Number.isFinite);
         const lastReopen = reopens.length ? Math.max(...reopens) : null;
-        for (const p of landed) p.reopenedAfter = lastReopen !== null && lastReopen > Date.parse(client.commitTime(p.mergeCommit));
+        for (const p of landed) { const merged = Date.parse(client.mergedAt(p.number) ?? ""); p.reopenedAfter = lastReopen !== null && Number.isFinite(merged) && lastReopen > merged; }
       }
     }
     const { effort, priority } = !detailed ? { effort: null, priority: null } : fieldValues(n) ? fieldOptions(fieldValues(n)) : client.fields(n);
@@ -1263,14 +1263,14 @@ export function verificationGaps(record, snapshot, { running = null } = {}) {
 export const verificationHolds = (record, snapshot) => verificationGaps(record, snapshot).length === 0;
 
 export function remainingFor(record, complete) {
-  if (complete) return ["Every slice is merged and the parent issue's acceptance criteria were verified on main; close the parent issue with integration.mjs close-issue if it is still open, and give the final report."];
+  if (complete) return ["Every slice is delivered (merged on main, or recorded with the maintainer's confirmation) and the parent issue's acceptance criteria were verified on main; close the parent issue with integration.mjs close-issue if it is still open, and give the final report."];
   return [
     `A writer's review reaches a checkpoint after round 3's verified fixes and after every later round's, and an acceptance of verified final corrections may be decided after any completed round; the coordinator decides each with review-checkpoint.mjs and publishes it on ${repositoriesOf(record).split ? "the slice's ticket, its review thread" : "the PR"}.`,
     coordinatorMerges(record)
       ? "A ready PR merges only through integration.mjs's merge gate. The head must be the last independently reviewed head or the head covered by a valid published coordinator acceptance, with only clean merges of main and tree-identical commits allowed on top. Every reviewer must exit, every report must be adjudicated, and required CI must pass. Current main's relevant push Test Suite state must not be red. The PR head need only contain current main if branch protection requires it. Main's post-merge push run checks the combination that lands. Dependent tickets become eligible once a blocker's merge commit is on origin/main."
       : "Ready PRs wait for the maintainer to merge them, since the invocation stops at ready; dependent tickets become eligible only once a blocker's merged deliverable is on origin/main.",
     "The run record is local to this coordinator's machine; another machine, account or harness continues only from a checkpoint saved on the parent issue's state branch, and work a writer has not pushed or snapshotted stays on its own host.",
-    "Once every slice is merged, the parent issue's own acceptance criteria are verified on main with integration.mjs verify-issue; the parent issue is complete only when that verification passes, never from merged PRs alone. A parent whose body has no \"Acceptance criteria\" section is refused there, with the section to add named, and stays open.",
+    "Once every slice is delivered (merged on main, or recorded with external-delivery), the parent issue's own acceptance criteria are verified on main with integration.mjs verify-issue; the parent issue is complete only when that verification passes, never from merged PRs alone. A parent whose body has no \"Acceptance criteria\" section is refused there, with the section to add named, and stays open.",
     ...(record.operations ?? []).filter((o) => o.kind === "close" && OPEN_OPERATION.has(o.state)).map((o) => `Closing issue #${o.pr} (${o.id}) is ${o.state}: settle it with checkpoint.mjs reconcile-operations from a fresh snapshot before any other attempt.`),
     ...filedActions(record).map((f) => `#${f.number} (${f.action}): ${f.reason}.`),
   ];
@@ -1459,13 +1459,13 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
   for (const t of snapshot.tickets) {
     const own = record.tickets[t.number] ?? {};
     const open = t.prs.filter((p) => p.state === "OPEN");
-    if (t.deliveryConflict) {
+    if (t.deliveryConflict && !t.recordedDelivery) {
       const reserves = Boolean(own.owner || own.pending || (t.worktrees.length && !writerKnownEnded(own)));
       if (reserves) holdPlace(t.number, own);
       add(t, "decision-needed", `${t.deliveryConflict.map((n) => `#${n}`).join(" and ")} both claim it (by an open or merged PR or a body closing reference), so which slice delivers it is the maintainer's decision; it is not dispatched meanwhile${reserves ? ", and its writer, pending start or worktree keeps a place until it is settled" : ""}`, { decides: "maintainer", deliveryConflict: t.deliveryConflict, ...(reserves && { reserves: true }) });
       continue;
     }
-    if (t.claimInvalid) {
+    if (t.claimInvalid && !t.recordedDelivery) {
       const c = t.claimInvalid, reserves = Boolean(own.owner || own.pending || (t.worktrees.length && !writerKnownEnded(own)));
       if (reserves) holdPlace(t.number, own);
       add(t, "decision-needed", `#${c.ticket}'s ${c.via === "pr" ? "PR" : "body"} claims it, but #${c.ticket} cannot deliver it (${c.reason}); remove the closing reference or move the work to a slice that delivers it, since it is not dispatched meanwhile${reserves ? ", and its writer, pending start or worktree keeps a place until it is settled" : ""}`, { decides: "maintainer", claimInvalid: c, ...(reserves && { reserves: true }) });
@@ -1582,9 +1582,10 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
       existingWork.push({ t, reserves, entry: add(t, "adopt-pr", `draft PR #${pr.number} at ${pr.head} has started ${pr.rounds} review rounds; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue so a new writer continues the PR from round ${pr.rounds}`, { pr: pr.number, rounds: pr.rounds, branch: pr.branch, worktrees: t.worktrees }) });
       continue;
     }
-    const landed = t.prs.find((p) => p.state === "MERGED" && p.onMain && (p.closes ?? []).includes(t.number) && !p.reopenedAfter && t.worktrees.every((x) => x.branch === p.branch));
-    if (landed) { if (t.worktrees.length && !writerKnownEnded(own)) holdPlace(t.number, own); add(t, "decision-needed", `its PR #${landed.number} is merged with ${landed.mergeCommit} on origin/main and closes it, but GitHub has not closed it; close it by hand with that merge as evidence, never dispatch or continue it${t.worktrees.length ? `, and remove its merged worktree ${t.worktrees.map((w) => w.path).join(", ")} through clean-worktrees once its writer has ended` : ""}`, { decides: "coordinator", pr: landed.number, mergeCommit: landed.mergeCommit, ...(t.worktrees.length && { worktrees: t.worktrees }) }); continue; }
-    if (t.worktrees.length) { const reserves = !writerKnownEnded(own); if (reserves) holdPlace(t.number, own); existingWork.push({ t, reserves, entry: add(t, "adopt-worktree", `worktree ${t.worktrees.map((w) => w.path).join(", ")} already holds this ticket's work; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue`, { worktrees: t.worktrees }) }); continue; }
+    const landed = t.prs.find((p) => p.state === "MERGED" && p.onMain && (p.closes ?? []).includes(t.number) && !p.reopenedAfter);
+    const followUps = landed ? t.worktrees.filter((x) => x.branch !== landed.branch) : t.worktrees;
+    if (landed && !followUps.length) { if (t.worktrees.length && !writerKnownEnded(own)) holdPlace(t.number, own); add(t, "decision-needed", `its PR #${landed.number} is merged with ${landed.mergeCommit} on origin/main and closes it, but GitHub has not closed it; close it by hand with that merge as evidence, never dispatch or continue it${t.worktrees.length ? `, and remove its merged worktree ${t.worktrees.map((w) => w.path).join(", ")} through clean-worktrees once its writer has ended` : ""}`, { decides: "coordinator", pr: landed.number, mergeCommit: landed.mergeCommit, ...(t.worktrees.length && { worktrees: t.worktrees }) }); continue; }
+    if (followUps.length) { const reserves = !writerKnownEnded(own); if (reserves) holdPlace(t.number, own); existingWork.push({ t, reserves, entry: add(t, "adopt-worktree", `worktree ${followUps.map((w) => w.path).join(", ")} already holds this ticket's work; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue`, { worktrees: followUps }) }); continue; }
     if (!t.effort) { add(t, "assign-effort", "the ticket has no Effort value: estimate one, publish and read it back through the issue-fields procedure, then snapshot and plan again"); continue; }
     if (!writerEffortOf(t.effort)) { add(t, "decision-needed", `Effort ${t.effort} has no writer effort`, { decides: "maintainer" }); continue; }
     const hold = triageHold(t);
@@ -2594,25 +2595,29 @@ export function readMergedPull(repository, pr) {
   return { repository, number: pr, state: p.state, mergeCommit, base: p.baseRefName, defaultBranch, onDefault, url: p.url };
 }
 
-export function readDuplicateMark(repository, issue) {
-  const pages = JSON.parse(execFileSync("gh", ["api", "--paginate", "--slurp", `repos/${repository}/issues/${issue}/timeline?per_page=100`], { encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] }));
-  return duplicateMark(pages.flat());
+export function proseLines(body) {
+  const out = [];
+  let fence = null;
+  for (const line of String(body ?? "").split(/\r?\n/)) {
+    const opener = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (fence) { if (opener && opener[1][0] === fence[0] && opener[1].length >= fence.length && !line.slice(opener[0].length).trim()) fence = null; continue; }
+    if (opener) { fence = opener[1]; continue; }
+    out.push(line);
+  }
+  return out;
 }
 
 export function duplicateMark(events) {
-  let pending = null, mark = null;
+  let latest = null, mark = null;
   for (const e of events) {
-    if (e.event === "commented") {
-      const prose = (e.body ?? "").replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, "");
-      const found = /^Duplicate of #(\d+)\b/m.exec(prose);
-      if (found) pending = Number(found[1]);
-    } else if (e.event === "closed") { mark = e.state_reason === "duplicate" ? pending : null; pending = null; }
-    else if (e.event === "reopened") { mark = null; pending = null; }
+    if (e.event === "commented") { const found = proseLines(e.body).map((line) => /^Duplicate of #(\d+)\b/.exec(line)).find(Boolean); latest = found ? Number(found[1]) : null; }
+    else if (e.event === "closed") { mark = e.state_reason === "duplicate" ? latest : null; latest = null; }
+    else if (e.event === "reopened") { mark = null; latest = null; }
   }
   return mark;
 }
 
-export function main(argv, { defaults = readWriterDefaults(), github, runners = {}, repos, clientFor = githubClient, requestsFor = requestsTracker, pullFor = readMergedPull, duplicateFor = readDuplicateMark } = {}) {
+export function main(argv, { defaults = readWriterDefaults(), github, runners = {}, repos, clientFor = githubClient, requestsFor = requestsTracker, pullFor = readMergedPull } = {}) {
   const { command, options: o } = parseArgs(argv);
   const transition = () => `${command}${o.ticket ? ` of #${o.ticket}` : ""}`;
   if (SIDE_EFFECTS.has(command)) ensureSaved(absolute(o.record, "record"), { coordinator: o.coordinator, github });
@@ -2714,7 +2719,7 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
       const pull = o.pr === undefined ? undefined : pullFor(o.repo, integer(o.pr, "pr"));
       const request = oneRequest(number());
       const snapshot = readJson(absolute(o.snapshot, "snapshot"));
-      const duplicateMarked = o.duplicateOf === undefined ? undefined : duplicateFor(repositoriesOf(readRecord(absolute(o.record, "record"))).tickets, number());
+      const duplicateMarked = o.duplicateOf === undefined ? undefined : (() => { const record = readRecord(absolute(o.record, "record")); return duplicateMark(clientFor(record, record.checkout).timeline(number())); })();
       return mutate((r) => externalDelivery(r, { ticket: number(), snapshot, evidence: o.evidence, pull, duplicateOf: o.duplicateOf === undefined ? undefined : integer(o.duplicateOf, "duplicate-of"), duplicateMarked, maintainerRequest: request }));
     }
     case "dismiss": return mutate((r) => dismiss(r, { filed: integer(o.filed, "filed"), ticket: o.ticket === undefined ? undefined : number(), evidence: o.evidence }));
