@@ -104,7 +104,7 @@ export class VisualNovelPresenter implements Presenter {
     const written = this.textElementIds();
 
     if (stage) {
-      writeStage(game, instructions, instant, time, layoutsFirst, textOnly);
+      writeStage(game, instructions, instant, time, layoutsFirst, textOnly, this._options.recorded);
     }
     return written;
   }

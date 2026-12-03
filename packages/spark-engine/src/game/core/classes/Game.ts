@@ -487,6 +487,8 @@ export class Game<T extends M = {}> {
 
   protected _resumeRequeued = false;
 
+  protected _resumedBeat?: Instructions;
+
   protected _savesSceneEntries = false;
 
   protected _runtimeErrorsReported = 0;
@@ -4205,7 +4207,11 @@ export class Game<T extends M = {}> {
     const beat = interpreter.flush();
     const counted = this._resumeRequeued;
     this._resumeRequeued = false;
-    return beat && markRun(this, beat, interpreter.queuedBeats, counted);
+    const marked = beat && markRun(this, beat, interpreter.queuedBeats, counted);
+    if (counted) {
+      this._resumedBeat = marked;
+    }
+    return marked;
   }
 
   protected insideSteppedFrame(
@@ -4233,12 +4239,14 @@ export class Game<T extends M = {}> {
         settled: drawing === "settled" ? "presented" : undefined,
         held: drawing === "held",
         still: this._resumeStill,
+        recorded: instructions === this._resumedBeat,
         ...(drawing === "whole"
           ? { whole: true, audio: this._finishingRun?.audio ?? {} }
           : {}),
       });
       this._resumeStill = false;
       this._resumeRequeued = false;
+      this._resumedBeat = undefined;
       if (this._simulation !== "simulating") {
         this.noteShownChoices(instructions);
         this._shownBeatOnScreen = instructions;

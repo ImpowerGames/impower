@@ -2,6 +2,7 @@ export interface PresentOptions {
   instant?: boolean;
   preview?: boolean;
   textOnly?: boolean;
+  recorded?: boolean;
   stage: boolean;
   choose: (index: number) => void;
 }

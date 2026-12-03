@@ -9535,6 +9535,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         instant = false,
         time?: number,
         speaker?: string,
+        recorded = false,
       ) {
         const view = this.viewAfter($._state.image?.[target] ?? []);
         const pinnedViews = new Map<Element, PictureView>();
@@ -9563,11 +9564,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.pictureShown($._state.image?.[target]) ||
           $.exiting(target) ||
           sequence.some((e) => e.control === "show" && e.assets?.length);
-        this.saveState(target, sequence);
+        if (!recorded) {
+          this.saveState(target, sequence);
+        }
         const replaces = sequence.some((e) => e.assets?.length || e.control === "hide");
         if (replaces) {
           $.holdStyleImages(target);
-        } else {
+        } else if (!recorded) {
           $.followStyleImageShows(target, sequence);
         }
         if ($._state.pictureCleared) {

@@ -87,6 +87,8 @@ export class Coordinator<G extends Game> {
 
   protected _still = false;
 
+  protected _recorded = false;
+
   protected _lineStartedMS: number | null = 0;
 
   protected _presenters: Presenter[] = [];
@@ -128,12 +130,15 @@ export class Coordinator<G extends Game> {
       playId?: number;
       held?: boolean;
       still?: boolean;
+      recorded?: boolean;
       whole?: boolean;
       audio?: Record<string, AudioInstruction[]>;
     },
   ) {
     this._game = game;
     this._still = Boolean(options?.still);
+    this._recorded =
+      Boolean(options?.recorded) || options?.settled === "restored";
     this._whole = Boolean(options?.whole);
     this._playId = options?.playId;
     this._carriedAudio = options?.audio;
@@ -498,6 +503,7 @@ export class Coordinator<G extends Game> {
       instant,
       preview: previewing,
       textOnly: options?.textOnly,
+      recorded: this._recorded,
       choose: (index) => this.choose(index),
     });
     this._displayed = true;

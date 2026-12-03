@@ -26,7 +26,7 @@ export class StagePresenter implements Presenter {
       clearStage(this._game, this._instructions, ui.getTransientTargets());
     }
     ui.reveal();
-    writeStage(this._game, this._instructions, this._options.instant, time, false, textOnly);
+    writeStage(this._game, this._instructions, this._options.instant, time, false, textOnly, this._options.recorded);
     if (composed) {
       void ui.endCompose(time != null ? { time } : {});
     }

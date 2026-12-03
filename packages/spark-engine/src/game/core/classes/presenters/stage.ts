@@ -37,6 +37,7 @@ export function writeStage(
   time?: number,
   layoutsApplied = false,
   textOnly = false,
+  recorded = false,
 ): void {
   if (textOnly) {
     game.module.ui.settleLinePictures();
@@ -49,6 +50,7 @@ export function writeStage(
           instant,
           time,
           instructions.speaker?.character,
+          recorded,
         ),
       );
     }
