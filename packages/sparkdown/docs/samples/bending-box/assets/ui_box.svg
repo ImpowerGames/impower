@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="128" viewBox="0 0 200 64" preserveAspectRatio="none">
+  <g data-name="shape.box default">
+    <g data-name="screen.off">
+      <path data-name="rim rim.dialogue default" d="M0 14L194 7L182 62L13 63Z" fill="#e5bd30"/>
+      <path data-name="rim rim.action" d="M5 6L194 22L183 61L19 57Z" fill="#e5bd30"/>
+      <path data-name="frame" d="M2 2L198 20L186 64L16 60Z" fill="#111111"/>
+      <path data-name="paper" d="M10 16L190 24L180 58L20 54Z" fill="#f8f4ea"/>
+      <path data-name="wedge header.off" d="M197 19.9L70 8.4L190 19.3Z" fill="#111111"/>
+      <path data-name="wedge header.on" d="M197 2L70 16.5L190 25Z" fill="#111111"/>
+    </g>
+    <g data-name="screen.on">
+      <path data-name="rim" d="M10 16L190 24L180 58L20 54Z" fill="#e5bd30"/>
+      <path data-name="frame" d="M10 16L190 24L180 58L20 54Z" fill="#111111"/>
+      <path data-name="paper" d="M10 16L190 24L180 58L20 54Z" fill="#0b0b0b"/>
+    </g>
+  </g>
+  <g data-name="shape.phone">
+    <path data-name="rim" d="M12 0L196 2L190 64L8 62Z" fill="#e5bd30"/>
+    <path data-name="frame" d="M12 0L196 2L190 64L8 62Z" fill="#111111"/>
+    <path data-name="paper" d="M12 0L196 2L190 64L8 62Z" fill="#0b0b0b"/>
+  </g>
+</svg>
