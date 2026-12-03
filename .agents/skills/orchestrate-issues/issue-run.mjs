@@ -1590,8 +1590,8 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
       existingWork.push({ t, reserves, entry: add(t, "adopt-pr", `${reviewState(pr)} PR #${pr.number} at ${pr.head} is under review and has started ${pr.rounds} review rounds; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue so a new writer continues the PR from round ${pr.rounds}`, { pr: pr.number, rounds: pr.rounds, branch: pr.branch, worktrees: t.worktrees }) });
       continue;
     }
-    const landed = t.prs.find((p) => p.state === "MERGED" && p.onMain && (p.closes ?? []).includes(t.number) && !p.reopenedAfter);
-    const followUps = landed ? t.worktrees.filter((x) => x.branch !== landed.branch) : t.worktrees;
+    const landedAll = t.prs.filter((p) => p.state === "MERGED" && p.onMain && (p.closes ?? []).includes(t.number) && !p.reopenedAfter), landed = landedAll[0];
+    const followUps = t.worktrees.filter((x) => !landedAll.some((p) => p.branch === x.branch));
     if (landed && !followUps.length) { if (t.worktrees.length && !writerKnownEnded(own)) holdPlace(t.number, own); add(t, "decision-needed", `its PR #${landed.number} is merged with ${landed.mergeCommit} on origin/main and closes it, but GitHub has not closed it; close it by hand with that merge as evidence, never dispatch or continue it${t.worktrees.length ? `, and remove its merged worktree ${t.worktrees.map((w) => w.path).join(", ")} through clean-worktrees once its writer has ended` : ""}`, { decides: "coordinator", pr: landed.number, mergeCommit: landed.mergeCommit, ...(t.worktrees.length && { worktrees: t.worktrees }) }); continue; }
     if (followUps.length) { const reserves = !writerKnownEnded(own); if (reserves) holdPlace(t.number, own); existingWork.push({ t, reserves, entry: add(t, "adopt-worktree", `worktree ${followUps.map((w) => w.path).join(", ")} already holds this ticket's work; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue`, { worktrees: followUps }) }); continue; }
     if (!t.effort) { add(t, "assign-effort", "the ticket has no Effort value: estimate one, publish and read it back through the issue-fields procedure, then snapshot and plan again"); continue; }
@@ -1646,7 +1646,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     if (!chosen) { add(t, "blocked-route", `no supported route runs ${model} at ${effort}: ${reasons.join("; ")}`); continue; }
     if (unlaunchable) { add(t, "blocked-route", unlaunchable); continue; }
     if (full) { add(t, "wait-capacity", full); continue; }
-    add(t, "dispatch", `every blocker's deliverable is on origin/main`, startWith(choice));
+    add(t, "dispatch", `every blocker is delivered, merged on origin/main or recorded with external-delivery`, startWith(choice));
   }
   if (record.handoff) {
     const why = `a planned handoff stopped new dispatch at ${record.handoff.since}`;
@@ -2604,15 +2604,8 @@ export function readMergedPull(repository, pr) {
 }
 
 export function proseLines(body) {
-  const out = [];
-  let fence = null;
-  for (const line of String(body ?? "").split(/\r?\n/)) {
-    const opener = /^ {0,3}(`{3,}|~{3,})/.exec(line);
-    if (fence) { if (opener && opener[1][0] === fence[0] && opener[1].length >= fence.length && !line.slice(opener[0].length).trim()) fence = null; continue; }
-    if (opener) { fence = opener[1]; continue; }
-    out.push(line);
-  }
-  return out;
+  const lines = String(body ?? "").split(/\r?\n/), hidden = fencedLines(lines);
+  return lines.filter((_, i) => !hidden[i]);
 }
 
 export function duplicateMark(events) {

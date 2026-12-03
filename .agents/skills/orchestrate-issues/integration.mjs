@@ -241,6 +241,7 @@ export function finalGate({ current, opId, ownership, takeSnapshot, premises, re
 }
 
 export function mergeScope(snapshot, ticket, record = {}) {
+  snapshot = withDeliveries(record, snapshot);
   const members = snapshot.tickets.filter((t) => t.number === ticket || t.deliveredBy?.ticket === ticket);
   const history = (t) => t ? {
     state: t.state, stateReason: t.stateReason ?? null, closedAt: t.closedAt ?? null,
@@ -252,7 +253,7 @@ export function mergeScope(snapshot, ticket, record = {}) {
     number: t.number, state: t.state, stateReason: t.stateReason ?? null, closedAt: t.closedAt ?? null,
     container: t.container, deliveredBy: t.deliveredBy ? { ticket: t.deliveredBy.ticket, via: t.deliveredBy.via, pr: t.deliveredBy.pr } : null,
     blockers: [...(requiresDependencies(record, t, ticket) ? t.blockers ?? [] : [])].sort((a, b) => a.number - b.number).map((b) => ({ ...b, history: history(snapshot.tickets.find((x) => x.number === b.number)), finishedContainer: finished.has(b.number) })),
-    delivered: t.delivered ?? false, worktrees: (t.worktrees ?? []).map((w) => w.path).sort(),
+    delivered: t.delivered ?? false, recorded: t.recordedDelivery ? `${t.recordedDelivery.closedAt} ${t.recordedDelivery.time}` : null, worktrees: (t.worktrees ?? []).map((w) => w.path).sort(),
     prs: (t.prs ?? []).map((p) => ({ number: p.number, state: p.state, head: p.head, branch: p.branch })).sort((a, b) => a.number - b.number),
   })).sort();
   return { slices, acceptanceSha256: null };
@@ -321,7 +322,7 @@ function slices(record, snapshot) {
   const prOf = (t) => (t.deliveredBy?.pr ? snapshot.tickets.find((x) => x.number === t.deliveredBy.ticket)?.prs.find((p) => p.number === t.deliveredBy.pr) ?? null : null);
   return snapshot.tickets.filter((t) => !t.container).map((t) => {
     const viaDeliverer = prOf(t);
-    const prs = t.deliveredBy ? (viaDeliverer ? [viaDeliverer] : []) : t.prs;
+    const prs = t.recordedDelivery ? [] : t.deliveredBy ? (viaDeliverer ? [viaDeliverer] : []) : t.prs;
     const merged = prs.find((p) => p.state === "MERGED" && p.mergeCommit);
     const op = merged && (record.operations ?? []).find((o) => o.kind === "merge" && o.pr === merged.number && o.state === "confirmed");
     const history = !(t.state === "closed" && t.delivered) && closedBeforeRun(record, t);

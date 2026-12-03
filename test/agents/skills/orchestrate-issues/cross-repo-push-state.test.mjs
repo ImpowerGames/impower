@@ -140,7 +140,17 @@ try {
   git(solo, "worktree", "add", "-q", "-b", "feat/396-broken", brokenTree);
   git(brokenTree, "config", "--worktree", "remote.origin.url", `https://agent:${secret}@127.0.0.1:9/none.git`);
 
+  const currentTree = path.join(tmp, "solo-current");
+  git(solo, "worktree", "add", "-q", "-b", "feat/397-current", currentTree);
+  git(currentTree, "config", "--worktree", "remote.origin.url", secondEnd);
+  git(currentTree, "config", "--worktree", "branch.feat/397-current.remote", "origin");
+  git(currentTree, "config", "--worktree", "branch.feat/397-current.merge", "refs/heads/main");
+  git(currentTree, "config", "--worktree", "push.default", "current");
+  git(currentTree, "commit", "-q", "--allow-empty", "-m", "current");
+  git(currentTree, "push", "-q");
+
   const more2 = cp.inventoryWork({ checkout: code, tickets: {
+    397: { owner: { worktree: currentTree, branch: "feat/397-current", handle: { host } } },
     393: { owner: { worktree: forkTree, branch: "feat/393-fork", handle: { host } } },
     394: { owner: { worktree: relFirst, branch: "feat/394-rel", handle: { host } } },
     395: { owner: { worktree: relSecond, branch: "feat/395-rel", handle: { host } } },
@@ -148,6 +158,7 @@ try {
   } }, { host, remote: "origin" });
   const by = (n) => Object.values(more2).find((w) => w.ticket === n);
   assert.equal(by(393).unpushed, false, "a branch pushed to its push remote reads as pushed");
+  assert.equal(by(397).unpushed, false, "a plain push under push.default=current is read under the branch's own name");
   assert.equal(by(394).unpushed, false);
   assert.equal(by(395).unpushed, false, "relative remote URLs resolve against each worktree");
   assert.ok(by(396).error, "an unreachable remote is reported");

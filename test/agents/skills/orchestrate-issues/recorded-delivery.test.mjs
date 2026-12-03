@@ -92,6 +92,10 @@ try {
   const mixed = entry(planWith({ worktrees: [{ path: "C:/w/fix-105-x", branch: "fix/105-x" }, { path: "C:/w/fix-105-more", branch: "fix/105-more" }] }), 105);
   assert.equal(mixed.action, "adopt-worktree");
   assert.deepEqual(mixed.worktrees.map((w) => w.branch), ["fix/105-more"], "the merged PR's own worktree is never offered beside a follow-up");
+  const secondLanded = { number: 2493, state: "MERGED", branch: "fix/105-again", mergeCommit: sha("f"), closes: [105], onMain: true };
+  const twoLanded = entry(planWith({ prs: [own105, secondLanded], worktrees: [{ path: "C:/w/fix-105-again", branch: "fix/105-again" }] }), 105);
+  assert.equal(twoLanded.action, "decision-needed", "a second merged closing PR's worktree is never offered either");
+  assert.equal(entry(plan(record), 104).reason, "every blocker is delivered, merged on origin/main or recorded with external-delivery", "the dispatch reason names both ways a blocker is delivered");
 
   const reopenTime = (at) => [{ event: "reopened", created_at: at }];
   const snapClient = (events, merged) => ({ fetchMain: () => "m1", worktrees: () => [], onMain: () => true, mergedAt: () => merged, timeline: () => events, issue: () => ({ state: "open", title: "Parent", type: { name: "Task" }, body: "" }), subIssues: (n) => (n === 100 ? [{ number: 105, state: "open", state_reason: "reopened", title: "ticket 105" }] : []), blockedBy: () => [], fields: () => ({ effort: "Medium", priority: null }), pulls: () => [{ number: 2492, state: "MERGED", isDraft: false, headRefName: "fix/105-x", headRefOid: sha("b"), baseRefName: "main", mergeCommit: { oid: sha("b") }, closingIssuesReferences: [{ number: 105 }] }], comments: () => [], checks: () => [] });
@@ -108,6 +112,11 @@ try {
   assert.equal(run.duplicateMark([{ event: "commented", body: `  ${fence}\nDuplicate of #102\n  ${fence}` }, { event: "closed", state_reason: "duplicate" }]), null, "an indented fence is no mark");
   assert.equal(run.duplicateMark([{ event: "commented", body: `${fence}\nDuplicate of #102` }, { event: "closed", state_reason: "duplicate" }]), null, "an unterminated fence is no mark");
   assert.equal(run.duplicateMark([{ event: "commented", body: "Closing.\nDuplicate of #101" }, { event: "closed", state_reason: "duplicate" }]), 101);
+  assert.equal(run.duplicateMark([{ event: "commented", body: "Closing as a duplicate\n<!--\nDuplicate of #101\n-->" }, { event: "closed", state_reason: "duplicate" }]), null, "a hidden HTML comment is no mark");
+
+  const blockedByDuplicate = { ...snapshot, tickets: [...snapshot.tickets, ticket(107, { blockers: [{ number: 103, state: "closed", delivered: false }] })] };
+  const canonicalReopened = { ...blockedByDuplicate, tickets: blockedByDuplicate.tickets.map((t) => (t.number === 101 ? { ...t, state: "open", stateReason: "reopened", closedAt: null } : t)) };
+  assert.notDeepEqual(ig.mergeScope(blockedByDuplicate, 107, record), ig.mergeScope(canonicalReopened, 107, record), "the final merge comparison sees a duplicate blocker lose its canonical delivery");
 
   const contested = run.planDispatch({ record, snapshot: { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === 101 ? { ...t, deliveryConflict: [104, 105] } : t)) }, preflights: [], freeBytes: 100 * GB, defaults, census: () => [] });
   assert.equal(entry(contested, 101).action, "done", "a recorded delivery settles a ticket two slices claim");
@@ -136,6 +145,9 @@ try {
   assert.equal(v.verdict, "complete", `verify-issue counts recorded deliveries: ${JSON.stringify(v.incomplete)}`);
   assert.match(v.report, /#101 \| delivered \|.*recorded delivery, not merged through this run: delivered by acme\/screenplay#7/);
   assert.match(v.report, /#103 \| delivered \|.*a duplicate of #101/);
+  const carried = { ...finished, tickets: [...finished.tickets.map((t) => (t.number === 102 ? { ...t, deliveredBy: { ticket: 106, pr: 2600 } } : t)), ticket(106, { state: "closed", stateReason: "completed", closedAt, prs: [{ number: 2600, state: "OPEN", isDraft: false, branch: "feat/106-task", head: sha("e"), closes: [106] }] })] };
+  const carriedReport = ig.verifyIssue(structuredClone(record), { snapshot: carried, evidence: evidenceFile, mainSha }).report;
+  assert.match(carriedReport, /\| #102 \| delivered \|  \| recorded delivery/, "a recorded delivery names no PR the delivery did not come from");
   const unrecorded = ig.verifyIssue(structuredClone(base), { snapshot: finished, evidence: evidenceFile, mainSha });
   assert.equal(unrecorded.verdict, "incomplete");
 

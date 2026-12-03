@@ -230,7 +230,7 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
     const upstream = config(`branch.${branch}.remote`), merge = config(`branch.${branch}.merge`);
     const pushRemote = config(`branch.${branch}.pushRemote`) || config("remote.pushDefault");
     const own = pushRemote || upstream || "origin";
-    const tracked = !pushRemote || pushRemote === upstream;
+    const tracked = (!pushRemote || pushRemote === upstream) && !["current", "matching"].includes(config("push.default"));
     const raw = git(worktree, ["remote", "get-url", "--push", own]);
     const url = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) || /^[^/\\]+:/.test(raw.replace(/^[a-z]:[/\\]/i, "")) || path.isAbsolute(raw) ? raw : path.resolve(worktree, raw);
     return { dir: worktree, remote: url, name: own, ref: tracked && upstream && merge.startsWith("refs/heads/") ? merge.slice("refs/heads/".length) : branch, key: `${repo}\0${url}`, url: displayUrl(url) };
