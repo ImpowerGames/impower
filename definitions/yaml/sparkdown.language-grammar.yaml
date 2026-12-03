@@ -3412,7 +3412,7 @@ repository:
       - { include: "#LineEnd" }
     end: (?=^{{WS}}*$)|(?=\r\n|\r|\n)
   DialogueCharacter:
-    match: ({{WS}}*)(.*?)(?:({{WS}}+)(as)({{WS}}+)({{LUAU_IDENTIFIER}}))?({{WS}}*)({{WS}}[(][^()\r\n]*?[)])?($|{{WS}}*)({{WS}}\[.*?\])?({{EOL}})
+    match: ({{WS}}*)(.*?)(?:({{WS}}+)(as)({{WS}}+)({{LUAU_IDENTIFIER}}))?({{WS}}*)({{WS}}[(][^()\r\n]*?[)])?($|{{WS}}*)({{WS}}\[(?:[^\[\r\n][^\r\n]*?)?\])?({{EOL}})
     captures:
       1:
         patterns:
@@ -3497,7 +3497,7 @@ repository:
   DialogueCharacterPosition:
     tag: meta
     name: constant.character.escape.dialogue.character.position.sd
-    match: ({{WS}})(\[)({{WS}}*)(.*?)({{WS}}*)(\])
+    match: ({{WS}})(\[)({{WS}}*)([^\r\n]*?)({{WS}}*)(\])
     captures:
       1:
         patterns:
@@ -3521,7 +3521,7 @@ repository:
   DialogueCharacterPositionContent:
     tag: labelName
     name: entity.name.label.dialogue.character.variant.sd
-    match: (.+$)
+    match: ([^\r\n]+$)
 
   Action:
     patterns:

@@ -240,6 +240,26 @@ export function settleLaunch(journal, { identifyProcess = processIdentity, holdi
   return { settled: journal, index: launch.index, step: launch.step, coordinator, child, verifiedAt };
 }
 
+export function tallyRounds(events) {
+  const declares = (e) => e.plannedRoundReviewers ?? e.plannedReviewers;
+  const planOf = (e) => (declares(e) ? declares(e).join(", ") : e.plannedCount === null ? null : `${e.plannedCount} unnamed`);
+  const rounds = new Map();
+  for (const e of events) {
+    const r = rounds.get(e.round) ?? { round: e.round, planned: declares(e) ?? null, plannedCount: e.plannedCount, plan: planOf(e), completedReviewers: {}, counted: 0, seen: 0, complete: false, changed: [] };
+    rounds.set(e.round, r);
+    if (r.plan === null && planOf(e) !== null) { r.plan = planOf(e); r.plannedCount = e.plannedCount; }
+    else if (planOf(e) !== null && planOf(e) !== r.plan) r.changed.push({ file: e.file, declared: planOf(e) });
+    if (e.plannedCount === null && !declares(e)) r.unknownPlans = [...new Set([...(r.unknownPlans ?? []), e.file])];
+    if (e.launch) continue;
+    if (e.reviewerId) r.completedReviewers[e.reviewerId] = Math.max(Object.hasOwn(r.completedReviewers, e.reviewerId) ? r.completedReviewers[e.reviewerId] : 0, e.attempt);
+    r.counted = Math.max(r.counted, e.completedRoundReviews ?? 0);
+    r.seen++;
+    r.complete = r.planned ? r.planned.every((id) => Object.hasOwn(r.completedReviewers, id)) : r.plannedCount !== null && Math.min(r.counted, r.seen) >= r.plannedCount;
+    e.complete = r.complete;
+  }
+  return rounds;
+}
+
 export function reviewAccounting(journals) {
   const launches = [], completions = [], files = [];
   const byTime = (a, b) => Date.parse(a.time) - Date.parse(b.time);
@@ -257,7 +277,7 @@ export function reviewAccounting(journals) {
       }
       if (row.event === "completed" && launchOf.has(row.index)) {
         const launch = launchOf.get(row.index);
-        const completion = { file, time: row.time, round: launch.round, reviewerId: row.reviewerId ?? null, attempt: row.attempt ?? 1, reviewedHead: row.reviewedHead, comments: [...(row.commentIds ?? [])], completedRoundReviews: row.completedRoundReviews ?? null, plannedCount: launch.plannedCount, plannedRoundReviewers: row.plannedRoundReviewers ?? null, pendingReviewers: row.pendingReviewers ?? null };
+        const completion = { file, time: row.time, recordedAt: row.recordedAt ?? null, round: launch.round, reviewerId: row.reviewerId ?? null, attempt: row.attempt ?? 1, reviewedHead: row.reviewedHead, comments: [...(row.commentIds ?? [])], completedRoundReviews: row.completedRoundReviews ?? null, plannedCount: launch.plannedCount, plannedRoundReviewers: row.plannedRoundReviewers ?? null, pendingReviewers: row.pendingReviewers ?? null };
         completionOf.set(row.index, completion);
         completions.push(completion);
       }
@@ -266,22 +286,7 @@ export function reviewAccounting(journals) {
   }
   launches.sort(byTime);
   completions.sort(byTime);
-  const declares = (e) => e.plannedRoundReviewers ?? e.plannedReviewers;
-  const planOf = (e) => (declares(e) ? declares(e).join(", ") : e.plannedCount === null ? null : `${e.plannedCount} unnamed`);
-  const rounds = new Map();
-  for (const e of [...launches.map((l) => ({ ...l, launch: true })), ...completions].sort(byTime)) {
-    const r = rounds.get(e.round) ?? { round: e.round, planned: declares(e) ?? null, plannedCount: e.plannedCount, plan: planOf(e), completedReviewers: {}, counted: 0, seen: 0, complete: false, changed: [] };
-    rounds.set(e.round, r);
-    if (r.plan === null && planOf(e) !== null) { r.plan = planOf(e); r.plannedCount = e.plannedCount; }
-    else if (planOf(e) !== null && planOf(e) !== r.plan) r.changed.push({ file: e.file, declared: planOf(e) });
-    if (e.plannedCount === null && !declares(e)) r.unknownPlans = [...new Set([...(r.unknownPlans ?? []), e.file])];
-    if (e.launch) continue;
-    if (e.reviewerId) r.completedReviewers[e.reviewerId] = Math.max(Object.hasOwn(r.completedReviewers, e.reviewerId) ? r.completedReviewers[e.reviewerId] : 0, e.attempt);
-    r.counted = Math.max(r.counted, e.completedRoundReviews ?? 0);
-    r.seen++;
-    r.complete = r.planned ? r.planned.every((id) => Object.hasOwn(r.completedReviewers, id)) : r.plannedCount !== null && Math.min(r.counted, r.seen) >= r.plannedCount;
-    e.complete = r.complete;
-  }
+  const rounds = tallyRounds([...launches.map((l) => ({ ...l, launch: true })), ...completions].sort(byTime));
   for (const r of rounds.values()) {
     r.pending = r.planned ? r.planned.filter((id) => !Object.hasOwn(r.completedReviewers, id)) : null;
     r.completedCount = r.planned ? Object.keys(r.completedReviewers).length : Math.min(r.counted, r.seen);
@@ -653,7 +658,7 @@ async function confirmDrainedOnce(journalFile, { identifyProcess = processIdenti
   if (!ended) throw refuse(`launch ${index}'s exit was never journalled, so its reviewer may still run`);
   const now = new Date().toISOString();
   const blockedReason = rows.find((row, i) => i > rows.indexOf(exited) && row.event === "blocked")?.reason;
-  const complete = async () => !exited ? [{ event: "blocked", reason: `launch ${index} was refused before its reviewer started (${ended.reason ?? "no reason recorded"}); its execution service has drained` }] : settledCompletion(rows, exited, journalFile, { readComment, cwd, blockedReason }).then((completed) => [{ ...completed, recordedAt: now, drainConfirmed: true }, { event: "finished" }], (error) => [{ event: "blocked", reason: COMPLETION_PENDING + error.message }]);
+  const complete = async () => !exited ? [{ event: "blocked", reason: `launch ${index} was refused before its reviewer started (${ended.reason ?? "no reason recorded"}); its execution service has drained` }] : settledCompletion(rows, exited, journalFile, { readComment, cwd, blockedReason }).then((completed) => [{ ...completed, recordedAt: new Date().toISOString(), drainConfirmed: true }, { event: "finished" }], (error) => [{ event: "blocked", reason: COMPLETION_PENDING + error.message }]);
   const outcome = (ending) => ({ ended: ending.at(-1).event, ...(ending[0].event === "blocked" ? { reason: ending[0].reason } : {}) });
   if (evidence.drainConfirmation) {
     const unfinished = rows.at(-1) === evidence.drainConfirmation || (rows.at(-1)?.event === "blocked" && rows.at(-1).reason?.startsWith(COMPLETION_PENDING));
