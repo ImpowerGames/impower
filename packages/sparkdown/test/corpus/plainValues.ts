@@ -30,9 +30,11 @@ export const isSpecialNumber = (plain: Plain): plain is SpecialNumber => {
   if (plain === null || typeof plain !== "object" || Array.isArray(plain)) {
     return false;
   }
-  const keys = Object.keys(plain);
+  if (Object.keys(plain).length !== 1 || !Object.hasOwn(plain, SPECIAL_KEY)) {
+    return false;
+  }
   const name = (plain as { [key: string]: Plain })[SPECIAL_KEY];
-  return keys.length === 1 && typeof name === "string" && Object.hasOwn(SPECIAL_NUMBERS, name);
+  return typeof name === "string" && Object.hasOwn(SPECIAL_NUMBERS, name);
 };
 
 export const numberOf = (plain: number | SpecialNumber): number =>

@@ -1,3 +1,4 @@
+import { ambientReads } from "../../src/runtime/AmbientReads";
 import type { Scalar, Value } from "../../src/vm";
 import { callingTestExternals, type TestExternals } from "../engineUnderTest";
 import type {
@@ -49,6 +50,7 @@ export class CorpusStory {
   protected readonly _externalResults = new Map<string, unknown[]>();
   protected readonly _saveNames = new Map<string, string>();
   protected _saves = 0;
+  protected _ambientReads = 0;
   protected _status: StandingRecord["status"] | null = null;
   protected _shown: BeatRecord | null = null;
   protected _menu: readonly ChoiceRecord[] | null = [];
@@ -70,6 +72,10 @@ export class CorpusStory {
 
   get externalResults(): ReadonlyMap<string, readonly unknown[]> {
     return this._externalResults;
+  }
+
+  get ambientReads(): number {
+    return this._ambientReads;
   }
 
   get canContinue(): boolean {
@@ -173,7 +179,9 @@ export class CorpusStory {
     if (this._steps.length === 0 && step.op !== "createVm") {
       this.play({ op: "createVm" });
     }
+    const before = ambientReads.count;
     const record = callingTestExternals(this._externals, () => this._player.play(step));
+    this._ambientReads += ambientReads.count - before;
     this._steps.push(step);
     this._records.push(record);
     return record as RecordOf<Op>;

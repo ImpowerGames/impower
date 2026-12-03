@@ -9,7 +9,7 @@ import { caseIdOf, MAIN_FILE, type CorpusCase, type Files, type Step } from "./c
 import { CasePlayer } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
 import { CORPUS_ROOT } from "./corpusRoot";
-import { replayCase } from "./replayCase";
+import { replayCase, replayExemptedCase } from "./replayCase";
 
 const scratch = mkdtempSync(join(tmpdir(), "corpus-pack-"));
 
@@ -94,13 +94,39 @@ describe("the packed-program command", () => {
     expect(new Set(Object.values(positions)).size).toBeGreaterThan(1);
   });
 
+  test("refuses a positions file that does not hold exactly the program's addresses", () => {
+    const folder = join(buildRoot, "packing", "edits");
+    const file = join(folder, "update-4.positions.json");
+    const held = readFileSync(file, "utf8");
+    const positions = JSON.parse(held) as Record<string, string>;
+    const [first] = Object.keys(positions);
+    try {
+      const { [first!]: _dropped, ...fewer } = positions;
+      writeFileSync(file, JSON.stringify(fewer));
+      expect(() => new BuiltProgram(folder).update(4)).toThrow(`missing ${first}, extra none`);
+      writeFileSync(file, JSON.stringify({ ...positions, "9007199254740991": "main.sd:1:1" }));
+      expect(() => new BuiltProgram(folder).update(4)).toThrow("missing none, extra 9007199254740991");
+      writeFileSync(file, JSON.stringify({ ...positions, [first!]: "main.sd:0:1" }));
+      expect(() => new BuiltProgram(folder).update(4)).toThrow(`gives address ${first} the position "main.sd:0:1"`);
+    } finally {
+      writeFileSync(file, held);
+    }
+  });
+
   test("writes, for every case of the corpus, the files a runner with no compiler replays it from", () => {
     const build = join(scratch, "whole");
     const cases = listCases(CORPUS_ROOT);
     const exemptions = readExemptions(CORPUS_ROOT);
     expect(packCorpus(CORPUS_ROOT, build).cases).toBe(cases.length);
-    for (const ref of cases.filter((ref) => !exemptions.has(caseIdOf(ref)))) {
-      replayCase(readCase(CORPUS_ROOT, ref), new BuiltProgram(join(build, ref.area, ref.name)));
+    for (const ref of cases) {
+      const corpusCase = readCase(CORPUS_ROOT, ref);
+      const built = new BuiltProgram(join(build, ref.area, ref.name));
+      const exemption = exemptions.get(caseIdOf(ref));
+      if (exemption) {
+        replayExemptedCase(corpusCase, exemption, built);
+      } else {
+        replayCase(corpusCase, built);
+      }
     }
   });
 });

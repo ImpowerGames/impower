@@ -1,7 +1,7 @@
 import { formatLiteral } from "../../src/program/startingValueLiterals";
 import { withExternalBodies } from "../engineUnderTest";
 import { caseFilesOf, parseCase, writeCaseFiles } from "./caseFiles";
-import { caseIdOf, type CorpusCase, type Layer, type RecordedFrom, type StepRecord } from "./caseFormat";
+import { caseIdOf, type CorpusCase, type Layer, type RecordedFrom } from "./caseFormat";
 import type { CorpusStory } from "./CorpusStory";
 import { isScalar } from "./plainValues";
 import { replayCase } from "./replayCase";
@@ -24,16 +24,6 @@ const returnsOneConstant = (results: readonly unknown[]): boolean =>
 const constantBodyOf = (results: readonly unknown[]): string =>
   isScalar(results[0]) ? `return ${formatLiteral(results[0])}` : "";
 
-const ambientReadsOf = (record: StepRecord): number => {
-  if (record.op === "run" || (record.op === "call" && record.ok)) {
-    return record.ambientReads;
-  }
-  if (record.op === "call" && record.failure.kind === "raised") {
-    return record.failure.ambientReads;
-  }
-  return 0;
-};
-
 const unrecordableReason = (story: CorpusStory): string | null => {
   for (const [name, results] of story.externalResults) {
     if (!returnsOneConstant(results)) {
@@ -45,7 +35,7 @@ const unrecordableReason = (story: CorpusStory): string | null => {
       return `its source ${path} holds a carriage return, and a case's files end their lines with line feeds alone`;
     }
   }
-  if (story.records.some((record) => ambientReadsOf(record) > 0)) {
+  if (story.ambientReads > 0) {
     return "its script read the clock or the time zone, which reach the machine and not the case's host";
   }
   return null;

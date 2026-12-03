@@ -43,12 +43,11 @@ const sameNumeral = (expected: string, actual: string): boolean => {
   }
   const expectedNumber = Number(expected);
   const actualNumber = Number(actual);
-  return (
-    Number.isFinite(expectedNumber) &&
-    Number.isFinite(actualNumber) &&
-    !Object.is(expectedNumber, actualNumber) &&
-    withinOneUlp(expectedNumber, actualNumber)
-  );
+  if (!Number.isFinite(expectedNumber) || !Number.isFinite(actualNumber)) {
+    return false;
+  }
+  const distance = ordinalOf(expectedNumber) - ordinalOf(actualNumber);
+  return distance === 1n || distance === -1n;
 };
 
 const sameText = (expected: string, actual: string, tolerant: boolean): boolean => {

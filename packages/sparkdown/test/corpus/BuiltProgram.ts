@@ -6,6 +6,9 @@ import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { BASE_PROGRAM, binaryFile, positionsFile, updateProgram } from "./buildFiles";
 import { TOP_LEVEL_POSITION, type Position } from "./caseFormat";
 import type { CaseSource } from "./CasePlayer";
+import { addressesOf } from "./programAddresses";
+
+const POSITION = /^[^:]+:[1-9][0-9]*:[1-9][0-9]*$/;
 
 export class BuiltProgram implements CaseSource {
   protected _loaded: ProgramRoot;
@@ -42,9 +45,24 @@ export class BuiltProgram implements CaseSource {
   }
 
   protected positionsOf(name: string): Record<string, Position> {
-    return JSON.parse(readFileSync(join(this._folder, positionsFile(name)), "utf8")) as Record<
-      string,
-      Position
-    >;
+    const file = positionsFile(name);
+    const positions: unknown = JSON.parse(readFileSync(join(this._folder, file), "utf8"));
+    if (positions === null || typeof positions !== "object" || Array.isArray(positions)) {
+      throw new Error(`${file} in ${this._folder} is not one object.`);
+    }
+    const expected = new Set(addressesOf(this._loaded).map(String));
+    const missing = [...expected].filter((key) => !Object.hasOwn(positions, key));
+    const extra = Object.keys(positions).filter((key) => !expected.has(key));
+    if (missing.length > 0 || extra.length > 0) {
+      throw new Error(
+        `${file} in ${this._folder} does not hold exactly the program's addresses: missing ${missing.join(", ") || "none"}, extra ${extra.join(", ") || "none"}.`,
+      );
+    }
+    for (const [key, position] of Object.entries(positions)) {
+      if (typeof position !== "string" || !POSITION.test(position)) {
+        throw new Error(`${file} in ${this._folder} gives address ${key} the position ${JSON.stringify(position)}.`);
+      }
+    }
+    return positions as Record<string, Position>;
   }
 }

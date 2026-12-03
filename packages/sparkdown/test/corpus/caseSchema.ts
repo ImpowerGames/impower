@@ -3,9 +3,10 @@ import marksSchema from "../../../../corpus/schema/case.schema.json";
 import exemptionSchema from "../../../../corpus/schema/exemption.schema.json";
 import recordSchema from "../../../../corpus/schema/record.schema.json";
 import stepsSchema from "../../../../corpus/schema/steps.schema.json";
+import valueSchema from "../../../../corpus/schema/value.schema.json";
 import type { CaseMarks, Exemption, Step, StepRecord } from "./caseFormat";
 
-const ajv = new Ajv2020({ allowUnionTypes: true, strictTypes: false, strictTuples: false });
+const ajv = new Ajv2020({ allowUnionTypes: true, strictTypes: false, strictTuples: false }).addSchema(valueSchema);
 
 const checker = <T>(schema: object, what: string) => {
   const validate = ajv.compile(schema);

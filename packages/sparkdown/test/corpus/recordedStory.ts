@@ -32,6 +32,13 @@ const titlesOf = (test: RunningTest): string[] => {
 
 const passed = (test: RunningTest): boolean => test.result?.state === "pass" && !test.fails;
 
+const unrecordableReason = (test: RunningTest): string | null =>
+  test.concurrent
+    ? "it runs concurrently with other tests, so its stories cannot be told apart from theirs"
+    : (test.retry ?? 0) > 0 || (test.repeats ?? 0) > 0
+      ? "it is retried or repeated, so its stories cannot be tied to the run that passed"
+      : null;
+
 export class CaseRecorder {
   protected readonly _made: MadeStory[] = [];
 
@@ -46,26 +53,22 @@ export class CaseRecorder {
   }
 
   finish(): RecordOutcome[] {
-    const made = this._made.splice(0);
-    const played = made.filter(({ story }) => story.steps.length > 0);
+    const kept = this._made.splice(0).filter(({ test, story }) => passed(test) && story.steps.length > 0);
     const ordinals = new Map<RunningTest, number>();
-    const identities = played.map(({ test, layer }) => {
+    const owners = new Map<string, RunningTest>();
+    return kept.map(({ test, story, layer }) => {
       const ordinal = (ordinals.get(test) ?? 0) + 1;
       ordinals.set(test, ordinal);
-      return identityOf(test, layer, ordinal);
-    });
-    const owners = new Map<string, RunningTest>();
-    identities.forEach((identity, index) => {
+      const identity = identityOf(test, layer, ordinal);
       const id = caseIdOf(identity);
       const owner = owners.get(id);
-      if (owner !== undefined && owner !== played[index]!.test) {
+      if (owner !== undefined && owner !== test) {
         throw new Error(`Two tests of ${identity.recordedFrom.file} would record the case ${id}; give one of them another name.`);
       }
-      owners.set(id, played[index]!.test);
+      owners.set(id, test);
+      const reason = unrecordableReason(test);
+      return reason === null ? recordCase(this.corpusRoot, story, identity) : { kind: "unrecordable", id, reason };
     });
-    return played.flatMap(({ test, story }, index) =>
-      passed(test) ? [recordCase(this.corpusRoot, story, identities[index]!)] : [],
-    );
   }
 }
 

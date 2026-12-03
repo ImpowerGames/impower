@@ -39,14 +39,23 @@ export const replayCase = (
   });
 };
 
-export const replayExemptedCase = (corpusCase: CorpusCase, exemption: Exemption): void => {
+export const replayExemptedCase = (
+  corpusCase: CorpusCase,
+  exemption: Exemption,
+  source?: CaseSource,
+): void => {
   try {
-    replayCase(corpusCase);
+    replayCase(corpusCase, source);
   } catch (error) {
-    if (error instanceof CaseMismatch) {
+    if (!(error instanceof CaseMismatch)) {
+      throw error;
+    }
+    if (error.step === exemption.step && error.difference.field === exemption.field) {
       return;
     }
-    throw error;
+    throw new Error(
+      `Corpus case ${caseIdOf(corpusCase)} is exempted under ${exemption.ticket} for step ${exemption.step}, field ${exemption.field}, and it now first differs elsewhere: ${error.message}`,
+    );
   }
   throw new Error(
     `Corpus case ${caseIdOf(corpusCase)} is exempted under ${exemption.ticket} (${exemption.reason}), and the VM now matches every record, so the exemption is stale: take the case off exemptions/${corpusCase.area}.jsonl.`,

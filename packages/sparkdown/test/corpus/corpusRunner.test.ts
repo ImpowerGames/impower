@@ -21,7 +21,7 @@ describe("the VM corpus replays through pack, load and the surface", () => {
     const id = caseIdOf(ref);
     const exemption = exemptions.get(id);
     if (exemption) {
-      test(`${id} still differs as ${exemption.ticket} says`, () => {
+      test(`${id} still differs at step ${exemption.step}, field ${exemption.field}, as ${exemption.ticket} says`, () => {
         replayExemptedCase(readCase(CORPUS_ROOT, ref), exemption);
       });
     } else {
@@ -33,7 +33,13 @@ describe("the VM corpus replays through pack, load and the surface", () => {
 });
 
 describe("a case that the VM does not match", () => {
-  const EXEMPTION = { case: "tags-in-choice-attach-to-label-and-chosen-output-separately", reason: "Tags differ.", ticket: "I-1" };
+  const EXEMPTION = {
+    case: "tags-in-choice-attach-to-label-and-chosen-output-separately",
+    step: 3,
+    field: "stop.choices[0].tags[1]",
+    reason: "Tags differ.",
+    ticket: "I-1",
+  };
 
   const TAGS_IN_CHOICE = {
     area: "choices",
@@ -80,6 +86,15 @@ describe("a case that the VM does not match", () => {
   test("fails an exempted case that the VM now matches, as a stale exemption", () => {
     expect(() => replayExemptedCase(readCase(CORPUS_ROOT, TAGS_IN_CHOICE), EXEMPTION)).toThrow(
       "Corpus case choices/tags-in-choice-attach-to-label-and-chosen-output-separately is exempted under I-1 (Tags differ.), and the VM now matches every record, so the exemption is stale: take the case off exemptions/choices.jsonl.",
+    );
+  });
+
+  test("fails an exempted case that differs somewhere its exemption does not name", () => {
+    const changed = withRecord(readCase(CORPUS_ROOT, TAGS_IN_CHOICE), 1, (record) => {
+      record.diagnostics = [{ severity: "warning", message: "Elsewhere.", address: null, declaration: "main.sd:1:1", global: 0 }];
+    });
+    expect(() => replayExemptedCase(changed, EXEMPTION)).toThrow(
+      "Corpus case choices/tags-in-choice-attach-to-label-and-chosen-output-separately is exempted under I-1 for step 3, field stop.choices[0].tags[1], and it now first differs elsewhere: Corpus case choices/tags-in-choice-attach-to-label-and-chosen-output-separately differs at step 1 (createVm), field diagnostics[0]",
     );
   });
 });

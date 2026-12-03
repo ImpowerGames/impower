@@ -2,12 +2,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
-import { parseCase, readExemptions } from "./caseFiles";
+import { parseCase, readCase, readExemptions } from "./caseFiles";
 import type { Files, Plain } from "./caseFormat";
 import { areaOfTestFile, caseNameOfTest } from "./caseNames";
 import { checkedExemption, checkedMarks, checkedRecord, checkedSteps } from "./caseSchema";
 import { firstDifference } from "./compareRecords";
-import { fromPlain, fromPlainLiteral, toPlain, toPlainLiteral } from "./plainValues";
+import { fromPlain, fromPlainLiteral, isSpecialNumber, toPlain, toPlainLiteral } from "./plainValues";
 
 describe("values a case holds as JSON", () => {
   test("writes the numbers JSON cannot write as tagged text, and reads them back", () => {
@@ -36,6 +36,12 @@ describe("values a case holds as JSON", () => {
 
   test("refuses a map key with one dollar sign, which no case writes", () => {
     expect(() => fromPlain({ count: 1, $count: 2 })).toThrow(/begins with one dollar sign/);
+  });
+
+  test("reads the number tag only as an object's own key", () => {
+    const inherits = Object.assign(Object.create({ $number: "nan" }) as object, { count: 5 }) as Plain;
+    expect(isSpecialNumber(inherits)).toBe(false);
+    expect(fromPlain(inherits)).toEqual({ count: 5 });
   });
 
   test("writes a start's literal tables as entries, and reads them back", () => {
@@ -117,6 +123,9 @@ describe("comparing a record with what the VM gave", () => {
     expect(firstDifference(beat("1"), beat("1.0"), "one-ulp")).not.toBeNull();
     expect(firstDifference(beat("1e999"), beat("9e999"), "one-ulp")).not.toBeNull();
     expect(firstDifference(beat("1e999"), beat("1e999"), "one-ulp")).toBeNull();
+    expect(firstDifference(beat("count -0"), beat("count 0"), "one-ulp")).not.toBeNull();
+    expect(firstDifference(beat("count -1e-999"), beat("count 0"), "one-ulp")).not.toBeNull();
+    expect(firstDifference(beat("count 5e-324"), beat("count 0"), "one-ulp")).toBeNull();
   });
 });
 
@@ -198,10 +207,14 @@ describe("the schema of a case's files", () => {
     expect(() => checkedMarks({ area: "choices", layer: "story", tolerance: "loose" }, "marks")).toThrow();
   });
 
-  test("refuses an exemption without a reason or a ticket", () => {
-    checkedExemption({ case: "a-case", reason: "The current VM sorts by text.", ticket: "I-3025" }, "exemption");
-    expect(() => checkedExemption({ case: "a-case", reason: "", ticket: "I-3025" }, "exemption")).toThrow();
-    expect(() => checkedExemption({ case: "a-case", reason: "Sorts by text.", ticket: "3025" }, "exemption")).toThrow();
+  test("refuses an exemption without the step and field it differs at, a reason or a ticket", () => {
+    const exemption = { case: "a-case", step: 3, field: "stop.choices[0].text", reason: "The current VM sorts by text.", ticket: "I-3025" };
+    checkedExemption(exemption, "exemption");
+    expect(() => checkedExemption({ ...exemption, reason: "" }, "exemption")).toThrow();
+    expect(() => checkedExemption({ ...exemption, ticket: "3025" }, "exemption")).toThrow();
+    expect(() => checkedExemption({ ...exemption, step: 0 }, "exemption")).toThrow();
+    const { field: _field, ...withoutField } = exemption;
+    expect(() => checkedExemption(withoutField, "exemption")).toThrow();
   });
 });
 
@@ -256,6 +269,43 @@ describe("reading a case from its files", () => {
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }, { op: "standing" }], [CREATED, ENDED]))).toThrow(
       "saves/a-case/expected.jsonl line 2 is the record of run, and step 2 is standing.",
     );
+  });
+
+  test("refuses a case without main.sd", () => {
+    const files = new Map(filesOf([{ op: "createVm" }], [CREATED]));
+    files.delete("main.sd");
+    files.set("other.sd", "scene start\nend\n");
+    expect(() => parseCase(REF, files)).toThrow("saves/a-case holds no main.sd, the script its story is compiled from.");
+  });
+
+  test("refuses a position in a file the project does not hold", () => {
+    const placed = { ...ENDED, standing: { ...ENDED.standing, at: "absent.sd:900:1" } };
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }, { op: "run" }], [CREATED, placed]))).toThrow(
+      "saves/a-case/expected.jsonl line 2 places at at absent.sd:900:1, and the project holds no absent.sd.",
+    );
+    const inDisplay = { ...ENDED, stop: { ...ENDED.stop, last: { text: "", styledText: "", tags: [], display: [{ at: "absent.sd:1:1" }] } } };
+    parseCase(REF, filesOf([{ op: "createVm" }, { op: "run" }], [CREATED, inDisplay]));
+  });
+
+  test("refuses a file path that is not a path inside the case's folder", () => {
+    const files = new Map(filesOf([{ op: "createVm" }], [CREATED]));
+    files.set("wrong//path.sd", "x\n");
+    expect(() => parseCase(REF, files)).toThrow("saves/a-case names a file wrong//path.sd, which is not a path inside its folder.");
+  });
+
+  test("refuses a file that is not UTF-8", () => {
+    const corpusRoot = mkdtempSync(join(tmpdir(), "corpus-utf8-"));
+    try {
+      const folder = join(corpusRoot, "cases", "saves", "a-case");
+      mkdirSync(folder, { recursive: true });
+      for (const [path, text] of filesOf([{ op: "createVm" }], [CREATED])) {
+        writeFileSync(join(folder, path), text);
+      }
+      writeFileSync(join(folder, "main.sd"), Buffer.from([0x73, 0xff, 0x0a]));
+      expect(() => readCase(corpusRoot, REF)).toThrow(/main\.sd is not UTF-8 text/);
+    } finally {
+      rmSync(corpusRoot, { recursive: true, force: true });
+    }
   });
 
   test("refuses a carriage return in any file", () => {
@@ -321,6 +371,13 @@ describe("the exemption list", () => {
     rmSync(corpusRoot, { recursive: true, force: true });
   });
 
+  const EXEMPT = { step: 2, field: "stop.kind", reason: "The current VM sorts by text.", ticket: "I-3025" };
+
+  const holdCase = (area: string, name: string): void => {
+    mkdirSync(join(corpusRoot, "cases", area, name), { recursive: true });
+    writeFileSync(join(corpusRoot, "cases", area, name, "case.json"), "{}\n");
+  };
+
   const writeList = (area: string, lines: object[]): void => {
     mkdirSync(join(corpusRoot, "exemptions"), { recursive: true });
     writeFileSync(
@@ -334,13 +391,14 @@ describe("the exemption list", () => {
   });
 
   test("names each exempted case by its area's file and its own line", () => {
-    const exemption = { case: "sorts-mixed-keys", reason: "The current VM sorts by text.", ticket: "I-3025" };
+    holdCase("tables", "sorts-mixed-keys");
+    const exemption = { case: "sorts-mixed-keys", ...EXEMPT };
     writeList("tables", [exemption]);
     expect([...readExemptions(corpusRoot)]).toEqual([["tables/sorts-mixed-keys", exemption]]);
   });
 
   test("refuses a case listed twice", () => {
-    const exemption = { case: "sorts-mixed-keys", reason: "The current VM sorts by text.", ticket: "I-3025" };
+    const exemption = { case: "sorts-mixed-keys", ...EXEMPT };
     writeList("tables", [exemption, { ...exemption, reason: "Another reason." }]);
     expect(() => readExemptions(corpusRoot)).toThrow(
       "exemptions/tables.jsonl line 2 exempts tables/sorts-mixed-keys, and an earlier line already does.",
@@ -348,8 +406,25 @@ describe("the exemption list", () => {
     rmSync(join(corpusRoot, "exemptions", "tables.jsonl"));
   });
 
+  test("refuses an exemption of a case the corpus does not hold", () => {
+    writeList("tables", [{ case: "no-such-case", ...EXEMPT }]);
+    expect(() => readExemptions(corpusRoot)).toThrow(
+      "exemptions/tables.jsonl line 1 exempts tables/no-such-case, and the corpus holds no such case.",
+    );
+    rmSync(join(corpusRoot, "exemptions", "tables.jsonl"));
+  });
+
+  test("refuses a carriage return in the list", () => {
+    holdCase("tables", "sorts-mixed-keys");
+    mkdirSync(join(corpusRoot, "exemptions"), { recursive: true });
+    writeFileSync(join(corpusRoot, "exemptions", "tables.jsonl"), `${JSON.stringify({ case: "sorts-mixed-keys", ...EXEMPT })}\r\n`);
+    expect(() => readExemptions(corpusRoot)).toThrow("exemptions/tables.jsonl holds a carriage return");
+    rmSync(join(corpusRoot, "exemptions", "tables.jsonl"));
+  });
+
   test("refuses a line that does not follow the schema, naming the file and the line", () => {
-    writeList("strings", [{ case: "a-case", reason: "Differs.", ticket: "I-1" }, { case: "another" }]);
+    holdCase("strings", "a-case");
+    writeList("strings", [{ case: "a-case", ...EXEMPT }, { case: "another" }]);
     expect(() => readExemptions(corpusRoot)).toThrow(/exemptions\/strings\.jsonl line 2 is not an exemption/);
   });
 });

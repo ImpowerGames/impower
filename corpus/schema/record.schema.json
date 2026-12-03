@@ -41,24 +41,6 @@
     "position": { "type": "string", "pattern": "^(start|[^:]+:[1-9][0-9]*:[1-9][0-9]*)$" },
     "placed": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/position" }] },
     "texts": { "type": "array", "items": { "type": "string" } },
-    "specialNumber": {
-      "type": "object",
-      "required": ["$number"],
-      "additionalProperties": false,
-      "properties": { "$number": { "enum": ["nan", "inf", "-inf", "-0"] } }
-    },
-    "plain": {
-      "anyOf": [
-        { "type": ["null", "boolean", "number", "string"] },
-        { "$ref": "#/$defs/specialNumber" },
-        { "type": "array", "items": { "$ref": "#/$defs/plain" } },
-        {
-          "type": "object",
-          "propertyNames": { "pattern": "^($|[^$]|[$][$])" },
-          "additionalProperties": { "$ref": "#/$defs/plain" }
-        }
-      ]
-    },
     "beat": {
       "type": "object",
       "required": ["text", "styledText", "tags", "display"],
@@ -67,7 +49,7 @@
         "text": { "type": "string" },
         "styledText": { "type": "string" },
         "tags": { "$ref": "#/$defs/texts" },
-        "display": { "type": "array", "items": { "$ref": "#/$defs/plain" } }
+        "display": { "type": "array", "items": { "$ref": "value.schema.json#/$defs/plain" } }
       }
     },
     "shownBeat": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/beat" }] },
@@ -288,7 +270,7 @@
           "properties": {
             "op": true,
             "ok": { "const": true },
-            "values": { "type": "array", "items": { "$ref": "#/$defs/plain" } }
+            "values": { "type": "array", "items": { "$ref": "value.schema.json#/$defs/plain" } }
           }
         },
         {
@@ -321,7 +303,7 @@
         {
           "required": ["ok", "value"],
           "additionalProperties": false,
-          "properties": { "op": true, "ok": { "const": true }, "value": { "$ref": "#/$defs/plain" } }
+          "properties": { "op": true, "ok": { "const": true }, "value": { "$ref": "value.schema.json#/$defs/plain" } }
         },
         {
           "$ref": "#/$defs/declined",

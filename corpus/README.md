@@ -9,7 +9,7 @@ The operations are those of the VM's surface, which `docs/engine/vm-surface.md` 
 ```
 corpus/
   README.md
-  schema/                      the JSON Schema of each kind of file
+  schema/                      the JSON Schema of each kind of file, and value.schema.json, the values they share
   cases/<area>/<name>/         one case
   exemptions/<area>.jsonl      the cases of an area that the TypeScript VM does not pass
   build/                       packed programs, written by the pack step and not checked in
@@ -17,7 +17,7 @@ corpus/
 
 An area groups cases about one subject, and a case's name says what it shows. Both are lowercase words and numbers joined by hyphens. A case is named everywhere by `<area>/<name>`.
 
-Every file under `cases/` and `exemptions/`, and every JSON file under `build/`, is UTF-8 text whose lines end in a line feed alone, with no carriage return anywhere. The `.bin` files under `build/` are bytes.
+Every file under `cases/` and `exemptions/`, and every JSON file under `build/`, is UTF-8 text whose lines are separated by line feeds alone, with no carriage return anywhere. A `.jsonl` file also ends its last line with a line feed. The `.bin` files under `build/` are bytes.
 
 ## A case
 
@@ -33,9 +33,9 @@ A case is one folder.
 
 A case holds as many records as steps. Steps and records are numbered from 1: record 3 is on line 3 of `expected.jsonl`, belongs to the third step, and has that step's `op`. `expected.jsonl` has no blank line, and its last line ends in a line feed.
 
-A project file's path has no colon, since a [position](#positions) uses the colon to end the path. An edit's folder name is a name as areas' are. Every folder under `edits/` is the edit of some `setProgram` step, and every file in it replaces a file the project holds.
+The project holds `main.sd`. A file's path inside the case is its folder names and file name joined by `/`, with no empty, `.` or `..` part, and a project file's path has no colon, since a [position](#positions) uses the colon to end the path. An edit's folder name is a name as areas' are. Every folder under `edits/` is the edit of some `setProgram` step, and every file in it replaces a file the project holds. Every position in a record names a file the project holds.
 
-A reader refuses a case that breaks any rule of this document, as well as one its schemas refuse.
+The schemas check the shape of each JSON file and each line. The rules of this document that relate a case's files, steps and records to one another, and the rules on encoding and line ends, are no schema's to check. A reader checks them all and refuses a case that breaks any of them, as well as one the schemas refuse.
 
 ### Marks
 
@@ -177,7 +177,7 @@ Two records match when they hold the same fields and every field's value matches
 A case marked `"tolerance": "one-ulp"` compares the story's own numbers more loosely, for results of functions such as `math.sin`, `math.exp` and `math.pow`, which two correct VMs can round differently in the last place. The story's own numbers are those in the fields named `text`, `styledText`, `display`, `values` and `value`, and in everything inside them. Every other field, a position, a count, an index or a diagnostic's message among them, is compared exactly.
 
 - Two numbers match when they are equal or are neighbouring doubles, with no double between them. Zero matches negative zero. An infinity and `nan` match only themselves.
-- Two strings match when they are equal apart from their numerals. A numeral is an optional minus sign, digits with an optional decimal point (or a decimal point and digits), and an optional exponent of `e` or `E`, an optional sign and digits. The strings must hold the same number of numerals with the same text between them, and each pair of numerals must be the same text, or must read as two different finite doubles that are neighbours. A numeral too large for a double, such as `1e999`, therefore matches only itself, and `1` does not match `1.0` or `01`.
+- Two strings match when they are equal apart from their numerals. A numeral is an optional minus sign, digits with an optional decimal point (or a decimal point and digits), and an optional exponent of `e` or `E`, an optional sign and digits. The strings must hold the same number of numerals with the same text between them, and each pair of numerals must be the same text, or must read as finite doubles that are neighbours, one apart in the order of doubles in which negative zero and zero are the same place. A numeral too large for a double, such as `1e999`, therefore matches only itself; `1` does not match `1.0` or `01`; and `-0` does not match `0`.
 
 ## Exemptions
 
@@ -185,11 +185,13 @@ Where the TypeScript VM differs from what a case expects, the case is on the exe
 
 | Field | Holds |
 | --- | --- |
-| `case` | the case's name |
+| `case` | the name of a case of the area |
+| `step` | the number of the step at which the TypeScript VM first differs |
+| `field` | the field of that step's record that differs first, written as the runner names it (`stop.choices[0].text`) |
 | `reason` | how the TypeScript VM differs |
 | `ticket` | the ticket that tracks the difference, written `I-<number>` |
 
-A case is listed at most once. Every other VM runs the cases on the list like any other. The TypeScript runner replays them as well and requires each still to differ from its records: an exempted case that now matches every record fails as a stale exemption, so the line comes off the list once the difference is fixed.
+A case is listed at most once. Every other VM runs the cases on the list like any other. The TypeScript runner replays them as well and requires each to differ first at the step and field its line names: a case that now matches every record fails as a stale exemption, so the line comes off the list once the difference is fixed, and a case that first differs anywhere else fails too.
 
 ## Recording a case
 
@@ -205,7 +207,8 @@ SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown tes
 - The area is the test file's name and the case's name is the test's title, both lowered and joined by hyphens. A name longer than 72 characters is cut and ends in a hash of the whole title. The stories a test played are numbered in the order the test made them, counting only those it played: the second takes the name with `-2` after it, and so on.
 - The harness replaces a case only when the case it replaces was recorded from the same test, so two test files of one name in different folders cannot overwrite each other's cases.
 - A test may bind a function of its script from outside, declared in the test's source as `external name(parameters)`. A case holds no such declaration: its source holds each one as a function that returns the constant the test's function returned. A test whose external returns different values over the test, a binding made again included, or a table, is not recorded.
-- The script's clock and time-zone functions reach the machine and not the host until I-3022 moves them behind it, so a test whose records count such a read in `ambientReads` is not recorded. A test whose source holds a carriage return is not recorded either.
+- The script's clock and time-zone functions reach the machine and not the host until I-3022 moves them behind it, so a test whose story made such a read during any step, the creation of its VM included, is not recorded. A test whose source holds a carriage return is not recorded either.
+- A test that runs concurrently with others, or that is retried or repeated, is not recorded, since its stories cannot be tied to one run that passed.
 
 A case proves what the VM returned for the steps the test made. What the compiler reports for the source, its error and warning messages, stays with the test, which goes on checking it in its ordinary run.
 
@@ -217,4 +220,4 @@ A case proves what the VM returned for the steps the test made. What the compile
 node scripts/test-suite.mjs run packages/sparkdown test/corpus/corpusRunner.test.ts
 ```
 
-`packages/sparkdown/test/corpus/corpusBuild.test.ts` replays the same cases as a runner with no compiler would, from the files the pack step writes into a build folder and nothing else.
+`packages/sparkdown/test/corpus/corpusBuild.test.ts` replays the same cases as a runner with no compiler would. It reads each case's steps and expected records from the case folder, and its programs, updates and positions from the files the pack step writes into a build folder and from nothing else. It checks that each positions file holds exactly the addresses of the program it belongs to.

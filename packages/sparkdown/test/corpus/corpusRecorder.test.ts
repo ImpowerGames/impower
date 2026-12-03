@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
-import { listCases, readCase, writeCase, type CaseRef } from "./caseFiles";
+import { caseFilesOf, listCases, readCase, writeCase, writeCaseFiles, type CaseRef } from "./caseFiles";
 import { MAIN_FILE, type CorpusCase, type Files, type Step } from "./caseFormat";
 import { CasePlayer } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
@@ -134,6 +134,41 @@ describe("recording a case from a test", () => {
     );
     expect(readCase(corpusRoot, ref)).toEqual(held);
   });
+
+  test("refuses files it cannot write before it removes the case they would replace", () => {
+    const ref = caseNamed("a-test-that-plays-a-story-and-passes");
+    const held = readCase(corpusRoot, ref);
+    const files = new Map([["wrong//path.sd", "x\n"], ...caseFilesOf(held)]);
+    expect(() => writeCaseFiles(corpusRoot, ref, files)).toThrow(/names a file wrong\/\/path\.sd/);
+    expect(readCase(corpusRoot, ref)).toEqual(held);
+  });
+
+  test("a test that is retried", { retry: 1 }, () => {
+    const { story } = recordedStory(GREETING, "story", recording);
+    expect(story.Continue()).toBe("Hello.\n");
+  });
+
+  test.concurrent("a test that runs concurrently", () => {
+    const { story } = recordedStory(GREETING, "story", recording);
+    expect(story.Continue()).toBe("Hello.\n");
+  });
+
+  test("writes no case for a retried or concurrent test, and says why", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const names = finishRecording();
+      expect(names).not.toContain("a-test-that-is-retried");
+      expect(names).not.toContain("a-test-that-runs-concurrently");
+      expect(warned).toHaveBeenCalledWith(
+        `corpus: ${AREA}/a-test-that-is-retried was not recorded, because it is retried or repeated, so its stories cannot be tied to the run that passed.`,
+      );
+      expect(warned).toHaveBeenCalledWith(
+        `corpus: ${AREA}/a-test-that-runs-concurrently was not recorded, because it runs concurrently with other tests, so its stories cannot be told apart from theirs.`,
+      );
+    } finally {
+      warned.mockRestore();
+    }
+  });
 });
 
 describe("recording a test's externals and what reaches the machine", () => {
@@ -197,6 +232,15 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(typeof story.EvaluateFunction("tick")).toBe("number");
   });
 
+  test("a test whose script reads the clock while its VM is made", () => {
+    const { story } = recordedStory(
+      project("store stamp = os.time()", "scene start", "  Hello.", "end"),
+      "story",
+      recording,
+    );
+    expect(typeof story.variablesState["stamp"]).toBe("number");
+  });
+
   test("a test whose source ends its lines with carriage returns", () => {
     const { story } = recordedStory(
       new Map([[MAIN_FILE, "scene start\r\n  Hello.\r\nend\r\n"]]),
@@ -219,6 +263,10 @@ describe("recording a test's externals and what reaches the machine", () => {
       ],
       [
         "a-test-whose-script-reads-the-clock",
+        "its script read the clock or the time zone, which reach the machine and not the case's host",
+      ],
+      [
+        "a-test-whose-script-reads-the-clock-while-its-vm-is-made",
         "its script read the clock or the time zone, which reach the machine and not the case's host",
       ],
       [

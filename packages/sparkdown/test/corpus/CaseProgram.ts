@@ -3,11 +3,11 @@ import { TOP_LEVEL_START, type ProgramAddress } from "../../src/compiler/types/P
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
-import { addressOf, chunkId, codeWords } from "../../src/program/ProgramChunk";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { positionAt } from "../textPositions";
 import { MAIN_FILE, TOP_LEVEL_POSITION, type Files, type Position } from "./caseFormat";
 import type { CaseSource } from "./CasePlayer";
+import { addressesOf } from "./programAddresses";
 
 const PROJECT_URI = "inmemory:///";
 
@@ -143,18 +143,7 @@ export class CaseProgram implements CaseSource {
   }
 
   positions(): Record<string, Position> {
-    const positions: Record<string, Position> = {};
-    for (const sequence of this._loaded.sequences()) {
-      for (const chunk of sequence.arrays.chunks) {
-        const id = chunkId(chunk);
-        const words = Math.max(codeWords(chunk), 1);
-        for (let offset = 0; offset < words; offset += 2) {
-          const address = addressOf(id, offset);
-          positions[address] = this.positionOf(address);
-        }
-      }
-    }
-    return positions;
+    return Object.fromEntries(addressesOf(this._loaded).map((address) => [address, this.positionOf(address)]));
   }
 
   protected compile(): SparkProgram {

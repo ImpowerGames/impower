@@ -236,6 +236,8 @@ export const caseIdOf = (corpusCase: Pick<CorpusCase, "area" | "name">): string 
 
 export interface Exemption {
   readonly case: string;
+  readonly step: number;
+  readonly field: string;
   readonly reason: string;
   readonly ticket: string;
 }
