@@ -123,7 +123,7 @@ To keep the box off screen for a stretch, write `[[close textbox]]`. Lines whose
 
 A word in a cue's brackets is the line's variant: `MIA [left]:`, `SAM [send]:` ([Variants](./Variants.md)). `[<]` is short for `[left]` and `[>]` for `[right]`.
 
-- In a layout, `#variant=left` limits an element to lines of that variant, and `#speaker=mia` to Mia's lines ([An element for one variant or one speaker](./Variants.md#an-element-for-one-variant-or-one-speaker)).
+- In a layout, `#variant=left` limits an element to lines of that variant, and `#speaker=mia` to Mia's lines ([An element for one variant or one speaker](./Variants.md#an-element-for-one-variant-or-one-speaker)). `#speaker` takes the character's define name, the word after `define`, never a word from a cue's brackets: `#speaker=left` matches no character, so the element it is on takes no lines at all.
 - A labelled line opens the layout that holds an element of its kind limited to its variant ([A layout that opens for a variant](./Variants.md#a-layout-that-opens-for-a-variant)).
 - In a style, `#variant=left { … }` selects the elements that carry that prop, and `@variant(left)` and `@speaker(mia)` hold while the newest line showing has that variant or speaker ([Styling by variant and speaker](./Variants.md#styling-by-variant-and-speaker)).
 - A typewriter named after a variant types that variant's lines ([Typing a variant's lines](./Variants.md#typing-a-variants-lines)).
@@ -206,13 +206,19 @@ style line {
 
 Each line arrives from 150px off its side over 260ms with a little overshoot, and when the next line lands it dims and shrinks over 400ms. The room for every line is made before the first one shows, so each line appears in its own place and the lines before it stay where they are.
 
-Last, the frame widens for the exchange and leans toward whoever is speaking, and the names dim when their side is not speaking:
+Last, the frame widens for the exchange and leans toward whoever is speaking, the two names share one row with one at each end, and each name dims when its side is not speaking:
 
 ```sparkdown
 style frame {
   @showing(simultaneous) { width = 92% }
   @variant(left) { translate = -6px 0 }
   @variant(right) { translate = 6px 0 }
+}
+
+style names {
+  display = flex
+  flex-direction = row
+  justify-content = space-between
 }
 
 style character_name {
@@ -227,6 +233,8 @@ style character_name {
   }
 }
 ```
+
+An element lays out its children in a column unless its style says otherwise, so without the `names` rule the right name would appear under the left one and push the lines down when it arrives.
 
 The story writes the exchange as ordinary dialogue with a variant on each cue:
 

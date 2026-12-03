@@ -99,8 +99,10 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
   });
 
   test("the exchange and thread stories compile with the layouts their sections build", () => {
-    const [exchangeLayout, , , exchangeStory] = sparkdownBlocks(section("22.8 An exchange, step by step"));
-    expect(diagnosticsOf(compile(`${CHARACTERS}\n${exchangeLayout}\n${exchangeStory}`))).toEqual([]);
+    const [exchangeLayout, lineStyle, frameAndNames, exchangeStory] = sparkdownBlocks(section("22.8 An exchange, step by step"));
+    const exchange = compile(`${CHARACTERS}\n${exchangeLayout}\n${lineStyle}\n${frameAndNames}\n${exchangeStory}`);
+    expect(diagnosticsOf(exchange)).toEqual([]);
+    expect(exchange.context?.["style"]?.["names"]).toMatchObject({ display: "flex", "flex-direction": "row", "justify-content": "space-between" });
     const [threadLayout, dots, bubble, threadStory] = sparkdownBlocks(section("22.9 A message thread, step by step"));
     const [streamBlock] = sparkdownBlocks(section("22.7 Streams"));
     expect(diagnosticsOf(compile(`${CHARACTERS}\n${threadLayout}\n${streamBlock}\n${dots}\n${bubble}\n${threadStory}`))).toEqual([]);
@@ -118,7 +120,40 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     }
   });
 
-  test("the sample's story plays each behaviour the chapter describes", () => {
+  test("the sample's styles give each behaviour its arrival, departure and settled looks", () => {
+    const program = compile(SAMPLE_SCRIPT);
+    const style = program.context?.["style"] ?? {};
+    expect(style["heading"]).toMatchObject({ "@initial": { opacity: "0" }, "@hide": { opacity: "0", "transition-duration": "0s" } });
+    expect(style["frame"]).toMatchObject({
+      "@initial": { opacity: "0" },
+      "@hide": { opacity: "0" },
+      "@showing(action)": { "background-color": "#222222" },
+      "@showing(simultaneous)": { width: "92%" },
+      "@variant(left)": { translate: "-6px 0" },
+      "@variant(right)": { translate: "6px 0" },
+    });
+    expect(String(style["frame"]?.["transition-property"])).toContain("layout");
+    expect(style["dots"]).toMatchObject({ display: "none" });
+    expect(style["typing"]).toMatchObject({ "@show": { "> dots": { display: "block" }, "> text": { display: "none" } } });
+    expect(style["names"]).toMatchObject({ "flex-direction": "row" });
+    expect(style["line"]).toMatchObject({
+      "@latest": { opacity: "1", scale: "1" },
+      "#variant=left": { "@initial": { translate: "-150px 0" } },
+      "#variant=right": { "@initial": { translate: "150px 0" } },
+    });
+    expect(style["bubble"]).toMatchObject({ "@initial": { opacity: "0" }, "@hide": { opacity: "0" }, "#variant=earlier": { "@initial": { opacity: "1" } } });
+    expect(style["actor"]).toMatchObject({
+      "@initial": { translate: "64px 0" },
+      "#variant=left": { left: "26%", "@initial": { translate: "-64px 0" } },
+      "#variant=right": { left: "74%" },
+      "@latest": { "> portrait": { filter: "none" } },
+    });
+    expect(style["portrait"]).toMatchObject({ "@initial": { opacity: "0" }, "@hide": { opacity: "0" } });
+    expect(program.context?.["stream"]?.["phone"]).toMatchObject({ advance: "auto", pause: "0.6s", clear: "run", carry: 1 });
+    expect(program.context?.["stream"]?.["simultaneous"]).toMatchObject({ advance: "auto" });
+  });
+
+  test("the sample's story writes the cues each behaviour needs", () => {
     const story = SAMPLE_SCRIPT.slice(SAMPLE_SCRIPT.indexOf("scene start"));
     expect(story).toMatch(/^\s+\$: /m);
     expect(story).toMatch(/^\s+MIA \[left\]: /m);

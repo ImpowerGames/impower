@@ -1700,17 +1700,7 @@ export default class UIManager extends Manager {
   }
 
   protected styleTransitions(): Set<globalThis.Animation> {
-    const overlay = this.app.overlay;
-    const doc = overlay?.ownerDocument as (Document & { getAnimations?: () => globalThis.Animation[] }) | undefined;
-    if (!overlay || typeof doc?.getAnimations !== "function") {
-      return new Set();
-    }
-    return new Set(
-      doc.getAnimations().filter((animation) => {
-        const target = (animation.effect as KeyframeEffect | null)?.target;
-        return "transitionProperty" in animation && target != null && overlay.contains(target);
-      }),
-    );
+    return new Set(this.overlayAnimations((animation) => "transitionProperty" in animation));
   }
 
   protected finishMoves(before: Set<globalThis.Animation>) {
@@ -2527,13 +2517,18 @@ export default class UIManager extends Manager {
   }
 
   protected playedAnimations(): globalThis.Animation[] {
+    return this.overlayAnimations(scriptDriven);
+  }
+
+  protected overlayAnimations(keep: (animation: globalThis.Animation) => boolean): globalThis.Animation[] {
     const overlay = this.app.overlay;
-    if (!overlay) {
+    const doc = overlay?.ownerDocument as (Document & { getAnimations?: () => globalThis.Animation[] }) | undefined;
+    if (!overlay || typeof doc?.getAnimations !== "function") {
       return [];
     }
-    return overlay.ownerDocument.getAnimations().filter((animation) => {
+    return doc.getAnimations().filter((animation) => {
       const target = (animation.effect as KeyframeEffect | null)?.target;
-      return scriptDriven(animation) && target != null && overlay.contains(target);
+      return keep(animation) && target != null && overlay.contains(target);
     });
   }
 
