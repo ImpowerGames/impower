@@ -248,7 +248,6 @@ describe("empty folders are directories in the workspace store", () => {
     vi.doMock("../../src/modules/spark-editor/workspace/Workspace", () => ({
       Workspace: {
         fs,
-        window: { recordScriptChange: async () => {}, recordAssetChange: async () => {} },
       },
     }));
     vi.doMock("../../src/modules/spark-editor/utils/snackbar", () => ({ showSnackbar() {} }));
@@ -472,7 +471,7 @@ describe("zip export and import carry empty folders", () => {
   });
 });
 
-describe("dotfiles inside folders are ordinary files in exports, imports and Drive sync", () => {
+describe("dotfiles inside folders are ordinary files in exports and imports", () => {
   it("exports a .folder file inside a folder, leaves out the project's own metadata, and an import replaces it", async () => {
     const source = await load(
       seed({
@@ -511,20 +510,6 @@ describe("dotfiles inside folders are ordinary files in exports, imports and Dri
     ).toBe("keep me");
   });
 
-  it("carries a .folder file inside a folder through the Drive text bundle", async () => {
-    const local = await load(
-      seed({ ...MIGRATED, "main.sd": "x", ".name": "Game", "assets/notes/.folder": "keep me" }),
-    );
-    const bundle = await local.readProjectScriptBundle(PROJECT);
-    expect(bundle).toContain("assets/notes/.folder");
-    expect(bundle).not.toContain(".name");
-    const remoteRoot = seed({ ...MIGRATED, "main.sd": "old", "scripts/gone.txt": "g" });
-    const remote = await load(remoteRoot);
-    await remote.writeProjectScriptBundle(PROJECT, bundle);
-    await settle();
-    expect(stored(remoteRoot)).toContain("assets/notes/.folder");
-    expect(stored(remoteRoot)).not.toContain("scripts/gone.txt");
-  });
 });
 
 describe("importing a zip without the layout marker", () => {
@@ -609,17 +594,9 @@ describe("authors' folders and files survive migrations, imports and other tabs"
     );
     expect(stored(root)).toContain("assets/picture.png");
     expect(stored(root)).not.toContain("assets/picture.png/");
-    await fs.createFolder(PROJECT, "scripts/notes.txt");
-    expect(stored(root)).toContain("scripts/notes.txt/");
-    await fs.writeProjectScriptBundle(
-      PROJECT,
-      ["new", "//// scripts/notes.txt ////", "hello"].join("\n\n"),
-    );
-    expect(stored(root)).toContain("scripts/notes.txt");
-    expect(stored(root)).not.toContain("scripts/notes.txt/");
   });
 
-  it("exports and syncs a .folder file the author keeps at the project root", async () => {
+  it("exports a .folder file the author keeps at the project root", async () => {
     const root = seed({ ...MIGRATED, "main.sd": "old" });
     const before = await load(root);
     await before.writeProjectZip(
@@ -708,27 +685,5 @@ describe("authors' folders and files survive migrations, imports and other tabs"
       dec.decode(await later.readFile({ file: { uri: "file://local/assets/empty/.folder" } })),
     ).toBe("author data");
     expect(openedWhileMigrating).toBe(false);
-  });
-});
-
-describe("Drive sync's asset bundle carries empty folders", () => {
-  it("pushes empty folders as directory entries and a pull creates and removes them", async () => {
-    const local = await load(
-      seed({ "main.sd": "x", ...MIGRATED, "assets/x.png": "p" }, ["assets/empty"]),
-    );
-    const bundle = await local.readProjectAssetBundle(PROJECT);
-    expect(Object.keys(unzipSync(new Uint8Array(bundle)))).toContain("assets/empty/");
-    const remoteRoot = seed(
-      { "main.sd": "x", ...MIGRATED, "scripts/s.sd": "s" },
-      ["assets/gone"],
-    );
-    const remote = await load(remoteRoot);
-    await remote.writeProjectAssetBundle(PROJECT, bundle);
-    expect(await remote.getFolders(PROJECT)).toEqual([
-      "assets",
-      "assets/empty",
-      "scripts",
-    ]);
-    expect(stored(remoteRoot)).toContain("scripts/s.sd");
   });
 });

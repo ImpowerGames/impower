@@ -1,9 +1,6 @@
 import type { FileData } from "@impower/spark-editor-protocol/src/types";
 import { describe, expect, it } from "vitest";
-import {
-  bundleScripts,
-  splitScriptBundle,
-} from "../../src/modules/spark-editor/workspace/utils/scriptBundle";
+import { bundleScripts } from "../../src/modules/spark-editor/workspace/utils/scriptBundle";
 
 const PROJECT = "proj";
 const ROOT = `file://${PROJECT}/`;
@@ -28,87 +25,19 @@ const mk = (relativePath: string, text: string): FileData => {
 };
 
 describe("scriptBundle", () => {
-  it("round-trips main + multiple flat scripts (regression: the old splitter collapsed all onto main.sd)", () => {
-    const files = [
-      mk("main.sd", "MAIN"),
-      mk("dialogue.sd", "DIALOGUE"),
-      mk("choices.sd", "CHOICES"),
-    ];
-    const bundle = bundleScripts(files, "main.sd", rel);
-    const out = splitScriptBundle(bundle, "main.sd");
-    expect(out).toEqual({
-      "main.sd": "MAIN",
-      "dialogue.sd": "DIALOGUE",
-      "choices.sd": "CHOICES",
-    });
-  });
-
-  it("preserves nested folders and same-basename files in different folders", () => {
+  it("keeps nested paths with the same basename distinct in the exported screenplay", () => {
     const files = [
       mk("main.sd", "MAIN"),
       mk("chapters/intro.sd", "CH INTRO"),
       mk("extras/intro.sd", "EX INTRO"),
+      mk(".textRevisionId", "old metadata"),
     ];
-    const bundle = bundleScripts(files, "main.sd", rel);
-    expect(bundle).toContain("//// chapters/intro.sd ////");
-    expect(bundle).toContain("//// extras/intro.sd ////");
-    const out = splitScriptBundle(bundle, "main.sd");
-    expect(out["chapters/intro.sd"]).toBe("CH INTRO");
-    expect(out["extras/intro.sd"]).toBe("EX INTRO");
-    expect(out["main.sd"]).toBe("MAIN");
-    expect(Object.keys(out).sort()).toEqual([
-      "chapters/intro.sd",
-      "extras/intro.sd",
-      "main.sd",
-    ]);
+    expect(bundleScripts(files, "main.sd", rel)).toBe(
+      "MAIN\n\n//// chapters/intro.sd ////\n\nCH INTRO\n\n//// extras/intro.sd ////\n\nEX INTRO",
+    );
   });
 
-  it("reads an old flat bundle (no slashes) unchanged — back-compat", () => {
-    const legacyBundle =
-      "MAIN\n\n//// dialogue.sd ////\n\nDIALOGUE\n\n//// choices.sd ////\n\nCHOICES";
-    const out = splitScriptBundle(legacyBundle, "main.sd");
-    expect(out).toEqual({
-      "main.sd": "MAIN",
-      "dialogue.sd": "DIALOGUE",
-      "choices.sd": "CHOICES",
-    });
-  });
-
-  it("re-bundles a flat project byte-identically to the legacy format (zero Drive churn)", () => {
-    const files = [mk("main.sd", "MAIN"), mk("dialogue.sd", "DIALOGUE")];
-    const bundle = bundleScripts(files, "main.sd", rel);
-    expect(bundle).toBe("MAIN\n\n//// dialogue.sd ////\n\nDIALOGUE");
-  });
-
-  it("handles a main-only project", () => {
-    const files = [mk("main.sd", "ONLY MAIN")];
-    const bundle = bundleScripts(files, "main.sd", rel);
-    expect(bundle).toBe("ONLY MAIN");
-    expect(splitScriptBundle(bundle, "main.sd")).toEqual({ "main.sd": "ONLY MAIN" });
-  });
-
-  it("tolerates CRLF separators on read", () => {
-    const crlf = "MAIN\r\n\r\n//// a.sd ////\r\n\r\nA BODY";
-    const out = splitScriptBundle(crlf, "main.sd");
-    expect(out["main.sd"]).toBe("MAIN");
-    expect(out["a.sd"]).toBe("A BODY");
-  });
-
-  it("still round-trips bodies that contain blank lines and separators-like prose", () => {
-    const files = [
-      mk("main.sd", "line one\n\nline two"),
-      mk("notes.sd", "para a\n\npara b\n\npara c"),
-    ];
-    const bundle = bundleScripts(files, "main.sd", rel);
-    const out = splitScriptBundle(bundle, "main.sd");
-    expect(out["main.sd"]).toBe("line one\n\nline two");
-    expect(out["notes.sd"]).toBe("para a\n\npara b\n\npara c");
-  });
-
-  it("maps the leading body to main even when no main file is present", () => {
-    const files = [mk("dialogue.sd", "DIALOGUE")];
-    const bundle = bundleScripts(files, "main.sd", rel);
-    const out = splitScriptBundle(bundle, "main.sd");
-    expect(out["dialogue.sd"]).toBe("DIALOGUE");
+  it("exports a main-only project", () => {
+    expect(bundleScripts([mk("main.sd", "ONLY MAIN")], "main.sd", rel)).toBe("ONLY MAIN");
   });
 });

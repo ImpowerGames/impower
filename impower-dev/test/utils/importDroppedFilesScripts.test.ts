@@ -7,8 +7,6 @@ const mocks = vi.hoisted(() => ({
   createFiles: vi.fn(async (_params: { files: { uri: string; data: ArrayBuffer }[] }) => undefined as unknown),
   deleteFiles: vi.fn(async (_params: { files: { uri: string }[] }) => undefined as unknown),
   readFile: vi.fn(async (_params: { file: { uri: string } }) => new ArrayBuffer(0)),
-  recordScriptChange: vi.fn(async () => undefined),
-  recordAssetChange: vi.fn(async () => undefined),
   recordResolvedUpload: vi.fn(async (..._args: unknown[]) => undefined),
   resolve: null as null | ((items: { rel: string; payload: unknown }[]) => Resolved),
 }));
@@ -44,10 +42,6 @@ vi.mock("../../src/modules/spark-editor/workspace/Workspace", () => ({
       deleteFiles: mocks.deleteFiles,
       readFile: mocks.readFile,
       getRelativePath: (projectId: string, uri: string) => uri.slice(`file://${projectId}/`.length),
-    },
-    window: {
-      recordScriptChange: mocks.recordScriptChange,
-      recordAssetChange: mocks.recordAssetChange,
     },
   },
 }));
@@ -90,19 +84,12 @@ beforeEach(() => {
   workspace.uploads.value = [];
 });
 
-describe("importFiles change recording", () => {
-  it("records a script change for a dropped .luau", async () => {
+describe("importing a script", () => {
+  it("writes a dropped .luau script", async () => {
     await importFiles("p", [dropped("scripts/util.luau")]);
     expect(mocks.createFiles).toHaveBeenCalledWith({
       files: [{ uri: "file://p/scripts/util.luau", data: expect.any(ArrayBuffer) }],
     });
-    expect(mocks.recordScriptChange).toHaveBeenCalledTimes(1);
-  });
-
-  it("records one asset change and no script change for a batch of assets", async () => {
-    await importFiles("p", [dropped("Assets/Images/hero.png"), dropped("Assets/Text/notes.txt")]);
-    expect(mocks.recordScriptChange).not.toHaveBeenCalled();
-    expect(mocks.recordAssetChange).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -223,10 +210,10 @@ describe("importFiles outcomes per file", () => {
     expect(uploadsWriting()).toBe(0);
   });
 
-  it("refuses a batch for the whole replace, whatever the sync status reads meanwhile", async () => {
+  it("refuses a batch for the whole replace, whatever the storage status reads meanwhile", async () => {
     const before = workspace.current;
     workspace.replacing.value = true;
-    workspace.current = { ...workspace.current, sync: { ...workspace.current.sync, status: "unsynced" } };
+    workspace.current = { ...workspace.current, storage: { ...workspace.current.storage, status: "cached" } };
     try {
       const returned = await importFiles("p", [dropped("Assets/Audio/a.wav")]);
       expect(returned).toEqual([]);

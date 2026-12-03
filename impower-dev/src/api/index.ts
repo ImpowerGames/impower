@@ -2,7 +2,6 @@ import Fastify from "fastify";
 import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import env from "./plugins/env";
-import googleDriveSyncProvider from "./plugins/providers/googleDriveSyncProvider";
 import router from "./plugins/router.js";
 
 const IS_GOOGLE_CLOUD_RUN = process?.env?.["K_SERVICE"] !== undefined;
@@ -46,35 +45,6 @@ export const startServer = async () => {
     if (!IS_PRODUCTION) {
       app.register(env);
       await app.after();
-    }
-
-    const cookieKey = process.env["SERVER_SESSION_COOKIE_KEY"];
-    if (cookieKey) {
-      app.register(import("@fastify/secure-session"), {
-        key: Buffer.from(cookieKey, "hex"),
-        cookie: {
-          path: "/",
-          httpOnly: true,
-          sameSite: "strict",
-          secure: IS_PRODUCTION,
-        },
-      });
-    }
-
-    app.register(import("@fastify/formbody"));
-    app.register(import("@fastify/multipart"), {
-      limits: {
-        fileSize: 1000000000,
-      },
-    });
-
-    const oauthClientId = process.env["BROWSER_GOOGLE_OAUTH_CLIENT_ID"];
-    const oauthClientSecret = process.env["SERVER_GOOGLE_OAUTH_CLIENT_SECRET"];
-    if (oauthClientId && oauthClientSecret) {
-      app.register(googleDriveSyncProvider, {
-        oauthClientId,
-        oauthClientSecret,
-      });
     }
 
     app.register(router);

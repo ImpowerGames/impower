@@ -3,14 +3,12 @@ import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const intents = vi.hoisted(() => ({
-  setAccount: vi.fn(),
   loadProject: vi.fn(async () => {}),
   refreshDeviceStorage: vi.fn(async () => {}),
 }));
 
 vi.mock("../../src/modules/spark-editor/workspace/Workspace", () => ({
   Workspace: {
-    sync: { google: { getCurrentAccount: async () => null } },
     window: intents,
   },
 }));

@@ -46,7 +46,6 @@ vi.mock("../../src/modules/spark-editor/workspace/Workspace", async () => {
   const { shellWindow } = await import("../shellWindow");
   return {
     Workspace: {
-      sync: { google: { getCurrentAccount: async () => null } },
       window: shellWindow(() => store, {
         setRailWidth: (railWidth: number | undefined) =>
           setShell({ railWidth }),

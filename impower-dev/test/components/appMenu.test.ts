@@ -1,12 +1,9 @@
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { byText, edgeTreatment } from "../../../packages/impower-ui/test/fadeEdge";
+import { edgeTreatment } from "../../../packages/impower-ui/test/fadeEdge";
 
 const actions = vi.hoisted(() => ({
-  signInToGoogleDrive: vi.fn(),
-  signOutOfGoogleDrive: vi.fn(),
-  openProjectFromDrive: vi.fn(),
   setAppMenuOpen: vi.fn(),
   navigateTo: vi.fn(),
 }));
@@ -22,18 +19,6 @@ const { default: workspace } =
 const { default: AppMenu } =
   await import("../../src/modules/spark-editor/components/desktop-shell/AppMenu");
 
-const account = {
-  uid: "u",
-  displayName: "Ada Writer",
-  email: "ada@example.com",
-  photoUrl: "https://example.com/ada.png",
-  token: "t",
-  expires: 0,
-  scope: "",
-  consented: true,
-  offline: false,
-};
-
 const WAIT = { timeout: 2000, interval: 10 };
 
 const waitFor = async <T>(name: string, find: () => T | null | undefined) =>
@@ -43,11 +28,6 @@ const waitFor = async <T>(name: string, find: () => T | null | undefined) =>
       throw new Error(`${name} did not appear`);
     }
     return found;
-  }, WAIT);
-
-const waitForCall = (name: string, fn: ReturnType<typeof vi.fn>) =>
-  vi.waitFor(() => {
-    expect(fn, name).toHaveBeenCalledTimes(1);
   }, WAIT);
 
 const items = () =>
@@ -70,15 +50,11 @@ const select = async (label: string) => {
 
 let host: HTMLElement | undefined;
 
-const mountOpen = async (
-  projectId: string,
-  status: "cached" | "synced",
-  readyItem: string,
-) => {
+const mountOpen = async (readyItem: string) => {
   workspace.current = {
     ...workspace.current,
-    project: { ...workspace.current.project, id: projectId },
-    sync: { status },
+    project: { ...workspace.current.project, id: "local" },
+    storage: { status: "cached" },
     screen: { ...workspace.current.screen, appMenuOpen: true },
   };
   host = document.body.appendChild(document.createElement("div"));
@@ -88,7 +64,6 @@ const mountOpen = async (
 
 beforeEach(() => {
   Object.values(actions).forEach((fn) => fn.mockReset());
-  workspace.account.value = null;
 });
 
 afterEach(async () => {
@@ -100,52 +75,12 @@ afterEach(async () => {
   await setPhoneLayout(false);
 });
 
-describe("the app menu's Google Drive items", () => {
-  it("offers the single sign-in item when signed out", async () => {
-    await mountOpen("local", "cached", "Sync with Google Drive");
-    expect(item("Open a project from Drive")).toBeUndefined();
-    expect(item("Sign out")).toBeUndefined();
-    await select("Sync with Google Drive");
-    await waitForCall("signInToGoogleDrive", actions.signInToGoogleDrive);
-  });
-
-  it("shows the account row with Open a project from Drive and Sign out when signed in", async () => {
-    workspace.account.value = account;
-    await mountOpen("drive-file", "synced", "Open a project from Drive");
-    await waitFor("account row", () =>
-      document.body.textContent?.includes("Ada Writer") ? true : null,
-    );
-    const text = document.body.textContent ?? "";
-    expect(text).toContain("Saved to Google Drive just now");
-    expect(
-      document.querySelector<HTMLImageElement>(
-        'img[src="https://example.com/ada.png"]',
-      ),
-    ).not.toBeNull();
-    expect(item("Sync with Google Drive")).toBeUndefined();
-
-    await select("Open a project from Drive");
-    await waitForCall("openProjectFromDrive", actions.openProjectFromDrive);
-  });
-
-  it("signs out from the menu", async () => {
-    workspace.account.value = account;
-    await mountOpen("drive-file", "synced", "Sign out");
-    await select("Sign out");
-    await waitForCall("signOutOfGoogleDrive", actions.signOutOfGoogleDrive);
-  });
-});
-
 describe("the app menu's edge", () => {
-  it("fades the project name, the account name and its status at their edge instead of cutting them to an ellipsis", async () => {
-    workspace.account.value = account;
-    await mountOpen("drive-file", "synced", "Open a project from Drive");
-    await waitFor("account row", () => byText(document.body, "Ada Writer"));
+  it("fades the save label at the edge of the rail and menu", async () => {
+    await mountOpen("Help & guide");
     const lines = [
       host!.querySelector<HTMLElement>("button > span:nth-child(2)")!,
       document.querySelector<HTMLElement>('[aria-label="Close app menu"]')!.previousElementSibling!,
-      byText(document.body, "Ada Writer")!,
-      byText(document.body, "Saved to Google Drive just now")!,
     ];
     expect(lines.every(Boolean)).toBe(true);
     expect(await edgeTreatment(lines)).toEqual(
@@ -195,19 +130,15 @@ const tapTrigger = async () => {
 };
 
 describe("the app menu's children", () => {
-  it.each([["signed out"], ["signed in"]])(
-    "holds only menu items, groups and separators when opened as a menu, %s",
-    async (state) => {
-      if (state === "signed in") workspace.account.value = account;
-      await mountOpen("drive-file", "synced", "Help & guide");
-      const menu = await waitFor("menu", () => document.querySelector('[role="menu"]'));
-      expect(disallowedInMenu(menu)).toEqual([]);
-    },
-  );
+  it("offers the help and bug-report actions as menu items", async () => {
+    await mountOpen("Help & guide");
+    const menu = await waitFor("menu", () => document.querySelector('[role="menu"]'));
+    expect(disallowedInMenu(menu)).toEqual([]);
+    expect(items().map((el) => el.textContent?.trim()).filter(Boolean)).toEqual(["Help & guide", "Report a bug"]);
+  });
 
   it("holds only menu items, groups and separators when opened as a sheet in the phone layout", async () => {
     await setPhoneLayout(true);
-    workspace.account.value = account;
     actions.setAppMenuOpen.mockImplementation((open: boolean) => {
       workspace.current = {
         ...workspace.current,
@@ -228,17 +159,8 @@ describe("the app menu's children", () => {
     expect(disallowedInMenu(menu)).toEqual([]);
   });
 
-  it.each([["signed out"], ["signed in"]])(
-    "offers no Settings item, which the navigation holds instead, %s",
-    async (state) => {
-      if (state === "signed in") workspace.account.value = account;
-      await mountOpen("drive-file", "synced", "Help & guide");
-      expect(items().map((el) => el.textContent?.trim())).not.toContain("Settings");
-    },
-  );
-
   it("closes from its Close app menu item", async () => {
-    await mountOpen("local", "cached", "Help & guide");
+    await mountOpen("Help & guide");
     const close = await waitFor("close item", () =>
       document.querySelector<HTMLElement>('[role="menuitem"][aria-label="Close app menu"]'),
     );
@@ -270,15 +192,15 @@ describe("the app menu's Rename project item", () => {
   });
 
   it("is not offered with a mouse", async () => {
-    await mountOpen("drive-file", "synced", "Help & guide");
+    await mountOpen("Help & guide");
     expect(item("Rename project")).toBeUndefined();
   });
 
-  it("is offered under a coarse pointer, so a Drive project can be renamed, and starts naming the project once the menu has closed", async () => {
+  it("is offered under a coarse pointer, and starts naming the project once the menu has closed", async () => {
     await setCoarsePointer(true);
     probe = document.body.appendChild(document.createElement("div"));
     await act(async () => render(h(Naming, null), probe!));
-    await mountOpen("drive-file", "synced", "Rename project");
+    await mountOpen("Rename project");
     const labels = items().map((el) => el.textContent?.trim());
     expect(labels.indexOf("Rename project")).toBe(labels.indexOf("Help & guide") - 1);
     await select("Rename project");
