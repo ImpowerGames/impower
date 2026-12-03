@@ -82,6 +82,7 @@ end
 screen textbox {
   frame {
     illustration { image }
+    backdrop { image }
     slot
   }
 }
@@ -114,8 +115,9 @@ style illustration {
 
 scene start
   [[show illustration first_picture]]
+  [[show backdrop first_picture]]
   ADA: Ready.
-  [[show illustration second_picture]] ADA [receive]: The new picture, on a line long enough to still be typing when the click lands.
+  [[show illustration second_picture]] ADA [receive]: The new picture, on a line long enough to still be typing when the click lands. [[animate backdrop with shake]]
   ADA [receive]: Read this as well.
   ADA [receive]: And this.
 end
@@ -191,7 +193,11 @@ describe("a click that shows a started line whole leaves its picture writes as t
         await update(h);
       }
       expect(pictureWrites()).toHaveLength(1);
-      expect(h.game.module.ui.state.image?.["illustration"]?.at(-1)?.assets).toEqual(["second_picture"]);
+      expect(pictureWrites()[0]?.params).toMatchObject({ instant: true, elements: h.game.module.ui.findIds("illustration") });
+      const saved = h.game.module.ui.state.image?.["illustration"] ?? [];
+      expect(saved.filter((record: any) => record.assets?.includes("second_picture"))).toHaveLength(1);
+      const backdrop = h.game.module.ui.state.image?.["backdrop"] ?? [];
+      expect(backdrop.filter((record: any) => record.control === "animate")).toHaveLength(1);
     });
   }
 
@@ -311,6 +317,55 @@ describe("a click that shows a started line whole leaves its picture writes as t
     expect(ui.state.image?.["picture"]?.at(-1)?.assets).toEqual(["new_picture"]);
   });
 
+  for (const composeBeats of [true, false]) {
+    test(`a click settles the line's picture only on the holders it wrote, with composeBeats ${composeBeats}`, async () => {
+      const h = createHarness(HOLDERS, 0, {
+        reactive: true,
+        autoOpenAll: false,
+        beforeConnect: (game) => {
+          game.context.system.previewing = undefined;
+          game.context.system.composeBeats = composeBeats;
+        },
+      });
+      const ui = h.game.module.ui;
+      const writes = (name: string) =>
+        wire(h.messages).filter(
+          (message) =>
+            message?.method === "ui/write-image" &&
+            message.params.instructions.some((instruction: any) => instruction.content?.imageNames === name),
+        );
+      await h.ready;
+      expect(h.errors).toEqual([]);
+      h.game.start();
+      await flushMicrotasks(30);
+      await finishLine(h);
+      const [original] = ui.findIds("picture");
+      expect(original).toBeDefined();
+      h.reset();
+      await press(h);
+      await update(h, 100);
+      expect(coordinator(h)._finishedExecution).toBe(false);
+      expect(writes("scripted").map((write) => write.params.instant)).toEqual([false]);
+      h.game.story.variablesState.$("extra", true);
+      ui.refreshLayouts();
+      await flushMicrotasks(30);
+      const [kept, added] = ui.findIds("picture");
+      expect(kept).toBe(original);
+      expect(added).toBeDefined();
+      h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: added, image: "resting" } } as never);
+      await flushMicrotasks(30);
+      h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: added, image: "hovered" } } as never);
+      await flushMicrotasks(30);
+      expect(writes("hovered").at(-1)?.params.elements).toEqual([added]);
+      h.reset();
+      await press(h);
+      expect(coordinator(h)._finishedExecution).toBe(true);
+      const settled = writes("scripted");
+      expect(settled.map((write) => write.params.instant)).toEqual([true]);
+      expect(settled.map((write) => write.params.elements)).toEqual([[original]]);
+    });
+  }
+
   test("a click during the frame's motion shows the line whole in its cast entry", async () => {
     const h = createHarness(CAST, 0, {
       reactive: true,
@@ -380,6 +435,54 @@ scene start
   [[show picture old_picture]]
   ADA: Ready.
   [[show picture new_picture with fadein over 1s]] ${holders ? "[[animate picture#0 with shake]] " : ""}ADA: This line is long enough to be typing when the player clicks again.
+  ADA: Done. >
+end
+`;
+
+const HOLDERS = `store extra = false
+
+define ada as character with
+  name = "ADA"
+end
+
+define resting as image with
+  src = "https://example.com/resting.png"
+end
+
+define scripted as image with
+  src = "https://example.com/scripted.png"
+end
+
+define hovered as image with
+  src = "https://example.com/hovered.png"
+end
+
+define ui as config with
+  layouts_initial = { "textbox" }
+end
+
+screen textbox {
+  frame {
+    picture { image }
+    if extra then
+      picture { image }
+    end
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  dialogue #clear { text }
+}
+
+style picture {
+  image = resting
+  @hovered { image = hovered }
+}
+
+scene start
+  ADA: Ready.
+  [[show picture scripted with fadein over 4s]] ADA: A long line the player will complete early, after another holder has arrived with its own picture.
   ADA: Done. >
 end
 `;

@@ -52,12 +52,12 @@ export function writeStage(
         ),
       );
     }
+  }
 
-    game.module.ui.speak(instructions.speech, instant, time);
+  game.module.ui.speak(instructions.speech, instant, time);
 
-    if (!layoutsApplied) {
-      applyLayoutDirectives(game, instructions, instant);
-    }
+  if (!textOnly && !layoutsApplied) {
+    applyLayoutDirectives(game, instructions, instant);
   }
 
   game.module.ui.streams.show(Boolean(instant), time);

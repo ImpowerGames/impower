@@ -461,7 +461,6 @@ interface OwnedMotion {
 
 interface LinePicture {
   elements: Element[];
-  narrowed: boolean;
   write: RequestMessage<string, WriteImageParams>;
 }
 
@@ -3558,13 +3557,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   settleLinePictures(): void {
-    const pictures = (this._linePictures ?? []).flatMap((picture) => {
-      const attached = picture.elements.filter((el) => this.attached(el));
-      if (attached.length === picture.elements.length) {
-        return [picture];
-      }
-      return attached.length > 0 ? [{ ...picture, elements: attached, narrowed: true }] : [];
-    });
+    const pictures = (this._linePictures ?? [])
+      .map((picture) => ({ ...picture, elements: picture.elements.filter((el) => this.attached(el)) }))
+      .filter((picture) => picture.elements.length > 0);
     this._linePictures = undefined;
     if (pictures.length === 0) {
       return;
@@ -3572,25 +3567,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const settled = new Set(pictures.flatMap((picture) => picture.elements));
     this.dropExits((element) => settled.has(element));
     this.flushUIBatch();
-    for (const { elements, narrowed, write } of pictures) {
-      void this.emitSettled(
-        narrowed ? { ...write, params: { ...write.params, elements: elements.map((el) => el.id) } } : write,
-      );
+    for (const { elements, write } of pictures) {
+      void this.emitSettled({ ...write, params: { ...write.params, elements: elements.map((el) => el.id) } });
     }
   }
 
   protected supersedeLinePictures(elements: Element[]): void {
-    const pictures = this._linePictures;
-    if (!pictures || elements.length === 0) {
-      return;
+    if (this._linePictures && elements.length > 0) {
+      this._linePictures = this._linePictures
+        .map((picture) => ({ ...picture, elements: picture.elements.filter((el) => !elements.includes(el)) }))
+        .filter((picture) => picture.elements.length > 0);
     }
-    this._linePictures = pictures.flatMap((picture) => {
-      const kept = picture.elements.filter((el) => !elements.includes(el));
-      if (kept.length === picture.elements.length) {
-        return [picture];
-      }
-      return kept.length > 0 ? [{ ...picture, elements: kept, narrowed: true }] : [];
-    });
   }
 
   protected settleLine(line = this._line): void {
@@ -9476,12 +9463,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         } else if ($._collectingLinePictures && sequence) {
           $._linePictures?.push({
             elements: writing,
-            narrowed: false,
             write: WriteImageMessage.type.request({
               target,
               instructions: this.resolve(sequence, true, view, targetEls[0]?.name),
               instant: true,
-              ...(request.params.elements ? { elements: request.params.elements } : {}),
             }),
           });
         }
