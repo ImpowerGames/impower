@@ -4,7 +4,7 @@ Messages between the coordinator and its writers are hints: they can queue, arri
 
 ## The wake routine
 
-Run it at every periodic check-in, on the first wake after the coordinator itself restarted or resumed from a summary, and before acting on any writer's report or request. A request a writer sent while the coordinator was not running is found only this way.
+Run it at every periodic check-in, on the first wake after the coordinator itself restarted or resumed from a summary, and before acting on any writer's report or request. A request a writer sent while the coordinator was not running is found only this way. On a watch run, a record-changing command that refuses because no live watch is observed means the watch must be started as [the watch](start.md#the-watch) describes before the routine goes on.
 
 1. Snapshot GitHub and plan with an observation of every writer the record holds. The plan's `sweep` says which transcripts to read.
 2. Read the end of the transcript of every writer under `sweep.read`, which lists every writer the record holds whose turn has ended, whatever its ticket's state, where the [writing routes](../../references/runner-writing.md) say its route keeps it (a detached CLI writer's is `out.jsonl` in its launch directory). Writers under `sweep.notRead` are running and are not read: a running writer cannot be waiting on the coordinator. Record each request found, as below.

@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { readJson } from "../../../scripts/review-job-store.mjs";
 import { removeJobDir } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, withDeliveries, deliveryText, deliveryIdentities, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH } from "./issue-run.mjs";
+import { assertLiveWatch } from "./watch-liveness.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch } from "./checkpoint.mjs";
 import { approvalOf, approverLogin, readApproval } from "../review-pr/approval.mjs";
 import { SUITE_FILE, SUITE_GATES, SUITE_WORKFLOW, classifyChecks, countedChecks, foreignReason, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
@@ -216,7 +217,7 @@ export function remoteOwnership(record, opId) {
   return [];
 }
 
-export function finalGate({ current, opId, ownership, takeSnapshot, premises, readScope, git, main, call, scopeOf = snapshotScope, refreshMain = false }) {
+export function finalGate({ current, opId, ownership, takeSnapshot, premises, readScope, git, main, call, scopeOf = snapshotScope, refreshMain = false, lastCheck = () => [] }) {
   for (;;) {
     let owned, snapshot, held, scope, now;
     try {
@@ -235,6 +236,8 @@ export function finalGate({ current, opId, ownership, takeSnapshot, premises, re
     if (refreshMain && !owned.length && (now !== admittedMain || (snapshot.originMain && snapshot.originMain !== now))) continue;
     const blockers = [...owned, ...held.blockers, ...moved, ...(now === admittedMain ? [] : [`origin/${TARGET} moved from ${admittedMain} to ${now}`])];
     if (blockers.length) return { called: false, blockers, held };
+    const late = lastCheck();
+    if (late.length) return { called: false, blockers: late, held };
     try { return { called: true, value: call(), held }; }
     catch (error) { return { called: true, error, held }; }
   }
@@ -259,7 +262,7 @@ export function mergeScope(snapshot, ticket, record = {}) {
   return { slices, acceptanceSha256: null };
 }
 
-export function mergeAdmitted(file, { coordinator, expectRevision, ticket, pr, expectHead, takeSnapshot, readScope, client, git, afterIntent, ownership = remoteOwnership }) {
+export function mergeAdmitted(file, { coordinator, expectRevision, ticket, pr, expectHead, takeSnapshot, readScope, client, git, afterIntent, ownership = remoteOwnership, checkWatch = () => {} }) {
   const record = readRecord(file);
   if (record.coordinator.session !== coordinator) throw new Error(`Issue #${record.issue} is coordinated by ${record.coordinator.session}; ${coordinator} may not merge for it`);
   let gate = admission(record, { ticket, pr, snapshot: takeSnapshot(), facts: gatherFacts({ record, ticket, pr, client, git }), git });
@@ -282,6 +285,7 @@ export function mergeAdmitted(file, { coordinator, expectRevision, ticket, pr, e
       const blockers = !again.admitted ? again.blockers : again.head !== gate.head ? [`the head moved from ${gate.head} to ${again.head}`] : [];
       return { blockers, again };
     },
+    lastCheck: () => { try { checkWatch(); return []; } catch (error) { return [error.message]; } },
     call: () => {
       let last;
       try { last = client.approval(pr); } catch (error) { return { ok: false, notCalled: true, message: `right before the merge call PR #${pr}'s state and approval could not be read (${String(error.stderr || error.message).trim().split("\n")[0]})` }; }
@@ -775,8 +779,9 @@ export function waitForChecks({ client, pr, seconds, interval = 15, sleep = paus
 }
 const liveScope = (record) => () => readIssueScope({ issue: record.issue, tickets: repositoriesOf(record).tickets, split: repositoriesOf(record).split }, githubClient(record, record.checkout));
 
-export function main(argv, { clientFor = integrationClient, gitFor = integrationGit, github, snapshotFor = liveSnapshot, scopeFor = liveScope } = {}) {
+export function main(argv, { clientFor = integrationClient, gitFor = integrationGit, github, snapshotFor = liveSnapshot, scopeFor = liveScope, liveness = {}, merge = mergeAdmitted } = {}) {
   const { command, o } = parse(argv);
+  if (command === "merge") assertLiveWatch(readRecord(abs(o.record, "record")), abs(o.record, "record"), liveness);
   const file = () => abs(o.record, "record");
   const context = () => { const record = readRecord(file()); return { record, client: clientFor(record, record.checkout), git: gitFor(record.checkout), snapshotNow: snapshotFor(record), scopeNow: scopeFor(record) }; };
   const saved = () => ensureSaved(file(), { coordinator: o.coordinator, github });
@@ -795,9 +800,10 @@ export function main(argv, { clientFor = integrationClient, gitFor = integration
         const seconds = Number(o.wait);
         if (!Number.isFinite(seconds) || seconds < 0) throw new Error("--wait must be a number of seconds, 0 or more");
         waited = waitForChecks({ client, pr, seconds });
+        assertLiveWatch(readRecord(file()), file(), liveness);
         if (waited.moved) return { admitted: false, merged: false, waited, gate: { blockers: [`the head moved from ${waited.head} to ${waited.moved} while its checks were awaited`] } };
       }
-      const result = mergeAdmitted(file(), { coordinator: o.coordinator, expectRevision, ticket, pr, expectHead: waited?.head, takeSnapshot: snapshotFor(record, ticket), readScope: scopeNow, client, git, afterIntent: saved });
+      const result = merge(file(), { coordinator: o.coordinator, expectRevision, ticket, pr, expectHead: waited?.head, takeSnapshot: snapshotFor(record, ticket), readScope: scopeNow, client, git, afterIntent: saved, checkWatch: () => assertLiveWatch(readRecord(file()), file(), liveness) });
       if (waited) result.waited = waited;
       return result.admitted ? { ...result, ...checkpointAfter(`the merge of PR #${pr} (${result.state})`) } : result;
     }

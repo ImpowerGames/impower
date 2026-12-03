@@ -6,6 +6,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readJson } from "../../../scripts/review-job-store.mjs";
+import { assertLiveWatch } from "./watch-liveness.mjs";
 import { reviewJobFiles } from "../../../scripts/review-job-root.mjs";
 import { readJournalRows, reviewAccounting } from "../../../scripts/agent-handoff.mjs";
 import { readRepos } from "../../repos.mjs";
@@ -474,8 +475,9 @@ export function postCommand(record, pr, ticket, file) {
   return names.split ? `gh issue comment ${thread.number} -R ${thread.repo} --body-file ${file}` : `gh pr comment ${pr} --body-file ${file}`;
 }
 
-export function main(argv, { clientFor = checkpointClient, gitFor = localGit, repos, requestsFor = requestsTracker } = {}) {
+export function main(argv, { clientFor = checkpointClient, gitFor = localGit, repos, requestsFor = requestsTracker, liveness = {} } = {}) {
   const { command, o } = parse(argv);
+  if (command === "decide") assertLiveWatch(readRecord(abs(o.record, "record")), abs(o.record, "record"), liveness);
   const withRecord = () => { const file = abs(o.record, "record"), record = readRecord(file); return { file, record, client: clientFor(record, record.checkout), git: gitFor(record.checkout) }; };
   const mutate = (file, fn) => { const { record, output } = updateRecord(file, { expectRevision: Number(o.expectRevision), coordinator: o.coordinator }, fn); return { revision: record.revision, ...output }; };
   switch (command) {
