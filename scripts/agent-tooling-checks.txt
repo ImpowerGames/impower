@@ -42,6 +42,7 @@ test/agents/skills/orchestrate-issues/recorded-delivery.test.mjs
 test/agents/skills/orchestrate-issues/review-checkpoint.test.mjs
 test/agents/skills/orchestrate-issues/review-jobs-walk.test.mjs
 test/agents/skills/orchestrate-issues/snapshot-reads.test.mjs
+test/agents/skills/orchestrate-issues/watch-liveness.test.mjs
 test/agents/skills/orchestrate-issues/watch.test.mjs
 test/agents/skills/orchestrate-issues/writer-contact.test.mjs
 test/agents/skills/portability.test.mjs
@@ -73,6 +74,7 @@ test/scripts/agent-handoff-blocked-report.test.mjs
 test/scripts/agent-handoff-drain.test.mjs
 test/scripts/agent-handoff-lock.test.mjs
 test/scripts/agent-handoff-ready-pull.test.mjs
+test/scripts/agent-handoff-refused-exit.test.mjs
 test/scripts/agent-handoff.test.mjs
 test/scripts/bench/engine-bench.test.mjs
 test/scripts/bench/preview-fixture.test.mjs

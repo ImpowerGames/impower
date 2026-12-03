@@ -276,7 +276,7 @@ console.log("PASS: a failure after the lock is moved aside puts it back, and a f
   refusedSettle("a live child", identifiedRows, { [childIdentity.pid]: childIdentity }, /child \(PID 4343\) is still running/);
   refusedSettle("a live coordinator", identifiedRows, { [coordinator.pid]: coordinator }, /coordinator \(PID 4242\) is still running/);
   refusedSettle("a child PID in use with no recorded identity", identifiedRows.slice(0, -1), { [childIdentity.pid]: { pid: childIdentity.pid, start: "999" } }, /no OS start identity/);
-  refusedSettle("an existing exited row", [...identifiedRows, { event: "exited", index: 0, code: 0 }], {}, /has an exited row/);
+  refusedSettle("a row after the exited row", [...identifiedRows, { event: "exited", index: 0, code: 0 }, { event: "review-state-checked", index: 0 }], {}, /rows after its exited row/);
   refusedSettle("a terminal journal", [...identifiedRows, { event: "finished" }], {}, /terminal finished row/);
   refusedSettle("an undrained execution service", [...identifiedRows.slice(0, 4), { event: "execution-service", index: 0, directory: "execution-x" }, ...identifiedRows.slice(4)], {}, /delegated execution service/);
   refusedSettle("an empty journal", [], {}, /is empty/);
@@ -292,13 +292,39 @@ console.log("PASS: a failure after the lock is moved aside puts it back, and a f
   assert.throws(() => settleLaunch(settleJournal, {}), /unreadable/, "an unparsable journal refuses");
   console.log("PASS: settle-launch refuses a live child or coordinator, an ended launch, an undrained service, an empty or unparsable journal and an unrecovered lock");
 
+  const exitedRows = [...identifiedRows, { event: "exited", index: 0, step: "review", code: 1, signal: null }];
+  write(exitedRows);
+  assert.equal(launchBlockers(settleJournal).length, 1, "a journal ending in an exited row holds the unfinished-launcher blocker");
+  const settledExit = settleLaunch(settleJournal, { [childIdentity.pid]: { pid: childIdentity.pid, start: "999" } });
+  assert.equal(settledExit.exitCode, 1, "settling reports the journalled exit code");
+  const exitRows = agentHandoff.readJournalRows(settleJournal);
+  assert.equal(exitRows.length, exitedRows.length + 1, "settling an exited launch appends only the terminal row");
+  const exitBlocked = exitRows.at(-1);
+  assert.deepEqual([exitBlocked.event, exitBlocked.settledBy, exitBlocked.exitCode, exitBlocked.coordinatorIdentity], ["blocked", "settle-launch", 1, coordinator], "the terminal row names the exit code and the verified coordinator");
+  assert.ok(Date.parse(exitBlocked.verifiedAt), "the terminal row records the verification time");
+  assert.match(exitBlocked.reason, /exited with code 1.*settled by settle-launch/);
+  assert.doesNotMatch(exitBlocked.reason, /unconfirmed/);
+  assert.deepEqual(launchBlockers(settleJournal), [], "roundState treats the settled exited launch as ended");
+  refusedSettle("an exited launch whose launcher still runs", exitedRows, { [coordinator.pid]: coordinator }, /coordinator \(PID 4242\) is still running/);
+  refusedSettle("an exited launch with no recovered lock copy", exitedRows, {}, /no recovered lock copy/, { copy: false });
+  refusedSettle("an exited launch whose service never drained", [...identifiedRows.slice(0, 4), { event: "execution-service", index: 0, directory: "execution-x" }, ...exitedRows.slice(4)], {}, /delegated execution service/);
+  const drainedRows = [...identifiedRows.slice(0, 4), { event: "execution-service", index: 0, directory: "execution-x" }, ...identifiedRows.slice(4), { event: "exited", index: 0, step: "review", code: 1, executionDrained: true }];
+  write(drainedRows);
+  assert.equal(settleLaunch(settleJournal, {}).exitCode, 1, "an exited launch whose service drained settles");
+  console.log("PASS: settle-launch ends a journal whose launcher died after its child's exited row, and refuses a live launcher, an unrecovered lock and an undrained service");
+
   write(identifiedRows, { copy: false });
   setup({ ...lockRecord, journal: settleJournal }, null);
   const recoveredAndSettled = recoverHandoffLock(worktree, { identifyProcess: probe({}), host });
   assert.ok(recoveredAndSettled.recovered && recoveredAndSettled.settled && !recoveredAndSettled.settleError, JSON.stringify(recoveredAndSettled));
   assert.equal(agentHandoff.readJournalRows(settleJournal).at(-1).event, "blocked", "recover-lock appends the terminal row");
   assert.deepEqual(launchBlockers(settleJournal), [], "roundState treats the launch recovered by recover-lock as ended");
-  console.log("PASS: recover-lock settles a dead launcher's journal in the same call");
+  write(exitedRows, { copy: false });
+  setup({ ...lockRecord, journal: settleJournal }, null);
+  const recoveredExited = recoverHandoffLock(worktree, { identifyProcess: probe({}), host });
+  assert.ok(recoveredExited.recovered && recoveredExited.settled?.exitCode === 1 && !recoveredExited.settleError, JSON.stringify(recoveredExited));
+  assert.deepEqual(launchBlockers(settleJournal), [], "roundState treats the exited launch recovered by recover-lock as ended");
+  console.log("PASS: recover-lock settles a dead launcher's journal in the same call, before or after its child's exited row");
 }
 
 fs.rmSync(scratch, { recursive: true, force: true });

@@ -459,6 +459,11 @@ interface OwnedMotion {
   settle: () => void;
 }
 
+interface LinePicture {
+  elements: Element[];
+  write: RequestMessage<string, WriteImageParams>;
+}
+
 interface LineWait {
   time: number;
   presenting: boolean;
@@ -950,6 +955,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _lineRemovals = false;
 
   protected _lineTimed = new WeakSet<IMessage>();
+
+  protected _linePictures?: LinePicture[];
+
+  protected _collectingLinePictures = false;
 
   protected _realizationChange?: { promise: Promise<void>; resolve: () => void };
 
@@ -3425,6 +3434,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   beginLine(time: number): Promise<number | null> | undefined {
     this.abandonLine();
+    this._linePictures = [];
+    this._collectingLinePictures = true;
     if (!this.context?.system?.composeBeats || !this.moving()) {
       return undefined;
     }
@@ -3440,6 +3451,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   closeLine(): void {
+    this._collectingLinePictures = false;
     const line = this._line;
     if (line) {
       line.presenting = false;
@@ -3542,6 +3554,30 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       motion.started ??= motion.start();
     }
     return due;
+  }
+
+  settleLinePictures(): void {
+    const pictures = (this._linePictures ?? [])
+      .map((picture) => ({ ...picture, elements: picture.elements.filter((el) => this.attached(el)) }))
+      .filter((picture) => picture.elements.length > 0);
+    this._linePictures = undefined;
+    if (pictures.length === 0) {
+      return;
+    }
+    const settled = new Set(pictures.flatMap((picture) => picture.elements));
+    this.dropExits((element) => settled.has(element));
+    this.flushUIBatch();
+    for (const { elements, write } of pictures) {
+      void this.emitSettled({ ...write, params: { ...write.params, elements: elements.map((el) => el.id) } });
+    }
+  }
+
+  protected supersedeLinePictures(elements: Element[]): void {
+    if (this._linePictures && elements.length > 0) {
+      this._linePictures = this._linePictures
+        .map((picture) => ({ ...picture, elements: picture.elements.filter((el) => !elements.includes(el)) }))
+        .filter((picture) => picture.elements.length > 0);
+    }
   }
 
   protected settleLine(line = this._line): void {
@@ -9330,6 +9366,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         departing = false,
       ) {
         const targetEls = elements ?? $.textElements(target);
+        if (!$._collectingLinePictures) {
+          $.supersedeLinePictures(targetEls);
+        }
         if (instant) {
           $.dropExits((el) => targetEls.includes(el));
         }
@@ -9350,6 +9389,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         );
         for (const targetEl of leaving) {
           $.noteHidden(targetEl, !sequence);
+        }
+        if ($._collectingLinePictures) {
+          $.supersedeLinePictures(leaving);
         }
         const writing = targetEls.filter((el) => !leaving.includes(el));
         for (const targetEl of departing ? [] : writing) {
@@ -9416,6 +9458,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 sequence?.some((e) => e.control === "animate" || timed(e)),
               )),
         );
+        if ($._collectingLinePictures && !$._lineTimed.has(request)) {
+          $.supersedeLinePictures(targetEls);
+        } else if ($._collectingLinePictures) {
+          $._linePictures?.push({
+            elements: writing,
+            write: WriteImageMessage.type.request({
+              target,
+              instructions: sequence ? this.resolve(sequence, true, view, targetEls[0]?.name) : [],
+              instant: true,
+            }),
+          });
+        }
         const written = request.params.bends && !$._compose ? $.emitBend(request) : $.emitSettled(request);
         if (exit) {
           const report = $._exitReports.get(request);
@@ -11260,6 +11314,23 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
+      showText(): void {
+        const pending = [...this._pending.values()];
+        this._pending.clear();
+        if ($.context?.system?.simulating) {
+          return;
+        }
+        for (const mount of this.live()) {
+          for (const entry of $._state.casts?.[mount.key]?.entries ?? []) {
+            const view = mount.views.get(entry.id);
+            if (view) {
+              const writes = pending.filter((write) => write.key === mount.key && write.id === entry.id);
+              this.sync(view, entry, writes, true, undefined, false, ["text"]);
+            }
+          }
+        }
+      }
+
       restore(): void {
         this._pending.clear();
         if ($.context?.system?.simulating) {
@@ -11361,11 +11432,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         instant: boolean,
         time?: number,
         force = false,
+        kinds: readonly CastWrite["kind"][] = ["image", "text"],
       ): void {
         const signature = (key: string, held: unknown) =>
           `${JSON.stringify(held)}${entry.emptied?.includes(key) ? "|emptied" : ""}`;
         const now = new Set<string>();
-        for (const write of writes) {
+        for (const write of writes.filter((queued) => kinds.includes(queued.kind))) {
           const key = `${write.kind}|${write.target}`;
           now.add(key);
           const held = entry[write.kind]?.[write.target];
@@ -11376,7 +11448,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             view.written.delete(key);
           }
         }
-        for (const kind of ["image", "text"] as const) {
+        for (const kind of kinds) {
           for (const [target, held] of Object.entries(entry[kind] ?? {})) {
             const key = `${kind}|${target}`;
             if (now.has(key)) {
@@ -11396,8 +11468,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
         }
         for (const key of [...view.written.keys()]) {
-          if (!now.has(key)) {
-            const [kind, target] = key.split("|") as [CastWrite["kind"], string];
+          const [kind, target] = key.split("|") as [CastWrite["kind"], string];
+          if (!now.has(key) && kinds.includes(kind)) {
             this.apply(view, { id: entry.id, kind, target, [kind]: null }, true);
             view.written.delete(key);
           }
