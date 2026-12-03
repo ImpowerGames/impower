@@ -2,10 +2,12 @@ name: Typecheck
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 concurrency:
-  group: typecheck-${{ github.ref }}
-  cancel-in-progress: true
+  group: typecheck-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -42,7 +44,7 @@ jobs:
 
   tsc:
     needs: changes
-    if: needs.changes.outputs.relevant == 'true'
+    if: github.event_name == 'pull_request' && needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -117,16 +119,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with:
-          sparse-checkout: |
-            /scripts/
-            /test/
-            /package.json
-            /.agents/test/hook-tests-placement.test.mjs
-            /.agents/test/scripts/windows-hide.test.mjs
-            /.github/workflows/hook-tests.yml
-            /.github/scripts/changed-paths.mjs
-          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -136,7 +128,7 @@ jobs:
         run: node test/scripts/bench/engine-bench.test.mjs
       - name: Test the preview benchmark fixture without the workspace install
         run: node test/scripts/bench/preview-fixture.test.mjs
-      - name: Check that product scripts import no agent tooling
+      - name: Check that agent-only scripts live under .agents/ and product scripts import no agent tooling
         run: node .agents/test/hook-tests-placement.test.mjs
       - name: Check that product scripts hide the processes they start
         run: node .agents/test/scripts/windows-hide.test.mjs
@@ -159,7 +151,7 @@ jobs:
           status=0
           case "$TSC" in
             success) echo "Typecheck passed";;
-            skipped) echo "Typecheck skipped: the change touches nothing it covers";;
+            skipped) echo "Typecheck skipped: a push to main, or a change that touches nothing it covers";;
             *) echo "Typecheck did not pass: $TSC"; status=1;;
           esac
           case "$SCRIPTS" in

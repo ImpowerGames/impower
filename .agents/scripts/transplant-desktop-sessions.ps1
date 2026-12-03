@@ -38,9 +38,9 @@ Org folder name to copy sessions into.
 Folder holding the account folders. Defaults to %APPDATA%\Claude\claude-code-sessions.
 
 .EXAMPLE
-./scripts/transplant-desktop-sessions.ps1 -WhatIf
+./.agents/scripts/transplant-desktop-sessions.ps1 -WhatIf
 .EXAMPLE
-./scripts/transplant-desktop-sessions.ps1 -SourceAccount <id> -SourceOrg <id> -TargetAccount <id> -TargetOrg <id>
+./.agents/scripts/transplant-desktop-sessions.ps1 -SourceAccount <id> -SourceOrg <id> -TargetAccount <id> -TargetOrg <id>
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(

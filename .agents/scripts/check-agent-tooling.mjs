@@ -5,6 +5,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { testShell } from "../skills/drive-web-editor/redgreen.mjs";
 import { toolDirectories } from "./link-agent-skills.mjs";
+import { tierOf } from "./agent-tooling-tiers.mjs";
 import { useWorktreeTemp } from "../skills/drive-web-editor/worktree-temp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -29,8 +30,6 @@ const missing = expected.filter((f) => !runnable.includes(f) || !fs.existsSync(p
 const unlisted = runnable.filter((f) => !expected.includes(f));
 const untracked = execFileSync("git", ["ls-files", "--others", "-z", "--", ".agents/test/"], { cwd: root, encoding: "utf8", windowsHide: true }).split("\0").filter((f) => isCheck(f) && !/\.(?:json|snap|md|txt)$/.test(f));
 if (missing.length || unlisted.length || untracked.length || !checks.some((f) => f.startsWith(".agents/test/skills/")) || !checks.some((f) => f.startsWith(".agents/test/claude/hooks/")) || !checks.includes(".agents/test/scripts/link-agent-skills.test.mjs")) throw new Error(`Incomplete tooling check discovery: missing ${JSON.stringify(missing)}, unlisted ${JSON.stringify(unlisted)}, untracked ${JSON.stringify(untracked)}; preserve .agents/test/skills/, .agents/test/claude/hooks/ and .agents/test/scripts/link-agent-skills.test.mjs anchors; update ${manifestFile}, stage checks and verify the checkout`);
-const DRIVER_PREFIXES = [".agents/test/skills/clean-worktrees/", ".agents/test/skills/drive-vscode-web/", ".agents/test/skills/drive-web-editor/", ".agents/test/scripts/"];
-const tierOf = (file) => (DRIVER_PREFIXES.some((prefix) => file.startsWith(prefix)) ? "drivers" : "skills");
 const args = process.argv.slice(2);
 let tier = "all";
 const only = [];

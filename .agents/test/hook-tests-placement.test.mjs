@@ -4,6 +4,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { relevantFiles } from "../../.github/scripts/changed-paths.mjs";
+import { DRIVER_TEST_PREFIXES } from "../scripts/agent-tooling-tiers.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "hook-tests.yml"), "utf8").split(/\r?\n/);
@@ -11,7 +12,7 @@ const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "
 const trackedSet = new Set(tracked);
 const HOOK_ROOTS = [".agents/", ".claude/", ".codex/"];
 const PRODUCT_ROOTS = ["scripts/", "test/"];
-const DRIVER_SOURCES = [".agents/scripts/", ".agents/test/scripts/", ".agents/test/skills/clean-worktrees/", ".agents/test/skills/drive-vscode-web/", ".agents/test/skills/drive-web-editor/"];
+const DRIVER_SOURCES = [".agents/scripts/", ...DRIVER_TEST_PREFIXES];
 const SELF = ".agents/test/hook-tests-placement.test.mjs";
 const DATA_MENTIONS = new Map([
   [".agents/test/hooks/policy.test.mjs", ["scripts/check-node-names.mjs"]],
@@ -168,6 +169,33 @@ for (const file of tracked) {
 if (absentProduct) console.log(`SKIP: ${absentProduct} product files under scripts/ and test/ are outside this checkout, so the Typecheck script-tests job checks their imports`);
 check(hookComplete || readProduct > 0, "neither agent tooling nor product scripts are in this checkout");
 
+const AGENT_CI = new Set([".github/workflows/hook-tests.yml", ".github/workflows/agent-notification-tests.yml"]);
+const agentSide = (file) => underHook(file) || file === "AGENTS.md" || file === "CLAUDE.md" || AGENT_CI.has(file);
+const OPAQUE = /(?:^|\/)package-lock\.json$|\.(?:png|jpe?g|gif|webp|ico|woff2?|ttf|otf|zip|wasm|mp3|ogg|wav|mp4|webm|pdf|snap)$/i;
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+let placed = 0;
+if (tracked.every((file) => fs.existsSync(path.join(root, file)))) {
+  const pending = new Map(tracked.filter((file) => underProduct(file) && !shared.has(file) && !OPAQUE.test(file)).map((file) => {
+    const base = path.posix.basename(file);
+    return [file, { base, stem: new RegExp(`[/"'\`]${escape(base.replace(/\.[^.]+$/, ""))}["'\`]`), agent: null, product: false }];
+  }));
+  for (const file of tracked) {
+    if (OPAQUE.test(file)) continue;
+    const text = read(file);
+    if (text === null || text.length > 4e6) continue;
+    const side = agentSide(file);
+    for (const [candidate, state] of pending) {
+      if (candidate === file || state.product || (side && state.agent)) continue;
+      if (text.includes(state.base) || state.stem.test(text)) {
+        if (side) state.agent = file;
+        else state.product = true;
+      }
+    }
+  }
+  for (const [candidate, state] of pending) check(!state.agent || state.product, `${candidate} is agent-only: ${state.agent} names it and no product file does, so it belongs under .agents/`);
+  placed = pending.size;
+} else console.log("SKIP: this checkout does not hold every tracked file, so the Typecheck script-tests job's full checkout checks that no agent-only script sits under scripts/ or test/");
+
 if (failures.length) {
   for (const failure of failures) console.log(`FAIL: ${failure}`);
   process.exitCode = 1;
@@ -175,5 +203,6 @@ if (failures.length) {
   console.log(`PASS: Hook Tests filters name ${shared.size} shared files individually, each checked out where its jobs run, and no scripts/** or test/**`);
   if (hookComplete) console.log(`PASS: each filter names exactly the scripts/ and test/ files its own tier of ${hookText.size} agent tooling files uses, and every file a check imports starts that check's jobs`);
   console.log(`PASS: ${readProduct} product files import no agent tooling`);
+  if (placed) console.log(`PASS: none of the ${placed} unshared files under scripts/ and test/ is named only by agent tooling`);
   console.log(`PASS: ${toolingFiles.length} files under .agents/scripts/ and .agents/test/ start their Hook Tests jobs; a packages/, docs/ and scripts/bench/ change starts none`);
 }
