@@ -178,11 +178,11 @@ describe("layer folders inside a portrait folder (#2633)", () => {
   it("links a script warning about a layer folder to a file inside that folder", () => {
     const program = compile([
       "mia/90 body.png",
-      "mia/60 face.happy default/40 pupils eyes.open.png",
-      "mia/60 face.happy default/40 lids eyes.closed.png",
-    ], "scene start\n  [[mia]]\n  Mia rests.\nend\n");
+      "mia/60 face.happy default/40 lids eyes.closed default.png",
+      "mia/60 face.happy default/30 pupils look.left.png",
+    ], "scene start\n  [[mia:look.left]]\n  Mia rests.\nend\n");
     const related = (program.diagnostics?.[uri] ?? [])
-      .filter((d: any) => String(d.message?.value ?? d.message).includes('"face.happy default"'))
+      .filter((d: any) => String(d.message?.value ?? d.message).includes('"face.happy default" has closed eyes'))
       .flatMap((d: any) => d.relatedInformation ?? [])
       .map((info: any) => info.location.uri);
     expect(related).not.toEqual([]);
