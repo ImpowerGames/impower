@@ -3,28 +3,37 @@ import { buildDefinesContext, readRuntimeDefine } from "@impower/spark-engine/sr
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
-import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
+import { createStoryVm } from "@impower/sparkdown/src/program/storyVm/StoryVm";
+import type { Define, Host } from "@impower/sparkdown/src/vm";
+
+const DEFINES_HOST: Host = {
+  log: () => {},
+  unixTime: () => 0,
+  clock: () => 0,
+  localOffset: () => 0,
+  progress: () => {},
+};
 
 export function createSynthDefinitionResolver(currentGame?: () => Game | undefined) {
   const programs = new WeakMap<SparkProgram, {
-    story: ProgramStory;
+    defines: readonly Define[];
     defaults: Record<string, unknown> | undefined;
   }>();
   return (program: SparkProgram, binding: string): Record<string, unknown> | undefined => {
     const game = currentGame?.();
     if (game?.program === program && game.context[SYNTH_TYPE]) {
       const defaults = getContextEntry(game.context, SYNTH_TYPE, "$default");
-      return binding === "$default" ? defaults : readRuntimeDefine(game.story, binding, defaults);
+      return binding === "$default" ? defaults : readRuntimeDefine(game.vm.defines(), SYNTH_TYPE, binding, defaults);
     }
     if (!program.chunks) return undefined;
     let compiled = programs.get(program);
     if (!compiled) {
-      const story = new ProgramStory(program.chunks);
-      const defaults = getContextEntry(buildDefinesContext(story, SYNTH_TYPE), SYNTH_TYPE, "$default");
-      compiled = { story, defaults };
+      const defines = createStoryVm(program.chunks, DEFINES_HOST).vm.defines();
+      const defaults = getContextEntry(buildDefinesContext(defines, SYNTH_TYPE), SYNTH_TYPE, "$default");
+      compiled = { defines, defaults };
       programs.set(program, compiled);
     }
     return binding === "$default" ? compiled.defaults
-      : readRuntimeDefine(compiled.story, binding, compiled.defaults);
+      : readRuntimeDefine(compiled.defines, SYNTH_TYPE, binding, compiled.defaults);
   };
 }

@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { programStoryOf } from "../harness/compileProgram";
+import { programDefinesOf } from "../harness/compileProgram";
 import { convertDefine } from "../../src/game/core/utils/buildContextFromStory";
+import type { Define } from "@impower/sparkdown/src/vm";
 
 const URI = "file:///main.sd";
 
@@ -23,28 +24,13 @@ function compileStory(source: string): any {
     ],
   } as never);
   const result = compiler.compile({ textDocument: { uri: URI } });
-  return programStoryOf(result.program);
+  return programDefinesOf(result.program);
 }
 
-const metaVal = (v: any, key: string): any =>
-  v?.metatable?.value?.get?.(key) ?? null;
-const metaStr = (v: any, key: string): string =>
-  String(metaVal(v, key)?.value ?? "");
-
-function findDefine(story: any, name: string, parent?: string): any {
-  const globals: Map<string, any> =
-    story.state.variablesState["_globalVariables"];
-  let found: any = undefined;
-  for (const v of globals.values()) {
-    if (
-      v &&
-      metaStr(v, "__define") === name &&
-      (parent === undefined || metaStr(v, "__defineParent") === parent)
-    ) {
-      found = v;
-    }
-  }
-  return found;
+function findDefine(defines: readonly Define[], name: string, parent?: string): Define | undefined {
+  return defines.findLast(
+    (define) => define.name === name && (parent === undefined || define.type === parent),
+  );
 }
 
 describe("same-TYPE builtin override with a choice in the story", () => {
@@ -67,7 +53,7 @@ end
     const story = compileStory(SOURCE);
     const override = findDefine(story, "ambient", "channel");
     expect(override).toBeDefined();
-    const struct: any = convertDefine(override, story);
+    const struct: any = convertDefine(override!);
     expect(struct.loop).toBe(true);
     expect(struct.mixer).toBe("sound");
     expect(struct.play_behavior).toBe("stack");
@@ -89,16 +75,15 @@ end
     const story = compileStory(SOURCE);
     const narrator = findDefine(story, "narrator", "typewriter");
     expect(narrator).toBeDefined();
-    const parent = metaVal(narrator, "__index");
-    expect(parent).toBeTruthy();
-    expect(metaStr(parent, "__define")).toBe("typewriter");
-    expect(metaStr(parent, "__defineParent")).toBe("");
+    const root = story.filter((define) => define.name === "typewriter" && define.type === null);
+    expect(root).toHaveLength(1);
+    expect(narrator!.levels[1]).toEqual(root[0]!.levels[0]);
   });
 
   test("the chain carries pacing AND the tuned voice payload", () => {
     const story = compileStory(SOURCE);
     const narrator = findDefine(story, "narrator", "typewriter");
-    const struct: any = convertDefine(narrator, story);
+    const struct: any = convertDefine(narrator!);
     expect(struct.letter_pause).toBe(0.05);
     expect(struct.phrase_pause_scale).toBe(5);
     expect(struct.em_dash_pause_scale).toBe(16);
@@ -122,7 +107,7 @@ end
     const story = compileStory(SOURCE);
     const override = findDefine(story, "typewriter", "channel");
     expect(override).toBeDefined();
-    const struct: any = convertDefine(override, story);
+    const struct: any = convertDefine(override!);
     expect(struct.loop).toBe(true);
     expect(struct.mixer).toBe("sound");
     expect(struct.play_behavior).toBe("replace");
