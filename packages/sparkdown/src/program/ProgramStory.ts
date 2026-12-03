@@ -342,12 +342,6 @@ interface SuspendedStep {
   running: RunningInstruction | null;
 }
 
-export type DeclarationIssueListener = (
-  declarationChunk: number,
-  isWarning: boolean,
-  globalIndex: number,
-) => void;
-
 export interface CarriedDeclarations {
   readonly declared: DeclaredGlobals;
   readonly globals: ReadonlyMap<string, InkObject>;
@@ -399,7 +393,6 @@ export class ProgramStory implements StoryEngine {
   declarationsRun = 0;
   protected _declarationsCarried = false;
   protected _declarationsClean = false;
-  protected _onDeclarationIssue?: DeclarationIssueListener;
   protected _declarationRunning: number | null = null;
   protected _declarationDepth = 0;
   protected _declarationGlobals = 0;
@@ -438,12 +431,10 @@ export class ProgramStory implements StoryEngine {
       saveHistory?: number;
       rewindBeats?: number;
       declarations?: CarriedDeclarations;
-      onDeclarationIssue?: DeclarationIssueListener;
       reactiveDeps?: boolean;
     } = {},
   ) {
     this.reactiveDeps = options.reactiveDeps ?? false;
-    this._onDeclarationIssue = options.onDeclarationIssue;
     this._reader = new BinaryProgramReader(root);
     this.history = options.history ?? new BeatHistory(options.rewindBeats ?? 128);
     if (options.rewindBeats !== undefined) {
@@ -1685,17 +1676,6 @@ export class ProgramStory implements StoryEngine {
     this.AddError(message, true);
   }
 
-  protected tellDeclarationIssue(isWarning: boolean): void {
-    if (this._declarationRunning === null || !this._onDeclarationIssue) {
-      return;
-    }
-    this._onDeclarationIssue(
-      this._declarationRunning,
-      isWarning,
-      this._declarationGlobals,
-    );
-  }
-
   AddError(
     message: string,
     isWarning = false,
@@ -1715,7 +1695,6 @@ export class ProgramStory implements StoryEngine {
     } else {
       message = `RUNTIME ${kind}: ${message}`;
     }
-    this.tellDeclarationIssue(isWarning);
     this._state.AddError(message, isWarning, raised);
     if (!isWarning) {
       this._state.ForceEnd();
@@ -3207,17 +3186,11 @@ export class ProgramStory implements StoryEngine {
         }
         this.declarationsRun += 1;
       } catch (e) {
-        if (!(e instanceof StoryException)) {
-          this.tellDeclarationIssue(false);
-          this._declarationRunning = null;
-          throw e;
+        if (e instanceof StoryException) {
+          this.AddError(e.message, undefined, e.useEndLineNumber, e.raisedAddress);
+        } else {
+          this.AddError(e instanceof Error ? e.message : String(e));
         }
-        this.AddError(
-          e.message,
-          undefined,
-          e.useEndLineNumber,
-          e.raisedAddress,
-        );
         break;
       }
       if (state.hasError) {

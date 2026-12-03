@@ -137,6 +137,237 @@ A layout's name styles its root unless the layout holds an element of that name,
 
 The `textbox` screen stacks above `main`'s `stage` and below `main`'s `screen`, so a `screen` animation such as a fade or flash covers the boxes. A layout opened later stacks above them both.
 
+### A box that bends between kinds of text
+
+The sample project in `packages/sparkdown/docs/samples/bending-box` draws its text box as one layered picture and lets the box change shape by itself as the kind of line changes: it tucks its rim in for action, turns into a black screen for a line of its own kind, raises a header wedge for an exchange and grows into a phone. Its story writes no directive to make the box bend; the one directive that names the box, near the end, shows a script line's picture sharing the box with the style. This section walks through how it is built; [The `image` property](./StyleProps.md#image) and [Naming the change](./PortraitMorphs.md#naming-the-change) are the reference for the parts it uses.
+
+#### The art
+
+`ui_box.svg` draws the box from a gold rim, a black frame, white paper and a black wedge. Each part is a shape with four points, three for the wedge, and each is drawn with the same points in every state, in the same order, so that a `match` morph carries every point to its counterpart ([How shapes change](./PortraitMorphs.md#how-shapes-change)). The layers are named like this, top layer first:
+
+```
+shape.phone
+    paper
+    frame
+    rim
+shape.box default
+    screen.on
+        paper
+        frame
+        rim
+    screen.off
+        wedge header.on
+        wedge header.off
+        paper
+        frame
+        rim rim.action
+        rim rim.dialogue default
+```
+
+- `rim` draws two shapes: `dialogue`, its default, reaches out past the frame, and `action` sits just inside it, hidden behind the frame.
+- `screen` is a switch. With it on, the rim and the frame are drawn on the paper's four points and the paper is black, so the box becomes one black screen.
+- `header` is a switch. With it off, the wedge's three points lie on the frame's top edge, so it covers nothing; with it on, they rise above the frame on the right.
+- `shape.phone` draws the rim, the frame and the paper on one black slab that fills the picture.
+
+Every state draws `rim`, `frame` and `paper`, so any change of state pairs those three labels and bends each shape into its counterpart. Only the box with its screen off draws `wedge`. A change into the display screen or the phone leaves the wedge with no counterpart, so it goes through the morph's `fallback`, a fade ([Drawings that should not pair](./PortraitMorphs.md#drawings-that-should-not-pair)); with `header` off it lies flat on the frame's edge and the fade shows nothing, and with `header` on the raised wedge fades while the rest bends.
+
+#### The screen and the style
+
+```sparkdown
+screen textbox {
+  frame {
+    box { image }
+    slot
+    continue_indicator { image }
+  }
+}
+
+layout display in textbox {
+  display #clear { text }
+}
+
+layout phone in textbox {
+  thread {
+    stream {
+      dialogue.bubble.incoming #variant=receive { text }
+      dialogue.bubble.outgoing #variant=send { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+}
+
+style frame {
+  position = relative
+  width = 70%
+  min-height = 160px
+  transition = layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)
+  @showing(simultaneous) { width = 92% }
+  @showing(phone) {
+    min-height = min(340px, 62%)
+    transition = layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)
+  }
+}
+
+style box {
+  position = absolute
+  inset = 0
+  image = ui_box
+  @showing(action) { image = ui_box:rim.action }
+  @showing(display) { image = ui_box:screen.on }
+  @showing(simultaneous) { image = ui_box:header.on }
+  @showing(phone) { image = ui_box:shape.phone }
+}
+```
+
+`box` fills the frame, and `slot` places the open layout's text over it. A dialogue line shows `ui_box` with its defaults. An action line, a line written with `@display:`, an exchange of `[left]` and `[right]` lines in the built-in `simultaneous` layout ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)) and a `[receive]` or `[send]` line in `phone` each make one `@showing` block hold, and that block names the whole picture to show. Only one of these layouts is open at a time, so only one block holds. The frame widens for the exchange and grows taller for the phone, to 340 pixels or 62% of the screen's height, whichever is smaller, through its `layout` transition ([Animating place and size](./StyleProps.md#animating-place-and-size-with-layout)), and the picture stretches with it. The sample also gives `dialogue` and `action` layouts of their own, so that their text sits on the paper.
+
+#### The bends
+
+```sparkdown
+morph rim_in {
+  method = match
+  keyframes {
+    from { rim { state = dialogue } }
+    to { rim { state = action } }
+  }
+  timing {
+    trigger = change
+    duration = 0.04
+    easing = cubic-bezier(0.22, 1, 0.36, 1)
+    frame_rate = 120
+  }
+}
+
+morph rim_out {
+  method = match
+  keyframes {
+    from { rim { state = action } }
+    to { rim { state = dialogue } }
+  }
+  timing {
+    trigger = change
+    duration = 0.08
+    easing = cubic-bezier(0.541, 1.65, 0.609, 1.65)
+    frame_rate = 120
+  }
+}
+
+morph screen_on {
+  method = match
+  keyframes { to { screen { state = on } } }
+  timing { trigger = change; duration = 0.15 }
+}
+
+morph screen_off {
+  method = match
+  keyframes { to { screen { state = off } } }
+  timing { trigger = change; duration = 0.2 }
+}
+
+morph wedge_up {
+  method = match
+  keyframes { to { header { state = on } } }
+  timing {
+    trigger = change
+    duration = 0.2
+    easing = cubic-bezier(0.541, 1.65, 0.609, 1.65)
+  }
+}
+
+morph wedge_down {
+  method = match
+  keyframes { to { header { state = off } } }
+  timing {
+    trigger = change
+    duration = 0.2
+    easing = cubic-bezier(0.22, 1, 0.36, 1)
+  }
+}
+
+morph phone_in {
+  method = match
+  keyframes { to { shape { state = phone } } }
+  timing {
+    trigger = change
+    duration = 0.42
+    easing = cubic-bezier(0.3, 1.25, 0.42, 1)
+  }
+}
+
+morph phone_out {
+  method = match
+  keyframes { to { shape { state = box } } }
+  timing { trigger = change; duration = 0.28 }
+}
+```
+
+Each morph names the change it plays on, so every part and every direction has its own timing:
+
+- The rim tucks in over 0.04 seconds and springs back out over 0.08. The way back uses an easing that goes above 1, so the rim swells past its dialogue shape and settles back onto it ([Timing](./PortraitMorphs.md#timing)). A bend this short has few frames, so the two rim morphs draw their poses at 120 frames a second.
+- The screen closes over 0.15 seconds and opens over 0.2.
+- When an exchange follows a line of action, the rim and the wedge change together. `rim_out` and `wedge_up` name different groups, so both play on that one change, and the rim settles in 0.08 seconds while the wedge is still rising.
+- For the phone, the frame grows to the thread's size and the box bends into the slab over 0.42 seconds; it folds back over 0.28. The messages wait for both.
+
+Each line waits for the bend it causes, and its letters start once the box has settled; one click during the wait shows the settled box and the whole line ([Appearing and leaving](./StyleProps.md#appearing-and-leaving)). The `@display:` line types with a typewriter named after its kind, which the sample declares beside its characters as `define display as typewriter with` and `letter_pause = 0.04`, closed by `end` ([Typing a variant's lines](./Variants.md#typing-a-variants-lines) shows the same kind of declaration). Its letters, too, start once the bend has ended, so `PLATFORM 4 -- DEPARTING` types onto the settled screen.
+
+#### Around the box
+
+The continue indicator and a menu button are drawn as layered pictures too. The indicator's `ui_arrow` bobs with a looping morph while it is on screen, and the button's `ui_button` bends to a raised shape while the pointer is over it and to a pressed shape while it is held:
+
+```sparkdown
+style continue_indicator {
+  image = ui_arrow
+}
+
+morph arrow_bob {
+  method = match
+  keyframes {
+    from { bob { state = up } }
+    50% { bob { state = down } }
+    to { bob { state = up } }
+  }
+  timing {
+    duration = 0.65
+    iterations = infinite
+    easing = linear
+  }
+}
+
+layout hud {
+  menu_button {
+    image
+    label { text "Menu" }
+  }
+}
+
+style menu_button {
+  image = ui_button
+  @hovered { image = ui_button:pose.raised }
+  @pressed { image = ui_button:pose.pressed }
+}
+```
+
+#### Previewing, stepping back and saves
+
+Clicking a line in the editor shows the box in the state that line's kind gives it, at once and with no bend, and a step back and a loaded save do the same. A line inside the exchange or the phone shows the frame already at its widened or grown size.
+
+One line of the story shows a picture in the box itself:
+
+```sparkdown
+scene start
+  BEN: And it folds back into the box.
+  [[show box ui_box:header.on]]
+  BEN: A directive raises the wedge for this line.
+  BEN: It stays up while the lines are still dialogue.
+  The style takes the box back at this line of action.
+end
+```
+
+The directive's picture stays through the next dialogue line, because nothing the style tests has changed, and the action line puts the style's picture back ([A script line and a style on one element](./StyleProps.md#a-script-line-and-a-style-on-one-element)). Clicking the second `BEN` line in the editor shows the wedge up, as play does.
+
 ### The `textstream` layout: Interactive Fiction
 
 The built-in `textstream` layout shows the story as a page of text and choices that keeps growing, the way interactive fiction reads. Open it at any point with `[[open textstream]]`, and the page covers the stage. While it is open it holds every kind of line, so no box opens. `[[close textstream]]` goes back to the stage and the boxes. The run carries on either way. To start a game on the page, name it in `ui.layouts_initial`:

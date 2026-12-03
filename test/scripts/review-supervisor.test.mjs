@@ -1,4 +1,5 @@
 // agent-tooling-timeout-ms: 600000
+import "./fixtures/ready-pull.mjs";
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -308,7 +309,7 @@ try {
     fs.writeFileSync(child,`import fs from 'node:fs';let text='';for await(const c of process.stdin)text+=c; if(text.startsWith('Reviewer route probe')){console.log('OK');process.exit(0);}const completion=/Write (.*?) with the editor tool/.exec(text)[1];fs.writeFileSync(completion+'.env',JSON.stringify(Object.keys(process.env).filter(key=>/^CODEX_APP_|^CLAUDE_CODE_MESSAGING_|^CODEX_HOME$/i.test(key))));fs.writeFileSync(completion,JSON.stringify({head:'${head}',next:null,commentIds:[101],summary:'fixture review',event:'forged',step:'forged'}));console.log(JSON.stringify({type:'result',subtype:'success',is_error:false,stop_reason:'end_turn'}));console.error('late shutdown diagnostic');`);
     withJob(f.jobDir,()=>appendEvent(f.jobDir,'worker-launch-intent'));
     const original=childProcess.execFileSync;
-    childProcess.execFileSync=(exe,args,options)=>exe==='gh'?JSON.stringify({issue_url:'https://api.github.com/repos/ImpowerGames/impower/issues/547',body:`Fixture report for ${head}`,created_at:new Date().toISOString()}):original(exe,args,options);
+    childProcess.execFileSync=(exe,args,options)=>exe==='gh'&&args[0]!=='pr'?JSON.stringify({issue_url:'https://api.github.com/repos/ImpowerGames/impower/issues/547',body:`Fixture report for ${head}`,created_at:new Date().toISOString()}):original(exe,args,options);
     syncBuiltinESMExports();
     try{await seededEnvironment(()=>runReviewWorker(f.jobDir+path.sep+'.',{jobRoot:scratch,slotRoot:path.join(scratch,'slots')}));}finally{childProcess.execFileSync=original;syncBuiltinESMExports();}
     assert.equal(readEvents(f.jobDir).at(-1).event,'worker-finished');
@@ -334,7 +335,7 @@ try {
     assert.equal(readJson(path.join(ticketJob,'handoff.json')).ticket,12,'the launcher plan carries the ticket beside pr');
     withJob(ticketJob,()=>appendEvent(ticketJob,'worker-launch-intent'));
     const reads=[];
-    childProcess.execFileSync=(exe,args,options)=>{if(exe!=='gh')return original(exe,args,options);reads.push(args[1]);return JSON.stringify({issue_url:`https://api.github.com/repos/${ON.internal}/issues/12`,body:`Fixture report for ${head}`,created_at:new Date().toISOString()});};
+    childProcess.execFileSync=(exe,args,options)=>{if(exe!=='gh'||args[0]==='pr')return original(exe,args,options);reads.push(args[1]);return JSON.stringify({issue_url:`https://api.github.com/repos/${ON.internal}/issues/12`,body:`Fixture report for ${head}`,created_at:new Date().toISOString()});};
     syncBuiltinESMExports();
     try{await seededEnvironment(()=>runReviewWorker(ticketJob,{jobRoot:scratch,slotRoot:path.join(scratch,'slots'),repos:ON}));}finally{childProcess.execFileSync=original;syncBuiltinESMExports();}
     assert.equal(readEvents(ticketJob).at(-1).ok,true,'a report on the internal ticket completes the supervised review');
@@ -352,7 +353,7 @@ try {
     fs.writeFileSync(child,`import fs from 'node:fs';let text='';for await(const c of process.stdin)text+=c; if(text.startsWith('Reviewer route probe')){console.log('OK');process.exit(0);}fs.writeFileSync(/Write (.*?) with the editor tool/.exec(text)[1],JSON.stringify({head:'${head}',next:text.includes('Allowed next steps: ["second"]')?'second':null,commentIds:[101],summary:'fixture review'}));console.log(JSON.stringify({type:'result',subtype:'success',is_error:false,stop_reason:'end_turn'}));`);
     const originalExec=childProcess.execFileSync,originalOpen=fs.openSync;let cancelled=false;
     const cancel=()=>{if(!cancelled){cancelled=true;withJob(f.jobDir,()=>appendEvent(f.jobDir,'workflow-cancelled'));}};
-    childProcess.execFileSync=(exe,args,options)=>{if(exe!=='gh')return originalExec(exe,args,options);if(boundary==='between-reviewers')cancel();return JSON.stringify({issue_url:'https://api.github.com/repos/ImpowerGames/impower/issues/547',body:head,created_at:new Date().toISOString()});};
+    childProcess.execFileSync=(exe,args,options)=>{if(exe!=='gh'||args[0]==='pr')return originalExec(exe,args,options);if(boundary==='between-reviewers')cancel();return JSON.stringify({issue_url:'https://api.github.com/repos/ImpowerGames/impower/issues/547',body:head,created_at:new Date().toISOString()});};
     fs.openSync=(file,...args)=>{if(boundary==='admission'&&String(file).includes('handoff-1-review-')&&path.basename(String(file))==='process.log')cancel();return originalOpen(file,...args);};syncBuiltinESMExports();
     try{await assert.rejects(runHandoff(path.join(f.jobDir,'handoff.json'),{jobRoot:scratch,slotRoot:path.join(scratch,'cancel-slots'),automaticJob:{jobId:f.p.jobId,jobDir:f.jobDir}}),/cancelled/);}finally{childProcess.execFileSync=originalExec;fs.openSync=originalOpen;syncBuiltinESMExports();}
     const rows=fs.readFileSync(path.join(f.jobDir,'handoff.jsonl'),'utf8').trim().split('\n').map(JSON.parse);assert.equal(rows.filter(row=>row.event==='running').length,1,`${boundary} prevents second reviewer spawn`);

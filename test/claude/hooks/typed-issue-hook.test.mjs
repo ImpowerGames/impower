@@ -1129,6 +1129,8 @@ for (const [label, command, shell] of allows) {
     timed("20000 gh flags and assignments", "X=1 ".repeat(10000) + "gh pr edit 1 " + "--title x ".repeat(10000));
     timed("a 300 KB search query", `gh search issues "${"repo:a/b ".repeat(30000)}"`);
   }
+  const reviewRefusal = decideWith("gh pr review 12 --approve", "bash", { repos: ON });
+  check(/Approve or dismiss a pull request's head only through node \.agents\/skills\/review-pr\/approval\.mjs, which acts as the App\./.test(reviewRefusal), "a refused gh pr review names the approval tool as the route to an approval", JSON.stringify(reviewRefusal));
   const reason = decideWith("gh issue view 12", "bash", { repos: ON });
   check(reason.includes(`live in ${internal}`) && /opens a pull request as a draft, pushes to it, edits its title and body with gh pr edit --title, --body or --body-file, and marks it ready or back to draft, nothing else/.test(reason) && reason.includes(`-R ${internal}`), "the guard's reason names the internal repository and the public contract", JSON.stringify(reason));
   const editReason = decideWith(`gh pr edit 12 -R ${code} --add-assignee @me`, "bash", { repos: ON });

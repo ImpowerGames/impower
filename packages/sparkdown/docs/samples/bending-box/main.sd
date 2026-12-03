@@ -1,0 +1,372 @@
+define ui as config with
+  layouts_initial = { "textbox", "hud" }
+end
+
+define ada as character with
+  name = "ADA"
+end
+
+define ben as character with
+  name = "BEN"
+end
+
+define display as typewriter with
+  letter_pause = 0.04
+end
+
+screen textbox {
+  frame {
+    box { image }
+    slot
+    continue_indicator { image }
+  }
+}
+
+layout dialogue in textbox {
+  character_name #clear { text }
+  page {
+    dialogue #clear { text }
+  }
+}
+
+layout action in textbox {
+  action #clear { text }
+}
+
+layout display in textbox {
+  display #clear { text }
+}
+
+layout phone in textbox {
+  thread {
+    stream {
+      dialogue.bubble.incoming #variant=receive { text }
+      dialogue.bubble.outgoing #variant=send { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+}
+
+layout hud {
+  menu_button {
+    image
+    label { text "Menu" }
+  }
+}
+
+style textbox {
+  position = absolute
+  inset = 0
+  display = flex
+  flex-direction = column
+  justify-content = flex-end
+  align-items = center
+}
+
+style stage {
+  background-color = #46536a
+}
+
+style frame {
+  position = relative
+  width = 70%
+  max-width = 720px
+  min-height = 160px
+  margin = 0 auto 24px
+  color = #111111
+  transition = layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)
+  @showing(simultaneous) { width = 92% }
+  @showing(phone) {
+    min-height = min(340px, 62%)
+    transition = layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)
+  }
+}
+
+style box {
+  position = absolute
+  inset = 0
+  image = ui_box
+  @showing(action) { image = ui_box:rim.action }
+  @showing(display) { image = ui_box:screen.on }
+  @showing(simultaneous) { image = ui_box:header.on }
+  @showing(phone) { image = ui_box:shape.phone }
+}
+
+style character_name {
+  position = absolute
+  top = 4%
+  left = 9%
+  color = #e5bd30
+  font-weight = 700
+}
+
+style character_name {
+  #variant=right {
+    left = auto
+    right = 9%
+  }
+}
+
+style page {
+  position = relative
+  padding = 66px 16% 32px 11%
+}
+
+style simultaneous_lines {
+  position = relative
+  padding = 64px 12% 40px
+}
+
+style action {
+  position = absolute
+  inset = 0
+  display = flex
+  align-items = center
+  justify-content = center
+  padding = 24px 12%
+  text-align = center
+  font-style = italic
+}
+
+style stroke {
+  display = none
+}
+
+style display {
+  position = relative
+  min-height = 160px
+  display = flex
+  align-items = center
+  justify-content = center
+  color = #e5bd30
+  font-family = monospace
+  letter-spacing = 0.2em
+}
+
+style thread {
+  position = relative
+  display = flex
+  flex-direction = column
+  gap = 8px
+  padding = 32px 48px
+}
+
+style bubble {
+  opacity = 1
+  transition = opacity 0.15s
+  @initial { opacity = 0 }
+  max-width = 70%
+  padding = 6px 12px
+  border-radius = 12px
+  #variant=receive {
+    align-self = flex-start
+    background-color = #2a2a2a
+    color = #f8f4ea
+  }
+  #variant=send {
+    align-self = flex-end
+    background-color = #e5bd30
+    color = #111111
+  }
+}
+
+style continue_indicator {
+  position = absolute
+  right = 10%
+  bottom = 16%
+  width = 24px
+  height = 24px
+  image = ui_arrow
+  @showing(phone) { filter = invert(1) }
+  @showing(display) { filter = invert(1) }
+}
+
+style menu_button {
+  position = absolute
+  top = 16px
+  right = 16px
+  width = 120px
+  height = 48px
+  display = flex
+  align-items = center
+  justify-content = center
+  color = #f8f4ea
+  cursor = pointer
+  pointer-events = auto
+  image = ui_button
+  @hovered { image = ui_button:pose.raised }
+  @pressed { image = ui_button:pose.pressed }
+}
+
+style label {
+  position = relative
+}
+
+morph rim_in {
+  method = match
+  keyframes {
+    from { rim { state = dialogue } }
+    to { rim { state = action } }
+  }
+  timing {
+    trigger = change
+    duration = 0.04
+    easing = cubic-bezier(0.22, 1, 0.36, 1)
+    frame_rate = 120
+  }
+}
+
+morph rim_out {
+  method = match
+  keyframes {
+    from { rim { state = action } }
+    to { rim { state = dialogue } }
+  }
+  timing {
+    trigger = change
+    duration = 0.08
+    easing = cubic-bezier(0.541, 1.65, 0.609, 1.65)
+    frame_rate = 120
+  }
+}
+
+morph screen_on {
+  method = match
+  keyframes {
+    to { screen { state = on } }
+  }
+  timing {
+    trigger = change
+    duration = 0.15
+  }
+}
+
+morph screen_off {
+  method = match
+  keyframes {
+    to { screen { state = off } }
+  }
+  timing {
+    trigger = change
+    duration = 0.2
+  }
+}
+
+morph wedge_up {
+  method = match
+  keyframes {
+    to { header { state = on } }
+  }
+  timing {
+    trigger = change
+    duration = 0.2
+    easing = cubic-bezier(0.541, 1.65, 0.609, 1.65)
+  }
+}
+
+morph wedge_down {
+  method = match
+  keyframes {
+    to { header { state = off } }
+  }
+  timing {
+    trigger = change
+    duration = 0.2
+    easing = cubic-bezier(0.22, 1, 0.36, 1)
+  }
+}
+
+morph phone_in {
+  method = match
+  keyframes {
+    to { shape { state = phone } }
+  }
+  timing {
+    trigger = change
+    duration = 0.42
+    easing = cubic-bezier(0.3, 1.25, 0.42, 1)
+  }
+}
+
+morph phone_out {
+  method = match
+  keyframes {
+    to { shape { state = box } }
+  }
+  timing {
+    trigger = change
+    duration = 0.28
+  }
+}
+
+morph button_bend {
+  method = match
+  keyframes {
+    to { pose { state = raised } }
+  }
+  timing {
+    trigger = change
+    duration = 0.12
+    easing = cubic-bezier(0.541, 1.65, 0.609, 1.65)
+  }
+}
+
+morph button_press {
+  method = match
+  keyframes {
+    to { pose { state = pressed } }
+  }
+  timing {
+    trigger = change
+    duration = 0.06
+  }
+}
+
+morph button_rest {
+  method = match
+  keyframes {
+    to { pose { state = rest } }
+  }
+  timing {
+    trigger = change
+    duration = 0.12
+  }
+}
+
+morph arrow_bob {
+  method = match
+  keyframes {
+    from { bob { state = up } }
+    50% { bob { state = down } }
+    to { bob { state = up } }
+  }
+  timing {
+    duration = 0.65
+    iterations = infinite
+    easing = linear
+  }
+}
+
+scene start
+  ADA: This box is one picture. A dialogue line shows its gold rim.
+  The rim tucks in behind the black frame for a line of action.
+  ADA: It springs back out for dialogue, past its shape and back again.
+  @display: PLATFORM 4 -- DEPARTING
+  ADA: The screen opens back into the box on its own timing.
+  Narration tucks the rim in once more.
+  ADA [left]: An exchange raises the wedge beside the rim.
+  BEN [right]: And the frame widens to hold both of us.
+  ADA [left]: Two sides, one box.
+  The exchange is over.
+  ADA [receive]: the phone grows out of the box
+  ADA [receive]: and the messages wait until it has grown
+  BEN [send]: Got it. >
+  BEN: And it folds back into the box.
+  [[show box ui_box:header.on]]
+  BEN: A directive raises the wedge for this line.
+  BEN: It stays up while the lines are still dialogue.
+  The style takes the box back at this line of action.
+end

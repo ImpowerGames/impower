@@ -335,7 +335,42 @@ describe("a bad initializer", () => {
     const result = compiled();
     expect(result.program.chunks).toBeUndefined();
     expect(result.logged).toEqual([
-      "StoryException: Ink had errors or warnings. It is strongly suggested that you assign an error handler to story.onError. The first issue was: RUNTIME ERROR: 'main' line 2: attempt to perform arithmetic (add) on number and string",
+      "Error: attempt to perform arithmetic (add) on number and string",
     ]);
+  });
+
+  it("reports an initializer's error at the initializer's line", () => {
+    const text = 'const A = 2\nconst C = A * 3 + "x"\nscene start\n  Hello.\nend\n';
+    const { error } = console;
+    console.error = () => {};
+    try {
+      expect(diagnostics(text)).toEqual([
+        {
+          line: 1,
+          message:
+            "The compile stopped at this statement, so no program was made: attempt to perform arithmetic (add) on number and string",
+        },
+      ]);
+    } finally {
+      console.error = error;
+    }
+  });
+
+  it("reports an initializer's warning at the initializer's line", () => {
+    const text =
+      'function trigger()\n  display({text = "A", continues = true})\n  return 0\nend\n\nstore a = trigger()\n\nscene start\nend\n';
+    const { error } = console;
+    console.error = () => {};
+    try {
+      expect(diagnostics(text)).toEqual([
+        {
+          line: 5,
+          message:
+            "The compile stopped at this statement, so no program was made: This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.",
+        },
+      ]);
+    } finally {
+      console.error = error;
+    }
   });
 });
