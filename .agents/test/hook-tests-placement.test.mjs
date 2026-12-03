@@ -54,6 +54,11 @@ const hookComplete = tracked.filter(underHook).every((file) => fs.existsSync(pat
 const agentTestText = agentTests.filter((test) => test !== SELF).map(read).filter((text) => text !== null);
 const namedByAgentCheck = (file) => !hookComplete || agentTestText.some((text) => text.includes(file));
 
+const FAMILIES = new Map([
+  [".github/scripts/**", ".github/scripts/added-check.mjs"],
+  [".github/ISSUE_TEMPLATE/**", ".github/ISSUE_TEMPLATE/added_form.yml"],
+  ["**/vitest.config.ts", "packages/added-package/vitest.config.ts"],
+]);
 const shared = new Set();
 for (const [job, patterns] of Object.entries(filters)) {
   for (const pattern of patterns) {
@@ -61,15 +66,15 @@ for (const [job, patterns] of Object.entries(filters)) {
     check(!/^(?:scripts|test)\/\*\*$/.test(body), `${job} names ${pattern}; Hook Tests filters list agent tooling under .agents/ and name each shared file under scripts/ or test/ individually`);
     if (underHook(body)) continue;
     check(!pattern.startsWith("!"), `${job} negates ${pattern} outside .agents/ and the hook folders; name only the files the checks read`);
-    if (/[*?+[\]{}]/.test(body)) { check(false, `${job} entry ${pattern} is a glob outside .agents/ and the hook folders; name each file individually`); continue; }
+    if (/[*?+[\]{}]/.test(body)) { check(job === "changes" && FAMILIES.has(body), `${job} entry ${pattern} is a glob outside .agents/ and the hook folders; name each file individually`); continue; }
     check(trackedSet.has(body) || namedByAgentCheck(body), `${job} entry ${pattern} names no tracked file and no agent check watches for it`);
     if (underProduct(body)) shared.add(body);
   }
 }
 
-const FAMILIES = [[".github/scripts/", (file) => file.startsWith(".github/scripts/")], [".github/ISSUE_TEMPLATE/", (file) => file.startsWith(".github/ISSUE_TEMPLATE/")], ["vitest.config.ts", (file) => path.posix.basename(file) === "vitest.config.ts"]];
-for (const [family, member] of FAMILIES) {
-  for (const file of tracked.filter(member)) check(filters.changes.includes(file), `changes does not name ${file}; the skills checks read every ${family} file, so name each one`);
+for (const [family, added] of FAMILIES) {
+  check(relevantFiles([added], filters.changes).length === 1, `adding ${added} does not start the skills checks; they read every file ${family} matches, so changes lists ${family}`);
+  check(listUnder("skills-checks", "sparse-checkout").some((pattern) => checkedOut(pattern, added)),`the skills-checks job would not check out an added ${added}`);
 }
 
 const productChange = [
@@ -107,47 +112,49 @@ const relativeTargets = (file, text) => {
   for (const match of text.matchAll(/(["'`])(\.{1,2}\/[^"'`\s$?#]+)\1/g)) out.add(path.posix.normalize(path.posix.join(path.posix.dirname(file), match[2])));
   return [...out].filter((target) => trackedSet.has(target));
 };
+const importTargets = (file, text) => [...new Set([...text.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)(["'`])(\.{1,2}\/[^"'`\s$?#]+)\1/g)].map((match) => path.posix.normalize(path.posix.join(path.posix.dirname(file), match[2]))))].filter((target) => trackedSet.has(target));
 const rootTargets = (text) => [...new Set([...text.matchAll(/(?<![\w.\-/\\@])(?:scripts|test)\/[\w.\-/]+\w/g)].map((match) => match[0]))].filter((target) => trackedSet.has(target));
 const siblingTargets = (file, text) => [...new Set([...text.matchAll(/["'`]([\w.-]+\.\w+)["'`]/g)].map((match) => path.posix.join(path.posix.dirname(file), match[1])))].filter((target) => target !== file && trackedSet.has(target));
 
 const hookCode = tracked.filter((file) => underHook(file) && CODE.test(file) && file !== SELF);
 const hookText = new Map(hookCode.map((file) => [file, read(file)]).filter(([, text]) => text !== null));
-const usedData = new Set();
-const needed = new Map();
-const queue = [];
-for (const [file, text] of hookText) {
-  for (const target of [...relativeTargets(file, text), ...rootTargets(text)]) {
-    if (!underProduct(target)) continue;
-    if ((DATA_MENTIONS.get(file) ?? []).includes(target)) { usedData.add(`${file} ${target}`); continue; }
-    if (!needed.has(target)) { needed.set(target, file); queue.push(target); }
-  }
-}
-while (queue.length) {
-  const file = queue.shift();
-  const text = read(file);
-  if (text === null) continue;
-  for (const target of [...relativeTargets(file, text), ...rootTargets(text), ...siblingTargets(file, text)]) {
-    if (underProduct(target) && !needed.has(target)) { needed.set(target, file); queue.push(target); }
-  }
-}
-if (hookComplete) {
-  for (const [target, by] of needed) check(shared.has(target), `${by} uses ${target}, which is neither under .agents/ nor a shared file the Hook Tests filters name; move agent-only tooling under .agents/ or name the shared file`);
-  for (const file of shared) check(needed.has(file), `the Hook Tests filters name ${file}, but no agent tooling uses it; a product file joins the filters only when a check reads it`);
-  for (const [file, targets] of DATA_MENTIONS) for (const target of targets) check(usedData.has(`${file} ${target}`), `${file} no longer names ${target}; drop it from the data mentions`);
-
-  const driverQueue = [...hookText.keys()].filter((file) => DRIVER_SOURCES.some((prefix) => file.startsWith(prefix)) && IMPORTING.test(file));
-  const reached = new Map(driverQueue.map((file) => [file, null]));
-  while (driverQueue.length) {
-    const file = driverQueue.shift();
-    const text = hookText.get(file) ?? read(file);
+const tierUses = (sources) => {
+  const product = new Map();
+  const imported = new Map();
+  const data = new Set();
+  const seen = new Set(sources);
+  const queue = [...sources];
+  while (queue.length) {
+    const file = queue.shift();
+    const text = hookText.has(file) ? hookText.get(file) : read(file);
     if (text === null) continue;
-    for (const target of relativeTargets(file, text)) {
-      if (reached.has(target) || !(underHook(target) || target.startsWith(".github/") || shared.has(target))) continue;
-      reached.set(target, file);
-      if (IMPORTING.test(target)) driverQueue.push(target);
+    const relative = relativeTargets(file, text);
+    const imports = importTargets(file, text);
+    for (const target of [...relative, ...rootTargets(text), ...(underProduct(file) ? siblingTargets(file, text) : [])]) {
+      if ((DATA_MENTIONS.get(file) ?? []).includes(target)) { data.add(`${file} ${target}`); continue; }
+      if (seen.has(target)) continue;
+      if (underProduct(target)) product.set(target, file);
+      else if (relative.includes(target) && (underHook(target) || target.startsWith(".github/") || imports.includes(target))) imported.set(target, file);
+      else continue;
+      seen.add(target);
+      if (underProduct(target) || IMPORTING.test(target)) queue.push(target);
     }
   }
-  for (const [target, by] of reached) if (by && !negated("driver-changes").has(target)) check(starts("driver-changes", target), `${by} imports ${target}, so a change to it must start the driver checks`);
+  return { product, imported, data };
+};
+if (hookComplete) {
+  const tierSources = {
+    changes: ["skills", [...hookText.keys()]],
+    "driver-changes": ["driver", [...hookText.keys()].filter((file) => DRIVER_SOURCES.some((prefix) => file.startsWith(prefix)))],
+  };
+  for (const [job, [tier, sources]] of Object.entries(tierSources)) {
+    const uses = tierUses(sources);
+    const listed = new Set(filters[job].filter(underProduct));
+    for (const [target, by] of uses.product) check(listed.has(target), `${by} uses ${target}, but ${job} does not name it, so a change to it does not start the ${tier} checks; move agent-only tooling under .agents/ or name the shared file in ${job}`);
+    for (const file of listed) check(uses.product.has(file), `${job} names ${file}, but no ${tier} check uses it; a product file joins a filter only when a check behind it reads the file`);
+    for (const [target, by] of uses.imported) if (!negated(job).has(target)) check(starts(job, target), `${by} imports ${target}, so a change to it must start the ${tier} checks`);
+    if (job === "changes") for (const [file, targets] of DATA_MENTIONS) for (const target of targets) check(uses.data.has(`${file} ${target}`), `${file} no longer names ${target}; drop it from the data mentions`);
+  }
 } else console.log("SKIP: agent tooling is outside this checkout, so its uses of scripts/ and test/ are checked where Hook Tests runs");
 
 let readProduct = 0, absentProduct = 0;
@@ -166,7 +173,7 @@ if (failures.length) {
   process.exitCode = 1;
 } else {
   console.log(`PASS: Hook Tests filters name ${shared.size} shared files individually, each checked out where its jobs run, and no scripts/** or test/**`);
-  if (hookComplete) console.log(`PASS: the ${shared.size} shared files are exactly the product files ${hookText.size} agent tooling files use, and every file a driver check imports starts the driver checks`);
+  if (hookComplete) console.log(`PASS: each filter names exactly the scripts/ and test/ files its own tier of ${hookText.size} agent tooling files uses, and every file a check imports starts that check's jobs`);
   console.log(`PASS: ${readProduct} product files import no agent tooling`);
   console.log(`PASS: ${toolingFiles.length} files under .agents/scripts/ and .agents/test/ start their Hook Tests jobs; a packages/, docs/ and scripts/bench/ change starts none`);
 }

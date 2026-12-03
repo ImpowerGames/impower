@@ -50,35 +50,14 @@ jobs:
         vscode-sparkdown/package.json
         vscode-sparkdown/scripts/f5.mjs
         .vscode/tasks.json
-        .github/scripts/changed-paths.mjs
-        .github/scripts/check-comments.mjs
-        .github/scripts/check-linked-issue.mjs
-        .github/scripts/check-no-tasklist.mjs
-        .github/scripts/test-suite-matrix.mjs
-        .github/scripts/vitest-packages.sh
-        .github/ISSUE_TEMPLATE/bug_report.md
-        .github/ISSUE_TEMPLATE/config.yml
-        .github/ISSUE_TEMPLATE/feature_request.md
+        .github/scripts/**
+        .github/ISSUE_TEMPLATE/**
         .github/workflows/test-suite.yml
         .github/workflows/comment-check.yml
         .github/PULL_REQUEST_TEMPLATE.md
         .github/workflows/hook-tests.yml
         .github/workflows/changed-paths.yml
-        impower-dev/vitest.config.ts
-        packages/codemirror-vscode-lsp-client/vitest.config.ts
-        packages/impower-ui/vitest.config.ts
-        packages/jsonrpc/vitest.config.ts
-        packages/opfs-workspace/vitest.config.ts
-        packages/spark-debug-adapter/vitest.config.ts
-        packages/spark-editor-protocol/vitest.config.ts
-        packages/spark-engine/vitest.config.ts
-        packages/spark-morph/vitest.config.ts
-        packages/spark-web-player/vitest.config.ts
-        packages/sparkdown-document-views/vitest.config.ts
-        packages/sparkdown-language-server/vitest.config.ts
-        packages/sparkdown/vitest.config.ts
-        packages/sparkle-screen-renderer/vitest.config.ts
-        vscode-sparkdown/vitest.config.ts
+        **/vitest.config.ts
 
   driver-changes:
     uses: ./.github/workflows/changed-paths.yml
@@ -115,10 +94,8 @@ jobs:
         scripts/detached-launch.mjs
         scripts/dev-preview.mjs
         scripts/process-table.mjs
-        scripts/refresh-test-durations.mjs
         scripts/reviewer-slots.mjs
         scripts/suite-engine.mjs
-        scripts/test-durations.json
         scripts/test-suite-aggregate.mjs
         scripts/test-suite-child-linux.py
         scripts/test-suite-child-windows.cs
@@ -130,7 +107,6 @@ jobs:
         scripts/test-suite.mjs
         scripts/typecheck-compiler.mjs
         scripts/typecheck.mjs
-        scripts/vitest-duration-shards.mjs
         .gitignore
         package.json
         vscode-sparkdown/package.json
@@ -236,10 +212,8 @@ jobs:
             /scripts/detached-launch.mjs
             /scripts/dev-preview.mjs
             /scripts/process-table.mjs
-            /scripts/refresh-test-durations.mjs
             /scripts/reviewer-slots.mjs
             /scripts/suite-engine.mjs
-            /scripts/test-durations.json
             /scripts/test-suite-aggregate.mjs
             /scripts/test-suite-child-linux.py
             /scripts/test-suite-child-windows.cs
@@ -251,7 +225,6 @@ jobs:
             /scripts/test-suite.mjs
             /scripts/typecheck-compiler.mjs
             /scripts/typecheck.mjs
-            /scripts/vitest-duration-shards.mjs
             /.github/scripts/
             /.github/workflows/test-suite.yml
             /.github/workflows/comment-check.yml
@@ -326,10 +299,8 @@ jobs:
             /scripts/detached-launch.mjs
             /scripts/dev-preview.mjs
             /scripts/process-table.mjs
-            /scripts/refresh-test-durations.mjs
             /scripts/reviewer-slots.mjs
             /scripts/suite-engine.mjs
-            /scripts/test-durations.json
             /scripts/test-suite-aggregate.mjs
             /scripts/test-suite-child-linux.py
             /scripts/test-suite-child-windows.cs
@@ -341,7 +312,6 @@ jobs:
             /scripts/test-suite.mjs
             /scripts/typecheck-compiler.mjs
             /scripts/typecheck.mjs
-            /scripts/vitest-duration-shards.mjs
             /.github/scripts/
             /.github/workflows/test-suite.yml
             /.github/PULL_REQUEST_TEMPLATE.md
