@@ -1,4 +1,4 @@
-import { caseIdOf, type CorpusCase, type Plain, type StepRecord } from "./caseFormat";
+import { caseIdOf, type CorpusCase, type Exemption, type Plain, type StepRecord } from "./caseFormat";
 import { CasePlayer, type CaseSource } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
 import { firstDifference, type Difference } from "./compareRecords";
@@ -37,4 +37,18 @@ export const replayCase = (
       throw new CaseMismatch(caseIdOf(corpusCase), index + 1, step.op, difference);
     }
   });
+};
+
+export const replayExemptedCase = (corpusCase: CorpusCase, exemption: Exemption): void => {
+  try {
+    replayCase(corpusCase);
+  } catch (error) {
+    if (error instanceof CaseMismatch) {
+      return;
+    }
+    throw error;
+  }
+  throw new Error(
+    `Corpus case ${caseIdOf(corpusCase)} is exempted under ${exemption.ticket} (${exemption.reason}), and the VM now matches every record, so the exemption is stale: take the case off exemptions/${corpusCase.area}.jsonl.`,
+  );
 };

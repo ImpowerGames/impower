@@ -189,7 +189,7 @@ Where the TypeScript VM differs from what a case expects, the case is on the exe
 | `reason` | how the TypeScript VM differs |
 | `ticket` | the ticket that tracks the difference, written `I-<number>` |
 
-A case is listed at most once. The TypeScript runner skips the cases on the list. Every other VM runs them.
+A case is listed at most once. Every other VM runs the cases on the list like any other. The TypeScript runner replays them as well and requires each still to differ from its records: an exempted case that now matches every record fails as a stale exemption, so the line comes off the list once the difference is fixed.
 
 ## Recording a case
 
@@ -211,7 +211,7 @@ A case proves what the VM returned for the steps the test made. What the compile
 
 ## The TypeScript runner
 
-`packages/sparkdown/test/corpus/corpusRunner.test.ts` replays every case that is not on an exemption list. It compiles the case's project, packs the program, loads it back from its bytes and runs the steps on the adapter over the current VM, so every case also proves the packed form:
+`packages/sparkdown/test/corpus/corpusRunner.test.ts` replays every case, an exempted one as [Exemptions](#exemptions) says. It compiles the case's project, packs the program, loads it back from its bytes and runs the steps on the adapter over the current VM, so every case also proves the packed form:
 
 ```sh
 node scripts/test-suite.mjs run packages/sparkdown test/corpus/corpusRunner.test.ts

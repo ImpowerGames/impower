@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { listCases, readCase, readExemptions } from "./caseFiles";
 import { caseIdOf, type CorpusCase, type StepRecord } from "./caseFormat";
 import { CORPUS_ROOT } from "./corpusRoot";
-import { replayCase } from "./replayCase";
+import { replayCase, replayExemptedCase } from "./replayCase";
 
 const cases = listCases(CORPUS_ROOT);
 const exemptions = readExemptions(CORPUS_ROOT);
@@ -12,23 +12,29 @@ describe("the VM corpus replays through pack, load and the surface", () => {
     expect(cases.length).toBeGreaterThan(0);
   });
 
-  test("every exemption names a case whose files follow the format", () => {
+  test("every exemption names a case of the corpus", () => {
     const known = new Set(cases.map(caseIdOf));
     expect([...exemptions.keys()].filter((id) => !known.has(id))).toEqual([]);
-    for (const ref of cases.filter((ref) => exemptions.has(caseIdOf(ref)))) {
-      readCase(CORPUS_ROOT, ref);
-    }
   });
 
   for (const ref of cases) {
     const id = caseIdOf(ref);
-    test.skipIf(exemptions.has(id))(id, () => {
-      replayCase(readCase(CORPUS_ROOT, ref));
-    });
+    const exemption = exemptions.get(id);
+    if (exemption) {
+      test(`${id} still differs as ${exemption.ticket} says`, () => {
+        replayExemptedCase(readCase(CORPUS_ROOT, ref), exemption);
+      });
+    } else {
+      test(id, () => {
+        replayCase(readCase(CORPUS_ROOT, ref));
+      });
+    }
   }
 });
 
 describe("a case that the VM does not match", () => {
+  const EXEMPTION = { case: "tags-in-choice-attach-to-label-and-chosen-output-separately", reason: "Tags differ.", ticket: "I-1" };
+
   const TAGS_IN_CHOICE = {
     area: "choices",
     name: "tags-in-choice-attach-to-label-and-chosen-output-separately",
@@ -61,6 +67,19 @@ describe("a case that the VM does not match", () => {
     });
     expect(() => replayCase(changed)).toThrow(
       'differs at step 5 (run), field stop.last.tags: the case expects nothing, and the VM gave ["one","three"].',
+    );
+  });
+
+  test("passes an exempted case that still differs from its records", () => {
+    const changed = withRecord(readCase(CORPUS_ROOT, TAGS_IN_CHOICE), 3, (record) => {
+      record.stop.choices[0].tags[1] = "three";
+    });
+    replayExemptedCase(changed, EXEMPTION);
+  });
+
+  test("fails an exempted case that the VM now matches, as a stale exemption", () => {
+    expect(() => replayExemptedCase(readCase(CORPUS_ROOT, TAGS_IN_CHOICE), EXEMPTION)).toThrow(
+      "Corpus case choices/tags-in-choice-attach-to-label-and-chosen-output-separately is exempted under I-1 (Tags differ.), and the VM now matches every record, so the exemption is stale: take the case off exemptions/choices.jsonl.",
     );
   });
 });
