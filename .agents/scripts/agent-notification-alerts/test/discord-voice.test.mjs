@@ -183,18 +183,21 @@ test('a command-level Discord error (not a token-expiry code) still reports and 
 test('selecting a voice channel mutes and leaving it unmutes, without replaying suppressed speech state', async () => {
   await withState(async () => {
     let socketRef;
+    let selected = null;
     const connect = singlePipeConnect((socket, sent) => {
       socketRef = socket;
       if (sent.v === 1) return socket.reply({ cmd: 'DISPATCH', evt: 'READY', data: {} });
       if (sent.cmd === 'AUTHENTICATE') return socket.reply({ cmd: 'AUTHENTICATE', nonce: sent.nonce, data: {} });
-      if (sent.cmd === 'GET_SELECTED_VOICE_CHANNEL') return socket.reply({ cmd: 'GET_SELECTED_VOICE_CHANNEL', nonce: sent.nonce, data: null });
+      if (sent.cmd === 'GET_SELECTED_VOICE_CHANNEL') return socket.reply({ cmd: 'GET_SELECTED_VOICE_CHANNEL', nonce: sent.nonce, data: selected && { id: selected } });
     });
     await writeFile(discordTokenPath(), JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_at: Date.now() + 100000 }));
     const watcher = startDiscordVoiceWatcher({ clientId: 'client', clientSecret: 'secret', connect, syncIntervalMs: 15 });
     try {
       await waitFor(async () => (await readJson(discordStatusPath(), {})).phase === 'ready');
+      selected = '999';
       socketRef.reply({ cmd: 'DISPATCH', evt: 'VOICE_CHANNEL_SELECT', data: { channel_id: '999' } });
       await waitFor(() => exists(discordCallMutePath()));
+      selected = null;
       socketRef.reply({ cmd: 'DISPATCH', evt: 'VOICE_CHANNEL_SELECT', data: { channel_id: null } });
       await waitFor(async () => !(await exists(discordCallMutePath())));
     } finally {
@@ -206,16 +209,18 @@ test('selecting a voice channel mutes and leaving it unmutes, without replaying 
 test('a SUBSCRIBE acknowledgement is never mistaken for a channel-select dispatch', async () => {
   await withState(async () => {
     let socketRef;
+    let selected = null;
     const connect = singlePipeConnect((socket, sent) => {
       socketRef = socket;
       if (sent.v === 1) return socket.reply({ cmd: 'DISPATCH', evt: 'READY', data: {} });
       if (sent.cmd === 'AUTHENTICATE') return socket.reply({ cmd: 'AUTHENTICATE', nonce: sent.nonce, data: {} });
-      if (sent.cmd === 'GET_SELECTED_VOICE_CHANNEL') return socket.reply({ cmd: 'GET_SELECTED_VOICE_CHANNEL', nonce: sent.nonce, data: null });
+      if (sent.cmd === 'GET_SELECTED_VOICE_CHANNEL') return socket.reply({ cmd: 'GET_SELECTED_VOICE_CHANNEL', nonce: sent.nonce, data: selected && { id: selected } });
     });
     await writeFile(discordTokenPath(), JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_at: Date.now() + 100000 }));
     const watcher = startDiscordVoiceWatcher({ clientId: 'client', clientSecret: 'secret', connect, syncIntervalMs: 10 });
     try {
       await waitFor(async () => (await readJson(discordStatusPath(), {})).phase === 'ready');
+      selected = '999';
       socketRef.reply({ cmd: 'DISPATCH', evt: 'VOICE_CHANNEL_SELECT', data: { channel_id: '999' } });
       await waitFor(() => exists(discordCallMutePath()));
       socketRef.reply({ cmd: 'SUBSCRIBE', evt: 'VOICE_CHANNEL_SELECT', nonce: 'late-ack', data: {} });
