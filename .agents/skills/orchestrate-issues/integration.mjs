@@ -779,6 +779,7 @@ export function main(argv, { clientFor = integrationClient, gitFor = integration
         const seconds = Number(o.wait);
         if (!Number.isFinite(seconds) || seconds < 0) throw new Error("--wait must be a number of seconds, 0 or more");
         waited = waitForChecks({ client, pr, seconds });
+        assertLiveWatch(readRecord(file()), file(), liveness);
         if (waited.moved) return { admitted: false, merged: false, waited, gate: { blockers: [`the head moved from ${waited.head} to ${waited.moved} while its checks were awaited`] } };
       }
       const result = mergeAdmitted(file(), { coordinator: o.coordinator, expectRevision, ticket, pr, expectHead: waited?.head, takeSnapshot: snapshotFor(record, ticket), readScope: scopeNow, client, git, afterIntent: saved });

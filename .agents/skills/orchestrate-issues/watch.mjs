@@ -25,7 +25,7 @@ export function watchVerdict({ plan, requests = [], baseline, now = new Date() }
     for (const f of plan.filed ?? []) reasons.push(`filed #${f.number} plans ${f.action}`);
   } else if (fingerprint !== baseline) reasons.push(...changes(baseline, fingerprint));
   for (const d of plan.sweep?.deadLaunches ?? []) reasons.push(`a reviewer launch died before its journal: ${JSON.stringify(d)}`);
-  if (plan.main) reasons.push(`main: ${plan.main.action}`);
+  if (plan.main && (baseline === undefined || JSON.parse(baseline).main !== plan.main.action)) reasons.push(`main: ${plan.main.action}`);
   if (plan.complete) reasons.push("the plan reports the parent complete");
   if (plan.checkIn && !QUIET_CHECK_IN.includes(plan.checkIn.state)) reasons.push(`check-in: ${plan.checkIn.state}`);
   for (const issue of requests) if (issue.fallback?.at && Date.parse(issue.fallback.at) <= now.getTime() && issue.group === "decisions") reasons.push(`maintainer request #${issue.number}'s fallback time has passed`);
