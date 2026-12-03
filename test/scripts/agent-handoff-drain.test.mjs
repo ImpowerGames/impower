@@ -314,12 +314,15 @@ console.log("PASS: confirm-drained records the drain, who confirmed it and the e
 const reviewed = fixture("launch-reviewed", { thread, planName: "handoff.plan", state: {} });
 const offThread = await confirmWith(reviewed.journal, { census: quietCensus, env, readComment: () => ({ issue_url: thread.issueUrl.replace("1091", "1092"), body: `Report for ${head}` }) });
 assert.equal(offThread.ended, "blocked", "a report that does not verify on the review thread leaves the completion unrecorded");
-const result = await confirmWith(reviewed.journal, { census: quietCensus, env, readComment: goodComment });
+let verifiedAt = null;
+const slowComment = (...args) => { const until = Date.now() + 20; while (Date.now() < until); verifiedAt = Date.now(); return goodComment(...args); };
+const result = await confirmWith(reviewed.journal, { census: quietCensus, env, readComment: slowComment });
 assert.equal(result.ended, "finished", `a retry records the completion: ${result.reason ?? ""}`);
 const rows = journalRows(reviewed.journal);
 assert.equal(rows.filter((row) => row.event === "execution-drained").length, 1, "the drain is confirmed once");
 const completed = rows.find((row) => row.event === "completed");
 assert.deepEqual([completed.time, completed.reviewerId, completed.commentIds, completed.completedRound, completed.reviewedHead, completed.drainConfirmed], ["2026-10-20T21:43:00.000Z", "ax", [6302234332], 1, head, true], "the completion is dated at the reviewer's exit");
+assert.ok(Date.parse(completed.recordedAt) >= verifiedAt, "recordedAt is taken after the report was verified");
 assert.deepEqual(roundState(readJournals(reviewed.jobDir)).blockers, [], "the round completes and nothing blocks the checkpoint");
 await refusedUnchanged(reviewed.journal, () => confirm(reviewed.journal), /already confirmed/, "a finished journal");
 console.log("PASS: a clean review blocked only by its drain completes once the drain is confirmed and its report verifies");
