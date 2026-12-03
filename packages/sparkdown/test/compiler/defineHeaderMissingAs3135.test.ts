@@ -43,6 +43,17 @@ describe("a define header missing `as`", () => {
     expect(reported.length, reported.join("\n")).toBeGreaterThan(0);
   });
 
+  test("an `as` whose parent is missing is not read as a missing `as`", () => {
+    const reported = errors("define bell as  with");
+    expect(reported.some((e) => e.includes("missing `as`")), reported.join("\n")).toBe(false);
+  });
+
+  test("a second `with` is not read as a parent", () => {
+    const reported = errors("define hero with with");
+    expect(reported.some((e) => e.includes("missing `as`")), reported.join("\n")).toBe(false);
+    expect(reported.some((e) => e.includes("after `with`")), reported.join("\n")).toBe(true);
+  });
+
   test("two words before `with` are not read as a missing `as`", () => {
     const reported = errors("define hero typewriter extra with");
     expect(reported.some((e) => e.includes("missing `as`")), reported.join("\n")).toBe(false);
