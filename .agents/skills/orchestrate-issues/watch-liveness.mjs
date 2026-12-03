@@ -31,33 +31,30 @@ function watchMode(record) {
   return record?.checkIn?.state === "none" && record.checkIn.none === "watch";
 }
 
-function takeOver(workDir, lock, identify, afterRead) {
-  const holder = readOptional(lock);
-  if (holder === undefined) return;
-  const state = holder ? running(holder.identity, identify) : "unknown";
-  if (state === "running") throw new Error(`a watch is already running for ${workDir} (pid ${holder.identity.pid}); stop it or let it end before starting another`);
-  if (state === "unknown") throw new Error(`the watch lock ${lock} names an owner whose state cannot be read; inspect it before removing it by hand`);
-  afterRead();
-  const aside = `${lock}.stale-${randomUUID()}`;
-  try { fs.renameSync(lock, aside); } catch (error) { if (error.code === "ENOENT") return; throw error; }
-  if (readOptional(aside)?.token === holder.token) { fs.rmSync(aside, { force: true }); return; }
-  try { fs.linkSync(aside, lock); } catch (error) { throw new Error(`another watch start replaced ${lock} during this takeover and a third start took it before it could be restored (${aside}, ${error.code}); inspect both before starting a watch`); }
-  fs.rmSync(aside, { force: true });
-}
-export function acquireWatchLock(workDir, { identity = currentIdentity(), identify = processIdentity, afterRead = () => {} } = {}) {
-  const file = path.join(workDir, LOCK_FILE), token = randomUUID();
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      writeExclusive(file, { identity, token });
-      return { file, release: () => { if (readOptional(file)?.token === token) fs.rmSync(file, { force: true }); } };
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
-      takeOver(workDir, file, identify, afterRead);
-    }
-  }
-  throw new Error(`could not take the watch lock ${file}; another start took it first`);
-}
+const generationOf = (name) => { const m = /^watch\.lock\.(\d+)$/.exec(name); return m ? Number(m[1]) : null; };
 
+export function acquireWatchLock(workDir, { identity = currentIdentity(), identify = processIdentity, afterRead = () => {} } = {}) {
+  const token = randomUUID();
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const generations = fs.readdirSync(workDir).map(generationOf).filter((n) => n !== null).sort((a, b) => a - b);
+    const top = generations.at(-1) ?? 0;
+    if (top) {
+      const file = path.join(workDir, `${LOCK_FILE}.${top}`), holder = readOptional(file);
+      if (holder !== undefined) {
+        const state = holder ? running(holder.identity, identify) : "unknown";
+        if (state === "running") throw new Error(`a watch is already running for ${workDir} (pid ${holder.identity.pid}); stop it or let it end before starting another`);
+        if (state === "unknown") throw new Error(`the watch lock ${file} names an owner whose state cannot be read; inspect it before removing it by hand`);
+      }
+    }
+    afterRead();
+    const file = path.join(workDir, `${LOCK_FILE}.${top + 1}`);
+    try { writeExclusive(file, { identity, token }); }
+    catch (error) { if (error.code === "EEXIST") continue; throw error; }
+    for (const n of generations) fs.rmSync(path.join(workDir, `${LOCK_FILE}.${n}`), { force: true });
+    return { file, release: () => { if (readOptional(file)?.token === token) fs.rmSync(file, { force: true }); } };
+  }
+  throw new Error(`could not take the watch lock in ${workDir}; other starts kept taking it first`);
+}
 export function writeHeartbeat(workDir, beat) {
   const file = path.join(workDir, HEARTBEAT_FILE), temp = `${file}.${randomUUID()}.tmp`;
   fs.writeFileSync(temp, JSON.stringify(beat, null, 2) + "\n");
@@ -65,20 +62,21 @@ export function writeHeartbeat(workDir, beat) {
   return file;
 }
 
-export function startWatch({ workDir, run, intervalMinutes, stdout = stdoutTarget(), identity = currentIdentity(), identify = processIdentity, now = () => new Date() }) {
+export function startWatch({ workDir, record, run, intervalMinutes, stdout = stdoutTarget(), identity = currentIdentity(), identify = processIdentity, now = () => new Date() }) {
   if (!stdout) throw new Error("watch refuses to start: its output is neither a file nor a pipe, so its exit would wake no one; start it as a background task whose exit wakes this session");
   const lock = acquireWatchLock(workDir, { identity, identify });
   try {
     const startedAt = now().toISOString();
-    const beat = () => writeHeartbeat(workDir, { pid: identity.pid, identity, startedAt, stdout, intervalMinutes, checkedAt: now().toISOString() });
+    const beat = () => writeHeartbeat(workDir, { pid: identity.pid, identity, record: path.resolve(record), startedAt, stdout, intervalMinutes, checkedAt: now().toISOString() });
     return Promise.resolve(run(beat)).finally(() => lock.release());
   } catch (error) { lock.release(); throw error; }
 }
 
-export function watchLiveness(workDir, { now = Date.now(), identify = processIdentity } = {}) {
-  const file = path.join(workDir, HEARTBEAT_FILE);
+export function watchLiveness(recordFile, { now = Date.now(), identify = processIdentity } = {}) {
+  const file = path.join(path.dirname(recordFile), HEARTBEAT_FILE);
   const beat = readOptional(file);
   if (!beat) return { live: false, reason: beat === undefined ? `no watch heartbeat at ${file}` : `the watch heartbeat ${file} is unreadable` };
+  if (beat.record !== path.resolve(recordFile)) return { live: false, reason: `the watch heartbeat ${file} belongs to the watch of ${beat.record ?? "no record"}, not ${path.resolve(recordFile)}`, beat };
   const limit = ((beat.intervalMinutes ?? 30) + HEARTBEAT_GRACE_MINUTES) * 60000;
   const age = now - Date.parse(beat.checkedAt);
   if (!(age <= limit)) return { live: false, reason: `the watch heartbeat was last written at ${beat.checkedAt}, more than ${Math.round(limit / 60000)} minutes ago`, beat };
@@ -90,7 +88,7 @@ export function watchLiveness(workDir, { now = Date.now(), identify = processIde
 
 export function assertLiveWatch(record, recordFile, options) {
   if (!watchMode(record)) return null;
-  const state = watchLiveness(path.dirname(recordFile), options);
+  const state = watchLiveness(recordFile, options);
   if (!state.live) throw new Error(`This run's check-in is the watch, and no live watch is observed: ${state.reason}. Start it with ${WATCH_START}, then retry.`);
   return state.beat;
 }

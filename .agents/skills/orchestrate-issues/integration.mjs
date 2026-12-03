@@ -214,7 +214,7 @@ export function remoteOwnership(record, opId) {
   return [];
 }
 
-export function finalGate({ current, opId, ownership, takeSnapshot, premises, readScope, git, main, call, scopeOf = snapshotScope, refreshMain = false }) {
+export function finalGate({ current, opId, ownership, takeSnapshot, premises, readScope, git, main, call, scopeOf = snapshotScope, refreshMain = false, lastCheck = () => [] }) {
   for (;;) {
     let owned, snapshot, held, scope, now;
     try {
@@ -233,6 +233,8 @@ export function finalGate({ current, opId, ownership, takeSnapshot, premises, re
     if (refreshMain && !owned.length && (now !== admittedMain || (snapshot.originMain && snapshot.originMain !== now))) continue;
     const blockers = [...owned, ...held.blockers, ...moved, ...(now === admittedMain ? [] : [`origin/${TARGET} moved from ${admittedMain} to ${now}`])];
     if (blockers.length) return { called: false, blockers, held };
+    const late = lastCheck();
+    if (late.length) return { called: false, blockers: late, held };
     try { return { called: true, value: call(), held }; }
     catch (error) { return { called: true, error, held }; }
   }
@@ -276,11 +278,10 @@ export function mergeAdmitted(file, { coordinator, expectRevision, ticket, pr, e
     readScope: () => mergeScope(takeSnapshot(), ticket, readRecord(file)), scopeOf: (snapshot) => mergeScope(snapshot, ticket, readRecord(file)), refreshMain: true,
     premises: (rec, snapshot) => {
       const again = admission(rec, { ticket, pr, snapshot, facts: gatherFacts({ record: rec, ticket, pr, client, git }), git, running: op.id });
-      let watch = null;
-      try { checkWatch(); } catch (error) { watch = error.message; }
-      const blockers = [...(!again.admitted ? again.blockers : again.head !== gate.head ? [`the head moved from ${gate.head} to ${again.head}`] : []), ...(watch ? [watch] : [])];
+      const blockers = !again.admitted ? again.blockers : again.head !== gate.head ? [`the head moved from ${gate.head} to ${again.head}`] : [];
       return { blockers, again };
     },
+    lastCheck: () => { try { checkWatch(); return []; } catch (error) { return [error.message]; } },
     call: () => client.merge(pr, gate.head),
   });
   if (!final.called && final.error) { notRun(`the gate could not be checked again after the intent was saved: ${final.error.message}`); throw final.error; }
@@ -406,7 +407,7 @@ export function verifyIssue(record, { snapshot, evidence, mainSha }) {
   return { id: v.id, verdict, report: v.report };
 }
 
-export function closeIssue(file, { coordinator, expectRevision, verification: id, takeSnapshot, readScope, client, git, afterIntent, ownership = remoteOwnership, checkWatch = () => {} }) {
+export function closeIssue(file, { coordinator, expectRevision, verification: id, takeSnapshot, readScope, client, git, afterIntent, ownership = remoteOwnership }) {
   const record = readRecord(file);
   if (record.coordinator.session !== coordinator) throw new Error(`Issue #${record.issue} is coordinated by ${record.coordinator.session}; ${coordinator} may not close it`);
   if (!record.checkpoints) throw new Error("Checkpoints are not enabled for this run, so the closure's intent could not be saved where another machine finds it; run checkpoint.mjs enable first");
@@ -529,7 +530,7 @@ export function containerComment(number, rows, mainSha, coordinator) {
   ].join("\n");
 }
 
-export function closeContainer(file, { coordinator, expectRevision, ticket, evidence, takeSnapshot, readScope, client, git, afterIntent, ownership = remoteOwnership, checkWatch = () => {} }) {
+export function closeContainer(file, { coordinator, expectRevision, ticket, evidence, takeSnapshot, readScope, client, git, afterIntent, ownership = remoteOwnership }) {
   const record = readRecord(file);
   if (record.coordinator.session !== coordinator) throw new Error(`Issue #${record.issue} is coordinated by ${record.coordinator.session}; ${coordinator} may not close its containers`);
   if (!record.checkpoints) throw new Error("Checkpoints are not enabled for this run, so the closure's intent could not be saved where another machine finds it; run checkpoint.mjs enable first");
@@ -760,7 +761,7 @@ export function waitForChecks({ client, pr, seconds, interval = 15, sleep = paus
 }
 const liveScope = (record) => () => readIssueScope({ issue: record.issue, tickets: repositoriesOf(record).tickets, split: repositoriesOf(record).split }, githubClient(record, record.checkout));
 
-export function main(argv, { clientFor = integrationClient, gitFor = integrationGit, github, snapshotFor = liveSnapshot, scopeFor = liveScope, liveness = {} } = {}) {
+export function main(argv, { clientFor = integrationClient, gitFor = integrationGit, github, snapshotFor = liveSnapshot, scopeFor = liveScope, liveness = {}, merge = mergeAdmitted } = {}) {
   const { command, o } = parse(argv);
   if (command === "merge") assertLiveWatch(readRecord(abs(o.record, "record")), abs(o.record, "record"), liveness);
   const file = () => abs(o.record, "record");
@@ -784,7 +785,7 @@ export function main(argv, { clientFor = integrationClient, gitFor = integration
         assertLiveWatch(readRecord(file()), file(), liveness);
         if (waited.moved) return { admitted: false, merged: false, waited, gate: { blockers: [`the head moved from ${waited.head} to ${waited.moved} while its checks were awaited`] } };
       }
-      const result = mergeAdmitted(file(), { coordinator: o.coordinator, expectRevision, ticket, pr, expectHead: waited?.head, takeSnapshot: snapshotFor(record, ticket), readScope: scopeNow, client, git, afterIntent: saved, checkWatch: () => assertLiveWatch(readRecord(file()), file(), liveness) });
+      const result = merge(file(), { coordinator: o.coordinator, expectRevision, ticket, pr, expectHead: waited?.head, takeSnapshot: snapshotFor(record, ticket), readScope: scopeNow, client, git, afterIntent: saved, checkWatch: () => assertLiveWatch(readRecord(file()), file(), liveness) });
       if (waited) result.waited = waited;
       return result.admitted ? { ...result, ...checkpointAfter(`the merge of PR #${pr} (${result.state})`) } : result;
     }
@@ -800,7 +801,7 @@ export function main(argv, { clientFor = integrationClient, gitFor = integration
     }
     case "close-issue": {
       const { client, git, snapshotNow, scopeNow } = context();
-      const result = closeIssue(file(), { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), verification: o.verification, takeSnapshot: snapshotNow, readScope: scopeNow, client, git, afterIntent: saved, checkWatch: () => assertLiveWatch(readRecord(file()), file(), liveness) });
+      const result = closeIssue(file(), { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), verification: o.verification, takeSnapshot: snapshotNow, readScope: scopeNow, client, git, afterIntent: saved });
       const closed = { ...result, ...checkpointAfter(`closing the parent issue (${result.state})`) };
       if (!result.closed || closed.checkpoint?.saved === false) return closed;
       try { return { ...closed, retire: retireRun(file(), { coordinator: o.coordinator, expectRevision: result.revision, evidence: closed.evidence, snapshot: snapshotNow(), save: retireSave }) }; }
@@ -808,7 +809,7 @@ export function main(argv, { clientFor = integrationClient, gitFor = integration
     }
     case "close-container": {
       const { client, git, snapshotNow, scopeNow } = context(), ticket = int(o.ticket, "ticket");
-      const result = closeContainer(file(), { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), ticket, evidence: readJson(abs(o.evidence, "evidence")), takeSnapshot: snapshotNow, readScope: scopeNow, client, git, afterIntent: saved, checkWatch: () => assertLiveWatch(readRecord(file()), file(), liveness) });
+      const result = closeContainer(file(), { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), ticket, evidence: readJson(abs(o.evidence, "evidence")), takeSnapshot: snapshotNow, readScope: scopeNow, client, git, afterIntent: saved });
       return { ...result, ...checkpointAfter(`closing container #${ticket} (${result.state ?? result.verdict})`) };
     }
     case "retire": {

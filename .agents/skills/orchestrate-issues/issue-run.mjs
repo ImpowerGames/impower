@@ -2632,7 +2632,8 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
         autoCheckpoint(file, { coordinator: o.coordinator, transition: "a quiet watch check", github });
       };
       const intervalMinutes = o.intervalMinutes === undefined ? undefined : Number(o.intervalMinutes);
-      return startWatch({ workDir: work, intervalMinutes: intervalMinutes ?? WATCH_DEFAULTS.intervalMinutes, ...liveness, run: (beat) => runWatch({ observe: liveness.observe ?? observe, recordQuiet: liveness.recordQuiet ?? recordQuiet, beat, now: liveness.now, sleep: liveness.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms))), intervalMinutes, maxHours: o.maxHours === undefined ? undefined : Number(o.maxHours) }) });
+      if (path.resolve(work) !== path.dirname(file)) throw new Error(`--work-dir must be the record's folder, ${path.dirname(file)}, where the gate reads the heartbeat`);
+      return startWatch({ workDir: work, record: file, intervalMinutes: intervalMinutes ?? WATCH_DEFAULTS.intervalMinutes, ...liveness, run: (beat) => runWatch({ observe: liveness.observe ?? observe, recordQuiet: liveness.recordQuiet ?? recordQuiet, beat, now: liveness.now, sleep: liveness.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms))), intervalMinutes, maxHours: o.maxHours === undefined ? undefined : Number(o.maxHours) }) });
     }
     default: throw new Error("Usage: issue-run.mjs init|snapshot|allowance|plan|watch|claim|launch|launched|acknowledged|deliver|delivered|request|relay|asked|answer|answered|adopt|reconcile|withdraw|verify|writer-session|release|result|open|opened|resume|contact|contacted|schedule|check-in|checked-in|disk-recovery|clean-artifacts|filed|dismiss|triage|interim|brief|recover-lock --option value ...");
   }

@@ -12,7 +12,7 @@ export function watchFingerprint(plan, requests = [], now = new Date()) {
     tickets: (plan.tickets ?? []).map((t) => [t.number, t.action, t.reason ?? ""]).sort((a, b) => a[0] - b[0]),
     read: (plan.sweep?.read ?? []).map((r) => r.ticket).sort((a, b) => a - b),
     filed: (plan.filed ?? []).map((f) => [f.number, f.action]),
-    main: plan.main ? [plan.main.action, plan.main.head ?? null, plan.main.run ?? null, plan.main.failedJobs ?? null] : null,
+    main: plan.main ? [plan.main.action, plan.main.head ?? null, plan.main.run ?? null, plan.main.failedJobs ?? null, (plan.main.fix ?? []).map((f) => f.pr).sort((a, b) => a - b)] : null,
     requests: requests.map((issue) => requestKey(issue, now)).sort(),
   });
 }
