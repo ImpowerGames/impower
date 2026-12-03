@@ -14,6 +14,19 @@ const DEFINES_HOST: Host = {
   progress: () => {},
 };
 
+const readBinding = (
+  defines: readonly Define[],
+  program: SparkProgram,
+  binding: string,
+  defaults: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined => {
+  const parent = program.defineBindings?.get(binding)?.parent;
+  if (parent === undefined) return undefined;
+  const qualified = `$${parent}_`;
+  const name = binding.startsWith(qualified) ? binding.slice(qualified.length) : binding;
+  return readRuntimeDefine(defines, name, parent, defaults);
+};
+
 export function createSynthDefinitionResolver(currentGame?: () => Game | undefined) {
   const programs = new WeakMap<SparkProgram, {
     defines: readonly Define[];
@@ -23,7 +36,7 @@ export function createSynthDefinitionResolver(currentGame?: () => Game | undefin
     const game = currentGame?.();
     if (game?.program === program && game.context[SYNTH_TYPE]) {
       const defaults = getContextEntry(game.context, SYNTH_TYPE, "$default");
-      return binding === "$default" ? defaults : readRuntimeDefine(game.vm.defines(), SYNTH_TYPE, binding, defaults);
+      return binding === "$default" ? defaults : readBinding(game.vm.defines(), program, binding, defaults);
     }
     if (!program.chunks) return undefined;
     let compiled = programs.get(program);
@@ -34,6 +47,6 @@ export function createSynthDefinitionResolver(currentGame?: () => Game | undefin
       programs.set(program, compiled);
     }
     return binding === "$default" ? compiled.defaults
-      : readRuntimeDefine(compiled.defines, SYNTH_TYPE, binding, compiled.defaults);
+      : readBinding(compiled.defines, program, binding, compiled.defaults);
   };
 }

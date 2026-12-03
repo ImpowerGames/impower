@@ -88,11 +88,11 @@ export function convertDefine(
 
 export function readRuntimeDefine(
   defines: readonly Define[],
-  type: string,
   name: string,
+  type: string,
   defaults: unknown,
 ): Record<string, unknown> | undefined {
-  const define = defines.find((d) => d.name === name && d.within.includes(type));
+  const define = defines.findLast((d) => d.name === name && d.type === type);
   return define ? inheritDefaults(convertDefine(define), defaults) : undefined;
 }
 
