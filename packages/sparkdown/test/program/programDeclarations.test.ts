@@ -380,9 +380,12 @@ describe("a bad initializer", () => {
   });
 
   it("lets a story built from a program whose initializer warned carry its declarations to the next program", () => {
-    const { program } = compileScript(WARNING_SCRIPT);
-    const story = new ProgramStory(program.chunks!);
-    expect(story.declarationsFor(program.chunks!)).not.toBeNull();
+    const s = session(WARNING_SCRIPT.replace("scene start\n", "scene start\n  Hello.\n"));
+    const story = new ProgramStory(s.root);
+    const next = s.edit("  Hello.", "  Hello there.");
+    expect(next).not.toBe(story.root);
+    expect(s.build.declarationsChanged).toBe(false);
+    expect(story.declarationsFor(next)).not.toBeNull();
   });
 
   it("leaves a starting value's warning to the compile when a story resets under an error handler", () => {
@@ -450,6 +453,17 @@ describe("a bad initializer", () => {
     ]);
     s.edit("  You have {LIST_COUNT(scores)}.", "  Hello.");
     expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+  });
+
+  it("clears an initializer's warning once an edit removes its cause, while an edit elsewhere leaves no program", () => {
+    const s = session(
+      WARNING_SCRIPT.replace("scene start\n", "store scores = { 1 }\n\nscene start\n  Hello.\n"),
+    );
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+    expect(s.recompile("  Hello.", "  You have {LIST_COUNT(scores)}.").chunks).toBeUndefined();
+    const fixed = s.recompile("continues = true", "continues = false");
+    expect(fixed.chunks).toBeUndefined();
+    expect(reportsOf(fixed).filter(({ severity }) => severity === DiagnosticSeverity.Warning)).toEqual([]);
   });
 
   it("keeps the last program's initializer warning through a failed compile and a later edit that leaves no program", () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import { errorsOf, programCompiler, storyRun } from "./programHarness";
 
@@ -239,7 +239,9 @@ describe("a top-level run", () => {
       }).compile(MAIN),
     );
     expect(errorsOf(program)).toEqual([]);
+    const clock = vi.spyOn(Date.prototype, "getTime").mockReturnValue(0);
     const story = new ProgramStory(program.chunks!);
+    clock.mockRestore();
     const handled: string[] = [];
     story.onError = (message) => {
       handled.push(message);

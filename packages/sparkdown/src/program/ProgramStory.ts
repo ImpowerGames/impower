@@ -396,7 +396,7 @@ export class ProgramStory implements StoryEngine {
   protected _declarationRunning: number | null = null;
   protected _declarationDepth = 0;
   protected _declarationGlobals = 0;
-  protected _declarationRunsFile = false;
+  protected _declarationDeclaresGlobals = false;
   protected _startingValueWarnings = new Set<RaisedError>();
 
   protected _state!: ProgramStoryState;
@@ -1698,7 +1698,7 @@ export class ProgramStory implements StoryEngine {
       message = `RUNTIME ${kind}: ${message}`;
     }
     this._state.AddError(message, isWarning, raised);
-    if (isWarning && this._declarationRunning !== null && !this._declarationRunsFile) {
+    if (isWarning && this._declarationRunning !== null && this._declarationDeclaresGlobals) {
       this._startingValueWarnings.add(raised);
     }
     if (!isWarning) {
@@ -2326,13 +2326,6 @@ export class ProgramStory implements StoryEngine {
         break;
       case Op.Call: {
         this.callsMade += 1;
-        if (
-          this._declarationRunning !== null &&
-          state.callStack.elements.length <= this._declarationDepth &&
-          this.root.runFileOf(arg)
-        ) {
-          this._declarationRunsFile = true;
-        }
         if (flags & CALL_TUNNEL) {
           if (!(flags & JUMP_ARGUMENTS)) {
             this.padVariadicFlow(arg);
@@ -3172,7 +3165,7 @@ export class ProgramStory implements StoryEngine {
     for (const chunk of initialization) {
       this._declarationRunning = chunkId(chunk);
       this._declarationGlobals = 0;
-      this._declarationRunsFile = false;
+      this._declarationDeclaresGlobals = declaresGlobals(chunk);
       const at = this.root.position(chunkId(chunk));
       if (!at) {
         state.position = null;
@@ -3378,6 +3371,21 @@ const isLabelChunk = (chunk: ProgramChunk | undefined): boolean =>
   opOf(chunk[HEADER_WORDS]!) === Op.Visit &&
   exportCount(chunk) === 1 &&
   exportSymbol(chunk, 0) === chunk[HEADER_WORDS + 1];
+
+const declaringChunks = new WeakMap<ProgramChunk, boolean>();
+
+const declaresGlobals = (chunk: ProgramChunk): boolean => {
+  let declares = declaringChunks.get(chunk);
+  if (declares === undefined) {
+    declares = false;
+    for (let offset = 0; offset < codeWords(chunk) && !declares; offset += 2) {
+      const { op, flags } = BinaryProgramReader.instructionAt(chunk, offset);
+      declares = op === Op.SetVar && (flags & SET_DECLARE) !== 0 && (flags & SET_GLOBAL) !== 0;
+    }
+    declaringChunks.set(chunk, declares);
+  }
+  return declares;
+};
 
 const isEmptyChunk = (chunk: ProgramChunk | undefined): boolean =>
   !!chunk && codeWords(chunk) === 0 && exportCount(chunk) === 0;

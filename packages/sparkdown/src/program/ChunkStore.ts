@@ -866,10 +866,6 @@ export class ChunkStore {
     this.emittedLastBuild = coverage.emitted;
     const dropped = this.droppedChunks(build);
     coverage.statements = build.statements + build.failed;
-    if (unsupported) {
-      publishWarnings(keptWarnings());
-      return { unsupported, coverage, declarationsChanged: true };
-    }
     const functionChunks = new Set(this._functionChunks);
     let functionsChanged = false;
     for (const chunk of dropped) {
@@ -892,6 +888,10 @@ export class ChunkStore {
       !sameChunks(oldDeclarations, declarationChunks) ||
       functionsChanged ||
       !previous.tables?.luauEntry !== !tables?.luauEntry;
+    if (unsupported) {
+      publishWarnings(declarationsChanged ? [] : keptWarnings());
+      return { unsupported, coverage, declarationsChanged: true };
+    }
     const definitions = this.definitionArrays(
       flows,
       symbols,
@@ -904,7 +904,7 @@ export class ChunkStore {
       },
     );
     if (unsupported || !definitions) {
-      publishWarnings(keptWarnings());
+      publishWarnings(declarationsChanged ? [] : keptWarnings());
       return { unsupported, coverage, declarationsChanged };
     }
     const root = new ProgramRoot({
