@@ -79,8 +79,9 @@ export class VisualNovelPresenter implements Presenter {
     const extended = Boolean(instructions.extended);
 
     const stage = this._options.stage;
+    const textOnly = Boolean(this._options.textOnly);
 
-    const layoutsFirst = stage && opensTextLayout(game, instructions);
+    const layoutsFirst = stage && !textOnly && opensTextLayout(game, instructions);
     if (layoutsFirst) {
       applyLayoutDirectives(game, instructions, instant);
     }
@@ -93,7 +94,7 @@ export class VisualNovelPresenter implements Presenter {
       );
       game.module.ui.text.change("line replace", written);
     }
-    if (stage) {
+    if (stage && !textOnly) {
       clearStage(game, instructions, transientLayers);
     }
 
@@ -103,7 +104,7 @@ export class VisualNovelPresenter implements Presenter {
     const written = this.textElementIds();
 
     if (stage) {
-      writeStage(game, instructions, instant, time, layoutsFirst);
+      writeStage(game, instructions, instant, time, layoutsFirst, textOnly);
     }
     return written;
   }

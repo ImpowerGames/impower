@@ -108,6 +108,7 @@ jobs:
             /package.json
             /vscode-sparkdown/package.json
             /vscode-sparkdown/scripts/f5.mjs
+            vitest.config.ts
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:

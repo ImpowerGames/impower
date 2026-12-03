@@ -4,7 +4,7 @@ Commands run from the worktree root unless stated otherwise.
 
 ## Package verification
 
-The Test Suite workflow is the package gate for a pull request, and the only source of a package result. Whole package suites are never run locally: push and read the workflow's run on the pushed head. A base-branch baseline also comes from that workflow, from its runs on the base branch (`gh run list --workflow test-suite.yml --branch main`), not from a local run on a base commit. The runner's `start` command, which runs a whole package, is refused by the repository hook with no override.
+The Test Suite workflow is the package gate for a pull request, and the only source of a package result. Whole package suites are never run locally: push and read the workflow's run on the pushed head, which starts when the PR is marked ready or, on a draft, when you dispatch it with `gh workflow run test-suite.yml --ref <branch>`. A base-branch baseline also comes from that workflow, from its runs on the base branch (`gh run list --workflow test-suite.yml --branch main`), not from a local run on a base commit. The runner's `start` command, which runs a whole package, is refused by the repository hook with no override.
 
 An existing run directory, such as one left by an earlier session, can still be read and continued:
 

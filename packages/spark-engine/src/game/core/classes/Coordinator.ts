@@ -369,6 +369,9 @@ export class Coordinator<G extends Game> {
         advancesInStream(game, instructions, game.module.interpreter.queuedBeats))
     ) {
       this._interacted = false;
+      if (this._startedExecution && !this._finishedExecution) {
+        this.showWholeText();
+      }
       return 3;
     }
     if (this._lineStartedMS == null) {
@@ -443,6 +446,12 @@ export class Coordinator<G extends Game> {
     this.finishExecution();
   }
 
+  protected showWholeText(): void {
+    this._startLine?.();
+    this.display({ instant: true, textOnly: true });
+    this.finishExecution();
+  }
+
   protected finishExecution(): void {
     if (!this._finishedExecution) {
       const game = this._game;
@@ -459,6 +468,7 @@ export class Coordinator<G extends Game> {
     instant?: boolean;
     preview?: boolean;
     presented?: boolean;
+    textOnly?: boolean;
   }): ((deltaMS: number) => void) | undefined {
     this._recheckReadiness = undefined;
     const game = this._game;
@@ -487,6 +497,7 @@ export class Coordinator<G extends Game> {
     const presenters = this.presenters({
       instant,
       preview: previewing,
+      textOnly: options?.textOnly,
       choose: (index) => this.choose(index),
     });
     this._displayed = true;
@@ -498,7 +509,9 @@ export class Coordinator<G extends Game> {
       instructions,
       streamRun(game, [instructions, ...game.module.interpreter.queuedBeats]),
     );
-    game.module.ui.casts.record(instructions);
+    if (!options?.textOnly) {
+      game.module.ui.casts.record(instructions);
+    }
     const presenter = {
       present: (time?: number) => {
         game.module.ui.line(instructions);
