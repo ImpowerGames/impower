@@ -66,9 +66,12 @@ export class InteractiveFictionPresenter implements Presenter {
     ui.composeSource(this._instructions.source);
     ui.page.onChoose(this._options.choose);
     if (this._options.stage) {
-      clearStage(game, this._instructions, ui.getTransientTargets());
+      const textOnly = Boolean(this._options.textOnly);
+      if (!textOnly) {
+        clearStage(game, this._instructions, ui.getTransientTargets());
+      }
       ui.reveal();
-      writeStage(game, this._instructions, this._options.instant, time);
+      writeStage(game, this._instructions, this._options.instant, time, false, textOnly);
     }
     ui.page.show(Boolean(this._options.instant), time);
     if (composed) {

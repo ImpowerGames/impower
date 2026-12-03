@@ -21,9 +21,12 @@ export class StagePresenter implements Presenter {
     ui.beginPresentation();
     const composed = ui.beginCompose();
     ui.composeSource(this._instructions.source);
-    clearStage(this._game, this._instructions, ui.getTransientTargets());
+    const textOnly = Boolean(this._options.textOnly);
+    if (!textOnly) {
+      clearStage(this._game, this._instructions, ui.getTransientTargets());
+    }
     ui.reveal();
-    writeStage(this._game, this._instructions, this._options.instant, time);
+    writeStage(this._game, this._instructions, this._options.instant, time, false, textOnly);
     if (composed) {
       void ui.endCompose(time != null ? { time } : {});
     }

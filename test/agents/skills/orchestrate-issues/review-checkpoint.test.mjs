@@ -7,6 +7,7 @@ import { checkReviewRound, checkReviewerPlace, plannedReviewerPending, recoverHa
 import { readRepos } from "../../../../.agents/repos.mjs";
 import * as run from "../../../../.agents/skills/orchestrate-issues/issue-run.mjs";
 import * as rc from "../../../../.agents/skills/orchestrate-issues/review-checkpoint.mjs";
+import { classifyChecks, rollupChecks, suiteGate, suiteRunsOf } from "../../../../.agents/skills/orchestrate-issues/suite-run.mjs";
 
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "review-checkpoint-")));
 console.log(`scratch: ${tmp}`);
@@ -40,11 +41,13 @@ try {
 
   let clock = 0;
   const at = () => new Date(Date.UTC(2026, 9, 12, 0, clock++)).toISOString();
-  const pull = { state: "OPEN", head: c.round3, branch: "feat/42-thing", checks: [{ name: "test-suite", state: "IN_PROGRESS" }] };
+  const pull = { state: "OPEN", head: c.round3, branch: "feat/42-thing", checks: [] };
+  const ownRun = (state, more = {}) => ({ name: "test-suite", workflow: "Test Suite", state, event: "pull_request", runHead: pull.head, runPath: ".github/workflows/test-suite.yml", runPrs: [500], followsHead: !("runHead" in more), ...more });
+  pull.checks = [ownRun("IN_PROGRESS")];
   const comments = [];
   let nextId = 1000;
   const comment = (body) => { const time = at(); const posted = { id: nextId++, created_at: time, updated_at: time, body }; comments.push(posted); return posted; };
-  const client = { pull: () => structuredClone(pull), comments: () => structuredClone(comments) };
+  const client = { pull: () => { const p = structuredClone(pull); return { ...p, checks: p.checks.map(({ followsHead, ...c }) => (followsHead ? { ...c, runHead: p.head } : c)) }; }, comments: () => structuredClone(comments) };
   const repo = rc.localGit(checkout, { fetch: () => {}, base: () => baseCommit });
   const evidence = () => rc.gatherEvidence({ record: record(), ticket: 42, pr: 500, client, git: repo });
 
@@ -96,7 +99,9 @@ try {
   const earlyAcceptance = assess({ verification: ["every CI check passed on the head"] });
   const earlyDecide = (more = {}, ev = e) => rc.decide(structuredClone(record()), { ticket: 42, kind: "accept-unreviewed", assessment: earlyAcceptance, inspected: ev.range.diffSha256, evidence: ev, ...more });
   assert.throws(() => earlyDecide(), /Every CI check .* must have passed: test-suite pending/);
-  const passedEarly = { ...e, checks: [{ name: "test-suite", state: "SUCCESS", result: "passed" }] };
+  const passedEarly = { ...e, checks: [{ name: "test-suite", state: "SUCCESS", result: "passed" }], suiteGate: { result: "passed", state: "SUCCESS" } };
+  assert.throws(() => earlyDecide({}, { ...passedEarly, suiteGate: { result: "skipped", state: "SKIPPED" } }), /The PR's own Test Suite run must have passed on [0-9a-f]{40}, a pull_request run of that head naming PR #500 whose test-suite gate succeeded; it is skipped \(SKIPPED\)\. A draft's run skips the gate/, "a skipped Test Suite gate, as a draft's run leaves it, never supports an acceptance");
+  assert.throws(() => earlyDecide({}, { ...passedEarly, suiteGate: undefined }), /The PR's own Test Suite run must have passed .* it is missing/, "evidence without the PR's own Test Suite run supports no acceptance");
   assert.throws(() => earlyDecide({}, { ...e, checks: [{ name: "test-suite", state: "FAILURE", result: "failed" }] }), /must have passed: test-suite failed/);
   assert.throws(() => earlyDecide({ inspected: "0".repeat(64) }, passedEarly), /--inspected must be the SHA-256 of the unreviewed diff/);
   assert.throws(() => earlyDecide({ assessment: { ...earlyAcceptance, findings: [{ ...earlyAcceptance.findings[0], disposition: "open" }, ...earlyAcceptance.findings.slice(1)] } }, passedEarly), /still open; a known defect is resolved/);
@@ -130,9 +135,9 @@ try {
   e = evidence();
   assert.ok(e.blockers.some((b) => new RegExp(`report ${undirected3.report.id} .* has no adjudication`).test(b)), e.blockers.join("; "));
   adjudicate(undirected3.report);
-  pull.checks = [{ name: "test-suite", state: "FAILURE" }];
+  pull.checks = [ownRun("FAILURE")];
   assert.ok(evidence().blockers.some((b) => /CI failed on/.test(b)));
-  pull.checks = [{ name: "test-suite", state: "IN_PROGRESS" }];
+  pull.checks = [ownRun("IN_PROGRESS")];
   e = evidence();
   assert.deepEqual(e.blockers, []);
   assert.equal(e.due, true, "the first checkpoint is due once round 3's reviewers exited, every report is adjudicated and CI has not failed");
@@ -228,7 +233,7 @@ try {
   assert.throws(() => change((r) => rc.decide(r, { ticket: 42, kind: "maintainer", assessment: assess({ question: "q2" }), evidence: evidence(), maintainerRequest: asked({ number: 9050 }) })), /a new decision of kind maintainer keeps that request/, "another question waits until the first is released");
 
   pull.head = c.final;
-  pull.checks = [{ name: "test-suite", state: "IN_PROGRESS" }];
+  pull.checks = [ownRun("IN_PROGRESS")];
   const acceptance = assess({
     mechanisms: "Across five rounds, three of the seven accepted findings were one class (existing work losing its place); the round-3 repair moved it to one predicate, and rounds 4 and 5 found no further instance.",
     regressions: "One correction-induced defect (round 3's container release), fixed and confirmed by round 5's corrections reviewer; none since.",
@@ -242,8 +247,38 @@ try {
   });
   e = evidence();
   assert.throws(() => change((r) => rc.decide(r, { ticket: 42, kind: "accept-unreviewed", maintainerRequest: released9043, assessment: acceptance, inspected: e.range.diffSha256, evidence: e })), /Every CI check .* must have passed: test-suite pending/);
-  pull.checks = [{ name: "test-suite", state: "SUCCESS" }, { name: "skills-checks", state: "SKIPPED" }];
+  pull.checks = [ownRun("SKIPPED"), { name: "skills-checks", state: "SKIPPED" }];
   e = evidence();
+  assert.deepEqual(e.suiteGate, { result: "skipped", state: "SKIPPED" }, "a draft's run leaves the gate skipped, which evidence does not read as passed");
+  assert.throws(() => change((r) => rc.decide(r, { ticket: 42, kind: "accept-unreviewed", maintainerRequest: released9043, assessment: acceptance, inspected: e.range.diffSha256, evidence: e })), /The PR's own Test Suite run must have passed .* it is skipped \(SKIPPED\)/);
+  pull.checks = [ownRun("SUCCESS", { event: "workflow_dispatch", runPrs: [] }), { name: "skills-checks", state: "SKIPPED" }];
+  e = evidence();
+  assert.equal(e.suiteGate.result, "missing", "a dispatched run is not the PR's own");
+  pull.checks = [{ name: "test-suite", state: "SUCCESS" }, { name: "skills-checks", state: "SKIPPED" }];
+  assert.equal(evidence().suiteGate.result, "missing", "a same-name status outside the Test Suite workflow is not the PR's own run");
+  pull.checks = [ownRun("SUCCESS"), ownRun("FAILURE", { event: "workflow_dispatch", runPrs: [] }), ownRun("IN_PROGRESS", { event: "workflow_dispatch", runPrs: [] }), { name: "skills-checks", state: "SKIPPED" }];
+  e = evidence();
+  assert.deepEqual(e.checks.map((x) => [x.name, x.result]), [["test-suite", "passed"], ["skills-checks", "passed"]], "a failed or pending dispatched run, which the merge gate ignores, neither blocks nor holds the checkpoint");
+  assert.ok(!e.blockers.some((b) => /CI failed/.test(b)), e.blockers.join(" | "));
+  pull.checks = [ownRun("FAILURE", { startedAt: "2026-12-02T10:00:00Z" }), ownRun("SUCCESS", { startedAt: "2026-12-02T11:00:00Z" })];
+  e = evidence();
+  assert.deepEqual([e.checks.map((x) => x.result), e.suiteGate.result, e.blockers.some((b) => /CI failed/.test(b))], [["passed"], "passed", false], "a failed run of the PR's own gate that a later run passed is superseded, as the merge gate reads it");
+  pull.checks = [ownRun("SUCCESS", { startedAt: "2026-12-02T11:00:00Z" }), ownRun("SKIPPED", { startedAt: "2026-12-02T12:00:00Z" })];
+  assert.equal(evidence().suiteGate.result, "passed", "a draft run's skipped gate recorded after the ready run's never supersedes the run that executed");
+  assert.deepEqual(classifyChecks([{ name: "lint", workflow: "Other", state: "SUCCESS", startedAt: "2026-12-02T11:00:00Z" }, { name: "lint", workflow: "Other", state: "SKIPPED", startedAt: "2026-12-02T12:00:00Z" }], []).map((x) => x.result), ["skipped"], "only Test Suite checks keep an executed run over a later skipped one");
+  let readable;
+  assert.doesNotThrow(() => { readable = suiteRunsOf([{ workflowName: "Test Suite", detailsUrl: "https://github.com/o/r/actions/runs/1/job/1" }, { workflowName: "Test Suite", detailsUrl: "https://github.com/o/r/actions/runs/2/job/2" }], (id) => { if (id === 1) throw new Error("HTTP 404: Not Found"); return { event: "pull_request", head_sha: "h", path: ".github/workflows/test-suite.yml", pull_requests: [{ number: 500 }] }; }); }, "reading the runs survives one that can no longer be read");
+  assert.deepEqual([readable.get(1), readable.get(2)], [{ unread: true, event: null, head: null, path: null, prs: [] }, { unread: false, event: "pull_request", head: "h", path: ".github/workflows/test-suite.yml", prs: [500] }], "a run that can no longer be read, such as a deleted one, is marked unread and never aborts the read of the others");
+  const rollup = [{ name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", startedAt: "2026-12-02T11:00:00Z", detailsUrl: "https://github.com/o/r/actions/runs/2/job/2" }, { name: "test-suite", workflowName: "Test Suite", conclusion: "FAILURE", startedAt: "2026-12-02T12:00:00Z", detailsUrl: "https://github.com/o/r/actions/runs/3/job/3" }];
+  const runReader = (failing) => (id) => { if (id === failing) throw new Error("HTTP 503: Service Unavailable"); return { event: "pull_request", head_sha: pull.head, path: ".github/workflows/test-suite.yml", pull_requests: [{ number: 500 }] }; };
+  assert.equal(suiteGate(rollupChecks(rollup, suiteRunsOf(rollup, runReader(null))), { pr: 500, head: pull.head }).result, "failed", "with every run readable the newer failure stands");
+  assert.equal(suiteGate(rollupChecks(rollup, suiteRunsOf(rollup, runReader(3))), { pr: 500, head: pull.head }).result, "unread", "a newer run that cannot be read leaves the gate unread, never the older success");
+  pull.checks = rollupChecks(rollup, suiteRunsOf(rollup, runReader(3)));
+  assert.equal(evidence().suiteGate.result, "unread", "checkpoint evidence never accepts on an older success while a run cannot be read");
+  assert.deepEqual(classifyChecks([{ name: "packages (sparkdown)", workflow: "Test Suite", state: "FAILURE", startedAt: "2026-12-02T11:00:00Z" }, { name: "packages (sparkdown)", workflow: "Test Suite", state: "SKIPPED", startedAt: "2026-12-02T12:00:00Z" }], []).map((x) => x.result), ["skipped"], "a package job a later ready run legitimately skipped supersedes its earlier failure; only the gate keeps an executed run over a skip");
+  pull.checks = [ownRun("SUCCESS"), { name: "skills-checks", state: "SKIPPED" }];
+  e = evidence();
+  assert.deepEqual(e.suiteGate, { result: "passed", state: "SUCCESS" });
   assert.throws(() => change((r) => rc.decide(r, { ticket: 42, kind: "accept-unreviewed", maintainerRequest: released9043, assessment: acceptance, inspected: "0".repeat(64), evidence: e })), /--inspected must be the SHA-256 of the unreviewed diff/);
   const withOpen = { ...acceptance, findings: [...acceptance.findings.slice(1), { ...acceptance.findings[0], disposition: "open" }] };
   assert.throws(() => change((r) => rc.decide(r, { ticket: 42, kind: "accept-unreviewed", maintainerRequest: released9043, assessment: withOpen, inspected: e.range.diffSha256, evidence: e })), /still open; a known defect is resolved/);
@@ -676,6 +711,11 @@ try {
     splitClient.pull(500); splitClient.comments(500, 42);
     rc.checkpointClient({ repository: "acme/widgets" }, checkout, { run: ghRun }).comments(500, 42);
     assert.deepEqual(calls, ["gh pr view 500 --repo acme/widgets --json state,isDraft,headRefOid,headRefName,statusCheckRollup", `gh api --paginate --slurp repos/${INTERNAL}/issues/42/comments`, "gh api --paginate --slurp repos/acme/widgets/issues/500/comments"]);
+    const runCalls = [];
+    const withRun = rc.checkpointClient({ repository: "acme/widgets" }, checkout, { run: (cmd, args) => { runCalls.push(args.join(" ")); return args[0] === "pr" ? JSON.stringify({ state: "OPEN", isDraft: false, headRefOid: "h", headRefName: "feat/42-thing", statusCheckRollup: [{ name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/9/job/1" }] }) : JSON.stringify({ id: 9, event: "pull_request", head_sha: "h", path: ".github/workflows/test-suite.yml", pull_requests: [{ number: 500 }] }); } }).pull(500);
+    assert.deepEqual(runCalls.slice(1), ["api repos/acme/widgets/actions/runs/9"], "the checkpoint client reads each Test Suite run by its id");
+    assert.deepEqual(withRun.checks[0], { name: "test-suite", workflow: "Test Suite", state: "SUCCESS", startedAt: null, completedAt: null, runUnread: false, event: "pull_request", runHead: "h", runPath: ".github/workflows/test-suite.yml", runPrs: [500] });
+    assert.equal(rc.checkpointEvidence({ pr: 500, state: rc.roundState([]), pull: withRun, comments: [], git: {}, trusted: [] }).suiteGate.result, "passed");
     assert.equal(rc.postCommand(split, 500, 42, "body.md"), `gh issue comment 42 -R ${INTERNAL} --body-file body.md`);
     assert.equal(rc.postCommand({ repository: "acme/widgets" }, 500, 42, "body.md"), "gh pr comment 500 --body-file body.md", "with one repository the decision is posted on the PR, as before");
     const asked = [];
@@ -732,7 +772,7 @@ try {
     const posts = [];
     const post = (body) => { const time = at(); const posted = { id: nextId++, created_at: time, updated_at: time, body }; posts.push(posted); return posted; };
     const head = { value: c.round3 };
-    const scClient = { pull: () => ({ state: "OPEN", head: head.value, branch: `feat/${number}-thing`, checks: [{ name: "test-suite", state: "SUCCESS" }] }), comments: () => structuredClone(posts) };
+    const scClient = { pull: () => ({ state: "OPEN", head: head.value, branch: `feat/${number}-thing`, checks: [{ name: "test-suite", workflow: "Test Suite", state: "SUCCESS", event: "pull_request", runHead: head.value, runPath: ".github/workflows/test-suite.yml", runPrs: [pr] }] }), comments: () => structuredClone(posts) };
     const findings = [];
     const round = (n, reviewedHead, counts, plan = {}) => {
       post(`### Review round ${n} state\n\nplanned: corrections, undirected`);
