@@ -63,7 +63,6 @@ const bin = vi.hoisted(() => {
 vi.mock("../../src/modules/spark-editor/workspace/Workspace", () => ({
   Workspace: {
     fs: bin.fs,
-    window: { recordScriptChange: async () => undefined, recordAssetChange: async () => undefined },
   },
 }));
 vi.mock("../../src/modules/spark-editor/workspace/WorkspaceStore", () => ({ default: {} }));

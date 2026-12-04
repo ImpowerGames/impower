@@ -63,7 +63,7 @@ export const SETTINGS_SCOPES = [
         title: "File types",
         detail: "The file extensions detected by each type of asset.",
       },
-      { id: "save-settings", label: "Save & sync", title: "Save & sync" },
+      { id: "save-settings", label: "Save & backup", title: "Save & backup" },
     ],
   },
 ] as const satisfies readonly SettingsScopeInfo[];

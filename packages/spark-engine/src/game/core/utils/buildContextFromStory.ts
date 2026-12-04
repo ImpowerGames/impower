@@ -187,15 +187,22 @@ function listAnimationKeyframes(
   }
 }
 
+function globalsOf(story: Story): Map<string, AnyVal> | undefined {
+  const variablesState = story?.state?.variablesState as AnyVal;
+  return variablesState?.["_globalVariables"] as Map<string, AnyVal> | undefined;
+}
+
+export function declaresGlobals(story: Story): boolean {
+  return (globalsOf(story)?.size ?? 0) > 0;
+}
+
 export function buildDefinesContext(
   story: Story,
   onlyType?: string,
 ): Record<string, Record<string, unknown>> {
   const context: Record<string, Record<string, unknown>> = {};
   const variablesState = story?.state?.variablesState as AnyVal;
-  const globals = variablesState?.["_globalVariables"] as
-    | Map<string, AnyVal>
-    | undefined;
+  const globals = globalsOf(story);
   if (!globals) return context;
 
   const processed = new Set<AnyVal>();

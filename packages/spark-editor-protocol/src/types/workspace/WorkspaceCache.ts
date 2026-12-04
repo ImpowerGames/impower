@@ -11,29 +11,16 @@ export type PanelType =
 
 export type PaneType = "logic" | "assets" | "share";
 
-export type SyncStatus =
+export type ProjectStorageStatus =
   | "cached"
-  | "unsynced"
-  | "synced"
-  | "offline"
   | "loading"
   | "importing"
   | "exporting"
-  | "syncing"
   | "load_error"
   | "import_error"
-  | "export_error"
-  | "sync_error"
-  | "sync_conflict";
+  | "export_error";
 
-export type ProjectMetadataField =
-  | "folders"
-  | "layout"
-  | "name"
-  | "textRevisionId"
-  | "textSynced"
-  | "zipRevisionId"
-  | "zipSynced";
+export type ProjectMetadataField = "folders" | "layout" | "name";
 
 export interface GameSize {
   width: number;
@@ -101,33 +88,6 @@ export interface PanesState<T extends string = string> {
   panes: Record<T, PaneState<PanelType>>;
 }
 
-export interface ProjectFile {
-  name: string;
-  content: string;
-  modifiedTime: string;
-}
-
-export interface User {
-  displayName?: string;
-  emailAddress?: string;
-  kind?: string;
-  me?: boolean;
-  permissionId?: string;
-  photoLink?: string;
-}
-
-export interface Revision {
-  id?: string;
-  keepForever?: boolean;
-  kind?: string;
-  lastModifyingUser?: User;
-  md5Checksum?: string;
-  mimeType?: string;
-  modifiedTime?: string;
-  originalFilename?: string;
-  size?: string;
-}
-
 export interface ProjectState {
   id?: string;
   name?: string;
@@ -162,18 +122,14 @@ export type ImportOutcome =
       leftOut?: { count: number; folders: string[] };
     };
 
-export interface SyncState {
-  status?: SyncStatus;
+export interface ProjectStorageState {
+  status?: ProjectStorageStatus;
   importOutcome?: ImportOutcome;
-  textPulledAt?: string;
-  zipPulledAt?: string;
-  revisions?: Revision[];
 }
 
 export interface ScreenState {
   horizontalLayout?: boolean;
   editingName?: boolean;
-  pickingResource?: boolean;
   settingsOpen?: boolean;
   appMenuOpen?: boolean;
   writingTools?: WritingToolsState;
@@ -233,7 +189,7 @@ export interface WorkspaceCache extends PanesState<PaneType> {
   lists?: ListsState;
   outline?: OutlineState;
   screen: ScreenState;
-  sync: SyncState;
+  storage: ProjectStorageState;
   debug: DebugState;
   preview: PreviewState;
 }

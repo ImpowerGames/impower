@@ -1,6 +1,5 @@
 import {
   Button,
-  CloudIcon,
   DeviceIcon,
   DownloadIcon,
   DownloadTrayIcon,
@@ -36,7 +35,6 @@ type StorageAction =
   | "keep"
   | "install"
   | "home-screen"
-  | "drive"
   | "export"
   | "rename";
 
@@ -79,8 +77,6 @@ export default function LocalStorageStatus({
   const coarse = useCoarsePointer();
   const renaming = useRef(false);
   const device = useComputed(() => workspace.deviceStorage.value).value;
-  const signedIn = !!workspace.signals.account.value;
-  const signinLabel = workspace.signals.signinLabel.value;
   const persisted = device?.persisted ?? false;
   const marked = !!device && !persisted;
 
@@ -99,7 +95,7 @@ export default function LocalStorageStatus({
           class={buttonClass}
           id={id}
           aria-labelledby={id}
-          title={status.title}
+          title={status.tone === "saved" ? "Saved in this browser." : COPY.statusTitle}
         >
           {status.text}
           {marked && (
@@ -161,19 +157,6 @@ export default function LocalStorageStatus({
               description={COPY.homeScreenDetail}
             />
           )}
-          <ActionRow
-            action="drive"
-            icon={<CloudIcon />}
-            label={signedIn ? COPY.saveToDrive : signinLabel}
-            description={COPY.driveDetail}
-            onPress={() =>
-              run(() =>
-                withWindow((win) =>
-                  signedIn ? win.saveProjectToDrive() : win.signInToGoogleDrive(),
-                ),
-              )
-            }
-          />
           <ActionRow
             action="export"
             icon={<DownloadIcon />}

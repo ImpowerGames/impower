@@ -3,9 +3,6 @@ import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const actions = vi.hoisted(() => ({
-  signInToGoogleDrive: vi.fn(),
-  signOutOfGoogleDrive: vi.fn(),
-  openProjectFromDrive: vi.fn(),
   exportLocalProject: vi.fn(),
   importLocalProject: vi.fn(),
   requestProjectReplace: vi.fn(),
@@ -24,23 +21,12 @@ vi.mock("../../src/modules/spark-editor/utils/downloadFile", () => ({
 
 const { default: workspace } =
   await import("../../src/modules/spark-editor/workspace/WorkspaceStore");
-const { default: SaveSyncSection } =
-  await import("../../src/modules/spark-editor/components/settings/SaveSyncSection");
+const { default: SaveSection } =
+  await import("../../src/modules/spark-editor/components/settings/SaveSection");
 const { ReplaceProjectDialog } =
   await import("../../src/modules/spark-editor/components/replace-project");
 const { default: AppMenu } =
   await import("../../src/modules/spark-editor/components/desktop-shell/AppMenu");
-
-const account = {
-  uid: "u",
-  displayName: "Ada Writer",
-  email: "ada@example.com",
-  token: "t",
-  expires: 0,
-  scope: "",
-  consented: true,
-  offline: false,
-};
 
 const settle = async (ms = 30) => {
   for (let i = 0; i < 2; i += 1) {
@@ -69,7 +55,7 @@ const setState = (projectId: string, status: string | undefined) =>
     workspace.current = {
       ...workspace.current,
       project: { ...workspace.current.project, id: projectId, name: "Raffles" },
-      sync: { status } as typeof workspace.current.sync,
+      storage: { status } as typeof workspace.current.storage,
     };
   });
 
@@ -85,14 +71,13 @@ const mount = async (...nodes: ReturnType<typeof h>[]) => {
 
 const mountSection = () =>
   mount(
-    h(SaveSyncSection, { section: { id: "save-settings", label: "Save & sync", title: "Save & sync" } }),
+    h(SaveSection, { section: { id: "save-settings", label: "Save & backup", title: "Save & backup" } }),
     h(ReplaceProjectDialog, null),
   );
 
 beforeEach(async () => {
   Object.values(actions).forEach((fn) => typeof fn === "function" && fn.mockReset());
   downloads.mockReset();
-  workspace.account.value = null;
   workspace.replaceProject.value = null;
   await setState("local", "cached");
 });
@@ -106,13 +91,13 @@ afterEach(async () => {
   await settle(250);
 });
 
-describe("the Save & sync section", () => {
-  it("lays out the four rows in the prototype's order, with the local save tag", async () => {
+describe("the Save & backup section", () => {
+  it("offers local saving, backup download and project import", async () => {
     await mountSection();
-    expect(section().querySelector("h3")!.textContent).toBe("Save & sync");
+    expect(section().querySelector("h3")!.textContent).toBe("Save & backup");
     expect(
       Array.from(section().querySelectorAll("[data-setting-row] strong")).map((el) => el.textContent),
-    ).toEqual(["Saved to this device", "Download a backup", "Import a project", "Backup & sync online"]);
+    ).toEqual(["Saved to this device", "Download a backup", "Import a project"]);
     expect(section().querySelector("[data-local-save]")!.textContent).toBe("Saved locally");
     expect(button("Download .zip", section())).toBeDefined();
     expect(button("Choose a .zip…", section())).toBeDefined();
@@ -181,7 +166,7 @@ describe("the Save & sync section", () => {
       act(() => {
         workspace.current = {
           ...workspace.current,
-          sync: { status: "import_error", importOutcome: { status: "failed", fileName: "story.zip", ...outcome } } as typeof workspace.current.sync,
+          storage: { status: "import_error", importOutcome: { status: "failed", fileName: "story.zip", ...outcome } } as typeof workspace.current.storage,
         };
       });
     await failWith({ reason: "unreadable_zip" });
@@ -200,10 +185,10 @@ describe("the Save & sync section", () => {
     await act(() => {
       workspace.current = {
         ...workspace.current,
-        sync: {
+        storage: {
           status: "cached",
           importOutcome: { status: "failed", fileName: "story.zip", reason: "no_main_script" },
-        } as typeof workspace.current.sync,
+        } as typeof workspace.current.storage,
       };
     });
     expect(row("save-import").querySelector(".text-error-strong")!.textContent).toBe(
@@ -217,10 +202,10 @@ describe("the Save & sync section", () => {
     await act(() => {
       workspace.current = {
         ...workspace.current,
-        sync: {
+        storage: {
           status: "cached",
           importOutcome: { status: "imported", fileName: "story.zip", leftOut: { count: 1, folders: ["docs"] } },
-        } as typeof workspace.current.sync,
+        } as typeof workspace.current.storage,
       };
     });
     expect(row("save-import").textContent).toContain(
@@ -229,45 +214,6 @@ describe("the Save & sync section", () => {
     expect(row("save-import").querySelector(".text-error-strong")).toBeNull();
   });
 
-  it("offers Connect Google Drive while signed out and runs the shared sign-in", async () => {
-    await mountSection();
-    expect(row("save-cloud").textContent).toContain("Optional; nothing here needs an account.");
-    expect(button("Disconnect", section())).toBeUndefined();
-    await click("Connect Google Drive", section());
-    expect(actions.signInToGoogleDrive).toHaveBeenCalledTimes(1);
-  });
-
-  it("shows the account and when it last saved to Drive while signed in, with Open and Disconnect", async () => {
-    workspace.account.value = account;
-    await setState("drive-file", "synced");
-    await mountSection();
-    const cloud = row("save-cloud");
-    expect(cloud.querySelector("[data-account-name]")!.textContent).toBe("Ada Writer");
-    expect(cloud.querySelector("[data-drive-status]")!.textContent).toBe("Saved to Google Drive just now");
-    expect(button("Connect Google Drive", section())).toBeUndefined();
-    await click("Open a project from Drive", section());
-    expect(actions.openProjectFromDrive).toHaveBeenCalledTimes(1);
-    await click("Disconnect", section());
-    expect(actions.signOutOfGoogleDrive).toHaveBeenCalledTimes(1);
-  });
-
-  it("follows a sync in progress", async () => {
-    workspace.account.value = account;
-    await setState("drive-file", "syncing");
-    await mountSection();
-    expect(row("save-cloud").querySelector("[data-drive-status]")!.textContent).toBe("Syncing…");
-  });
-
-  it("says it is offline and keeps Open a project from Drive unavailable", async () => {
-    workspace.account.value = { ...account, offline: true };
-    await setState("drive-file", "offline");
-    await mountSection();
-    expect(row("save-cloud").querySelector("[data-drive-status]")!.textContent).toBe(
-      "Offline · will sync when connected",
-    );
-    expect(button("Open a project from Drive", section())!.disabled).toBe(true);
-    expect(button("Disconnect", section())!.disabled).toBe(false);
-  });
 });
 
 describe("the Replace dialog", () => {

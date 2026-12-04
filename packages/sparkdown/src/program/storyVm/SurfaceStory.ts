@@ -87,6 +87,10 @@ export class SurfaceStory extends ProgramStory {
   }
 
   protected override reportErrors(): void {
+    if (this.onError !== null) {
+      super.reportErrors();
+      return;
+    }
     const state = this.state;
     if (!state.hasError && !state.hasWarning) {
       return;
@@ -101,6 +105,10 @@ export class SurfaceStory extends ProgramStory {
     warnings.forEach((text, i) => pending.push(diagnosticOf("warning", text, state.raisedWarnings[i])));
     errors.forEach((text, i) => pending.push(diagnosticOf("error", text, state.raisedErrors[i])));
     this.ResetErrors();
+  }
+
+  protected override get reportsDeclarationWarnings(): boolean {
+    return true;
   }
 
   takeDiagnostics(): Diagnostic[] {

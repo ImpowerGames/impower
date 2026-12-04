@@ -9,7 +9,7 @@ import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src
 import { DidWriteFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidWriteFilesMessage";
 import { layoutState } from "@impower/impower-ui/layout";
 import { debounce } from "../utils/debounce";
-import { applyEditorEdit, documentChangesOf } from "./applyEditorEdit";
+import { applyEditorEdit } from "./applyEditorEdit";
 import { searchWidensRail } from "./railWidths";
 import type WorkspaceFileSystem from "./WorkspaceFileSystem";
 import type WorkspaceLanguageServer from "./WorkspaceLanguageServer";
@@ -57,17 +57,7 @@ export const searchSources = (parts: {
       }));
     },
     fileText: (uri) => fs.getFileText(uri),
-    applyEdit: async (edit, label, kind) => {
-      const outcome = await applyEditorEdit(fs, edit, label, kind);
-      const changes = documentChangesOf(edit);
-      if (changes.some((c) => "textDocument" in c)) {
-        await window.recordScriptChange();
-      }
-      if (changes.some((c) => "kind" in c)) {
-        await window.recordAssetChange();
-      }
-      return outcome;
-    },
+    applyEdit: (edit, label, kind) => applyEditorEdit(fs, edit, label, kind),
     showMatch: async (uri, range) => {
       await window.showDocument(uri, range, false, true);
     },

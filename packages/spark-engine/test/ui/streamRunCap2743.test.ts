@@ -344,6 +344,9 @@ ${Array.from({ length: 99 }, (_, i) => `  RAFFLES: l${i + 1}`).join("\n")}
 end
 `);
     await press(h);
+    for (let i = 0; i < 10 && shown(h) !== "l99"; i += 1) {
+      await tick(h, 0);
+    }
     expect(shown(h)).toBe("l99");
     for (let i = 0; i < 10 && !coordinator(h)._finishedExecution; i += 1) {
       await tick(h, 200);

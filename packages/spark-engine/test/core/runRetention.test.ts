@@ -1,3 +1,4 @@
+import type { StoryVm } from "@impower/sparkdown/src/program/storyVm/StoryVm";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
@@ -135,10 +136,13 @@ function startGame(program: SparkProgram, options: Record<string, unknown>) {
   return game;
 }
 
+const imageOf = (game: Game, entry: { snapshot: number }): unknown =>
+  (game.vm as StoryVm).imageOf(entry.snapshot);
+
 const liveImages = (game: Game): unknown[] =>
   ((game.checkpoints as any)._entries as any[])
     .filter((entry) => !entry.folded)
-    .map((entry) => entry.image);
+    .map((entry) => imageOf(game, entry));
 
 const reachableImages = (roots: unknown[]): Set<any> => {
   const seen = new Set<any>();
@@ -236,7 +240,7 @@ describe("the store's count and its folding", () => {
       game.clickedToContinue();
     }
     const entries = (game.checkpoints as any)._entries as any[];
-    const images = entries.map((entry) => entry.image);
+    const images = entries.map((entry) => imageOf(game, entry));
     const budget = Math.floor(game.checkpoints.bytes * 0.75);
     const folded = game.checkpoints.fold(
       budget,
@@ -535,10 +539,6 @@ describe("the count of a large table", () => {
     game.clickedToContinue();
     expect((game.story.currentText ?? "").trim()).toBe("Second.");
     expect(game.ending).toBeNull();
-    const roots = ((game.checkpoints as any)._entries as any[]).map(
-      (entry) => entry.roots.length,
-    );
-    expect(Math.max(...roots)).toBeGreaterThan(150_000);
     expect(game.checkpoints.bytes).toBeGreaterThan(150_000 * 32);
   });
 });

@@ -59,14 +59,6 @@ const hear = (e: Event) => {
   }
 };
 
-const setSync = (textPulledAt?: string) => {
-  workspace.state.value = {
-    ...workspace.state.peek(),
-    project: { ...workspace.state.peek().project, id: "project" },
-    sync: textPulledAt ? { textPulledAt } : {},
-  } as typeof workspace.state.value;
-};
-
 const waitForRead = () =>
   vi.waitFor(() => expect(mocks.reads.length).toBeGreaterThan(0), {
     timeout: 10_000,
@@ -84,7 +76,8 @@ const answerRead = async () => {
 };
 
 const mount = async () => {
-  setSync();
+  const state = workspace.state.peek();
+  workspace.current = { ...state, project: { ...state.project, id: "project" } };
   loads = [];
   window.addEventListener("jsonrpc", hear);
   host = document.body.appendChild(document.createElement("div"));
@@ -114,22 +107,6 @@ describe("PreviewScreenplay load handover", { timeout: 60_000 }, () => {
     expect(loads.at(-1)).toMatchObject({
       visibleRange: at(5),
       selectedRange: at(5),
-    });
-  });
-
-  it("reloads after a pull with the selection and scroll the editor reached while it read the file", async () => {
-    mocks.editor = editorAt(1);
-    await mount();
-    await waitForRead();
-    await answerRead();
-    loads = [];
-    await act(async () => setSync("2026-11-06T00:00:00Z"));
-    await waitForRead();
-    mocks.editor = editorAt(7);
-    await answerRead();
-    expect(loads.at(-1)).toMatchObject({
-      visibleRange: at(7),
-      selectedRange: at(7),
     });
   });
 
