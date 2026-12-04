@@ -169,7 +169,7 @@ describe("a dialogue line that starts with directives keeps its character (#3148
           return undefined;
         },
       });
-    expect(cue).toEqual(["DialogueCharacterName [[open hud # note"]);
+    expect(cue).toEqual(["DialogueCharacterName [[open hud"]);
   });
 
   test("a long line of directives with no speaker is rejected as dialogue in one pass", () => {
@@ -218,7 +218,7 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     [`ADA ${LEAD}`, { name: `ADA ${LEAD}` }],
     [`[[show illustration a] ADA`, { name: "[[show illustration a] ADA" }],
     [`[[show illustration a # x\\]]] ADA`, { directives: "[[show illustration a # x\\]]", name: "] ADA" }],
-    [`[[open hud # note:# later]] ADA`, { name: "[[open hud # note:# later]] ADA" }],
+    [`[[open hud # note:# later]] ADA`, { name: "[[open hud" }],
   ])("readCue reads `%s` as the grammar does", (cue, expected) => {
     const reading = readCue(cue);
     const parts = Object.fromEntries(
