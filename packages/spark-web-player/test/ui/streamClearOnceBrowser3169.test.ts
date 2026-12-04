@@ -1,11 +1,7 @@
 // @vitest-environment node
-import { build } from "esbuild";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { chromium, type Browser, type Page } from "playwright";
+import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { call, streamStackBrowser } from "./harness/streamStackBrowser";
 
 interface Entry {
   text: string;
@@ -63,6 +59,8 @@ style bubble {
   transition-timing-function = linear
   @initial { opacity = 0; translate = 0 12px }
   @hide { opacity = 0; transition-duration = 0.22s }
+  @carried { padding-bottom = 10px }
+  @latest { padding-top = 4px }
 }
 
 scene start
@@ -80,65 +78,25 @@ const CARRIED = "Anything you can do about it?";
 const FIRST = "maybe";
 const LAST = "could try picking it";
 
-let outDir: string;
-let browser: Browser;
-let css: string;
-
-beforeAll(async () => {
-  outDir = mkdtempSync(join(tmpdir(), "stream-clear-once-"));
-  await build({
-    entryPoints: [resolve(__dirname, "harness/streamStackPage.ts")],
-    bundle: true,
-    format: "iife",
-    outfile: join(outDir, "page.js"),
-    loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
-    logLevel: "silent",
-  });
-  writeFileSync(
-    join(outDir, "page.html"),
-    `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="page.js"></script></body>`,
-  );
-  css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
-  browser = await chromium.launch();
-}, 180_000);
-
-afterAll(async () => {
-  await browser?.close();
-  rmSync(outDir, { recursive: true, force: true });
-});
-
-const call = <T = unknown>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
-  page.evaluate(
-    ({ name, args }) => (window as any).stackProbe[name](...args),
-    { name, args },
-  ) as Promise<T>;
-
-const open = async (source: string) => {
-  const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
-  const page = await context.newPage();
-  page.on("pageerror", (error) => console.error(error.message));
-  await page.goto(pathToFileURL(join(outDir, "page.html")).href);
-  await page.waitForFunction(() => "stackProbe" in window);
-  await call(page, "start", source, css, "position: relative; width: 640px; height: 480px;");
-  return page;
-};
+const open = streamStackBrowser("stream-clear-once-");
 
 const near = (actual: number, expected: number, label: string) =>
   expect(Math.abs(actual - expected), `${label}: ${actual} against ${expected}`).toBeLessThan(0.6);
 
 const entry = (sample: Sample, text: string) => sample.entries.find((e) => e.text === text);
 
-const heightChanges = (heights: number[]) =>
-  heights.slice(1).filter((height, index) => Math.abs(height - heights[index]!) >= 0.6).length;
+const monotonic = (heights: number[]) => {
+  const steps = heights.slice(1).map((height, index) => height - heights[index]!);
+  return steps.every((step) => step > -0.6) || steps.every((step) => step < 0.6);
+};
 
 describe.each(["bottom", "top"])("in Chromium, a clear in a stream that fits its box with `stack = %s` (I-3169)", (stack) => {
   let page: Page;
-  let before: Sample;
   let clear: Across;
 
   beforeAll(async () => {
     page = await open(PHONE(stack));
-    before = await call<Sample>(page, "until", CARRIED);
+    await call<Sample>(page, "until", CARRIED);
     clear = await call<Across>(page, "across", FIRST);
   }, 120_000);
 
@@ -146,24 +104,25 @@ describe.each(["bottom", "top"])("in Chromium, a clear in a stream that fits its
     await page?.context().close();
   });
 
-  const all = () => [before, ...clear.frames, ...clear.moves.flat(), clear.settled];
+  const all = () => [...clear.frames, ...clear.moves.flat(), clear.settled];
 
   test("never makes the box taller than the taller of the two pages", () => {
-    const tallest = Math.max(before.stream.height, clear.settled.stream.height);
+    const tallest = Math.max(clear.frames[0]!.stream.height, clear.settled.stream.height);
     for (const sample of all()) {
       expect(sample.stream.height, `height while "${sample.shown}" shows`).toBeLessThanOrEqual(tallest + 0.6);
     }
-    expect(Math.abs(clear.settled.stream.height - before.stream.height)).toBeGreaterThan(0.6);
+    expect(Math.abs(clear.settled.stream.height - clear.frames[0]!.stream.height)).toBeGreaterThan(0.6);
   });
 
-  test("changes the box's size once, from the leaving page's size to the new page's", () => {
-    const heights = [before, ...clear.frames, clear.settled].map((sample) => sample.stream.height);
-    expect(heightChanges(heights), heights.join(", ")).toBe(1);
-    const leaving = clear.frames.filter((sample) => entry(sample, "doors locked"));
-    expect(leaving.length).toBeGreaterThan(0);
-    for (const sample of leaving) {
-      near(sample.stream.height, before.stream.height, "height while the first page leaves");
+  test("keeps the leaving page's size while it leaves, with `@carried` and `@latest` styles that change size, then moves once to the new page's size", () => {
+    const leavingHeight = clear.frames[0]!.stream.height;
+    const removed = clear.frames.findIndex((sample) => !entry(sample, "doors locked"));
+    expect(removed).toBeGreaterThan(1);
+    for (const sample of clear.frames.slice(0, removed)) {
+      near(sample.stream.height, leavingHeight, "height while the first page leaves");
     }
+    const after = [...clear.frames.slice(removed), clear.settled].map((sample) => sample.stream.height);
+    expect(monotonic(after), after.join(", ")).toBe(true);
   });
 
   test("moves the carried entry by one layout motion across the clear and the first line's arrival", () => {

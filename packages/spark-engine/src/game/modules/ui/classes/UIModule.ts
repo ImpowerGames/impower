@@ -794,6 +794,7 @@ interface StreamEntryView {
   arriving?: boolean;
   revealing?: boolean;
   pending?: boolean;
+  relabelling?: boolean;
   showing?: Set<Promise<Set<Element>>>;
 }
 
@@ -10717,6 +10718,26 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         mount.entries.length = kept;
         mount.rendered.length = kept;
+        const waitsForLeave = leaving ? $.composingLine() : undefined;
+        const relabels: (() => void)[] = [];
+        const markCarried = (view: StreamEntryView) => {
+          if (!waitsForLeave) {
+            this.mark(view, "data-carried", "");
+            return;
+          }
+          view.relabelling = true;
+          relabels.push(() => {
+            view.relabelling = false;
+            this.mark(view, "data-carried", "");
+          });
+        };
+        if (restarted) {
+          mount.entries.forEach((view, i) => {
+            if (entries[i]?.carried) {
+              markCarried(view);
+            }
+          });
+        }
         const started = entries.length - (presented ? (stream?.reserved ?? 0) : 0);
         for (let i = 0; i < Math.min(kept, started); i += 1) {
           const view = mount.entries[i]!;
@@ -10748,7 +10769,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             this.applyStyles(mount, mount.entries[i]!, i);
           }
         }
-        const waitsForLeave = leaving ? $.composingLine() : undefined;
         const pending: StreamEntryView[] = [];
         for (let i = kept; i < entries.length; i += 1) {
           const entry = entries[i]!;
@@ -10771,7 +10791,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           this.applyStyles(mount, view, i);
           if (entry.carried) {
-            this.mark(view, "data-carried", "");
+            markCarried(view);
           }
           if (i >= started) {
             view.reserved = true;
@@ -10802,9 +10822,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             this.arriveView(view);
           }
         }
-        if (waitsForLeave && pending.length > 0) {
-          this.enterAfterLeave(waitsForLeave, pending);
-        }
         const live = new Set(mount.rendered.map((_, i) => this.revealKey(mount, i)));
         for (const key of this._reveals.keys()) {
           if (key.startsWith(`${mount.key}\n`) && !live.has(key)) {
@@ -10813,13 +10830,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         const latest = mount.entries[Math.min(mount.entries.length, started) - 1];
         if (latest !== mount.latest) {
-          if (mount.latest && mount.entries.includes(mount.latest)) {
-            this.mark(mount.latest, "data-latest", null);
-          }
-          if (latest) {
-            this.mark(latest, "data-latest", "");
-          }
+          const previous = mount.latest;
           mount.latest = latest;
+          const relabel = () => {
+            if (previous && previous !== mount.latest && mount.entries.includes(previous)) {
+              this.mark(previous, "data-latest", null);
+            }
+            if (mount.latest) {
+              this.mark(mount.latest, "data-latest", "");
+            }
+          };
+          if (waitsForLeave) {
+            relabels.push(relabel);
+          } else {
+            relabel();
+          }
+        }
+        if (waitsForLeave && (pending.length > 0 || relabels.length > 0)) {
+          this.enterAfterLeave(waitsForLeave, pending, relabels);
         }
       }
 
@@ -10848,9 +10876,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         mount.entries.splice(0, mount.entries.length, ...views);
         mount.rendered.splice(0, mount.rendered.length, ...signatures.slice(0, views.length));
-        for (const view of views) {
-          this.mark(view, "data-carried", "");
-        }
         const extended = views.length - 1;
         if (extended >= 0 && content(signatures[extended]!) !== content(previous[extended]!)) {
           for (const root of $.collectNodes(views[extended]!.group)) {
@@ -10861,7 +10886,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return { kept: views.length, shown: 0, leaving };
       }
 
-      protected enterAfterLeave(line: LineWait, views: StreamEntryView[]): void {
+      protected enterAfterLeave(
+        line: LineWait,
+        views: StreamEntryView[],
+        relabels: (() => void)[],
+      ): void {
         let entered = false;
         const enter = () => {
           if (entered) {
@@ -10871,6 +10900,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           for (const view of views) {
             view.pending = false;
             this.mark(view, STREAM_PENDING_ATTRIBUTE, null);
+          }
+          for (const relabel of relabels) {
+            relabel();
           }
         };
         $.own(line, {
@@ -10952,7 +10984,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             this.showView(view, fresh);
           }
           const marks = {
-            ...(entries[index]?.carried ? { "data-carried": "" } : {}),
+            ...(entries[index]?.carried && !view.relabelling ? { "data-carried": "" } : {}),
             ...(view === mount.latest ? { "data-latest": "" } : {}),
           };
           if (Object.keys(marks).length > 0) {

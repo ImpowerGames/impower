@@ -194,7 +194,7 @@ When `RAFFLES: maybe` starts, the first two messages fade over 220ms, BUNNY's qu
 
 The order of a clear is fixed. The leaving entries play their `@hide` and are removed, the carried entries then move to their new place by their `layout` transition (see [Appearing and leaving](./StyleProps.md#appearing-and-leaving)), and then the next line starts. No separate clear transition exists: `@hide` on the entries is it.
 
-The stream's box changes size once at a clear. It keeps the leaving page's size while those entries leave, then takes the new page's size while the carried entries move, so a box that fits its stream never holds both pages at once.
+The stream's box changes size once at a clear. It keeps the leaving page's size while those entries leave, then takes the new page's size while the carried entries move, so a box that fits its stream never holds both pages at once. `@carried` and `@latest` move to their new entries at that same moment, so a style on them that changes an entry's size takes effect as the page turns, not while the old page leaves. A style that counts entries, such as `@last` or `@nth-child(2)`, counts the next run's entries from the start of the clear, as it counts the room for a run's unstarted lines.
 
 - `[[clear NAME]]` keeps the newest entries `carry` names too, with either value of `clear`. `[[close NAME]]` always empties the stream.
 - `@carried` is true on an entry that was kept through a clear, and on no other. A carried entry keeps what its line wrote and the template it was made from, and it is no longer `@latest` once a newer entry arrives.

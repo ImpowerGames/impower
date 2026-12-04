@@ -205,6 +205,9 @@ describe("a clear in a stream with `stack = bottom` (I-3169)", () => {
     expect(placed(h)).toEqual(["two"]);
     expect(lastSent(h, three, "attributes", "data-stream-pending")).toBe("");
     expect(lastSent(h, four, "attributes", "data-stream-pending")).toBe("");
+    expect(lastSent(h, two, "attributes", "data-carried")).toBeUndefined();
+    expect(lastSent(h, two, "attributes", "data-latest")).toBeUndefined();
+    expect(lastSent(h, three, "attributes", "data-latest") ?? null).toBe(null);
 
     h.releasePresence();
     h.releaseLayout();
@@ -214,6 +217,9 @@ describe("a clear in a stream with `stack = bottom` (I-3169)", () => {
     expect(removed).toBeGreaterThan(-1);
     expect(beatOf(h, (m) => m?.params?.element === three && m.params?.attributes?.["data-stream-pending"] === null)).toBe(removed);
     expect(beatOf(h, (m) => m?.params?.element === four && m.params?.attributes?.["data-stream-pending"] === null)).toBe(removed);
+    expect(beatOf(h, (m) => m?.params?.element === two && m.params?.attributes?.["data-carried"] === "")).toBe(removed);
+    expect(beatOf(h, (m) => m?.params?.element === two && m.params?.attributes?.["data-latest"] === null)).toBe(removed);
+    expect(beatOf(h, (m) => m?.params?.element === three && m.params?.attributes?.["data-latest"] === "")).toBe(removed);
     expect(placed(h)).toEqual(["(four)", "two", "three"]);
     expect(motions(h).map((m: any) => m.presence)).toEqual(["hide"]);
     expect(h.heldLayout().length).toBeGreaterThan(0);
