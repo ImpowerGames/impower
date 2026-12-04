@@ -6,10 +6,10 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundleBench, count, value } from "./benchLauncher.mjs";
-import { buildLoopFixture, writePreviewFixture } from "./preview-fixture.mjs";
+import { STRUCTURAL_TEXT, buildLoopFixture, writePreviewFixture } from "./preview-fixture.mjs";
 
 const IMAGE_RE = /\.(png|apng|jpeg|jpg|gif|bmp|svg|webp)$/i;
-export const STRUCTURAL_TEXT = "Just one more thing.";
+export { STRUCTURAL_TEXT };
 
 export function parseBenchArgs(args) {
   const out = { mode: "both", samples: 12, warmup: 4 };
