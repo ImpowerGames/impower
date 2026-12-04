@@ -279,6 +279,27 @@ describe("a live story VM across jobs", () => {
   });
 });
 
+describe("a released beat image the history stops recording", () => {
+  test("lets it go and cuts the bridge into it once a rewind drops it, without anyone asking for its id", async () => {
+    const { vm } = testVm(SCRATCH, {}, fixedHost());
+    const start = vm.capture("keyframe");
+    expect(vm.run().stop.kind).toBe("beat");
+    const recorded = vm.history().at(-1)!.snapshot;
+    expect(vm.restore(recorded)).toEqual({ ok: true });
+    const recordedImage = new WeakRef(vm.imageOf(recorded)!);
+    const successor = vm.capture("keyframe");
+    vm.releaseSnapshot(recorded);
+    expect(vm.canRestore(recorded)).toBe(true);
+    expect(vm.restore(start)).toEqual({ ok: true });
+    expect(vm.history().map((record) => record.snapshot)).toEqual([start]);
+    expect(vm.canRestore(successor)).toBe(true);
+    await nextJob();
+    expect(recordedImage.deref()).toBeUndefined();
+    expect(vm.imageOf(successor)!.link?.target.image ?? null).toBeNull();
+    expect(vm.restore(successor)).toEqual({ ok: true });
+  });
+});
+
 const SCRATCH = rootOf(
   script("store gold = 1", "scene start", "  Start.", "end", "", "function scratch()", "  local temp = {marker = 0}", "  temp.marker = 91", "end"),
 );

@@ -24,6 +24,8 @@ export class StorySnapshots {
   protected _unsettled = new Set<SnapshotId>();
   protected _ageAt = AGE_FLOOR;
   protected _handing: readonly ProgramImage[] = [];
+  protected _recordedLength = 0;
+  protected _recordedLast: ProgramImage | null = null;
 
   constructor(protected readonly recorded: () => readonly ProgramImage[]) {}
 
@@ -100,10 +102,12 @@ export class StorySnapshots {
   }
 
   ageUnneeded(): void {
-    this.forgetReleased();
-    this._ageAt = Math.max(AGE_FLOOR, (this._owned.size + this.recorded().length) * 2);
+    const recorded = this.recorded();
+    const needed = this.needed(recorded);
+    this.forgetReleased(needed);
+    this._ageAt = Math.max(AGE_FLOOR, (this._owned.size + recorded.length) * 2);
     if (this._images.size >= this._ageAt) {
-      this.age(null);
+      this.age(null, needed);
     }
   }
 
@@ -116,11 +120,16 @@ export class StorySnapshots {
   }
 
   settle(): void {
-    if (this._unsettled.size === 0) {
+    const recorded = this.recorded();
+    const last = recorded[recorded.length - 1] ?? null;
+    const historyChanged = recorded.length !== this._recordedLength || last !== this._recordedLast;
+    this._recordedLength = recorded.length;
+    this._recordedLast = last;
+    if (this._unsettled.size === 0 && !(historyChanged && this._released.size > 0)) {
       return;
     }
-    const needed = this.needed();
-    for (const id of this._unsettled) {
+    const needed = this.needed(recorded);
+    for (const id of historyChanged ? [...this._released] : this._unsettled) {
       this.forgetUnless(id, needed);
     }
     this._unsettled.clear();
@@ -158,8 +167,7 @@ export class StorySnapshots {
     }
   }
 
-  protected needed(): Set<ProgramImage> {
-    const recorded = this.recorded();
+  protected needed(recorded: readonly ProgramImage[] = this.recorded()): Set<ProgramImage> {
     const needed = new Set<ProgramImage>(recorded);
     const pending = [...recorded, ...this._owned.values()];
     while (pending.length > 0) {
@@ -173,24 +181,20 @@ export class StorySnapshots {
     return needed;
   }
 
-  protected forgetReleased(): void {
-    if (this._released.size === 0) {
-      return;
-    }
-    const needed = this.needed();
+  protected forgetReleased(needed: ReadonlySet<ProgramImage>): void {
     for (const id of [...this._released]) {
       this.forgetUnless(id, needed);
     }
   }
 
-  protected age(adding: ProgramImage | null): void {
-    this.forgetReleased();
+  protected age(adding: ProgramImage | null, known?: ReadonlySet<ProgramImage>): void {
+    const needed = new Set(known ?? this.needed());
+    this.forgetReleased(needed);
     for (const [id, ref] of this._aged) {
       if (!ref.deref()) {
         this.forget(id, null);
       }
     }
-    const needed = this.needed();
     const kept = adding ? [adding, ...dependenciesOf(adding)] : [];
     for (const image of [...kept, ...this._handing]) {
       needed.add(image);
