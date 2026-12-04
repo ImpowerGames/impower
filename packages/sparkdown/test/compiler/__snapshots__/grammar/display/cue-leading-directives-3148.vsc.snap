@@ -116,25 +116,21 @@ text.source.sparkdown [0..329]
  ├─ Newline [186..187]: "\n"
  ├─ string.display.dialogue.inline.sd [187..228]
  │   ├─ punctuation.whitespace.optional.sd [187..189]: "  "
- │   ├─ meta.audio.sd [189..216]
- │   │   ├─ keyword.operator.expression.begin.audio.sd [189..191]: "(("
- │   │   ├─ keyword.control.asset.control.sd [191..195]: "stop"
- │   │   ├─ punctuation.whitespace.required.sd [195..196]: " "
- │   │   ├─ entity.name.type.asset.target.sd [196..201]: "music"
- │   │   ├─ comment.line.sd [201..214]
- │   │   │   └─ entity.tag.sd [201..214]
- │   │   │       ├─ punctuation.whitespace.required.sd [201..202]: " "
- │   │   │       └─ comment.line.sd [202..214]
- │   │   │           └─ entity.tag.sd [202..214]
- │   │   │               ├─ punctuation.definition.comment.sd [202..203]
- │   │   │               │   └─ comment.line.sd [202..203]
- │   │   │               │       └─ entity.tag.begin.sd [202..203]: "#"
- │   │   │               └─ punctuation.definition.comment.content.sd [203..214]
- │   │   │                   └─ punctuation.definition.comment.content.sd [203..214]: " wait) here"
- │   │   └─ keyword.operator.expression.end.audio.sd [214..216]: "))"
- │   ├─ punctuation.whitespace.sd [216..217]: " "
- │   ├─ entity.name.type.dialogue.character.name.sd [217..220]
- │   │   └─ markup.raw.text.sd [217..220]: "ADA"
+ │   ├─ entity.name.type.dialogue.character.name.sd [189..201]
+ │   │   ├─ markup.raw.punctuation.sd [189..191]: "(("
+ │   │   ├─ markup.raw.text.sd [191..195]: "stop"
+ │   │   ├─ markup.raw.space.sd [195..196]: " "
+ │   │   └─ markup.raw.text.sd [196..201]: "music"
+ │   ├─ punctuation.whitespace.extra.sd [201..202]: " "
+ │   ├─ comment.line.sd [202..220]
+ │   │   └─ entity.tag.sd [202..220]
+ │   │       └─ comment.line.sd [202..220]
+ │   │           └─ entity.tag.sd [202..220]
+ │   │               ├─ punctuation.definition.comment.sd [202..203]
+ │   │               │   └─ comment.line.sd [202..203]
+ │   │               │       └─ entity.tag.begin.sd [202..203]: "#"
+ │   │               └─ punctuation.definition.comment.content.sd [203..220]
+ │   │                   └─ punctuation.definition.comment.content.sd [203..220]: " wait) here)) ADA"
  │   ├─ meta.template.expression.operator.colon.sd [220..221]: ":"
  │   ├─ punctuation.whitespace.required.sd [221..222]: " "
  │   └─ string.display.text.chunk.sd [222..228]

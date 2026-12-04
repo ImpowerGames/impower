@@ -65,11 +65,9 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     [`${LEAD}ADA`, LEAD, "ADA"],
     [`((play music a)) ADA`, "((play music a))", "ADA"],
     [`${LEAD} ((play music a)) ADA [angry]`, `${LEAD} ((play music a))`, "ADA"],
-    [`((stop music # wait) here)) ADA`, "((stop music # wait) here))", "ADA"],
     [`[[show illustration a:night]] ADA`, "[[show illustration a:night]]", "ADA"],
-    [`[[show illustration a # note: later]] ADA`, "[[show illustration a # note: later]]", "ADA"],
-    [`((stop music # note: later)) ADA`, "((stop music # note: later))", "ADA"],
     [`[[show illustration a # note\\: later]] ADA`, "[[show illustration a # note\\: later]]", "ADA"],
+    [`[[Draft ${LEAD} ADA`, `[[Draft ${LEAD}`, "ADA"],
   ])("`%s` reads its directives apart from the name and resolves ada with no warning", (line, directives, name) => {
     const { program, messages, cue } = compileLine(line);
     expect(cue).toEqual({ DialogueCharacterDirectives: directives, DialogueCharacterName: name });
@@ -92,8 +90,10 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     [`${TWO} BOB`, "BOB", { DialogueCharacterDirectives: TWO }],
     [`[show illustration a] ADA`, "[show illustration a] ADA", {}],
     [`[[show illustration a] ADA`, "[[show illustration a] ADA", {}],
-    [`[[Draft ${LEAD} ADA`, `[[Draft ${LEAD} ADA`, {}],
     [`ADA ${LEAD}`, `ADA ${LEAD}`, {}],
+    [`[[show illustration a # note: later]] ADA`, "[[show illustration a", {}],
+    [`((stop music # note: later)) ADA`, "((stop music", {}],
+    [`((stop music # wait) here)) ADA`, "((stop music", {}],
   ])("`%s` is read as the name `%s` and warns about that name alone", (line, name, directives) => {
     const { messages, cue } = compileLine(line);
     expect(cue).toEqual({ ...directives, DialogueCharacterName: name });
@@ -170,7 +170,8 @@ describe("a dialogue line that starts with directives keeps its character (#3148
   test.each([
     [`${TWO} ADA [angry]`, { directives: TWO, name: "ADA", variant: "angry" }],
     [`${LEAD} ??? as ada (O.S.)`, { directives: LEAD, name: "???", as: "as", speaker: "ada", parenthetical: "(O.S.)" }],
-    [`((stop music # wait) here)) ADA`, { directives: "((stop music # wait) here))", name: "ADA" }],
+    [`((stop music # wait) here)) ADA`, { name: "((stop music" }],
+    [`[[Draft ${LEAD} ADA`, { directives: `[[Draft ${LEAD}`, name: "ADA" }],
     [`${LEAD} [Ada] Lovelace`, { directives: LEAD, name: "[Ada] Lovelace" }],
     [`${LEAD} as ada`, { directives: LEAD, name: "", as: "as", speaker: "ada" }],
     [`${LEAD} (O.S.)`, { directives: LEAD, name: "", parenthetical: "(O.S.)" }],
@@ -187,5 +188,35 @@ describe("a dialogue line that starts with directives keeps its character (#3148
       }),
     );
     expect(parts).toEqual(expected);
+  });
+
+  test.each([
+    [LEAD],
+    [TWO],
+    [`((play music a))`],
+    [`${LEAD} ((play music a))`],
+    [`[[show illustration a:night]]`],
+    [`[[show illustration a # note\\: later]]`],
+    [`[[Draft ${LEAD}`],
+  ])("the leading directives `%s` read as the same directives do on their own line", (directives) => {
+    const parser = createSparkdownParser();
+    const tokens = (line: string) => {
+      const source = `scene start\n  ${line}\nend\n`;
+      const start = source.indexOf(directives);
+      const end = start + directives.length;
+      const found: string[] = [];
+      parser.parse(source).iterate({
+        enter: (node) => {
+          if (node.from < start || node.to > end) return undefined;
+          if (node.name.startsWith("DialogueCharacter") || /Line_c\d+$/.test(node.name)) return undefined;
+          found.push(`${node.name} ${node.from - start}..${node.to - start}`);
+          return undefined;
+        },
+      });
+      return found;
+    };
+    const alone = tokens(directives);
+    expect(alone.length).toBeGreaterThan(0);
+    expect(tokens(`${directives} ADA: Hello.`)).toEqual(alone);
   });
 });

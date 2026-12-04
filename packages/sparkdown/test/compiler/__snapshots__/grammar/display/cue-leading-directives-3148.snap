@@ -427,65 +427,39 @@ sparkdown [0..329]
  │   │   ├─ InlineDialogue_begin_c2 [189..220]
  │   │   │   └─ DialogueCharacter [189..220]
  │   │   │       ├─ DialogueCharacter_c1 189
- │   │   │       ├─ DialogueCharacter_c2 [189..216]
- │   │   │       │   └─ DialogueCharacterDirectives [189..216]
- │   │   │       │       └─ DialogueCharacterDirectives_c1 [189..216]
- │   │   │       │           └─ AudioCommand [189..216]
- │   │   │       │               ├─ AudioCommand_begin [189..191]
- │   │   │       │               │   ├─ AudioCommand_begin_c1 [189..191]
- │   │   │       │               │   │   └─ AudioBeginMark [189..191]: "(("
- │   │   │       │               │   └─ AudioCommand_begin_c2 191
- │   │   │       │               ├─ AudioCommand_content [191..214]
- │   │   │       │               │   └─ AudioCommandContent [191..214]
- │   │   │       │               │       └─ AudioCommandContent_c1 [191..214]
- │   │   │       │               │           └─ AudioCommandControlled [191..214]
- │   │   │       │               │               ├─ AudioCommandControlled_c1 [191..195]
- │   │   │       │               │               │   └─ AssetCommandControl [191..195]: "stop"
- │   │   │       │               │               ├─ AudioCommandControlled_c2 [195..196]
- │   │   │       │               │               │   └─ RequiredWhitespace [195..196]: " "
- │   │   │       │               │               ├─ AudioCommandControlled_c3 [196..201]
- │   │   │       │               │               │   └─ AssetCommandTarget [196..201]: "music"
- │   │   │       │               │               ├─ AudioCommandControlled_c4 201
- │   │   │       │               │               ├─ AudioCommandControlled_c5 201
- │   │   │       │               │               ├─ AudioCommandControlled_c6 [201..214]
- │   │   │       │               │               │   └─ Tags [201..214]
- │   │   │       │               │               │       ├─ Tags_begin [201..202]
- │   │   │       │               │               │       │   └─ Tags_begin_c1 [201..202]
- │   │   │       │               │               │       │       └─ RequiredWhitespace [201..202]: " "
- │   │   │       │               │               │       ├─ Tags_content [202..214]
- │   │   │       │               │               │       │   └─ Tag [202..214]
- │   │   │       │               │               │       │       ├─ Tag_c1 202
- │   │   │       │               │               │       │       ├─ Tag_c2 [202..203]: "#"
- │   │   │       │               │               │       │       └─ Tag_c3 [203..214]
- │   │   │       │               │               │       │           └─ TagContent [203..214]
- │   │   │       │               │               │       │               ├─ TagContent_begin 203
- │   │   │       │               │               │       │               ├─ TagContent_content [203..214]
- │   │   │       │               │               │       │               │   └─ TagText [203..214]: " wait) here"
- │   │   │       │               │               │       │               └─ TagContent_end 214
- │   │   │       │               │               │       └─ Tags_end 214
- │   │   │       │               │               └─ AudioCommandControlled_c7 214
- │   │   │       │               └─ AudioCommand_end [214..216]
- │   │   │       │                   ├─ AudioCommand_end_c1 214
- │   │   │       │                   ├─ AudioCommand_end_c2 [214..216]
- │   │   │       │                   │   └─ AudioEndMark [214..216]: "))"
- │   │   │       │                   └─ AudioCommand_end_c3 216
- │   │   │       │                       └─ AudioCommand_end_c3 216
- │   │   │       │                           └─ OptionalWhitespace 216
- │   │   │       ├─ DialogueCharacter_c3 [216..217]
- │   │   │       │   └─ Whitespace [216..217]: " "
- │   │   │       ├─ DialogueCharacter_c4 [217..220]
- │   │   │       │   └─ DialogueCharacterName [217..220]
- │   │   │       │       └─ DialogueCharacterName_c1 [217..220]
- │   │   │       │           └─ Word [217..220]: "ADA"
- │   │   │       ├─ DialogueCharacter_c5 220
- │   │   │       ├─ DialogueCharacter_c6 220
- │   │   │       ├─ DialogueCharacter_c7 220
- │   │   │       ├─ DialogueCharacter_c8 220
- │   │   │       ├─ DialogueCharacter_c9 220
- │   │   │       ├─ DialogueCharacter_c10 220
- │   │   │       ├─ DialogueCharacter_c11 220
- │   │   │       ├─ DialogueCharacter_c12 220
- │   │   │       └─ DialogueCharacter_c13 220
+ │   │   │       ├─ DialogueCharacter_c2 189
+ │   │   │       ├─ DialogueCharacter_c3 189
+ │   │   │       ├─ DialogueCharacter_c4 [189..201]
+ │   │   │       │   └─ DialogueCharacterName [189..201]
+ │   │   │       │       └─ DialogueCharacterName_c1 [189..201]
+ │   │   │       │           ├─ LiteralDirectiveOpener [189..191]: "(("
+ │   │   │       │           ├─ Word [191..195]: "stop"
+ │   │   │       │           ├─ Space [195..196]: " "
+ │   │   │       │           └─ Word [196..201]: "music"
+ │   │   │       ├─ DialogueCharacter_c5 201
+ │   │   │       ├─ DialogueCharacter_c6 201
+ │   │   │       ├─ DialogueCharacter_c7 201
+ │   │   │       ├─ DialogueCharacter_c8 201
+ │   │   │       ├─ DialogueCharacter_c9 [201..202]
+ │   │   │       │   └─ ExtraWhitespace [201..202]: " "
+ │   │   │       ├─ DialogueCharacter_c10 202
+ │   │   │       ├─ DialogueCharacter_c11 202
+ │   │   │       ├─ DialogueCharacter_c12 202
+ │   │   │       └─ DialogueCharacter_c13 [202..220]
+ │   │   │           └─ Tags [202..220]
+ │   │   │               ├─ Tags_begin 202
+ │   │   │               │   └─ Tags_begin_c1 202
+ │   │   │               ├─ Tags_content [202..220]
+ │   │   │               │   └─ Tag [202..220]
+ │   │   │               │       ├─ Tag_c1 202
+ │   │   │               │       ├─ Tag_c2 [202..203]: "#"
+ │   │   │               │       └─ Tag_c3 [203..220]
+ │   │   │               │           └─ TagContent [203..220]
+ │   │   │               │               ├─ TagContent_begin 203
+ │   │   │               │               ├─ TagContent_content [203..220]
+ │   │   │               │               │   └─ TagText [203..220]: " wait) here)) ADA"
+ │   │   │               │               └─ TagContent_end 220
+ │   │   │               └─ Tags_end 220
  │   │   ├─ InlineDialogue_begin_c3 [220..221]
  │   │   │   └─ ColonSeparator [220..221]: ":"
  │   │   ├─ InlineDialogue_begin_c4 [221..222]
