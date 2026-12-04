@@ -99,6 +99,12 @@ export class StorySnapshots {
     }
   }
 
+  ageUnneeded(): void {
+    if (this._images.size > 0) {
+      this.age(null);
+    }
+  }
+
   settle(): void {
     if (this._unsettled.size === 0) {
       return;
@@ -156,14 +162,15 @@ export class StorySnapshots {
     return needed;
   }
 
-  protected age(adding: ProgramImage): void {
+  protected age(adding: ProgramImage | null): void {
     for (const [id, ref] of this._aged) {
       if (!ref.deref()) {
         this.forget(id, null);
       }
     }
     const needed = this.needed();
-    for (const image of [adding, ...dependenciesOf(adding), ...this._handing]) {
+    const kept = adding ? [adding, ...dependenciesOf(adding)] : [];
+    for (const image of [...kept, ...this._handing]) {
       needed.add(image);
     }
     for (const [id, image] of this._images) {

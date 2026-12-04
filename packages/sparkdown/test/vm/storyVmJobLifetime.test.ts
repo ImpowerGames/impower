@@ -117,3 +117,70 @@ describe("a dropped story VM within one job", () => {
     expect(vm.global("hud")).toEqual({ ok: true, value: { loading: { active: true } } });
   });
 });
+
+const nextJob = async (): Promise<void> => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  live(ObjectValue);
+};
+
+describe("a live story VM across jobs", () => {
+  test("lets a table the host wrote go once the story replaces the table it was written into", async () => {
+    const { vm } = testVm(ROOT, {}, fixedHost());
+    const payload = (() => {
+      expect(vm.setGlobal("hud", {})).toEqual({ ok: true });
+      expect(vm.setHostField(["hud", "loading"], { active: true })).toEqual({ ok: true });
+      const hud = vm.story.state.variablesState.globalEntries.get("hud") as ObjectValue;
+      return new WeakRef(hud.value!.get("loading") as ObjectValue);
+    })();
+    expect(vm.setGlobal("hud", {})).toEqual({ ok: true });
+    await nextJob();
+    expect(payload.deref()).toBeUndefined();
+    expect(vm.global("hud")).toEqual({ ok: true, value: {} });
+  });
+
+  test("stops naming tables the debugger listed once a run follows, after more were listed than the registry keeps", async () => {
+    const { vm } = testVm(ROOT, {}, fixedHost());
+    let first = -1;
+    for (let i = 0; i < 2300; i += 1) {
+      expect(vm.setGlobal("hud", { n: i })).toEqual({ ok: true });
+      const listed = vm.variables({ kind: "globals" })!.find((variable) => variable.name === "hud")!.value;
+      if (listed.kind !== "table") throw new Error("hud is not a table");
+      if (i === 0) first = listed.table;
+    }
+    vm.run();
+    await nextJob();
+    expect(vm.entries(first)).toBeNull();
+  });
+
+  test("stops naming tables after a reset that released more held tables than the registry keeps", async () => {
+    const { vm } = testVm(ROOT, {}, fixedHost());
+    for (let i = 0; i < 1024; i += 1) {
+      const made = vm.callTracked("made", []);
+      if (!made.ok || made.values[0]?.kind !== "table") throw new Error("made returned no table");
+      expect(vm.holdRef(made.values[0])).toBe(true);
+    }
+    vm.reset(1);
+    const made = vm.callTracked("made", []);
+    if (!made.ok || made.values[0]?.kind !== "table") throw new Error("made returned no table");
+    const id = made.values[0].table;
+    for (let i = 1; i < 1100; i += 1) {
+      vm.callTracked("made", []);
+    }
+    await nextJob();
+    expect(vm.entries(id)).toBeNull();
+  });
+
+  test("charges a checkpoint for the earlier keyframe its bridge keeps alive", async () => {
+    const { vm } = testVm(ROOT, {}, fixedHost());
+    const data = "x".repeat(256 * 1024);
+    expect(vm.setGlobal("hud", { data })).toEqual({ ok: true });
+    const old = vm.capture("keyframe");
+    expect(vm.setGlobal("hud", {})).toEqual({ ok: true });
+    const latest = vm.capture("keyframe");
+    vm.releaseSnapshot(old);
+    expect(vm.canRestore(old)).toBe(false);
+    await nextJob();
+    expect(vm.imageOf(latest)!.previous).not.toBeNull();
+    expect(vm.snapshotsSize([latest])).toBeGreaterThan(data.length * 2);
+  });
+});

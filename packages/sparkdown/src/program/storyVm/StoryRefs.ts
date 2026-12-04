@@ -103,6 +103,10 @@ export class StoryRefs {
 
   forgetRecent(): void {
     this._recent.clear();
+    this._ageAt = Math.max(AGE_FLOOR, this._holds.size * 2);
+    if (this._slots.size >= this._ageAt) {
+      this.age();
+    }
   }
 
   invalidate(): void {
@@ -112,6 +116,7 @@ export class StoryRefs {
     this._tables = new WeakMap();
     this._holds.clear();
     this._recent.clear();
+    this._ageAt = AGE_FLOOR;
   }
 
   protected idOf(kind: RefKind, target: object): number {
