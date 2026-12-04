@@ -218,6 +218,48 @@ layout main {
     expect([...holds].filter(([id, n]) => !shown.has(id) && n > 0).map(([, n]) => n)).toEqual([1, 1]);
   });
 
+  test("a row hidden with a transition keeps its items held until its elements go", async () => {
+    const source = `layout main {
+  for it in { {name = "sword"}, {name = "shield"} } do
+    text "{it.name}"
+  end
+}
+`;
+    const h = createHarness(source, 0, { reactive: true, connect: false, holdPresence: true });
+    const holds = new Map<number, number>();
+    const count = (ref: ValueRef, by: number) => {
+      if (ref.kind === "table") holds.set(ref.table, (holds.get(ref.table) ?? 0) + by);
+    };
+    const hold = h.game.vm.holdRef.bind(h.game.vm);
+    const release = h.game.vm.releaseRef.bind(h.game.vm);
+    vi.spyOn(h.game.vm, "holdRef").mockImplementation((ref) => {
+      const held = hold(ref);
+      if (held) count(ref, 1);
+      return held;
+    });
+    vi.spyOn(h.game.vm, "releaseRef").mockImplementation((ref) => {
+      count(ref, -1);
+      release(ref);
+    });
+    await h.reconnect();
+    await flushMicrotasks(10);
+    h.releasePresence();
+    await flushMicrotasks(10);
+    const shown = new Set([...holds].filter(([, n]) => n > 0).map(([id]) => id));
+    expect(shown.size).toBe(2);
+
+    const ui = h.game.module.ui as any;
+    ui.moving = () => true;
+    ui.styled = () => true;
+    ui.refreshLayouts();
+    await flushMicrotasks(10);
+    expect([...shown].map((id) => holds.get(id))).toEqual([1, 1]);
+
+    h.releasePresence();
+    await flushMicrotasks(10);
+    expect([...shown].map((id) => holds.get(id))).toEqual([0, 0]);
+  });
+
   test("a named handler's returned table crosses by id rather than as a copy", async () => {
     const h = createHarness(
       `store count = 0

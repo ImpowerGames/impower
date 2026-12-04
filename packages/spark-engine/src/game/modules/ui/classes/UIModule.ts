@@ -3361,6 +3361,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     };
     collect(element);
+    for (const el of destroyed) {
+      const done = this._onDestroyed.get(el);
+      if (done) {
+        this._onDestroyed.delete(el);
+        done();
+      }
+    }
     if (this._exits.size > 0) {
       this.dropExits((el) => destroyed.has(el));
     }
@@ -6970,9 +6977,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected destroyIteration(it: ForIteration): void {
-    this.removeGroup(it.content);
-    this.releaseEnv(it.scope.env);
+    const retiring = this.removeGroup(it.content);
+    if (retiring.length === 0) {
+      this.releaseEnv(it.scope.env);
+      return;
+    }
+    let left = retiring.length;
+    const destroyed = () => {
+      left -= 1;
+      if (left === 0) {
+        this.releaseEnv(it.scope.env);
+      }
+    };
+    for (const el of retiring) {
+      this._onDestroyed.set(el, destroyed);
+    }
   }
+
+  protected readonly _onDestroyed = new WeakMap<Element, () => void>();
 
   protected releaseEnv(env: ReactiveEnv): void {
     const refs = this._envRefs.get(env);
@@ -6986,15 +7008,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected removeGroup(group: ReactiveGroup): void {
+  protected removeGroup(group: ReactiveGroup): Element[] {
     const retiring = this.moving() && this.styled("hide");
-    for (const el of this.collectNodes(group)) {
+    const roots = this.collectNodes(group);
+    for (const el of roots) {
       if (retiring) {
         this.retireElement(el);
       } else {
         this.destroyElement(el);
       }
     }
+    return retiring ? roots : [];
   }
 
   protected arriveGroup(group: ReactiveGroup): void {
