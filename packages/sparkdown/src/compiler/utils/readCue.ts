@@ -12,6 +12,7 @@ export interface CuePart {
 }
 
 export interface CueReading {
+  directives?: CuePart;
   name: CuePart;
   as?: CuePart;
   speaker?: CuePart;
@@ -46,8 +47,20 @@ const END_OF_CUE = `(?:$|${WS}*$|${WS}*[#]+(?=$|${WS})[^\\r\\n]*$)`;
 
 const CUE_TAIL = `(${WS}*)(${WS}[(][^()\\r\\n]*?[)])?($|${WS}*)(${WS}\\[(?:[^\\[\\r\\n][^\\r\\n]*?)?\\])?`;
 
+const NON_SPACE = `[^${classBody(parseRanges(ONIGURUMA_SPACE_RANGES))}]`;
+
+const SEPARATOR = `(?<!\\\\):(?:${WS}|$|[#]+(?=$|${WS}))`;
+
+const IMAGE_COMMAND_CHAR = `[^\\]\\r\\n]`;
+
+const AUDIO_COMMAND_CHAR = `[^)\\r\\n]`;
+
+const DIRECTIVE = `(?:\\[\\[(?:(?!${SEPARATOR})${IMAGE_COMMAND_CHAR})*?\\]\\]|[(][(](?:(?!${SEPARATOR})${AUDIO_COMMAND_CHAR})*?[)][)])`;
+
+const DIRECTIVES = `(?:${DIRECTIVE}(?:${WS}*${DIRECTIVE})*)`;
+
 const CUE = new RegExp(
-  `^(${WS}*)([^\\r\\n]*?)(?:(${WS}+)(as)(${WS}+)(${DEFINE_NAME}))?${CUE_TAIL}(${END_OF_CUE})$`,
+  `^(${WS}*)(${DIRECTIVES}?)(${WS}*?)((?:${NON_SPACE}[^\\r\\n]*?)?)(?:(${WS}+)(as)(${WS}+)(${DEFINE_NAME}))?${CUE_TAIL}(${END_OF_CUE})$`,
   "u",
 );
 
@@ -96,18 +109,20 @@ export function readCue(cue: string): CueReading {
     starts.push(at);
     at += group.length;
   }
-  const reading: CueReading = { name: part(groups[1]!, starts[1]!) };
-  if (groups[5]) {
-    reading.as = part(groups[3]!, starts[3]!);
-    reading.speaker = part(groups[5], starts[5]!);
+  const reading: CueReading = groups[1]
+    ? { directives: part(groups[1], starts[1]!), name: part(groups[3]!, starts[3]!) }
+    : { name: part(groups[3]!, starts[3]!) };
+  if (groups[7]) {
+    reading.as = part(groups[5]!, starts[5]!);
+    reading.speaker = part(groups[7], starts[7]!);
   }
-  const parenthetical = PARENTHETICAL.exec(groups[7]!);
+  const parenthetical = PARENTHETICAL.exec(groups[9]!);
   if (parenthetical) {
-    reading.parenthetical = part(parenthetical[2]!, starts[7]! + parenthetical[1]!.length);
+    reading.parenthetical = part(parenthetical[2]!, starts[9]! + parenthetical[1]!.length);
   }
-  const variant = VARIANT.exec(groups[9]!);
+  const variant = VARIANT.exec(groups[11]!);
   if (variant?.[2]) {
-    reading.variant = part(variant[2], starts[9]! + variant[1]!.length);
+    reading.variant = part(variant[2], starts[11]! + variant[1]!.length);
   }
   return reading;
 }

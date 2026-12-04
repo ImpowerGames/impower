@@ -68,19 +68,21 @@ sparkdown [0..106]
  │   │   ├─ InlineDialogue_begin_c2 [49..55]
  │   │   │   └─ DialogueCharacter [49..55]
  │   │   │       ├─ DialogueCharacter_c1 49
- │   │   │       ├─ DialogueCharacter_c2 [49..55]
+ │   │   │       ├─ DialogueCharacter_c2 49
+ │   │   │       ├─ DialogueCharacter_c3 49
+ │   │   │       ├─ DialogueCharacter_c4 [49..55]
  │   │   │       │   └─ DialogueCharacterName [49..55]
  │   │   │       │       └─ DialogueCharacterName_c1 [49..55]
  │   │   │       │           └─ Word [49..55]: "Damage"
- │   │   │       ├─ DialogueCharacter_c3 55
- │   │   │       ├─ DialogueCharacter_c4 55
  │   │   │       ├─ DialogueCharacter_c5 55
  │   │   │       ├─ DialogueCharacter_c6 55
  │   │   │       ├─ DialogueCharacter_c7 55
  │   │   │       ├─ DialogueCharacter_c8 55
  │   │   │       ├─ DialogueCharacter_c9 55
  │   │   │       ├─ DialogueCharacter_c10 55
- │   │   │       └─ DialogueCharacter_c11 55
+ │   │   │       ├─ DialogueCharacter_c11 55
+ │   │   │       ├─ DialogueCharacter_c12 55
+ │   │   │       └─ DialogueCharacter_c13 55
  │   │   ├─ InlineDialogue_begin_c3 [55..56]
  │   │   │   └─ ColonSeparator [55..56]: ":"
  │   │   ├─ InlineDialogue_begin_c4 [56..57]
