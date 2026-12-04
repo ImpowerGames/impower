@@ -63,6 +63,27 @@ scene start
 end
 `;
 
+const REACTIVE = `store expanded = true
+
+function toggle()
+  expanded = not expanded
+end
+
+${EXAMPLE.replace(
+  `      dialogue.draft #variant=send #clear {
+        rule
+        text
+      }`,
+  `      dialogue.draft #variant=send #clear {
+        rule
+        if expanded then
+          text.first
+        else
+          text.second
+        end
+      }`,
+)}`;
+
 const EXCHANGE = `define raffles as character with
   name = "RAFFLES"
 end
@@ -268,6 +289,89 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     expect(look(h, draft)).toBe("shown");
     expect(sentSince(h, before, draft, "data-presence", "initial")).toBe(true);
     expect(written(h, draft, before).at(-1)).toEqual({ text: "second reply", instant: false });
+  });
+
+  test("an element `#clear` empties is cleared in the player before the next reply's room is held in it", async () => {
+    const h = await play(TWO_REPLIES);
+    const draft = idOf(h, "dialogue draft");
+    expect(said(h)).toBe("first reply");
+    const from = wire(h).length;
+    await tickUntil(h, "slight problem");
+    await typed(h);
+    expect(look(h, draft)).toBe("held");
+    expect(written(h, draft, from).map((w) => w.text)).toEqual(["", "second reply"]);
+  });
+
+  test("a reactive replacement of the element's text leaf is given the held words again", async () => {
+    const h = await play(REACTIVE);
+    const draft = idOf(h, "dialogue draft");
+    expect(look(h, draft)).toBe("held");
+    const from = wire(h).length;
+    h.game.story.EvaluateFunction("toggle", []);
+    h.game.module.ui.refreshLayouts();
+    await flushMicrotasks(30);
+    expect(said(h)).toBe("slight problem");
+    expect(
+      wire(h)
+        .slice(from)
+        .some((m) => m?.method === "ui/create" && m.params?.name === "text second"),
+    ).toBe(true);
+    expect(look(h, draft)).toBe("held");
+    expect(written(h, draft, from).at(-1)).toEqual({ text: REPLY, instant: true });
+  });
+
+  test("a content-only redisplay writes the held words again before the player sweeps", async () => {
+    const h = await play(EXAMPLE);
+    const draft = idOf(h, "dialogue draft");
+    expect(look(h, draft)).toBe("held");
+    const saved = h.game.saveHere();
+    expect(saved).not.toBeNull();
+    expect(h.game.load(saved!.data)).toBe(true);
+    const from = wire(h).length;
+    const connect = h.game.connect;
+    h.game.connect = h.game.redisplay.bind(h.game);
+    try {
+      await h.reconnect();
+      h.game.module.ui.sweepReconcile();
+      await flushMicrotasks(30);
+    } finally {
+      h.game.connect = connect;
+    }
+    expect(written(h, draft, from).at(-1)).toEqual({ text: REPLY, instant: true });
+  });
+
+  test("an element held before a reconnect shows when the beat the game reconnects at has written it", async () => {
+    const later = await play(EXAMPLE);
+    await tickUntil(later, REPLY);
+    await typed(later);
+    const saved = later.game.saveHere();
+    expect(saved).not.toBeNull();
+
+    const h = await play(EXAMPLE);
+    const draft = idOf(h, "dialogue draft");
+    expect(look(h, draft)).toBe("held");
+    expect(h.game.loadToResume(saved!.data)).toBe(true);
+    await h.reconnect();
+    h.game.start();
+    await flushMicrotasks(10);
+    await settle(h);
+    expect(said(h)).toBe(REPLY);
+    const restored = idOf(h, "dialogue draft");
+    expect(restored).toBe(draft);
+    expect(look(h, restored)).toBe("shown");
+    expect(written(h, restored).at(-1)?.text).toBe(REPLY);
+  });
+
+  test("a line that ends with `>>` in a stream that waits for a click gathers the reply, which holds its room", async () => {
+    const h = await play(CLICKED.replace("doors locked", "doors locked >>"));
+    const draft = idOf(h, "dialogue draft");
+    expect(said(h)).toBe("slight problem");
+    expect(look(h, draft)).toBe("absent");
+    await typed(h);
+    await press(h);
+    expect(said(h)).toBe("doors locked");
+    expect(look(h, draft)).toBe("held");
+    expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: true });
   });
 
   test("a stream that waits for a click at each line, in a layout the script opened, writes the element when its line starts", async () => {

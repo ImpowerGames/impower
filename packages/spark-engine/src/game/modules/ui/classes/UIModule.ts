@@ -1627,6 +1627,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.flushUIBatch();
     this._sweptBeforePlay = false;
     this.emit(BeginReconcileMessage.type.notification({ content: true }));
+    for (const room of this._heldRoom.values()) {
+      room.signature = "";
+    }
     this._game.vm.takeChanges();
     await Promise.all([
       this.text.change(
@@ -5698,6 +5701,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _heldRoom = new Map<Element, { target: string; signature: string }>();
 
+  protected _heldIds = new Set<string>();
+
   protected _groupTails = new WeakMap<ReactiveGroup, () => Element | null>();
 
   protected mountStream(
@@ -7299,6 +7304,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       void this.text.restoreOnto(target, elements);
     }
     this.streams.remounted(replaced);
+    this.streams.rewriteHeld();
   }
 
   protected slotsOf(el: Element): Element[] {
@@ -9317,7 +9323,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.noteHidden(targetEl, true);
         }
         const writing = targetEls.filter((el) => !leaving.includes(el));
-        const held = sequence ? writing.filter((el) => $._heldRoom.delete(el)) : [];
+        const held = sequence
+          ? writing.filter((el) => {
+              const room = $._heldRoom.delete(el);
+              return $._heldIds.delete(el.id) || room;
+            })
+          : [];
         for (const targetEl of writing) {
           if (sequence) {
             $.noteHidden(targetEl, false);
@@ -10786,6 +10797,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._mounted.clear();
       }
 
+      rewriteHeld(): void {
+        for (const room of $._heldRoom.values()) {
+          room.signature = "";
+        }
+        this.hold();
+      }
+
       hold(settled?: Element): void {
         if ($.context?.system?.simulating) {
           return;
@@ -10796,14 +10814,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           if (!root || !$.attached(root)) {
             continue;
           }
-          const within = (el: Element) => {
-            for (let node: Element | null = el; node; node = node.parent) {
-              if (node === root) {
-                return true;
-              }
-            }
-            return false;
-          };
           const claimed = new Set<Element>();
           const lines = this._line ? [this._line, ...ahead] : ahead;
           const first = lines.length - ahead.length;
@@ -10813,7 +10823,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 continue;
               }
               for (const el of $.lineTargets(target, line)) {
-                if (claimed.has(el) || !within(el) || $.insideStream(el) || $.insideCast(el)) {
+                if (
+                  claimed.has(el) ||
+                  !$.isWithin(el, root) ||
+                  $.insideStream(el) ||
+                  $.insideCast(el)
+                ) {
                   continue;
                 }
                 claimed.add(el);
@@ -10837,6 +10852,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           held.delete(el);
           if (!next && $.attached(el)) {
+            $._heldIds.delete(el.id);
             $.updateElement(el, {
               style:
                 $.contentsOf(el).size === 0
@@ -10857,6 +10873,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         for (const [el, next] of plan) {
           held.set(el, { target: next.target, signature: JSON.stringify(next) });
+          $._heldIds.add(el.id);
           $.noteHidden(el, true);
           $.updateElement(el, {
             style: { display: null, visibility: "hidden" },
@@ -10866,6 +10883,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             },
           });
           $.flushUIBatch();
+          void $.emitSettled(
+            WriteTextMessage.type.request({
+              target: next.target,
+              instructions: [],
+              instant: true,
+              elements: [el.id],
+            }),
+          );
           void $.emitSettled(
             WriteTextMessage.type.request({
               target: next.target,
