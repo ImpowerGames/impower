@@ -13,4 +13,9 @@ describe("a multi-line method on a define's header line (I-3156)", () => {
       }
     }
   });
+  test("Format Document leaves the define's `end` below a header-line call at the define's indentation", () => {
+    for (const spacing of [" ", "   "]) {
+      expect(formatSource(`define X with${spacing}print(1)\nend${STORY}`), JSON.stringify(spacing)).toMatch(/^define X with print\(1\)\nend\n/);
+    }
+  });
 });
