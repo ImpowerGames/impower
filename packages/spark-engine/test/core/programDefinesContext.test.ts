@@ -4,8 +4,8 @@ import {
   configurePlayerCompiler,
 } from "../../../../scripts/bench/benchProject";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import { buildDefinesContext } from "../../src/game/core/utils/buildContextFromStory";
+import { programDefinesOf } from "../harness/compileProgram";
 
 function context(files: any[]) {
   const compiler = new SparkdownCompiler();
@@ -16,7 +16,7 @@ function context(files: any[]) {
     startFrom,
   } as never).program;
   expect(program.chunks).toBeDefined();
-  return buildDefinesContext(new ProgramStory(program.chunks!) as never);
+  return buildDefinesContext(programDefinesOf(program));
 }
 
 const script = (uri: string, text: string) => ({

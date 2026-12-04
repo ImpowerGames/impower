@@ -649,8 +649,7 @@ export const startStoryAt = (story: ProgramStory, plan: StartPlan): void => {
     story.ResetState();
   }
   applyStartValues(story, plan);
-  if (plan.from === START_FLOW_NAME) {
-    story.ChooseStart();
+  if (plan.from === START_FLOW_NAME && !plan.args?.length) {
     return;
   }
   story.ChoosePathString(

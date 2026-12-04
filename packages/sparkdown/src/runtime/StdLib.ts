@@ -5,7 +5,8 @@ import { StepLimitExceeded, StoryException } from "./StoryException";
 import { drawStoryRandom } from "./StoryRandom";
 import { ambientReads } from "./AmbientReads";
 import { Void } from "./Void";
-import { scanned, scannedTable, stripStyleCodes } from "./displayStyle";
+import { scanned, stripStyleCodes } from "../display/displayStyle";
+import { scannedTable } from "./displayTables";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
 import {
   ObjectValue,

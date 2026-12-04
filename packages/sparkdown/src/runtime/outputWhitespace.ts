@@ -8,7 +8,7 @@ import {
   isTagCodeCharacter,
   readTagCode,
   tagCode,
-} from "./displayStyle";
+} from "../display/displayStyle";
 
 function withoutEscapes(str: string): string {
   let sb = new StringBuilder();
