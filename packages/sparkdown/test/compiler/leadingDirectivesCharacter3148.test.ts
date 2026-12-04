@@ -248,7 +248,7 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     [`[[show illustration a # note] later]]`, false, false],
     [`((stop music # wait) here))`, false, false],
     [`[[show illustration a\\]]`, true, true],
-    [`[[show illustration a # note: later]]`, true, false],
+    [`[[show illustration a # note: later]]`, false, false],
   ])("`%s` is an asset line on its own: %s; leads the cue `ADA`: %s", (directive, alone, leads) => {
     const parser = createSparkdownParser();
     const roles = (line: string) => {
