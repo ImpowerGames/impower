@@ -6065,8 +6065,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     if (!hasValue && node.content) {
       const only = node.content.length === 1 ? node.content[0] : undefined;
-      if (only && only.kind === "binding") {
-        const propValue: PropValue = { kind: "binding", binding: only.binding };
+      const propValue: PropValue | undefined =
+        only && only.kind === "binding"
+          ? { kind: "binding", binding: only.binding }
+          : this.contentHasBinding(node.content)
+            ? { kind: "content", content: node.content }
+            : undefined;
+      if (propValue) {
         const { value: resolved, deps } = this.tracked(() =>
           this.resolveProp(propValue, scope.env),
         );

@@ -79,6 +79,40 @@ layout main {
     expect(updated.at(-1)).toBe("shown: {name = Ada, self = {...}}");
   });
 
+  test("a label-defaulted option value tracks a table in mixed content", async () => {
+    const h = createHarness(
+      `store hero = { name = "Ada" }
+store choice = ""
+function rename()
+  hero.name = "Bea"
+end
+
+layout form {
+  dropdown #value={choice} {
+    option "Hero: {hero}"
+  }
+  button "Rename" @click=rename
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const created = h
+      .snapshotFiltered("ui/create")
+      .find((m: any) => m.params?.type === "option") as any;
+    expect(created?.params?.attributes?.value).toBe("Hero: {name = Ada}");
+    const buttonId = h.observedElementIds().at(-1);
+    expect(buttonId).toBeTruthy();
+    h.reset();
+    h.emitEvent("click", buttonId!);
+    await flushMicrotasks(10);
+    const valueUpdate = h
+      .snapshotFiltered("ui/update")
+      .find((m: any) => m.params?.attributes?.value === "Hero: {name = Bea}");
+    expect(valueUpdate).toBeTruthy();
+  });
+
   test("a change inside the table updates the layout text", async () => {
     const h = createHarness(
       `store hero = { stats = { hp = 3 } }
