@@ -76,7 +76,8 @@ end
   ])("the game reads the cue after leading directives joined by %s, as VS Code's grammar does", (_label, separator) => {
     const header = `[[show illustration a]]${separator}[[animate backdrop with shake]] ADA [angry]`;
     const reading = readCue(` ${header}`);
-    expect(reading.name.text).toBe(`[[show illustration a]]${separator}[[animate backdrop with shake]] ADA`);
+    expect(reading.directives?.text).toBe(`[[show illustration a]]${separator}[[animate backdrop with shake]]`);
+    expect(reading.name.text).toBe("ADA");
     expect(reading.variant?.text).toBe("angry");
   });
 });
