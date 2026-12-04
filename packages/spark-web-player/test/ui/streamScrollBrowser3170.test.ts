@@ -32,14 +32,22 @@ const lines = (from: number, to: number) =>
     (_, i) => `  RAFFLES: ${message(from + i)}${from + i === to ? " >" : ""}`,
   ).join("\n");
 
-const THREAD = `define RAFFLES as character with
+const thread = ({ smooth = false, wrapped = false } = {}) => `define RAFFLES as character with
   name = "RAFFLES"
 end
 
 layout phone {
-  stream.thread #height=240px {
+${
+  wrapped
+    ? `  thread #height=240px {
+    stream.messages {
+      dialogue.bubble { text }
+    }
+  }`
+    : `  stream.thread.messages #height=240px {
     dialogue.bubble { text }
-  }
+  }`
+}
 }
 
 stream phone {
@@ -50,7 +58,10 @@ stream phone {
 
 style thread {
   overflow-y = auto
-  pointer-events = auto
+  pointer-events = auto${smooth ? "\n  scroll-behavior = smooth" : ""}
+}
+
+style messages {
   gap = 6px
 }
 
@@ -97,13 +108,17 @@ afterAll(async () => {
   rmSync(outDir, { recursive: true, force: true });
 });
 
-const open = async (reducedMotion: "reduce" | "no-preference" = "no-preference") => {
+
+const open = async (
+  options: { smooth?: boolean; wrapped?: boolean } = {},
+  reducedMotion: "reduce" | "no-preference" = "no-preference",
+) => {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 }, reducedMotion });
   const page = await context.newPage();
   page.on("pageerror", (error) => console.error(error.message));
   await page.goto(pathToFileURL(join(outDir, "page.html")).href);
   await page.waitForFunction(() => "stackProbe" in window);
-  await call(page, "start", THREAD, css, "position: relative; width: 640px; height: 480px;");
+  await call(page, "start", thread(options), css, "position: relative; width: 640px; height: 480px;");
   return page;
 };
 
@@ -127,6 +142,11 @@ const expectAtEnd = (sample: ScrollSample, n: number) => {
   near(newest.bottom, sample.client, `${message(n)} at the bottom of the box`);
 };
 
+const SCROLLERS = [
+  { name: "the stream itself", wrapped: false },
+  { name: "the element around the stream", wrapped: true },
+];
+
 describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", () => {
   test("scrolls up to an offset of 0 with its first entry's top edge inside the box", async () => {
     const page = await open();
@@ -143,50 +163,70 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
     }
   }, 120_000);
 
-  test("is at its end after each line of a run lands, in a `clear = never` thread with an earlier run on screen", async () => {
-    const page = await open();
-    try {
-      for (const n of [2, 3, 4, 5, 6]) {
-        for (const sample of (await follow(page, n)).slice(-2)) {
-          expectAtEnd(sample, n);
+  describe.each(SCROLLERS)("when $name scrolls", ({ wrapped }) => {
+    test("is at its end after each line of a run lands, in a `clear = never` thread with an earlier run on screen", async () => {
+      const page = await open({ wrapped });
+      try {
+        for (const n of [2, 3, 4, 5, 6]) {
+          for (const sample of (await follow(page, n)).slice(-2)) {
+            expectAtEnd(sample, n);
+          }
         }
-      }
-      await call(page, "click");
-      for (const n of [7, 8, 9, 10]) {
-        const samples = await follow(page, n);
-        expect(entry(samples.at(-1)!, 1).visibility).toBe("visible");
-        for (const sample of samples.slice(-2)) {
-          expectAtEnd(sample, n);
+        await call(page, "click");
+        for (const n of [7, 8, 9, 10]) {
+          const samples = await follow(page, n);
+          expect(entry(samples.at(-1)!, 1).visibility).toBe("visible");
+          for (const sample of samples.slice(-2)) {
+            expectAtEnd(sample, n);
+          }
         }
+      } finally {
+        await page.context().close();
       }
-    } finally {
-      await page.context().close();
-    }
-  }, 180_000);
+    }, 180_000);
 
-  test("keeps a reader who has scrolled up on the entry they are reading while a run starts and its lines land, and follows again once they scroll to the bottom", async () => {
-    const page = await open();
+    test("keeps a reader who has scrolled up on the entry they are reading while a run starts and its lines land, and follows again once they scroll to the bottom", async () => {
+      const page = await open({ wrapped });
+      try {
+        await follow(page, 6);
+        const reading = await call<ScrollSample>(page, "read", 30);
+        expect(reading.atEnd).toBe(false);
+        const read = entry(reading, 1).top;
+        await call(page, "click");
+        const reserved = await call<ScrollSample>(page, "scrolled");
+        expect(reserved.entries.some((e) => e.reserved), "the run has reserved its room").toBe(true);
+        near(entry(reserved, 1).top, read, "the read entry when the run starts");
+        for (const n of [7, 8, 9, 10]) {
+          for (const sample of await follow(page, n)) {
+            near(entry(sample, 1).top, read, `the read entry while ${message(n)} lands`);
+            expect(sample.atEnd).toBe(false);
+          }
+        }
+        const bottom = await call<ScrollSample>(page, "read", 100_000);
+        expect(bottom.atEnd).toBe(true);
+        await call(page, "click");
+        for (const n of [11, 12, 13]) {
+          const samples = await follow(page, n);
+          expectAtEnd(samples.at(-1)!, n);
+        }
+      } finally {
+        await page.context().close();
+      }
+    }, 180_000);
+  });
+
+  test("stays at its end in every frame of a run when its style asks for smooth scrolling", async () => {
+    const page = await open({ smooth: true });
     try {
       await follow(page, 6);
-      const reading = await call<ScrollSample>(page, "read", 30);
-      expect(reading.atEnd).toBe(false);
-      const read = entry(reading, 1).top;
       await call(page, "click");
       const reserved = await call<ScrollSample>(page, "scrolled");
       expect(reserved.entries.some((e) => e.reserved), "the run has reserved its room").toBe(true);
-      near(entry(reserved, 1).top, read, "the read entry when the run starts");
+      expect(reserved.atEnd, "at the end on the frame the run reserves its room").toBe(true);
       for (const n of [7, 8, 9, 10]) {
         for (const sample of await follow(page, n)) {
-          near(entry(sample, 1).top, read, `the read entry while ${message(n)} lands`);
-          expect(sample.atEnd).toBe(false);
+          expect(sample.atEnd, `at the end in every frame while ${message(n)} lands`).toBe(true);
         }
-      }
-      const bottom = await call<ScrollSample>(page, "read", 100_000);
-      expect(bottom.atEnd).toBe(true);
-      await call(page, "click");
-      for (const n of [11, 12, 13]) {
-        const samples = await follow(page, n);
-        expectAtEnd(samples.at(-1)!, n);
       }
     } finally {
       await page.context().close();
@@ -196,7 +236,7 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
 
 describe("in Chromium, under the reader's reduced-motion setting (I-3170)", () => {
   test("the stream jumps to its end as each line lands", async () => {
-    const page = await open("reduce");
+    const page = await open({}, "reduce");
     try {
       for (const n of [2, 3, 4, 5, 6]) {
         const samples = await follow(page, n);

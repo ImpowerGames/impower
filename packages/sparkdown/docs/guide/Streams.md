@@ -89,7 +89,7 @@ style thread {
 }
 ```
 
-`pointer-events = auto` lets the reader scroll the stream with the wheel or a finger. Scroll up to reread, and it stays where you are until you scroll back to the bottom. Under the reader's reduced-motion setting it jumps instead of scrolling smoothly. A stream with `stack = bottom`, [described below](#stacking-from-the-bottom), scrolls the same way: its first entry can be scrolled into view, it stays at its newest entry as each line lands, and the entries you are rereading stay where they are while a run makes room for its lines and while those lines land. Its newest entry always lands at the bottom, so it holds its end without scrolling.
+`pointer-events = auto` lets the reader scroll the stream with the wheel or a finger. Scroll up to reread, and it stays where you are until you scroll back to the bottom. Under the reader's reduced-motion setting it jumps instead of scrolling smoothly. A stream with `stack = bottom`, [described below](#stacking-from-the-bottom), scrolls the same way: its first entry can be scrolled into view, it stays at its end as each line lands, and the entries you are rereading stay where they are while a run makes room for its lines and while those lines land. Each new line lands at the bottom, so the stream holds its end without scrolling, even when its style asks for smooth scrolling. An `order` you give the entries can place the newest one above the end, and the stream still holds its end.
 
 Saves and checkpoints keep the entries. The preview on a line and a step back show the entries the game would have at that line.
 

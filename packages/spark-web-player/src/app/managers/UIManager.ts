@@ -1003,6 +1003,13 @@ export default class UIManager extends Manager {
           !child.hasAttribute(STREAM_RESERVED_ATTRIBUTE) && "offsetTop" in child,
       );
     const layoutTop = (node: HTMLElement) => offsetTopOf(node) - offsetTopOf(el);
+    const jump = (top: number) => {
+      if (typeof el.scrollTo === "function") {
+        el.scrollTo({ top, behavior: "instant" });
+      } else {
+        el.scrollTop = top;
+      }
+    };
     const remember = (stream: HTMLElement) => {
       const viewTop = el.getBoundingClientRect().top + el.clientTop;
       const node = placed(stream).find(
@@ -1020,7 +1027,7 @@ export default class UIManager extends Manager {
       }
       if (follow.pinned) {
         follow.moving = false;
-        el.scrollTop = el.scrollHeight - el.clientHeight;
+        jump(el.scrollHeight - el.clientHeight);
         return;
       }
       const anchor = follow.anchor;
@@ -1030,7 +1037,7 @@ export default class UIManager extends Manager {
       ) {
         const at = layoutTop(anchor.node);
         if (at !== anchor.at) {
-          el.scrollTop += at - anchor.at;
+          jump(el.scrollTop + at - anchor.at);
           anchor.at = at;
         }
         return;

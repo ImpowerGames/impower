@@ -308,7 +308,10 @@ function hiddenMove(markup: string) {
   return result;
 }
 
-const streamOf = () => document.querySelector<HTMLElement>("#game-ui .stream")!;
+const scrollerOf = () => {
+  const stream = document.querySelector<HTMLElement>("#game-ui .stream")!;
+  return ["auto", "scroll"].includes(getComputedStyle(stream).overflowY) ? stream : stream.parentElement!;
+};
 
 interface ScrollSample {
   shown: string;
@@ -320,7 +323,7 @@ interface ScrollSample {
 }
 
 function scrolled(): ScrollSample {
-  const el = streamOf();
+  const el = scrollerOf();
   const box = el.getBoundingClientRect();
   return {
     shown: shown(),
@@ -342,7 +345,7 @@ function scrolled(): ScrollSample {
 }
 
 async function still() {
-  const el = streamOf();
+  const el = scrollerOf();
   let last = Number.NaN;
   let steady = 0;
   for (let i = 0; i < 300 && steady < 5; i += 1) {
@@ -354,9 +357,9 @@ async function still() {
 }
 
 async function read(top: number) {
-  const el = streamOf();
+  const el = scrollerOf();
   el.dispatchEvent(new WheelEvent("wheel", { deltaY: top - el.scrollTop }));
-  el.scrollTop = top;
+  el.scrollTo({ top, behavior: "instant" });
   return still();
 }
 
