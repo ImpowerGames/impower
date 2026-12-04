@@ -30,6 +30,14 @@ describe("Builtins (ported from inkjs)", () => {
     expect(runToEnd(ctx.story)).toBe("0\n");
   });
 
+  test("a constructed story whose start scene takes parameters runs from its beginning and saves", () => {
+    const ctx = makeRuntimeStoryFromSource(
+      "scene start(x)\n  Hello {x} turn {count.turns()}.\n  done\nend\n",
+    );
+    expect(runToEnd(ctx.story)).toBe("Hello nil turn 0.\n");
+    expect(() => ctx.story.state.toJson()).not.toThrow();
+  });
+
   test("a start plan with arguments binds the start scene's parameters and begins a turn", () => {
     const ctx = makeRuntimeStoryFromSource(
       "scene start(a)\n  Value {a} turn {count.turns()}.\n  done\nend\n",

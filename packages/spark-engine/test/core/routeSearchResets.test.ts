@@ -160,11 +160,11 @@ describe("route search resets (#650)", () => {
     const game = newGame(program);
     const story = game.story as any;
     const hookBefore = story.onExecute;
-    const originalChoosePathString = story.ChoosePathString.bind(story);
+    const originalStartsAway = story.startsAwayFromStoryStart.bind(story);
     let thrown = false;
-    story.ChoosePathString = () => {
+    story.startsAwayFromStoryStart = () => {
       thrown = true;
-      story.ChoosePathString = originalChoosePathString;
+      story.startsAwayFromStoryStart = originalStartsAway;
       throw new Error("planted failure inside the search");
     };
 

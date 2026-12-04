@@ -1013,6 +1013,11 @@ export class ProgramStory implements StoryEngine {
     const place = start === undefined ? undefined : this.root.place(start);
     if (place) {
       this.land(place, [], 0);
+      const entry = this.flowEntryTarget({ position: place, symbol: start! });
+      if (entry) {
+        arrangeArgsFor(this, entry, 0);
+        this.land(place, this._state.blockStack, this.keptFlowScopes(place, start));
+      }
       this._start = { symbol: start!, ...place };
     } else {
       this._state.position = null;
