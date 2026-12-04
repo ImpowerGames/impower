@@ -5,13 +5,15 @@ import { dumpTree, stripAnsi } from "./grammarSnapshot";
 
 const STORY = "scene start\n  Hello.\nend\n";
 
-const SPACINGS: [text: string, readings: string[]][] = [
+const MISSING_AS = "0:7-0:19 This define header is missing `as` between `X` and `typewriter`: `define X as typewriter with`.";
+
+const SPACINGS: [text: string, readings: string[], errors?: string[]][] = [
   ["define X with f()\n  return 1\n  end\nend\n", ["f:method"]],
   ["define X with  f()\n  return 1\n  end\nend\n", ["f:method"]],
   ["define X with   f()\n return 1\n  end\nend\n", ["f:method"]],
   ["define X with --[[c]] f()\nreturn 1\n  end\nend\n", ["f:method"]],
   ["define X with\tf()\n  return 1\n  end\nend\n", ["f:method"]],
-  ["define X typewriter with --[[c]]   f()\n return 1\n  end\nend\n", ["f:method"]],
+  ["define X typewriter with --[[c]]   f()\n return 1\n  end\nend\n", ["f:method"], [MISSING_AS]],
   ["define X with  f()\n  return 1\n  end\n  g()\n    return 2\n  end\nend\n", ["f:method", "g:method"]],
   ["function outer()\n  define X with   f()\n   return 1\n    end\n  end\nend\n", ["f:method"]],
 ];
@@ -29,11 +31,11 @@ const LEADING_COMMENT_PAIRS: [commented: string, plain: string][] = [
 ];
 
 describe("the lines below a define header-line method read the same whatever the spacing before its name (I-3156)", () => {
-  for (const [define, readings] of SPACINGS) {
+  for (const [define, readings, expectedErrors = []] of SPACINGS) {
     const text = `${define}${STORY}`;
     test(`${JSON.stringify(define)}: the method keeps its body and its end`, () => {
       expect(methodReadings(text), stripAnsi(dumpTree(text))).toEqual(readings);
-      expect(errors(text), stripAnsi(dumpTree(text))).toEqual([]);
+      expect(errors(text), stripAnsi(dumpTree(text))).toEqual(expectedErrors);
     });
     test(`${JSON.stringify(define)}: engines agree`, async () => {
       const result = await compareEnginesFull(text);
