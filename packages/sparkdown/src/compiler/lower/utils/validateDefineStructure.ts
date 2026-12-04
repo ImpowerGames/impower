@@ -191,7 +191,7 @@ export function validateDefineStructure(
   let child = content.firstChild;
   let comment: SyntaxNode | null = null;
   while (child && isTrivia(child)) {
-    if (child.name.includes("Comment")) comment = child;
+    if (!TRIVIA.has(child.name)) comment = child;
     child = child.nextSibling;
   }
   if (!child) return diagnostics;
@@ -212,14 +212,27 @@ export function validateDefineStructure(
   }
   const unexpected = lineTextSpan(child.from, content.to, ctx);
   if (!unexpected) return diagnostics;
+  const isWord = (n: SyntaxNode, word: string) =>
+    ctx.read(n.from, n.to) === word;
+  let withNode: SyntaxNode | null = null;
+  for (
+    let sibling: SyntaxNode | null = child;
+    sibling && onHeaderLine(sibling.from) && !withNode;
+    sibling = sibling.nextSibling
+  ) {
+    if (isWord(sibling, "with")) withNode = sibling;
+    else if (isTrivia(sibling) && !TRIVIA.has(sibling.name)) comment = sibling;
+  }
   const commentText =
-    comment && onHeaderLine(comment.from)
+    withNode && comment && onHeaderLine(comment.from)
       ? lineTextSpan(comment.from, comment.to, ctx)
       : null;
-  const literalParent = onHeaderLine(unexpected.from)
-    ? /^as\s+(\S+)\s+with\b/.exec(unexpected.text)
-    : null;
-  if (commentText && onHeaderLine(unexpected.from) && /^with\b/.test(unexpected.text)) {
+  const asName = withNode ? child.resolveInner(child.from, 1) : null;
+  const parent =
+    withNode && asName && asName.from === child.from && isWord(asName, "as")
+      ? lineTextSpan(asName.to, withNode.from, ctx)
+      : null;
+  if (commentText) {
     diagnostics.push(
       error(
         `The comment \`${commentText.text}\` before \`with\` stops this define header from being read. Move the comment after \`with\`.`,
@@ -227,13 +240,12 @@ export function validateDefineStructure(
         commentText.to,
       ),
     );
-  } else if (literalParent) {
-    const parentFrom = unexpected.from + literalParent[0].indexOf(literalParent[1]!, 2);
+  } else if (parent) {
     diagnostics.push(
       error(
-        `\`${literalParent[1]}\` cannot be an \`as\` parent. ${NAME_RULE}`,
-        parentFrom,
-        parentFrom + literalParent[1]!.length,
+        `\`${parent.text}\` cannot be an \`as\` parent. ${NAME_RULE}`,
+        parent.from,
+        parent.to,
       ),
     );
   } else if (onHeaderLine(unexpected.from)) {

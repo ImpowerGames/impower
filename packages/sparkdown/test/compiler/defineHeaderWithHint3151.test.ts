@@ -12,9 +12,21 @@ describe("a define header that already has `with`", () => {
     ]);
   });
 
+  test("a block comment between `as` and the parent is named, not the parent", () => {
+    expect(headerErrors(`define X as --[[c]] hero with f() return 1 end end${SCENE}`)).toEqual([
+      "0:12-0:19 The comment `--[[c]]` before `with` stops this define header from being read. Move the comment after `with`.",
+    ]);
+  });
+
   test("a literal parent is named as not being a parent name", () => {
     expect(headerErrors(`define X as true with f() return 1 end end${SCENE}`)).toEqual([
       "0:12-0:16 `true` cannot be an `as` parent. Define names and `as` parents use only A–Z, a–z, 0–9 and `_`, start with a letter or `_`, and may hold an `@` between two of those characters (`mia@night`).",
+    ]);
+  });
+
+  test("a quoted parent with a space is named whole", () => {
+    expect(headerErrors(`define X as "hello world" with f() return 1 end end${SCENE}`)).toEqual([
+      "0:12-0:25 `\"hello world\"` cannot be an `as` parent. Define names and `as` parents use only A–Z, a–z, 0–9 and `_`, start with a letter or `_`, and may hold an `@` between two of those characters (`mia@night`).",
     ]);
   });
 
