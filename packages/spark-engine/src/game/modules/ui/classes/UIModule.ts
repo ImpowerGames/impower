@@ -1104,7 +1104,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return undefined;
     }
     const what = `Error evaluating \`${binding.source ?? exprId}\``;
-    const args = (binding.params ?? []).map((name) => argumentOf(env?.[name]));
+    const params = binding.params ?? [];
+    const unset = params.find((name) => env?.[name] == null);
+    if (unset !== undefined) {
+      if (this._game.vm.hasFunction(exprId)) {
+        this.noteFailedBinding();
+        this.reportRuntimeError(what, `\`${unset}\` has no value`);
+      }
+      return undefined;
+    }
+    const args = params.map((name) => argumentOf(env?.[name]));
     let called: ReturnType<Game["vm"]["callTracked"]>;
     try {
       called = this._game.vm.callTracked(exprId, args);

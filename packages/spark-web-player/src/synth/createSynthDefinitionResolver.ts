@@ -32,17 +32,17 @@ export function createSynthDefinitionResolver(currentGame?: () => Game | undefin
     defines: readonly Define[];
     defaults: Record<string, unknown> | undefined;
   }>();
-  let playing: { vm: Vm; defines: readonly Define[] } | undefined;
+  let inspection: Map<Vm, readonly Define[]> | undefined;
   const playingDefines = (vm: Vm): readonly Define[] => {
-    if (playing?.vm !== vm) {
-      playing = { vm, defines: vm.defines() };
-      queueMicrotask(() => {
-        playing = undefined;
-      });
+    if (!inspection) return vm.defines();
+    let defines = inspection.get(vm);
+    if (!defines) {
+      defines = vm.defines();
+      inspection.set(vm, defines);
     }
-    return playing.defines;
+    return defines;
   };
-  return (program: SparkProgram, binding: string): Record<string, unknown> | undefined => {
+  const resolve = (program: SparkProgram, binding: string): Record<string, unknown> | undefined => {
     const game = currentGame?.();
     if (game?.program === program && game.context[SYNTH_TYPE]) {
       const defaults = getContextEntry(game.context, SYNTH_TYPE, "$default");
@@ -59,4 +59,15 @@ export function createSynthDefinitionResolver(currentGame?: () => Game | undefin
     return binding === "$default" ? compiled.defaults
       : readBinding(compiled.defines, program, binding, compiled.defaults);
   };
+  return Object.assign(resolve, {
+    inspecting<T>(work: () => T): T {
+      const outer = inspection;
+      inspection = outer ?? new Map();
+      try {
+        return work();
+      } finally {
+        inspection = outer;
+      }
+    },
+  });
 }

@@ -118,6 +118,25 @@ layout main {
     expect(runtimeErrors(h)).toEqual([]);
   });
 
+  test("a component binding whose argument has no value reports it and shows nothing", async () => {
+    const h = createHarness(
+      `component detail_card(detail) {
+  text "detail: {detail or 'fallback'}"
+}
+layout main {
+  detail_card()
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const texts = spanTexts(h, "ui/create");
+    expect(texts).toContain("detail: ");
+    expect(texts).not.toContain("detail: fallback");
+    expect(runtimeErrors(h)).toHaveLength(1);
+  });
+
   test("a component given a table shows the field a handler changes", async () => {
     const h = createHarness(
       `store hero = {name = "Ada"}
