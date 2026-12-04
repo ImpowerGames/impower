@@ -69,9 +69,12 @@ describe("a corpus the pack step cannot read", () => {
     const buildRoot = join(scratch, "unreadable-build");
     writeCase(corpusRoot, recorded("plays", project("scene start", "  Hello.", "end"), new Map(), [{ op: "createVm" }]));
     packCorpus(corpusRoot, buildRoot);
+    const earlier = join(buildRoot, "from-an-earlier-pack.txt");
+    writeFileSync(earlier, "kept\n");
     mkdirSync(join(corpusRoot, "cases", "packing", "unfinished"));
     expect(() => packCorpus(corpusRoot, buildRoot)).toThrow(/packing\/unfinished/);
     expect(existsSync(join(buildRoot, "packing", "plays", "program.bin"))).toBe(true);
+    expect(readFileSync(earlier, "utf8")).toBe("kept\n");
   });
 });
 

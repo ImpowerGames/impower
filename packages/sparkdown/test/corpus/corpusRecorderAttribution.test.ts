@@ -85,6 +85,30 @@ describe("two concurrent tests", () => {
   });
 });
 
+let releaseSequentialMaker: () => void = () => {};
+let shareSequentialStory: (story: CorpusStory) => void = () => {};
+const sequentialPlayed = new Promise<void>((resolve) => {
+  releaseSequentialMaker = resolve;
+});
+const sequentialShared = new Promise<CorpusStory>((resolve) => {
+  shareSequentialStory = resolve;
+});
+
+describe.concurrent("a concurrent suite holding a sequential test", () => {
+  test.sequential("a sequential test in a concurrent suite that makes a story and waits", async (context) => {
+    shareSequentialStory(recordedStory(scene("Made by the sequential test."), "story", context, recording).story);
+    await sequentialPlayed;
+  });
+});
+
+describe.concurrent("a concurrent suite beside it", () => {
+  test("a test that plays the sequential test's story and skips itself", async (context) => {
+    (await sequentialShared).Continue();
+    releaseSequentialMaker();
+    context.skip();
+  });
+});
+
 describe("a story its test's afterEach plays", () => {
   let pending: CorpusStory | null = null;
 
@@ -111,7 +135,12 @@ test("credits each story to the test whose context made it, and writes only a st
     {
       kind: "unrecordable",
       id: `${AREA}/${caseNameOfTest("a concurrent test that makes a story and waits", 1)}`,
-      reason: "it runs concurrently with other tests, so the steps of its story cannot be tied to the test that ran them",
+      reason: "it or a suite around it runs concurrently with other tests, so the steps of its story cannot be tied to the test that ran them",
+    },
+    {
+      kind: "unrecordable",
+      id: `${AREA}/${caseNameOfTest("a sequential test in a concurrent suite that makes a story and waits", 1)}`,
+      reason: "it or a suite around it runs concurrently with other tests, so the steps of its story cannot be tied to the test that ran them",
     },
     { kind: "written", id: `${AREA}/${hook}` },
   ]);

@@ -49,6 +49,8 @@ describe("which tests the recorder writes cases for", () => {
     expect(testUnrecordableReason({ ...pass, repeats: 1 })).toMatch(/retried or repeated/);
     expect(testUnrecordableReason({ result: { state: "pass", retryCount: 1 } })).toMatch(/retried or repeated/);
     expect(testUnrecordableReason({ ...pass, concurrent: true })).toMatch(/runs concurrently/);
+    expect(testUnrecordableReason({ ...pass, suite: { suite: { concurrent: true } } })).toMatch(/runs concurrently/);
+    expect(testUnrecordableReason({ ...pass, suite: { suite: {} } })).toBeNull();
   });
 });
 

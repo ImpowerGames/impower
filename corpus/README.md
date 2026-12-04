@@ -208,7 +208,7 @@ Expected records are recorded from tests and never typed. A test that drives its
 SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown test/runtime/Choices.test.ts
 ```
 
-- The harness writes a file's cases after the last of its tests has finished. It credits each story to the test whose context made it, so a story that work left running by one test plays while another test runs is still that first test's. It writes the case of a test only when that test's final result is a pass and the test is not marked as expected to fail, retried, repeated or concurrent, since every attempt of a retried or repeated test runs as the same test and vitest does not say which of two concurrent tests a step ran under.
+- The harness writes a file's cases after the last of its tests has finished. It credits each story to the test whose context made it, so a story that work left running by one test plays while another test runs is still that first test's. It writes the case of a test only when that test's final result is a pass and the test is not marked as expected to fail, retried, repeated or concurrent, a test inside a concurrent suite included, since every attempt of a retried or repeated test runs as the same test and vitest does not say which of two tests running at once a step ran under.
 - Before it writes a case, the harness reads the case back from the files it is about to write and replays it, so a written case has replayed with the records it holds.
 - A test that makes a story and never plays it writes no case.
 - A story with a step that ran while the test that made it was not the test vitest was running, its hooks included, is not recorded. So a story another test plays after its own test has finished is not recorded.
@@ -226,6 +226,7 @@ A case proves what the VM returned for the steps the test made. What the compile
 What the TypeScript tools do not prove:
 
 - The harness ties a step to the test vitest is running when the step runs. Work left running by an earlier test that plays a story while that story's own test runs counts as the story's test.
+- The link checks look at each folder when a reader or the harness reaches it. A link another process puts in place of a folder during a read or a write is not detected.
 - Numbers are read as doubles, so a reader cannot tell a whole-number field written with more digits than a double holds from the rounded value.
 - The path rules aim at one file per path on Windows, macOS and Linux file systems. They do not cover every reserved name or length limit of every file system.
 - The pack tests read the build folder with the TypeScript loader. No runner in another language has read it yet.

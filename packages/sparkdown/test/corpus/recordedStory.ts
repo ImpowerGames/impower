@@ -33,12 +33,19 @@ const titlesOf = (test: RecordedTest): string[] => {
   return titles;
 };
 
-export interface RecordedTask {
+interface ScheduledTask {
+  readonly concurrent?: boolean;
+  readonly suite?: ScheduledTask;
+}
+
+const runsConcurrently = (task: ScheduledTask | undefined): boolean =>
+  task !== undefined && (task.concurrent === true || runsConcurrently(task.suite));
+
+export interface RecordedTask extends ScheduledTask {
   readonly result?: { readonly state?: string; readonly retryCount?: number };
   readonly fails?: boolean;
   readonly retry?: number;
   readonly repeats?: number;
-  readonly concurrent?: boolean;
 }
 
 export const passedFinally = (test: RecordedTask): boolean => test.result?.state === "pass" && !test.fails;
@@ -47,8 +54,8 @@ export const testUnrecordableReason = (test: RecordedTask): string | null => {
   if ((test.retry ?? 0) > 0 || (test.repeats ?? 0) > 0 || (test.result?.retryCount ?? 0) > 0) {
     return "it is retried or repeated, and every attempt runs as the same test, so its stories cannot be tied to the attempt that passed";
   }
-  if (test.concurrent) {
-    return "it runs concurrently with other tests, so the steps of its story cannot be tied to the test that ran them";
+  if (runsConcurrently(test)) {
+    return "it or a suite around it runs concurrently with other tests, so the steps of its story cannot be tied to the test that ran them";
   }
   return null;
 };

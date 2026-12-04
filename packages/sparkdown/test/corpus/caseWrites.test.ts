@@ -110,11 +110,7 @@ describe("writing a case", () => {
     fs.symlinkSync(elsewhere, link, "junction");
     expect(() => writeCase(root, caseOf(START))).toThrow(refusal(root));
     expect(fs.readdirSync(elsewhere)).toEqual([]);
-    if (process.platform === "win32") {
-      fs.rmdirSync(link);
-    } else {
-      fs.unlinkSync(link);
-    }
+    unlink(link);
     expect(fs.existsSync(elsewhere)).toBe(true);
   });
 });
