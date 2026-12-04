@@ -434,6 +434,134 @@ describe("in Chromium, a reserved entry whose template root is replaced (I-3167)
   }, 120_000);
 });
 
+const SELECTIVE = (stack: "top" | "bottom", kind: "two" | "steady") => `define RAFFLES as character with
+  name = "RAFFLES"
+end
+
+${
+  kind === "steady"
+    ? `store cells = {}
+store other = false
+
+function refreshOther()
+  other = not other
+end
+
+function toggle()
+  cells = {1}
+end
+
+component swap {
+  for cell in cells do
+    dialogue.second { text "new root" }
+  else
+    dialogue.first { text }
+  end
+}`
+    : `store expanded = true
+
+function toggle()
+  expanded = not expanded
+end
+
+component swap {
+  if expanded then
+    dialogue.first { text }
+  else
+    dialogue.second { text }
+  end
+}
+
+store late = true
+
+function toggleLate()
+  late = not late
+end
+
+component later {
+  if late then
+    dialogue.first { text }
+  else
+    dialogue.second { text }
+  end
+}`
+}
+
+layout phone {
+  thread {
+    stream.messages {
+      swap.dialogue #variant=alternate { text }
+      dialogue.steady { text }
+      ${kind === "two" ? "later.dialogue #variant=late { text }" : ""}
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  stack = ${stack}
+}
+
+scene start
+  [[open phone]]
+  RAFFLES [alternate]: slight problem
+  RAFFLES: doors locked
+  RAFFLES${kind === "two" ? " [late]" : ""}: any ideas
+end
+`;
+
+const inLineOrder = (sample: Sample, texts: readonly string[], label: string) => {
+  expect(sample.entries.map((e) => e.text), label).toEqual(texts);
+  for (let i = 1; i < sample.entries.length; i += 1) {
+    expect(sample.entries[i]!.top, `${label}: "${texts[i]}" below "${texts[i - 1]}"`).toBeGreaterThanOrEqual(
+      sample.entries[i - 1]!.bottom - 0.5,
+    );
+  }
+};
+
+describe("in Chromium, later root replacements in a stream (I-3167)", () => {
+  test.each(["bottom", "top"] as const)(
+    "keep line order when the oldest entry's root and then the newest entry's root are replaced, with stack %s",
+    async (stack) => {
+      const page = await open(SELECTIVE(stack, "two"));
+      try {
+        const before = await call<Sample>(page, "until", "any ideas");
+        inLineOrder(before, LINES, "before");
+        const swapped = await call<Sample>(page, "evaluate", "toggle");
+        expect(branchOf(swapped)).toEqual(["second", undefined, "first"]);
+        inLineOrder(swapped, LINES, "after the oldest swap");
+        const again = await call<Sample>(page, "evaluate", "toggleLate");
+        expect(branchOf(again)).toEqual(["second", undefined, "second"]);
+        inLineOrder(again, LINES, "after the newest swap");
+      } finally {
+        await page.context().close();
+      }
+    },
+    120_000,
+  );
+
+  test.each(["bottom", "top"] as const)(
+    "keep line order when an unrelated refresh runs after a loop replaced the oldest entry's root, with stack %s",
+    async (stack) => {
+      const page = await open(SELECTIVE(stack, "steady"));
+      const texts = ["new root", "doors locked", "any ideas"];
+      try {
+        await call<Sample>(page, "until", "any ideas");
+        const swapped = await call<Sample>(page, "evaluate", "toggle");
+        expect(branchOf(swapped)).toEqual(["second", undefined, undefined]);
+        inLineOrder(swapped, texts, "after the loop's first iteration");
+        const again = await call<Sample>(page, "evaluate", "refreshOther");
+        expect(branchOf(again)).toEqual(["second", undefined, undefined]);
+        inLineOrder(again, texts, "after an unrelated refresh");
+      } finally {
+        await page.context().close();
+      }
+    },
+    120_000,
+  );
+});
+
 describe("in Chromium, under the reader's reduced-motion setting (I-3167)", () => {
   test("the shown entries jump to their new place and the new entry's fade still plays without its slide", async () => {
     const page = await open(PHONE, "reduce");

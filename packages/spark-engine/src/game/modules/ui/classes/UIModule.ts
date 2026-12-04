@@ -3313,7 +3313,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected moveElement(element: Element, before: Element | null): void {
+  protected moveElement(element: Element, before: Element | null, force = false): void {
     const parent = element.parent;
     if (!parent) {
       return;
@@ -3321,7 +3321,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const siblings = parent.children;
     const idx = siblings.indexOf(element);
     const beforeIdx = before ? siblings.indexOf(before) : siblings.length;
-    if (idx >= 0 && idx + 1 === beforeIdx) {
+    if (!force && idx >= 0 && idx + 1 === beforeIdx) {
       return;
     }
     parent.moveChildBefore(element, before);
@@ -6703,10 +6703,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     for (const stream of scope.streams) {
+      const edits = this._screenEdits;
       for (const entry of stream.entries) {
         this.refreshScope(entry.scope, changes);
       }
-      this.streams.settleRoots(stream);
+      if (this._screenEdits !== edits) {
+        this.streams.settleRoots(stream);
+      }
     }
     for (const cast of scope.casts) {
       for (const [id, view] of cast.views) {
@@ -10709,12 +10712,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             this.restate(view, "hidden", mount.bottom);
           }
         }
-        if (!changed) {
+        const ordered = mount.entries.flatMap((view) => view.roots);
+        const owned = new Set(ordered);
+        const placed = mount.element.children.filter((child) => owned.has(child));
+        if (!changed && placed.every((child, i) => child === ordered[i])) {
           return;
         }
-        const ordered = mount.entries.flatMap((view) => view.roots);
-        for (let i = ordered.length - 2; i >= 0; i -= 1) {
-          $.moveElement(ordered[i]!, ordered[i + 1]!);
+        for (const root of ordered) {
+          $.moveElement(root, null, true);
         }
       }
 
