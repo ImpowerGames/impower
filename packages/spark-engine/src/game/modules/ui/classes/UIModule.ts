@@ -1234,9 +1234,26 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return structuredClone(pickImageRecords(this.state as UIState));
   }
 
-  restoreImageRecords(records: ImageRecords): void {
-    this._transientStyleImages?.clear();
-    writeImageRecords(this._state, records);
+  restoreScriptImageRecords(records: ImageRecords): void {
+    const { image, pictureCleared } = structuredClone(records);
+    if (image) {
+      this._state.image = image;
+    } else {
+      delete this._state.image;
+    }
+    if (pictureCleared) {
+      this._state.pictureCleared = pictureCleared;
+    } else {
+      delete this._state.pictureCleared;
+    }
+  }
+
+  liveStyleImages(): Pick<UIState, "styleImage" | "styleImageNames" | "styleConditions"> {
+    return structuredClone({
+      styleImage: this._state.styleImage,
+      styleImageNames: this._state.styleImageNames,
+      styleConditions: this._state.styleConditions,
+    });
   }
 
   noteImageRecordsBeforeWrite(): void {
@@ -2307,28 +2324,34 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  keepStyleImageRecords(kept: Record<string, StyleImageRecord>): void {
-    const records = this._state.styleImage;
-    if (!records) {
-      return;
+  keepLiveStyleImages(live: Pick<UIState, "styleImage" | "styleImageNames" | "styleConditions">): void {
+    const { styleImage, styleImageNames, styleConditions } = structuredClone(live);
+    if (styleImageNames) {
+      this._state.styleImageNames = styleImageNames;
+    } else {
+      delete this._state.styleImageNames;
     }
-    for (const [id, record] of Object.entries(kept)) {
-      const now = records[id];
+    if (styleConditions) {
+      this._state.styleConditions = styleConditions;
+    } else {
+      delete this._state.styleConditions;
+    }
+    for (const [id, record] of Object.entries(styleImage ?? {})) {
       const element = this.findElementById(id);
-      if (!now || !element || JSON.stringify(now) === JSON.stringify(record)) {
+      if (!element) {
         continue;
       }
-      records[id] = structuredClone(record);
+      const records = (this._state.styleImage ??= {});
+      if (JSON.stringify(records[id]) === JSON.stringify(record)) {
+        continue;
+      }
+      records[id] = record;
       this.redrawStyleImageHolder(element, record.shows ?? []);
     }
   }
 
-  protected redrawStyleImageHolder(element: Element, shows: readonly ImageState[]): void {
-    if (this._state.styleImage?.[element.id]?.held) {
-      return;
-    }
-    const picture = this.image.shownIn(shows)?.assets.join(" ");
-    void this.image.writeStyle(this.styleImageTarget(element), element, picture, [], true, false);
+  protected redrawStyleImageHolder(element: Element, shows: ImageState[]): void {
+    void this.image.restoreOn(this.styleImageTarget(element), element, this.pictureShown(shows) ? shows : null);
   }
 
   forgetStyleImageShows(target: string): void {

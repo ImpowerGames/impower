@@ -1458,16 +1458,16 @@ export class Game<T extends M = {}> {
       !this._context.system.previewing
     ) {
       const before = this._coordinator.imageRecordsBefore;
-      const current = before ? this.module.ui.imageRecords().styleImage : undefined;
+      const live = before ? this.module.ui.liveStyleImages() : undefined;
       if (before) {
-        this.module.ui.restoreImageRecords(before);
+        this.module.ui.restoreScriptImageRecords(before);
       }
       this._coordinator = new Coordinator(this, shown, {
         settled: "restored",
         imageRecordsBefore: before,
       });
-      if (current) {
-        this.module.ui.keepStyleImageRecords(current);
+      if (live) {
+        this.module.ui.keepLiveStyleImages(live);
       }
     }
     const ending = this.shownEnding;
