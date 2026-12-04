@@ -39,8 +39,32 @@ describe("the workspace store's first state", () => {
     expect(workspace.current.panes.assets.panel).toBe("urls");
     expect(workspace.current.preview.modes.game).toEqual({});
     expect(workspace.current.screen).toEqual({});
-    expect(workspace.current.sync).toEqual({});
+    expect(workspace.current.storage).toEqual({});
+    expect(workspace.current).not.toHaveProperty("sync");
     expect(workspace.current.debug.pinpoints).toEqual({});
+  });
+
+  it.each(["local", "drive-123"])("opens the files already stored under %s", async (id) => {
+    localStorage.setItem("project", id);
+    const workspace = await loadStore();
+    const { default: WorkspaceWindow } =
+      await import("../../src/modules/spark-editor/workspace/WorkspaceWindow");
+    const fs = {
+      readProjectMetadata: vi.fn(async () => "My cached story"),
+      getDirectoryUri: (project: string) => `file://${project}`,
+    };
+    const win = new WorkspaceWindow({ fs } as unknown as ConstructorParameters<typeof WorkspaceWindow>[0]);
+    try {
+      await win.loadProject();
+      expect(workspace.current.project).toMatchObject({
+        id,
+        name: "My cached story",
+        directory: `file://${id}`,
+      });
+      expect(fs.readProjectMetadata).toHaveBeenCalledWith(id, "name");
+    } finally {
+      win.dispose();
+    }
   });
 
   it("reads the local project's layout when no project was loaded", async () => {

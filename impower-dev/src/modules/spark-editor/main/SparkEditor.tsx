@@ -1,6 +1,5 @@
 import { useScrollbarSize } from "@impower/impower-ui/layout";
 import ConflictDialogHost from "../components/conflict-dialog/ConflictDialogHost";
-import { SyncConflictDialog } from "../components/drive-sync";
 import MainWindow from "../components/main-window/MainWindow";
 import { ProblemsDialog } from "../components/problems";
 import { RouteSheet } from "../components/preview-route";
@@ -33,7 +32,6 @@ export default function SparkEditor(_props: SparkEditorProps) {
 
       <TrashPanel />
       <ConflictDialogHost />
-      <SyncConflictDialog />
       <ProblemsDialog />
       <RouteSheet />
       <ReplaceProjectDialog />

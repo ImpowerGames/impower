@@ -29,9 +29,8 @@ export function useCaretPosition(filename: string) {
 
 export function useScriptReadonly() {
   return useComputed(() => {
-    const status = workspace.state.value.sync?.status;
+    const status = workspace.state.value.storage?.status;
     return (
-      status === "syncing" ||
       status === "loading" ||
       status === "importing" ||
       status === "exporting"

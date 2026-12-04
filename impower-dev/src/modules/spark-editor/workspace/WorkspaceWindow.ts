@@ -97,7 +97,6 @@ import {
   PaneType,
   PanelType,
   Range,
-  SyncStatus,
   WorkspaceCache,
   WritingToolsView,
 } from "@impower/spark-editor-protocol/src/types";
@@ -166,11 +165,6 @@ import workspace, {
   loadedProjectId,
   type ShownBeatDescription,
 } from "./WorkspaceStore";
-import type WorkspaceSync from "./WorkspaceSync";
-import type { AccountInfo } from "./types/AccountInfo";
-import { RemoteStorage } from "./types/RemoteStorageTypes";
-import createTextFile from "./utils/createTextFile";
-import createZipFile from "./utils/createZipFile";
 import { PreviewSaveStore } from "@impower/spark-editor-protocol/src/utils/PreviewSaveStore";
 import { opfsSaveFiles } from "./opfsSaveFiles";
 import { countProjectFiles } from "./replaceProject";
@@ -232,7 +226,6 @@ export default class WorkspaceWindow {
 
   protected _workspace: {
     fs: WorkspaceFileSystem;
-    sync: WorkspaceSync;
     ls?: WorkspaceLanguageServerAccess;
   };
 
@@ -248,7 +241,6 @@ export default class WorkspaceWindow {
 
   constructor(workspace: {
     fs: WorkspaceFileSystem;
-    sync: WorkspaceSync;
     ls?: WorkspaceLanguageServerAccess;
   }) {
     this._workspace = workspace;
@@ -730,73 +722,6 @@ export default class WorkspaceWindow {
     });
   }
 
-  async signInToGoogleDrive() {
-    try {
-      const info = await this._workspace.sync.google.signIn();
-      this.setAccount(info);
-    } catch (err) {
-      console.error(err);
-      this.clearAccount();
-    }
-  }
-
-  async signOutOfGoogleDrive() {
-    try {
-      this.unloadProject();
-      await this._workspace.sync.google.signOut();
-      this.loadNewProject(WorkspaceConstants.LOCAL_PROJECT_ID);
-      this.clearAccount();
-    } catch (err) {
-      console.error(err);
-    }
-  }
-
-  async openProjectFromDrive() {
-    try {
-      const provider = this._workspace.sync.google;
-      const token = (await provider.getAccess())?.token;
-      if (!token) {
-        return;
-      }
-      this.startPickingRemoteProjectResource();
-      try {
-        const fileId = await provider.pickRemoteProjectFile(token);
-        if (fileId) {
-          this.unloadProject();
-          this.loadNewProject(fileId);
-        }
-      } finally {
-        this.finishPickingRemoteProjectResource();
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  }
-
-  async saveProjectToDrive() {
-    try {
-      if (!this.store.project.id) {
-        return;
-      }
-      const provider = this._workspace.sync.google;
-      const token = (await provider.getAccess())?.token;
-      if (!token) {
-        return;
-      }
-      this.startPickingRemoteProjectResource();
-      try {
-        const folderId = await provider.pickRemoteProjectFolder(token);
-        if (folderId) {
-          await this.saveRemoteProject(folderId);
-        }
-      } finally {
-        this.finishPickingRemoteProjectResource();
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  }
-
   protected _installPrompt: InstallPromptEvent | null = null;
 
   async refreshDeviceStorage() {
@@ -848,27 +773,8 @@ export default class WorkspaceWindow {
     };
   }
 
-  openSyncConflict() {
-    if (this.store.sync.status === "sync_conflict") {
-      workspace.syncConflictOpen.value = true;
-    }
-  }
-
-  closeSyncConflict() {
-    workspace.syncConflictOpen.value = false;
-  }
-
   openTrash() {
     workspace.trashOpen.value = true;
-  }
-
-  async resolveSyncConflict(keep: "device" | "drive") {
-    this.closeSyncConflict();
-    if (keep === "device") {
-      await this.resolveConflictWithPush();
-    } else {
-      await this.resolveConflictWithPull();
-    }
   }
 
   protected _replacementFile?: File;
@@ -1107,14 +1013,6 @@ export default class WorkspaceWindow {
     localStorage.setItem(WorkspaceConstants.LOADED_PROJECT_STORAGE_KEY, id);
   }
 
-  setAccount(info: AccountInfo | null) {
-    workspace.account.value = info ?? null;
-  }
-
-  clearAccount() {
-    workspace.account.value = null;
-  }
-
   protected handleShowDocument = async (
     message: ShowDocumentMessage.Request,
   ) => {
@@ -1133,9 +1031,7 @@ export default class WorkspaceWindow {
       label ?? "Edit",
       metadata?.action?.kind as EditorEditKind | undefined,
     );
-    if (result.applied) {
-      await this.recordScriptChange();
-    } else {
+    if (!result.applied) {
       showSnackbar({ message: failureOf(result, "Nothing was changed.") });
     }
     return ApplyWorkspaceEditMessage.type.response(message.id, result);
@@ -2147,7 +2043,6 @@ export default class WorkspaceWindow {
       const changedName = validName !== previousName;
       if (changedName) {
         await this._workspace.fs.writeProjectMetadata(id, "name", validName);
-        await this.recordScriptChange();
       }
       return changedName;
     }
@@ -2192,7 +2087,6 @@ export default class WorkspaceWindow {
       return check;
     }
     const { referencesUpdated } = rename.result;
-    await this.recordScriptChange();
     this.followRenamedScript(filename, newFilename);
     showSnackbar({
       message:
@@ -2225,26 +2119,6 @@ export default class WorkspaceWindow {
             scripts: { ...scripts, activeEditor: { ...editor, filename: to } },
           },
         },
-      },
-    });
-  }
-
-  startPickingRemoteProjectResource() {
-    this.update({
-      ...this.store,
-      screen: {
-        ...this.store.screen,
-        pickingResource: true,
-      },
-    });
-  }
-
-  finishPickingRemoteProjectResource() {
-    this.update({
-      ...this.store,
-      screen: {
-        ...this.store.screen,
-        pickingResource: false,
       },
     });
   }
@@ -2566,28 +2440,6 @@ export default class WorkspaceWindow {
     this.launch("press");
   }
 
-  unloadProject() {
-    const id = WorkspaceConstants.LOCAL_PROJECT_ID;
-    this.setStoryFrontMatter({});
-    this.update({
-      ...this.store,
-      project: {
-        ...this.store.project,
-        id,
-        directory: this._workspace.fs.getDirectoryUri(id),
-        name: undefined,
-      },
-      sync: {
-        ...this.store.sync,
-        status: "loading",
-      },
-      screen: {
-        ...this.store.screen,
-        editingName: false,
-      },
-    });
-  }
-
   loadNewProject(id: string) {
     this.cacheProjectId(id);
     location.reload();
@@ -2600,456 +2452,39 @@ export default class WorkspaceWindow {
   protected async _loadProject() {
     try {
       const id = this.store.project.id || WorkspaceConstants.LOCAL_PROJECT_ID;
-      if (id === WorkspaceConstants.LOCAL_PROJECT_ID) {
-        const name =
-          (await this._workspace.fs.readProjectMetadata(id, "name")) ||
-          WorkspaceConstants.DEFAULT_PROJECT_NAME;
-        this.update({
-          ...this.store,
-          project: {
-            ...this.store.project,
-            id,
-            directory: this._workspace.fs.getDirectoryUri(id),
-            name,
-          },
-          sync: {
-            ...this.store.sync,
-            status: "cached",
-          },
-          screen: {
-            ...this.store.screen,
-            editingName: false,
-          },
-        });
-      } else {
-        await this.syncProject(false);
-      }
+      const name =
+        (await this._workspace.fs.readProjectMetadata(id, "name")) ||
+        WorkspaceConstants.DEFAULT_PROJECT_NAME;
+      this.update({
+        ...this.store,
+        project: {
+          ...this.store.project,
+          id,
+          directory: this._workspace.fs.getDirectoryUri(id),
+          name,
+        },
+        storage: {
+          ...this.store.storage,
+          status: "cached",
+        },
+        screen: {
+          ...this.store.screen,
+          editingName: false,
+        },
+      });
       this.cacheProjectId(id);
       return id;
     } catch (err: any) {
       console.error(err, err.stack);
       this.update({
         ...this.store,
-        sync: {
-          ...this.store.sync,
+        storage: {
+          ...this.store.storage,
           status: "load_error",
         },
       });
     }
     return undefined;
-  }
-
-  async syncProject(pushLocalChanges = true) {
-    try {
-      const id = this.store.project.id;
-      if (id && id !== "local") {
-        this.update({
-          ...this.store,
-          sync: {
-            ...this.store.sync,
-            status: "syncing",
-          },
-        });
-        const revisions =
-          await this._workspace.sync.google.getFileRevisions(id);
-        if (revisions) {
-          this.update({
-            ...this.store,
-            sync: {
-              ...this.store.sync,
-              revisions,
-            },
-          });
-          const projectTextRevision = revisions.findLast(
-            (r) => r.mimeType === "text/plain",
-          );
-          const projectZipRevision = revisions.findLast(
-            (r) => r.mimeType === "application/zip",
-          );
-          const remoteProjectExists = projectTextRevision || projectZipRevision;
-          const textSyncStatus = remoteProjectExists
-            ? await this.syncText(id, projectTextRevision, pushLocalChanges)
-            : "cached";
-          const zipSyncStatus = remoteProjectExists
-            ? await this.syncZip(id, projectZipRevision, pushLocalChanges)
-            : "cached";
-          const syncState =
-            textSyncStatus === "unsynced" || zipSyncStatus === "unsynced"
-              ? "unsynced"
-              : textSyncStatus === "sync_conflict" ||
-                  zipSyncStatus === "sync_conflict"
-                ? "sync_conflict"
-                : textSyncStatus;
-          const name =
-            (await this._workspace.fs.readProjectMetadata(id, "name")) ||
-            WorkspaceConstants.DEFAULT_PROJECT_NAME;
-          this.update({
-            ...this.store,
-            project: {
-              ...this.store.project,
-              name,
-            },
-            sync: {
-              ...this.store.sync,
-              status: syncState,
-            },
-          });
-        } else {
-          console.error(`Could not fetch remote project file: ${id}`);
-          const name =
-            (await this._workspace.fs.readProjectMetadata(id, "name")) ||
-            WorkspaceConstants.DEFAULT_PROJECT_NAME;
-          this.update({
-            ...this.store,
-            project: {
-              ...this.store.project,
-              name,
-            },
-            sync: {
-              ...this.store.sync,
-              status: "offline",
-            },
-          });
-        }
-      }
-    } catch (err: any) {
-      console.error(err);
-      this.update({
-        ...this.store,
-        sync: {
-          ...this.store.sync,
-          status: "sync_error",
-        },
-      });
-    }
-  }
-
-  async resolveConflictWithPull() {
-    try {
-      const id = this.store.project.id;
-      if (id) {
-        this.update({
-          ...this.store,
-          sync: {
-            ...this.store.sync,
-            status: "syncing",
-          },
-        });
-        const revisions =
-          await this._workspace.sync.google.getFileRevisions(id);
-        if (revisions) {
-          const projectTextRevision = revisions.findLast(
-            (r) => r.mimeType === "text/plain",
-          );
-          const projectZipRevision = revisions.findLast(
-            (r) => r.mimeType === "application/zip",
-          );
-          if (projectTextRevision) {
-            await this.pullRemoteScriptBundleChanges(id, projectTextRevision);
-          }
-          if (projectZipRevision) {
-            await this.pullRemoteAssetBundleChanges(id, projectZipRevision);
-          }
-          const name =
-            (await this._workspace.fs.readProjectMetadata(id, "name")) ||
-            WorkspaceConstants.DEFAULT_PROJECT_NAME;
-          this.update({
-            ...this.store,
-            project: {
-              ...this.store.project,
-              name,
-            },
-            sync: {
-              ...this.store.sync,
-              status:
-                projectTextRevision && projectZipRevision ? "synced" : "cached",
-            },
-          });
-        } else {
-          console.error(`Could not fetch remote project file: ${id}`);
-          const name =
-            (await this._workspace.fs.readProjectMetadata(id, "name")) ||
-            WorkspaceConstants.DEFAULT_PROJECT_NAME;
-          this.update({
-            ...this.store,
-            project: {
-              ...this.store.project,
-              name,
-            },
-            sync: {
-              ...this.store.sync,
-              status: "offline",
-            },
-          });
-        }
-      }
-    } catch (err: any) {
-      console.error(err);
-      this.update({
-        ...this.store,
-        sync: {
-          ...this.store.sync,
-          status: "sync_error",
-        },
-      });
-    }
-  }
-
-  async resolveConflictWithPush() {
-    try {
-      const id = this.store.project.id;
-      if (id) {
-        this.update({
-          ...this.store,
-          sync: {
-            ...this.store.sync,
-            status: "syncing",
-          },
-        });
-        await this.pushLocalTextChanges(id);
-        await this.pushLocalZipChanges(id);
-        await this.pushLocalTextChanges(id);
-        const name =
-          (await this._workspace.fs.readProjectMetadata(id, "name")) ||
-          WorkspaceConstants.DEFAULT_PROJECT_NAME;
-        this.update({
-          ...this.store,
-          project: {
-            ...this.store.project,
-            name,
-          },
-          sync: {
-            ...this.store.sync,
-            status: "synced",
-          },
-        });
-      }
-    } catch (err: any) {
-      console.error(err);
-      this.update({
-        ...this.store,
-        sync: {
-          ...this.store.sync,
-          status: "sync_error",
-        },
-      });
-    }
-  }
-
-  protected async syncText(
-    fileId: string,
-    projectTextRevision: RemoteStorage.Revision | undefined,
-    pushLocalChanges: boolean,
-  ): Promise<SyncStatus> {
-    const textRevisionId = await this._workspace.fs.readProjectMetadata(
-      fileId,
-      "textRevisionId",
-    );
-    const textSynced = await this._workspace.fs.readProjectMetadata(
-      fileId,
-      "textSynced",
-    );
-    const remoteTextChanged =
-      projectTextRevision?.id && projectTextRevision?.id !== textRevisionId;
-    const localTextChanged = textSynced === "false";
-    if (!remoteTextChanged && localTextChanged) {
-      if (pushLocalChanges) {
-        await this.pushLocalTextChanges(fileId);
-        return "synced";
-      }
-      return "unsynced";
-    }
-    if (remoteTextChanged && !localTextChanged) {
-      await this.pullRemoteScriptBundleChanges(fileId, projectTextRevision);
-      return "synced";
-    }
-    if (remoteTextChanged && localTextChanged) {
-      return "sync_conflict";
-    }
-    return "synced";
-  }
-
-  protected async pushLocalTextChanges(fileId: string) {
-    const projectName =
-      (await this._workspace.fs.readProjectMetadata(fileId, "name")) ||
-      WorkspaceConstants.DEFAULT_PROJECT_NAME;
-    const content = await this._workspace.fs.readProjectScriptBundle(fileId);
-    const filename =
-      this._workspace.sync.google.getProjectFilename(projectName);
-    const remoteProjectFile =
-      await this._workspace.sync.google.updateProjectFile(
-        fileId,
-        createTextFile(filename, content),
-      );
-    const remoteProjectName = remoteProjectFile.name!.split(".")[0]!;
-    await Promise.all([
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "name",
-        remoteProjectName,
-      ),
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "textRevisionId",
-        remoteProjectFile.headRevisionId!,
-      ),
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "textSynced",
-        String(true),
-      ),
-    ]);
-    return remoteProjectFile;
-  }
-
-  async pullRemoteScriptBundleChanges(
-    fileId: string,
-    revision: RemoteStorage.Revision,
-  ) {
-    const remoteProjectTextContent =
-      await this._workspace.sync.google.getFileRevision(
-        fileId,
-        revision.id!,
-        "text",
-      );
-    const remoteProjectName = revision.originalFilename!.split(".")[0]!;
-    await this._workspace.fs.writeProjectScriptBundle(
-      fileId,
-      remoteProjectTextContent || "",
-    );
-    await Promise.all([
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "name",
-        remoteProjectName,
-      ),
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "textRevisionId",
-        revision.id!,
-      ),
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "textSynced",
-        String(true),
-      ),
-    ]);
-    this.update({
-      ...this.store,
-      sync: {
-        ...this.store.sync,
-        textPulledAt: revision.modifiedTime,
-      },
-    });
-  }
-
-  protected async syncZip(
-    fileId: string,
-    projectZipRevision: RemoteStorage.Revision | undefined,
-    pushLocalChanges: boolean,
-  ): Promise<SyncStatus> {
-    const zipRevisionId = await this._workspace.fs.readProjectMetadata(
-      fileId,
-      "zipRevisionId",
-    );
-    const zipSynced = await this._workspace.fs.readProjectMetadata(
-      fileId,
-      "zipSynced",
-    );
-    const remoteZipChanged =
-      projectZipRevision?.id && projectZipRevision?.id !== zipRevisionId;
-    const localZipChanged = zipSynced === "false";
-    if (!remoteZipChanged && localZipChanged) {
-      if (pushLocalChanges) {
-        await this.pushLocalZipChanges(fileId);
-        await this.pushLocalTextChanges(fileId);
-        return "synced";
-      }
-      return "unsynced";
-    }
-    if (remoteZipChanged && !localZipChanged) {
-      await this.pullRemoteAssetBundleChanges(fileId, projectZipRevision);
-      return "synced";
-    }
-    if (remoteZipChanged && localZipChanged) {
-      return "sync_conflict";
-    }
-    return "synced";
-  }
-
-  async pushLocalZipChanges(fileId: string) {
-    const projectName =
-      (await this._workspace.fs.readProjectMetadata(fileId, "name")) ||
-      WorkspaceConstants.DEFAULT_PROJECT_NAME;
-    const content = await this._workspace.fs.readProjectAssetBundle(fileId);
-    const filename =
-      this._workspace.sync.google.getProjectFilename(projectName);
-    const remoteProjectFile =
-      await this._workspace.sync.google.updateProjectFile(
-        fileId,
-        createZipFile(filename, content),
-      );
-    const remoteProjectName =
-      remoteProjectFile?.name?.split(".")[0] || projectName;
-    await Promise.all([
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "name",
-        remoteProjectName,
-      ),
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "zipRevisionId",
-        remoteProjectFile.headRevisionId!,
-      ),
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "zipSynced",
-        String(true),
-      ),
-    ]);
-    return remoteProjectFile;
-  }
-
-  protected async pullRemoteAssetBundleChanges(
-    fileId: string,
-    revision: RemoteStorage.Revision,
-  ) {
-    const remoteProjectZipContent =
-      await this._workspace.sync.google.getFileRevision(
-        fileId,
-        revision.id!,
-        "arraybuffer",
-      );
-    const remoteProjectName = revision.originalFilename!.split(".")[0]!;
-    await this._workspace.fs.writeProjectAssetBundle(
-      fileId,
-      remoteProjectZipContent,
-    );
-    await Promise.all([
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "name",
-        remoteProjectName,
-      ),
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "zipRevisionId",
-        revision.id!,
-      ),
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "zipSynced",
-        String(true),
-      ),
-    ]);
-    this.update({
-      ...this.store,
-      sync: {
-        ...this.store.sync,
-        zipPulledAt: revision.modifiedTime,
-      },
-    });
   }
 
   async exportLocalProject() {
@@ -3058,8 +2493,8 @@ export default class WorkspaceWindow {
       if (projectId) {
         this.update({
           ...this.store,
-          sync: {
-            ...this.store.sync,
+          storage: {
+            ...this.store.storage,
             status: "exporting",
           },
         });
@@ -3073,8 +2508,8 @@ export default class WorkspaceWindow {
         );
         this.update({
           ...this.store,
-          sync: {
-            ...this.store.sync,
+          storage: {
+            ...this.store.storage,
             status: "cached",
           },
         });
@@ -3084,8 +2519,8 @@ export default class WorkspaceWindow {
       console.error(err);
       this.update({
         ...this.store,
-        sync: {
-          ...this.store.sync,
+        storage: {
+          ...this.store.storage,
           status: "export_error",
         },
       });
@@ -3094,14 +2529,14 @@ export default class WorkspaceWindow {
   }
 
   async importLocalProject(fileName: string, fileBuffer: ArrayBuffer | Promise<ArrayBuffer>) {
-    const statusBefore = this.store.sync.status;
+    const statusBefore = this.store.storage.status;
     try {
       const projectId = this.store.project.id;
       if (projectId) {
         this.update({
           ...this.store,
-          sync: {
-            ...this.store.sync,
+          storage: {
+            ...this.store.storage,
             status: "importing",
             importOutcome: undefined,
           },
@@ -3120,8 +2555,8 @@ export default class WorkspaceWindow {
         );
         this.update({
           ...this.store,
-          sync: {
-            ...this.store.sync,
+          storage: {
+            ...this.store.storage,
             status: "cached",
           },
         });
@@ -3142,8 +2577,8 @@ export default class WorkspaceWindow {
         ("rollback" in failure && failure.rollback?.complete);
       this.update({
         ...this.store,
-        sync: {
-          ...this.store.sync,
+        storage: {
+          ...this.store.storage,
           status: unchanged ? statusBefore : "import_error",
           importOutcome: { status: "failed", fileName, ...failure },
         },
@@ -3152,125 +2587,4 @@ export default class WorkspaceWindow {
     return undefined;
   }
 
-  async saveRemoteProject(folderId: string) {
-    try {
-      const projectId = this.store.project.id;
-      if (projectId) {
-        this.update({
-          ...this.store,
-          sync: {
-            ...this.store.sync,
-            status: "exporting",
-          },
-        });
-        const projectName =
-          (await this._workspace.fs.readProjectMetadata(projectId, "name")) ||
-          WorkspaceConstants.DEFAULT_PROJECT_NAME;
-        const projectTextContent =
-          await this._workspace.fs.readProjectScriptBundle(projectId);
-        const projectZipContent =
-          await this._workspace.fs.readProjectAssetBundle(projectId);
-        const filename =
-          this._workspace.sync.google.getProjectFilename(projectName);
-        const remoteProjectZipFile =
-          await this._workspace.sync.google.createProjectFile(
-            folderId,
-            createZipFile(filename, projectZipContent),
-          );
-        const projectFileId = remoteProjectZipFile?.id;
-        if (projectFileId) {
-          const remoteProjectTextFile =
-            await this._workspace.sync.google.updateProjectFile(
-              projectFileId,
-              createTextFile(filename, projectTextContent),
-            );
-          await Promise.all([
-            this._workspace.fs.writeProjectMetadata(
-              projectFileId,
-              "name",
-              projectName,
-            ),
-            this._workspace.fs.writeProjectMetadata(
-              projectFileId,
-              "textRevisionId",
-              remoteProjectTextFile.headRevisionId!,
-            ),
-            this._workspace.fs.writeProjectMetadata(
-              projectFileId,
-              "textSynced",
-              String(true),
-            ),
-            this._workspace.fs.writeProjectMetadata(
-              projectFileId,
-              "zipRevisionId",
-              remoteProjectZipFile.headRevisionId!,
-            ),
-            this._workspace.fs.writeProjectMetadata(
-              projectFileId,
-              "zipSynced",
-              String(true),
-            ),
-          ]);
-          this.loadNewProject(projectFileId);
-        } else {
-          this.update({
-            ...this.store,
-            sync: {
-              ...this.store.sync,
-              status: "cached",
-            },
-          });
-        }
-      }
-    } catch (err: any) {
-      console.error(err);
-      this.update({
-        ...this.store,
-        sync: {
-          ...this.store.sync,
-          status: "export_error",
-        },
-      });
-    }
-  }
-
-  async recordScriptChange() {
-    const projectId = this.store.project.id;
-    if (projectId) {
-      await this._workspace.fs.writeProjectMetadata(
-        projectId,
-        "textSynced",
-        String(false),
-      );
-      if (projectId !== "local") {
-        this.update({
-          ...this.store,
-          sync: {
-            ...this.store.sync,
-            status: "unsynced",
-          },
-        });
-      }
-    }
-  }
-
-  async recordAssetChange() {
-    const projectId = this.store.project.id;
-    if (projectId) {
-      await this._workspace.fs.writeProjectMetadata(
-        projectId,
-        "zipSynced",
-        String(false),
-      );
-      if (projectId !== "local") {
-        this.update({
-          ...this.store,
-          sync: {
-            ...this.store.sync,
-            status: "unsynced",
-          },
-        });
-      }
-    }
-  }
 }

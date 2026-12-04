@@ -1,4 +1,3 @@
-import type { ProjectMetadataField } from "@impower/spark-editor-protocol/src/types";
 import { isScriptPath } from "./scriptFiles";
 
 export const computeFolderMoves = (
@@ -50,19 +49,18 @@ export const LAYOUT_MARKER = ".layout";
 
 export const FOLDERS_MARKER = ".folders";
 
-const PROJECT_METADATA_FIELDS: Record<ProjectMetadataField, true> = {
-  folders: true,
-  layout: true,
-  name: true,
-  textRevisionId: true,
-  textSynced: true,
-  zipRevisionId: true,
-  zipSynced: true,
-};
+const PROJECT_METADATA = new Set([
+  ".folders",
+  ".layout",
+  ".name",
+  ".textRevisionId",
+  ".textSynced",
+  ".zipRevisionId",
+  ".zipSynced",
+]);
 
 export const isProjectMetadata = (relativePath: string): boolean =>
-  relativePath.startsWith(".") &&
-  Object.hasOwn(PROJECT_METADATA_FIELDS, relativePath.slice(1));
+  PROJECT_METADATA.has(relativePath);
 
 export const needsFolderMigration = (relativePaths: string[]): boolean =>
   !relativePaths.some(

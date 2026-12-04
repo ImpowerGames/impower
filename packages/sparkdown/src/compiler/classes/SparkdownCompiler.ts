@@ -364,7 +364,10 @@ import {
   type MemoCandidate,
 } from "../../program/ProgramResolver";
 import type { ProgramStoryTables } from "../../program/ProgramRoot";
-import type { UnsupportedConstructSite } from "../../program/ChunkStore";
+import type {
+  DeclarationWarning,
+  UnsupportedConstructSite,
+} from "../../program/ChunkStore";
 import { StatementFailure } from "../../program/ProgramEmitter";
 import { unsupportedConstructMessage } from "../utils/unsupportedConstructMessage";
 import { MemoizedStatementNeeded, memoOf } from "../../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
@@ -892,6 +895,7 @@ export class SparkdownCompiler {
   lastProgramBuild?: ProgramBuild & { declarations: number; functions: number };
 
   protected _unsupported?: UnsupportedConstructSite;
+  protected _declarationWarnings: readonly DeclarationWarning[] = [];
   protected _programResolver?: ProgramResolver;
   protected _renamedNames: ParsedObject[] = [];
   protected _namesRolledBack: ParsedObject[] = [];
@@ -1636,6 +1640,7 @@ export class SparkdownCompiler {
     const uri = params.textDocument.uri;
     const startFrom = params.startFrom;
     this._unsupported = undefined;
+    this._declarationWarnings = [];
     this._programResolver?.enterEpoch();
 
     const cached = this._lastCompileResult;
@@ -2062,6 +2067,8 @@ export class SparkdownCompiler {
       this.reportUnsupportedConstruct(this._unsupported, program, onDiagnostic);
       this._unsupported = undefined;
     }
+    this.reportDeclarationWarnings(this._declarationWarnings, uri, onDiagnostic);
+    this._declarationWarnings = [];
     if (compileThrew) {
       this.reportCompileThrow(thrown, uri, program, onDiagnostic);
     }
@@ -3800,21 +3807,26 @@ export class SparkdownCompiler {
       this._chunkStoreBlocks && this._chunkStore.current
         ? this._chunkStoreChanges
         : undefined;
-    const build = this._chunkStore.build(
-      {
-        flows: flows.flows,
-        declarations: flows.declarations,
-        lineCount,
-        changed,
-        runFiles: runFileRecord(
-          runFiles,
-          projectRootUri(uri),
-          this._config.uriPathsAsWritten,
-        ),
-      },
-      !this._previewing && !flows.unsupported,
-      { ...tables, luauEntry: hasLuauExtension(uri) },
-    );
+    let build: ProgramBuild;
+    try {
+      build = this._chunkStore.build(
+        {
+          flows: flows.flows,
+          declarations: flows.declarations,
+          lineCount,
+          changed,
+          runFiles: runFileRecord(
+            runFiles,
+            projectRootUri(uri),
+            this._config.uriPathsAsWritten,
+          ),
+        },
+        !this._previewing && !flows.unsupported,
+        { ...tables, luauEntry: hasLuauExtension(uri) },
+      );
+    } finally {
+      this._declarationWarnings = this._chunkStore.declarationWarningsLastBuild;
+    }
     if (build.root && this._chunkStore.current === build.root) {
       this._chunkStoreBlocks = this._compilationIds;
       this.completeMemos();
@@ -3880,6 +3892,24 @@ export class SparkdownCompiler {
     onDiagnostic(message, ErrorType.Error, this.lineSource(unsupported.uri, line));
   }
 
+  protected reportDeclarationWarnings(
+    warnings: readonly DeclarationWarning[],
+    uri: string,
+    onDiagnostic: (
+      message: string,
+      type: ErrorType,
+      source: SourceMetadata | null,
+    ) => void,
+  ): void {
+    for (const { message, site } of warnings) {
+      onDiagnostic(
+        `This starting value raised a warning when it ran: ${message}`,
+        ErrorType.Warning,
+        this.lineSource(site?.uri ?? uri, site?.line ?? 0),
+      );
+    }
+  }
+
   protected reportCompileThrow(
     e: unknown,
     uri: string,
@@ -3912,7 +3942,7 @@ export class SparkdownCompiler {
   }
 
   protected lineSource(uri: string, line: number): SourceMetadata {
-    const text = this.documents.get(uri)?.getText().split("\n")[line] ?? "";
+    const text = this.documents.get(uri)?.getLineText(line).replace(/\r?\n$|\r$/, "") ?? "";
     const blank = text.trim() === "";
     return {
       filePath: uri,

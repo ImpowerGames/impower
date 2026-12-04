@@ -33,7 +33,6 @@ export interface FixDeps {
   openForFix: (fix: EditorFix) => Promise<EditorFix | null>;
   openScript: (fix: EditorFix) => Promise<boolean>;
   refreshDiagnostics: (uri: string) => Promise<void>;
-  recordScriptChange: () => Promise<void>;
   runCommand: (command: EditorFixCommand) => Promise<boolean>;
 }
 
@@ -80,15 +79,12 @@ export async function applyFix(deps: FixDeps, choice: FixChoice) {
     refuse(deps, uri);
     return false;
   }
-  await deps.recordScriptChange();
   showSnackbar({
     message: choice.done,
     actionLabel: FIX_UNDO_LABEL,
     onAction: () =>
-      void undoInEditor(deps, choice, result).then(async (undone) => {
-        if (undone) {
-          await deps.recordScriptChange();
-        } else {
+      void undoInEditor(deps, choice, result).then((undone) => {
+        if (!undone) {
           refuse(deps, uri);
         }
       }),

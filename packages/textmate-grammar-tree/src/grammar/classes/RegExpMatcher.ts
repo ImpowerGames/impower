@@ -9,10 +9,13 @@ import type { Matcher } from "../types/Matcher";
 import { analyzeCaptureGroups } from "../utils/analyzeCaptureGroups";
 import { escapeRegExpPattern } from "../utils/escapeRegExpPattern";
 import {
+  classBody,
+  type CodeRange,
   ONIGURUMA_CLASS_WORD_RANGES,
   ONIGURUMA_DIGIT_RANGES,
   ONIGURUMA_SPACE_RANGES,
   ONIGURUMA_WORD_RANGES,
+  parseRanges,
 } from "../utils/onigurumaRanges";
 
 export type RegExpMatchResult = (string | undefined)[] & {
@@ -104,17 +107,9 @@ interface UnicodeEscapes {
   inside: Record<string, string>;
 }
 
-type CodeRange = [number, number];
-
 const BMP_END = 0xffff;
 
 const MAX_CODE_POINT = 0x10ffff;
-
-const parseRanges = (ranges: string): CodeRange[] =>
-  ranges.split(",").map((range) => {
-    const [from, to = from] = range.split("-");
-    return [parseInt(from!, 16), parseInt(to!, 16)];
-  });
 
 const WORD = parseRanges(ONIGURUMA_WORD_RANGES);
 
@@ -148,15 +143,6 @@ const complement = (ranges: CodeRange[]): CodeRange[] => {
   }
   return result;
 };
-
-const codePoint = (c: number) => "\\u{" + c.toString(16) + "}";
-
-const classBody = (ranges: CodeRange[]) =>
-  ranges
-    .map(([from, to]) =>
-      from === to ? codePoint(from) : `${codePoint(from)}-${codePoint(to)}`,
-    )
-    .join("");
 
 const unicodeEscapes = (
   word: CodeRange[],
