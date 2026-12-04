@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { buildDefinesContext } from "../../src/game/core/utils/buildContextFromStory";
-import { programStoryOf } from "./compileProgram";
+import { programDefinesOf } from "./compileProgram";
 
 const BUILTINS_PRELUDE = readFileSync(
   new URL(
@@ -36,6 +36,4 @@ export const compilePrelude = (
 };
 
 export const preludeContext = () =>
-  buildDefinesContext(
-    programStoryOf(compilePrelude().program, "prelude") as any,
-  );
+  buildDefinesContext(programDefinesOf(compilePrelude().program, "prelude"));

@@ -3,7 +3,7 @@ import {
   collectDisplaySpans,
   writeStyledRange,
 } from "../../../sparkdown/src/compiler/lower/utils/displaySpans";
-import { SCAN_CLOSE, SCAN_OPEN } from "../../../sparkdown/src/runtime/displayStyle";
+import { SCAN_CLOSE, SCAN_OPEN } from "../../../sparkdown/src/display/displayStyle";
 
 export const SHOWN_AS_SOURCE: ReadonlySet<string> = new Set(["LuauInterpolatedStringExpression", "Divert"]);
 

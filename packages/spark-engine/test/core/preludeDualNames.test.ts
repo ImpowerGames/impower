@@ -1,11 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { programStoryOf } from "../harness/compileProgram";
-import { convertDefine } from "../../src/game/core/utils/buildContextFromStory";
+import { programDefinesOf } from "../harness/compileProgram";
+import { convertDefine, readRuntimeDefine } from "../../src/game/core/utils/buildContextFromStory";
+import type { Define } from "@impower/sparkdown/src/vm";
 
 const URI = "file:///main.sd";
 
-function compileStory(source: string): any {
+function compileStory(source: string): readonly Define[] {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     useBuiltinsPrelude: true,
@@ -23,28 +24,7 @@ function compileStory(source: string): any {
     ],
   } as never);
   const result = compiler.compile({ textDocument: { uri: URI } });
-  return programStoryOf(result.program);
-}
-
-const metaVal = (v: any, key: string): any =>
-  v?.metatable?.value?.get?.(key) ?? null;
-const metaStr = (v: any, key: string): string =>
-  String(metaVal(v, key)?.value ?? "");
-
-function findDefine(story: any, name: string, parent?: string): any {
-  const globals: Map<string, any> =
-    story.state.variablesState["_globalVariables"];
-  let found: any = undefined;
-  for (const v of globals.values()) {
-    if (
-      v &&
-      metaStr(v, "__define") === name &&
-      (parent === undefined || metaStr(v, "__defineParent") === parent)
-    ) {
-      found = v;
-    }
-  }
-  return found;
+  return programDefinesOf(result.program);
 }
 
 describe("same-TYPE builtin override with a choice in the story", () => {
@@ -64,10 +44,7 @@ end
 `;
 
   test("the story still compiles and the authored override wins", () => {
-    const story = compileStory(SOURCE);
-    const override = findDefine(story, "ambient", "channel");
-    expect(override).toBeDefined();
-    const struct: any = convertDefine(override, story);
+    const struct: any = readRuntimeDefine(compileStory(SOURCE), "ambient", "channel", undefined);
     expect(struct.loop).toBe(true);
     expect(struct.mixer).toBe("sound");
     expect(struct.play_behavior).toBe("stack");
@@ -87,18 +64,16 @@ end
 
   test("an authored `as typewriter` chains through the ROOT type", () => {
     const story = compileStory(SOURCE);
-    const narrator = findDefine(story, "narrator", "typewriter");
-    expect(narrator).toBeDefined();
-    const parent = metaVal(narrator, "__index");
-    expect(parent).toBeTruthy();
-    expect(metaStr(parent, "__define")).toBe("typewriter");
-    expect(metaStr(parent, "__defineParent")).toBe("");
+    const narrator = story.find((define) => define.name === "narrator");
+    expect(narrator?.type).toBe("typewriter");
+    const root = story.filter((define) => define.name === "typewriter" && define.type === null);
+    expect(root).toHaveLength(1);
+    expect(narrator!.levels[1]).toEqual(root[0]!.levels[0]);
   });
 
   test("the chain carries pacing AND the tuned voice payload", () => {
     const story = compileStory(SOURCE);
-    const narrator = findDefine(story, "narrator", "typewriter");
-    const struct: any = convertDefine(narrator, story);
+    const struct: any = convertDefine(story.find((define) => define.name === "narrator")!);
     expect(struct.letter_pause).toBe(0.05);
     expect(struct.phrase_pause_scale).toBe(5);
     expect(struct.em_dash_pause_scale).toBe(16);
@@ -119,10 +94,7 @@ end
 `;
 
   test("a partial override keeps the builtin instance's other fields", () => {
-    const story = compileStory(SOURCE);
-    const override = findDefine(story, "typewriter", "channel");
-    expect(override).toBeDefined();
-    const struct: any = convertDefine(override, story);
+    const struct: any = readRuntimeDefine(compileStory(SOURCE), "typewriter", "channel", undefined);
     expect(struct.loop).toBe(true);
     expect(struct.mixer).toBe("sound");
     expect(struct.play_behavior).toBe("replace");

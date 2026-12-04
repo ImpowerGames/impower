@@ -4,7 +4,7 @@ import {
   SPAN_END,
   spanOpen,
   tagCode,
-} from "../../../runtime/displayStyle";
+} from "../../../display/displayStyle";
 import { findChildByName } from "../../utils/findChildByName";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";

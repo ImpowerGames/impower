@@ -8,8 +8,8 @@ import {
   scanned,
   spanOpen,
   tagCode,
-} from "@impower/sparkdown/src/runtime/displayStyle";
-import { LOOK_TAGS } from "@impower/sparkdown/src/runtime/storyTags";
+} from "@impower/sparkdown/src/display/displayStyle";
+import { LOOK_TAGS } from "@impower/sparkdown/src/display/storyTags";
 import { FLAG_TAGS, VALUE_TAGS } from "../../../../../src/game/modules/ui/utils/parseRichText";
 
 const TARGET = "textbox";

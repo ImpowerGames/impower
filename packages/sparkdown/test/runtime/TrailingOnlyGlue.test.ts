@@ -6,7 +6,7 @@ import {
   makeRuntimeStoryFromSource,
 } from "./runtimeTestHarness";
 import { programListing, stringCount } from "../programListing";
-import { writtenText } from "../../src/runtime/displayStyle";
+import { writtenText } from "../../src/display/displayStyle";
 type RuntimeStory = TestStory;
 
 type Routing = { target?: string; character?: string };

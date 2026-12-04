@@ -4,7 +4,7 @@ import {
   SPAN_CLOSE,
   SPAN_END,
   readSpanOpen,
-} from "../../src/runtime/displayStyle";
+} from "../../src/display/displayStyle";
 
 export interface StyleRun {
   text: string;
