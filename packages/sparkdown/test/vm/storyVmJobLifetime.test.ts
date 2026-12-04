@@ -60,6 +60,16 @@ describe("a dropped story VM within one job", () => {
     ).toBe(0);
   });
 
+  test("leaves no story alive once a VM reset after a short history is dropped", () => {
+    expect(
+      leftAliveBy(ProgramStory, (vm) => {
+        vm.run();
+        expect(vm.history().length).toBeGreaterThan(0);
+        vm.reset(1);
+      }),
+    ).toBe(0);
+  });
+
   test("leaves no story alive once a keyframe that follows an earlier image is dropped", () => {
     expect(
       leftAliveBy(ProgramStory, (vm) => {
@@ -181,7 +191,54 @@ describe("a live story VM across jobs", () => {
     expect(vm.canRestore(old)).toBe(false);
     await nextJob();
     expect(oldImage.deref()).toBeUndefined();
-    expect(vm.imageOf(latest)!.link?.previous ?? null).toBeNull();
+    expect(vm.imageOf(latest)!.link?.target.image ?? null).toBeNull();
     expect(vm.restore(latest)).toEqual({ ok: true });
+  });
+
+  test("lets a released keyframe go when the next keyframe is captured after the release", async () => {
+    const { vm } = testVm(ROOT, {}, fixedHost());
+    const before = vm.capture("keyframe");
+    const released = new WeakRef(vm.imageOf(before)!);
+    vm.releaseSnapshot(before);
+    expect(vm.canRestore(before)).toBe(false);
+    expect(vm.setGlobal("gold", 5)).toEqual({ ok: true });
+    const after = vm.capture("keyframe");
+    await nextJob();
+    expect(released.deref()).toBeUndefined();
+    expect(vm.restore(after)).toEqual({ ok: true });
+    expect(vm.global("gold")).toEqual({ ok: true, value: 5 });
+  });
+
+  test("lets a released keyframe go when a save left an unnamed image between it and the next keyframe", async () => {
+    const { vm } = testVm(ROOT, {}, fixedHost());
+    const before = vm.capture("keyframe");
+    const released = new WeakRef(vm.imageOf(before)!);
+    expect(vm.setGlobal("gold", 5)).toEqual({ ok: true });
+    expect(vm.toSaveAt(before, "1.0", "beat").ok).toBe(true);
+    const after = vm.capture("keyframe");
+    vm.releaseSnapshot(before);
+    expect(vm.canRestore(before)).toBe(false);
+    await nextJob();
+    expect(released.deref()).toBeUndefined();
+    expect(vm.restore(after)).toEqual({ ok: true });
+    expect(vm.global("gold")).toEqual({ ok: true, value: 5 });
+  });
+
+  test("keeps nothing of the branches restored away from a kept keyframe once they are released", async () => {
+    const { vm } = testVm(ROOT, {}, fixedHost());
+    const kept = vm.capture("keyframe");
+    const branches = Array.from({ length: 32 }, (_, i) => {
+      expect(vm.setGlobal("gold", i + 2)).toEqual({ ok: true });
+      const branch = vm.capture("keyframe");
+      const link = vm.imageOf(branch)!.link;
+      if (!link) throw new Error("the branch keyframe has no bridge");
+      const record = new WeakRef(link);
+      vm.releaseSnapshot(branch);
+      expect(vm.restore(kept)).toEqual({ ok: true });
+      return record;
+    });
+    await nextJob();
+    expect(branches.filter((record) => record.deref() !== undefined)).toHaveLength(0);
+    expect(vm.canRestore(kept)).toBe(true);
   });
 });

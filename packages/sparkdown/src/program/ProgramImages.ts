@@ -24,7 +24,9 @@ export class ProgramImages {
   protected _writtenCells = new Set<VariablePointerValue>();
   protected _agedCells: WeakRef<VariablePointerValue>[] = [];
   protected _nextId = 0;
-  protected _bridgedFrom = new WeakMap<ProgramImage, BridgeLink[]>();
+  protected _targets = new WeakMap<ProgramImage, BridgeTarget>();
+
+  bridgeable: (image: ProgramImage) => boolean = () => true;
 
   readonly stats = {
     keyframes: 0,
@@ -88,25 +90,21 @@ export class ProgramImages {
     return this._cells.get(cell);
   }
 
-  noteBridge(link: BridgeLink): void {
-    const previous = link.previous;
-    if (previous) {
-      const links = this._bridgedFrom.get(previous);
-      if (links) {
-        links.push(link);
-      } else {
-        this._bridgedFrom.set(previous, [link]);
-      }
+  targetOf(image: ProgramImage): BridgeTarget {
+    let target = this._targets.get(image);
+    if (!target) {
+      target = { image };
+      this._targets.set(image, target);
     }
+    return target;
   }
 
   unbridgeTo(image: ProgramImage): void {
-    for (const link of this._bridgedFrom.get(image) ?? []) {
-      if (link.previous === image) {
-        cut(link);
-      }
+    const target = this._targets.get(image);
+    if (target) {
+      target.image = null;
+      this._targets.delete(image);
     }
-    this._bridgedFrom.delete(image);
   }
 
   writtenTables(): ObjectValue[] {
@@ -333,9 +331,10 @@ export const captureImage = (
       keyframe: null!,
       depth: 0,
       reached: reachedSet,
-      link: parent
+      link:
+        parent && images.bridgeable(parent)
         ? {
-            previous: parent,
+            target: images.targetOf(parent),
             bridge: {
               counts: new Set(tracker.counts),
               globals: new Set(tracker.globals),
@@ -360,9 +359,6 @@ export const captureImage = (
     self.keyframe = self;
     image = self;
     unbridgeBeyond(image);
-    if (image.link) {
-      images.noteBridge(image.link);
-    }
   } else {
     const ids = Int32Array.from(tracker.counts);
     const visits = new Uint32Array(ids.length);
@@ -688,26 +684,32 @@ const keysBetween = (tracker: ImageTracker, image: ProgramImage): Keys | null =>
 };
 
 const stepBefore = (image: ProgramImage): ProgramImage | null =>
-  image.keyframe === image ? (image.link?.previous ?? null) : image.parent;
+  image.keyframe === image ? (image.link?.target.image ?? null) : image.parent;
+
+export interface BridgeTarget {
+  image: ProgramImage | null;
+}
 
 export interface BridgeLink {
-  previous: ProgramImage | null;
+  target: BridgeTarget;
   bridge: Keys | null;
 }
 
+const CUT: BridgeTarget = { image: null };
+
 const cut = (link: BridgeLink): void => {
-  link.previous = null;
+  link.target = CUT;
   link.bridge = null;
 };
 
 const unbridgeBeyond = (keyframe: ProgramImage): void => {
   let at = keyframe;
-  for (let hops = 0; at.link?.previous; hops += 1) {
+  for (let hops = 0; at.link?.target.image; hops += 1) {
     if (hops === MAX_BRIDGED_KEYFRAMES) {
       cut(at.link);
       return;
     }
-    at = at.link.previous.keyframe;
+    at = at.link.target.image.keyframe;
   }
 };
 

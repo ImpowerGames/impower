@@ -100,9 +100,18 @@ export class StorySnapshots {
   }
 
   ageUnneeded(): void {
-    if (this._images.size > 0) {
+    this._ageAt = Math.max(AGE_FLOOR, (this._owned.size + this.recorded().length) * 2);
+    if (this._images.size >= this._ageAt) {
       this.age(null);
     }
+  }
+
+  bridgeable(image: ProgramImage): boolean {
+    const id = this._ids.get(image);
+    return (
+      (id !== undefined && (this._images.has(id) || this._owned.has(id))) ||
+      this.recorded().includes(image)
+    );
   }
 
   settle(): void {

@@ -380,6 +380,7 @@ export class StoryVm implements Vm {
   protected readonly _snapshots = new StorySnapshots(() =>
     this._story.history.records.map((record) => record.image),
   );
+  protected readonly _bridgeable = (image: ProgramImage): boolean => this._snapshots.bridgeable(image);
   protected readonly _decisions = new DecisionScript();
   protected readonly _watches = new StoryWatches();
   protected readonly _hostFields = new Map<HostTable, HostWrite>();
@@ -1142,6 +1143,7 @@ export class StoryVm implements Vm {
   }
 
   protected attach(): void {
+    this._story.images.bridgeable = this._bridgeable;
     const state = this._story.state;
     if (state === this._attached) {
       return;
