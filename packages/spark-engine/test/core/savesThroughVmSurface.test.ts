@@ -276,6 +276,56 @@ describe("store fields of instances of two defines that declare the same fields"
     expect(names).toEqual(["a.warmth", "a.trust", "b.trust", "b.warmth"]);
   });
 
+  test("are listed in the order of the outer constructor when an argument constructs another define", () => {
+    const lines = [
+      "define left as character with",
+      "  store warmth = 4",
+      "  store trust = 3",
+      "end",
+      "define right as character with",
+      "  store trust = 5",
+      "  store warmth = 6",
+      "end",
+      "store a = new right(new left())",
+      "scene s",
+      "  Values {a.trust}.",
+      "end",
+    ];
+    const listed = routeTo(lines, 11).game.startingValueListing("s");
+    const rows = listed.items
+      .filter((item: any) => item.group === "stores" && item.name.startsWith("a."))
+      .map((item: any) => [item.name, item.first]);
+    expect(rows).toEqual([
+      ["a.trust", "5"],
+      ["a.warmth", "6"],
+    ]);
+  });
+
+  test("are listed in the order of the constructed define when the store shares another define's name", () => {
+    const lines = [
+      "define left as character with",
+      "  store warmth = 4",
+      "  store trust = 3",
+      "end",
+      "define right as character with",
+      "  store trust = 5",
+      "  store warmth = 6",
+      "end",
+      "store right = new left()",
+      "scene s",
+      "  Values {right.trust}.",
+      "end",
+    ];
+    const listed = routeTo(lines, 11).game.startingValueListing("s");
+    const rows = listed.items
+      .filter((item: any) => item.group === "stores" && item.name.startsWith("right."))
+      .map((item: any) => [item.name, item.first]);
+    expect(rows).toEqual([
+      ["right.warmth", "4"],
+      ["right.trust", "3"],
+    ]);
+  });
+
   test("lists a define made into instances with new in its own order", () => {
     const lines = [
       "define left as character with",

@@ -159,17 +159,6 @@ export const carryStoreListing = (from: ProgramRoot, to: ProgramRoot): void => {
   }
 };
 
-const freshStories = new WeakMap<ProgramRoot, ProgramStory>();
-
-const freshStoryOf = (root: ProgramRoot): ProgramStory => {
-  let story = freshStories.get(root);
-  if (!story) {
-    story = SurfaceStory.seeded(root, {}, 0, () => {});
-    freshStories.set(root, story);
-  }
-  return story;
-};
-
 const scriptUris = (root: ProgramRoot): string[] => {
   const uris = new Set<string>();
   for (const sequence of root.sequences()) {
@@ -185,7 +174,7 @@ const storeTargetsOf = (root: ProgramRoot): Map<string, string[]> => {
   }
   const targets = new Map<string, string[]>();
   const constants = root.tables?.constantNames ?? new Set<string>();
-  const variables = freshStoryOf(root).state.variablesState;
+  const variables = SurfaceStory.seeded(root, {}, 0, () => {}).state.variablesState;
   for (const uri of scriptUris(root)) {
     for (const chunk of root.declarations(uri)?.arrays.chunks ?? []) {
       for (const name of globalsDeclaredBy(root, chunk)) {
