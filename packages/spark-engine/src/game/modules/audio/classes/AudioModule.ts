@@ -128,10 +128,13 @@ export class AudioModule extends Module<
 
   protected _sounding = new Map<string, Set<string>>();
 
+  protected _triggerOnLoad = new Set<number>();
+
   override onReset() {
     this._channelsCurrentlyPlaying = new Map();
     this._audible = new Map();
     this._sounding = new Map();
+    this._triggerOnLoad = new Set();
   }
 
   protected _pagePlaying?: Map<string, Map<string, LoadAudioPlayerParams>>;
@@ -761,11 +764,27 @@ export class AudioModule extends Module<
     const epoch = this._game.connection.epoch;
     this.loadAllAudio(Array.from(audioToLoad)).then(() => {
       this.enableTrigger(id, trigger);
-      if (autoTrigger && !this.superseded(epoch)) {
+      const triggerOnLoad = this._triggerOnLoad.delete(id);
+      if (this.superseded(epoch)) {
+        return;
+      }
+      if (triggerOnLoad) {
+        this.trigger(id);
+      } else if (autoTrigger) {
         trigger();
       }
     });
     return id;
+  }
+
+  triggerWhenLoaded(triggerIds: number[], time?: number) {
+    for (const id of triggerIds) {
+      if (this.isReady(id)) {
+        this.trigger(id, time);
+      } else {
+        this._triggerOnLoad.add(id);
+      }
+    }
   }
 
   protected plan(

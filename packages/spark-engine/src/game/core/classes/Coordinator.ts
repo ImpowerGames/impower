@@ -574,12 +574,15 @@ export class Coordinator<G extends Game> {
     for (const [channel, events] of Object.entries(this._carriedAudio ?? {})) {
       ownList(audio, channel).unshift(...events);
     }
-    const audioTriggerIds =
-      instant || silent
-        ? []
-        : Object.entries(audio).map(([target, events]) =>
-            game.module.audio.schedule(target, events),
-          );
+    const carriedChannels = new Set(Object.keys(this._carriedAudio ?? {}));
+    const audioTriggerIds: number[] = [];
+    const carriedTriggerIds: number[] = [];
+    if (!instant && !silent) {
+      for (const [target, events] of Object.entries(audio)) {
+        const id = game.module.audio.schedule(target, events);
+        (carriedChannels.has(target) ? carriedTriggerIds : audioTriggerIds).push(id);
+      }
+    }
 
     const assets = game.module.assets;
     const simulating = Boolean(game.context.system.simulating);
@@ -632,6 +635,7 @@ export class Coordinator<G extends Game> {
       const at = time ?? now + BEAT_LEAD_MS;
       if (sound) {
         game.module.audio.triggerAll(audioTriggerIds, at);
+        game.module.audio.triggerWhenLoaded(carriedTriggerIds, at);
       }
       elapsedMS = -(at - now + game.module.audio.outputLatency * 1000);
     };
