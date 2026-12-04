@@ -2,10 +2,13 @@
 
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { mock } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   ANDROID_SETUP,
@@ -949,20 +952,18 @@ await check("each device gets its own lock port in a fixed range", () => {
   }
 });
 
-await check("a live holder makes the waiter time out naming it, a zero wait tries once without asking, and release frees the device", async () => {
+await check("a live holder excludes a second device user until it releases the port", async () => {
   const port = await freePort();
   const held = await acquireDevice("emulator-5554", { port, session: "mine", worktree: "/w", command: "screenshot story" });
-  const lines = [];
-  await assert.rejects(
-    acquireDevice("emulator-5554", { port, waitSeconds: 1, pollMs: 200, log: (line) => lines.push(line) }),
-    new RegExp(`timed out after 1 s waiting for Android device emulator-5554, held by pid ${process.pid}, device emulator-5554, session mine, worktree /w, running \`screenshot story\`, since \\S+ \\(the hold is a listener on 127\\.0\\.0\\.1:${port} and ends with that process\\)`),
-  );
-  assert.equal(lines.length, 1);
-  await assert.rejects(acquireDevice("emulator-5554", { port, waitSeconds: 0 }), /timed out after 0 s waiting for Android device emulator-5554, held by another process \(no wait was left to ask which\)/);
-  held.release();
-  held.release();
+  try {
+    const { holder } = await askHolder(port);
+    assert.equal(holder.pid, process.pid);
+    assert.equal(holder.session, "mine");
+    await assert.rejects(acquireDevice("emulator-5554", { port, waitSeconds: 0 }), /no wait was left to ask which/);
+  } finally {
+    held.release();
+  }
   const again = await acquireDevice("emulator-5554", { port, waitSeconds: 0 });
-  assert.equal(again.waitedMs < 5_000, true);
   again.release();
 });
 
@@ -990,6 +991,32 @@ const fakeQueue = ({ waitSeconds, holds, askAnswer = () => ({ holder: { pid: 77,
   };
   return { trace, options };
 };
+
+for (const named of [true, false]) {
+  await check(`the timeout reports the final ${named ? "named" : "anonymous"} holder lookup`, async () => {
+    const initial = { pid: 77, serial: "emulator-5554", session: "mine", worktree: "/w", command: "screenshot story", acquiredAt: "t" };
+    const last = named ? { pid: 88, serial: "emulator-5554", session: "next", acquiredAt: "later" } : null;
+    const { options, trace } = fakeQueue({
+      waitSeconds: 1,
+      pollMs: 200,
+      askMs: 500,
+      holds: () => null,
+      askAnswer: n => ({ holder: n === 1 ? initial : last }),
+    });
+    const lines = [];
+    const description = "pid 77, device emulator-5554, session mine, worktree /w, running `screenshot story`, since t";
+    const finalHolder = named ? "pid 88, device emulator-5554, session next, since later" : "a process that did not say who it is";
+    const timeout = "timed out after 1 s waiting for Android device emulator-5554, held by " + finalHolder;
+    const port = " (the hold is a listener on 127.0.0.1:1 and ends with that process)";
+    await assert.rejects(acquireDevice("emulator-5554", { ...options, log: line => lines.push(line) }), error => {
+      assert.ok(error.message.startsWith(timeout + port), error.message);
+      return true;
+    });
+    assert.deepEqual(lines, ["waiting for Android device emulator-5554: held by " + description + "; waiting up to 1 s"]);
+    assert.deepEqual(trace.asks.map(ask => ask.timeoutMs), [1000, 300]);
+    assert.equal(trace.clock, 1000);
+  });
+}
 
 await check("every wait inside the queue loop is capped by what is left of --device-wait, and the loop ends at the deadline", async () => {
   const { trace, options } = fakeQueue({ waitSeconds: 5, holds: () => null, holdMs: 100, askMs: 300 });
@@ -1024,10 +1051,13 @@ await check("a bind that leaves no wait does not ask who holds the port, and a z
   await assert.rejects(acquireDevice("emulator-5554", zero.options), /timed out after 0 s/);
   assert.deepEqual([zero.trace.binds, zero.trace.asks.length, zero.trace.sleeps.length], [1, 0, 0]);
 
-  const free = fakeQueue({ waitSeconds: 0, holds: () => ({ close: () => {} }) });
+  let closes = 0;
+  const free = fakeQueue({ waitSeconds: 0, holds: () => ({ close: () => closes++ }) });
   const held = await acquireDevice("emulator-5554", free.options);
   assert.equal(free.trace.binds, 1);
   held.release();
+  held.release();
+  assert.equal(closes, 1);
 });
 
 await check("holders that keep letting go while the waiter asks still end the wait at its deadline, and one that lets go once is followed at once", async () => {
@@ -1110,14 +1140,52 @@ await check("a listener that keeps trickling bytes without ending cannot stretch
   }
 });
 
-await check("a listener that does not say who it is still holds the port, and the timeout says so", async () => {
-  const port = await freePort();
-  const foreign = net.createServer((socket) => socket.end("hello")).listen({ port, host: "127.0.0.1" });
-  await new Promise((resolve) => foreign.once("listening", resolve));
+await check("a peer reset reaches the listener, and a reset or anonymous reply still identifies an occupied port", async () => {
+  let respond = socket => socket.resume();
+  const foreign = net.createServer(socket => {
+    socket.on("error", error => {
+      assert.equal(error.code, "ECONNRESET");
+      foreign.emit("peerReset", error.code);
+    });
+    respond(socket);
+  });
+  foreign.listen(0, "127.0.0.1");
+  await once(foreign, "listening");
+  const port = foreign.address().port;
   try {
-    await assert.rejects(acquireDevice("emulator-5554", { port, waitSeconds: 1, pollMs: 200 }), /held by a process that did not say who it is \(the hold is a listener on 127\.0\.0\.1:\d+/);
+    const accepted = once(foreign, "connection", { signal: AbortSignal.timeout(10_000) });
+    const peer = net.connect(port, "127.0.0.1");
+    try {
+      await Promise.all([accepted, once(peer, "connect")]);
+      const reset = once(foreign, "peerReset", { signal: AbortSignal.timeout(10_000) });
+      peer.resetAndDestroy();
+      assert.deepEqual(await reset, ["ECONNRESET"]);
+    } finally {
+      peer.destroy();
+    }
+
+    respond = socket => socket.resetAndDestroy();
+    const lookupTimer = mock.method(globalThis, "setTimeout", () => undefined);
+    let lookup;
+    try {
+      lookup = askHolder(port);
+      assert.equal(lookupTimer.mock.callCount(), 1, "the test must intercept the lookup fallback timer");
+    } finally {
+      lookupTimer.mock.restore();
+    }
+    const watchdog = new AbortController();
+    try {
+      const stalled = wait(10_000, "lookup still pending after the socket reset", { signal: watchdog.signal });
+      assert.deepEqual(await Promise.race([lookup, stalled]), { holder: null });
+    } finally {
+      watchdog.abort();
+    }
+
+    respond = socket => socket.end("hello");
+    assert.deepEqual(await askHolder(port), { holder: null });
+    await assert.rejects(acquireDevice("emulator-5554", { port, waitSeconds: 0 }), /held by another process/);
   } finally {
-    foreign.close();
+    await new Promise((resolve, reject) => foreign.close(error => error ? reject(error) : resolve()));
   }
 });
 

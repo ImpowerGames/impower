@@ -4885,6 +4885,7 @@ define stream with
   pause = "0.4s"
   clear = "never"
   carry = 0
+  stack = "top"
 end
 
 define transition with

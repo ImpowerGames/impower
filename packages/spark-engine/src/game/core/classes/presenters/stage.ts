@@ -41,6 +41,7 @@ export function writeStage(
   if (textOnly) {
     game.module.ui.settleLinePictures();
   } else {
+    game.module.ui.noteImageRecordsBeforeWrite();
     if (instructions.image) {
       Object.entries(instructions.image).forEach(([target, events]) =>
         game.module.ui.image.write(
