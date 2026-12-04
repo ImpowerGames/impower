@@ -275,7 +275,8 @@ import type { SparkSelector } from "../types/SparkSelector";
 import { cloneBuiltinStructs } from "../utils/cloneBuiltinStructs";
 import { collectLayerNames } from "../utils/collectLayerNames";
 import { layoutStreams } from "../utils/layoutStreams";
-import { variantLayoutClaims, variantLimitSpan } from "../utils/variantLayouts";
+import { propSpan } from "../utils/propSpan";
+import { unmatchedSpeakers, variantLayoutClaims, variantLimitSpan } from "../utils/variantLayouts";
 import { LayoutVerb } from "../../../language/sparkdown.layout-verbs";
 import { layoutDirectiveTargetNames } from "../utils/layoutDirectiveTargets";
 import { scopeDefineInstances } from "../utils/scopeDefineInstances";
@@ -2059,6 +2060,7 @@ export class SparkdownCompiler {
       this.validateClearTargets(program);
       this.validateStreamLayouts(program);
       this.validateVariantLayouts(program);
+      this.validateSpeakerNames(program);
       this.validateLints(program);
       this.validateTypes(program);
       this.validateStores(program);
@@ -5901,6 +5903,29 @@ export class SparkdownCompiler {
       });
     }
     profile("end", this._profilerId, "validateStreamLayouts", uri);
+  }
+
+  validateSpeakerNames(program: SparkProgram) {
+    const uri = program.uri;
+    profile("start", this._profilerId, "validateSpeakerNames", uri);
+    const characters = program.context?.["character"] ?? {};
+    for (const unmatched of unmatchedSpeakers(program.sparkle, characters)) {
+      const span = propSpan(unmatched.prop);
+      if (!span?.file || span.file === BUILTINS_PRELUDE_URI) continue;
+      const doc = this.documents.get(span.file);
+      if (!doc) continue;
+      const at = doc.read(span.from, span.to).lastIndexOf(unmatched.name);
+      const from = at < 0 ? span.from : span.from + at;
+      const to = at < 0 ? span.to : from + unmatched.name.length;
+      ((program.diagnostics ??= {})[span.file] ??= []).push({
+        range: doc.range(from, to),
+        code: "speaker-name",
+        severity: DiagnosticSeverity.Warning,
+        message: { kind: "markdown", value: `No character is named \`${unmatched.name}\`.` },
+        source: LANGUAGE_NAME,
+      });
+    }
+    profile("end", this._profilerId, "validateSpeakerNames", uri);
   }
 
   validateVariantLayouts(program: SparkProgram) {
