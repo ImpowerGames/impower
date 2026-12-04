@@ -667,6 +667,59 @@ style steady {
   }, 120_000);
 });
 
+const ARRIVING_SWAP = (stack: "top" | "bottom") => `${SWAPPED(stack)
+  .replaceAll(/box\.(first|second) \{ slot \}/g, "dialogue.$1 { text }")
+  .replace("RAFFLES: any ideas", "RAFFLES: any ideas\n  RAFFLES: maybe")}
+style first {
+  transition-property = opacity, translate, layout
+  transition-duration = 0.38s
+  @initial { opacity = 0; translate = 0 12px }
+}
+
+style second {
+  transition-property = opacity, translate, layout
+  transition-duration = 0.38s
+  @initial { opacity = 0; translate = 0 12px }
+}
+`;
+
+describe("in Chromium, a line whose own root is replaced while it arrives (I-3167)", () => {
+  test.each(["bottom", "top"] as const)(
+    "still fades in from @initial at its place, with stack %s",
+    async (stack) => {
+      const page = await open(ARRIVING_SWAP(stack));
+      try {
+        await call(page, "finish");
+        for (let i = 0; i < 3000; i += 1) {
+          await call(page, "tick", 20);
+          if ((await call<Sample>(page, "sample")).shown === "doors locked") {
+            break;
+          }
+        }
+        for (let i = 0; i < 3; i += 1) {
+          await call(page, "tick", 0);
+        }
+        const before = await call<Sample>(page, "sample");
+        expect(before.shown).toBe("doors locked");
+        expect((await marksOf(page))[1]![2]).not.toBeNull();
+        const swapped = await call<Sample>(page, "evaluate", "toggle");
+        expect(branchOf(swapped)[1]).toBe("second");
+        const arriving = swapped.entries[1]!;
+        expect(arriving.visibility).toBe("visible");
+        expect(arriving.opacity).toBeLessThan(1);
+        expect(arriving.transitions.sort()).toEqual(["opacity", "translate"]);
+        expect((await marksOf(page))[1]![2]).toBe("show");
+        const settled = await call<Sample>(page, "finish");
+        expect(settled.entries[1]!.opacity).toBe(1);
+        expect((await marksOf(page))[1]![2]).toBeNull();
+      } finally {
+        await page.context().close();
+      }
+    },
+    120_000,
+  );
+});
+
 describe("in Chromium, under the reader's reduced-motion setting (I-3167)", () => {
   test("the shown entries jump to their new place and the new entry's fade still plays without its slide", async () => {
     const page = await open(PHONE, "reduce");

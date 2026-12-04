@@ -758,6 +758,9 @@ interface StreamEntryView {
   scope: ReactiveScope;
   reserved?: boolean;
   roots: Element[];
+  arriving?: boolean;
+  revealing?: boolean;
+  showing?: Promise<Set<Element>>;
 }
 
 interface Presented {
@@ -3862,6 +3865,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     elements: Element[],
     presence: PresenceMotion,
     record?: (element: Element) => Omit<PresenceRecord, "presence">,
+    line: LineWait | undefined = this.composingLine(),
   ): Promise<Set<Element>> {
     const bend = this.presenceBend(elements, presence);
     const motions = new Map<Element, PresenceRecord>();
@@ -3870,7 +3874,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       motions.set(element, motion);
       this._presence.set(element, motion);
     }
-    const line = this.composingLine();
     if (bend && line) {
       bend.line = line;
     }
@@ -10569,7 +10572,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             atOnce ? { complete: true } : { complete: false, time },
           );
           if (!atOnce && arriving && $.moving() && $.styled("show")) {
-            $.arrive($.collectNodes(view.group));
+            this.arriveView(view);
           }
         }
         if (instant) {
@@ -10622,7 +10625,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             $.moving() &&
             $.styled("show")
           ) {
-            $.arrive($.collectNodes(view.group));
+            this.arriveView(view);
           }
         }
         const live = new Set(mount.rendered.map((_, i) => this.revealKey(mount, i)));
@@ -10725,12 +10728,61 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             this.restate(view, "hidden", mount.bottom);
             return;
           }
+          if (view.revealing) {
+            this.restate(view, "hidden");
+          }
+          if (view.arriving || view.showing) {
+            for (const root of roots) {
+              $.updateElement(root, { attributes: $.presenceMark(root, true) });
+            }
+          }
+          if (view.showing) {
+            this.showView(view, roots);
+          }
           if (entries[index]?.carried) {
             this.mark(view, "data-carried", "");
           }
           if (view === mount.latest) {
             this.mark(view, "data-latest", "");
           }
+        });
+      }
+
+      protected showView(view: StreamEntryView, roots: Element[]): Promise<Set<Element>> {
+        const shown = $.present(roots, "show", undefined, undefined);
+        view.showing = shown;
+        void shown.finally(() => {
+          if (view.showing === shown) {
+            view.showing = undefined;
+          }
+        });
+        return shown;
+      }
+
+      protected arriveView(view: StreamEntryView): void {
+        const roots = $.collectNodes(view.group);
+        for (const root of roots) {
+          $.updateElement(root, { attributes: $.presenceMark(root, true) });
+        }
+        const line = $.composingLine();
+        if (!line) {
+          void this.showView(view, roots);
+          return;
+        }
+        view.arriving = true;
+        $.own(line, {
+          phase: "arrive",
+          start: () => {
+            view.arriving = false;
+            return this.showView(view, $.collectNodes(view.group));
+          },
+          finish: () => {},
+          settle: () => {
+            view.arriving = false;
+            for (const root of $.collectNodes(view.group)) {
+              $.updateElement(root, { attributes: { [PRESENCE_ATTRIBUTE]: null } });
+            }
+          },
         });
       }
 
@@ -10769,12 +10821,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected showReserved(view: StreamEntryView): void {
-        const show = () => this.unhide(view);
+        const show = () => {
+          view.revealing = false;
+          this.unhide(view);
+        };
         const line = $.composingLine();
         if (!line) {
           show();
           return;
         }
+        view.revealing = true;
         $.own(line, {
           phase: "arrive",
           start: () => {
