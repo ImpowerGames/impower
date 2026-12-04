@@ -1054,6 +1054,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _clearedStyleShows?: Record<string, ImageState[]>;
 
+  protected _imageRecordsBeforeWrite?: ImageRecords;
+
   protected _uiOps = 0;
 
   protected _standingOps?: number;
@@ -1223,6 +1225,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   restoreImageRecords(records: ImageRecords): void {
     writeImageRecords(this._state, records);
+  }
+
+  noteImageRecordsBeforeWrite(): void {
+    this._imageRecordsBeforeWrite ??= this.imageRecords();
+  }
+
+  takeImageRecordsBeforeWrite(): ImageRecords | undefined {
+    const records = this._imageRecordsBeforeWrite;
+    this._imageRecordsBeforeWrite = undefined;
+    return records;
   }
 
   forgetDisplayedImages() {

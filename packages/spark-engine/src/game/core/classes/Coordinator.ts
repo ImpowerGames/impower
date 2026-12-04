@@ -520,12 +520,14 @@ export class Coordinator<G extends Game> {
     game.module.ui.casts.record(instructions);
     const presenter = {
       present: (time?: number) => {
-        if (!options?.textOnly) {
-          this._imageRecordsBefore ??= game.module.ui.imageRecords();
-        }
+        game.module.ui.takeImageRecordsBeforeWrite();
         game.module.ui.line(instructions);
         for (const p of presenters) {
           p.present(time);
+        }
+        const written = game.module.ui.takeImageRecordsBeforeWrite();
+        if (written) {
+          this._imageRecordsBefore ??= written;
         }
       },
       finish: () => {
