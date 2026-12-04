@@ -8,7 +8,6 @@ import {
   readTagCode,
   tagCode,
 } from "./displayStyle";
-import { ObjectValue, StringValue } from "./Value";
 import {
   TEXT_COMMAND,
   TEXT_COMMAND_CONTENT,
@@ -211,10 +210,6 @@ export function equalsInColonTags(text: string): string {
   return out;
 }
 
-export function equalsInColonTagsInTable<T>(payload: T): T | ObjectValue {
-  return mapTableText(payload, equalsInColonTags, ["text", "character"]);
-}
-
 const equalsInSavedString = (token: string): string => {
   if (!token.startsWith("^") || (!token.includes("<") && !token.includes(TAG))) return token;
   const value = equalsInColonTags(SCAN_OPEN + token.slice(1) + SCAN_CLOSE);
@@ -235,28 +230,6 @@ export function equalsInColonTagsInSavedStrings(
       equalsInColonTagsInSavedStrings(item as Record<string, unknown>);
     }
   }
-}
-
-export function codeWrittenTagsInTable<T>(payload: T): T | ObjectValue {
-  return mapTableText(payload, codeWrittenTags);
-}
-
-function mapTableText<T>(
-  payload: T,
-  map: (text: string) => string,
-  fields: readonly string[] = ["text"],
-): T | ObjectValue {
-  if (!(payload instanceof ObjectValue) || !payload.value) return payload;
-  let entries: Map<any, any> | undefined;
-  for (const field of fields) {
-    const text = payload.value.get(field);
-    if (!(text instanceof StringValue) || !text.value) continue;
-    const coded = map(text.value);
-    if (coded === text.value) continue;
-    entries ??= new Map(payload.value);
-    entries.set(field, new StringValue(coded));
-  }
-  return entries ? new ObjectValue(entries) : payload;
 }
 
 export function readTextCommandAt(

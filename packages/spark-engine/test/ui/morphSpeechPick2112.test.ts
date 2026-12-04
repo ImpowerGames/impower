@@ -139,7 +139,7 @@ describe("`default` is not inherited through `as` in any channel (I-2112)", () =
     const { program } = compileUI(source);
     const harness = createHarness(source, 0, { assets: [ART] });
     await harness.ready;
-    const runtime = buildDefinesContext((harness.game as any).story)["morph"]?.[name] as any;
+    const runtime = buildDefinesContext(harness.game.vm.defines())["morph"]?.[name] as any;
     const lsp = (program.context as any)?.["morph"]?.[name];
     expect(lsp).toBeDefined();
     expect(runtime).toBeDefined();

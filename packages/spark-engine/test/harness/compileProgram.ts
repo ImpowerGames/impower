@@ -1,6 +1,8 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
+import { createStoryVm } from "@impower/sparkdown/src/program/storyVm/StoryVm";
+import type { Define } from "@impower/sparkdown/src/vm";
 
 export const compileProgram = (
   source: string,
@@ -65,3 +67,15 @@ export const programStoryOf = (
   what = "fixture",
 ): ProgramStory =>
   new ProgramStory(requireChunks(program, what).chunks as ProgramRoot);
+
+export const programDefinesOf = (
+  program: Parameters<typeof requireChunks>[0],
+  what = "fixture",
+): readonly Define[] =>
+  createStoryVm(requireChunks(program, what).chunks as ProgramRoot, {
+    log: () => {},
+    unixTime: () => 0,
+    clock: () => 0,
+    localOffset: () => 0,
+    progress: () => {},
+  }).vm.defines();

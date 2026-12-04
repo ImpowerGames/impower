@@ -741,13 +741,14 @@ describe("round 5 of PR #1865", () => {
     await h.ready;
     h.reset();
     const ui: any = h.game.module.ui;
-    const errors: string[] = [];
-    h.game.story.onError = ((message: string) => errors.push(message)) as any;
     expect(ui.beginCompose()).toBe(true);
     ui.composeWait(Promise.reject(new Error("could not mount")));
     void ui.endCompose({ time: 100 });
     await flushMicrotasks(20);
 
+    const errors = h.messages
+      .filter((m: any) => m.method === "game/runtimeError")
+      .map((m: any) => String(m.params?.message));
     expect(errors.some((e) => e.includes("could not mount"))).toBe(true);
     expect(beats(h.messages).map((b: any) => b.time)).toEqual([100]);
   });
