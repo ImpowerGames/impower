@@ -28,7 +28,6 @@ const keysOf = (id: ShortcutId) => workspaceShortcuts.active(id).map(comboKeyNam
 
 export const appShortcuts = (): ShortcutRow[] => [
   { id: "playFromHere", label: "Play from here", keys: keysOf("playFromHere") },
-  { id: "sync", label: "Sync with Google Drive", keys: keysOf("format") },
   {
     id: "undoFileChange",
     label: "Undo a change to your files, outside the script",

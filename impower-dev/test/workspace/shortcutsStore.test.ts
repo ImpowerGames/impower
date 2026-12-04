@@ -9,22 +9,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls = vi.hoisted(() => ({
   toggleGameRunning: 0,
-  syncProject: 0,
   steps: [] as string[],
 }));
 
 vi.mock("../../src/modules/spark-editor/workspace/Workspace", () => ({
   Workspace: {
-    sync: { google: { getCurrentAccount: async () => null } },
     window: {
-      setAccount: () => {},
       loadProject: async () => {},
       refreshDeviceStorage: async () => {},
       toggleGameRunning: () => {
         calls.toggleGameRunning += 1;
-      },
-      syncProject: async () => {
-        calls.syncProject += 1;
       },
       stepGame: async (traversal: string) => {
         calls.steps.push(traversal);
@@ -149,7 +143,6 @@ describe("the app's own shortcuts", () => {
 
   beforeEach(async () => {
     calls.toggleGameRunning = 0;
-    calls.syncProject = 0;
     workspaceSettings.resetPreferences([...SHORTCUT_PREFERENCE_KEYS, "previewMode"]);
     host = document.body.appendChild(document.createElement("div"));
     await act(async () => render(h(Session, null), host!));
@@ -255,10 +248,7 @@ describe("the app's own shortcuts", () => {
     const german = { key: ";", code: "Comma", keyCode: 188, ctrlKey: true, shiftKey: true };
     expect(workspaceShortcuts.matches(keydown(german), "search")).toBe(true);
     expect(workspaceShortcuts.matches(keydown(german), "format")).toBe(false);
-    await fire(german);
-    expect(calls.syncProject).toBe(0);
-    await fire({ key: "<", code: "Comma", keyCode: 188, ctrlKey: true, shiftKey: true });
-    expect(calls.syncProject).toBe(1);
+    expect(workspaceShortcuts.matches(keydown({ ...german, key: "<" }), "format")).toBe(true);
   });
 
   describe("with a script editor that handles the press first", () => {
@@ -376,7 +366,6 @@ describe("the app's own shortcuts", () => {
       await pressIn(editor.contentDOM, germanCommaShifted);
       expect(calls.toggleGameRunning).toBe(1);
       expect(format).not.toHaveBeenCalled();
-      expect(calls.syncProject).toBe(0);
     });
 
     it("plays from here instead of indenting the script when Indent holds the press's later name", async () => {
@@ -398,17 +387,16 @@ describe("the app's own shortcuts", () => {
       expect(calls.toggleGameRunning).toBe(1);
     });
 
-    it("syncs when Fold declined and the editor went on to run Format", async () => {
+    it("formats when Fold declines the keypress", async () => {
       workspaceShortcuts.record("fold", "Mod+;");
       workspaceShortcuts.record("format", "Mod+Shift+,");
       const format = vi.fn(() => true);
       const editor = mountEditor({ fold: () => false, format });
       await pressIn(editor.contentDOM, germanCommaShifted);
       expect(format).toHaveBeenCalledTimes(1);
-      expect(calls.syncProject).toBe(1);
     });
 
-    it("does not sync when the search panel's scope ran Search", async () => {
+    it("runs Search when the search panel handles the keypress", async () => {
       workspaceShortcuts.record("format", "Mod+;");
       workspaceShortcuts.record("search", "Mod+Shift+,");
       const searchCommand = vi.fn(() => true);
@@ -419,7 +407,6 @@ describe("the app's own shortcuts", () => {
       await pressIn(field, germanCommaShifted);
       expect(searchCommand).toHaveBeenCalledTimes(1);
       expect(format).not.toHaveBeenCalled();
-      expect(calls.syncProject).toBe(0);
     });
 
     it("does not move the preview a beat when the suggestion list took PageDown", async () => {
@@ -438,22 +425,11 @@ describe("the app's own shortcuts", () => {
   it("lists the app's own keys in the Writing tools sheet from the recorded combos", async () => {
     const { appShortcuts } = await import("../../src/modules/spark-editor/components/writing-tools/shortcuts");
     const keysOf = (id: string) => appShortcuts().find((row) => row.id === id)?.keys;
-    expect(keysOf("sync")).toEqual(["Mod-s", "Shift-Alt-f"]);
+    expect(keysOf("sync")).toBeUndefined();
     expect(keysOf("redoFileChange")).toEqual(["Mod-y", "Mod-Shift-z"]);
     expect(keysOf("playFromHere")).toEqual([]);
-    workspaceShortcuts.record("format", "Mod+Shift+X");
     workspaceShortcuts.record("playFromHere", "Mod+Alt+P");
-    expect(keysOf("sync")).toEqual(["Mod-Shift-x", "Shift-Alt-f"]);
     expect(keysOf("playFromHere")).toEqual(["Mod-Alt-p"]);
   });
 
-  it("syncs on Format script's keys, wherever they are recorded", async () => {
-    await fire({ key: "s", code: "KeyS", ctrlKey: true });
-    expect(calls.syncProject).toBe(1);
-    workspaceShortcuts.record("format", "Mod+Shift+X");
-    await fire({ key: "s", code: "KeyS", ctrlKey: true });
-    expect(calls.syncProject).toBe(1);
-    await fire({ key: "X", code: "KeyX", ctrlKey: true, shiftKey: true });
-    expect(calls.syncProject).toBe(2);
-  });
 });

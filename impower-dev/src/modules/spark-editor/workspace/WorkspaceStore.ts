@@ -1,14 +1,10 @@
 import {
   computed,
-  effect,
   signal,
   type ReadonlySignal,
   type Signal,
 } from "@preact/signals";
-import type {
-  SyncStatus,
-  WorkspaceCache,
-} from "@impower/spark-editor-protocol/src/types";
+import type { WorkspaceCache } from "@impower/spark-editor-protocol/src/types";
 import type { EditorBreakpoint } from "@impower/spark-editor-protocol/src/protocols/editor/SetEditorBreakpointsMessage";
 import type { GameState as PreviewGameState } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
 import type { PreviewLine } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
@@ -42,7 +38,6 @@ import type {
 import type { InstallOffer, StorageProbe } from "../utils/storagePersistence";
 import type { ReplaceProjectRequest } from "./replaceProject";
 import { takeImportOutcome } from "./projectImport";
-import type { AccountInfo } from "./types/AccountInfo";
 import type { AssetListing } from "./assetsListing";
 import type { AssetUsage } from "./assetUsage";
 import type { ImageSize } from "@impower/sparkdown/src/workspace/utils/imageSize";
@@ -182,7 +177,7 @@ const defaults: WorkspaceCache = {
     },
   },
   screen: {},
-  sync: {},
+  storage: {},
   debug: {},
 };
 
@@ -191,7 +186,7 @@ export const cacheableWorkspaceState = (
 ): WorkspaceCache => {
   const copy = structuredClone(store);
   copy.screen = {};
-  copy.sync = {};
+  copy.storage = {};
   copy.debug.pinpoints = {};
   copy.debug.highlights = {};
   copy.preview.modes.game = {};
@@ -214,20 +209,21 @@ export const savedWorkspaceState = (): WorkspaceCache => {
   if (!saved) {
     return { ...defaults, project: { ...defaults.project, id } };
   }
-  return cacheableWorkspaceState(JSON.parse(saved) as WorkspaceCache);
+  const { sync: _legacySync, ...state } = JSON.parse(saved) as WorkspaceCache & {
+    sync?: unknown;
+  };
+  return cacheableWorkspaceState(state);
 };
 
 const withKeptImportOutcome = (state: WorkspaceCache): WorkspaceCache => {
   const importOutcome = takeImportOutcome();
   return importOutcome
-    ? { ...state, sync: { ...state.sync, importOutcome } }
+    ? { ...state, storage: { ...state.storage, importOutcome } }
     : state;
 };
 
 class WorkspaceStore {
   readonly state = signal<WorkspaceCache>(withKeptImportOutcome(savedWorkspaceState()));
-
-  readonly account = signal<AccountInfo | null>(null);
 
   readonly importProgress = signal<{ loaded: number; total: number } | null>(
     null,
@@ -314,10 +310,6 @@ class WorkspaceStore {
 
   readonly previewShownBeatDescription = signal<ShownBeatDescription>(null);
 
-  readonly syncConflictOpen = signal<boolean>(false);
-
-  readonly syncedAt = signal<number | null>(null);
-
   readonly deviceStorage = signal<DeviceStorage | null>(null);
 
   readonly replaceProject = signal<ReplaceProjectRequest | null>(null);
@@ -335,34 +327,9 @@ class WorkspaceStore {
   readonly signals = {
     pane: computed(() => this.state.value.pane ?? "logic"),
     projectId: computed(() => this.state.value.project?.id ?? ""),
-    syncStatus: computed(() => this.state.value.sync?.status),
-    importOutcome: computed(() => this.state.value.sync?.importOutcome),
-    account: computed<AccountInfo | null>(() => {
-      const info = this.account.value;
-      return info && info.uid && info.consented ? info : null;
-    }),
-    signinLabel: computed(() => {
-      const info = this.account.value;
-      return info && info.uid && !info.consented
-        ? "Grant access to Google Drive"
-        : "Sync with Google Drive";
-    }),
+    storageStatus: computed(() => this.state.value.storage?.status),
+    importOutcome: computed(() => this.state.value.storage?.importOutcome),
   } as const satisfies Record<string, ReadonlySignal<unknown>>;
-
-  constructor() {
-    let previous: SyncStatus | undefined;
-    effect(() => {
-      const status = this.signals.syncStatus.value;
-      if (status === previous) {
-        return;
-      }
-      previous = status;
-      if (status === "synced") {
-        this.syncedAt.value = Date.now();
-      }
-      this.syncConflictOpen.value = status === "sync_conflict";
-    });
-  }
 
   get current(): WorkspaceCache {
     return this.state.peek();

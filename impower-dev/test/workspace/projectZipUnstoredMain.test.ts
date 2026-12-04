@@ -51,12 +51,10 @@ const starterProject = (stored: Record<string, string | undefined> = {}) => {
     getFileUri: proto.getFileUri,
     getFilename: proto.getFilename,
     getRelativePath: proto.getRelativePath,
-    splitProjectTextContent: proto.splitProjectTextContent,
     isStored: proto.isStored,
     storedFiles: proto.storedFiles,
     foldersOutside: proto.foldersOutside,
     replaceFiles: proto.replaceFiles,
-    replaceBundle: proto.replaceBundle,
     folderPlan: proto.folderPlan,
     _scheme: "file://",
     _unstoredUris: new Set<string>([MAIN_URI]),
@@ -211,31 +209,5 @@ describe("replacing a project whose starter main.sd was never saved", () => {
     await expect(
       WorkspaceFileSystem.prototype.writeProjectZip.call(fs, PROJECT, flat),
     ).rejects.toMatchObject({ reason: "storage" });
-  });
-
-  it("replaces its scripts from a script bundle", async () => {
-    const { fs, onDisk } = starterProject({ "Scripts/a.sd": "Old.\n" });
-    await expect(
-      WorkspaceFileSystem.prototype.writeProjectScriptBundle.call(
-        fs,
-        PROJECT,
-        "",
-      ),
-    ).resolves.toBeUndefined();
-    expect(onDisk.has(`file://${PROJECT}/Scripts/a.sd`)).toBe(false);
-  });
-
-  it("replaces its assets from an asset bundle", async () => {
-    const { fs, onDisk } = starterProject({ "art/old.png": undefined });
-    const bundle = zipSync({ "art/new.png": enc.encode("png") })
-      .buffer as ArrayBuffer;
-    await expect(
-      WorkspaceFileSystem.prototype.writeProjectAssetBundle.call(
-        fs,
-        PROJECT,
-        bundle,
-      ),
-    ).resolves.toBeUndefined();
-    expect([...onDisk.keys()]).toEqual([`file://${PROJECT}/art/new.png`]);
   });
 });

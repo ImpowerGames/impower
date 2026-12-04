@@ -46,7 +46,7 @@ beforeEach(() => {
   workspace.current = {
     ...workspace.current,
     project: { ...workspace.current.project, id: "local", name: "My story" },
-    sync: { status: "cached" },
+    storage: { status: "cached" },
   };
 });
 

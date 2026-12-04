@@ -66,8 +66,7 @@ describe("WorkspaceWindow.renameScript", () => {
 
   const open = (paths: string[], filename: string, referencesUpdated = 0) => {
     fs = makeFs(paths, referencesUpdated);
-    win = new WorkspaceWindow({ fs, sync: {} } as never);
-    vi.spyOn(win, "recordScriptChange").mockResolvedValue(undefined as never);
+    win = new WorkspaceWindow({ fs, storage: {} } as never);
     win.openFileEditor(filename);
   };
 
@@ -132,7 +131,6 @@ describe("WorkspaceWindow.renameScript", () => {
     expect(snackbar.value?.message).toBe(
       "Couldn't rename intro.sd: Opening.sd already exists.",
     );
-    expect(win.recordScriptChange).not.toHaveBeenCalled();
     expect(openFilename()).toBe("scripts/intro.sd");
   });
 

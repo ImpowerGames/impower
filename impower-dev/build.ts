@@ -108,9 +108,6 @@ const buildApi = async () => {
         },
         external: [
           "fastify",
-          "@fastify/secure-session",
-          "@fastify/formbody",
-          "@fastify/multipart",
           "@fastify/middie",
           "pino-pretty",
         ],
