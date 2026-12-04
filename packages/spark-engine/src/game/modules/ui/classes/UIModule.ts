@@ -6719,8 +6719,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (value == null) {
       return "";
     }
-    if (!isStoryRef(value) || value.kind !== "table") {
+    if (!isStoryRef(value)) {
       return String(value);
+    }
+    if (value.kind === "function") {
+      return "function";
     }
     if (within.has(value.table)) {
       return "{...}";

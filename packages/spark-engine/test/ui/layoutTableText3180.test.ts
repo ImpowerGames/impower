@@ -51,6 +51,31 @@ describe("a layout that interpolates a table shows the text a story line shows",
     });
   }
 
+  test("a function shows as function, alone and inside a table", async () => {
+    const h = createHarness(
+      `function greet()
+  return "hi"
+end
+store hero = { name = "Ada", greet = greet }
+
+layout main {
+  text "shown: {hero}"
+  text "alone: {greet}"
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const texts = flattenMessages(h.messages)
+      .map((m: any) => m.params?.content?.text)
+      .filter((t: unknown): t is string => typeof t === "string");
+    expect(texts.filter((t) => t.startsWith("shown: ")).at(-1)).toBe(
+      "shown: {name = Ada, greet = function}",
+    );
+    expect(texts.filter((t) => t.startsWith("alone: ")).at(-1)).toBe("alone: function");
+  });
+
   test("a table that contains itself shows its inner reference as {...}", async () => {
     const h = createHarness(
       `store hero = { name = "Ada" }
