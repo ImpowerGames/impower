@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { Game } from "../../src/game/core/classes/Game";
 import { GameSavedSceneEntryMessage } from "../../src/game/core/classes/messages/GameSavedSceneEntryMessage";
 import type { GameSave, SaveSource } from "../../src/game/core/types/GameSave";
@@ -13,6 +13,8 @@ import {
   recompile,
   URI,
 } from "../harness/startingValuesGame";
+
+afterEach(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 
 const playGame = (program: unknown, compiler?: any) => {
   const game: any = new Game({
