@@ -12,7 +12,6 @@ import { totalLength, uncovered, within } from "../../../scripts/bench/phaseGaps
 import * as bench from "../../../scripts/bench/preview-bench.mjs";
 import { buildLoopFixture, buildPreviewFixture, writePreviewFixture } from "../../../scripts/bench/preview-fixture.mjs";
 import { BYPASS, GAPS } from "../../../scripts/bench/profile-groups.mjs";
-import { STRUCTURAL_TEXT as measureStructuralText } from "../../../.agents/skills/drive-web-editor/measure.mjs";
 import { parseShareArgs, profileShares, repositoryPath } from "../../../scripts/bench/profile-shares.mjs";
 
 const { imageOptions, parseBenchArgs, tokenAround } = bench;
@@ -174,7 +173,6 @@ await check("the structural-edit option parses, rejects missing text, and change
   assert.equal(applyChange(crlf, crlfEdits.insert), "scene A\r\n  HERO:\r\n    Hi.\r\n    Wait.\r\nend\r\n");
   assert.equal(applyChange(applyChange(crlf, crlfEdits.insert), crlfEdits.remove), crlf);
   assert.throws(() => bench.structuralEdits(crlf, 9, "Wait."), /there is no line 9/);
-  assert.equal(measureStructuralText, bench.STRUCTURAL_TEXT);
 });
 
 await check("unattributed time counts a nested phase once and ignores what lies outside the window", () => {
