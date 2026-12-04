@@ -147,16 +147,17 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
     const page = await open();
     try {
       for (const n of [2, 3, 4, 5, 6]) {
-        const samples = await follow(page, n);
-        expectAtEnd(samples.at(-2)!, n);
-        expectAtEnd(samples.at(-1)!, n);
+        for (const sample of (await follow(page, n)).slice(-2)) {
+          expectAtEnd(sample, n);
+        }
       }
       await call(page, "click");
       for (const n of [7, 8, 9, 10]) {
         const samples = await follow(page, n);
         expect(entry(samples.at(-1)!, 1).visibility).toBe("visible");
-        expectAtEnd(samples.at(-2)!, n);
-        expectAtEnd(samples.at(-1)!, n);
+        for (const sample of samples.slice(-2)) {
+          expectAtEnd(sample, n);
+        }
       }
     } finally {
       await page.context().close();
