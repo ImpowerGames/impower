@@ -3,7 +3,7 @@ import GRAMMAR_DEFINITION from "../../../sparkdown/language/sparkdown.language-g
 import type { SparkdownNodeName } from "../../../sparkdown/src/compiler/types/SparkdownNodeName";
 import { readSkipping } from "../../../sparkdown/src/compiler/utils/readSkipping";
 import { cueVariant } from "../../../sparkdown/src/compiler/utils/readCue";
-import { isStyleCode, trimStyled, trimStyledBounds } from "../../../sparkdown/src/runtime/displayStyle";
+import { isStyleCode, trimStyled, trimStyledBounds } from "../../../sparkdown/src/display/displayStyle";
 import { TextmateGrammarParser } from "../../../textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { ScreenplayToken } from "../types/ScreenplayToken";
 import { MetadataTokenType } from "../types/ScreenplayTokenType";

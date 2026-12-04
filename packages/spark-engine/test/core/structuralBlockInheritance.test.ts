@@ -8,14 +8,16 @@ scene start
 end
 `;
 
-const storyOf = async (source: string) => {
+const gameOf = async (source: string) => {
   const harness = createHarness(`${source}${SCENE}`);
   await harness.ready;
-  return (harness.game as any).story ?? (harness.game as any)._story;
+  return harness.game;
 };
 
+const storyOf = async (source: string) => (await gameOf(source)).story as any;
+
 const contextOf = async (source: string) =>
-  buildDefinesContext(await storyOf(source)) as any;
+  buildDefinesContext((await gameOf(source)).vm.defines()) as any;
 
 const chainOf = (story: any, global: string): string[] => {
   const names: string[] = [];
@@ -253,7 +255,7 @@ morph other as base {
   });
 
   test("a cycle of parents is refused rather than looping", async () => {
-    const story = await storyOf(`morph a as b {
+    const game = await gameOf(`morph a as b {
   method = bend
 }
 
@@ -261,9 +263,10 @@ morph b as a {
   fallback = cut
 }
 `);
+    const story = game.story as any;
     expect(chainOf(story, "$morph_a")).toEqual(["a", "morph"]);
     expect(chainOf(story, "$morph_b")).toEqual(["b", "a", "morph"]);
-    const ctx = buildDefinesContext(story) as any;
+    const ctx = buildDefinesContext(game.vm.defines()) as any;
     expect(ctx.morph?.b).toMatchObject({ fallback: "cut", method: "bend" });
   });
 

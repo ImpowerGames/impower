@@ -25,7 +25,7 @@ import type { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarch
 import { Wrap } from "../inkjs/compiler/Parser/ParsedHierarchy/Wrap";
 import { displayTableFlag } from "./displayCallFlags";
 import { hash64 } from "./hash64";
-import { writesNothing, writtenText } from "../runtime/displayStyle";
+import { writesNothing, writtenText } from "../display/displayStyle";
 import { heldObjectsOf } from "./programFlows";
 import type {
   EmittedObject,

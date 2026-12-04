@@ -46,7 +46,7 @@ import {
   SPAN_END,
   readSpanOpen,
   stripStyleCodes,
-} from "../../../runtime/displayStyle";
+} from "../../../display/displayStyle";
 import { forwardBlockDiagnostics } from "../utils/unwrapBlock";
 import { wrapInWeave } from "../utils/wrapInWeave";
 import { lowerSparkdownConditionalAlternatorBlock } from "./lowerSparkdownConditionalAlternatorBlock";

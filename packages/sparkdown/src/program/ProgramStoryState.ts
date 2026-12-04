@@ -6,14 +6,17 @@ import { PRNG } from "../runtime/PRNG";
 import { PushPopType } from "../runtime/PushPop";
 import { SimpleJson } from "../runtime/SimpleJson";
 import { StringBuilder } from "../runtime/StringBuilder";
-import { scannedTable, writtenText } from "../runtime/displayStyle";
+import { writtenText } from "../display/displayStyle";
 import {
   codeWrittenTags,
-  codeWrittenTagsInTable,
   equalsInColonTags,
   equalsInColonTagsInSavedStrings,
+} from "../display/storyTags";
+import {
+  codeWrittenTagsInTable,
   equalsInColonTagsInTable,
-} from "../runtime/storyTags";
+  scannedTable,
+} from "../runtime/displayTables";
 import { Tag } from "../runtime/Tag";
 import {
   MultiValue,

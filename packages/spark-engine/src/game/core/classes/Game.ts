@@ -15,6 +15,7 @@ import {
   type StoryVm,
 } from "@impower/sparkdown/src/program/storyVm/StoryVm";
 import type {
+  CallRecord,
   Choice,
   Diagnostic,
   Ending as StoryEnding,
@@ -180,10 +181,7 @@ import type { StackFrame } from "../types/StackFrame";
 import type { SystemConfiguration } from "../types/SystemConfiguration";
 import type { Thread } from "../types/Thread";
 import type { Variable,VariablePresentationHint } from "../types/Variable";
-import {
-  buildDefinesContext,
-  declaresGlobals,
-} from "../utils/buildContextFromStory";
+import { buildDefinesContext } from "../utils/buildContextFromStory";
 import { lineRanges } from "../utils/executedLineRanges";
 import {
   programAssignmentAddresses,
@@ -1251,9 +1249,6 @@ export class Game<T extends M = {}> {
   }
 
   protected assignRuntimeDefines() {
-    if (!declaresGlobals(this.story)) {
-      return;
-    }
     const revision = this._program?.contextRevision;
     if (revision !== undefined && revision === this._definesContextRevision) {
       return;
@@ -1262,7 +1257,11 @@ export class Game<T extends M = {}> {
       this._definesContextRevision = revision;
       return;
     }
-    const runtime = buildDefinesContext(this.story);
+    const defines = this._vm.defines();
+    if (defines.length === 0) {
+      return;
+    }
+    const runtime = buildDefinesContext(defines);
     if (!runtime["synth"] && !runtime["character"] && !runtime["color"]) {
       console.warn(
         "spark-engine: the runtime story carries no builtin defines — was the program compiled without `seedBuiltinsIntoStory`? Builtin types (colors, synths, typewriters, …) will be missing from the game context.",
@@ -4128,7 +4127,14 @@ export class Game<T extends M = {}> {
     }
   }
 
-  protected reportDiagnostics(diagnostics: readonly Diagnostic[]): void {
+  noteCall(record: CallRecord): void {
+    for (const condition of record.conditions) {
+      this._runtimeState.recordCondition(condition.value);
+    }
+    this.reportDiagnostics(record.diagnostics);
+  }
+
+  reportDiagnostics(diagnostics: readonly Diagnostic[]): void {
     for (const severity of ["error", "warning"] as const) {
       for (const diagnostic of diagnostics) {
         if (diagnostic.severity === severity) {

@@ -49,7 +49,7 @@ describe("LSP and runtime define channels agree (the channel contract)", () => {
     const { program } = compileUI(SOURCE);
     const h = createHarness(SOURCE);
     await h.ready;
-    const runtime = buildDefinesContext((h.game as any).story);
+    const runtime = buildDefinesContext(h.game.vm.defines());
     const lsp: any = program.context ?? {};
 
     const compared: string[] = [];
@@ -82,7 +82,7 @@ describe("LSP and runtime define channels agree (the channel contract)", () => {
   test("an authored typewriter carries its type root's pacing props", async () => {
     const h = createHarness(SOURCE);
     await h.ready;
-    const runtime = buildDefinesContext((h.game as any).story);
+    const runtime = buildDefinesContext(h.game.vm.defines());
     const narrator: any = runtime["typewriter"]?.["narrator"];
     expect(narrator).toBeDefined();
     expect(narrator.letter_pause).toBe(0.05);
@@ -94,7 +94,7 @@ describe("LSP and runtime define channels agree (the channel contract)", () => {
   test("the runtime channel carries no editor metadata", async () => {
     const h = createHarness(SOURCE);
     await h.ready;
-    const runtime = buildDefinesContext((h.game as any).story);
+    const runtime = buildDefinesContext(h.game.vm.defines());
     const offenders: string[] = [];
     for (const [type, structs] of Object.entries(runtime)) {
       for (const [name, struct] of Object.entries(
