@@ -209,6 +209,42 @@ layout main {
     await flushMicrotasks(10);
     expect(spanTexts(h, "ui/create")).toEqual(expect.arrayContaining(["sword", "shield"]));
     expect([...holds.values()].filter((n) => n > 0)).toEqual([1, 1]);
+
+    const shown = new Set([...holds].filter(([, n]) => n > 0).map(([id]) => id));
+    h.reset();
+    (h.game.module.ui as any).refreshLayouts();
+    expect(spanTexts(h, "ui/create")).toEqual(expect.arrayContaining(["sword", "shield"]));
+    expect([...shown].map((id) => holds.get(id))).toEqual([0, 0]);
+    expect([...holds].filter(([id, n]) => !shown.has(id) && n > 0).map(([, n]) => n)).toEqual([1, 1]);
+  });
+
+  test("a named handler's returned table crosses by id rather than as a copy", async () => {
+    const h = createHarness(
+      `store count = 0
+function hit()
+  count = count + 1
+  local node = {}
+  for i = 1, 3 do
+    node = {left = node, right = node}
+  end
+  return node
+end
+layout main {
+  text "count: {count}"
+  button "Hit" @click=hit
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const copied = vi.spyOn(h.game.vm, "call");
+    const button = h.observedElementIds()[0]!;
+    h.reset();
+    h.emitEvent("click", button);
+    await flushMicrotasks(10);
+    expect(spanTexts(h, "ui/update")).toContain("count: 1");
+    expect(copied).not.toHaveBeenCalled();
   });
 
   test("a list's items stay good while the loop mounts each of them", async () => {

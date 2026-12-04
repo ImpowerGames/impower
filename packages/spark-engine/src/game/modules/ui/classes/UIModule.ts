@@ -1197,7 +1197,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (!refs) {
         refs = new Map();
         this._envRefs.set(env, refs);
-        this._envRefsReleased.register(env, refs);
+        this._envRefsReleased.register(env, refs, env);
       }
       refs.set(name, value);
     }
@@ -6139,9 +6139,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected runHandlerFunction(name: string, event: ValueMap): void {
     const what = `Error running handler \`${name}\``;
-    let called: ReturnType<Game["vm"]["call"]>;
+    let called: ReturnType<Game["vm"]["callTracked"]>;
     try {
-      called = this._game.vm.call(name, [event]);
+      called = this._game.vm.callTracked(name, [{ kind: "value", value: event }]);
     } catch (e) {
       this.reportRuntimeError(what, e);
       return;
@@ -6971,6 +6971,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected destroyIteration(it: ForIteration): void {
     this.removeGroup(it.content);
+    this.releaseEnv(it.scope.env);
+  }
+
+  protected releaseEnv(env: ReactiveEnv): void {
+    const refs = this._envRefs.get(env);
+    if (!refs) {
+      return;
+    }
+    this._envRefs.delete(env);
+    this._envRefsReleased.unregister(env);
+    for (const ref of refs.values()) {
+      this._game.vm.releaseRef(ref);
+    }
   }
 
   protected removeGroup(group: ReactiveGroup): void {
