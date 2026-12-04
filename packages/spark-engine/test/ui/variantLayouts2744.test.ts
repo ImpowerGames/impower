@@ -625,13 +625,13 @@ end
     expect(visibilityOf(h, right)).toBe("hidden");
     await tickUntil(h, "b1");
     await typed(h);
-    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY", "BUNNY"]);
+    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY", "", "BUNNY"]);
     expect(visibilityOf(h, right)).toBeNull();
     expect(writtenTo(h, "character_name", left)).toEqual(["RAFFLES"]);
     await tickUntil(h, "a2");
     await typed(h);
     expect(writtenTo(h, "character_name", left)).toEqual(["RAFFLES", "", "RAFFLES"]);
-    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY", "BUNNY"]);
+    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY", "", "BUNNY"]);
     expect(ui(h)._state.lineText?.character_name?.map((line: any) => line.variant)).toEqual([
       "right",
       "left",
@@ -647,7 +647,7 @@ end
     expect(visibilityOf(h, right3)).toBe("hidden");
     await tickUntil(h, "b3");
     await typed(h);
-    expect(writtenTo(h, "character_name", right3)).toEqual(["BUNNY", "BUNNY"]);
+    expect(writtenTo(h, "character_name", right3)).toEqual(["BUNNY", "", "BUNNY"]);
     expect(visibilityOf(h, right3)).toBeNull();
   });
 });
