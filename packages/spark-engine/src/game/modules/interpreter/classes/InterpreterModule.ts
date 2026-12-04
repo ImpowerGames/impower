@@ -420,7 +420,7 @@ export class InterpreterModule extends Module<
     extend?: { spaces: string },
     source?: ScriptLocation,
     onward = false,
-    ownsDirectives = true,
+    directives = "",
   ): void {
     this._state.buffer ??= [];
     const defaultTarget = this._targetPrefixMap?.[""] || "";
@@ -429,7 +429,6 @@ export class InterpreterModule extends Module<
       ? this.resolveCue(characterDeclaration)
       : undefined;
     const speaks = Boolean(ownCue?.name || ownCue?.character);
-    const directives = (ownsDirectives && ownCue?.directives) || "";
     let boxContent = content;
     let boxCue = box?.cue;
     let lifted: { parenthetical: string; rest: string } | null = null;
@@ -467,16 +466,23 @@ export class InterpreterModule extends Module<
     let characterNameInstructions: Instructions | undefined = undefined;
     let characterParentheticalInstructions: Instructions | undefined =
       undefined;
+    const directedBy = cue ?? ownCue;
+    const directiveOptions: InstructionOptions = {
+      character: directedBy?.character,
+      variant: directedBy?.variant,
+    };
     if (cue) {
       options.character = cue.character;
       options.variant = cue.variant;
-      if (directives || cue.name) {
-        characterNameInstructions = this.parse(
-          directives + cue.name,
-          "character_name",
-          options,
-        );
-      }
+    }
+    if (directives || cue?.name) {
+      characterNameInstructions = this.parse(
+        directives + (cue?.name ?? ""),
+        "character_name",
+        directiveOptions,
+      );
+    }
+    if (cue) {
       if (cue.parenthetical) {
         characterParentheticalInstructions = this.parse(
           cue.parenthetical,
@@ -532,6 +538,12 @@ export class InterpreterModule extends Module<
         if (characterNameInstructions) {
           this.merge(contentInstructions, characterNameInstructions, true);
         }
+      } else if (directives) {
+        this.merge(
+          contentInstructions,
+          this.parse(directives, "character_name", directiveOptions),
+          true,
+        );
       }
       const loads = contentInstructions.load;
       delete contentInstructions.load;
@@ -703,8 +715,20 @@ export class InterpreterModule extends Module<
     if (tables.length > 0) {
       this._state.routing = group == null ? routing : { ...routing, group };
     }
-    const ownsDirectives =
-      read(routed, "inherit") !== true && read(routed, "repeats") !== true;
+    const directives = tables
+      .map((table) => {
+        const target = read(table, "target");
+        const declaration = read(table, "character");
+        return typeof target === "string" &&
+          target &&
+          typeof declaration === "string" &&
+          declaration &&
+          read(table, "inherit") !== true &&
+          read(table, "repeats") !== true
+          ? (this.resolveCue(declaration).directives ?? "")
+          : "";
+      })
+      .join("");
     const extending = tables.findLast((table) => read(table, "extend") === true);
     const extendText = read(extending, "text");
     this.appendBeat(
@@ -723,7 +747,7 @@ export class InterpreterModule extends Module<
         : undefined,
       source,
       onward,
-      ownsDirectives,
+      directives,
     );
   }
 
