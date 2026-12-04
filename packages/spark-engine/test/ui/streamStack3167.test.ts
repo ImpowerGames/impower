@@ -99,7 +99,7 @@ const inDocument = (h: Harness): Placed[] =>
     .map((root) => ({
       text: said(h, root),
       hidden: lastSent(h, root.id, "style", "visibility") === "hidden",
-      reserved: lastSent(h, root.id, "attributes", "data-reserved") != null,
+      reserved: lastSent(h, root.id, "attributes", "data-stream-reserved") != null,
     }));
 
 const placed = (h: Harness): string[] =>
@@ -163,7 +163,7 @@ describe("a gathered run in a stream with `stack = bottom` (I-3167)", () => {
 
   test("at each line's start the unstarted entries are placed before the shown ones, in line order in the document", async () => {
     const h = await play(RUN(`${AUTO}\n  stack = bottom`));
-    expect(lastSent(h, mountOf(h).element.id, "attributes", "data-stack")).toBe("bottom");
+    expect(lastSent(h, mountOf(h).element.id, "attributes", "data-stream-stack")).toBe("bottom");
     expect(shown(h)).toBe("one");
     expect(inDocument(h).map((entry) => entry.text)).toEqual(["one", "two", "three"]);
     expect(placed(h)).toEqual(["(two)", "(three)", "one"]);
@@ -209,8 +209,8 @@ describe("a gathered run in a stream with `stack = bottom` (I-3167)", () => {
     expect(placed(h)).toEqual(["one", "two", "(three)"]);
     await tickUntil(h, "three");
     expect(placed(h)).toEqual(["one", "two", "three"]);
-    expect(sentAnywhere(h, "attributes", "data-reserved")).toBe(false);
-    expect(sentAnywhere(h, "attributes", "data-stack")).toBe(false);
+    expect(sentAnywhere(h, "attributes", "data-stream-reserved")).toBe(false);
+    expect(sentAnywhere(h, "attributes", "data-stream-stack")).toBe(false);
   });
 });
 

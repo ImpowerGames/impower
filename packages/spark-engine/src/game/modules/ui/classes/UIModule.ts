@@ -10547,7 +10547,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           view.reserved = false;
           if (mount.bottom) {
-            this.settleInPlace(view);
+            this.mark(view, STREAM_RESERVED_ATTRIBUTE, null);
           }
           this.showReserved(view);
           if (instant) {
@@ -10728,12 +10728,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      protected settleInPlace(view: StreamEntryView): void {
-        for (const root of $.collectNodes(view.group)) {
-          $.updateElement(root, { attributes: { [STREAM_RESERVED_ATTRIBUTE]: null } });
-        }
-      }
-
       protected showReserved(view: StreamEntryView): void {
         const show = () => this.unhide(view);
         const line = $.composingLine();
@@ -10754,7 +10748,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected mark(
         view: StreamEntryView,
-        attribute: "data-latest" | "data-carried",
+        attribute: "data-latest" | "data-carried" | typeof STREAM_RESERVED_ATTRIBUTE,
         value: string | null,
       ): void {
         for (const root of $.collectNodes(view.group)) {

@@ -96,14 +96,18 @@ describe("the `stack` stream setting (I-3167)", () => {
     expect(found.map(({ line, word, severity }) => [line, word, severity])).toEqual([[empty, "stack", 2]]);
   });
 
-  test("the attributes the engine sets for stacking are not author props", () => {
-    for (const name of ["data-stack", "data-reserved"]) {
+  test("the attributes the engine sets for stacking are not author props, and ordinary data attributes of similar names still are", () => {
+    for (const name of ["data-stream-stack", "data-stream-reserved"]) {
       const source = `${PHONE.replace("dialogue.bubble { text }", `dialogue.bubble #${name}=bottom { text }`)}${SCENE}`;
       const found = compiled(source).found;
       expect(
         found.some((d) => d.message.startsWith(`Unrecognized prop \`#${name}\``)),
         name,
       ).toBe(true);
+    }
+    for (const name of ["data-stack", "data-reserved"]) {
+      const source = `${PHONE.replace("dialogue.bubble { text }", `dialogue.bubble #${name}=cards { text }`)}${SCENE}`;
+      expect(compiled(source).found, name).toEqual([]);
     }
   });
 

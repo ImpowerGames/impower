@@ -35,11 +35,11 @@ spark-web-player *::after {
   align-items: stretch;
 }
 
-spark-web-player :where([data-stack="bottom"]) {
+spark-web-player :where([data-stream-stack="bottom"]) {
   justify-content: safe flex-end;
 }
 
-spark-web-player [data-stack="bottom"] > [data-reserved] {
+spark-web-player [data-stream-stack="bottom"] > [data-stream-reserved] {
   order: -2147483648 !important;
 }
 

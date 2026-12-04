@@ -45,9 +45,9 @@ export const HANDLER_ATTRIBUTE = "data-ui-handler";
 
 export const DISPLAY_TARGET_ATTRIBUTE = "data-display-target";
 
-export const STREAM_STACK_ATTRIBUTE = "data-stack";
+export const STREAM_STACK_ATTRIBUTE = "data-stream-stack";
 
-export const STREAM_RESERVED_ATTRIBUTE = "data-reserved";
+export const STREAM_RESERVED_ATTRIBUTE = "data-stream-reserved";
 
 export const DISPLAY_TARGETS: readonly string[] = [
   "backdrop",
