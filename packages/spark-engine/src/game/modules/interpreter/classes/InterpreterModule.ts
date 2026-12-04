@@ -15,12 +15,12 @@ import {
   stripTagCodes,
   writtenText,
   trimStyled,
-} from "@impower/sparkdown/src/runtime/displayStyle";
+} from "@impower/sparkdown/src/display/displayStyle";
 import {
   LOOK_TAGS,
   readStoryTag,
   readTextCommandAt,
-} from "@impower/sparkdown/src/runtime/storyTags";
+} from "@impower/sparkdown/src/display/storyTags";
 import { FLAG_TAGS, VALUE_TAGS } from "../../ui/utils/parseRichText";
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { Module } from "../../../core/classes/Module";

@@ -1,4 +1,4 @@
-import { writesNothing } from "../runtime/displayStyle";
+import { writesNothing } from "../display/displayStyle";
 import { codeWords, HEADER_WORDS, type ProgramChunk } from "./ProgramChunk";
 import { LINE_START_CONTINUES, Op, flagsOf, opOf } from "./ProgramInstructions";
 

@@ -1,4 +1,4 @@
-import { writtenText } from "../../../sparkdown/src/runtime/displayStyle";
+import { writtenText } from "../../../sparkdown/src/display/displayStyle";
 import { ScreenplayToken } from "../types/ScreenplayToken";
 
 const INDENT = "  ";

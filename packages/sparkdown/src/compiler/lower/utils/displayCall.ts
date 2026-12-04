@@ -14,7 +14,7 @@ import {
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { ChoiceStartEcho } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
-import { SCAN_CLOSE, SCAN_OPEN } from "../../../runtime/displayStyle";
+import { SCAN_CLOSE, SCAN_OPEN } from "../../../display/displayStyle";
 import type { LowerContext } from "../context";
 import { stampDebugMetadata } from "./debugMetadata";
 
