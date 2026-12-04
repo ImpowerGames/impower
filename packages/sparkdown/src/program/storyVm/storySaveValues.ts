@@ -15,10 +15,9 @@ import {
   readStoryValues,
   savedFrameValues,
 } from "../saveValues";
-import { SEED_KEY, isFormKey, isPlaceKey } from "../startingValueLiterals";
+import { SEED_KEY, isFormKey, isPlaceKey, isWholeCount } from "../startingValueLiterals";
 import { readSavedForm } from "./savedForms";
 import {
-  isWholeCount,
   startingValueTargets,
   storeWritable,
   writeStore,

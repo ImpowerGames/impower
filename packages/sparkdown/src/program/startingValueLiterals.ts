@@ -27,6 +27,9 @@ export const isPlaceKey = (key: string): boolean => key.startsWith("place:");
 
 export const isFormKey = (key: string): boolean => key.startsWith(FORM_KEY_PREFIX);
 
+export const isWholeCount = (value: unknown): boolean =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0;
+
 export interface PlaceKey {
   uri: string;
   line: number;

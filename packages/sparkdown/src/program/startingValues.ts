@@ -21,6 +21,7 @@ import { countedPlaces, globalsDeclaredBy, parametersOf } from "./rootStartingVa
 import { SurfaceStory } from "./storyVm/SurfaceStory";
 import {
   isLiteralTable,
+  isWholeCount,
   literalTableFields,
   storeKey,
   visitsKey,
@@ -255,9 +256,6 @@ export const startingValueTargets = (
   stores: storeTargetsOf(story.root),
   counts: countTargetsOf(story),
 });
-
-export const isWholeCount = (value: Literal): boolean =>
-  typeof value === "number" && Number.isInteger(value) && value >= 0;
 
 const storeTable = (story: ProgramStory, path: readonly string[]): ObjectValue | null => {
   let value: InkObject | null | undefined = story.state.variablesState.GetGlobalVariableValue(

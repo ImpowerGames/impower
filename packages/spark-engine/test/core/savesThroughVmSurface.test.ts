@@ -303,6 +303,30 @@ describe("store fields of instances of two defines that declare the same fields"
       ["b.warmth", "nil"],
     ]);
   });
+
+  test("are listed in the order of the define an aliased store's declaration reads", () => {
+    const lines = [
+      "define left as character with",
+      "  store warmth = 4",
+      "  store trust = 3",
+      "end",
+      "define right as character with",
+      "  store trust = 3",
+      "  store warmth = 4",
+      "end",
+      "store a = new right()",
+      "store b = a",
+      "scene s",
+      "  Values {a.trust} {b.trust}.",
+      "end",
+    ];
+    const listed = routeTo(lines, 12).game.startingValueListing("s");
+    const names = listed.items
+      .filter((item: any) => item.group === "stores")
+      .map((item: any) => item.name)
+      .filter((name: string) => /^[ab]\./.test(name));
+    expect(names).toEqual(["a.trust", "a.warmth", "b.trust", "b.warmth"]);
+  });
 });
 
 describe("inspecting saves and starting values", () => {

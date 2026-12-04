@@ -131,17 +131,30 @@ const declarationReads = (
   source: StartingValueSource,
 ): Map<string, ReadonlySet<string>> => {
   const constants = root.tables?.constantNames ?? new Set<string>();
-  const reads = new Map<string, ReadonlySet<string>>();
+  const direct = new Map<string, ReadonlySet<string>>();
   for (const uri of source.uris) {
     for (const chunk of root.declarations(uri)?.arrays.chunks ?? []) {
       const declared = globalsDeclaredBy(root, chunk);
       const read = new Set(globalsReadBy(root, chunk));
       for (const name of declared) {
-        if (!constants.has(name) && !reads.has(name)) {
-          reads.set(name, declared.length === 1 ? read : new Set());
+        if (!constants.has(name) && !direct.has(name)) {
+          direct.set(name, declared.length === 1 ? read : new Set());
         }
       }
     }
+  }
+  const reads = new Map<string, ReadonlySet<string>>();
+  for (const name of direct.keys()) {
+    const reached = new Set<string>();
+    const pending = [...(direct.get(name) ?? [])];
+    while (pending.length > 0) {
+      const next = pending.pop()!;
+      if (!reached.has(next)) {
+        reached.add(next);
+        pending.push(...(direct.get(next) ?? []));
+      }
+    }
+    reads.set(name, reached);
   }
   return reads;
 };

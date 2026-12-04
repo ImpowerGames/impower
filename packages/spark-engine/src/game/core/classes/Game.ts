@@ -64,6 +64,7 @@ import {
   parseLiteral,
   isFormKey,
   isPlaceKey,
+  isWholeCount,
   listingItems,
   startSettingKey,
   startSettingOf,
@@ -1526,9 +1527,7 @@ export class Game<T extends M = {}> {
       ...setting,
       values: setting.values.filter(
         ({ key, value }) =>
-          listed.has(key) &&
-          (key.startsWith("store:") ||
-            (typeof value === "number" && Number.isInteger(value) && value >= 0)),
+          listed.has(key) && (key.startsWith("store:") || isWholeCount(value)),
       ),
     };
   }
