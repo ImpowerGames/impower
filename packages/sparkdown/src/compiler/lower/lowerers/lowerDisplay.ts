@@ -94,6 +94,10 @@ function buildDisplayCalls(
     return joined;
   };
   const ranges = splitBodyRangeAtBreaks(parent, bodyStart, bodyEnd, ctx, mode);
+  const laterCharacter =
+    lineType === "dialogue" && ranges.length > 1
+      ? readCueSource(parent, ctx, false) ?? undefined
+      : character;
   if (
     ranges.length === 1 &&
     !ranges[0]!.pause &&
@@ -172,7 +176,11 @@ function buildDisplayCalls(
       calls.push(
         buildDisplayCall(
           isContinuation && i > 0 ? joinedRouting()?.target : target,
-          isContinuation && i > 0 ? joinedRouting()?.character : character,
+          isContinuation && i > 0
+            ? joinedRouting()?.character
+            : i > 0
+              ? laterCharacter
+              : character,
           body,
           stamped,
           ctx,
@@ -915,7 +923,7 @@ function lexicalRouting(
     if (lineType === "dialogue") {
       return {
         target: "dialogue",
-        character: readCueSource(sib, ctx) || undefined,
+        character: readCueSource(sib, ctx, false) || undefined,
       };
     }
     if (lineType === "write") {
@@ -1008,16 +1016,18 @@ const CUE_PARTS: readonly SparkdownNodeName[] = [
 function readCueSource(
   node: SyntaxNode,
   ctx: Pick<LowerContext, "read">,
+  ownsDirectives = true,
 ): string | null {
   const cue = getDescendent("DialogueCharacter", node);
-  const head =
-    cue &&
-    (getDescendent("DialogueCharacterDirectives", cue) ??
-      getDescendent("DialogueCharacterName", cue));
+  const directives = cue && getDescendent("DialogueCharacterDirectives", cue);
+  const head = directives ?? (cue && getDescendent("DialogueCharacterName", cue));
   if (!cue || !head) return null;
   const to = Math.max(
     ...CUE_PARTS.map((part) => getDescendent(part, cue)?.to ?? head.to),
   );
+  if (directives && !ownsDirectives) {
+    return readStyledSource(cue, directives.to, to, ctx).trimEnd() || null;
+  }
   return readStyledSource(cue, head.from, to, ctx).trim();
 }
 

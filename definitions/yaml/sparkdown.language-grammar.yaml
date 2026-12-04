@@ -150,12 +150,18 @@ variables:
   # matches first under every order of DisplayStatements, and a begin that
   # reads to a colon cannot be stopped by any rule's `end:`. The name's
   # character is the variable to tighten: a slash is a name character unless
-  # it opens one of those comments. A `[[` or `((` that closes on its line is
-  # one directive, read as ImageCommand and AudioCommand read it, so a colon
-  # inside it ends no name; one that does not close is two characters, as
-  # SPAN_BRACKET reads it, and a lone bracket is a character only before a
-  # character that is not a second bracket. Each bracket has one reading, so
-  # the begin rejects a line with no colon in one pass.
+  # it opens one of those comments. The same begin also reads the directives
+  # before a speaker: a `[[` or `((` that closes on its line is one directive,
+  # read as ImageCommand and AudioCommand read it, so a colon inside it ends no
+  # name, and one that does not close is two characters, as SPAN_BRACKET reads
+  # it. Their rival is the single-bracket character in this same repeated
+  # alternation. Ordering the alternatives does not settle it, since a repeat
+  # that fails at the colon backtracks into every later alternative and tries
+  # each split of every directive; no child rule or `end:` runs before the
+  # begin has found its colon; and dropping the brackets from the plain class
+  # still needs a branch for a legitimate lone bracket. So that branch takes a
+  # bracket only before something other than a second one, each bracket has
+  # one reading, and a line with no colon is rejected in one pass.
   DIALOGUE_CHARACTER_NAME_CHARACTER: (?:{{SPAN_UNCLOSED_BRACKET}}|{{SPAN_UNCLOSED_PAREN}}|{{DIALOGUE_CHARACTER_DIRECTIVE}}|\[(?!\[)|[(](?![(])|\\.|[/](?![/](?:$|{{WS}})|[*])|[^{}:/\\\r\n\[(])
   DIALOGUE_CHARACTER_DIRECTIVE: (?:{{SPAN_DOUBLE_BRACKET}}|[(][(]{{SPAN_DOUBLE_PAREN_TEXT}}*[)][)])
   DIALOGUE_CHARACTER_DIRECTIVES: (?:{{DIALOGUE_CHARACTER_DIRECTIVE}}(?:{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVE}})*)

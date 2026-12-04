@@ -2,58 +2,72 @@ import { describe, expect, test } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness } from "./harness/uiTestHarness";
 
-const story = (cue: string) =>
-  [
-    "define ada as character with",
-    '  name = "ADA"',
-    "end",
-    "",
-    "define picture as image with",
-    '  src = "https://example.com/picture.png"',
-    "end",
-    "",
-    "layout main {",
-    "  illustration { image }",
-    "  character_name #clear { text }",
-    "  dialogue #clear { text }",
-    "}",
-    "",
-    "scene start",
-    `  ${cue}: Hello .. >`,
-    "  .. again. >",
-    "end",
-    "",
-  ].join("\n");
+const DEFINITIONS = `define ada as character with
+  name = "ADA"
+end
 
-async function beats(cue: string): Promise<[Instructions | undefined, Instructions | undefined]> {
-  const harness = createHarness(story(cue));
+define picture as image with
+  src = "https://example.com/picture.png"
+end
+
+layout main {
+  illustration { image }
+  character_name #clear { text }
+  dialogue #clear { text }
+}`;
+
+const CUE = "[[show illustration picture]] ((stop music)) ADA [angry]";
+
+const readText = (beat: Instructions | undefined, target: string) =>
+  (beat?.text?.[target] ?? []).map((event) => event.text ?? "").join("").trim();
+
+const effects = (beat: Instructions | undefined) => [
+  (beat?.image?.["illustration"] ?? []).flatMap((entry) => entry.assets ?? []),
+  (beat?.audio?.["music"] ?? []).map((entry) => entry.control),
+];
+
+async function play(body: string, count: number) {
+  const harness = createHarness(`${DEFINITIONS}\n\nscene start\n${body}\nend\n`);
   await harness.ready;
   expect(harness.errors).toEqual([]);
   harness.jumpToFlow("start");
-  return [harness.nextBeat(), harness.nextBeat()];
+  return Array.from({ length: count }, () => harness.nextBeat());
 }
 
-describe("a speaker after leading directives is named without them (#3148)", () => {
-  test("the line runs its directives once and names its speaker ADA", async () => {
-    const [first, second] = await beats("[[show illustration picture]] ((stop music)) ADA [angry]");
-    expect(first?.speaker).toEqual({ name: "ADA", parenthetical: "", character: "ada" });
-    expect(first?.variant).toBe("angry");
-    expect(first?.image?.["illustration"]?.[0]?.assets).toEqual(["picture"]);
-    expect(first?.audio?.["music"]?.[0]?.control).toBe("stop");
-    expect(second?.speaker).toEqual({ name: "ADA", parenthetical: "", character: "ada" });
-    expect(second?.image?.["illustration"]).toBeUndefined();
-    expect(second?.audio?.["music"]).toBeUndefined();
+describe("a speaker after leading directives is named without them, and the line runs them once (#3148)", () => {
+  test.each([
+    ["a same-line break", `  ${CUE}: First. > Second. >`, ["First.", "Second."]],
+    ["a block cue", `  ${CUE}:\n    First. >\n    Second. >`, ["First.", "Second."]],
+    ["a break on a continuation", `  ${CUE}: First. ..\n  .. again > Second. >`, ["First. again", "Second."]],
+    ["a carry across a pause", `  ${CUE}: First. .. >\n  .. again. >`, ["First.", "First. again."]],
+  ])("%s keeps ADA and runs the cue's directives once", async (_label, body, dialogue) => {
+    const beats = await play(body, 2);
+    expect(beats.map((beat) => readText(beat, "dialogue"))).toEqual(dialogue);
+    expect(beats.map((beat) => beat?.speaker)).toEqual([
+      { name: "ADA", parenthetical: "", character: "ada" },
+      { name: "ADA", parenthetical: "", character: "ada" },
+    ]);
+    expect(beats.map((beat) => beat?.variant)).toEqual(["angry", "angry"]);
+    expect(beats.map(effects)).toEqual([[["picture"], ["stop"]], [[], []]]);
   });
 
-  test("a speaker given only by `as` after a directive keeps its character", async () => {
-    const [first] = await beats("[[show illustration picture]] as ada");
-    expect(first?.speaker?.character).toBe("ada");
-    expect(first?.image?.["illustration"]?.[0]?.assets).toEqual(["picture"]);
+  test("two cues with directives each run their own", async () => {
+    const beats = await play(`  ${CUE}: First. >\n  ${CUE}: Second. >`, 2);
+    expect(beats.map((beat) => readText(beat, "dialogue"))).toEqual(["First.", "Second."]);
+    expect(beats.map(effects)).toEqual([[["picture"], ["stop"]], [["picture"], ["stop"]]]);
+  });
+
+  test("a speaker given only by `as` after a directive keeps its character on every beat", async () => {
+    const beats = await play(`  [[show illustration picture]] as ada: First. > Second. >`, 2);
+    expect(beats.map((beat) => beat?.speaker?.character)).toEqual(["ada", "ada"]);
+    expect(beats.map(effects)).toEqual([[["picture"], []], [[], []]]);
   });
 
   test("a cue with no directives continues as before", async () => {
-    const [first, second] = await beats("ADA [angry]");
-    expect(first?.speaker).toEqual({ name: "ADA", parenthetical: "", character: "ada" });
-    expect(second?.speaker).toEqual({ name: "ADA", parenthetical: "", character: "ada" });
+    const beats = await play(`  ADA [angry]: First. .. >\n  .. again. >`, 2);
+    expect(beats.map((beat) => beat?.speaker)).toEqual([
+      { name: "ADA", parenthetical: "", character: "ada" },
+      { name: "ADA", parenthetical: "", character: "ada" },
+    ]);
   });
 });
