@@ -274,6 +274,18 @@ const saveHeaderOf = (save: string): SaveParsed | Failed<SaveReadFailure> => {
 
 type HostTable = Map<string, AbstractValue>;
 
+type HostFields = Map<string, AbstractValue | null>;
+
+interface HostWrite {
+  readonly path: readonly string[];
+  readonly fields: HostFields;
+}
+
+interface AgedHostWrite {
+  readonly ref: WeakRef<HostTable>;
+  readonly fields: HostFields;
+}
+
 const writeHostField = (map: HostTable, field: string, value: AbstractValue | null): void => {
   if (value === null) {
     map.delete(field);
@@ -374,7 +386,8 @@ export class StoryVm implements Vm {
   );
   protected readonly _decisions = new DecisionScript();
   protected readonly _watches = new StoryWatches();
-  protected readonly _hostFields = new Map<HostTable, Map<string, AbstractValue | null>>();
+  protected readonly _hostFields = new Map<HostTable, HostWrite>();
+  protected _agedHostFields: AgedHostWrite[] = [];
   protected readonly _targets: RefTargets = {
     table: (id) => this.tableOf(id),
     storyFunction: (id) => this._refs.storyFunction(id),
@@ -597,12 +610,7 @@ export class StoryVm implements Vm {
       const map = (table as ObjectValue).value!;
       const field = path[path.length - 1]!;
       const written = value === null ? null : copyIn(value);
-      let fields = this._hostFields.get(map);
-      if (!fields) {
-        fields = new Map();
-        this._hostFields.set(map, fields);
-      }
-      fields.set(field, written);
+      this.hostWriteTo(map, path.slice(0, -1)).fields.set(field, written);
       writeHostField(map, field, written);
       variables.recordReactiveTableChange(map);
       return DONE;
@@ -1131,6 +1139,7 @@ export class StoryVm implements Vm {
       story.onError = onError;
       story.onEvaluateCondition = onEvaluateCondition;
       this.attach();
+      this.ageHostFields();
       this._busy = false;
     }
   }
@@ -1173,7 +1182,7 @@ export class StoryVm implements Vm {
 
   protected keepingHostFields<T>(work: () => T, onlyOnFailure = false): T {
     const live: [HostTable, string, AbstractValue | null][] = [];
-    for (const [map, fields] of this._hostFields) {
+    for (const [map, fields] of this.hostFields()) {
       for (const field of fields.keys()) {
         live.push([map, field, map.get(field) ?? null]);
       }
@@ -1192,9 +1201,61 @@ export class StoryVm implements Vm {
     }
   }
 
+  protected hostWriteTo(map: HostTable, path: readonly string[]): HostWrite {
+    const known = this._hostFields.get(map);
+    if (known) {
+      return known;
+    }
+    const aged = this._agedHostFields.findIndex((write) => write.ref.deref() === map);
+    const fields = aged >= 0 ? this._agedHostFields.splice(aged, 1)[0]!.fields : new Map();
+    const write = { path, fields };
+    this._hostFields.set(map, write);
+    return write;
+  }
+
+  protected hostTableAt(path: readonly string[]): HostTable | null {
+    const variables = this._story.state.variablesState;
+    if (!variables.GlobalVariableExistsWithName(path[0]!)) {
+      return null;
+    }
+    let table: InkObject | null | undefined = this.globalValue(path[0]!);
+    for (const key of path.slice(1)) {
+      if (!isStoryTable(table)) {
+        return null;
+      }
+      table = table.value!.get(key);
+    }
+    return isStoryTable(table) ? (table.value as HostTable) : null;
+  }
+
+  protected ageHostFields(): void {
+    for (const [map, write] of this._hostFields) {
+      if (this.hostTableAt(write.path) !== map) {
+        this._hostFields.delete(map);
+        this._agedHostFields.push({ ref: new WeakRef(map), fields: write.fields });
+      }
+    }
+  }
+
+  protected hostFields(): [HostTable, HostFields][] {
+    const live: [HostTable, HostFields][] = [];
+    for (const [map, write] of this._hostFields) {
+      live.push([map, write.fields]);
+    }
+    this._agedHostFields = this._agedHostFields.filter((write) => {
+      const map = write.ref.deref();
+      if (map) {
+        live.push([map, write.fields]);
+      }
+      return map !== undefined;
+    });
+    return live;
+  }
+
   protected tablesReplaced(): void {
     this._refs.invalidate();
     this._hostFields.clear();
+    this._agedHostFields = [];
     this._loaded = null;
   }
 
@@ -1202,7 +1263,7 @@ export class StoryVm implements Vm {
     if (this._snapshots.capturedPaused(image)) {
       this._story.resumeLine();
     }
-    for (const [map, fields] of this._hostFields) {
+    for (const [map, fields] of this.hostFields()) {
       for (const [field, value] of fields) {
         writeHostField(map, field, value);
       }

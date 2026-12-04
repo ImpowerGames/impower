@@ -41,6 +41,11 @@ const leftAliveBy = (constructor: Function, use: (vm: StoryVm) => void): number 
   return live(constructor) - before;
 };
 
+const loadingTableOf = (vm: StoryVm): WeakRef<object> => {
+  const hud = vm.story.state.variablesState.globalEntries.get("hud") as ObjectValue;
+  return new WeakRef((hud.value!.get("loading") as ObjectValue).value!);
+};
+
 describe("a dropped story VM within one job", () => {
   test("leaves no story alive once the snapshots it handed out are dropped", () => {
     expect(
@@ -97,5 +102,18 @@ describe("a dropped story VM within one job", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     live(ObjectValue);
     expect(vm.story.images.writtenTables().length).toBeLessThan(1024);
+  });
+
+  test("lets a table the host wrote into go once the story replaces it, and still writes the host's field into the table that replaced it", async () => {
+    const { vm } = testVm(ROOT, {}, fixedHost());
+    expect(vm.setGlobal("hud", { loading: { active: false } })).toEqual({ ok: true });
+    expect(vm.setHostField(["hud", "loading", "active"], true)).toEqual({ ok: true });
+    const loading = loadingTableOf(vm);
+    expect(vm.setGlobal("hud", { loading: { active: false } })).toEqual({ ok: true });
+    expect(vm.setHostField(["hud", "loading", "active"], true)).toEqual({ ok: true });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    live(ObjectValue);
+    expect(loading.deref()).toBeUndefined();
+    expect(vm.global("hud")).toEqual({ ok: true, value: { loading: { active: true } } });
   });
 });
