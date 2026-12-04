@@ -1,5 +1,4 @@
-import { randomUUID } from "node:crypto";
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   EDITS_FOLDER,
@@ -29,7 +28,6 @@ const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const DEVICE_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
 
-const LOCK_SUFFIX = ".lock";
 
 const RESERVED = new Set([MARKS_FILE, STEPS_FILE, EXPECTED_FILE, EDITS_FOLDER]);
 
@@ -314,95 +312,27 @@ export const listCases = (corpusRoot: string): CaseRef[] =>
 export const readCase = (corpusRoot: string, ref: CaseRef): CorpusCase =>
   parseCase(ref, filesUnder(caseFolder(corpusRoot, ref), caseIdOf(ref)));
 
-const sameSource = (held: CaseMarks["recordedFrom"], written: CaseMarks["recordedFrom"]): boolean =>
-  held?.file === written?.file && held?.test === written?.test;
-
-const checkLeftovers = (folder: string, ref: CaseRef, id: string): void => {
-  const lock = `${ref.name}${LOCK_SUFFIX}`;
-  const leftover = readdirSync(dirname(folder)).find((entry) => entry.startsWith(`${ref.name}.`) && entry !== lock);
-  if (leftover !== undefined) {
-    throw new Error(`${id} has ${leftover} beside it, which an interrupted write left; restore or remove it first.`);
-  }
-};
-
-const holdingLock = (folder: string, id: string, work: () => void): void => {
-  mkdirSync(dirname(folder), { recursive: true });
-  const lock = `${folder}${LOCK_SUFFIX}`;
-  let handle: number;
-  try {
-    handle = openSync(lock, "wx");
-  } catch {
-    throw new Error(`${id} is locked by ${lock}: another write of it is under way, or one was interrupted and left the lock.`);
-  }
-  try {
-    work();
-  } finally {
-    closeSync(handle);
-    rmSync(lock, { force: true });
-  }
-};
-
-const checkOwner = (folder: string, id: string, marks: CaseMarks): void => {
-  if (!existsSync(folder)) {
-    return;
-  }
-  const marksFile = join(folder, MARKS_FILE);
-  if (!existsSync(marksFile)) {
-    throw new Error(`${id} would replace a folder that holds no ${MARKS_FILE}, so it is no case to replace.`);
-  }
-  const held = (parseCorpusJson(readCorpusText(marksFile), marksFile) as Partial<CaseMarks>).recordedFrom;
-  if (!sameSource(held, marks.recordedFrom)) {
-    const owner = held ? `${held.file} > ${held.test}` : "no test";
-    throw new Error(`${id} is already the case of ${owner}, so another source cannot replace it.`);
-  }
-};
-
-const checkNoLinks = (corpusRoot: string, ref: CaseRef, id: string): void => {
-  const cases = join(corpusRoot, CASES_FOLDER);
-  for (const path of [cases, join(cases, ref.area), caseFolder(corpusRoot, ref)]) {
-    if (existsSync(path) && lstatSync(path).isSymbolicLink()) {
-      throw new Error(`${id} would be written through ${path}, which is a link, so the write could land outside the corpus.`);
-    }
-  }
-};
+export class CaseExistsError extends Error {
+  override readonly name = "CaseExistsError";
+}
 
 export const writeCaseFiles = (corpusRoot: string, ref: CaseRef, files: Files): void => {
-  const written = parseCase(ref, files);
+  parseCase(ref, files);
   const folder = caseFolder(corpusRoot, ref);
-  const id = caseIdOf(ref);
-  checkNoLinks(corpusRoot, ref, id);
-  holdingLock(folder, id, () => publish(folder, ref, id, written.marks, files));
-};
-
-const publish = (folder: string, ref: CaseRef, id: string, marks: CaseMarks, files: Files): void => {
-  checkLeftovers(folder, ref, id);
-  checkOwner(folder, id, marks);
-  const token = randomUUID();
-  const staged = `${folder}.writing-${token}`;
+  mkdirSync(dirname(folder), { recursive: true });
   try {
-    for (const [path, text] of files) {
-      const file = join(staged, ...path.split("/"));
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, text);
-    }
+    mkdirSync(folder);
   } catch (error) {
-    rmSync(staged, { recursive: true, force: true });
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+      throw new CaseExistsError(`${caseIdOf(ref)} already has ${folder}; delete that folder to write the case again.`);
+    }
     throw error;
   }
-  const replaced = `${folder}.replaced-${token}`;
-  try {
-    if (existsSync(folder)) {
-      renameSync(folder, replaced);
-    }
-    renameSync(staged, folder);
-  } catch (error) {
-    const left = [folder, staged, replaced].filter((path) => existsSync(path)).join(", ");
-    throw new Error(
-      `${id} could not be moved into place, and what is left is ${left || "nothing"}; check which copy is whole, move it to ${folder} and remove the rest by hand.`,
-      { cause: error },
-    );
+  for (const [path, text] of files) {
+    const file = join(folder, ...path.split("/"));
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text, { flag: "wx" });
   }
-  rmSync(replaced, { recursive: true, force: true });
 };
 
 export const writeCase = (corpusRoot: string, corpusCase: CorpusCase): void =>

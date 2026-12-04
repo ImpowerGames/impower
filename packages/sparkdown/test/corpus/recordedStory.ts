@@ -1,7 +1,7 @@
 import { relative, sep } from "node:path";
-import { afterAll } from "vitest";
-import { getCurrentTest } from "vitest/suite";
+import { afterAll, type RunnerTestCase, type TaskContext } from "vitest";
 import { withTestExternals } from "../engineUnderTest";
+import { CaseExistsError } from "./caseFiles";
 import { caseIdOf, type Files, type Layer } from "./caseFormat";
 import { areaOfTestFile, caseNameOfTest } from "./caseNames";
 import { CaseProgram } from "./CaseProgram";
@@ -14,15 +14,17 @@ export interface RecordedStory {
   readonly program: CaseProgram;
 }
 
-type RunningTest = NonNullable<ReturnType<typeof getCurrentTest>>;
+export type RecordingContext = TaskContext<RunnerTestCase>;
+
+type RecordedTest = RecordingContext["task"];
 
 interface MadeStory {
-  readonly test: RunningTest;
+  readonly test: RecordedTest;
   readonly story: CorpusStory;
   readonly layer: Layer;
 }
 
-const titlesOf = (test: RunningTest): string[] => {
+const titlesOf = (test: RecordedTest): string[] => {
   const titles = [test.name];
   for (let suite = test.suite; suite && suite !== test.file; suite = suite.suite) {
     titles.unshift(suite.name);
@@ -31,58 +33,38 @@ const titlesOf = (test: RunningTest): string[] => {
 };
 
 export interface RecordedTask {
-  readonly pending?: boolean;
   readonly result?: { readonly state?: string; readonly retryCount?: number };
   readonly fails?: boolean;
-  readonly concurrent?: boolean;
   readonly retry?: number;
   readonly repeats?: number;
-  readonly tasks?: readonly RecordedTask[];
 }
-
-export const FILE_UNRECORDABLE =
-  "a test of its file failed, skipped itself, is expected to fail, is retried or repeated, or runs concurrently, so no story of the file can be tied for certain to the test that made it";
 
 export const passedFinally = (test: RecordedTask): boolean => test.result?.state === "pass" && !test.fails;
 
-const ranOnceAlone = (task: RecordedTask): boolean =>
-  task.result?.state !== "fail" &&
-  task.pending !== true &&
-  task.fails !== true &&
-  task.concurrent !== true &&
-  (task.retry ?? 0) === 0 &&
-  (task.repeats ?? 0) === 0 &&
-  (task.result?.retryCount ?? 0) === 0;
-
-export const recordableFile = (file: RecordedTask): boolean =>
-  ranOnceAlone(file) && (file.tasks ?? []).every(recordableFile);
+export const testUnrecordableReason = (test: RecordedTask): string | null =>
+  (test.retry ?? 0) > 0 || (test.repeats ?? 0) > 0 || (test.result?.retryCount ?? 0) > 0
+    ? "it is retried or repeated, and every attempt runs as the same test, so its stories cannot be tied to the attempt that passed"
+    : null;
 
 export class CaseRecorder {
   protected readonly _made: MadeStory[] = [];
 
   constructor(readonly corpusRoot: string) {}
 
-  track(story: CorpusStory, layer: Layer): void {
-    const test = getCurrentTest();
-    if (!test) {
-      throw new Error("A story is recorded as the case of the test that makes it, and no test is running.");
-    }
-    this._made.push({ test, story, layer });
+  track(context: RecordingContext, story: CorpusStory, layer: Layer): void {
+    this._made.push({ test: context.task, story, layer });
   }
 
   finish(): RecordOutcome[] {
     const kept = this._made.splice(0).filter(({ test, story }) => passedFinally(test) && story.steps.length > 0);
-    const recordableFiles = new Map<unknown, boolean>();
-    const ordinals = new Map<RunningTest, number>();
-    const owners = new Map<string, RunningTest>();
+    const ordinals = new Map<RecordedTest, number>();
+    const owners = new Map<string, RecordedTest>();
     return kept.map(({ test, story, layer }) => {
       const ordinal = (ordinals.get(test) ?? 0) + 1;
       ordinals.set(test, ordinal);
       const identity = identityOf(test, layer, ordinal);
       const id = caseIdOf(identity);
-      const fileRecordable = recordableFiles.get(test.file) ?? recordableFile(test.file);
-      recordableFiles.set(test.file, fileRecordable);
-      const reason = fileRecordable ? storyUnrecordableReason(story) : FILE_UNRECORDABLE;
+      const reason = testUnrecordableReason(test) ?? storyUnrecordableReason(story);
       if (reason !== null) {
         return { kind: "unrecordable", id, reason };
       }
@@ -91,12 +73,19 @@ export class CaseRecorder {
         throw new Error(`Two tests of ${identity.recordedFrom.file} would record the case ${id}; give one of them another name.`);
       }
       owners.set(id, test);
-      return recordCase(this.corpusRoot, story, identity);
+      try {
+        return recordCase(this.corpusRoot, story, identity);
+      } catch (error) {
+        if (error instanceof CaseExistsError) {
+          return { kind: "exists", id, reason: error.message };
+        }
+        throw error;
+      }
     });
   }
 }
 
-const identityOf = (test: RunningTest, layer: Layer, ordinal: number): CaseIdentity => ({
+const identityOf = (test: RecordedTest, layer: Layer, ordinal: number): CaseIdentity => ({
   area: areaOfTestFile(test.file.filepath),
   name: caseNameOfTest(test.name, ordinal),
   layer,
@@ -110,6 +99,8 @@ export const announce = (outcomes: readonly RecordOutcome[]): void => {
   for (const outcome of outcomes) {
     if (outcome.kind === "unrecordable") {
       console.warn(`corpus: ${outcome.id} was not recorded, because ${outcome.reason}.`);
+    } else if (outcome.kind === "exists") {
+      console.warn(`corpus: ${outcome.id} was not recorded: ${outcome.reason}`);
     }
   }
 };
@@ -124,12 +115,13 @@ if (requestedRecorder) {
 export const recordedStory = (
   sources: Files,
   layer: Layer,
+  context: RecordingContext,
   recorder: CaseRecorder | null = requestedRecorder,
 ): RecordedStory => {
   const program = new CaseProgram(
     new Map([...sources].map(([path, text]) => [path, withTestExternals(text)])),
   );
   const story = new CorpusStory(program, sources);
-  recorder?.track(story, layer);
+  recorder?.track(context, story, layer);
   return { story, program };
 };

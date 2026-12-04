@@ -199,18 +199,17 @@ A case is listed at most once, and only a case the corpus holds is listed. Every
 
 ## Recording a case
 
-Expected records are recorded from tests and never typed. A test that drives its story through the recording harness (`packages/sparkdown/test/runtime/runtimeRecordingHarness.ts`) plays it through the surface, and in recording mode the harness writes the steps the test made and the records the surface returned:
+Expected records are recorded from tests and never typed. A test that drives its story through the recording harness (`packages/sparkdown/test/runtime/runtimeRecordingHarness.ts`) plays it through the surface. It passes the harness its own vitest test context, `makeRuntimeStoryFromFile(feature, name, context)`, and in recording mode the harness writes the steps the test made and the records the surface returned:
 
 ```sh
 SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown test/runtime/Choices.test.ts
 ```
 
-- The harness writes a file's cases after the last of its tests has finished, and writes the case of a test only when the test's final result is a pass. It writes no case from a file unless every test in it that ran did so once, alone, and passed: one failed, self-skipped, expected-to-fail, retried, repeated or concurrent test anywhere in the file means the file records nothing. A test that does not run at all, such as one in a `describe.skip`, does not count. A test that ends without passing can leave work running after the next test starts, and that work would make a story credited to the next test; and vitest reports an expected failure that timed out, or a retry that passed, as a pass.
+- The harness writes a file's cases after the last of its tests has finished. It credits each story to the test whose context made it, so a story that work left running by one test plays while another test runs is still that first test's. It writes the case of a test only when that test's final result is a pass and the test is not marked as expected to fail, retried or repeated, since every attempt of a retried or repeated test runs as the same test.
 - Before it writes a case, the harness reads the case back from the files it is about to write and replays it, so a written case has replayed with the records it holds.
 - A test that makes a story and never plays it writes no case.
 - The area is the test file's name and the case's name is the test's title, both lowered and joined by hyphens. A name longer than 72 characters is cut and ends in a hash of the whole title. The stories a test played are numbered in the order the test made them, counting only those it played: the second takes the name with `-2` after it, and so on.
-- The harness replaces a case only when the case it replaces was recorded from the same test, so two test files of one name in different folders cannot overwrite each other's cases.
-- The harness refuses to write a case when the `cases/` folder, the area's folder or the case's folder is a link or junction, since the write could land outside the corpus. It holds a lock file beside the case, `<name>.lock`, created only if it is absent, from before it checks who owns the case until the write is done, so two processes cannot both replace it. It writes the case into a folder beside it, `<name>.writing-<id>`, moves the old case aside as `<name>.replaced-<id>`, moves the new one into place and then deletes the old one, `<id>` being new for each write. If either move fails, the harness leaves everything where it is and its error names what is left; it does not try to recover. A write that fails or is interrupted can leave the lock, a staged folder that may be partial, the moved-aside old case, or none of them, and the case's own folder can be missing. Any leftover folder fails a runner that lists the area, because its name is no case name. The harness refuses to write the case again while the lock or any of those folders is there, and someone checks by hand which copy is whole, moves it to the case's folder and removes the rest.
+- The harness only creates cases. It refuses to write a case whose folder already exists, whatever is there, a link or junction included, and reports the refusal. To record a case again, delete its folder and run the recording again. A write that fails part way leaves the case's folder partial; a reader refuses it, and it is deleted the same way.
 - A test may bind a function of its script from outside, declared in the test's source as `external name(parameters)`. A case holds no such declaration: its source holds each one as a function that returns the constant the test's function returned. A test whose external returns different values over the test, a binding made again included, or a table, is not recorded.
 - A test whose VM returned a string with a lone UTF-16 surrogate (half of a character, which `string.sub` can cut) is not recorded, since no case can carry it.
 - The script's clock and time-zone functions reach the machine and not the host until I-3022 moves them behind it, so a test whose story made such a read during any step, the creation of its VM included, is not recorded. A test whose source holds a carriage return is not recorded either.
@@ -222,8 +221,7 @@ A case proves what the VM returned for the steps the test made. What the compile
 
 What the TypeScript tools do not prove:
 
-- Recovery from an interrupted or failed write is by hand, and nothing marks which leftover copy is whole.
-- A story is tied to its test through vitest's current-test pointer, which async work that outlives its test can mislead. The harness guards this only by the file rule above. A test that passes or skips while leaving async work running is not detected.
+- The harness writes into whatever folder `cases/<area>` is, a link included; only the case's own folder must not exist.
 - Numbers are read as doubles, so a reader cannot tell a whole-number field written with more digits than a double holds from the rounded value.
 - The path rules aim at one file per path on Windows, macOS and Linux file systems. They do not cover every reserved name or length limit of every file system.
 - The pack tests read the build folder with the TypeScript loader. No runner in another language has read it yet.

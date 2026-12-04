@@ -1,12 +1,12 @@
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
-import { caseFilesOf, listCases, readCase, writeCase, writeCaseFiles, type CaseRef } from "./caseFiles";
+import { caseFilesOf, caseFolder, listCases, readCase, writeCase, writeCaseFiles, type CaseRef } from "./caseFiles";
 import { MAIN_FILE, type CorpusCase, type Files, type Step } from "./caseFormat";
 import { CasePlayer } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
-import { announce, CaseRecorder, passedFinally, recordableFile, recordedStory } from "./recordedStory";
+import { announce, CaseRecorder, passedFinally, recordedStory, testUnrecordableReason } from "./recordedStory";
 import { replayCase } from "./replayCase";
 
 const AREA = "corpus-recorder";
@@ -42,24 +42,18 @@ describe("which tests the recorder writes cases for", () => {
     expect(passedFinally({ result: { state: "pass" }, fails: true })).toBe(false);
   });
 
-  test("records a file only when every test in it, however deep in its suites, ran once, alone, and did not fail", () => {
+  test("refuses a test that is retried or repeated, whose attempts all run as the same test", () => {
     const pass = { result: { state: "pass" } };
-    const fileOf = (task: object) => ({ ...pass, tasks: [pass, { ...pass, tasks: [task] }] });
-    expect(recordableFile(fileOf(pass))).toBe(true);
-    expect(recordableFile(fileOf({ mode: "skip", result: { state: "skip" } }))).toBe(true);
-    expect(recordableFile(fileOf({ mode: "skip", pending: true, result: { state: "skip" } }))).toBe(false);
-    expect(recordableFile(fileOf({ result: { state: "fail" } }))).toBe(false);
-    expect(recordableFile(fileOf({ ...pass, fails: true }))).toBe(false);
-    expect(recordableFile(fileOf({ ...pass, concurrent: true }))).toBe(false);
-    expect(recordableFile(fileOf({ ...pass, retry: 1 }))).toBe(false);
-    expect(recordableFile(fileOf({ ...pass, repeats: 1 }))).toBe(false);
-    expect(recordableFile(fileOf({ result: { state: "pass", retryCount: 1 } }))).toBe(false);
+    expect(testUnrecordableReason(pass)).toBeNull();
+    expect(testUnrecordableReason({ ...pass, retry: 1 })).toMatch(/retried or repeated/);
+    expect(testUnrecordableReason({ ...pass, repeats: 1 })).toMatch(/retried or repeated/);
+    expect(testUnrecordableReason({ result: { state: "pass", retryCount: 1 } })).toMatch(/retried or repeated/);
   });
 });
 
 describe("recording a case from a test", () => {
-  test("a test that makes a story and never plays it", () => {
-    const { program } = recordedStory(GREETING, "story", recording);
+  test("a test that makes a story and never plays it", (context) => {
+    const { program } = recordedStory(GREETING, "story", context, recording);
     expect(program.compiled).toBeDefined();
   });
 
@@ -67,11 +61,11 @@ describe("recording a case from a test", () => {
     expect(finishRecording()).toEqual([]);
   });
 
-  test("a test that plays a story and passes", () => {
+  test("a test that plays a story and passes", (context) => {
     onTestFinished(() => {
       expect(namesWritten()).toEqual([]);
     });
-    const { story } = recordedStory(GREETING, "story", recording);
+    const { story } = recordedStory(GREETING, "story", context, recording);
     expect(story.ContinueMaximally()).toBe("Hello.\nWorld.\n");
     expect(story.canContinue).toBe(false);
   });
@@ -95,10 +89,10 @@ describe("recording a case from a test", () => {
     replayCase(written);
   });
 
-  test("a test that plays two stories after making one it never plays", () => {
-    recordedStory(GREETING, "story", recording);
+  test("a test that plays two stories after making one it never plays", (context) => {
+    recordedStory(GREETING, "story", context, recording);
     for (const lines of [["  First."], ["  Second."]]) {
-      const { story } = recordedStory(project("scene start", ...lines, "end"), "story", recording);
+      const { story } = recordedStory(project("scene start", ...lines, "end"), "story", context, recording);
       story.Continue();
     }
   });
@@ -117,8 +111,8 @@ describe("recording a case from a test", () => {
     });
   });
 
-  test("a test that saves one standing three times", () => {
-    const { story } = recordedStory(GREETING, "story", recording);
+  test("a test that saves one standing three times", (context) => {
+    const { story } = recordedStory(GREETING, "story", context, recording);
     story.Continue();
     const saves = [story.state.ToJson(), story.state.ToJson(), story.state.ToJson()];
     expect(new Set(saves).size).toBe(1);
@@ -137,7 +131,7 @@ describe("recording a case from a test", () => {
     ]);
   });
 
-  test("refuses to replace a case that another test recorded", () => {
+  test("refuses to write a case whose folder exists, whichever test recorded it", () => {
     const ref = caseNamed("a-test-that-plays-a-story-and-passes");
     const held = readCase(corpusRoot, ref);
     const test = held.marks.recordedFrom!.test;
@@ -145,13 +139,21 @@ describe("recording a case from a test", () => {
       ...held,
       marks: { ...held.marks, recordedFrom: { file: "elsewhere/corpusRecorder.test.ts", test } },
     };
-    expect(() => writeCase(corpusRoot, other)).toThrow(
-      `${AREA}/${ref.name} is already the case of ${FILE} > ${test}, so another source cannot replace it.`,
-    );
+    const refusal = `${AREA}/${ref.name} already has ${caseFolder(corpusRoot, ref)}; delete that folder to write the case again.`;
+    expect(() => writeCase(corpusRoot, other)).toThrow(refusal);
+    expect(() => writeCase(corpusRoot, held)).toThrow(refusal);
     expect(readCase(corpusRoot, ref)).toEqual(held);
   });
 
-  test("refuses files it cannot write before it removes the case they would replace", () => {
+  test("writes the case again once its folder is deleted", () => {
+    const ref = caseNamed("a-test-that-plays-a-story-and-passes");
+    const held = readCase(corpusRoot, ref);
+    rmSync(caseFolder(corpusRoot, ref), { recursive: true });
+    writeCase(corpusRoot, held);
+    expect(readCase(corpusRoot, ref)).toEqual(held);
+  });
+
+  test("refuses files with paths a case cannot hold before it writes anything", () => {
     const ref = caseNamed("a-test-that-plays-a-story-and-passes");
     const held = readCase(corpusRoot, ref);
     const files = new Map([["wrong//path.sd", "x\n"], ...caseFilesOf(held)]);
@@ -164,24 +166,13 @@ describe("recording a case from a test", () => {
     expect(readCase(corpusRoot, ref)).toEqual(held);
   });
 
-  test("replaces a case it owns and leaves nothing but the case beside it", () => {
-    const ref = caseNamed("a-test-that-plays-a-story-and-passes");
-    const held = readCase(corpusRoot, ref);
-    const before = readdirSync(join(corpusRoot, "cases", AREA)).sort();
-    writeCase(corpusRoot, { ...held, project: new Map([...held.project, ["notes.sd", "scene notes\nend\n"]]) });
-    expect(readCase(corpusRoot, ref).project.get("notes.sd")).toBe("scene notes\nend\n");
-    writeCase(corpusRoot, held);
-    expect(readCase(corpusRoot, ref)).toEqual(held);
-    expect(readdirSync(join(corpusRoot, "cases", AREA)).sort()).toEqual(before);
-  });
-
-  test("Greets with a carriage return!", () => {
-    const { story } = recordedStory(new Map([[MAIN_FILE, "scene start\r\n  Hello.\r\nend\r\n"]]), "story", recording);
+  test("Greets with a carriage return!", (context) => {
+    const { story } = recordedStory(new Map([[MAIN_FILE, "scene start\r\n  Hello.\r\nend\r\n"]]), "story", context, recording);
     expect(story.Continue()).toBe("Hello.\n");
   });
 
-  test("Greets with a carriage return?", () => {
-    const { story } = recordedStory(GREETING, "story", recording);
+  test("Greets with a carriage return?", (context) => {
+    const { story } = recordedStory(GREETING, "story", context, recording);
     expect(story.Continue()).toBe("Hello.\n");
   });
 
@@ -209,10 +200,11 @@ describe("recording a test's externals and what reaches the machine", () => {
     warned.mockRestore();
   });
 
-  test("a test whose external returns one constant", () => {
+  test("a test whose external returns one constant", (context) => {
     const { story } = recordedStory(
       project("external price(item)", "scene start", '  It costs {price("lamp")}.', "end"),
       "story",
+      context,
       recording,
     );
     story.BindExternalFunction("price", () => 15);
@@ -228,20 +220,22 @@ describe("recording a test's externals and what reaches the machine", () => {
     replayCase(written);
   });
 
-  test("a test whose external computes its result", () => {
+  test("a test whose external computes its result", (context) => {
     const { story } = recordedStory(
       project("external double(n)", "scene start", "  {double(2)} and {double(4)}.", "end"),
       "story",
+      context,
       recording,
     );
     story.BindExternalFunction("double", (n: number) => n * 2);
     expect(story.Continue()).toBe("4 and 8.\n");
   });
 
-  test("a test that binds its external again with another constant", () => {
+  test("a test that binds its external again with another constant", (context) => {
     const { story } = recordedStory(
       project("external price(item)", "scene start", '  It costs {price("lamp")}.', '  Now {price("lamp")}.', "end"),
       "story",
+      context,
       recording,
     );
     story.BindExternalFunction("price", () => 15);
@@ -250,37 +244,41 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(story.Continue()).toBe("Now 16.\n");
   });
 
-  test("a test whose script reads the clock", () => {
+  test("a test whose script reads the clock", (context) => {
     const { story } = recordedStory(
       project("function tick()", "  return os.clock()", "end", "scene start", "  Hello.", "end"),
       "story",
+      context,
       recording,
     );
     expect(typeof story.EvaluateFunction("tick")).toBe("number");
   });
 
-  test("a test whose script reads the clock while its VM is made", () => {
+  test("a test whose script reads the clock while its VM is made", (context) => {
     const { story } = recordedStory(
       project("store stamp = os.time()", "scene start", "  Hello.", "end"),
       "story",
+      context,
       recording,
     );
     expect(typeof story.variablesState["stamp"]).toBe("number");
   });
 
-  test("a test whose VM returns half of a surrogate pair", () => {
+  test("a test whose VM returns half of a surrogate pair", (context) => {
     const { story } = recordedStory(
       project("function half()", '  return string.sub("\u{1F600}", 1, 1)', "end", "scene start", "  Hello.", "end"),
       "story",
+      context,
       recording,
     );
     expect(story.EvaluateFunction("half")).toHaveLength(1);
   });
 
-  test("a test whose source ends its lines with carriage returns", () => {
+  test("a test whose source ends its lines with carriage returns", (context) => {
     const { story } = recordedStory(
       new Map([[MAIN_FILE, "scene start\r\n  Hello.\r\nend\r\n"]]),
       "story",
+      context,
       recording,
     );
     expect(story.Continue()).toBe("Hello.\n");
@@ -322,7 +320,7 @@ describe("recording a test's externals and what reaches the machine", () => {
 });
 
 describe("the story object a recorded test drives", () => {
-  test("a test that uses globals, a call, a start and a reset", () => {
+  test("a test that uses globals, a call, a start and a reset", (context) => {
     const { story } = recordedStory(
       project(
         "store count = 1",
@@ -335,6 +333,7 @@ describe("the story object a recorded test drives", () => {
         "end",
       ),
       "story",
+      context,
       recording,
     );
     expect(story.variablesState["count"]).toBe(1);
@@ -374,19 +373,21 @@ describe("the story object a recorded test drives", () => {
     replayCase(written);
   });
 
-  test("a story that raises an error throws when the test gave it no handler", () => {
+  test("a story that raises an error throws when the test gave it no handler", (context) => {
     const { story } = recordedStory(
       project("scene start", '  & error("broken")', "end"),
       "story",
+      context,
       null,
     );
     expect(() => story.Continue()).toThrow(/gave it no onError handler\. The first was: .*broken/);
   });
 
-  test("a story hands what it raised to the test's handler, errors before warnings", () => {
+  test("a story hands what it raised to the test's handler, errors before warnings", (context) => {
     const { story } = recordedStory(
       project("scene start", '  & error("broken")', "end"),
       "story",
+      context,
       null,
     );
     const raised: [string, number][] = [];
@@ -397,8 +398,8 @@ describe("the story object a recorded test drives", () => {
     expect(raised[0]![1]).toBe(1);
   });
 
-  test("refuses what the surface cannot do", () => {
-    const { story } = recordedStory(GREETING, "story", null);
+  test("refuses what the surface cannot do", (context) => {
+    const { story } = recordedStory(GREETING, "story", context, null);
     expect(() => story.ChoosePathString("start", false)).toThrow(/empty call stack/);
     expect(() => story.EvaluateFunction("start", [], true)).toThrow(/discards the text/);
     expect(() => story.state.LoadJson("{}")).toThrow(/loads only a save it wrote/);
