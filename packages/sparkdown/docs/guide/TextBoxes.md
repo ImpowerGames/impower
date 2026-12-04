@@ -22,7 +22,7 @@ layout heading {
 ```
 
 - With `#clear`, content lasts as long as the line that wrote it is on screen. The speaker's name empties at the next line that writes no name, so a line of narration never shows the last speaker's name.
-- Without `#clear`, content stays until a line replaces it or the script hides it. The heading here keeps its text until the next heading.
+- Without `#clear`, content stays until a line replaces it or the script hides it, for as long as its layout is open. The heading here has no `#clear`, but its layout opened by itself for the heading, so the layout closes at the next line that belongs in another layout and the heading leaves with it.
 - A line that writes to the element again replaces its content, so the element stays on screen.
 
 ## 22.2 How an element appears and leaves
@@ -74,19 +74,22 @@ The box is the same element for both kinds of line, so it changes colour in plac
 
 ## 22.4 Changes of place and size
 
-Naming `layout` in a transition animates every change in the element's place or size ([Animating place and size with `layout`](./StyleProps.md#animating-place-and-size-with-layout)). The sample's box springs to each new size, whether a longer line, a line of action or an exchange changed it:
+Naming `layout` in a transition animates every change in the element's place or size ([Animating place and size with `layout`](./StyleProps.md#animating-place-and-size-with-layout)). The sample's box springs to each new size, whether a longer line, a line of action or an exchange changed it.
+
+A style's `transition-property` is one list, and a later one replaces an earlier one, so the frame's full transition names every property it animates: the fade from 22.2, the colour from 22.3, the lean toward a speaker from 22.8, and `layout`. Each property takes the duration and easing at the same place in its list, and the `@show` list does the same for the arrival:
 
 ```sparkdown
 style frame {
   width = 70%
-  transition-property = layout
-  transition-duration = 0.2s
-  transition-easing = cubic-bezier(0.3, 1.6, 0.55, 1)
+  transition-property = opacity, background-color, translate, layout
+  transition-duration = 0.08s, 0.08s, 0.2s, 0.2s
+  transition-easing = ease, ease, cubic-bezier(0.3, 1.6, 0.55, 1), cubic-bezier(0.3, 1.6, 0.55, 1)
+  @show { transition-duration = 0.28s, 0.08s, 0.2s, 0.2s }
   @showing(simultaneous) { width = 92% }
 }
 ```
 
-The easing overshoots and settles, so the box bounces a little as it grows.
+The easing of the last two overshoots and settles, so the box bounces a little as it grows and as it leans.
 
 ## 22.5 A layout for each kind of text
 
@@ -298,6 +301,18 @@ style bubble {
     @initial { opacity = 1; translate = 0 0 }
   }
 }
+```
+
+The received messages and the earlier ones appear whole, because each variant has a typewriter that does not pause between letters ([Typing a variant's lines](./Variants.md#typing-a-variants-lines)). Without them, both would type at the dialogue typewriter's pace:
+
+```sparkdown
+define receive as typewriter with
+  letter_pause = 0
+end
+
+define earlier as typewriter with
+  letter_pause = 0
+end
 ```
 
 With the `stream phone` block from [22.7](#227-streams) (`advance = auto`, `clear = run`, `carry = 1`), this story plays a whole conversation:

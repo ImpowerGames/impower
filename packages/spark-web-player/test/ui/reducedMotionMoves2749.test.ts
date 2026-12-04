@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { ShowingMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/ShowingMessage";
 import { SHOWING_ATTRIBUTE } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { FakeTransition, playBeat as play } from "./transitionFakes.fixture";
@@ -48,7 +49,8 @@ const stageShowingTransitions = async (reduced: boolean) => {
     const showing = h.overlay.getAttribute(SHOWING_ATTRIBUTE) ?? "";
     return (showing.split(" ").includes("action") ? [move, fade] : []).filter((t) => t.playState === "running");
   };
-  await play(h, { text: { action: [{ text: "Narration." }] } });
+  (h.ui as any).onReceiveNotification(ShowingMessage.type.notification({ changes: { action: 1 } }));
+  await flushMicrotasks(5);
   return { move, fade, showing: h.overlay.getAttribute(SHOWING_ATTRIBUTE) ?? "" };
 };
 
@@ -62,23 +64,25 @@ const stageTransitions = async (reduced: boolean) => {
   const move = new FakeTransition(actor, "left", 180);
   const fade = new FakeTransition(actor, "filter", 180);
   const earlier = new FakeTransition(actor, "left", 180);
+  const gaps = [new FakeTransition(actor, "row-gap", 180), new FakeTransition(actor, "column-gap", 180)];
   (doc as any).getAnimations = () => {
     const narrated = doc.querySelector(".action")?.textContent?.includes("Narration.");
-    return (narrated ? [earlier, move, fade] : [earlier]).filter((t) => t.playState === "running");
+    return (narrated ? [earlier, move, fade, ...gaps] : [earlier]).filter((t) => t.playState === "running");
   };
   await play(h, { text: { action: [{ text: "Narration." }] } });
-  return { move, fade, earlier };
+  return { move, fade, earlier, gaps };
 };
 
 describe("the reader's reduced-motion setting and moves a line's style change starts (#2749)", () => {
   test("a move a line's style change starts ends at once, and a fade it starts still plays", async () => {
-    const { move, fade, earlier } = await stageTransitions(true);
+    const { move, fade, earlier, gaps } = await stageTransitions(true);
     expect(move.playState).toBe("finished");
+    expect(gaps.map((t) => t.playState)).toEqual(["finished", "finished"]);
     expect(fade.playState).toBe("running");
     expect(earlier.playState).toBe("running");
   });
 
-  test("a move that a change in what is showing starts ends at once, and its fade still plays", async () => {
+  test("a move that a showing notification starts outside any beat ends at once, and its fade still plays", async () => {
     const { move, fade, showing } = await stageShowingTransitions(true);
     expect(showing.split(" ")).toContain("action");
     expect(move.playState).toBe("finished");

@@ -5,7 +5,7 @@ import {
 import type AnimationHold from "./AnimationHold";
 
 const MOVES =
-  /^(?:translate|transform|scale|rotate|left|right|top|bottom|inset|width|height|min-width|max-width|min-height|max-height|margin|padding|flex|gap|grid|aspect-ratio)/;
+  /^(?:translate|transform|scale|rotate|left|right|top|bottom|inset|width|height|min-width|max-width|min-height|max-height|(?:min-|max-)?(?:block|inline)-size|margin|padding|flex|gap|row-gap|column-gap|grid|aspect-ratio)/;
 
 type Animated = Element & {
   getAnimations?: (options?: { subtree?: boolean }) => Animation[];

@@ -90,9 +90,9 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
 
   test("every example in the chapter compiles with no diagnostics against the sample's art", () => {
     const blocks = sparkdownBlocks(CHAPTER);
-    expect(blocks).toHaveLength(18);
+    expect(blocks).toHaveLength(19);
     const alone = blocks.filter((block) => !block.startsWith("stream phone {"));
-    expect(alone).toHaveLength(17);
+    expect(alone).toHaveLength(18);
     for (const block of alone) {
       expect(diagnosticsOf(compile(`${CHARACTERS}\n${withStory(block)}`)), block).toEqual([]);
     }
@@ -103,9 +103,22 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     const exchange = compile(`${CHARACTERS}\n${exchangeLayout}\n${lineStyle}\n${frameAndNames}\n${exchangeStory}`);
     expect(diagnosticsOf(exchange)).toEqual([]);
     expect(exchange.context?.["style"]?.["names"]).toMatchObject({ display: "flex", "flex-direction": "row", "justify-content": "space-between" });
-    const [threadLayout, dots, bubble, threadStory] = sparkdownBlocks(section("22.9 A message thread, step by step"));
+    const [threadLayout, dots, bubble, typewriters, threadStory] = sparkdownBlocks(section("22.9 A message thread, step by step"));
     const [streamBlock] = sparkdownBlocks(section("22.7 Streams"));
-    expect(diagnosticsOf(compile(`${CHARACTERS}\n${threadLayout}\n${streamBlock}\n${dots}\n${bubble}\n${threadStory}`))).toEqual([]);
+    const thread = compile(`${CHARACTERS}\n${threadLayout}\n${streamBlock}\n${dots}\n${bubble}\n${typewriters}\n${threadStory}`);
+    expect(diagnosticsOf(thread)).toEqual([]);
+    expect(thread.context?.["typewriter"]?.["receive"]?.["letter_pause"]).toBe(0);
+    expect(thread.context?.["typewriter"]?.["earlier"]?.["letter_pause"]).toBe(0);
+  });
+
+  test("the frame copied from 22.2, 22.3, 22.4 and 22.8 in order keeps every transition it needs", () => {
+    const first = (heading: string) => sparkdownBlocks(section(heading))[0]!;
+    const [, , frameAndNames] = sparkdownBlocks(section("22.8 An exchange, step by step"));
+    const copied = [first("22.2 How an element appears and leaves"), first("22.3 Reacting to what is showing"), first("22.4 Changes of place and size"), frameAndNames].join("\n");
+    const frame = compile(withStory(copied)).context?.["style"]?.["frame"];
+    const properties = String(frame?.["transition-property"]).split(",").map((property) => property.trim());
+    expect(properties).toEqual(["opacity", "background-color", "translate", "layout"]);
+    expect(frame?.["@show"]?.["transition-duration"]).toBe("0.28s, 0.08s, 0.2s, 0.2s");
   });
 
   test("the worked layouts, streams and stories are the sample's own text", () => {
