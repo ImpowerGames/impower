@@ -6,7 +6,7 @@ import { listCases, readCase } from "./caseFiles";
 import { MAIN_FILE, type Files } from "./caseFormat";
 import { caseNameOfTest } from "./caseNames";
 import type { CorpusStory } from "./CorpusStory";
-import { CaseRecorder, recordedStory, testUnrecordableReason } from "./recordedStory";
+import { CaseRecorder, recordedStory } from "./recordedStory";
 
 const AREA = "corpus-recorder-attribution";
 
@@ -111,7 +111,7 @@ test("credits each story to the test whose context made it, and writes only a st
     {
       kind: "unrecordable",
       id: `${AREA}/${caseNameOfTest("a concurrent test that makes a story and waits", 1)}`,
-      reason: testUnrecordableReason({ concurrent: true }),
+      reason: "it runs concurrently with other tests, so the steps of its story cannot be tied to the test that ran them",
     },
     { kind: "written", id: `${AREA}/${hook}` },
   ]);
