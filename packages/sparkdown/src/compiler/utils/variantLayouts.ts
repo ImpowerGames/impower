@@ -1,5 +1,5 @@
 import type { SparkProgram } from "../types/SparkProgram";
-import type { ElementNode } from "../types/SparkleNode";
+import type { BodyNode, ElementNode, PropValue } from "../types/SparkleNode";
 import type { SparkRange } from "../types/SparkRange";
 import { foldLayoutTree, walkLayoutTree, type LayoutTreeBranch, type LayoutTreeElement } from "./layoutTree";
 import { chooseTemplate, isTemplated } from "./layoutStreams";
@@ -241,7 +241,48 @@ export function variantLayoutClaims(sparkle: Sparkle | undefined): Map<string, V
   return new Map([...claims].filter(([, claim]) => claim.layouts.length > 1));
 }
 
-export const variantLimitSpan = (limit: VariantLimit): SparkRange | undefined =>
+export interface UnmatchedSpeaker {
+  prop: PropValue;
+  name: string;
+}
+
+export function unmatchedSpeakers(
+  sparkle: Sparkle | undefined,
+  characters: Readonly<Record<string, unknown>>,
+): UnmatchedSpeaker[] {
+  const found: UnmatchedSpeaker[] = [];
+  const visit = (nodes: readonly BodyNode[] | undefined) => {
+    for (const node of nodes ?? []) {
+      if (node.kind === "element") {
+        const name = writtenLabel(node, "speaker");
+        if (name && !Object.hasOwn(characters, name)) {
+          found.push({ prop: node.props["speaker"]!, name });
+        }
+        visit(node.children);
+        visit(node.templates);
+      } else if (node.kind === "if") {
+        node.branches.forEach((branch) => visit(branch.children));
+        visit(node.else);
+      } else if (node.kind === "match") {
+        node.cases.forEach((branch) => visit(branch.children));
+        visit(node.else);
+      } else if (node.kind === "for") {
+        visit(node.children);
+        visit(node.else);
+      } else if (node.kind === "fill") {
+        visit(node.children);
+      }
+    }
+  };
+  for (const kind of ["layouts", "screens", "components"] as const) {
+    for (const root of Object.values(sparkle?.[kind] ?? {})) {
+      visit(root.children);
+    }
+  }
+  return found;
+}
+
+export const variantLimitSpan =(limit: VariantLimit): SparkRange | undefined =>
   propSpan(limit.node.props["variant"]);
 
 export function variantLayoutKinds(
