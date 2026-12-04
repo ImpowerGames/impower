@@ -4,9 +4,9 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { writeExclusive, readJson, currentIdentity, alive } from "../../../scripts/review-job-store.mjs";
-import { jobRootOf } from "../../../scripts/review-job-root.mjs";
-import { writerEfforts } from "../../../scripts/reviewer-defaults.mjs";
+import { writeExclusive, readJson, currentIdentity, alive } from "../../scripts/review-job-store.mjs";
+import { jobRootOf } from "../../scripts/review-job-root.mjs";
+import { writerEfforts } from "../../scripts/reviewer-defaults.mjs";
 import { readRepos } from "../../repos.mjs";
 import { RECORD_VERSION, BEFORE_RENAME, PERMISSION_MODES, applyInvocation, applyCoordinatorMode, authorityFor, carriedRun, checkCoordinatorId, mergingFor, orchestrationTitle, readRecord, updateRecord, recoverLock, pointerFile, resolveWriterModel, readWriterDefaults, defaultConcurrency, ownerStatus, prRef, qualifyPrs, repositoriesOf, sameRepository, startRepositories } from "./issue-run.mjs";
 
@@ -446,7 +446,7 @@ function takeoverBrief(c, commit) {
     if (snap && !snap.clean) notes.push(`unfinished work as of ${snap.time ?? "the handoff"} is in snapshot ${snap.commit} from ${snap.host ?? "its source"}; retrieve it with checkpoint.mjs retrieve --ticket ${n}`);
     for (const w of workFor(c, n)) {
       for (const detail of onlyHereDetails(w, snap)) notes.push(`${detail}; recover those bytes there before restarting or overwriting this work`);
-      if (w.handoffLock) notes.push(`a handoff lock (host ${w.handoffLock.host ?? "unknown"}) remains in ${w.worktree}; on ${w.host}, node scripts/agent-handoff.mjs recover-lock ${w.worktree} removes it once its coordinator and child are confirmed gone`);
+      if (w.handoffLock) notes.push(`a handoff lock (host ${w.handoffLock.host ?? "unknown"}) remains in ${w.worktree}; on ${w.host}, node .agents/scripts/agent-handoff.mjs recover-lock ${w.worktree} removes it once its coordinator and child are confirmed gone`);
       for (const j of w.reviewJobs ?? []) {
         const done = j.round ? `round ${j.round} reviewed ${short(j.reviewedHead)}, completed ${JSON.stringify(j.completedRoundReviewers)} of planned ${JSON.stringify(j.plannedRoundReviewers)}` : "no completed review";
         const tried = j.attempted ? `; last launched reviewer ${j.attempted.reviewerId ?? j.attempted.step} attempt ${j.attempted.attempt ?? "?"} of round ${j.attempted.round ?? "?"} (planned ${JSON.stringify(j.attempted.plannedReviewers)})` : "";
@@ -622,7 +622,7 @@ export function limitations(checkpoint, { host = os.hostname(), observations = {
     if (snap && !snap.clean) out.push({ ticket: Number(n), kind: "snapshot", detail: `unfinished work as of ${snap.time ?? "the handoff"} is retrievable from snapshot ${snap.commit}, made on ${snap.host ?? "its source"} (work in progress, not reviewed)` });
     for (const w of workFor(checkpoint, n)) {
       for (const detail of onlyHereDetails(w, snap)) out.push({ ticket: Number(n), kind: "unpublished", detail });
-      if (w.handoffLock) out.push({ ticket: Number(n), kind: "handoff-lock", detail: `a handoff lock remains in ${w.worktree} on ${w.host}; only scripts/agent-handoff.mjs recover-lock on that host may remove it` });
+      if (w.handoffLock) out.push({ ticket: Number(n), kind: "handoff-lock", detail: `a handoff lock remains in ${w.worktree} on ${w.host}; only .agents/scripts/agent-handoff.mjs recover-lock on that host may remove it` });
     }
   }
   for (const o of checkpoint.operations ?? []) if (!["confirmed", "not-applied", "superseded", "failed"].includes(o.state)) out.push({ ticket: o.ticket, kind: "operation", detail: `${operationText(o)} at ${o.expectHead} is ${o.state}; reconcile-operations settles it from GitHub before any retry` });

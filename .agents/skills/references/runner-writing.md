@@ -23,7 +23,7 @@ Supported combinations: a Claude orchestrator dispatches `claude-cli` writers, a
 Before dispatching a batch, run the route preflight with an absolute request file:
 
 ```sh
-node scripts/writer-route-preflight.mjs <absolute-request.json>
+node .agents/scripts/writer-route-preflight.mjs <absolute-request.json>
 ```
 
 The request names `route`, `model` (the exact model id) and `tickets`, each a `{ "number", "effort" }` pair at the ticket's effort. Each route judges the host from its own evidence:

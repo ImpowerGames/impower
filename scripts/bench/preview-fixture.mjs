@@ -4,6 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+export const STRUCTURAL_TEXT = "Just one more thing.";
+
 const CHARACTERS = [
   { id: "hero", name: "HERO" },
   { id: "rival", name: "RIVAL" },
