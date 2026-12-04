@@ -140,12 +140,91 @@ describe("the story VM's value operations over ProgramStory", () => {
     const ref = made.values[0]!;
     const id = ref.kind === "table" ? ref.table : -1;
     expect(vm.holdRef(ref)).toBe(true);
-    vm.call("made", []);
+    for (let i = 0; i < 1100; i += 1) {
+      vm.callTracked("made", []);
+    }
     await collectGarbage();
     expect(vm.entries(id)).toEqual([{ key: "name", value: { kind: "value", value: "Ada" } }]);
     vm.releaseRef(ref);
     vm.call("made", []);
     await collectGarbage();
     expect(vm.entries(id)).toBeNull();
+  });
+
+  test("keeps naming a table the story still reaches after later runs and calls name many others", () => {
+    const { vm } = vmOf(
+      script("store kept = {name = \"Kept\"}", "scene start", "  Ready.", "end", "", "function made()", '  return {name = "Ada"}', "end"),
+    );
+    const listed = vm.variables({ kind: "globals" })!.find((variable) => variable.name === "kept")!;
+    const id = listed.value.kind === "table" ? listed.value.table : -1;
+    vm.run();
+    for (let i = 0; i < 1100; i += 1) {
+      vm.callTracked("made", []);
+    }
+    expect(vm.entries(id)).toEqual([{ key: "name", value: { kind: "value", value: "Kept" } }]);
+  });
+
+  test("names a table and a function again by their ids once a restore brings them back after many others were named", () => {
+    const { vm } = vmOf(
+      script(
+        'store listed = {name = "Ada"}',
+        "store act = nil",
+        "scene start",
+        "  Ready.",
+        "end",
+        "",
+        "function made()",
+        '  return {name = "Other"}',
+        "end",
+        "",
+        "function arm()",
+        "  act = function() return 7 end",
+        "end",
+      ),
+    );
+    expect(vm.call("arm", []).ok).toBe(true);
+    const globals = vm.variables({ kind: "globals" })!;
+    const table = globals.find((variable) => variable.name === "listed")!.value;
+    const act = globals.find((variable) => variable.name === "act")!.value;
+    if (table.kind !== "table" || act.kind !== "function") throw new Error("expected a table and a function");
+    const snapshot = vm.capture("keyframe");
+    expect(vm.setGlobal("listed", null)).toEqual({ ok: true });
+    expect(vm.setGlobal("act", null)).toEqual({ ok: true });
+    for (let i = 0; i < 1100; i += 1) {
+      vm.callTracked("made", []);
+    }
+    expect(vm.restore(snapshot)).toEqual({ ok: true });
+    expect(vm.entries(table.table)).toEqual([{ key: "name", value: { kind: "value", value: "Ada" } }]);
+    expect(vm.holdRef(act)).toBe(true);
+  });
+
+  test("puts back a drained change to a table a held table reaches after many others were named", () => {
+    const { vm } = vmOf(
+      script(
+        "scene start",
+        "  Ready.",
+        "end",
+        "",
+        "function make()",
+        "  return { child = { n = 1 } }",
+        "end",
+      ),
+    );
+    vm.trackChanges("on");
+    const made = vm.callTracked("make", []);
+    if (!made.ok || made.values[0]?.kind !== "table") throw new Error("make returned no table");
+    const parent = made.values[0];
+    expect(vm.holdRef(parent)).toBe(true);
+    const child = vm.entries(parent.table)!.find((entry) => entry.key === "child")!.value;
+    if (child.kind !== "table") throw new Error("expected a child table");
+    expect(vm.setEntry(child.table, "n", 2)).toEqual({ ok: true });
+    const pending = vm.takeChanges();
+    expect(pending.tables).toContain(child.table);
+    for (let i = 0; i < 1100; i += 1) {
+      vm.callTracked("make", []);
+    }
+    vm.restoreChanges(pending);
+    expect(vm.takeChanges().tables).toContain(child.table);
+    expect(vm.entries(child.table)).toEqual([{ key: "n", value: { kind: "value", value: 2 } }]);
   });
 });
