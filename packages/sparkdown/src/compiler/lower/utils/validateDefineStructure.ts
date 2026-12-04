@@ -189,7 +189,11 @@ export function validateDefineStructure(
   if (!content || !header) return diagnostics;
 
   let child = content.firstChild;
-  while (child && isTrivia(child)) child = child.nextSibling;
+  let comment: SyntaxNode | null = null;
+  while (child && isTrivia(child)) {
+    if (child.name.includes("Comment")) comment = child;
+    child = child.nextSibling;
+  }
   if (!child) return diagnostics;
   if (reachedWith) {
     const afterWith = DEFINE_MEMBERS.has(child.name)
@@ -208,7 +212,31 @@ export function validateDefineStructure(
   }
   const unexpected = lineTextSpan(child.from, content.to, ctx);
   if (!unexpected) return diagnostics;
-  if (onHeaderLine(unexpected.from)) {
+  const commentText =
+    comment && onHeaderLine(comment.from)
+      ? lineTextSpan(comment.from, comment.to, ctx)
+      : null;
+  const literalParent = onHeaderLine(unexpected.from)
+    ? /^as\s+(\S+)\s+with\b/.exec(unexpected.text)
+    : null;
+  if (commentText && onHeaderLine(unexpected.from) && /^with\b/.test(unexpected.text)) {
+    diagnostics.push(
+      error(
+        `The comment \`${commentText.text}\` before \`with\` stops this define header from being read. Move the comment after \`with\`.`,
+        commentText.from,
+        commentText.to,
+      ),
+    );
+  } else if (literalParent) {
+    const parentFrom = unexpected.from + literalParent[0].indexOf(literalParent[1]!, 2);
+    diagnostics.push(
+      error(
+        `\`${literalParent[1]}\` cannot be an \`as\` parent. ${NAME_RULE}`,
+        parentFrom,
+        parentFrom + literalParent[1]!.length,
+      ),
+    );
+  } else if (onHeaderLine(unexpected.from)) {
     diagnostics.push(
       error(
         `Unexpected \`${unexpected.text}\` in the define header. A header with properties ends in \`with\`: ${WITH_FORM}.`,
