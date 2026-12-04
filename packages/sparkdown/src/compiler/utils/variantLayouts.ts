@@ -1,7 +1,7 @@
 import type { SparkProgram } from "../types/SparkProgram";
 import type { BodyNode, ElementNode, PropValue } from "../types/SparkleNode";
 import type { SparkRange } from "../types/SparkRange";
-import { foldLayoutTree, walkLayoutTree, type LayoutTreeBranch, type LayoutTreeElement } from "./layoutTree";
+import { controlFlowBodies, foldLayoutTree,walkLayoutTree, type LayoutTreeBranch, type LayoutTreeElement } from "./layoutTree";
 import { chooseTemplate, isTemplated } from "./layoutStreams";
 import { propSpan } from "./propSpan";
 
@@ -260,15 +260,8 @@ export function unmatchedSpeakers(
         }
         visit(node.children);
         visit(node.templates);
-      } else if (node.kind === "if") {
-        node.branches.forEach((branch) => visit(branch.children));
-        visit(node.else);
-      } else if (node.kind === "match") {
-        node.cases.forEach((branch) => visit(branch.children));
-        visit(node.else);
-      } else if (node.kind === "for") {
-        visit(node.children);
-        visit(node.else);
+      } else if (node.kind === "if" || node.kind === "match" || node.kind === "for") {
+        controlFlowBodies(node).forEach(visit);
       } else if (node.kind === "fill") {
         visit(node.children);
       }
