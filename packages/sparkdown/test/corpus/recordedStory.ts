@@ -121,7 +121,7 @@ export const recordedStory = (
   const program = new CaseProgram(
     new Map([...sources].map(([path, text]) => [path, withTestExternals(text)])),
   );
-  const story = new CorpusStory(program, sources);
+  const story = new CorpusStory(program, sources, () => context.task.result?.state === "run");
   recorder?.track(context, story, layer);
   return { story, program };
 };

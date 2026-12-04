@@ -38,6 +38,31 @@ const recorded = (
   };
 };
 
+describe("an edit that changes code a declaration runs", () => {
+  const before = project("store boosted = boost()", "function boost() return 2 end", "scene start", "  Hi.", "end");
+  const after = project("store boosted = boost()", "function boost() return 7 end", "scene start", "  Hi.", "end");
+  const steps: Step[] = [
+    { op: "createVm" },
+    { op: "global", name: "boosted" },
+    { op: "setProgram", edit: "boost-more" },
+    { op: "global", name: "boosted" },
+  ];
+
+  test("runs the declarations again, from the compiled program and from the build folder alike", () => {
+    const corpusRoot = join(scratch, "rerun");
+    const buildRoot = join(scratch, "rerun-build");
+    const rerun = recorded("rerun", before, new Map([["boost-more", after]]), steps);
+    expect(rerun.expected[1]).toMatchObject({ value: 2 });
+    expect(rerun.expected[2]).toMatchObject({ op: "setProgram", ok: true, declarations: "rerun" });
+    expect(rerun.expected[3]).toMatchObject({ value: 7 });
+    writeCase(corpusRoot, rerun);
+    packCorpus(corpusRoot, buildRoot);
+    const folder = join(buildRoot, "packing", "rerun");
+    expect(JSON.parse(readFileSync(join(folder, "update-3.json"), "utf8"))).toEqual({ initializersChanged: true });
+    replayCase(readCase(corpusRoot, rerun), new BuiltProgram(folder, new Set(before.keys())));
+  });
+});
+
 describe("the packed-program command", () => {
   const corpusRoot = join(scratch, "corpus");
   const buildRoot = join(scratch, "build");
@@ -130,7 +155,7 @@ describe("the packed-program command", () => {
     writeCase(join(repository, "corpus"), plays);
     writeCase(join(repository, "corpus"), edits);
     const run = spawnSync(process.execPath, [join(REPO_ROOT, "packages", "sparkdown", "scripts", "packCorpus.mjs"), repository], {
-      cwd: repository,
+      cwd: scratch,
       encoding: "utf8",
     });
     expect(run.status, run.stderr).toBe(0);

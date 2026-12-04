@@ -8,6 +8,7 @@ import {
   type ProgramLocator,
 } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { initializersKept } from "@impower/sparkdown/src/program/initializersKept";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import {
@@ -988,7 +989,7 @@ export class Game<T extends M = {}> {
     let declared: readonly Diagnostic[] = [];
     if (this._vm) {
       const set = this._vm.setProgramRoot(chunks, {
-        initializersChanged: !Game.initializersKept(before, program),
+        initializersChanged: !initializersKept(before, program),
       });
       declared = set.diagnostics;
       this._seed = undefined;
@@ -1268,20 +1269,6 @@ export class Game<T extends M = {}> {
     if (first) {
       throw new Error(first.message);
     }
-  }
-
-  protected static initializersKept(
-    before: SparkProgram | undefined,
-    program: SparkProgram,
-  ): boolean {
-    const changes = program.changes;
-    return Boolean(
-      before &&
-        changes?.chunks &&
-        !changes.chunks.initializers &&
-        changes.since !== undefined &&
-        changes.since === before.changes?.id,
-    );
   }
 
   protected storyHost(progress: SystemConfiguration["progress"]): Host {

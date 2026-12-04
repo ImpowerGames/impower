@@ -31,10 +31,14 @@ import type {
 } from "./caseFormat";
 import { fromPlain, fromPlainLiteral, toPlain } from "./plainValues";
 
+export interface UpdateFacts {
+  readonly initializersChanged: boolean;
+}
+
 export interface CaseSource {
   readonly loaded: ProgramRoot;
   positionOf(address: ProgramAddress): Position;
-  update(step: number, edit: string): void;
+  update(step: number, edit: string): UpdateFacts;
 }
 
 export const CORPUS_HOST: Host = {
@@ -109,8 +113,8 @@ export class CasePlayer {
 
   protected setProgram(step: StepOf<"setProgram">): RecordOf<"setProgram"> {
     const vm = this.vm;
-    this._program.update(this._played, step.edit);
-    const set = vm.setProgramRoot(this._program.loaded);
+    const facts = this._program.update(this._played, step.edit);
+    const set = vm.setProgramRoot(this._program.loaded, facts);
     return {
       op: "setProgram",
       ok: true,

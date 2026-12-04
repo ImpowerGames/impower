@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
-import { CaseExistsError, caseFolder, readCase, writeCase } from "./caseFiles";
+import { CaseExistsError, caseFolder, listCases, readCase, writeCase } from "./caseFiles";
 import { MAIN_FILE, type CorpusCase } from "./caseFormat";
 
 const roots: string[] = [];
@@ -53,6 +53,34 @@ describe("writing a case", () => {
     fs.mkdirSync(caseFolder(empty, caseOf("")), { recursive: true });
     expect(() => writeCase(empty, caseOf(START))).toThrow(refusal(empty));
     expect(fs.readdirSync(caseFolder(empty, caseOf("")))).toEqual([]);
+  });
+
+  test("writes case.json last, so a write that fails leaves a folder the reader refuses", () => {
+    const root = freshRoot();
+    const overlong = `${"z".repeat(300)}.sd`;
+    const withOverlong: CorpusCase = { ...caseOf(START), project: new Map([[MAIN_FILE, START], [overlong, START]]) };
+    expect(() => writeCase(root, withOverlong)).toThrow();
+    const folder = caseFolder(root, caseOf(""));
+    expect(fs.existsSync(join(folder, "case.json"))).toBe(false);
+    expect(() => readCase(root, caseOf(""))).toThrow(`${AREA}/a-case holds no case.json.`);
+    expect(() => writeCase(root, caseOf(START))).toThrow(refusal(root));
+  });
+
+  test("lists a case written through a linked area, where it was written", () => {
+    const root = freshRoot();
+    const elsewhere = freshRoot();
+    const area = join(root, "cases", AREA);
+    fs.mkdirSync(join(root, "cases"), { recursive: true });
+    fs.symlinkSync(elsewhere, area, "junction");
+    writeCase(root, caseOf(START));
+    expect(listCases(root)).toEqual([{ area: AREA, name: "a-case" }]);
+    expect(fs.readdirSync(elsewhere)).toEqual(["a-case"]);
+    expect(readCase(root, caseOf("")).project.get(MAIN_FILE)).toBe(START);
+    if (process.platform === "win32") {
+      fs.rmdirSync(area);
+    } else {
+      fs.unlinkSync(area);
+    }
   });
 
   test("refuses a case whose folder is a link, and writes nothing where it points", () => {

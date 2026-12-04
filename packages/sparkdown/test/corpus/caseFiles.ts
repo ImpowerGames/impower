@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   EDITS_FOLDER,
@@ -47,7 +47,7 @@ const byPath = <T>(entries: Iterable<[string, T]>): Map<string, T> =>
 const foldersIn = (folder: string): string[] =>
   existsSync(folder)
     ? readdirSync(folder, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
+        .filter((entry) => entry.isDirectory() || (entry.isSymbolicLink() && statSync(join(folder, entry.name)).isDirectory()))
         .map((entry) => entry.name)
         .sort()
     : [];
@@ -328,7 +328,8 @@ export const writeCaseFiles = (corpusRoot: string, ref: CaseRef, files: Files): 
     }
     throw error;
   }
-  for (const [path, text] of files) {
+  const marksLast = [...files].sort(([a], [b]) => Number(a === MARKS_FILE) - Number(b === MARKS_FILE));
+  for (const [path, text] of marksLast) {
     const file = join(folder, ...path.split("/"));
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text, { flag: "wx" });

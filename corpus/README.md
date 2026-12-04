@@ -62,6 +62,7 @@ The pack step is `node packages/sparkdown/scripts/packCorpus.mjs`, run from this
 | `program.positions.json` | the [position](#positions) of every address of that program |
 | `update-<n>.bin` | for step `<n>`, a `setProgram` step, the packed update that turns the program before the step into the program after it |
 | `update-<n>.positions.json` | the position of every address of the program after step `<n>` |
+| `update-<n>.json` | `{ "initializersChanged": ... }`, `true` when the edit of step `<n>` may change what the program's declarations compute, so they run again |
 
 ## Running a case
 
@@ -84,7 +85,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `op` | Fields | The runner calls |
 | --- | --- | --- |
 | `createVm` | `options`, optional: any of `rewindBeats`, `saveHistory`, `processEscapes` and `collapseWhitespace` | `createVm(program, host, options)` with the case's packed program and the host above |
-| `setProgram` | `edit`, the name of a folder under `edits/` | `setProgram(update)` with the packed update of this step |
+| `setProgram` | `edit`, the name of a folder under `edits/` | `setProgram(update)` with the packed update of this step; a runner over the TypeScript adapter passes the step's `initializersChanged` with it, as `docs/engine/vm-surface.md` describes |
 | `reset` | `seed`, optional, a whole number | `reset(seed)` |
 | `start` | `target`: `{ "kind": "beginning" }`, or `{ "kind": "flow", "name": ..., "args": [...] }` with `args` optional | `start(target)` |
 | `run` | `options`, optional: any of `steps`, `callbackSteps`, `callDepth`, `history` and `tunnelAtBase` | `run(options)` |
@@ -208,8 +209,9 @@ SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown tes
 - The harness writes a file's cases after the last of its tests has finished. It credits each story to the test whose context made it, so a story that work left running by one test plays while another test runs is still that first test's. It writes the case of a test only when that test's final result is a pass and the test is not marked as expected to fail, retried or repeated, since every attempt of a retried or repeated test runs as the same test.
 - Before it writes a case, the harness reads the case back from the files it is about to write and replays it, so a written case has replayed with the records it holds.
 - A test that makes a story and never plays it writes no case.
+- A story with a step that ran while the test that made it was not running, such as one played by a later test, is not recorded.
 - The area is the test file's name and the case's name is the test's title, both lowered and joined by hyphens. A name longer than 72 characters is cut and ends in a hash of the whole title. The stories a test played are numbered in the order the test made them, counting only those it played: the second takes the name with `-2` after it, and so on.
-- The harness only creates cases. It refuses to write a case whose folder already exists, whatever is there, a link or junction included, and reports the refusal. To record a case again, delete its folder and run the recording again. A write that fails part way leaves the case's folder partial; a reader refuses it, and it is deleted the same way.
+- The harness only creates cases. It refuses to write a case whose folder already exists, whatever is there, a link or junction included, and reports the refusal. To record a case again, delete its folder and run the recording again. The harness writes `case.json` last, so a write that fails part way leaves a folder without it, which a reader refuses and which is deleted the same way.
 - A test may bind a function of its script from outside, declared in the test's source as `external name(parameters)`. A case holds no such declaration: its source holds each one as a function that returns the constant the test's function returned. A test whose external returns different values over the test, a binding made again included, or a table, is not recorded.
 - A test whose VM returned a string with a lone UTF-16 surrogate (half of a character, which `string.sub` can cut) is not recorded, since no case can carry it.
 - The script's clock and time-zone functions reach the machine and not the host until I-3022 moves them behind it, so a test whose story made such a read during any step, the creation of its VM included, is not recorded. A test whose source holds a carriage return is not recorded either.
@@ -221,7 +223,8 @@ A case proves what the VM returned for the steps the test made. What the compile
 
 What the TypeScript tools do not prove:
 
-- The harness writes into whatever folder `cases/<area>` is, a link included; only the case's own folder must not exist.
+- The harness writes into whatever folder `cases/<area>` is, a link included, and lists a case in a linked area where it was written; only the case's own folder must not exist.
+- The harness sees a step of a story played while the test that made it is not running, but not one played by another test while that test also runs.
 - Numbers are read as doubles, so a reader cannot tell a whole-number field written with more digits than a double holds from the rounded value.
 - The path rules aim at one file per path on Windows, macOS and Linux file systems. They do not cover every reserved name or length limit of every file system.
 - The pack tests read the build folder with the TypeScript loader. No runner in another language has read it yet.
@@ -234,4 +237,4 @@ What the TypeScript tools do not prove:
 node scripts/test-suite.mjs run packages/sparkdown test/corpus/corpusRunner.test.ts
 ```
 
-`packages/sparkdown/test/corpus/corpusBuild.test.ts` replays the same cases as a runner with no compiler would. It reads each case's steps and expected records from the case folder, and its programs, updates and positions from the files the pack step writes into a build folder and from nothing else. It checks that each positions file holds exactly the addresses of the program it belongs to. It also runs the pack step's command itself on a scratch repository and replays a case from what it wrote.
+`packages/sparkdown/test/corpus/corpusBuild.test.ts` replays the same cases as a runner with no compiler would. It reads each case's steps and expected records from the case folder, and its programs, updates and positions from the files the pack step writes into a build folder and from nothing else. It checks that each positions file holds exactly the addresses of the program it belongs to. It also runs the pack step's command itself on a scratch repository, from a directory outside it, and replays a case from what it wrote.

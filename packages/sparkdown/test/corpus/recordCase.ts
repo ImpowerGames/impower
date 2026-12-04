@@ -27,6 +27,9 @@ const constantBodyOf = (results: readonly unknown[]): string =>
   isScalar(results[0]) ? `return ${formatLiteral(results[0])}` : "";
 
 export const storyUnrecordableReason = (story: CorpusStory): string | null => {
+  if (story.playedOutsideItsTest) {
+    return "a step of its story ran while the test that made the story was not running";
+  }
   for (const [name, results] of story.externalResults) {
     if (!returnsOneConstant(results)) {
       return `its external ${name} returns more than one value or a table, and a case holds an external as one constant`;

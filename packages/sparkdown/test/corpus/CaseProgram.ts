@@ -6,7 +6,8 @@ import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { positionAt } from "../textPositions";
 import { MAIN_FILE, TOP_LEVEL_POSITION, type Files, type Position } from "./caseFormat";
-import type { CaseSource } from "./CasePlayer";
+import { initializersKept } from "../../src/program/initializersKept";
+import type { CaseSource, UpdateFacts } from "./CasePlayer";
 import { addressesOf } from "./programAddresses";
 
 const PROJECT_URI = "inmemory:///";
@@ -99,15 +100,15 @@ export class CaseProgram implements CaseSource {
     return this._packed;
   }
 
-  update(_step: number, edit: string): void {
+  update(_step: number, edit: string): UpdateFacts {
     const files = this._edits.get(edit);
     if (!files) {
       throw new Error(`The case holds no edit named ${edit}.`);
     }
-    this.edit(files);
+    return this.edit(files);
   }
 
-  protected edit(files: Files): void {
+  protected edit(files: Files): UpdateFacts {
     for (const [path, text] of byPath(files)) {
       const before = this._texts.get(path);
       if (before === undefined) {
@@ -125,10 +126,12 @@ export class CaseProgram implements CaseSource {
       this._texts.set(path, text);
     }
     const previous = this._compiled;
+    const before = this._program;
     this._program = this.compile();
     this._compiled = rootOf(this._program);
     this._packed = packProgramUpdate(this._compiled, previous);
     this._loaded = loadProgramUpdate(this._loaded, this._packed);
+    return { initializersChanged: !initializersKept(before, this._program) };
   }
 
   positionOf(address: ProgramAddress): Position {

@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { BASE_PROGRAM, binaryFile, positionsFile, updateProgram } from "../test/corpus/buildFiles";
+import { BASE_PROGRAM, binaryFile, factsFile, positionsFile, updateProgram } from "../test/corpus/buildFiles";
 import { listCases, readCase } from "../test/corpus/caseFiles";
 import { CaseProgram } from "../test/corpus/CaseProgram";
 
@@ -29,8 +29,9 @@ export function packCorpus(corpusRoot: string, buildRoot: string): PackedCorpus 
     writeProgram(folder, BASE_PROGRAM, program);
     corpusCase.steps.forEach((step, index) => {
       if (step.op === "setProgram") {
-        program.update(index + 1, step.edit);
+        const facts = program.update(index + 1, step.edit);
         writeProgram(folder, updateProgram(index + 1), program);
+        writeFileSync(join(folder, factsFile(updateProgram(index + 1))), `${JSON.stringify(facts)}\n`);
         updates += 1;
       }
     });

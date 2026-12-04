@@ -443,3 +443,29 @@ describe("a case with an edit step", () => {
     replayCase(read);
   });
 });
+
+describe("a retried test", () => {
+  const retriedRoot = mkdtempSync(join(tmpdir(), "corpus-retried-"));
+  const retried = new CaseRecorder(retriedRoot);
+  let attempt = 0;
+
+  afterAll(() => {
+    rmSync(retriedRoot, { recursive: true, force: true });
+  });
+
+  test("plays a story on each attempt and passes on its second", { retry: 1 }, (context) => {
+    attempt += 1;
+    recordedStory(GREETING, "story", context, retried).story.Continue();
+    expect(attempt).toBe(2);
+  });
+
+  test("writes no case for either attempt, and says why", () => {
+    const name = "plays-a-story-on-each-attempt-and-passes-on-its-second";
+    const reason = testUnrecordableReason({ retry: 1 })!;
+    expect(retried.finish()).toEqual([
+      { kind: "unrecordable", id: `${AREA}/${name}`, reason },
+      { kind: "unrecordable", id: `${AREA}/${name}-2`, reason },
+    ]);
+    expect(listCases(retriedRoot)).toEqual([]);
+  });
+});

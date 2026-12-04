@@ -55,11 +55,18 @@ export class CorpusStory {
   protected _shown: BeatRecord | null = null;
   protected _menu: readonly ChoiceRecord[] | null = [];
 
+  protected _playedOutsideItsTest = false;
+
   constructor(
     program: CaseProgram,
     readonly sources: Files,
+    protected readonly _ownerRunning: () => boolean = () => true,
   ) {
     this._player = new CasePlayer(program);
+  }
+
+  get playedOutsideItsTest(): boolean {
+    return this._playedOutsideItsTest;
   }
 
   get steps(): readonly Step[] {
@@ -178,6 +185,9 @@ export class CorpusStory {
   protected play<Op extends StepOp>(step: StepOf<Op>): RecordOf<Op> {
     if (this._steps.length === 0 && step.op !== "createVm") {
       this.play({ op: "createVm" });
+    }
+    if (!this._ownerRunning()) {
+      this._playedOutsideItsTest = true;
     }
     const before = ambientReads.count;
     const record = callingTestExternals(this._externals, () => this._player.play(step));
