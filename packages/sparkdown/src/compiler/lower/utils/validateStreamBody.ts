@@ -5,11 +5,19 @@ import type { LowerContext } from "../context";
 import type { SourceSpan, StructSource } from "../lowerers/lowerStructBodyTyped";
 import { makeSource } from "./validateDefineStructure";
 
-export const STREAM_FIELDS: ReadonlySet<string> = new Set(["advance", "pause", "clear", "carry"]);
+export const STREAM_FIELDS: ReadonlySet<string> = new Set([
+  "advance",
+  "pause",
+  "clear",
+  "carry",
+  "stack",
+]);
 
 export const STREAM_ADVANCES: ReadonlySet<string> = new Set(["click", "auto"]);
 
 export const STREAM_CLEARS: ReadonlySet<string> = new Set(["never", "run"]);
+
+export const STREAM_STACKS: ReadonlySet<string> = new Set(["top", "bottom"]);
 
 const isTime = (value: unknown): boolean =>
   (typeof value === "number" && Number.isFinite(value) && value >= 0) ||
@@ -34,7 +42,7 @@ export function validateStreamBody(
   for (const [key, value] of Object.entries(body)) {
     if (!STREAM_FIELDS.has(key)) {
       report(
-        `\`${key}\` is not a stream setting. A stream sets \`advance\`, \`pause\`, \`clear\` and \`carry\`.\n> e.g. \`stream phone { advance = auto; pause = 0.6s }\``,
+        `\`${key}\` is not a stream setting. A stream sets \`advance\`, \`pause\`, \`clear\`, \`carry\` and \`stack\`.\n> e.g. \`stream phone { advance = auto; pause = 0.6s }\``,
         source?.keys.get(key),
       );
     } else if (key === "advance") {
@@ -48,6 +56,13 @@ export function validateStreamBody(
       if (typeof value !== "string" || !STREAM_CLEARS.has(value)) {
         report(
           "`clear` should be `never`, where entries stay until `[[clear NAME]]`, or `run`, where the entries of earlier runs leave when a new run starts\n> e.g. `clear = run`",
+          source?.values.get(key),
+        );
+      }
+    } else if (key === "stack") {
+      if (typeof value !== "string" || !STREAM_STACKS.has(value)) {
+        report(
+          "`stack` should be `top`, where lines fill the stream from its top, or `bottom`, where each line arrives at the bottom and the entries before it move up\n> e.g. `stack = bottom`",
           source?.values.get(key),
         );
       }

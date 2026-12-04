@@ -1,0 +1,288 @@
+// @vitest-environment node
+import { build } from "esbuild";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium, type Browser, type Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+
+interface Entry {
+  text: string;
+  top: number;
+  bottom: number;
+  height: number;
+  visibility: string;
+  opacity: number;
+  translate: string;
+  color: string;
+  transitions: string[];
+}
+
+interface Sample {
+  shown: string;
+  stream: { top: number; bottom: number; height: number };
+  entries: Entry[];
+}
+
+interface Line {
+  moves: Sample[][];
+  arrival: Sample[];
+  settled: Sample;
+}
+
+const PHONE = `define RAFFLES as character with
+  name = "RAFFLES"
+end
+
+layout phone {
+  thread {
+    stream.messages {
+      dialogue.bubble { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  stack = bottom
+}
+
+style messages {
+  gap = 6px
+}
+
+style bubble {
+  transition-property = opacity, translate, layout
+  transition-duration = 0.38s
+  transition-timing-function = linear
+  @initial { opacity = 0; translate = 0 12px }
+  @nth-child(2) { text-color = #ff0000 }
+}
+
+scene start
+  [[open phone]]
+  RAFFLES: slight problem
+  RAFFLES: doors locked
+  RAFFLES: any ideas
+end
+`;
+
+const LOG = (align: string) => `define RAFFLES as character with
+  name = "RAFFLES"
+end
+
+layout log {
+  stream.lines #height=300px {
+    dialogue.line { text }
+  }
+}
+
+stream log {
+  stack = bottom
+}
+
+style lines {
+  ${align}
+}
+
+scene start
+  [[open log]]
+  RAFFLES: slight problem
+  RAFFLES: doors locked
+end
+`;
+
+const LINES = ["slight problem", "doors locked", "any ideas"];
+const RED = "rgb(255, 0, 0)";
+
+let outDir: string;
+let browser: Browser;
+let css: string;
+
+beforeAll(async () => {
+  outDir = mkdtempSync(join(tmpdir(), "stream-stack-"));
+  await build({
+    entryPoints: [resolve(__dirname, "harness/streamStackPage.ts")],
+    bundle: true,
+    format: "iife",
+    outfile: join(outDir, "page.js"),
+    loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
+    logLevel: "silent",
+  });
+  writeFileSync(
+    join(outDir, "page.html"),
+    `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="page.js"></script></body>`,
+  );
+  css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
+  browser = await chromium.launch();
+}, 180_000);
+
+afterAll(async () => {
+  await browser?.close();
+  rmSync(outDir, { recursive: true, force: true });
+});
+
+const open = async (source: string, reducedMotion: "reduce" | "no-preference" = "no-preference") => {
+  const context = await browser.newContext({ viewport: { width: 640, height: 480 }, reducedMotion });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => console.error(error.message));
+  await page.goto(pathToFileURL(join(outDir, "page.html")).href);
+  await page.waitForFunction(() => "stackProbe" in window);
+  await call(page, "start", source, css, "position: relative; width: 640px; height: 480px;");
+  return page;
+};
+
+const call = <T = unknown>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
+  page.evaluate(
+    ({ name, args }) => (window as any).stackProbe[name](...args),
+    { name, args },
+  ) as Promise<T>;
+
+const near = (actual: number, expected: number, label: string) =>
+  expect(Math.abs(actual - expected), `${label}: ${actual} against ${expected}`).toBeLessThan(0.6);
+
+const entry = (sample: Sample, text: string) => sample.entries.find((e) => e.text === text)!;
+
+const shownEntries = (sample: Sample) => sample.entries.filter((e) => e.visibility === "visible");
+
+describe("in Chromium, a gathered run in a stream with `stack = bottom` (I-3167)", () => {
+  let page: Page;
+  let first: Sample;
+  let runs: Line[];
+
+  beforeAll(async () => {
+    page = await open(PHONE);
+    first = await call<Sample>(page, "finish");
+    runs = [];
+    for (const line of LINES.slice(1)) {
+      runs.push(await call<Line>(page, "line", line));
+    }
+  }, 120_000);
+
+  afterAll(async () => {
+    await page?.context().close();
+  });
+
+  const samples = () => [
+    first,
+    ...runs.flatMap((run) => [...run.moves.flat(), ...run.arrival, run.settled]),
+  ];
+
+  test("keeps the stream's box at one size from the first line's start to the last line's end", () => {
+    for (const sample of samples()) {
+      near(sample.stream.height, first.stream.height, `height while "${sample.shown}" shows`);
+      near(sample.stream.top, first.stream.top, `top while "${sample.shown}" shows`);
+    }
+    expect(first.entries.map((e) => e.text)).toEqual(LINES);
+  });
+
+  test("lands each new entry below every shown entry, at the bottom of the box", () => {
+    for (const [index, run] of runs.entries()) {
+      const arrived = entry(run.settled, LINES[index + 1]!);
+      for (const other of shownEntries(run.settled).filter((e) => e !== arrived)) {
+        expect(arrived.top, `"${arrived.text}" below "${other.text}"`).toBeGreaterThanOrEqual(other.bottom);
+      }
+      near(arrived.bottom, run.settled.stream.bottom, `"${arrived.text}" at the bottom`);
+    }
+  });
+
+  test("moves a shown entry up by the arriving entry's height and the gap, by its layout transition", () => {
+    for (const [index, run] of runs.entries()) {
+      const arriving = LINES[index + 1]!;
+      const height = entry(run.settled, arriving).height;
+      expect(run.moves.length, `a layout motion for "${arriving}"`).toBeGreaterThan(0);
+      const [start, middle, end] = run.moves[0]!;
+      const before = index === 0 ? first : runs[index - 1]!.settled;
+      for (const moved of shownEntries(before)) {
+        near(start ? entry(start, moved.text).top : NaN, moved.top, `"${moved.text}" starts in place`);
+        near(entry(end!, moved.text).top, moved.top - height - 6, `"${moved.text}" ends one entry up`);
+        near(
+          entry(middle!, moved.text).top,
+          moved.top - (height + 6) / 2,
+          `"${moved.text}" halfway up`,
+        );
+        near(entry(run.settled, moved.text).top, moved.top - height - 6, `"${moved.text}" settles one entry up`);
+      }
+    }
+  });
+
+  test("starts a new entry at its own place from @initial, with no layout motion from the kept room", () => {
+    for (const [index, run] of runs.entries()) {
+      const text = LINES[index + 1]!;
+      const final = entry(run.settled, text);
+      for (const frame of run.moves.flat()) {
+        expect(entry(frame, text).visibility, `"${text}" is hidden while the others move`).toBe("hidden");
+      }
+      const [start, middle, end] = run.arrival;
+      expect(entry(start!, text).transitions.sort()).toEqual(["opacity", "translate"]);
+      near(entry(start!, text).top, final.top + 12, `"${text}" starts 12px below its place`);
+      near(entry(start!, text).opacity, 0, `"${text}" starts transparent`);
+      near(entry(middle!, text).top, final.top + 6, `"${text}" halfway`);
+      near(entry(end!, text).top, final.top, `"${text}" ends at its place`);
+    }
+  });
+
+  test("applies a style that targets the second entry by position to the second line's entry throughout", () => {
+    for (const sample of samples()) {
+      expect(sample.entries.map((e) => e.color === RED), `while "${sample.shown}" shows`).toEqual([
+        false,
+        true,
+        false,
+      ]);
+    }
+  });
+});
+
+describe("in Chromium, under the reader's reduced-motion setting (I-3167)", () => {
+  test("the shown entries jump to their new place and the new entry's fade still plays without its slide", async () => {
+    const page = await open(PHONE, "reduce");
+    try {
+      const before = await call<Sample>(page, "finish");
+      const run = await call<Line>(page, "line", "doors locked");
+      expect(run.moves).toEqual([]);
+      const [start, middle] = run.arrival;
+      const moved = entry(before, "slight problem");
+      const arriving = entry(run.settled, "doors locked");
+      near(entry(start!, "slight problem").top, moved.top - arriving.height - 6, "the shown entry is already up");
+      expect(entry(start!, "doors locked").transitions).toEqual(["opacity"]);
+      near(entry(start!, "doors locked").top, arriving.top, "the new entry starts at its place");
+      near(entry(middle!, "doors locked").opacity, 0.5, "the new entry is fading in");
+      expect(entry(middle!, "doors locked").translate).toBe("none");
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+});
+
+describe("in Chromium, a fixed-height stream that is not gathered (I-3167)", () => {
+  test("holds its entries at its bottom edge with `stack = bottom`", async () => {
+    const page = await open(LOG(""));
+    try {
+      const one = await call<Sample>(page, "finish");
+      near(entry(one, "slight problem").bottom, one.stream.bottom, "the first line at the bottom edge");
+      near(one.stream.height, 300, "the stream keeps its height");
+      await call(page, "click");
+      const two = await call<Line>(page, "line", "doors locked");
+      near(entry(two.settled, "doors locked").bottom, two.settled.stream.bottom, "the second line at the bottom edge");
+      near(
+        entry(two.settled, "slight problem").bottom,
+        entry(two.settled, "doors locked").top,
+        "the first line just above it",
+      );
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+
+  test("holds them at its top edge when the stream's own style aligns them there", async () => {
+    const page = await open(LOG("justify-content = flex-start"));
+    try {
+      const one = await call<Sample>(page, "finish");
+      near(entry(one, "slight problem").top, one.stream.top, "the first line at the top edge");
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+});

@@ -320,7 +320,7 @@ export default class LayoutMotion {
     for (const node of Array.from(root.querySelectorAll("*"))) {
       if (node instanceof view.HTMLElement) {
         const box = this.boxOf(node, pass, root);
-        if (box) {
+        if (box && view.getComputedStyle(node).visibility === "visible") {
           boxes.set(node, box);
         }
       }

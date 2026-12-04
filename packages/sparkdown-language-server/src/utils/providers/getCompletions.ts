@@ -87,6 +87,7 @@ import {
   STREAM_ELEMENT,
   STREAM_ENTRY_STATE_DOCS,
   streamBlockCompletion,
+  streamSettingValueCompletions,
   templatedElementCompletions,
 } from "./streamElementHelp";
 import { presenceBlockDocumentation, SHOWING_DOCUMENTATION } from "./presenceBlockHelp";
@@ -2874,6 +2875,14 @@ const completionsAt = (
         valueCursorOffset,
         context,
       );
+      if (defineContext.type === STREAM_ELEMENT) {
+        for (const item of streamSettingValueCompletions(
+          propertyName,
+          context?.triggerCharacter === "=" ? " " : "",
+        )) {
+          completions.set(String(item.label), item);
+        }
+      }
     }
     return buildCompletions();
   }

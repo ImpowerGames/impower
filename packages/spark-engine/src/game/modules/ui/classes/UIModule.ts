@@ -807,6 +807,7 @@ interface MountedStream {
   entries: StreamEntryView[];
   rendered: string[];
   latest?: StreamEntryView;
+  bottom: boolean;
 }
 
 export const INPUT_WIDGETS: Record<
@@ -5412,6 +5413,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const key = this.templatedKeyOf(parent, node, layoutStreams);
     if (key) {
+      const bottom =
+        streamSettings(this._game, key.slice(0, key.lastIndexOf("/"))).stack === "bottom";
+      if (bottom) {
+        this.updateElement(el, { attributes: { "data-stack": "bottom" } });
+      }
       const mounted: MountedStream = {
         key,
         element: el,
@@ -5419,6 +5425,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         scope,
         entries: [],
         rendered: [],
+        bottom,
       };
       scope.streams.push(mounted);
       this.streams.mounted(mounted);
@@ -10537,6 +10544,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             continue;
           }
           view.reserved = false;
+          if (mount.bottom) {
+            this.settleInPlace(view);
+          }
           this.showReserved(view);
           if (instant) {
             continue;
@@ -10572,7 +10582,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           if (i >= started) {
             view.reserved = true;
-            this.restate(view, "hidden");
+            this.restate(view, "hidden", mount.bottom ? "-1" : undefined);
             this.write(mount, i, entry, { complete: true });
             continue;
           }
@@ -10695,10 +10705,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return `${mount.key}\n${index}\n${mount.rendered[index]}`;
       }
 
-      protected restate(view: StreamEntryView, visibility: "hidden" | null): void {
+      protected restate(
+        view: StreamEntryView,
+        visibility: "hidden" | null,
+        order?: string,
+      ): void {
         for (const root of $.collectNodes(view.group)) {
           $.updateElement(root, {
-            style: { visibility },
+            style: order === undefined ? { visibility } : { visibility, order },
             attributes: { "data-latest": null },
           });
         }
@@ -10707,6 +10721,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       protected unhide(view: StreamEntryView): void {
         for (const root of $.collectNodes(view.group)) {
           $.updateElement(root, { style: { visibility: null } });
+        }
+      }
+
+      protected settleInPlace(view: StreamEntryView): void {
+        for (const root of $.collectNodes(view.group)) {
+          $.updateElement(root, { style: { order: null } });
         }
       }
 

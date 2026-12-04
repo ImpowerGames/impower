@@ -35,6 +35,10 @@ spark-web-player *::after {
   align-items: stretch;
 }
 
+spark-web-player :where([data-stack="bottom"]) {
+  justify-content: safe flex-end;
+}
+
 spark-web-player #game-ui {
   pointer-events: none;
 }
