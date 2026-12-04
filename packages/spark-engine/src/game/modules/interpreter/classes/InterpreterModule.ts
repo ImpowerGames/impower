@@ -420,6 +420,7 @@ export class InterpreterModule extends Module<
     extend?: { spaces: string },
     source?: ScriptLocation,
     onward = false,
+    ownsDirectives = true,
   ): void {
     this._state.buffer ??= [];
     const defaultTarget = this._targetPrefixMap?.[""] || "";
@@ -428,7 +429,7 @@ export class InterpreterModule extends Module<
       ? this.resolveCue(characterDeclaration)
       : undefined;
     const speaks = Boolean(ownCue?.name || ownCue?.character);
-    const directives = ownCue?.directives ?? "";
+    const directives = (ownsDirectives && ownCue?.directives) || "";
     let boxContent = content;
     let boxCue = box?.cue;
     let lifted: { parenthetical: string; rest: string } | null = null;
@@ -702,6 +703,8 @@ export class InterpreterModule extends Module<
     if (tables.length > 0) {
       this._state.routing = group == null ? routing : { ...routing, group };
     }
+    const ownsDirectives =
+      !inherits && read(routed, "repeats") !== true;
     const extending = tables.findLast((table) => read(table, "extend") === true);
     const extendText = read(extending, "text");
     this.appendBeat(
@@ -720,6 +723,7 @@ export class InterpreterModule extends Module<
         : undefined,
       source,
       onward,
+      ownsDirectives,
     );
   }
 
