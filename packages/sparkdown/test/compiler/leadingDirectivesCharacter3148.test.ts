@@ -138,6 +138,8 @@ describe("a dialogue line that starts with directives keeps its character (#3148
   test.each([
     [`[[show illustration a:night]] # note: later`],
     [`[[show illustration a:night]] # note:`],
+    [`[[show illustration a:night]] ((stop music)) # note: later`],
+    [`[[show illustration a:night]] ((stop music)) # note:`],
   ])("the directive-only line `%s` is not dialogue", (line) => {
     const source = `${DEFS}\nscene start\n  ${line}\nend\n`;
     const names: string[] = [];
@@ -164,6 +166,23 @@ describe("a dialogue line that starts with directives keeps its character (#3148
       },
     });
     expect(names).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
+
+  test("an unclosed opener followed by backslashes is given up in one pass", () => {
+    const cue = `[[Draft ${"\\".repeat(40)} ADA`;
+    const started = performance.now();
+    expect(readCue(cue).name.text).toBe(cue);
+    const source = `scene start\n  ${cue}: Hello.\nend\n`;
+    const names: string[] = [];
+    createSparkdownParser()
+      .parse(source)
+      .iterate({
+        enter: (node) => {
+          if (node.name === "DialogueCharacterName") names.push(source.slice(node.from, node.to));
+        },
+      });
+    expect(names).toEqual([cue]);
     expect(performance.now() - started).toBeLessThan(3000);
   });
 
@@ -218,5 +237,36 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     const alone = tokens(directives);
     expect(alone.length).toBeGreaterThan(0);
     expect(tokens(`${directives} ADA: Hello.`)).toEqual(alone);
+  });
+
+  test.each([
+    [LEAD, true, true],
+    [`((play music a))`, true, true],
+    [`[[show illustration a:night]]`, true, true],
+    [`[[show illustration a # note\\: later]]`, true, true],
+    [`[[Draft ${LEAD}`, true, true],
+    [`[[show illustration a # note] later]]`, false, false],
+    [`((stop music # wait) here))`, false, false],
+    [`[[show illustration a\\]]`, true, true],
+    [`[[show illustration a # note: later]]`, true, false],
+  ])("`%s` is an asset line on its own: %s; leads the cue `ADA`: %s", (directive, alone, leads) => {
+    const parser = createSparkdownParser();
+    const roles = (line: string) => {
+      const source = `scene start\n  ${line}\nend\n`;
+      const start = source.indexOf(directive);
+      const end = start + directive.length;
+      const found = new Set<string>();
+      parser.parse(source).iterate({
+        enter: (node) => {
+          if (node.from === start && node.to === end) found.add(node.name);
+          if (node.from <= start && node.to >= end && /^(ImageLine|AudioLine|ImageAndAudioLine)$/.test(node.name)) {
+            found.add("AssetLine");
+          }
+        },
+      });
+      return found;
+    };
+    expect(roles(directive).has("AssetLine")).toBe(alone);
+    expect(roles(`${directive} ADA: Hello.`).has("DialogueCharacterDirectives")).toBe(leads);
   });
 });

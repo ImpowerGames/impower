@@ -51,9 +51,9 @@ const NON_SPACE = `[^${classBody(parseRanges(ONIGURUMA_SPACE_RANGES))}]`;
 
 const SEPARATOR = `:(?:${WS}|$)`;
 
-const IMAGE_COMMAND_CHAR = `(?:\\\\.|[^\\]\\r\\n])`;
+const IMAGE_COMMAND_CHAR = `(?:\\\\.|[^\\]\\\\\\r\\n]|\\\\(?=\\]))`;
 
-const AUDIO_COMMAND_CHAR = `(?:\\\\.|[^)\\r\\n])`;
+const AUDIO_COMMAND_CHAR = `(?:\\\\.|[^)\\\\\\r\\n]|\\\\(?=[)]))`;
 
 const DIRECTIVE = `(?:\\[\\[(?:(?!${SEPARATOR})${IMAGE_COMMAND_CHAR})*?\\]\\]|[(][(](?:(?!${SEPARATOR})${AUDIO_COMMAND_CHAR})*?[)][)])`;
 
