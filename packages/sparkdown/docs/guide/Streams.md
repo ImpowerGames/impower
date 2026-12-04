@@ -194,6 +194,8 @@ When `RAFFLES: maybe` starts, the first two messages fade over 220ms, BUNNY's qu
 
 The order of a clear is fixed. The leaving entries play their `@hide` and are removed, the carried entries then move to their new place by their `layout` transition (see [Appearing and leaving](./StyleProps.md#appearing-and-leaving)), and then the next line starts. No separate clear transition exists: `@hide` on the entries is it.
 
+The stream's box changes size once at a clear. It keeps the leaving page's size while those entries leave, then takes the new page's size while the carried entries move, so a box that fits its stream never holds both pages at once.
+
 - `[[clear NAME]]` keeps the newest entries `carry` names too, with either value of `clear`. `[[close NAME]]` always empties the stream.
 - `@carried` is true on an entry that was kept through a clear, and on no other. A carried entry keeps what its line wrote and the template it was made from, and it is no longer `@latest` once a newer entry arrives.
 - With `advance = click`, every line that does not end with `>>` waits for a click, so each such line ends a run, and `clear = run` clears at the line after it.
@@ -243,6 +245,7 @@ The thread has the height of all three bubbles from the start. "slight problem" 
 - A new entry arrives at its own place from its `@initial` look. It never travels down from the room that was kept for it. The entries above it move up by their `layout` transition when they have one, and jump when they have none.
 - The entries stay in line order, so a style that counts them, such as `@nth-child(2)` or the `+` selector, counts them as the script wrote them. An `order` you give the entries still applies: the room for the lines that have not started stays above every shown entry, and the shown entries are placed by your `order`, so `@nth-child(2) { order = -1 }` puts the second line above the first once it shows.
 - A stream taller than its entries holds them at its bottom, whether or not it is gathered. A style on the stream that sets its own alignment, such as `justify-content = flex-start`, wins. A stream whose entries overflow it can still be scrolled back to its first entry.
+- At a clear (see [Clearing at each run](#clearing-at-each-run)), the first line of the new run holds its room at the bottom while the carried entries move, and the carried entries go straight to the place just above that room, in line order, in one move. The first line then arrives without moving them, and each later line pushes them up, so they are at the top of the page once the run's last line has landed. The preview on a line inside the run, a step back and a loaded save show the carried entries and the run's lines up to that line at the bottom, with the room for the later lines above them.
 - A click during a run shows the remaining lines at once, settled.
 - Under the reader's reduced-motion setting the entries above jump to their new place, and the new entry fades in without its slide.
 - The built-in `simultaneous` layout fills from the top.

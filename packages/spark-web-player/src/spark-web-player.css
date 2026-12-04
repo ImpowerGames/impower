@@ -43,6 +43,10 @@ spark-web-player [data-stream-stack="bottom"] > [data-stream-reserved] {
   order: -2147483648 !important;
 }
 
+spark-web-player [data-stream-pending] {
+  display: none !important;
+}
+
 spark-web-player #game-ui {
   pointer-events: none;
 }

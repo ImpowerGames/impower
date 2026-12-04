@@ -227,6 +227,32 @@ async function line(text: string) {
   return { moves: record.moves, arrival, settled };
 }
 
+async function across(text: string) {
+  for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
+    await tick(20);
+  }
+  recording = { moves: [] };
+  const record = recording;
+  const frames: Sample[] = [sample()];
+  coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
+  for (let i = 0; i < 400; i += 1) {
+    await tick(20);
+    frames.push(sample());
+    const entry = entriesOf().find((el) => textOf(el) === text);
+    if (
+      shown() === text &&
+      entry &&
+      getComputedStyle(entry).visibility === "visible" &&
+      document.getAnimations().length === 0
+    ) {
+      break;
+    }
+  }
+  recording = undefined;
+  const settled = await finish();
+  return { frames, moves: record.moves, settled };
+}
+
 async function finish() {
   for (const animation of document.getAnimations()) {
     if (Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))) {
@@ -309,6 +335,7 @@ function hiddenMove(markup: string) {
 }
 
 (window as unknown as { stackProbe: unknown }).stackProbe = {
+  across,
   hiddenMove,
   evaluate,
   until,
