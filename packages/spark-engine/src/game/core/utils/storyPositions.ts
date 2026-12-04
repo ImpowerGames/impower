@@ -35,12 +35,13 @@ export const storyPositions = (
   },
   stack: () => vm.stack(),
   jumpTo: (address, args) => {
+    if (address === TOP_LEVEL_START && !args?.length) {
+      return null;
+    }
     const started = vm.start(
       address !== TOP_LEVEL_START
         ? { kind: "address", address, ...(args ? { args } : {}) }
-        : args?.length
-          ? { kind: "flow", name: START_FLOW_NAME, args }
-          : { kind: "beginning" },
+        : { kind: "flow", name: START_FLOW_NAME, args: args! },
     );
     return started.ok ? null : started.failure;
   },

@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
+import { enterStart } from "../../src/compiler/utils/planRoute";
+import { START_FLOW_NAME } from "../../src/program/ProgramSymbols";
+import { startStoryAt } from "../../src/program/startingValues";
 import {
   makeRuntimeStoryFromFile,
+  makeRuntimeStoryFromSource,
   runToEnd,
   visitCountOf,
 } from "./runtimeTestHarness";
@@ -10,6 +14,42 @@ describe("Builtins (ported from inkjs)", () => {
     const ctx = makeRuntimeStoryFromFile("builtins", "count-turns");
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe("0\n");
+  });
+
+  test("count.turns() reads 0 after a route enters the story at its start", () => {
+    const ctx = makeRuntimeStoryFromFile("builtins", "count-turns");
+    runToEnd(ctx.story);
+    enterStart(ctx.story, START_FLOW_NAME);
+    expect(runToEnd(ctx.story)).toBe("0\n");
+  });
+
+  test("count.turns() reads 0 after a start plan places the story at its start", () => {
+    const ctx = makeRuntimeStoryFromFile("builtins", "count-turns");
+    runToEnd(ctx.story);
+    startStoryAt(ctx.story, { from: START_FLOW_NAME, seed: 7, stores: [], counts: [] });
+    expect(runToEnd(ctx.story)).toBe("0\n");
+  });
+
+  test("a constructed story whose start scene takes parameters runs from its beginning and saves", () => {
+    const ctx = makeRuntimeStoryFromSource(
+      "scene start(x)\n  Hello {x} turn {count.turns()}.\n  done\nend\n",
+    );
+    expect(runToEnd(ctx.story)).toBe("Hello nil turn 0.\n");
+    expect(() => ctx.story.state.toJson()).not.toThrow();
+  });
+
+  test("a start plan with arguments binds the start scene's parameters and begins a turn", () => {
+    const ctx = makeRuntimeStoryFromSource(
+      "scene start(a)\n  Value {a} turn {count.turns()}.\n  done\nend\n",
+    );
+    startStoryAt(ctx.story, {
+      from: START_FLOW_NAME,
+      seed: 7,
+      stores: [],
+      counts: [],
+      args: [42],
+    });
+    expect(runToEnd(ctx.story)).toBe("Value 42 turn 1.\n");
   });
 
   test("math.floor and math.ceil", () => {
