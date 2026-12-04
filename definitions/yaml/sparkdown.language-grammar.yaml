@@ -150,9 +150,14 @@ variables:
   # matches first under every order of DisplayStatements, and a begin that
   # reads to a colon cannot be stopped by any rule's `end:`. The name's
   # character is the variable to tighten: a slash is a name character unless
-  # it opens one of those comments.
-  DIALOGUE_CHARACTER_NAME_CHARACTER: (?:{{DIALOGUE_CHARACTER_DIRECTIVE}}|\\.|[/](?![/](?:$|{{WS}})|[*])|[^{}:/\\\r\n])
-  DIALOGUE_CHARACTER_DIRECTIVE: (?:\[\[{{SPAN_DOUBLE_BRACKET_TEXT}}*\]\]|[(][(]{{SPAN_DOUBLE_PAREN_TEXT}}*[)][)])
+  # it opens one of those comments. A `[[` or `((` that closes on its line is
+  # one directive, read as ImageCommand and AudioCommand read it, so a colon
+  # inside it ends no name; one that does not close is two characters, as
+  # SPAN_BRACKET reads it, and a lone bracket is a character only before a
+  # character that is not a second bracket. Each bracket has one reading, so
+  # the begin rejects a line with no colon in one pass.
+  DIALOGUE_CHARACTER_NAME_CHARACTER: (?:{{SPAN_UNCLOSED_BRACKET}}|{{SPAN_UNCLOSED_PAREN}}|{{DIALOGUE_CHARACTER_DIRECTIVE}}|\[(?!\[)|[(](?![(])|\\.|[/](?![/](?:$|{{WS}})|[*])|[^{}:/\\\r\n\[(])
+  DIALOGUE_CHARACTER_DIRECTIVE: (?:{{SPAN_DOUBLE_BRACKET}}|[(][(]{{SPAN_DOUBLE_PAREN_TEXT}}*[)][)])
   DIALOGUE_CHARACTER_DIRECTIVES: (?:{{DIALOGUE_CHARACTER_DIRECTIVE}}(?:{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVE}})*)
   DIALOGUE_CHARACTER_NAME_TEXT: (?:(?:\S.*?)?)
   # lookaround: `LuauAlternatorSeparator` takes the `|` that opens an arm, so a block display line written after it (BlockDialogue, BlockWrite, BlockTitle, BlockHeading, BlockTransitional, BlockAction) begins mid-line. No order of `patterns:` reaches it at a line start, a separate rule would lose the node name every reader keys on, taking the bar would take `LuauAlternatorSeparator` from the alternator whose arm readers need it as a direct child, and neither a parent's `end:` nor a tighter variable can recover the bar line's indent. So the lookbehind captures that indent (`\1`) and the bar (`\2`), behind a one-character lookbehind and a negative lookbehind that reads back only over the blanks and one bar before the position, which keep vscode-textmate from scanning to the line start at every position (GRAMMAR.md §16.5); `\3` is the whitespace the begin consumes.

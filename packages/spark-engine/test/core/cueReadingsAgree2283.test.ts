@@ -128,7 +128,8 @@ function readingColouring(reading: CueReading): string[] {
 const expectedCue = (written: string, reading: CueReading): Cue => {
   const variant = reading.variant ? cueVariant(reading.variant.text) : undefined;
   const cue: Cue = {
-    name: written.slice(reading.directives?.from ?? reading.name.from, reading.name.from) + reading.name.text,
+    name: reading.name.text,
+    ...(reading.directives ? { directives: written.slice(reading.directives.from, reading.name.from) } : {}),
     parenthetical: reading.parenthetical?.text ?? "",
     ...(variant ? { variant } : {}),
   };

@@ -96,6 +96,22 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     expect(warnings(messages)).toEqual([`Cannot find character named \`${name}\``]);
   });
 
+  test("a long line of directives with no speaker is rejected as dialogue in one pass", () => {
+    const line = Array.from({ length: 40 }, (_, i) => `[[hide x${i}]] ((stop m${i}))`).join(" ");
+    const source = `scene start\n  ${line}\nend\n`;
+    const parser = createSparkdownParser();
+    parser.parse("scene start\n  ADA: warm.\nend\n");
+    const started = performance.now();
+    const names: string[] = [];
+    parser.parse(source).iterate({
+      enter: (node) => {
+        if (node.name === "InlineDialogue" || node.name === "BlockDialogue") names.push(node.name);
+      },
+    });
+    expect(names).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
+
   test.each([
     [`${TWO} ADA [angry]`, { directives: TWO, name: "ADA", variant: "angry" }],
     [`${LEAD} ??? as ada (O.S.)`, { directives: LEAD, name: "???", as: "as", speaker: "ada", parenthetical: "(O.S.)" }],
