@@ -1,10 +1,5 @@
 import type { InkObject } from "../runtime/Object";
-import {
-  NullValue,
-  ObjectValue,
-  VariablePointerValue,
-  type AbstractValue,
-} from "../runtime/Value";
+import { ObjectValue, VariablePointerValue } from "../runtime/Value";
 import type { FrameLink, Literal, SavedFrame, SavedLocal, SaveValue } from "../vm";
 import { addressOf, chunkId } from "./ProgramChunk";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
@@ -161,7 +156,6 @@ export const applySaveValueChanges = (
   changes: readonly SaveValue[],
 ): void => {
   const state = story.state;
-  const variables = state.variablesState;
   const targets = startingValueTargets(story);
   const maps = liveFrames(story).maps;
   for (const { key, value: literal } of changes) {
@@ -181,25 +175,6 @@ export const applySaveValueChanges = (
           literal,
           literal > 0 && unvisited ? state.currentTurnIndex : null,
         );
-      }
-      continue;
-    }
-    const path = targets.stores.get(key);
-    if (path) {
-      const value = valueOfLiteral(literal);
-      if (path.length === 1) {
-        variables.SetGlobal(path[0]!, value);
-        continue;
-      }
-      const table = storeValue(story, path.slice(0, -1));
-      if (table instanceof ObjectValue) {
-        variables.WriteBarrier(table);
-        const map = table.value as Map<string, AbstractValue>;
-        if (value instanceof NullValue) {
-          map.delete(path.at(-1)!);
-        } else {
-          map.set(path.at(-1)!, value);
-        }
       }
       continue;
     }

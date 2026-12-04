@@ -3,7 +3,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, test } from "vitest";
-import { compileSrc, example, routeTo } from "../harness/startingValuesGame";
+import { storeKey } from "@impower/sparkdown/src/program/startingValueLiterals";
+import { compileSrc, example, newGame, routeTo } from "../harness/startingValuesGame";
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), "../../src/game/core/classes/Game.ts");
 
@@ -39,21 +40,62 @@ const SAVES_AND_STARTS = [
   "jumpToFlow",
 ];
 
+const STORY_MEMBERS = ["story", "programStory"];
+
 const storyReachesIn = (text: string, methods: readonly string[]): string[] => {
   const file = ts.createSourceFile("Game.ts", text, ts.ScriptTarget.Latest, true);
   const reached: string[] = [];
-  const visit = (node: ts.Node, method: string) => {
+  const holders = (body: ts.Node): Set<string> => {
+    const names = new Set(["this", "this._vm", "this.vm"]);
+    const collect = (node: ts.Node) => {
+      if (
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.initializer &&
+        names.has(node.initializer.getText())
+      ) {
+        names.add(node.name.text);
+        names.add(`${node.name.text}._vm`);
+        names.add(`${node.name.text}.vm`);
+      }
+      ts.forEachChild(node, collect);
+    };
+    collect(body);
+    return names;
+  };
+  const visit = (node: ts.Node, method: string, held: Set<string>) => {
     if (
       ts.isPropertyAccessExpression(node) &&
-      ["story", "programStory"].includes(node.name.text) &&
-      ["this", "this._vm"].includes(node.expression.getText())
+      STORY_MEMBERS.includes(node.name.text) &&
+      held.has(node.expression.getText())
     ) {
       reached.push(`${method}: ${node.getText()}`);
+    }
+    if (
+      ts.isElementAccessExpression(node) &&
+      ts.isStringLiteralLike(node.argumentExpression) &&
+      STORY_MEMBERS.includes(node.argumentExpression.text) &&
+      held.has(node.expression.getText())
+    ) {
+      reached.push(`${method}: ${node.getText()}`);
+    }
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isObjectBindingPattern(node.name) &&
+      node.initializer &&
+      held.has(node.initializer.getText())
+    ) {
+      for (const element of node.name.elements) {
+        const property = element.propertyName ?? element.name;
+        if (ts.isIdentifier(property) && STORY_MEMBERS.includes(property.text)) {
+          reached.push(`${method}: ${node.getText()}`);
+        }
+      }
     }
     if (ts.isIdentifier(node) && node.text === "ProgramStory") {
       reached.push(`${method}: ProgramStory`);
     }
-    ts.forEachChild(node, (child) => visit(child, method));
+    ts.forEachChild(node, (child) => visit(child, method, held));
   };
   const walk = (node: ts.Node) => {
     if (
@@ -61,7 +103,7 @@ const storyReachesIn = (text: string, methods: readonly string[]): string[] => {
       ts.isIdentifier(node.name) &&
       methods.includes(node.name.text)
     ) {
-      visit(node, node.name.text);
+      visit(node, node.name.text, holders(node));
     }
     ts.forEachChild(node, walk);
   };
@@ -116,12 +158,18 @@ describe("saves, save editing and starting values reach the story VM through its
       "class Game {",
       "  saveHere() { return this.story.toSave(saveData.story); }",
       "  editSave() { const s = new ProgramStory(root); }",
+      "  loadProgramSave() { const { story: live } = this; live.loadSave(saveData.story); }",
+      "  saveRefusal() { const vm = this._vm; return vm.story.checkSave(); }",
+      "  playableSave() { return this[\"programStory\"]; }",
       "  other() { return this.programStory.state; }",
       "}",
     ].join("\n");
     expect(storyReachesIn(text, SAVES_AND_STARTS)).toEqual([
       "saveHere: this.story",
       "editSave: ProgramStory",
+      "loadProgramSave: { story: live } = this",
+      "saveRefusal: vm.story",
+      'playableSave: this["programStory"]',
     ]);
   });
 });
@@ -141,5 +189,63 @@ describe("the starting value listing", () => {
       ["Lie.", 14],
       ["start", expect.any(Number)],
     ]);
+  });
+});
+
+describe("a define's store fields on an instance made with new", () => {
+  test("are listed with nil for a field whose first value has no literal form, in the define's order", () => {
+    const lines = [
+      "define companion as character with",
+      "  store trust = 5",
+      "  store greet = function() return 1 end",
+      "end",
+      "store pal = new companion()",
+      "scene s",
+      "  Trust {pal.trust}.",
+      "end",
+    ];
+    const listed = routeTo(lines, 7).game.startingValueListing("s");
+    expect(
+      listed.items
+        .filter((item: any) => item.group === "stores" && item.name.startsWith("pal."))
+        .map((item: any) => [item.key, item.first]),
+    ).toEqual([
+      [storeKey("pal.trust"), "5"],
+      [storeKey("pal.greet"), "nil"],
+    ]);
+  });
+});
+
+describe("an edited save", () => {
+  test("made right after a choice plays with the edited value", () => {
+    const lines = [
+      "store gold = 1",
+      "scene start",
+      "  Before.",
+      "  choose",
+      "    * [Apple]",
+      "      Apple {gold}.",
+      "    * [Pear]",
+      "      Pear {gold}.",
+      "  end",
+      "end",
+    ];
+    const game: any = newGame(compileSrc(lines.join("\n")).program);
+    game.start();
+    for (let guard = 0; guard < 6 && game.vm.standing().status !== "choosing"; guard += 1) {
+      game.continue();
+    }
+    expect(game.vm.standing().status).toBe("choosing");
+    expect(game.vm.choose(1)).toEqual({ ok: true });
+    const data = game.save();
+    expect(JSON.parse(JSON.parse(data).story).chosen).toBeDefined();
+    const edited = game.editSave({ data }, "store:gold", "8");
+    expect(game.load(game.playableSave(edited).data)).toBe(true);
+    const shown: string[] = [];
+    for (let guard = 0; guard < 4; guard += 1) {
+      shown.push(game.story.currentText ?? "");
+      game.continue();
+    }
+    expect(shown.join("")).toContain("Pear 8.");
   });
 });

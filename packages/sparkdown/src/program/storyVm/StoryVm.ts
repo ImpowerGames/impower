@@ -581,6 +581,7 @@ export class StoryVm implements Vm {
         return fail({ kind: "constant" });
       }
       variables.SetGlobal(name, copyIn(value));
+      this._story.forgetChoice();
       this._untouched = false;
       return DONE;
     });
@@ -865,6 +866,7 @@ export class StoryVm implements Vm {
       const applied = applySaveValuesTo(this._story, changes, this._loaded);
       if (applied.skipped.length < changes.length) {
         this._story.forgetStill();
+        this._story.forgetChoice();
         this._untouched = false;
       }
       return applied;
@@ -948,6 +950,7 @@ export class StoryVm implements Vm {
       const set = setVariableIn(this._story, scope, name, value);
       if (set.ok) {
         this._story.forgetStill();
+        this._story.forgetChoice();
         this._untouched = false;
       }
       return set;
@@ -976,6 +979,7 @@ export class StoryVm implements Vm {
         map.set(keyText(key), written);
       }
       variables.recordReactiveTableChange(map);
+      this._story.forgetChoice();
       this._untouched = false;
       return DONE;
     });

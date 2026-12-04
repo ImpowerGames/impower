@@ -139,6 +139,33 @@ describe("the story VM's save value operations over ProgramStory", () => {
     expect(other.saveValues().frames[frame]!.scopes.flat()).toContainEqual({ name: "item", value: 2 });
   });
 
+  test.each([
+    ["applying a save value", (vm: ReturnType<typeof vmOf>["vm"]) => vm.applySaveValues([{ key: "store:gold", value: 8 }])],
+    ["setting a global", (vm: ReturnType<typeof vmOf>["vm"]) => vm.setGlobal("gold", 8)],
+  ])("writes into a save made right after a choice a value set by %s", (_, write) => {
+    const story = script(
+      "store gold = 1",
+      "scene start",
+      "  Before.",
+      "  choose",
+      "    * [Apple]",
+      "      Apple {gold}.",
+      "    * [Pear]",
+      "      Pear {gold}.",
+      "  end",
+      "end",
+    );
+    const { vm } = vmOf(story);
+    expect(runToStop(vm).last.stop.kind).toBe("choices");
+    expect(vm.choose(1)).toEqual({ ok: true });
+    write(vm);
+    const saved = vm.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    const other = vmOf(story).vm;
+    expect(other.loadSave(saved.save).ok).toBe(true);
+    expect(runToStop(other).texts).toContain("Pear 8.");
+  });
+
   test("lists a store and a local whose tables hold a function as partial literals", () => {
     const story = script(
       "store kit = {count = 2, use = function() return 1 end}",

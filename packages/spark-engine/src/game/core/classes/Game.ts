@@ -64,6 +64,7 @@ import {
   parseLiteral,
   startSettingKey,
   startSettingOf,
+  storeKey,
   type StartSetting,
   type StartingValueItem,
   type StartingValueListing,
@@ -167,6 +168,8 @@ import {
 import { storyPositions, type StoryPositions } from "../utils/storyPositions";
 import { listedSaveValues } from "../utils/listedSaveValues";
 import {
+  instanceFieldProbes,
+  instanceFieldsInOrder,
   startingValueListing,
   storeItemsOf,
   type StartingValueSource,
@@ -1515,10 +1518,30 @@ export class Game<T extends M = {}> {
   protected listedStores(source: StartingValueSource): StartingValueItem[] {
     const root = this.root;
     if (this._listedStores?.root !== root) {
-      const fresh = this._vm.sibling(this._host, { saveHistory: this._saveHistory });
-      fresh.vm.reset(0);
-      const declared = { values: fresh.vm.saveValues().values, defines: fresh.vm.defines() };
-      this._listedStores = { root, items: storeItemsOf(root, source, declared) };
+      const { vm } = this._vm.sibling(this._host, { saveHistory: this._saveHistory });
+      vm.reset(0);
+      const values = vm.saveValues().values;
+      const defines = vm.defines();
+      const probes = instanceFieldProbes(root, source, values, defines);
+      const offered = probes.flatMap(({ name, fields }) =>
+        fields.map((field) => ({ key: storeKey(`${name}.${field}`), value: null })),
+      );
+      const refused = new Set(
+        offered.length > 0 ? vm.applySaveValues(offered).skipped.map(({ key }) => key) : [],
+      );
+      const instanceFields = new Map(
+        probes.map(({ name, fields }) => [
+          name,
+          instanceFieldsInOrder(
+            fields.filter((field) => !refused.has(storeKey(`${name}.${field}`))),
+            defines,
+          ),
+        ]),
+      );
+      this._listedStores = {
+        root,
+        items: storeItemsOf(root, source, { values, defines, instanceFields }),
+      };
     }
     return this._listedStores.items;
   }
@@ -3421,10 +3444,6 @@ export class Game<T extends M = {}> {
         throw new Error("The save holds no runtime record to load");
       }
       const runtime = RuntimeState.read(saveData.runtime);
-      const checked = this._vm.checkSave(saveData.story);
-      if (!checked.ok) {
-        throw new Error(checked.failure.message);
-      }
       runtime.pathsExecutedThisFrame = RecencySet.from(
         this.placedExecuted(runtime.pathsExecutedThisFrame.toArray()),
       );

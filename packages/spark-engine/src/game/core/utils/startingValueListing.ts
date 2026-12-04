@@ -31,6 +31,7 @@ export interface StartingValueSource {
 export interface DeclaredValues {
   readonly values: SaveValues["values"];
   readonly defines: readonly Define[];
+  readonly instanceFields: ReadonlyMap<string, readonly string[]>;
 }
 
 const declaredType = (
@@ -124,6 +125,52 @@ const definedStores = (
   return byGlobal;
 };
 
+const declaredNames = (root: ProgramRoot, source: StartingValueSource): string[] => {
+  const constants = root.tables?.constantNames ?? new Set<string>();
+  const names = new Set<string>();
+  for (const uri of source.uris) {
+    for (const chunk of root.declarations(uri)?.arrays.chunks ?? []) {
+      for (const name of globalsDeclaredBy(root, chunk)) {
+        if (!constants.has(name)) {
+          names.add(name);
+        }
+      }
+    }
+  }
+  return [...names];
+};
+
+export const instanceFieldProbes = (
+  root: ProgramRoot,
+  source: StartingValueSource,
+  values: SaveValues["values"],
+  defines: readonly Define[],
+): { name: string; fields: string[] }[] => {
+  const listed = new Set(values.map(({ key }) => key));
+  const defined = definedStores(defines);
+  const fields = [...new Set(defines.flatMap(storeNamesOf))];
+  if (fields.length === 0) {
+    return [];
+  }
+  return declaredNames(root, source)
+    .filter((name) => !name.startsWith("$") && !listed.has(storeKey(name)) && !defined.has(name))
+    .map((name) => ({ name, fields }));
+};
+
+export const instanceFieldsInOrder = (
+  fields: readonly string[],
+  defines: readonly Define[],
+): string[] => {
+  const accepted = new Set(fields);
+  for (const define of defines) {
+    const names = storeNamesOf(define);
+    if (names.length === accepted.size && names.every((name) => accepted.has(name))) {
+      return names;
+    }
+  }
+  return [...fields];
+};
+
 const fieldItem = (path: string, first: Literal | undefined): StartingValueItem => ({
   key: storeKey(path),
   group: "stores",
@@ -139,70 +186,58 @@ export const storeItemsOf = (
 ): StartingValueItem[] => {
   const values = new Map(declared.values.map(({ key, value }) => [key, value] as const));
   const defined = definedStores(declared.defines);
-  const constants = root.tables?.constantNames ?? new Set<string>();
-  const seen = new Set<string>();
   const items: StartingValueItem[] = [];
-  for (const uri of source.uris) {
-    for (const chunk of root.declarations(uri)?.arrays.chunks ?? []) {
-      for (const name of globalsDeclaredBy(root, chunk)) {
-        if (constants.has(name) || seen.has(name)) {
+  for (const name of declaredNames(root, source)) {
+    const first = name.startsWith("$") ? undefined : values.get(storeKey(name));
+    const define = first === undefined ? defined.get(name) : undefined;
+    if (define) {
+      for (const field of define.fields) {
+        const path = `${define.listed}.${field}`;
+        items.push(fieldItem(path, values.get(storeKey(path))));
+      }
+      continue;
+    }
+    if (name.startsWith("$")) {
+      continue;
+    }
+    if (first === undefined) {
+      for (const field of declared.instanceFields.get(name) ?? []) {
+        const path = `${name}.${field}`;
+        items.push(fieldItem(path, values.get(storeKey(path))));
+      }
+      continue;
+    }
+    const typed = declaredType(
+      source.storeTypes && Object.hasOwn(source.storeTypes, name)
+        ? source.storeTypes[name]
+        : undefined,
+    );
+    const type = typed ? typed.type : literalTypeOf(first);
+    const item: StartingValueItem = {
+      key: storeKey(name),
+      group: "stores",
+      name,
+      first: formatLiteral(first),
+      ...(type ? { type } : {}),
+      ...(typed ? { declared: true, ...(typed.nullable ? { nullable: true } : {}) } : {}),
+    };
+    const fields = isLiteralTable(first) ? [...literalTableFields(first).values()] : [];
+    if (fields.length > 0) {
+      item.fields = [];
+      for (const { key: field, value } of fields) {
+        if (typeof field !== "string") {
           continue;
         }
-        seen.add(name);
-        const first = name.startsWith("$") ? undefined : values.get(storeKey(name));
-        const define = first === undefined ? defined.get(name) : undefined;
-        if (define) {
-          for (const field of define.fields) {
-            const path = `${define.listed}.${field}`;
-            items.push(fieldItem(path, values.get(storeKey(path))));
-          }
-          continue;
-        }
-        if (name.startsWith("$")) {
-          continue;
-        }
-        if (first === undefined) {
-          const prefix = storeKey(`${name}.`);
-          for (const [key, value] of values) {
-            if (key.startsWith(prefix) && !key.includes(".", prefix.length)) {
-              items.push(fieldItem(key.slice("store:".length), value));
-            }
-          }
-          continue;
-        }
-        const typed = declaredType(
-          source.storeTypes && Object.hasOwn(source.storeTypes, name)
-            ? source.storeTypes[name]
-            : undefined,
-        );
-        const type = typed ? typed.type : literalTypeOf(first);
-        const item: StartingValueItem = {
-          key: storeKey(name),
+        item.fields.push({
+          key: storeKey(`${name}.${field}`),
           group: "stores",
-          name,
-          first: formatLiteral(first),
-          ...(type ? { type } : {}),
-          ...(typed ? { declared: true, ...(typed.nullable ? { nullable: true } : {}) } : {}),
-        };
-        const fields = isLiteralTable(first) ? [...literalTableFields(first).values()] : [];
-        if (fields.length > 0) {
-          item.fields = [];
-          for (const { key: field, value } of fields) {
-            if (typeof field !== "string") {
-              continue;
-            }
-            item.fields.push({
-              key: storeKey(`${name}.${field}`),
-              group: "stores",
-              name: `.${field}`,
-              first: formatLiteral(value),
-              type: literalTypeOf(value),
-            });
-          }
-        }
-        items.push(item);
+          name: `.${field}`,
+          first: formatLiteral(value),
+          type: literalTypeOf(value),
+        });
       }
     }
+    items.push(item);
   }
   return items;
 };
