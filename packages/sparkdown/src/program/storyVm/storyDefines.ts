@@ -16,11 +16,16 @@ const metaText = (table: ObjectValue, key: string): string | null => {
 const isDefine = (value: unknown): value is ObjectValue =>
   value instanceof ObjectValue && metaText(value, DEFINE_MARKER) !== null;
 
-const levelsOf = (define: ObjectValue): ValueMap[] => {
+const levelsOf = (define: ObjectValue, copies: Map<ObjectValue, ValueMap>): ValueMap[] => {
   const levels: ValueMap[] = [];
   let level: ObjectValue | null = define;
   while (level?.value && levels.length < MAX_LEVELS) {
-    levels.push(copyFields(level, (field) => !isDefine(field)));
+    let copy = copies.get(level);
+    if (!copy) {
+      copy = copyFields(level, (field) => !isDefine(field));
+      copies.set(level, copy);
+    }
+    levels.push(copy);
     const index: unknown = level.metatable?.value?.get(INDEX_MARKER);
     level = index instanceof ObjectValue ? index : null;
   }
@@ -65,10 +70,11 @@ export const definesOf = (story: ProgramStory): Define[] => {
       }
     }
   }
+  const copies = new Map<ObjectValue, ValueMap>();
   return order.map((define) => ({
     type: metaText(define, DEFINE_PARENT_MARKER),
     name: metaText(define, DEFINE_MARKER)!,
     within: [...within.get(define)!],
-    levels: levelsOf(define),
+    levels: levelsOf(define, copies),
   }));
 };
