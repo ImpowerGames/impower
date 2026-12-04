@@ -810,6 +810,7 @@ interface MountedStream {
   entries: StreamEntryView[];
   rendered: string[];
   latest?: StreamEntryView;
+  displaced?: boolean;
   bottom: boolean;
 }
 
@@ -5401,6 +5402,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _streamElements = new WeakSet<Element>();
 
+  protected _groupTails = new WeakMap<ReactiveGroup, () => Element | null>();
+
   protected mountStream(
     parent: Element,
     node: StreamNode,
@@ -6517,7 +6520,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const owner = region.owner;
     if (!owner) {
-      return null;
+      return this._groupTails.get(group)?.() ?? null;
     }
     if (owner.kind === "for") {
       const idx = owner.iterations.findIndex(
@@ -10579,6 +10582,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const entry = entries[i]!;
           const view = this.build(mount, entry);
           mount.entries.push(view);
+          if (mount.displaced) {
+            mount.displaced = false;
+            for (const root of view.roots) {
+              $.moveElement(root, null, true);
+            }
+          }
           mount.rendered.push(signatures[i]!);
           if (i < started) {
             this.restate(view, null);
@@ -10700,27 +10709,29 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       settleRoots(mount: MountedStream): void {
-        let changed = false;
-        for (const view of mount.entries) {
+        const entries = $._state.streams?.[mount.key]?.entries ?? [];
+        mount.entries.forEach((view, index) => {
           const roots = $.collectNodes(view.group);
           if (roots.length === view.roots.length && roots.every((root, i) => root === view.roots[i])) {
-            continue;
+            return;
           }
           view.roots = roots;
-          changed = true;
+          mount.displaced = true;
+          const anchor = this.after(mount, view);
+          for (const root of roots) {
+            $.moveElement(root, anchor, true);
+          }
           if (view.reserved) {
             this.restate(view, "hidden", mount.bottom);
+            return;
           }
-        }
-        const ordered = mount.entries.flatMap((view) => view.roots);
-        const owned = new Set(ordered);
-        const placed = mount.element.children.filter((child) => owned.has(child));
-        if (!changed && placed.every((child, i) => child === ordered[i])) {
-          return;
-        }
-        for (const root of ordered) {
-          $.moveElement(root, null, true);
-        }
+          if (entries[index]?.carried) {
+            this.mark(view, "data-carried", "");
+          }
+          if (view === mount.latest) {
+            this.mark(view, "data-latest", "");
+          }
+        });
       }
 
       retime(from: number, to: number): void {
@@ -10795,7 +10806,23 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const group = template
           ? $.mountChildren(mount.element, [lineLabelled(template, entry)], scope, null)
           : [];
-        return { group, scope, roots: $.collectNodes(group) };
+        const view: StreamEntryView = { group, scope, roots: $.collectNodes(group) };
+        $._groupTails.set(group, () => this.after(mount, view));
+        return view;
+      }
+
+      protected after(mount: MountedStream, view: StreamEntryView): Element | null {
+        const index = mount.entries.indexOf(view);
+        if (index < 0) {
+          return null;
+        }
+        for (let i = index + 1; i < mount.entries.length; i += 1) {
+          const first = $.collectNodes(mount.entries[i]!.group)[0];
+          if (first) {
+            return first;
+          }
+        }
+        return null;
       }
 
       protected write(

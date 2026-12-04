@@ -562,6 +562,111 @@ describe("in Chromium, later root replacements in a stream (I-3167)", () => {
   );
 });
 
+const OLDEST_THEN_RUN = (stack: "top" | "bottom") =>
+  SWAPPED(stack)
+    .replaceAll(/box\.(first|second) \{ slot \}/g, "dialogue.$1 { text }")
+    .replace("swap.dialogue { text }", "swap.dialogue #variant=alternate { text }\n      dialogue.steady { text }")
+    .replace("RAFFLES: slight problem", "RAFFLES [alternate]: slight problem")
+    .replace("RAFFLES: doors locked", "RAFFLES: doors locked >")
+    .replace("RAFFLES: any ideas", "RAFFLES: any ideas\n  RAFFLES: maybe");
+
+const CARRIED_SWAP = SWAPPED("bottom")
+  .replace("box.first { slot }", "dialogue.first { text }")
+  .replace("box.second { slot }", 'box.second { text "placeholder" }')
+  .replace("  stack = bottom", "  clear = run\n  carry = 1\n  stack = bottom")
+  .replace("RAFFLES: doors locked", "RAFFLES: doors locked >")
+  .replace("RAFFLES: any ideas", "RAFFLES: any ideas\n  RAFFLES: maybe\n  RAFFLES: later >");
+
+const marksOf = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("#game-ui .stream > *")].map((el) => [
+      el.hasAttribute("data-carried"),
+      el.hasAttribute("data-latest"),
+      el.getAttribute("data-presence"),
+    ]),
+  );
+
+describe("in Chromium, a replaced root and the entries around it (I-3167)", () => {
+  test.each(["bottom", "top"] as const)(
+    "a run that starts after the oldest entry's root was replaced lands under the earlier lines, with stack %s",
+    async (stack) => {
+      const page = await open(OLDEST_THEN_RUN(stack));
+      try {
+        await call<Sample>(page, "until", "doors locked");
+        const swapped = await call<Sample>(page, "evaluate", "toggle");
+        expect(branchOf(swapped)).toEqual(["second", undefined]);
+        await call(page, "click");
+        const next = await call<Sample>(page, "until", "maybe");
+        inLineOrder(next, ["slight problem", "doors locked", "any ideas", "maybe"], "the second run");
+      } finally {
+        await page.context().close();
+      }
+    },
+    120_000,
+  );
+
+  test("a carried entry keeps @carried, and the newest @latest, when their roots are replaced", async () => {
+    const page = await open(CARRIED_SWAP);
+    try {
+      await call(page, "until", "doors locked");
+      await call(page, "click");
+      await call(page, "until", "maybe");
+      const before = await marksOf(page);
+      expect(before.map(([carried, latest]) => [carried, latest])).toEqual([
+        [true, false],
+        [false, false],
+        [false, true],
+        [false, false],
+      ]);
+      const swapped = await call<Sample>(page, "evaluate", "toggle");
+      expect(branchOf(swapped)).toEqual(["second", "second", "second", "second"]);
+      expect((await marksOf(page)).map(([carried, latest]) => [carried, latest])).toEqual([
+        [true, false],
+        [false, false],
+        [false, true],
+        [false, false],
+      ]);
+      expect(stateOf(swapped)[3]).toEqual(["hidden", true]);
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+
+  test("an entry still arriving keeps its arrival when an older entry's root is replaced", async () => {
+    const story = `${SWAPPED("bottom")
+      .replaceAll(/box\.(first|second) \{ slot \}/g, "dialogue.$1 { text }")
+      .replace("swap.dialogue { text }", "swap.dialogue #variant=alternate { text }\n      dialogue.steady { text }")
+      .replace("RAFFLES: slight problem", "RAFFLES [alternate]: slight problem")}
+style steady {
+  transition-property = opacity, translate, layout
+  transition-duration = 2s
+  @initial { opacity = 0; translate = 0 12px }
+}
+`;
+    const page = await open(story);
+    try {
+      let arriving: Sample | undefined;
+      for (let i = 0; i < 3000 && !arriving; i += 1) {
+        await call(page, "tick", 20);
+        const sample = await call<Sample>(page, "sample");
+        const third = sample.entries[2];
+        if (third && third.visibility === "visible" && third.opacity > 0.05 && third.opacity < 0.5) {
+          arriving = sample;
+        }
+      }
+      expect(arriving, "the third line was caught mid-arrival").toBeDefined();
+      const swapped = await call<Sample>(page, "evaluate", "toggle");
+      expect(branchOf(swapped)).toEqual(["second", undefined, undefined]);
+      const third = swapped.entries[2]!;
+      expect(third.transitions.sort()).toEqual(["opacity", "translate"]);
+      expect(third.opacity).toBeLessThan(1);
+      expect((await marksOf(page))[2]![2]).toBe("show");
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+});
+
 describe("in Chromium, under the reader's reduced-motion setting (I-3167)", () => {
   test("the shown entries jump to their new place and the new entry's fade still plays without its slide", async () => {
     const page = await open(PHONE, "reduce");
