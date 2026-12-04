@@ -49,7 +49,9 @@ const CUE_TAIL = `(${WS}*)(${WS}[(][^()\\r\\n]*?[)])?($|${WS}*)(${WS}\\[(?:[^\\[
 
 const NON_SPACE = `[^${classBody(parseRanges(ONIGURUMA_SPACE_RANGES))}]`;
 
-const DIRECTIVE = `(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|[(][(](?:[^)\\r\\n]|[)](?![)]))*[)][)])`;
+const DIRECTIVE_COLON = `:(?!${WS}|$)`;
+
+const DIRECTIVE = `(?:\\[\\[(?:[^\\[\\]:\\r\\n]|\\[(?!\\[)|\\](?!\\])|${DIRECTIVE_COLON})*\\]\\]|[(][(](?:[^()\\r\\n:]|[(](?![(])|[)](?![)])|${DIRECTIVE_COLON})*[)][)])`;
 
 const DIRECTIVES = `(?:${DIRECTIVE}(?:${WS}*${DIRECTIVE})*)`;
 
