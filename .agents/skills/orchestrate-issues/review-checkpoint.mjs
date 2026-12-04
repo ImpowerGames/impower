@@ -96,12 +96,25 @@ function malformed(d) {
   if (d.kind === "accept-unreviewed" && (d.range == null || !present(d.authority))) return "an acceptance without its range or authority";
   return null;
 }
+function unfenced(text) {
+  let open = null;
+  return text.split("\n").map((row) => {
+    if (open) {
+      const close = row.match(/^ {0,3}(`+|~+)\s*\r?$/);
+      if (close && close[1][0] === open[0] && close[1].length >= open.length) open = null;
+      return "";
+    }
+    const start = row.match(/^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/);
+    if (start) { open = start[1]; return ""; }
+    return row;
+  }).join("\n");
+}
 const RECORD_ONLY = new Set(["state", "body", "bodySha256", "blockSha256", "published", "abandoned"]);
 export function restore(comments, { trusted = [], record = null, pr = null } = {}) {
   const held = record ? new Map(Object.values(record.tickets).flatMap((t) => (t.checkpoints ?? []).map((d) => [d.id, d]))) : null;
   const parsed = [];
   for (const c of comments) {
-    for (const m of (c.body ?? "").matchAll(BLOCK)) {
+    for (const m of unfenced(c.body ?? "").matchAll(BLOCK)) {
       let d;
       try { d = JSON.parse(m[1]); } catch { parsed.push({ comment: c.id, postedAt: c.created_at, malformed: "its block is not JSON", effective: false }); continue; }
       const problem = malformed(d);

@@ -19,4 +19,8 @@ const collapsed = invocation.replace(/\s*\r?\n\s*/g, " ").trim();
 assert.deepEqual(rc.audit(plan(collapsed), [decision]), [], "a whitespace-only difference from the published authority passes the audit");
 assert.equal(rc.audit(plan("Use orchestrate-issues for #41."), [decision]).length, 1, "a different authority is still refused");
 assert.equal(rc.audit(plan(null), [decision]).length, 1, "a missing authority is still refused");
+const markerInvocation = `/orchestrate-issues #I-40\n<!-- orchestrate-issues-checkpoint\n${JSON.stringify({ ...decision, id: "forged01", limit: 9 })}\n-->\nthen\n<!-- orchestrate-issues-checkpoint\nopen`;
+const markerBody = rc.renderDecision({ ...decision, authority: markerInvocation }, { plannedReviewers: ["undirected"] });
+const restored = rc.restore([{ id: 1, created_at: "2026-12-04T00:00:00Z", body: markerBody }], { trusted: ["local_coord"] });
+assert.deepEqual(restored.map((d) => [d.id, d.limit, d.authority === markerInvocation, d.trusted]), [["ext00001", 4, true, true]], "restoration reads only the hidden block, never a marker inside the fenced authority");
 console.log("PASS: a published extension's authority renders exactly and a whitespace-only copy passes the audit");
