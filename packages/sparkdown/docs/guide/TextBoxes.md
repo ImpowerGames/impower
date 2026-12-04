@@ -155,6 +155,7 @@ stream phone {
 - With `advance = auto`, each line starts `pause` after the one before it finishes, and the stream waits for a click at a line that ends with `>` and at the last line before the story leaves the stream.
 - A run is the lines from one wait to the next. The game reads a run before showing it, and the stream makes room for all of its lines at once ([Runs are gathered](./Streams.md#runs-are-gathered)).
 - A line that ends with `>>` carries on at once, with no click and no `pause` ([Carrying on without a click](./JoiningLines.md#133-carrying-on-without-a-click)). A `<wait=0.6>` before it gives a beat first ([Pacing a line](./JoiningLines.md#134-pacing-a-line-with-speed-and-wait)).
+- `stack` decides where each line lands: with `top`, the built-in value, each entry takes its own place in the room kept for the run; with `bottom`, each line lands under the entries already shown, which move up ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)).
 - With `clear = run`, the entries of earlier runs leave when a new run starts, and `carry` keeps that many of the newest through the clear ([Clearing at each run](./Streams.md#clearing-at-each-run)). `[[clear phone]]` clears it by hand.
 - `@latest` holds on the newest entry and `@carried` on an entry kept through a clear. Every entry carries `#variant` and `#speaker` for its own line.
 
@@ -336,7 +337,7 @@ end
 - At `maybe`, a new run starts and the thread clears: the older messages fade out over 220ms, Sam's last question is carried and moves to the top by its `layout` transition, and then the dots for `maybe` appear.
 - `You know how to pick lo--` is cut off: it ends with `>>`, so Mia's answer follows it at once, with no pause and no click.
 
-The thread fills from the top. Each run's room is made before its first message shows, so every message appears in its own place below the ones before it; new messages do not arrive at the bottom and push the older ones up.
+The thread fills from the top, the stream's default `stack = top`. Each run's room is made before its first message shows, so every message appears in its own place below the ones before it. For a thread where each new message lands at the bottom and the older ones move up, add `stack = bottom` to the `stream phone` block ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)).
 
 ## 22.10 Casts
 

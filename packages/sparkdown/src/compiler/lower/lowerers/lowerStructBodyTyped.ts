@@ -374,6 +374,7 @@ function evaluate(
         source.keys.set(key, keyNode!);
         source.lines.set(key, line);
         if (value) source.values.set(key, value);
+        else source.values.delete(key);
         loose.push({ key, span: line });
       }
       continue;
