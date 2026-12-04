@@ -136,6 +136,8 @@ export function restore(comments, { trusted = [], record = null, pr = null } = {
   return [...parsed.filter((d) => !recorded.includes(d)), ...recorded];
 }
 const byPosted = (a, b) => Date.parse(a.postedAt ?? 0) - Date.parse(b.postedAt ?? 0);
+const words = (text) => String(text).replace(/\s+/g, " ").trim();
+const sameText = (a, b) => typeof a === "string" && typeof b === "string" && words(a) === words(b);
 const inEffect = (decisions) => decisions.filter((d) => d.effective);
 
 export function audit(state, decisions) {
@@ -177,7 +179,7 @@ export function audit(state, decisions) {
   }
   for (const p of state.plans) {
     if (p.limit <= FIRST_CHECKPOINT_ROUND) continue;
-    if (!extensions.some((d) => d.limit >= p.limit && d.authority === p.authorization)) violations.push(`${p.file} sets reviewRoundLimit ${p.limit} without a published extension whose limit and authority it carries`);
+    if (!extensions.some((d) => d.limit >= p.limit && sameText(d.authority, p.authorization))) violations.push(`${p.file} sets reviewRoundLimit ${p.limit} without a published extension whose limit and authority it carries`);
   }
   return violations;
 }
@@ -236,6 +238,7 @@ const inForceOf = (decisions) => {
 };
 
 const present = (value) => typeof value === "string" && value.trim().length > 0;
+const fenced = (text) => { const ticks = "`".repeat(Math.max(3, ...[...String(text).matchAll(/`+/g)].map((m) => m[0].length + 1))); return `${ticks}text\n${text}\n${ticks}`; };
 const line = (text) => String(text).replace(/\s*\r?\n\s*/g, " ").trim();
 
 function checkAssessment(kind, a, evidence) {
@@ -321,7 +324,8 @@ export function renderDecision(d, e) {
   return [
     `### Coordinator checkpoint after review round ${d.round}: ${TITLES[d.kind]}`,
     "",
-    `Decision \`${d.id}\` by coordinator \`${d.coordinator}\` of issue #${d.issue} for #${d.ticket}.${d.authority ? ` Authority: the orchestrate-issues invocation, quoted verbatim from the run record: "${line(d.authority)}"` : ""}`,
+    `Decision \`${d.id}\` by coordinator \`${d.coordinator}\` of issue #${d.issue} for #${d.ticket}.${d.authority ? " Authority: the orchestrate-issues invocation from the run record, exactly as recorded:" : ""}`,
+    ...(d.authority ? ["", fenced(d.authority)] : []),
     "",
     d.due
       ? `- Round state: round ${d.round} is complete (limit ${d.limitBefore} before this decision); its planned reviewers (${[e.plannedReviewers].flat().join(", ")}) exited, and every report has its adjudication (${d.reports.map((r) => `${r.comment} in ${r.adjudication}`).join(", ") || "none"}).`
@@ -338,7 +342,7 @@ export function renderDecision(d, e) {
     `- What another round would establish: ${line(a.nextRoundValue)}`,
     `- Agreed behavior ${a.agreedBehavior}; architecture ${a.architecture === "unchanged" ? "unchanged" : "takes a major change"}.`,
     `- Decision: ${line(a.rationale)} Next: ${line(a.next)}`,
-    ...(d.kind === "extend" ? [`- Round ${d.round + 1} may launch with \`reviewRoundLimit\` ${d.limit} and \`extendedReviewAuthorization\` set to the invocation quoted above, verbatim. Limit reason: ${d.limitReason} The next checkpoint follows round ${d.round + 1}'s verified fixes, and the count never resets.`] : []),
+    ...(d.kind === "extend" ? [`- Round ${d.round + 1} may launch with \`reviewRoundLimit\` ${d.limit} and \`extendedReviewAuthorization\` set to the authority in the fenced block above, exactly as it appears there. Limit reason: ${d.limitReason} The next checkpoint follows round ${d.round + 1}'s verified fixes, and the count never resets.`] : []),
     ...(d.kind === "repair" ? [`- Repair scope: ${line(a.scope)} Verification change: ${line(a.verificationChange)} The round count stays at ${d.round}; the coordinator reassesses the changed risk once the repair is verified, before choosing the next action.`] : []),
     ...(d.kind === "accept-unreviewed" ? [`- Verification on the head: ${a.verification.map(line).join("; ")}.`, `- This is the coordinator's exception for an orchestrated parent issue: not ordinary readiness and not an independent review. Reviewed code ends at \`${d.reviewedHead}\`; the range above is accepted unreviewed. It applies to head \`${d.head}\` only: any later push invalidates it and needs a new checkpoint.`] : []),
     ...(d.kind === "maintainer" ? [`- Question for the maintainer: ${line(a.question)} ${d.maintainerRequest ? `Filed as maintainer request #${d.maintainerRequest.number} (${d.maintainerRequest.url}); this ticket waits for its answer` : "This ticket waits for the answer"}; independent tickets continue.`] : []),
