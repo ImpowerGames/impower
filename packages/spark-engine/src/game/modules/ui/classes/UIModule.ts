@@ -3865,7 +3865,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     elements: Element[],
     presence: PresenceMotion,
     record?: (element: Element) => Omit<PresenceRecord, "presence">,
-    line: LineWait | undefined = this.composingLine(),
+    line: LineWait | null = this.composingLine() ?? null,
   ): Promise<Set<Element>> {
     const bend = this.presenceBend(elements, presence);
     const motions = new Map<Element, PresenceRecord>();
@@ -10585,7 +10585,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const entry = entries[i]!;
           const view = this.build(mount, entry);
           mount.entries.push(view);
-          if (mount.displaced) {
+          if (mount.displaced && view.roots.length > 0) {
             mount.displaced = false;
             for (const root of view.roots) {
               $.moveElement(root, null, true);
@@ -10718,11 +10718,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           if (roots.length === view.roots.length && roots.every((root, i) => root === view.roots[i])) {
             return;
           }
+          const earlier = new Set(view.roots);
+          const fresh = roots.filter((root) => !earlier.has(root));
           view.roots = roots;
           mount.displaced = true;
-          const anchor = this.after(mount, view);
-          for (const root of roots) {
-            $.moveElement(root, anchor, true);
+          let anchor = this.after(mount, view);
+          for (let i = roots.length - 1; i >= 0; i -= 1) {
+            if (!earlier.has(roots[i]!)) {
+              $.moveElement(roots[i]!, anchor, true);
+            }
+            anchor = roots[i]!;
           }
           if (view.reserved) {
             this.restate(view, "hidden", mount.bottom);
@@ -10732,12 +10737,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             this.restate(view, "hidden");
           }
           if (view.arriving || view.showing) {
-            for (const root of roots) {
+            for (const root of fresh) {
               $.updateElement(root, { attributes: $.presenceMark(root, true) });
             }
           }
-          if (view.showing) {
-            this.showView(view, roots);
+          if (view.showing && fresh.length > 0) {
+            this.showView(view, fresh);
           }
           if (entries[index]?.carried) {
             this.mark(view, "data-carried", "");
@@ -10749,7 +10754,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected showView(view: StreamEntryView, roots: Element[]): Promise<Set<Element>> {
-        const shown = $.present(roots, "show", undefined, undefined);
+        const shown = $.present(roots, "show", undefined, null);
         view.showing = shown;
         void shown.finally(() => {
           if (view.showing === shown) {
@@ -10873,7 +10878,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return null;
         }
         for (let i = index + 1; i < mount.entries.length; i += 1) {
-          const first = $.collectNodes(mount.entries[i]!.group)[0];
+          const first = $.firstLiveOfGroup(mount.entries[i]!.group);
           if (first) {
             return first;
           }

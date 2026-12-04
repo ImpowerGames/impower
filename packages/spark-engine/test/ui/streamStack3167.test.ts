@@ -123,6 +123,9 @@ async function play(source: string) {
   for (let i = 0; i < 10 && !shown(h); i += 1) {
     await tick(h, 0);
   }
+  for (let i = 0; i < 5; i += 1) {
+    await tick(h, 0);
+  }
   return h;
 }
 

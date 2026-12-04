@@ -701,7 +701,7 @@ describe("in Chromium, a line whose own root is replaced while it arrives (I-316
         }
         const before = await call<Sample>(page, "sample");
         expect(before.shown).toBe("doors locked");
-        expect((await marksOf(page))[1]![2]).not.toBeNull();
+        expect((await marksOf(page))[1]![2]).toBe(stack === "bottom" ? "initial" : "show");
         const swapped = await call<Sample>(page, "evaluate", "toggle");
         expect(branchOf(swapped)[1]).toBe("second");
         const arriving = swapped.entries[1]!;
@@ -718,6 +718,211 @@ describe("in Chromium, a line whose own root is replaced while it arrives (I-316
     },
     120_000,
   );
+});
+
+const OPACITY_ONLY = (stack: "top" | "bottom") => `define RAFFLES as character with
+  name = "RAFFLES"
+end
+
+layout phone {
+  thread {
+    stream {
+      dialogue.bubble { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  stack = ${stack}
+}
+
+style bubble {
+  transition-property = opacity
+  transition-duration = 0.38s
+  @initial { opacity = 0 }
+}
+
+scene start
+  [[open phone]]
+  RAFFLES: slight problem
+  RAFFLES: doors locked
+  RAFFLES: any ideas
+end
+`;
+
+const BADGED = `define RAFFLES as character with
+  name = "RAFFLES"
+end
+
+store expanded = true
+
+function toggle()
+  expanded = not expanded
+end
+
+component message {
+  dialogue.steady { slot }
+  if expanded then
+    box.original { text "old badge" }
+  else
+    box.replacement { text "new badge" }
+  end
+}
+
+layout phone {
+  thread {
+    stream {
+      message.dialogue { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  stack = bottom
+}
+
+style steady {
+  transition-property = opacity, translate
+  transition-duration = 3s
+  transition-timing-function = linear
+  @initial { opacity = 0; translate = 0 12px }
+}
+
+scene start
+  [[open phone]]
+  RAFFLES: first line
+  RAFFLES: second line
+  RAFFLES: third line
+end
+`;
+
+const ROOTLESS = `define RAFFLES as character with
+  name = "RAFFLES"
+end
+
+store expanded = true
+
+function toggle()
+  expanded = not expanded
+end
+
+component swap {
+  if expanded then
+    dialogue.original { slot }
+  else
+    dialogue.replacement { slot }
+  end
+}
+
+component empty {
+  if expanded then
+    dialogue.unused { slot }
+  end
+}
+
+layout phone {
+  thread {
+    stream {
+      swap.dialogue #variant=alternate { text }
+      empty.dialogue #variant=quiet { text }
+      dialogue.steady { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  stack = bottom
+}
+
+scene start
+  [[open phone]]
+  RAFFLES [alternate]: first line
+  RAFFLES: second line >
+  RAFFLES [quiet]: third line
+  RAFFLES: fourth line
+  RAFFLES: fifth line
+end
+`;
+
+describe("in Chromium, stream arrivals that the stream plays itself (I-3167)", () => {
+  test.each(["bottom", "top"] as const)(
+    "a run whose entries arrive by opacity alone advances through every line, with stack %s",
+    async (stack) => {
+      const page = await open(OPACITY_ONLY(stack));
+      try {
+        for (const line of LINES.slice(1)) {
+          const reached = await call<Sample>(page, "until", line);
+          expect(reached.shown).toBe(line);
+        }
+      } finally {
+        await page.context().close();
+      }
+    },
+    120_000,
+  );
+
+  test("replacing one root of an arriving entry leaves its unchanged root's fade running", async () => {
+    const page = await open(BADGED);
+    try {
+      await call(page, "finish");
+      let caught = false;
+      for (let i = 0; i < 3000 && !caught; i += 1) {
+        await call(page, "tick", 20);
+        caught = await page.evaluate(() => {
+          const root = document.querySelectorAll("#game-ui .stream > .steady")[1];
+          const fade = root
+            ?.getAnimations()
+            .find((animation) => animation instanceof CSSTransition && animation.transitionProperty === "opacity");
+          if (!root || root.getAttribute("data-presence") !== "show" || !fade) {
+            return false;
+          }
+          const changes: (string | null)[] = [];
+          new MutationObserver((records) => {
+            for (const record of records) {
+              changes.push((record.target as Element).getAttribute("data-presence"));
+            }
+          }).observe(root, { attributes: true, attributeFilter: ["data-presence"] });
+          (window as any).arriving = { root, fade, changes };
+          return true;
+        });
+      }
+      expect(caught, "the second line's dialogue was caught mid-fade").toBe(true);
+      await call(page, "evaluate", "toggle");
+      const result = await page.evaluate(() => {
+        const { root, fade, changes } = (window as any).arriving;
+        return {
+          sameRoot: document.querySelectorAll("#game-ui .stream > .steady")[1] === root,
+          newBadge: Boolean(root.nextElementSibling?.classList.contains("replacement")),
+          stillFading: root.getAnimations().includes(fade),
+          changes,
+        };
+      });
+      expect(result).toEqual({ sameRoot: true, newBadge: true, stillFading: true, changes: [] });
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+
+  test("a run whose first entry has no root still lands under the earlier lines after a replacement", async () => {
+    const page = await open(ROOTLESS);
+    try {
+      const first = await call<Sample>(page, "until", "second line");
+      expect(first.entries.map((e) => e.text)).toEqual(["first line", "second line"]);
+      const swapped = await call<Sample>(page, "evaluate", "toggle");
+      expect(swapped.entries[0]!.classes).toContain("replacement");
+      await call(page, "click");
+      const next = await call<Sample>(page, "until", "fifth line");
+      inLineOrder(next, ["first line", "second line", "fourth line", "fifth line"], "the second run");
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
 });
 
 describe("in Chromium, under the reader's reduced-motion setting (I-3167)", () => {
