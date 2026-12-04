@@ -62,7 +62,7 @@ layout note {
 
 With these, `@note: Buy milk` opens `note`. A dialogue line after it closes `note` and opens `dialogue` inside the shared `frame`, and an action line after that closes `dialogue` and opens `action` in the same `frame`, which stays on screen because a layout of its screen is open throughout. A layout that is in a screen shares that screen's elements, as [6.3](#63-screens-groups-you-navigate-between) describes.
 
-A line's words go into a `text` written directly inside an element named after the line's kind. A `text` further down, inside a component's `slot` or another container, receives nothing, so `dialogue { framed { text } }` shows no line. To show the line inside a component or a container, put an element named after the kind directly around the `text` there:
+A line's words go into a `text` directly inside the element that takes the line, whether that element is named after the kind or carries it as a class. A component counts as the elements it is made of, with whatever its caller gives it standing where its `slot` is. A `text` with another element between it and the element that takes the line receives nothing: `framed` below is made of a `box`, so in `dialogue { framed { text } }` the `box` stands between `dialogue` and `text`, and the line shows nowhere. To show the line inside a component or a container, put an element named after the kind directly around the `text` there:
 
 ```sparkdown
 component framed {
