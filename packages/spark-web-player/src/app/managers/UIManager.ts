@@ -4,7 +4,7 @@ import { EventMessage } from "@impower/spark-engine/src/game/core/classes/messag
 import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
 import LayoutMotion, { namesLayoutTransition } from "../../../../spark-dom/src/classes/LayoutMotion";
-import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
+import PresencePlayer, { moves } from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreviews, scheduleTravel, travelAnimations, travelPicture, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
 import {
@@ -18,6 +18,7 @@ import { getHiddenUntilAnimation } from "../../../../spark-dom/src/utils/getHidd
 import { getRevealAnimation } from "../../../../spark-dom/src/utils/getRevealAnimation";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
 import { BeatMarks } from "../utils/BeatMarks";
+import { STREAM_RESERVED_ATTRIBUTE } from "../../../../sparkdown/src/compiler/constants/dataAttributeProps";
 import type { TextInstruction } from "../../../../spark-engine/src/game/core/types/Instruction";
 import type { Animation } from "../../../../spark-engine/src/game/modules/ui/types/Animation";
 import { AnimateElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
@@ -1536,6 +1537,14 @@ export default class UIManager extends Manager {
     if (!overlay) {
       return;
     }
+    const transitions = this.reducesMotion() ? this.styleTransitions() : undefined;
+    this.markShowing(overlay, params);
+    if (transitions) {
+      this.finishMoves(transitions);
+    }
+  }
+
+  protected markShowing(overlay: OverlayWithShowing, params: ShowingParams) {
     const counts = params.reset || !overlay.__sdShowing ? new Map<string, number>() : overlay.__sdShowing;
     overlay.__sdShowing = counts;
     for (const [name, change] of Object.entries(params.changes)) {
@@ -1639,10 +1648,13 @@ export default class UIManager extends Manager {
       this._layoutMotion.settle();
       return undefined;
     }
-    return this._layoutMotion.measure(overlay, () =>
-      ops.some((op) =>
-        namesLayoutTransition(JSON.stringify((op as { params?: unknown }).params ?? null)),
-      ),
+    return this._layoutMotion.measure(
+      overlay,
+      () =>
+        ops.some((op) =>
+          namesLayoutTransition(JSON.stringify((op as { params?: unknown }).params ?? null)),
+        ),
+      (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null,
     );
   }
 
@@ -1667,11 +1679,15 @@ export default class UIManager extends Manager {
       this._beatMarks.fired(params);
     }
     const layouts = this.measureLayouts(params, ops);
+    const transitions = this.reducesMotion() ? this.styleTransitions() : undefined;
     for (const op of ops) {
       const decision = plan.get(op);
       if (decision !== "skip") {
         this.applyBeatMessage(op, decision);
       }
+    }
+    if (transitions) {
+      this.finishMoves(transitions);
     }
     this._beatApplied = true;
     this.settleClears();
@@ -1684,6 +1700,18 @@ export default class UIManager extends Manager {
     this._layoutMotion.play(layouts);
     if (before) {
       this.veilMade(params, before);
+    }
+  }
+
+  protected styleTransitions(): Set<globalThis.Animation> {
+    return new Set(this.overlayAnimations((animation) => "transitionProperty" in animation));
+  }
+
+  protected finishMoves(before: Set<globalThis.Animation>) {
+    for (const transition of this.styleTransitions()) {
+      if (!before.has(transition) && moves(transition)) {
+        transition.finish();
+      }
     }
   }
 
@@ -2493,13 +2521,18 @@ export default class UIManager extends Manager {
   }
 
   protected playedAnimations(): globalThis.Animation[] {
+    return this.overlayAnimations(scriptDriven);
+  }
+
+  protected overlayAnimations(keep: (animation: globalThis.Animation) => boolean): globalThis.Animation[] {
     const overlay = this.app.overlay;
-    if (!overlay) {
+    const doc = overlay?.ownerDocument as (Document & { getAnimations?: () => globalThis.Animation[] }) | undefined;
+    if (!overlay || typeof doc?.getAnimations !== "function") {
       return [];
     }
-    return overlay.ownerDocument.getAnimations().filter((animation) => {
+    return doc.getAnimations().filter((animation) => {
       const target = (animation.effect as KeyframeEffect | null)?.target;
-      return scriptDriven(animation) && target != null && overlay.contains(target);
+      return keep(animation) && target != null && overlay.contains(target);
     });
   }
 

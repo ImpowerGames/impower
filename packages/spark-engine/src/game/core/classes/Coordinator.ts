@@ -1,5 +1,6 @@
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
+import type { ImageRecords, StyleImageRecords } from "../../modules/ui/classes/UIModule";
 import type { Event } from "../types/Event";
 import type { AudioInstruction } from "../types/Instruction";
 import type { Instructions } from "../types/Instructions";
@@ -87,6 +88,21 @@ export class Coordinator<G extends Game> {
 
   protected _still = false;
 
+  protected _imageRecordsBefore?: ImageRecords;
+  get imageRecordsBefore(): ImageRecords | undefined {
+    return this._imageRecordsBefore;
+  }
+
+  protected _styleImageRecordsAfter?: StyleImageRecords;
+  get styleImageRecordsAfter(): StyleImageRecords | undefined {
+    return this._styleImageRecordsAfter;
+  }
+
+  protected _presented = false;
+  get presented(): boolean {
+    return this._presented;
+  }
+
   protected _lineStartedMS: number | null = 0;
 
   protected _presenters: Presenter[] = [];
@@ -128,12 +144,16 @@ export class Coordinator<G extends Game> {
       playId?: number;
       held?: boolean;
       still?: boolean;
+      imageRecordsBefore?: ImageRecords;
+      styleImageRecordsAfter?: StyleImageRecords;
       whole?: boolean;
       audio?: Record<string, AudioInstruction[]>;
     },
   ) {
     this._game = game;
     this._still = Boolean(options?.still);
+    this._imageRecordsBefore = options?.imageRecordsBefore;
+    this._styleImageRecordsAfter = options?.styleImageRecordsAfter;
     this._whole = Boolean(options?.whole);
     this._playId = options?.playId;
     this._carriedAudio = options?.audio;
@@ -512,9 +532,21 @@ export class Coordinator<G extends Game> {
     game.module.ui.casts.record(instructions);
     const presenter = {
       present: (time?: number) => {
+        game.module.ui.takeImageRecordsBeforeWrite();
         game.module.ui.line(instructions);
         for (const p of presenters) {
           p.present(time);
+        }
+        const written = game.module.ui.takeImageRecordsBeforeWrite();
+        if (written) {
+          this._imageRecordsBefore ??= written;
+          this._presented = true;
+          const kept = this._styleImageRecordsAfter;
+          this._styleImageRecordsAfter = undefined;
+          if (kept) {
+            game.module.ui.keepStyleImageRecords(game.module.ui.withStyleReports(kept));
+            game.module.ui.untrackStyleReports();
+          }
         }
       },
       finish: () => {

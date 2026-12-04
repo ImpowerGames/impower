@@ -1,0 +1,315 @@
+define mia as character with
+  name = "MIA"
+end
+
+define sam as character with
+  name = "SAM"
+end
+
+define receive as typewriter with
+  letter_pause = 0
+end
+
+define earlier as typewriter with
+  letter_pause = 0
+end
+
+layout main {
+  stage {
+    cast {
+      actor {
+        portrait #clear { image }
+      }
+    }
+  }
+}
+
+screen textbox {
+  frame {
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  character_name #clear { text }
+  dialogue #clear { text }
+}
+
+layout action in textbox {
+  action #clear { text }
+}
+
+layout heading {
+  heading { text }
+}
+
+layout simultaneous in textbox {
+  names {
+    character_name #variant=left { text }
+    character_name #variant=right { text }
+  }
+  stream.lines {
+    dialogue.line #variant=left { text }
+    dialogue.line #variant=right { text }
+  }
+}
+
+stream simultaneous {
+  advance = auto
+}
+
+layout phone {
+  handset {
+    stream.thread {
+      dialogue.bubble.incoming.typing #variant=receive {
+        dots "• • •"
+        text
+      }
+      dialogue.bubble.incoming #variant=earlier { text }
+      dialogue.bubble.outgoing #variant=send { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  clear = run
+  carry = 1
+}
+
+style stage {
+  background-color = #46536a
+}
+
+style actor {
+  position = absolute
+  top = auto
+  bottom = 30%
+  left = 50%
+  width = 240px
+  height = 336px
+  margin-left = -120px
+  transition-property = left, translate
+  transition-duration = 0.18s
+  @initial { translate = 64px 0 }
+  #variant=left {
+    left = 26%
+    scale = -1 1
+    @initial { translate = -64px 0 }
+  }
+  #variant=right { left = 74% }
+  @latest { > portrait { filter = none } }
+}
+
+style portrait {
+  position = absolute
+  inset = 0
+  filter = brightness(55%) saturate(85%)
+  transition-property = opacity, filter
+  transition-duration = 0.26s
+  @initial { opacity = 0 }
+  @hide { opacity = 0; transition-duration = 0.02s }
+}
+
+style textbox {
+  position = absolute
+  inset = 0
+  display = flex
+  flex-direction = column
+  justify-content = flex-end
+  align-items = center
+}
+
+style frame {
+  position = relative
+  width = 70%
+  max-width = 720px
+  min-height = 120px
+  margin = 0 auto 24px
+  padding = 24px 48px 32px
+  border-radius = 16px
+  background-color = #f8f4ea
+  color = #111111
+  opacity = 1
+  transition-property = opacity, background-color, translate, layout
+  transition-duration = 0.08s, 0.08s, 0.2s, 0.2s
+  transition-easing = ease, ease, cubic-bezier(0.3, 1.6, 0.55, 1), cubic-bezier(0.3, 1.6, 0.55, 1)
+  @initial { opacity = 0 }
+  @show { transition-duration = 0.28s, 0.08s, 0.2s, 0.2s }
+  @hide { opacity = 0; transition-duration = 0.2s }
+  @showing(action) {
+    background-color = #222222
+    color = #f8f4ea
+  }
+  @showing(simultaneous) { width = 92% }
+  @variant(left) { translate = -6px 0 }
+  @variant(right) { translate = 6px 0 }
+}
+
+style character_name {
+  color = #b8860b
+  font-weight = 700
+  margin-bottom = 8px
+  opacity = 0.5
+  transition = opacity 0.2s
+  @initial { opacity = 0 }
+  @showing(dialogue) { opacity = 1 }
+  #variant=left {
+    @variant(left) { opacity = 1 }
+  }
+  #variant=right {
+    @variant(right) { opacity = 1 }
+  }
+}
+
+style names {
+  display = flex
+  flex-direction = row
+  justify-content = space-between
+}
+
+style action {
+  display = block
+  text-align = center
+  font-style = italic
+}
+
+style heading {
+  text-align = center
+  color = #f8f4ea
+  font-size = 28px
+  letter-spacing = 0.2em
+  opacity = 1
+  transition = opacity 0.6s
+  @initial { opacity = 0 }
+  @hide { opacity = 0; transition-duration = 0s }
+}
+
+style lines {
+  display = flex
+  flex-direction = column
+  gap = 6px
+}
+
+style line {
+  max-width = 60%
+  opacity = 0.5
+  scale = 0.9
+  transition-property = opacity, scale, translate, layout
+  transition-duration = 0.4s
+  @latest { opacity = 1; scale = 1 }
+  @initial { scale = 0.85 }
+  #variant=left {
+    align-self = flex-start
+    transform-origin = left
+    @initial { translate = -150px 0 }
+  }
+  #variant=right {
+    align-self = flex-end
+    text-align = right
+    transform-origin = right
+    @initial { translate = 150px 0 }
+  }
+  @show {
+    transition-duration = 0.26s
+    transition-easing = cubic-bezier(0.3, 1.6, 0.55, 1)
+  }
+}
+
+style phone {
+  position = absolute
+  inset = 0
+  display = flex
+  align-items = center
+  justify-content = center
+}
+
+style handset {
+  width = 320px
+  height = 70%
+  padding = 24px 16px
+  border-radius = 28px
+  background-color = #111111
+  translate = 0 0
+  transition = translate 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)
+  @initial { translate = 0 120% }
+  @hide { translate = 0 120%; transition-duration = 0.28s }
+}
+
+style thread {
+  height = 100%
+  display = flex
+  flex-direction = column
+  gap = 8px
+  overflow-y = auto
+}
+
+style bubble {
+  max-width = 75%
+  padding = 6px 12px
+  border-radius = 14px
+  opacity = 1
+  transition-property = opacity, translate, layout
+  transition-duration = 0.38s
+  @initial { opacity = 0; translate = 0 12px }
+  @hide { opacity = 0; transition-duration = 0.22s }
+  #variant=earlier {
+    @initial { opacity = 1; translate = 0 0 }
+  }
+}
+
+style incoming {
+  align-self = flex-start
+  background-color = #3a3a3c
+  color = #f8f4ea
+}
+
+style outgoing {
+  align-self = flex-end
+  background-color = #e5bd30
+  color = #111111
+}
+
+style dots {
+  display = none
+}
+
+style typing {
+  @show {
+    transition-duration = 0.9s
+    > dots { display = block }
+    > text { display = none }
+  }
+}
+
+scene start
+  $: PLATFORM 4 -- NIGHT
+  [[mia@happy]]
+  MIA: You made it. I was starting to think you'd lost the ticket.
+  The doors hiss shut behind her.
+  [[mia@happy using fade]]
+  MIA: Come on, before the next one leaves.
+  [[sam@calm]]
+  SAM: I said I would come, didn't I?
+  [[mia@sad]]
+  MIA [left]: Well-- I mean--
+  [[sam@cross]]
+  SAM [right]: Seriously???
+  MIA [left]: Don't.
+  SAM [right]: I wasn't going to.
+  [[sam@calm]]
+  SAM: Fine. Let's go.
+  Sam's phone buzzes.
+  MIA [earlier]: change of plan >>
+  MIA [earlier]: don't get on the train >>
+  SAM [send]: Why not? >
+  MIA [receive]: slight problem
+  MIA [receive]: doors locked
+  SAM [send]: Anything you can do about it? >
+  MIA [receive]: maybe
+  SAM [send]: You know how to pick lo-- >>
+  MIA [receive]: don't ask
+  SAM [send]: Fine. >
+  Sam puts the phone away.
+end
