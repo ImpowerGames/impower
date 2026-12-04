@@ -4,8 +4,12 @@ import {
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import type AnimationHold from "./AnimationHold";
 
-const MOVES =
-  /^(?:translate|transform|scale|rotate|left|right|top|bottom|inset|width|height|min-width|max-width|min-height|max-height|(?:min-|max-)?(?:block|inline)-size|border(?:-[a-z]+)*-width$|margin|padding|flex|gap|row-gap|column-gap|grid|aspect-ratio|font-size|line-height|letter-spacing|word-spacing)/;
+const LOOKS =
+  /^(?:opacity|fill-opacity|stroke-opacity|stop-opacity|flood-opacity|(?:[a-z]+-)*color|fill|stroke|filter|backdrop-filter|box-shadow|text-shadow|mix-blend-mode|visibility)$/;
+
+const KEYFRAME_TIMING = new Set(["offset", "computedOffset", "easing", "composite"]);
+
+const movesProperty = (name: string) => !LOOKS.test(name);
 
 type Animated = Element & {
   getAnimations?: (options?: { subtree?: boolean }) => Animation[];
@@ -27,12 +31,14 @@ const cssName = (key: string) =>
 
 export const moves = (animation: Animation): boolean => {
   if ("transitionProperty" in animation) {
-    return MOVES.test(String((animation as CSSTransition).transitionProperty));
+    return movesProperty(String((animation as CSSTransition).transitionProperty));
   }
   const keyframes =
     (animation.effect as KeyframeEffect | null)?.getKeyframes?.() ?? [];
   return keyframes.some((keyframe) =>
-    Object.keys(keyframe).some((key) => MOVES.test(cssName(key))),
+    Object.keys(keyframe).some(
+      (key) => !KEYFRAME_TIMING.has(key) && movesProperty(key.startsWith("--") ? key : cssName(key)),
+    ),
   );
 };
 

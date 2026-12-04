@@ -1,8 +1,33 @@
 import { describe, expect, test } from "vitest";
 import { ShowingMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/ShowingMessage";
+import { moves } from "../../../spark-dom/src/classes/PresencePlayer";
 import { SHOWING_ATTRIBUTE } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { FakeTransition, playBeat as play } from "./transitionFakes.fixture";
+
+const MOVING = [
+  "row-gap",
+  "column-gap",
+  "border-top-width",
+  "border-inline-start-width",
+  "font-size",
+  "line-height",
+  "zoom",
+  "padding-top",
+  "margin-inline-start",
+  "inset-block-start",
+  "offset-distance",
+  "transform-origin",
+  "perspective",
+  "object-position",
+  "border-top-left-radius",
+  "--tilt",
+];
+
+const LOOKING = ["opacity", "color", "background-color", "border-top-color", "box-shadow", "visibility"];
+
+const keyframed = (keyframes: Record<string, unknown>[]) =>
+  ({ effect: { getKeyframes: () => keyframes, getComputedTiming: () => ({ endTime: 200 }) } }) as unknown as Animation;
 
 const SPOTS = `define ui as config with
   layouts_initial = { }
@@ -64,10 +89,8 @@ const stageTransitions = async (reduced: boolean) => {
   const move = new FakeTransition(actor, "left", 180);
   const fade = new FakeTransition(actor, "filter", 180);
   const earlier = new FakeTransition(actor, "left", 180);
-  const gaps = ["row-gap", "column-gap", "border-top-width", "border-inline-start-width", "font-size", "line-height"].map(
-    (property) => new FakeTransition(actor, property, 180),
-  );
-  const looks = ["border-top-color", "opacity"].map((property) => new FakeTransition(actor, property, 180));
+  const gaps = MOVING.map((property) => new FakeTransition(actor, property, 180));
+  const looks = LOOKING.map((property) => new FakeTransition(actor, property, 180));
   (doc as any).getAnimations = () => {
     const narrated = doc.querySelector(".action")?.textContent?.includes("Narration.");
     return (narrated ? [earlier, move, fade, ...gaps, ...looks] : [earlier]).filter((t) => t.playState === "running");
@@ -79,16 +102,13 @@ const stageTransitions = async (reduced: boolean) => {
 describe("the reader's reduced-motion setting and moves a line's style change starts (#2749)", () => {
   test("a move a line's style change starts ends at once, and a fade it starts still plays", async () => {
     const { move, fade, earlier, gaps, looks } = await stageTransitions(true);
-    expect(looks.map((t) => t.playState)).toEqual(["running", "running"]);
+    expect(Object.fromEntries(looks.map((t) => [t.transitionProperty, t.playState]))).toEqual(
+      Object.fromEntries(LOOKING.map((property) => [property, "running"])),
+    );
     expect(move.playState).toBe("finished");
-    expect(Object.fromEntries(gaps.map((t) => [t.transitionProperty, t.playState]))).toEqual({
-      "row-gap": "finished",
-      "column-gap": "finished",
-      "border-top-width": "finished",
-      "border-inline-start-width": "finished",
-      "font-size": "finished",
-      "line-height": "finished",
-    });
+    expect(Object.fromEntries(gaps.map((t) => [t.transitionProperty, t.playState]))).toEqual(
+      Object.fromEntries(MOVING.map((property) => [property, "finished"])),
+    );
     expect(fade.playState).toBe("running");
     expect(earlier.playState).toBe("running");
   });
@@ -98,6 +118,16 @@ describe("the reader's reduced-motion setting and moves a line's style change st
     expect(showing.split(" ")).toContain("action");
     expect(move.playState).toBe("finished");
     expect(fade.playState).toBe("running");
+  });
+
+  test("a keyframe animation counts as a move unless every property it animates is a look", () => {
+    const timing = { offset: 0, computedOffset: 0, easing: "linear", composite: "auto" };
+    expect(moves(keyframed([{ ...timing, opacity: "0" }, { ...timing, offset: 1, computedOffset: 1, opacity: "1" }]))).toBe(false);
+    expect(moves(keyframed([{ ...timing, backgroundColor: "red", boxShadow: "none" }]))).toBe(false);
+    expect(moves(keyframed([{ ...timing, opacity: "0", transform: "translateX(10px)" }]))).toBe(true);
+    expect(moves(keyframed([{ ...timing, cssOffset: "path('M0 0 L10 0')" }]))).toBe(true);
+    expect(moves(keyframed([{ ...timing, "--tilt": "4deg" }]))).toBe(true);
+    expect(moves(keyframed([{ ...timing, zoom: "1.2" }]))).toBe(true);
   });
 
   test("without the setting the move plays on", async () => {
