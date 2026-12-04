@@ -4,8 +4,6 @@ import { releaseStorageWorker, storageWorkerHarness } from "./storageWorkerHarne
 const services = vi.hoisted(() => ({
   fs: null as any,
   window: {
-    recordScriptChange: async () => undefined,
-    recordAssetChange: async () => undefined,
     openFileEditor: () => undefined,
     getActiveEditorForFile: () => undefined,
   },

@@ -8,9 +8,8 @@ How the editor is put together at runtime. For the build/serve machinery, see
 
 impower-dev is two things stacked together:
 
-1. **A Fastify server** (`src/api`) that serves the built static assets and a
-   few API routes (Google Drive sync, auth). In production it's the only
-   process; in dev it has Vite mounted as middleware.
+1. **A Fastify server** (`src/api`) serves the built static assets in production
+   and mounts Vite as middleware in development.
 2. **A Preact single-page app** (`src/pages/index.ts` → `src/modules/spark-editor`)
    that *is* the editor. It runs in the browser, talks to several **workers**
    and **iframes**. Its page shell is built to static HTML (SSG) with the
@@ -139,7 +138,7 @@ Each feature folder under `src/modules/spark-editor/components/` exposes one ent
 | Share page | `share/` |
 | Settings page and its sections | `settings/` |
 | Preview: top bar, game, screenplay, bar, saves, strip, route view | `preview/`, `preview-top-bar/`, `preview-game/`, `preview-screenplay/`, `preview-bar/`, `preview-saves/`, `preview-strip/`, `preview-route/` |
-| Save and sync status, Drive sync, conflicts | `drive-sync/`, `conflict-dialog/` |
+| Local save status and storage options | `local-storage/` |
 | Import progress and replacing a project | `import-progress-bar/`, `replace-project/` |
 | Recycle bin: deleted files and their Restore | `trash-panel/`, opened from the folder-path menu (`library-page/Trail.tsx`) |
 | Toasts | `snackbar-host/` |
@@ -285,14 +284,13 @@ export namespace Workspace {
   export const window: WorkspaceWindow = new WorkspaceWindow(Workspace); // window/UI state + the protocol bridge
   export const ls: WorkspaceLanguageServer = new WorkspaceLanguageServer(Workspace); // sparkdown-language-server worker
   export const fs: WorkspaceFileSystem = new WorkspaceFileSystem(ls, configuration); // opfs-workspace worker
-  export const sync = new WorkspaceSync();         //  Google Drive sync
   export const print = new WorkspacePrint();       //  sparkdown-screenplay-pdf worker
 }
 ```
 
 Each controller starts its worker at `getWorkerUrl(name, import.meta.env.BUILD_ID)` (`src/workers/workerUrl.ts`): `/<name>.<build>.js` in a production build, `/<name>.js` in development. See [Workers](./build-pipeline.md#workers).
 
-The controllers never import `Workspace` at runtime. Each receives what it uses through its constructor: `WorkspaceFileSystem` the language server and configuration, `WorkspaceWindow` and `WorkspaceLanguageServer` the namespace object itself, because the services they read (`fs` and `sync`, `configuration` and `window`) are constructed after them; they read those members only when a handler or method runs, by which time every member is assigned. `registerWorkspaceProtocol`, which `Workspace.ts` calls once the namespace is built, receives it the same way for the `ls` and `fs` its handlers use. The explicit member types stop TypeScript inferring them through the namespace they are passed.
+The controllers never import `Workspace` at runtime. Each receives what it uses through its constructor: `WorkspaceFileSystem` the language server and configuration, `WorkspaceWindow` and `WorkspaceLanguageServer` the namespace object itself, because the services they read (`fs` and `ls`, `configuration` and `window`) are constructed after them; they read those members only when a handler or method runs, by which time every member is assigned. `registerWorkspaceProtocol`, which `Workspace.ts` calls once the namespace is built, receives it the same way for the `ls` and `fs` its handlers use. The explicit member types stop TypeScript inferring them through the namespace they are passed.
 
 Importing `Workspace` instantiates three Workers, so it's import-time-heavy: tests construct the controllers directly with stubbed services, and mock `Workspace` only where the code under test reads the singleton (see [`adding-an-editor-feature.md`](./adding-an-editor-feature.md#testing)).
 

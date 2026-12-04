@@ -7,8 +7,9 @@ and the player.
 
 ## The web editor
 
-The web editor runs in the browser and on phones, and keeps each project on the
-device it was written on, with optional Google Drive sync. It has five pages:
+The web editor runs in the browser and on phones, and saves your work in this
+browser as you write. You can download a project backup and import it on another
+device. The editor has five pages:
 
 - **Story**: the script, with completion, hover previews, find and rename, the
   Outline, the Add menu for scenes, characters, images and sounds, and the Problems
@@ -19,7 +20,7 @@ device it was written on, with optional Google Drive sync. It has five pages:
 - **Share**: exports of the game and the screenplay.
 - **Settings**: themes, the script editor, keyboard shortcuts, the preview, the
   project's metadata and screenplay format, the Add menu's folders, file types, and
-  Save & sync.
+  Save & backup.
 
 Beside the page on wider screens, and as its own pane on phones, the preview plays
 the game from the line being written or shows

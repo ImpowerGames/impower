@@ -1,11 +1,9 @@
 import {
-  AccountIcon,
   BugIcon,
   Button,
   buttonVariants,
   CloseIcon,
   ComputerIcon,
-  DownloadIcon,
   DropdownContent,
   DropdownItem,
   DropdownLabel,
@@ -15,20 +13,17 @@ import {
   HelpIcon,
   MenuIcon,
   PencilIcon,
-  SignOutIcon,
 } from "@impower/impower-ui/components";
 import { useCoarsePointer } from "@impower/impower-ui/layout";
 import { useComputed } from "@preact/signals";
 import { useRef } from "preact/hooks";
-import { WorkspaceConstants } from "../../workspace/WorkspaceConstants";
 import workspace from "../../workspace/WorkspaceStore";
+import { localSaveLabel } from "../../workspace/saveStatus";
 import { RENAME_PROJECT, renameProject } from "./naming";
 import { withWindow } from "./workspaceWindow";
-import { useLocalSaveLabel, useSaveStatus } from "../drive-sync";
 
 export const REPORT_BUG_URL =
   "https://github.com/ImpowerGames/impower/issues/new";
-
 
 export type AppMenuProps = {
   trigger?: "rail" | "bar";
@@ -38,26 +33,15 @@ export default function AppMenu({ trigger = "rail" }: AppMenuProps) {
   const open = useComputed(
     () => !!workspace.state.value.screen?.appMenuOpen,
   ).value;
-  const label = useLocalSaveLabel();
-  const account = workspace.signals.account.value;
-  const signinLabel = workspace.signals.signinLabel.value;
-  const offline = !!account?.offline;
-  const pickingResource = useComputed(
-    () => !!workspace.state.value.screen?.pickingResource,
-  ).value;
+  const label = localSaveLabel(workspace.signals.storageStatus.value);
   const openingGuide = useRef(false);
   const renaming = useRef(false);
   const coarse = useCoarsePointer();
-  const projectId = workspace.signals.projectId.value;
-  const onDrive =
-    !!projectId && projectId !== WorkspaceConstants.LOCAL_PROJECT_ID;
-  const driveStatus = useSaveStatus();
-
   const setOpen = (next: boolean) =>
     void withWindow((win) => win.setAppMenuOpen(next));
 
   return (
-    <DropdownRoot open={open && !pickingResource} onOpenChange={setOpen}>
+    <DropdownRoot open={open} onOpenChange={setOpen}>
       <DropdownTrigger asChild>
         {trigger === "bar" ? (
           <Button
@@ -65,7 +49,6 @@ export default function AppMenu({ trigger = "rail" }: AppMenuProps) {
             size="icon"
             aria-label="App menu"
             title="App menu"
-            disabled={pickingResource}
             class="text-ink"
           >
             <MenuIcon />
@@ -73,7 +56,6 @@ export default function AppMenu({ trigger = "rail" }: AppMenuProps) {
         ) : (
           <Button
             variant="quiet"
-            disabled={pickingResource}
             class="h-11 w-full justify-start gap-[9px] px-[7px] py-0 text-[13px] font-normal text-muted group-data-[sidebar=collapsed]/sidebar:w-11 group-data-[sidebar=collapsed]/sidebar:justify-center group-data-[sidebar=collapsed]/sidebar:px-0"
           >
             <span class="flex size-7 flex-none items-center justify-center rounded-control border border-edge bg-panel [&_svg]:size-[17px]!">
@@ -114,63 +96,19 @@ export default function AppMenu({ trigger = "rail" }: AppMenuProps) {
             <CloseIcon />
           </DropdownItem>
         </DropdownLabel>
-        {account ? (
-          <>
-            <DropdownLabel class="flex flex-row items-center gap-3">
-              <span class="flex size-8 flex-none items-center justify-center overflow-hidden rounded-full border border-edge [&_svg]:size-4">
-                {account.photoUrl ? (
-                  <img
-                    src={account.photoUrl}
-                    alt=""
-                    referrerpolicy="no-referrer"
-                    class="size-full object-cover"
-                  />
-                ) : (
-                  <AccountIcon />
-                )}
-              </span>
-              <span class="flex min-w-0 flex-1 flex-col">
-                <span class="[--fade:20px] fade-edge text-[13px]/[1.4] font-semibold">
-                  {account.displayName || account.email}
-                </span>
-                <span class="[--fade:20px] fade-edge text-[12px]/[1.5] text-muted">
-                  {onDrive && driveStatus ? driveStatus.text : account.email}
-                </span>
-              </span>
-            </DropdownLabel>
-            <DropdownItem
-              disabled={offline}
-              onSelect={() => void withWindow((win) => win.openProjectFromDrive())}
-            >
-              <DownloadIcon />
-              Open a project from Drive
-            </DropdownItem>
-            <DropdownItem
-              onSelect={() => void withWindow((win) => win.signOutOfGoogleDrive())}
-            >
-              <SignOutIcon />
-              Sign out
-            </DropdownItem>
-          </>
-        ) : (
-          <DropdownItem
-            onSelect={() => void withWindow((win) => win.signInToGoogleDrive())}
-          >
-            <AccountIcon />
-            {signinLabel}
-          </DropdownItem>
-        )}
         {coarse && (
-          <DropdownItem
-            onSelect={() => {
-              renaming.current = true;
-            }}
-          >
-            <PencilIcon />
-            {RENAME_PROJECT}
-          </DropdownItem>
+          <>
+            <DropdownItem
+              onSelect={() => {
+                renaming.current = true;
+              }}
+            >
+              <PencilIcon />
+              {RENAME_PROJECT}
+            </DropdownItem>
+            <DropdownSeparator />
+          </>
         )}
-        <DropdownSeparator />
         <DropdownItem
           onSelect={() => {
             openingGuide.current = true;

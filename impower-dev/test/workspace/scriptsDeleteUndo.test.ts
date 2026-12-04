@@ -64,8 +64,6 @@ const fs = vi.hoisted(() => ({
 }));
 
 const window = vi.hoisted(() => ({
-  recordScriptChange: async () => undefined,
-  recordAssetChange: async () => undefined,
   openFileEditor: () => undefined,
   getActiveEditorForFile: () => undefined,
 }));

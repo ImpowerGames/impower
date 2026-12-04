@@ -71,7 +71,6 @@ vi.mock("../../src/modules/spark-editor/workspace/Workspace", async () => {
           calls.finds += 1;
         },
       },
-      sync: { google: { getCurrentAccount: async () => null } },
       window: shellWindow(() => env.store, {
         navigateTo: (route: string) => {
           calls.routes.push(route);
@@ -189,7 +188,7 @@ beforeEach(() => {
     {
       ...workspace.current,
       project: { ...workspace.current.project, id: "local", name: "My story" },
-      sync: { status: "cached" },
+      storage: { status: "cached" },
       screen: {},
       preview: { ...workspace.current.preview, revealed: false },
       panes: {

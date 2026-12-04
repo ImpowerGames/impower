@@ -14,7 +14,7 @@ The old editor (impower.dev today) uses Logic, assets, URL, cache, Untitled Game
 | cache | `saved` | Save captions: `Draft saved` (app.js:614), `Saved locally` (app.js:619), `Saved to this device` (app.js:2319). The word cache appears in no interface copy. |
 | Untitled Game | `Untitled story` | Default project name in the top bar name field (app.js:350); default title in the project data (folio-project.js:30). Notes: folio/decisions.md:163. |
 | Paper (theme id `paper`) | `Sepia` | Settings, Appearance, Theme grid (folio-themes.js:11); the Chalk note names it again (folio-themes.js:20). The id stays `paper` in the source (folio-themes.js:11). `Paper` is still the name of one option of Settings, Preview, Screenplay paper color (folio-settings.js:520); that is a different setting. |
-| upload, uploading, uploads | Add, adding, added | Not in the prototype's notes: the maintainer's decision of 2026-11-13, because adding a file saves it on this device and sends nothing online. Live in the editor: `Add files from this device`, `Adding ` + done + ` of ` + total, `Added files`, `Close added files`, the Assets empty states and `Add files here…` (see Assets). Syncing with Google Drive does send files online and keeps its own words. |
+| upload, uploading, uploads | Add, adding, added | Not in the prototype's notes: the maintainer's decision of 2026-11-13, because adding a file saves it on this device and sends nothing online. Live in the editor: `Add files from this device`, `Adding ` + done + ` of ` + total, `Added files`, `Close added files`, the Assets empty states and `Add files here…` (see Assets). |
 
 The prototype's own notes state these further renames. The live markup is checked against each.
 

@@ -76,8 +76,7 @@ function fakeWorkspace() {
     onPublishedDiagnostics: () => () => {},
     getVariantPicture: vi.fn(async () => null),
   };
-  const window = { recordScriptChange: vi.fn(), recordAssetChange: vi.fn() };
-  const assets = new WorkspaceAssets({ fs, ls, window, autoRenameFiles: () => true } as never);
+  const assets = new WorkspaceAssets({ fs, ls, autoRenameFiles: () => true } as never);
   return { assets, fs, ls };
 }
 
