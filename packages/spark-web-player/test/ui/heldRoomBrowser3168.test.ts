@@ -1,0 +1,167 @@
+// @vitest-environment node
+import { build } from "esbuild";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium, type Browser, type Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+
+interface Box {
+  top: number;
+  bottom: number;
+  height: number;
+}
+
+interface Sample {
+  shown: string;
+  handset: Box;
+  compose: Box;
+  draft: Box & {
+    visibility: string;
+    opacity: number;
+    presence: string | null;
+    text: string;
+    lines: number;
+  };
+  rule: { visibility: string };
+  messages: (Box & { text: string })[];
+}
+
+const REPLY = "Anything you can do about it? Because I would rather not wait out here all night.";
+
+const EXAMPLE = `layout phone {
+  handset {
+    stream.thread {
+      dialogue.bubble.incoming #variant=receive { text }
+      dialogue.bubble.outgoing #variant=send { text }
+    }
+    compose {
+      dialogue.draft #variant=send #clear {
+        rule
+        text
+      }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+}
+
+style handset { width = 220px }
+
+style rule { height = 2px; background-color = #888888 }
+
+style draft {
+  transition = opacity 0.2s
+  @initial { opacity = 0 }
+  @hide { opacity = 0 }
+}
+
+scene start
+  [[open phone]]
+  MIA [receive]: slight problem
+  MIA [receive]: doors locked
+  SAM [send]: ${REPLY} >
+end
+`;
+
+let outDir: string;
+let browser: Browser;
+let css: string;
+
+beforeAll(async () => {
+  outDir = mkdtempSync(join(tmpdir(), "held-room-"));
+  await build({
+    entryPoints: [resolve(__dirname, "harness/heldRoomPage.ts")],
+    bundle: true,
+    format: "iife",
+    outfile: join(outDir, "page.js"),
+    loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
+    logLevel: "silent",
+  });
+  writeFileSync(
+    join(outDir, "page.html"),
+    `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="page.js"></script></body>`,
+  );
+  css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
+  browser = await chromium.launch();
+}, 180_000);
+
+afterAll(async () => {
+  await browser?.close();
+  rmSync(outDir, { recursive: true, force: true });
+});
+
+const call = <T = unknown>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
+  page.evaluate(
+    ({ name, args }) => (window as any).heldRoomProbe[name](...args),
+    { name, args },
+  ) as Promise<T>;
+
+const near = (actual: number, expected: number, label: string) =>
+  expect(Math.abs(actual - expected), `${label}: ${actual} against ${expected}`).toBeLessThan(0.6);
+
+describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () => {
+  let page: Page;
+  let first: Sample;
+  let locked: Sample;
+  let starting: Sample;
+  let settled: Sample;
+
+  beforeAll(async () => {
+    const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
+    page = await context.newPage();
+    page.on("pageerror", (error) => console.error(error.message));
+    await page.goto(pathToFileURL(join(outDir, "page.html")).href);
+    await page.waitForFunction(() => "heldRoomProbe" in window);
+    first = await call<Sample>(page, "start", EXAMPLE, css, "position: relative; width: 640px; height: 480px;");
+    locked = await call<Sample>(page, "untilStarts", "doors locked");
+    starting = await call<Sample>(page, "untilStarts", REPLY);
+    settled = await call<Sample>(page, "finish");
+  }, 120_000);
+
+  afterAll(async () => {
+    await page?.context().close();
+  });
+
+  test("the draft holds a reply that takes more than one line, from the run's first line", () => {
+    expect(first.shown).toBe("slight problem");
+    expect(first.draft.text).toBe(REPLY);
+    expect(first.draft.lines).toBeGreaterThan(1);
+    expect(first.draft.visibility).toBe("hidden");
+    expect(settled.draft.lines).toBe(first.draft.lines);
+  });
+
+  test("the draft's box and the strip's box are the same size before and after the reply starts", () => {
+    for (const sample of [locked, starting, settled]) {
+      near(sample.draft.height, first.draft.height, `draft height while "${sample.shown}" shows`);
+      near(sample.draft.top, first.draft.top, `draft top while "${sample.shown}" shows`);
+      near(sample.compose.height, first.compose.height, `strip height while "${sample.shown}" shows`);
+      near(sample.compose.top, first.compose.top, `strip top while "${sample.shown}" shows`);
+    }
+  });
+
+  test("the messages keep their place when the reply starts", () => {
+    for (const message of locked.messages) {
+      const later = starting.messages.find((m) => m.text === message.text);
+      expect(later, `"${message.text}" still shown`).toBeDefined();
+      near(later!.top, message.top, `"${message.text}" top`);
+    }
+  });
+
+  test("the draft's @initial look applies when the reply starts and not before, and the rule is unseen while the room is held", () => {
+    for (const sample of [first, locked]) {
+      expect(sample.draft.presence, `while "${sample.shown}" shows`).toBeNull();
+      expect(sample.draft.opacity, `while "${sample.shown}" shows`).toBe(1);
+      expect(sample.rule.visibility, `while "${sample.shown}" shows`).toBe("hidden");
+    }
+    expect(starting.draft.visibility).toBe("visible");
+    expect(starting.draft.presence).toBe("initial");
+    expect(starting.draft.opacity).toBeLessThan(1);
+    expect(starting.rule.visibility).toBe("visible");
+    expect(settled.draft.opacity).toBe(1);
+  });
+});
