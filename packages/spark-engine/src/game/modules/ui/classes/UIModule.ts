@@ -538,6 +538,13 @@ export interface LineLabels {
 const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boolean =>
   a?.variant === b?.variant && a?.speaker === b?.speaker;
 
+const aheadLine = (beat: Instructions): StreamAheadLine => {
+  const line: StreamAheadLine = { text: beat.text ?? {} };
+  if (beat.variant) line.variant = beat.variant;
+  if (beat.speaker?.character) line.speaker = beat.speaker.character;
+  return line;
+};
+
 export interface LineText extends LineLabels {
   text: TextState[];
 }
@@ -10299,6 +10306,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected _presented?: { instant: boolean; time?: number; lag?: number };
 
+      protected _line?: StreamAheadLine;
+
       protected _loaded = false;
 
       protected _resumed = false;
@@ -10320,6 +10329,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       loaded(): void {
         this._loaded = true;
         this._reveals.clear();
+        this._line = undefined;
         for (const stream of Object.values($._state.streams ?? {})) {
           if (stream.next !== undefined) {
             continue;
@@ -10364,6 +10374,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const live: Record<string, StreamState> = {};
         const runs = new Map<string, StreamRunState>();
         const aheads: Record<string, StreamAheadLine[]> = {};
+        this._line = aheadLine(instructions);
         for (const layout of $.openedLayoutsAfter(events)) {
           const own = events.filter((event) => event.name === layout);
           const closed = own.some((event) => event.control === LayoutVerb.close);
@@ -10387,12 +10398,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const kept =
             repeated || instructions.hold
               ? $._state.streamAhead?.[layout]
-              : lane?.ahead.map((next): StreamAheadLine => {
-                  const line: StreamAheadLine = { text: next.text ?? {} };
-                  if (next.variant) line.variant = next.variant;
-                  if (next.speaker?.character) line.speaker = next.speaker.character;
-                  return line;
-                });
+              : lane?.ahead.map(aheadLine);
           if (kept && kept.length > 0) {
             aheads[layout] = kept;
           }
@@ -10606,7 +10612,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             return false;
           };
           const claimed = new Set<Element>();
-          for (const { text, ...line } of ahead) {
+          const lines = this._line ? [this._line, ...ahead] : ahead;
+          const first = lines.length - ahead.length;
+          for (const [index, { text, ...line }] of lines.entries()) {
             for (const [target, events] of Object.entries(text)) {
               if (target.startsWith("choice ")) {
                 continue;
@@ -10617,6 +10625,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 }
                 claimed.add(el);
                 if (
+                  index >= first &&
                   $.contentsOf(el).size === 0 &&
                   (el === settled || (!$._leaving.has(el) && !$._presence.get(el)?.leave))
                 ) {

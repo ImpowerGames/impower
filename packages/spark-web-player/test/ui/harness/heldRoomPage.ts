@@ -191,6 +191,17 @@ async function untilStarts(text: string) {
   return sample();
 }
 
+async function untilDraftShows() {
+  for (let i = 0; i < 200; i += 1) {
+    const now = sample();
+    if (now.draft.visibility === "visible") {
+      return now;
+    }
+    await tick(20);
+  }
+  throw new Error(`the draft never showed, at "${shown()}"`);
+}
+
 async function finish() {
   for (const animation of document.getAnimations()) {
     if (Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))) {
@@ -211,5 +222,6 @@ async function finish() {
   tick,
   sample,
   untilStarts,
+  untilDraftShows,
   finish,
 };

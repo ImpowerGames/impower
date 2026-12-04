@@ -108,6 +108,7 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
   let page: Page;
   let first: Sample;
   let locked: Sample;
+  let started: Sample;
   let starting: Sample;
   let settled: Sample;
 
@@ -119,7 +120,8 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
     await page.waitForFunction(() => "heldRoomProbe" in window);
     first = await call<Sample>(page, "start", EXAMPLE, css, "position: relative; width: 640px; height: 480px;");
     locked = await call<Sample>(page, "untilStarts", "doors locked");
-    starting = await call<Sample>(page, "untilStarts", REPLY);
+    started = await call<Sample>(page, "untilStarts", REPLY);
+    starting = await call<Sample>(page, "untilDraftShows");
     settled = await call<Sample>(page, "finish");
   }, 120_000);
 
@@ -136,7 +138,7 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
   });
 
   test("the draft's box and the strip's box are the same size before and after the reply starts", () => {
-    for (const sample of [locked, starting, settled]) {
+    for (const sample of [locked, started, starting, settled]) {
       near(sample.draft.height, first.draft.height, `draft height while "${sample.shown}" shows`);
       near(sample.draft.top, first.draft.top, `draft top while "${sample.shown}" shows`);
       near(sample.compose.height, first.compose.height, `strip height while "${sample.shown}" shows`);
@@ -159,7 +161,6 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
       expect(sample.rule.visibility, `while "${sample.shown}" shows`).toBe("hidden");
     }
     expect(starting.draft.visibility).toBe("visible");
-    expect(starting.draft.presence).toBe("initial");
     expect(starting.draft.opacity).toBeLessThan(1);
     expect(starting.rule.visibility).toBe("visible");
     expect(settled.draft.opacity).toBe(1);

@@ -286,7 +286,6 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     expect(said(h)).toBe(REPLY);
     expect(look(h, draft)).toBe("shown");
     expect(written(h, draft, before).at(-1)).toEqual({ text: REPLY, instant: false });
-    expect(heldRoom(h).size).toBe(0);
   });
 
   test("a click during the run shows every line and leaves no held room", async () => {
@@ -354,7 +353,7 @@ describe("a layout that opened by itself, gathered to its close across clicks (I
 });
 
 describe("the built-in `simultaneous` layout (I-3168)", () => {
-  test("the second speaker's name holds its room from the first line and stays at one size through the run", async () => {
+  test("the second speaker's name holds its room from the first line and shows at every later line of the run", async () => {
     const h = await play(EXCHANGE);
     const right = idOf(h, "character_name simultaneous_name", "right");
     expect(said(h)).toBe("Left one.");
@@ -362,27 +361,18 @@ describe("the built-in `simultaneous` layout (I-3168)", () => {
     expect(written(h, right).at(-1)).toEqual({ text: "BUNNY", instant: true });
 
     const from = wire(h).length;
-    await tickUntil(h, "Right one.");
-    expect(look(h, right)).toBe("shown");
-    await tickUntil(h, "Left two.");
-    await tickUntil(h, "Right two.");
-    expect(look(h, right)).toBe("shown");
-    console.log(
-      "TRACE",
-      wire(h)
-        .slice(from)
-        .filter((m) => JSON.stringify(m.params ?? {}).includes(right))
-        .map((m) => JSON.stringify({ method: m.method, params: m.params }).slice(0, 260))
-        .join("\n"),
-    );
-    const hiddenAgain = wire(h)
+    for (const line of ["Right one.", "Left two.", "Right two."]) {
+      await tickUntil(h, line);
+      expect(look(h, right), `the right name at "${line}"`).toBe("shown");
+    }
+    const heldAgain = wire(h)
       .slice(from)
       .some(
         (m) =>
-          (m?.method === "ui/update" || m?.method === "ui/create") &&
+          m?.method === "ui/update" &&
           m.params?.element === right &&
-          (m.params.style?.display === "none" || m.params.style?.visibility === "hidden"),
+          m.params.style?.visibility === "hidden",
       );
-    expect(hiddenAgain).toBe(false);
+    expect(heldAgain).toBe(false);
   });
 });

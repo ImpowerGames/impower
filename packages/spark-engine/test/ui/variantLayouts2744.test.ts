@@ -100,6 +100,17 @@ const writtenTo = (h: Harness, target: string, id: string): string[] =>
     .map((m: any) => (m.params.instructions ?? []).map((i: any) => i.text ?? "").join(""))
     .filter((text, index, all) => text !== "" || all.slice(0, index).some(Boolean));
 
+const visibilityOf = (h: Harness, id: string): unknown =>
+  wire(h.messages)
+    .filter(
+      (m: any) =>
+        (m?.method === "ui/create" || m?.method === "ui/update") &&
+        m.params?.element === id &&
+        m.params.style &&
+        "visibility" in m.params.style,
+    )
+    .at(-1)?.params.style.visibility;
+
 const nameElement = (h: Harness, variant: string): string => {
   const element = created(h, "character_name simultaneous_name")
     .filter((params) => params.attributes?.["data-variant"] === variant)
@@ -595,7 +606,7 @@ end
 });
 
 describe("the built-in exchange shows each name on its own side (I-2744)", () => {
-  test("the right name is absent until the right side's first line starts, and both stay until the exchange closes", async () => {
+  test("the right name holds its room unseen until the right side's first line starts, and both stay until the exchange closes", async () => {
     const h = await play(`${DEFS}
 scene start
   RAFFLES [left]: a1
@@ -610,15 +621,17 @@ end
     const left = nameElement(h, "left");
     const right = nameElement(h, "right");
     expect(writtenTo(h, "character_name", left)).toEqual(["RAFFLES"]);
-    expect(writtenTo(h, "character_name", right)).toEqual([]);
+    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY"]);
+    expect(visibilityOf(h, right)).toBe("hidden");
     await tickUntil(h, "b1");
     await typed(h);
-    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY"]);
+    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY", "BUNNY"]);
+    expect(visibilityOf(h, right)).toBeNull();
     expect(writtenTo(h, "character_name", left)).toEqual(["RAFFLES"]);
     await tickUntil(h, "a2");
     await typed(h);
     expect(writtenTo(h, "character_name", left)).toEqual(["RAFFLES", "", "RAFFLES"]);
-    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY"]);
+    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY", "BUNNY"]);
     expect(ui(h)._state.lineText?.character_name?.map((line: any) => line.variant)).toEqual([
       "right",
       "left",
@@ -630,10 +643,12 @@ end
     expect(shown(h)).toBe("a3");
     const right3 = nameElement(h, "right");
     expect(right3).not.toBe(right);
-    expect(writtenTo(h, "character_name", right3)).toEqual([]);
+    expect(writtenTo(h, "character_name", right3)).toEqual(["BUNNY"]);
+    expect(visibilityOf(h, right3)).toBe("hidden");
     await tickUntil(h, "b3");
     await typed(h);
-    expect(writtenTo(h, "character_name", right3)).toEqual(["BUNNY"]);
+    expect(writtenTo(h, "character_name", right3)).toEqual(["BUNNY", "BUNNY"]);
+    expect(visibilityOf(h, right3)).toBeNull();
   });
 });
 
@@ -745,7 +760,7 @@ end
     expect(hidden.at(-1)).toBeNull();
   });
 
-  test("at the first line of a second exchange shows no name left over from the first", async () => {
+  test("at the first line of a second exchange shows no name left over from the first, and holds the right name's room for its line", async () => {
     const source = `${DEFS}
 scene start
   RAFFLES [left]: a1
@@ -766,7 +781,8 @@ end
     await flushMicrotasks(30);
     expect(mounted(h)).toEqual(["simultaneous"]);
     expect(writtenTo(h, "character_name", nameElement(h, "left"))).toContain("RAFFLES");
-    expect(writtenTo(h, "character_name", nameElement(h, "right"))).toEqual([]);
+    expect(writtenTo(h, "character_name", nameElement(h, "right"))).toEqual(["BUNNY"]);
+    expect(visibilityOf(h, nameElement(h, "right"))).toBe("hidden");
     expect(ui(h)._state.lineText?.character_name?.map((saved: any) => saved.variant)).toEqual([
       "left",
     ]);
