@@ -115,3 +115,54 @@ describe("a speaker after leading directives is named without them, and the line
     ]);
   });
 });
+
+const illustrationSequence = (beat: Instructions | undefined) =>
+  (beat?.image?.["illustration"] ?? []).map((entry) =>
+    [entry.control, ...(entry.assets ?? [])].join(" "),
+  );
+
+describe("each line's leading cue directives run on the beat that line owns (#3179)", () => {
+  test("a joined explicit cue runs the second line's directives", async () => {
+    const [beat] = await play(`  ADA: First ..\n  [[show illustration picture]] ADA: .. again. >`, 1);
+    expect(readText(beat, "dialogue")).toBe("First again.");
+    expect(beat?.speaker?.character).toBe("ada");
+    expect(effects(beat)).toEqual([["picture"], []]);
+  });
+
+  test("a joined explicit cue runs the directives of both lines once each", async () => {
+    const [beat] = await play(
+      `  ((stop music)) ADA: First ..\n  [[show illustration picture]] ADA: .. again. >`,
+      1,
+    );
+    expect(readText(beat, "dialogue")).toBe("First again.");
+    expect(effects(beat)).toEqual([["picture"], ["stop"]]);
+  });
+
+  test("a joined line's leading directives run after the earlier line's body directives", async () => {
+    const [beat] = await play(
+      `  ADA: First [[hide illustration]] ..\n  [[show illustration picture]] ADA: .. again. >`,
+      1,
+    );
+    expect(readText(beat, "dialogue")).toBe("First again.");
+    expect(illustrationSequence(beat)).toEqual(["hide", "show picture"]);
+  });
+
+  test("a joined line after an implicit continuation runs its own directives once", async () => {
+    const [beat] = await play(
+      `  ADA: One ..\n  .. two ..\n  [[show illustration picture]] ADA: .. three. >`,
+      1,
+    );
+    expect(readText(beat, "dialogue")).toBe("One two three.");
+    expect(illustrationSequence(beat)).toEqual(["show picture"]);
+  });
+
+  test("a cue whose body has no text runs its directives beside the body's", async () => {
+    const [beat] = await play(`  [[show illustration picture]] ADA: ((stop music))`, 1);
+    expect(effects(beat)).toEqual([["picture"], ["stop"]]);
+  });
+
+  test("a line after an action carry runs its own cue's directives", async () => {
+    const beats = await play(`  Hold on .. >\n  [[show illustration picture]] ADA: .. tight.`, 2);
+    expect(beats.map(effects)).toEqual([[[], []], [["picture"], []]]);
+  });
+});

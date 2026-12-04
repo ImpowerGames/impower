@@ -715,26 +715,49 @@ export class InterpreterModule extends Module<
     if (tables.length > 0) {
       this._state.routing = group == null ? routing : { ...routing, group };
     }
-    const directives = tables
-      .map((table) => {
-        const target = read(table, "target");
-        const declaration = read(table, "character");
-        return typeof target === "string" &&
-          target &&
-          typeof declaration === "string" &&
-          declaration &&
-          read(table, "inherit") !== true &&
-          read(table, "repeats") !== true
-          ? (this.resolveCue(declaration).directives ?? "")
-          : "";
-      })
-      .join("");
+    const leadingDirectives = (table: Value): string => {
+      const target = read(table, "target");
+      const declaration = read(table, "character");
+      return typeof target === "string" &&
+        target &&
+        typeof declaration === "string" &&
+        declaration &&
+        read(table, "inherit") !== true &&
+        read(table, "repeats") !== true
+        ? (this.resolveCue(declaration).directives ?? "")
+        : "";
+    };
+    const routedIndex = routed === undefined ? -1 : tables.indexOf(routed);
+    let directives = "";
+    let joinedText = "";
+    const insertions: { at: number; directives: string }[] = [];
+    tables.forEach((table, index) => {
+      const own = leadingDirectives(table);
+      if (own && index <= routedIndex) {
+        directives += own;
+      } else if (own) {
+        insertions.push({ at: joinedText.length, directives: own.trim() });
+      }
+      const text = read(table, "text");
+      if (typeof text === "string") joinedText += text;
+    });
+    let directedContent = content;
+    if (content.startsWith(joinedText)) {
+      for (const insertion of insertions.reverse()) {
+        directedContent =
+          directedContent.slice(0, insertion.at) +
+          insertion.directives +
+          directedContent.slice(insertion.at);
+      }
+    } else {
+      directives += insertions.map((insertion) => insertion.directives).join("");
+    }
     const extending = tables.findLast((table) => read(table, "extend") === true);
     const extendText = read(extending, "text");
     this.appendBeat(
       routing.target,
       routing.character,
-      content,
+      directedContent,
       choices,
       pause,
       extending
