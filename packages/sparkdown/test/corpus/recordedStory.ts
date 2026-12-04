@@ -1,5 +1,6 @@
 import { relative, sep } from "node:path";
 import { afterAll, type RunnerTestCase, type TaskContext } from "vitest";
+import { getCurrentTest } from "vitest/suite";
 import { withTestExternals } from "../engineUnderTest";
 import { CaseExistsError } from "./caseFiles";
 import { caseIdOf, type Files, type Layer } from "./caseFormat";
@@ -37,14 +38,20 @@ export interface RecordedTask {
   readonly fails?: boolean;
   readonly retry?: number;
   readonly repeats?: number;
+  readonly concurrent?: boolean;
 }
 
 export const passedFinally = (test: RecordedTask): boolean => test.result?.state === "pass" && !test.fails;
 
-export const testUnrecordableReason = (test: RecordedTask): string | null =>
-  (test.retry ?? 0) > 0 || (test.repeats ?? 0) > 0 || (test.result?.retryCount ?? 0) > 0
-    ? "it is retried or repeated, and every attempt runs as the same test, so its stories cannot be tied to the attempt that passed"
-    : null;
+export const testUnrecordableReason = (test: RecordedTask): string | null => {
+  if ((test.retry ?? 0) > 0 || (test.repeats ?? 0) > 0 || (test.result?.retryCount ?? 0) > 0) {
+    return "it is retried or repeated, and every attempt runs as the same test, so its stories cannot be tied to the attempt that passed";
+  }
+  if (test.concurrent) {
+    return "it runs concurrently with other tests, so the steps of its story cannot be tied to the test that ran them";
+  }
+  return null;
+};
 
 export class CaseRecorder {
   protected readonly _made: MadeStory[] = [];
@@ -121,7 +128,7 @@ export const recordedStory = (
   const program = new CaseProgram(
     new Map([...sources].map(([path, text]) => [path, withTestExternals(text)])),
   );
-  const story = new CorpusStory(program, sources, () => context.task.result?.state === "run");
+  const story = new CorpusStory(program, sources, () => getCurrentTest() === context.task);
   recorder?.track(context, story, layer);
   return { story, program };
 };

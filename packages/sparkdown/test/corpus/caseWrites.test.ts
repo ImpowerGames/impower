@@ -33,6 +33,14 @@ const freshRoot = (): string => {
   return root;
 };
 
+const unlink = (link: string): void => {
+  if (process.platform === "win32") {
+    fs.rmdirSync(link);
+  } else {
+    fs.unlinkSync(link);
+  }
+};
+
 const refusal = (root: string): string =>
   `${AREA}/a-case already has ${caseFolder(root, caseOf(""))}; delete that folder to write the case again.`;
 
@@ -66,21 +74,32 @@ describe("writing a case", () => {
     expect(() => writeCase(root, caseOf(START))).toThrow(refusal(root));
   });
 
-  test("lists a case written through a linked area, where it was written", () => {
+  test("refuses a linked area for writing, reading and listing alike, its target gone or not", () => {
     const root = freshRoot();
     const elsewhere = freshRoot();
+    const plain = caseOf(START);
+    writeCase(root, { ...plain, area: "plain", marks: { ...plain.marks, area: "plain" } });
     const area = join(root, "cases", AREA);
-    fs.mkdirSync(join(root, "cases"), { recursive: true });
     fs.symlinkSync(elsewhere, area, "junction");
+    const linked = `cases/${AREA} is a link, and the corpus holds only plain folders.`;
+    expect(() => writeCase(root, caseOf(START))).toThrow(linked);
+    expect(fs.readdirSync(elsewhere)).toEqual([]);
+    expect(() => readCase(root, caseOf(""))).toThrow(linked);
+    expect(() => listCases(root)).toThrow(linked);
+    fs.rmdirSync(elsewhere);
+    expect(() => listCases(root)).toThrow(linked);
+    unlink(area);
+    expect(listCases(root)).toEqual([{ area: "plain", name: "a-case" }]);
+  });
+
+  test("refuses to read a case that holds a link", () => {
+    const root = freshRoot();
+    const elsewhere = freshRoot();
     writeCase(root, caseOf(START));
-    expect(listCases(root)).toEqual([{ area: AREA, name: "a-case" }]);
-    expect(fs.readdirSync(elsewhere)).toEqual(["a-case"]);
-    expect(readCase(root, caseOf("")).project.get(MAIN_FILE)).toBe(START);
-    if (process.platform === "win32") {
-      fs.rmdirSync(area);
-    } else {
-      fs.unlinkSync(area);
-    }
+    const inner = join(caseFolder(root, caseOf("")), "inner");
+    fs.symlinkSync(elsewhere, inner, "junction");
+    expect(() => readCase(root, caseOf(""))).toThrow(`cases/${AREA}/a-case/inner is a link, and the corpus holds only plain folders.`);
+    unlink(inner);
   });
 
   test("refuses a case whose folder is a link, and writes nothing where it points", () => {

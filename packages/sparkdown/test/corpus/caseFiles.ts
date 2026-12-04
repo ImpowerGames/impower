@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   EDITS_FOLDER,
@@ -44,13 +44,35 @@ export const caseFolder = (corpusRoot: string, ref: CaseRef): string =>
 const byPath = <T>(entries: Iterable<[string, T]>): Map<string, T> =>
   new Map([...entries].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
-const foldersIn = (folder: string): string[] =>
-  existsSync(folder)
-    ? readdirSync(folder, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory() || (entry.isSymbolicLink() && statSync(join(folder, entry.name)).isDirectory()))
-        .map((entry) => entry.name)
-        .sort()
-    : [];
+const linkRefusal = (path: string): string => `${path} is a link, and the corpus holds only plain folders.`;
+
+const refuseLink = (corpusRoot: string, path: string): void => {
+  if (lstatSync(join(corpusRoot, ...path.split("/")), { throwIfNoEntry: false })?.isSymbolicLink()) {
+    throw new Error(linkRefusal(path));
+  }
+};
+
+const refuseLinksTo = (corpusRoot: string, ref: CaseRef, depth: 2 | 3): void => {
+  [CASES_FOLDER, `${CASES_FOLDER}/${ref.area}`, `${CASES_FOLDER}/${ref.area}/${ref.name}`]
+    .slice(0, depth)
+    .forEach((path) => refuseLink(corpusRoot, path));
+};
+
+const foldersIn = (corpusRoot: string, path: string): string[] => {
+  const folder = join(corpusRoot, ...path.split("/"));
+  if (!existsSync(folder)) {
+    return [];
+  }
+  const entries = readdirSync(folder, { withFileTypes: true });
+  const link = entries.find((entry) => entry.isSymbolicLink());
+  if (link) {
+    throw new Error(linkRefusal(`${path}/${link.name}`));
+  }
+  return entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+};
 
 const filesUnder = (folder: string, id: string): Map<string, string> => {
   const files: [string, string][] = [];
@@ -61,6 +83,9 @@ const filesUnder = (folder: string, id: string): Map<string, string> => {
     }
     for (const entry of entries) {
       const path = `${prefix}${entry.name}`;
+      if (entry.isSymbolicLink()) {
+        throw new Error(linkRefusal(`${CASES_FOLDER}/${id}/${path}`));
+      }
       if (entry.isDirectory()) {
         walk(join(inside, entry.name), `${path}/`);
       } else {
@@ -304,13 +329,17 @@ export const caseFilesOf = (corpusCase: CorpusCase): Files =>
     [EXPECTED_FILE, `${corpusCase.expected.map((record) => JSON.stringify(record)).join("\n")}\n`],
   ]);
 
-export const listCases = (corpusRoot: string): CaseRef[] =>
-  foldersIn(join(corpusRoot, CASES_FOLDER)).flatMap((area) =>
-    foldersIn(join(corpusRoot, CASES_FOLDER, area)).map((name) => ({ area, name })),
+export const listCases = (corpusRoot: string): CaseRef[] => {
+  refuseLink(corpusRoot, CASES_FOLDER);
+  return foldersIn(corpusRoot, CASES_FOLDER).flatMap((area) =>
+    foldersIn(corpusRoot, `${CASES_FOLDER}/${area}`).map((name) => ({ area, name })),
   );
+};
 
-export const readCase = (corpusRoot: string, ref: CaseRef): CorpusCase =>
-  parseCase(ref, filesUnder(caseFolder(corpusRoot, ref), caseIdOf(ref)));
+export const readCase = (corpusRoot: string, ref: CaseRef): CorpusCase => {
+  refuseLinksTo(corpusRoot, ref, 3);
+  return parseCase(ref, filesUnder(caseFolder(corpusRoot, ref), caseIdOf(ref)));
+};
 
 export class CaseExistsError extends Error {
   override readonly name = "CaseExistsError";
@@ -318,6 +347,7 @@ export class CaseExistsError extends Error {
 
 export const writeCaseFiles = (corpusRoot: string, ref: CaseRef, files: Files): void => {
   parseCase(ref, files);
+  refuseLinksTo(corpusRoot, ref, 2);
   const folder = caseFolder(corpusRoot, ref);
   mkdirSync(dirname(folder), { recursive: true });
   try {

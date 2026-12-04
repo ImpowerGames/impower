@@ -18,12 +18,11 @@ const writeProgram = (folder: string, name: string, program: CaseProgram): void 
 };
 
 export function packCorpus(corpusRoot: string, buildRoot: string): PackedCorpus {
+  const cases = listCases(corpusRoot).map((ref) => readCase(corpusRoot, ref));
   rmSync(buildRoot, { recursive: true, force: true });
-  const cases = listCases(corpusRoot);
   let updates = 0;
-  for (const ref of cases) {
-    const corpusCase = readCase(corpusRoot, ref);
-    const folder = join(buildRoot, ref.area, ref.name);
+  for (const corpusCase of cases) {
+    const folder = join(buildRoot, corpusCase.area, corpusCase.name);
     mkdirSync(folder, { recursive: true });
     const program = new CaseProgram(corpusCase.project, corpusCase.edits);
     writeProgram(folder, BASE_PROGRAM, program);

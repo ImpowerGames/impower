@@ -15,11 +15,11 @@ corpus/
   build/                       packed programs, written by the pack step and not checked in
 ```
 
-An area groups cases about one subject, and a case's name says what it shows. Both are lowercase words and numbers joined by hyphens. A case is named everywhere by `<area>/<name>`.
+An area groups cases about one subject, and a case's name says what it shows. Both are lowercase words and numbers joined by hyphens. A case is named everywhere by `<area>/<name>`. `cases/`, its areas and its cases hold only plain folders and files: a reader refuses a link or junction anywhere under `cases/`, and the harness refuses to write through one.
 
 Every file of a case, every exemption list and every JSON file under `build/` is UTF-8 text with no byte order mark, whose lines are separated by line feeds alone, with no carriage return anywhere. `expected.jsonl` and each exemption list also end their last line with a line feed. The `.bin` files under `build/` are bytes.
 
-The format's own JSON files are `case.json`, `steps.json`, `expected.jsonl`, the exemption lists and the positions files. In them, no object writes the same key twice, and every string and key holds well-formed text, with no lone UTF-16 surrogate written as an escape. A project file is the story's own text, so only the text rules above apply to it, even when its name ends in `.json`. A reader takes every number as the IEEE double nearest to its numeral, and checks a field that must be a whole number against that double, so a numeral too long for a double reads as its rounded value.
+The format's own JSON files are `case.json`, `steps.json`, `expected.jsonl`, the exemption lists, the positions files and the `update-<n>.json` files. In them, no object writes the same key twice, and every string and key holds well-formed text, with no lone UTF-16 surrogate written as an escape. A project file is the story's own text, so only the text rules above apply to it, even when its name ends in `.json`. A reader takes every number as the IEEE double nearest to its numeral, and checks a field that must be a whole number against that double, so a numeral too long for a double reads as its rounded value.
 
 ## A case
 
@@ -62,7 +62,9 @@ The pack step is `node packages/sparkdown/scripts/packCorpus.mjs`, run from this
 | `program.positions.json` | the [position](#positions) of every address of that program |
 | `update-<n>.bin` | for step `<n>`, a `setProgram` step, the packed update that turns the program before the step into the program after it |
 | `update-<n>.positions.json` | the position of every address of the program after step `<n>` |
-| `update-<n>.json` | `{ "initializersChanged": ... }`, `true` when the edit of step `<n>` may change what the program's declarations compute, so they run again |
+| `update-<n>.json` | one object with the single member `initializersChanged`, a boolean, and no other key: the compiler's word on whether the edit of step `<n>` changed code the program's declarations run |
+
+An `update-<n>.json` is not part of the update. `setProgram(update)` takes the packed update alone, and a VM decides from it whether the declarations carry, as `docs/engine/vm-surface.md` describes; the step's record holds the answer it must give, so a case whose edit changes a function a declaration calls expects `"rerun"`. The TypeScript adapter compares compiled programs rather than reading the update, which cannot show such a change, so the TypeScript runners pass it the file's value: on `true` the declarations run again, and on `false` the adapter decides by comparing the two programs. A runner over the surface does not read the file.
 
 ## Running a case
 
@@ -85,7 +87,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `op` | Fields | The runner calls |
 | --- | --- | --- |
 | `createVm` | `options`, optional: any of `rewindBeats`, `saveHistory`, `processEscapes` and `collapseWhitespace` | `createVm(program, host, options)` with the case's packed program and the host above |
-| `setProgram` | `edit`, the name of a folder under `edits/` | `setProgram(update)` with the packed update of this step; a runner over the TypeScript adapter passes the step's `initializersChanged` with it, as `docs/engine/vm-surface.md` describes |
+| `setProgram` | `edit`, the name of a folder under `edits/` | `setProgram(update)` with the packed update of this step |
 | `reset` | `seed`, optional, a whole number | `reset(seed)` |
 | `start` | `target`: `{ "kind": "beginning" }`, or `{ "kind": "flow", "name": ..., "args": [...] }` with `args` optional | `start(target)` |
 | `run` | `options`, optional: any of `steps`, `callbackSteps`, `callDepth`, `history` and `tunnelAtBase` | `run(options)` |
@@ -206,10 +208,10 @@ Expected records are recorded from tests and never typed. A test that drives its
 SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown test/runtime/Choices.test.ts
 ```
 
-- The harness writes a file's cases after the last of its tests has finished. It credits each story to the test whose context made it, so a story that work left running by one test plays while another test runs is still that first test's. It writes the case of a test only when that test's final result is a pass and the test is not marked as expected to fail, retried or repeated, since every attempt of a retried or repeated test runs as the same test.
+- The harness writes a file's cases after the last of its tests has finished. It credits each story to the test whose context made it, so a story that work left running by one test plays while another test runs is still that first test's. It writes the case of a test only when that test's final result is a pass and the test is not marked as expected to fail, retried, repeated or concurrent, since every attempt of a retried or repeated test runs as the same test and vitest does not say which of two concurrent tests a step ran under.
 - Before it writes a case, the harness reads the case back from the files it is about to write and replays it, so a written case has replayed with the records it holds.
 - A test that makes a story and never plays it writes no case.
-- A story with a step that ran while the test that made it was not running, such as one played by a later test, is not recorded.
+- A story with a step that ran while the test that made it was not the test vitest was running, its hooks included, is not recorded. So a story another test plays after its own test has finished is not recorded.
 - The area is the test file's name and the case's name is the test's title, both lowered and joined by hyphens. A name longer than 72 characters is cut and ends in a hash of the whole title. The stories a test played are numbered in the order the test made them, counting only those it played: the second takes the name with `-2` after it, and so on.
 - The harness only creates cases. It refuses to write a case whose folder already exists, whatever is there, a link or junction included, and reports the refusal. To record a case again, delete its folder and run the recording again. The harness writes `case.json` last, so a write that fails part way leaves a folder without it, which a reader refuses and which is deleted the same way.
 - A test may bind a function of its script from outside, declared in the test's source as `external name(parameters)`. A case holds no such declaration: its source holds each one as a function that returns the constant the test's function returned. A test whose external returns different values over the test, a binding made again included, or a table, is not recorded.
@@ -223,8 +225,7 @@ A case proves what the VM returned for the steps the test made. What the compile
 
 What the TypeScript tools do not prove:
 
-- The harness writes into whatever folder `cases/<area>` is, a link included, and lists a case in a linked area where it was written; only the case's own folder must not exist.
-- The harness sees a step of a story played while the test that made it is not running, but not one played by another test while that test also runs.
+- The harness ties a step to the test vitest is running when the step runs. Work left running by an earlier test that plays a story while that story's own test runs counts as the story's test.
 - Numbers are read as doubles, so a reader cannot tell a whole-number field written with more digits than a double holds from the rounded value.
 - The path rules aim at one file per path on Windows, macOS and Linux file systems. They do not cover every reserved name or length limit of every file system.
 - The pack tests read the build folder with the TypeScript loader. No runner in another language has read it yet.

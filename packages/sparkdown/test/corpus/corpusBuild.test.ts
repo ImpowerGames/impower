@@ -63,6 +63,18 @@ describe("an edit that changes code a declaration runs", () => {
   });
 });
 
+describe("a corpus the pack step cannot read", () => {
+  test("refuses it and leaves the previous build in place", () => {
+    const corpusRoot = join(scratch, "unreadable");
+    const buildRoot = join(scratch, "unreadable-build");
+    writeCase(corpusRoot, recorded("plays", project("scene start", "  Hello.", "end"), new Map(), [{ op: "createVm" }]));
+    packCorpus(corpusRoot, buildRoot);
+    mkdirSync(join(corpusRoot, "cases", "packing", "unfinished"));
+    expect(() => packCorpus(corpusRoot, buildRoot)).toThrow(/packing\/unfinished/);
+    expect(existsSync(join(buildRoot, "packing", "plays", "program.bin"))).toBe(true);
+  });
+});
+
 describe("the packed-program command", () => {
   const corpusRoot = join(scratch, "corpus");
   const buildRoot = join(scratch, "build");

@@ -1,11 +1,12 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, expect, test } from "vitest";
+import { afterAll, afterEach, describe, expect, test } from "vitest";
 import { listCases, readCase } from "./caseFiles";
 import { MAIN_FILE, type Files } from "./caseFormat";
+import { caseNameOfTest } from "./caseNames";
 import type { CorpusStory } from "./CorpusStory";
-import { CaseRecorder, recordedStory } from "./recordedStory";
+import { CaseRecorder, recordedStory, testUnrecordableReason } from "./recordedStory";
 
 const AREA = "corpus-recorder-attribution";
 
@@ -62,18 +63,63 @@ test("a passing test that plays its own story while the others' stories play", a
   );
 });
 
-test("credits each story to the test whose context made it, and writes only a story its own passing test played", () => {
-  const name = "a-passing-test-that-plays-its-own-story-while-the-others-stories-play";
+describe("two concurrent tests", () => {
+  let releaseMaker: () => void = () => {};
+  let shareStory: (story: CorpusStory) => void = () => {};
+  const played = new Promise<void>((resolve) => {
+    releaseMaker = resolve;
+  });
+  const shared = new Promise<CorpusStory>((resolve) => {
+    shareStory = resolve;
+  });
+
+  test.concurrent("a concurrent test that makes a story and waits", async (context) => {
+    shareStory(recordedStory(scene("Made by the waiting test."), "story", context, recording).story);
+    await played;
+  });
+
+  test.concurrent("a concurrent test that plays the other's story and skips itself", async (context) => {
+    (await shared).Continue();
+    releaseMaker();
+    context.skip();
+  });
+});
+
+describe("a story its test's afterEach plays", () => {
+  let pending: CorpusStory | null = null;
+
+  afterEach(() => {
+    pending?.Continue();
+    pending = null;
+  });
+
+  test("a passing test whose afterEach plays its story", (context) => {
+    pending = recordedStory(scene("Played by the hook."), "story", context, recording).story;
+  });
+});
+
+test("credits each story to the test whose context made it, and writes only a story its own test played", () => {
+  const own = caseNameOfTest("a passing test that plays its own story while the others' stories play", 1);
+  const hook = caseNameOfTest("a passing test whose afterEach plays its story", 1);
   expect(recording.finish()).toEqual([
     {
       kind: "unrecordable",
-      id: `${AREA}/a-passing-test-that-makes-a-story-and-sets-it-aside-unplayed`,
+      id: `${AREA}/${caseNameOfTest("a passing test that makes a story and sets it aside unplayed", 1)}`,
       reason: "a step of its story ran while the test that made the story was not running",
     },
-    { kind: "written", id: `${AREA}/${name}` },
+    { kind: "written", id: `${AREA}/${own}` },
+    {
+      kind: "unrecordable",
+      id: `${AREA}/${caseNameOfTest("a concurrent test that makes a story and waits", 1)}`,
+      reason: testUnrecordableReason({ concurrent: true }),
+    },
+    { kind: "written", id: `${AREA}/${hook}` },
   ]);
-  expect(listCases(corpusRoot)).toEqual([{ area: AREA, name }]);
-  const written = readCase(corpusRoot, { area: AREA, name });
+  expect(listCases(corpusRoot)).toEqual([
+    { area: AREA, name: own },
+    { area: AREA, name: hook },
+  ].sort((a, b) => (a.name < b.name ? -1 : 1)));
+  const written = readCase(corpusRoot, { area: AREA, name: own });
   expect(written.project.get(MAIN_FILE)).toBe("scene start\n  From the passing test.\nend\n");
   expect(written.marks.recordedFrom?.test).toBe("a passing test that plays its own story while the others' stories play");
 });
