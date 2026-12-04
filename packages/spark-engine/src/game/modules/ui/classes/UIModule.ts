@@ -5825,7 +5825,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (propEntries.length > 0) {
       for (const [prop, propValue] of propEntries) {
         const { value: resolved, deps } = this.tracked(() =>
-          this.resolveProp(propValue, scope.env),
+          this.resolveShown(propValue, scope.env),
         );
         if (prop === "variant" || prop === "speaker") {
           labels[prop] = resolved;
@@ -5928,7 +5928,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         continue;
       }
       const { value: resolved, deps } = this.tracked(() =>
-        this.resolveProp(propValue, scope.env),
+        this.resolveShown(propValue, scope.env),
       );
       const val = resolved == null ? null : String(resolved);
       style[prop] = val;
@@ -5987,7 +5987,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const [prop, propValue] of renderedProps(node)) {
       const boolean = BOOLEAN_ATTRIBUTES.has(prop);
       const { value: resolved, deps } = this.tracked(() =>
-        this.resolveProp(propValue, scope.env),
+        this.resolveShown(propValue, scope.env),
       );
       if (!isAttributeProp(prop)) {
         const val = resolved == null ? null : String(resolved);
@@ -6089,7 +6089,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const reactive: Omit<ReactiveAttr, "element">[] = [];
     for (const [prop, propValue] of renderedProps(node)) {
       const { value: resolved, deps } = this.tracked(() =>
-        this.resolveProp(propValue, scope.env),
+        this.resolveShown(propValue, scope.env),
       );
       if (!isAttributeProp(prop)) {
         const val = resolved == null ? null : String(resolved);
@@ -6142,7 +6142,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     let selected: { propValue?: PropValue; last: string | null; deps: ReactiveDeps } | null = null;
     for (const [prop, propValue] of renderedProps(node)) {
       const { value: resolved, deps } = this.tracked(() =>
-        this.resolveProp(propValue, scope.env),
+        this.resolveShown(propValue, scope.env),
       );
       if (!isAttributeProp(prop)) {
         const val = resolved == null ? null : String(resolved);
@@ -6224,7 +6224,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       const boolean = BOOLEAN_ATTRIBUTES.has(prop);
       const { value: resolved, deps } = this.tracked(() =>
-        this.resolveProp(propValue, scope.env),
+        this.resolveShown(propValue, scope.env),
       );
       const attrVal = this.propToAttr(resolved, boolean);
       attributes[prop] = attrVal;
@@ -6235,10 +6235,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     if (!hasValue && node.content) {
       const only = node.content.length === 1 ? node.content[0] : undefined;
-      if (only && only.kind === "binding") {
-        const propValue: PropValue = { kind: "binding", binding: only.binding };
+      const propValue: PropValue | undefined =
+        only && only.kind === "binding"
+          ? { kind: "binding", binding: only.binding }
+          : this.contentHasBinding(node.content)
+            ? { kind: "content", content: node.content }
+            : undefined;
+      if (propValue) {
         const { value: resolved, deps } = this.tracked(() =>
-          this.resolveProp(propValue, scope.env),
+          this.resolveShown(propValue, scope.env),
         );
         const attrVal = this.propToAttr(resolved, false);
         attributes["value"] = attrVal;
@@ -6256,6 +6261,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.mountEvent(el, ev, scope);
     }
     return el;
+  }
+
+  protected resolveShown(propValue: PropValue, env: ReactiveEnv): unknown {
+    const value = this.resolveProp(propValue, env);
+    return isStoryRef(value) ? this.textOf(value) : value;
   }
 
   protected resolveProp(propValue: PropValue, env: ReactiveEnv): unknown {
@@ -6874,10 +6884,35 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         text += part.text;
       } else {
         const value = this.evalBinding(part.binding, env);
-        text += value == null ? "" : String(value);
+        text += this.textOf(value);
       }
     }
     return text;
+  }
+
+  protected textOf(value: unknown, within: ReadonlySet<number> = new Set()): string {
+    if (value == null) {
+      return "";
+    }
+    if (!isStoryRef(value)) {
+      return String(value);
+    }
+    if (value.kind === "function") {
+      return "function";
+    }
+    if (within.has(value.table)) {
+      return "{...}";
+    }
+    const entries = this._game.vm.entries(value.table);
+    if (!entries) {
+      return "{}";
+    }
+    this.noteReads({ globals: [], tables: [value.table] });
+    const inside = new Set(within).add(value.table);
+    const parts = entries.map(
+      (entry) => `${entry.key} = ${this.textOf(resultOf(entry.value), inside)}`,
+    );
+    return `{${parts.join(", ")}}`;
   }
 
   refreshLayouts(): void {
@@ -6922,7 +6957,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const entry of scope.attrs) {
       if (envScope || this.depsChanged(entry.deps, changes)) {
         const { value: resolved, deps } = this.tracked(() =>
-          this.resolveProp(entry.propValue, scope.env),
+          this.resolveShown(entry.propValue, scope.env),
         );
         entry.deps = deps;
         const next = this.propToAttr(resolved, entry.boolean);
@@ -6938,7 +6973,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const entry of scope.styles) {
       if (envScope || this.depsChanged(entry.deps, changes)) {
         const { value: resolved, deps } = this.tracked(() =>
-          this.resolveProp(entry.propValue, scope.env),
+          this.resolveShown(entry.propValue, scope.env),
         );
         entry.deps = deps;
         const next = resolved == null ? null : String(resolved);
