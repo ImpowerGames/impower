@@ -2,7 +2,6 @@ import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import {
   countedPlaces,
   globalsDeclaredBy,
-  globalsReadBy,
   isCountedFlow,
   parametersOf,
 } from "@impower/sparkdown/src/program/rootStartingValues";
@@ -126,95 +125,42 @@ const definedStores = (
   return byGlobal;
 };
 
-const directReads = new WeakMap<
-  ProgramRoot,
-  { uris: readonly string[]; reads: Map<string, readonly string[]> }
->();
-
-const declarationReads = (
-  root: ProgramRoot,
-  source: StartingValueSource,
-): Map<string, readonly string[]> => {
-  const known = directReads.get(root);
-  if (
-    known &&
-    known.uris.length === source.uris.length &&
-    known.uris.every((uri, index) => uri === source.uris[index])
-  ) {
-    return known.reads;
-  }
+const declaredNames = (root: ProgramRoot, source: StartingValueSource): string[] => {
   const constants = root.tables?.constantNames ?? new Set<string>();
-  const reads = new Map<string, readonly string[]>();
+  const names = new Set<string>();
   for (const uri of source.uris) {
     for (const chunk of root.declarations(uri)?.arrays.chunks ?? []) {
-      const declared = globalsDeclaredBy(root, chunk);
-      const read = [...new Set(globalsReadBy(root, chunk))];
-      for (const name of declared) {
-        if (!constants.has(name) && !reads.has(name)) {
-          reads.set(name, declared.length === 1 ? read : []);
+      for (const name of globalsDeclaredBy(root, chunk)) {
+        if (!constants.has(name)) {
+          names.add(name);
         }
       }
     }
   }
-  directReads.set(root, { uris: [...source.uris], reads });
-  return reads;
+  return [...names];
 };
 
-const readsThrough = (direct: Map<string, readonly string[]>, name: string): string[] => {
-  const reached = new Set<string>();
-  const pending = [...(direct.get(name) ?? [])];
-  for (let at = 0; at < pending.length; at += 1) {
-    const next = pending[at]!;
-    if (!reached.has(next)) {
-      reached.add(next);
-      pending.push(...(direct.get(next) ?? []));
-    }
-  }
-  return [...reached];
-};
-
-const declaredNames = (root: ProgramRoot, source: StartingValueSource): string[] => [
-  ...declarationReads(root, source).keys(),
-];
-
-export const instanceFieldProbes = (
+export const instanceStores = (
   root: ProgramRoot,
   source: StartingValueSource,
   values: SaveValues["values"],
   defines: readonly Define[],
-): { name: string; fields: string[]; reads: () => readonly string[] }[] => {
+): string[] => {
   const listed = new Set(values.map(({ key }) => key));
   const defined = definedStores(defines);
-  const fields = [...new Set(defines.flatMap(storeNamesOf))];
-  if (fields.length === 0) {
-    return [];
-  }
-  const direct = declarationReads(root, source);
-  return [...direct.keys()]
-    .filter((name) => !name.startsWith("$") && !listed.has(storeKey(name)) && !defined.has(name))
-    .map((name) => ({ name, fields, reads: () => readsThrough(direct, name) }));
+  return declaredNames(root, source).filter(
+    (name) => !name.startsWith("$") && !listed.has(storeKey(name)) && !defined.has(name),
+  );
 };
 
-export const instanceFieldsInOrder = (
-  name: string,
-  fields: readonly string[],
+export const fieldsOfDefine = (
   defines: readonly Define[],
-  reads: () => readonly string[],
+  named: { readonly type: string | null; readonly name: string },
 ): string[] => {
-  const accepted = new Set(fields);
-  const matching = defines.filter((define) => {
-    const names = storeNamesOf(define);
-    return names.length === accepted.size && names.every((name) => accepted.has(name));
-  });
-  const orders = matching.map((define) => storeNamesOf(define).join("\n"));
-  if (orders.every((order) => order === orders[0])) {
-    return matching[0] ? storeNamesOf(matching[0]) : [...fields];
-  }
-  const read = reads()
-    .map((global) => matching.find((define) => define.name === global))
-    .find((define) => define !== undefined);
-  const chosen = read ?? matching.find((define) => define.name === name) ?? matching[0]!;
-  return storeNamesOf(chosen);
+  const define = defines.find(
+    (candidate) => candidate.type === named.type && candidate.name === named.name,
+  );
+  return define ? storeNamesOf(define) : [];
 };
 
 const fieldItem = (path: string, first: Literal | undefined): StartingValueItem => ({

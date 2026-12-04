@@ -27,6 +27,19 @@ const levelsOf = (define: ObjectValue): ValueMap[] => {
   return levels;
 };
 
+export const defineOfValue = (value: unknown): { type: string | null; name: string } | null => {
+  let level: unknown = value;
+  for (let depth = 0; level instanceof ObjectValue && depth < MAX_LEVELS; depth += 1) {
+    const table: ObjectValue = level;
+    const name = metaText(table, DEFINE_MARKER);
+    if (name !== null) {
+      return { type: metaText(table, DEFINE_PARENT_MARKER), name };
+    }
+    level = table.metatable?.value?.get(INDEX_MARKER);
+  }
+  return null;
+};
+
 export const definesOf = (story: ProgramStory): Define[] => {
   const variables = story.state.variablesState;
   const order: ObjectValue[] = [];

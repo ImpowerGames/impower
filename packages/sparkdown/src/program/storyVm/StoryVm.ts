@@ -27,12 +27,15 @@ import type {
   DecisionCursors,
   Declared,
   Define,
+  DefineOfFailure,
+  DefineOfRead,
   Deps,
   Diagnostic,
   Done,
   Failed,
   Frame,
   GlobalFailure,
+  GlobalPath,
   GlobalRead,
   Host,
   HostFieldPath,
@@ -122,7 +125,7 @@ import {
 import { framesOf, setVariableIn, threadsOf, variablesOf } from "./debugView";
 import { DecisionScript } from "./DecisionScript";
 import { snapshotsSize } from "./snapshotSize";
-import { definesOf } from "./storyDefines";
+import { defineOfValue, definesOf } from "./storyDefines";
 import { StoryRefs, type TableMap } from "./StoryRefs";
 import {
   applySaveValuesTo,
@@ -620,6 +623,24 @@ export class StoryVm implements Vm {
 
   defines(): readonly Define[] {
     return this.operate(() => definesOf(this._story));
+  }
+
+  defineOf(path: GlobalPath): DefineOfRead | Failed<DefineOfFailure> {
+    return this.operate(() => {
+      const variables = this._story.state.variablesState;
+      if (!variables.GlobalVariableExistsWithName(path[0])) {
+        return fail({ kind: "unknownGlobal" });
+      }
+      let value: InkObject | null | undefined = this.globalValue(path[0]);
+      for (let depth = 1; depth < path.length; depth += 1) {
+        if (!isStoryTable(value)) {
+          return fail({ kind: "notTable", depth: depth - 1 });
+        }
+        value = value.value!.get(path[depth]!);
+      }
+      const define = defineOfValue(value);
+      return define ? { ok: true, ...define } : fail({ kind: "notDefined" });
+    });
   }
 
   entries(table: number): readonly TableEntry[] | null {

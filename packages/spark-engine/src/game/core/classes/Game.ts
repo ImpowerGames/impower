@@ -69,7 +69,6 @@ import {
   listingItems,
   startSettingKey,
   startSettingOf,
-  storeKey,
   type StartSetting,
   type StartingValueItem,
   type StartingValueListing,
@@ -170,8 +169,8 @@ import {
 import { storyPositions, type StoryPositions } from "../utils/storyPositions";
 import { listedSaveValues } from "../utils/listedSaveValues";
 import {
-  instanceFieldProbes,
-  instanceFieldsInOrder,
+  fieldsOfDefine,
+  instanceStores,
   startingValueListing,
   storeItemsOf,
   type StartingValueSource,
@@ -1540,24 +1539,13 @@ export class Game<T extends M = {}> {
       vm.reset(0);
       const values = vm.saveValues().values;
       const defines = vm.defines();
-      const probes = instanceFieldProbes(root, source, values, defines);
-      const offered = probes.flatMap(({ name, fields }) =>
-        fields.map((field) => ({ key: storeKey(`${name}.${field}`), value: null })),
-      );
-      const refused = new Set(
-        offered.length > 0 ? vm.applySaveValues(offered).skipped.map(({ key }) => key) : [],
-      );
-      const instanceFields = new Map(
-        probes.map(({ name, fields, reads }) => [
-          name,
-          instanceFieldsInOrder(
-            name,
-            fields.filter((field) => !refused.has(storeKey(`${name}.${field}`))),
-            defines,
-            reads,
-          ),
-        ]),
-      );
+      const instanceFields = new Map<string, readonly string[]>();
+      for (const name of instanceStores(root, source, values, defines)) {
+        const named = vm.defineOf([name]);
+        if (named.ok) {
+          instanceFields.set(name, fieldsOfDefine(defines, named));
+        }
+      }
       this._listedStores = {
         root,
         items: storeItemsOf(root, source, { values, defines, instanceFields }),

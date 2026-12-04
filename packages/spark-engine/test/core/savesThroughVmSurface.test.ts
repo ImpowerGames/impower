@@ -382,7 +382,7 @@ describe("store fields of instances of two defines that declare the same fields"
     ]);
   });
 
-  test("are listed in the order of the define an aliased store's declaration reads", () => {
+  test("are listed in the order of the define an aliased store's instance was made from", () => {
     const lines = [
       "define left as character with",
       "  store warmth = 4",
@@ -404,6 +404,58 @@ describe("store fields of instances of two defines that declare the same fields"
       .map((item: any) => item.name)
       .filter((name: string) => /^[ab]\./.test(name));
     expect(names).toEqual(["a.trust", "a.warmth", "b.trust", "b.warmth"]);
+  });
+
+  test("are listed in the order of the define a function made the instance from", () => {
+    const lines = [
+      "define left as character with",
+      "  store warmth = 4",
+      "  store trust = 3",
+      "end",
+      "define right as character with",
+      "  store trust = 5",
+      "  store warmth = 6",
+      "end",
+      "function make() return new right() end",
+      "store a = make()",
+      "scene s",
+      "  Values {a.trust}.",
+      "end",
+    ];
+    const listed = routeTo(lines, 12).game.startingValueListing("s");
+    const rows = listed.items
+      .filter((item: any) => item.group === "stores" && item.name.startsWith("a."))
+      .map((item: any) => [item.name, item.first]);
+    expect(rows).toEqual([
+      ["a.trust", "5"],
+      ["a.warmth", "6"],
+    ]);
+  });
+
+  test("are listed in the order of the define a conditional chose", () => {
+    const lines = [
+      "define left as character with",
+      "  store warmth = 4",
+      "  store trust = 3",
+      "end",
+      "define right as character with",
+      "  store trust = 5",
+      "  store warmth = 6",
+      "end",
+      "store flag = false",
+      "store a = flag and new left() or new right()",
+      "scene s",
+      "  Values {a.trust}.",
+      "end",
+    ];
+    const listed = routeTo(lines, 12).game.startingValueListing("s");
+    const rows = listed.items
+      .filter((item: any) => item.group === "stores" && item.name.startsWith("a."))
+      .map((item: any) => [item.name, item.first]);
+    expect(rows).toEqual([
+      ["a.trust", "5"],
+      ["a.warmth", "6"],
+    ]);
   });
 });
 

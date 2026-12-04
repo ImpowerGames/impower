@@ -322,6 +322,13 @@ The current VM differs. It copies a table into a snapshot or a save whole, so a 
 
 Every define a global holds or lists, as plain data. A define has `type`, the name of the type it is an instance of, or `null` for a type's own table; `name`; `within`, the names of the defines whose tables list it, a set, which holds its type and every type above that unless the script changed a listing; and `levels`, its own fields first and then the fields of each table it inherits from, nearest first. A level is a copy of that table's fields, leaving out the fields that hold another define. The engine lists a define under each name in `within` and merges the levels, because how they merge depends on the engine's schema.
 
+#### `defineOf(path)`
+
+Names the define a table belongs to: the define the table is, when the table is one, or else the nearest define the table inherits its fields from, as an instance made with `new` inherits from the define it was made from. `path`, a `GlobalPath`, is a global's name followed by any number of field names, each read as a table's own field, and the table is the value it reaches.
+
+- **Returns:** `type` and `name`, as `defines()` gives them for that define.
+- **Fails:** `unknownGlobal`; `notTable`, with `depth`, how many names of the path led to a table before one did not; `notDefined`, when the value the path reaches is not a table or inherits from no define.
+
 #### `entries(table)`
 
 A table's own entries, in the order `next` visits them. Each is its `key`, a number or a string, and its `value` as a `ValueRef`. An entry with a key of another kind is left out. Nothing is tracked as read.
@@ -805,6 +812,14 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 **Alternative:** a program parameter of a type both a root and bytes satisfy, which puts a type parameter on every use of `Vm`.
 
+### An instance names its define
+
+**Decision:** `defineOf` names the define a table belongs to, and the engine lists an instance's store fields in the order the define that `defineOf` names gives them in `defines()`. Checkpoint decision 9a013628 on I-3017 adds the operation, following the fallback of maintainer request I-3189.
+
+**Reason:** which define an instance was made from is the VM's knowledge. Worked out outside the VM, from the field names a VM accepts and the globals a declaration reads, it comes out wrong whenever two defines declare the same fields in different orders and the instance comes from a function call or a conditional.
+
+**Alternative:** an operation that returns an instance's store fields in order, which puts the engine's schema for stored fields into every VM. Working the define out outside the VM, as above.
+
 ### Open points other slices settle
 
 - Whether a menu's site as the planner reads it always equals the one the VM uses, whether a Luau condition can carry the decision flag, and whether the fallback planner replays earlier verdicts after restoring a snapshot taken mid-route: I-3020, recorded here.
@@ -1057,7 +1072,8 @@ None is on the surface, as I-3011 settles.
 | `readStoryValues`, `savedFrameValues` | `saveValues`. |
 | `formKeyedValues`, `lineKeyedValues` | `savedKey` and `placeSavedKey`, applied to each key. |
 | `startPlanOf`, `bindStartArguments`, `valueOfLiteral` | The preset and the `args` of `start`; `setVariable` and `setEntry` take the literal itself. |
-| `startingValueListing`, `startingValueTargets` | The engine's, built from the program root and from `saveValues` of a sibling that has run nothing. |
+| `startingValueListing`, `startingValueTargets` | The engine's, built from the program root and from `saveValues`, `defines` and `defineOf` of a sibling that has run nothing. |
+| `JsonSerialisation.defineSerializationInfo`, as the starting value listing read an instance's stored fields | `defineOf`, with that define's levels from `defines`. |
 | `StartingValueSource.lineText` | No counterpart: the names an editor shows for a row come from the source, which the engine holds. |
 | `onDeclarationIssue` | `diagnostics` of the operations that run the declarations. |
 | `SaveRefused` | `SaveFailure`. |

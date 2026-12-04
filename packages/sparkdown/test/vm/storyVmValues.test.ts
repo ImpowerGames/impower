@@ -107,6 +107,45 @@ describe("the story VM's value operations over ProgramStory", () => {
     expect(vm.defines().some((define) => define.name === "character" && define.type === null)).toBe(true);
   });
 
+  test("names the define a table belongs to, however the table was made", () => {
+    const { vm } = vmOf(
+      script(
+        "define left as character with",
+        "  store warmth = 4",
+        "  store trust = 3",
+        "end",
+        "define right as character with",
+        "  store trust = 5",
+        "  store warmth = 6",
+        "end",
+        "function make() return new right() end",
+        "store flag = false",
+        "store direct = new right()",
+        "store nested = new right(new left())",
+        "store made = make()",
+        "store either = flag and new left() or new right()",
+        "store box = {pal = new left()}",
+        "store gold = 1",
+        "scene start",
+        "  Hello.",
+        "end",
+      ),
+    );
+    const right = { ok: true, type: "character", name: "right" };
+    expect(vm.defineOf(["direct"])).toEqual(right);
+    expect(vm.defineOf(["nested"])).toEqual(right);
+    expect(vm.defineOf(["made"])).toEqual(right);
+    expect(vm.defineOf(["either"])).toEqual(right);
+    expect(vm.defineOf(["right"])).toEqual(right);
+    expect(vm.defineOf(["box", "pal"])).toEqual({ ok: true, type: "character", name: "left" });
+    expect(vm.defineOf(["character"])).toEqual({ ok: true, type: null, name: "character" });
+    expect(vm.defineOf(["missing"])).toEqual({ ok: false, failure: { kind: "unknownGlobal" } });
+    expect(vm.defineOf(["gold", "x"])).toEqual({ ok: false, failure: { kind: "notTable", depth: 0 } });
+    expect(vm.defineOf(["box", "lid", "x"])).toEqual({ ok: false, failure: { kind: "notTable", depth: 1 } });
+    expect(vm.defineOf(["gold"])).toEqual({ ok: false, failure: { kind: "notDefined" } });
+    expect(vm.defineOf(["box"])).toEqual({ ok: false, failure: { kind: "notDefined" } });
+  });
+
   test("names a table by an id that holds across runs until a reset, and reads its entries", () => {
     const { vm } = vmOf(STORY);
     const listed = vm.variables({ kind: "globals" })!.find((variable) => variable.name === "map")!;
