@@ -106,7 +106,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser?.close();
   rmSync(outDir, { recursive: true, force: true });
-});
+}, 60_000);
 
 
 const open = async (
@@ -189,9 +189,10 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
       const page = await open({ wrapped });
       try {
         await follow(page, 6);
-        const reading = await call<ScrollSample>(page, "read", 30);
+        const reading = await call<ScrollSample>(page, "read", 0);
         expect(reading.atEnd).toBe(false);
         const read = entry(reading, 1).top;
+        near(read, 0, "the reader reads the first entry at the top of the box");
         await call(page, "click");
         const reserved = await call<ScrollSample>(page, "scrolled");
         expect(reserved.entries.some((e) => e.reserved), "the run has reserved its room").toBe(true);
