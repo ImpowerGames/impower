@@ -22,7 +22,7 @@ end
 
 ## An element for one variant or one speaker
 
-In a layout, `#variant=left` on a text element limits it to lines of that variant, and `#speaker=bunny` limits it to lines that character speaks. `#speaker` takes the character's define name, the word after `define`. Other lines do not write to a limited element, so in this box the left name element takes Raffles' name and the right one Bunny's:
+In a layout, `#variant=left` on a text element limits it to lines of that variant, and `#speaker=bunny` limits it to lines that character speaks. `#speaker` takes the character's define name, the word after `define`, and a `#speaker` word that names no defined character is reported with a warning such as "No character is named `left`.", since that element would never take a line. Other lines do not write to a limited element, so in this box the left name element takes Raffles' name and the right one Bunny's:
 
 ```sparkdown
 layout main {
