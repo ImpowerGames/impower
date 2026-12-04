@@ -159,23 +159,39 @@ describe("route search resets (#650)", () => {
     const program = compileSrc(SRC);
     const game = newGame(program);
     const story = game.story as any;
-    const hookBefore = story.onExecute;
-    const originalStartsAway = story.startsAwayFromStoryStart.bind(story);
-    let thrown = false;
-    story.startsAwayFromStoryStart = () => {
-      thrown = true;
-      story.startsAwayFromStoryStart = originalStartsAway;
+    const hooks = {
+      onError: () => {},
+      onExecute: () => {},
+      onMakeChoice: () => {},
+      onEvaluateCondition: () => {},
+    };
+    Object.assign(story, hooks);
+    game.setStartFrom({ file: URI, line: TARGET_LINE });
+    const target = game.startAddress!;
+    const originalCancel = story.CancelAsyncContinue.bind(story);
+    let hooksDuringSearch: Record<string, unknown> | null = null;
+    story.CancelAsyncContinue = () => {
+      if (story.onExecute === hooks.onExecute) {
+        return originalCancel();
+      }
+      hooksDuringSearch = Object.fromEntries(
+        Object.keys(hooks).map((name) => [name, story[name]]),
+      );
+      story.CancelAsyncContinue = originalCancel;
+      originalCancel();
       throw new Error("planted failure inside the search");
     };
 
     expect(() =>
-      planRoute(game.story, "start", NO_SUCH_ADDRESS, {
+      planRoute(game.story, "start", target, {
         callerResetsStory: true,
       }),
     ).toThrow("planted failure inside the search");
-    expect(thrown).toBe(true);
-
-    expect(story.onExecute).toBe(hookBefore);
+    expect(hooksDuringSearch).not.toBeNull();
+    for (const [name, hook] of Object.entries(hooks)) {
+      expect(hooksDuringSearch![name]).not.toBe(hook);
+      expect(story[name]).toBe(hook);
+    }
     game.story.ChoosePathString("start");
     expect(game.story.Continue()?.trim()).toBe("First line here.");
   });
