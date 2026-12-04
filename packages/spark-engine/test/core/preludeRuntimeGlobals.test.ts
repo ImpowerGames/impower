@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { programContent } from "@impower/sparkdown/test/programListing";
-import { programStoryOf, requireChunks } from "../harness/compileProgram";
+import { programDefinesOf, programStoryOf, requireChunks } from "../harness/compileProgram";
 import { compilePrelude } from "../harness/compilePrelude";
 import { buildDefinesContext } from "../../src/game/core/utils/buildContextFromStory";
 
@@ -21,8 +21,7 @@ describe("P5 prerequisite: the prelude's story carries builtin __def globals", (
 
   test("buildDefinesContext on the prelude story extracts builtin instances + props", () => {
     const result = compilePrelude();
-    const story = programStoryOf(result.program, "prelude");
-    const ctx = buildDefinesContext(story as any);
+    const ctx = buildDefinesContext(programDefinesOf(result.program, "prelude"));
 
     const ui = ctx["config"]?.["ui"] as any;
     expect(ui).toMatchObject({
@@ -90,10 +89,10 @@ describe("P5 P1: seedBuiltinsIntoStory source-injects the prelude", () => {
       JSON.stringify(off.program.context),
     );
 
-    const offCtx = buildDefinesContext(programStoryOf(off.program) as any);
+    const offCtx = buildDefinesContext(programDefinesOf(off.program));
     expect((offCtx["animation"]?.["my_anim"] as any)?.timing).toBeUndefined();
 
-    const onCtx = buildDefinesContext(programStoryOf(on.program) as any);
+    const onCtx = buildDefinesContext(programDefinesOf(on.program));
     const myAnim = onCtx["animation"]?.["my_anim"] as any;
     expect(myAnim?.keyframes).toEqual([{ background_position: "right" }]);
     expect(myAnim?.timing).toMatchObject({ fill: "both", direction: "normal" });
@@ -128,7 +127,7 @@ describe("P5 P1: seedBuiltinsIntoStory source-injects the prelude", () => {
 
   test("flag ON: builtin instances are present in the user story too", () => {
     const on = compileUser(USER_SRC, true);
-    const ctx = buildDefinesContext(programStoryOf(on.program) as any);
+    const ctx = buildDefinesContext(programDefinesOf(on.program));
     expect(ctx["color"]?.["red"]).toMatchObject({ value: "rgb(220,38,38)" });
     expect((ctx["config"]?.["ui"] as any)?.breakpoints).toMatchObject({
       sm: 640,

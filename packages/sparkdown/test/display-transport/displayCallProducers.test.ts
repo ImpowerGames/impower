@@ -3,7 +3,7 @@ import { continueShowedSomething } from "../runtime/runtimeTestHarness";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { ControlCommand } from "../../src/runtime/ControlCommand";
 import { ObjectValue, StringValue } from "../../src/runtime/Value";
-import { writtenText } from "../../src/runtime/displayStyle";
+import { writtenText } from "../../src/display/displayStyle";
 
 interface Step {
   text: string;
