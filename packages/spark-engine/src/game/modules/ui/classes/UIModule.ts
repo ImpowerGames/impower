@@ -2314,18 +2314,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     for (const [id, record] of Object.entries(kept)) {
       const now = records[id];
-      if (!now || JSON.stringify(now) === JSON.stringify(record)) {
+      const element = this.findElementById(id);
+      if (!now || !element || JSON.stringify(now) === JSON.stringify(record)) {
         continue;
       }
       records[id] = structuredClone(record);
-      const element = this.findElementById(id);
-      if (element) {
-        this.redrawStyleImageHolder(element, record.shows ?? []);
-      }
+      this.redrawStyleImageHolder(element, record.shows ?? []);
     }
   }
 
   protected redrawStyleImageHolder(element: Element, shows: readonly ImageState[]): void {
+    if (this._state.styleImage?.[element.id]?.held) {
+      return;
+    }
     const picture = this.image.shownIn(shows)?.assets.join(" ");
     void this.image.writeStyle(this.styleImageTarget(element), element, picture, [], true, false);
   }
