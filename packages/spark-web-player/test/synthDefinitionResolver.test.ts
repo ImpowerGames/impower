@@ -33,27 +33,15 @@ describe("the synth definition resolver over a playing game", () => {
     expect(resolve(program, "wood")).toMatchObject({ volume: 0.3, shape: "sine", $name: "wood" });
   });
 
-  test("copies the defines once for the lookups of one inspection", () => {
+  test("reads the story as it stands for each lookup", () => {
     const { program, defines, resolve } = playing();
-    resolve.inspecting(() => {
-      resolve(program, "$wood_bell");
-      resolve(program, "wood");
-    });
-    expect(defines).toHaveBeenCalledTimes(1);
-  });
-
-  test("reads the story as it stands for each lookup outside an inspection and for each new inspection", () => {
-    const { program, defines, resolve } = playing();
-    resolve(program, "wood");
-    resolve(program, "wood");
-    expect(defines).toHaveBeenCalledTimes(2);
-    resolve.inspecting(() => resolve(program, "wood"));
+    expect(resolve(program, "wood")).toMatchObject({ volume: 0.3 });
     defines.mockReturnValue([
       DEFINES[0]!,
       { ...DEFINES[1]!, levels: [{ volume: 0.6 }, { volume: 0.5, shape: "sine" }] },
       DEFINES[2]!,
     ]);
-    expect(resolve.inspecting(() => resolve(program, "wood"))).toMatchObject({ volume: 0.6 });
-    expect(defines).toHaveBeenCalledTimes(4);
+    expect(resolve(program, "wood")).toMatchObject({ volume: 0.6 });
+    expect(defines).toHaveBeenCalledTimes(2);
   });
 });
