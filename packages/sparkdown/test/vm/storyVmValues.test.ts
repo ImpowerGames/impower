@@ -136,8 +136,22 @@ describe("the story VM's value operations over ProgramStory", () => {
     await collectGarbage();
     expect(vm.entries(id)).toEqual([{ key: "name", value: { kind: "value", value: "Ada" } }]);
     vm.releaseRef(ref);
-    vm.call("made", []);
-    await collectGarbage();
+    for (let i = 0; i < 1100; i += 1) {
+      vm.callTracked("made", []);
+    }
     expect(vm.entries(id)).toBeNull();
+  });
+
+  test("keeps naming a table the story still reaches after later runs and calls name many others", () => {
+    const { vm } = vmOf(
+      script("store kept = {name = \"Kept\"}", "scene start", "  Ready.", "end", "", "function made()", '  return {name = "Ada"}', "end"),
+    );
+    const listed = vm.variables({ kind: "globals" })!.find((variable) => variable.name === "kept")!;
+    const id = listed.value.kind === "table" ? listed.value.table : -1;
+    vm.run();
+    for (let i = 0; i < 1100; i += 1) {
+      vm.callTracked("made", []);
+    }
+    expect(vm.entries(id)).toEqual([{ key: "name", value: { kind: "value", value: "Kept" } }]);
   });
 });

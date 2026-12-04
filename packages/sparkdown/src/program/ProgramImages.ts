@@ -17,10 +17,8 @@ import type {
 } from "./ProgramStoryState";
 
 export class ProgramImages {
-  protected _tables = new WeakMap<ObjectValue, TableCopy>();
-  protected _tableRefs: WeakRef<ObjectValue>[] = [];
-  protected _cells = new WeakMap<VariablePointerValue, CellCopy>();
-  protected _cellRefs: WeakRef<VariablePointerValue>[] = [];
+  protected _tables = new Map<ObjectValue, TableCopy>();
+  protected _cells = new Map<VariablePointerValue, CellCopy>();
   protected _nextId = 0;
 
   readonly stats = {
@@ -58,7 +56,6 @@ export class ProgramImages {
   keepTable(table: ObjectValue): void {
     if (!this._tables.has(table)) {
       this._tables.set(table, copyTable(table));
-      this._tableRefs.push(new WeakRef(table));
       this.stats.pristineTables += 1;
     }
   }
@@ -66,7 +63,6 @@ export class ProgramImages {
   keepCell(cell: VariablePointerValue): void {
     if (!this._cells.has(cell)) {
       this._cells.set(cell, copyCell(cell));
-      this._cellRefs.push(new WeakRef(cell));
       this.stats.pristineCells += 1;
     }
   }
@@ -79,28 +75,14 @@ export class ProgramImages {
     return this._cells.get(cell);
   }
 
-  writtenTables(): ObjectValue[] {
-    return live(this._tableRefs);
+  writtenTables(): Iterable<ObjectValue> {
+    return this._tables.keys();
   }
 
-  writtenCells(): VariablePointerValue[] {
-    return live(this._cellRefs);
+  writtenCells(): Iterable<VariablePointerValue> {
+    return this._cells.keys();
   }
 }
-
-const live = <T extends object>(refs: WeakRef<T>[]): T[] => {
-  const out: T[] = [];
-  let kept = 0;
-  for (const ref of refs) {
-    const value = ref.deref();
-    if (value) {
-      out.push(value);
-      refs[kept++] = ref;
-    }
-  }
-  refs.length = kept;
-  return out;
-};
 
 export interface TableCopy {
   readonly entries: ReadonlyMap<string, AbstractValue> | null;
@@ -173,8 +155,8 @@ export interface ProgramImage {
   readonly keyframe: ProgramImage;
   readonly depth: number;
   readonly reached: WeakSet<object> | null;
-  readonly previous: WeakRef<ProgramImage> | null;
-  readonly bridge: Keys | null;
+  previous: ProgramImage | null;
+  bridge: Keys | null;
   readonly table: ProgramTable;
   readonly generation: number;
   readonly engine: object;
@@ -248,6 +230,8 @@ export class ImageTracker implements ImageBarrier {
 
 export const MAX_DELTA_DEPTH = 64;
 
+export const MAX_BRIDGED_KEYFRAMES = 8;
+
 export const captureImage = (
   state: ProgramStoryState,
   tracker: ImageTracker,
@@ -294,7 +278,7 @@ export const captureImage = (
       keyframe: null!,
       depth: 0,
       reached: reachedSet,
-      previous: parent ? new WeakRef(parent) : null,
+      previous: parent,
       bridge: parent
         ? {
             counts: new Set(tracker.counts),
@@ -318,6 +302,7 @@ export const captureImage = (
     };
     self.keyframe = self;
     image = self;
+    unbridgeBeyond(image);
   } else {
     const ids = Int32Array.from(tracker.counts);
     const visits = new Uint32Array(ids.length);
@@ -370,6 +355,9 @@ export const captureImage = (
   tracker.reset(image);
   return image;
 };
+
+export const reachableTables = (state: ProgramStoryState): Set<ObjectValue> =>
+  reachedFrom(state, state.copyPositional()).tables;
 
 const reachedFrom = (
   state: ProgramStoryState,
@@ -644,11 +632,19 @@ const keysBetween = (tracker: ImageTracker, image: ProgramImage): Keys | null =>
 };
 
 const stepBefore = (image: ProgramImage): ProgramImage | null =>
-  image.keyframe === image
-    ? image.bridge
-      ? (image.previous?.deref() ?? null)
-      : null
-    : image.parent;
+  image.keyframe === image ? image.previous : image.parent;
+
+const unbridgeBeyond = (keyframe: ProgramImage): void => {
+  let at = keyframe;
+  for (let hops = 0; at.previous; hops += 1) {
+    if (hops === MAX_BRIDGED_KEYFRAMES) {
+      at.previous = null;
+      at.bridge = null;
+      return;
+    }
+    at = at.previous.keyframe;
+  }
+};
 
 const addKeys = (into: Keys, keys: Keys | null): void => {
   if (!keys) return;

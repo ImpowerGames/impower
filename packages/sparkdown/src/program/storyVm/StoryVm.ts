@@ -98,7 +98,7 @@ import {
   offsetOfAddress,
   type ProgramChunk,
 } from "../ProgramChunk";
-import { imageDigest, type ProgramImage } from "../ProgramImages";
+import { imageDigest, reachableTables, type ProgramImage } from "../ProgramImages";
 import { Op, opOf } from "../ProgramInstructions";
 import type { ProgramRoot } from "../ProgramRoot";
 import {
@@ -368,14 +368,13 @@ export class StoryVm implements Vm {
   protected _loaded: LoadedFrames | null = null;
   protected _writes: WriteTracking | null = null;
   protected _changes = false;
-  protected readonly _refs = new StoryRefs();
+  protected readonly _refs = new StoryRefs(() => reachableTables(this._story.state));
   protected readonly _snapshots = new StorySnapshots(() =>
     this._story.history.records.map((record) => record.image),
   );
   protected readonly _decisions = new DecisionScript();
   protected readonly _watches = new StoryWatches();
-  protected _hostTables = new Set<WeakRef<HostTable>>();
-  protected _hostFields = new WeakMap<HostTable, Map<string, AbstractValue | null>>();
+  protected readonly _hostFields = new Map<HostTable, Map<string, AbstractValue | null>>();
   protected readonly _targets: RefTargets = {
     table: (id) => this.tableOf(id),
     storyFunction: (id) => this._refs.storyFunction(id),
@@ -602,7 +601,6 @@ export class StoryVm implements Vm {
       if (!fields) {
         fields = new Map();
         this._hostFields.set(map, fields);
-        this._hostTables.add(new WeakRef(map));
       }
       fields.set(field, written);
       writeHostField(map, field, written);
@@ -1175,7 +1173,7 @@ export class StoryVm implements Vm {
 
   protected keepingHostFields<T>(work: () => T, onlyOnFailure = false): T {
     const live: [HostTable, string, AbstractValue | null][] = [];
-    for (const [map, fields] of this.hostFields()) {
+    for (const [map, fields] of this._hostFields) {
       for (const field of fields.keys()) {
         live.push([map, field, map.get(field) ?? null]);
       }
@@ -1194,24 +1192,9 @@ export class StoryVm implements Vm {
     }
   }
 
-  protected hostFields(): [HostTable, Map<string, AbstractValue | null>][] {
-    const live: [HostTable, Map<string, AbstractValue | null>][] = [];
-    for (const ref of this._hostTables) {
-      const map = ref.deref();
-      const fields = map ? this._hostFields.get(map) : undefined;
-      if (map && fields) {
-        live.push([map, fields]);
-      } else {
-        this._hostTables.delete(ref);
-      }
-    }
-    return live;
-  }
-
   protected tablesReplaced(): void {
     this._refs.invalidate();
-    this._hostTables.clear();
-    this._hostFields = new WeakMap();
+    this._hostFields.clear();
     this._loaded = null;
   }
 
@@ -1219,7 +1202,7 @@ export class StoryVm implements Vm {
     if (this._snapshots.capturedPaused(image)) {
       this._story.resumeLine();
     }
-    for (const [map, fields] of this.hostFields()) {
+    for (const [map, fields] of this._hostFields) {
       for (const [field, value] of fields) {
         writeHostField(map, field, value);
       }

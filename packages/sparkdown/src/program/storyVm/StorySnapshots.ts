@@ -3,6 +3,8 @@ import { chainOf, type ProgramImage } from "../ProgramImages";
 
 let nextSnapshotId = 1;
 
+const PRUNE_FLOOR = 1024;
+
 const dependenciesOf = (image: ProgramImage): ProgramImage[] => {
   const needs = chainOf(image).filter((link) => link !== image);
   const menu = image.afterChoice?.menu;
@@ -14,11 +16,13 @@ const dependenciesOf = (image: ProgramImage): ProgramImage[] => {
 
 export class StorySnapshots {
   protected _ids = new WeakMap<ProgramImage, SnapshotId>();
-  protected _images = new Map<SnapshotId, WeakRef<ProgramImage>>();
+  protected _images = new Map<SnapshotId, ProgramImage>();
   protected _owned = new Map<SnapshotId, ProgramImage>();
   protected _paused = new WeakSet<ProgramImage>();
   protected _released = new Set<SnapshotId>();
   protected _unsettled = new Set<SnapshotId>();
+  protected _pruneAt = PRUNE_FLOOR;
+  protected _handing: readonly ProgramImage[] = [];
 
   constructor(protected readonly recorded: () => readonly ProgramImage[]) {}
 
@@ -47,16 +51,16 @@ export class StorySnapshots {
     }
     const id = nextSnapshotId++;
     this._ids.set(image, id);
-    this._images.set(id, new WeakRef(image));
-    if (this._images.size % 1024 === 0) {
-      this.prune();
+    this._images.set(id, image);
+    if (this._images.size >= this._pruneAt) {
+      this.prune(image);
     }
     return id;
   }
 
   image(id: SnapshotId): ProgramImage | null {
     this.forgetIfReleased(id);
-    return this._owned.get(id) ?? this._images.get(id)?.deref() ?? null;
+    return this._owned.get(id) ?? this._images.get(id) ?? null;
   }
 
   knowsOtherwise(image: ProgramImage, paused: boolean): boolean {
@@ -69,7 +73,16 @@ export class StorySnapshots {
 
   needs(id: SnapshotId): SnapshotId[] | null {
     const image = this.image(id);
-    return image ? dependenciesOf(image).map((need) => this.idOf(need)) : null;
+    if (!image) {
+      return null;
+    }
+    const needs = dependenciesOf(image);
+    this._handing = [image, ...needs];
+    try {
+      return needs.map((need) => this.idOf(need));
+    } finally {
+      this._handing = [];
+    }
   }
 
   release(id: SnapshotId): void {
@@ -101,11 +114,17 @@ export class StorySnapshots {
     if (!this._released.has(id)) {
       return;
     }
-    const image = this._images.get(id)?.deref();
+    const image = this._images.get(id);
     if (image && needed.has(image)) {
       return;
     }
+    this.forget(id);
+  }
+
+  protected forget(id: SnapshotId): void {
+    const image = this._images.get(id);
     this._released.delete(id);
+    this._unsettled.delete(id);
     this._images.delete(id);
     if (image) {
       this._ids.delete(image);
@@ -127,13 +146,16 @@ export class StorySnapshots {
     return needed;
   }
 
-  protected prune(): void {
-    for (const [id, ref] of this._images) {
-      if (!ref.deref() && !this._owned.has(id)) {
-        this._images.delete(id);
-        this._released.delete(id);
-        this._unsettled.delete(id);
+  protected prune(adding: ProgramImage): void {
+    const needed = this.needed();
+    for (const image of [adding, ...dependenciesOf(adding), ...this._handing]) {
+      needed.add(image);
+    }
+    for (const [id, image] of this._images) {
+      if (!this._owned.has(id) && !needed.has(image)) {
+        this.forget(id);
       }
     }
+    this._pruneAt = Math.max(PRUNE_FLOOR, this._images.size * 2);
   }
 }
