@@ -1,5 +1,6 @@
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
+import type { ImageRecords } from "../../modules/ui/classes/UIModule";
 import type { Event } from "../types/Event";
 import type { AudioInstruction } from "../types/Instruction";
 import type { Instructions } from "../types/Instructions";
@@ -87,11 +88,9 @@ export class Coordinator<G extends Game> {
 
   protected _still = false;
 
-  protected _recorded = false;
-
-  protected _staged = false;
-  get recordsHeld(): boolean {
-    return this._recorded || this._staged;
+  protected _imageRecordsBefore?: ImageRecords;
+  get imageRecordsBefore(): ImageRecords | undefined {
+    return this._imageRecordsBefore;
   }
 
   protected _lineStartedMS: number | null = 0;
@@ -135,14 +134,14 @@ export class Coordinator<G extends Game> {
       playId?: number;
       held?: boolean;
       still?: boolean;
-      recorded?: boolean;
+      imageRecordsBefore?: ImageRecords;
       whole?: boolean;
       audio?: Record<string, AudioInstruction[]>;
     },
   ) {
     this._game = game;
     this._still = Boolean(options?.still);
-    this._recorded = Boolean(options?.recorded);
+    this._imageRecordsBefore = options?.imageRecordsBefore;
     this._whole = Boolean(options?.whole);
     this._playId = options?.playId;
     this._carriedAudio = options?.audio;
@@ -507,7 +506,6 @@ export class Coordinator<G extends Game> {
       instant,
       preview: previewing,
       textOnly: options?.textOnly,
-      recorded: this._recorded,
       choose: (index) => this.choose(index),
     });
     this._displayed = true;
@@ -522,12 +520,12 @@ export class Coordinator<G extends Game> {
     game.module.ui.casts.record(instructions);
     const presenter = {
       present: (time?: number) => {
+        if (!options?.textOnly) {
+          this._imageRecordsBefore ??= game.module.ui.imageRecords();
+        }
         game.module.ui.line(instructions);
         for (const p of presenters) {
           p.present(time);
-        }
-        if (!options?.textOnly) {
-          this._staged = true;
         }
       },
       finish: () => {

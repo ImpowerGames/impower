@@ -597,6 +597,32 @@ export interface UIState {
   casts?: Record<string, CastState>;
 }
 
+export type ImageRecords = Pick<UIState, "image" | "styleImage" | "styleImageNames" | "pictureCleared">;
+
+export function writeImageRecords(state: UIState, records: ImageRecords): void {
+  const { image, styleImage, styleImageNames, pictureCleared } = structuredClone(records);
+  if (image) {
+    state.image = image;
+  } else {
+    delete state.image;
+  }
+  if (styleImage) {
+    state.styleImage = styleImage;
+  } else {
+    delete state.styleImage;
+  }
+  if (styleImageNames) {
+    state.styleImageNames = styleImageNames;
+  } else {
+    delete state.styleImageNames;
+  }
+  if (pictureCleared) {
+    state.pictureCleared = pictureCleared;
+  } else {
+    delete state.pictureCleared;
+  }
+}
+
 const PAGE_COLUMN = "textstream_column";
 
 const PAGE_SCROLLER = "textstream";
@@ -1026,6 +1052,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _clearedPictures?: Record<string, ImageState[]>;
 
+  protected _clearedStyleShows?: Record<string, ImageState[]>;
+
   protected _uiOps = 0;
 
   protected _standingOps?: number;
@@ -1108,12 +1136,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._mountedScreens = new Map();
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
+    this._clearedStyleShows = undefined;
   }
 
   override async onLoad() {
     this._transientStyleImages?.clear();
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
+    this._clearedStyleShows = undefined;
     this.page.loaded();
     this.streams.loaded();
     this.casts.loaded();
@@ -1121,6 +1151,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override onPreview() {
     this._clearedPictures = undefined;
+    this._clearedStyleShows = undefined;
   }
 
   protected keptTargets(
@@ -1159,18 +1190,39 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected clearTransientPictures(targets: string[]): Promise<void> {
     const cleared: Record<string, ImageState[]> = {};
+    const shows: Record<string, ImageState[]> = {};
     for (const target of targets) {
       const state = this._state.image?.[target];
       if (state?.length) {
         cleared[target] = state;
       }
+      for (const element of this.styleImageReach(target)) {
+        const held = this._state.styleImage?.[element.id]?.shows;
+        if (held) {
+          shows[element.id] = structuredClone(held);
+        }
+      }
     }
     this._clearedPictures = cleared;
+    this._clearedStyleShows = shows;
     return this.image.clearMarked(targets);
   }
 
   override onRestart() {
     this._morphEpoch += 1;
+  }
+
+  imageRecords(): ImageRecords {
+    return structuredClone({
+      image: this._state.image,
+      styleImage: this._state.styleImage,
+      styleImageNames: this._state.styleImageNames,
+      pictureCleared: this._state.pictureCleared,
+    });
+  }
+
+  restoreImageRecords(records: ImageRecords): void {
+    writeImageRecords(this._state, records);
   }
 
   forgetDisplayedImages() {
@@ -2207,6 +2259,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
+  restoreStyleImageShows(target: string, shows: Record<string, ImageState[]>): void {
+    for (const element of this.styleImageReach(target)) {
+      const record = this._state.styleImage?.[element.id];
+      if (!record) {
+        continue;
+      }
+      const kept = shows[element.id];
+      if (kept) {
+        record.shows = structuredClone(kept);
+      } else {
+        delete record.shows;
+      }
+    }
+  }
+
   forgetStyleImageShows(target: string): void {
     for (const element of this.styleImageReach(target)) {
       delete this._state.styleImage?.[element.id]?.shows;
@@ -2215,14 +2282,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   followStyleImageShows(target: string, sequence: ImageInstruction[]): void {
     this.followStyleImageElements(this.styleImageReach(target), sequence);
-  }
-
-  emptyStyleImageHolders(): Set<string> {
-    return new Set(
-      this.styleImageElements()
-        .filter((element) => this.holdsStyleImage(element) && !this._state.styleImage?.[element.id]?.shows?.length)
-        .map((element) => element.id),
-    );
   }
 
   followStyleImageElements(elements: readonly Element[], sequence: ImageInstruction[]): void {
@@ -9200,14 +9259,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return;
         }
         const targets = $.keptTargets(beat);
+        const shows = $._clearedStyleShows ?? {};
         $._clearedPictures = undefined;
+        $._clearedStyleShows = undefined;
         await Promise.all(
           targets.map(async (target) => {
             const state = cleared[target];
             if (state) {
               $._state.image ??= {};
               $._state.image[target] = state;
-              $.forgetStyleImageShows(target);
+              $.restoreStyleImageShows(target, shows);
               await this.applyChanges(target, state, true);
             }
           }),
@@ -9543,7 +9604,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         instant = false,
         time?: number,
         speaker?: string,
-        replay?: ReadonlySet<string>,
       ) {
         const view = this.viewAfter($._state.image?.[target] ?? []);
         const pinnedViews = new Map<Element, PictureView>();
@@ -9572,22 +9632,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.pictureShown($._state.image?.[target]) ||
           $.exiting(target) ||
           sequence.some((e) => e.control === "show" && e.assets?.length);
-        const replays = replay !== undefined && Boolean($._state.image?.[target]);
+        this.saveState(target, sequence);
         const replaces = sequence.some((e) => e.assets?.length || e.control === "hide");
-        if (!replays) {
-          this.saveState(target, sequence);
-          if (replaces) {
-            $.holdStyleImages(target);
-          } else {
-            $.followStyleImageShows(target, sequence);
-          }
+        if (replaces) {
+          $.holdStyleImages(target);
         } else {
-          const emptied = $.styleImageReach(target).filter((el) => replay.has(el.id));
-          if (replaces) {
-            $.holdStyleImageElements(emptied, $._state.image?.[target] ?? []);
-          } else {
-            $.followStyleImageElements(emptied, sequence);
-          }
+          $.followStyleImageShows(target, sequence);
         }
         if ($._state.pictureCleared) {
           const refilled = new Set($.markedPaths(target));

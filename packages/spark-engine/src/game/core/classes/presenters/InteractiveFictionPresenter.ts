@@ -71,7 +71,7 @@ export class InteractiveFictionPresenter implements Presenter {
         clearStage(game, this._instructions, ui.getTransientTargets());
       }
       ui.reveal();
-      writeStage(game, this._instructions, this._options.instant, time, false, textOnly, this._options.recorded);
+      writeStage(game, this._instructions, this._options.instant, time, false, textOnly);
     }
     ui.page.show(Boolean(this._options.instant), time);
     if (composed) {

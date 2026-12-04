@@ -129,7 +129,7 @@ import type {
 } from "@impower/sparkdown/src/runtime/VariablesState";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
 import { beatIndexIn } from "../../modules/assets/utils/previewWindow";
-import type { UIState } from "../../modules/ui/classes/UIModule";
+import { writeImageRecords, type ImageRecords, type UIState } from "../../modules/ui/classes/UIModule";
 import type { RecursiveReadonly } from "../types/RecursiveReadonly";
 import { ErrorType } from "../enums/ErrorType";
 import type { Breakpoint } from "../types/Breakpoint";
@@ -487,11 +487,7 @@ export class Game<T extends M = {}> {
 
   protected _resumeRequeued = false;
 
-  protected _resumedBeat?: Instructions;
-
-  protected _resumeStaged = false;
-
-  protected _resumedMenu = false;
+  protected _resumeImageRecords?: ImageRecords;
 
   protected _savesSceneEntries = false;
 
@@ -1461,9 +1457,13 @@ export class Game<T extends M = {}> {
       this._coordinator &&
       !this._context.system.previewing
     ) {
+      const before = this._coordinator.imageRecordsBefore;
+      if (before) {
+        this.module.ui.restoreImageRecords(before);
+      }
       this._coordinator = new Coordinator(this, shown, {
         settled: "restored",
-        recorded: this._coordinator.recordsHeld,
+        imageRecordsBefore: before,
       });
     }
     const ending = this.shownEnding;
@@ -2761,12 +2761,9 @@ export class Game<T extends M = {}> {
       if (resumed && !resumed.choices?.length) {
         this.module.interpreter.requeue(resumed);
         this._resumeRequeued = true;
-      } else if (resumed) {
-        this._resumedMenu = this._resumeStaged;
       }
       this.continue(true);
       this._resumeStill = false;
-      this._resumedMenu = false;
       this.endResumedEnding();
     } else if (this._simulation === "success") {
       this.observeStanding();
@@ -3239,8 +3236,10 @@ export class Game<T extends M = {}> {
     delete saveData.simulatedFrom;
     if (this._shownBeatOnScreen) {
       saveData.shown = this._shownBeatOnScreen;
-      if (this._coordinator?.recordsHeld) {
-        saveData.shownStaged = true;
+      const before = this._coordinator?.imageRecordsBefore;
+      if (before && saveData.modules["ui"]) {
+        writeImageRecords(saveData.modules["ui"], before);
+        saveData.imageRecordsBeforeShown = true;
       }
     }
     const beat = this.lastExecutedAddress();
@@ -3285,7 +3284,16 @@ export class Game<T extends M = {}> {
     const saveData = JSON.parse(saveJSON) as SaveData;
     const shown = saveData.shown ?? null;
     this._resumeShown = shown;
-    this._resumeStaged = Boolean(saveData.shownStaged);
+    const saved: UIState | undefined = saveData.modules["ui"];
+    this._resumeImageRecords =
+      shown && saveData.imageRecordsBeforeShown && saved
+        ? {
+            image: saved.image,
+            styleImage: saved.styleImage,
+            styleImageNames: saved.styleImageNames,
+            pictureCleared: saved.pictureCleared,
+          }
+        : undefined;
     const ui = this.module.ui;
     ui.keepThroughConnect(
       shown ? keptThroughMenu(this, shown, ui.savedTargets()) : [],
@@ -3916,7 +3924,6 @@ export class Game<T extends M = {}> {
             this.insideSteppedFrame(traversal, initialCallstackDepth)
           ) {
             this.module.interpreter.flush();
-            this.markResumed(next);
             this.showBeat(next, "settled", true);
             this.pause();
             continue;
@@ -4222,16 +4229,8 @@ export class Game<T extends M = {}> {
     const interpreter = this.module.interpreter;
     const beat = interpreter.flush();
     const counted = this._resumeRequeued;
-    const marked = beat && markRun(this, beat, interpreter.queuedBeats, counted);
-    this.markResumed(marked);
     this._resumeRequeued = false;
-    return marked;
-  }
-
-  protected markResumed(beat: Instructions | undefined): void {
-    if (beat && this._resumeRequeued && this._resumeStaged) {
-      this._resumedBeat = beat;
-    }
+    return beat && markRun(this, beat, interpreter.queuedBeats, counted);
   }
 
   protected insideSteppedFrame(
@@ -4259,17 +4258,14 @@ export class Game<T extends M = {}> {
         settled: drawing === "settled" ? "presented" : undefined,
         held: drawing === "held",
         still: this._resumeStill,
-        recorded:
-          instructions === this._resumedBeat ||
-          (this._resumedMenu && Boolean(instructions.choices?.length)),
+        imageRecordsBefore: this._resumeImageRecords,
         ...(drawing === "whole"
           ? { whole: true, audio: this._finishingRun?.audio ?? {} }
           : {}),
       });
       this._resumeStill = false;
       this._resumeRequeued = false;
-      this._resumedBeat = undefined;
-      this._resumedMenu = false;
+      this._resumeImageRecords = undefined;
       if (this._simulation !== "simulating") {
         this.noteShownChoices(instructions);
         this._shownBeatOnScreen = instructions;
@@ -4325,7 +4321,6 @@ export class Game<T extends M = {}> {
       return "none";
     }
     const beat = this.module.interpreter.flush()!;
-    this.markResumed(beat);
     const settled = drawsSettled(beat);
     this.showBeat(beat, settled ? "settled" : "held");
     this.pause();
