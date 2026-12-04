@@ -96,6 +96,30 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     expect(warnings(messages)).toEqual([`Cannot find character named \`${name}\``]);
   });
 
+  test("a directive in the body does not close an unclosed bracket in the cue", () => {
+    const line = `RADIO[[ as ada: Incoming. ${LEAD}`;
+    const source = `${DEFS}\nscene start\n  ${line}\nend\n`;
+    const { program } = compileScript(source);
+    const lineIndex = source.split("\n").indexOf(`  ${line}`);
+    const onLine = (program.diagnostics?.[MAIN_URI] ?? [])
+      .filter((d) => d.range.start.line === lineIndex)
+      .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    expect(onLine.filter((m) => m.startsWith("Invalid syntax") || m.startsWith("Cannot find character"))).toEqual([]);
+    const cue: string[] = [];
+    createSparkdownParser()
+      .parse(source)
+      .iterate({
+        enter: (node) => {
+          if (node.name === "DialogueCharacterName" || node.name === "DialogueCharacterSpeaker" || node.name === "DialogueCharacterDirectives") {
+            cue.push(`${node.name} ${source.slice(node.from, node.to)}`);
+            return false;
+          }
+          return undefined;
+        },
+      });
+    expect(cue).toEqual(["DialogueCharacterName RADIO[[", "DialogueCharacterSpeaker ada"]);
+  });
+
   test("a long line of directives with no speaker is rejected as dialogue in one pass", () => {
     const line = Array.from({ length: 40 }, (_, i) => `[[hide x${i}]] ((stop m${i}))`).join(" ");
     const source = `scene start\n  ${line}\nend\n`;

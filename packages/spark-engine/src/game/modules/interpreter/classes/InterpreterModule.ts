@@ -704,7 +704,7 @@ export class InterpreterModule extends Module<
       this._state.routing = group == null ? routing : { ...routing, group };
     }
     const ownsDirectives =
-      !inherits && read(routed, "repeats") !== true;
+      read(routed, "inherit") !== true && read(routed, "repeats") !== true;
     const extending = tables.findLast((table) => read(table, "extend") === true);
     const extendText = read(extending, "text");
     this.appendBeat(

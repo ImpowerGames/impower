@@ -61,6 +61,33 @@ describe("a speaker after leading directives is named without them, and the line
     expect(beats.map(effects)).toEqual([[["picture"], []], [["picture"], []]]);
   });
 
+  test("a directive in the body does not close an unclosed bracket in the cue", async () => {
+    const [beat] = await play(`  RADIO[[ as ada: Incoming. [[show illustration picture]] >`, 1);
+    expect(beat?.speaker).toEqual({ name: "RADIO[[", parenthetical: "", character: "ada" });
+    expect(readText(beat, "dialogue")).toBe("Incoming.");
+    expect(effects(beat)).toEqual([["picture"], []]);
+  });
+
+  test("jumping to a continuation's later beat does not run the earlier cue's directives", async () => {
+    const later = "  .. again > Later. >";
+    const source = `${DEFINITIONS}\n\nscene start\n  ${CUE}: First ..\n${later}\nend\n`;
+    const harness = createHarness(source);
+    await harness.ready;
+    expect(harness.errors).toEqual([]);
+    const address = harness.game.locator.addressAt(
+      "inmemory:///main.sd",
+      source.split("\n").indexOf(later),
+      { beat: "last" },
+    );
+    expect(address).toBeDefined();
+    harness.game.module.interpreter.clearQueuedBeats();
+    harness.jumpTo(address!);
+    const resumed = harness.nextBeat();
+    expect(readText(resumed, "dialogue")).toBe("Later.");
+    expect(resumed?.speaker?.character).toBe("ada");
+    expect(effects(resumed)).toEqual([[], []]);
+  });
+
   test("two cues with directives each run their own", async () => {
     const beats = await play(`  ${CUE}: First. >\n  ${CUE}: Second. >`, 2);
     expect(beats.map((beat) => readText(beat, "dialogue"))).toEqual(["First.", "Second."]);

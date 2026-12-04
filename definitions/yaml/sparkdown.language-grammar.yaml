@@ -150,21 +150,9 @@ variables:
   # matches first under every order of DisplayStatements, and a begin that
   # reads to a colon cannot be stopped by any rule's `end:`. The name's
   # character is the variable to tighten: a slash is a name character unless
-  # it opens one of those comments. The same begin also reads the directives
-  # before a speaker: a `[[` or `((` that closes on its line is one directive,
-  # read as ImageCommand and AudioCommand read it, so a colon inside it ends no
-  # name, and one that does not close is two characters, as SPAN_BRACKET reads
-  # it. Their rival is the single-bracket character in this same repeated
-  # alternation. Ordering the alternatives does not settle it, since a repeat
-  # that fails at the colon backtracks into every later alternative and tries
-  # each split of every directive; no child rule or `end:` runs before the
-  # begin has found its colon; and dropping the brackets from the plain class
-  # still needs a branch for a legitimate lone bracket. So that branch takes a
-  # bracket only before something other than a second one, and each opener
-  # has one reading: a line with no colon is rejected without trying other
-  # splits, though each unclosed opener still scans the rest of its line for
-  # a closer, as SPAN_UNCLOSED_BRACKET does in display text.
-  DIALOGUE_CHARACTER_NAME_CHARACTER: (?:{{SPAN_UNCLOSED_BRACKET}}|{{SPAN_UNCLOSED_PAREN}}|{{DIALOGUE_CHARACTER_DIRECTIVE}}|\[(?!\[)|[(](?![(])|\\.|[/](?![/](?:$|{{WS}})|[*])|[^{}:/\\\r\n\[(])
+  # it opens one of those comments.
+  DIALOGUE_CHARACTER_NAME_CHARACTER: (?:\\.|[/](?![/](?:$|{{WS}})|[*])|[^{}:/\\\r\n])
+  DIALOGUE_CHARACTER_HEAD: (?:(?:{{DIALOGUE_CHARACTER_DIRECTIVES}}{{WS}}*)?{{DIALOGUE_CHARACTER_NAME_CHARACTER}}+)
   DIALOGUE_CHARACTER_DIRECTIVE: (?:{{SPAN_DOUBLE_BRACKET}}|[(][(]{{SPAN_DOUBLE_PAREN_TEXT}}*[)][)])
   DIALOGUE_CHARACTER_DIRECTIVES: (?:{{DIALOGUE_CHARACTER_DIRECTIVE}}(?:{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVE}})*)
   DIALOGUE_CHARACTER_NAME_TEXT: (?:(?:\S.*?)?)
@@ -3374,7 +3362,7 @@ repository:
   BlockDialogue:
     tag: definition(string)
     name: string.display.dialogue.block.sd
-    begin: '{{_BLOCK_DISPLAY_START_}}((?=\S){{DIALOGUE_CHARACTER_NAME_CHARACTER}}+)((?<!\\)[:])({{WS}}*)(?={{EOL}})'
+    begin: '{{_BLOCK_DISPLAY_START_}}((?=\S){{DIALOGUE_CHARACTER_HEAD}})((?<!\\)[:])({{WS}}*)(?={{EOL}})'
     beginCaptures:
       3:
         patterns:
@@ -3401,7 +3389,7 @@ repository:
   InlineDialogue:
     tag: definition(string)
     name: string.display.dialogue.inline.sd
-    begin: ({{WS}}*)((?=\S){{DIALOGUE_CHARACTER_NAME_CHARACTER}}+)((?<!\\)[:])($|{{WS}}+)({{INLINE_LEADING_GLUE}})?
+    begin: ({{WS}}*)((?=\S){{DIALOGUE_CHARACTER_HEAD}})((?<!\\)[:])($|{{WS}}+)({{INLINE_LEADING_GLUE}})?
     beginCaptures:
       1:
         patterns:
