@@ -241,7 +241,7 @@ The thread has the height of all three bubbles from the start. "slight problem" 
 
 - A gathered run still makes room for every line before the first one shows. The room for the lines that have not started sits above every shown entry, including the entries of earlier runs when the stream does not clear, so the shown entries are together at the bottom.
 - A new entry arrives at its own place from its `@initial` look. It never travels down from the room that was kept for it. The entries above it move up by their `layout` transition when they have one, and jump when they have none.
-- The entries stay in line order, so a style that counts them, such as `@nth-child(2)` or the `+` selector, counts them as the script wrote them.
+- The entries stay in line order, so a style that counts them, such as `@nth-child(2)` or the `+` selector, counts them as the script wrote them. An `order` you give the entries still applies: the room for the lines that have not started stays above every shown entry, and the shown entries are placed by your `order`, so `@nth-child(2) { order = -1 }` puts the second line above the first once it shows.
 - A stream taller than its entries holds them at its bottom, whether or not it is gathered. A style on the stream that sets its own alignment, such as `justify-content = flex-start`, wins. A stream whose entries overflow it can still be scrolled back to its first entry.
 - A click during a run shows the remaining lines at once, settled.
 - Under the reader's reduced-motion setting the entries above jump to their new place, and the new entry fades in without its slide.
