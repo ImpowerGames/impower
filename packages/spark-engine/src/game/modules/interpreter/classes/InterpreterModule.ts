@@ -76,6 +76,7 @@ export interface InterpreterState {
 
 export interface Cue {
   name: string;
+  directives?: string;
   parenthetical: string;
   variant?: string;
   character?: string;
@@ -91,12 +92,11 @@ export interface InterpreterMessageMap extends Record<string, any> {}
 
 const VOICING_CONTROLS: ReadonlySet<string> = new Set(["play", "start", "queue"]);
 
-const leadingCueDirectives = (declaration: string): string => {
-  const cue = readCue(declaration);
-  return cue.directives
-    ? declaration.slice(cue.directives.from, cue.name.from)
-    : "";
-};
+const leadingCueDirectives = (
+  declaration: string,
+  cue = readCue(declaration),
+): string =>
+  cue.directives ? declaration.slice(cue.directives.from, cue.name.from) : "";
 
 const lookStyle = (name: string, argument = ""): Record<string, string> =>
   name === "align"
@@ -350,8 +350,10 @@ export class InterpreterModule extends Module<
         ? scanned(characterObj.name)
         : characterNameMatch;
     const variant = cue.variant ? cueVariant(cue.variant.text) : undefined;
+    const directives = leadingCueDirectives(characterDeclaration, cue);
     return {
       name: characterName,
+      ...(directives ? { directives } : {}),
       parenthetical: cue.parenthetical?.text ?? "",
       ...(variant ? { variant } : {}),
       character: characterObj?.$name,
