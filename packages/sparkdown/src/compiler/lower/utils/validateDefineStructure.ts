@@ -189,7 +189,11 @@ export function validateDefineStructure(
   if (!content || !header) return diagnostics;
 
   let child = content.firstChild;
-  while (child && isTrivia(child)) child = child.nextSibling;
+  let comment: SyntaxNode | null = null;
+  while (child && isTrivia(child)) {
+    if (!TRIVIA.has(child.name)) comment = child;
+    child = child.nextSibling;
+  }
   if (!child) return diagnostics;
   if (reachedWith) {
     const afterWith = DEFINE_MEMBERS.has(child.name)
@@ -208,7 +212,43 @@ export function validateDefineStructure(
   }
   const unexpected = lineTextSpan(child.from, content.to, ctx);
   if (!unexpected) return diagnostics;
-  if (onHeaderLine(unexpected.from)) {
+  const isWord = (n: SyntaxNode, word: string) =>
+    ctx.read(n.from, n.to) === word;
+  let withNode: SyntaxNode | null = null;
+  for (
+    let sibling: SyntaxNode | null = child;
+    sibling && onHeaderLine(sibling.from) && !withNode;
+    sibling = sibling.nextSibling
+  ) {
+    if (isWord(sibling, "with")) withNode = sibling;
+    else if (isTrivia(sibling) && !TRIVIA.has(sibling.name)) comment = sibling;
+  }
+  const commentText =
+    withNode && comment && onHeaderLine(comment.from)
+      ? lineTextSpan(comment.from, comment.to, ctx)
+      : null;
+  const asName = withNode ? child.resolveInner(child.from, 1) : null;
+  const parent =
+    withNode && asName && asName.from === child.from && isWord(asName, "as")
+      ? lineTextSpan(asName.to, withNode.from, ctx)
+      : null;
+  if (commentText) {
+    diagnostics.push(
+      error(
+        `The comment \`${commentText.text}\` before \`with\` stops this define header from being read. Move the comment after \`with\`.`,
+        commentText.from,
+        commentText.to,
+      ),
+    );
+  } else if (parent) {
+    diagnostics.push(
+      error(
+        `\`${parent.text}\` cannot be an \`as\` parent. ${NAME_RULE}`,
+        parent.from,
+        parent.to,
+      ),
+    );
+  } else if (onHeaderLine(unexpected.from)) {
     diagnostics.push(
       error(
         `Unexpected \`${unexpected.text}\` in the define header. A header with properties ends in \`with\`: ${WITH_FORM}.`,
