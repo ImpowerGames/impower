@@ -129,7 +129,7 @@ import type {
 } from "@impower/sparkdown/src/runtime/VariablesState";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
 import { beatIndexIn } from "../../modules/assets/utils/previewWindow";
-import { writeImageRecords, type ImageRecords, type UIState } from "../../modules/ui/classes/UIModule";
+import { pickImageRecords, writeImageRecords, type ImageRecords, type UIState } from "../../modules/ui/classes/UIModule";
 import type { RecursiveReadonly } from "../types/RecursiveReadonly";
 import { ErrorType } from "../enums/ErrorType";
 import type { Breakpoint } from "../types/Breakpoint";
@@ -3286,14 +3286,7 @@ export class Game<T extends M = {}> {
     this._resumeShown = shown;
     const saved: UIState | undefined = saveData.modules["ui"];
     this._resumeImageRecords =
-      shown && saveData.imageRecordsBeforeShown && saved
-        ? {
-            image: saved.image,
-            styleImage: saved.styleImage,
-            styleImageNames: saved.styleImageNames,
-            pictureCleared: saved.pictureCleared,
-          }
-        : undefined;
+      shown && saveData.imageRecordsBeforeShown && saved ? pickImageRecords(saved) : undefined;
     const ui = this.module.ui;
     ui.keepThroughConnect(
       shown ? keptThroughMenu(this, shown, ui.savedTargets()) : [],

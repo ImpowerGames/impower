@@ -599,6 +599,15 @@ export interface UIState {
 
 export type ImageRecords = Pick<UIState, "image" | "styleImage" | "styleImageNames" | "pictureCleared">;
 
+export function pickImageRecords(state: UIState): ImageRecords {
+  return {
+    image: state.image,
+    styleImage: state.styleImage,
+    styleImageNames: state.styleImageNames,
+    pictureCleared: state.pictureCleared,
+  };
+}
+
 export function writeImageRecords(state: UIState, records: ImageRecords): void {
   const { image, styleImage, styleImageNames, pictureCleared } = structuredClone(records);
   if (image) {
@@ -1215,12 +1224,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   imageRecords(): ImageRecords {
-    return structuredClone({
-      image: this._state.image,
-      styleImage: this._state.styleImage,
-      styleImageNames: this._state.styleImageNames,
-      pictureCleared: this._state.pictureCleared,
-    });
+    return structuredClone(pickImageRecords(this._state));
   }
 
   restoreImageRecords(records: ImageRecords): void {
