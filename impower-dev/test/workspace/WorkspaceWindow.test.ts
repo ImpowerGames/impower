@@ -648,9 +648,8 @@ describe("WorkspaceWindow store transitions", () => {
 
     it("finishEditingProjectName persists a changed name (regression: previousName captured before update)", async () => {
       const id = workspace.current.project.id;
-      vi.spyOn(
-        WorkspaceWindow.prototype,
-      ).mockResolvedValue(undefined as never);
+      const write = vi.mocked(Workspace.fs.writeProjectMetadata);
+      write.mockClear();
       workspace.current = {
         ...workspace.current,
         project: { ...workspace.current.project, id, name: "Old" },
@@ -658,6 +657,7 @@ describe("WorkspaceWindow store transitions", () => {
       const changed = await win.finishEditingProjectName("New");
       expect(changed).toBe(true);
       expect(workspace.current.project.name).toBe("New");
+      expect(write).toHaveBeenCalledWith(id, "name", "New");
     });
 
     it("an empty or blank commit restores the previous name without persisting", async () => {
@@ -677,9 +677,6 @@ describe("WorkspaceWindow store transitions", () => {
     });
 
     it("an empty commit on a project with no name yet takes the default name", async () => {
-      vi.spyOn(
-        WorkspaceWindow.prototype,
-      ).mockResolvedValue(undefined as never);
       workspace.current = {
         ...workspace.current,
         project: { ...workspace.current.project, name: undefined },
@@ -690,9 +687,6 @@ describe("WorkspaceWindow store transitions", () => {
     });
 
     it("a committed name is what Export Project downloads the zip as", async () => {
-      vi.spyOn(
-        WorkspaceWindow.prototype,
-      ).mockResolvedValue(undefined as never);
       const zip = new Uint8Array([1, 2, 3]);
       vi.spyOn(win, "exportLocalProject").mockResolvedValue(zip as never);
       current.window = win;
