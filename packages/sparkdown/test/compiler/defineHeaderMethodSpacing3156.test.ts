@@ -16,12 +16,17 @@ const SPACINGS: [text: string, readings: string[], errors?: string[]][] = [
   ["define X typewriter with --[[c]]   f()\n return 1\n  end\nend\n", ["f:method"], [MISSING_AS]],
   ["define X with  f()\n  return 1\n  end\n  g()\n    return 2\n  end\nend\n", ["f:method", "g:method"]],
   ["function outer()\n  define X with   f()\n   return 1\n    end\n  end\nend\n", ["f:method"]],
+  ["define X with f()\n  return 1\nend\nend\n", ["f:method"]],
+  ["define X with   f()\nreturn 1\nend\nend\n", ["f:method"]],
+  ["define X with --[[c]] f()\nreturn 1\nend\nend\n", ["f:method"]],
+  ["function outer()\n  define X with f()\n  return 1\n  end\n  end\nend\n", ["f:method"]],
+  ["function outer()\n  define X with   f()\n  return 1\n  end\n  end\nend\n", ["f:method"]],
 ];
 
-const DEFINE_END_LEFT_OF_BODY: string[] = [
-  "define X with f()\n  return 1\nend\n",
-  "define X with   f()\n  return 1\nend\n",
-  "define X with --[[c]] f()\n  return 1\nend\n",
+const DEFINE_END_LEFT_OF_HEADER: string[] = [
+  "function outer()\n  define X with f()\n    return 1\nend\n",
+  "function outer()\n  define X with   f()\n    return 1\nend\n",
+  "function outer()\n  define X with --[[c]] f()\n    return 1\nend\n",
 ];
 
 const LEADING_COMMENT_PAIRS: [commented: string, plain: string][] = [
@@ -42,16 +47,21 @@ describe("the lines below a define header-line method read the same whatever the
       expect(result.divergences, formatDivergences(text, result.divergences)).toEqual([]);
     });
   }
-  test("an `end` at the header line's indentation is the define's, whatever the spacing", () => {
-    const expected = errors(`${DEFINE_END_LEFT_OF_BODY[0]}${STORY}`);
-    expect(expected).toHaveLength(1);
-    expect(expected[0]).toContain("Expected 'end' (to close 'function' at line 1)");
-    for (const define of DEFINE_END_LEFT_OF_BODY) {
+  test("an `end` left of the header line's indentation is the define's, whatever the spacing", () => {
+    const expected = errors(`${DEFINE_END_LEFT_OF_HEADER[0]}${STORY}`);
+    expect(expected.some((e) => e.includes("Expected 'end' (to close 'function' at line 2)"))).toBe(true);
+    for (const define of DEFINE_END_LEFT_OF_HEADER) {
       const text = `${define}${STORY}`;
       expect(methodReadings(text), define).toEqual(["f:method"]);
-      expect(errors(text).map((e) => e.replace(/^\d+:\d+-/, "")), define).toEqual(expected.map((e) => e.replace(/^\d+:\d+-/, "")));
+      expect(errors(text).map((e) => e.replace(/^2:\d+-/, "2:")), define).toEqual(expected.map((e) => e.replace(/^2:\d+-/, "2:")));
     }
   });
+  for (const define of DEFINE_END_LEFT_OF_HEADER) {
+    test(`${JSON.stringify(define)}: engines agree`, async () => {
+      const result = await compareEnginesFull(`${define}${STORY}`);
+      expect(result.divergences, formatDivergences(define, result.divergences)).toEqual([]);
+    });
+  }
   for (const [commented, plain] of LEADING_COMMENT_PAIRS) {
     test(`${JSON.stringify(commented)}: a block comment before the name leaves the method's indentation that of its line`, () => {
       const text = `${commented}${STORY}`;
