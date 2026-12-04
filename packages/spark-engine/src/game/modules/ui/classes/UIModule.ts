@@ -1111,6 +1111,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _imageRecordsBeforeWrite?: ImageRecords;
 
+  protected _styleReports?: Map<string, StyleImageRecord | undefined>;
+
   protected _uiOps = 0;
 
   protected _standingOps?: number;
@@ -1358,6 +1360,30 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   restoreImageRecords(records: ImageRecords): void {
     writeImageRecords(this._state, records);
+  }
+
+  trackStyleReports(): void {
+    this._styleReports = new Map();
+  }
+
+  untrackStyleReports(): void {
+    this._styleReports = undefined;
+  }
+
+  withStyleReports(records: StyleImageRecords): StyleImageRecords {
+    const reports = this._styleReports;
+    if (!reports?.size) {
+      return records;
+    }
+    const styleImage = { ...records.styleImage };
+    for (const [id, record] of reports) {
+      if (record) {
+        styleImage[id] = structuredClone(record);
+      } else {
+        delete styleImage[id];
+      }
+    }
+    return { ...records, styleImage };
   }
 
   styleImageRecords(): StyleImageRecords {
@@ -2546,6 +2572,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!element || !this.holdsStyleImage(element)) {
       return;
     }
+    const reports = this._styleReports;
+    const before = reports ? JSON.stringify(this._state.styleImage?.[element.id]) : undefined;
+    this.applyReceivedStyleImage(element, params);
+    if (reports) {
+      const after = this._state.styleImage?.[element.id];
+      if (JSON.stringify(after) !== before) {
+        reports.set(element.id, structuredClone(after));
+      }
+    }
+  }
+
+  protected applyReceivedStyleImage(element: Element, params: StyleImageParams): void {
     if (params.presence === "show" && this.receiveShowingImage(element, params.image)) {
       return;
     }

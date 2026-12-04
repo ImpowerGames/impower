@@ -544,7 +544,8 @@ export class Coordinator<G extends Game> {
           const kept = this._styleImageRecordsAfter;
           this._styleImageRecordsAfter = undefined;
           if (kept) {
-            game.module.ui.keepStyleImageRecords(kept);
+            game.module.ui.keepStyleImageRecords(game.module.ui.withStyleReports(kept));
+            game.module.ui.untrackStyleReports();
           }
         }
       },

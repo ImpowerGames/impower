@@ -1468,7 +1468,10 @@ export class Game<T extends M = {}> {
     ) {
       const replaced = this._coordinator;
       const before = replaced.imageRecordsBefore;
-      const kept = replaced.presented ? this.module.ui.styleImageRecords() : replaced.styleImageRecordsAfter;
+      const carried = replaced.styleImageRecordsAfter;
+      const kept = replaced.presented
+        ? this.module.ui.styleImageRecords()
+        : carried && this.module.ui.withStyleReports(carried);
       if (before && replaced.presented) {
         this.module.ui.restoreImageRecords(before);
       }
@@ -3254,7 +3257,7 @@ export class Game<T extends M = {}> {
         writeImageRecords(saveData.modules["ui"], before);
       }
       if (pending && saveData.modules["ui"]) {
-        writeStyleImageRecords(saveData.modules["ui"], pending);
+        writeStyleImageRecords(saveData.modules["ui"], this.module.ui.withStyleReports(pending));
       }
     }
     const beat = this.lastExecutedAddress();
@@ -3302,6 +3305,11 @@ export class Game<T extends M = {}> {
     const saved: UIState | undefined = saveData.modules["ui"];
     this._resumeImageRecords = shown && saved ? pickImageRecords(saved) : undefined;
     this._resumeStyleImageRecords = shown && saved ? pickStyleImageRecords(saved) : undefined;
+    if (this._resumeStyleImageRecords) {
+      this.module.ui.trackStyleReports();
+    } else {
+      this.module.ui.untrackStyleReports();
+    }
     const ui = this.module.ui;
     ui.keepThroughConnect(
       shown ? keptThroughMenu(this, shown, ui.savedTargets()) : [],

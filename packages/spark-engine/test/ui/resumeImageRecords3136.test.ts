@@ -716,4 +716,35 @@ end
     expect(holderShows(waiting)?.[0]?.at).toBe("right");
     expect(framingByHolder(waiting, from, new Map())).toEqual(expected);
   });
+
+  test("a save while a resumed beat waits for its assets keeps a style report received during the wait", async () => {
+    const original = await open(PERSISTENT_TRAVEL);
+    await reportStyle(original, "landscape");
+    await click(original);
+    const save = saveData(original);
+
+    const waiting = await open(PERSISTENT_TRAVEL, save, (h) => {
+      gateNextBeat(h);
+    });
+    await reportStyle(waiting, "other");
+    expect(holderShows(waiting)?.[0]?.assets).toEqual(["other"]);
+    expect(saved(waiting).modules.ui.styleImage[holderId(waiting)].shows[0].assets).toEqual(["other"]);
+  });
+
+  test("a style report received while a resumed beat waits for its assets survives the beat drawing", async () => {
+    const original = await open(PERSISTENT_TRAVEL);
+    await reportStyle(original, "landscape");
+    await click(original);
+    const save = saveData(original);
+
+    let release: (() => Promise<void>) | undefined;
+    const waiting = await open(PERSISTENT_TRAVEL, save, (h) => {
+      release = gateNextBeat(h);
+    });
+    await reportStyle(waiting, "other");
+    expect(holderShows(waiting)?.[0]?.assets).toEqual(["other"]);
+    await release!();
+    expect(holderShows(waiting)?.[0]?.assets).toEqual(["other"]);
+    expect(lastShow(waiting)?.content?.imageNames).toEqual("other");
+  });
 });
