@@ -69,6 +69,10 @@ const POSTER = withPoster(SOURCE);
 
 const CLEARED_POSTER = withPoster(SOURCE, " #clear");
 
+const STYLED_CLEARED = story({ clear: true })
+  .replace("scene start", "style picture { image = landscape }\n\nscene start")
+  .replace("  [[show picture landscape]]\n", "");
+
 const settle = async (h: Harness) => {
   for (let i = 0; i < 5; i += 1) {
     h.game.update({ deltaMS: 10000 } as any);
@@ -143,12 +147,18 @@ describe("redrawing a beat records its pictures once (#3136)", () => {
     const records = pictureRecords(original);
     expect(animates(records)).toHaveLength(1);
     const save = saveData(original);
-    expect(JSON.parse(save).imageRecordsBeforeShown).toBe(true);
     expect(animates(JSON.parse(save).modules.ui.image.picture)).toHaveLength(0);
 
     const resumed = await open(SOURCE, save);
     expect(pictureRecords(resumed)).toEqual(records);
-    expect(saved(resumed).modules.ui.image).toEqual(JSON.parse(save).modules.ui.image);
+    const recordKeys = (ui: any) => ({
+      image: ui.image,
+      styleImage: ui.styleImage,
+      styleImageNames: ui.styleImageNames,
+      styleConditions: ui.styleConditions,
+      pictureCleared: ui.pictureCleared,
+    });
+    expect(recordKeys(saved(resumed).modules.ui)).toEqual(recordKeys(JSON.parse(save).modules.ui));
   });
 
   test("playing on after a resume records the next animation once", async () => {
@@ -223,7 +233,6 @@ describe("redrawing a beat records its pictures once (#3136)", () => {
     original.game.clickedToContinue();
     const save = saved(original);
     expect(save.shown.image.picture[0].control).toBe("animate");
-    expect(save.imageRecordsBeforeShown).toBeUndefined();
     expect(animates(save.modules.ui.image.picture)).toHaveLength(0);
 
     const resumed = await open(SOURCE, JSON.stringify(save));
@@ -248,9 +257,7 @@ describe("redrawing a beat records its pictures once (#3136)", () => {
     const waiting = await open(POSTER, save, (h) => {
       gateNextBeat(h);
     });
-    const again = saved(waiting);
-    expect(again.imageRecordsBeforeShown).toBe(true);
-    const reopened = await open(POSTER, JSON.stringify(again));
+    const reopened = await open(POSTER, saveData(waiting));
     expect(pictureRecords(reopened)).toEqual(records);
   });
 
@@ -269,6 +276,33 @@ describe("redrawing a beat records its pictures once (#3136)", () => {
     });
     const reopened = await open(CLEARED_POSTER, saveData(waiting));
     expect(pictureRecords(reopened)).toEqual(records);
+  });
+
+  test("saving twice while a resumed beat waits for its assets keeps an earlier #clear picture's show", async () => {
+    const original = await open(CLEARED_POSTER);
+    const release = gateNextBeat(original);
+    original.game.clickedToContinue();
+    const first = saveData(original);
+    await release();
+    const records = pictureRecords(original);
+    expect(records.map((r: any) => r.control)).toEqual(["show", "animate"]);
+
+    const waiting = await open(CLEARED_POSTER, first, (h) => {
+      gateNextBeat(h);
+    });
+    const reopened = await open(CLEARED_POSTER, saveData(waiting));
+    expect(pictureRecords(reopened)).toEqual(records);
+  });
+
+  test("a resume keeps a later beat's animation on a #clear picture its style supplies", async () => {
+    const original = await open(STYLED_CLEARED);
+    await click(original);
+    expect(saved(original).shown.image.picture.map((r: any) => r.control)).toEqual(["animate"]);
+    expect(saved(original).modules.ui.image?.picture).toBeUndefined();
+    expect(holderAnimateCounts(original)).toEqual([1]);
+
+    const resumed = await open(STYLED_CLEARED, saveData(original));
+    expect(holderAnimateCounts(resumed)).toEqual([1]);
   });
 
   test("switching the display mode redraws the shown beat without recording it again", async () => {

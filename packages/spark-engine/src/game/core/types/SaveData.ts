@@ -9,7 +9,6 @@ export interface SaveData {
   runtime: string;
   simulatedFrom?: string | null;
   shown?: Instructions;
-  imageRecordsBeforeShown?: boolean;
   beat?: string;
   /** For each data breakpoint that watched a variable a closure captured
    *  when the save was written, the breakpoint's data id, the id the

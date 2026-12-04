@@ -3239,7 +3239,6 @@ export class Game<T extends M = {}> {
       const before = this._coordinator?.imageRecordsBefore;
       if (before && saveData.modules["ui"]) {
         writeImageRecords(saveData.modules["ui"], before);
-        saveData.imageRecordsBeforeShown = true;
       }
     }
     const beat = this.lastExecutedAddress();
@@ -3285,8 +3284,7 @@ export class Game<T extends M = {}> {
     const shown = saveData.shown ?? null;
     this._resumeShown = shown;
     const saved: UIState | undefined = saveData.modules["ui"];
-    this._resumeImageRecords =
-      shown && saveData.imageRecordsBeforeShown && saved ? pickImageRecords(saved) : undefined;
+    this._resumeImageRecords = shown && saved ? pickImageRecords(saved) : undefined;
     const ui = this.module.ui;
     ui.keepThroughConnect(
       shown ? keptThroughMenu(this, shown, ui.savedTargets()) : [],

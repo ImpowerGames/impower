@@ -597,19 +597,20 @@ export interface UIState {
   casts?: Record<string, CastState>;
 }
 
-export type ImageRecords = Pick<UIState, "image" | "styleImage" | "styleImageNames" | "pictureCleared">;
+export type ImageRecords = Pick<UIState, "image" | "styleImage" | "styleImageNames" | "styleConditions" | "pictureCleared">;
 
 export function pickImageRecords(state: UIState): ImageRecords {
   return {
     image: state.image,
     styleImage: state.styleImage,
     styleImageNames: state.styleImageNames,
+    styleConditions: state.styleConditions,
     pictureCleared: state.pictureCleared,
   };
 }
 
 export function writeImageRecords(state: UIState, records: ImageRecords): void {
-  const { image, styleImage, styleImageNames, pictureCleared } = structuredClone(records);
+  const { image, styleImage, styleImageNames, styleConditions, pictureCleared } = structuredClone(records);
   if (image) {
     state.image = image;
   } else {
@@ -624,6 +625,11 @@ export function writeImageRecords(state: UIState, records: ImageRecords): void {
     state.styleImageNames = styleImageNames;
   } else {
     delete state.styleImageNames;
+  }
+  if (styleConditions) {
+    state.styleConditions = styleConditions;
+  } else {
+    delete state.styleConditions;
   }
   if (pictureCleared) {
     state.pictureCleared = pictureCleared;
@@ -1061,7 +1067,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _clearedPictures?: Record<string, ImageState[]>;
 
-  protected _clearedStyleShows?: Record<string, ImageState[]>;
+  protected _clearedStyleShows?: Record<string, Record<string, ImageState[]>>;
 
   protected _imageRecordsBeforeWrite?: ImageRecords;
 
@@ -1173,7 +1179,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return [];
     }
     const image = beat.image ?? {};
-    return Object.keys(cleared).filter(
+    const targets = new Set([...Object.keys(cleared), ...Object.keys(this._clearedStyleShows ?? {})]);
+    return [...targets].filter(
       (target) =>
         (beat.extended || image[target]) &&
         !image[target]?.some(
@@ -1201,7 +1208,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected clearTransientPictures(targets: string[]): Promise<void> {
     const cleared: Record<string, ImageState[]> = {};
-    const shows: Record<string, ImageState[]> = {};
+    const shows: Record<string, Record<string, ImageState[]>> = {};
     for (const target of targets) {
       const state = this._state.image?.[target];
       if (state?.length) {
@@ -1210,7 +1217,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       for (const element of this.styleImageReach(target)) {
         const held = this._state.styleImage?.[element.id]?.shows;
         if (held) {
-          shows[element.id] = structuredClone(held);
+          (shows[target] ??= {})[element.id] = structuredClone(held);
         }
       }
     }
@@ -1224,10 +1231,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   imageRecords(): ImageRecords {
-    return structuredClone(pickImageRecords(this._state));
+    return structuredClone(pickImageRecords(this.state as UIState));
   }
 
   restoreImageRecords(records: ImageRecords): void {
+    this._transientStyleImages?.clear();
     writeImageRecords(this._state, records);
   }
 
@@ -9275,16 +9283,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return;
         }
         const targets = $.keptTargets(beat);
-        const shows = $._clearedStyleShows ?? {};
+        const holders = $._clearedStyleShows ?? {};
         $._clearedPictures = undefined;
         $._clearedStyleShows = undefined;
         await Promise.all(
           targets.map(async (target) => {
             const state = cleared[target];
+            $.restoreStyleImageShows(target, holders[target] ?? {});
             if (state) {
               $._state.image ??= {};
               $._state.image[target] = state;
-              $.restoreStyleImageShows(target, shows);
               await this.applyChanges(target, state, true);
             }
           }),
