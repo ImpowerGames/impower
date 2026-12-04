@@ -4,7 +4,7 @@ import { EventMessage } from "@impower/spark-engine/src/game/core/classes/messag
 import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
 import LayoutMotion, { namesLayoutTransition } from "../../../../spark-dom/src/classes/LayoutMotion";
-import PresencePlayer, { endMove, moves } from "../../../../spark-dom/src/classes/PresencePlayer";
+import PresencePlayer, { moves } from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreviews, scheduleTravel, travelAnimations, travelPicture, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
 import {
@@ -1536,10 +1536,10 @@ export default class UIManager extends Manager {
     if (!overlay) {
       return;
     }
-    const animations = this.reducesMotion() ? this.styleAnimations() : undefined;
+    const transitions = this.reducesMotion() ? this.styleTransitions() : undefined;
     this.markShowing(overlay, params);
-    if (animations) {
-      this.finishMoves(animations);
+    if (transitions) {
+      this.finishMoves(transitions);
     }
   }
 
@@ -1675,15 +1675,15 @@ export default class UIManager extends Manager {
       this._beatMarks.fired(params);
     }
     const layouts = this.measureLayouts(params, ops);
-    const animations = this.reducesMotion() ? this.styleAnimations() : undefined;
+    const transitions = this.reducesMotion() ? this.styleTransitions() : undefined;
     for (const op of ops) {
       const decision = plan.get(op);
       if (decision !== "skip") {
         this.applyBeatMessage(op, decision);
       }
     }
-    if (animations) {
-      this.finishMoves(animations);
+    if (transitions) {
+      this.finishMoves(transitions);
     }
     this._beatApplied = true;
     this.settleClears();
@@ -1699,15 +1699,14 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected styleAnimations(): Map<globalThis.Animation, AnimationPlayState> {
-    return new Map(this.overlayAnimations((animation) => !scriptDriven(animation)).map((animation) => [animation, animation.playState]));
+  protected styleTransitions(): Set<globalThis.Animation> {
+    return new Set(this.overlayAnimations((animation) => "transitionProperty" in animation));
   }
 
-  protected finishMoves(before: Map<globalThis.Animation, AnimationPlayState>) {
-    for (const [animation, playState] of this.styleAnimations()) {
-      const started = !before.has(animation) || (before.get(animation) !== "running" && playState === "running");
-      if (started && moves(animation)) {
-        endMove(animation);
+  protected finishMoves(before: Set<globalThis.Animation>) {
+    for (const transition of this.styleTransitions()) {
+      if (!before.has(transition) && moves(transition)) {
+        transition.finish();
       }
     }
   }

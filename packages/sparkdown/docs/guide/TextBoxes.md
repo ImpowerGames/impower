@@ -393,7 +393,8 @@ In the sample this gives:
 - The editor preview on a line, a step back and a loaded save show the settled picture at once, with no motion. On a line inside an exchange or a thread, the stream shows the entries up to that line, in a box already sized for the whole run.
 - Playing forward shows every motion, and one click during a line's motion or typing finishes both.
 - Skipping shows no motion and no pauses.
-- Under the reader's reduced-motion setting, moves and size changes happen at once: lines and portraits are in place from the start and the box takes its new size without springing. Fades still play.
+- Under the reader's reduced-motion setting, moves and size changes happen at once: lines and portraits are in place from the start and the box takes its new size without springing. Fades and colour changes still play. This covers transitions, the `layout` transition and what an element plays as it arrives or leaves (`@initial`, `@show` and `@hide`).
+- An `animation` that a style starts on its own, outside `@show` and `@hide`, keeps playing under the reduced-motion setting, such as `@latest { animation = bob }` or `@showing(action) { animation = slide }`. For motion that should settle at once for those readers, write it as a transition or put the animation in `@show` or `@hide`.
 
 ## 22.12 How the sample differs from the prototype
 

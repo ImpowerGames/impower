@@ -91,17 +91,12 @@ const changes = (keyframes: Record<string, unknown>[], key: string, additive: bo
   return present.some((keyframe) => !sameValue(key, keyframe[key], present[0]![key]));
 };
 
-export const endMove = (animation: Animation): void => {
+const endMove = (animation: Animation): void => {
   if (finite(animation)) {
-    if (animation.playbackRate === 0) {
-      animation.playbackRate = 1;
-    }
     animation.finish();
-    return;
+  } else {
+    animation.cancel();
   }
-  const delay = Number((animation.effect as KeyframeEffect | null)?.getTiming?.().delay ?? 0);
-  animation.currentTime = Number.isFinite(delay) && delay > 0 ? delay : 0;
-  animation.playbackRate = 0;
 };
 
 const carry = (
