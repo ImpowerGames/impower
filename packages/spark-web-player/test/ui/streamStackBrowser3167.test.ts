@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 interface Entry {
   text: string;
+  classes: string[];
   top: number;
   bottom: number;
   height: number;
@@ -302,13 +303,26 @@ describe("in Chromium, a hidden element outside any stream (I-3167)", () => {
   }, 120_000);
 });
 
-describe("in Chromium, a reserved entry whose template root is swapped by a condition (I-3167)", () => {
-  test("stays hidden and reserved until its line starts, and a released entry stays released through another swap", async () => {
-    const story = `define RAFFLES as character with
+const SWAPPED = (stack: "top" | "bottom", loop = false) => `define RAFFLES as character with
   name = "RAFFLES"
 end
 
-store expanded = true
+${
+  loop
+    ? `store cells = {}
+
+function toggle()
+  cells = {1}
+end
+
+component swap {
+  for cell in cells do
+    box.second { text "new root" }
+  else
+    box.first { slot }
+  end
+}`
+    : `store expanded = true
 
 function toggle()
   expanded = not expanded
@@ -320,6 +334,7 @@ component swap {
   else
     box.second { slot }
   end
+}`
 }
 
 layout phone {
@@ -333,7 +348,7 @@ layout phone {
 stream phone {
   advance = auto
   pause = 0.6s
-  stack = bottom
+  stack = ${stack}
 }
 
 scene start
@@ -343,32 +358,76 @@ scene start
   RAFFLES: any ideas
 end
 `;
+
+const branchOf = (sample: Sample) =>
+  sample.entries.map((e) => e.classes.find((name) => name === "first" || name === "second"));
+
+const stateOf = (sample: Sample) => sample.entries.map((e) => [e.visibility, e.reserved]);
+
+describe("in Chromium, a reserved entry whose template root is replaced (I-3167)", () => {
+  test.each(["bottom", "top"] as const)(
+    "by a condition stays hidden, and reserved with stack %s, until its line starts; a released entry stays released",
+    async (stack) => {
+      const page = await open(SWAPPED(stack));
+      const hidden = ["hidden", stack === "bottom"];
+      const shown = ["visible", false];
+      try {
+        const before = await call<Sample>(page, "finish");
+        expect(branchOf(before)).toEqual(["first", "first", "first"]);
+        expect(stateOf(before)).toEqual([shown, hidden, hidden]);
+        const swapped = await call<Sample>(page, "evaluate", "toggle");
+        expect(branchOf(swapped)).toEqual(["second", "second", "second"]);
+        expect(stateOf(swapped)).toEqual([shown, hidden, hidden]);
+        const released = await call<Sample>(page, "until", "doors locked");
+        expect(stateOf(released)).toEqual([shown, shown, hidden]);
+        const swappedBack = await call<Sample>(page, "evaluate", "toggle");
+        expect(branchOf(swappedBack)).toEqual(["first", "first", "first"]);
+        expect(stateOf(swappedBack)).toEqual([shown, shown, hidden]);
+      } finally {
+        await page.context().close();
+      }
+    },
+    120_000,
+  );
+
+  test.each(["bottom", "top"] as const)(
+    "by a loop's first iteration stays hidden, and reserved with stack %s",
+    async (stack) => {
+      const page = await open(SWAPPED(stack, true));
+      const hidden = ["hidden", stack === "bottom"];
+      const shown = ["visible", false];
+      try {
+        const before = await call<Sample>(page, "finish");
+        expect(branchOf(before)).toEqual(["first", "first", "first"]);
+        expect(stateOf(before)).toEqual([shown, hidden, hidden]);
+        const swapped = await call<Sample>(page, "evaluate", "toggle");
+        expect(branchOf(swapped)).toEqual(["second", "second", "second"]);
+        expect(stateOf(swapped)).toEqual([shown, hidden, hidden]);
+      } finally {
+        await page.context().close();
+      }
+    },
+    120_000,
+  );
+
+  test("keeps its place in line order when only the oldest entry's root is replaced", async () => {
+    const story = SWAPPED("bottom")
+      .replaceAll(/box\.(first|second) \{ slot \}/g, "dialogue.$1 { text }")
+      .replace("swap.dialogue { text }", "swap.dialogue #variant=alternate { text }\n      dialogue.steady { text }")
+      .replace("RAFFLES: slight problem", "RAFFLES [alternate]: slight problem");
     const page = await open(story);
     try {
-      const before = await call<Sample>(page, "finish");
-      expect(before.entries.map((e) => [e.visibility, e.reserved])).toEqual([
-        ["visible", false],
-        ["hidden", true],
-        ["hidden", true],
-      ]);
+      const before = await call<Sample>(page, "until", "any ideas");
+      expect(before.entries.map((e) => e.text)).toEqual(LINES);
+      expect(branchOf(before)).toEqual(["first", undefined, undefined]);
       const swapped = await call<Sample>(page, "evaluate", "toggle");
-      expect(swapped.entries.map((e) => [e.visibility, e.reserved])).toEqual([
-        ["visible", false],
-        ["hidden", true],
-        ["hidden", true],
-      ]);
-      const released = await call<Sample>(page, "until", "doors locked");
-      expect(released.entries.map((e) => [e.visibility, e.reserved])).toEqual([
-        ["visible", false],
-        ["visible", false],
-        ["hidden", true],
-      ]);
-      const swappedBack = await call<Sample>(page, "evaluate", "toggle");
-      expect(swappedBack.entries.map((e) => [e.visibility, e.reserved])).toEqual([
-        ["visible", false],
-        ["visible", false],
-        ["hidden", true],
-      ]);
+      expect(branchOf(swapped)).toEqual(["second", undefined, undefined]);
+      expect(swapped.entries.map((e) => e.text)).toEqual(LINES);
+      for (let i = 1; i < swapped.entries.length; i += 1) {
+        expect(swapped.entries[i]!.top, `"${LINES[i]}" below "${LINES[i - 1]}"`).toBeGreaterThanOrEqual(
+          swapped.entries[i - 1]!.bottom - 0.5,
+        );
+      }
     } finally {
       await page.context().close();
     }

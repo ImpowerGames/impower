@@ -20,6 +20,7 @@ class SilentManager extends Manager {
 
 interface EntrySample {
   text: string;
+  classes: string[];
   top: number;
   bottom: number;
   height: number;
@@ -247,6 +248,7 @@ function sample(): Sample {
       const style = getComputedStyle(entry);
       return {
         text: textOf(entry),
+        classes: [...entry.classList],
         top: rect.top,
         bottom: rect.bottom,
         height: rect.height,

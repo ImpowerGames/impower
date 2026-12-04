@@ -757,6 +757,7 @@ interface StreamEntryView {
   group: ReactiveGroup;
   scope: ReactiveScope;
   reserved?: boolean;
+  roots: Element[];
 }
 
 interface Presented {
@@ -6705,6 +6706,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       for (const entry of stream.entries) {
         this.refreshScope(entry.scope, changes);
       }
+      this.streams.settleRoots(stream);
     }
     for (const cast of scope.casts) {
       for (const [id, view] of cast.views) {
@@ -10678,9 +10680,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               if (!entry) {
                 return;
               }
-              if (view.reserved && $.collectNodes(view.group).some(replaced)) {
-                this.restate(view, "hidden", mount.bottom);
-              }
               const reveal = this._reveals.get(this.revealKey(mount, index)) ?? {
                 complete: true,
               };
@@ -10694,6 +10693,28 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               }
             });
           }
+        }
+      }
+
+      settleRoots(mount: MountedStream): void {
+        let changed = false;
+        for (const view of mount.entries) {
+          const roots = $.collectNodes(view.group);
+          if (roots.length === view.roots.length && roots.every((root, i) => root === view.roots[i])) {
+            continue;
+          }
+          view.roots = roots;
+          changed = true;
+          if (view.reserved) {
+            this.restate(view, "hidden", mount.bottom);
+          }
+        }
+        if (!changed) {
+          return;
+        }
+        const ordered = mount.entries.flatMap((view) => view.roots);
+        for (let i = ordered.length - 2; i >= 0; i -= 1) {
+          $.moveElement(ordered[i]!, ordered[i + 1]!);
         }
       }
 
@@ -10769,7 +10790,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const group = template
           ? $.mountChildren(mount.element, [lineLabelled(template, entry)], scope, null)
           : [];
-        return { group, scope };
+        return { group, scope, roots: $.collectNodes(group) };
       }
 
       protected write(
