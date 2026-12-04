@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { SAVE_FORMAT } from "../../src/program/ProgramSave";
 import { ProgramStory } from "../../src/program/ProgramStory";
-import { SCAN_CLOSE, SCAN_OPEN } from "../../src/runtime/displayStyle";
+import { SCAN_CLOSE, SCAN_OPEN } from "../../src/display/displayStyle";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { compileScript, programSession } from "./programHarness";

@@ -43,8 +43,7 @@ describe("morph blocks at runtime", () => {
   test("a morph reaches the engine with its fields, literal states and the builtin defaults", async () => {
     const harness = createHarness(SRC);
     await harness.ready;
-    const story = (harness.game as any).story ?? (harness.game as any)._story;
-    const blink = buildDefinesContext(story)["morph"]?.["blink"] as any;
+    const blink = buildDefinesContext(harness.game.vm.defines())["morph"]?.["blink"] as any;
     expect(blink).toMatchObject({
       $type: "morph",
       $name: "blink",

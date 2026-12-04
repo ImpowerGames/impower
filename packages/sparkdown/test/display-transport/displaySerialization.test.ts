@@ -9,7 +9,7 @@ import {
   readTagCode,
   tagCode,
   writtenText,
-} from "../../src/runtime/displayStyle";
+} from "../../src/display/displayStyle";
 import { styleRuns } from "./styleRuns";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 

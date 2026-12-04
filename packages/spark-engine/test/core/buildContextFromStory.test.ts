@@ -4,8 +4,7 @@ import { buildDefinesContext } from "../../src/game/core/utils/buildContextFromS
 
 function defines(source: string) {
   const harness = createHarness(source);
-  const story = (harness.game as any).story ?? (harness.game as any)._story;
-  return { harness, story };
+  return { harness, story: () => harness.game.vm.defines() };
 }
 
 const SRC = `animation pan_right {
@@ -52,7 +51,7 @@ scene start
 end
 `);
     await harness.ready;
-    const cfg = buildDefinesContext(story)["widget"]?.["cfg"] as Record<string, any>;
+    const cfg = buildDefinesContext(story())["widget"]?.["cfg"] as Record<string, any>;
 
     expect(cfg["base"]).toBe("ordinary");
     expect(Object.hasOwn(cfg, "__proto__")).toBe(true);
@@ -69,7 +68,7 @@ end
   test("authored defines convert with $type/$name; methods + meta stripped", async () => {
     const { harness, story } = defines(SRC);
     await harness.ready;
-    const ctx = buildDefinesContext(story);
+    const ctx = buildDefinesContext(story());
 
     expect(ctx["animation"]?.["pan_right"]).toMatchObject({
       keyframes: [{ background_position: "right" }],
@@ -89,7 +88,7 @@ end
   test("inheritance: child inherits store defaults + registers under every ancestor", async () => {
     const { harness, story } = defines(SRC);
     await harness.ready;
-    const ctx = buildDefinesContext(story);
+    const ctx = buildDefinesContext(story());
 
     const expected = {
       trust: 0,
@@ -104,7 +103,7 @@ end
   test("array-valued prop (struct refs) converts to a JS array of inert refs", async () => {
     const { harness, story } = defines(SRC);
     await harness.ready;
-    const ctx = buildDefinesContext(story);
+    const ctx = buildDefinesContext(story());
 
     const stack = ctx["layered_image"]?.["stack"] as any;
     expect(stack?.$name).toBe("stack");
@@ -117,7 +116,7 @@ end
   test("type-namespace tables (implicit parents) are not emitted as entries", async () => {
     const { harness, story } = defines(SRC);
     await harness.ready;
-    const ctx = buildDefinesContext(story);
+    const ctx = buildDefinesContext(story());
     expect(ctx[""]).toBeUndefined();
     expect(ctx["animation"]).not.toHaveProperty("animation");
     expect(ctx["character"]).not.toHaveProperty("character");
@@ -126,7 +125,7 @@ end
   test("root type tables emit their own props as the type's $default", async () => {
     const { harness, story } = defines(SRC);
     await harness.ready;
-    const ctx = buildDefinesContext(story);
+    const ctx = buildDefinesContext(story());
 
     const tw = ctx["typewriter"]?.["$default"] as any;
     expect(tw).toBeDefined();

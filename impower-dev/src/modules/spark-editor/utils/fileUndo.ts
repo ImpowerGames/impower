@@ -33,12 +33,6 @@ async function restoreBatches(
   return { uris, folders };
 }
 
-async function markProjectDirty() {
-  const { Workspace } = await import("../workspace/Workspace");
-  await Workspace.window.recordScriptChange();
-  await Workspace.window.recordAssetChange();
-}
-
 const reportKept = (skipped: string[]) => showSnackbar({ message: keptMessage(skipped) });
 
 const keyedIn = (projectId: string) => (batchKeys: string[]) =>
@@ -69,7 +63,6 @@ export async function recordTrashDeletion(
       } else {
         await Workspace.fs.createFolders(projectId, folders);
       }
-      await markProjectDirty();
     },
     redo: async () => {
       const { Workspace } = await import("../workspace/Workspace");
@@ -94,7 +87,6 @@ export async function recordTrashDeletion(
         folders.filter((r) => !unrecorded.some((f) => f.startsWith(`${r}/`))),
       );
       batchIds = trashed;
-      await markProjectDirty();
     },
   });
   showSnackbar({
@@ -172,7 +164,6 @@ export function recordMoves(
         }
       }
       landed = true;
-      await markProjectDirty();
     } finally {
       store.movesReplayed.value = { moves: landed ? set : [], settled: true };
     }
@@ -215,11 +206,9 @@ export function recordCreate(
           }),
         keyedIn(projectId),
       );
-      await markProjectDirty();
     },
     redo: async () => {
       uris = (await restoreBatches(projectId, batchIds)).uris;
-      await markProjectDirty();
     },
   });
 }
@@ -284,7 +273,6 @@ export async function recordResolvedUpload(
         );
       }
       replaced = (await restoreBatches(projectId, replacedBatchIds)).uris;
-      await markProjectDirty();
     },
     redo: async () => {
       const { Workspace } = await import("../workspace/Workspace");
@@ -300,7 +288,6 @@ export async function recordResolvedUpload(
         );
       }
       added = (await restoreBatches(projectId, newBatchIds)).uris;
-      await markProjectDirty();
     },
   });
   showSnackbar({

@@ -11,7 +11,6 @@ import {
 import { reasonOf } from "./fileMoves";
 import { recordResolvedUpload } from "./fileUndo";
 import { runImport } from "./importProgress";
-import { isScriptPath } from "./scriptFiles";
 import { resolveUploadConflicts } from "./uploadConflicts";
 
 export interface DroppedItem {
@@ -97,12 +96,6 @@ export async function importFiles(projectId: string, items: DroppedItem[]): Prom
               });
             }
           } finally {
-            if (landed.length) {
-              if (landed.some(isScriptPath)) {
-                await Workspace.window.recordScriptChange();
-              }
-              await Workspace.window.recordAssetChange();
-            }
             written.push(...landed.map((uri) => fs.getRelativePath(projectId, uri)));
             const label = landed.length === 1 ? (landed[0]!.split("/").pop() ?? "file") : `${landed.length} files`;
             await recordResolvedUpload(projectId, landed, trashedOldUris, batchKey, label);

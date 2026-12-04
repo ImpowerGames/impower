@@ -91,8 +91,6 @@ function fakeWorkspace(paths: string[], folders: string[]) {
     ]),
   };
   const window = {
-    recordScriptChange: vi.fn(async () => undefined),
-    recordAssetChange: vi.fn(async () => undefined),
     openFileEditor: vi.fn(),
     getActiveEditorForFile: vi.fn((path: string) => (open.has(path) ? { open: true } : undefined)),
   };
@@ -260,14 +258,12 @@ describe("Scripts through the workspace", () => {
   });
 
   it("moves a script or a folder into another folder, never a folder inside itself", async () => {
-    const { scripts, fs, window } = fakeWorkspace(PATHS, FOLDERS);
+    const { scripts, fs } = fakeWorkspace(PATHS, FOLDERS);
     await scripts.load();
     expect(await scripts.move(["Scripts/outro.sd"], "Scripts/Drafts")).toEqual(["Scripts/Drafts/outro.sd"]);
     expect(fs.moveFile).toHaveBeenCalledWith(PROJECT, "Scripts/outro.sd", "Scripts/Drafts/outro.sd");
     expect(await scripts.move(["Scripts/Drafts"], "Scripts/Empty")).toEqual(["Scripts/Empty/Drafts"]);
     expect(fs.moveFolder).toHaveBeenCalledWith(PROJECT, "Scripts/Drafts", "Scripts/Empty/Drafts");
-    expect(window.recordScriptChange).toHaveBeenCalledTimes(2);
-    expect(window.recordAssetChange).toHaveBeenCalledTimes(1);
     await expect(scripts.move(["Scripts/Empty"], "Scripts/Empty/Drafts")).rejects.toThrow("inside itself");
   });
 

@@ -698,14 +698,14 @@ variables:
   LUAU_FUNCTION_BODY_AT_SEMICOLON_OR_COMMENT: (?<={{LUAU_TYPE_END}}{{WS}}*)(?<!{{LUAU_FUNCTION_HEADER}}{{WS}}*)(?={{WS}}*(?:;|{{LUAU_COMMENT_START}}\[=*\[))
   LUAU_FUNCTION_BODY_AT_LINE_BREAK: (?<={{LUAU_TYPE_END}}){{WS}}*(?=\n)
   LUAU_FUNCTION_BODY_AT_LINE_START: ^(?!{{BEAT}}|{{WS}}*{{LUAU_NAME_START}}end{{LUAU_NAME_END}})(?={{WS}}*[\w"'`(\[{&\-@#:;.])
-  # lookaround: a deeper line is the method's body (LuauBlockBody), and the
-  # method's own `end` at that indentation is the end's last alternative;
-  # neither can be told from this line by order, since all three begin at
-  # the line start.
-  LUAU_METHOD_SAME_INDENT_CODE: \1(?!end{{LUAU_NAME_END}})(?:[^\s-]|[-][^-])
-  # lookaround: as for `LUAU_METHOD_SAME_INDENT_CODE`; an `end` at the
-  # header's indentation or deeper starts with `\1`, and is the method's.
-  LUAU_METHOD_LINE_AFTER_BODY: ^(?={{LUAU_METHOD_SAME_INDENT_CODE}})|^(?!\1)(?={{WS}}*end{{LUAU_NAME_END}})
+  # lookaround: LuauMethodDefinition's end stops before an `end` that is the define's, reading the line ahead and leaving it unread for the define; the end's consuming alternative, which takes the method's own `end`, would take it if tried first. `\3` is the indentation of the method's header line and `\4` its first character (`_LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_3_AND_4_`); `\1` is the `with` of a method on a define's header line, empty for one that begins its line. At a line start `(?<=\1)` holds only for an empty `\1` and `(?<!\1)` only for a `with`, since the text behind a line start ends in a line break. For a method that begins its line the define's `end` is one written left of its indentation. For a header-line method it is one not deeper than the header line, where the define's own `end` stands: one at the line's start, or one whose indentation is not `\3` followed by more whitespace and begins with the same character as `\3`; its own `end` is any other, so one written deeper with other whitespace (six spaces under a tab) stays its own.
+  LUAU_METHOD_DEFINE_END_AHEAD: ^(?<=\1)(?!\3)(?={{WS}}*end{{LUAU_NAME_END}})|^(?<!\1)(?!\3{{WS}})(?=\4{{WS}}*end{{LUAU_NAME_END}}|end{{LUAU_NAME_END}})
+  # lookaround: a method that begins its line also stops before a code line at its indentation (`\3`), the define's next member, read ahead so that the define reads it; the end's earlier alternatives have already taken an `end` there. Block comments that begin such a line are passed over (`LUAU_MEMBER_LINE_LEADING_COMMENTS`), so a method written after them (`--[[c]] g()`) opens. At a line start `(?<=\1)` holds only for an empty `\1`, as above, so no code line ends a header-line method, whose body may begin at any indentation.
+  LUAU_METHOD_SAME_INDENT_CODE_LINE: ^(?<=\1)(?=\3{{LUAU_MEMBER_LINE_LEADING_COMMENTS}}?(?:[^\s-]|[-][^-]))
+  # lookaround: block comments of levels 0 to 8 at the start of a member line, each read to the close of its own level (`LUAU_EXACT_LEVEL_BLOCK_COMMENT`, as LuauBlockComment closes it); an `end` after them (`--[[c]] end`) is excluded because it is the method's own, and LuauMethodDefinition's consuming `end` alternative, which does not read past a comment, cannot take it first.
+  LUAU_MEMBER_LINE_LEADING_COMMENTS: (?:{{LUAU_EXACT_LEVEL_BLOCK_COMMENT}}+(?!end{{LUAU_NAME_END}}))
+  # lookaround: a method's indentation is the whitespace its header line begins with, whatever stands between it and the method's name (block comments, a define's header), so the begin reads it behind the name, with its first character on its own; `(?:\S.*)?` and the lazy `*?` make the third group the line's whole leading whitespace and the fourth its first character in both engines, since JavaScript matches a lookbehind from its right end. The captures are the third and fourth groups of LuauMethodDefinition's begin.
+  _LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_3_AND_4_: (?<=^(({{WS}}?){{WS}}*?)(?:\S.*)?)
   LUAU_NOT_END_OR_COMMENT_AHEAD: (?!end{{LUAU_NAME_END}}|{{LUAU_COMMENT_START}})
   LUAU_NOT_END_COMMENT_OR_RETURN_TYPE_AHEAD: (?!end{{LUAU_NAME_END}}|{{LUAU_COMMENT_START}}|{{LUAU_SINGLE_COLON}}|[<])
   LUAU_SINGLE_COLON: '[:](?![:])'
@@ -725,22 +725,24 @@ variables:
   # lookaround: as _LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_, for LuauFunctionTypeDeclaration, whose comments' level is its tenth group, so LuauTypeFunctionName opens after them.
   _LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_10_: (?:--\[(=*)\[(?:(?!\]\10\])[^\r\n])*\]\10\]{{WS}}*)+
   LUAU_LINE_LEADING_BLOCK_COMMENTS: (?:{{LUAU_PLAIN_BLOCK_COMMENTS}}|{{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*{{LUAU_LONGER_LEVEL_COMMENT_TO_LAST_CLOSE}}{{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*)
-  LUAU_DEFINE_HEADER_TO_WITH: (?:{{LUAU_CODE_BEFORE_DEFINE_HEADER}}{{LUAU_NAME_START_BEHIND}}define{{LUAU_DEFINE_HEADER_GAP}}{{LUAU_NAME_BEHIND}}{{LUAU_DEFINE_HEADER_PARENT}}*{{LUAU_DEFINE_HEADER_GAP}}with{{WS}}*{{LUAU_LINE_LEADING_BLOCK_COMMENTS}}?)
-  # lookaround: `\G` is where LuauDefine's begin stopped, so this branch of LuauMethodDefinition's begin opens a method only right after a header the begin itself read, which LUAU_DEFINE_HEADER_TO_WITH cannot rediscover for a parent written without its `as` (that would mean leaving out reserved words inside a lookbehind, and Oniguruma refuses a lookaround there). `(?<=…)` tells a begin that stopped on its `with`, or on the block comments the missing-`as` form takes after it, from one that stopped on the trailing whitespace of a header it took without `with`, since both leave `\G` before the method's name. Reordering cannot decide it, since the begin has chosen before any child is tried; the define's `end:` cannot, since it does not govern where a child opens; and a scope for the finished header that owns `with` would change the tree of every define, which LuauDefine_begin's readers depend on.
-  LUAU_AFTER_DEFINE_HEADER_WITH: (?:\G(?<={{WS}}with{{LUAU_DEFINE_HEADER_TRAILING_BLOCK_COMMENTS}}))
-  LUAU_DEFINE_HEADER_NAME_TO_WITH: (?:{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_AS_PARENT_NAMED}}*{{LUAU_DEFINE_HEADER_WITH}}|as{{LUAU_NAME_END}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*|{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_AS_PARENT}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*|{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS}}|{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*)
+  # lookaround: the rival is LuauBlockBody's call statement, which also reads `name(` after a define header; a method and a call share their whole prefix, so splitting the rule or tightening LUAU_IDENTIFIER cannot tell them apart, and trying LuauBlockBody first would read every header-line method as a call. Only the position decides it: `\G` is where LuauDefine's begin stopped, so LuauMethodDefinition's begin opens a method on the header's line only right after a header the begin itself read, and a header the begin did not finish (`define X as true with`, `define X as Y --[[c]] with`) opens none. `(?<=…)` tells a begin that stopped on its `with`, or on the block comments it takes after it and the whitespace after them, from one that stopped on the trailing whitespace of a header it took without `with`, since both leave `\G` before the method's name; whitespace after `with` with no comment before it is that other begin's shape, so the begin takes whitespace after `with` only behind a comment. Reordering cannot decide it, since the begin has chosen before any child is tried; the define's `end:` cannot, since it does not govern where a child opens; and a scope for the finished header that owns `with` would change the tree of every define, which LuauDefine_begin's readers depend on. The `with` is the first group of LuauMethodDefinition's begin, which its end reads to tell a header-line method from one that begins its line (LUAU_METHOD_SAME_INDENT_CODE_LINE).
+  _LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_: (?:\G(?<={{WS}}(with){{LUAU_DEFINE_WITH_COMMENTS_BEHIND}}?))
+  LUAU_DEFINE_WITH_COMMENTS_BEHIND: (?:{{LUAU_DEFINE_WITH_COMMENT_BEHIND}}+{{WS}}*)
+  LUAU_DEFINE_WITH_COMMENT_BEHIND: (?:{{WS}}*{{LUAU_DEFINE_WITH_COMMENT_SHAPE}})
+  LUAU_DEFINE_WITH_COMMENT_SHAPE: (?:{{LUAU_PLAIN_BLOCK_COMMENT}}|{{LUAU_LONGER_LEVEL_COMMENT_TO_LAST_CLOSE}})
+  # lookaround: `(?!\]\8\])` reads each block comment after the named header's `with` up to the close of its own level, as LuauBlockComment's end does with its `\3`, so LuauDefine's begin stops after the last of them and the whitespace after it, where _LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_ opens the method. LuauBlockComment cannot own these comments: its scope closes on the comment, past the `\G` its parent's begin left, so a method after it could only be anchored by reading the header again behind it, which is how a method came to open after a header the begin had not read. Reordering LuauDefine's patterns leaves that anchor where it is; the define's `end:` closes the define and does not place a child; and LUAU_PLAIN_BLOCK_COMMENT, the tightest existing variable, accepts the close of a lower level from level four on (`--[=====[a]====]`), so the begin would stop inside the comment. The level is the eighth group of LuauDefine's begin.
+  _LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_8_: (?:{{WS}}*--\[(=*)\[(?:(?!\]\8\])[^\r\n])*\]\8\])
+  _LUAU_DEFINE_WITH_COMMENTS_LEVEL_IN_GROUP_8_: (?:{{_LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_8_}}+{{WS}}*)?
+  # lookaround: as _LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_8_, for a header whose parent is written without its `as` (LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS), whose comments' level is the ninth group of LuauDefine's begin.
+  _LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_9_: (?:{{WS}}*--\[(=*)\[(?:(?!\]\9\])[^\r\n])*\]\9\])
+  _LUAU_DEFINE_HEADER_NAME_TO_WITH_: (?:{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_AS_PARENT_NAMED}}*{{LUAU_DEFINE_HEADER_WITH}}{{_LUAU_DEFINE_WITH_COMMENTS_LEVEL_IN_GROUP_8_}}|as{{LUAU_NAME_END}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*|{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_AS_PARENT}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*|{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS}}{{_LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_9_}}*|{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*)
   LUAU_DEFINE_HEADER_TAIL_PART: (?:{{LUAU_DEFINE_HEADER_AS_PARENT}}|{{WS}}+)
   LUAU_DEFINE_HEADER_AS_PARENT_NAMED: (?:{{WS}}+as{{LUAU_NAME_END}}{{WS}}*{{LUAU_IDENTIFIER}})
-  LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS: (?:{{WS}}+{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_WITH}}{{LUAU_DEFINE_HEADER_TRAILING_BLOCK_COMMENTS}})
-  LUAU_DEFINE_HEADER_TRAILING_BLOCK_COMMENTS: (?:{{WS}}*{{LUAU_PLAIN_BLOCK_COMMENT}})*
+  LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS: (?:{{WS}}+{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_WITH}})
   LUAU_DEFINE_HEADER_AS_PARENT: (?:{{WS}}*as{{LUAU_NAME_END}}{{WS}}*{{LUAU_INHERITANCE_PARENT_NAME}}{{LUAU_INHERITANCE_PARENT_GAP}})
   LUAU_INHERITANCE_PARENT_NAME: (?:$|{{LUAU_IDENTIFIER}})
   LUAU_INHERITANCE_PARENT_GAP: (?:$|{{WS}}*)
   LUAU_DEFINE_HEADER_WITH: (?:{{WS}}*with{{LUAU_NAME_END}})
-  LUAU_CODE_BEFORE_DEFINE_HEADER: (?:^{{LUAU_CODE_CHAR_OR_CLOSED_COMMENT}}*)
-  LUAU_CODE_CHAR_OR_CLOSED_COMMENT: (?:[^\-\r\n]|-[^\-\r\n]|{{LUAU_PLAIN_BLOCK_COMMENT}})
-  LUAU_DEFINE_HEADER_PARENT: (?:{{LUAU_DEFINE_HEADER_GAP}}as{{LUAU_DEFINE_HEADER_GAP}}{{LUAU_NAME_BEHIND}})
-  LUAU_DEFINE_HEADER_GAP: (?:{{LUAU_PLAIN_BLOCK_COMMENTS}}|{{WS}}+)
   LUAU_LONGER_LEVEL_COMMENT_TO_LAST_CLOSE: --\[====+\[[^\r\n]*\]====+\]
   LUAU_HEADER_LINE_START: (?:^{{WS}}*{{LUAU_HEADER_ATTRIBUTE}}*{{LUAU_DECLARATION_MODIFIER}}*)
   LUAU_HEADER_ATTRIBUTE: (?:(?:{{LUAU_ATTRIBUTE_NAME_ON_LINE}}|@\[{{LUAU_PLAIN_ATTRIBUTE_LIST_TEXT}}*\]){{LUAU_ATTRIBUTE_TRIVIA}}*)
@@ -1119,7 +1121,7 @@ repository:
     tag: meta
     name: meta.function.luau
     contentName: meta.embedded.block.luau
-    begin: ({{WS}}*)(define){{LUAU_NAME_END}}{{LUAU_DEFINE_AHEAD}}({{WS}}*)(({{_LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_}})?)({{LUAU_DEFINE_HEADER_NAME_TO_WITH}})?
+    begin: ({{WS}}*)(define){{LUAU_NAME_END}}{{LUAU_DEFINE_AHEAD}}({{WS}}*)(({{_LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_}})?)({{_LUAU_DEFINE_HEADER_NAME_TO_WITH_}})?
     beginCaptures:
       1:
         patterns:
@@ -1165,8 +1167,9 @@ repository:
   # lookaround: the begin's `(?=[(])` leaves a name without a parameter list
   # to LuauPropertyDefinition and LuauBlockBody. The begin's `^`, or its
   # lookbehind over block comments that begin the line (`--[[c]] f()`,
-  # comments being trivia, `LUAU_LINE_LEADING_BLOCK_COMMENTS`), or right
-  # after the define header's `with` (`LUAU_DEFINE_HEADER_TO_WITH`), leaves a
+  # comments being trivia, `LUAU_LINE_LEADING_BLOCK_COMMENTS`), or its `\G`
+  # where LuauDefine's begin stopped after the header's `with`
+  # (`_LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_`), leaves a
   # `name(` after code on its line (`y = 1; print(1)`) to LuauBlockBody,
   # which reads it as a call statement of the define's body: `LuauDefine`
   # tries its patterns again at every position of its body, so without it a
@@ -1176,26 +1179,29 @@ repository:
   # only where this rule declines. Splitting the rule cannot either, since a
   # header and a call share their whole prefix; the define's end cannot
   # decide where a child opens; and the name pattern cannot see what came
-  # before it on the line. Only the position is left, which the `^` and the
-  # lookbehind read. A comment that spans lines still hides the header,
+  # before it on the line. Only the position is left, which the `^`, the
+  # lookbehind and the `\G` read. A comment that spans lines still hides the header,
   # since a lookbehind sees no further back than its line. The end's
   # line-start
-  # alternative leaves any line but a code line at the header's indentation
-  # and an `end` left of it to the method's body (LuauBlockBody), and the
-  # method's own `end` to the end's last alternative; those two lines are
-  # the define's (its `end`, LuauPropertyDefinition, this rule again).
+  # alternatives (`LUAU_METHOD_DEFINE_END_AHEAD`,
+  # `LUAU_METHOD_SAME_INDENT_CODE_LINE`) compare a line with the indentation
+  # of the header's line (`_LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_3_AND_4_`), never
+  # with the whitespace before the name, and leave every other line to the
+  # method's body (LuauBlockBody) and the method's own `end` to the end's
+  # consuming alternative; the lines they end before are the define's (its
+  # `end`, LuauPropertyDefinition, this rule again).
   LuauMethodDefinition:
     tag: meta
     name: meta.function.luau
-    begin: (?:^|(?<=^{{LUAU_LINE_LEADING_BLOCK_COMMENTS}})|(?<={{LUAU_DEFINE_HEADER_TO_WITH}})|{{LUAU_AFTER_DEFINE_HEADER_WITH}})({{WS}}*)({{LUAU_IDENTIFIER}})({{WS}}*)(?=[(])
+    begin: (?:^|(?<=^{{LUAU_LINE_LEADING_BLOCK_COMMENTS}})|{{_LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_}})({{WS}}*){{_LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_3_AND_4_}}({{LUAU_IDENTIFIER}})({{WS}}*)(?=[(])
     beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
       2:
         patterns:
+          - { include: "#OptionalWhitespace" }
+      5:
+        patterns:
           - { include: "#LuauFunctionName" }
-      3:
+      6:
         emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
@@ -1207,7 +1213,7 @@ repository:
       - { include: "#LuauBlockBody" }
       - { include: "#LuauStrayCloser" }
       - { include: "#LuauUnreadToken" }
-    end: (?={{BEAT}})|{{LUAU_METHOD_LINE_AFTER_BODY}}|({{WS}}*)(end){{LUAU_NAME_END}}
+    end: (?={{BEAT}})|{{LUAU_METHOD_DEFINE_END_AHEAD}}|({{WS}}*)(end){{LUAU_NAME_END}}|{{LUAU_METHOD_SAME_INDENT_CODE_LINE}}
     endCaptures:
       1:
         emit: true
