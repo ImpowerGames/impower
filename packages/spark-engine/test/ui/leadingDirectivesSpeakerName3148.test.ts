@@ -156,6 +156,45 @@ describe("each line's leading cue directives run on the beat that line owns (#31
     expect(illustrationSequence(beat)).toEqual(["show picture"]);
   });
 
+  test("an unclosed bracket in an earlier line's interpolated text keeps its text and the joined cue's directive", async () => {
+    const [shown] = await play(
+      `  ADA: First {"[[unfinished"} ..\n  [[show illustration picture]] ADA: .. again. >`,
+      1,
+    );
+    expect(readText(shown, "dialogue")).toBe("First [[unfinished again.");
+    expect(effects(shown)).toEqual([["picture"], []]);
+    const [played] = await play(
+      `  ADA: First {"((unfinished"} ..\n  ((stop music)) ADA: .. again. >`,
+      1,
+    );
+    expect(readText(played, "dialogue")).toBe("First ((unfinished again.");
+    expect(effects(played)).toEqual([[], ["stop"]]);
+    const [written] = await play(
+      `  ADA: First {"[[unfinished"} [[show illustration picture]] again. >`,
+      1,
+    );
+    expect(readText(written, "dialogue")).toBe("First [[unfinished again.");
+    expect(effects(written)).toEqual([["picture"], []]);
+  });
+
+  test("a cue whose body is a conditional with no matching branch runs its directives", async () => {
+    const beats = await play(
+      `  [[show illustration picture]] ADA: {if false then "unused"}\n  ADA: Next. >`,
+      1,
+    );
+    expect(readText(beats[0], "dialogue")).toBe("Next.");
+    expect(effects(beats[0])).toEqual([["picture"], []]);
+  });
+
+  test("a cue whose body is a conditional with a matching branch shows it and runs its directives", async () => {
+    const beats = await play(
+      `  [[show illustration picture]] ADA: {if true then "used"}\n  ADA: Next. >`,
+      2,
+    );
+    expect(beats.map((beat) => readText(beat, "dialogue"))).toEqual(["used", "Next."]);
+    expect(beats.map(effects)).toEqual([[["picture"], []], [[], []]]);
+  });
+
   test("a cue whose body has no text runs its directives beside the body's", async () => {
     const [beat] = await play(`  [[show illustration picture]] ADA: ((stop music))`, 1);
     expect(effects(beat)).toEqual([["picture"], ["stop"]]);

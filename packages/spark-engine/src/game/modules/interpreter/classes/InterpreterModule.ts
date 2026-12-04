@@ -76,7 +76,6 @@ export interface InterpreterState {
 
 export interface Cue {
   name: string;
-  directives?: string;
   parenthetical: string;
   variant?: string;
   character?: string;
@@ -91,6 +90,13 @@ export interface ShownBox {
 export interface InterpreterMessageMap extends Record<string, any> {}
 
 const VOICING_CONTROLS: ReadonlySet<string> = new Set(["play", "start", "queue"]);
+
+const leadingCueDirectives = (declaration: string): string => {
+  const cue = readCue(declaration);
+  return cue.directives
+    ? declaration.slice(cue.directives.from, cue.name.from)
+    : "";
+};
 
 const lookStyle = (name: string, argument = ""): Record<string, string> =>
   name === "align"
@@ -346,14 +352,6 @@ export class InterpreterModule extends Module<
     const variant = cue.variant ? cueVariant(cue.variant.text) : undefined;
     return {
       name: characterName,
-      ...(cue.directives
-        ? {
-            directives: characterDeclaration.slice(
-              cue.directives.from,
-              cue.name.from,
-            ),
-          }
-        : {}),
       parenthetical: cue.parenthetical?.text ?? "",
       ...(variant ? { variant } : {}),
       character: characterObj?.$name,
@@ -724,7 +722,7 @@ export class InterpreterModule extends Module<
         declaration &&
         read(table, "inherit") !== true &&
         read(table, "repeats") !== true
-        ? (this.resolveCue(declaration).directives ?? "")
+        ? leadingCueDirectives(declaration)
         : "";
     };
     const routedIndex = routed === undefined ? -1 : tables.indexOf(routed);
@@ -1280,8 +1278,14 @@ export class InterpreterModule extends Module<
                 let imageTagContent = "";
                 let closed = false;
                 const startIndex = i;
+                let nestedScans = 0;
                 i += 2;
                 while (i < chars.length) {
+                  if (scanning && chars[i] === SCAN_CLOSE && nestedScans === 0) {
+                    break;
+                  }
+                  if (chars[i] === SCAN_OPEN) nestedScans += 1;
+                  if (chars[i] === SCAN_CLOSE) nestedScans -= 1;
                   if (chars[i] === "]" && chars[i + 1] === "]") {
                     closed = true;
                     const kind = directiveKind("image", imageTagContent);
@@ -1322,8 +1326,14 @@ export class InterpreterModule extends Module<
                 let audioTagContent = "";
                 let closed = false;
                 const startIndex = i;
+                let nestedScans = 0;
                 i += 2;
                 while (i < chars.length) {
+                  if (scanning && chars[i] === SCAN_CLOSE && nestedScans === 0) {
+                    break;
+                  }
+                  if (chars[i] === SCAN_OPEN) nestedScans += 1;
+                  if (chars[i] === SCAN_CLOSE) nestedScans -= 1;
                   if (chars[i] === ")" && chars[i + 1] === ")") {
                     closed = true;
                     const audioChunk = this.createAudioChunk(audioTagContent);
