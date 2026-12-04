@@ -3,7 +3,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, test } from "vitest";
-import { storeKey } from "@impower/sparkdown/src/program/startingValueLiterals";
+import { startSettingKey, storeKey } from "@impower/sparkdown/src/program/startingValueLiterals";
+import { Game } from "../../src/game/core/classes/Game";
 import { compileSrc, example, newGame, routeTo } from "../harness/startingValuesGame";
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), "../../src/game/core/classes/Game.ts");
@@ -247,5 +248,66 @@ describe("an edited save", () => {
       game.continue();
     }
     expect(shown.join("")).toContain("Pear 8.");
+  });
+});
+
+describe("store fields of instances of two defines that declare the same fields", () => {
+  test("are listed in the order of the instance's own define", () => {
+    const lines = [
+      "define left as character with",
+      "  store warmth = 4",
+      "  store trust = 3",
+      "end",
+      "define right as character with",
+      "  store trust = 3",
+      "  store warmth = 4",
+      "end",
+      "store a = new left()",
+      "store b = new right()",
+      "scene s",
+      "  Values {a.trust} {b.trust}.",
+      "end",
+    ];
+    const listed = routeTo(lines, 12).game.startingValueListing("s");
+    const names = listed.items
+      .filter((item: any) => item.group === "stores")
+      .map((item: any) => item.name)
+      .filter((name: string) => /^[ab]\./.test(name));
+    expect(names).toEqual(["a.warmth", "a.trust", "b.trust", "b.warmth"]);
+  });
+});
+
+describe("inspecting saves and starting values", () => {
+  test("reports no progress of the inspecting VMs as the game's", () => {
+    const lines = ["store gold = 1", "scene start", "  Before {gold}.", "  After.", "end"];
+    const heard: (number | null)[] = [];
+    const game: any = new Game({
+      program: compileSrc(lines.join("\n")).program,
+      progress: (_game: unknown, at: number | null) => heard.push(at),
+      now: () => 0,
+      setTimeout: ((fn: Function) => {
+        fn();
+        return 0;
+      }) as any,
+    } as any);
+    game.start();
+    const data = game.save();
+    heard.length = 0;
+    game.startingValueListing("start");
+    const edited = game.editSave({ data }, "store:gold", "8");
+    game.saveListing(game.playableSave(edited), "start");
+    game.saveValuesOf(data);
+    expect(heard).toEqual([]);
+  });
+});
+
+describe("a start setting", () => {
+  test("keeps its key when a setting for a store the script no longer declares is removed", () => {
+    const lines = ["store gold = 1", "scene s", "  Gold {gold}.", "end"];
+    const { game } = routeTo(lines, 3);
+    game.setStartingValues({ s: { "store:gone": "5", "store:gold": "2" } });
+    const withGone = startSettingKey(game.startPlan("s"));
+    game.setStartingValues({ s: { "store:gold": "2" } });
+    expect(startSettingKey(game.startPlan("s"))).toBe(withGone);
   });
 });

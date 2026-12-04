@@ -2491,9 +2491,6 @@ const statementPlacement = (root: ProgramRoot, saved: string): StatementPlacemen
     ?.placed;
 };
 
-export const placesStatement = (root: ProgramRoot, saved: string): boolean =>
-  statementPlacement(root, saved) !== undefined;
-
 export const placeStatement = (root: ProgramRoot, saved: string): number | undefined => {
   const placed = statementPlacement(root, saved);
   const chunk = placed?.sequence.arrays.chunks[placed.entry];

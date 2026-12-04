@@ -62,6 +62,9 @@ import {
 import {
   ownEntry,
   parseLiteral,
+  isFormKey,
+  isPlaceKey,
+  listingItems,
   startSettingKey,
   startSettingOf,
   storeKey,
@@ -1502,15 +1505,29 @@ export class Game<T extends M = {}> {
     }
     let kept = this._startPlans.get(from);
     if (!kept) {
-      const plan = startSettingOf(
+      const setting = startSettingOf(
         from,
         ownEntry(this._startingValues, from),
         parametersOf(root, from),
       );
+      const plan = setting.values.length > 0 ? this.appliedSetting(setting) : setting;
       kept = { plan, json: startSettingKey(plan) };
       this._startPlans.set(from, kept);
     }
     return kept;
+  }
+
+  protected appliedSetting(setting: StartSetting): StartSetting {
+    const listed = new Set(listingItems(this.startingValueListing(setting.from)).map(({ key }) => key));
+    return {
+      ...setting,
+      values: setting.values.filter(
+        ({ key, value }) =>
+          listed.has(key) &&
+          (key.startsWith("store:") ||
+            (typeof value === "number" && Number.isInteger(value) && value >= 0)),
+      ),
+    };
   }
 
   readonly startPlans = (from: string): StartSetting => this.startPlan(from);
@@ -1518,7 +1535,7 @@ export class Game<T extends M = {}> {
   protected listedStores(source: StartingValueSource): StartingValueItem[] {
     const root = this.root;
     if (this._listedStores?.root !== root) {
-      const { vm } = this._vm.sibling(this._host, { saveHistory: this._saveHistory });
+      const vm = this.scratchVm();
       vm.reset(0);
       const values = vm.saveValues().values;
       const defines = vm.defines();
@@ -1535,6 +1552,12 @@ export class Game<T extends M = {}> {
           instanceFieldsInOrder(
             fields.filter((field) => !refused.has(storeKey(`${name}.${field}`))),
             defines,
+            values.flatMap(({ key }) => {
+              const field = key.startsWith(storeKey(`${name}.`))
+                ? key.slice(storeKey(`${name}.`).length)
+                : null;
+              return field !== null && !field.includes(".") ? [field] : [];
+            }),
           ),
         ]),
       );
@@ -3143,11 +3166,7 @@ export class Game<T extends M = {}> {
   }
 
   protected scratchVm(): Vm {
-    return this._vm.sibling(this._host, { saveHistory: this._saveHistory }).vm;
-  }
-
-  protected static isFormKey(key: string): boolean {
-    return key.startsWith("form:");
+    return this._vm.sibling({ ...this._host, progress: () => {} }, { saveHistory: this._saveHistory }).vm;
   }
 
   protected static savedChanges(edits: readonly [string, string][]): SaveValue[] {
@@ -3189,7 +3208,7 @@ export class Game<T extends M = {}> {
   protected placedValues(values: Readonly<StartingValueSet>): StartingValueSet {
     const out: StartingValueSet = {};
     for (const [key, value] of Object.entries(values)) {
-      if (!Game.isFormKey(key)) {
+      if (!isFormKey(key)) {
         out[key] = value;
         continue;
       }
@@ -3226,14 +3245,14 @@ export class Game<T extends M = {}> {
     const listing = this.startingValueListing(start);
     const kept = new Map<string, string>();
     for (const key of keep) {
-      const place = Game.isFormKey(key) ? this._vm.placeSavedKey(key) : null;
+      const place = isFormKey(key) ? this._vm.placeSavedKey(key) : null;
       if (place !== null && !kept.has(place)) {
         kept.set(place, key);
       }
     }
     const rowKeys = new Map<string, string>();
     for (const item of listing.items) {
-      const form = item.key.startsWith("place:")
+      const form = isPlaceKey(item.key)
         ? (kept.get(item.key) ?? this._vm.savedKey(item.key))
         : null;
       if (form !== null) {
@@ -3265,7 +3284,7 @@ export class Game<T extends M = {}> {
     if (a === b) {
       return true;
     }
-    if (!Game.isFormKey(a) || !Game.isFormKey(b)) {
+    if (!isFormKey(a) || !isFormKey(b)) {
       return false;
     }
     const place = this._vm.placeSavedKey(a);
@@ -3289,7 +3308,7 @@ export class Game<T extends M = {}> {
   }
 
   editSave(save: SaveSource, key: string, value: string): SaveSource {
-    if (Game.isFormKey(key) && this._vm.placeSavedKey(key) === null) {
+    if (isFormKey(key) && this._vm.placeSavedKey(key) === null) {
       throw new Error("The option or alternator is no longer in the script.");
     }
     const edits: [string, string][] = [

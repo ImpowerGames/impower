@@ -63,7 +63,7 @@ const firstOf = (value: Literal | undefined) =>
 const typeOf = (value: Literal | undefined) =>
   value === undefined ? undefined : literalTypeOf(value);
 
-export const optionTextOf = (line: string): string => {
+const optionTextOf = (line: string): string => {
   const body = line.replace(/^\s*[*+]+\s*/, "");
   const bracketed = /\[([^\]]*)\]/.exec(body);
   return (bracketed ? bracketed[1]! : body).trim();
@@ -160,15 +160,17 @@ export const instanceFieldProbes = (
 export const instanceFieldsInOrder = (
   fields: readonly string[],
   defines: readonly Define[],
+  listed: readonly string[],
 ): string[] => {
   const accepted = new Set(fields);
-  for (const define of defines) {
-    const names = storeNamesOf(define);
-    if (names.length === accepted.size && names.every((name) => accepted.has(name))) {
-      return names;
-    }
-  }
-  return [...fields];
+  const matching = defines
+    .map(storeNamesOf)
+    .filter((names) => names.length === accepted.size && names.every((name) => accepted.has(name)));
+  const agrees = (names: readonly string[]) => {
+    const positions = listed.filter((field) => accepted.has(field)).map((field) => names.indexOf(field));
+    return positions.every((position, i) => i === 0 || position > positions[i - 1]!);
+  };
+  return matching.find(agrees) ?? matching[0] ?? [...fields];
 };
 
 const fieldItem = (path: string, first: Literal | undefined): StartingValueItem => ({

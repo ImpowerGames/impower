@@ -21,6 +21,12 @@ export const visitsKey = (name: string) => `visits:${name}`;
 export const placeKey = (uri: string, line: number, index = 0) =>
   `place:${index}:${line}:${uri}`;
 
+export const FORM_KEY_PREFIX = "form:";
+
+export const isPlaceKey = (key: string): boolean => key.startsWith("place:");
+
+export const isFormKey = (key: string): boolean => key.startsWith(FORM_KEY_PREFIX);
+
 export interface PlaceKey {
   uri: string;
   line: number;

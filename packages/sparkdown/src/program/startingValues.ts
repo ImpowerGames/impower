@@ -259,7 +259,7 @@ export const startingValueTargets = (
 export const isWholeCount = (value: Literal): boolean =>
   typeof value === "number" && Number.isInteger(value) && value >= 0;
 
-export const storeTable = (story: ProgramStory, path: readonly string[]): ObjectValue | null => {
+const storeTable = (story: ProgramStory, path: readonly string[]): ObjectValue | null => {
   let value: InkObject | null | undefined = story.state.variablesState.GetGlobalVariableValue(
     path[0]!,
   );

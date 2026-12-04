@@ -7,7 +7,7 @@ import { countsSave, placeCounts, type SavedFrameScopes } from "./ProgramSave";
 import type { ProgramStory } from "./ProgramStory";
 import { flowScopeOwners } from "./ProgramStoryState";
 import { readLocalKey } from "./saveValueSet";
-import { SEED_KEY } from "./startingValueLiterals";
+import { FORM_KEY_PREFIX, SEED_KEY, isFormKey, isPlaceKey } from "./startingValueLiterals";
 import {
   fieldOf,
   literalOfValue,
@@ -198,17 +198,11 @@ const localSlotOf = (
   return undefined;
 };
 
-const FORM_PREFIX = "form:";
-
-export const isPlaceKey = (key: string): boolean => key.startsWith("place:");
-
-export const isFormKey = (key: string): boolean => key.startsWith(FORM_PREFIX);
-
 export const countFormKey = (root: ProgramRoot, countId: number): string =>
-  `${FORM_PREFIX}${countsSave(root, new Map([["c", countId]]))}`;
+  `${FORM_KEY_PREFIX}${countsSave(root, new Map([["c", countId]]))}`;
 
 export const countOfFormKey = (root: ProgramRoot, key: string): number | undefined =>
-  placeCounts(root, key.slice(FORM_PREFIX.length)).get("c");
+  placeCounts(root, key.slice(FORM_KEY_PREFIX.length)).get("c");
 
 export const savedFrameValues = (
   story: ProgramStory,

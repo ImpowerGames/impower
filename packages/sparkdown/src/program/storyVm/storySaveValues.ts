@@ -12,11 +12,10 @@ import {
   applySaveValueChanges,
   countFormKey,
   countOfFormKey,
-  isFormKey,
   readStoryValues,
   savedFrameValues,
 } from "../saveValues";
-import { SEED_KEY } from "../startingValueLiterals";
+import { SEED_KEY, isFormKey, isPlaceKey } from "../startingValueLiterals";
 import { readSavedForm } from "./savedForms";
 import {
   isWholeCount,
@@ -54,7 +53,7 @@ const skipReason = (
   if (key === SEED_KEY) {
     return typeof value === "number" && Number.isInteger(value) ? null : "wrongType";
   }
-  if (key.startsWith("visits:") || key.startsWith("place:") || isFormKey(key)) {
+  if (key.startsWith("visits:") || isPlaceKey(key) || isFormKey(key)) {
     if (countOf(story, key) === undefined) {
       return "unknownKey";
     }
