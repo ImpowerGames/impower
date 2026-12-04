@@ -43,16 +43,26 @@ export const moves = (animation: Animation): boolean => {
   return [...keys].some(
     (key) =>
       !KEYFRAME_TIMING.has(key) &&
+      changes(keyframes, key) &&
       movesProperty(key.startsWith("--") ? key : cssName(key), keyframes.map((keyframe) => keyframe[key])),
   );
+};
+
+const changes = (keyframes: Record<string, unknown>[], key: string): boolean => {
+  const present = keyframes.filter((keyframe) => key in keyframe);
+  if (present.length < 2 || present.length < keyframes.length) {
+    return true;
+  }
+  return new Set(present.map((keyframe) => String(keyframe[key]))).size > 1;
 };
 
 export const endMove = (animation: Animation): void => {
   if (finite(animation)) {
     animation.finish();
-  } else {
-    animation.cancel();
+    return;
   }
+  animation.currentTime = 0;
+  animation.playbackRate = 0;
 };
 
 const carry = (

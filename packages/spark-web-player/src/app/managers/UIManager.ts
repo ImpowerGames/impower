@@ -1699,13 +1699,14 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected styleAnimations(): Set<globalThis.Animation> {
-    return new Set(this.overlayAnimations((animation) => "transitionProperty" in animation || "animationName" in animation));
+  protected styleAnimations(): Map<globalThis.Animation, AnimationPlayState> {
+    return new Map(this.overlayAnimations((animation) => !scriptDriven(animation)).map((animation) => [animation, animation.playState]));
   }
 
-  protected finishMoves(before: Set<globalThis.Animation>) {
-    for (const animation of this.styleAnimations()) {
-      if (!before.has(animation) && moves(animation)) {
+  protected finishMoves(before: Map<globalThis.Animation, AnimationPlayState>) {
+    for (const [animation, playState] of this.styleAnimations()) {
+      const started = !before.has(animation) || (before.get(animation) !== "running" && playState === "running");
+      if (started && moves(animation)) {
         endMove(animation);
       }
     }

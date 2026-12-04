@@ -82,13 +82,14 @@ const stageShowingTransitions = async (reduced: boolean) => {
   const actor = h.overlay.querySelector(".actor") as HTMLElement;
   const move = new FakeTransition(actor, "left", 180);
   const fade = new FakeTransition(actor, "filter", 180);
+  const slide = cssAnimation(actor, "slide", [{ offset: 0, translate: "0 0" }, { offset: 1, translate: "40px 0" }]);
   (doc as any).getAnimations = () => {
     const showing = h.overlay.getAttribute(SHOWING_ATTRIBUTE) ?? "";
-    return (showing.split(" ").includes("action") ? [move, fade] : []).filter((t) => t.playState === "running");
+    return (showing.split(" ").includes("action") ? [move, fade, slide] : []).filter((t) => t.playState === "running");
   };
   (h.ui as any).onReceiveNotification(ShowingMessage.type.notification({ changes: { action: 1 } }));
   await flushMicrotasks(5);
-  return { move, fade, showing: h.overlay.getAttribute(SHOWING_ATTRIBUTE) ?? "" };
+  return { move, fade, slide, showing: h.overlay.getAttribute(SHOWING_ATTRIBUTE) ?? "" };
 };
 
 const stageTransitions = async (reduced: boolean) => {
@@ -108,10 +109,19 @@ const stageTransitions = async (reduced: boolean) => {
   const slide = cssAnimation(actor, "slide", [{ offset: 0, translate: "0 0" }, { offset: 1, translate: "40px 0" }]);
   const glow = cssAnimation(actor, "glow", [{ offset: 0, opacity: "0", pointerEvents: "none" }, { offset: 1, opacity: "1", pointerEvents: "auto" }]);
   const bob = cssAnimation(actor, "bob", [{ offset: 0, translate: "0 0" }, { offset: 1, translate: "0 4px" }], Infinity);
-  const extra = { collapse, hiding, slide, glow, bob };
+  bob.currentTime = 120;
+  const steady = cssAnimation(actor, "steady", [{ offset: 0, translate: "40px 0", opacity: "0" }, { offset: 1, translate: "40px 0", opacity: "1" }]);
+  const drift = cssAnimation(actor, "drift", [{ offset: 0, translate: "0 0" }, { offset: 1, translate: "60px 0" }], 10000);
+  drift.playState = "paused";
+  const extra = { collapse, hiding, slide, glow, bob, steady, drift };
   (doc as any).getAnimations = () => {
     const narrated = doc.querySelector(".action")?.textContent?.includes("Narration.");
-    return (narrated ? [earlier, move, fade, ...gaps, ...looks, ...Object.values(extra)] : [earlier]).filter((t) => t.playState === "running");
+    if (narrated && drift.playState === "paused") {
+      drift.playState = "running";
+    }
+    return (narrated ? [earlier, move, fade, ...gaps, ...looks, ...Object.values(extra)] : [earlier, drift]).filter(
+      (t) => t.playState === "running" || t.playState === "paused",
+    );
   };
   await play(h, { text: { action: [{ text: "Narration." }] } });
   return { move, fade, earlier, gaps, looks, extra };
@@ -131,21 +141,25 @@ describe("the reader's reduced-motion setting and moves a line's style change st
     expect(earlier.playState).toBe("running");
   });
 
-  test("a CSS animation a style change starts ends when it moves, and a collapse is a move while a plain hide is not", async () => {
+  test("a CSS animation a style change starts or resumes ends when it moves, an endless one holds its first frame, and a collapse is a move while a plain hide is not", async () => {
     const { extra } = await stageTransitions(true);
     expect(Object.fromEntries(Object.entries(extra).map(([name, animation]) => [name, animation.playState]))).toEqual({
       collapse: "finished",
       hiding: "running",
       slide: "finished",
       glow: "running",
-      bob: "idle",
+      bob: "running",
+      steady: "running",
+      drift: "finished",
     });
+    expect({ rate: extra.bob.playbackRate, time: extra.bob.currentTime }).toEqual({ rate: 0, time: 0 });
   });
 
-  test("a move that a showing notification starts outside any beat ends at once, and its fade still plays", async () => {
-    const { move, fade, showing } = await stageShowingTransitions(true);
+  test("a move that a showing notification starts outside any beat ends at once, through a transition or a CSS animation, and its fade still plays", async () => {
+    const { move, fade, slide, showing } = await stageShowingTransitions(true);
     expect(showing.split(" ")).toContain("action");
     expect(move.playState).toBe("finished");
+    expect(slide.playState).toBe("finished");
     expect(fade.playState).toBe("running");
   });
 
@@ -160,6 +174,8 @@ describe("the reader's reduced-motion setting and moves a line's style change st
     expect(moves(keyframed([{ ...timing, opacity: "0", pointerEvents: "none" }, { ...timing, opacity: "1", pointerEvents: "auto" }]))).toBe(false);
     expect(moves(keyframed([{ ...timing, visibility: "visible" }, { ...timing, visibility: "hidden" }]))).toBe(false);
     expect(moves(keyframed([{ ...timing, visibility: "visible" }, { ...timing, visibility: "collapse" }]))).toBe(true);
+    expect(moves(keyframed([{ ...timing, translate: "40px 0", opacity: "0" }, { ...timing, translate: "40px 0", opacity: "1" }]))).toBe(false);
+    expect(moves(keyframed([{ ...timing, translate: "40px 0", opacity: "0" }, { ...timing, opacity: "1" }]))).toBe(true);
   });
 
   test("without the setting the move plays on", async () => {
