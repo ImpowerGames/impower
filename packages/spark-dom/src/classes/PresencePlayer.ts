@@ -39,29 +39,68 @@ export const moves = (animation: Animation): boolean => {
     const name = String((animation as CSSTransition).transitionProperty);
     return movesProperty(name, keyframes.map((keyframe) => keyframe[name]));
   }
-  const keys = new Set(keyframes.flatMap((keyframe) => Object.keys(keyframe)));
-  return [...keys].some(
+  const keys = [...new Set(keyframes.flatMap((keyframe) => Object.keys(keyframe)))].filter(
+    (key) => !KEYFRAME_TIMING.has(key),
+  );
+  if (keys.length === 0) {
+    return true;
+  }
+  const effect = animation.effect as (KeyframeEffect & { iterationComposite?: string }) | null;
+  const additive = composites(effect?.composite) || effect?.iterationComposite === "accumulate";
+  return keys.some(
     (key) =>
-      !KEYFRAME_TIMING.has(key) &&
-      changes(keyframes, key) &&
+      changes(keyframes, key, additive) &&
       movesProperty(key.startsWith("--") ? key : cssName(key), keyframes.map((keyframe) => keyframe[key])),
   );
 };
 
-const changes = (keyframes: Record<string, unknown>[], key: string): boolean => {
-  const present = keyframes.filter((keyframe) => key in keyframe);
-  if (present.length < 2 || present.length < keyframes.length) {
+const composites = (composite: unknown) => composite === "add" || composite === "accumulate";
+
+const offsetOf = (keyframe: Record<string, unknown>, index: number, count: number) =>
+  Number(keyframe["computedOffset"] ?? keyframe["offset"] ?? (count > 1 ? index / (count - 1) : 0));
+
+const sameValue = (key: string, a: unknown, b: unknown): boolean => {
+  const first = String(a).trim();
+  const second = String(b).trim();
+  if (first === second) {
     return true;
   }
-  return new Set(present.map((keyframe) => String(keyframe[key]))).size > 1;
+  const Matrix = (globalThis as { DOMMatrixReadOnly?: new (value: string) => { toString(): string } }).DOMMatrixReadOnly;
+  if (key === "transform" && Matrix) {
+    try {
+      return new Matrix(first).toString() === new Matrix(second).toString();
+    } catch {
+      return false;
+    }
+  }
+  return false;
+};
+
+const changes = (keyframes: Record<string, unknown>[], key: string, additive: boolean): boolean => {
+  if (additive) {
+    return true;
+  }
+  const present = keyframes.filter((keyframe) => key in keyframe);
+  const offsets = keyframes.flatMap((keyframe, index) => (key in keyframe ? [offsetOf(keyframe, index, keyframes.length)] : []));
+  if (present.length < 2 || !offsets.includes(0) || !offsets.includes(1)) {
+    return true;
+  }
+  if (present.some((keyframe) => composites(keyframe["composite"]))) {
+    return true;
+  }
+  return present.some((keyframe) => !sameValue(key, keyframe[key], present[0]![key]));
 };
 
 export const endMove = (animation: Animation): void => {
   if (finite(animation)) {
+    if (animation.playbackRate === 0) {
+      animation.playbackRate = 1;
+    }
     animation.finish();
     return;
   }
-  animation.currentTime = 0;
+  const delay = Number((animation.effect as KeyframeEffect | null)?.getTiming?.().delay ?? 0);
+  animation.currentTime = Number.isFinite(delay) && delay > 0 ? delay : 0;
   animation.playbackRate = 0;
 };
 
@@ -122,6 +161,7 @@ export default class PresencePlayer {
     this._plays.set(element, turn);
     void element.ownerDocument.defaultView?.getComputedStyle(element).opacity;
     const current = this.animations(element);
+    const playing = new Map(current.map((animation) => [animation, animation.playState] as const));
     const before =
       (presence === "show" ? this._before.get(element) : undefined) ??
       new Set(current);
@@ -140,8 +180,12 @@ export default class PresencePlayer {
     if (carried.length > 0) {
       this._carried.set(element, carried);
     }
+    const resumed = (animation: Animation) =>
+      playing.has(animation) &&
+      playing.get(animation) !== "running" &&
+      animation.playState === "running";
     const started = [
-      ...after.filter((animation) => !before.has(animation)),
+      ...after.filter((animation) => !before.has(animation) || resumed(animation)),
       ...carried,
     ];
     if (this.reducedMotion()) {

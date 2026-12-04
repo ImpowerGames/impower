@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ShowingMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/ShowingMessage";
-import { moves } from "../../../spark-dom/src/classes/PresencePlayer";
+import { endMove, moves } from "../../../spark-dom/src/classes/PresencePlayer";
 import { SHOWING_ATTRIBUTE } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { FakeTransition, playBeat as play } from "./transitionFakes.fixture";
@@ -83,13 +83,18 @@ const stageShowingTransitions = async (reduced: boolean) => {
   const move = new FakeTransition(actor, "left", 180);
   const fade = new FakeTransition(actor, "filter", 180);
   const slide = cssAnimation(actor, "slide", [{ offset: 0, translate: "0 0" }, { offset: 1, translate: "40px 0" }]);
+  const drift = cssAnimation(actor, "drift", [{ offset: 0, translate: "0 0" }, { offset: 1, translate: "60px 0" }], 10000);
+  drift.playState = "paused";
   (doc as any).getAnimations = () => {
-    const showing = h.overlay.getAttribute(SHOWING_ATTRIBUTE) ?? "";
-    return (showing.split(" ").includes("action") ? [move, fade, slide] : []).filter((t) => t.playState === "running");
+    const showing = (h.overlay.getAttribute(SHOWING_ATTRIBUTE) ?? "").split(" ").includes("action");
+    if (showing && drift.playState === "paused") {
+      drift.playState = "running";
+    }
+    return (showing ? [move, fade, slide, drift] : [drift]).filter((t) => t.playState === "running" || t.playState === "paused");
   };
   (h.ui as any).onReceiveNotification(ShowingMessage.type.notification({ changes: { action: 1 } }));
   await flushMicrotasks(5);
-  return { move, fade, slide, showing: h.overlay.getAttribute(SHOWING_ATTRIBUTE) ?? "" };
+  return { move, fade, slide, drift, showing: h.overlay.getAttribute(SHOWING_ATTRIBUTE) ?? "" };
 };
 
 const stageTransitions = async (reduced: boolean) => {
@@ -110,7 +115,7 @@ const stageTransitions = async (reduced: boolean) => {
   const glow = cssAnimation(actor, "glow", [{ offset: 0, opacity: "0", pointerEvents: "none" }, { offset: 1, opacity: "1", pointerEvents: "auto" }]);
   const bob = cssAnimation(actor, "bob", [{ offset: 0, translate: "0 0" }, { offset: 1, translate: "0 4px" }], Infinity);
   bob.currentTime = 120;
-  const steady = cssAnimation(actor, "steady", [{ offset: 0, translate: "40px 0", opacity: "0" }, { offset: 1, translate: "40px 0", opacity: "1" }]);
+  const steady = cssAnimation(actor, "steady", [{ offset: 0, computedOffset: 0, translate: "40px 0", opacity: "0" }, { offset: 1, computedOffset: 1, translate: "40px 0", opacity: "1" }]);
   const drift = cssAnimation(actor, "drift", [{ offset: 0, translate: "0 0" }, { offset: 1, translate: "60px 0" }], 10000);
   drift.playState = "paused";
   const extra = { collapse, hiding, slide, glow, bob, steady, drift };
@@ -156,10 +161,11 @@ describe("the reader's reduced-motion setting and moves a line's style change st
   });
 
   test("a move that a showing notification starts outside any beat ends at once, through a transition or a CSS animation, and its fade still plays", async () => {
-    const { move, fade, slide, showing } = await stageShowingTransitions(true);
+    const { move, fade, slide, drift, showing } = await stageShowingTransitions(true);
     expect(showing.split(" ")).toContain("action");
     expect(move.playState).toBe("finished");
     expect(slide.playState).toBe("finished");
+    expect(drift.playState).toBe("finished");
     expect(fade.playState).toBe("running");
   });
 
@@ -174,8 +180,84 @@ describe("the reader's reduced-motion setting and moves a line's style change st
     expect(moves(keyframed([{ ...timing, opacity: "0", pointerEvents: "none" }, { ...timing, opacity: "1", pointerEvents: "auto" }]))).toBe(false);
     expect(moves(keyframed([{ ...timing, visibility: "visible" }, { ...timing, visibility: "hidden" }]))).toBe(false);
     expect(moves(keyframed([{ ...timing, visibility: "visible" }, { ...timing, visibility: "collapse" }]))).toBe(true);
-    expect(moves(keyframed([{ ...timing, translate: "40px 0", opacity: "0" }, { ...timing, translate: "40px 0", opacity: "1" }]))).toBe(false);
-    expect(moves(keyframed([{ ...timing, translate: "40px 0", opacity: "0" }, { ...timing, opacity: "1" }]))).toBe(true);
+    const end = { offset: 1, computedOffset: 1 };
+    expect(moves(keyframed([{ ...timing, translate: "40px 0", opacity: "0" }, { ...timing, ...end, translate: "40px 0", opacity: "1" }]))).toBe(false);
+    expect(moves(keyframed([{ ...timing, translate: "40px 0", opacity: "0" }, { ...timing, ...end, opacity: "1" }]))).toBe(true);
+    expect(
+      moves(
+        keyframed([
+          { ...timing, translate: "40px 0", opacity: "0" },
+          { ...timing, offset: 0.5, computedOffset: 0.5, opacity: "0.5" },
+          { ...timing, ...end, translate: "40px 0", opacity: "1" },
+        ]),
+      ),
+    ).toBe(false);
+    expect(moves(keyframed([{ ...timing, translate: "40px 0" }, { ...timing, ...end, translate: "40px 0", composite: "add" }]))).toBe(true);
+    expect(moves(keyframed([{ ...timing }, { ...timing, ...end }]))).toBe(true);
+  });
+
+  test("a departure that sets an existing paused CSS move running ends it at once", async () => {
+    const h = await playing(SPOTS);
+    const win = h.overlay.ownerDocument.defaultView as any;
+    win.matchMedia = (query: string) => ({ matches: query.includes("prefers-reduced-motion") });
+    await play(h, { text: { dialogue: [{ text: "Here." }] } });
+    const actor = h.overlay.querySelector(".actor") as HTMLElement;
+    const drift = cssAnimation(actor, "drift", [{ offset: 0, translate: "0 0" }, { offset: 1, translate: "60px 0" }], 10000);
+    drift.playState = "paused";
+    actor.getAnimations = (() => {
+      if (actor.getAttribute("data-presence") === "hide" && drift.playState === "paused") {
+        drift.playState = "running";
+      }
+      return [drift].filter((t) => t.playState === "running" || t.playState === "paused");
+    }) as any;
+    void (h.ui as any)._presence.play(actor, "hide");
+    await flushMicrotasks(5);
+    expect(drift.playState).toBe("finished");
+  });
+
+  test("a constant transform counts as still however it is spelled, and an additive effect counts as motion", () => {
+    const timing = { easing: "linear", composite: "auto" };
+    const spelled = [
+      { ...timing, offset: 0, computedOffset: 0, transform: "translateX(40px)", opacity: "0" },
+      { ...timing, offset: 1, computedOffset: 1, transform: "translate(40px, 0px)", opacity: "1" },
+    ];
+    const global = globalThis as { DOMMatrixReadOnly?: unknown };
+    const saved = global.DOMMatrixReadOnly;
+    global.DOMMatrixReadOnly = class {
+      constructor(protected value: string) {}
+      toString() {
+        return this.value.replace(/translateX\(([^)]*)\)/, "translate($1, 0px)");
+      }
+    };
+    try {
+      expect(moves(keyframed(spelled))).toBe(false);
+    } finally {
+      global.DOMMatrixReadOnly = saved;
+    }
+    const additive = keyframed([
+      { ...timing, offset: 0, computedOffset: 0, translate: "40px 0" },
+      { ...timing, offset: 1, computedOffset: 1, translate: "40px 0" },
+    ]);
+    (additive.effect as unknown as { composite: string }).composite = "add";
+    expect(moves(additive)).toBe(true);
+  });
+
+  test("ending a move works on one already held at rate 0, and an endless delayed move holds the first frame of its active interval", () => {
+    const actor = { isConnected: true } as unknown as Element;
+    const held = new FakeTransition(actor, "", 400);
+    held.playbackRate = 0;
+    held.finish = function (this: FakeTransition) {
+      if (this.playbackRate === 0) {
+        throw new Error("InvalidStateError");
+      }
+      this.playState = "finished";
+    };
+    endMove(held as unknown as Animation);
+    expect({ state: held.playState, rate: held.playbackRate }).toEqual({ state: "finished", rate: 1 });
+    const delayed = new FakeTransition(actor, "", Infinity);
+    (delayed.effect as unknown as { getTiming: () => { delay: number } }).getTiming = () => ({ delay: 1000 });
+    endMove(delayed as unknown as Animation);
+    expect({ time: delayed.currentTime, rate: delayed.playbackRate }).toEqual({ time: 1000, rate: 0 });
   });
 
   test("without the setting the move plays on", async () => {
