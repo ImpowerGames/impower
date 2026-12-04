@@ -326,8 +326,7 @@ export const startStoryAt = (story: ProgramStory, setting: StartSetting): void =
     story.ResetState();
   }
   applyStartPreset(story, setting);
-  if (setting.from === START_FLOW_NAME) {
-    story.ChooseStart();
+  if (setting.from === START_FLOW_NAME && !setting.args?.length) {
     return;
   }
   story.ChoosePathString(

@@ -185,6 +185,26 @@ describe("a game played through the story VM's surface", () => {
     );
   });
 
+  test.each([
+    ["with starting values", true],
+    ["without starting values", false],
+  ])("jumps to the story's beginning %s without beginning a turn", (_, withStartingValues) => {
+    const program = compiled(
+      ["scene start", "  -> main", "end", "scene main", "  Turn {count.turns()}.", "  done", "end", ""].join("\n"),
+    );
+    const game = new Game({
+      program,
+      now: () => 0,
+      setTimeout: (() => 0) as never,
+      resolve: (path: string) => path,
+      fetch: async () => "",
+      log: () => {},
+    } as never);
+    game.jumpTo(TOP_LEVEL_START, withStartingValues);
+    const run = game.vm.run();
+    expect(run.stop.kind === "beat" ? run.stop.beat.text.trim() : run.stop.kind).toBe("Turn 0.");
+  });
+
   test("plays through a library call that runs 40,000 callbacks while a breakpoint is set, and stops at the breakpoint", () => {
     const lines = [
       "store count = 0",

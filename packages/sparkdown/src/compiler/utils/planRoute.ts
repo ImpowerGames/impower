@@ -1477,9 +1477,7 @@ export const enterStart = (story: Story, from: string, start?: StartSetting) => 
   if (!story.stateIsPristine) {
     resetStory(story);
   }
-  if (from === START_FLOW_NAME) {
-    story.ChooseStart();
-  } else {
+  if (from !== START_FLOW_NAME) {
     story.ChoosePathString(from);
   }
 };

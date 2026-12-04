@@ -6,7 +6,7 @@ import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
 import type { Literal, StartFailure, StartPreset, Vm } from "@impower/sparkdown/src/vm";
 
-export type PositionedVm = Pick<Vm, "standing" | "stack" | "start">;
+export type PositionedVm = Pick<Vm, "standing" | "stack" | "start" | "applySaveValues">;
 
 export interface StoryPositions {
   previous(): ProgramAddress | undefined;
@@ -36,12 +36,16 @@ export const storyPositions = (
   },
   stack: () => vm.stack(),
   jumpTo: (address, args, preset) => {
+    if (address === TOP_LEVEL_START && !args?.length) {
+      if (preset && preset.values.length > 0) {
+        vm.applySaveValues(preset.values);
+      }
+      return null;
+    }
     const started = vm.start(
       address !== TOP_LEVEL_START
         ? { kind: "address", address, ...(args ? { args } : {}) }
-        : args?.length
-          ? { kind: "flow", name: START_FLOW_NAME, args }
-          : { kind: "beginning" },
+        : { kind: "flow", name: START_FLOW_NAME, args: args! },
       preset,
     );
     return started.ok ? null : started.failure;

@@ -153,7 +153,7 @@ import {
   type ProgramChunk,
 } from "./ProgramChunk";
 import type { DebugFrame, StoryEngine, StoryErrorHandler } from "./StoryEngine";
-import { scanned, stripStyleCodes, writtenText } from "../runtime/displayStyle";
+import { scanned, stripStyleCodes, writtenText } from "../display/displayStyle";
 
 const OPERATOR_NATIVES = new Set([
   NativeFunctionCall.Add,
@@ -1008,6 +1008,11 @@ export class ProgramStory implements StoryEngine {
     const place = start === undefined ? undefined : this.root.place(start);
     if (place) {
       this.land(place, [], 0);
+      const entry = this.flowEntryTarget({ position: place, symbol: start! });
+      if (entry) {
+        arrangeArgsFor(this, entry, 0);
+        this.land(place, this._state.blockStack, this.keptFlowScopes(place, start));
+      }
       this._start = { symbol: start!, ...place };
     } else {
       this._state.position = null;
