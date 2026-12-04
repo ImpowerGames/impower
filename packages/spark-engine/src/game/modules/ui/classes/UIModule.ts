@@ -9140,6 +9140,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.noteHidden(targetEl, true);
         }
         const writing = targetEls.filter((el) => !leaving.includes(el));
+        const held = sequence ? writing.filter((el) => $._heldRoom.delete(el)) : [];
         for (const targetEl of writing) {
           if (sequence) {
             $.noteHidden(targetEl, false);
@@ -9148,7 +9149,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               arriving.push(targetEl);
             }
             $.updateElement(targetEl, {
-              style: $._heldRoom.delete(targetEl)
+              style: held.includes(targetEl)
                 ? { display: null, visibility: null }
                 : { display: null },
               attributes: {
@@ -9189,6 +9190,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         $.flushUIBatch();
         if (arriving.length > 0) {
           void $.present(arriving, "show");
+        }
+        if (held.length > 0) {
+          void $.emitSettled(
+            WriteTextMessage.type.request({
+              target,
+              instructions: [],
+              instant: true,
+              elements: held.map((el) => el.id),
+            }),
+          );
         }
         await $.emitSettled(
           $.onLine(
@@ -10676,7 +10687,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           void $.emitSettled(
             WriteTextMessage.type.request({
               target: next.target,
-              instructions: next.events,
+              instructions: next.events.map(({ after: _after, ...event }) => event),
               instant: true,
               elements: [el.id],
             }),

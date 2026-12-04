@@ -33,6 +33,8 @@ interface Sample {
     presence: string | null;
     text: string;
     lines: number;
+    letters: number;
+    typed: number;
   };
   rule: { visibility: string };
   messages: (Box & { text: string })[];
@@ -168,6 +170,10 @@ function sample(): Sample {
       presence: draft?.getAttribute("data-presence") ?? null,
       text: text?.textContent ?? "",
       lines: text ? Math.round(text.getBoundingClientRect().height / lineHeight) : 0,
+      letters: draft?.querySelectorAll(".text_letter").length ?? 0,
+      typed: Array.from(draft?.querySelectorAll<HTMLElement>(".text_letter") ?? []).filter(
+        (letter) => Number(getComputedStyle(letter).opacity) > 0,
+      ).length,
     },
     rule: {
       visibility: (() => {

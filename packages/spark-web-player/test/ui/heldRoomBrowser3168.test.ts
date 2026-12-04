@@ -23,6 +23,8 @@ interface Sample {
     presence: string | null;
     text: string;
     lines: number;
+    letters: number;
+    typed: number;
   };
   rule: { visibility: string };
   messages: (Box & { text: string })[];
@@ -164,5 +166,11 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
     expect(starting.draft.opacity).toBeLessThan(1);
     expect(starting.rule.visibility).toBe("visible");
     expect(settled.draft.opacity).toBe(1);
+  });
+
+  test("the reply types out in the room held for it", () => {
+    expect(starting.draft.letters).toBe(REPLY.length);
+    expect(starting.draft.typed).toBeLessThan(REPLY.length);
+    expect(settled.draft.typed).toBe(REPLY.length);
   });
 });
