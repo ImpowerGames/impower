@@ -1,4 +1,4 @@
-import { writtenText } from "../../runtime/displayStyle";
+import { writtenText } from "../../display/displayStyle";
 import { readCue } from "./readCue";
 
 export type CharacterNames = Record<string, string>;

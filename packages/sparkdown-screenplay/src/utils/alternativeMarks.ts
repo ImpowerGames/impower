@@ -3,7 +3,7 @@ import type { PageLine } from "../types/DocumentSpan";
 import type { FormattedText } from "../types/FormattedText";
 import type { PrintedRowSide } from "../types/LineOptions";
 import type { ScreenplayToken } from "../types/ScreenplayToken";
-import { isStyleCode } from "../../../sparkdown/src/runtime/displayStyle";
+import { isStyleCode } from "../../../sparkdown/src/display/displayStyle";
 import { insertAnchor, insertedAt, UNPLACED } from "./printedPosition";
 
 export const GLUED_ALTERNATOR_BLOCKS: ReadonlySet<string> = new Set([

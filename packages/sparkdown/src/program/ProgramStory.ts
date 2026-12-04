@@ -153,7 +153,7 @@ import {
   type ProgramChunk,
 } from "./ProgramChunk";
 import type { DebugFrame, StoryEngine, StoryErrorHandler } from "./StoryEngine";
-import { scanned, stripStyleCodes, writtenText } from "../runtime/displayStyle";
+import { scanned, stripStyleCodes, writtenText } from "../display/displayStyle";
 
 const OPERATOR_NATIVES = new Set([
   NativeFunctionCall.Add,
