@@ -107,6 +107,14 @@ describe("the story VM's value operations over ProgramStory", () => {
     expect(vm.defines().some((define) => define.name === "character" && define.type === null)).toBe(true);
   });
 
+  test("copies an inherited level once for every define that inherits it", () => {
+    const { vm } = vmOf(STORY);
+    const defines = vm.defines();
+    const character = defines.find((define) => define.name === "character" && define.type === null)!;
+    const hero = defines.find((define) => define.name === "hero")!;
+    expect(hero.levels[1]).toBe(character.levels[0]);
+  });
+
   test("names a table by an id that holds across runs until a reset, and reads its entries", () => {
     const { vm } = vmOf(STORY);
     const listed = vm.variables({ kind: "globals" })!.find((variable) => variable.name === "map")!;
