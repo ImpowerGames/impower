@@ -2,7 +2,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-export const STRUCTURAL_TEXT = "Just one more thing.";
+import { STRUCTURAL_TEXT } from "../../../scripts/bench/preview-fixture.mjs";
+
+export { STRUCTURAL_TEXT };
 
 export const MEASURE_USAGE = [
   "measure options:",

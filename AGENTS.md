@@ -4,7 +4,7 @@
 
 The canonical skills are in `.agents/skills/`. Follow repository instructions already supplied in the current context; read applicable instructions that are missing. When using a skill, load its full SKILL.md if its contents are not already available. Read linked references only when the current step requires them. Re-read changed material or necessary details no longer available after compaction. A skill transition does not require reloading unchanged instructions.
 
-Consult [RUNNERS.md](.agents/skills/RUNNERS.md) only for runner-specific capabilities or setup. Install missing discovery links with `node scripts/link-agent-skills.mjs` (also run by root postinstall); an installer refusal requires its linked recovery procedure.
+Consult [RUNNERS.md](.agents/skills/RUNNERS.md) only for runner-specific capabilities or setup. Install missing discovery links with `node .agents/scripts/link-agent-skills.mjs` (also run by root postinstall); an installer refusal requires its linked recovery procedure.
 
 ## Repository-wide rules
 

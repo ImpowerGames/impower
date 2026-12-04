@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { protectPrivatePath } from '../../../scripts/reviewer-security.mjs';
+import { protectPrivatePath } from '../../scripts/reviewer-security.mjs';
 
 const within = (root, file) => {
   const relative = path.relative(root, file);
