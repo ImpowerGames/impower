@@ -100,6 +100,7 @@ export class StorySnapshots {
   }
 
   ageUnneeded(): void {
+    this.forgetReleased();
     this._ageAt = Math.max(AGE_FLOOR, (this._owned.size + this.recorded().length) * 2);
     if (this._images.size >= this._ageAt) {
       this.age(null);
@@ -172,7 +173,18 @@ export class StorySnapshots {
     return needed;
   }
 
+  protected forgetReleased(): void {
+    if (this._released.size === 0) {
+      return;
+    }
+    const needed = this.needed();
+    for (const id of [...this._released]) {
+      this.forgetUnless(id, needed);
+    }
+  }
+
   protected age(adding: ProgramImage | null): void {
+    this.forgetReleased();
     for (const [id, ref] of this._aged) {
       if (!ref.deref()) {
         this.forget(id, null);

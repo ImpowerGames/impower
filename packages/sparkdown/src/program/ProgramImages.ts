@@ -90,29 +90,36 @@ export class ProgramImages {
     return this._cells.get(cell);
   }
 
-  targetOf(image: ProgramImage): BridgeTarget {
+  linkTo(image: ProgramImage, keys: Keys): BridgeLink {
     let target = this._targets.get(image);
     if (!target) {
-      target = { image };
+      target = { image, keys: new WeakMap() };
       this._targets.set(image, target);
     }
-    return target;
+    const link = { target };
+    target.keys.set(link, keys);
+    return link;
   }
 
   unbridgeTo(image: ProgramImage): void {
     const target = this._targets.get(image);
     if (target) {
       target.image = null;
+      target.keys = new WeakMap();
       this._targets.delete(image);
     }
   }
 
   writtenTables(): ObjectValue[] {
-    return [...this._writtenTables, ...live(this._agedTables)];
+    const out = [...this._writtenTables];
+    this._agedTables = live(this._agedTables, out);
+    return out;
   }
 
   writtenCells(): VariablePointerValue[] {
-    return [...this._writtenCells, ...live(this._agedCells)];
+    const out = [...this._writtenCells];
+    this._agedCells = live(this._agedCells, out);
+    return out;
   }
 }
 
@@ -127,15 +134,16 @@ const aged = <T extends object>(written: Set<T>, refs: WeakRef<T>[]): WeakRef<T>
   return kept;
 };
 
-const live = <T extends object>(refs: readonly WeakRef<T>[]): T[] => {
-  const out: T[] = [];
+const live = <T extends object>(refs: readonly WeakRef<T>[], out: T[]): WeakRef<T>[] => {
+  const kept: WeakRef<T>[] = [];
   for (const ref of refs) {
     const value = ref.deref();
     if (value) {
       out.push(value);
+      kept.push(ref);
     }
   }
-  return out;
+  return kept;
 };
 
 export interface TableCopy {
@@ -333,16 +341,13 @@ export const captureImage = (
       reached: reachedSet,
       link:
         parent && images.bridgeable(parent)
-        ? {
-            target: images.targetOf(parent),
-            bridge: {
+          ? images.linkTo(parent, {
               counts: new Set(tracker.counts),
               globals: new Set(tracker.globals),
               tables: new Set(tracker.tables),
               cells: new Set(tracker.cells),
-            },
-          }
-        : null,
+            })
+          : null,
       table: root.table,
       generation: root.generation,
       engine,
@@ -674,7 +679,7 @@ const keysBetween = (tracker: ImageTracker, image: ProgramImage): Keys | null =>
   const self = sides[meet.side]!.steps;
   const other = sides[1 - meet.side]!.steps.slice(0, meet.other);
   for (const at of [...self, ...other]) {
-    addKeys(keys, at.keyframe === at ? (at.link?.bridge ?? null) : keysOf([at]));
+    addKeys(keys, at.keyframe === at ? bridgeOf(at.link) : keysOf([at]));
   }
   for (const id of tracker.counts) keys.counts.add(id);
   for (const name of tracker.globals) keys.globals.add(name);
@@ -688,18 +693,21 @@ const stepBefore = (image: ProgramImage): ProgramImage | null =>
 
 export interface BridgeTarget {
   image: ProgramImage | null;
+  keys: WeakMap<BridgeLink, Keys>;
 }
 
 export interface BridgeLink {
   target: BridgeTarget;
-  bridge: Keys | null;
 }
 
-const CUT: BridgeTarget = { image: null };
+const CUT: BridgeTarget = { image: null, keys: new WeakMap() };
+
+const bridgeOf = (link: BridgeLink | null): Keys | null =>
+  link ? (link.target.keys.get(link) ?? null) : null;
 
 const cut = (link: BridgeLink): void => {
+  link.target.keys.delete(link);
   link.target = CUT;
-  link.bridge = null;
 };
 
 const unbridgeBeyond = (keyframe: ProgramImage): void => {

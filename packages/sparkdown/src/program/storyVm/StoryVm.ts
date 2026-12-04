@@ -832,7 +832,7 @@ export class StoryVm implements Vm {
         chose = { ...this.menu(choices), index };
       };
       try {
-        this.script(() => story.loadSave(save));
+        this.script(() => this.keepingHostFields(() => story.loadSave(save), true));
       } finally {
         story.state.cellsRead = null;
         story.onMakeChoice = null;

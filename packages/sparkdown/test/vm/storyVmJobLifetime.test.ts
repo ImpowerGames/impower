@@ -241,4 +241,121 @@ describe("a live story VM across jobs", () => {
     expect(branches.filter((record) => record.deref() !== undefined)).toHaveLength(0);
     expect(vm.canRestore(kept)).toBe(true);
   });
+
+  test("lets a table go that only a released keyframe's bridge recorded as written", async () => {
+    const { vm } = testVm(SCRATCH, {}, fixedHost());
+    const before = vm.capture("keyframe");
+    expect(vm.call("scratch", []).ok).toBe(true);
+    const after = vm.capture("keyframe");
+    const scratch = (() => {
+      const link = vm.imageOf(after)!.link;
+      if (!link) throw new Error("the later keyframe has no bridge");
+      const [table] = [...(link.target.keys.get(link)?.tables ?? [])];
+      if (!table) throw new Error("the bridge recorded no written table");
+      return new WeakRef(table);
+    })();
+    vm.releaseSnapshot(before);
+    expect(vm.canRestore(before)).toBe(false);
+    await nextJob();
+    expect(scratch.deref()).toBeUndefined();
+    expect(vm.restore(after)).toEqual({ ok: true });
+  });
+
+  test("lets a released beat image go once a reset drops the history that still recorded it", async () => {
+    const { vm } = testVm(SCRATCH, {}, fixedHost());
+    expect(vm.run().stop.kind).toBe("beat");
+    const recorded = vm.history().at(-1)!.snapshot;
+    expect(vm.restore(recorded)).toEqual({ ok: true });
+    const recordedImage = new WeakRef(vm.imageOf(recorded)!);
+    const successor = vm.capture("keyframe");
+    vm.releaseSnapshot(recorded);
+    expect(vm.canRestore(recorded)).toBe(true);
+    vm.reset(1);
+    expect(vm.history()).toEqual([]);
+    vm.capture("keyframe");
+    await nextJob();
+    expect(recordedImage.deref()).toBeUndefined();
+    expect(vm.restore(successor)).toEqual({ ok: true });
+  });
+});
+
+const SCRATCH = rootOf(
+  script("store gold = 1", "scene start", "  Start.", "end", "", "function scratch()", "  local temp = {marker = 0}", "  temp.marker = 91", "end"),
+);
+
+const REPLAY = rootOf(
+  script(
+    "store gold = 1",
+    "store hud = {active = false}",
+    "scene start",
+    "  Entry.",
+    "  & hud.mark = 1",
+    "  & spin()",
+    "  choose",
+    "    * North",
+    "      Northward.",
+    "    * South",
+    "      Southward.",
+    "  end",
+    "  fin",
+    "end",
+    "",
+    "function spin()",
+    "  for i = 1, 2000 do",
+    "  end",
+    "end",
+  ),
+);
+
+describe("a load that a host callback breaks during its choice replay", () => {
+  const saveAfterChoosing = (index: number): string => {
+    const { vm } = testVm(REPLAY, {}, fixedHost());
+    expect(runToStop(vm).last.stop.kind).toBe("choices");
+    expect(vm.choose(index)).toMatchObject({ ok: true });
+    const saved = vm.toSave("choice");
+    if (!saved.ok) throw new Error("no save");
+    return saved.save;
+  };
+
+  test.each(["past the keyframes a bridge reaches", "past a released keyframe"])(
+    "leaves the story, its history and the host's fields as they were, restoring %s",
+    (cut) => {
+      const incoming = saveAfterChoosing(0);
+      const failure = new Error("host callback failed during replay");
+      let replaying = false;
+      const { vm } = testVm(
+        REPLAY,
+        {},
+        fixedHost({
+          progress: () => {
+            if (replaying) throw failure;
+          },
+        }),
+      );
+      expect(runToStop(vm).last.stop.kind).toBe("choices");
+      expect(vm.choose(1)).toMatchObject({ ok: true });
+      expect(vm.run({ steps: 1 }).stop.kind).toBe("stepLimit");
+      expect(vm.setGlobal("gold", 97)).toEqual({ ok: true });
+      const original = vm.capture("keyframe");
+      vm.capture("keyframe");
+      if (cut === "past a released keyframe") {
+        vm.releaseSnapshot(original);
+        expect(vm.canRestore(original)).toBe(false);
+      } else {
+        for (let i = 0; i < 8; i += 1) vm.capture("keyframe");
+      }
+      for (let i = 0; i < 63; i += 1) vm.capture("delta");
+      const standing = vm.standing();
+      const history = vm.history();
+      expect(vm.setHostField(["hud", "active"], true)).toEqual({ ok: true });
+      const hud = vm.global("hud");
+      replaying = true;
+      expect(() => vm.loadSave(incoming)).toThrow(failure);
+      replaying = false;
+      expect(vm.standing()).toEqual(standing);
+      expect(vm.history()).toEqual(history);
+      expect(vm.global("gold")).toEqual({ ok: true, value: 97 });
+      expect(vm.global("hud")).toEqual(hud);
+    },
+  );
 });
