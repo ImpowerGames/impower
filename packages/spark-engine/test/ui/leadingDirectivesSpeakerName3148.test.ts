@@ -51,6 +51,16 @@ describe("a speaker after leading directives is named without them, and the line
     expect(beats.map(effects)).toEqual([[["picture"], ["stop"]], [[], []]]);
   });
 
+  test("a carried box keeps the shown name when the next line repeats the speaker with fresh directives", async () => {
+    const beats = await play(
+      `  [[show illustration picture]] ADA: First. .. >\n  [[show illustration picture]] ADA: .. again. >`,
+      2,
+    );
+    expect(beats.map((beat) => readText(beat, "dialogue"))).toEqual(["First.", "First. again."]);
+    expect(beats[1]?.extended?.["character_name"]).toBeGreaterThan(0);
+    expect(beats.map(effects)).toEqual([[["picture"], []], [["picture"], []]]);
+  });
+
   test("two cues with directives each run their own", async () => {
     const beats = await play(`  ${CUE}: First. >\n  ${CUE}: Second. >`, 2);
     expect(beats.map((beat) => readText(beat, "dialogue"))).toEqual(["First.", "Second."]);

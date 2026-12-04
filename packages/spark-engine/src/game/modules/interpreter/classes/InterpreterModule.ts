@@ -504,7 +504,7 @@ export class InterpreterModule extends Module<
         const extended: Record<string, number> = {
           [textTarget]: box.text.length,
         };
-        if (!directives && cue?.name && cue.name === box.cue?.name) {
+        if (cue?.name && cue.name === box.cue?.name) {
           extended["character_name"] =
             characterNameInstructions?.text?.["character_name"]?.length ?? 0;
         }

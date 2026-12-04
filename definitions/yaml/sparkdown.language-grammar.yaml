@@ -160,8 +160,10 @@ variables:
   # each split of every directive; no child rule or `end:` runs before the
   # begin has found its colon; and dropping the brackets from the plain class
   # still needs a branch for a legitimate lone bracket. So that branch takes a
-  # bracket only before something other than a second one, each bracket has
-  # one reading, and a line with no colon is rejected in one pass.
+  # bracket only before something other than a second one, and each opener
+  # has one reading: a line with no colon is rejected without trying other
+  # splits, though each unclosed opener still scans the rest of its line for
+  # a closer, as SPAN_UNCLOSED_BRACKET does in display text.
   DIALOGUE_CHARACTER_NAME_CHARACTER: (?:{{SPAN_UNCLOSED_BRACKET}}|{{SPAN_UNCLOSED_PAREN}}|{{DIALOGUE_CHARACTER_DIRECTIVE}}|\[(?!\[)|[(](?![(])|\\.|[/](?![/](?:$|{{WS}})|[*])|[^{}:/\\\r\n\[(])
   DIALOGUE_CHARACTER_DIRECTIVE: (?:{{SPAN_DOUBLE_BRACKET}}|[(][(]{{SPAN_DOUBLE_PAREN_TEXT}}*[)][)])
   DIALOGUE_CHARACTER_DIRECTIVES: (?:{{DIALOGUE_CHARACTER_DIRECTIVE}}(?:{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVE}})*)
