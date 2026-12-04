@@ -59,7 +59,7 @@ describe("the `stack` stream setting (I-3167)", () => {
     expect(program.context?.["stream"]?.["simultaneous"]).toMatchObject({ stack: "top" });
   });
 
-  test("any other value is reported at the value with the setting's message", () => {
+  test("any other value gets a warning at the value with the setting's message", () => {
     for (const value of ["middle", "end", "1", "Bottom"]) {
       const source = block(`  stack = ${value}`);
       const line = source.split("\n").findIndex((text) => text.trim().startsWith("stack"));
@@ -67,8 +67,33 @@ describe("the `stack` stream setting (I-3167)", () => {
       expect(
         found.map(({ line, word, severity, message }) => [line, word, severity, message]),
         `stack = ${value}`,
-      ).toEqual([[line, value, 1, STACK_MESSAGE]]);
+      ).toEqual([[line, value, 2, STACK_MESSAGE]]);
     }
+  });
+
+  test("a setting written with no value is reported at its own name, not at the block's", () => {
+    for (const [setting, severity, start] of [
+      ["stack", 2, STACK_MESSAGE],
+      ["clear", 1, "`clear` should be"],
+      ["carry", 1, "`carry` should be"],
+    ] as const) {
+      const source = block(`  ${setting} =`);
+      const line = source.split("\n").findIndex((text) => text.trim().startsWith(setting));
+      const found = compiled(source).found;
+      expect(
+        found.map(({ line, word, severity }) => [line, word, severity]),
+        `${setting} =`,
+      ).toEqual([[line, setting, severity]]);
+      expect(found[0]!.message.startsWith(start)).toBe(true);
+    }
+  });
+
+  test("a colon in place of `=` is reported at the colon", () => {
+    const source = block("  stack: bottom");
+    const line = source.split("\n").findIndex((text) => text.trim().startsWith("stack"));
+    const found = compiled(source).found;
+    expect(found.map(({ line, word, severity }) => [line, word, severity])).toEqual([[line, ":", 1]]);
+    expect(found[0]!.message).toContain("Expected '='");
   });
 
   test("the guide's stacking example compiles with no diagnostics", () => {

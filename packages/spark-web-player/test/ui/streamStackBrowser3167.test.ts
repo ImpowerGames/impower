@@ -235,6 +235,22 @@ describe("in Chromium, a gathered run in a stream with `stack = bottom` (I-3167)
   });
 });
 
+describe("in Chromium, entries whose style sets their own `order` (I-3167)", () => {
+  test("still keep the reserved room above the shown entry", async () => {
+    const page = await open(PHONE.replace("  @initial {", "  order = -2\n  @initial {"));
+    try {
+      const one = await call<Sample>(page, "finish");
+      const shown = entry(one, "slight problem");
+      near(shown.bottom, one.stream.bottom, "the first line at the bottom");
+      for (const reserved of one.entries.filter((e) => e.visibility === "hidden")) {
+        expect(reserved.bottom, `"${reserved.text}" above the first line`).toBeLessThanOrEqual(shown.top + 0.5);
+      }
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+});
+
 describe("in Chromium, under the reader's reduced-motion setting (I-3167)", () => {
   test("the shown entries jump to their new place and the new entry's fade still plays without its slide", async () => {
     const page = await open(PHONE, "reduce");

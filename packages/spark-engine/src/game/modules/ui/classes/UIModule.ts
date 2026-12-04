@@ -810,6 +810,8 @@ interface MountedStream {
   bottom: boolean;
 }
 
+const RESERVED_ORDER = "-2147483648";
+
 export const INPUT_WIDGETS: Record<
   string,
   { inputType: string; attributes?: Record<string, string> }
@@ -5411,10 +5413,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (parent.parent) {
       this.updateElement(parent, { attributes: follow });
     }
-    const key = this.templatedKeyOf(parent, node, layoutStreams);
-    if (key) {
-      const bottom =
-        streamSettings(this._game, key.slice(0, key.lastIndexOf("/"))).stack === "bottom";
+    const templated = this.templatedKeyOf(parent, node, layoutStreams);
+    if (templated) {
+      const { key, layout } = templated;
+      const bottom = streamSettings(this._game, layout).stack === "bottom";
       if (bottom) {
         this.updateElement(el, { attributes: { "data-stack": "bottom" } });
       }
@@ -5437,12 +5439,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     parent: Element,
     node: StreamNode,
     find: typeof layoutStreams,
-  ): string | undefined {
+  ): { key: string; layout: string } | undefined {
     for (const [name, { element }] of this._mountedLayouts) {
       for (let el: Element | null = parent; el; el = el.parent) {
         if (el === element) {
           const index = find(this._game.program?.sparkle, name).indexOf(node);
-          return index >= 0 ? streamKey(name, index) : undefined;
+          return index >= 0 ? { key: streamKey(name, index), layout: name } : undefined;
         }
       }
     }
@@ -5474,7 +5476,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   ): Element {
     const el = this.mountElement(parent, node, scope, before);
     this._castElements.add(el);
-    const key = this.templatedKeyOf(parent, node, layoutCasts);
+    const key = this.templatedKeyOf(parent, node, layoutCasts)?.key;
     if (key) {
       const mounted: MountedCast = { key, element: el, node, scope, views: new Map() };
       scope.casts.push(mounted);
@@ -10582,7 +10584,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           if (i >= started) {
             view.reserved = true;
-            this.restate(view, "hidden", mount.bottom ? "-1" : undefined);
+            this.restate(view, "hidden", mount.bottom ? RESERVED_ORDER : undefined);
             this.write(mount, i, entry, { complete: true });
             continue;
           }

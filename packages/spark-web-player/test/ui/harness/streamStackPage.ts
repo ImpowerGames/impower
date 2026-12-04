@@ -131,7 +131,7 @@ async function start(source: string, css: string, frame: string) {
     () => [ui, assets, silent] as never,
     (message) => game.connection.receive(structuredClone(message)),
   );
-  await game.connect((msg: unknown) => router.receive(structuredClone(msg)));
+  await game.connect((msg: unknown) => router.receive(structuredClone(msg) as never));
   await flush(30);
   watchMotion();
   game.module.ui.sweepReconcile();

@@ -55,7 +55,7 @@ export const STREAM_SETTING_DOCS: Readonly<Record<string, string>> = {
     "`top` or `bottom`. With `top`, the built-in value, lines fill the stream from its top. With `bottom`, each line arrives at the bottom of the stream and the entries before it move up, by their `layout` transition when they have one. A gathered run keeps the room for its lines that have not started above the shown entries, and a stream taller than its entries holds them at its bottom unless its own style aligns them.",
 };
 
-export const STREAM_SETTING_VALUES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+const STREAM_SETTING_VALUES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   stack: {
     top: "Lines fill the stream from its top. The built-in value.",
     bottom: "Each line arrives at the bottom of the stream and the entries before it move up.",
