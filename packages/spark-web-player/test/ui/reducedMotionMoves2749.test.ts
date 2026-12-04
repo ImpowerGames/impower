@@ -64,20 +64,31 @@ const stageTransitions = async (reduced: boolean) => {
   const move = new FakeTransition(actor, "left", 180);
   const fade = new FakeTransition(actor, "filter", 180);
   const earlier = new FakeTransition(actor, "left", 180);
-  const gaps = [new FakeTransition(actor, "row-gap", 180), new FakeTransition(actor, "column-gap", 180)];
+  const gaps = ["row-gap", "column-gap", "border-top-width", "border-inline-start-width", "font-size", "line-height"].map(
+    (property) => new FakeTransition(actor, property, 180),
+  );
+  const looks = ["border-top-color", "opacity"].map((property) => new FakeTransition(actor, property, 180));
   (doc as any).getAnimations = () => {
     const narrated = doc.querySelector(".action")?.textContent?.includes("Narration.");
-    return (narrated ? [earlier, move, fade, ...gaps] : [earlier]).filter((t) => t.playState === "running");
+    return (narrated ? [earlier, move, fade, ...gaps, ...looks] : [earlier]).filter((t) => t.playState === "running");
   };
   await play(h, { text: { action: [{ text: "Narration." }] } });
-  return { move, fade, earlier, gaps };
+  return { move, fade, earlier, gaps, looks };
 };
 
 describe("the reader's reduced-motion setting and moves a line's style change starts (#2749)", () => {
   test("a move a line's style change starts ends at once, and a fade it starts still plays", async () => {
-    const { move, fade, earlier, gaps } = await stageTransitions(true);
+    const { move, fade, earlier, gaps, looks } = await stageTransitions(true);
+    expect(looks.map((t) => t.playState)).toEqual(["running", "running"]);
     expect(move.playState).toBe("finished");
-    expect(gaps.map((t) => t.playState)).toEqual(["finished", "finished"]);
+    expect(Object.fromEntries(gaps.map((t) => [t.transitionProperty, t.playState]))).toEqual({
+      "row-gap": "finished",
+      "column-gap": "finished",
+      "border-top-width": "finished",
+      "border-inline-start-width": "finished",
+      "font-size": "finished",
+      "line-height": "finished",
+    });
     expect(fade.playState).toBe("running");
     expect(earlier.playState).toBe("running");
   });

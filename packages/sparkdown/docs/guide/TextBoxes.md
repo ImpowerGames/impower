@@ -303,17 +303,15 @@ style bubble {
 }
 ```
 
-The received messages and the earlier ones appear whole, because each variant has a typewriter that does not pause between letters ([Typing a variant's lines](./Variants.md#typing-a-variants-lines)). Without them, both would type at the dialogue typewriter's pace:
+The received messages appear whole because of the `receive` typewriter from [22.6](#226-variants-and-speakers), and the earlier ones need a typewriter of their own that does not pause between letters either ([Typing a variant's lines](./Variants.md#typing-a-variants-lines)). Without it, they would type at the dialogue typewriter's pace:
 
 ```sparkdown
-define receive as typewriter with
-  letter_pause = 0
-end
-
 define earlier as typewriter with
   letter_pause = 0
 end
 ```
+
+A project defines each typewriter once, so keep the `receive` definition from 22.6 rather than writing it again.
 
 With the `stream phone` block from [22.7](#227-streams) (`advance = auto`, `clear = run`, `carry = 1`), this story plays a whole conversation:
 
@@ -334,7 +332,7 @@ end
 
 - The `[earlier]` messages are already there when the thread opens. Their variant has a typewriter with `letter_pause = 0`, its template has no typing dots, and its `@initial` is its settled look, so each one is on screen the moment it starts, and `>>` moves straight on to the next.
 - Sam's reply types out and waits for a click, because it ends with `>`.
-- Each received message shows its typing dots, then its text, `pause` after the message before it.
+- Each received message shows its typing dots, then its text. The first one after a waiting reply starts when the reader clicks, and each received message after it in the same run starts `pause` after the one before it finishes, so `doors locked` follows `slight problem` 0.6s later.
 - At `maybe`, a new run starts and the thread clears: the older messages fade out over 220ms, Sam's last question is carried and moves to the top by its `layout` transition, and then the dots for `maybe` appear.
 - `You know how to pick lo--` is cut off: it ends with `>>`, so Mia's answer follows it at once, with no pause and no click.
 

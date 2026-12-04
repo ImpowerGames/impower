@@ -105,7 +105,8 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     expect(exchange.context?.["style"]?.["names"]).toMatchObject({ display: "flex", "flex-direction": "row", "justify-content": "space-between" });
     const [threadLayout, dots, bubble, typewriters, threadStory] = sparkdownBlocks(section("22.9 A message thread, step by step"));
     const [streamBlock] = sparkdownBlocks(section("22.7 Streams"));
-    const thread = compile(`${CHARACTERS}\n${threadLayout}\n${streamBlock}\n${dots}\n${bubble}\n${typewriters}\n${threadStory}`);
+    const [receive] = sparkdownBlocks(section("22.6 Variants and speakers"));
+    const thread = compile(`${CHARACTERS}\n${receive}\n${threadLayout}\n${streamBlock}\n${dots}\n${bubble}\n${typewriters}\n${threadStory}`);
     expect(diagnosticsOf(thread)).toEqual([]);
     expect(thread.context?.["typewriter"]?.["receive"]?.["letter_pause"]).toBe(0);
     expect(thread.context?.["typewriter"]?.["earlier"]?.["letter_pause"]).toBe(0);
