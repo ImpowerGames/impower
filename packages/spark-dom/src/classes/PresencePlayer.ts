@@ -45,51 +45,13 @@ export const moves = (animation: Animation): boolean => {
   if (keys.length === 0) {
     return true;
   }
-  const effect = animation.effect as (KeyframeEffect & { iterationComposite?: string }) | null;
-  const additive = composites(effect?.composite) || effect?.iterationComposite === "accumulate";
-  return keys.some(
-    (key) =>
-      changes(keyframes, key, additive) &&
-      movesProperty(key.startsWith("--") ? key : cssName(key), keyframes.map((keyframe) => keyframe[key])),
+  return keys.some((key) =>
+    movesProperty(key.startsWith("--") ? key : cssName(key), keyframes.map((keyframe) => keyframe[key])),
   );
 };
 
-const composites = (composite: unknown) => composite === "add" || composite === "accumulate";
-
-const offsetOf = (keyframe: Record<string, unknown>, index: number, count: number) =>
-  Number(keyframe["computedOffset"] ?? keyframe["offset"] ?? (count > 1 ? index / (count - 1) : 0));
-
-const sameValue = (key: string, a: unknown, b: unknown): boolean => {
-  const first = String(a).trim();
-  const second = String(b).trim();
-  if (first === second) {
-    return true;
-  }
-  const Matrix = (globalThis as { DOMMatrixReadOnly?: new (value: string) => { toString(): string } }).DOMMatrixReadOnly;
-  if (key === "transform" && Matrix) {
-    try {
-      return new Matrix(first).toString() === new Matrix(second).toString();
-    } catch {
-      return false;
-    }
-  }
-  return false;
-};
-
-const changes = (keyframes: Record<string, unknown>[], key: string, additive: boolean): boolean => {
-  if (additive) {
-    return true;
-  }
-  const present = keyframes.filter((keyframe) => key in keyframe);
-  const offsets = keyframes.flatMap((keyframe, index) => (key in keyframe ? [offsetOf(keyframe, index, keyframes.length)] : []));
-  if (present.length < 2 || !offsets.includes(0) || !offsets.includes(1)) {
-    return true;
-  }
-  if (present.some((keyframe) => composites(keyframe["composite"]))) {
-    return true;
-  }
-  return present.some((keyframe) => !sameValue(key, keyframe[key], present[0]![key]));
-};
+const playStates = (animations: Animation[]) =>
+  new Map(animations.map((animation) => [animation, animation.playState] as const));
 
 const endMove = (animation: Animation): void => {
   if (finite(animation)) {
@@ -122,7 +84,7 @@ const carry = (
 export default class PresencePlayer {
   protected _motions = new Map<Element, Motion>();
 
-  protected _before = new WeakMap<Element, Set<Animation>>();
+  protected _before = new WeakMap<Element, Map<Animation, AnimationPlayState>>();
 
   protected _carried = new Map<Element, Animation[]>();
 
@@ -156,10 +118,9 @@ export default class PresencePlayer {
     this._plays.set(element, turn);
     void element.ownerDocument.defaultView?.getComputedStyle(element).opacity;
     const current = this.animations(element);
-    const playing = new Map(current.map((animation) => [animation, animation.playState] as const));
     const before =
       (presence === "show" ? this._before.get(element) : undefined) ??
-      new Set(current);
+      playStates(current);
     this._before.delete(element);
     const initial = new Map(
       current
@@ -176,8 +137,8 @@ export default class PresencePlayer {
       this._carried.set(element, carried);
     }
     const resumed = (animation: Animation) =>
-      playing.has(animation) &&
-      playing.get(animation) !== "running" &&
+      before.has(animation) &&
+      before.get(animation) !== "running" &&
       animation.playState === "running";
     const started = [
       ...after.filter((animation) => !before.has(animation) || resumed(animation)),
@@ -280,7 +241,7 @@ export default class PresencePlayer {
   change(element: Element, presence: string | null): () => void {
     this._before.delete(element);
     if (presence === "initial") {
-      const before = new Set(this.animations(element));
+      const before = playStates(this.animations(element));
       this._before.set(element, before);
       this.end(element);
       return () => {

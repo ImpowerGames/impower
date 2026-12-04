@@ -198,19 +198,31 @@ describe("the reader's reduced-motion setting and moves a line's style change st
     expect(moves(keyframed([{ ...timing, visibility: "visible" }, { ...timing, visibility: "hidden" }]))).toBe(false);
     expect(moves(keyframed([{ ...timing, visibility: "visible" }, { ...timing, visibility: "collapse" }]))).toBe(true);
     const end = { offset: 1, computedOffset: 1 };
-    expect(moves(keyframed([{ ...timing, translate: "40px 0", opacity: "0" }, { ...timing, ...end, translate: "40px 0", opacity: "1" }]))).toBe(false);
-    expect(moves(keyframed([{ ...timing, translate: "40px 0", opacity: "0" }, { ...timing, ...end, opacity: "1" }]))).toBe(true);
-    expect(
-      moves(
-        keyframed([
-          { ...timing, translate: "40px 0", opacity: "0" },
-          { ...timing, offset: 0.5, computedOffset: 0.5, opacity: "0.5" },
-          { ...timing, ...end, translate: "40px 0", opacity: "1" },
-        ]),
-      ),
-    ).toBe(false);
-    expect(moves(keyframed([{ ...timing, translate: "40px 0" }, { ...timing, ...end, translate: "40px 0", composite: "add" }]))).toBe(true);
+    expect(moves(keyframed([{ ...timing, translate: "40px 0", opacity: "0" }, { ...timing, ...end, translate: "40px 0", opacity: "1" }]))).toBe(true);
     expect(moves(keyframed([{ ...timing }, { ...timing, ...end }]))).toBe(true);
+  });
+
+  test("an arrival that resumes a paused CSS move at @initial ends it at once at @show", async () => {
+    const h = await playing(SPOTS);
+    const win = h.overlay.ownerDocument.defaultView as any;
+    win.matchMedia = (query: string) => ({ matches: query.includes("prefers-reduced-motion") });
+    await play(h, { text: { dialogue: [{ text: "Here." }] } });
+    const actor = h.overlay.querySelector(".actor") as HTMLElement;
+    const drift = cssAnimation(actor, "drift", [{ offset: 0, translate: "0 0" }, { offset: 1, translate: "60px 0" }], 10000);
+    const glow = cssAnimation(actor, "glow", [{ offset: 0, opacity: "0" }, { offset: 1, opacity: "1" }]);
+    drift.playState = "paused";
+    actor.getAnimations = (() => {
+      const presence = actor.getAttribute("data-presence");
+      if ((presence === "initial" || presence === "show") && drift.playState === "paused") {
+        drift.playState = "running";
+      }
+      return [drift, ...(presence === "show" ? [glow] : [])].filter((t) => t.playState === "running" || t.playState === "paused");
+    }) as any;
+    (h.ui as any)._presence.change(actor, "initial");
+    actor.setAttribute("data-presence", "initial");
+    void (h.ui as any)._presence.play(actor, "show");
+    await flushMicrotasks(5);
+    expect({ drift: drift.playState, glow: glow.playState }).toEqual({ drift: "finished", glow: "running" });
   });
 
   test("a departure that sets an existing paused CSS move running ends it at once", async () => {
@@ -230,33 +242,6 @@ describe("the reader's reduced-motion setting and moves a line's style change st
     void (h.ui as any)._presence.play(actor, "hide");
     await flushMicrotasks(5);
     expect(drift.playState).toBe("finished");
-  });
-
-  test("a constant transform counts as still however it is spelled, and an additive effect counts as motion", () => {
-    const timing = { easing: "linear", composite: "auto" };
-    const spelled = [
-      { ...timing, offset: 0, computedOffset: 0, transform: "translateX(40px)", opacity: "0" },
-      { ...timing, offset: 1, computedOffset: 1, transform: "translate(40px, 0px)", opacity: "1" },
-    ];
-    const global = globalThis as { DOMMatrixReadOnly?: unknown };
-    const saved = global.DOMMatrixReadOnly;
-    global.DOMMatrixReadOnly = class {
-      constructor(protected value: string) {}
-      toString() {
-        return this.value.replace(/translateX\(([^)]*)\)/, "translate($1, 0px)");
-      }
-    };
-    try {
-      expect(moves(keyframed(spelled))).toBe(false);
-    } finally {
-      global.DOMMatrixReadOnly = saved;
-    }
-    const additive = keyframed([
-      { ...timing, offset: 0, computedOffset: 0, translate: "40px 0" },
-      { ...timing, offset: 1, computedOffset: 1, translate: "40px 0" },
-    ]);
-    (additive.effect as unknown as { composite: string }).composite = "add";
-    expect(moves(additive)).toBe(true);
   });
 
   test("without the setting the move plays on", async () => {
