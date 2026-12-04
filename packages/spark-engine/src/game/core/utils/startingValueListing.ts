@@ -181,6 +181,7 @@ export const instanceFieldProbes = (
 };
 
 export const instanceFieldsInOrder = (
+  name: string,
   fields: readonly string[],
   defines: readonly Define[],
   reads: ReadonlySet<string>,
@@ -194,8 +195,11 @@ export const instanceFieldsInOrder = (
   if (orders.every((order) => order === orders[0])) {
     return matching[0] ? storeNamesOf(matching[0]) : [...fields];
   }
-  const read = matching.find((define) => reads.has(define.name));
-  return storeNamesOf(read ?? matching[0]!);
+  const chosen =
+    matching.find((define) => define.name === name) ??
+    matching.find((define) => reads.has(define.name)) ??
+    matching[0]!;
+  return storeNamesOf(chosen);
 };
 
 const fieldItem = (path: string, first: Literal | undefined): StartingValueItem => ({

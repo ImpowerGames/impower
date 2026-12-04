@@ -1552,6 +1552,7 @@ export class Game<T extends M = {}> {
         probes.map(({ name, fields, reads }) => [
           name,
           instanceFieldsInOrder(
+            name,
             fields.filter((field) => !refused.has(storeKey(`${name}.${field}`))),
             defines,
             reads,

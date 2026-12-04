@@ -276,6 +276,34 @@ describe("store fields of instances of two defines that declare the same fields"
     expect(names).toEqual(["a.warmth", "a.trust", "b.trust", "b.warmth"]);
   });
 
+  test("lists a define made into instances with new in its own order", () => {
+    const lines = [
+      "define left as character with",
+      "  store warmth = 4",
+      "  store trust = 3",
+      "end",
+      "define right as character with",
+      "  store trust = 3",
+      "  store warmth = 4",
+      "end",
+      "store a = new right()",
+      "scene s",
+      "  Values {a.trust}.",
+      "end",
+    ];
+    const listed = routeTo(lines, 11).game.startingValueListing("s");
+    const names = listed.items
+      .filter((item: any) => item.group === "stores")
+      .map((item: any) => item.name)
+      .filter((name: string) => !name.startsWith("a."));
+    expect(names).toEqual([
+      "character.left.warmth",
+      "character.left.trust",
+      "right.trust",
+      "right.warmth",
+    ]);
+  });
+
   test("are listed in the order of the instance's own define when a field's first value has no literal form", () => {
     const lines = [
       "define left as character with",
