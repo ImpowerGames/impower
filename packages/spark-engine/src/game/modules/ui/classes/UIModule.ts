@@ -49,6 +49,8 @@ import {
   isAttributeProp,
   isReservedAttribute,
   PRESENCE_ATTRIBUTE,
+  STREAM_RESERVED_ATTRIBUTE,
+  STREAM_STACK_ATTRIBUTE,
   STYLE_IMAGE_ATTRIBUTE,
   toDataAttributeName,
   WIDGET_CONTROL_ATTRIBUTE,
@@ -809,8 +811,6 @@ interface MountedStream {
   latest?: StreamEntryView;
   bottom: boolean;
 }
-
-const RESERVED_ORDER = "-2147483648";
 
 export const INPUT_WIDGETS: Record<
   string,
@@ -5418,7 +5418,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const { key, layout } = templated;
       const bottom = streamSettings(this._game, layout).stack === "bottom";
       if (bottom) {
-        this.updateElement(el, { attributes: { "data-stack": "bottom" } });
+        this.updateElement(el, { attributes: { [STREAM_STACK_ATTRIBUTE]: "bottom" } });
       }
       const mounted: MountedStream = {
         key,
@@ -10584,7 +10584,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           if (i >= started) {
             view.reserved = true;
-            this.restate(view, "hidden", mount.bottom ? RESERVED_ORDER : undefined);
+            this.restate(view, "hidden", mount.bottom);
             this.write(mount, i, entry, { complete: true });
             continue;
           }
@@ -10710,12 +10710,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       protected restate(
         view: StreamEntryView,
         visibility: "hidden" | null,
-        order?: string,
+        reserved = false,
       ): void {
         for (const root of $.collectNodes(view.group)) {
           $.updateElement(root, {
-            style: order === undefined ? { visibility } : { visibility, order },
-            attributes: { "data-latest": null },
+            style: { visibility },
+            attributes: reserved
+              ? { "data-latest": null, [STREAM_RESERVED_ATTRIBUTE]: "" }
+              : { "data-latest": null },
           });
         }
       }
@@ -10728,7 +10730,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected settleInPlace(view: StreamEntryView): void {
         for (const root of $.collectNodes(view.group)) {
-          $.updateElement(root, { style: { order: null } });
+          $.updateElement(root, { attributes: { [STREAM_RESERVED_ATTRIBUTE]: null } });
         }
       }
 

@@ -39,6 +39,10 @@ spark-web-player :where([data-stack="bottom"]) {
   justify-content: safe flex-end;
 }
 
+spark-web-player [data-stack="bottom"] > [data-reserved] {
+  order: -2147483648 !important;
+}
+
 spark-web-player #game-ui {
   pointer-events: none;
 }

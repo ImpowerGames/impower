@@ -88,6 +88,25 @@ describe("the `stack` stream setting (I-3167)", () => {
     }
   });
 
+  test("a value left out after an earlier valid one is reported at the empty setting, not at the earlier value", () => {
+    const source = block("  stack = bottom\n  stack =");
+    const lines = source.split("\n");
+    const empty = lines.findIndex((text) => text.trim() === "stack =");
+    const found = compiled(source).found;
+    expect(found.map(({ line, word, severity }) => [line, word, severity])).toEqual([[empty, "stack", 2]]);
+  });
+
+  test("the attributes the engine sets for stacking are not author props", () => {
+    for (const name of ["data-stack", "data-reserved"]) {
+      const source = `${PHONE.replace("dialogue.bubble { text }", `dialogue.bubble #${name}=bottom { text }`)}${SCENE}`;
+      const found = compiled(source).found;
+      expect(
+        found.some((d) => d.message.startsWith(`Unrecognized prop \`#${name}\``)),
+        name,
+      ).toBe(true);
+    }
+  });
+
   test("a colon in place of `=` is reported at the colon", () => {
     const source = block("  stack: bottom");
     const line = source.split("\n").findIndex((text) => text.trim().startsWith("stack"));
@@ -96,13 +115,17 @@ describe("the `stack` stream setting (I-3167)", () => {
     expect(found[0]!.message).toContain("Expected '='");
   });
 
-  test("the guide's stacking example compiles with no diagnostics", () => {
+  test("the guide's stacking example compiles, with only its undeclared speaker reported", () => {
     const examples = guideExamples("Streams.md")
       .map((example) => example.code)
       .filter((code) => code.includes("stack = bottom"));
     expect(examples).toHaveLength(1);
     const { program, found } = compiled(examples[0]!);
-    expect(found.filter((d) => !d.message.startsWith("Cannot find character named"))).toEqual([]);
+    expect(found.map(({ word, message }) => [word, message.split("\n")[0]!.startsWith("Cannot find character named")])).toEqual([
+      ["RAFFLES", true],
+      ["RAFFLES", true],
+      ["RAFFLES", true],
+    ]);
     expect(program.context?.["stream"]?.["phone"]).toMatchObject({
       advance: "auto",
       stack: "bottom",

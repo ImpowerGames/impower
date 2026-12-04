@@ -87,7 +87,7 @@ const said = (h: Harness, root: any): string => {
 interface Placed {
   text: string;
   hidden: boolean;
-  order: number;
+  reserved: boolean;
 }
 
 const entryRoots = (h: Harness): any[] =>
@@ -99,13 +99,13 @@ const inDocument = (h: Harness): Placed[] =>
     .map((root) => ({
       text: said(h, root),
       hidden: lastSent(h, root.id, "style", "visibility") === "hidden",
-      order: Number(lastSent(h, root.id, "style", "order") ?? 0),
+      reserved: lastSent(h, root.id, "attributes", "data-reserved") != null,
     }));
 
 const placed = (h: Harness): string[] =>
   inDocument(h)
     .map((entry, index) => ({ ...entry, index }))
-    .sort((a, b) => a.order - b.order || a.index - b.index)
+    .sort((a, b) => Number(b.reserved) - Number(a.reserved) || a.index - b.index)
     .map((entry) => (entry.hidden ? `(${entry.text})` : entry.text));
 
 async function tick(h: Harness, ms: number) {
@@ -175,7 +175,7 @@ describe("a gathered run in a stream with `stack = bottom` (I-3167)", () => {
     await tickUntil(h, "three");
     expect(inDocument(h).map((entry) => entry.text)).toEqual(["one", "two", "three"]);
     expect(placed(h)).toEqual(["one", "two", "three"]);
-    expect(inDocument(h).map((entry) => entry.order)).toEqual([0, 0, 0]);
+    expect(inDocument(h).map((entry) => entry.reserved)).toEqual([false, false, false]);
   });
 
   test("a click during the run leaves every line shown, in line order, with nothing reserved", async () => {
@@ -188,9 +188,9 @@ describe("a gathered run in a stream with `stack = bottom` (I-3167)", () => {
       await tick(h, 0);
     }
     expect(inDocument(h)).toEqual([
-      { text: "one", hidden: false, order: 0 },
-      { text: "two", hidden: false, order: 0 },
-      { text: "three", hidden: false, order: 0 },
+      { text: "one", hidden: false, reserved: false },
+      { text: "two", hidden: false, reserved: false },
+      { text: "three", hidden: false, reserved: false },
     ]);
     expect(mountOf(h).entries.map((view: any) => Boolean(view.reserved))).toEqual([
       false,
@@ -209,7 +209,7 @@ describe("a gathered run in a stream with `stack = bottom` (I-3167)", () => {
     expect(placed(h)).toEqual(["one", "two", "(three)"]);
     await tickUntil(h, "three");
     expect(placed(h)).toEqual(["one", "two", "three"]);
-    expect(sentAnywhere(h, "style", "order")).toBe(false);
+    expect(sentAnywhere(h, "attributes", "data-reserved")).toBe(false);
     expect(sentAnywhere(h, "attributes", "data-stack")).toBe(false);
   });
 });

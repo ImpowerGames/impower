@@ -45,6 +45,10 @@ export const HANDLER_ATTRIBUTE = "data-ui-handler";
 
 export const DISPLAY_TARGET_ATTRIBUTE = "data-display-target";
 
+export const STREAM_STACK_ATTRIBUTE = "data-stack";
+
+export const STREAM_RESERVED_ATTRIBUTE = "data-reserved";
+
 export const DISPLAY_TARGETS: readonly string[] = [
   "backdrop",
   "portrait",
@@ -64,6 +68,8 @@ const RESERVED_ATTRIBUTES = new Set([
   DISPLAY_TARGET_ATTRIBUTE,
   PRESENCE_ATTRIBUTE,
   STYLE_IMAGE_ATTRIBUTE,
+  STREAM_STACK_ATTRIBUTE,
+  STREAM_RESERVED_ATTRIBUTE,
 ]);
 
 export const isReservedAttribute = (prop: string): boolean =>

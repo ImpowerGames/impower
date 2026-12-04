@@ -251,6 +251,41 @@ describe("in Chromium, entries whose style sets their own `order` (I-3167)", () 
   }, 120_000);
 });
 
+describe("in Chromium, entries whose template sets an inline `order` (I-3167)", () => {
+  test("keep that order after leaving the kept room, so each line still lands under the others", async () => {
+    const page = await open(PHONE.replace("dialogue.bubble { text }", "dialogue.bubble #order=2 { text }"));
+    try {
+      await call(page, "finish");
+      for (const line of LINES.slice(1)) {
+        const run = await call<Line>(page, "line", line);
+        const arrived = entry(run.settled, line);
+        for (const other of shownEntries(run.settled).filter((e) => e !== arrived)) {
+          expect(arrived.top, `"${line}" below "${other.text}"`).toBeGreaterThanOrEqual(other.bottom);
+        }
+        near(arrived.bottom, run.settled.stream.bottom, `"${line}" at the bottom`);
+      }
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+});
+
+describe("in Chromium, a hidden element outside any stream (I-3167)", () => {
+  test("still moves from where it was by its layout transition when it shows and moves in one beat", async () => {
+    const page = await open(PHONE);
+    try {
+      const moved = await call<{ animations: number; left: number }>(page, "hiddenMove", false);
+      expect(moved.animations).toBeGreaterThan(0);
+      near(moved.left, 0, "it starts from its old place");
+      const placeless = await call<{ animations: number; left: number }>(page, "hiddenMove", true);
+      expect(placeless.animations).toBe(0);
+      near(placeless.left, 100, "an element measured as placeless takes its new place at once");
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+});
+
 describe("in Chromium, under the reader's reduced-motion setting (I-3167)", () => {
   test("the shown entries jump to their new place and the new entry's fade still plays without its slide", async () => {
     const page = await open(PHONE, "reduce");

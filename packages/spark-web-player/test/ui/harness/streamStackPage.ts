@@ -6,6 +6,7 @@ import { Manager } from "../../../src/app/Manager";
 import { MessageRouter } from "../../../src/app/MessageRouter";
 import AssetManager from "../../../src/app/managers/AssetManager";
 import UIManager from "../../../src/app/managers/UIManager";
+import LayoutMotion from "../../../../spark-dom/src/classes/LayoutMotion";
 import { SparkdownCompiler } from "../../../../sparkdown/src/compiler/classes/SparkdownCompiler";
 
 const MAIN_URI = "inmemory:///main.sd";
@@ -261,7 +262,25 @@ function sample(): Sample {
   };
 }
 
+async function hiddenMove(placeless: boolean) {
+  document.body.innerHTML = `<div id="root" style="position: relative; width: 400px; height: 200px;"><div id="card" style="position: absolute; left: 0; top: 0; width: 50px; height: 20px; visibility: hidden; transition: layout 1s linear;"></div></div>`;
+  const root = document.getElementById("root")!;
+  const card = document.getElementById("card")!;
+  const motion = new LayoutMotion();
+  const boxes = motion.measure(root, () => true, placeless ? () => true : undefined);
+  card.style.visibility = "visible";
+  card.style.left = "100px";
+  motion.play(boxes);
+  const animations = card.getAnimations();
+  for (const animation of animations) {
+    animation.pause();
+    animation.currentTime = 0;
+  }
+  return { animations: animations.length, left: card.getBoundingClientRect().left };
+}
+
 (window as unknown as { stackProbe: unknown }).stackProbe = {
+  hiddenMove,
   start,
   tick,
   line,

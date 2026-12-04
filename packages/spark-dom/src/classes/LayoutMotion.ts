@@ -309,6 +309,7 @@ export default class LayoutMotion {
   measure(
     root: HTMLElement,
     incoming?: () => boolean,
+    placeless?: (el: HTMLElement) => boolean,
   ): Map<HTMLElement, LayoutBox> | undefined {
     const view = root.ownerDocument.defaultView;
     if (!view || (!this.styled(root) && !incoming?.())) {
@@ -320,7 +321,7 @@ export default class LayoutMotion {
     for (const node of Array.from(root.querySelectorAll("*"))) {
       if (node instanceof view.HTMLElement) {
         const box = this.boxOf(node, pass, root);
-        if (box && view.getComputedStyle(node).visibility === "visible") {
+        if (box && !placeless?.(node)) {
           boxes.set(node, box);
         }
       }
