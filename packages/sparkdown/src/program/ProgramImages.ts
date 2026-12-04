@@ -17,8 +17,12 @@ import type {
 } from "./ProgramStoryState";
 
 export class ProgramImages {
-  protected _tables = new Map<ObjectValue, TableCopy>();
-  protected _cells = new Map<VariablePointerValue, CellCopy>();
+  protected _tables = new WeakMap<ObjectValue, TableCopy>();
+  protected _writtenTables = new Set<ObjectValue>();
+  protected _agedTables: WeakRef<ObjectValue>[] = [];
+  protected _cells = new WeakMap<VariablePointerValue, CellCopy>();
+  protected _writtenCells = new Set<VariablePointerValue>();
+  protected _agedCells: WeakRef<VariablePointerValue>[] = [];
   protected _nextId = 0;
 
   readonly stats = {
@@ -56,6 +60,10 @@ export class ProgramImages {
   keepTable(table: ObjectValue): void {
     if (!this._tables.has(table)) {
       this._tables.set(table, copyTable(table));
+      this._writtenTables.add(table);
+      if (this._writtenTables.size >= AGE_AT) {
+        this._agedTables = aged(this._writtenTables, this._agedTables);
+      }
       this.stats.pristineTables += 1;
     }
   }
@@ -63,6 +71,10 @@ export class ProgramImages {
   keepCell(cell: VariablePointerValue): void {
     if (!this._cells.has(cell)) {
       this._cells.set(cell, copyCell(cell));
+      this._writtenCells.add(cell);
+      if (this._writtenCells.size >= AGE_AT) {
+        this._agedCells = aged(this._writtenCells, this._agedCells);
+      }
       this.stats.pristineCells += 1;
     }
   }
@@ -75,14 +87,36 @@ export class ProgramImages {
     return this._cells.get(cell);
   }
 
-  writtenTables(): Iterable<ObjectValue> {
-    return this._tables.keys();
+  writtenTables(): ObjectValue[] {
+    return [...this._writtenTables, ...live(this._agedTables)];
   }
 
-  writtenCells(): Iterable<VariablePointerValue> {
-    return this._cells.keys();
+  writtenCells(): VariablePointerValue[] {
+    return [...this._writtenCells, ...live(this._agedCells)];
   }
 }
+
+const AGE_AT = 1024;
+
+const aged = <T extends object>(written: Set<T>, refs: WeakRef<T>[]): WeakRef<T>[] => {
+  const kept = refs.filter((ref) => ref.deref() !== undefined);
+  for (const value of written) {
+    kept.push(new WeakRef(value));
+  }
+  written.clear();
+  return kept;
+};
+
+const live = <T extends object>(refs: readonly WeakRef<T>[]): T[] => {
+  const out: T[] = [];
+  for (const ref of refs) {
+    const value = ref.deref();
+    if (value) {
+      out.push(value);
+    }
+  }
+  return out;
+};
 
 export interface TableCopy {
   readonly entries: ReadonlyMap<string, AbstractValue> | null;
@@ -355,9 +389,6 @@ export const captureImage = (
   tracker.reset(image);
   return image;
 };
-
-export const reachableTables = (state: ProgramStoryState): Set<ObjectValue> =>
-  reachedFrom(state, state.copyPositional()).tables;
 
 const reachedFrom = (
   state: ProgramStoryState,

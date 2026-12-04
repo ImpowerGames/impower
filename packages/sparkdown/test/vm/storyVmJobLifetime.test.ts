@@ -85,4 +85,17 @@ describe("a dropped story VM within one job", () => {
       }),
     ).toBe(0);
   });
+
+  test("keeps pristine copies only of written tables that are still alive once many were written", async () => {
+    const { vm } = testVm(ROOT, {}, fixedHost());
+    for (let i = 0; i < 1100; i += 1) {
+      vm.run();
+      vm.releaseSnapshot(vm.capture("delta"));
+      vm.run();
+      vm.reset(1);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    live(ObjectValue);
+    expect(vm.story.images.writtenTables().length).toBeLessThan(1024);
+  });
 });

@@ -1,4 +1,4 @@
-import { type ObjectValue, SymbolValue } from "../../runtime/Value";
+import type { ObjectValue, SymbolValue } from "../../runtime/Value";
 import type { FunctionId, TableId, ValueRef } from "../../vm";
 
 export type TableMap = Map<string, unknown>;
@@ -16,19 +16,23 @@ interface Hold extends Slot {
   count: number;
 }
 
+interface AgedSlot {
+  readonly kind: RefKind;
+  readonly ref: WeakRef<object>;
+}
+
 let nextRefId = 1;
 
-const PRUNE_FLOOR = 1024;
+const AGE_FLOOR = 1024;
 
 export class StoryRefs {
   protected _ids = new WeakMap<object, number>();
   protected _slots = new Map<number, Slot>();
+  protected _aged = new Map<number, AgedSlot>();
   protected _tables = new WeakMap<TableMap, ObjectValue>();
   protected _holds = new Map<number, Hold>();
   protected _recent = new Set<number>();
-  protected _pruneAt = PRUNE_FLOOR;
-
-  constructor(protected readonly reachable: () => Iterable<ObjectValue>) {}
+  protected _ageAt = AGE_FLOOR;
 
   tableId(table: ObjectValue): TableId {
     const map = table.value as TableMap;
@@ -89,6 +93,10 @@ export class StoryRefs {
       held.count -= 1;
       if (held.count <= 0) {
         this._holds.delete(id);
+        if (!this._recent.has(id)) {
+          this._slots.delete(id);
+          this._aged.set(id, { kind: held.kind, ref: new WeakRef(held.target) });
+        }
       }
     }
   }
@@ -100,6 +108,7 @@ export class StoryRefs {
   invalidate(): void {
     this._ids = new WeakMap();
     this._slots.clear();
+    this._aged.clear();
     this._tables = new WeakMap();
     this._holds.clear();
     this._recent.clear();
@@ -113,9 +122,10 @@ export class StoryRefs {
     }
     this._recent.add(id);
     if (!this._slots.has(id)) {
+      this._aged.delete(id);
       this._slots.set(id, { kind, target });
-      if (this._slots.size >= this._pruneAt) {
-        this.prune();
+      if (this._slots.size >= this._ageAt) {
+        this.age();
       }
     }
     return id;
@@ -127,27 +137,25 @@ export class StoryRefs {
       return held.kind === kind ? held.target : null;
     }
     const slot = this._slots.get(id);
-    return slot?.kind === kind ? slot.target : null;
+    if (slot) {
+      return slot.kind === kind ? slot.target : null;
+    }
+    const aged = this._aged.get(id);
+    return aged?.kind === kind ? (aged.ref.deref() ?? null) : null;
   }
 
-  protected prune(): void {
-    const reached = new Set<object>();
-    for (const table of this.reachable()) {
-      reached.add(table);
-      if (table.value) {
-        reached.add(table.value);
+  protected age(): void {
+    for (const [id, aged] of this._aged) {
+      if (!aged.ref.deref()) {
+        this._aged.delete(id);
       }
     }
     for (const [id, slot] of this._slots) {
-      if (
-        !this._recent.has(id) &&
-        !this._holds.has(id) &&
-        !reached.has(slot.target) &&
-        !(slot.target instanceof SymbolValue)
-      ) {
+      if (!this._recent.has(id) && !this._holds.has(id)) {
         this._slots.delete(id);
+        this._aged.set(id, { kind: slot.kind, ref: new WeakRef(slot.target) });
       }
     }
-    this._pruneAt = Math.max(PRUNE_FLOOR, this._slots.size * 2);
+    this._ageAt = Math.max(AGE_FLOOR, this._slots.size * 2);
   }
 }

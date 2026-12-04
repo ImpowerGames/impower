@@ -98,7 +98,7 @@ import {
   offsetOfAddress,
   type ProgramChunk,
 } from "../ProgramChunk";
-import { imageDigest, reachableTables, type ProgramImage } from "../ProgramImages";
+import { imageDigest, type ProgramImage } from "../ProgramImages";
 import { Op, opOf } from "../ProgramInstructions";
 import type { ProgramRoot } from "../ProgramRoot";
 import {
@@ -368,7 +368,7 @@ export class StoryVm implements Vm {
   protected _loaded: LoadedFrames | null = null;
   protected _writes: WriteTracking | null = null;
   protected _changes = false;
-  protected readonly _refs = new StoryRefs(() => reachableTables(this._story.state));
+  protected readonly _refs = new StoryRefs();
   protected readonly _snapshots = new StorySnapshots(() =>
     this._story.history.records.map((record) => record.image),
   );
