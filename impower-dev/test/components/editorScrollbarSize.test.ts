@@ -6,7 +6,6 @@ vi.mock("../../src/modules/spark-editor/components/main-window/MainWindow", () =
 vi.mock("../../src/modules/spark-editor/components/trash-panel/TrashPanel", () => ({ default: () => null }));
 vi.mock("../../src/modules/spark-editor/components/conflict-dialog/ConflictDialogHost", () => ({ default: () => null }));
 vi.mock("../../src/modules/spark-editor/components/snackbar-host/SnackbarHost", () => ({ default: () => null }));
-vi.mock("../../src/modules/spark-editor/components/drive-sync", () => ({ SyncConflictDialog: () => null }));
 vi.mock("../../src/modules/spark-editor/components/problems", () => ({ ProblemsDialog: () => null }));
 vi.mock("../../src/modules/spark-editor/components/preview-route", () => ({ RouteSheet: () => null }));
 vi.mock("../../src/modules/spark-editor/components/replace-project", () => ({ ReplaceProjectDialog: () => null }));

@@ -84,8 +84,7 @@ import {
   isArchiveDropping,
   ProjectImportError,
 } from "./projectImport";
-import getTextBuffer from "./utils/getTextBuffer";
-import { bundleScripts, splitScriptBundle } from "./utils/scriptBundle";
+import { bundleScripts } from "./utils/scriptBundle";
 import {
   canMoveFolder,
   computeFolderMoves,
@@ -836,19 +835,6 @@ export default class WorkspaceFileSystem {
     return result;
   }
 
-  protected async replaceBundle(
-    projectId: string,
-    replacement: FileReplacement,
-    label: string,
-  ) {
-    const result = await this.replaceFiles(projectId, replacement, label);
-    if (!result.applied) {
-      throw new Error(`${label} failed: ${result.failureReason}`, {
-        cause: result,
-      });
-    }
-  }
-
   async writeProjectZip(
     projectId: string,
     content: ArrayBuffer,
@@ -963,116 +949,11 @@ export default class WorkspaceFileSystem {
     };
   }
 
-  async readProjectScriptBundle(projectId: string) {
-    return this.bundleProjectText(projectId);
-  }
-
-  async bundleProjectText(projectId: string): Promise<string> {
+  async readProjectScriptBundle(projectId: string): Promise<string> {
     const files = await this.getFiles(projectId);
     return bundleScripts(Object.values(files), "main.sd", (uri) =>
       this.getRelativePath(projectId, uri),
     );
-  }
-
-  async readProjectAssetBundle(projectId: string): Promise<ArrayBuffer> {
-    const allFiles = await this.getFiles(projectId);
-    const files = Object.values(allFiles)
-      .sort((a, b) => cmp(a.ext, b.ext) || cmp(a.name, b.name))
-      .filter(
-        (file) =>
-          file.text == null &&
-          !isProjectMetadata(this.getRelativePath(projectId, file.uri)),
-      )
-      .map(({ uri }) => ({ uri, path: this.getRelativePath(projectId, uri) }));
-    return this.zipFiles({
-      files,
-      directories: await this.foldersOutside(projectId, files),
-    });
-  }
-
-  async writeProjectScriptBundle(projectId: string, content: string) {
-    const existingFiles = await this.getFiles(projectId);
-    const remoteFiles = this.splitProjectTextContent(projectId, content);
-    const textFilesToWrite = Object.entries(remoteFiles).map(([uri, text]) => {
-      const array = getTextBuffer(text);
-      const arrayBuffer = array.buffer.slice(
-        array.byteOffset,
-        array.byteLength + array.byteOffset,
-      ) as ArrayBuffer;
-      return {
-        uri,
-        data: arrayBuffer,
-      };
-    });
-    const textFilesToDelete = this.storedFiles(existingFiles)
-      .filter(
-        ([uri, fileData]) =>
-          !isProjectMetadata(this.getRelativePath(projectId, uri)) &&
-          fileData.text != null &&
-          !textFilesToWrite.some((file) => file.uri === uri),
-      )
-      .map(([uri]) => uri);
-    const incoming = new Set(
-      textFilesToWrite.map(({ uri }) => this.getRelativePath(projectId, uri)),
-    );
-    await this.replaceBundle(
-      projectId,
-      {
-        files: textFilesToWrite,
-        deletedFiles: textFilesToDelete,
-        deletedFolders: (await this.listFolders(projectId)).filter((path) =>
-          path
-            .split("/")
-            .some((_, i, parts) => incoming.has(parts.slice(0, i + 1).join("/"))),
-        ),
-        createdFolders: [],
-      },
-      "Apply script bundle",
-    );
-  }
-
-  async writeProjectAssetBundle(projectId: string, content: ArrayBuffer) {
-    const existingFiles = await this.getFiles(projectId);
-    const unzipped = await this.unzipFiles({ data: content });
-    const zipFilesToWrite = unzipped
-      .filter(({ filename }) => filename && !filename.endsWith("/"))
-      .map(({ filename, data }) => ({
-        uri: this.getFileUri(projectId, filename),
-        data,
-      }));
-    const zipFilesToDelete = this.storedFiles(existingFiles)
-      .filter(
-        ([uri, fileData]) =>
-          !isProjectMetadata(this.getRelativePath(projectId, uri)) &&
-          fileData.text == null &&
-          !zipFilesToWrite.some((file) => file.uri === uri),
-      )
-      .map(([uri]) => uri);
-    const folders = await this.folderPlan(projectId, unzipped);
-    await this.replaceBundle(
-      projectId,
-      {
-        files: zipFilesToWrite,
-        deletedFiles: zipFilesToDelete,
-        deletedFolders: folders.stale,
-        createdFolders: folders.listed.filter(
-          (path) => !folders.existing.includes(path),
-        ),
-      },
-      "Apply asset bundle",
-    );
-  }
-
-  splitProjectTextContent(
-    projectId: string,
-    text: string,
-  ): Record<string, string> {
-    const byRelativePath = splitScriptBundle(text, "main.sd");
-    const chunks: Record<string, string> = {};
-    for (const [relativePath, body] of Object.entries(byRelativePath)) {
-      chunks[this.getFileUri(projectId, relativePath)] = body;
-    }
-    return chunks;
   }
 
   getRelativePath(projectId: string, uri: string): string {

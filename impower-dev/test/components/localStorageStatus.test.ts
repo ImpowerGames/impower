@@ -5,9 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const intents = vi.hoisted(() => ({
   keepProjectOnDevice: vi.fn(async () => {}),
   installApp: vi.fn(async () => {}),
-  saveProjectToDrive: vi.fn(async () => {}),
-  signInToGoogleDrive: vi.fn(async () => {}),
-  setAppMenuOpen: vi.fn(),
 }));
 const exportZip = vi.hoisted(() => vi.fn(async () => true));
 
@@ -23,8 +20,8 @@ const { default: workspace } =
   await import("../../src/modules/spark-editor/workspace/WorkspaceStore");
 const { useNaming, finishNaming } =
   await import("../../src/modules/spark-editor/components/desktop-shell/naming");
-const { SyncStatusLine } =
-  await import("../../src/modules/spark-editor/components/drive-sync");
+const { default: SaveStatusLine } =
+  await import("../../src/modules/spark-editor/components/local-storage/SaveStatusLine");
 
 let host: HTMLElement | undefined;
 
@@ -33,12 +30,12 @@ const settle = () =>
     await new Promise((resolve) => setTimeout(resolve, 30));
   });
 
-const setProject = (id: string, status: "cached" | "synced") =>
+const setProject = (id: string) =>
   act(() => {
     workspace.current = {
       ...workspace.current,
       project: { ...workspace.current.project, id },
-      sync: { ...workspace.current.sync, status },
+      storage: { status: "cached" },
     };
   });
 
@@ -59,8 +56,6 @@ const setDevice = (
 const trigger = () =>
   host?.querySelector<HTMLButtonElement>("[data-local-storage-status]") ??
   null;
-const statusButton = () =>
-  host?.querySelector<HTMLButtonElement>('[role="status"] button') ?? null;
 const popover = () =>
   document.querySelector<HTMLElement>("[data-local-storage-popover]");
 const rows = () =>
@@ -81,11 +76,10 @@ const open = async () => {
 };
 
 beforeEach(async () => {
-  await setProject("local", "cached");
+  await setProject("local");
   await setDevice(false);
-  workspace.account.value = null;
   host = document.body.appendChild(document.createElement("div"));
-  await act(async () => render(h(SyncStatusLine, null), host!));
+  await act(async () => render(h(SaveStatusLine, null), host!));
 });
 
 afterEach(async () => {
@@ -113,20 +107,20 @@ describe("the local project's storage status", () => {
   it("opens a popover that says where the work lives and lists only the ways that apply", async () => {
     await open();
     expect(popover()?.textContent).toContain("Stored in this browser only.");
-    expect(rows()).toEqual(["keep", "drive", "export"]);
+    expect(rows()).toEqual(["keep", "export"]);
   });
 
   it("offers no Keep on this device once storage is persistent, or where the browser has said no", async () => {
     await setDevice(true, "granted");
     await open();
-    expect(rows()).toEqual(["drive", "export"]);
+    expect(rows()).toEqual(["export"]);
     await act(async () => render(null, host!));
     document.body.innerHTML = "";
     host = document.body.appendChild(document.createElement("div"));
     await setDevice(false, "denied");
-    await act(async () => render(h(SyncStatusLine, null), host!));
+    await act(async () => render(h(SaveStatusLine, null), host!));
     await open();
-    expect(rows()).toEqual(["drive", "export"]);
+    expect(rows()).toEqual(["export"]);
   });
 
   it("asks the browser to keep the project only from the press", async () => {
@@ -140,7 +134,7 @@ describe("the local project's storage status", () => {
   it("offers the browser's install prompt where there is one", async () => {
     await setDevice(false, "prompt", "prompt");
     await open();
-    expect(rows()).toEqual(["keep", "install", "drive", "export"]);
+    expect(rows()).toEqual(["keep", "install", "export"]);
     await act(async () => row("install")!.querySelector("button")!.click());
     await settle();
     expect(intents.installApp).toHaveBeenCalledTimes(1);
@@ -149,32 +143,12 @@ describe("the local project's storage status", () => {
   it("tells Safari on iOS to add the editor to the Home Screen, and why", async () => {
     await setDevice(false, "unsupported", "home-screen");
     await open();
-    expect(rows()).toEqual(["keep", "home-screen", "drive", "export"]);
+    expect(rows()).toEqual(["keep", "home-screen", "export"]);
     const instruction = row("home-screen")!;
     expect(instruction.querySelector("button")).toBeNull();
     expect(instruction.textContent).toContain("Add to Home Screen");
     expect(instruction.textContent).toContain("Share");
     expect(instruction.textContent).toContain("Safari keeps your work");
-  });
-
-  it("connects Drive from the Drive row, or saves to Drive when already signed in", async () => {
-    await open();
-    expect(row("drive")?.textContent).toContain("Sync with Google Drive");
-    await act(async () => row("drive")!.querySelector("button")!.click());
-    await settle();
-    expect(intents.signInToGoogleDrive).toHaveBeenCalledTimes(1);
-
-    await act(() => {
-      workspace.account.value = {
-        uid: "u",
-        consented: true,
-      } as typeof workspace.account.value;
-    });
-    await open();
-    expect(row("drive")?.textContent).toContain("Save to Google Drive");
-    await act(async () => row("drive")!.querySelector("button")!.click());
-    await settle();
-    expect(intents.saveProjectToDrive).toHaveBeenCalledTimes(1);
   });
 
   it("exports a backup from the Export row", async () => {
@@ -209,7 +183,7 @@ describe("renaming the project from the storage status", () => {
 
   it("offers no Rename project with a mouse", async () => {
     await open();
-    expect(rows()).toEqual(["keep", "drive", "export"]);
+    expect(rows()).toEqual(["keep", "export"]);
   });
 
   it("offers Rename project last under a coarse pointer, and starts naming the project once the popover has closed", async () => {
@@ -217,7 +191,7 @@ describe("renaming the project from the storage status", () => {
     const probe = document.body.appendChild(document.createElement("div"));
     await act(async () => render(h(Naming, null), probe));
     await open();
-    expect(rows()).toEqual(["keep", "drive", "export", "rename"]);
+    expect(rows()).toEqual(["keep", "export", "rename"]);
     expect(row("rename")?.textContent).toContain("Rename project");
     expect(naming()).toBe("");
     await act(async () => row("rename")!.querySelector("button")!.click());
@@ -237,7 +211,6 @@ describe("the popover's wording", () => {
       DEVICE_STORAGE_COPY.keepDetail,
       DEVICE_STORAGE_COPY.installDetail,
       DEVICE_STORAGE_COPY.homeScreenDetail,
-      DEVICE_STORAGE_COPY.driveDetail,
       DEVICE_STORAGE_COPY.exportDetail,
     ]) {
       expect(detail.length).toBeLessThanOrEqual(42);
@@ -245,15 +218,11 @@ describe("the popover's wording", () => {
   });
 });
 
-describe("a project synced to Drive", () => {
-  it("shows its sync status and none of the local status, marker or popover", async () => {
-    await setProject("drive-file", "synced");
-    expect(trigger()).toBeNull();
-    expect(statusButton()?.textContent).toContain("Saved to Google Drive");
-    expect(host?.querySelector("[data-storage-marker]")).toBeNull();
-    await act(async () => statusButton()!.click());
-    await settle();
-    expect(popover()).toBeNull();
-    expect(intents.setAppMenuOpen).toHaveBeenCalledWith(true);
+describe("a formerly connected project", () => {
+  it("offers the local draft's storage controls and backup", async () => {
+    await setProject("drive-file");
+    expect(trigger()?.textContent).toContain("Draft saved");
+    await open();
+    expect(rows()).toEqual(["keep", "export"]);
   });
 });

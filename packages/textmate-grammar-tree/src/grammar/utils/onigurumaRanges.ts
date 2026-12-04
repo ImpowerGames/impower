@@ -1,3 +1,20 @@
+export type CodeRange = [number, number];
+
+export const parseRanges = (ranges: string): CodeRange[] =>
+  ranges.split(",").map((range) => {
+    const [from, to = from] = range.split("-");
+    return [parseInt(from!, 16), parseInt(to!, 16)];
+  });
+
+const codePoint = (c: number) => "\\u{" + c.toString(16) + "}";
+
+export const classBody = (ranges: CodeRange[]) =>
+  ranges
+    .map(([from, to]) =>
+      from === to ? codePoint(from) : `${codePoint(from)}-${codePoint(to)}`,
+    )
+    .join("");
+
 export const ONIGURUMA_WORD_RANGES =
   "30-39,41-5a,5f,61-7a,aa,b2-b3,b5,b9-ba,bc-be,c0-d6,d8-f6,f8-2c1," +
   "2c6-2d1,2e0-2e4,2ec,2ee,300-374,376-377,37a-37d,37f,386,388-38a,38c," +

@@ -62,7 +62,6 @@ function makeHarness(initial: Record<string, Uint8Array>): Harness {
     writeProjectMetadata: async () => {},
     foldersOutside: (WorkspaceFileSystem.prototype as any).foldersOutside,
     replaceFiles: (WorkspaceFileSystem.prototype as any).replaceFiles,
-    replaceBundle: (WorkspaceFileSystem.prototype as any).replaceBundle,
     folderPlan: (WorkspaceFileSystem.prototype as any).folderPlan,
     isStored: (WorkspaceFileSystem.prototype as any).isStored,
     storedFiles: (WorkspaceFileSystem.prototype as any).storedFiles,
@@ -127,15 +126,6 @@ const readProjectZip = (h: Harness) =>
   WorkspaceFileSystem.prototype.readProjectZip.call(h.fs, PROJECT);
 const writeProjectZip = (h: Harness, content: ArrayBuffer) =>
   WorkspaceFileSystem.prototype.writeProjectZip.call(h.fs, PROJECT, content);
-const readAssetBundle = (h: Harness) =>
-  WorkspaceFileSystem.prototype.readProjectAssetBundle.call(h.fs, PROJECT);
-const writeAssetBundle = (h: Harness, content: ArrayBuffer) =>
-  WorkspaceFileSystem.prototype.writeProjectAssetBundle.call(
-    h.fs,
-    PROJECT,
-    content,
-  );
-
 const u = (uri: string) => `file://${PROJECT}/${uri}`;
 
 describe("project zip round-trip (readProjectZip <-> writeProjectZip)", () => {
@@ -317,55 +307,5 @@ describe("replacing a project from a backup zip", () => {
     expect(REFUSED_BEFORE_CHANGE.has(err.reason)).toBe(true);
     expect(dec.decode(dst.opfs.get(u("main.sd"))!)).toBe("OLD");
     expect(dec.decode(dst.opfs.get(u("keep.sd"))!)).toBe("KEEP");
-  });
-});
-
-describe("asset bundle round-trip (readProjectAssetBundle <-> writeProjectAssetBundle)", () => {
-  it("bundles ONLY binary assets (skips scripts/text)", async () => {
-    const src = makeHarness({
-      [u("main.sd")]: enc.encode("MAIN"),
-      [u("logo.png")]: new Uint8Array([1, 2, 3]),
-    });
-    const zip = await readAssetBundle(src);
-    const entries = unzipSync(new Uint8Array(zip));
-    expect(Object.keys(entries)).toEqual(["logo.png"]);
-  });
-
-  it("binary assets survive export->import with bytes intact", async () => {
-    const src = makeHarness({
-      [u("logo.png")]: new Uint8Array([5, 6, 7, 200, 0]),
-    });
-    const zip = await readAssetBundle(src);
-    const dst = makeHarness({ [u("main.sd")]: enc.encode("KEEP ME") });
-    await writeAssetBundle(dst, zip);
-    expect(Array.from(dst.opfs.get(u("logo.png"))!)).toEqual([
-      5, 6, 7, 200, 0,
-    ]);
-    expect(dst.opfs.has(u("main.sd"))).toBe(true);
-  });
-
-  it("asset import deletes stale binary assets but leaves scripts alone", async () => {
-    const dst = makeHarness({
-      [u("main.sd")]: enc.encode("SCRIPT"),
-      [u("old.png")]: new Uint8Array([9]),
-    });
-    const src = makeHarness({ [u("new.png")]: new Uint8Array([1]) });
-    const zip = await readAssetBundle(src);
-    await writeAssetBundle(dst, zip);
-    expect(dst.opfs.has(u("new.png"))).toBe(true);
-    expect(dst.opfs.has(u("old.png"))).toBe(false);
-    expect(dst.opfs.has(u("main.sd"))).toBe(true);
-  });
-
-  describe("known gaps on main", () => {
-    it("nested asset paths are preserved through the asset bundle", async () => {
-      const src = makeHarness({
-        [u("audio/music/theme.mp3")]: new Uint8Array([3, 1, 4, 1, 5]),
-      });
-      const zip = await readAssetBundle(src);
-      const dst = makeHarness({});
-      await writeAssetBundle(dst, zip);
-      expect(dst.opfs.has(u("audio/music/theme.mp3"))).toBe(true);
-    });
   });
 });

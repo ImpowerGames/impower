@@ -108,13 +108,13 @@ button has **Rename**, **Move…**, **Download** and **Delete**.
 Share is where your story leaves the editor. **Export a screenplay** downloads your
 story as a PDF or a web page, laid out the way Settings, Screenplay says; **Change**
 beside the settings it uses opens that section. **Export your project** downloads
-every script and asset as a .zip, the same backup Settings, Save & sync offers, and
+every script and asset as a .zip, the same backup Settings, Save & backup offers, and
 **Open your project in VS Code** takes it to the VS Code extension. Packaging a game,
 working together and publishing online are listed under Coming soon.
 
 ## Settings
 
-![The Settings page on a computer: the list of sections down the left, from Appearance to Save & sync, Settings selected in the rail under Share, and the Appearance section with its nine themes](./images/web-editor/settings-1440.png)
+![The Settings page on a computer: the list of sections down the left, from Appearance to Save & backup, Settings selected in the rail under Share, and the Appearance section with its nine themes](./images/web-editor/settings-1440.png)
 
 ![The Appearance section of Settings on a phone, with the nine themes one under another and the Settings tab selected at the bottom](./images/web-editor/settings-430.png)
 
@@ -136,7 +136,7 @@ Settings has two halves. **Editor preferences** belong to you and this browser:
 - **Add menu**: which folder each Add menu picker looks in for backdrops, portraits,
   music and sounds.
 - **File types**: which files count as scripts and which as each kind of asset.
-- **Save & sync**: your project is saved to this device as you write. Download a
-  backup as a .zip, import a project from one, or connect Google Drive to back it up
-  and sync it online. Clearing your browser's site data deletes what is saved on the
-  device, so keep a backup.
+- **Save & backup**: your project is saved to this device as you write. Download a
+  .zip to keep a backup or move your work to another browser or device. Importing
+  a backup replaces the open project. Clearing your browser's site data deletes
+  the local copy.
