@@ -2,6 +2,7 @@ import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import {
   countedPlaces,
   globalsDeclaredBy,
+  globalsReadBy,
   isCountedFlow,
   parametersOf,
 } from "@impower/sparkdown/src/program/rootStartingValues";
@@ -125,52 +126,63 @@ const definedStores = (
   return byGlobal;
 };
 
-const declaredNames = (root: ProgramRoot, source: StartingValueSource): string[] => {
+const declarationReads = (
+  root: ProgramRoot,
+  source: StartingValueSource,
+): Map<string, ReadonlySet<string>> => {
   const constants = root.tables?.constantNames ?? new Set<string>();
-  const names = new Set<string>();
+  const reads = new Map<string, ReadonlySet<string>>();
   for (const uri of source.uris) {
     for (const chunk of root.declarations(uri)?.arrays.chunks ?? []) {
-      for (const name of globalsDeclaredBy(root, chunk)) {
-        if (!constants.has(name)) {
-          names.add(name);
+      const declared = globalsDeclaredBy(root, chunk);
+      const read = new Set(globalsReadBy(root, chunk));
+      for (const name of declared) {
+        if (!constants.has(name) && !reads.has(name)) {
+          reads.set(name, declared.length === 1 ? read : new Set());
         }
       }
     }
   }
-  return [...names];
+  return reads;
 };
+
+const declaredNames = (root: ProgramRoot, source: StartingValueSource): string[] => [
+  ...declarationReads(root, source).keys(),
+];
 
 export const instanceFieldProbes = (
   root: ProgramRoot,
   source: StartingValueSource,
   values: SaveValues["values"],
   defines: readonly Define[],
-): { name: string; fields: string[] }[] => {
+): { name: string; fields: string[]; reads: ReadonlySet<string> }[] => {
   const listed = new Set(values.map(({ key }) => key));
   const defined = definedStores(defines);
   const fields = [...new Set(defines.flatMap(storeNamesOf))];
   if (fields.length === 0) {
     return [];
   }
-  return declaredNames(root, source)
-    .filter((name) => !name.startsWith("$") && !listed.has(storeKey(name)) && !defined.has(name))
-    .map((name) => ({ name, fields }));
+  return [...declarationReads(root, source)]
+    .filter(([name]) => !name.startsWith("$") && !listed.has(storeKey(name)) && !defined.has(name))
+    .map(([name, reads]) => ({ name, fields, reads }));
 };
 
 export const instanceFieldsInOrder = (
   fields: readonly string[],
   defines: readonly Define[],
-  listed: readonly string[],
+  reads: ReadonlySet<string>,
 ): string[] => {
   const accepted = new Set(fields);
-  const matching = defines
-    .map(storeNamesOf)
-    .filter((names) => names.length === accepted.size && names.every((name) => accepted.has(name)));
-  const agrees = (names: readonly string[]) => {
-    const positions = listed.filter((field) => accepted.has(field)).map((field) => names.indexOf(field));
-    return positions.every((position, i) => i === 0 || position > positions[i - 1]!);
-  };
-  return matching.find(agrees) ?? matching[0] ?? [...fields];
+  const matching = defines.filter((define) => {
+    const names = storeNamesOf(define);
+    return names.length === accepted.size && names.every((name) => accepted.has(name));
+  });
+  const orders = matching.map((define) => storeNamesOf(define).join("\n"));
+  if (orders.every((order) => order === orders[0])) {
+    return matching[0] ? storeNamesOf(matching[0]) : [...fields];
+  }
+  const read = matching.find((define) => reads.has(define.name));
+  return storeNamesOf(read ?? matching[0]!);
 };
 
 const fieldItem = (path: string, first: Literal | undefined): StartingValueItem => ({

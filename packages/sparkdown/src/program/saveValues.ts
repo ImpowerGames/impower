@@ -106,12 +106,17 @@ const linksOf = (frames: FrameMaps, index: number): FrameLink[] => {
   return links;
 };
 
-const liveFrames = (story: ProgramStory): { maps: FrameMaps; frames: SavedFrame[] } => {
+const liveMaps = (story: ProgramStory): FrameMaps =>
+  story.state.callStack.currentThread.callstack.map(
+    (element) => element.temporaryScopes as Map<string, InkObject>[],
+  );
+
+const liveFrames = (story: ProgramStory): SavedFrame[] => {
   const state = story.state;
   const root = story.root;
   const elements = state.callStack.currentThread.callstack;
-  const maps = elements.map((element) => element.temporaryScopes as Map<string, InkObject>[]);
-  const frames = elements.map((_, i): SavedFrame => {
+  const maps = liveMaps(story);
+  return elements.map((_, i): SavedFrame => {
     const position =
       i === elements.length - 1
         ? state.position
@@ -127,7 +132,6 @@ const liveFrames = (story: ProgramStory): { maps: FrameMaps; frames: SavedFrame[
       links: linksOf(maps, i),
     };
   });
-  return { maps, frames };
 };
 
 export const readStoryValues = (
@@ -148,7 +152,7 @@ export const readStoryValues = (
     }
   }
   values.push({ key: SEED_KEY, value: story.state.storySeed });
-  return { values, frames: liveFrames(story).frames };
+  return { values, frames: liveFrames(story) };
 };
 
 export const applySaveValueChanges = (
@@ -157,7 +161,6 @@ export const applySaveValueChanges = (
 ): void => {
   const state = story.state;
   const targets = startingValueTargets(story);
-  const maps = liveFrames(story).maps;
   for (const { key, value: literal } of changes) {
     if (key === SEED_KEY) {
       if (typeof literal === "number" && Number.isInteger(literal)) {
@@ -179,6 +182,7 @@ export const applySaveValueChanges = (
       continue;
     }
     const local = readLocalKey(key);
+    const maps = local ? liveMaps(story) : [];
     const scopes = local ? maps[local.frame] : undefined;
     const slot = local && scopes ? localSlotOf(maps, scopes, local.name) : undefined;
     slot?.scope.set(slot.name, valueOfLiteral(literal));

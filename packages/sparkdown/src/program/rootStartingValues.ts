@@ -21,6 +21,16 @@ export const globalsDeclaredBy = (root: ProgramRoot, chunk: ProgramChunk): strin
   return names;
 };
 
+export const globalsReadBy = (root: ProgramRoot, chunk: ProgramChunk): string[] => {
+  const names: string[] = [];
+  for (let at = 0; at < codeWords(chunk); at += 2) {
+    if (opOf(chunk[HEADER_WORDS + at]!) === Op.GetVar) {
+      names.push(root.table.strings[chunk[HEADER_WORDS + at + 1]!]!);
+    }
+  }
+  return names;
+};
+
 export const entryParameters = (
   root: ProgramRoot,
   flow: SequenceRow,

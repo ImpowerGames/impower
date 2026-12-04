@@ -275,6 +275,34 @@ describe("store fields of instances of two defines that declare the same fields"
       .filter((name: string) => /^[ab]\./.test(name));
     expect(names).toEqual(["a.warmth", "a.trust", "b.trust", "b.warmth"]);
   });
+
+  test("are listed in the order of the instance's own define when a field's first value has no literal form", () => {
+    const lines = [
+      "define left as character with",
+      "  store warmth = function() return 4 end",
+      "  store trust = 3",
+      "end",
+      "define right as character with",
+      "  store trust = 3",
+      "  store warmth = function() return 4 end",
+      "end",
+      "store a = new left()",
+      "store b = new right()",
+      "scene s",
+      "  Values {a.trust} {b.trust}.",
+      "end",
+    ];
+    const listed = routeTo(lines, 12).game.startingValueListing("s");
+    const rows = listed.items
+      .filter((item: any) => item.group === "stores" && /^[ab]\./.test(item.name))
+      .map((item: any) => [item.name, item.first]);
+    expect(rows).toEqual([
+      ["a.warmth", "nil"],
+      ["a.trust", "3"],
+      ["b.trust", "3"],
+      ["b.warmth", "nil"],
+    ]);
+  });
 });
 
 describe("inspecting saves and starting values", () => {

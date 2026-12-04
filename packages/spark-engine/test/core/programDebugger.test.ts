@@ -1688,7 +1688,6 @@ describe("the debugger on the program engine", () => {
     const watchedWrites = countWriteWatch(watchedStory);
     watched.continueToBreakpoint();
     expect(watched.of("game/hitBreakpoint")).toHaveLength(1);
-    expect(watchedWrites.installs).toBeGreaterThan(0);
     expect(watchedWrites.calls).toBeGreaterThan(0);
   });
 

@@ -1260,6 +1260,9 @@ export class Game<T extends M = {}> {
   }
 
   protected hookDirectStoryRuns(story: ProgramStory): void {
+    if (this._watchesDirectRuns) {
+      Game._directRuns.set(story, this);
+    }
     story.onEvaluateCondition = (value) => {
       this._runtimeState.recordCondition(value);
     };
@@ -1547,17 +1550,12 @@ export class Game<T extends M = {}> {
         offered.length > 0 ? vm.applySaveValues(offered).skipped.map(({ key }) => key) : [],
       );
       const instanceFields = new Map(
-        probes.map(({ name, fields }) => [
+        probes.map(({ name, fields, reads }) => [
           name,
           instanceFieldsInOrder(
             fields.filter((field) => !refused.has(storeKey(`${name}.${field}`))),
             defines,
-            values.flatMap(({ key }) => {
-              const field = key.startsWith(storeKey(`${name}.`))
-                ? key.slice(storeKey(`${name}.`).length)
-                : null;
-              return field !== null && !field.includes(".") ? [field] : [];
-            }),
+            reads,
           ),
         ]),
       );
@@ -1989,35 +1987,37 @@ export class Game<T extends M = {}> {
     return Game.planRoute(this.story, this._program, from, to, budget);
   }
 
-  protected static readonly _directlyRun = new Set<WeakRef<Game<any>>>();
+  protected static readonly _directRuns = new WeakMap<object, Game<any>>();
+
+  protected static _directRunWatchers = 0;
 
   protected static readonly noticeDirectRun = (running: WatchedStory): void => {
-    for (const ref of Game._directlyRun) {
-      const game = ref.deref();
-      if (!game) {
-        Game._directlyRun.delete(ref);
-      } else if (game.story === running) {
-        const at = (running as ProgramStory).currentAddress;
-        game._host.progress(at >= 0 ? at : null);
-        return;
-      }
+    const game = Game._directRuns.get(running);
+    if (game && game.story === running) {
+      const at = (running as ProgramStory).currentAddress;
+      game._host.progress(at >= 0 ? at : null);
     }
   };
 
-  protected _directRunRef?: WeakRef<Game<any>>;
+  protected _watchesDirectRuns = false;
 
   protected watchDirectRuns(): void {
-    this._directRunRef = new WeakRef(this);
-    Game._directlyRun.add(this._directRunRef);
+    if (!this._watchesDirectRuns) {
+      this._watchesDirectRuns = true;
+      Game._directRunWatchers += 1;
+    }
+    Game._directRuns.set(this.story, this);
     executionWatch.listener = Game.noticeDirectRun;
   }
 
   protected unwatchDirectRuns(): void {
-    if (this._directRunRef) {
-      Game._directlyRun.delete(this._directRunRef);
+    if (this._watchesDirectRuns) {
+      Game._directRuns.delete(this.story);
+      this._watchesDirectRuns = false;
+      Game._directRunWatchers -= 1;
     }
     if (
-      Game._directlyRun.size === 0 &&
+      Game._directRunWatchers === 0 &&
       executionWatch.listener === Game.noticeDirectRun
     ) {
       executionWatch.listener = null;
