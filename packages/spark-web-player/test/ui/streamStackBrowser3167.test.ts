@@ -17,6 +17,8 @@ interface Entry {
   translate: string;
   color: string;
   transitions: string[];
+  order: string;
+  reserved: boolean;
 }
 
 interface Sample {
@@ -263,6 +265,9 @@ describe("in Chromium, entries whose template sets an inline `order` (I-3167)", 
           expect(arrived.top, `"${line}" below "${other.text}"`).toBeGreaterThanOrEqual(other.bottom);
         }
         near(arrived.bottom, run.settled.stream.bottom, `"${line}" at the bottom`);
+        expect(shownEntries(run.settled).map((e) => e.order), `orders once "${line}" shows`).toEqual(
+          shownEntries(run.settled).map(() => "2"),
+        );
       }
     } finally {
       await page.context().close();
@@ -271,15 +276,99 @@ describe("in Chromium, entries whose template sets an inline `order` (I-3167)", 
 });
 
 describe("in Chromium, a hidden element outside any stream (I-3167)", () => {
-  test("still moves from where it was by its layout transition when it shows and moves in one beat", async () => {
+  test("still moves from where it was by its layout transition when the player measures a beat that shows and moves it", async () => {
     const page = await open(PHONE);
+    const box = "position: absolute; left: 0; top: 0; width: 50px; height: 20px; visibility: hidden; transition: layout 1s linear;";
     try {
-      const moved = await call<{ animations: number; left: number }>(page, "hiddenMove", false);
-      expect(moved.animations).toBeGreaterThan(0);
-      near(moved.left, 0, "it starts from its old place");
-      const placeless = await call<{ animations: number; left: number }>(page, "hiddenMove", true);
-      expect(placeless.animations).toBe(0);
-      near(placeless.left, 100, "an element measured as placeless takes its new place at once");
+      const plain = await call<{ measured: boolean; animations: number; left: number }>(
+        page,
+        "hiddenMove",
+        `<div style="position: relative; width: 400px; height: 200px;"><div id="card" style="${box}"></div></div>`,
+      );
+      expect(plain.measured).toBe(true);
+      expect(plain.animations).toBeGreaterThan(0);
+      near(plain.left, 0, "it starts from its old place");
+      const reserved = await call<{ measured: boolean; animations: number; left: number }>(
+        page,
+        "hiddenMove",
+        `<div data-stream-stack="bottom" style="position: relative; width: 400px; height: 200px;"><div id="card" data-stream-reserved style="${box}"></div></div>`,
+      );
+      expect(reserved.measured).toBe(false);
+      expect(reserved.animations).toBe(0);
+      near(reserved.left, 100, "a reserved stream entry takes its new place at once");
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+});
+
+describe("in Chromium, a reserved entry whose template root is swapped by a condition (I-3167)", () => {
+  test("stays hidden and reserved until its line starts, and a released entry stays released through another swap", async () => {
+    const story = `define RAFFLES as character with
+  name = "RAFFLES"
+end
+
+store expanded = true
+
+function toggle()
+  expanded = not expanded
+end
+
+component swap {
+  if expanded then
+    box.first { slot }
+  else
+    box.second { slot }
+  end
+}
+
+layout phone {
+  thread {
+    stream {
+      swap.dialogue { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  stack = bottom
+}
+
+scene start
+  [[open phone]]
+  RAFFLES: slight problem
+  RAFFLES: doors locked
+  RAFFLES: any ideas
+end
+`;
+    const page = await open(story);
+    try {
+      const before = await call<Sample>(page, "finish");
+      expect(before.entries.map((e) => [e.visibility, e.reserved])).toEqual([
+        ["visible", false],
+        ["hidden", true],
+        ["hidden", true],
+      ]);
+      const swapped = await call<Sample>(page, "evaluate", "toggle");
+      expect(swapped.entries.map((e) => [e.visibility, e.reserved])).toEqual([
+        ["visible", false],
+        ["hidden", true],
+        ["hidden", true],
+      ]);
+      const released = await call<Sample>(page, "until", "doors locked");
+      expect(released.entries.map((e) => [e.visibility, e.reserved])).toEqual([
+        ["visible", false],
+        ["visible", false],
+        ["hidden", true],
+      ]);
+      const swappedBack = await call<Sample>(page, "evaluate", "toggle");
+      expect(swappedBack.entries.map((e) => [e.visibility, e.reserved])).toEqual([
+        ["visible", false],
+        ["visible", false],
+        ["hidden", true],
+      ]);
     } finally {
       await page.context().close();
     }

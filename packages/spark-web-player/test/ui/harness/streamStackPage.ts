@@ -6,7 +6,6 @@ import { Manager } from "../../../src/app/Manager";
 import { MessageRouter } from "../../../src/app/MessageRouter";
 import AssetManager from "../../../src/app/managers/AssetManager";
 import UIManager from "../../../src/app/managers/UIManager";
-import LayoutMotion from "../../../../spark-dom/src/classes/LayoutMotion";
 import { SparkdownCompiler } from "../../../../sparkdown/src/compiler/classes/SparkdownCompiler";
 
 const MAIN_URI = "inmemory:///main.sd";
@@ -29,6 +28,7 @@ interface EntrySample {
   translate: string;
   color: string;
   order: string;
+  reserved: boolean;
   transitions: string[];
   layoutMoving: boolean;
 }
@@ -228,7 +228,9 @@ async function line(text: string) {
 
 async function finish() {
   for (const animation of document.getAnimations()) {
-    animation.finish();
+    if (Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))) {
+      animation.finish();
+    }
   }
   await settle();
   return sample();
@@ -253,6 +255,7 @@ function sample(): Sample {
         translate: style.translate,
         color: style.color,
         order: style.order,
+        reserved: entry.hasAttribute("data-stream-reserved"),
         transitions: entry
           .getAnimations()
           .flatMap((animation) => (animation instanceof CSSTransition ? [animation.transitionProperty] : [])),
@@ -262,25 +265,51 @@ function sample(): Sample {
   };
 }
 
-async function hiddenMove(placeless: boolean) {
-  document.body.innerHTML = `<div id="root" style="position: relative; width: 400px; height: 200px;"><div id="card" style="position: absolute; left: 0; top: 0; width: 50px; height: 20px; visibility: hidden; transition: layout 1s linear;"></div></div>`;
-  const root = document.getElementById("root")!;
-  const card = document.getElementById("card")!;
-  const motion = new LayoutMotion();
-  const boxes = motion.measure(root, () => true, placeless ? () => true : undefined);
+async function until(text: string) {
+  for (let elapsed = 0; elapsed < 30000 && shown() !== text; elapsed += 20) {
+    await tick(20);
+  }
+  if (shown() !== text) {
+    throw new Error(`never reached "${text}", at "${shown()}"`);
+  }
+  return finish();
+}
+
+async function evaluate(fn: string) {
+  game.story.EvaluateFunction(fn, []);
+  game.module.ui.refreshLayouts();
+  await settle();
+  return sample();
+}
+
+function hiddenMove(markup: string) {
+  const overlay = document.getElementById("game-ui")!;
+  const holder = document.createElement("div");
+  holder.innerHTML = markup;
+  overlay.append(holder);
+  const card = holder.querySelector<HTMLElement>("#card")!;
+  const boxes = ui.measureLayouts({ time: 0 }, []);
   card.style.visibility = "visible";
   card.style.left = "100px";
-  motion.play(boxes);
-  const animations = card.getAnimations();
+  ui._layoutMotion.play(boxes);
+  const animations = card.getAnimations().filter(isLayoutMotion);
   for (const animation of animations) {
     animation.pause();
     animation.currentTime = 0;
   }
-  return { animations: animations.length, left: card.getBoundingClientRect().left };
+  ui._layoutMotion.update();
+  const result = { measured: Boolean(boxes?.has(card)), animations: animations.length, left: card.getBoundingClientRect().left - holder.getBoundingClientRect().left };
+  for (const animation of animations) {
+    animation.finish();
+  }
+  holder.remove();
+  return result;
 }
 
 (window as unknown as { stackProbe: unknown }).stackProbe = {
   hiddenMove,
+  evaluate,
+  until,
   start,
   tick,
   line,

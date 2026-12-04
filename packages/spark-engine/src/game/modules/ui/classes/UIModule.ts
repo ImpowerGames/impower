@@ -10678,6 +10678,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               if (!entry) {
                 return;
               }
+              if (view.reserved && $.collectNodes(view.group).some(replaced)) {
+                this.restate(view, "hidden", mount.bottom);
+              }
               const reveal = this._reveals.get(this.revealKey(mount, index)) ?? {
                 complete: true,
               };
