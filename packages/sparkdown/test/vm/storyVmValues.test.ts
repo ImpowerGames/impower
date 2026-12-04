@@ -125,6 +125,8 @@ describe("the story VM's value operations over ProgramStory", () => {
         "store made = make()",
         "store either = flag and new left() or new right()",
         "store box = {pal = new left()}",
+        "store wrapped = setmetatable({}, {__index = new right()})",
+        "store crate = {pal = wrapped}",
         "store gold = 1",
         "scene start",
         "  Hello.",
@@ -138,6 +140,8 @@ describe("the story VM's value operations over ProgramStory", () => {
     expect(vm.defineOf(["either"])).toEqual(right);
     expect(vm.defineOf(["right"])).toEqual(right);
     expect(vm.defineOf(["box", "pal"])).toEqual({ ok: true, type: "character", name: "left" });
+    expect(vm.defineOf(["wrapped"])).toEqual(right);
+    expect(vm.defineOf(["crate", "pal"])).toEqual(right);
     expect(vm.defineOf(["character"])).toEqual({ ok: true, type: null, name: "character" });
     expect(vm.defineOf(["missing"])).toEqual({ ok: false, failure: { kind: "unknownGlobal" } });
     expect(vm.defineOf(["gold", "x"])).toEqual({ ok: false, failure: { kind: "notTable", depth: 0 } });

@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, test } from "vitest";
+import { TOP_LEVEL_START } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
 import { startSettingKey, storeKey } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { Game } from "../../src/game/core/classes/Game";
 import { compileSrc, example, newGame, routeTo } from "../harness/startingValuesGame";
@@ -491,5 +492,65 @@ describe("a start setting", () => {
     const withGone = startSettingKey(game.startPlan("s"));
     game.setStartingValues({ s: { "store:gold": "2" } });
     expect(startSettingKey(game.startPlan("s"))).toBe(withGone);
+  });
+});
+
+describe("starting the story's first scene with its starting values", () => {
+  const gameOf = (lines: string[]): any => newGame(compileSrc(lines.join("\n")).program);
+
+  test("applies a store's value before the value of its field, in whatever order they were set", () => {
+    const game = gameOf(["store kit = {hp = 1}", "scene start", "  HP {kit.hp}, turn {count.turns()}.", "end"]);
+    game.setStartingValues({ start: { "store:kit.hp": "9", "store:kit": "{hp = 3}" } });
+    game.jumpTo(TOP_LEVEL_START, true);
+    expect(game.story.Continue().trim()).toBe("HP 9, turn 0.");
+  });
+
+  test("passes a route's arguments to the first scene and begins a turn", () => {
+    const game = gameOf(["scene start(amount)", "  Value {amount or -1}, turn {count.turns()}.", "end"]);
+    game.setStartingValues({ start: { "param:amount": "42" } });
+    game.jumpToFlow("start");
+    expect(game.story.Continue().trim()).toBe("Value 42, turn 1.");
+  });
+
+  test("begins no turn for a route into a first scene without arguments", () => {
+    const game = gameOf(["scene start", "  Turn {count.turns()}.", "end"]);
+    game.jumpToFlow("start");
+    expect(game.story.Continue().trim()).toBe("Turn 0.");
+  });
+});
+
+describe("an instance that inherits its define through another table", () => {
+  const lines = [
+    "define left as character with",
+    "  store warmth = 4",
+    "  store trust = 3",
+    "end",
+    "define right as character with",
+    "  store trust = 5",
+    "  store warmth = 6",
+    "end",
+    "store pal = setmetatable({}, {__index = new right()})",
+    "scene start",
+    "  Trust {pal.trust}, warmth {pal.warmth}.",
+    "end",
+  ];
+  const gameOf = (): any => newGame(compileSrc(lines.join("\n")).program);
+
+  test("lists its define's fields with the values it reads", () => {
+    const rows = gameOf()
+      .startingValueListing("start")
+      .items.filter((item: any) => item.name.startsWith("pal."))
+      .map((item: any) => [item.name, item.first]);
+    expect(rows).toEqual([
+      ["pal.trust", "5"],
+      ["pal.warmth", "6"],
+    ]);
+  });
+
+  test("plays a starting value set on one of those fields", () => {
+    const game = gameOf();
+    game.setStartingValues({ start: { "store:pal.trust": "9" } });
+    game.jumpTo(TOP_LEVEL_START, true);
+    expect(game.story.Continue().trim()).toBe("Trust 9, warmth 6.");
   });
 });

@@ -6,6 +6,7 @@ import { copyFields } from "./storyValues";
 const DEFINE_MARKER = "__define";
 const DEFINE_PARENT_MARKER = "__defineParent";
 const INDEX_MARKER = "__index";
+const STORE_PROPS = "__storeProps";
 const MAX_LEVELS = 64;
 
 const metaText = (table: ObjectValue, key: string): string | null => {
@@ -32,17 +33,40 @@ const levelsOf = (define: ObjectValue, copies: Map<ObjectValue, ValueMap>): Valu
   return levels;
 };
 
-export const defineOfValue = (value: unknown): { type: string | null; name: string } | null => {
+export const defineTableOf = (value: unknown): ObjectValue | null => {
   let level: unknown = value;
   for (let depth = 0; level instanceof ObjectValue && depth < MAX_LEVELS; depth += 1) {
     const table: ObjectValue = level;
-    const name = metaText(table, DEFINE_MARKER);
-    if (name !== null) {
-      return { type: metaText(table, DEFINE_PARENT_MARKER), name };
+    if (metaText(table, DEFINE_MARKER) !== null) {
+      return table;
     }
     level = table.metatable?.value?.get(INDEX_MARKER);
   }
   return null;
+};
+
+export const defineOfValue = (value: unknown): { type: string | null; name: string } | null => {
+  const define = defineTableOf(value);
+  return define
+    ? { type: metaText(define, DEFINE_PARENT_MARKER), name: metaText(define, DEFINE_MARKER)! }
+    : null;
+};
+
+export const storedFieldsOf = (define: ObjectValue): string[] => {
+  const names = new Set<string>();
+  let level: unknown = define;
+  for (let depth = 0; level instanceof ObjectValue && depth < MAX_LEVELS; depth += 1) {
+    const listed: unknown = level.value?.get(STORE_PROPS);
+    if (listed instanceof ObjectValue) {
+      for (const name of listed.value?.values() ?? []) {
+        if (name instanceof StringValue && name.value !== null) {
+          names.add(name.value);
+        }
+      }
+    }
+    level = level.metatable?.value?.get(INDEX_MARKER);
+  }
+  return [...names];
 };
 
 export const definesOf = (story: ProgramStory): Define[] => {

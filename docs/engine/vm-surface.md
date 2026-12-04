@@ -1015,7 +1015,7 @@ None is on the surface, as I-3011 settles.
 | `countOfFormKey` | `placeSavedKey`. |
 | `countFormKey` | `savedKey`. |
 | `globalsDeclaredBy` | Program root: it reads a declaration's code and no story. |
-| `carryStoreListing` | No counterpart: the store listing is the VM's own, kept across `setProgram`. |
+| `carryStoreListing` | No counterpart: the store targets, the keys `saveValues`, `applySaveValues` and a preset resolve, are the VM's own, kept across `setProgram` when the declarations carry. |
 
 ### VM classes imported outside the VM
 
@@ -1072,7 +1072,8 @@ None is on the surface, as I-3011 settles.
 | `readStoryValues`, `savedFrameValues` | `saveValues`. |
 | `formKeyedValues`, `lineKeyedValues` | `savedKey` and `placeSavedKey`, applied to each key. |
 | `startPlanOf`, `bindStartArguments`, `valueOfLiteral` | The preset and the `args` of `start`; `setVariable` and `setEntry` take the literal itself. |
-| `startingValueListing`, `startingValueTargets` | The engine's, built from the program root and from `saveValues`, `defines` and `defineOf` of a sibling that has run nothing. |
+| `startingValueListing` | The engine's rows, built from the program root and from `saveValues`, `defines` and `defineOf` of a sibling that has run nothing. |
+| `startingValueTargets` | The VM's own: which `store:`, `visits:` and `place:` keys name a value it can read and write, which `saveValues` lists and `applySaveValues` and a preset resolve. An instance's fields are those of the define `defineOf` names for it. |
 | `JsonSerialisation.defineSerializationInfo`, as the starting value listing read an instance's stored fields | `defineOf`, with that define's levels from `defines`. |
 | `StartingValueSource.lineText` | No counterpart: the names an editor shows for a row come from the source, which the engine holds. |
 | `onDeclarationIssue` | `diagnostics` of the operations that run the declarations. |

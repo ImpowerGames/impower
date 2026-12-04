@@ -4,7 +4,13 @@ import {
 } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
-import type { Literal, StartFailure, StartPreset, Vm } from "@impower/sparkdown/src/vm";
+import type {
+  Literal,
+  SaveValue,
+  StartFailure,
+  StartPreset,
+  Vm,
+} from "@impower/sparkdown/src/vm";
 
 export type PositionedVm = Pick<Vm, "standing" | "stack" | "start" | "applySaveValues">;
 
@@ -18,36 +24,62 @@ export interface StoryPositions {
     args?: readonly Literal[],
     preset?: StartPreset,
   ): StartFailure | null;
+  startFlow(
+    flow: string,
+    args?: readonly Literal[],
+    preset?: StartPreset,
+  ): StartFailure | null;
 }
+
+const storeDepth = (key: string): number =>
+  key.startsWith("store:") ? key.split(".").length : 0;
+
+export const presetOrder = (values: readonly SaveValue[]): SaveValue[] =>
+  values
+    .map((value, at) => ({ value, at, depth: storeDepth(value.key) }))
+    .sort((a, b) => a.depth - b.depth || a.at - b.at)
+    .map(({ value }) => value);
 
 export const storyPositions = (
   vm: PositionedVm,
   root: ProgramRoot,
-): StoryPositions => ({
-  previous: () => vm.standing().previous ?? undefined,
-  current: () => vm.standing().at ?? undefined,
-  scene: () => {
-    const standing = vm.standing();
-    if (standing.status === "stopped" || standing.status === "choosing") {
-      return undefined;
-    }
-    const address = standing.at ?? standing.restsAfter ?? standing.previous;
-    return address === null ? undefined : root.sceneAt(address);
-  },
-  stack: () => vm.stack(),
-  jumpTo: (address, args, preset) => {
-    if (address === TOP_LEVEL_START && !args?.length) {
+): StoryPositions => {
+  const startFlow = (
+    flow: string,
+    args?: readonly Literal[],
+    preset?: StartPreset,
+  ): StartFailure | null => {
+    if (flow === START_FLOW_NAME && !args?.length) {
       if (preset && preset.values.length > 0) {
-        vm.applySaveValues(preset.values);
+        vm.applySaveValues(presetOrder(preset.values));
       }
       return null;
     }
-    const started = vm.start(
-      address !== TOP_LEVEL_START
-        ? { kind: "address", address, ...(args ? { args } : {}) }
-        : { kind: "flow", name: START_FLOW_NAME, args: args! },
-      preset,
-    );
+    const started = vm.start({ kind: "flow", name: flow, args: args ?? [] }, preset);
     return started.ok ? null : started.failure;
-  },
-});
+  };
+  return {
+    previous: () => vm.standing().previous ?? undefined,
+    current: () => vm.standing().at ?? undefined,
+    scene: () => {
+      const standing = vm.standing();
+      if (standing.status === "stopped" || standing.status === "choosing") {
+        return undefined;
+      }
+      const address = standing.at ?? standing.restsAfter ?? standing.previous;
+      return address === null ? undefined : root.sceneAt(address);
+    },
+    stack: () => vm.stack(),
+    jumpTo: (address, args, preset) => {
+      if (address === TOP_LEVEL_START) {
+        return startFlow(START_FLOW_NAME, args, preset);
+      }
+      const started = vm.start(
+        { kind: "address", address, ...(args ? { args } : {}) },
+        preset,
+      );
+      return started.ok ? null : started.failure;
+    },
+    startFlow,
+  };
+};

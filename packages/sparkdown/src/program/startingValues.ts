@@ -1,5 +1,4 @@
 import { tableFromPairs } from "../runtime/evaluation";
-import { JsonSerialisation } from "../runtime/JsonSerialisation";
 import { VariableAssignment } from "../runtime/VariableAssignment";
 import type { InkObject } from "../runtime/Object";
 import { stdLibMarkerMapName } from "../runtime/StdLibMarker";
@@ -19,6 +18,7 @@ import { flowScopeOwners } from "./ProgramStoryState";
 import { START_FLOW_NAME, SymbolKind } from "./ProgramSymbols";
 import { countedPlaces, globalsDeclaredBy, parametersOf } from "./rootStartingValues";
 import { SurfaceStory } from "./storyVm/SurfaceStory";
+import { defineTableOf, storedFieldsOf } from "./storyVm/storyDefines";
 import {
   isLiteralTable,
   isWholeCount,
@@ -189,8 +189,8 @@ const storeTargetsOf = (root: ProgramRoot): Map<string, string[]> => {
           continue;
         }
         if (value instanceof ObjectValue && value.metatable) {
-          const define = JsonSerialisation.defineSerializationInfo(value);
-          for (const field of define?.storeNames ?? []) {
+          const define = defineTableOf(value);
+          for (const field of define ? storedFieldsOf(define) : []) {
             targets.set(storeKey(`${listedName}.${field}`), [name, field]);
           }
           continue;

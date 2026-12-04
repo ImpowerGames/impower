@@ -4305,13 +4305,7 @@ export class Game<T extends M = {}> {
     const plan = this.startPlan(flow);
     this.resetStory(plan.seed);
     this._tunnelEndsAtBase = this.root.startsAwayFromStart(flow);
-    const started = this._vm.start(
-      flow === START_FLOW_NAME
-        ? { kind: "beginning" }
-        : { kind: "flow", name: flow, args: plan.args ?? [] },
-      plan,
-    );
-    if (!started.ok) {
+    if (this._positions.startFlow(flow, plan.args, plan)) {
       throw new Error(`Flow not found: ${flow}`);
     }
   }
