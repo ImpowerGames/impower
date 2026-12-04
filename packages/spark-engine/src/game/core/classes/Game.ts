@@ -129,7 +129,15 @@ import type {
 } from "@impower/sparkdown/src/runtime/VariablesState";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
 import { beatIndexIn } from "../../modules/assets/utils/previewWindow";
-import { pickImageRecords, writeImageRecords, type ImageRecords, type UIState } from "../../modules/ui/classes/UIModule";
+import {
+  pickImageRecords,
+  pickStyleImageRecords,
+  writeImageRecords,
+  writeStyleImageRecords,
+  type ImageRecords,
+  type StyleImageRecords,
+  type UIState,
+} from "../../modules/ui/classes/UIModule";
 import type { RecursiveReadonly } from "../types/RecursiveReadonly";
 import { ErrorType } from "../enums/ErrorType";
 import type { Breakpoint } from "../types/Breakpoint";
@@ -488,6 +496,8 @@ export class Game<T extends M = {}> {
   protected _resumeRequeued = false;
 
   protected _resumeImageRecords?: ImageRecords;
+
+  protected _resumeStyleImageRecords?: StyleImageRecords;
 
   protected _savesSceneEntries = false;
 
@@ -1457,18 +1467,17 @@ export class Game<T extends M = {}> {
       this._coordinator &&
       !this._context.system.previewing
     ) {
-      const before = this._coordinator.imageRecordsBefore;
-      const live = before ? this.module.ui.liveStyleImages() : undefined;
-      if (before) {
-        this.module.ui.restoreScriptImageRecords(before);
+      const replaced = this._coordinator;
+      const before = replaced.imageRecordsBefore;
+      const kept = replaced.presented ? this.module.ui.styleImageRecords() : replaced.styleImageRecordsAfter;
+      if (before && replaced.presented) {
+        this.module.ui.restoreImageRecords(before);
       }
       this._coordinator = new Coordinator(this, shown, {
         settled: "restored",
         imageRecordsBefore: before,
+        styleImageRecordsAfter: kept,
       });
-      if (live) {
-        this.module.ui.keepLiveStyleImages(live);
-      }
     }
     const ending = this.shownEnding;
     if (ending) {
@@ -3241,8 +3250,12 @@ export class Game<T extends M = {}> {
     if (this._shownBeatOnScreen) {
       saveData.shown = this._shownBeatOnScreen;
       const before = this._coordinator?.imageRecordsBefore;
+      const pending = this._coordinator?.styleImageRecordsAfter;
       if (before && saveData.modules["ui"]) {
         writeImageRecords(saveData.modules["ui"], before);
+      }
+      if (pending && saveData.modules["ui"]) {
+        writeStyleImageRecords(saveData.modules["ui"], pending);
       }
     }
     const beat = this.lastExecutedAddress();
@@ -3289,6 +3302,7 @@ export class Game<T extends M = {}> {
     this._resumeShown = shown;
     const saved: UIState | undefined = saveData.modules["ui"];
     this._resumeImageRecords = shown && saved ? pickImageRecords(saved) : undefined;
+    this._resumeStyleImageRecords = shown && saved ? pickStyleImageRecords(saved) : undefined;
     const ui = this.module.ui;
     ui.keepThroughConnect(
       shown ? keptThroughMenu(this, shown, ui.savedTargets()) : [],
@@ -4254,6 +4268,7 @@ export class Game<T extends M = {}> {
         held: drawing === "held",
         still: this._resumeStill,
         imageRecordsBefore: this._resumeImageRecords,
+        styleImageRecordsAfter: this._resumeStyleImageRecords,
         ...(drawing === "whole"
           ? { whole: true, audio: this._finishingRun?.audio ?? {} }
           : {}),
@@ -4261,6 +4276,7 @@ export class Game<T extends M = {}> {
       this._resumeStill = false;
       this._resumeRequeued = false;
       this._resumeImageRecords = undefined;
+      this._resumeStyleImageRecords = undefined;
       if (this._simulation !== "simulating") {
         this.noteShownChoices(instructions);
         this._shownBeatOnScreen = instructions;

@@ -1,6 +1,6 @@
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
-import type { ImageRecords } from "../../modules/ui/classes/UIModule";
+import type { ImageRecords, StyleImageRecords } from "../../modules/ui/classes/UIModule";
 import type { Event } from "../types/Event";
 import type { AudioInstruction } from "../types/Instruction";
 import type { Instructions } from "../types/Instructions";
@@ -93,6 +93,16 @@ export class Coordinator<G extends Game> {
     return this._imageRecordsBefore;
   }
 
+  protected _styleImageRecordsAfter?: StyleImageRecords;
+  get styleImageRecordsAfter(): StyleImageRecords | undefined {
+    return this._styleImageRecordsAfter;
+  }
+
+  protected _presented = false;
+  get presented(): boolean {
+    return this._presented;
+  }
+
   protected _lineStartedMS: number | null = 0;
 
   protected _presenters: Presenter[] = [];
@@ -135,6 +145,7 @@ export class Coordinator<G extends Game> {
       held?: boolean;
       still?: boolean;
       imageRecordsBefore?: ImageRecords;
+      styleImageRecordsAfter?: StyleImageRecords;
       whole?: boolean;
       audio?: Record<string, AudioInstruction[]>;
     },
@@ -142,6 +153,7 @@ export class Coordinator<G extends Game> {
     this._game = game;
     this._still = Boolean(options?.still);
     this._imageRecordsBefore = options?.imageRecordsBefore;
+    this._styleImageRecordsAfter = options?.styleImageRecordsAfter;
     this._whole = Boolean(options?.whole);
     this._playId = options?.playId;
     this._carriedAudio = options?.audio;
@@ -528,6 +540,12 @@ export class Coordinator<G extends Game> {
         const written = game.module.ui.takeImageRecordsBeforeWrite();
         if (written) {
           this._imageRecordsBefore ??= written;
+          this._presented = true;
+          const kept = this._styleImageRecordsAfter;
+          this._styleImageRecordsAfter = undefined;
+          if (kept) {
+            game.module.ui.keepStyleImageRecords(kept);
+          }
         }
       },
       finish: () => {

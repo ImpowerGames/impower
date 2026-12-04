@@ -597,25 +597,38 @@ export interface UIState {
   casts?: Record<string, CastState>;
 }
 
-export type ImageRecords = Pick<UIState, "image" | "styleImage" | "styleImageNames" | "styleConditions" | "pictureCleared">;
+export type ImageRecords = Pick<UIState, "image" | "pictureCleared">;
+
+export type StyleImageRecords = Pick<UIState, "styleImage" | "styleImageNames" | "styleConditions">;
 
 export function pickImageRecords(state: UIState): ImageRecords {
+  return { image: state.image, pictureCleared: state.pictureCleared };
+}
+
+export function pickStyleImageRecords(state: UIState): StyleImageRecords {
   return {
-    image: state.image,
     styleImage: state.styleImage,
     styleImageNames: state.styleImageNames,
     styleConditions: state.styleConditions,
-    pictureCleared: state.pictureCleared,
   };
 }
 
 export function writeImageRecords(state: UIState, records: ImageRecords): void {
-  const { image, styleImage, styleImageNames, styleConditions, pictureCleared } = structuredClone(records);
+  const { image, pictureCleared } = structuredClone(records);
   if (image) {
     state.image = image;
   } else {
     delete state.image;
   }
+  if (pictureCleared) {
+    state.pictureCleared = pictureCleared;
+  } else {
+    delete state.pictureCleared;
+  }
+}
+
+export function writeStyleImageRecords(state: UIState, records: StyleImageRecords): void {
+  const { styleImage, styleImageNames, styleConditions } = structuredClone(records);
   if (styleImage) {
     state.styleImage = styleImage;
   } else {
@@ -630,11 +643,6 @@ export function writeImageRecords(state: UIState, records: ImageRecords): void {
     state.styleConditions = styleConditions;
   } else {
     delete state.styleConditions;
-  }
-  if (pictureCleared) {
-    state.pictureCleared = pictureCleared;
-  } else {
-    delete state.pictureCleared;
   }
 }
 
@@ -1231,29 +1239,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   imageRecords(): ImageRecords {
-    return structuredClone(pickImageRecords(this.state as UIState));
+    return structuredClone(pickImageRecords(this._state));
   }
 
-  restoreScriptImageRecords(records: ImageRecords): void {
-    const { image, pictureCleared } = structuredClone(records);
-    if (image) {
-      this._state.image = image;
-    } else {
-      delete this._state.image;
-    }
-    if (pictureCleared) {
-      this._state.pictureCleared = pictureCleared;
-    } else {
-      delete this._state.pictureCleared;
-    }
+  restoreImageRecords(records: ImageRecords): void {
+    writeImageRecords(this._state, records);
   }
 
-  liveStyleImages(): Pick<UIState, "styleImage" | "styleImageNames" | "styleConditions"> {
-    return structuredClone({
-      styleImage: this._state.styleImage,
-      styleImageNames: this._state.styleImageNames,
-      styleConditions: this._state.styleConditions,
-    });
+  styleImageRecords(): StyleImageRecords {
+    return structuredClone(pickStyleImageRecords(this.state as UIState));
   }
 
   noteImageRecordsBeforeWrite(): void {
@@ -2324,18 +2318,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  keepLiveStyleImages(live: Pick<UIState, "styleImage" | "styleImageNames" | "styleConditions">): void {
-    const { styleImage, styleImageNames, styleConditions } = structuredClone(live);
-    if (styleImageNames) {
-      this._state.styleImageNames = styleImageNames;
-    } else {
-      delete this._state.styleImageNames;
-    }
-    if (styleConditions) {
-      this._state.styleConditions = styleConditions;
-    } else {
-      delete this._state.styleConditions;
-    }
+  keepStyleImageRecords(kept: StyleImageRecords): void {
+    const { styleImage, styleImageNames, styleConditions } = structuredClone(kept);
+    writeStyleImageRecords(this._state, { styleImage: this._state.styleImage, styleImageNames, styleConditions });
     for (const [id, record] of Object.entries(styleImage ?? {})) {
       const element = this.findElementById(id);
       if (!element) {
@@ -9346,12 +9331,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           targets.map(async (target) => {
             const state = cleared[target];
             $.restoreStyleImageShows(target, holders[target] ?? {});
+            let drawn: Promise<void> | undefined;
             if (state) {
               $._state.image ??= {};
               $._state.image[target] = state;
-              await this.applyChanges(target, state, true);
+              drawn = this.applyChanges(target, state, true);
             }
             $.redrawStyleImageHolders(target, holders[target] ?? {});
+            await drawn;
           }),
         );
       }
