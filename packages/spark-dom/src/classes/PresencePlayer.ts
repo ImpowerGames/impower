@@ -4,8 +4,15 @@ import {
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import type AnimationHold from "./AnimationHold";
 
-const MOVES =
-  /^(?:translate|transform|scale|rotate|left|right|top|bottom|inset|width|height|min-width|max-width|min-height|max-height|margin|padding|flex|gap|grid|aspect-ratio)/;
+const LOOKS =
+  /^(?:opacity|fill-opacity|stroke-opacity|stop-opacity|flood-opacity|(?:[a-z]+-)*color|fill|stroke|filter|backdrop-filter|box-shadow|text-shadow|mix-blend-mode|pointer-events|cursor|z-index|user-select|touch-action|will-change|isolation)$/;
+
+const KEYFRAME_TIMING = new Set(["offset", "computedOffset", "easing", "composite"]);
+
+const movesProperty = (name: string, values: unknown[]) =>
+  name === "visibility"
+    ? values.some((value) => String(value).trim() === "collapse")
+    : !LOOKS.test(name);
 
 type Animated = Element & {
   getAnimations?: (options?: { subtree?: boolean }) => Animation[];
@@ -25,15 +32,33 @@ const finite = (animation: Animation) =>
 const cssName = (key: string) =>
   key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
-const moves = (animation: Animation): boolean => {
-  if ("transitionProperty" in animation) {
-    return MOVES.test(String((animation as CSSTransition).transitionProperty));
-  }
-  const keyframes =
+export const moves = (animation: Animation): boolean => {
+  const keyframes: Record<string, unknown>[] =
     (animation.effect as KeyframeEffect | null)?.getKeyframes?.() ?? [];
-  return keyframes.some((keyframe) =>
-    Object.keys(keyframe).some((key) => MOVES.test(cssName(key))),
+  if ("transitionProperty" in animation) {
+    const name = String((animation as CSSTransition).transitionProperty);
+    return movesProperty(name, keyframes.map((keyframe) => keyframe[name]));
+  }
+  const keys = [...new Set(keyframes.flatMap((keyframe) => Object.keys(keyframe)))].filter(
+    (key) => !KEYFRAME_TIMING.has(key),
   );
+  if (keys.length === 0) {
+    return true;
+  }
+  return keys.some((key) =>
+    movesProperty(key.startsWith("--") ? key : cssName(key), keyframes.map((keyframe) => keyframe[key])),
+  );
+};
+
+const playStates = (animations: Animation[]) =>
+  new Map(animations.map((animation) => [animation, animation.playState] as const));
+
+const endMove = (animation: Animation): void => {
+  if (finite(animation)) {
+    animation.finish();
+  } else {
+    animation.cancel();
+  }
 };
 
 const carry = (
@@ -59,7 +84,7 @@ const carry = (
 export default class PresencePlayer {
   protected _motions = new Map<Element, Motion>();
 
-  protected _before = new WeakMap<Element, Set<Animation>>();
+  protected _before = new WeakMap<Element, Map<Animation, AnimationPlayState>>();
 
   protected _carried = new Map<Element, Animation[]>();
 
@@ -95,7 +120,7 @@ export default class PresencePlayer {
     const current = this.animations(element);
     const before =
       (presence === "show" ? this._before.get(element) : undefined) ??
-      new Set(current);
+      playStates(current);
     this._before.delete(element);
     const initial = new Map(
       current
@@ -111,18 +136,18 @@ export default class PresencePlayer {
     if (carried.length > 0) {
       this._carried.set(element, carried);
     }
+    const resumed = (animation: Animation) =>
+      before.has(animation) &&
+      before.get(animation) !== "running" &&
+      animation.playState === "running";
     const started = [
-      ...after.filter((animation) => !before.has(animation)),
+      ...after.filter((animation) => !before.has(animation) || resumed(animation)),
       ...carried,
     ];
     if (this.reducedMotion()) {
       for (const animation of started) {
         if (moves(animation)) {
-          if (finite(animation)) {
-            animation.finish();
-          } else {
-            animation.cancel();
-          }
+          endMove(animation);
         }
       }
     }
@@ -216,7 +241,7 @@ export default class PresencePlayer {
   change(element: Element, presence: string | null): () => void {
     this._before.delete(element);
     if (presence === "initial") {
-      const before = new Set(this.animations(element));
+      const before = playStates(this.animations(element));
       this._before.set(element, before);
       this.end(element);
       return () => {
