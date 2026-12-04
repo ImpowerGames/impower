@@ -170,17 +170,18 @@ describe("a live story VM across jobs", () => {
     expect(vm.entries(id)).toBeNull();
   });
 
-  test("charges a checkpoint for the earlier keyframe its bridge keeps alive", async () => {
+  test("lets a released keyframe go although a later keyframe was bridged from it", async () => {
     const { vm } = testVm(ROOT, {}, fixedHost());
-    const data = "x".repeat(256 * 1024);
-    expect(vm.setGlobal("hud", { data })).toEqual({ ok: true });
+    expect(vm.setGlobal("hud", { data: "x".repeat(256 * 1024) })).toEqual({ ok: true });
     const old = vm.capture("keyframe");
+    const oldImage = new WeakRef(vm.imageOf(old)!);
     expect(vm.setGlobal("hud", {})).toEqual({ ok: true });
     const latest = vm.capture("keyframe");
     vm.releaseSnapshot(old);
     expect(vm.canRestore(old)).toBe(false);
     await nextJob();
-    expect(vm.imageOf(latest)!.previous).not.toBeNull();
-    expect(vm.snapshotsSize([latest])).toBeGreaterThan(data.length * 2);
+    expect(oldImage.deref()).toBeUndefined();
+    expect(vm.imageOf(latest)!.link?.previous ?? null).toBeNull();
+    expect(vm.restore(latest)).toEqual({ ok: true });
   });
 });

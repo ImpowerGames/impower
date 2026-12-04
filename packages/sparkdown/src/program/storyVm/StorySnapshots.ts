@@ -144,6 +144,7 @@ export class StorySnapshots {
     this._aged.delete(id);
     if (image) {
       this._ids.delete(image);
+      image.images.unbridgeTo(image);
     }
   }
 

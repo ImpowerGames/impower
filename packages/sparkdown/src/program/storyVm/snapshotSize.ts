@@ -1,5 +1,5 @@
 import { ObjectValue, StringValue, VariablePointerValue } from "../../runtime/Value";
-import { chainOf, type ProgramImage, type ProgramImages } from "../ProgramImages";
+import type { ProgramImage, ProgramImages } from "../ProgramImages";
 import type { ThreadCopy } from "../ProgramStoryState";
 
 const OBJECT_BYTES = 64;
@@ -132,30 +132,10 @@ const imageParts = (image: ProgramImage): ImageParts => {
   return parts;
 };
 
-const withBridges = (images: readonly ProgramImage[]): Set<ProgramImage> => {
-  const all = new Set(images);
-  const keyframes = new Set<ProgramImage>();
-  const pending = [...all].map((image) => image.keyframe);
-  while (pending.length > 0) {
-    const keyframe = pending.pop()!;
-    if (keyframes.has(keyframe)) {
-      continue;
-    }
-    keyframes.add(keyframe);
-    if (keyframe.previous) {
-      for (const link of chainOf(keyframe.previous)) {
-        all.add(link);
-      }
-      pending.push(keyframe.previous.keyframe);
-    }
-  }
-  return all;
-};
-
 export const snapshotsSize = (owner: ProgramImages, images: readonly ProgramImage[]): number => {
   let bytes = 0;
   const pending: unknown[] = [];
-  for (const image of withBridges(images)) {
+  for (const image of new Set(images)) {
     const parts = imageParts(image);
     bytes += parts.bytes;
     for (const root of parts.roots) {
