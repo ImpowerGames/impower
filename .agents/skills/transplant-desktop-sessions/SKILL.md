@@ -5,7 +5,7 @@ description: Move Claude desktop sessions from one account to another on Windows
 
 # Transplant Claude desktop sessions between accounts
 
-Desktop Code stores each account's Code-tab session list in `<accountId>\<orgId>` subfolders of the sessions folder. Session storage location depends on your Code version: newer installations store sessions in `%LOCALAPPDATA%`, while older ones use `%APPDATA%`. Each folder contains one `local_<uuid>.json` per session, `archived-sessions.idx`, `deleted_*` markers and `scheduled-tasks.json`. Transcripts live in `~/.claude/projects` and are shared across accounts, so only the session list needs moving. `scripts/transplant-desktop-sessions.ps1` auto-detects the location and merges sessions from one account to another.
+Desktop Code stores each account's Code-tab session list in `<accountId>\<orgId>` subfolders of the sessions folder. Session storage location depends on your Code version: newer installations store sessions in `%LOCALAPPDATA%`, while older ones use `%APPDATA%`. Each folder contains one `local_<uuid>.json` per session, `archived-sessions.idx`, `deleted_*` markers and `scheduled-tasks.json`. Transcripts live in `~/.claude/projects` and are shared across accounts, so only the session list needs moving. `.agents/scripts/transplant-desktop-sessions.ps1` auto-detects the location and merges sessions from one account to another.
 
 ## Steps
 
@@ -13,15 +13,15 @@ Desktop Code stores each account's Code-tab session list in `<accountId>\<orgId>
 2. Run from the repository root with `-WhatIf` to see what will happen:
 
 ```sh
-pwsh -File scripts/transplant-desktop-sessions.ps1 -WhatIf
+pwsh -File .agents/scripts/transplant-desktop-sessions.ps1 -WhatIf
 ```
 
-   Windows PowerShell works too: `powershell -File scripts/transplant-desktop-sessions.ps1 -WhatIf`.
+   Windows PowerShell works too: `powershell -File .agents/scripts/transplant-desktop-sessions.ps1 -WhatIf`.
 
 3. The script lists all accounts and orgs, marks the current account with `(current)`, and auto-detects the source (the only other folder with sessions) and target (the current account). Check the detection—it shows session counts and modification times. If the detection is wrong or ambiguous, explicitly name the folders:
 
 ```sh
-pwsh -File scripts/transplant-desktop-sessions.ps1 -SourceAccount <id> -SourceOrg <id> -TargetAccount <id> -TargetOrg <id> -WhatIf
+pwsh -File .agents/scripts/transplant-desktop-sessions.ps1 -SourceAccount <id> -SourceOrg <id> -TargetAccount <id> -TargetOrg <id> -WhatIf
 ```
 
 4. Run again without `-WhatIf` to perform the transfer. The script backs up the target folder to `%TEMP%` first and prints a summary (new, updated, skipped, archived, total).
