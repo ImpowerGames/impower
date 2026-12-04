@@ -4,7 +4,7 @@ import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkPr
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
 import { createStoryVm } from "@impower/sparkdown/src/program/storyVm/StoryVm";
-import type { Define, Host, Vm } from "@impower/sparkdown/src/vm";
+import type { Define, Host } from "@impower/sparkdown/src/vm";
 
 const DEFINES_HOST: Host = {
   log: () => {},
@@ -32,21 +32,11 @@ export function createSynthDefinitionResolver(currentGame?: () => Game | undefin
     defines: readonly Define[];
     defaults: Record<string, unknown> | undefined;
   }>();
-  let inspection: Map<Vm, readonly Define[]> | undefined;
-  const playingDefines = (vm: Vm): readonly Define[] => {
-    if (!inspection) return vm.defines();
-    let defines = inspection.get(vm);
-    if (!defines) {
-      defines = vm.defines();
-      inspection.set(vm, defines);
-    }
-    return defines;
-  };
-  const resolve = (program: SparkProgram, binding: string): Record<string, unknown> | undefined => {
+  return (program: SparkProgram, binding: string): Record<string, unknown> | undefined => {
     const game = currentGame?.();
     if (game?.program === program && game.context[SYNTH_TYPE]) {
       const defaults = getContextEntry(game.context, SYNTH_TYPE, "$default");
-      return binding === "$default" ? defaults : readBinding(playingDefines(game.vm), program, binding, defaults);
+      return binding === "$default" ? defaults : readBinding(game.vm.defines(), program, binding, defaults);
     }
     if (!program.chunks) return undefined;
     let compiled = programs.get(program);
@@ -59,15 +49,4 @@ export function createSynthDefinitionResolver(currentGame?: () => Game | undefin
     return binding === "$default" ? compiled.defaults
       : readBinding(compiled.defines, program, binding, compiled.defaults);
   };
-  return Object.assign(resolve, {
-    inspecting<T>(work: () => T): T {
-      const outer = inspection;
-      inspection = outer ?? new Map();
-      try {
-        return work();
-      } finally {
-        inspection = outer;
-      }
-    },
-  });
 }

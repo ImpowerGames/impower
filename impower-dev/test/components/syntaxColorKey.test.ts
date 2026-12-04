@@ -1,7 +1,7 @@
 import { EditorView } from "@codemirror/view";
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { default: ScriptEditorSection } =
   await import("../../src/modules/spark-editor/components/settings/ScriptEditorSection");
@@ -64,10 +64,11 @@ const keyRows = () =>
 
 const VARIABLE_COLOR = /^var\((--syntax-[a-z-]+)\)$/;
 
-const renderedVariables = () => {
+const renderedVariables = (sampleText: string) => {
   const view = EditorView.findFromDOM(
     host!.querySelector<HTMLElement>("[data-script-sample] .cm-editor")!,
   )!;
+  expect(view.state.doc.toString()).toBe(sampleText);
   const variables = new Set<string>();
   const walker = document.createTreeWalker(
     view.contentDOM,
@@ -85,6 +86,7 @@ const renderedVariables = () => {
     ).toBeDefined();
     variables.add(variable!);
   }
+  expect(variables.size).toBeGreaterThan(0);
   const complete =
     view.viewport.from === 0 && view.viewport.to === view.state.doc.length;
   return { variables, complete };
@@ -134,15 +136,17 @@ describe("the Syntax color key", () => {
   });
 
   for (const tinted of [false, true]) {
-    it.each(SCRIPT_SAMPLES.map((sample) => [sample.value] as const))(
-      `has one row per variable the %s sample renders, with tinted dialogue ${tinted ? "on" : "off"}`,
-      async (value) => {
+    it.each(SCRIPT_SAMPLES)(
+      `has one row per variable the $value sample renders, with tinted dialogue ${tinted ? "on" : "off"}`,
+      async ({ value, text }) => {
         workspaceSettings.setPreference("tintedDialogue", tinted);
         await mountEditor();
         await chooseSample(value);
+        const rendered = await vi.waitFor(() => renderedVariables(text), {
+          timeout: 3000,
+        });
         const rows = keyRows();
         const variables = rows.map((row) => row.variable);
-        const rendered = renderedVariables();
         expect(variables).not.toContain("--syntax-invalid");
         expect(rendered.complete || value === "showcase").toBe(true);
         if (rendered.complete) {

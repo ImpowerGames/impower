@@ -14,6 +14,7 @@ import * as suiteApi from "../../../scripts/test-suite.mjs";
 import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
+import { withReservationClock } from "./fixtures/reservation-clock.mjs";
 
 const coordinator = await import("./fixtures/test-suite-coordinator-adapter.mjs");
 delete process.env.IMPOWER_TEST_POOL;
@@ -32,11 +33,13 @@ const { tolerateClosedOutput } = suiteApi;
   const file = slotFile(root, 2), token = "75937960-789a-4906-9fc3-7da9fd21a0a2";
   const unknown = { version: 2, token, owner: { pid: 800004, start: "dead" }, phase: "launching", run: "missing-proof" };
   const bytes = JSON.stringify(unknown);fs.writeFileSync(file, bytes);
-  const waits = [], began = Date.now();
-  await assert.rejects(acquireWaiting("bounded unknown", { ...live, root, waitMs: 80, pollMs: 10,
-    onWait: row => waits.push(row) }), /recover-reservation.*waited.*Test Suite workflow/);
-  assert.ok(Date.now() - began >= 80);
-  assert.ok(waits.length > 0);assert.equal(waits[0].waiting, "unknown reservation");
+  await withReservationClock(async () => {
+    const waits = [], began = Date.now();
+    await assert.rejects(acquireWaiting("bounded unknown", { ...live, root, waitMs: 80, pollMs: 10,
+      onWait: row => waits.push(row.waiting) }), /recover-reservation.*waited.*Test Suite workflow/);
+    assert.equal(Date.now() - began, 80);
+    assert.deepEqual([...new Set(waits)], ["unknown reservation"]);
+  });
   assert.equal(fs.readFileSync(file, "utf8"), bytes);
   assert.throws(() => recoverReservations({ ...live, root }), /Recovery refused.*unknown/);
   assert.equal(fs.readFileSync(file, "utf8"), bytes);
