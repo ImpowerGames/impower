@@ -18,6 +18,7 @@ import { getHiddenUntilAnimation } from "../../../../spark-dom/src/utils/getHidd
 import { getRevealAnimation } from "../../../../spark-dom/src/utils/getRevealAnimation";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
 import { BeatMarks } from "../utils/BeatMarks";
+import { STREAM_RESERVED_ATTRIBUTE } from "../../../../sparkdown/src/compiler/constants/dataAttributeProps";
 import type { TextInstruction } from "../../../../spark-engine/src/game/core/types/Instruction";
 import type { Animation } from "../../../../spark-engine/src/game/modules/ui/types/Animation";
 import { AnimateElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
@@ -1639,10 +1640,13 @@ export default class UIManager extends Manager {
       this._layoutMotion.settle();
       return undefined;
     }
-    return this._layoutMotion.measure(overlay, () =>
-      ops.some((op) =>
-        namesLayoutTransition(JSON.stringify((op as { params?: unknown }).params ?? null)),
-      ),
+    return this._layoutMotion.measure(
+      overlay,
+      () =>
+        ops.some((op) =>
+          namesLayoutTransition(JSON.stringify((op as { params?: unknown }).params ?? null)),
+        ),
+      (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null,
     );
   }
 

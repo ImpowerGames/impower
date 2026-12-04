@@ -195,12 +195,14 @@ describe("the stream settings `clear` and `carry` (I-2745)", () => {
       pause: 0.4,
       clear: "run",
       carry: 2,
+      stack: "top",
     });
     expect(streamSettings(h.game, "note")).toEqual({
       advance: "click",
       pause: 0.4,
       clear: "never",
       carry: 0,
+      stack: "top",
     });
   });
 });

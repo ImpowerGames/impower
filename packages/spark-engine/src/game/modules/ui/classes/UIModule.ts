@@ -47,6 +47,8 @@ import {
   isAttributeProp,
   isReservedAttribute,
   PRESENCE_ATTRIBUTE,
+  STREAM_RESERVED_ATTRIBUTE,
+  STREAM_STACK_ATTRIBUTE,
   STYLE_IMAGE_ATTRIBUTE,
   toDataAttributeName,
   WIDGET_CONTROL_ATTRIBUTE,
@@ -787,6 +789,10 @@ interface StreamEntryView {
   group: ReactiveGroup;
   scope: ReactiveScope;
   reserved?: boolean;
+  roots: Element[];
+  arriving?: boolean;
+  revealing?: boolean;
+  showing?: Set<Promise<Set<Element>>>;
 }
 
 interface Presented {
@@ -839,6 +845,8 @@ interface MountedStream {
   entries: StreamEntryView[];
   rendered: string[];
   latest?: StreamEntryView;
+  displaced?: boolean;
+  bottom: boolean;
 }
 
 export const INPUT_WIDGETS: Record<
@@ -3415,7 +3423,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected moveElement(element: Element, before: Element | null): void {
+  protected moveElement(element: Element, before: Element | null, force = false): void {
     const parent = element.parent;
     if (!parent) {
       return;
@@ -3423,7 +3431,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const siblings = parent.children;
     const idx = siblings.indexOf(element);
     const beforeIdx = before ? siblings.indexOf(before) : siblings.length;
-    if (idx >= 0 && idx + 1 === beforeIdx) {
+    if (!force && idx >= 0 && idx + 1 === beforeIdx) {
       return;
     }
     parent.moveChildBefore(element, before);
@@ -3963,6 +3971,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     elements: Element[],
     presence: PresenceMotion,
     record?: (element: Element) => Omit<PresenceRecord, "presence">,
+    line: LineWait | null = this.composingLine() ?? null,
   ): Promise<Set<Element>> {
     const bend = this.presenceBend(elements, presence);
     const motions = new Map<Element, PresenceRecord>();
@@ -3971,7 +3980,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       motions.set(element, motion);
       this._presence.set(element, motion);
     }
-    const line = this.composingLine();
     if (bend && line) {
       bend.line = line;
     }
@@ -5501,6 +5509,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _streamElements = new WeakSet<Element>();
 
+  protected _groupTails = new WeakMap<ReactiveGroup, () => Element | null>();
+
   protected mountStream(
     parent: Element,
     node: StreamNode,
@@ -5514,8 +5524,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (parent.parent) {
       this.updateElement(parent, { attributes: follow });
     }
-    const key = this.templatedKeyOf(parent, node, layoutStreams);
-    if (key) {
+    const templated = this.templatedKeyOf(parent, node, layoutStreams);
+    if (templated) {
+      const { key, layout } = templated;
+      const bottom = streamSettings(this._game, layout).stack === "bottom";
+      if (bottom) {
+        this.updateElement(el, { attributes: { [STREAM_STACK_ATTRIBUTE]: "bottom" } });
+      }
       const mounted: MountedStream = {
         key,
         element: el,
@@ -5523,6 +5538,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         scope,
         entries: [],
         rendered: [],
+        bottom,
       };
       scope.streams.push(mounted);
       this.streams.mounted(mounted);
@@ -5534,12 +5550,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     parent: Element,
     node: StreamNode,
     find: typeof layoutStreams,
-  ): string | undefined {
+  ): { key: string; layout: string } | undefined {
     for (const [name, { element }] of this._mountedLayouts) {
       for (let el: Element | null = parent; el; el = el.parent) {
         if (el === element) {
           const index = find(this._game.program?.sparkle, name).indexOf(node);
-          return index >= 0 ? streamKey(name, index) : undefined;
+          return index >= 0 ? { key: streamKey(name, index), layout: name } : undefined;
         }
       }
     }
@@ -5571,7 +5587,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   ): Element {
     const el = this.mountElement(parent, node, scope, before);
     this._castElements.add(el);
-    const key = this.templatedKeyOf(parent, node, layoutCasts);
+    const key = this.templatedKeyOf(parent, node, layoutCasts)?.key;
     if (key) {
       const mounted: MountedCast = { key, element: el, node, scope, views: new Map() };
       scope.casts.push(mounted);
@@ -6624,7 +6640,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const owner = region.owner;
     if (!owner) {
-      return null;
+      return this._groupTails.get(group)?.() ?? null;
     }
     if (owner.kind === "for") {
       const idx = owner.iterations.findIndex(
@@ -6835,8 +6851,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     for (const stream of scope.streams) {
+      const edits = this._screenEdits;
       for (const entry of stream.entries) {
         this.refreshScope(entry.scope, changes);
+      }
+      if (this._screenEdits !== edits) {
+        this.streams.settleRoots(stream);
       }
     }
     for (const cast of scope.casts) {
@@ -10701,6 +10721,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             continue;
           }
           view.reserved = false;
+          if (mount.bottom) {
+            this.mark(view, STREAM_RESERVED_ATTRIBUTE, null);
+          }
           this.showReserved(view);
           if (instant) {
             continue;
@@ -10713,7 +10736,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             atOnce ? { complete: true } : { complete: false, time },
           );
           if (!atOnce && arriving && $.moving() && $.styled("show")) {
-            $.arrive($.collectNodes(view.group));
+            this.arriveView(view);
           }
         }
         if (instant) {
@@ -10726,6 +10749,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const entry = entries[i]!;
           const view = this.build(mount, entry);
           mount.entries.push(view);
+          if (mount.displaced && view.roots.length > 0) {
+            mount.displaced = false;
+            for (const root of view.roots) {
+              $.moveElement(root, null, true);
+            }
+          }
           mount.rendered.push(signatures[i]!);
           if (i < started) {
             this.restate(view, null);
@@ -10736,7 +10765,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           if (i >= started) {
             view.reserved = true;
-            this.restate(view, "hidden");
+            this.restate(view, "hidden", mount.bottom);
             this.write(mount, i, entry, { complete: true });
             continue;
           }
@@ -10760,7 +10789,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             $.moving() &&
             $.styled("show")
           ) {
-            $.arrive($.collectNodes(view.group));
+            this.arriveView(view);
           }
         }
         const live = new Set(mount.rendered.map((_, i) => this.revealKey(mount, i)));
@@ -10846,6 +10875,89 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
+      settleRoots(mount: MountedStream): void {
+        const entries = $._state.streams?.[mount.key]?.entries ?? [];
+        mount.entries.forEach((view, index) => {
+          const roots = $.collectNodes(view.group);
+          if (roots.length === view.roots.length && roots.every((root, i) => root === view.roots[i])) {
+            return;
+          }
+          const earlier = new Set(view.roots);
+          const fresh = roots.filter((root) => !earlier.has(root));
+          view.roots = roots;
+          mount.displaced = true;
+          let anchor = this.after(mount, view);
+          for (let i = roots.length - 1; i >= 0; i -= 1) {
+            if (!earlier.has(roots[i]!)) {
+              $.moveElement(roots[i]!, anchor, true);
+            }
+            anchor = roots[i]!;
+          }
+          if (view.reserved) {
+            this.restate(view, "hidden", mount.bottom);
+            return;
+          }
+          if (view.revealing) {
+            for (const root of fresh) {
+              $.updateElement(root, { style: { visibility: "hidden" } });
+            }
+          }
+          const showing = Boolean(view.showing?.size);
+          if (view.arriving || showing) {
+            for (const root of fresh) {
+              $.updateElement(root, { attributes: $.presenceMark(root, true) });
+            }
+          }
+          if (showing && fresh.length > 0) {
+            this.showView(view, fresh);
+          }
+          const marks = {
+            ...(entries[index]?.carried ? { "data-carried": "" } : {}),
+            ...(view === mount.latest ? { "data-latest": "" } : {}),
+          };
+          if (Object.keys(marks).length > 0) {
+            for (const root of fresh) {
+              $.updateElement(root, { attributes: marks });
+            }
+          }
+        });
+      }
+
+      protected showView(view: StreamEntryView, roots: Element[]): Promise<Set<Element>> {
+        const shown = $.present(roots, "show", undefined, null);
+        const showing = (view.showing ??= new Set());
+        showing.add(shown);
+        void shown.finally(() => showing.delete(shown));
+        return shown;
+      }
+
+      protected arriveView(view: StreamEntryView): void {
+        const roots = $.collectNodes(view.group);
+        for (const root of roots) {
+          $.updateElement(root, { attributes: $.presenceMark(root, true) });
+        }
+        const line = $.composingLine();
+        if (!line) {
+          void this.showView(view, roots);
+          return;
+        }
+        view.arriving = true;
+        $.own(line, {
+          phase: "arrive",
+          start: () => {
+            view.arriving = false;
+            return this.showView(view, $.collectNodes(view.group));
+          },
+          finish: () => {},
+          settle: () => {
+            view.arriving = false;
+            for (const root of $.collectNodes(view.group)) {
+              $.updateElement(root, { attributes: { [PRESENCE_ATTRIBUTE]: null } });
+            }
+          },
+        });
+      }
+
       retime(from: number, to: number): void {
         for (const reveal of [...this._reveals.values(), this._presented]) {
           if (reveal?.time === from) {
@@ -10859,11 +10971,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return `${mount.key}\n${index}\n${mount.rendered[index]}`;
       }
 
-      protected restate(view: StreamEntryView, visibility: "hidden" | null): void {
+      protected restate(
+        view: StreamEntryView,
+        visibility: "hidden" | null,
+        reserved = false,
+      ): void {
         for (const root of $.collectNodes(view.group)) {
           $.updateElement(root, {
             style: { visibility },
-            attributes: { "data-latest": null },
+            attributes: reserved
+              ? { "data-latest": null, [STREAM_RESERVED_ATTRIBUTE]: "" }
+              : { "data-latest": null },
           });
         }
       }
@@ -10875,12 +10993,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected showReserved(view: StreamEntryView): void {
-        const show = () => this.unhide(view);
+        const show = () => {
+          view.revealing = false;
+          this.unhide(view);
+        };
         const line = $.composingLine();
         if (!line) {
           show();
           return;
         }
+        view.revealing = true;
         $.own(line, {
           phase: "arrive",
           start: () => {
@@ -10894,7 +11016,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected mark(
         view: StreamEntryView,
-        attribute: "data-latest" | "data-carried",
+        attribute: "data-latest" | "data-carried" | typeof STREAM_RESERVED_ATTRIBUTE,
         value: string | null,
       ): void {
         for (const root of $.collectNodes(view.group)) {
@@ -10912,7 +11034,23 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const group = template
           ? $.mountChildren(mount.element, [lineLabelled(template, entry)], scope, null)
           : [];
-        return { group, scope };
+        const view: StreamEntryView = { group, scope, roots: $.collectNodes(group) };
+        $._groupTails.set(group, () => this.after(mount, view));
+        return view;
+      }
+
+      protected after(mount: MountedStream, view: StreamEntryView): Element | null {
+        const index = mount.entries.indexOf(view);
+        if (index < 0) {
+          return null;
+        }
+        for (let i = index + 1; i < mount.entries.length; i += 1) {
+          const first = $.firstLiveOfGroup(mount.entries[i]!.group);
+          if (first) {
+            return first;
+          }
+        }
+        return null;
       }
 
       protected write(
