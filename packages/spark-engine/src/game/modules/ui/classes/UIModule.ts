@@ -6704,10 +6704,32 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         text += part.text;
       } else {
         const value = this.evalBinding(part.binding, env);
-        text += value == null ? "" : String(value);
+        text += this.textOf(value);
       }
     }
     return text;
+  }
+
+  protected textOf(value: unknown, within: ReadonlySet<number> = new Set()): string {
+    if (value == null) {
+      return "";
+    }
+    if (!isStoryRef(value) || value.kind !== "table") {
+      return String(value);
+    }
+    if (within.has(value.table)) {
+      return "{...}";
+    }
+    const entries = this._game.vm.entries(value.table);
+    if (!entries) {
+      return "{}";
+    }
+    this.noteReads({ globals: [], tables: [value.table] });
+    const inside = new Set(within).add(value.table);
+    const parts = entries.map(
+      (entry) => `${entry.key} = ${this.textOf(resultOf(entry.value), inside)}`,
+    );
+    return `{${parts.join(", ")}}`;
   }
 
   refreshLayouts(): void {
