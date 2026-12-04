@@ -252,7 +252,7 @@ describe("the reader's reduced-motion setting and moves a line's style change st
       }
       this.playState = "finished";
     };
-    endMove(held as unknown as Animation);
+    expect(() => endMove(held as unknown as Animation)).not.toThrow();
     expect({ state: held.playState, rate: held.playbackRate }).toEqual({ state: "finished", rate: 1 });
     const delayed = new FakeTransition(actor, "", Infinity);
     (delayed.effect as unknown as { getTiming: () => { delay: number } }).getTiming = () => ({ delay: 1000 });
