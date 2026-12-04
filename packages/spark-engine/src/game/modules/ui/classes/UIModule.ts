@@ -792,7 +792,7 @@ interface StreamEntryView {
   roots: Element[];
   arriving?: boolean;
   revealing?: boolean;
-  showing?: Promise<Set<Element>>;
+  showing?: Set<Promise<Set<Element>>>;
 }
 
 interface Presented {
@@ -10863,33 +10863,36 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             return;
           }
           if (view.revealing) {
-            this.restate(view, "hidden");
+            for (const root of fresh) {
+              $.updateElement(root, { style: { visibility: "hidden" } });
+            }
           }
-          if (view.arriving || view.showing) {
+          const showing = Boolean(view.showing?.size);
+          if (view.arriving || showing) {
             for (const root of fresh) {
               $.updateElement(root, { attributes: $.presenceMark(root, true) });
             }
           }
-          if (view.showing && fresh.length > 0) {
+          if (showing && fresh.length > 0) {
             this.showView(view, fresh);
           }
-          if (entries[index]?.carried) {
-            this.mark(view, "data-carried", "");
-          }
-          if (view === mount.latest) {
-            this.mark(view, "data-latest", "");
+          const marks = {
+            ...(entries[index]?.carried ? { "data-carried": "" } : {}),
+            ...(view === mount.latest ? { "data-latest": "" } : {}),
+          };
+          if (Object.keys(marks).length > 0) {
+            for (const root of fresh) {
+              $.updateElement(root, { attributes: marks });
+            }
           }
         });
       }
 
       protected showView(view: StreamEntryView, roots: Element[]): Promise<Set<Element>> {
         const shown = $.present(roots, "show", undefined, null);
-        view.showing = shown;
-        void shown.finally(() => {
-          if (view.showing === shown) {
-            view.showing = undefined;
-          }
-        });
+        const showing = (view.showing ??= new Set());
+        showing.add(shown);
+        void shown.finally(() => showing.delete(shown));
         return shown;
       }
 

@@ -925,6 +925,109 @@ describe("in Chromium, stream arrivals that the stream plays itself (I-3167)", (
   }, 120_000);
 });
 
+const SUCCESSIVE_BADGES = `define RAFFLES as character with
+  name = "RAFFLES"
+end
+
+store badge = 0
+
+function nextBadge()
+  badge = badge + 1
+end
+
+component message {
+  dialogue.steady { slot }
+  if badge == 0 then
+    box.old { text "original badge" }
+  elseif badge == 1 then
+    box.fast { text "instant badge" }
+  else
+    box.slow { text "slow badge" }
+  end
+}
+
+layout phone {
+  thread {
+    stream {
+      message.dialogue { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  stack = bottom
+}
+
+style steady {
+  transition-property = opacity, translate
+  transition-duration = 20s
+  transition-timing-function = linear
+  @initial { opacity = 0; translate = 0 12px }
+}
+
+style slow {
+  transition-property = opacity, translate
+  transition-duration = 20s
+  transition-timing-function = linear
+  @initial { opacity = 0; translate = 0 12px }
+}
+
+scene start
+  [[open phone]]
+  RAFFLES: slight problem
+  RAFFLES: doors locked
+  RAFFLES: any ideas
+end
+`;
+
+const badgeState = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.querySelectorAll<HTMLElement>("#game-ui .stream > .steady")[1];
+    const badge = root?.nextElementSibling as HTMLElement | undefined;
+    const properties = (element?: HTMLElement) =>
+      element
+        ?.getAnimations()
+        .flatMap((animation) => (animation instanceof CSSTransition ? [animation.transitionProperty] : [])) ?? [];
+    return {
+      steady: properties(root),
+      badge: properties(badge),
+      badgeClasses: badge ? [...badge.classList] : [],
+      badgePresence: badge?.getAttribute("data-presence") ?? null,
+      latest: [Boolean(root?.hasAttribute("data-latest")), Boolean(badge?.hasAttribute("data-latest"))],
+    };
+  });
+
+describe("in Chromium, successive replacements beside an arriving root (I-3167)", () => {
+  test("a second replacement root arrives while the unchanged root is still fading", async () => {
+    const page = await open(SUCCESSIVE_BADGES);
+    try {
+      await call(page, "finish");
+      for (let i = 0; i < 3000; i += 1) {
+        if ((await badgeState(page)).steady.includes("opacity")) {
+          break;
+        }
+        await call(page, "tick", 20);
+      }
+      expect((await badgeState(page)).steady).toContain("opacity");
+      await call(page, "evaluate", "nextBadge");
+      const fast = await badgeState(page);
+      expect(fast.badgeClasses).toContain("fast");
+      expect(fast.steady).toContain("opacity");
+      await call(page, "evaluate", "nextBadge");
+      const slow = await badgeState(page);
+      expect(slow.badgeClasses).toContain("slow");
+      expect(slow.steady).toContain("opacity");
+      expect(slow.badgePresence).toBe("show");
+      expect(slow.badge.sort()).toEqual(["opacity", "translate"]);
+      expect(slow.latest).toEqual([true, true]);
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+});
+
 describe("in Chromium, under the reader's reduced-motion setting (I-3167)", () => {
   test("the shown entries jump to their new place and the new entry's fade still plays without its slide", async () => {
     const page = await open(PHONE, "reduce");
