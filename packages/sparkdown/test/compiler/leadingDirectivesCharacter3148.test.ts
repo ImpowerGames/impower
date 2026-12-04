@@ -67,6 +67,9 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     [`${LEAD} ((play music a)) ADA [angry]`, `${LEAD} ((play music a))`, "ADA"],
     [`((stop music # wait) here)) ADA`, "((stop music # wait) here))", "ADA"],
     [`[[show illustration a:night]] ADA`, "[[show illustration a:night]]", "ADA"],
+    [`[[show illustration a # note: later]] ADA`, "[[show illustration a # note: later]]", "ADA"],
+    [`((stop music # note: later)) ADA`, "((stop music # note: later))", "ADA"],
+    [`[[show illustration a # note\\: later]] ADA`, "[[show illustration a # note\\: later]]", "ADA"],
   ])("`%s` reads its directives apart from the name and resolves ada with no warning", (line, directives, name) => {
     const { program, messages, cue } = compileLine(line);
     expect(cue).toEqual({ DialogueCharacterDirectives: directives, DialogueCharacterName: name });
@@ -89,6 +92,7 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     [`${TWO} BOB`, "BOB", { DialogueCharacterDirectives: TWO }],
     [`[show illustration a] ADA`, "[show illustration a] ADA", {}],
     [`[[show illustration a] ADA`, "[[show illustration a] ADA", {}],
+    [`[[Draft ${LEAD} ADA`, `[[Draft ${LEAD} ADA`, {}],
     [`ADA ${LEAD}`, `ADA ${LEAD}`, {}],
   ])("`%s` is read as the name `%s` and warns about that name alone", (line, name, directives) => {
     const { messages, cue } = compileLine(line);
@@ -122,12 +126,29 @@ describe("a dialogue line that starts with directives keeps its character (#3148
 
   test.each([
     [`[[RADIO as ada: Incoming. ${LEAD} Note`, {}, "[[RADIO"],
+    [`[[RADIO as ada: Incoming. ]] Note`, {}, "[[RADIO"],
     [`((RADIO as ada: Incoming. ((play music a)) Note`, {}, "((RADIO"],
     [`${LEAD} [[RADIO as ada: Incoming. ${LEAD} Note`, { DialogueCharacterDirectives: LEAD }, "[[RADIO"],
   ])("`%s: Hello.` keeps its first cue and leaves the body's directive to the body", (line, directives, name) => {
     const { messages, cue } = compileLine(line);
     expect(cue).toEqual({ ...directives, DialogueCharacterName: name });
     expect(warnings(messages)).toEqual([]);
+  });
+
+  test.each([
+    [`[[show illustration a:night]] # note: later`],
+    [`[[show illustration a:night]] # note:`],
+  ])("the directive-only line `%s` is not dialogue", (line) => {
+    const source = `${DEFS}\nscene start\n  ${line}\nend\n`;
+    const names: string[] = [];
+    createSparkdownParser()
+      .parse(source)
+      .iterate({
+        enter: (node) => {
+          if (node.name === "InlineDialogue" || node.name === "BlockDialogue") names.push(node.name);
+        },
+      });
+    expect(names).toEqual([]);
   });
 
   test("a long line of directives with no speaker is rejected as dialogue in one pass", () => {

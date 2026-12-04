@@ -49,9 +49,19 @@ const CUE_TAIL = `(${WS}*)(${WS}[(][^()\\r\\n]*?[)])?($|${WS}*)(${WS}\\[(?:[^\\[
 
 const NON_SPACE = `[^${classBody(parseRanges(ONIGURUMA_SPACE_RANGES))}]`;
 
-const DIRECTIVE_COLON = `:(?!${WS}|$)`;
+const TAG_START = `[#]+(?=$|${WS})`;
 
-const DIRECTIVE = `(?:\\[\\[(?:[^\\[\\]:\\r\\n]|\\[(?!\\[)|\\](?!\\])|${DIRECTIVE_COLON})*\\]\\]|[(][(](?:[^()\\r\\n:]|[(](?![(])|[)](?![)])|${DIRECTIVE_COLON})*[)][)])`;
+const DIRECTIVE_WORD = `\\\\.|:(?!${WS}|$)|[#]+(?![#]|${WS}|$)`;
+
+const BRACKET_TEXT = `(?:${DIRECTIVE_WORD}|[^\\[\\]:#\\\\\\r\\n]|\\[(?!\\[)|\\](?!\\]))`;
+
+const BRACKET_TAG = `(?:${TAG_START}(?:\\\\.|[^\\[\\]\\\\\\r\\n]|\\[(?!\\[)|\\](?!\\]))*)`;
+
+const PAREN_TEXT = `(?:${DIRECTIVE_WORD}|[^()#:\\\\\\r\\n]|[(](?![(])|[)](?![)]))`;
+
+const PAREN_TAG = `(?:${TAG_START}(?:\\\\.|[^()\\\\\\r\\n]|[(](?![(])|[)](?![)]))*)`;
+
+const DIRECTIVE = `(?:\\[\\[${BRACKET_TEXT}*${BRACKET_TAG}?\\]\\]|[(][(]${PAREN_TEXT}*${PAREN_TAG}?[)][)])`;
 
 const DIRECTIVES = `(?:${DIRECTIVE}(?:${WS}*${DIRECTIVE})*)`;
 

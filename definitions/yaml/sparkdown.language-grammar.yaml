@@ -152,19 +152,30 @@ variables:
   # character is the variable to tighten: a slash is a name character unless
   # it opens one of those comments.
   DIALOGUE_CHARACTER_NAME_CHARACTER: (?:\\.|[/](?![/](?:$|{{WS}})|[*])|[^{}:/\\\r\n])
-  DIALOGUE_CHARACTER_HEAD: (?:(?:{{DIALOGUE_CHARACTER_DIRECTIVES}}{{WS}}*)?{{DIALOGUE_CHARACTER_NAME_CHARACTER}}+)
+  # lookaround: a line whose directives are followed by a tag is an AssetLine,
+  # which the dialogue begin is tried before and cannot yield to once it has
+  # read on to a colon, so leading directives lead a cue only when no tag
+  # follows them.
+  DIALOGUE_CHARACTER_HEAD: (?:(?:{{DIALOGUE_CHARACTER_DIRECTIVES}}(?!{{WS}}*{{TAG_START}}){{WS}}*)?{{DIALOGUE_CHARACTER_NAME_CHARACTER}}+)
   # lookaround: both dialogue begins end the cue at a colon followed by
   # whitespace or the line end, and the body's own ImageCommand and
   # AudioCommand open at its next `[[` or `((`. The begin reads its cue before
   # any child rule or `end:` runs, so a leading directive is a tightened
-  # variable: it may hold any other colon (`[[show a:night]]`), but neither the
-  # separator colon nor a second opener, and so never reaches into the body. A
-  # closing bracket stays text unless a second one follows, as in
-  # SPAN_DOUBLE_BRACKET_TEXT and SPAN_DOUBLE_PAREN_TEXT.
-  DIALOGUE_CHARACTER_DIRECTIVE_BRACKET_TEXT: (?:[^\[\]:\r\n]|\[(?!\[)|\](?!\])|:(?!{{WS}}|$))
+  # variable: before its tag it may hold an escaped character and any other
+  # colon (`[[show a:night]]`), but neither the separator colon nor a second
+  # opener, and so never reaches into the body. A run of `#` that does not
+  # start a tag is text. A closing bracket stays text unless a second one
+  # follows, as in SPAN_DOUBLE_BRACKET_TEXT and SPAN_DOUBLE_PAREN_TEXT.
+  DIALOGUE_CHARACTER_DIRECTIVE_BRACKET_TEXT: (?:\\.|[^\[\]:#\\\r\n]|\[(?!\[)|\](?!\])|:(?!{{WS}}|$)|[#]+(?![#]|{{WS}}|$))
+  # lookaround: the tag that ends a directive (DIRECTIVE_TAG) is free text, so
+  # its colons are words; only a second opener or the closer ends it, as
+  # DIALOGUE_CHARACTER_DIRECTIVE_BRACKET_TEXT reads them.
+  DIALOGUE_CHARACTER_DIRECTIVE_BRACKET_TAG: (?:{{TAG_START}}(?:\\.|[^\[\]\\\r\n]|\[(?!\[)|\](?!\]))*)
   # lookaround: as DIALOGUE_CHARACTER_DIRECTIVE_BRACKET_TEXT, for an audio directive.
-  DIALOGUE_CHARACTER_DIRECTIVE_PAREN_TEXT: (?:[^()\r\n:]|[(](?![(])|[)](?![)])|:(?!{{WS}}|$))
-  DIALOGUE_CHARACTER_DIRECTIVE: (?:\[\[{{DIALOGUE_CHARACTER_DIRECTIVE_BRACKET_TEXT}}*\]\]|[(][(]{{DIALOGUE_CHARACTER_DIRECTIVE_PAREN_TEXT}}*[)][)])
+  DIALOGUE_CHARACTER_DIRECTIVE_PAREN_TEXT: (?:\\.|[^()#:\\\r\n]|[(](?![(])|[)](?![)])|:(?!{{WS}}|$)|[#]+(?![#]|{{WS}}|$))
+  # lookaround: as DIALOGUE_CHARACTER_DIRECTIVE_BRACKET_TAG, for an audio directive.
+  DIALOGUE_CHARACTER_DIRECTIVE_PAREN_TAG: (?:{{TAG_START}}(?:\\.|[^()\\\r\n]|[(](?![(])|[)](?![)]))*)
+  DIALOGUE_CHARACTER_DIRECTIVE: (?:\[\[{{DIALOGUE_CHARACTER_DIRECTIVE_BRACKET_TEXT}}*{{DIALOGUE_CHARACTER_DIRECTIVE_BRACKET_TAG}}?\]\]|[(][(]{{DIALOGUE_CHARACTER_DIRECTIVE_PAREN_TEXT}}*{{DIALOGUE_CHARACTER_DIRECTIVE_PAREN_TAG}}?[)][)])
   DIALOGUE_CHARACTER_DIRECTIVES: (?:{{DIALOGUE_CHARACTER_DIRECTIVE}}(?:{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVE}})*)
   DIALOGUE_CHARACTER_NAME_TEXT: (?:(?:\S.*?)?)
   # lookaround: `LuauAlternatorSeparator` takes the `|` that opens an arm, so a block display line written after it (BlockDialogue, BlockWrite, BlockTitle, BlockHeading, BlockTransitional, BlockAction) begins mid-line. No order of `patterns:` reaches it at a line start, a separate rule would lose the node name every reader keys on, taking the bar would take `LuauAlternatorSeparator` from the alternator whose arm readers need it as a direct child, and neither a parent's `end:` nor a tighter variable can recover the bar line's indent. So the lookbehind captures that indent (`\1`) and the bar (`\2`), behind a one-character lookbehind and a negative lookbehind that reads back only over the blanks and one bar before the position, which keep vscode-textmate from scanning to the line start at every position (GRAMMAR.md §16.5); `\3` is the whitespace the begin consumes.
