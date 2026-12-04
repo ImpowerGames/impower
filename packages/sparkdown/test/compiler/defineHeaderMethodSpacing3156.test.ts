@@ -21,6 +21,9 @@ const SPACINGS: [text: string, readings: string[], errors?: string[]][] = [
   ["define X with print(1)\nend\n", ["print:call"]],
   ["define X with   print(1)\nend\n", ["print:call"]],
   ["function outer()\n  define X with --[[c]] print(1)\n  end\nend\n", ["print:call"]],
+  ["function outer()\n  define X with   print(1)\n end\nend\n", ["print:call"]],
+  ["function outer()\n  define X with print(1)\n end\nend\n", ["print:call"]],
+  ["define X with\n  f()\n    return 1\n  --[=====[ a note ]====] g() ]=====]\n  end\nend\n", ["f:method"]],
 ];
 
 const DEFINE_END_AT_HEADER: string[] = [
@@ -87,9 +90,11 @@ describe("the lines below a define header-line method read the same whatever the
       expect(errors(text), stripAnsi(dumpTree(text))).toHaveLength(errorCount);
       expect(withoutStartColumn(errors(text)), stripAnsi(dumpTree(text))).toEqual(withoutStartColumn(errors(`${plain}${STORY}`)));
     });
-    test(`${JSON.stringify(commented)}: engines agree`, async () => {
-      const result = await compareEnginesFull(`${commented}${STORY}`);
-      expect(result.divergences, formatDivergences(commented, result.divergences)).toEqual([]);
+    test(`${JSON.stringify(commented)}: engines agree on it and on its uncommented twin`, async () => {
+      for (const source of [commented, plain]) {
+        const result = await compareEnginesFull(`${source}${STORY}`);
+        expect(result.divergences, formatDivergences(source, result.divergences)).toEqual([]);
+      }
     });
   }
 });
