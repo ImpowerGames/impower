@@ -61,6 +61,13 @@ describe("a speaker after leading directives is named without them, and the line
     expect(beats.map(effects)).toEqual([[["picture"], []], [["picture"], []]]);
   });
 
+  test("a directive ending in a backslash before its closer shows the name the speaker is read from", async () => {
+    const [beat] = await play(`  [[show illustration picture # x\\]]] ADA: Hello. >`, 1);
+    expect(readText(beat, "character_name")).toBe("] ADA");
+    expect(beat?.speaker?.name).toBe("] ADA");
+    expect(effects(beat)).toEqual([["picture"], []]);
+  });
+
   test("a directive in the body does not close an unclosed bracket in the cue", async () => {
     const [beat] = await play(`  RADIO[[ as ada: Incoming. [[show illustration picture]] >`, 1);
     expect(beat?.speaker).toEqual({ name: "RADIO[[", parenthetical: "", character: "ada" });

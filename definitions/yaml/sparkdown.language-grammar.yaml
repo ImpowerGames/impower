@@ -152,32 +152,15 @@ variables:
   # character is the variable to tighten: a slash is a name character unless
   # it opens one of those comments.
   DIALOGUE_CHARACTER_NAME_CHARACTER: (?:\\.|[/](?![/](?:$|{{WS}})|[*])|[^{}:/\\\r\n])
-  # lookaround: a line whose directives are followed by a tag is an AssetLine,
-  # which the dialogue begin is tried before and cannot yield to once it has
-  # read on to a colon. Trying AssetLine first would also take lines such as
-  # `[[show a]] # note: later`, which are dialogue on main, so the order stays
-  # and leading directives lead a cue only when neither another directive nor
-  # a tag follows them; refusing another directive keeps a backtracking
-  # sequence from stopping short of the tag.
+  # lookaround: leading directives lead a cue only when neither a tag nor another directive the cue can read follows them. A line whose directives are followed by a tag is an AssetLine, which the dialogue begin is tried before and cannot yield to once it has read on to a colon; trying AssetLine first would also take lines such as `[[show a]] # note: later`, which are dialogue on main, so the order stays. Refusing a following readable directive keeps a backtracking sequence from stopping short of the tag, while an opener that cannot close before the separator begins the cue's name.
   DIALOGUE_CHARACTER_HEAD: (?:(?:{{DIALOGUE_CHARACTER_DIRECTIVES}}(?!{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVES_END}}){{WS}}*)?{{DIALOGUE_CHARACTER_NAME_CHARACTER}}+)
-  DIALOGUE_CHARACTER_DIRECTIVES_END: (?:{{TAG_START}}|\[\[|[(][(])
-  DIALOGUE_CHARACTER_SEPARATOR: (?::(?:{{WS}}|$))
-  # lookaround: a leading directive reads the strings AssetLine reads as a
-  # directive (IMAGE_COMMAND_CHAR and AUDIO_COMMAND_CHAR up to the first
-  # closer), except that no character of it may begin the cue's separator, the
-  # colon followed by whitespace or the line end that both dialogue begins end
-  # on. The begin reads its cue before any child rule or `end:` runs, so only
-  # this bound keeps a directive from reaching past the cue into the body
-  # (GRAMMAR.md §10.1). A backslash is an escape, or plain text right before
-  # the closer, so each character has one reading and an unclosed opener is
-  # given up without trying every split.
-  DIALOGUE_CHARACTER_IMAGE_CHAR: (?:(?!{{DIALOGUE_CHARACTER_SEPARATOR}}){{DIALOGUE_CHARACTER_IMAGE_TEXT}})
+  DIALOGUE_CHARACTER_DIRECTIVES_END: (?:{{TAG_START}}|{{DIALOGUE_CHARACTER_DIRECTIVE}})
+  # lookaround: the colon BlockDialogue and InlineDialogue end their cue on: one not escaped by a backslash, followed by whitespace, a tag or the line end.
+  DIALOGUE_CHARACTER_SEPARATOR: (?:(?<!\\):(?:{{WS}}|$|{{TAG_START}}))
+  # lookaround: a leading directive holds no closing bracket and reads a backslash as plain text, as the interpreter does when it closes the directive at the first closer, and no character of it may begin the cue's separator: a colon followed by whitespace, a tag or the line end, which BlockDialogue and InlineDialogue end their cue on. The begin reads its cue before any child rule or `end:` runs, so only this bound keeps a directive from reaching past the cue into the body (GRAMMAR.md §10.1).
+  DIALOGUE_CHARACTER_IMAGE_CHAR: (?:(?!{{DIALOGUE_CHARACTER_SEPARATOR}})[^\]\r\n])
   # lookaround: as DIALOGUE_CHARACTER_IMAGE_CHAR, for an audio directive.
-  DIALOGUE_CHARACTER_AUDIO_CHAR: (?:(?!{{DIALOGUE_CHARACTER_SEPARATOR}}){{DIALOGUE_CHARACTER_AUDIO_TEXT}})
-  # lookaround: as DIALOGUE_CHARACTER_IMAGE_CHAR: a backslash is plain text only right before the closer.
-  DIALOGUE_CHARACTER_IMAGE_TEXT: (?:\\.|[^\]\\\r\n]|\\(?=\]))
-  # lookaround: as DIALOGUE_CHARACTER_IMAGE_TEXT, for an audio directive.
-  DIALOGUE_CHARACTER_AUDIO_TEXT: (?:\\.|[^)\\\r\n]|\\(?=[)]))
+  DIALOGUE_CHARACTER_AUDIO_CHAR: (?:(?!{{DIALOGUE_CHARACTER_SEPARATOR}})[^)\r\n])
   DIALOGUE_CHARACTER_DIRECTIVE: (?:\[\[{{DIALOGUE_CHARACTER_IMAGE_CHAR}}*?\]\]|[(][(]{{DIALOGUE_CHARACTER_AUDIO_CHAR}}*?[)][)])
   DIALOGUE_CHARACTER_DIRECTIVES: (?:{{DIALOGUE_CHARACTER_DIRECTIVE}}(?:{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVE}})*)
   DIALOGUE_CHARACTER_NAME_TEXT: (?:(?:\S.*?)?)
