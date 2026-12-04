@@ -6,6 +6,9 @@ import type { LowerContext } from "../context";
 import { findChildByName } from "./alternatorArms";
 import { UNREAD_TOKENS } from "../../utils/unreadTokens";
 import { DEFINE_MEMBERS } from "../../utils/defineStatement";
+import { nodeNameSet } from "../../utils/nodeNameSet";
+
+const SEPARATORS = nodeNameSet(["LuauCommaSeparator", "LuauSemicolonSeparator"]);
 
 const TRIVIA = new Set([
   "Newline",
@@ -196,6 +199,19 @@ export function validateDefineStructure(
   }
   if (!child) return diagnostics;
   if (reachedWith) {
+    const separator = SEPARATORS.has(child.name)
+      ? lineTextSpan(child.from, child.to, ctx)
+      : null;
+    if (separator && onHeaderLine(separator.from)) {
+      diagnostics.push(
+        error(
+          `Unexpected \`${separator.text}\` after \`with\` in the define header. Remove it.`,
+          separator.from,
+          separator.to,
+        ),
+      );
+      return diagnostics;
+    }
     const afterWith = DEFINE_MEMBERS.has(child.name)
       ? null
       : lineTextSpan(child.from, content.to, ctx);
