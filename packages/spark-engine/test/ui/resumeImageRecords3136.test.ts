@@ -73,6 +73,44 @@ const STYLED_CLEARED = story({ clear: true })
   .replace("scene start", "style picture { image = landscape }\n\nscene start")
   .replace("  [[show picture landscape]]\n", "");
 
+const HOVER_STYLED = `define landscape as image with
+  src = "https://example.com/landscape.png"
+end
+
+define other as image with
+  src = "https://example.com/other.png"
+end
+
+define ui as config with
+  layouts_initial = { "textbox" }
+end
+
+screen textbox {
+  frame {
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  dialogue #clear { text }
+}
+
+layout main {
+  picture { image }
+}
+
+style picture {
+  image = landscape
+  @hovered { image = other }
+}
+
+scene start
+  Ready.
+  [[animate picture with shake]] A long enough line to stop at.
+  Finished. >
+end
+`;
+
 const settle = async (h: Harness) => {
   for (let i = 0; i < 5; i += 1) {
     h.game.update({ deltaMS: 10000 } as any);
@@ -116,6 +154,43 @@ const holderAnimateCounts = (h: Harness) =>
   Object.values(liveState(h).styleImage ?? {})
     .map((entry: any) => animates(entry.shows ?? []).length)
     .sort();
+
+const reportStyle = async (h: Harness, image: string) => {
+  const ids = (h.game.module.ui as any).findIds("picture");
+  expect(ids).toHaveLength(1);
+  h.game.connection.receive({
+    jsonrpc: "2.0",
+    method: "ui/style-image",
+    params: { element: ids[0], image },
+  } as any);
+  await flushMicrotasks(30);
+};
+
+const holderRecords = (h: Harness) =>
+  Object.values(liveState(h).styleImage ?? {}).map((entry: any) =>
+    (entry.shows ?? []).map((r: any) => [r.control, r.assets ?? []]),
+  );
+
+const visiblePicture = (h: Harness) => {
+  let visible: unknown;
+  const sent = h.messages
+    .flatMap((m: any) => (m.method === "ui/beat" ? m.params.messages : [m]))
+    .filter((m: any) => m.method === "ui/write-image" && m.params.target === "picture");
+  for (const m of sent) {
+    if (m.params.instructions.length === 0) {
+      visible = undefined;
+    }
+    for (const instruction of m.params.instructions) {
+      if (instruction.control === "hide") {
+        visible = undefined;
+      }
+      if (instruction.content?.imageNames?.length) {
+        visible = instruction.content.imageNames;
+      }
+    }
+  }
+  return visible;
+};
 
 const gateNextBeat = (h: Harness) => {
   const assets = h.game.module.assets;
@@ -294,32 +369,34 @@ describe("redrawing a beat records its pictures once (#3136)", () => {
     expect(pictureRecords(reopened)).toEqual(records);
   });
 
-  test("a resume keeps a later beat's animation on a #clear picture its style supplies", async () => {
-    const reportStyle = async (h: Harness) => {
-      const [element] = (h.game.module.ui as any).findIds("picture");
-      expect(element).toBeDefined();
-      h.game.connection.receive({
-        jsonrpc: "2.0",
-        method: "ui/style-image",
-        params: { element, image: "landscape" },
-      } as any);
-      await flushMicrotasks(30);
-    };
-    const holderRecords = (h: Harness) =>
-      Object.values(liveState(h).styleImage ?? {}).map((entry: any) =>
-        (entry.shows ?? []).map((r: any) => [r.control, r.assets ?? []]),
-      );
+  test("a resume keeps and draws a later beat's animation on a #clear picture its style supplies", async () => {
     const original = await open(STYLED_CLEARED);
-    await reportStyle(original);
+    await reportStyle(original, "landscape");
     expect(holderRecords(original)).toEqual([[["show", ["landscape"]]]]);
     await click(original);
     const expected = [[["show", ["landscape"]], ["animate", []]]];
     expect(holderRecords(original)).toEqual(expected);
+    expect(visiblePicture(original)).toEqual("landscape");
     expect(saved(original).modules.ui.image?.picture).toBeUndefined();
 
     const resumed = await open(STYLED_CLEARED, saveData(original));
-    await reportStyle(resumed);
+    await reportStyle(resumed, "landscape");
     expect(holderRecords(resumed)).toEqual(expected);
+    expect(visiblePicture(resumed)).toEqual("landscape");
+  });
+
+  test("switching the display mode keeps a style picture the player reported after the beat drew", async () => {
+    const h = await open(HOVER_STYLED);
+    await reportStyle(h, "landscape");
+    await click(h);
+    await reportStyle(h, "other");
+    expect(holderRecords(h)).toEqual([[["show", ["other"]]]]);
+    const [element] = (h.game.module.ui as any).findIds("picture");
+    expect(h.game.setStartingDisplayMode("textstream")).toBe(true);
+    await settle(h);
+    expect((h.game.module.ui as any).findIds("picture")).toEqual([element]);
+    expect(holderRecords(h)).toEqual([[["show", ["other"]]]]);
+    expect(visiblePicture(h)).toEqual("other");
   });
 
   test("switching the display mode redraws the shown beat without recording it again", async () => {

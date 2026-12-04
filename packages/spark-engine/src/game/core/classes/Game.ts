@@ -1458,6 +1458,7 @@ export class Game<T extends M = {}> {
       !this._context.system.previewing
     ) {
       const before = this._coordinator.imageRecordsBefore;
+      const current = before ? this.module.ui.imageRecords().styleImage : undefined;
       if (before) {
         this.module.ui.restoreImageRecords(before);
       }
@@ -1465,6 +1466,9 @@ export class Game<T extends M = {}> {
         settled: "restored",
         imageRecordsBefore: before,
       });
+      if (current) {
+        this.module.ui.keepStyleImageRecords(current);
+      }
     }
     const ending = this.shownEnding;
     if (ending) {

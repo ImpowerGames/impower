@@ -2298,6 +2298,38 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
+  redrawStyleImageHolders(target: string, shows: Record<string, ImageState[]>): void {
+    for (const element of this.styleImageReach(target)) {
+      const kept = shows[element.id];
+      if (kept) {
+        this.redrawStyleImageHolder(element, kept);
+      }
+    }
+  }
+
+  keepStyleImageRecords(kept: Record<string, StyleImageRecord>): void {
+    const records = this._state.styleImage;
+    if (!records) {
+      return;
+    }
+    for (const [id, record] of Object.entries(kept)) {
+      const now = records[id];
+      if (!now || JSON.stringify(now) === JSON.stringify(record)) {
+        continue;
+      }
+      records[id] = structuredClone(record);
+      const element = this.findElementById(id);
+      if (element) {
+        this.redrawStyleImageHolder(element, record.shows ?? []);
+      }
+    }
+  }
+
+  protected redrawStyleImageHolder(element: Element, shows: readonly ImageState[]): void {
+    const picture = this.image.shownIn(shows)?.assets.join(" ");
+    void this.image.writeStyle(this.styleImageTarget(element), element, picture, [], true, false);
+  }
+
   forgetStyleImageShows(target: string): void {
     for (const element of this.styleImageReach(target)) {
       delete this._state.styleImage?.[element.id]?.shows;
@@ -9295,6 +9327,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               $._state.image[target] = state;
               await this.applyChanges(target, state, true);
             }
+            $.redrawStyleImageHolders(target, holders[target] ?? {});
           }),
         );
       }
