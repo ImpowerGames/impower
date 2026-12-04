@@ -295,14 +295,31 @@ describe("redrawing a beat records its pictures once (#3136)", () => {
   });
 
   test("a resume keeps a later beat's animation on a #clear picture its style supplies", async () => {
+    const reportStyle = async (h: Harness) => {
+      const [element] = (h.game.module.ui as any).findIds("picture");
+      expect(element).toBeDefined();
+      h.game.connection.receive({
+        jsonrpc: "2.0",
+        method: "ui/style-image",
+        params: { element, image: "landscape" },
+      } as any);
+      await flushMicrotasks(30);
+    };
+    const holderRecords = (h: Harness) =>
+      Object.values(liveState(h).styleImage ?? {}).map((entry: any) =>
+        (entry.shows ?? []).map((r: any) => [r.control, r.assets ?? []]),
+      );
     const original = await open(STYLED_CLEARED);
+    await reportStyle(original);
+    expect(holderRecords(original)).toEqual([[["show", ["landscape"]]]]);
     await click(original);
-    expect(saved(original).shown.image.picture.map((r: any) => r.control)).toEqual(["animate"]);
+    const expected = [[["show", ["landscape"]], ["animate", []]]];
+    expect(holderRecords(original)).toEqual(expected);
     expect(saved(original).modules.ui.image?.picture).toBeUndefined();
-    expect(holderAnimateCounts(original)).toEqual([1]);
 
     const resumed = await open(STYLED_CLEARED, saveData(original));
-    expect(holderAnimateCounts(resumed)).toEqual([1]);
+    await reportStyle(resumed);
+    expect(holderRecords(resumed)).toEqual(expected);
   });
 
   test("switching the display mode redraws the shown beat without recording it again", async () => {
