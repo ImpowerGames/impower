@@ -731,6 +731,24 @@ end
     expect(saved(waiting).modules.ui.styleImage[holderId(waiting)].shows[0].assets).toEqual(["other"]);
   });
 
+  test("a style report of the same picture while a resumed beat waits keeps the holder's saved framing", async () => {
+    const original = await open(CLEARED_HOLDER);
+    await reportStyle(original, "landscape");
+    await click(original);
+    expect(holderShows(original)?.[0]?.at).toBe("left");
+    const save = saveData(original);
+
+    let release: (() => Promise<void>) | undefined;
+    const waiting = await open(CLEARED_HOLDER, save, (h) => {
+      release = gateNextBeat(h);
+    });
+    await reportStyle(waiting, "landscape");
+    const holder = holderId(waiting);
+    expect(saved(waiting).modules.ui.styleImage[holder].shows[0].at).toBe("left");
+    await release!();
+    expect(holderShows(waiting)?.[0]?.at).toBe("left");
+  });
+
   test("a style report received while a resumed beat waits for its assets survives the beat drawing", async () => {
     const original = await open(PERSISTENT_TRAVEL);
     await reportStyle(original, "landscape");

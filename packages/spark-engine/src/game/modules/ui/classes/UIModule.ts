@@ -1376,7 +1376,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return records;
     }
     const styleImage = { ...records.styleImage };
+    const picture = (record: StyleImageRecord | undefined) =>
+      this.image.shownIn(record?.shows ?? [])?.assets.join(" ") ?? "";
     for (const [id, record] of reports) {
+      const carried = styleImage[id];
+      if (carried && picture(carried) === picture(record)) {
+        continue;
+      }
       if (record) {
         styleImage[id] = structuredClone(record);
       } else {
@@ -2573,10 +2579,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     const reports = this._styleReports;
-    const before = reports ? JSON.stringify(this._state.styleImage?.[element.id]) : undefined;
+    const durable = () => (this.state as UIState).styleImage?.[element.id];
+    const before = reports ? JSON.stringify(durable()) : undefined;
     this.applyReceivedStyleImage(element, params);
     if (reports) {
-      const after = this._state.styleImage?.[element.id];
+      const after = durable();
       if (JSON.stringify(after) !== before) {
         reports.set(element.id, structuredClone(after));
       }

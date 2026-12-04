@@ -1468,10 +1468,7 @@ export class Game<T extends M = {}> {
     ) {
       const replaced = this._coordinator;
       const before = replaced.imageRecordsBefore;
-      const carried = replaced.styleImageRecordsAfter;
-      const kept = replaced.presented
-        ? this.module.ui.styleImageRecords()
-        : carried && this.module.ui.withStyleReports(carried);
+      const kept = replaced.presented ? this.module.ui.styleImageRecords() : replaced.styleImageRecordsAfter;
       if (before && replaced.presented) {
         this.module.ui.restoreImageRecords(before);
       }
