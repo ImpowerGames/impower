@@ -18,11 +18,29 @@ jobs:
     uses: ./.github/workflows/changed-paths.yml
     with:
       patterns: |
-        test/**
         .agents/**
         .claude/**
         .codex/**
-        scripts/**
+        scripts/bench/preview-fixture.mjs
+        scripts/detached-launch.mjs
+        scripts/dev-preview.mjs
+        scripts/process-table.mjs
+        scripts/refresh-test-durations.mjs
+        scripts/reviewer-slots.mjs
+        scripts/suite-engine.mjs
+        scripts/test-durations.json
+        scripts/test-suite-aggregate.mjs
+        scripts/test-suite-child-linux.py
+        scripts/test-suite-child-windows.cs
+        scripts/test-suite-child-windows.ps1
+        scripts/test-suite-child.mjs
+        scripts/test-suite-identity.mjs
+        scripts/test-suite-process.mjs
+        scripts/test-suite-receipt.mjs
+        scripts/test-suite.mjs
+        scripts/typecheck-compiler.mjs
+        scripts/typecheck.mjs
+        scripts/vitest-duration-shards.mjs
         AGENTS.md
         CLAUDE.md
         .gitignore
@@ -45,10 +63,12 @@ jobs:
     uses: ./.github/workflows/changed-paths.yml
     with:
       patterns: |
-        test/scripts/**
-        test/agents/skills/clean-worktrees/**
-        test/agents/skills/drive-vscode-web/**
-        test/agents/skills/drive-web-editor/**
+        .agents/scripts/**
+        !.agents/scripts/transplant-desktop-sessions.ps1
+        .agents/test/scripts/**
+        .agents/test/skills/clean-worktrees/**
+        .agents/test/skills/drive-vscode-web/**
+        .agents/test/skills/drive-web-editor/**
         .agents/hooks/**
         .agents/repos.json
         .agents/repos.mjs
@@ -58,13 +78,35 @@ jobs:
         .agents/skills/drive-vscode-web/**
         .agents/skills/drive-web-editor/**
         .agents/skills/review-pr/**
+        .agents/skills/orchestrate-issues/*.mjs
+        .agents/skills/ask-maintainer/*.mjs
+        .agents/skills/references/*.mjs
+        .agents/skills/file-task/SKILL.md
+        .agents/skills/file-bug/references/diagnosis.md
+        .agents/skills/references/runner-filing.md
+        .agents/templates/issues/**
+        .agents/github-app.mjs
         .claude/agents/**
         .claude/reviewer-defaults.json
         .claude/reviewer-models.json
         .codex/**
-        scripts/**
-        !scripts/lowerer-conventions-baseline.json
-        !scripts/transplant-desktop-sessions.ps1
+        scripts/bench/preview-fixture.mjs
+        scripts/detached-launch.mjs
+        scripts/dev-preview.mjs
+        scripts/process-table.mjs
+        scripts/reviewer-slots.mjs
+        scripts/suite-engine.mjs
+        scripts/test-suite-aggregate.mjs
+        scripts/test-suite-child-linux.py
+        scripts/test-suite-child-windows.cs
+        scripts/test-suite-child-windows.ps1
+        scripts/test-suite-child.mjs
+        scripts/test-suite-identity.mjs
+        scripts/test-suite-process.mjs
+        scripts/test-suite-receipt.mjs
+        scripts/test-suite.mjs
+        scripts/typecheck-compiler.mjs
+        scripts/typecheck.mjs
         .gitignore
         package.json
         vscode-sparkdown/package.json
@@ -72,6 +114,7 @@ jobs:
         .vscode/tasks.json
         .github/workflows/hook-tests.yml
         .github/workflows/changed-paths.yml
+        .github/scripts/changed-paths.mjs
         packages/codemirror-vscode-lsp-client/src/shortcutTable.ts
 
   skills-checks:
@@ -90,8 +133,26 @@ jobs:
             /.agents/
             /.claude/
             /.codex/
-            /scripts/
-            /test/
+            /scripts/bench/preview-fixture.mjs
+            /scripts/detached-launch.mjs
+            /scripts/dev-preview.mjs
+            /scripts/process-table.mjs
+            /scripts/refresh-test-durations.mjs
+            /scripts/reviewer-slots.mjs
+            /scripts/suite-engine.mjs
+            /scripts/test-durations.json
+            /scripts/test-suite-aggregate.mjs
+            /scripts/test-suite-child-linux.py
+            /scripts/test-suite-child-windows.cs
+            /scripts/test-suite-child-windows.ps1
+            /scripts/test-suite-child.mjs
+            /scripts/test-suite-identity.mjs
+            /scripts/test-suite-process.mjs
+            /scripts/test-suite-receipt.mjs
+            /scripts/test-suite.mjs
+            /scripts/typecheck-compiler.mjs
+            /scripts/typecheck.mjs
+            /scripts/vitest-duration-shards.mjs
             /.github/scripts/
             /.github/ISSUE_TEMPLATE/
             /.github/workflows/
@@ -109,14 +170,16 @@ jobs:
             /vscode-sparkdown/package.json
             /vscode-sparkdown/scripts/f5.mjs
             vitest.config.ts
+            *.yaml
+            *.yml
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Install skills links
-        run: node scripts/link-agent-skills.mjs
+        run: node .agents/scripts/link-agent-skills.mjs
       - name: Check generated reviewer definitions
-        run: node scripts/generate-reviewer-agents.mjs --check
+        run: node .agents/scripts/generate-reviewer-agents.mjs --check
       - name: Install typescript and yaml so the comment policy check compares its fallback scanners with TypeScript's and the yaml lexer
         if: runner.os == 'Linux'
         run: |
@@ -127,7 +190,7 @@ jobs:
         env:
           COMMENT_POLICY_REQUIRE_TYPESCRIPT: ${{ runner.os == 'Linux' && '1' || '' }}
           COMMENT_POLICY_REQUIRE_YAML: ${{ runner.os == 'Linux' && '1' || '' }}
-        run: node scripts/check-agent-tooling.mjs --tier skills
+        run: node .agents/scripts/check-agent-tooling.mjs --tier skills
 
   driver-checks:
     needs: driver-changes
@@ -145,8 +208,23 @@ jobs:
             /.agents/
             /.claude/
             /.codex/
-            /scripts/
-            /test/
+            /scripts/bench/preview-fixture.mjs
+            /scripts/detached-launch.mjs
+            /scripts/dev-preview.mjs
+            /scripts/process-table.mjs
+            /scripts/reviewer-slots.mjs
+            /scripts/suite-engine.mjs
+            /scripts/test-suite-aggregate.mjs
+            /scripts/test-suite-child-linux.py
+            /scripts/test-suite-child-windows.cs
+            /scripts/test-suite-child-windows.ps1
+            /scripts/test-suite-child.mjs
+            /scripts/test-suite-identity.mjs
+            /scripts/test-suite-process.mjs
+            /scripts/test-suite-receipt.mjs
+            /scripts/test-suite.mjs
+            /scripts/typecheck-compiler.mjs
+            /scripts/typecheck.mjs
             /.github/scripts/
             /.github/workflows/test-suite.yml
             /.github/workflows/comment-check.yml
@@ -165,7 +243,7 @@ jobs:
         with:
           node-version: 24
       - name: Install skills links
-        run: node scripts/link-agent-skills.mjs
+        run: node .agents/scripts/link-agent-skills.mjs
       - name: Confirm Linux supervisor capability
         if: matrix.os == 'ubuntu-latest'
         run: python3 scripts/test-suite-child-linux.py --check
@@ -175,7 +253,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/seed-zip" --no-audit --no-fund --ignore-scripts "fflate@$(node -p "require('./package-lock.json').packages['node_modules/fflate'].version")"
           node -e "require('node:fs').cpSync(require('node:path').join(process.env.RUNNER_TEMP, 'seed-zip', 'node_modules', 'fflate'), 'node_modules/fflate', {recursive: true})"
       - name: Run the drivers tier of the standalone agent tooling checks
-        run: node scripts/check-agent-tooling.mjs --tier drivers
+        run: node .agents/scripts/check-agent-tooling.mjs --tier drivers
       - name: Verify Linux fixture regression control
         if: matrix.os == 'ubuntu-latest'
         shell: node {0}
@@ -183,8 +261,8 @@ jobs:
           const fs = require("node:fs");
           const assert = require("node:assert/strict");
           const { spawnSync } = require("node:child_process");
-          const file = "test/agents/skills/drive-vscode-web/fixture-regression-control.mjs";
-          const source = fs.readFileSync("test/agents/skills/drive-vscode-web/driver.test.mjs", "utf8");
+          const file = ".agents/test/skills/drive-vscode-web/fixture-regression-control.mjs";
+          const source = fs.readFileSync(".agents/test/skills/drive-vscode-web/driver.test.mjs", "utf8");
           const needle = "const FIXTURE_ROOT = path.parse(process.cwd()).root;";
           assert.ok(source.includes(needle), "fixture control must replace the actual root");
           try {
@@ -217,8 +295,23 @@ jobs:
             /.agents/
             /.claude/
             /.codex/
-            /scripts/
-            /test/
+            /scripts/bench/preview-fixture.mjs
+            /scripts/detached-launch.mjs
+            /scripts/dev-preview.mjs
+            /scripts/process-table.mjs
+            /scripts/reviewer-slots.mjs
+            /scripts/suite-engine.mjs
+            /scripts/test-suite-aggregate.mjs
+            /scripts/test-suite-child-linux.py
+            /scripts/test-suite-child-windows.cs
+            /scripts/test-suite-child-windows.ps1
+            /scripts/test-suite-child.mjs
+            /scripts/test-suite-identity.mjs
+            /scripts/test-suite-process.mjs
+            /scripts/test-suite-receipt.mjs
+            /scripts/test-suite.mjs
+            /scripts/typecheck-compiler.mjs
+            /scripts/typecheck.mjs
             /.github/scripts/
             /.github/workflows/test-suite.yml
             /.github/PULL_REQUEST_TEMPLATE.md
@@ -232,19 +325,19 @@ jobs:
         with:
           node-version: 24
       - name: Install skills links
-        run: node scripts/link-agent-skills.mjs
+        run: node .agents/scripts/link-agent-skills.mjs
       - name: Prepare fresh private matching Vitest and coverage-v8 dependencies
         timeout-minutes: 6
-        run: node scripts/fixtures/test-suite-vitest-dependencies.mjs "${{ runner.temp }}" "${{ matrix.vitest }}"
+        run: node .agents/test/scripts/fixtures/test-suite-vitest-dependencies.mjs "${{ runner.temp }}" "${{ matrix.vitest }}"
       - name: Require actual configured API and coverage integration
         env:
           IMPOWER_REQUIRE_VITEST_INTEGRATION: '1'
           IMPOWER_TEST_VITEST_VERSION: ${{ matrix.vitest }}
-        run: node scripts/check-agent-tooling.mjs --only test/scripts/test-suite-api-integration.test.mjs
+        run: node .agents/scripts/check-agent-tooling.mjs --only .agents/test/scripts/test-suite-api-integration.test.mjs
       - name: Verify redgreen against the installed Vitest version
         env:
           IMPOWER_REQUIRE_VITEST_INTEGRATION: '1'
-        run: node scripts/check-agent-tooling.mjs --only test/agents/skills/drive-web-editor/redgreen.test.mjs
+        run: node .agents/scripts/check-agent-tooling.mjs --only .agents/test/skills/drive-web-editor/redgreen.test.mjs
       - name: Retain admitted dependency and actual API evidence
         if: always() && env.IMPOWER_TEST_VITEST_DEPENDENCIES != ''
         uses: actions/upload-artifact@v4

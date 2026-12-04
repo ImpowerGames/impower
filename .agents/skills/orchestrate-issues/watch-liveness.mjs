@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { alive, currentIdentity } from "../../../scripts/review-job-store.mjs";
+import { alive, currentIdentity } from "../../scripts/review-job-store.mjs";
 import { processIdentity } from "../../../scripts/reviewer-slots.mjs";
 
 const S_IFSOCK = 0o140000;

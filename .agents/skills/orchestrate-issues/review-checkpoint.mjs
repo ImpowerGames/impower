@@ -5,10 +5,10 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { readJson } from "../../../scripts/review-job-store.mjs";
+import { readJson } from "../../scripts/review-job-store.mjs";
 import { assertLiveWatch } from "./watch-liveness.mjs";
-import { reviewJobFiles } from "../../../scripts/review-job-root.mjs";
-import { readJournalRows, reviewAccounting, tallyRounds } from "../../../scripts/agent-handoff.mjs";
+import { reviewJobFiles } from "../../scripts/review-job-root.mjs";
+import { readJournalRows, reviewAccounting, tallyRounds } from "../../scripts/agent-handoff.mjs";
 import { readRepos } from "../../repos.mjs";
 import { requestFacts } from "../ask-maintainer/maintainer-request.mjs";
 import { branchTicket, heldRequest, releaseRaised, launchDirOf, postedReviewRounds, readRecord, repositoriesOf, requestsTracker, startRepositories, updateRecord } from "./issue-run.mjs";
@@ -61,7 +61,7 @@ export function roundState(journals) {
   for (const l of accounting.launches) {
     const { exited, notStarted, ended, service, drained, running, confirmedAbsent, reserved } = l.evidence;
     const where = `${l.file}: reviewer launch ${l.index} of round ${l.round}`;
-    if (service && !drained) blockers.push(`${where} started a delegated execution service whose shutdown is not confirmed (executionDrained ${ended?.executionDrained ?? "missing"}), so its commands may still run${ended ? `; once they have exited, record that with node scripts/agent-handoff.mjs confirm-drained ${l.file}` : ""}`);
+    if (service && !drained) blockers.push(`${where} started a delegated execution service whose shutdown is not confirmed (executionDrained ${ended?.executionDrained ?? "missing"}), so its commands may still run${ended ? `; once they have exited, record that with node .agents/scripts/agent-handoff.mjs confirm-drained ${l.file}` : ""}`);
     else if (!exited && running && !confirmedAbsent) blockers.push(`${where} has no exited row`);
     else if (!exited && !running && reserved && l.terminal && notStarted?.slotReleased !== true) blockers.push(`${where} reserved a slot but recorded neither its start nor its exit, so a reviewer may still run`);
     l.exitedAt = exited?.time ?? null;
