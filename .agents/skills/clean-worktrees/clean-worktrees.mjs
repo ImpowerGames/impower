@@ -7,9 +7,9 @@ import { fileURLToPath } from "node:url";
 import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, checkoutStateFiles, driverHome } from "../drive-web-editor/session-dir.mjs";
 import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { ticketsRepo } from "../../repos.mjs";
-import { NOT_JOB_STATE, jobRootOf } from "../../../scripts/review-job-root.mjs";
+import { NOT_JOB_STATE, jobRootOf } from "../../scripts/review-job-root.mjs";
 import { processIdentity } from "../../../scripts/reviewer-slots.mjs";
-import { removeTreeEntries } from "../../../scripts/link-safe-removal.mjs";
+import { removeTreeEntries } from "../../scripts/link-safe-removal.mjs";
 
 const norm = (p) => {
   const r = path.resolve(p);
