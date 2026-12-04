@@ -76,6 +76,57 @@ layout main {
     expect(texts.filter((t) => t.startsWith("alone: ")).at(-1)).toBe("alone: function");
   });
 
+  test("an attribute bound to a table or a function shows the same text", async () => {
+    const h = createHarness(
+      `function greet()
+  return "hi"
+end
+store hero = { name = "Ada", greet = greet }
+
+layout main {
+  text "a" #aria-label={hero}
+  text "b" #aria-label={greet}
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const labels = flattenMessages(h.messages)
+      .map((m: any) => m.params?.attributes?.["aria-label"])
+      .filter((t: unknown) => typeof t === "string");
+    expect(labels).toContain("{name = Ada, greet = function}");
+    expect(labels).toContain("function");
+  });
+
+  test("a change inside a table updates an attribute bound to it", async () => {
+    const h = createHarness(
+      `store hero = { stats = { hp = 3 } }
+function hurt()
+  hero.stats.hp = 2
+end
+
+layout main {
+  text "a" #aria-label={hero}
+  button "Hurt" @click=hurt
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const buttonId = h.observedElementIds()[0];
+    expect(buttonId).toBeTruthy();
+    h.reset();
+    h.emitEvent("click", buttonId!);
+    await flushMicrotasks(10);
+    const updated = h
+      .snapshotFiltered("ui/update")
+      .map((m: any) => m.params?.attributes?.["aria-label"])
+      .filter((t: unknown) => typeof t === "string");
+    expect(updated.at(-1)).toBe("{stats = {hp = 2}}");
+  });
+
   test("a table that contains itself shows its inner reference as {...}", async () => {
     const h = createHarness(
       `store hero = { name = "Ada" }
