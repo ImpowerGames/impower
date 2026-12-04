@@ -24,10 +24,22 @@ const MOVING = [
   "--tilt",
 ];
 
-const LOOKING = ["opacity", "color", "background-color", "border-top-color", "box-shadow", "visibility"];
+const LOOKING = ["opacity", "color", "background-color", "border-top-color", "box-shadow", "visibility", "pointer-events", "cursor", "z-index"];
 
 const keyframed = (keyframes: Record<string, unknown>[]) =>
   ({ effect: { getKeyframes: () => keyframes, getComputedTiming: () => ({ endTime: 200 }) } }) as unknown as Animation;
+
+const withKeyframes = (transition: FakeTransition, keyframes: Record<string, unknown>[]) => {
+  (transition.effect as { getKeyframes?: () => Record<string, unknown>[] }).getKeyframes = () => keyframes;
+  return transition;
+};
+
+const cssAnimation = (target: Element, name: string, keyframes: Record<string, unknown>[], duration = 400) => {
+  const animation = withKeyframes(new FakeTransition(target, "", duration), keyframes) as FakeTransition & { animationName?: string };
+  delete (animation as { transitionProperty?: string }).transitionProperty;
+  animation.animationName = name;
+  return animation;
+};
 
 const SPOTS = `define ui as config with
   layouts_initial = { }
@@ -91,12 +103,18 @@ const stageTransitions = async (reduced: boolean) => {
   const earlier = new FakeTransition(actor, "left", 180);
   const gaps = MOVING.map((property) => new FakeTransition(actor, property, 180));
   const looks = LOOKING.map((property) => new FakeTransition(actor, property, 180));
+  const collapse = withKeyframes(new FakeTransition(actor, "visibility", 500), [{ visibility: "visible" }, { visibility: "collapse" }]);
+  const hiding = withKeyframes(new FakeTransition(actor, "visibility", 500), [{ visibility: "visible" }, { visibility: "hidden" }]);
+  const slide = cssAnimation(actor, "slide", [{ offset: 0, translate: "0 0" }, { offset: 1, translate: "40px 0" }]);
+  const glow = cssAnimation(actor, "glow", [{ offset: 0, opacity: "0", pointerEvents: "none" }, { offset: 1, opacity: "1", pointerEvents: "auto" }]);
+  const bob = cssAnimation(actor, "bob", [{ offset: 0, translate: "0 0" }, { offset: 1, translate: "0 4px" }], Infinity);
+  const extra = { collapse, hiding, slide, glow, bob };
   (doc as any).getAnimations = () => {
     const narrated = doc.querySelector(".action")?.textContent?.includes("Narration.");
-    return (narrated ? [earlier, move, fade, ...gaps, ...looks] : [earlier]).filter((t) => t.playState === "running");
+    return (narrated ? [earlier, move, fade, ...gaps, ...looks, ...Object.values(extra)] : [earlier]).filter((t) => t.playState === "running");
   };
   await play(h, { text: { action: [{ text: "Narration." }] } });
-  return { move, fade, earlier, gaps, looks };
+  return { move, fade, earlier, gaps, looks, extra };
 };
 
 describe("the reader's reduced-motion setting and moves a line's style change starts (#2749)", () => {
@@ -111,6 +129,17 @@ describe("the reader's reduced-motion setting and moves a line's style change st
     );
     expect(fade.playState).toBe("running");
     expect(earlier.playState).toBe("running");
+  });
+
+  test("a CSS animation a style change starts ends when it moves, and a collapse is a move while a plain hide is not", async () => {
+    const { extra } = await stageTransitions(true);
+    expect(Object.fromEntries(Object.entries(extra).map(([name, animation]) => [name, animation.playState]))).toEqual({
+      collapse: "finished",
+      hiding: "running",
+      slide: "finished",
+      glow: "running",
+      bob: "idle",
+    });
   });
 
   test("a move that a showing notification starts outside any beat ends at once, and its fade still plays", async () => {
@@ -128,6 +157,9 @@ describe("the reader's reduced-motion setting and moves a line's style change st
     expect(moves(keyframed([{ ...timing, cssOffset: "path('M0 0 L10 0')" }]))).toBe(true);
     expect(moves(keyframed([{ ...timing, "--tilt": "4deg" }]))).toBe(true);
     expect(moves(keyframed([{ ...timing, zoom: "1.2" }]))).toBe(true);
+    expect(moves(keyframed([{ ...timing, opacity: "0", pointerEvents: "none" }, { ...timing, opacity: "1", pointerEvents: "auto" }]))).toBe(false);
+    expect(moves(keyframed([{ ...timing, visibility: "visible" }, { ...timing, visibility: "hidden" }]))).toBe(false);
+    expect(moves(keyframed([{ ...timing, visibility: "visible" }, { ...timing, visibility: "collapse" }]))).toBe(true);
   });
 
   test("without the setting the move plays on", async () => {

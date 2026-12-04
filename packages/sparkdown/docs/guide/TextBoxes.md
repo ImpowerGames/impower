@@ -332,7 +332,7 @@ end
 
 - The `[earlier]` messages are already there when the thread opens. Their variant has a typewriter with `letter_pause = 0`, its template has no typing dots, and its `@initial` is its settled look, so each one is on screen the moment it starts, and `>>` moves straight on to the next.
 - Sam's reply types out and waits for a click, because it ends with `>`.
-- Each received message shows its typing dots, then its text. The first one after a waiting reply starts when the reader clicks, and each received message after it in the same run starts `pause` after the one before it finishes, so `doors locked` follows `slight problem` 0.6s later.
+- Each received message shows its typing dots, then its text. A message after a line that waits, such as `slight problem` after `Why not? >`, starts when the reader clicks. A message after a line that ends with `>>` starts the moment that line finishes. Any other message starts `pause` after the line before it finishes, so `doors locked` follows `slight problem` 0.6s later.
 - At `maybe`, a new run starts and the thread clears: the older messages fade out over 220ms, Sam's last question is carried and moves to the top by its `layout` transition, and then the dots for `maybe` appear.
 - `You know how to pick lo--` is cut off: it ends with `>>`, so Mia's answer follows it at once, with no pause and no click.
 

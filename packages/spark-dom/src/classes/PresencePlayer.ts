@@ -5,11 +5,14 @@ import {
 import type AnimationHold from "./AnimationHold";
 
 const LOOKS =
-  /^(?:opacity|fill-opacity|stroke-opacity|stop-opacity|flood-opacity|(?:[a-z]+-)*color|fill|stroke|filter|backdrop-filter|box-shadow|text-shadow|mix-blend-mode|visibility)$/;
+  /^(?:opacity|fill-opacity|stroke-opacity|stop-opacity|flood-opacity|(?:[a-z]+-)*color|fill|stroke|filter|backdrop-filter|box-shadow|text-shadow|mix-blend-mode|pointer-events|cursor|z-index|user-select|touch-action|will-change|isolation)$/;
 
 const KEYFRAME_TIMING = new Set(["offset", "computedOffset", "easing", "composite"]);
 
-const movesProperty = (name: string) => !LOOKS.test(name);
+const movesProperty = (name: string, values: unknown[]) =>
+  name === "visibility"
+    ? values.some((value) => String(value).trim() === "collapse")
+    : !LOOKS.test(name);
 
 type Animated = Element & {
   getAnimations?: (options?: { subtree?: boolean }) => Animation[];
@@ -30,16 +33,26 @@ const cssName = (key: string) =>
   key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
 export const moves = (animation: Animation): boolean => {
-  if ("transitionProperty" in animation) {
-    return movesProperty(String((animation as CSSTransition).transitionProperty));
-  }
-  const keyframes =
+  const keyframes: Record<string, unknown>[] =
     (animation.effect as KeyframeEffect | null)?.getKeyframes?.() ?? [];
-  return keyframes.some((keyframe) =>
-    Object.keys(keyframe).some(
-      (key) => !KEYFRAME_TIMING.has(key) && movesProperty(key.startsWith("--") ? key : cssName(key)),
-    ),
+  if ("transitionProperty" in animation) {
+    const name = String((animation as CSSTransition).transitionProperty);
+    return movesProperty(name, keyframes.map((keyframe) => keyframe[name]));
+  }
+  const keys = new Set(keyframes.flatMap((keyframe) => Object.keys(keyframe)));
+  return [...keys].some(
+    (key) =>
+      !KEYFRAME_TIMING.has(key) &&
+      movesProperty(key.startsWith("--") ? key : cssName(key), keyframes.map((keyframe) => keyframe[key])),
   );
+};
+
+export const endMove = (animation: Animation): void => {
+  if (finite(animation)) {
+    animation.finish();
+  } else {
+    animation.cancel();
+  }
 };
 
 const carry = (
@@ -124,11 +137,7 @@ export default class PresencePlayer {
     if (this.reducedMotion()) {
       for (const animation of started) {
         if (moves(animation)) {
-          if (finite(animation)) {
-            animation.finish();
-          } else {
-            animation.cancel();
-          }
+          endMove(animation);
         }
       }
     }
