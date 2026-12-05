@@ -44,7 +44,6 @@ import { Mode } from "../typecheck/Module";
 import { SparkdownTypechecker } from "../typecheck/SparkdownTypechecker";
 import { configTypecheckSetting, frontMatterTypecheckSetting, unknownModeMessage } from "../typecheck/typecheckSettings";
 import { STDLIB_SIGNATURES } from "../../runtime/StdLibSignatures";
-import { executionWatch } from "../../runtime/ExecutionWatch";
 import { setStructField } from "../../runtime/StructDefinition";
 import { fontFileNameOf } from "../../attributes/fontFileName";
 import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
@@ -491,16 +490,9 @@ function getCompiledPrelude(): {
       } as any,
     ],
   });
-  const watcher = executionWatch.listener;
-  executionWatch.listener = null;
-  let result: ReturnType<SparkdownCompiler["compile"]>;
-  try {
-    result = compiler.compile({
-      textDocument: { uri: BUILTINS_PRELUDE_URI },
-    });
-  } finally {
-    executionWatch.listener = watcher;
-  }
+  const result = compiler.compile({
+    textDocument: { uri: BUILTINS_PRELUDE_URI },
+  });
   _cachedPrelude = {
     context: result.program.context ?? {},
     root: result.program.chunks,

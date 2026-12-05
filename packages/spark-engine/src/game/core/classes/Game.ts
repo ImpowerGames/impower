@@ -20,6 +20,7 @@ import type {
   Choice,
   Diagnostic,
   Ending as StoryEnding,
+  Frame as StoryFrame,
   Host,
   Literal,
   RunResult,
@@ -27,7 +28,10 @@ import type {
   SnapshotId,
   Standing,
   Stop,
+  TableEntry,
   Value,
+  ValueRef,
+  VariableScope,
   Vm,
   WatchedCapture,
 } from "@impower/sparkdown/src/vm";
@@ -56,7 +60,6 @@ import {
   routeDecisions,
   type ScriptStructure,
 } from "@impower/sparkdown/src/compiler/utils/routeDecisions";
-import { valueOfLiteral } from "@impower/sparkdown/src/program/startingValues";
 import {
   globalsDeclaredBy,
   parametersOf,
@@ -101,14 +104,6 @@ import {
 import { ambientReads } from "@impower/sparkdown/src/runtime/AmbientReads";
 import { storyDraws } from "@impower/sparkdown/src/runtime/StoryRandom";
 import { ErrorType as InkErrorType } from "@impower/sparkdown/src/runtime/Error";
-import type { CallStack } from "@impower/sparkdown/src/runtime/CallStack";
-import { InkObject } from "@impower/sparkdown/src/runtime/Object";
-import { PushPopType } from "@impower/sparkdown/src/runtime/PushPop";
-import {
-  NullValue,
-  ObjectValue,
-  VariablePointerValue,
-} from "@impower/sparkdown/src/runtime/Value";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
 import { beatIndexIn } from "../../modules/assets/utils/previewWindow";
 import {
@@ -546,9 +541,9 @@ export class Game<T extends M = {}> {
 
   protected _objectVariableRefMap = new Map<number, object>();
 
-  protected _objectVariableOrigins = new Map<number, VariableOrigin>();
+  protected _tableVariableRefs = new Map<number, number>();
 
-  protected _tableRecords = new WeakMap<object, string[]>();
+  protected _objectVariableOrigins = new Map<number, VariableOrigin>();
 
   protected _startFrom?: {
     file: string;
@@ -598,7 +593,7 @@ export class Game<T extends M = {}> {
 
   protected _lineBreakAddresses = new Set<number>();
   protected _functionBreakAddresses = new Set<number>();
-  protected _breakAddresses = new Set<number>();
+  protected _breakAddresses: ProgramAddress[] = [];
   protected _steppingInThroughEntry = false;
   protected _entryCode: { root: unknown; addresses: Set<number> } | null =
     null;
@@ -1789,10 +1784,9 @@ export class Game<T extends M = {}> {
   }
 
   protected joinBreakAddresses() {
-    this._breakAddresses = new Set([
-      ...this._lineBreakAddresses,
-      ...this._functionBreakAddresses,
-    ]);
+    this._breakAddresses = [
+      ...new Set([...this._lineBreakAddresses, ...this._functionBreakAddresses]),
+    ];
   }
 
   protected programBreakpoint(
@@ -1846,17 +1840,17 @@ export class Game<T extends M = {}> {
     breakpoints: { file: string; line: number }[],
   ) {
     this._requestedBreakpoints.lines = breakpoints;
-    const program = this.programStory;
+    const root = this.root;
     this._lineBreakAddresses = new Set();
     const actual = breakpoints.map((b) => {
-      const address = program.root.addressAt(b.file, b.line, {
+      const address = root.addressAt(b.file, b.line, {
         functions: true,
       });
       const at =
         address === undefined
           ? undefined
-          : program.root.position(chunkOfAddress(address));
-      if (at && !runsAfterReset(program.root, at.sequence)) {
+          : root.position(chunkOfAddress(address));
+      if (at && !runsAfterReset(root, at.sequence)) {
         return this.programBreakpoint(
           undefined,
           "A declaration runs before the story starts",
@@ -1878,12 +1872,11 @@ export class Game<T extends M = {}> {
     functionBreakpoints: { name: string }[],
   ) {
     this._requestedBreakpoints.functions = functionBreakpoints;
-    const program = this.programStory;
     this._functionBreakAddresses = new Set();
     const actual = functionBreakpoints.map((b) => {
       const declared = this._program.functionLocations?.[b.name];
       const address = programFunctionAddress(
-        program.root,
+        this.root,
         b.name,
         declared && this._scripts[declared[0]] !== undefined
           ? {
@@ -1907,23 +1900,24 @@ export class Game<T extends M = {}> {
 
   protected updateDataBreakpointsMap(dataBreakpoints: { dataId: string }[]) {
     this._requestedBreakpoints.data = dataBreakpoints;
-    const program = this.programStory;
+    const root = this.root;
+    const globals = new Set(
+      (this._vm.variables({ kind: "globals" }) ?? []).map((v) => v.name),
+    );
     const watches: typeof this._dataWatches = [];
     const actual = dataBreakpoints.map((b) => {
       const dot = b.dataId.lastIndexOf(".");
       const scope = dot < 0 ? undefined : b.dataId.slice(0, dot);
       const name = dot < 0 ? b.dataId : b.dataId.slice(dot + 1);
       const { assignments, declarations } = programAssignmentAddresses(
-        program.root,
+        root,
         b.dataId,
         (symbol, isFunction) =>
-          isFunction
-            ? program.root.labelOf(symbol)
-            : program.flowName(symbol),
+          isFunction || symbol >= 0 ? root.labelOf(symbol) : "global decl",
       );
       const exists =
         scope === undefined
-          ? program.state.variablesState.globalEntries.has(name)
+          ? globals.has(name)
           : assignments.length > 0 || declarations.length > 0;
       if (!exists) {
         return this.programBreakpoint(
@@ -3659,21 +3653,20 @@ export class Game<T extends M = {}> {
   }
 
   protected stoppedDepth(): number {
-    const state = this.story.state;
-    const depth = state.callstackDepth;
-    const frames = this.story.debugFrames(
-      state.callStack.currentThread.threadIndex,
-      this.lastExecutedAddress() ?? -1,
-    );
+    const depth = this._vm.standing().callDepth;
+    const thread = this.currentThread();
+    const frames = thread === null ? null : this._vm.frames(thread);
     return frames && this.visibleFrameCount(frames) < frames.length
       ? depth - 1
       : depth;
   }
 
-  protected visibleFrameCount(frames: { address: number }[]): number {
+  protected visibleFrameCount(
+    frames: readonly { address: ProgramAddress | null }[],
+  ): number {
     const top = frames.at(-1);
     const caller = frames.at(-2);
-    return top && caller && top.address >= 0 && top.address === caller.address
+    return top && caller && top.address !== null && top.address === caller.address
       ? frames.length - 1
       : frames.length;
   }
@@ -3853,8 +3846,8 @@ export class Game<T extends M = {}> {
           callbackSteps: budget,
           callDepth: this._callDepthLimit,
           tunnelAtBase: this._tunnelEndsAtBase ? "end" : "error",
-          recordExecuted: this._breakAddresses.size > 0,
           recordBeatAddresses: true,
+          breakpoints: this._breakAddresses,
           watches: this._dataWatches.length > 0 ? "check" : "ignore",
         });
         this._executionStepsRemaining -= Math.max(0, run.steps - 1);
@@ -3863,9 +3856,7 @@ export class Game<T extends M = {}> {
         if (overran) {
           continue;
         }
-        const hit =
-          run.executed.some((address) => this._breakAddresses.has(address)) ||
-          run.breaks.some((hit) => hit.kind === "write");
+        const hit = run.breaks.length > 0;
         if (run.stop.kind === "depthLimit") {
           this._vm.end();
           this.Error(
@@ -4844,110 +4835,100 @@ export class Game<T extends M = {}> {
     named?: string,
   ): Map<string, unknown> {
     const context = new Map<string, unknown>();
-    const read = (valueObj: InkObject | null) =>
+    const read = (ref: ValueRef): unknown =>
       named === undefined
-        ? this.getRuntimeValue(valueObj)
-        : this.plainValue(valueObj);
-    const keep = (valueObj: InkObject | null, value: unknown) =>
-      named === undefined
-        ? isEvaluable(value) && !this.isTableRecord(value)
-        : valueObj instanceof ObjectValue || isEvaluable(value);
-    const variableState = this.story.state.variablesState;
-    const callStack = variableState.callStack;
-    const thread =
-      threadId != null ? callStack.ThreadWithIndex(threadId) : undefined;
-    const selected = thread
-      ? thread.callstack[frameId ?? thread.callstack.length - 1]
-      : undefined;
-    for (const name of variableState["_globalVariables"].keys()) {
-      if (named !== undefined && name !== named) {
+        ? ref.kind === "value"
+          ? ref.value
+          : undefined
+        : this.plainValue(ref);
+    for (const global of this._vm.variables({ kind: "globals" }) ?? []) {
+      if (named !== undefined && global.name !== named) {
         continue;
       }
-      const valueObj =
-        selected && thread
-          ? this.valueInFrame(thread, selected, name)
-          : variableState.GetVariableWithName(name);
-      const value = read(valueObj);
-      if (keep(valueObj, value)) {
-        context.set(name, value);
+      const value = read(global.value);
+      if (value !== undefined) {
+        context.set(global.name, value);
       }
     }
-    const contextThread = selected && thread ? thread : callStack.currentThread;
-    const contextElement =
-      selected ?? callStack.currentThread.callstack[callStack.currentElementIndex];
-    for (const scope of contextElement?.temporaryScopes ?? []) {
-      for (const [name, scoped] of scope) {
-        if (named !== undefined && name !== named) {
-          continue;
-        }
-        const valueObj =
-          scoped instanceof VariablePointerValue
-            ? this.valueAtPointerInThread(contextThread, scoped)
-            : scoped;
-        const value = read(valueObj);
-        if (keep(valueObj, value)) {
-          context.set(name, value);
-        } else {
-          context.delete(name);
-        }
+    const asked = threadId != null ? this.frameScope(threadId, frameId) : null;
+    const current = this.frameScope();
+    const locals =
+      (asked && this._vm.variables(asked)) ??
+      (current && this._vm.variables(current)) ??
+      [];
+    for (const local of locals) {
+      if (named !== undefined && local.name !== named) {
+        continue;
+      }
+      const value = read(local.value);
+      if (value !== undefined) {
+        context.set(local.name, value);
+      } else {
+        context.delete(local.name);
       }
     }
     return context;
   }
 
   protected plainValue(
-    valueObj: InkObject | null,
-    within: ReadonlySet<InkObject> = new Set(),
+    ref: ValueRef,
+    within: ReadonlySet<number> = new Set(),
   ): unknown {
-    if (!(valueObj instanceof ObjectValue)) {
-      return this.getRuntimeValue(valueObj);
+    if (ref.kind === "value") {
+      return ref.value;
     }
-    const path = new Set(within).add(valueObj);
+    if (ref.kind === "function") {
+      return undefined;
+    }
+    const path = new Set(within).add(ref.table);
     const table = new Map<string, unknown>();
-    for (const [key, entry] of valueObj.value ?? []) {
-      if (entry instanceof ObjectValue && (path.has(entry) || path.size > 8)) {
+    for (const entry of this._vm.entries(ref.table) ?? []) {
+      const value = entry.value;
+      if (value.kind === "table" && (path.has(value.table) || path.size > 8)) {
         continue;
       }
-      if (entry instanceof ObjectValue) {
-        table.set(key, this.plainValue(entry, path));
-        continue;
-      }
-      const plain =
-        entry && typeof entry === "object" && "value" in entry
-          ? entry.value
-          : entry;
-      if (isEvaluable(plain)) {
-        table.set(key, plain);
+      const plain = this.plainValue(value, path);
+      if (plain !== undefined) {
+        table.set(String(entry.key), plain);
       }
     }
     return table;
   }
 
-  protected valueInFrame(
-    thread: CallStack.Thread,
-    element: CallStack.Element,
-    name: string,
-  ): InkObject | null {
-    const scopes = element.temporaryScopes;
-    for (let s = scopes.length - 1; s >= 0; s -= 1) {
-      if (scopes[s]!.has(name)) {
-        const scoped = scopes[s]!.get(name) ?? null;
-        return scoped instanceof VariablePointerValue
-          ? this.valueAtPointerInThread(thread, scoped)
-          : scoped;
-      }
-    }
-    const variableState = this.story.state.variablesState;
-    const globalObj = variableState.GetGlobalVariableValue(name);
-    return globalObj instanceof VariablePointerValue
-      ? variableState.ValueAtVariablePointer(globalObj)
-      : globalObj;
+  protected currentThread(): number | null {
+    return this._vm.threads().find((thread) => thread.current)?.id ?? null;
   }
 
-  isTableRecord(value: unknown): boolean {
-    return (
-      typeof value === "object" && value != null && this._tableRecords.has(value)
-    );
+  protected frameScope(
+    threadId?: number,
+    frameId?: number,
+  ): Extract<VariableScope, { kind: "frame" }> | null {
+    const thread = threadId ?? this.currentThread();
+    const frames = thread === null ? null : this._vm.frames(thread);
+    if (thread === null || !frames) {
+      return null;
+    }
+    return { kind: "frame", thread, frame: frameId ?? frames.length - 1 };
+  }
+
+  protected debugFrames(thread: number): StoryFrame[] | null {
+    const frames = this._vm.frames(thread);
+    if (!frames) {
+      return null;
+    }
+    const top = frames.at(-1);
+    const ran = this.lastExecutedAddress();
+    if (
+      !top ||
+      top.address !== null ||
+      ran === undefined ||
+      thread !== this.currentThread()
+    ) {
+      return [...frames];
+    }
+    const flow = this.root.position(chunkOfAddress(ran))?.sequence.flow ?? -1;
+    const label = flow < 0 ? "global decl" : this.root.labelOf(flow);
+    return [...frames.slice(0, -1), { ...top, name: label, scope: label }];
   }
 
   protected _storyGlobals?: { root: unknown; names: Set<string> };
@@ -4977,35 +4958,21 @@ export class Game<T extends M = {}> {
   }
 
   protected globalVariables(story: boolean): Variable[] {
-    const variables: Variable[] = [];
-    const variableState = this.story.state.variablesState;
     const declared = this.storyGlobalNames();
-    for (const name of variableState["_globalVariables"].keys()) {
-      if (name.indexOf("$") > 0 || declared.has(name) !== story) {
-        continue;
-      }
-      const globalObj = variableState.GetGlobalVariableValue(name);
-      const valueObj =
-        globalObj instanceof VariablePointerValue
-          ? variableState.ValueAtVariablePointer(globalObj)
-          : globalObj;
-      const value = this.getRuntimeValue(valueObj);
-      if (value !== undefined) {
-        variables.push(
-          this.getVariableInfo(
-            name,
-            value,
-            {
-              kind: "data",
-              visibility: "public",
-            },
-            undefined,
-            story ? { scope: "vars", path: [name] } : undefined,
-          ),
-        );
-      }
-    }
-    return variables;
+    return (this._vm.variables({ kind: "globals" }) ?? [])
+      .filter((global) => declared.has(global.name) === story)
+      .map((global) =>
+        this.refInfo(
+          global.name,
+          global.value,
+          {
+            kind: "data",
+            visibility: "public",
+          },
+          undefined,
+          story ? { scope: "vars", path: [global.name] } : undefined,
+        ),
+      );
   }
 
   getDefineVariables(): Variable[] {
@@ -5023,20 +4990,6 @@ export class Game<T extends M = {}> {
     return variables;
   }
 
-  protected tempFrame(threadId?: number, frameId?: number) {
-    const callStack = this.story.state.variablesState.callStack;
-    const thread =
-      threadId != null
-        ? callStack.ThreadWithIndex(threadId)
-        : callStack.currentThread;
-    const frameIndex =
-      frameId ??
-      (threadId != null && thread
-        ? thread.callstack.length - 1
-        : callStack.currentElementIndex);
-    return { thread, frameIndex, element: thread?.callstack[frameIndex] };
-  }
-
   setVariable(
     scope: "vars" | "temps",
     name: string,
@@ -5044,30 +4997,30 @@ export class Game<T extends M = {}> {
     threadId?: number,
     frameId?: number,
   ): Variable {
-    const value = this.literalValue(text);
-    const variableState = this.story.state.variablesState;
-    if (scope === "vars") {
-      if (
-        name.includes("$") ||
-        !variableState.GlobalVariableExistsWithName(name)
-      ) {
-        throw new Error(`${name} is not a story value.`);
+    const value = this.literalOf(text);
+    const target: VariableScope | null =
+      scope === "vars" ? { kind: "globals" } : this.frameScope(threadId, frameId);
+    const set = target
+      ? this._vm.setVariable(target, name, value)
+      : ({ ok: false, failure: { kind: "noSuchFrame" } } as const);
+    if (!set.ok) {
+      switch (set.failure.kind) {
+        case "boundElsewhere":
+          throw new Error(`Change ${name} where it is declared.`);
+        case "constant":
+          throw new Error(`${name} is a constant.`);
+        default:
+          throw new Error(
+            scope === "vars"
+              ? `${name} is not a story value.`
+              : `${name} is not a local value in this frame.`,
+          );
       }
-      variableState.SetGlobal(name, value);
-    } else {
-      const scopes = this.tempFrame(threadId, frameId).element?.temporaryScopes ?? [];
-      const held = name.includes("$")
-        ? undefined
-        : scopes.findLast((scoped) => scoped.has(name));
-      if (!held) {
-        throw new Error(`${name} is not a local value in this frame.`);
-      }
-      if (held.get(name) instanceof VariablePointerValue) {
-        throw new Error(`Change ${name} where it is declared.`);
-      }
-      held.set(name, value);
     }
-    return this.getVariableInfo(name, this.getRuntimeValue(value), {
+    const written = this._vm
+      .variables(target!)
+      ?.find((variable) => variable.name === name);
+    return this.refInfo(name, written?.value ?? { kind: "value", value: null }, {
       kind: "data",
       visibility: scope === "vars" ? "public" : "private",
     });
@@ -5078,152 +5031,100 @@ export class Game<T extends M = {}> {
     if (!origin) {
       throw new Error("Only story and local values can be changed.");
     }
-    const value = this.literalValue(text);
-    let table: unknown = this.originValue(origin);
-    for (const field of origin.path.slice(1)) {
-      table =
-        table instanceof ObjectValue
-          ? (table.value as Map<string, InkObject>).get(field)
-          : undefined;
-    }
+    const value = this.literalOf(text);
+    const table = this.originTable(origin);
     const where = origin.path.join(".");
-    if (!(table instanceof ObjectValue)) {
+    const entries = table === null ? null : this._vm.entries(table);
+    if (table === null || !entries) {
       throw new Error(`${where} is no longer a table.`);
     }
-    const entries = table.value as Map<string, InkObject>;
-    if (!entries.has(key)) {
+    const entry = entries.find((e) => String(e.key) === key);
+    if (!entry) {
       throw new Error(`${key} is not in ${where}.`);
     }
-    if (table.isFrozen) {
-      throw new Error(`${where} is read-only.`);
+    const set = this._vm.setEntry(table, entry.key, value);
+    if (!set.ok) {
+      throw new Error(
+        set.failure.kind === "frozen"
+          ? `${where} is read-only.`
+          : `${where} is no longer a table.`,
+      );
     }
-    const variableState = this.story.state.variablesState;
-    variableState.WriteBarrier(table);
-    if (value instanceof NullValue) {
-      entries.delete(key);
-    } else {
-      entries.set(key, value);
-    }
-    if (variableState.reactiveDepsEnabled) {
-      variableState.recordReactiveTableChange(entries);
-    }
-    return this.getVariableInfo(key, this.getRuntimeValue(value), {
+    const written = this._vm
+      .entries(table)
+      ?.find((e) => String(e.key) === key)?.value;
+    return this.refInfo(key, written ?? { kind: "value", value: null }, {
       kind: "property",
       visibility: "public",
     });
   }
 
-  protected literalValue(text: string) {
+  protected literalOf(text: string): Literal {
     const parsed = parseLiteral(text);
     if (!parsed.ok) {
       throw new Error(
         `${parsed.error.charAt(0).toUpperCase()}${parsed.error.slice(1)}.`,
       );
     }
-    return valueOfLiteral(parsed.value);
+    return parsed.value;
   }
 
-  protected originValue(origin: VariableOrigin): InkObject | null {
-    const name = origin.path[0]!;
-    const variableState = this.story.state.variablesState;
-    if (origin.scope === "vars") {
-      const globalObj = variableState.GetGlobalVariableValue(name);
-      return globalObj instanceof VariablePointerValue
-        ? variableState.ValueAtVariablePointer(globalObj)
-        : globalObj;
+  protected originTable(origin: VariableOrigin): number | null {
+    const [name, ...fields] = origin.path;
+    const scope: VariableScope | null =
+      origin.scope === "vars"
+        ? { kind: "globals" }
+        : this.frameScope(origin.threadId, origin.frameId);
+    let ref: ValueRef | null =
+      (scope && this._vm.variables(scope)?.find((v) => v.name === name)?.value) ??
+      null;
+    for (const field of fields) {
+      ref =
+        ref?.kind === "table"
+          ? (this._vm.entries(ref.table)?.find((e) => String(e.key) === field)
+              ?.value ?? null)
+          : null;
     }
-    const { thread, element } = this.tempFrame(origin.threadId, origin.frameId);
-    const held = element?.temporaryScopes.findLast((scoped) => scoped.has(name));
-    const scoped = held?.get(name) ?? null;
-    return scoped instanceof VariablePointerValue && thread
-      ? this.valueAtPointerInThread(thread, scoped)
-      : scoped;
+    return ref?.kind === "table" ? ref.table : null;
   }
 
   getTempVariables(threadId?: number, frameId?: number): Variable[] {
-    const variables: Variable[] = [];
-    const { thread, frameIndex, element: contextElement } = this.tempFrame(
-      threadId,
-      frameId,
+    const scope = this.frameScope(threadId, frameId);
+    if (!scope) {
+      return [];
+    }
+    const scopePath = this._vm.frames(scope.thread)?.[scope.frame]?.scope;
+    return (this._vm.variables(scope) ?? []).map((local) =>
+      this.refInfo(
+        local.name,
+        local.value,
+        {
+          kind: "data",
+          visibility: "private",
+        },
+        scopePath,
+        { scope: "temps", threadId, frameId, path: [local.name] },
+      ),
     );
-    const programScope = this.story.debugFrames(thread?.threadIndex ?? 0)?.[
-      frameIndex
-    ]?.scope;
-    const scopes = contextElement?.temporaryScopes ?? [];
-    const seen = new Set<string>();
-    for (let s = scopes.length - 1; s >= 0; s -= 1) {
-      for (const [name, scoped] of scopes[s]!.entries()) {
-        if (!name.includes("$") && !seen.has(name)) {
-          seen.add(name);
-          const valueObj =
-            scoped instanceof VariablePointerValue && thread
-              ? this.valueAtPointerInThread(thread, scoped)
-              : scoped;
-          const value = this.getRuntimeValue(valueObj);
-          const scopePath = programScope;
-          if (value !== undefined) {
-            variables.push(
-              this.getVariableInfo(
-                name,
-                value,
-                {
-                  kind: "data",
-                  visibility: "private",
-                },
-                scopePath,
-                { scope: "temps", threadId, frameId, path: [name] },
-              ),
-            );
-          }
-        }
-      }
-    }
-    return variables;
-  }
-
-  protected valueAtPointerInThread(
-    thread: CallStack.Thread,
-    pointer: VariablePointerValue,
-  ): InkObject | null {
-    const variableState = this.story.state.variablesState;
-    const visited = new Set<VariablePointerValue>();
-    let at: VariablePointerValue = pointer;
-    while (!visited.has(at)) {
-      visited.add(at);
-      if (at.isClosed) {
-        return at.closedValue;
-      }
-      const name = at.variableName;
-      const contextIndex =
-        at.contextIndex === -1 ? thread.callstack.length : at.contextIndex;
-      const scopes = thread.callstack[contextIndex - 1]?.temporaryScopes;
-      let found: InkObject | null | undefined;
-      if (scopes && name !== null) {
-        const scopeIndex = at.scopeIndex;
-        if (scopeIndex >= 0 && scopes[scopeIndex]?.has(name)) {
-          found = scopes[scopeIndex]!.get(name) ?? null;
-        } else {
-          for (let s = scopes.length - 1; s >= 0 && found === undefined; s -= 1) {
-            if (scopes[s]!.has(name)) {
-              found = scopes[s]!.get(name) ?? null;
-            }
-          }
-        }
-      }
-      if (found === undefined) {
-        return at.contextIndex <= 0
-          ? variableState.GetVariableWithName(name, 0)
-          : null;
-      }
-      if (!(found instanceof VariablePointerValue)) {
-        return found;
-      }
-      at = found;
-    }
-    return null;
   }
 
   getChildVariables(varRef: number): Variable[] {
+    const table = this._tableVariableRefs.get(varRef);
+    if (table !== undefined) {
+      const origin = this._objectVariableOrigins.get(varRef);
+      return Game.listedOrder(this._vm.entries(table) ?? []).map((entry) =>
+        this.refInfo(
+          String(entry.key),
+          entry.value,
+          {
+            kind: "property",
+            visibility: "public",
+          },
+          undefined,
+          origin ? { ...origin, path: [...origin.path, String(entry.key)] } : undefined,
+        ),
+      );
+    }
     const variables: Variable[] = [];
     const value = this._objectVariableRefMap.get(varRef);
     if (typeof value === "object" && Array.isArray(value)) {
@@ -5236,22 +5137,14 @@ export class Game<T extends M = {}> {
         );
       });
     } else if (typeof value === "object" && value) {
-      const tableKeys = this._tableRecords.get(value);
       const record = value as Record<string, unknown>;
-      const origin = tableKeys ? this._objectVariableOrigins.get(varRef) : undefined;
-      for (const k of tableKeys ?? Object.keys(record)) {
-        if (tableKeys || !k.startsWith("$")) {
+      for (const k of Object.keys(record)) {
+        if (!k.startsWith("$")) {
           variables.push(
-            this.getVariableInfo(
-              k,
-              record[k],
-              {
-                kind: "property",
-                visibility: "public",
-              },
-              undefined,
-              origin ? { ...origin, path: [...origin.path, k] } : undefined,
-            ),
+            this.getVariableInfo(k, record[k], {
+              kind: "property",
+              visibility: "public",
+            }),
           );
         }
       }
@@ -5266,6 +5159,16 @@ export class Game<T extends M = {}> {
     return variables;
   }
 
+  protected static listedOrder(entries: readonly TableEntry[]): TableEntry[] {
+    const byKey = new Map(entries.map((entry) => [String(entry.key), entry]));
+    const listed: TableEntry[] = [];
+    for (let i = 1; byKey.has(String(i)); i += 1) {
+      listed.push(byKey.get(String(i))!);
+    }
+    const inArray = new Set(listed);
+    return [...listed, ...entries.filter((entry) => !inArray.has(entry))];
+  }
+
   getValueVariables(value: any): Variable[] {
     const variables: Variable[] = [];
     variables.push(
@@ -5277,45 +5180,44 @@ export class Game<T extends M = {}> {
     return variables;
   }
 
-  getRuntimeValue(valueObj: InkObject | null): unknown | undefined {
-    if (valueObj && "value" in valueObj) {
-      if (valueObj instanceof ObjectValue) {
-        return this.getTableRecord(valueObj);
-      }
-      return valueObj.value;
+  protected refInfo(
+    name: string,
+    ref: ValueRef,
+    presentationHint: VariablePresentationHint,
+    scopePath?: string,
+    origin?: VariableOrigin,
+  ): Variable {
+    if (ref.kind === "value") {
+      return this.getVariableInfo(name, ref.value, presentationHint, scopePath);
     }
-    return undefined;
-  }
-
-  getTableRecord(table: ObjectValue): Record<string, unknown> {
-    const record: Record<string, unknown> = Object.create(null);
-    const entries = table.value ?? new Map<string, unknown>();
-    const keys: string[] = [];
-    for (let i = 1; entries.get(String(i)) != null; i += 1) {
-      keys.push(String(i));
+    if (ref.kind === "function") {
+      return {
+        scopePath,
+        name,
+        value: "function",
+        type: "function",
+        variablesReference: 0,
+        indexedVariables: 0,
+        namedVariables: 0,
+        presentationHint,
+      };
     }
-    const arrayLength = keys.length;
-    for (const key of entries.keys()) {
-      const index = Number(key);
-      const inArray =
-        Number.isInteger(index) &&
-        index >= 1 &&
-        index <= arrayLength &&
-        String(index) === key;
-      if (!inArray) {
-        keys.push(key);
-      }
+    const count = this._vm.entries(ref.table)?.length ?? 0;
+    const variablesReference = this._nextObjectVariableRef++;
+    this._tableVariableRefs.set(variablesReference, ref.table);
+    if (origin) {
+      this._objectVariableOrigins.set(variablesReference, origin);
     }
-    this._tableRecords.set(record, keys);
-    for (const [key, entry] of entries) {
-      record[key] =
-        entry instanceof ObjectValue
-          ? entry
-          : entry && typeof entry === "object" && "value" in entry
-            ? entry.value
-            : entry;
-    }
-    return record;
+    return {
+      scopePath,
+      name,
+      value: count > 0 ? "{...}" : "{}",
+      type: "object",
+      variablesReference,
+      indexedVariables: 0,
+      namedVariables: count,
+      presentationHint,
+    };
   }
 
   getVariableInfo(
@@ -5323,18 +5225,11 @@ export class Game<T extends M = {}> {
     value: unknown,
     presentationHint?: VariablePresentationHint,
     scopePath?: string,
-    origin?: VariableOrigin,
   ): Variable {
-    if (value instanceof ObjectValue) {
-      value = this.getTableRecord(value);
-    }
     let variablesReference = 0;
     if (typeof value === "object" && value != null) {
       variablesReference = this._nextObjectVariableRef;
       this._objectVariableRefMap.set(variablesReference, value);
-      if (origin && this.isTableRecord(value)) {
-        this._objectVariableOrigins.set(variablesReference, origin);
-      }
       this._nextObjectVariableRef++;
     }
     const indexedVariables =
@@ -5345,17 +5240,12 @@ export class Game<T extends M = {}> {
       typeof value === "object" && value != null && !Array.isArray(value)
         ? Object.keys(value).length
         : 0;
-    const isTable = this.isTableRecord(value);
     const displayValue =
       value === undefined
         ? "undefined"
         : value === null
           ? "null"
-          : isTable
-            ? Object.keys(value as object).length > 0
-              ? "{...}"
-              : "{}"
-            : typeof value === "object"
+          : typeof value === "object"
             ? Array.isArray(value)
               ? `[${value.length}]`
               : Object.keys(value).filter((k) => !k.startsWith("$")).length > 0
@@ -5367,9 +5257,7 @@ export class Game<T extends M = {}> {
         ? "undefined"
         : value === null
           ? "null"
-          : isTable
-            ? "object"
-            : typeof value === "object"
+          : typeof value === "object"
             ? Array.isArray(value)
               ? `array`
               : "$type" in value && typeof value.$type === "string"
@@ -5390,36 +5278,25 @@ export class Game<T extends M = {}> {
 
   clearVariableReferences() {
     this._objectVariableRefMap.clear();
+    this._tableVariableRefs.clear();
     this._objectVariableOrigins.clear();
     this._nextObjectVariableRef = 2000;
   }
 
   getThreads(): Thread[] {
-    const threads: Thread[] = [];
-    const callStack = this.story.state.callStack;
-    const ranAddress = this.lastExecutedAddress();
-    for (const thread of callStack._threads) {
-      const threadId = thread.threadIndex;
-      const name = this.story.debugFrames(threadId, ranAddress)?.at(-1)?.name;
-      threads.push({
-        id: threadId,
-        name: name || "<unknown thread>",
-      });
-    }
-    return threads;
+    return this._vm.threads().map(({ id }) => ({
+      id,
+      name: this.debugFrames(id)?.at(-1)?.name || "<unknown thread>",
+    }));
   }
 
-  protected getProgramStackTrace(
-    program: ProgramStory,
+  getStackTrace(
     threadId: number,
-    startFrame: number,
+    startFrame: number = 0,
     levels?: number,
   ): { stackFrames: StackFrame[]; totalFrames: number } {
     const stackFrames: StackFrame[] = [];
-    const allFrames = program.debugFrames(
-      threadId,
-      this.lastExecutedAddress(),
-    );
+    const allFrames = this.debugFrames(threadId);
     if (!allFrames) {
       return { stackFrames, totalFrames: 0 };
     }
@@ -5430,17 +5307,16 @@ export class Game<T extends M = {}> {
       this._executingLocation && this._executingLocation[0] >= 0
         ? this._executingLocation
         : this.lastExecutedScriptLocation();
-    const current =
-      threadId === program.state.callStack.currentThread.threadIndex;
+    const current = threadId === this.currentThread();
     const awaiting = current ? this._awaiting : null;
     const endedAt = current ? (this._ending?.location ?? null) : null;
     for (let i = top; i >= bottom; i--) {
       const f = frames[i]!;
       const location =
         (i === frames.length - 1 ? awaiting : null) ??
-        this.scriptLocationOf(f.address >= 0 ? f.address : undefined) ??
+        this.scriptLocationOf(f.address) ??
         ran;
-      const isFunction = f.type == PushPopType.Function;
+      const isFunction = f.kind === "function";
       stackFrames.push({
         id: i,
         name: f.name || (isFunction ? "<unknown function>" : "<unknown tunnel>"),
@@ -5452,14 +5328,6 @@ export class Game<T extends M = {}> {
       });
     }
     return { stackFrames, totalFrames: frames.length };
-  }
-
-  getStackTrace(
-    threadId: number,
-    startFrame: number = 0,
-    levels?: number,
-  ): { stackFrames: StackFrame[]; totalFrames: number } {
-    return this.getProgramStackTrace(this.story, threadId, startFrame, levels);
   }
 
   protected Error(
