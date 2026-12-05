@@ -20,6 +20,13 @@ interface ScrollSample {
   entries: ScrollEntry[];
 }
 
+interface StreamEntry {
+  scrollTop: number;
+  top: number | null;
+  visibility: string | null;
+  reserved: number;
+}
+
 const message = (n: number) => `message ${n}`;
 
 const lines = (from: number, to: number) =>
@@ -28,17 +35,19 @@ const lines = (from: number, to: number) =>
     (_, i) => `  RAFFLES: ${message(from + i)}${from + i === to ? " >" : ""}`,
   ).join("\n");
 
-const thread = ({ smooth = false, wrapped = false, ordered = false } = {}) => `define RAFFLES as character with
+const STREAM = `stream.messages {
+      dialogue.bubble { text }
+    }`;
+
+const thread = ({ smooth = false, wrapped = false, ordered = false, shared = false } = {}) => `define RAFFLES as character with
   name = "RAFFLES"
 end
 
 layout phone {
 ${
-  wrapped
+  wrapped || shared
     ? `  thread #height=240px {
-    stream.messages {
-      dialogue.bubble { text }
-    }
+    ${STREAM}${shared ? `\n    ${STREAM}` : ""}
   }`
     : `  stream.thread.messages #height=240px {
     dialogue.bubble { text }
@@ -189,6 +198,38 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
           near(entry(sample, 2).top, 0, `message 2 while ${message(n)} lands`);
         }
       }
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
+
+  test("keeps a reader on an entry of the second of two bottom-stacking streams that share one scroller", async () => {
+    const page = await open({ shared: true });
+    try {
+      await follow(page, 6);
+      const landed = await call<StreamEntry>(page, "streamEntry", 1, message(1));
+      await call(page, "read", landed.scrollTop + landed.top!);
+      const reading = await call<StreamEntry>(page, "streamEntry", 1, message(1));
+      near(reading.top!, 0, "the second stream's message 1 at the top of the box");
+      expect(
+        (await call<StreamEntry>(page, "streamEntry", 0, message(6))).top!,
+        "the first stream is above the box",
+      ).toBeLessThan(0);
+      await call(page, "click");
+      const reserved = await call<StreamEntry>(page, "streamEntry", 1, message(1));
+      expect(reserved.reserved, "the run has reserved its room").toBeGreaterThan(0);
+      near(reserved.top!, 0, "the second stream's message 1 when the run starts");
+      for (let i = 0; i < 1500; i += 1) {
+        await call(page, "tick", 20);
+        const sample = await call<StreamEntry>(page, "streamEntry", 1, message(1));
+        near(sample.top!, 0, "the second stream's message 1 while the run's lines land");
+        if (sample.reserved === 0) {
+          break;
+        }
+      }
+      await call(page, "finish");
+      near((await call<StreamEntry>(page, "streamEntry", 1, message(1))).top!, 0, "the second stream's message 1 once the run settles");
+      expect((await call<StreamEntry>(page, "streamEntry", 1, message(10))).visibility).toBe("visible");
     } finally {
       await page.context().close();
     }

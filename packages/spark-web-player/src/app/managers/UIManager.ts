@@ -984,7 +984,7 @@ export default class UIManager extends Manager {
       pinned: true,
       moving: false,
       hold: () => {
-        if (bottomStream()) {
+        if (holdsBottom()) {
           hold(observer?.takeRecords() ?? []);
         }
       },
@@ -993,15 +993,17 @@ export default class UIManager extends Manager {
     this._followed.add(el);
     const atEnd = () =>
       el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_END_SLACK_PX;
-    const bottomStream = (): HTMLElement | null =>
-      el.matches(BOTTOM_STREAM)
-        ? el
-        : el.querySelector<HTMLElement>(`:scope > ${BOTTOM_STREAM}`);
-    const placed = (stream: HTMLElement) =>
-      Array.from(stream.children).filter(
+    const holdsBottom = () =>
+      el.matches(BOTTOM_STREAM) || el.querySelector(`:scope > ${BOTTOM_STREAM}`) != null;
+    const placed = (node: Element) =>
+      Array.from(node.children).filter(
         (child): child is HTMLElement =>
           !child.hasAttribute(STREAM_RESERVED_ATTRIBUTE) && "offsetTop" in child,
       );
+    const anchorable = () =>
+      el.matches(BOTTOM_STREAM)
+        ? placed(el)
+        : placed(el).flatMap((child) => (child.matches(BOTTOM_STREAM) ? placed(child) : [child]));
     const layoutTop = (node: HTMLElement) => offsetTopOf(node) - offsetTopOf(el);
     const jump = (top: number) => {
       if (typeof el.scrollTo === "function") {
@@ -1010,12 +1012,12 @@ export default class UIManager extends Manager {
         el.scrollTop = top;
       }
     };
-    const remember = (stream: HTMLElement) => {
+    const remember = () => {
       const viewTop = el.getBoundingClientRect().top + el.clientTop;
       const viewBottom = viewTop + el.clientHeight;
       let node: HTMLElement | undefined;
       let nodeTop = Infinity;
-      for (const child of placed(stream)) {
+      for (const child of anchorable()) {
         const box = child.getBoundingClientRect();
         if (box.bottom > viewTop && box.top < viewBottom && box.top < nodeTop) {
           node = child;
@@ -1025,8 +1027,7 @@ export default class UIManager extends Manager {
       follow.anchor = node ? { node, at: layoutTop(node) } : undefined;
     };
     const hold = (records: MutationRecord[]) => {
-      const stream = bottomStream();
-      if (!stream) {
+      if (!holdsBottom()) {
         if (follow.pinned && records.some((record) => record.type === "childList")) {
           toEnd();
         }
@@ -1039,7 +1040,9 @@ export default class UIManager extends Manager {
       }
       const anchor = follow.anchor;
       if (
-        anchor?.node.parentElement === stream &&
+        anchor &&
+        anchor.node !== el &&
+        el.contains(anchor.node) &&
         !anchor.node.hasAttribute(STREAM_RESERVED_ATTRIBUTE)
       ) {
         const at = layoutTop(anchor.node);
@@ -1049,7 +1052,7 @@ export default class UIManager extends Manager {
         }
         return;
       }
-      remember(stream);
+      remember();
     };
     const toEnd = () => {
       const reduce = this.reducesMotion();
@@ -1079,9 +1082,8 @@ export default class UIManager extends Manager {
           return;
         }
         follow.pinned = atEnd();
-        const stream = bottomStream();
-        if (stream && !follow.pinned) {
-          remember(stream);
+        if (!follow.pinned && holdsBottom()) {
+          remember();
         }
       },
       { passive: true },
