@@ -44,6 +44,7 @@ import {
   DISPLAY_TARGET_ATTRIBUTE,
   DISPLAY_TARGETS,
   HANDLER_ATTRIBUTE,
+  HELD_ROOM_ATTRIBUTE,
   isAttributeProp,
   isReservedAttribute,
   PRESENCE_ATTRIBUTE,
@@ -9342,6 +9343,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 : { display: null },
               attributes: {
                 text: sequence?.map((t) => t.text).join("") ?? null,
+                ...(held.includes(targetEl) ? { [HELD_ROOM_ATTRIBUTE]: null } : {}),
                 ...$.presenceMark(targetEl, arrives),
               },
             });
@@ -10858,7 +10860,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 $.contentsOf(el).size === 0
                   ? { display: "none", visibility: null }
                   : { visibility: null },
-              attributes: { text: null },
+              attributes: { text: null, [HELD_ROOM_ATTRIBUTE]: null },
             });
             $.flushUIBatch();
             void $.emitSettled(
@@ -10879,6 +10881,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             style: { display: null, visibility: "hidden" },
             attributes: {
               text: next.events.map((event) => event.text).join(""),
+              [HELD_ROOM_ATTRIBUTE]: "",
               [PRESENCE_ATTRIBUTE]: null,
             },
           });

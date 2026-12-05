@@ -257,6 +257,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     const draft = idOf(h, "dialogue draft");
     expect(said(h)).toBe("slight problem");
     expect(look(h, draft)).toBe("held");
+    expect(lastSent(h, draft, "attributes", "data-held-room")).toBe("");
     expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: true });
     expect(sentSince(h, 0, draft, "data-presence", "initial")).toBe(false);
 
@@ -267,6 +268,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     const before = wire(h).length;
     await tickUntil(h, REPLY);
     expect(look(h, draft)).toBe("shown");
+    expect(lastSent(h, draft, "attributes", "data-held-room")).toBeNull();
     expect(sentSince(h, before, draft, "data-presence", "initial")).toBe(true);
     expect(written(h, draft, before).at(-1)).toEqual({ text: REPLY, instant: false });
     expect(heldRoom(h).size).toBe(0);

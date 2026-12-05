@@ -1,0 +1,115 @@
+import { Game } from "../../../../spark-engine/src/game/core/classes/Game";
+import { AssetCache } from "../../../src/app/assets/AssetCache";
+import { AudioClock } from "../../../src/app/AudioClock";
+import { Manager } from "../../../src/app/Manager";
+import { MessageRouter } from "../../../src/app/MessageRouter";
+import AssetManager from "../../../src/app/managers/AssetManager";
+import UIManager from "../../../src/app/managers/UIManager";
+import { SparkdownCompiler } from "../../../../sparkdown/src/compiler/classes/SparkdownCompiler";
+
+const MAIN_URI = "inmemory:///main.sd";
+
+class SilentManager extends Manager {
+  override async onReceiveRequest(msg: { method: string }) {
+    return msg.method.startsWith("audio/") || msg.method.startsWith("world/")
+      ? { result: null }
+      : undefined;
+  }
+}
+
+export const flush = async (rounds = 10) => {
+  for (let i = 0; i < rounds; i += 1) {
+    await Promise.resolve();
+  }
+};
+
+function compile(source: string) {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    useBuiltinsPrelude: true,
+    seedBuiltinsIntoStory: true,
+    files: [
+      {
+        uri: MAIN_URI,
+        type: "script",
+        name: "main",
+        ext: "sd",
+        text: source,
+        version: 1,
+        languageId: "sparkdown",
+      },
+    ] as never,
+  });
+  return compiler.compile({ textDocument: { uri: MAIN_URI } }).program;
+}
+
+export interface BootedPlayer {
+  game: any;
+  ui: any;
+}
+
+export async function bootPlayer(
+  source: string,
+  css: string,
+  frameStyle: string,
+  connected: (ui: any) => void = () => {},
+): Promise<BootedPlayer> {
+  const program = compile(source);
+  document.body.innerHTML = `<style>${css}</style><spark-web-player><div id="game" style="${frameStyle}"><div id="game-ui" style="position: absolute; inset: 0;"></div></div></spark-web-player>`;
+  const overlay = document.getElementById("game-ui") as HTMLElement;
+  const pending: Function[] = [];
+  const game: any = new Game({
+    program,
+    previewFrom: { file: MAIN_URI, line: 0 },
+    composeBeats: true,
+    now: () => 0,
+    setTimeout: ((fn: Function, ms?: number, ...args: unknown[]) => {
+      if (ms != null && ms > 0) {
+        pending.push(() => fn(...args));
+        return pending.length;
+      }
+      fn(...args);
+      return 0;
+    }) as never,
+  } as never);
+  game.module.ui._reactive = true;
+  let router: MessageRouter;
+  const app: any = {
+    overlay,
+    emit: (message: unknown) => game.connection.receive(structuredClone(message)),
+    assetCache: new AssetCache({
+      createImage: () => {
+        const target: any = { onload: null, onerror: null, naturalWidth: 10, naturalHeight: 10 };
+        let src = "";
+        Object.defineProperty(target, "src", {
+          get: () => src,
+          set: (value: string) => {
+            src = value;
+            queueMicrotask(() => target.onload?.call(target, {}));
+          },
+        });
+        return target;
+      },
+    }),
+    audioClock: new AudioClock(0, () => 0),
+    audio: { decodeAudioBuffer: async () => null, playingKeys: () => [] },
+  };
+  app.answer = (message: unknown, work: Promise<unknown>) => router.answer(message as never, work as never);
+  const ui = new UIManager(app);
+  const assets = new AssetManager(app);
+  void assets.onInit();
+  const silent = new SilentManager(app);
+  router = new MessageRouter(
+    () => [ui, assets, silent] as never,
+    (message) => game.connection.receive(structuredClone(message)),
+  );
+  await game.connect((msg: unknown) => router.receive(structuredClone(msg) as never));
+  await flush(30);
+  connected(ui);
+  game.module.ui.sweepReconcile();
+  await flush(30);
+  game.context.system.previewing = undefined;
+  game.start();
+  await flush(30);
+  return { game, ui };
+}

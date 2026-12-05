@@ -54,7 +54,7 @@ stream phone {
 
 style handset { width = 220px }
 
-style rule { height = 2px; background-color = #888888 }
+style rule { height = 2px; background-color = #888888; visibility = visible }
 
 style draft {
   transition = opacity 0.2s
