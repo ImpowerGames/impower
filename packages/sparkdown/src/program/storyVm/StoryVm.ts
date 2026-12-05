@@ -27,12 +27,15 @@ import type {
   DecisionCursors,
   Declared,
   Define,
+  DefineOfFailure,
+  DefineOfRead,
   Deps,
   Diagnostic,
   Done,
   Failed,
   Frame,
   GlobalFailure,
+  GlobalPath,
   GlobalRead,
   Host,
   HostFieldPath,
@@ -113,14 +116,18 @@ import {
   statementSave,
 } from "../ProgramSave";
 import { SymbolKind, UNDEFINED_KIND } from "../ProgramSymbols";
-import { bindStartArguments, valueOfLiteral } from "../startingValues";
+import {
+  applyStartPreset,
+  bindStartArguments,
+  carryStoreListing,
+  valueOfLiteral,
+} from "../startingValues";
 import { framesOf, setVariableIn, threadsOf, variablesOf } from "./debugView";
 import { DecisionScript } from "./DecisionScript";
 import { snapshotsSize } from "./snapshotSize";
-import { definesOf } from "./storyDefines";
+import { defineOfValue, definesOf } from "./storyDefines";
 import { StoryRefs, type TableMap } from "./StoryRefs";
 import {
-  applyPreset,
   applySaveValuesTo,
   placedKeyOf,
   saveValuesOf,
@@ -419,6 +426,8 @@ export class StoryVm implements Vm {
       this._untouched = declarations === null;
       if (declarations === null) {
         this.tablesReplaced();
+      } else {
+        carryStoreListing(previous.root, root);
       }
       return {
         ok: true,
@@ -479,7 +488,7 @@ export class StoryVm implements Vm {
           story.resetSeed = seed;
           declared = this.declare();
         }
-        skipped = applyPreset(story, preset);
+        skipped = applyStartPreset(story, preset);
       }
       this.place(target);
       this._loaded = null;
@@ -575,6 +584,7 @@ export class StoryVm implements Vm {
         return fail({ kind: "constant" });
       }
       variables.SetGlobal(name, copyIn(value));
+      this._story.forgetChoice();
       this._untouched = false;
       return DONE;
     });
@@ -613,6 +623,24 @@ export class StoryVm implements Vm {
 
   defines(): readonly Define[] {
     return this.operate(() => definesOf(this._story));
+  }
+
+  defineOf(path: GlobalPath): DefineOfRead | Failed<DefineOfFailure> {
+    return this.operate(() => {
+      const variables = this._story.state.variablesState;
+      if (!variables.GlobalVariableExistsWithName(path[0])) {
+        return fail({ kind: "unknownGlobal" });
+      }
+      let value: InkObject | null | undefined = this.globalValue(path[0]);
+      for (let depth = 1; depth < path.length; depth += 1) {
+        if (!isStoryTable(value)) {
+          return fail({ kind: "notTable", depth: depth - 1 });
+        }
+        value = value.value!.get(path[depth]!);
+      }
+      const define = defineOfValue(value);
+      return define ? { ok: true, ...define } : fail({ kind: "notDefined" });
+    });
   }
 
   entries(table: number): readonly TableEntry[] | null {
@@ -859,6 +887,7 @@ export class StoryVm implements Vm {
       const applied = applySaveValuesTo(this._story, changes, this._loaded);
       if (applied.skipped.length < changes.length) {
         this._story.forgetStill();
+        this._story.forgetChoice();
         this._untouched = false;
       }
       return applied;
@@ -942,6 +971,7 @@ export class StoryVm implements Vm {
       const set = setVariableIn(this._story, scope, name, value);
       if (set.ok) {
         this._story.forgetStill();
+        this._story.forgetChoice();
         this._untouched = false;
       }
       return set;
@@ -970,6 +1000,7 @@ export class StoryVm implements Vm {
         map.set(keyText(key), written);
       }
       variables.recordReactiveTableChange(map);
+      this._story.forgetChoice();
       this._untouched = false;
       return DONE;
     });
@@ -1330,13 +1361,7 @@ export class StoryVm implements Vm {
     const root = story.root;
     const flow = root.flowAt(target.address);
     if (target.args && flow && flow.flow >= 0) {
-      bindStartArguments(story, {
-        from: root.table.symbols[flow.flow]!,
-        seed: story.state.storySeed,
-        stores: [],
-        counts: [],
-        args: [...target.args],
-      });
+      bindStartArguments(story, root.table.symbols[flow.flow]!, target.args);
     }
   }
 

@@ -161,6 +161,17 @@ const definedNames = (vm: VmValues, namespace: string): string[] =>
     .filter((define) => define.within.includes(namespace))
     .map((define) => define.name);
 
+const ownFieldsOf = (vm: VmValues, global: string): string[] => {
+  const found = vm.defineOf([global]);
+  if (!found.ok) {
+    return found.failure.kind === "notTable" ? [String(found.failure.depth)] : [];
+  }
+  const define = vm
+    .defines()
+    .find((candidate) => candidate.type === found.type && candidate.name === found.name);
+  return Object.keys(define?.levels[0] ?? {});
+};
+
 const scoreOf = (vm: VmValues): Value => {
   const read = vm.global("score");
   if (!read.ok) {
@@ -457,7 +468,7 @@ const callers = {
   Host: [fixedHost],
   VmProgram: [firstDeclarationDiagnostic, updateProgram],
   VmRunning: [play, freshStart, greet],
-  VmValues: [showLoading, definedNames, scoreOf],
+  VmValues: [showLoading, definedNames, ownFieldsOf, scoreOf],
   VmSnapshots: [checkpoint, rewindOneBeat],
   VmSaves: [saveAndLoad, headerOf, checkpointSave],
   VmSaveValues: [editSave],
@@ -825,6 +836,7 @@ const FAILURES: Record<string, readonly string[]> = {
   global: ["unknownGlobal"],
   setGlobal: ["constant", "unknownGlobal"],
   setHostField: ["notTable", "unknownGlobal"],
+  defineOf: ["notDefined", "notTable", "unknownGlobal"],
   restore: ["staleSnapshot", "unplaced"],
   loadSnapshot: ["staleSnapshot", "unloadable"],
   toSave: ["noBeatStart"],
