@@ -1012,9 +1012,16 @@ export default class UIManager extends Manager {
     };
     const remember = (stream: HTMLElement) => {
       const viewTop = el.getBoundingClientRect().top + el.clientTop;
-      const node = placed(stream).find(
-        (child) => child.getBoundingClientRect().bottom > viewTop,
-      );
+      const viewBottom = viewTop + el.clientHeight;
+      let node: HTMLElement | undefined;
+      let nodeTop = Infinity;
+      for (const child of placed(stream)) {
+        const box = child.getBoundingClientRect();
+        if (box.bottom > viewTop && box.top < viewBottom && box.top < nodeTop) {
+          node = child;
+          nodeTop = box.top;
+        }
+      }
       follow.anchor = node ? { node, at: layoutTop(node) } : undefined;
     };
     const hold = (records: MutationRecord[]) => {

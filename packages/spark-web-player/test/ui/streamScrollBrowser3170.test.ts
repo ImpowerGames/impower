@@ -1,11 +1,7 @@
 // @vitest-environment node
-import { build } from "esbuild";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { chromium, type Browser, type Page } from "playwright";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import type { Page } from "playwright";
+import { describe, expect, test } from "vitest";
+import { call, streamStackBrowser } from "./harness/streamStackBrowser";
 
 interface ScrollEntry {
   text: string;
@@ -32,7 +28,7 @@ const lines = (from: number, to: number) =>
     (_, i) => `  RAFFLES: ${message(from + i)}${from + i === to ? " >" : ""}`,
   ).join("\n");
 
-const thread = ({ smooth = false, wrapped = false } = {}) => `define RAFFLES as character with
+const thread = ({ smooth = false, wrapped = false, ordered = false } = {}) => `define RAFFLES as character with
   name = "RAFFLES"
 end
 
@@ -70,7 +66,7 @@ style bubble {
   transition-property = opacity, translate, layout
   transition-duration = 0.38s
   transition-timing-function = linear
-  @initial { opacity = 0; translate = 0 12px }
+  @initial { opacity = 0; translate = 0 12px }${ordered ? "\n  @nth-child(1) { order = 1 }" : ""}
 }
 
 scene start
@@ -81,52 +77,12 @@ ${lines(11, 13)}
 end
 `;
 
-let outDir: string;
-let browser: Browser;
-let css: string;
+const browser = streamStackBrowser();
 
-beforeAll(async () => {
-  outDir = mkdtempSync(join(tmpdir(), "stream-scroll-"));
-  await build({
-    entryPoints: [resolve(__dirname, "harness/streamStackPage.ts")],
-    bundle: true,
-    format: "iife",
-    outfile: join(outDir, "page.js"),
-    loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
-    logLevel: "silent",
-  });
-  writeFileSync(
-    join(outDir, "page.html"),
-    `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="page.js"></script></body>`,
-  );
-  css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
-  browser = await chromium.launch();
-}, 180_000);
-
-afterAll(async () => {
-  await browser?.close();
-  rmSync(outDir, { recursive: true, force: true });
-}, 60_000);
-
-
-const open = async (
-  options: { smooth?: boolean; wrapped?: boolean } = {},
+const open = (
+  options: Parameters<typeof thread>[0] = {},
   reducedMotion: "reduce" | "no-preference" = "no-preference",
-) => {
-  const context = await browser.newContext({ viewport: { width: 640, height: 480 }, reducedMotion });
-  const page = await context.newPage();
-  page.on("pageerror", (error) => console.error(error.message));
-  await page.goto(pathToFileURL(join(outDir, "page.html")).href);
-  await page.waitForFunction(() => "stackProbe" in window);
-  await call(page, "start", thread(options), css, "position: relative; width: 640px; height: 480px;");
-  return page;
-};
-
-const call = <T = unknown>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
-  page.evaluate(
-    ({ name, args }) => (window as any).stackProbe[name](...args),
-    { name, args },
-  ) as Promise<T>;
+) => browser.open(thread(options), reducedMotion);
 
 const follow = (page: Page, n: number) => call<ScrollSample[]>(page, "follow", message(n));
 
@@ -215,6 +171,28 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
       }
     }, 180_000);
   });
+
+  test("keeps a reader on the entry at the top of the box when an `order` moves the first entry below the others", async () => {
+    const page = await open({ ordered: true });
+    try {
+      await follow(page, 6);
+      const reading = await call<ScrollSample>(page, "read", 0);
+      expect(reading.atEnd).toBe(false);
+      near(entry(reading, 2).top, 0, "message 2 at the top of the box");
+      expect(entry(reading, 1).top, "message 1 is below the box").toBeGreaterThan(reading.client);
+      await call(page, "click");
+      const reserved = await call<ScrollSample>(page, "scrolled");
+      expect(reserved.entries.some((e) => e.reserved), "the run has reserved its room").toBe(true);
+      near(entry(reserved, 2).top, 0, "message 2 when the run starts");
+      for (const n of [7, 8, 9, 10]) {
+        for (const sample of await follow(page, n)) {
+          near(entry(sample, 2).top, 0, `message 2 while ${message(n)} lands`);
+        }
+      }
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
 
   test("stays at its end in every frame of a run when its style asks for smooth scrolling", async () => {
     const page = await open({ smooth: true });
