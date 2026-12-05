@@ -566,17 +566,20 @@ export class Coordinator<G extends Game> {
       game.module.audio.stopChannel("typewriter");
     }
 
-    const carriedTriggerIds =
-      instant || silent
-        ? []
-        : Object.entries(this._carriedAudio ?? {}).flatMap(([target, events]) =>
-            game.module.audio.scheduleCarried(target, events),
-          );
+    const ownAudio = new Map(Object.entries(instructions.audio ?? {}));
+    const carriedAudio = new Map(Object.entries(this._carriedAudio ?? {}));
     const audioTriggerIds =
       instant || silent
         ? []
-        : Object.entries(instructions.audio ?? {}).map(([target, events]) =>
-            game.module.audio.schedule(target, events),
+        : Array.from(
+            new Set([...ownAudio.keys(), ...carriedAudio.keys()]),
+            (target) => {
+              const carried = carriedAudio.get(target);
+              const own = ownAudio.get(target) ?? [];
+              return carried
+                ? game.module.audio.scheduleWithCarried(target, carried, own)
+                : game.module.audio.schedule(target, own);
+            },
           );
 
     const assets = game.module.assets;
@@ -629,9 +632,6 @@ export class Coordinator<G extends Game> {
       const now = game.context.system.now();
       const at = time ?? now + BEAT_LEAD_MS;
       if (sound) {
-        if (carriedTriggerIds.length > 0) {
-          game.module.audio.triggerCarried(carriedTriggerIds, at);
-        }
         game.module.audio.triggerAll(audioTriggerIds, at);
       }
       elapsedMS = -(at - now + game.module.audio.outputLatency * 1000);

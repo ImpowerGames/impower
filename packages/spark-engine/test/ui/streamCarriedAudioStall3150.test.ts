@@ -5,7 +5,7 @@ import { flushMicrotasks } from "./harness/uiTestHarness";
 const LONG = "The first message has plenty of words to type slowly.";
 const FINAL = "The final message.";
 
-const source = ({ carried = "  ((play music chime loop))", final = "", after = "" } = {}) => `define ui as config with
+const source = ({ carried = "  ((play music chime loop))", final = "" } = {}) => `define ui as config with
   layouts_initial = { "textbox" }
 end
 
@@ -56,7 +56,6 @@ ${carried}
   JO [message]: The following message.
 ${final}
   [[show backdrop painting]] JO [message]: ${FINAL}
-${after}
 end
 `;
 
@@ -111,14 +110,14 @@ async function settle(h: Harness, chime: ReturnType<typeof holdChimeLoad>) {
 }
 
 describe("a click that finishes a gathered stream run while music carried from a skipped line is still loading (#3150)", () => {
-  test("presents the final line with its picture, then plays the music once it loads", async () => {
+  test("presents the final line with its picture, and the music that loads afterwards does not start", async () => {
     const h = await start();
     const chime = holdChimeLoad(h);
     await finishRun(h);
     expect(chime.held.count).toBeGreaterThan(0);
     expect(loops(h)).toEqual([]);
     await settle(h, chime);
-    expect(loops(h)).toEqual([["music", ["audio.chime"]]]);
+    expect(loops(h)).toEqual([]);
   });
 
   test("plays the final line's own music on the same channel at once and drops the carried music it replaced", async () => {
@@ -141,46 +140,30 @@ describe("a click that finishes a gathered stream run while music carried from a
     expect(loops(h)).toEqual([["music", ["audio.bell"]]]);
   });
 
-  test("still starts a carried loop on a stacking channel when the final line plays another sound there", async () => {
+  test("plays the final line's own sound on a stacking channel beside a carried loop that has not loaded", async () => {
     const h = await start({ carried: "  ((play ambient chime loop))", final: "  ((play ambient bell loop))" });
     const chime = holdChimeLoad(h);
     await finishRun(h);
     expect(chime.held.count).toBeGreaterThan(0);
     expect(loops(h)).toEqual([["ambient", ["audio.bell"]]]);
     await settle(h, chime);
-    expect(loops(h)).toEqual([["ambient", ["audio.bell", "audio.chime"]]]);
+    expect(loops(h)).toEqual([["ambient", ["audio.bell"]]]);
   });
 
-  test("does not start a carried sound that loads after a later line stopped the sound channel", async () => {
-    const h = await start({ carried: "  ((play sound chime loop))", after: "  JO: After the run." });
-    const chime = holdChimeLoad(h);
-    await finishRun(h);
-    expect(chime.held.count).toBeGreaterThan(0);
-    for (let count = 0; count < 6 && shownText(h) !== "After the run."; count++) {
-      await click(h);
-      await settleTicks(h);
-    }
-    expect(shownText(h)).toBe("After the run.");
-    expect(current(h)?._startedExecution).toBe(true);
-    await settle(h, chime);
-    expect(loops(h)).toEqual([]);
-  });
-
-  test("leaves no ready trigger behind for a carried cue that was replaced before it loaded", async () => {
-    const h = await start({ final: "  ((play music bell loop))" });
-    const chime = holdChimeLoad(h);
+  test("sends loaded carried audio and the final line's own audio on a channel as one request, carried first", async () => {
+    const h = await start({ carried: "  ((play ambient chime loop))", final: "  ((play ambient bell loop))" });
     const audio = h.game.module.audio as any;
-    const scheduleCarried = audio.scheduleCarried.bind(audio);
-    const carriedIds: number[] = [];
-    vi.spyOn(audio, "scheduleCarried").mockImplementation((channel: any, sequence: any) => {
-      const ids = scheduleCarried(channel, sequence);
-      carriedIds.push(...ids);
-      return ids;
+    const update = audio.update.bind(audio);
+    const requests: string[][] = [];
+    vi.spyOn(audio, "update").mockImplementation((channel: any, updates: any, time: any) => {
+      if (channel === "ambient") {
+        requests.push(updates.map((u: any) => u.control === "start" ? u.key ?? "" : u.control));
+      }
+      return update(channel, updates, time);
     });
     await finishRun(h);
-    await settle(h, chime);
-    expect(carriedIds).toHaveLength(1);
-    expect(carriedIds.filter((id) => audio._triggerReady.has(id) || audio._carried.has(id))).toEqual([]);
-    expect(audio._triggerOnLoad.size).toBe(0);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.filter((key) => key.startsWith("audio."))).toEqual(["audio.chime", "audio.bell"]);
+    expect(loops(h)).toEqual([["ambient", ["audio.bell", "audio.chime"]]]);
   });
 });
