@@ -98,6 +98,27 @@ const leadingCueDirectives = (
 ): string =>
   cue.directives ? declaration.slice(cue.directives.from, cue.name.from) : "";
 
+const directiveCloserAt = (
+  chars: readonly string[],
+  from: number,
+  closer: string,
+  withinValue: boolean,
+): number => {
+  let nestedValues = 0;
+  for (let at = from; at < chars.length; at += 1) {
+    const char = chars[at];
+    if (char === SCAN_CLOSE) {
+      if (withinValue && nestedValues === 0) return -1;
+      nestedValues -= 1;
+    } else if (char === SCAN_OPEN) {
+      nestedValues += 1;
+    } else if (char === closer && chars[at + 1] === closer) {
+      return at;
+    }
+  }
+  return -1;
+};
+
 const lookStyle = (name: string, argument = ""): Record<string, string> =>
   name === "align"
     ? { text_align: argument }
@@ -1276,91 +1297,45 @@ export class InterpreterModule extends Module<
                 escaped = true;
                 continue;
               }
-              if (char === "[" && nextChar === "[") {
-                let imageTagContent = "";
-                let closed = false;
-                const startIndex = i;
-                let nestedScans = 0;
-                i += 2;
-                while (i < chars.length) {
-                  if (scanning && chars[i] === SCAN_CLOSE && nestedScans === 0) {
-                    break;
-                  }
-                  if (chars[i] === SCAN_OPEN) nestedScans += 1;
-                  if (chars[i] === SCAN_CLOSE) nestedScans -= 1;
-                  if (chars[i] === "]" && chars[i + 1] === "]") {
-                    closed = true;
-                    const kind = directiveKind("image", imageTagContent);
-                    const directiveChunk =
-                      kind === "load"
-                        ? this.createLoadChunk(imageTagContent)
-                        : kind === "layout"
-                          ? this.createLayoutChunk(imageTagContent)
-                          : kind === "cutscene"
-                            ? this.createCutsceneChunk(imageTagContent)
-                            : this.createImageChunk(imageTagContent);
-                    const phrase = {
-                      target: directiveChunk.target,
-                      chunks: [directiveChunk],
-                    };
-                    linePhrases.push(phrase);
-                    allPhrases.push(phrase);
-                    startNewPhrase();
-                    i += 2;
-                    while (i < chars.length) {
-                      if (!this.isSpace(chars[i])) {
-                        break;
-                      }
-                      i += 1;
-                    }
-                    break;
-                  }
-                  imageTagContent += chars[i];
-                  i += 1;
-                }
-                if (!closed) {
-                  i = startIndex;
+              if (
+                (char === "[" && nextChar === "[") ||
+                (char === "(" && nextChar === "(")
+              ) {
+                const image = char === "[";
+                const closerAt = directiveCloserAt(
+                  chars,
+                  i + 2,
+                  image ? "]" : ")",
+                  scanning,
+                );
+                if (closerAt < 0) {
                   escaped = true;
+                  continue;
                 }
-                continue;
-              }
-              if (char === "(" && nextChar === "(") {
-                let audioTagContent = "";
-                let closed = false;
-                const startIndex = i;
-                let nestedScans = 0;
-                i += 2;
-                while (i < chars.length) {
-                  if (scanning && chars[i] === SCAN_CLOSE && nestedScans === 0) {
-                    break;
-                  }
-                  if (chars[i] === SCAN_OPEN) nestedScans += 1;
-                  if (chars[i] === SCAN_CLOSE) nestedScans -= 1;
-                  if (chars[i] === ")" && chars[i + 1] === ")") {
-                    closed = true;
-                    const audioChunk = this.createAudioChunk(audioTagContent);
-                    const phrase = {
-                      target: audioChunk.target,
-                      chunks: [audioChunk],
-                    };
-                    linePhrases.push(phrase);
-                    allPhrases.push(phrase);
-                    startNewPhrase();
-                    i += 2;
-                    while (i < chars.length) {
-                      if (!this.isSpace(chars[i])) {
-                        break;
-                      }
-                      i += 1;
-                    }
-                    break;
-                  }
-                  audioTagContent += chars[i];
+                const tagContent = chars.slice(i + 2, closerAt).join("");
+                const kind = image
+                  ? directiveKind("image", tagContent)
+                  : "audio";
+                const directiveChunk =
+                  kind === "load"
+                    ? this.createLoadChunk(tagContent)
+                    : kind === "layout"
+                      ? this.createLayoutChunk(tagContent)
+                      : kind === "cutscene"
+                        ? this.createCutsceneChunk(tagContent)
+                        : kind === "audio"
+                          ? this.createAudioChunk(tagContent)
+                          : this.createImageChunk(tagContent);
+                const phrase = {
+                  target: directiveChunk.target,
+                  chunks: [directiveChunk],
+                };
+                linePhrases.push(phrase);
+                allPhrases.push(phrase);
+                startNewPhrase();
+                i = closerAt + 2;
+                while (i < chars.length && this.isSpace(chars[i])) {
                   i += 1;
-                }
-                if (!closed) {
-                  i = startIndex;
-                  escaped = true;
                 }
                 continue;
               }
