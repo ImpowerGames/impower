@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import { EventMessage } from "../../../src/game/core/classes/messages/EventMessage";
-import { createHarness, flushMicrotasks } from "./uiTestHarness";
+import { createHarness, flushMicrotasks, settle } from "./uiTestHarness";
 import { wire } from "./wireMessages";
 
 type Harness = ReturnType<typeof createHarness>;
@@ -39,6 +39,11 @@ export async function updateGame(h: Harness, deltaMS = 0) {
 export async function click(h: Harness) {
   await h.game.onReceive(pointerdown());
   await updateGame(h);
+}
+
+export async function clickToContinue(h: Harness) {
+  h.game.clickedToContinue();
+  await settle(h);
 }
 
 export async function release(h: Harness) {
