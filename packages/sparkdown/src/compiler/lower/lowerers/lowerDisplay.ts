@@ -105,7 +105,8 @@ function buildDisplayCalls(
     !ranges[0]!.pause &&
     !ranges[0]!.onward &&
     !ranges[0]!.leads &&
-    !leads
+    !leads &&
+    !cueDirectives
   ) {
     const only = soleExpressionSegment(parent, ranges[0]!, ctx);
     const conditional =

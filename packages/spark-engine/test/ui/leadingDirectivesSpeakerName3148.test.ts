@@ -115,3 +115,138 @@ describe("a speaker after leading directives is named without them, and the line
     ]);
   });
 });
+
+const illustrationSequence = (beat: Instructions | undefined) =>
+  (beat?.image?.["illustration"] ?? []).map((entry) =>
+    [entry.control, ...(entry.assets ?? [])].join(" "),
+  );
+
+describe("each line's leading cue directives run on the beat that line owns (#3179)", () => {
+  test("a joined explicit cue runs the second line's directives", async () => {
+    const [beat] = await play(`  ADA: First ..\n  [[show illustration picture]] ADA: .. again. >`, 1);
+    expect(readText(beat, "dialogue")).toBe("First again.");
+    expect(beat?.speaker?.character).toBe("ada");
+    expect(effects(beat)).toEqual([["picture"], []]);
+  });
+
+  test("a joined explicit cue runs the directives of both lines once each", async () => {
+    const [beat] = await play(
+      `  ((stop music)) ADA: First ..\n  [[show illustration picture]] ADA: .. again. >`,
+      1,
+    );
+    expect(readText(beat, "dialogue")).toBe("First again.");
+    expect(effects(beat)).toEqual([["picture"], ["stop"]]);
+  });
+
+  test("a joined line's leading directives run after the earlier line's body directives", async () => {
+    const [beat] = await play(
+      `  ADA: First [[hide illustration]] ..\n  [[show illustration picture]] ADA: .. again. >`,
+      1,
+    );
+    expect(readText(beat, "dialogue")).toBe("First again.");
+    expect(illustrationSequence(beat)).toEqual(["hide", "show picture"]);
+  });
+
+  test("a joined line after an implicit continuation runs its own directives once", async () => {
+    const [beat] = await play(
+      `  ADA: One ..\n  .. two ..\n  [[show illustration picture]] ADA: .. three. >`,
+      1,
+    );
+    expect(readText(beat, "dialogue")).toBe("One two three.");
+    expect(illustrationSequence(beat)).toEqual(["show picture"]);
+  });
+
+  test("an unclosed bracket in an earlier line's interpolated text keeps its text and the joined cue's directive", async () => {
+    const [shown] = await play(
+      `  ADA: First {"[[unfinished"} ..\n  [[show illustration picture]] ADA: .. again. >`,
+      1,
+    );
+    expect(readText(shown, "dialogue")).toBe("First [[unfinished again.");
+    expect(effects(shown)).toEqual([["picture"], []]);
+    const [played] = await play(
+      `  ADA: First {"((unfinished"} ..\n  ((stop music)) ADA: .. again. >`,
+      1,
+    );
+    expect(readText(played, "dialogue")).toBe("First ((unfinished again.");
+    expect(effects(played)).toEqual([[], ["stop"]]);
+    const [written] = await play(
+      `  ADA: First {"[[unfinished"} [[show illustration picture]] again. >`,
+      1,
+    );
+    expect(readText(written, "dialogue")).toBe("First [[unfinished again.");
+    expect(effects(written)).toEqual([["picture"], []]);
+  });
+
+  test("a cue whose body is a conditional with no matching branch runs its directives", async () => {
+    const beats = await play(
+      `  [[show illustration picture]] ADA: {if false then "unused"}\n  ADA: Next. >`,
+      1,
+    );
+    expect(readText(beats[0], "dialogue")).toBe("Next.");
+    expect(effects(beats[0])).toEqual([["picture"], []]);
+  });
+
+  test("a cue whose body is a conditional with a matching branch shows it and runs its directives", async () => {
+    const beats = await play(
+      `  [[show illustration picture]] ADA: {if true then "used"}\n  ADA: Next. >`,
+      2,
+    );
+    expect(beats.map((beat) => readText(beat, "dialogue"))).toEqual(["used", "Next."]);
+    expect(beats.map(effects)).toEqual([[["picture"], []], [[], []]]);
+  });
+
+  test("a joined cue's directives leave the dialogue's typewriter voice unchanged", async () => {
+    const [plain] = await play(`  ADA: One ..\n  .. two ..\n  ADA: .. three? >`, 1);
+    const [directed] = await play(
+      `  ADA: One ..\n  .. two ..\n  [[show illustration picture]] ((stop music)) ADA: .. three? >`,
+      1,
+    );
+    expect(effects(directed)).toEqual([["picture"], ["stop"]]);
+    expect(directed?.audio?.["typewriter"]).toEqual(plain?.audio?.["typewriter"]);
+  });
+
+  test("a cue whose body only diverts runs its directives", async () => {
+    const [beat] = await play(`  [[show illustration picture]] ADA: -> DONE`, 1);
+    expect(effects(beat)).toEqual([["picture"], []]);
+  });
+
+  test("a routed cue after an earlier untargeted table runs its directives after that table's", async () => {
+    const [beat] = await play(
+      `  & display({ text = "[[hide illustration]] First ", glue = true })\n  [[show illustration picture]] ADA: .. again. >`,
+      1,
+    );
+    expect(readText(beat, "dialogue")).toBe("First again.");
+    expect(illustrationSequence(beat)).toEqual(["hide", "show picture"]);
+  });
+
+  test("a text-free cue notices its picture as often as a spoken cue", async () => {
+    const notices = async (body: string) => {
+      const harness = createHarness(`${DEFINITIONS}\n\nscene start\n${body}\nend\n`);
+      await harness.ready;
+      expect(harness.errors).toEqual([]);
+      const assets = harness.game.module.assets;
+      const notice = assets.notice.bind(assets);
+      let count = 0;
+      assets.notice = (kind, names) => {
+        if (names.includes("picture")) count += 1;
+        notice(kind, names);
+      };
+      harness.jumpToFlow("start");
+      harness.nextBeat();
+      return count;
+    };
+    const spoken = await notices(`  [[show illustration picture]] ADA: Hello. >`);
+    expect(spoken).toBeGreaterThan(0);
+    expect(await notices(`  [[show illustration picture]] ADA: ((stop music))`)).toBe(spoken);
+  });
+
+  test("a cue whose body has no text runs its directives beside the body's", async () => {
+    const [beat] = await play(`  [[show illustration picture]] ADA: ((stop music))`, 1);
+    expect(effects(beat)).toEqual([["picture"], ["stop"]]);
+  });
+
+  test("a line after an action carry runs its own cue's directives", async () => {
+    const beats = await play(`  Hold on .. >\n  [[show illustration picture]] ADA: .. tight.`, 2);
+    expect(beats.map(effects)).toEqual([[[], []], [["picture"], []]]);
+  });
+});
