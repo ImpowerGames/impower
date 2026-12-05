@@ -25,6 +25,7 @@ jobs:
         impower-dev/**
         definitions/**
         vscode-sparkdown/**
+        corpus/**
         package.json
         package-lock.json
         .github/workflows/test-suite.yml

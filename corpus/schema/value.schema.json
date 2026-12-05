@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "value.schema.json",
+  "title": "A value or a literal as a corpus case writes it",
+  "$ref": "#/$defs/plain",
+  "$defs": {
+    "specialNumber": {
+      "type": "object",
+      "required": ["$number"],
+      "additionalProperties": false,
+      "properties": { "$number": { "enum": ["nan", "inf", "-inf", "-0"] } }
+    },
+    "plain": {
+      "anyOf": [
+        { "type": ["null", "boolean", "number", "string"] },
+        { "$ref": "#/$defs/specialNumber" },
+        { "type": "array", "items": { "$ref": "#/$defs/plain" } },
+        {
+          "type": "object",
+          "propertyNames": { "pattern": "^($|[^$]|[$][$])" },
+          "additionalProperties": { "$ref": "#/$defs/plain" }
+        }
+      ]
+    },
+    "literal": {
+      "anyOf": [
+        { "type": ["null", "boolean", "number", "string"] },
+        { "$ref": "#/$defs/specialNumber" },
+        {
+          "type": "object",
+          "required": ["entries"],
+          "additionalProperties": false,
+          "properties": {
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["value"],
+                "additionalProperties": false,
+                "properties": {
+                  "key": { "allOf": [{ "$ref": "#/$defs/literal" }, { "not": { "type": "null" } }] },
+                  "value": { "$ref": "#/$defs/literal" }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

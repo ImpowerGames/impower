@@ -1,0 +1,7 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:3","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"choices","site":"main.sd:5:3","caption":null,"choices":[{"index":0,"address":"main.sd:6:5","text":"First choice","styledText":"First choice","tags":[]}]},"standing":{"status":"choosing","untouched":false,"at":null,"previous":"main.sd:5:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:7:5","value":false}],"draws":0,"ambientReads":0}
+{"op":"choose","ok":true}
+{"op":"run","stop":{"kind":"choices","site":"main.sd:5:3","caption":{"text":"","styledText":"","tags":[],"display":[{"text":" ","open":true}]},"choices":[{"index":0,"address":"main.sd:7:5","text":"Second choice","styledText":"Second choice","tags":[]}]},"standing":{"status":"choosing","untouched":false,"at":null,"previous":"main.sd:5:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:7:5","value":true}],"draws":0,"ambientReads":0}
+{"op":"choose","ok":true}
+{"op":"run","stop":{"kind":"ended","ending":"out","last":{"text":"","styledText":"","tags":[],"display":[{"text":" ","open":true}]},"address":"main.sd:12:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:12:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:7:5","value":true}],"draws":0,"ambientReads":0}
