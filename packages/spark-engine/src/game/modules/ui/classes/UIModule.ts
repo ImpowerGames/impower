@@ -1774,6 +1774,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.page.forget();
     this.streams.forget();
     this._heldRoom.clear();
+    this._staleHeldIds = this._heldIds;
+    this._heldIds = new Set();
     this.casts.unmount();
     this._root = this.getOrCreateRootElement();
     this._events = {};
@@ -3440,7 +3442,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (marked) {
       this._styleMarked.add(el);
     }
-    const attributes = marked ? { ...state?.attributes, [STYLE_IMAGE_ATTRIBUTE]: "" } : state?.attributes;
+    const stale = this._staleHeldIds.delete(id);
+    const attributes =
+      marked || stale
+        ? {
+            ...state?.attributes,
+            ...(marked ? { [STYLE_IMAGE_ATTRIBUTE]: "" } : {}),
+            ...(stale ? { [HELD_ROOM_ATTRIBUTE]: null } : {}),
+          }
+        : state?.attributes;
     this.noteElementShowing(el, state);
     this._screenEdits += 1;
     if (this.carriesDisplayTarget(el)) {
@@ -5704,6 +5714,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _heldIds = new Set<string>();
 
+  protected _staleHeldIds = new Set<string>();
+
   protected _groupTails = new WeakMap<ReactiveGroup, () => Element | null>();
 
   protected mountStream(
@@ -6977,6 +6989,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._refreshing = false;
       this._refreshAll = false;
     }
+    this.streams.hold();
     this.flushUIBatch();
   }
 
@@ -9326,12 +9339,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.noteHidden(targetEl, true);
         }
         const writing = targetEls.filter((el) => !leaving.includes(el));
-        const held = sequence
-          ? writing.filter((el) => {
-              const room = $._heldRoom.delete(el);
-              return $._heldIds.delete(el.id) || room;
-            })
-          : [];
+        const held = sequence ? writing.filter((el) => $._heldRoom.delete(el)) : [];
+        for (const el of held) {
+          $._heldIds.delete(el.id);
+        }
         for (const targetEl of writing) {
           if (sequence) {
             $.noteHidden(targetEl, false);
@@ -9340,9 +9351,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               arriving.push(targetEl);
             }
             $.updateElement(targetEl, {
-              style: held.includes(targetEl)
-                ? { display: null, visibility: null }
-                : { display: null },
+              style: { display: null },
               attributes: {
                 text: sequence?.map((t) => t.text).join("") ?? null,
                 ...(held.includes(targetEl) ? { [HELD_ROOM_ATTRIBUTE]: null } : {}),
@@ -10862,10 +10871,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           if (!next && $.attached(el)) {
             $.updateElement(el, {
-              style:
-                $.contentsOf(el).size === 0
-                  ? { display: "none", visibility: null }
-                  : { visibility: null },
+              ...($.contentsOf(el).size === 0 ? { style: { display: "none" } } : {}),
               attributes: { text: null, [HELD_ROOM_ATTRIBUTE]: null },
             });
             $.flushUIBatch();
@@ -10884,7 +10890,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $._heldIds.add(el.id);
           $.noteHidden(el, true);
           $.updateElement(el, {
-            style: { display: null, visibility: "hidden" },
+            style: { display: null },
             attributes: {
               text: next.events.map((event) => event.text).join(""),
               [HELD_ROOM_ATTRIBUTE]: "",

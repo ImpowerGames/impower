@@ -125,6 +125,38 @@ ${EXAMPLE.replace(
     compose {`,
 )}`;
 
+const INLINE_HIDDEN = EXAMPLE.replace(
+  "dialogue.draft #variant=send #clear {",
+  "dialogue.draft #variant=send #clear #visibility=hidden {",
+);
+
+const REMOVED = `store showing = true
+
+function hide_draft()
+  showing = false
+end
+
+${EXAMPLE.replace(
+  `      dialogue.draft #variant=send #clear {
+        rule
+        text
+      }`,
+  `      if showing then
+        dialogue.draft #variant=send #clear {
+          rule
+          text
+        }
+      end`,
+)}`;
+
+const REVARIED = `store side = "send"
+
+function turn()
+  side = "other"
+end
+
+${EXAMPLE.replace("dialogue.draft #variant=send #clear {", "dialogue.draft #variant={side} #clear {")}`;
+
 const EXCHANGE = `define raffles as character with
   name = "RAFFLES"
 end
@@ -227,7 +259,7 @@ function look(h: Harness, id: string): Look {
   if (lastSent(h, id, "style", "display") === "none") {
     return "absent";
   }
-  return lastSent(h, id, "style", "visibility") === "hidden" ? "held" : "shown";
+  return lastSent(h, id, "attributes", "data-held-room") === "" ? "held" : "shown";
 }
 
 const heldRoom = (h: Harness): Map<any, any> => (h.game.module.ui as any)._heldRoom;
@@ -403,6 +435,47 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     expect(written(h, draft, from)).toEqual([]);
   });
 
+  test("holding room leaves an element's own inline visibility as the author wrote it", async () => {
+    const h = await play(INLINE_HIDDEN);
+    const draft = idOf(h, "dialogue draft");
+    expect(look(h, draft)).toBe("held");
+    await tickUntil(h, REPLY);
+    expect(look(h, draft)).toBe("shown");
+    expect(
+      wire(h).filter(
+        (m) =>
+          m?.method === "ui/update" &&
+          m.params?.element === draft &&
+          m.params.style &&
+          "visibility" in m.params.style,
+      ),
+    ).toEqual([]);
+  });
+
+  test("removing the held element in a reactive refresh releases its hold", async () => {
+    const h = await play(REMOVED);
+    const draft = idOf(h, "dialogue draft");
+    expect(look(h, draft)).toBe("held");
+    h.game.story.EvaluateFunction("hide_draft", []);
+    h.game.module.ui.refreshLayouts();
+    await flushMicrotasks(30);
+    expect(said(h)).toBe("slight problem");
+    expect((h.game.module.ui as any)._heldRoom.size).toBe(0);
+    expect([...(h.game.module.ui as any)._heldIds]).toEqual([]);
+  });
+
+  test("a reactive change of the held element's variant releases the room it no longer needs", async () => {
+    const h = await play(REVARIED);
+    const draft = idOf(h, "dialogue draft");
+    expect(look(h, draft)).toBe("held");
+    h.game.story.EvaluateFunction("turn", []);
+    h.game.module.ui.refreshLayouts();
+    await flushMicrotasks(30);
+    expect(said(h)).toBe("slight problem");
+    expect(look(h, draft)).toBe("absent");
+    expect(lastSent(h, draft, "attributes", "data-held-room")).toBeNull();
+  });
+
   test("a content-only redisplay writes the held words again before the player sweeps", async () => {
     const h = await play(EXAMPLE);
     const draft = idOf(h, "dialogue draft");
@@ -441,6 +514,10 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     expect(said(h)).toBe(REPLY);
     const restored = idOf(h, "dialogue draft");
     expect(restored).toBe(draft);
+    const recreated = wire(h).findLast(
+      (m) => m?.method === "ui/create" && m.params?.element === restored,
+    );
+    expect(recreated.params.attributes?.["data-held-room"]).toBeNull();
     expect(look(h, restored)).toBe("shown");
     expect(written(h, restored).at(-1)?.text).toBe(REPLY);
   });
@@ -558,7 +635,7 @@ describe("the built-in `simultaneous` layout (I-3168)", () => {
         (m) =>
           m?.method === "ui/update" &&
           m.params?.element === right &&
-          m.params.style?.visibility === "hidden",
+          m.params.attributes?.["data-held-room"] === "",
       );
     expect(heldAgain).toBe(false);
   });

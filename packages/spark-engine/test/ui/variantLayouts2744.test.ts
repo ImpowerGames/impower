@@ -100,16 +100,16 @@ const writtenTo = (h: Harness, target: string, id: string): string[] =>
     .map((m: any) => (m.params.instructions ?? []).map((i: any) => i.text ?? "").join(""))
     .filter((text, index, all) => text !== "" || all.slice(0, index).some(Boolean));
 
-const visibilityOf = (h: Harness, id: string): unknown =>
+const heldMarkOf = (h: Harness, id: string): unknown =>
   wire(h.messages)
     .filter(
       (m: any) =>
         (m?.method === "ui/create" || m?.method === "ui/update") &&
         m.params?.element === id &&
-        m.params.style &&
-        "visibility" in m.params.style,
+        m.params.attributes &&
+        "data-held-room" in m.params.attributes,
     )
-    .at(-1)?.params.style.visibility;
+    .at(-1)?.params.attributes["data-held-room"];
 
 const nameElement = (h: Harness, variant: string): string => {
   const element = created(h, "character_name simultaneous_name")
@@ -622,11 +622,11 @@ end
     const right = nameElement(h, "right");
     expect(writtenTo(h, "character_name", left)).toEqual(["RAFFLES"]);
     expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY"]);
-    expect(visibilityOf(h, right)).toBe("hidden");
+    expect(heldMarkOf(h, right)).toBe("");
     await tickUntil(h, "b1");
     await typed(h);
     expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY", "", "BUNNY"]);
-    expect(visibilityOf(h, right)).toBeNull();
+    expect(heldMarkOf(h, right)).toBeNull();
     expect(writtenTo(h, "character_name", left)).toEqual(["RAFFLES"]);
     await tickUntil(h, "a2");
     await typed(h);
@@ -644,11 +644,11 @@ end
     const right3 = nameElement(h, "right");
     expect(right3).not.toBe(right);
     expect(writtenTo(h, "character_name", right3)).toEqual(["BUNNY"]);
-    expect(visibilityOf(h, right3)).toBe("hidden");
+    expect(heldMarkOf(h, right3)).toBe("");
     await tickUntil(h, "b3");
     await typed(h);
     expect(writtenTo(h, "character_name", right3)).toEqual(["BUNNY", "", "BUNNY"]);
-    expect(visibilityOf(h, right3)).toBeNull();
+    expect(heldMarkOf(h, right3)).toBeNull();
   });
 });
 
@@ -782,7 +782,7 @@ end
     expect(mounted(h)).toEqual(["simultaneous"]);
     expect(writtenTo(h, "character_name", nameElement(h, "left"))).toContain("RAFFLES");
     expect(writtenTo(h, "character_name", nameElement(h, "right"))).toEqual(["BUNNY"]);
-    expect(visibilityOf(h, nameElement(h, "right"))).toBe("hidden");
+    expect(heldMarkOf(h, nameElement(h, "right"))).toBe("");
     expect(ui(h)._state.lineText?.character_name?.map((saved: any) => saved.variant)).toEqual([
       "left",
     ]);
