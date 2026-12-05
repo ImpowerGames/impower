@@ -308,7 +308,95 @@ function hiddenMove(markup: string) {
   return result;
 }
 
+const scrollerOf = () => {
+  const stream = document.querySelector<HTMLElement>("#game-ui .stream")!;
+  return ["auto", "scroll"].includes(getComputedStyle(stream).overflowY) ? stream : stream.parentElement!;
+};
+
+interface ScrollSample {
+  shown: string;
+  top: number;
+  height: number;
+  client: number;
+  atEnd: boolean;
+  entries: { text: string; top: number; bottom: number; visibility: string; reserved: boolean }[];
+}
+
+function scrolled(): ScrollSample {
+  const el = scrollerOf();
+  const box = el.getBoundingClientRect();
+  return {
+    shown: shown(),
+    top: el.scrollTop,
+    height: el.scrollHeight,
+    client: el.clientHeight,
+    atEnd: el.scrollHeight - el.scrollTop - el.clientHeight <= 1,
+    entries: entriesOf().map((entry) => {
+      const rect = entry.getBoundingClientRect();
+      return {
+        text: textOf(entry),
+        top: rect.top - box.top,
+        bottom: rect.bottom - box.top,
+        visibility: getComputedStyle(entry).visibility,
+        reserved: entry.hasAttribute("data-stream-reserved"),
+      };
+    }),
+  };
+}
+
+async function still() {
+  const el = scrollerOf();
+  let last = Number.NaN;
+  let steady = 0;
+  for (let i = 0; i < 300 && steady < 5; i += 1) {
+    await frame();
+    steady = el.scrollTop === last ? steady + 1 : 0;
+    last = el.scrollTop;
+  }
+  return scrolled();
+}
+
+async function read(top: number) {
+  const el = scrollerOf();
+  el.dispatchEvent(new WheelEvent("wheel", { deltaY: top - el.scrollTop }));
+  el.scrollTo({ top, behavior: "instant" });
+  return still();
+}
+
+function streamEntry(index: number, text: string) {
+  const el = scrollerOf();
+  const stream = document.querySelectorAll<HTMLElement>("#game-ui .stream")[index]!;
+  const entry = Array.from(stream.children).find((child) => textOf(child) === text);
+  return {
+    scrollTop: el.scrollTop,
+    top: entry ? entry.getBoundingClientRect().top - el.getBoundingClientRect().top : null,
+    visibility: entry ? getComputedStyle(entry).visibility : null,
+    reserved: stream.querySelectorAll(":scope > [data-stream-reserved]").length,
+  };
+}
+
+async function follow(text: string) {
+  const samples: ScrollSample[] = [];
+  const landed = () =>
+    entriesOf().some((el) => textOf(el) === text && getComputedStyle(el).visibility === "visible");
+  for (let elapsed = 0; elapsed < 60000 && !landed(); elapsed += 20) {
+    await tick(20);
+    samples.push(scrolled());
+  }
+  if (!landed()) {
+    throw new Error(`never landed "${text}", at "${shown()}"`);
+  }
+  await finish();
+  samples.push(await still());
+  return samples;
+}
+
 (window as unknown as { stackProbe: unknown }).stackProbe = {
+  streamEntry,
+  scrolled,
+  still,
+  read,
+  follow,
   hiddenMove,
   evaluate,
   until,

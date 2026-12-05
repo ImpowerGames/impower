@@ -18,7 +18,10 @@ import { getHiddenUntilAnimation } from "../../../../spark-dom/src/utils/getHidd
 import { getRevealAnimation } from "../../../../spark-dom/src/utils/getRevealAnimation";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
 import { BeatMarks } from "../utils/BeatMarks";
-import { STREAM_RESERVED_ATTRIBUTE } from "../../../../sparkdown/src/compiler/constants/dataAttributeProps";
+import {
+  STREAM_RESERVED_ATTRIBUTE,
+  STREAM_STACK_ATTRIBUTE,
+} from "../../../../sparkdown/src/compiler/constants/dataAttributeProps";
 import type { TextInstruction } from "../../../../spark-engine/src/game/core/types/Instruction";
 import type { Animation } from "../../../../spark-engine/src/game/modules/ui/types/Animation";
 import { AnimateElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
@@ -103,6 +106,16 @@ type WriteDecision =
 type WriteKind = typeof WriteTextMessage.type | typeof WriteImageMessage.type;
 
 const FOLLOW_END_SLACK_PX = 4;
+
+const BOTTOM_STREAM = `[${STREAM_STACK_ATTRIBUTE}="bottom"]`;
+
+const offsetTopOf = (node: HTMLElement) => {
+  let top = 0;
+  for (let at: HTMLElement | null = node; at; at = at.offsetParent as HTMLElement | null) {
+    top += at.offsetTop;
+  }
+  return top;
+};
 
 type WriteParams = { target: string; instructions: any[]; elements?: string[] };
 
@@ -902,6 +915,7 @@ export default class UIManager extends Manager {
     }
     this._listeners = {};
     this._elements.clear();
+    this._followed.clear();
     this._disposed = true;
     this._unsettledMovies.clear();
     this.clearPreviewReplays();
@@ -944,14 +958,102 @@ export default class UIManager extends Manager {
     this._clearing.clear();
   }
 
+  protected _followed = new Set<HTMLElement>();
+
+  protected holdFollowedPlaces() {
+    for (const el of this._followed) {
+      if (el.isConnected) {
+        (el as any).__sdFollow?.hold();
+      } else {
+        this._followed.delete(el);
+      }
+    }
+  }
+
   protected followEnd(el: HTMLElement) {
     if ((el as any).__sdFollow) {
       return;
     }
-    const follow = { pinned: true, moving: false };
+    let observer: MutationObserver | undefined;
+    const follow: {
+      pinned: boolean;
+      moving: boolean;
+      anchor?: { node: HTMLElement; at: number };
+      hold: () => void;
+    } = {
+      pinned: true,
+      moving: false,
+      hold: () => {
+        if (holdsBottom()) {
+          hold(observer?.takeRecords() ?? []);
+        }
+      },
+    };
     (el as any).__sdFollow = follow;
+    this._followed.add(el);
     const atEnd = () =>
       el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_END_SLACK_PX;
+    const holdsBottom = () =>
+      el.matches(BOTTOM_STREAM) || el.querySelector(`:scope > ${BOTTOM_STREAM}`) != null;
+    const placed = (node: Element) =>
+      Array.from(node.children).filter(
+        (child): child is HTMLElement =>
+          !child.hasAttribute(STREAM_RESERVED_ATTRIBUTE) && "offsetTop" in child,
+      );
+    const anchorable = () =>
+      el.matches(BOTTOM_STREAM)
+        ? placed(el)
+        : placed(el).flatMap((child) => (child.matches(BOTTOM_STREAM) ? placed(child) : [child]));
+    const layoutTop = (node: HTMLElement) => offsetTopOf(node) - offsetTopOf(el);
+    const jump = (top: number) => {
+      if (typeof el.scrollTo === "function") {
+        el.scrollTo({ top, behavior: "instant" });
+      } else {
+        el.scrollTop = top;
+      }
+    };
+    const remember = () => {
+      const viewTop = el.getBoundingClientRect().top + el.clientTop;
+      const viewBottom = viewTop + el.clientHeight;
+      let node: HTMLElement | undefined;
+      let nodeTop = Infinity;
+      for (const child of anchorable()) {
+        const box = child.getBoundingClientRect();
+        if (box.bottom > viewTop && box.top < viewBottom && box.top < nodeTop) {
+          node = child;
+          nodeTop = box.top;
+        }
+      }
+      follow.anchor = node ? { node, at: layoutTop(node) } : undefined;
+    };
+    const hold = (records: MutationRecord[]) => {
+      if (!holdsBottom()) {
+        if (follow.pinned && records.some((record) => record.type === "childList")) {
+          toEnd();
+        }
+        return;
+      }
+      if (follow.pinned) {
+        follow.moving = false;
+        jump(el.scrollHeight - el.clientHeight);
+        return;
+      }
+      const anchor = follow.anchor;
+      if (
+        anchor &&
+        anchor.node !== el &&
+        el.contains(anchor.node) &&
+        !anchor.node.hasAttribute(STREAM_RESERVED_ATTRIBUTE)
+      ) {
+        const at = layoutTop(anchor.node);
+        if (at !== anchor.at) {
+          jump(el.scrollTop + at - anchor.at);
+          anchor.at = at;
+        }
+        return;
+      }
+      remember();
+    };
     const toEnd = () => {
       const reduce = this.reducesMotion();
       follow.moving = true;
@@ -980,17 +1082,21 @@ export default class UIManager extends Manager {
           return;
         }
         follow.pinned = atEnd();
+        if (!follow.pinned && holdsBottom()) {
+          remember();
+        }
       },
       { passive: true },
     );
-    const view = el.ownerDocument.defaultView;
-    const Observer = view?.MutationObserver;
+    const Observer = el.ownerDocument.defaultView?.MutationObserver;
     if (Observer) {
-      new Observer(() => {
-        if (follow.pinned) {
-          toEnd();
-        }
-      }).observe(el, { childList: true, subtree: true });
+      observer = new Observer(hold);
+      observer.observe(el, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: [STREAM_RESERVED_ATTRIBUTE, STREAM_STACK_ATTRIBUTE, "style", "class"],
+      });
     }
   }
 
@@ -1697,6 +1803,7 @@ export default class UIManager extends Manager {
       this._passBegun = false;
       this.sweepReconcile();
     }
+    this.holdFollowedPlaces();
     this._layoutMotion.play(layouts);
     if (before) {
       this.veilMade(params, before);
