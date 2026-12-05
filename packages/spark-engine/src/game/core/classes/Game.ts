@@ -1901,9 +1901,13 @@ export class Game<T extends M = {}> {
   protected updateDataBreakpointsMap(dataBreakpoints: { dataId: string }[]) {
     this._requestedBreakpoints.data = dataBreakpoints;
     const root = this.root;
-    const globals = new Set(
-      (this._vm.variables({ kind: "globals" }) ?? []).map((v) => v.name),
-    );
+    let globals: Set<string> | undefined;
+    const isGlobal = (name: string): boolean => {
+      globals ??= new Set(
+        (this._vm.variables({ kind: "globals" }) ?? []).map((v) => v.name),
+      );
+      return globals.has(name);
+    };
     const watches: typeof this._dataWatches = [];
     const actual = dataBreakpoints.map((b) => {
       const dot = b.dataId.lastIndexOf(".");
@@ -1917,7 +1921,7 @@ export class Game<T extends M = {}> {
       );
       const exists =
         scope === undefined
-          ? globals.has(name)
+          ? isGlobal(name)
           : assignments.length > 0 || declarations.length > 0;
       if (!exists) {
         return this.programBreakpoint(

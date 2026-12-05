@@ -126,7 +126,7 @@ const shown = (variables: { name: string; value: string }[]) =>
 
 describe("the debugger reaches the story VM through its surface", () => {
   test("lists threads, frames and variables, changes values, steps and stops on a data breakpoint with the story out of reach", () => {
-    const { game, hits } = pausedGame(SOURCE, 6);
+    const { game, hits } = pausedGame(SOURCE, 5);
     unreachableStory(game);
     const thread = game.getThreads()[0]!;
     expect(thread.name).toBe("main");
@@ -148,10 +148,10 @@ describe("the debugger reaches the story VM through its surface", () => {
       bag: { "1": "lamp" },
     });
     game.setBreakpoints([]);
-    expect(game.setDataBreakpoints([{ dataId: "gold" }])[0]!.verified).toBe(true);
     game.step("over");
-    expect(shown(game.getTempVariables())).toMatchObject({ count: "2" });
+    expect(shown(game.getTempVariables())).toEqual({ bag: "{...}", count: "2" });
     game.setVariable("temps", "count", "5");
+    expect(game.setDataBreakpoints([{ dataId: "gold" }])[0]!.verified).toBe(true);
     const before = hits.length;
     game.continue();
     expect(hits.length).toBe(before + 1);
