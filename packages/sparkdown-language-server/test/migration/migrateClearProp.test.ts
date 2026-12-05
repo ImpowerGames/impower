@@ -12,7 +12,7 @@ import {
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import BUILTINS from "@impower/sparkdown/src/compiler/builtins/builtins.sd?raw";
 
-const EXCHANGE_LAYOUT = /^layout simultaneous [\s\S]*?\n}\n/m;
+const EXCHANGE_LAYOUT = /^layout exchange [\s\S]*?\n}\n/m;
 
 const BUILTINS_CLEARED_EACH_LINE = BUILTINS.replace(EXCHANGE_LAYOUT, "");
 

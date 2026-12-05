@@ -31,7 +31,7 @@ end
 `;
 
 const layout = (speaker: string) => `
-layout simultaneous {
+layout exchange {
   frame {
     dialogue.line #speaker=${speaker} {
       text

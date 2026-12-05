@@ -40,7 +40,7 @@ A limited element without `#clear` keeps what it shows until a line it takes rep
 
 ## A layout that opens for a variant
 
-A labelled line opens the layout that holds an element of its kind limited to its variant. The built-in `simultaneous` layout holds `#variant=left` and `#variant=right` dialogue, so `[left]` and `[right]` lines open it by themselves, with no `[[open simultaneous]]`:
+A labelled line opens the layout that holds an element of its kind limited to its variant. The built-in `exchange` layout holds `#variant=left` and `#variant=right` dialogue, so `[left]` and `[right]` lines open it by themselves, with no `[[open exchange]]`:
 
 ```sparkdown
 define raffles as character with
@@ -65,26 +65,26 @@ The four labelled lines are one exchange. It closes at the first line that belon
 
 If a layout you opened already holds the line's kind, the labelled line goes there and nothing opens. A layout holds a labelled line when it has an element of the line's kind with no `#variant` or with the line's own, counted only where it is sure to be on screen ([A layout for each kind of text](./Screens.md#a-layout-for-each-kind-of-text)).
 
-The built-in exchange looks plain: the lines sit on two sides, older lines are dimmed, each name is on its own side, and nothing moves. It is written like any layout, so writing your own `layout simultaneous` replaces it:
+The built-in exchange looks plain: the lines sit on two sides, older lines are dimmed, each name is on its own side, and nothing moves. It is written like any layout, so writing your own `layout exchange` replaces it:
 
 ```sparkdown
-layout simultaneous in textbox {
-  simultaneous_names {
-    character_name.simultaneous_name #variant=left { stroke; text }
-    character_name.simultaneous_name #variant=right { stroke; text }
+layout exchange in textbox {
+  exchange_names {
+    character_name.exchange_name #variant=left { stroke; text }
+    character_name.exchange_name #variant=right { stroke; text }
   }
-  stream.simultaneous_lines {
-    dialogue.simultaneous_line #variant=left { stroke; text }
-    dialogue.simultaneous_line #variant=right { stroke; text }
+  stream.exchange_lines {
+    dialogue.exchange_line #variant=left { stroke; text }
+    dialogue.exchange_line #variant=right { stroke; text }
   }
 }
 
-stream simultaneous {
+stream exchange {
   advance = auto
 }
 ```
 
-Its lines are a stream that advances by itself ([Streams](./Streams.md#a-stream-that-advances-by-itself)), so the whole exchange is gathered and its box is sized once. Each name appears when its side's first line starts, because an element is on screen only while it has content, and both stay until the exchange closes.
+Its lines are a stream that advances by itself ([Streams](./Streams.md#a-stream-that-advances-by-itself)), so the whole exchange is gathered and its box is sized once. Each name appears when its side's first line starts, because an element is on screen only while it has content, and both stay until the exchange closes. The screenplay prints the two sides side by side, while the game types them in turn, each line starting after the one before it has finished.
 
 A message thread uses the same rules with other names:
 
@@ -107,7 +107,7 @@ end
 
 The first line opens `phone`, and the action line closes it. To keep the phone up through narration, write `[[open phone]]` first; it then stays until `[[close phone]]`, and the labelled lines go to it.
 
-When two layouts limit elements of one kind to one variant, the editor warns "`left` dialogue lines could open `simultaneous` or `duel`. Limit only one layout's elements to a variant." and the line opens the one written first, which for a built-in layout is the built-in.
+When two layouts limit elements of one kind to one variant, the editor warns "`left` dialogue lines could open `exchange` or `duel`. Limit only one layout's elements to a variant." and the line opens the one written first, which for a built-in layout is the built-in.
 
 ## Styling by variant and speaker
 

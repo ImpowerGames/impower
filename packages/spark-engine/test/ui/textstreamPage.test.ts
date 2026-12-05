@@ -700,7 +700,7 @@ describe("the page marks its scroller (#1990)", () => {
         (m: any) =>
           (m.method === "ui/create" || m.method === "ui/update") &&
           m.params.attributes?.["data-follow"] === "end" &&
-          !String(m.params.element).includes("-simultaneous-"),
+          !String(m.params.element).includes("-exchange-"),
       )
       .map((m: any) => names.get(m.params.element));
   };

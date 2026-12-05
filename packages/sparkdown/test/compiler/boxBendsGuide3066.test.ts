@@ -57,7 +57,7 @@ const BOX_PICTURES = {
   "": "ui_box",
   "@showing(action)": "ui_box:rim.action",
   "@showing(display)": "ui_box:screen.on",
-  "@showing(simultaneous)": "ui_box:header.on",
+  "@showing(exchange)": "ui_box:header.on",
   "@showing(phone)": "ui_box:shape.phone",
 };
 
@@ -72,7 +72,7 @@ describe("the bending box sample and its worked example in Screens (#3066)", () 
     const program = compile(SAMPLE_SCRIPT);
     expect(diagnosticsOf(program)).toEqual([]);
     expect(program.context?.["typewriter"]?.["display"]?.["letter_pause"]).toBe(0.04);
-    expect(program.styleImages?.["box"]).toEqual({ showing: ["action", "display", "phone", "simultaneous"], always: true });
+    expect(program.styleImages?.["box"]).toEqual({ showing: ["action", "display", "exchange", "phone"], always: true });
     expect(pictures(program.context?.["style"]?.["box"])).toEqual(BOX_PICTURES);
     expect(pictures(program.context?.["style"]?.["menu_button"])).toEqual(BUTTON_PICTURES);
     expect(pictures(program.context?.["style"]?.["continue_indicator"])).toEqual({ "": "ui_arrow" });
