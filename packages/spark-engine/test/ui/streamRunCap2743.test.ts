@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { coordinator, press, tick } from "./harness/reactiveDrivers";
 
 const story = (count: number) => {
   const lines = Array.from(
@@ -34,8 +34,6 @@ end
 
 type Harness = ReturnType<typeof createHarness>;
 
-const coordinator = (h: Harness): any => (h.game as any)._coordinator;
-
 const shown = (h: Harness): string =>
   (coordinator(h)?._instructions?.text?.["dialogue"] ?? [])
     .map((event: any) => event.text)
@@ -46,18 +44,6 @@ const entries = (h: Harness): number =>
 
 const reserved = (h: Harness): number =>
   (h.game.module.ui as any)._state.streams?.["phone/0"]?.reserved ?? 0;
-
-async function tick(h: Harness, ms: number) {
-  coordinator(h)?.onUpdate({ deltaMS: ms });
-  await flushMicrotasks(5);
-}
-
-async function press(h: Harness) {
-  coordinator(h)?.onMessage(
-    EventMessage.type.notification({ type: "pointerdown", button: 0 } as never),
-  );
-  await tick(h, 0);
-}
 
 async function play(source: string) {
   const h = createHarness(source, 0, { autoOpenAll: false });

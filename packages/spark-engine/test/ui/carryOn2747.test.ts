@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { coordinator, press, tick, typed } from "./harness/reactiveDrivers";
 
 const DEFS = `define RAFFLES as character with
   name = "RAFFLES"
@@ -65,8 +65,6 @@ const said = (entry: StreamEntry): string =>
     .map((event) => event.text)
     .join("");
 
-const coordinator = (h: Harness): any => (h.game as any)._coordinator;
-
 const beat = (h: Harness): Instructions | undefined => coordinator(h)?._instructions;
 
 const shown = (h: Harness): string => lineText(beat(h));
@@ -95,25 +93,6 @@ async function play(source: string): Promise<Harness> {
     await tick(h, 0);
   }
   return h;
-}
-
-async function tick(h: Harness, ms: number) {
-  coordinator(h)?.onUpdate({ deltaMS: ms });
-  await flushMicrotasks(5);
-}
-
-async function typed(h: Harness) {
-  for (let i = 0; i < 100 && !finished(h); i += 1) {
-    await tick(h, 100);
-  }
-  expect(finished(h)).toBe(true);
-}
-
-async function press(h: Harness) {
-  coordinator(h)?.onMessage(
-    EventMessage.type.notification({ type: "pointerdown", button: 0 } as never),
-  );
-  await tick(h, 0);
 }
 
 async function waits(h: Harness, ms = 5000) {

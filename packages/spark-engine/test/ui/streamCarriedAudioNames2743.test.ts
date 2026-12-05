@@ -1,17 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { coordinator, press, tick } from "./harness/reactiveDrivers";
 
 type Harness = ReturnType<typeof createHarness>;
 
-const c = (h: Harness): any => (h.game as any)._coordinator;
-const shown = (h: Harness): string => Object.entries(c(h)?._instructions?.text ?? {})
+const shown = (h: Harness): string => Object.entries(coordinator(h)?._instructions?.text ?? {})
   .filter(([target]) => target === "dialogue")
   .flatMap(([, events]: [string, any]) => events.map((event: any) => event.text)).join("");
-async function tick(h: Harness, ms = 200) {
-  c(h)?.onUpdate({ deltaMS: ms });
-  await flushMicrotasks(5);
-}
 
 describe("audio carried through a finished run on channels named after Object.prototype properties (I-2743)", () => {
   test.each(["constructor", "__proto__"])("a loop on a channel named %s, written on a skipped line, plays when a click finishes the run", async (channel) => {
@@ -40,12 +35,11 @@ end
     await flushMicrotasks(10);
     for (let i = 0; i < 10 && !shown(h); i += 1) await tick(h, 0);
     expect(shown(h)).toBe("one");
-    c(h)?.onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
-    await tick(h, 0);
+    await press(h);
     h.releaseAssets();
     for (let i = 0; i < 5; i += 1) await tick(h, 0);
     expect(shown(h)).toBe("three");
-    expect(c(h)._finishedExecution).toBe(true);
+    expect(coordinator(h)._finishedExecution).toBe(true);
     expect([...h.game.module.audio.loopsPlaying()].map(([name, sounds]) => [name, [...sounds.keys()]]))
       .toEqual([[channel, ["audio.beep"]]]);
   });
