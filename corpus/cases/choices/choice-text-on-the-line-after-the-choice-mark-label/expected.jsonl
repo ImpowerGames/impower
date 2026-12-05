@@ -1,0 +1,3 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:3","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"choices","site":"main.sd:5:3","caption":null,"choices":[{"index":0,"address":"main.sd:6:5","text":"I did have one interesting fact about bricklaying, if you don't mind me spending taking a fair bit of time to lay the groundwork for it.","styledText":"I did have one interesting fact about bricklaying, if you don't mind me spending taking a fair bit of time to lay the groundwork for it.","tags":[]}]},"standing":{"status":"choosing","untouched":false,"at":null,"previous":"main.sd:5:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
