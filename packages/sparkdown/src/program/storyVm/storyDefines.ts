@@ -1,3 +1,4 @@
+import { INDEX_DEPTH_LIMIT, storedFieldNames } from "../../runtime/storedFields";
 import { ObjectValue, StringValue, VariablePointerValue } from "../../runtime/Value";
 import type { Define, ValueMap } from "../../vm";
 import type { ProgramStory } from "../ProgramStory";
@@ -6,7 +7,6 @@ import { copyFields } from "./storyValues";
 const DEFINE_MARKER = "__define";
 const DEFINE_PARENT_MARKER = "__defineParent";
 const INDEX_MARKER = "__index";
-const STORE_PROPS = "__storeProps";
 const MAX_LEVELS = 64;
 
 const metaText = (table: ObjectValue, key: string): string | null => {
@@ -35,7 +35,7 @@ const levelsOf = (define: ObjectValue, copies: Map<ObjectValue, ValueMap>): Valu
 
 export const defineTableOf = (value: unknown): ObjectValue | null => {
   let level: unknown = value;
-  for (let depth = 0; level instanceof ObjectValue && depth < MAX_LEVELS; depth += 1) {
+  for (let depth = 0; level instanceof ObjectValue && depth <= INDEX_DEPTH_LIMIT; depth += 1) {
     const table: ObjectValue = level;
     if (metaText(table, DEFINE_MARKER) !== null) {
       return table;
@@ -52,22 +52,8 @@ export const defineOfValue = (value: unknown): { type: string | null; name: stri
     : null;
 };
 
-export const storedFieldsOf = (define: ObjectValue): string[] => {
-  const names = new Set<string>();
-  let level: unknown = define;
-  for (let depth = 0; level instanceof ObjectValue && depth < MAX_LEVELS; depth += 1) {
-    const listed: unknown = level.value?.get(STORE_PROPS);
-    if (listed instanceof ObjectValue) {
-      for (const name of listed.value?.values() ?? []) {
-        if (name instanceof StringValue && name.value !== null) {
-          names.add(name.value);
-        }
-      }
-    }
-    level = level.metatable?.value?.get(INDEX_MARKER);
-  }
-  return [...names];
-};
+export const readableStoredFieldsOf = (value: ObjectValue): string[] =>
+  defineTableOf(value) ? storedFieldNames(value, INDEX_DEPTH_LIMIT + 1) : [];
 
 export const definesOf = (story: ProgramStory): Define[] => {
   const variables = story.state.variablesState;

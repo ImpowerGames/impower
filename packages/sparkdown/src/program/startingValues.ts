@@ -18,7 +18,7 @@ import { flowScopeOwners } from "./ProgramStoryState";
 import { START_FLOW_NAME, SymbolKind } from "./ProgramSymbols";
 import { countedPlaces, globalsDeclaredBy, parametersOf } from "./rootStartingValues";
 import { SurfaceStory } from "./storyVm/SurfaceStory";
-import { defineTableOf, storedFieldsOf } from "./storyVm/storyDefines";
+import { readableStoredFieldsOf } from "./storyVm/storyDefines";
 import {
   isLiteralTable,
   isWholeCount,
@@ -189,8 +189,7 @@ const storeTargetsOf = (root: ProgramRoot): Map<string, string[]> => {
           continue;
         }
         if (value instanceof ObjectValue && value.metatable) {
-          const define = defineTableOf(value);
-          for (const field of define ? storedFieldsOf(define) : []) {
+          for (const field of readableStoredFieldsOf(value)) {
             targets.set(storeKey(`${listedName}.${field}`), [name, field]);
           }
           continue;

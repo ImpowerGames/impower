@@ -512,6 +512,24 @@ describe("starting the story's first scene with its starting values", () => {
     expect(game.story.Continue().trim()).toBe("Value 42, turn 1.");
   });
 
+  test("applies two values set on one field through different names in the order they were set", () => {
+    const lines = [
+      "define hero as character with",
+      "  store trust = 5",
+      "end",
+      "store pal = character.hero",
+      "scene start",
+      "  Trust {character.hero.trust} {pal.trust}.",
+      "end",
+    ];
+    for (const enter of [(game: any) => game.jumpToFlow("start"), (game: any) => game.jumpTo(TOP_LEVEL_START, true)]) {
+      const game = gameOf(lines);
+      game.setStartingValues({ start: { "store:character.hero.trust": "7", "store:pal.trust": "9" } });
+      enter(game);
+      expect(game.story.Continue().trim()).toBe("Trust 9 9.");
+    }
+  });
+
   test("begins no turn for a route into a first scene without arguments", () => {
     const game = gameOf(["scene start", "  Turn {count.turns()}.", "end"]);
     game.jumpToFlow("start");
@@ -552,5 +570,44 @@ describe("an instance that inherits its define through another table", () => {
     game.setStartingValues({ start: { "store:pal.trust": "9" } });
     game.jumpTo(TOP_LEVEL_START, true);
     expect(game.story.Continue().trim()).toBe("Trust 9, warmth 6.");
+  });
+});
+
+describe("an instance at the edge of what a script's field read reaches", () => {
+  const linesWrapping = (times: number) => [
+    "define hero as character with",
+    "  store trust = 5",
+    "end",
+    "function wrap(value)",
+    `  for i = 1, ${times} do`,
+    "    value = setmetatable({}, {__index = value})",
+    "  end",
+    "  return value",
+    "end",
+    "store pal = wrap(new hero())",
+    "scene start",
+    "  Trust {pal.trust or -1}.",
+    "end",
+  ];
+  const gameOf = (times: number): any => newGame(compileSrc(linesWrapping(times).join("\n")).program);
+  const palRows = (game: any) =>
+    game
+      .startingValueListing("start")
+      .items.filter((item: any) => item.name.startsWith("pal."))
+      .map((item: any) => [item.name, item.first]);
+
+  test("lists the define's fields when the script can read them", () => {
+    const game = gameOf(31);
+    expect(palRows(game)).toEqual([["pal.trust", "5"]]);
+    game.setStartingValues({ start: { "store:pal.trust": "9" } });
+    game.jumpTo(TOP_LEVEL_START, true);
+    expect(game.story.Continue().trim()).toBe("Trust 9.");
+  });
+
+  test("lists no field the script cannot read", () => {
+    const game = gameOf(33);
+    expect(palRows(game)).toEqual([]);
+    game.jumpTo(TOP_LEVEL_START, true);
+    expect(game.story.Continue().trim()).toBe("Trust -1.");
   });
 });

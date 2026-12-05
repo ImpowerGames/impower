@@ -324,7 +324,7 @@ Every define a global holds or lists, as plain data. A define has `type`, the na
 
 #### `defineOf(path)`
 
-Names the define a table belongs to: the define the table is, when the table is one, or else the nearest define the table inherits its fields from, as an instance made with `new` inherits from the define it was made from. `path`, a `GlobalPath`, is a global's name followed by any number of field names, each read as a table's own field, and the table is the value it reaches.
+Names the define a table belongs to: the define the table is, when the table is one, or else the nearest define the table inherits its fields from, as an instance made with `new` inherits from the define it was made from. The walk through `__index` goes no further than a script's field read does, so a define the script cannot reach is not named. `path`, a `GlobalPath`, is a global's name followed by any number of field names, each read as a table's own field, and the table is the value it reaches.
 
 - **Returns:** `type` and `name`, as `defines()` gives them for that define.
 - **Fails:** `unknownGlobal`; `notTable`, with `depth`, how many names of the path led to a table before one did not; `notDefined`, when the value the path reaches is not a table or inherits from no define.
@@ -1060,7 +1060,7 @@ None is on the surface, as I-3011 settles.
 | `storyDraws` | `draws` of a run and a call. |
 | `executionWatch.listener` | `Host.progress`. |
 | `imageDigest` | `snapshotDigest`. |
-| `startStoryAt` | `start` with a preset. |
+| `startStoryAt` | `start` with a preset, and for the first scene without arguments, which a start must not begin a turn for, `reset` with the preset's seed followed by `applySaveValues` with its values, a store's value before the values under it. |
 | `applyStartValues` | The preset of `start`. |
 | `applySaveValueChanges` | `applySaveValues`. |
 | `buildDefinesContext` | `defines`, merged by the engine. |

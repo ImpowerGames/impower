@@ -150,6 +150,29 @@ describe("the story VM's value operations over ProgramStory", () => {
     expect(vm.defineOf(["box"])).toEqual({ ok: false, failure: { kind: "notDefined" } });
   });
 
+  test("names a define only as far through __index as a script's field read goes", () => {
+    const wrapped = (times: number) =>
+      vmOf(
+        script(
+          "define right as character with",
+          "  store trust = 5",
+          "end",
+          "function wrap(value)",
+          `  for i = 1, ${times} do`,
+          "    value = setmetatable({}, {__index = value})",
+          "  end",
+          "  return value",
+          "end",
+          "store pal = wrap(new right())",
+          "scene start",
+          "  Hello.",
+          "end",
+        ),
+      ).vm;
+    expect(wrapped(31).defineOf(["pal"])).toEqual({ ok: true, type: "character", name: "right" });
+    expect(wrapped(33).defineOf(["pal"])).toEqual({ ok: false, failure: { kind: "notDefined" } });
+  });
+
   test("copies an inherited level once for every define that inherits it", () => {
     const { vm } = vmOf(STORY);
     const defines = vm.defines();
