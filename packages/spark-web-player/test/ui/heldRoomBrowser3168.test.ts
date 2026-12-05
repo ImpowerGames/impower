@@ -115,6 +115,7 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
   let page: Page;
   let first: Sample;
   let locked: Sample;
+  let lockedShown: Sample;
   let started: Sample;
   let starting: Sample;
   let settled: Sample;
@@ -127,6 +128,7 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
     await page.waitForFunction(() => "heldRoomProbe" in window);
     first = await call<Sample>(page, "start", EXAMPLE, css, "position: relative; width: 640px; height: 480px;");
     locked = await call<Sample>(page, "untilStarts", "doors locked");
+    lockedShown = await call<Sample>(page, "untilMessageShows", "doors locked");
     started = await call<Sample>(page, "untilStarts", REPLY);
     starting = await call<Sample>(page, "untilDraftShows");
     settled = await call<Sample>(page, "finish");
@@ -145,7 +147,7 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
   });
 
   test("the draft's box and the strip's box are the same size before and after the reply starts", () => {
-    for (const sample of [locked, started, starting, settled]) {
+    for (const sample of [locked, lockedShown, started, starting, settled]) {
       near(sample.draft.height, first.draft.height, `draft height while "${sample.shown}" shows`);
       near(sample.draft.top, first.draft.top, `draft top while "${sample.shown}" shows`);
       near(sample.compose.height, first.compose.height, `strip height while "${sample.shown}" shows`);
@@ -154,8 +156,8 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
   });
 
   test("the messages keep their place when the reply starts", () => {
-    expect(locked.messages.map((m) => m.text)).toEqual(["slight problem", "doors locked"]);
-    for (const message of locked.messages) {
+    expect(lockedShown.messages.map((m) => m.text)).toEqual(["slight problem", "doors locked"]);
+    for (const message of lockedShown.messages) {
       const later = starting.messages.find((m) => m.text === message.text);
       expect(later, `"${message.text}" still shown`).toBeDefined();
       near(later!.top, message.top, `"${message.text}" top`);
@@ -163,7 +165,7 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
   });
 
   test("the draft's @initial look applies when the reply starts and not before, and the rule and the `@before` decoration are unseen while the room is held", () => {
-    for (const sample of [first, locked]) {
+    for (const sample of [first, locked, lockedShown]) {
       expect(sample.draft.presence, `while "${sample.shown}" shows`).toBeNull();
       expect(sample.draft.opacity, `while "${sample.shown}" shows`).toBe(1);
       expect(sample.rule.visibility, `while "${sample.shown}" shows`).toBe("hidden");

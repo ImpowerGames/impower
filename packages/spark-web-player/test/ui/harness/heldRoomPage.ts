@@ -103,6 +103,17 @@ async function untilStarts(text: string) {
   return sample();
 }
 
+async function untilMessageShows(text: string) {
+  for (let i = 0; i < 200; i += 1) {
+    const now = sample();
+    if (now.messages.some((message) => message.text === text)) {
+      return now;
+    }
+    await tick(20);
+  }
+  throw new Error(`"${text}" never showed, at "${shown()}"`);
+}
+
 async function untilDraftShows() {
   for (let i = 0; i < 200; i += 1) {
     const now = sample();
@@ -134,6 +145,7 @@ async function finish() {
   tick,
   sample,
   untilStarts,
+  untilMessageShows,
   untilDraftShows,
   finish,
 };
