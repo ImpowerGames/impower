@@ -99,7 +99,6 @@ const entryRoots = (h: Harness): any[] =>
 const placed = (h: Harness): string[] =>
   (mountOf(h).element.children as any[])
     .filter((child) => entryRoots(h).includes(child))
-    .filter((root) => lastSent(h, root.id, "attributes", "data-stream-pending") == null)
     .map((root, index) => ({
       text: said(h, root),
       index,
@@ -119,6 +118,17 @@ const motions = (h: Harness) =>
 
 const beatOf = (h: Harness, find: (m: any) => boolean): number =>
   h.messages.findIndex((m: any) => wire([m]).some(find));
+
+const typedWrites = (h: Harness, text: string) =>
+  wire(h.messages).filter(
+    (m: any) =>
+      m?.method === "ui/write-text" &&
+      !m.params.held &&
+      m.params.instructions.map((i: any) => i.text).join("") === text,
+  );
+
+const createdIn = (h: Harness, id: string): number =>
+  beatOf(h, (m) => m?.method === "ui/create" && m.params?.element === id);
 
 async function tick(h: Harness, ms: number) {
   coordinator(h)?.onUpdate({ deltaMS: ms });
@@ -198,16 +208,17 @@ describe("a clear in a stream with `stack = bottom` (I-3169)", () => {
   ])("with %s the leaving entries' motion ends, then the carried entry moves once to the place above the first line's room, then the first line starts", async (_, source) => {
     const h = await clearFrom(source);
     const two = idOf(h, "two");
-    const three = idOf(h, "three");
-    const four = idOf(h, "four");
 
     expect(motions(h).map((m: any) => m.presence)).toEqual(["hide"]);
     expect(placed(h)).toEqual(["two"]);
-    expect(lastSent(h, three, "attributes", "data-stream-pending")).toBe("");
-    expect(lastSent(h, four, "attributes", "data-stream-pending")).toBe("");
+    expect(mountOf(h).entries).toHaveLength(1);
     expect(lastSent(h, two, "attributes", "data-carried")).toBeUndefined();
     expect(lastSent(h, two, "attributes", "data-latest")).toBeUndefined();
-    expect(lastSent(h, three, "attributes", "data-latest") ?? null).toBe(null);
+    const ui = h.game.module.ui as any;
+    const carriedRoot = entryRoots(h)[0];
+    ui.streams.remounted((el: any) => ui.isWithin(el, carriedRoot));
+    await flushMicrotasks(10);
+    expect(lastSent(h, two, "attributes", "data-carried")).toBeUndefined();
 
     h.releasePresence();
     h.releaseLayout();
@@ -215,19 +226,30 @@ describe("a clear in a stream with `stack = bottom` (I-3169)", () => {
     const [leaving] = motions(h);
     const removed = beatOf(h, (m) => m?.method === "ui/destroy" && m.params?.element === leaving.element);
     expect(removed).toBeGreaterThan(-1);
-    expect(beatOf(h, (m) => m?.params?.element === three && m.params?.attributes?.["data-stream-pending"] === null)).toBe(removed);
-    expect(beatOf(h, (m) => m?.params?.element === four && m.params?.attributes?.["data-stream-pending"] === null)).toBe(removed);
+    const three = idOf(h, "three");
+    const four = idOf(h, "four");
+    expect(createdIn(h, three)).toBe(removed);
+    expect(createdIn(h, four)).toBe(removed);
     expect(beatOf(h, (m) => m?.params?.element === two && m.params?.attributes?.["data-carried"] === "")).toBe(removed);
     expect(beatOf(h, (m) => m?.params?.element === two && m.params?.attributes?.["data-latest"] === null)).toBe(removed);
     expect(beatOf(h, (m) => m?.params?.element === three && m.params?.attributes?.["data-latest"] === "")).toBe(removed);
     expect(placed(h)).toEqual(["(four)", "two", "three"]);
     expect(motions(h).map((m: any) => m.presence)).toEqual(["hide"]);
     expect(h.heldLayout().length).toBeGreaterThan(0);
+    expect(typedWrites(h, "three")).toEqual([]);
 
     h.releaseLayout([two]);
     await flushMicrotasks(40);
     expect(motions(h).slice(1)).toEqual([{ element: three, presence: "show" }]);
     expect(placed(h)).toEqual(["(four)", "two", "three"]);
+    expect(typedWrites(h, "three")).toEqual([]);
+
+    h.releasePresence();
+    await flushMicrotasks(40);
+    for (let i = 0; i < 3; i += 1) {
+      await tick(h, 100);
+    }
+    expect(typedWrites(h, "three").length).toBeGreaterThan(0);
 
     await reach(h, "four");
     await waitAtEnd(h);
@@ -255,14 +277,14 @@ describe("a clear in a stream with `stack = bottom` (I-3169)", () => {
         "",
       ),
     );
-    const three = idOf(h, "three");
     expect(placed(h)).toEqual(["two"]);
+    expect(mountOf(h).entries).toHaveLength(1);
     h.releasePresence();
     h.releaseLayout();
     await flushMicrotasks(40);
     const [leaving] = motions(h);
     const removed = beatOf(h, (m) => m?.method === "ui/destroy" && m.params?.element === leaving.element);
-    expect(beatOf(h, (m) => m?.params?.element === three && m.params?.attributes?.["data-stream-pending"] === null)).toBe(removed);
+    expect(createdIn(h, idOf(h, "three"))).toBe(removed);
     expect(placed(h)).toEqual(["two", "three", "(four)"]);
   });
 });
@@ -333,7 +355,6 @@ describe("a bottom-stacking stream that clears, in saves, a step back and the pr
     await h.preview(at);
     await flushMicrotasks(30);
     expect(placed(h)).toEqual(["(five)", "two", "three", "four"]);
-    expect(entryRoots(h).some((root) => lastSent(h, root.id, "attributes", "data-stream-pending") === "")).toBe(false);
   });
 
   test("a step back from the second run returns to the wait before it with the first page settled", async () => {
@@ -348,6 +369,5 @@ describe("a bottom-stacking stream that clears, in saves, a step back and the pr
     expect(moved.moved).toBe(true);
     expect(shown(h)).toBe("two");
     expect(placed(h)).toEqual(["one", "two"]);
-    expect(entryRoots(h).some((root) => lastSent(h, root.id, "attributes", "data-stream-pending") === "")).toBe(false);
   });
 });

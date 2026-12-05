@@ -49,8 +49,6 @@ export const STREAM_STACK_ATTRIBUTE = "data-stream-stack";
 
 export const STREAM_RESERVED_ATTRIBUTE = "data-stream-reserved";
 
-export const STREAM_PENDING_ATTRIBUTE = "data-stream-pending";
-
 export const DISPLAY_TARGETS: readonly string[] = [
   "backdrop",
   "portrait",
@@ -72,7 +70,6 @@ const RESERVED_ATTRIBUTES = new Set([
   STYLE_IMAGE_ATTRIBUTE,
   STREAM_STACK_ATTRIBUTE,
   STREAM_RESERVED_ATTRIBUTE,
-  STREAM_PENDING_ATTRIBUTE,
 ]);
 
 export const isReservedAttribute = (prop: string): boolean =>

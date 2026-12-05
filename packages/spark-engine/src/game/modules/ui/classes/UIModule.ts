@@ -47,7 +47,6 @@ import {
   isAttributeProp,
   isReservedAttribute,
   PRESENCE_ATTRIBUTE,
-  STREAM_PENDING_ATTRIBUTE,
   STREAM_RESERVED_ATTRIBUTE,
   STREAM_STACK_ATTRIBUTE,
   STYLE_IMAGE_ATTRIBUTE,
@@ -501,6 +500,7 @@ const moved = (result: unknown): boolean =>
 interface Composition {
   kind: "display" | "beat";
   line?: LineWait;
+  adopted?: LineWait;
   messages: IMessage[];
   realizing: { done: boolean }[];
   afterSent: (() => void)[];
@@ -793,8 +793,6 @@ interface StreamEntryView {
   roots: Element[];
   arriving?: boolean;
   revealing?: boolean;
-  pending?: boolean;
-  relabelling?: boolean;
   showing?: Set<Promise<Set<Element>>>;
 }
 
@@ -850,6 +848,7 @@ interface MountedStream {
   latest?: StreamEntryView;
   displaced?: boolean;
   bottom: boolean;
+  awaitingLeave?: boolean;
 }
 
 export const INPUT_WIDGETS: Record<
@@ -3031,12 +3030,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._compose = undefined;
     }
     const line = this.lineOf(c);
-    const waits = line != null && line.motions.length > 0;
+    const holder = line ?? this.adoptedLine(c);
+    const waits = holder != null && holder.motions.length > 0;
     void super.emit(
       BeatMessage.type.notification({
         messages: waits
           ? c.messages.flatMap((m) =>
-              !line.held.includes(m)
+              !holder.held.includes(m)
                 ? [m]
                 : WriteTextMessage.type.isRequest(m as RequestMessage)
                   ? [this.heldWrite(m as RequestMessage<string, WriteTextParams>)]
@@ -3055,7 +3055,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._standingOps = this._uiOps;
     }
     this.runAfterSent(c);
-    if (waits) {
+    if (line && waits) {
       void this.playOut(line);
     } else if (line) {
       this.endLine(line, line.time);
@@ -3223,8 +3223,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected captureInto(c: Composition, msg: IMessage): void {
     const captured = structuredClone(msg);
     c.messages.push(captured);
-    if (c.line && this._lineTimed.has(msg)) {
-      c.line.held.push(captured);
+    const line = c.line ?? c.adopted;
+    if (line && this._lineTimed.has(msg)) {
+      line.held.push(captured);
     }
   }
 
@@ -3582,9 +3583,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return c.line && c.line === this._line ? c.line : undefined;
   }
 
+  protected adoptedLine(c: Composition): LineWait | undefined {
+    return c.adopted && c.adopted === this._line ? c.adopted : undefined;
+  }
+
   protected composingLine(): LineWait | undefined {
     const c = this._compose;
-    return c ? this.lineOf(c) : undefined;
+    return c ? (this.lineOf(c) ?? this.adoptedLine(c)) : undefined;
   }
 
   protected endLine(line: LineWait, time: number | null): void {
@@ -10682,6 +10687,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         arriving = false,
         fresh = false,
       ): void {
+        if (mount.awaitingLeave) {
+          return;
+        }
         const stream = $._state.streams?.[mount.key];
         const current = stream?.current ?? 0;
         const entries = (stream?.entries ?? []).slice(
@@ -10691,9 +10699,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const instant = presented?.instant ?? true;
         const time = presented?.time;
         const epoch = `${stream?.cleared ?? 0}:`;
-        const signatures = entries.map(
-          ({ carried: _carried, ...entry }) => `${epoch}${entry.id}:${JSON.stringify(entry)}`,
-        );
+        const signatures = entries.map((entry) => this.signatureOf(stream, entry));
         let kept = 0;
         while (
           kept < entries.length &&
@@ -10706,9 +10712,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           (signature) => !signature.startsWith(epoch),
         );
         let shown = restarted ? 0 : mount.entries.length;
-        let leaving = false;
         if (restarted) {
-          ({ kept, shown, leaving } = this.carryOver(mount, entries, signatures));
+          const line = $.composingLine();
+          const carried = this.carryOver(mount, entries, signatures, line);
+          if (line && carried.waits) {
+            this.enterAfterLeave(line, mount, (settled) =>
+              this.render(
+                mount,
+                settled ? { instant: true } : (this._presented ?? presented),
+                rewriteFrom,
+                arriving,
+                fresh,
+              ),
+            );
+            return;
+          }
+          ({ kept, shown } = carried);
         } else {
           for (let i = mount.entries.length - 1; i >= kept; i -= 1) {
             for (const root of $.collectNodes(mount.entries[i]!.group)) {
@@ -10718,26 +10737,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         mount.entries.length = kept;
         mount.rendered.length = kept;
-        const waitsForLeave = leaving ? $.composingLine() : undefined;
-        const relabels: (() => void)[] = [];
-        const markCarried = (view: StreamEntryView) => {
-          if (!waitsForLeave) {
-            this.mark(view, "data-carried", "");
-            return;
-          }
-          view.relabelling = true;
-          relabels.push(() => {
-            view.relabelling = false;
-            this.mark(view, "data-carried", "");
-          });
-        };
-        if (restarted) {
-          mount.entries.forEach((view, i) => {
-            if (entries[i]?.carried) {
-              markCarried(view);
-            }
-          });
-        }
         const started = entries.length - (presented ? (stream?.reserved ?? 0) : 0);
         for (let i = 0; i < Math.min(kept, started); i += 1) {
           const view = mount.entries[i]!;
@@ -10769,16 +10768,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             this.applyStyles(mount, mount.entries[i]!, i);
           }
         }
-        const pending: StreamEntryView[] = [];
         for (let i = kept; i < entries.length; i += 1) {
           const entry = entries[i]!;
           const view = this.build(mount, entry);
           mount.entries.push(view);
-          if (waitsForLeave && !entry.carried) {
-            view.pending = true;
-            this.mark(view, STREAM_PENDING_ATTRIBUTE, "");
-            pending.push(view);
-          }
           if (mount.displaced && view.roots.length > 0) {
             mount.displaced = false;
             for (const root of view.roots) {
@@ -10791,7 +10784,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           this.applyStyles(mount, view, i);
           if (entry.carried) {
-            markCarried(view);
+            this.mark(view, "data-carried", "");
           }
           if (i >= started) {
             view.reserved = true;
@@ -10830,32 +10823,27 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         const latest = mount.entries[Math.min(mount.entries.length, started) - 1];
         if (latest !== mount.latest) {
-          const previous = mount.latest;
-          mount.latest = latest;
-          const relabel = () => {
-            if (previous && previous !== mount.latest && mount.entries.includes(previous)) {
-              this.mark(previous, "data-latest", null);
-            }
-            if (mount.latest) {
-              this.mark(mount.latest, "data-latest", "");
-            }
-          };
-          if (waitsForLeave) {
-            relabels.push(relabel);
-          } else {
-            relabel();
+          if (mount.latest && mount.entries.includes(mount.latest)) {
+            this.mark(mount.latest, "data-latest", null);
           }
+          if (latest) {
+            this.mark(latest, "data-latest", "");
+          }
+          mount.latest = latest;
         }
-        if (waitsForLeave && (pending.length > 0 || relabels.length > 0)) {
-          this.enterAfterLeave(waitsForLeave, pending, relabels);
-        }
+      }
+
+      protected signatureOf(stream: StreamState | undefined, entry: StreamEntry): string {
+        const { carried: _carried, ...shown } = entry;
+        return `${stream?.cleared ?? 0}:${shown.id}:${JSON.stringify(shown)}`;
       }
 
       protected carryOver(
         mount: MountedStream,
         entries: readonly StreamEntry[],
         signatures: readonly string[],
-      ): { kept: number; shown: number; leaving: boolean } {
+        line?: LineWait,
+      ): { kept: number; shown: number; waits: boolean } {
         const leading = entries.findIndex((entry) => !entry.carried);
         const count = leading < 0 ? entries.length : leading;
         const idOf = (signature: string) => signature.split(":", 2)[1];
@@ -10874,43 +10862,63 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             leaving = true;
           }
         }
+        const waits = leaving && line !== undefined;
         mount.entries.splice(0, mount.entries.length, ...views);
         mount.rendered.splice(0, mount.rendered.length, ...signatures.slice(0, views.length));
         const extended = views.length - 1;
-        if (extended >= 0 && content(signatures[extended]!) !== content(previous[extended]!)) {
+        const grows = extended >= 0 && content(signatures[extended]!) !== content(previous[extended]!);
+        if (waits) {
+          if (grows) {
+            mount.rendered[extended] = previous[extended]!;
+          }
+          return { kept: views.length, shown: 0, waits };
+        }
+        for (const view of views) {
+          this.mark(view, "data-carried", "");
+        }
+        if (grows) {
           for (const root of $.collectNodes(views[extended]!.group)) {
             $.destroyElement(root);
           }
-          return { kept: extended, shown: extended + 1, leaving };
+          return { kept: extended, shown: extended + 1, waits };
         }
-        return { kept: views.length, shown: 0, leaving };
+        return { kept: views.length, shown: 0, waits };
       }
 
       protected enterAfterLeave(
         line: LineWait,
-        views: StreamEntryView[],
-        relabels: (() => void)[],
+        mount: MountedStream,
+        resume: (settled: boolean) => void,
       ): void {
+        mount.awaitingLeave = true;
         let entered = false;
-        const enter = () => {
+        const enter = (settled: boolean) => {
           if (entered) {
             return;
           }
           entered = true;
-          for (const view of views) {
-            view.pending = false;
-            this.mark(view, STREAM_PENDING_ATTRIBUTE, null);
+          mount.awaitingLeave = false;
+          if (!$.attached(mount.element)) {
+            return;
           }
-          for (const relabel of relabels) {
-            relabel();
+          const composing = $._compose;
+          if (!settled && composing && !composing.line) {
+            composing.adopted = line;
           }
+          const entries = $._state.streams?.[mount.key]?.entries ?? [];
+          mount.entries.forEach((view, index) => {
+            if (entries[index]?.carried) {
+              this.mark(view, "data-carried", "");
+            }
+          });
+          resume(settled);
         };
         $.own(line, {
           phase: "leave",
           removes: true,
-          start: () => Promise.resolve(new Set()),
-          finish: enter,
-          settle: enter,
+          start: () => Promise.resolve(new Set<Element>()),
+          finish: () => enter(false),
+          settle: () => enter(true),
         });
       }
 
@@ -10920,10 +10928,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             if (replaced(mount.element)) {
               continue;
             }
-            const entries = $._state.streams?.[mount.key]?.entries ?? [];
+            const stream = $._state.streams?.[mount.key];
+            const entries = stream?.entries ?? [];
             mount.entries.forEach((view, index) => {
               const entry = entries[index];
-              if (!entry) {
+              if (!entry || mount.rendered[index] !== this.signatureOf(stream, entry)) {
                 return;
               }
               const reveal = this._reveals.get(this.revealKey(mount, index)) ?? {
@@ -10933,7 +10942,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 if (view === mount.latest) {
                   this.mark(view, "data-latest", "");
                 }
-                if (entry.carried) {
+                if (entry.carried && !mount.awaitingLeave) {
                   this.mark(view, "data-carried", "");
                 }
               }
@@ -10960,11 +10969,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             }
             anchor = roots[i]!;
           }
-          if (view.pending) {
-            for (const root of fresh) {
-              $.updateElement(root, { attributes: { [STREAM_PENDING_ATTRIBUTE]: "" } });
-            }
-          }
           if (view.reserved) {
             this.restate(view, "hidden", mount.bottom);
             return;
@@ -10984,7 +10988,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             this.showView(view, fresh);
           }
           const marks = {
-            ...(entries[index]?.carried && !view.relabelling ? { "data-carried": "" } : {}),
+            ...(entries[index]?.carried && !mount.awaitingLeave ? { "data-carried": "" } : {}),
             ...(view === mount.latest ? { "data-latest": "" } : {}),
           };
           if (Object.keys(marks).length > 0) {
@@ -11088,11 +11092,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected mark(
         view: StreamEntryView,
-        attribute:
-          | "data-latest"
-          | "data-carried"
-          | typeof STREAM_RESERVED_ATTRIBUTE
-          | typeof STREAM_PENDING_ATTRIBUTE,
+        attribute: "data-latest" | "data-carried" | typeof STREAM_RESERVED_ATTRIBUTE,
         value: string | null,
       ): void {
         for (const root of $.collectNodes(view.group)) {

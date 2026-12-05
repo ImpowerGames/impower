@@ -61,6 +61,7 @@ style bubble {
   @hide { opacity = 0; transition-duration = 0.22s }
   @carried { padding-bottom = 10px }
   @latest { padding-top = 4px }
+  @last { padding-bottom = 3px }
 }
 
 scene start
@@ -114,7 +115,7 @@ describe.each(["bottom", "top"])("in Chromium, a clear in a stream that fits its
     expect(Math.abs(clear.settled.stream.height - clear.frames[0]!.stream.height)).toBeGreaterThan(0.6);
   });
 
-  test("keeps the leaving page's size while it leaves, with `@carried` and `@latest` styles that change size, then moves once to the new page's size", () => {
+  test("keeps the leaving page's size while it leaves, with `@carried`, `@latest` and `@last` styles that change size, then moves once to the new page's size", () => {
     const leavingHeight = clear.frames[0]!.stream.height;
     const removed = clear.frames.findIndex((sample) => !entry(sample, "doors locked"));
     expect(removed).toBeGreaterThan(1);
@@ -167,5 +168,79 @@ describe("in Chromium, the carried entry of a bottom-stacking stream across a cl
     near(carried.top, last.stream.top, "the carried entry at the top");
     expect(entry(last, LAST)!.top).toBeGreaterThan(entry(last, FIRST)!.top);
     near(entry(last, LAST)!.bottom, last.stream.bottom, "the last line at the bottom");
+  });
+});
+
+const EXTENDED = `define RAFFLES as character with
+  name = "RAFFLES"
+end
+
+define ADA as character with
+  name = "ADA"
+end
+
+layout phone {
+  handset {
+    stream.thread {
+      dialogue.bubble { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  carry = 1
+  stack = bottom
+}
+
+style handset {
+  width = 160px
+}
+
+style thread {
+  gap = 6px
+}
+
+style bubble {
+  transition-property = opacity, translate, layout
+  transition-duration = 0.38s
+  transition-timing-function = linear
+  @initial { opacity = 0; translate = 0 12px }
+  @hide { opacity = 0; transition-duration = 0.22s }
+}
+
+scene start
+  [[open phone]]
+  RAFFLES: one
+  RAFFLES: two
+  ADA: kept .. >
+  [[clear phone]] ADA: .. and a continuation long enough to wrap over several lines of the narrow thread
+end
+`;
+
+describe("in Chromium, a clear whose first line extends the carried entry (I-3169)", () => {
+  let page: Page;
+  let clear: Across;
+
+  beforeAll(async () => {
+    page = await open(EXTENDED);
+    await call<Sample>(page, "until", "kept");
+    clear = await call<Across>(page, "across", "kept and a continuation long enough to wrap over several lines of the narrow thread");
+  }, 120_000);
+
+  afterAll(async () => {
+    await page?.context().close();
+  });
+
+  test("keeps the carried entry and the leaving page's size until the leaving entries are removed", () => {
+    const leavingHeight = clear.frames[0]!.stream.height;
+    const removed = clear.frames.findIndex((sample) => !entry(sample, "one"));
+    expect(removed).toBeGreaterThan(1);
+    for (const sample of clear.frames.slice(0, removed)) {
+      near(sample.stream.height, leavingHeight, "height while the first page leaves");
+      expect(entry(sample, "kept")?.text, "the carried entry while the first page leaves").toBe("kept");
+    }
+    expect(clear.settled.stream.height).toBeGreaterThan(leavingHeight);
   });
 });
