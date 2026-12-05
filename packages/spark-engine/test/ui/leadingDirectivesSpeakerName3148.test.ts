@@ -195,6 +195,41 @@ describe("each line's leading cue directives run on the beat that line owns (#31
     expect(beats.map(effects)).toEqual([[["picture"], []], [[], []]]);
   });
 
+  test("a cue whose body only diverts runs its directives", async () => {
+    const [beat] = await play(`  [[show illustration picture]] ADA: -> DONE`, 1);
+    expect(effects(beat)).toEqual([["picture"], []]);
+  });
+
+  test("a routed cue after an earlier untargeted table runs its directives after that table's", async () => {
+    const [beat] = await play(
+      `  & display({ text = "[[hide illustration]] First ", glue = true })\n  [[show illustration picture]] ADA: .. again. >`,
+      1,
+    );
+    expect(readText(beat, "dialogue")).toBe("First again.");
+    expect(illustrationSequence(beat)).toEqual(["hide", "show picture"]);
+  });
+
+  test("a text-free cue notices its picture as often as a spoken cue", async () => {
+    const notices = async (body: string) => {
+      const harness = createHarness(`${DEFINITIONS}\n\nscene start\n${body}\nend\n`);
+      await harness.ready;
+      expect(harness.errors).toEqual([]);
+      const assets = harness.game.module.assets;
+      const notice = assets.notice.bind(assets);
+      let count = 0;
+      assets.notice = (kind, names) => {
+        if (names.includes("picture")) count += 1;
+        notice(kind, names);
+      };
+      harness.jumpToFlow("start");
+      harness.nextBeat();
+      return count;
+    };
+    const spoken = await notices(`  [[show illustration picture]] ADA: Hello. >`);
+    expect(spoken).toBeGreaterThan(0);
+    expect(await notices(`  [[show illustration picture]] ADA: ((stop music))`)).toBe(spoken);
+  });
+
   test("a cue whose body has no text runs its directives beside the body's", async () => {
     const [beat] = await play(`  [[show illustration picture]] ADA: ((stop music))`, 1);
     expect(effects(beat)).toEqual([["picture"], ["stop"]]);

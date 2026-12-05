@@ -484,9 +484,6 @@ export class InterpreterModule extends Module<
     const textTarget = carries ? boxTarget : target || defaultTarget;
     const cue = carries ? boxCue : ownCue;
     const options: InstructionOptions = {};
-    let characterNameInstructions: Instructions | undefined = undefined;
-    let characterParentheticalInstructions: Instructions | undefined =
-      undefined;
     const directedBy = cue ?? ownCue;
     const directiveOptions: InstructionOptions = {
       character: directedBy?.character,
@@ -496,23 +493,7 @@ export class InterpreterModule extends Module<
       options.character = cue.character;
       options.variant = cue.variant;
     }
-    if (directives || cue?.name) {
-      characterNameInstructions = this.parse(
-        directives + (cue?.name ?? ""),
-        "character_name",
-        directiveOptions,
-      );
-    }
-    if (cue) {
-      if (cue.parenthetical) {
-        characterParentheticalInstructions = this.parse(
-          cue.parenthetical,
-          "character_parenthetical",
-          options,
-        );
-      }
-    }
-    if (content || pause) {
+    if (content || pause || directives) {
       const contentInstructions =
         boxInstructions ??
         this.parse(content, textTarget, { ...options, spoken: true });
@@ -525,6 +506,15 @@ export class InterpreterModule extends Module<
       if (onward && contentInstructions.text) {
         contentInstructions.onward = true;
       }
+      const spoken = Boolean(contentInstructions.text || (carries && box));
+      const cueText = spoken ? directives + (cue?.name ?? "") : directives;
+      const characterNameInstructions = cueText
+        ? this.parse(cueText, "character_name", directiveOptions)
+        : undefined;
+      const characterParentheticalInstructions =
+        spoken && cue?.parenthetical
+          ? this.parse(cue.parenthetical, "character_parenthetical", options)
+          : undefined;
       if (carries && box) {
         const text = (contentInstructions.text ??= {});
         ownList(text, textTarget).unshift(...box.text);
@@ -548,23 +538,11 @@ export class InterpreterModule extends Module<
       } else if (box) {
         contentInstructions.extended = {};
       }
-      if (contentInstructions.text) {
-        if (characterParentheticalInstructions) {
-          this.merge(
-            contentInstructions,
-            characterParentheticalInstructions,
-            true,
-          );
-        }
-        if (characterNameInstructions) {
-          this.merge(contentInstructions, characterNameInstructions, true);
-        }
-      } else if (directives) {
-        this.merge(
-          contentInstructions,
-          this.parse(directives, "character_name", directiveOptions),
-          true,
-        );
+      if (characterParentheticalInstructions) {
+        this.merge(contentInstructions, characterParentheticalInstructions, true);
+      }
+      if (characterNameInstructions) {
+        this.merge(contentInstructions, characterNameInstructions, true);
       }
       const loads = contentInstructions.load;
       delete contentInstructions.load;
@@ -748,13 +726,12 @@ export class InterpreterModule extends Module<
         ? leadingCueDirectives(declaration)
         : "";
     };
-    const routedIndex = routed === undefined ? -1 : tables.indexOf(routed);
     let directives = "";
     let joinedText = "";
     const insertions: { at: number; directives: string }[] = [];
-    tables.forEach((table, index) => {
+    tables.forEach((table) => {
       const own = leadingDirectives(table);
-      if (own && index <= routedIndex) {
+      if (own && joinedText.length === 0) {
         directives += own;
       } else if (own) {
         insertions.push({ at: joinedText.length, directives: own.trim() });
