@@ -1,6 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
-import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { click, current, type Harness, release, startPlaying, tick, wroteText } from "./harness/streamRunSteps";
 import { wire } from "./harness/wireMessages";
 
 const LONG = "The first message has plenty of words to type slowly.";
@@ -54,48 +53,7 @@ ${line}
 end
 `;
 
-type Harness = ReturnType<typeof createHarness>;
-
-const current = (h: Harness) => (h.game as any)._coordinator;
-
-async function tick(h: Harness, deltaMS = 0) {
-  h.game.update({ deltaMS } as never);
-  await flushMicrotasks(20);
-}
-
-async function click(h: Harness) {
-  await h.game.onReceive(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
-  await tick(h);
-}
-
-async function release(h: Harness) {
-  h.releasePresence();
-  h.releaseLayout();
-  await flushMicrotasks(20);
-}
-
-async function start(line: string) {
-  const h = createHarness(source(line), 0, {
-    reactive: true,
-    autoOpenAll: false,
-    holdPresence: true,
-    holdLayout: true,
-    beforeConnect: (game) => {
-      game.context.system.previewing = undefined;
-      game.context.system.composeBeats = true;
-    },
-  });
-  await h.ready;
-  expect(h.errors).toEqual([]);
-  h.game.start();
-  await flushMicrotasks(20);
-  for (let count = 0; count < 80 && !current(h)?._finishedExecution; count++) {
-    await release(h);
-    await tick(h, 100);
-  }
-  expect(current(h)?._finishedExecution).toBe(true);
-  return h;
-}
+const start = (line: string) => startPlaying(source(line));
 
 function holdPaintingReadiness(h: Harness) {
   const assets = h.game.module.assets;
@@ -117,14 +75,6 @@ const firstBubble = (h: Harness) =>
   wire(h.messages)
     .filter((m: any) => m?.method === "ui/write-text" && /dialogue_bubble-0$/.test(m.params?.target ?? "") && !m.params.held)
     .at(-1)?.params;
-
-const wroteText = (h: Harness, text: string) =>
-  wire(h.messages).some(
-    (m: any) =>
-      m?.method === "ui/write-text" &&
-      !m.params?.held &&
-      (m.params?.instructions ?? []).map((i: any) => i.text).join("") === text,
-  );
 
 describe("a click while a gathered stream run's first line waits for its images (#3127)", () => {
   test("keeps the line's picture and still finishes the run once the line presents", async () => {
