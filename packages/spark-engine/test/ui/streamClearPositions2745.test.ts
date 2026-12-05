@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Game } from "../../src/game/core/classes/Game";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import {
@@ -10,6 +9,7 @@ import {
   flushMicrotasks,
   MAIN_URI,
 } from "./harness/uiTestHarness";
+import { coordinator, press, tick } from "./harness/reactiveDrivers";
 
 const ASSETS = [
   {
@@ -61,8 +61,6 @@ const AUTO_NEVER = "  advance = auto\n  pause = 0s\n  carry = 1";
 
 type Harness = ReturnType<typeof createHarness>;
 
-const coordinator = (h: Harness): any => (h.game as any)._coordinator;
-
 const lineText = (beat: Instructions | undefined): string =>
   Object.entries(beat?.text ?? {})
     .filter(([target]) => target !== "character_name")
@@ -106,22 +104,10 @@ const snapshot = (h: Harness): Seen => ({
   waits: !coordinator(h)?._instructions?.auto,
 });
 
-async function tick(h: Harness, ms: number) {
-  coordinator(h)?.onUpdate({ deltaMS: ms });
-  await flushMicrotasks(5);
-}
-
 async function typed(h: Harness) {
   for (let i = 0; i < 100 && coordinator(h) && !coordinator(h)._finishedExecution; i += 1) {
     await tick(h, 100);
   }
-}
-
-async function press(h: Harness) {
-  coordinator(h)?.onMessage(
-    EventMessage.type.notification({ type: "pointerdown", button: 0 } as never),
-  );
-  await tick(h, 0);
 }
 
 async function start(source: string, line = 0) {
