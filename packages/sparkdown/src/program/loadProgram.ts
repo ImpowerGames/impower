@@ -1,3 +1,4 @@
+import { CHUNK_PART_KINDS, chunkPartsOf, recordChunkParts, type ChunkParts } from "./chunkParts";
 import { LoadedTable, type TableGrowth } from "./LoadedTable";
 import { PackedProgramError, type PackedProgramProblem } from "./PackedProgramError";
 import {
@@ -169,6 +170,7 @@ class ProgramLoad {
       runFiles: this.entries("runFiles", this._was.runFiles),
     };
     this.checkReferences(stored, symbols);
+    this.recordParts(symbols);
     this.checkLabels(growth.symbols);
     this.checkInitialization(sequences, stored.initialization);
     const flows = this.flows(sequences);
@@ -367,6 +369,61 @@ class ProgramLoad {
         negativeZero = true;
       } else {
         seen.add(number);
+      }
+    }
+  }
+
+  protected partsBefore(id: number): ChunkParts | undefined {
+    const chunk = this.chunkBefore(id);
+    const parts = chunk && chunkPartsOf(chunk);
+    return parts && CHUNK_PART_KINDS.some((kind) => parts[kind].length > 0) ? parts : undefined;
+  }
+
+  protected recordParts(symbols: number): void {
+    const section = this._sections.chunkParts ?? { removed: [], records: [] };
+    const removed = new Set(section.removed);
+    const dropped = new Set(this._sections.chunks?.removed ?? []);
+    for (const id of removed) {
+      if (!this.partsBefore(id)) {
+        this.refuse("out-of-range", `removes the parts of chunk ${id}, and the program holds no parts for it.`);
+      }
+      if (!dropped.has(id) && !this._carried.has(id)) {
+        this.refuse("malformed", `removes the parts of chunk ${id} and leaves the chunk as it was.`);
+      }
+    }
+    for (const id of dropped) {
+      if (this.partsBefore(id) && !removed.has(id)) {
+        this.refuse("malformed", `removes chunk ${id} and leaves its parts in the program.`);
+      }
+    }
+    const records = new Map(section.records.map(({ key, value }) => [key, value]));
+    for (const [id, parts] of records) {
+      const chunk = this._carried.get(id);
+      if (!chunk) {
+        this.refuse("malformed", `holds the parts of chunk ${id} without the chunk, and a chunk's parts travel with it.`);
+      }
+      const blocks = blockCount(chunk);
+      for (const kind of CHUNK_PART_KINDS) {
+        parts[kind].forEach((part, index) => {
+          if (part.symbol < -1 || part.symbol >= symbols) {
+            this.refuse(
+              "out-of-range",
+              `gives part ${index} of the ${kind} of chunk ${id} symbol ${part.symbol}, and the program holds ${symbols} symbols.`,
+            );
+          }
+          if (part.block < -1 || part.block >= blocks) {
+            this.refuse(
+              "out-of-range",
+              `gives part ${index} of the ${kind} of chunk ${id} block ${part.block}, and the chunk has ${blocks} blocks.`,
+            );
+          }
+        });
+      }
+    }
+    for (const [id, chunk] of this._carried) {
+      const parts = records.get(id) ?? (removed.has(id) ? undefined : this.partsBefore(id));
+      if (parts) {
+        recordChunkParts(chunk, parts);
       }
     }
   }

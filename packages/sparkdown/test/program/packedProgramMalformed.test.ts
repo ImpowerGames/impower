@@ -109,11 +109,11 @@ describe("a malformed packed program is refused with an error that names what is
 
   test("a version the reader does not know", () => {
     const { bytes } = compiled();
-    expect(new DataView(bytes.buffer).getUint32(8, true)).toBe(2);
-    for (const version of [1, 3]) {
+    expect(new DataView(bytes.buffer).getUint32(8, true)).toBe(3);
+    for (const version of [2, 4]) {
       expect(refusal(() => loadProgram(patched(bytes, 8, version)))).toEqual({
         problem: "unknown-version",
-        message: `The packed program is written in version ${version} of the format, and this reader reads version 2.`,
+        message: `The packed program is written in version ${version} of the format, and this reader reads version 3.`,
       });
     }
   });
@@ -511,7 +511,7 @@ describe("a malformed packed program is refused with an error that names what is
     const stringsAt = view.getUint32(directory, true);
     const numbersAt = view.getUint32(directory + 8, true);
     expect(stringsAt % 8).toBe(0);
-    expect(stringsAt).toBeGreaterThan(directory + 14 * 8);
+    expect(stringsAt).toBeGreaterThan(directory + 15 * 8);
     const padded = bytes.slice();
     padded[stringsAt - 1] = 1;
     expect(refusal(() => loadProgram(padded))?.message).toContain(

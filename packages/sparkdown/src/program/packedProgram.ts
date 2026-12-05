@@ -1,8 +1,9 @@
 import type { StructDefinitionTable } from "../runtime/StructDefinition";
+import type { ChunkParts } from "./chunkParts";
 import type { ProgramChunk } from "./ProgramChunk";
 import type { RunFile } from "./ProgramRoot";
 
-export const PACKED_PROGRAM_VERSION = 2;
+export const PACKED_PROGRAM_VERSION = 3;
 
 export const NO_BASE = -1;
 
@@ -61,6 +62,7 @@ export interface PackedSections {
   readonly initialization: readonly number[];
   readonly constantNames: readonly string[];
   readonly structDefinitions: StructDefinitionTable;
+  readonly chunkParts: KeyedSection<ChunkParts>;
 }
 
 export type KeyedSectionName = {

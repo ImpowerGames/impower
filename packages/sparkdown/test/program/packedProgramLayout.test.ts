@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { chunkPartsOf } from "../../src/program/chunkParts";
 import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
 import { firstDifference } from "./packedProgramHarness";
@@ -47,7 +48,7 @@ const keyed = (removed: number[], records: KeyedEntry[]): Uint8Array =>
   );
 
 const HEADER_BYTES = 36;
-const SECTIONS = 14;
+const SECTIONS = 15;
 
 const file = (header: Uint8Array, sections: (Uint8Array | undefined)[]): Uint8Array => {
   expect(header).toHaveLength(HEADER_BYTES);
@@ -88,7 +89,7 @@ const MAP = 6;
 
 const MAIN = "file:///main.sd";
 
-const VERSION = 2;
+const VERSION = 3;
 const GENERATION = 1;
 const ROOT = 9;
 const SINCE = 5;
@@ -208,6 +209,7 @@ const program = (flags: number): Uint8Array =>
             u32(LIST, 4, NIL, TRUE, FALSE, NUMBER),
             f64(2.5),
           ),
+      keyed([], [{ key: 6, body: joined(u32(0, 0, 1), text("c1"), u32(OTHER, 0, 0)) }]),
     ],
   );
 
@@ -242,6 +244,7 @@ const UPDATE = file(
     undefined,
     joined(u32(2), text("LIMIT"), text("FLOOR")),
     undefined,
+    undefined,
   ],
 );
 
@@ -252,7 +255,7 @@ const definitionsOf = (root: ReturnType<typeof loadProgram>) =>
 
 describe("a packed program written out by hand from section 11 of the format's description", () => {
   test("loads as the program its bytes spell out, with the parts the file does not hold rebuilt from its rows and chunks", () => {
-    expect(PROGRAM).toHaveLength(1204);
+    expect(PROGRAM).toHaveLength(1264);
     const root = loadProgram(PROGRAM);
     const { parts } = root;
     expect({
@@ -352,6 +355,15 @@ describe("a packed program written out by hand from section 11 of the format's d
       },
     ]);
     expect(root.initialization[0]).toBe(root.sequence(DECLARATIONS)!.arrays.chunks[0]);
+    expect(root.sequence(START_SEQUENCE)!.arrays.chunks.map((chunk) => chunkPartsOf(chunk))).toEqual([
+      {
+        functions: [],
+        alternators: [],
+        choices: [{ fingerprint: "c1", symbol: OTHER, block: 0 }],
+        heads: [],
+      },
+      undefined,
+    ]);
     expect(definitionsOf(root)).toEqual({
       chunk: [NONE, 6, NONE, NONE, NONE],
       offset: [NONE, 2, NONE, NONE, NONE],
@@ -379,7 +391,7 @@ describe("a packed program written out by hand from section 11 of the format's d
   });
 
   test("takes an update written out the same way, which is what the packer writes between the two", () => {
-    expect(UPDATE).toHaveLength(252);
+    expect(UPDATE).toHaveLength(260);
     const base = loadProgram(PROGRAM);
     const next = loadProgramUpdate(base, UPDATE);
     expect({

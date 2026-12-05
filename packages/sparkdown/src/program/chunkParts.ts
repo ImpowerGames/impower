@@ -15,7 +15,7 @@ export interface ChunkParts {
 
 export type ChunkPartKind = keyof ChunkParts;
 
-const CHUNK_PART_KINDS: readonly ChunkPartKind[] = [
+export const CHUNK_PART_KINDS: readonly ChunkPartKind[] = [
   "functions",
   "alternators",
   "choices",
