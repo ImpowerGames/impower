@@ -20,6 +20,7 @@ interface Sample {
     typed: number;
   };
   rule: { visibility: string };
+  before: { visibility: string };
   messages: (Box & { text: string })[];
 }
 
@@ -85,6 +86,7 @@ function sample(): Sample {
         return rule ? getComputedStyle(rule).visibility : "";
       })(),
     },
+    before: { visibility: draft ? getComputedStyle(draft, "::before").visibility : "" },
     messages: Array.from(root.querySelectorAll<HTMLElement>(".thread > *"))
       .filter((el) => getComputedStyle(el).visibility === "visible")
       .map((el) => ({ ...boxOf(el), text: el.querySelector(":scope > .text")?.textContent ?? "" })),

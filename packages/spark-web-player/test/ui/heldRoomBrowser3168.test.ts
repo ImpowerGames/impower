@@ -27,6 +27,7 @@ interface Sample {
     typed: number;
   };
   rule: { visibility: string };
+  before: { visibility: string };
   messages: (Box & { text: string })[];
 }
 
@@ -60,6 +61,10 @@ style draft {
   transition = opacity 0.2s
   @initial { opacity = 0 }
   @hide { opacity = 0 }
+  @before {
+    content = "Draft"
+    visibility = visible
+  }
 }
 
 scene start
@@ -149,6 +154,7 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
   });
 
   test("the messages keep their place when the reply starts", () => {
+    expect(locked.messages.map((m) => m.text)).toEqual(["slight problem", "doors locked"]);
     for (const message of locked.messages) {
       const later = starting.messages.find((m) => m.text === message.text);
       expect(later, `"${message.text}" still shown`).toBeDefined();
@@ -156,15 +162,17 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
     }
   });
 
-  test("the draft's @initial look applies when the reply starts and not before, and the rule is unseen while the room is held", () => {
+  test("the draft's @initial look applies when the reply starts and not before, and the rule and the `@before` decoration are unseen while the room is held", () => {
     for (const sample of [first, locked]) {
       expect(sample.draft.presence, `while "${sample.shown}" shows`).toBeNull();
       expect(sample.draft.opacity, `while "${sample.shown}" shows`).toBe(1);
       expect(sample.rule.visibility, `while "${sample.shown}" shows`).toBe("hidden");
+      expect(sample.before.visibility, `while "${sample.shown}" shows`).toBe("hidden");
     }
     expect(starting.draft.visibility).toBe("visible");
     expect(starting.draft.opacity).toBeLessThan(1);
     expect(starting.rule.visibility).toBe("visible");
+    expect(starting.before.visibility).toBe("visible");
     expect(settled.draft.opacity).toBe(1);
   });
 

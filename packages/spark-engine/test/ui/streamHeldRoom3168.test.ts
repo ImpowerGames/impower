@@ -84,6 +84,47 @@ ${EXAMPLE.replace(
       }`,
 )}`;
 
+const PROTO = EXAMPLE.replace("layout phone {", "layout __proto__ {")
+  .replace("stream phone {", "stream __proto__ {")
+  .replace("[[open phone]]", "[[open __proto__]]");
+
+const SWAPPED = `store expanded = true
+
+function toggle()
+  expanded = not expanded
+end
+
+${EXAMPLE.replace(
+  `      dialogue.draft #variant=send #clear {
+        rule
+        text
+      }`,
+  `      if expanded then
+        dialogue.draft #variant=send #clear {
+          rule
+          text
+        }
+      else
+        dialogue.draft #variant=send #clear {
+          text
+        }
+      end`,
+)}`;
+
+const BESIDE = `store expanded = true
+
+function toggle()
+  expanded = not expanded
+end
+
+${EXAMPLE.replace(
+  "    compose {",
+  `    if expanded then
+      box.side
+    end
+    compose {`,
+)}`;
+
 const EXCHANGE = `define raffles as character with
   name = "RAFFLES"
 end
@@ -320,6 +361,46 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     ).toBe(true);
     expect(look(h, draft)).toBe("held");
     expect(written(h, draft, from).at(-1)).toEqual({ text: REPLY, instant: true });
+  });
+
+  test("a layout named `__proto__` holds room as any other layout does", async () => {
+    const h = await play(PROTO);
+    const draft = idOf(h, "dialogue draft");
+    expect(said(h)).toBe("slight problem");
+    expect(look(h, draft)).toBe("held");
+    expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: true });
+  });
+
+  test("replacing the held element over and over leaves no record of the replaced ones", async () => {
+    const h = await play(SWAPPED);
+    expect(look(h, idOf(h, "dialogue draft"))).toBe("held");
+    for (let i = 0; i < 4; i += 1) {
+      h.game.story.EvaluateFunction("toggle", []);
+      h.game.module.ui.refreshLayouts();
+      await flushMicrotasks(30);
+    }
+    const draft = idOf(h, "dialogue draft");
+    expect(look(h, draft)).toBe("held");
+    expect([...(h.game.module.ui as any)._heldIds]).toEqual([draft]);
+  });
+
+  test("a reactive remount elsewhere in the layout leaves the held element's words alone", async () => {
+    const h = await play(BESIDE);
+    const draft = idOf(h, "dialogue draft");
+    expect(look(h, draft)).toBe("held");
+    const from = wire(h).length;
+    for (let i = 0; i < 2; i += 1) {
+      h.game.story.EvaluateFunction("toggle", []);
+      h.game.module.ui.refreshLayouts();
+      await flushMicrotasks(30);
+    }
+    expect(
+      wire(h)
+        .slice(from)
+        .some((m) => m?.method === "ui/create" && m.params?.name === "box side"),
+    ).toBe(true);
+    expect(look(h, draft)).toBe("held");
+    expect(written(h, draft, from)).toEqual([]);
   });
 
   test("a content-only redisplay writes the held words again before the player sweeps", async () => {

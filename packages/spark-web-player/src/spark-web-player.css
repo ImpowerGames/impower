@@ -44,7 +44,11 @@ spark-web-player [data-stream-stack="bottom"] > [data-stream-reserved] {
 }
 
 spark-web-player [data-held-room],
-spark-web-player [data-held-room] * {
+spark-web-player [data-held-room]::before,
+spark-web-player [data-held-room]::after,
+spark-web-player [data-held-room] *,
+spark-web-player [data-held-room] *::before,
+spark-web-player [data-held-room] *::after {
   visibility: hidden !important;
 }
 

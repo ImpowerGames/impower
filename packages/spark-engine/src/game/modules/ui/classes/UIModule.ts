@@ -7305,7 +7305,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       void this.text.restoreOnto(target, elements);
     }
     this.streams.remounted(replaced);
-    this.streams.rewriteHeld();
+    this.streams.rewriteHeld(
+      (el) => roots.some((root) => this.isWithin(el, root) || this.isWithin(root, el)) || replaced(el),
+    );
   }
 
   protected slotsOf(el: Element): Element[] {
@@ -10579,7 +10581,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const states = $._state.streams ?? {};
         const live: Record<string, StreamState> = {};
         const runs = new Map<string, StreamRunState>();
-        const aheads: Record<string, StreamAheadLine[]> = {};
+        const aheads = new Map<string, StreamAheadLine[]>();
         this._line = aheadLine(instructions);
         for (const layout of $.openedLayoutsAfter(events)) {
           const own = events.filter((event) => event.name === layout);
@@ -10603,10 +10605,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const carry = clears ? settings.carry : undefined;
           const kept =
             repeated || instructions.hold
-              ? $._state.streamAhead?.[layout]
+              ? ownEntry($._state.streamAhead, layout)
               : lane?.ahead.map(aheadLine);
           if (kept && kept.length > 0) {
-            aheads[layout] = kept;
+            aheads.set(layout, kept);
           }
           if (repeated || instructions.hold) {
             if (previous) {
@@ -10652,8 +10654,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         } else {
           delete $._state.streamRuns;
         }
-        if (Object.keys(aheads).length > 0) {
-          $._state.streamAhead = aheads;
+        if (aheads.size > 0) {
+          $._state.streamAhead = Object.fromEntries(aheads);
         } else {
           delete $._state.streamAhead;
         }
@@ -10799,9 +10801,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._mounted.clear();
       }
 
-      rewriteHeld(): void {
-        for (const room of $._heldRoom.values()) {
-          room.signature = "";
+      rewriteHeld(affected: (el: Element) => boolean): void {
+        for (const [el, room] of $._heldRoom) {
+          if (affected(el)) {
+            room.signature = "";
+          }
         }
         this.hold();
       }
@@ -10853,8 +10857,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             continue;
           }
           held.delete(el);
-          if (!next && $.attached(el)) {
+          if (!next) {
             $._heldIds.delete(el.id);
+          }
+          if (!next && $.attached(el)) {
             $.updateElement(el, {
               style:
                 $.contentsOf(el).size === 0
