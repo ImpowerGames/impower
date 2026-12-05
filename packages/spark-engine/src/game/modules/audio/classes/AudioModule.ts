@@ -44,6 +44,12 @@ export interface AudioState {
   channels?: Record<string, ChannelState>;
 }
 
+interface CarriedTrigger {
+  epoch: number;
+  channel: string;
+  players: { key: string; changes: number }[];
+}
+
 export type AudioMessageMap = LoadAudioPlayerMessageMap &
   UpdateAudioPlayersMessageMap;
 
@@ -128,9 +134,9 @@ export class AudioModule extends Module<
 
   protected _sounding = new Map<string, Set<string>>();
 
-  protected _latestSchedule = new Map<string, number>();
+  protected _playerChanges = new Map<string, Map<string, number>>();
 
-  protected _carried = new Map<number, { epoch: number }>();
+  protected _carried = new Map<number, CarriedTrigger>();
 
   protected _triggerOnLoad = new Set<number>();
 
@@ -138,7 +144,10 @@ export class AudioModule extends Module<
     this._channelsCurrentlyPlaying = new Map();
     this._audible = new Map();
     this._sounding = new Map();
-    this._latestSchedule = new Map();
+    this._playerChanges = new Map();
+    for (const id of this._carried.keys()) {
+      this._triggerReady.delete(id);
+    }
     this._carried = new Map();
     this._triggerOnLoad = new Set();
   }
@@ -758,42 +767,13 @@ export class AudioModule extends Module<
     sequence: AudioInstruction[],
     autoTrigger = false,
   ): number {
-    const { audioToLoad, updates } = this.plan(channel, sequence);
-    const id = this.nextTriggerId();
-    this._latestSchedule.set(channel, id);
-    if (this.context.system.simulating) {
-      this.enableTrigger(id);
-      return id;
-    }
-    const trigger = (time?: number) => {
-      this.update(channel, updates, time);
-    };
-    const epoch = this._game.connection.epoch;
-    this.loadAllAudio(Array.from(audioToLoad)).then(() => {
-      this.enableTrigger(id, trigger);
-      if (this._triggerOnLoad.delete(id)) {
-        const carried = this._carried.get(id);
-        this._carried.delete(id);
-        if (
-          carried &&
-          !this.superseded(carried.epoch) &&
-          this._latestSchedule.get(channel) === id
-        ) {
-          this.trigger(id);
-        }
-        return;
-      }
-      if (autoTrigger && !this.superseded(epoch)) {
-        trigger();
-      }
-    });
-    return id;
+    return this.scheduleUpdates(channel, sequence, autoTrigger, false);
   }
 
-  scheduleCarried(channel: string, sequence: AudioInstruction[]): number {
-    const id = this.schedule(channel, sequence);
-    this._carried.set(id, { epoch: this._game.connection.epoch });
-    return id;
+  scheduleCarried(channel: string, sequence: AudioInstruction[]): number[] {
+    return sequence.map((event) =>
+      this.scheduleUpdates(channel, [event], false, true),
+    );
   }
 
   triggerCarried(triggerIds: number[], time?: number) {
@@ -804,6 +784,7 @@ export class AudioModule extends Module<
       }
       if (this.superseded(carried.epoch)) {
         this._carried.delete(id);
+        this._triggerReady.delete(id);
       } else if (this.isReady(id)) {
         this._carried.delete(id);
         this.trigger(id, time);
@@ -811,6 +792,74 @@ export class AudioModule extends Module<
         this._triggerOnLoad.add(id);
       }
     }
+  }
+
+  protected scheduleUpdates(
+    channel: string,
+    sequence: AudioInstruction[],
+    autoTrigger: boolean,
+    carried: boolean,
+  ): number {
+    const { audioToLoad, updates } = this.plan(channel, sequence);
+    const id = this.nextTriggerId();
+    const epoch = this._game.connection.epoch;
+    if (carried) {
+      this._carried.set(id, {
+        epoch,
+        channel,
+        players: Array.from(audioToLoad, (d) => ({
+          key: d.key,
+          changes: this.playerChanges(channel, d.key),
+        })),
+      });
+    }
+    if (this.context.system.simulating) {
+      this.enableTrigger(id);
+      return id;
+    }
+    const trigger = (time?: number) => {
+      this.update(channel, updates, time);
+    };
+    this.loadAllAudio(Array.from(audioToLoad)).then(() => {
+      this.enableTrigger(id, trigger);
+      if (carried) {
+        const record = this._carried.get(id);
+        if (!record) {
+          this._triggerReady.delete(id);
+        } else if (this._triggerOnLoad.delete(id)) {
+          this._carried.delete(id);
+          if (this.carriedCurrent(record)) {
+            this.trigger(id);
+          } else {
+            this._triggerReady.delete(id);
+          }
+        }
+        return;
+      }
+      if (autoTrigger && !this.superseded(epoch)) {
+        trigger();
+      }
+    });
+    return id;
+  }
+
+  protected carriedCurrent(record: CarriedTrigger) {
+    return (
+      !this.superseded(record.epoch) &&
+      record.players.every(
+        ({ key, changes }) => this.playerChanges(record.channel, key) === changes,
+      )
+    );
+  }
+
+  protected playerChanges(channel: string, key: string) {
+    return this._playerChanges.get(channel)?.get(key) ?? 0;
+  }
+
+  protected changePlayer(channel: string, key: string) {
+    const changes = this._playerChanges.get(channel) ?? new Map();
+    this._playerChanges.set(channel, changes);
+    changes.set(key, (changes.get(key) ?? 0) + 1);
   }
 
   protected plan(
@@ -848,6 +897,7 @@ export class AudioModule extends Module<
           const playing = this._channelsCurrentlyPlaying.get(channel);
           if (playing) {
             for (const d of playing.values()) {
+              this.changePlayer(channel, d.key);
               this.setCurrentlyPlaying(channel, stopUpdate, d);
               this.saveChannelState(channel, stopUpdate, d);
               updates.push(stopUpdate);
@@ -859,6 +909,9 @@ export class AudioModule extends Module<
       if (event.assets && event.assets.length > 0) {
         for (const d of this.getAllAudioData(channel, event.assets)) {
           audioToLoad.add(d);
+          if (this._channelsCurrentlyPlaying.get(channel)?.has(d.key)) {
+            this.changePlayer(channel, d.key);
+          }
           const update = this.process(channel, event, d);
           this.setCurrentlyPlaying(channel, update, d);
           this.saveChannelState(channel, update, d);
@@ -869,6 +922,7 @@ export class AudioModule extends Module<
         const playing = this._channelsCurrentlyPlaying.get(channel);
         if (playing) {
           for (const d of playing.values()) {
+            this.changePlayer(channel, d.key);
             this.setCurrentlyPlaying(channel, update, d);
             this.saveChannelState(channel, update, d);
             updates.push(update);

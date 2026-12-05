@@ -569,7 +569,7 @@ export class Coordinator<G extends Game> {
     const carriedTriggerIds =
       instant || silent
         ? []
-        : Object.entries(this._carriedAudio ?? {}).map(([target, events]) =>
+        : Object.entries(this._carriedAudio ?? {}).flatMap(([target, events]) =>
             game.module.audio.scheduleCarried(target, events),
           );
     const audioTriggerIds =

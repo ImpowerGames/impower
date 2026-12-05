@@ -1,12 +1,11 @@
 import { describe, expect, test, vi } from "vitest";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
-import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
-import { wire } from "./harness/wireMessages";
+import { click, current, type Harness, release, startPlaying, tick, wroteText } from "./harness/streamRunSteps";
+import { flushMicrotasks } from "./harness/uiTestHarness";
 
 const LONG = "The first message has plenty of words to type slowly.";
 const FINAL = "The final message.";
 
-const source = ({ carried = "((play music chime loop))", final = "", after = "" } = {}) => `define ui as config with
+const source = ({ carried = "  ((play music chime loop))", final = "", after = "" } = {}) => `define ui as config with
   layouts_initial = { "textbox" }
 end
 
@@ -53,7 +52,7 @@ stream handset {
 scene start
   JO: Ready to go.
   JO [message]: ${LONG}
-  ${carried}
+${carried}
   JO [message]: The following message.
 ${final}
   [[show backdrop painting]] JO [message]: ${FINAL}
@@ -61,48 +60,7 @@ ${after}
 end
 `;
 
-type Harness = ReturnType<typeof createHarness>;
-
-const current = (h: Harness) => (h.game as any)._coordinator;
-
-async function tick(h: Harness, deltaMS = 0) {
-  h.game.update({ deltaMS } as never);
-  await flushMicrotasks(20);
-}
-
-async function click(h: Harness) {
-  await h.game.onReceive(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
-  await tick(h);
-}
-
-async function release(h: Harness) {
-  h.releasePresence();
-  h.releaseLayout();
-  await flushMicrotasks(20);
-}
-
-async function start(lines?: Parameters<typeof source>[0]) {
-  const h = createHarness(source(lines), 0, {
-    reactive: true,
-    autoOpenAll: false,
-    holdPresence: true,
-    holdLayout: true,
-    beforeConnect: (game) => {
-      game.context.system.previewing = undefined;
-      game.context.system.composeBeats = true;
-    },
-  });
-  await h.ready;
-  expect(h.errors).toEqual([]);
-  h.game.start();
-  await flushMicrotasks(20);
-  for (let count = 0; count < 80 && !current(h)?._finishedExecution; count++) {
-    await release(h);
-    await tick(h, 100);
-  }
-  expect(current(h)?._finishedExecution).toBe(true);
-  return h;
-}
+const start = (lines?: Parameters<typeof source>[0]) => startPlaying(source(lines));
 
 function holdChimeLoad(h: Harness) {
   const audio = h.game.module.audio as any;
@@ -122,16 +80,8 @@ function holdChimeLoad(h: Harness) {
   return { held, settle: () => settle() };
 }
 
-const wroteText = (h: Harness, text: string) =>
-  wire(h.messages).some(
-    (m: any) =>
-      m?.method === "ui/write-text" &&
-      !m.params?.held &&
-      (m.params?.instructions ?? []).map((i: any) => i.text).join("") === text,
-  );
-
 const loops = (h: Harness) =>
-  [...h.game.module.audio.loopsPlaying()].map(([channel, sounds]) => [channel, [...sounds.keys()]]);
+  [...h.game.module.audio.loopsPlaying()].map(([channel, sounds]) => [channel, [...sounds.keys()].sort()]);
 
 const shownText = (h: Harness) =>
   (current(h)?._instructions?.text?.["dialogue"] ?? []).map((i: any) => i.text).join("");
@@ -181,8 +131,28 @@ describe("a click that finishes a gathered stream run while music carried from a
     expect(loops(h)).toEqual([["music", ["audio.bell"]]]);
   });
 
+  test("plays a carried cue that has loaded even when an earlier carried cue it replaced has not", async () => {
+    const h = await start({ carried: "  ((play music chime loop))\n  ((play music bell loop))" });
+    const chime = holdChimeLoad(h);
+    await finishRun(h);
+    expect(chime.held.count).toBeGreaterThan(0);
+    expect(loops(h)).toEqual([["music", ["audio.bell"]]]);
+    await settle(h, chime);
+    expect(loops(h)).toEqual([["music", ["audio.bell"]]]);
+  });
+
+  test("still starts a carried loop on a stacking channel when the final line plays another sound there", async () => {
+    const h = await start({ carried: "  ((play ambient chime loop))", final: "  ((play ambient bell loop))" });
+    const chime = holdChimeLoad(h);
+    await finishRun(h);
+    expect(chime.held.count).toBeGreaterThan(0);
+    expect(loops(h)).toEqual([["ambient", ["audio.bell"]]]);
+    await settle(h, chime);
+    expect(loops(h)).toEqual([["ambient", ["audio.bell", "audio.chime"]]]);
+  });
+
   test("does not start a carried sound that loads after a later line stopped the sound channel", async () => {
-    const h = await start({ carried: "((play sound chime loop))", after: "  JO: After the run." });
+    const h = await start({ carried: "  ((play sound chime loop))", after: "  JO: After the run." });
     const chime = holdChimeLoad(h);
     await finishRun(h);
     expect(chime.held.count).toBeGreaterThan(0);
@@ -194,5 +164,23 @@ describe("a click that finishes a gathered stream run while music carried from a
     expect(current(h)?._startedExecution).toBe(true);
     await settle(h, chime);
     expect(loops(h)).toEqual([]);
+  });
+
+  test("leaves no ready trigger behind for a carried cue that was replaced before it loaded", async () => {
+    const h = await start({ final: "  ((play music bell loop))" });
+    const chime = holdChimeLoad(h);
+    const audio = h.game.module.audio as any;
+    const scheduleCarried = audio.scheduleCarried.bind(audio);
+    const carriedIds: number[] = [];
+    vi.spyOn(audio, "scheduleCarried").mockImplementation((channel: any, sequence: any) => {
+      const ids = scheduleCarried(channel, sequence);
+      carriedIds.push(...ids);
+      return ids;
+    });
+    await finishRun(h);
+    await settle(h, chime);
+    expect(carriedIds).toHaveLength(1);
+    expect(carriedIds.filter((id) => audio._triggerReady.has(id) || audio._carried.has(id))).toEqual([]);
+    expect(audio._triggerOnLoad.size).toBe(0);
   });
 });
