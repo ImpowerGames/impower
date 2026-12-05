@@ -5,7 +5,6 @@ import type { Event } from "../types/Event";
 import type { AudioInstruction } from "../types/Instruction";
 import type { Instructions } from "../types/Instructions";
 import { isAdvanceKey } from "../utils/isAdvanceKey";
-import { ownList } from "../utils/ownEntry";
 import { pageKey } from "../utils/pageKey";
 import { BEAT_LEAD_MS } from "../utils/sharedClock";
 import { Clock } from "./Clock";
@@ -567,22 +566,18 @@ export class Coordinator<G extends Game> {
       game.module.audio.stopChannel("typewriter");
     }
 
-    const audio: Record<string, AudioInstruction[]> = {};
-    for (const [channel, events] of Object.entries(instructions.audio ?? {})) {
-      ownList(audio, channel).push(...events);
-    }
-    for (const [channel, events] of Object.entries(this._carriedAudio ?? {})) {
-      ownList(audio, channel).unshift(...events);
-    }
-    const carriedChannels = new Set(Object.keys(this._carriedAudio ?? {}));
-    const audioTriggerIds: number[] = [];
-    const carriedTriggerIds: number[] = [];
-    if (!instant && !silent) {
-      for (const [target, events] of Object.entries(audio)) {
-        const id = game.module.audio.schedule(target, events);
-        (carriedChannels.has(target) ? carriedTriggerIds : audioTriggerIds).push(id);
-      }
-    }
+    const carriedTriggerIds =
+      instant || silent
+        ? []
+        : Object.entries(this._carriedAudio ?? {}).map(([target, events]) =>
+            game.module.audio.scheduleCarried(target, events),
+          );
+    const audioTriggerIds =
+      instant || silent
+        ? []
+        : Object.entries(instructions.audio ?? {}).map(([target, events]) =>
+            game.module.audio.schedule(target, events),
+          );
 
     const assets = game.module.assets;
     const simulating = Boolean(game.context.system.simulating);
@@ -634,8 +629,10 @@ export class Coordinator<G extends Game> {
       const now = game.context.system.now();
       const at = time ?? now + BEAT_LEAD_MS;
       if (sound) {
+        if (carriedTriggerIds.length > 0) {
+          game.module.audio.triggerCarried(carriedTriggerIds, at);
+        }
         game.module.audio.triggerAll(audioTriggerIds, at);
-        game.module.audio.triggerWhenLoaded(carriedTriggerIds, at);
       }
       elapsedMS = -(at - now + game.module.audio.outputLatency * 1000);
     };

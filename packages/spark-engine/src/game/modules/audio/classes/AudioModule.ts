@@ -128,12 +128,18 @@ export class AudioModule extends Module<
 
   protected _sounding = new Map<string, Set<string>>();
 
+  protected _latestSchedule = new Map<string, number>();
+
+  protected _carried = new Map<number, { epoch: number }>();
+
   protected _triggerOnLoad = new Set<number>();
 
   override onReset() {
     this._channelsCurrentlyPlaying = new Map();
     this._audible = new Map();
     this._sounding = new Map();
+    this._latestSchedule = new Map();
+    this._carried = new Map();
     this._triggerOnLoad = new Set();
   }
 
@@ -754,6 +760,7 @@ export class AudioModule extends Module<
   ): number {
     const { audioToLoad, updates } = this.plan(channel, sequence);
     const id = this.nextTriggerId();
+    this._latestSchedule.set(channel, id);
     if (this.context.system.simulating) {
       this.enableTrigger(id);
       return id;
@@ -764,22 +771,41 @@ export class AudioModule extends Module<
     const epoch = this._game.connection.epoch;
     this.loadAllAudio(Array.from(audioToLoad)).then(() => {
       this.enableTrigger(id, trigger);
-      const triggerOnLoad = this._triggerOnLoad.delete(id);
-      if (this.superseded(epoch)) {
+      if (this._triggerOnLoad.delete(id)) {
+        const carried = this._carried.get(id);
+        this._carried.delete(id);
+        if (
+          carried &&
+          !this.superseded(carried.epoch) &&
+          this._latestSchedule.get(channel) === id
+        ) {
+          this.trigger(id);
+        }
         return;
       }
-      if (triggerOnLoad) {
-        this.trigger(id);
-      } else if (autoTrigger) {
+      if (autoTrigger && !this.superseded(epoch)) {
         trigger();
       }
     });
     return id;
   }
 
-  triggerWhenLoaded(triggerIds: number[], time?: number) {
+  scheduleCarried(channel: string, sequence: AudioInstruction[]): number {
+    const id = this.schedule(channel, sequence);
+    this._carried.set(id, { epoch: this._game.connection.epoch });
+    return id;
+  }
+
+  triggerCarried(triggerIds: number[], time?: number) {
     for (const id of triggerIds) {
-      if (this.isReady(id)) {
+      const carried = this._carried.get(id);
+      if (!carried) {
+        continue;
+      }
+      if (this.superseded(carried.epoch)) {
+        this._carried.delete(id);
+      } else if (this.isReady(id)) {
+        this._carried.delete(id);
         this.trigger(id, time);
       } else {
         this._triggerOnLoad.add(id);
