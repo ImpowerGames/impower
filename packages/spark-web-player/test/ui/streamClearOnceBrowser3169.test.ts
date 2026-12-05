@@ -243,4 +243,13 @@ describe("in Chromium, a clear whose first line extends the carried entry (I-316
     }
     expect(clear.settled.stream.height).toBeGreaterThan(leavingHeight);
   });
+
+  test("moves the carried entry by one layout motion, from its place under the leaving entries to the top", () => {
+    const kept = (sample: Sample) => sample.entries.find((e) => e.text.startsWith("kept"));
+    const moving = clear.moves.filter((frames) => kept(frames[0]!)?.layoutMoving);
+    expect(moving).toHaveLength(1);
+    const [start, , end] = moving[0]!;
+    near(kept(start!)!.top, kept(clear.frames[0]!)!.top, "the carried entry starts where it was");
+    near(kept(end!)!.top, clear.settled.stream.top, "the carried entry ends at the top");
+  });
 });

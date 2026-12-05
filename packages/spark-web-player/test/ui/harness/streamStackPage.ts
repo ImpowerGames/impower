@@ -196,7 +196,9 @@ function watchMotion() {
   const play = motion.play.bind(motion);
   motion.play = (boxes: unknown) => {
     play(boxes);
-    const moving = entriesOf().flatMap((entry) => entry.getAnimations().filter(isLayoutMotion));
+    const moving = entriesOf().flatMap((entry) =>
+      entry.getAnimations().filter((animation) => isLayoutMotion(animation) && animation.playState !== "finished"),
+    );
     if (recording && moving.length > 0) {
       recording.moves.push(framesOf(moving, () => motion.update()));
     }

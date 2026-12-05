@@ -289,6 +289,39 @@ describe("a clear in a stream with `stack = bottom` (I-3169)", () => {
   });
 });
 
+describe("a clear whose first line continues the carried entry, in a stream with `stack = bottom` (I-3169)", () => {
+  test("keeps the carried entry's root through the leave and writes the continuation into it once the leaving entries are removed", async () => {
+    const h = await start(
+      story("  carry = 1", "  RAFFLES: one\n  RAFFLES: two\n  BUNNY: kept .. >\n  [[clear phone]] BUNNY: .. and more"),
+    );
+    await reach(h, "kept");
+    await waitAtEnd(h);
+    const kept = idOf(h, "kept");
+    h.reset();
+    await press(h);
+    for (let i = 0; i < 10; i += 1) {
+      await tick(h, 0);
+    }
+    expect(mountOf(h).entries).toHaveLength(1);
+    expect(entryRoots(h).map((root) => root.id)).toEqual([kept]);
+    expect(lastSent(h, kept, "attributes", "data-carried")).toBeUndefined();
+    expect(typedWrites(h, "kept and more")).toEqual([]);
+
+    h.releasePresence();
+    h.releaseLayout();
+    await flushMicrotasks(40);
+    const removed = beatOf(h, (m) => m?.method === "ui/destroy" && m.params?.element !== kept);
+    expect(removed).toBeGreaterThan(-1);
+    expect(entryRoots(h).map((root) => root.id)).toEqual([kept]);
+    expect(beatOf(h, (m) => m?.method === "ui/destroy" && m.params?.element === kept)).toBe(-1);
+    expect(beatOf(h, (m) => m?.params?.element === kept && m.params?.attributes?.["data-carried"] === "")).toBe(removed);
+
+    await waitAtEnd(h);
+    expect(beatOf(h, (m) => m?.method === "ui/destroy" && m.params?.element === kept)).toBe(-1);
+    expect(typedWrites(h, "kept and more").length).toBeGreaterThan(0);
+  });
+});
+
 describe("a bottom-stacking stream that clears, in saves, a step back and the preview (I-3169)", () => {
   const SOURCE = story(
     "  clear = run\n  carry = 1",

@@ -849,6 +849,7 @@ interface MountedStream {
   displaced?: boolean;
   bottom: boolean;
   awaitingLeave?: boolean;
+  growing?: number;
 }
 
 export const INPUT_WIDGETS: Record<
@@ -10716,15 +10717,26 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const line = $.composingLine();
           const carried = this.carryOver(mount, entries, signatures, line);
           if (line && carried.waits) {
-            this.enterAfterLeave(line, mount, (settled) =>
-              this.render(
-                mount,
-                settled ? { instant: true } : (this._presented ?? presented),
-                rewriteFrom,
-                arriving,
-                fresh,
-              ),
-            );
+            this.enterAfterLeave(line, mount, (settled) => {
+              const shownNow = settled ? { instant: true } : (this._presented ?? presented);
+              const growing = mount.growing;
+              mount.growing = undefined;
+              const grown =
+                growing === undefined ? undefined : $._state.streams?.[mount.key]?.entries[growing];
+              if (growing !== undefined && grown && mount.entries[growing]) {
+                this.write(
+                  mount,
+                  growing,
+                  grown,
+                  shownNow?.instant
+                    ? { complete: true }
+                    : { complete: false, time: shownNow?.time, lag: shownNow?.lag },
+                  undefined,
+                  fresh,
+                );
+              }
+              this.render(mount, shownNow, rewriteFrom, arriving, fresh);
+            });
             return;
           }
           ({ kept, shown } = carried);
@@ -10869,7 +10881,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const grows = extended >= 0 && content(signatures[extended]!) !== content(previous[extended]!);
         if (waits) {
           if (grows) {
-            mount.rendered[extended] = previous[extended]!;
+            const before = JSON.parse(content(previous[extended]!)) as StreamEntry;
+            const after = entries[extended]!;
+            if (before.speaker === after.speaker && before.variant === after.variant) {
+              mount.growing = extended;
+            } else {
+              const signature = signatures[extended]!;
+              mount.rendered[extended] = signature.slice(0, signature.indexOf(":") + 1);
+            }
           }
           return { kept: views.length, shown: 0, waits };
         }
@@ -10932,7 +10951,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const entries = stream?.entries ?? [];
             mount.entries.forEach((view, index) => {
               const entry = entries[index];
-              if (!entry || mount.rendered[index] !== this.signatureOf(stream, entry)) {
+              if (
+                !entry ||
+                index === mount.growing ||
+                mount.rendered[index] !== this.signatureOf(stream, entry)
+              ) {
                 return;
               }
               const reveal = this._reveals.get(this.revealKey(mount, index)) ?? {
