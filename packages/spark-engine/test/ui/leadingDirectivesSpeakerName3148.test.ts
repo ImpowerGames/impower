@@ -195,6 +195,16 @@ describe("each line's leading cue directives run on the beat that line owns (#31
     expect(beats.map(effects)).toEqual([[["picture"], []], [[], []]]);
   });
 
+  test("a joined cue's directives leave the dialogue's typewriter voice unchanged", async () => {
+    const [plain] = await play(`  ADA: One ..\n  .. two ..\n  ADA: .. three? >`, 1);
+    const [directed] = await play(
+      `  ADA: One ..\n  .. two ..\n  [[show illustration picture]] ((stop music)) ADA: .. three? >`,
+      1,
+    );
+    expect(effects(directed)).toEqual([["picture"], ["stop"]]);
+    expect(directed?.audio?.["typewriter"]).toEqual(plain?.audio?.["typewriter"]);
+  });
+
   test("a cue whose body only diverts runs its directives", async () => {
     const [beat] = await play(`  [[show illustration picture]] ADA: -> DONE`, 1);
     expect(effects(beat)).toEqual([["picture"], []]);

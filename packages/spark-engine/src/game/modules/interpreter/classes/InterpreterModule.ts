@@ -1,6 +1,7 @@
 import { getCharacterIdentifier } from "@impower/sparkdown/src/compiler/utils/getCharacterIdentifier";
 import type { Value, ValueMap } from "@impower/sparkdown/src/vm";
 import {
+  JOINED_DIRECTIVE,
   SCAN_CLOSE,
   SCAN_OPEN,
   SCANNED_MARKS,
@@ -734,7 +735,10 @@ export class InterpreterModule extends Module<
       if (own && joinedText.length === 0) {
         directives += own;
       } else if (own) {
-        insertions.push({ at: joinedText.length, directives: own.trim() });
+        insertions.push({
+          at: joinedText.length,
+          directives: JOINED_DIRECTIVE + own.trim(),
+        });
       }
       const text = read(table, "text");
       if (typeof text === "string") joinedText += text;
@@ -1114,6 +1118,7 @@ export class InterpreterModule extends Module<
     let hidden = false;
     let raw = false;
     let currChunk: Chunk | undefined = undefined;
+    let joinsDirective = false;
 
     const activeMarks: [string][] = [];
     const spanMarks: [string][] = [];
@@ -1257,9 +1262,17 @@ export class InterpreterModule extends Module<
               spanMarks.push([opened.mark]);
             } else if (char === SPAN_CLOSE || char === SPAN_END) {
               spanMarks.pop();
+            } else if (char === JOINED_DIRECTIVE) {
+              joinsDirective = true;
             }
             spanRaw = spanMarks.some(([m]) => m.startsWith("`"));
             continue;
+          }
+          const opensDirective =
+            (char === "[" && nextChar === "[") ||
+            (char === "(" && nextChar === "(");
+          if (!opensDirective) {
+            joinsDirective = false;
           }
           const scanning = scanDepth > 0;
           if (!escaped) {
@@ -1274,10 +1287,7 @@ export class InterpreterModule extends Module<
                 escaped = true;
                 continue;
               }
-              if (
-                (char === "[" && nextChar === "[") ||
-                (char === "(" && nextChar === "(")
-              ) {
+              if (opensDirective) {
                 const image = char === "[";
                 const closerAt = directiveCloserAt(
                   chars,
@@ -1286,6 +1296,7 @@ export class InterpreterModule extends Module<
                   scanning,
                 );
                 if (closerAt < 0) {
+                  joinsDirective = false;
                   escaped = true;
                   continue;
                 }
@@ -1303,13 +1314,21 @@ export class InterpreterModule extends Module<
                         : kind === "audio"
                           ? this.createAudioChunk(tagContent)
                           : this.createImageChunk(tagContent);
-                const phrase = {
-                  target: directiveChunk.target,
-                  chunks: [directiveChunk],
-                };
-                linePhrases.push(phrase);
-                allPhrases.push(phrase);
-                startNewPhrase();
+                const joinedPhrase = joinsDirective
+                  ? linePhrases.at(-1)
+                  : undefined;
+                if (joinedPhrase) {
+                  (joinedPhrase.chunks ??= []).push(directiveChunk);
+                  currChunk = undefined;
+                } else {
+                  const phrase = {
+                    target: directiveChunk.target,
+                    chunks: [directiveChunk],
+                  };
+                  linePhrases.push(phrase);
+                  allPhrases.push(phrase);
+                  startNewPhrase();
+                }
                 i = closerAt + 2;
                 while (i < chars.length && this.isSpace(chars[i])) {
                   i += 1;
@@ -1690,7 +1709,25 @@ export class InterpreterModule extends Module<
     const beeps: number[] = [];
     const speaker = options?.spoken ? character : undefined;
     let voiced = false;
-    for (const phrase of allPhrases) {
+    const timedPhrases = allPhrases.flatMap((phrase): Phrase[] => {
+      if (!phrase.text || !phrase.chunks?.some((chunk) => chunk.tag)) {
+        return [phrase];
+      }
+      const parts: Phrase[] = [];
+      let run: Chunk[] = [];
+      for (const chunk of phrase.chunks) {
+        if (chunk.tag) {
+          if (run.length > 0) parts.push({ ...phrase, chunks: run });
+          run = [];
+          parts.push({ target: chunk.target, chunks: [chunk] });
+        } else {
+          run.push(chunk);
+        }
+      }
+      if (run.length > 0) parts.push({ ...phrase, chunks: run });
+      return parts;
+    });
+    for (const phrase of timedPhrases) {
       const target = phrase.target || "";
       const typewriter = this.typewriterFor(target, options);
       const fadeDuration = typewriter?.fade_duration ?? 0;
