@@ -1,7 +1,7 @@
 import { formatLiteral } from "../../src/program/startingValueLiterals";
 import { withExternalBodies } from "../engineUnderTest";
 import { caseFilesOf, parseCase, writeCaseFiles } from "./caseFiles";
-import { caseIdOf, type CorpusCase, type Layer, type RecordedFrom } from "./caseFormat";
+import { caseIdOf, type CorpusCase, type Files, type Layer, type RecordedFrom } from "./caseFormat";
 import type { CorpusStory } from "./CorpusStory";
 import { firstMalformedString } from "./corpusText";
 import { isScalar } from "./plainValues";
@@ -35,9 +35,16 @@ export const storyUnrecordableReason = (story: CorpusStory): string | null => {
       return `its external ${name} returns more than one value or a table, and a case holds an external as one constant`;
     }
   }
-  for (const [path, text] of story.sources) {
+  const texts: [string, string][] = [
+    ...[...story.sources].map(([path, text]): [string, string] => [`source ${path}`, text]),
+    ...[...story.edits].flatMap(([edit, files]) =>
+      [...files].map(([path, text]): [string, string] => [`edit ${edit} of ${path}`, text]),
+    ),
+    ...[...story.storedSaves].map(([name, text]): [string, string] => [`stored save ${name}`, text]),
+  ];
+  for (const [what, text] of texts) {
     if (text.includes("\r")) {
-      return `its source ${path} holds a carriage return, and a case's files end their lines with line feeds alone`;
+      return `its ${what} holds a carriage return, and a case's files end their lines with line feeds alone`;
     }
   }
   if (firstMalformedString(story.records) !== null) {
@@ -55,17 +62,20 @@ export const recordCase = (
   identity: CaseIdentity,
 ): RecordOutcome => {
   const id = caseIdOf(identity);
+  const constantExternals = (files: Files): Files =>
+    new Map(
+      [...files].map(([path, text]) => [
+        path,
+        withExternalBodies(text, (name) => constantBodyOf(story.externalResults.get(name) ?? [])),
+      ]),
+    );
   const corpusCase: CorpusCase = {
     area: identity.area,
     name: identity.name,
     marks: { area: identity.area, layer: identity.layer, recordedFrom: identity.recordedFrom },
-    project: new Map(
-      [...story.sources].map(([path, text]) => [
-        path,
-        withExternalBodies(text, (name) => constantBodyOf(story.externalResults.get(name) ?? [])),
-      ]),
-    ),
-    edits: new Map(),
+    project: constantExternals(story.sources),
+    edits: new Map([...story.edits].map(([edit, files]) => [edit, constantExternals(files)])),
+    saves: story.storedSaves,
     steps: story.steps,
     expected: story.records,
   };

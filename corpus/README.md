@@ -31,11 +31,12 @@ A case is one folder.
 | `steps.json` | the steps, a JSON array in the order they are performed | `schema/steps.schema.json` |
 | `expected.jsonl` | the expected records, one JSON object on each line | `schema/record.schema.json`, for each line |
 | `edits/<edit>/` | the files of one edit to the project, each at the path of the project file it replaces | |
+| `saves/<name>.json` | a stored save, the text of a save written before the case, which a step loads by `<name>` | |
 | every other file | the project: `main.sd`, which is the script the story is compiled from, and any file beside it or in a folder below | |
 
 A case holds as many records as steps. Steps and records are numbered from 1: record 3 is on line 3 of `expected.jsonl`, belongs to the third step, and has that step's `op`. `expected.jsonl` has no blank line, and its last line ends in a line feed.
 
-The project holds `main.sd`. A file's path inside the case is its folder names and file name joined by `/`. Each part is portable: letters, digits, `.`, `_` and `-`, neither beginning nor ending with `.`, and not a name Windows keeps for a device (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to `lpt9`, in any letters, with or without an extension). So a path has no backslash and no colon, which a [position](#positions) uses to end the path. No part is itself a file of the case, so nothing lies inside `case.json`. No two paths of a case are the same when letter case is ignored, every folder is spelled the same way in every path that passes through it (so `Assets/a.sd` and `assets/b.sd` cannot both be there), and no path begins with a reserved name (`case.json`, `steps.json`, `expected.jsonl`, `edits`) in other letters, since a file system that ignores case would hold them as one. A case holds no empty folder. An edit's folder name is a name as areas' are. Every folder under `edits/` is the edit of some `setProgram` step, and every file in it replaces a file the project holds. Every position in a record names a file the project holds.
+The project holds `main.sd`. A file's path inside the case is its folder names and file name joined by `/`. Each part is portable: letters, digits, `.`, `_` and `-`, neither beginning nor ending with `.`, and not a name Windows keeps for a device (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to `lpt9`, in any letters, with or without an extension). So a path has no backslash and no colon, which a [position](#positions) uses to end the path. No part is itself a file of the case, so nothing lies inside `case.json`. No two paths of a case are the same when letter case is ignored, every folder is spelled the same way in every path that passes through it (so `Assets/a.sd` and `assets/b.sd` cannot both be there), and no path begins with a reserved name (`case.json`, `steps.json`, `expected.jsonl`, `edits`, `saves`) in other letters, since a file system that ignores case would hold them as one. A case holds no empty folder. An edit's folder name is a name as areas' are. Every folder under `edits/` is the edit of some `setProgram` step, and every file in it replaces a file the project holds. `saves/` holds files only, each named by a name as areas' are followed by `.json`, and each is loaded by some `loadSave` or `loadSaveValues` step. A stored save is input to the case, as a project file is, so only the text rules above apply to it. Every position in a record names a file the project holds.
 
 The schemas check the shape of each JSON file and each line. The rules of this document that relate a case's files, steps and records to one another, and the rules on encoding and line ends, are no schema's to check. A reader checks them all and refuses a case that breaks any of them, as well as one the schemas refuse.
 
@@ -80,6 +81,12 @@ The VM is constructed with a host that gives the same answers on every machine: 
 
 A step that produces something only its own VM can read gives it a name in the field `as`, and a later step refers to it by that name. The text of a save is such a thing: the record of the step that wrote it leaves the text out, and the runner keeps the text under the name. No two `toSave` steps of a case take the same name, even when the first declined, and a `loadSave` step names the save of an earlier `toSave` step whose record is a success.
 
+A save is named by the `as` of the `toSave` step that wrote it or by the name of a stored save, and a `loadSave` or `loadSaveValues` step names either. No `toSave` step takes the name of a stored save.
+
+A snapshot is named the same way, because its id belongs to one VM. The record of a `capture` or `captureBeat` step holds `snapshot`, the snapshot's name: the name an earlier record gave the snapshot the VM returned, or else the step's `as`. A `history` step names each snapshot its record lists that no earlier record named `<as>-<n>`, where `<n>` is the beat's place in the list counted from 1. A later step names a snapshot by a name an earlier record gave it, so two names never stand for one snapshot. No two `capture`, `captureBeat` and `history` steps of a case take the same `as`, and no name a record gives is a name an earlier record gave another snapshot.
+
+A `form:` key is the VM's saved form of a count, so a case names it too: a `savedKey` step keeps the key the VM returned under its `as`, its record says whether there was one, and a later change or `placeSavedKey` step names the key by that name, which an earlier `savedKey` step whose record is `"found": true` gave. A change names a key either as `key`, the key's text, or as `form`, such a name.
+
 ## Steps
 
 A step is one object. `op` is the name of the operation as the surface's specification spells it, and the other fields are the operation's arguments by name. The first step of every case is `createVm`, and no later step is.
@@ -89,7 +96,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `createVm` | `options`, optional: any of `rewindBeats`, `saveHistory`, `processEscapes` and `collapseWhitespace` | `createVm(program, host, options)` with the case's packed program and the host above |
 | `setProgram` | `edit`, the name of a folder under `edits/` | `setProgram(update)` with the packed update of this step |
 | `reset` | `seed`, optional, a whole number | `reset(seed)` |
-| `start` | `target`: `{ "kind": "beginning" }`, or `{ "kind": "flow", "name": ..., "args": [...] }` with `args` optional | `start(target)` |
+| `start` | `target`: `{ "kind": "beginning" }`, or `{ "kind": "flow", "name": ..., "args": [...] }` with `args` optional; and `preset`, optional: `seed`, a whole number, and `values`, a list of [changes](#save-values) | `start(target, preset)` |
 | `run` | `options`, optional: any of `steps`, `callbackSteps`, `callDepth`, `history` and `tunnelAtBase` | `run(options)` |
 | `choose` | `index` | `choose(index)` |
 | `call` | `name`, and `args`, a list of [values](#values) | `call(name, args)` |
@@ -97,11 +104,25 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `global` | `name` | `global(name)` |
 | `setGlobal` | `name`, and `value`, a [value](#values) | `setGlobal(name, value)` |
 | `toSave` | `gameVersion`, and `as`, the name the save takes | `toSave(gameVersion)` |
-| `loadSave` | `save`, the name an earlier `toSave` step gave | `loadSave(save)` with that save's text |
+| `loadSave` | `save`, the name of a stored save or of a save an earlier `toSave` step wrote | `loadSave(save)` with that save's text |
+| `capture` | `kind`, `"keyframe"` or `"delta"`, and `as`, the name the snapshot takes | `capture(kind)` |
+| `captureBeat` | `kind` and `as`, as `capture` | `captureBeat(kind)` |
+| `restore` | `snapshot`, a snapshot's name, and `placement`, optional: `"translated"` or `"exact"` | `restore(snapshot, placement)` |
+| `releaseSnapshot` | `snapshot` | `releaseSnapshot(snapshot)` |
+| `history` | `as`, the stem of the names the snapshots it lists take | `history()` |
+| `saveValues` | none | `saveValues()` |
+| `applySaveValues` | `changes`, a list of [changes](#save-values) | `applySaveValues(changes)` |
+| `loadSaveValues` | `save`, as `loadSave` | `loadSaveValues(save)` with that save's text |
+| `savedKey` | `key`, a `place:` key, and `as`, the name the `form:` key takes | `savedKey(key)` |
+| `placeSavedKey` | `form`, the name of a `form:` key | `placeSavedKey(form)` with that key |
 
 The `args` of a `start` step are literals, as the surface's `Literal`: nil, a boolean, a number, a string, or a table written `{ "entries": [...] }`, each entry `{ "value": ... }` or `{ "key": ..., "value": ... }` with a key that is not nil. Their numbers are written as [values](#values) write them.
 
 The budgets of a `run` step's options are whole numbers, and the surface says what a negative one means. `steps` and `callbackSteps` count instructions of the packed program, so a case that sets either holds for the program the pack step writes from the current compiler, and a change to how the compiler lays out that program can move where the run stops.
+
+### Save values
+
+A change is `{ "key": ..., "value": ... }`, or `{ "form": ..., "value": ... }` for a `form:` key a `savedKey` step named, and its value is a literal, as a `start` argument is. The runner passes the VM each change with the key's text.
 
 ### An edit
 
@@ -125,7 +146,7 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | `createVm` | `"ok": true` and `diagnostics`, a list of [declaration diagnostics](#shared-shapes) | `vm` |
 | `setProgram` | `"ok": true`, `declarations`, `"carried"` or `"rerun"`, and `diagnostics`, a list of declaration diagnostics | |
 | `reset` | `diagnostics`, a list of declaration diagnostics | |
-| `start` | `ok` | `diagnostics` and `skipped`, which are empty for a start with no preset |
+| `start` | `ok`; for a start with a preset, on success `diagnostics`, a list of declaration diagnostics, and `skipped`, a list of skipped values | for a start with no preset, `diagnostics` and `skipped`, which are empty |
 | `run` | `stop`, `standing`, `diagnostics`, `conditions`, `draws` and `ambientReads` | `steps`, a count of instructions, which belongs to one build of the compiler; `breaks`, `executed` and `beatAddresses`, which are empty for a run that asks for none of them |
 | `choose` | `ok` | |
 | `call` | `ok`; on success `values`, a list of values, with `diagnostics`, `conditions`, `draws` and `ambientReads`; a `raised` failure holds those four as well | |
@@ -134,6 +155,15 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | `setGlobal` | `ok` | |
 | `toSave` | `ok` | `save`, which the runner keeps under the step's name, and `watched` |
 | `loadSave` | `ok`; on success `report`, with `beat`, `beats`, `exact`, `warnings` and `chosen`; `chose`, a menu with the `index` taken, or `null`; and `diagnostics` | `report.header`, which names the VM that wrote the save |
+| `capture`, `captureBeat` | `snapshot`, the snapshot's name | the id |
+| `restore` | `ok` | |
+| `releaseSnapshot` | nothing beside `op` | |
+| `history` | `beats`, a list of beat records | |
+| `saveValues` | `values`, a list of save values, and `frames`, a list of saved frames | |
+| `applySaveValues` | `skipped`, a list of skipped values | |
+| `loadSaveValues` | `ok` | |
+| `savedKey` | `found`, whether the VM returned a key | the key, which the runner keeps under the step's name |
+| `placeSavedKey` | `key`, a `place:` key or `null` | |
 
 A save is compared by what it loads and never by its text: a case writes a save, loads it and goes on, and the records after the load are the comparison.
 
@@ -148,6 +178,10 @@ A save is compared by what it loads and never by its text: a case writes a save,
 | diagnostic | `severity`, `message` and `address` (a position or `null`) |
 | declaration diagnostic | a diagnostic, with `declaration` (a position) and `global` |
 | condition | `site` (a position) and `value` |
+| beat record | `snapshot` (a snapshot's name), `waited`, `rewindFloor`, `decisionsFixed` and `decisions` (a list of positions) |
+| save value | `key` and `value` (a literal) |
+| saved frame | `flow` (a name or `null`), `address` (a position or `null`), `scopes` (a list of scopes, each a list of locals, each `name` and, where it has one, `value`, a literal), `scopeFlows` (a list of names) and `links` (a list of `name`, `frame` and `scope`) |
+| skipped value | `key`, or `form` for a change that named a `form:` key, and `reason` |
 
 The `stop` of a `run` record has `kind` and the fields of that kind:
 
@@ -214,6 +248,7 @@ SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown tes
 - A story with a step that ran while the test that made it was not the test vitest was running, its hooks included, is not recorded. So a story another test plays after its own test has finished is not recorded.
 - The area is the test file's name and the case's name is the test's title, both lowered and joined by hyphens. A name longer than 72 characters is cut and ends in a hash of the whole title. The stories a test played are numbered in the order the test made them, counting only those it played: the second takes the name with `-2` after it, and so on.
 - The harness only creates cases. It refuses to write a case whose folder already exists, whatever is there, a link or junction included, and reports the refusal. To record a case again, delete its folder and run the recording again. The harness writes `case.json` last, so a write that fails part way leaves a folder without it, which a reader refuses and which is deleted the same way.
+- A test may also drive the surface step by step: `perform(step)` plays any step and returns its record, `edit(files)` applies an edit to the project as a `setProgram` step, and `store(name, save)` keeps a save's text as a stored save of the case for a later step to load. `packages/sparkdown/test/memory/memoryRecordingHarness.ts` makes such a story from a test's source.
 - A test may bind a function of its script from outside, declared in the test's source as `external name(parameters)`. A case holds no such declaration: its source holds each one as a function that returns the constant the test's function returned. A test whose external returns different values over the test, a binding made again included, or a table, is not recorded.
 - A test whose VM returned a string with a lone UTF-16 surrogate (half of a character, which `string.sub` can cut) is not recorded, since no case can carry it.
 - The script's clock and time-zone functions reach the machine and not the host until I-3022 moves them behind it, so a test whose story made such a read during any step, the creation of its VM included, is not recorded. A test whose source holds a carriage return is not recorded either.

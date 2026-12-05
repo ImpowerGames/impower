@@ -9,6 +9,10 @@ import type {
   Diagnostic,
   Host,
   Menu,
+  SavedFrame,
+  SaveValue,
+  SkippedValue,
+  SnapshotId,
   Standing,
   StartTarget,
   Stop,
@@ -19,9 +23,13 @@ import type {
   ChoiceRecord,
   DeclarationDiagnosticRecord,
   DiagnosticRecord,
+  Files,
   MenuRecord,
   Position,
   RecordOf,
+  SavedFrameRecord,
+  SaveValueChange,
+  SkippedValueRecord,
   StandingRecord,
   StartTargetStep,
   Step,
@@ -29,7 +37,7 @@ import type {
   StepRecord,
   StopRecord,
 } from "./caseFormat";
-import { fromPlain, fromPlainLiteral, toPlain } from "./plainValues";
+import { fromPlain, fromPlainLiteral, toPlain, toPlainLiteral } from "./plainValues";
 
 export interface UpdateFacts {
   readonly initializersChanged: boolean;
@@ -54,8 +62,15 @@ export class CasePlayer {
   protected _played = 0;
   protected readonly _saveNames = new Set<string>();
   protected readonly _saves = new Map<string, string>();
+  protected readonly _snapshots = new Map<string, SnapshotId>();
+  protected readonly _snapshotNames = new Map<SnapshotId, string>();
+  protected readonly _formNames = new Set<string>();
+  protected readonly _forms = new Map<string, string>();
 
-  constructor(protected readonly _program: CaseSource) {}
+  constructor(
+    protected readonly _program: CaseSource,
+    protected readonly _stored: Files = new Map(),
+  ) {}
 
   play(step: Step): StepRecord {
     this._played += 1;
@@ -84,16 +99,158 @@ export class CasePlayer {
         return this.toSave(step);
       case "loadSave":
         return this.loadSave(step);
+      case "capture":
+        return { op: "capture", snapshot: this.named(this.vm.capture(step.kind), step.as) };
+      case "captureBeat":
+        return { op: "captureBeat", snapshot: this.named(this.vm.captureBeat(step.kind), step.as) };
+      case "restore":
+        return this.restore(step);
+      case "releaseSnapshot":
+        this.vm.releaseSnapshot(this.snapshotNamed(step.snapshot));
+        return { op: "releaseSnapshot" };
+      case "history":
+        return this.history(step);
+      case "saveValues":
+        return this.saveValues();
+      case "applySaveValues":
+        return this.applySaveValues(step);
+      case "loadSaveValues":
+        return this.loadSaveValues(step);
+      case "savedKey":
+        return this.savedKey(step);
+      case "placeSavedKey":
+        return { op: "placeSavedKey", key: this.vm.placeSavedKey(this.formNamed(step.form)) };
     }
   }
 
   saveNamed(name: string): string {
-    const save = this._saves.get(name);
+    const save = this._saves.get(name) ?? this._stored.get(name);
     if (save === undefined) {
-      throw new Error(`No earlier step of the case wrote a save named ${name}.`);
+      throw new Error(`The case stores no save named ${name}, and no earlier step of it wrote one.`);
     }
     return save;
   }
+
+  protected snapshotNamed(name: string): SnapshotId {
+    const snapshot = this._snapshots.get(name);
+    if (snapshot === undefined) {
+      throw new Error(`No earlier record of the case names a snapshot ${name}.`);
+    }
+    return snapshot;
+  }
+
+  protected named(snapshot: SnapshotId, name: string): string {
+    const known = this._snapshotNames.get(snapshot);
+    if (known !== undefined) {
+      return known;
+    }
+    if (this._snapshots.has(name)) {
+      throw new Error(`Two snapshots of the case take the name ${name}.`);
+    }
+    this._snapshots.set(name, snapshot);
+    this._snapshotNames.set(snapshot, name);
+    return name;
+  }
+
+  protected formNamed(name: string): string {
+    const form = this._forms.get(name);
+    if (form === undefined) {
+      throw new Error(`No earlier savedKey step of the case found a form:<saved form> key named ${name}.`);
+    }
+    return form;
+  }
+
+  protected restore(step: StepOf<"restore">): RecordOf<"restore"> {
+    const restored = this.vm.restore(this.snapshotNamed(step.snapshot), step.placement);
+    return restored.ok
+      ? { op: "restore", ok: true }
+      : { op: "restore", ok: false, failure: restored.failure };
+  }
+
+  protected history(step: StepOf<"history">): RecordOf<"history"> {
+    return {
+      op: "history",
+      beats: this.vm.history().map((record, index) => ({
+        snapshot: this.named(record.snapshot, `${step.as}-${index + 1}`),
+        waited: record.waited,
+        rewindFloor: record.rewindFloor,
+        decisionsFixed: record.decisionsFixed,
+        decisions: record.decisions.map(this.position),
+      })),
+    };
+  }
+
+  protected saveValues(): RecordOf<"saveValues"> {
+    const { values, frames } = this.vm.saveValues();
+    return {
+      op: "saveValues",
+      values: values.map(({ key, value }) => ({ key, value: toPlainLiteral(value) })),
+      frames: frames.map(this.frame),
+    };
+  }
+
+  protected applySaveValues(step: StepOf<"applySaveValues">): RecordOf<"applySaveValues"> {
+    const changes = step.changes.map(this.change);
+    return {
+      op: "applySaveValues",
+      skipped: this.skipped(step.changes, changes, this.vm.applySaveValues(changes).skipped),
+    };
+  }
+
+  protected loadSaveValues(step: StepOf<"loadSaveValues">): RecordOf<"loadSaveValues"> {
+    const loaded = this.vm.loadSaveValues(this.saveNamed(step.save));
+    return loaded.ok
+      ? { op: "loadSaveValues", ok: true }
+      : { op: "loadSaveValues", ok: false, failure: loaded.failure };
+  }
+
+  protected savedKey(step: StepOf<"savedKey">): RecordOf<"savedKey"> {
+    if (this._formNames.has(step.as)) {
+      throw new Error(`Two savedKey steps of the case name a form ${step.as}.`);
+    }
+    this._formNames.add(step.as);
+    const form = this.vm.savedKey(step.key);
+    if (form !== null) {
+      this._forms.set(step.as, form);
+    }
+    return { op: "savedKey", found: form !== null };
+  }
+
+  protected readonly change = (change: SaveValueChange): SaveValue => ({
+    key: "form" in change ? this.formNamed(change.form) : change.key,
+    value: fromPlainLiteral(change.value),
+  });
+
+  protected skipped(
+    steps: readonly SaveValueChange[],
+    changes: readonly SaveValue[],
+    skipped: readonly SkippedValue[],
+  ): SkippedValueRecord[] {
+    let from = 0;
+    return skipped.map(({ key, reason }) => {
+      const index = changes.findIndex((change, at) => at >= from && change.key === key);
+      if (index < 0) {
+        throw new Error(`The VM skipped a change under ${key}, which the step did not make after the changes it skipped before.`);
+      }
+      from = index + 1;
+      const change = steps[index]!;
+      return "form" in change ? { form: change.form, reason } : { key: change.key, reason };
+    });
+  }
+
+  protected readonly frame = (frame: SavedFrame): SavedFrameRecord => ({
+    flow: frame.flow,
+    address: this.placed(frame.address),
+    scopes: frame.scopes.map((scope) =>
+      scope.map((local) =>
+        local.value === undefined
+          ? { name: local.name }
+          : { name: local.name, value: toPlainLiteral(local.value) },
+      ),
+    ),
+    scopeFlows: [...frame.scopeFlows],
+    links: frame.links.map(({ name, frame: linked, scope }) => ({ name, frame: linked, scope })),
+  });
 
   protected get vm(): StoryVm {
     if (!this._vm) {
@@ -124,9 +281,17 @@ export class CasePlayer {
   }
 
   protected start(step: StepOf<"start">): RecordOf<"start"> {
-    const started = this.vm.start(startTargetOf(step.target));
+    const preset = step.preset && { seed: step.preset.seed, values: step.preset.values.map(this.change) };
+    const started = this.vm.start(startTargetOf(step.target), preset);
     if (started.ok) {
-      return { op: "start", ok: true };
+      return preset && step.preset
+        ? {
+            op: "start",
+            ok: true,
+            diagnostics: this.declared(started.diagnostics),
+            skipped: this.skipped(step.preset.values, preset.values, started.skipped),
+          }
+        : { op: "start", ok: true };
     }
     const failure = started.failure;
     if (failure.kind !== "unknownFlow") {
@@ -181,8 +346,8 @@ export class CasePlayer {
   }
 
   protected toSave(step: StepOf<"toSave">): RecordOf<"toSave"> {
-    if (this._saveNames.has(step.as)) {
-      throw new Error(`Two steps of the case name a save ${step.as}.`);
+    if (this._saveNames.has(step.as) || this._stored.has(step.as)) {
+      throw new Error(`Two saves of the case take the name ${step.as}.`);
     }
     this._saveNames.add(step.as);
     const saved = this.vm.toSave(step.gameVersion);
