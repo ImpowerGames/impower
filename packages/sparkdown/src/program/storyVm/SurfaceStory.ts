@@ -218,6 +218,10 @@ export class SurfaceStory extends ProgramStory {
     this.notMovedSince(null);
   }
 
+  forgetChoice(): void {
+    this._chosenAt = null;
+  }
+
   resumeLine(): void {
     this._asyncContinueActive = true;
   }
