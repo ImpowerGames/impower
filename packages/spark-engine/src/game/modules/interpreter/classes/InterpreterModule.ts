@@ -15,6 +15,7 @@ import {
   stripTagCodes,
   writtenText,
   trimStyled,
+  trimStyledBounds,
 } from "@impower/sparkdown/src/display/displayStyle";
 import {
   LOOK_TAGS,
@@ -45,7 +46,10 @@ import { getSynthEnvelopeDuration } from "../../audio/utils/getSynthEnvelopeDura
 import { pictureLineEnd, screenLineEnd, withTiming, type AnimationContext } from "../../ui/utils/lineAnimations";
 import type { InterpreterBuiltins } from "../types/InterpreterBuiltins";
 import type { Chunk } from "../types/Chunk";
-import type { InstructionOptions } from "../types/InstructionOptions";
+import type {
+  ContentMark,
+  InstructionOptions,
+} from "../types/InstructionOptions";
 import type { Phrase } from "../types/Phrase";
 import { stressPhrases } from "../utils/stressPhrases";
 import { Matcher } from "./helpers/Matcher";
@@ -74,6 +78,11 @@ export interface InterpreterState {
   routing?: { target: string; character?: string; group?: string };
 }
 
+interface JoinedDirectives {
+  at: number;
+  directives: string;
+}
+
 export interface Cue {
   name: string;
   directives?: string;
@@ -91,8 +100,6 @@ export interface ShownBox {
 export interface InterpreterMessageMap extends Record<string, any> {}
 
 const VOICING_CONTROLS: ReadonlySet<string> = new Set(["play", "start", "queue"]);
-
-const JOINED_DIRECTIVE = String.fromCharCode(0xfdd0);
 
 const leadingCueDirectives = (
   declaration: string,
@@ -309,6 +316,22 @@ export class InterpreterModule extends Module<
     }
   }
 
+  protected mergeInTime(a: Instructions, b: Instructions): void {
+    this.merge(a, b);
+    for (const field of ["image", "audio", "layout"] as const) {
+      for (const [key, events] of Object.entries(b[field] ?? {})) {
+        const list = (a[field] as Record<string, { after?: number }[]>)[key]!;
+        for (const event of events as { after?: number }[]) {
+          list.splice(list.indexOf(event), 1);
+          const later = list.findIndex(
+            (other) => (other.after ?? 0) > (event.after ?? 0),
+          );
+          list.splice(later < 0 ? list.length : later, 0, event);
+        }
+      }
+    }
+  }
+
   joinLayoutBefore(
     beat: Instructions,
     earlier: Instructions,
@@ -444,7 +467,7 @@ export class InterpreterModule extends Module<
     source?: ScriptLocation,
     onward = false,
     directives = "",
-    joinedDirectives = false,
+    joins: readonly JoinedDirectives[] = [],
   ): void {
     this._state.buffer ??= [];
     const defaultTarget = this._targetPrefixMap?.[""] || "";
@@ -467,6 +490,10 @@ export class InterpreterModule extends Module<
           ownCue?.parenthetical || lifted?.parenthetical || box.cue.parenthetical,
       };
     }
+    const lifts = content.length - boxContent.length;
+    const marks: ContentMark[] = joins.map((join) => ({
+      at: Math.max(0, join.at - lifts),
+    }));
     const boxTarget = box?.target ?? "";
     const typedBy = box?.cue ? boxCue : ownCue;
     const boxInstructions =
@@ -475,7 +502,7 @@ export class InterpreterModule extends Module<
             character: typedBy?.character,
             variant: typedBy?.variant,
             spoken: true,
-            joinedDirectives,
+            marks,
           })
         : undefined;
     const carries = Boolean(
@@ -500,11 +527,13 @@ export class InterpreterModule extends Module<
     if (content || pause || directives) {
       const contentInstructions =
         boxInstructions ??
-        this.parse(content, textTarget, {
-          ...options,
-          spoken: true,
-          joinedDirectives,
-        });
+        this.parse(content, textTarget, { ...options, spoken: true, marks });
+      const joinedInstructions = joins.map((join, index) =>
+        this.parse(join.directives, textTarget, {
+          ...directiveOptions,
+          delay: marks[index]?.time ?? 0,
+        }),
+      );
       if (pause && !contentInstructions.text) {
         contentInstructions.text = { [textTarget]: [] };
       }
@@ -551,6 +580,9 @@ export class InterpreterModule extends Module<
       }
       if (characterNameInstructions) {
         this.merge(contentInstructions, characterNameInstructions, true);
+      }
+      for (const joined of joinedInstructions) {
+        this.mergeInTime(contentInstructions, joined);
       }
       const loads = contentInstructions.load;
       delete contentInstructions.load;
@@ -736,40 +768,27 @@ export class InterpreterModule extends Module<
     };
     let directives = "";
     let joinedText = "";
-    const insertions: { at: number; directives: string }[] = [];
+    const joins: JoinedDirectives[] = [];
     tables.forEach((table) => {
       const own = leadingDirectives(table);
       if (own && joinedText.length === 0) {
         directives += own;
       } else if (own) {
-        insertions.push({ at: joinedText.length, directives: own.trim() });
+        joins.push({ at: joinedText.length, directives: own });
       }
       const text = read(table, "text");
       if (typeof text === "string") joinedText += text;
     });
-    let directedContent = content;
-    const aligned = content.startsWith(joinedText);
-    const joinedDirectives =
-      aligned && insertions.length > 0 && !content.includes(JOINED_DIRECTIVE);
-    const mark = joinedDirectives ? JOINED_DIRECTIVE : "";
-    if (aligned) {
-      for (const insertion of insertions.reverse()) {
-        directedContent =
-          directedContent.slice(0, insertion.at) +
-          mark +
-          insertion.directives +
-          mark +
-          directedContent.slice(insertion.at);
-      }
-    } else {
-      directives += insertions.map((insertion) => insertion.directives).join("");
+    if (!content.startsWith(joinedText)) {
+      directives += joins.map((join) => join.directives).join("");
+      joins.length = 0;
     }
     const extending = tables.findLast((table) => read(table, "extend") === true);
     const extendText = read(extending, "text");
     this.appendBeat(
       routing.target,
       routing.character,
-      directedContent,
+      content,
       choices,
       pause,
       extending
@@ -783,7 +802,7 @@ export class InterpreterModule extends Module<
       source,
       onward,
       directives,
-      joinedDirectives,
+      joins,
     );
   }
 
@@ -1129,7 +1148,10 @@ export class InterpreterModule extends Module<
     let hidden = false;
     let raw = false;
     let currChunk: Chunk | undefined = undefined;
-    let joinsDirective = false;
+    const marks = options?.marks ?? [];
+    let nextMark = 0;
+    let pendingMarks: ContentMark[] = [];
+    const markedChunks = new Map<Chunk, ContentMark[]>();
 
     const activeMarks: [string][] = [];
     const spanMarks: [string][] = [];
@@ -1157,7 +1179,11 @@ export class InterpreterModule extends Module<
       escaped = false;
     };
 
-    const processLine = (textLine: string, textTarget: string) => {
+    const processLine = (
+      textLine: string,
+      textTarget: string,
+      lineOffset: number,
+    ) => {
       const linePhrases: Phrase[] = [];
 
       const typewriter = this.typewriterFor(textTarget, options);
@@ -1252,7 +1278,22 @@ export class InterpreterModule extends Module<
 
       const chars = textLine.match(this.CHAR_REGEX);
       if (chars) {
+        const charOffsets: number[] = [];
+        if (marks.length > 0) {
+          let offset = lineOffset;
+          for (const each of chars) {
+            charOffsets.push(offset);
+            offset += each.length;
+          }
+        }
         for (let i = 0; i < chars.length; ) {
+          while (
+            nextMark < marks.length &&
+            charOffsets[i]! >= marks[nextMark]!.at
+          ) {
+            pendingMarks.push(marks[nextMark]!);
+            nextMark += 1;
+          }
           const char = chars[i] ?? "";
           const nextChar = chars[i + 1] ?? "";
           const tagCode = readTagCode(chars, i);
@@ -1277,14 +1318,6 @@ export class InterpreterModule extends Module<
             spanRaw = spanMarks.some(([m]) => m.startsWith("`"));
             continue;
           }
-          if (options?.joinedDirectives && char === JOINED_DIRECTIVE) {
-            joinsDirective = !joinsDirective;
-            i += 1;
-            continue;
-          }
-          const opensDirective =
-            (char === "[" && nextChar === "[") ||
-            (char === "(" && nextChar === "(");
           const scanning = scanDepth > 0;
           if (!escaped) {
             if (scanning && char === "`") {
@@ -1298,7 +1331,10 @@ export class InterpreterModule extends Module<
                 escaped = true;
                 continue;
               }
-              if (opensDirective) {
+              if (
+                (char === "[" && nextChar === "[") ||
+                (char === "(" && nextChar === "(")
+              ) {
                 const image = char === "[";
                 const closerAt = directiveCloserAt(
                   chars,
@@ -1324,22 +1360,13 @@ export class InterpreterModule extends Module<
                         : kind === "audio"
                           ? this.createAudioChunk(tagContent)
                           : this.createImageChunk(tagContent);
-                const joinedPhrase = joinsDirective
-                  ? linePhrases.at(-1)
-                  : undefined;
-                if (joinedPhrase) {
-                  directiveChunk.joined = true;
-                  (joinedPhrase.chunks ??= []).push(directiveChunk);
-                  currChunk = undefined;
-                } else {
-                  const phrase = {
-                    target: directiveChunk.target,
-                    chunks: [directiveChunk],
-                  };
-                  linePhrases.push(phrase);
-                  allPhrases.push(phrase);
-                  startNewPhrase();
-                }
+                const phrase = {
+                  target: directiveChunk.target,
+                  chunks: [directiveChunk],
+                };
+                linePhrases.push(phrase);
+                allPhrases.push(phrase);
+                startNewPhrase();
                 i = closerAt + 2;
                 while (i < chars.length && this.isSpace(chars[i])) {
                   i += 1;
@@ -1607,24 +1634,39 @@ export class InterpreterModule extends Module<
               }
             }
           }
+          if (pendingMarks.length > 0 && currChunk) {
+            markedChunks.set(currChunk, [
+              ...(markedChunks.get(currChunk) ?? []),
+              ...pendingMarks,
+            ]);
+            pendingMarks = [];
+          }
           i += 1;
         }
       }
       return linePhrases;
     };
 
+    const leadingShift = (raw: string, start: number) =>
+      start - [...raw.slice(0, start)].filter(isStyleCode).length;
+    const contentStart = trimStyledBounds(content ?? "").from;
+    let lineOffset = leadingShift(content ?? "", contentStart);
     const lines = trimStyled(content ?? "").split("\n");
     for (let l = 0; l < lines.length; l += 1) {
-      const line = trimStyled(lines[l]!, { end: false });
+      const rawLine = lines[l]!;
+      const line = trimStyled(rawLine, { end: false });
+      const lineStart = trimStyledBounds(rawLine, { end: false }).from;
+      const offset = lineOffset + leadingShift(rawLine, lineStart);
+      lineOffset += rawLine.length + 1;
       if (stripTagCodes(line).match(this.PARENTHETICAL_REGEX)) {
         alignModifier = "center";
         speedModifier = 0;
-        processLine(line, textTarget);
+        processLine(line, textTarget, offset);
         alignModifier = "";
         speedModifier = 1;
         continue;
       }
-      const linePhrases = processLine(line, textTarget);
+      const linePhrases = processLine(line, textTarget, offset);
       if (l < lines.length - 1) {
         if (line) {
           const lastTextPhrase = linePhrases.findLast((p) => p.text);
@@ -1643,7 +1685,13 @@ export class InterpreterModule extends Module<
       }
     }
 
-    return this.chunksToInstructions(allPhrases, uuids, target, options);
+    return this.chunksToInstructions(
+      allPhrases,
+      uuids,
+      target,
+      options,
+      markedChunks,
+    );
   }
 
   protected chunksToInstructions(
@@ -1651,6 +1699,7 @@ export class InterpreterModule extends Module<
     uuids: string[],
     target: string,
     options?: InstructionOptions,
+    markedChunks?: ReadonlyMap<Chunk, readonly ContentMark[]>,
   ): Instructions {
     const delay = options?.delay || 0;
     const choice = options?.choice;
@@ -1720,25 +1769,7 @@ export class InterpreterModule extends Module<
     const beeps: number[] = [];
     const speaker = options?.spoken ? character : undefined;
     let voiced = false;
-    const timedPhrases = allPhrases.flatMap((phrase): Phrase[] => {
-      if (!phrase.chunks?.some((chunk) => chunk.joined)) {
-        return [phrase];
-      }
-      const parts: Phrase[] = [];
-      let run: Chunk[] = [];
-      for (const chunk of phrase.chunks) {
-        if (chunk.joined) {
-          if (run.length > 0) parts.push({ ...phrase, chunks: run });
-          run = [];
-          parts.push({ target: chunk.target, chunks: [chunk] });
-        } else {
-          run.push(chunk);
-        }
-      }
-      if (run.length > 0) parts.push({ ...phrase, chunks: run });
-      return parts;
-    });
-    for (const phrase of timedPhrases) {
+    for (const phrase of allPhrases) {
       const target = phrase.target || "";
       const typewriter = this.typewriterFor(target, options);
       const fadeDuration = typewriter?.fade_duration ?? 0;
@@ -1746,6 +1777,9 @@ export class InterpreterModule extends Module<
       const animationOffset = typewriter?.animation_offset ?? 0;
       if (phrase.chunks) {
         for (const c of phrase.chunks) {
+          for (const mark of markedChunks?.get(c) ?? []) {
+            mark.time = time;
+          }
           if (c.text != null) {
             const event: TextInstruction = { control: "show", text: c.text };
             if (time) {
@@ -2045,6 +2079,9 @@ export class InterpreterModule extends Module<
           time += c.duration;
         }
       }
+    }
+    for (const mark of options?.marks ?? []) {
+      mark.time ??= time;
     }
 
     for (const [synthName, tones] of Object.entries(synthEvents)) {

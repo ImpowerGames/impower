@@ -256,6 +256,44 @@ describe("each line's leading cue directives run on the beat that line owns (#31
     }
   });
 
+  test("several cues joined in one beat run their directives in line order at their own joins", async () => {
+    const [plain] = await play(`  ADA: One ..\n  ADA: .. two ..\n  ADA: .. three. >`, 1);
+    const [directed] = await play(
+      `  ADA: One ..\n  [[show backdrop picture]] ADA: .. two ..\n  [[hide backdrop]] ((stop music)) ADA: .. three. >`,
+      1,
+    );
+    expect(readText(directed, "dialogue")).toBe("One two three.");
+    expect(controlsByTarget(directed)).toEqual({
+      image: { backdrop: ["show picture", "hide"] },
+      audio: { music: ["stop"] },
+    });
+    const [shown, hidden] = directed?.image?.["backdrop"] ?? [];
+    expect(shown?.after ?? 0).toBeGreaterThan(0);
+    expect(hidden?.after ?? 0).toBeGreaterThan(shown?.after ?? 0);
+    expect(directed?.audio?.["music"]?.[0]?.after).toBe(hidden?.after);
+    expect(directed?.audio?.["typewriter"]).toEqual(plain?.audio?.["typewriter"]);
+  });
+
+  test("a joined cue after a targeted body directive on the same layer runs after it", async () => {
+    const [beat] = await play(
+      `  ADA: First [[show illustration picture]] ..\n  [[hide illustration]] ADA: .. again. >`,
+      1,
+    );
+    expect(readText(beat, "dialogue")).toBe("First again.");
+    expect(controlsByTarget(beat).image).toEqual({ illustration: ["show picture", "hide"] });
+  });
+
+  test("a joined cue's directive runs before a later body directive on the same layer", async () => {
+    const [beat] = await play(
+      `  ADA: First ..\n  [[show backdrop picture]] ADA: .. again [[hide backdrop]] now. >`,
+      1,
+    );
+    expect(readText(beat, "dialogue")).toBe("First again now.");
+    expect(controlsByTarget(beat).image).toEqual({ backdrop: ["show picture", "hide"] });
+    const [shown, hidden] = beat?.image?.["backdrop"] ?? [];
+    expect(hidden?.after ?? 0).toBeGreaterThan(shown?.after ?? 0);
+  });
+
   test("a cue whose body only diverts runs its directives", async () => {
     const [beat] = await play(`  [[show illustration picture]] ADA: -> DONE`, 1);
     expect(effects(beat)).toEqual([["picture"], []]);

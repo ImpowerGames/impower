@@ -4,5 +4,10 @@ export interface InstructionOptions {
   character?: string;
   variant?: string;
   spoken?: boolean;
-  joinedDirectives?: boolean;
+  marks?: ContentMark[];
+}
+
+export interface ContentMark {
+  at: number;
+  time?: number;
 }
