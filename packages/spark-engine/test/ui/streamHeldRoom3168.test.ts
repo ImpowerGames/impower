@@ -652,10 +652,10 @@ describe("a layout that opened by itself, gathered to its close across clicks (I
   });
 });
 
-describe("the built-in `simultaneous` layout (I-3168)", () => {
+describe("the built-in `exchange` layout (I-3168)", () => {
   test("the second speaker's name holds its room from the first line and shows at every later line of the run", async () => {
     const h = await play(EXCHANGE);
-    const right = idOf(h, "character_name simultaneous_name", "right");
+    const right = idOf(h, "character_name exchange_name", "right");
     expect(said(h)).toBe("Left one.");
     expect(look(h, right)).toBe("held");
     expect(written(h, right).at(-1)).toEqual({ text: "BUNNY", instant: true });
