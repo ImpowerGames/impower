@@ -453,6 +453,7 @@ type MotionPhase = "leave" | "move" | "arrive";
 interface OwnedMotion {
   phase: MotionPhase;
   removes?: boolean;
+  late?: boolean;
   started?: Promise<unknown>;
   start: () => Promise<unknown>;
   finish: () => void;
@@ -470,6 +471,7 @@ interface LineWait {
   composition?: Composition;
   held: IMessage[];
   motions: OwnedMotion[];
+  leavePlayed?: boolean;
   resolve: (time: number | null) => void;
 }
 
@@ -3779,6 +3781,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected own(line: LineWait, motion: OwnedMotion): void {
+    if (motion.phase === "leave" && line.leavePlayed) {
+      let done = false;
+      const once = (end: () => void) => () => {
+        if (!done) {
+          done = true;
+          end();
+        }
+      };
+      const late: OwnedMotion = { ...motion, late: true, finish: once(motion.finish), settle: once(motion.settle) };
+      line.motions.push(late);
+      late.started = late.start();
+      void late.started.then(late.finish, late.settle);
+      return;
+    }
     line.motions.push(motion);
     if (motion.phase === "leave") {
       motion.started = motion.start();
@@ -3934,12 +3950,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!(await play("leave"))) {
       return;
     }
+    line.leavePlayed = true;
     if (line.motions.some((m) => m.removes)) {
       const composed = this.beginCompose();
       this._lineRemovals = true;
       try {
         for (const motion of line.motions) {
-          if (motion.phase === "leave") {
+          if (motion.phase === "leave" && !motion.late) {
             motion.finish();
           }
         }
@@ -10904,27 +10921,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               const shownNow = settled ? { instant: true } : (this._presented ?? presented);
               const growing = mount.growing?.reused ? mount.growing.index : undefined;
               mount.growing = undefined;
-              const grown =
-                growing === undefined ? undefined : $._state.streams?.[mount.key]?.entries[growing];
-              const view = growing === undefined ? undefined : mount.entries[growing];
-              if (growing !== undefined && grown && view) {
-                this.write(
-                  mount,
-                  growing,
-                  grown,
-                  shownNow?.instant
-                    ? { complete: true }
-                    : { complete: false, time: shownNow?.time, lag: shownNow?.lag },
-                  undefined,
-                  fresh,
-                );
-                this.applyStyles(mount, view, growing);
+              if (growing !== undefined) {
+                this.continueInPlace(mount, growing, shownNow, fresh);
               }
               this.render(mount, shownNow, rewriteFrom, arriving, fresh);
             });
             return;
           }
           ({ kept, shown } = carried);
+          if (carried.continues !== undefined) {
+            this.continueInPlace(mount, carried.continues, presented, fresh);
+          }
         } else {
           for (let i = mount.entries.length - 1; i >= kept; i -= 1) {
             for (const root of $.collectNodes(mount.entries[i]!.group)) {
@@ -11040,7 +11047,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         entries: readonly StreamEntry[],
         signatures: readonly string[],
         line?: LineWait,
-      ): { kept: number; shown: number; waits: boolean } {
+      ): { kept: number; shown: number; waits: boolean; continues?: number } {
         const leading = entries.findIndex((entry) => !entry.carried);
         const count = leading < 0 ? entries.length : leading;
         const idOf = (signature: string) => signature.split(":", 2)[1];
@@ -11064,11 +11071,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         mount.rendered.splice(0, mount.rendered.length, ...signatures.slice(0, views.length));
         const extended = views.length - 1;
         const grows = extended >= 0 && content(signatures[extended]!) !== content(previous[extended]!);
+        const before = grows ? (JSON.parse(content(previous[extended]!)) as StreamEntry) : undefined;
+        const reused =
+          before !== undefined &&
+          before.speaker === entries[extended]!.speaker &&
+          before.variant === entries[extended]!.variant;
         if (waits) {
-          if (grows) {
-            const before = JSON.parse(content(previous[extended]!)) as StreamEntry;
-            const after = entries[extended]!;
-            const reused = before.speaker === after.speaker && before.variant === after.variant;
+          if (before) {
             mount.growing = { index: extended, shown: before, reused };
             if (!reused) {
               const signature = signatures[extended]!;
@@ -11080,6 +11089,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         for (const view of views) {
           this.mark(view, "data-carried", "");
         }
+        if (reused) {
+          return { kept: views.length, shown: 0, waits, continues: extended };
+        }
         if (grows) {
           for (const root of $.collectNodes(views[extended]!.group)) {
             $.destroyElement(root);
@@ -11087,6 +11099,30 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return { kept: extended, shown: extended + 1, waits };
         }
         return { kept: views.length, shown: 0, waits };
+      }
+
+      protected continueInPlace(
+        mount: MountedStream,
+        index: number,
+        presented: { instant: boolean; time?: number; lag?: number } | undefined,
+        fresh: boolean,
+      ): void {
+        const entry = $._state.streams?.[mount.key]?.entries[index];
+        const view = mount.entries[index];
+        if (!entry || !view) {
+          return;
+        }
+        this.write(
+          mount,
+          index,
+          entry,
+          presented?.instant ?? true
+            ? { complete: true }
+            : { complete: false, time: presented?.time, lag: presented?.lag },
+          undefined,
+          fresh,
+        );
+        this.applyStyles(mount, view, index);
       }
 
       protected enterAfterLeave(
