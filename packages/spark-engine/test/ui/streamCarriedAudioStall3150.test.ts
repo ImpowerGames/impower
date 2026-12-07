@@ -207,7 +207,7 @@ describe("a click that finishes a gathered stream run while music carried from a
     const h = await start({ carried: "  ((play ambient bell loop))", final: "  ((stop music chime))" });
     const chime = holdChimeLoad(h);
     await finishRun(h);
-    expect(chime.held.count).toBeGreaterThan(0);
+    expect(chime.held.count).toBe(0);
     expect(loops(h)).toEqual([["ambient", ["audio.bell"]]]);
   });
 
