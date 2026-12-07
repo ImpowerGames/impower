@@ -387,6 +387,37 @@ out = runCodex(codexPre, inWt("g", "git status"));
 assert.equal(out.status, 0, out.stderr);
 assert.equal(out.stdout.trim(), "");
 
+{
+  const agy = JSON.parse(fs.readFileSync(path.join(root, ".agents/hooks.json"), "utf8")).impower;
+  const agents = path.join(root, ".agents");
+  const runAgy = (hook, payload) => spawnSync(hook.command, { cwd: agents, shell: true, input: JSON.stringify(payload), encoding: "utf8", env: process.env, windowsHide: true });
+  const agyPre = agy.PreToolUse[0].hooks[0], agyPost = agy.PostToolUse[0].hooks[0];
+  const agyEvent = (conversationId, CommandLine, cwd = repo, hookEventName = "PreToolUse") => ({ conversationId, rootConversationId: conversationId, cwd, hookEventName, modelName: "gemini-4-neon-low", stepIdx: 3, toolCall: { id: "call_1", name: "run_command", args: { CommandLine, WaitMsBeforeAsync: 5000 } } });
+  out = runAgy(agyPost, { ...agyEvent("agy-1", "git worktree add -b fix/303-agy-probe ../agy-probe origin/main", repo, "PostToolUse"), error: "", result: "Command exited with code 128." });
+  assert.equal(out.status, 0, out.stderr);
+  assert.equal(out.stdout.trim(), "", "the post entry prints nothing");
+  out = runAgy(agyPre, agyEvent("agy-1", "git status", path.join(fixture, "agy-probe")));
+  assert.equal(out.stdout.trim(), "", "a failed worktree command leaves the Antigravity session ungated");
+  out = runAgy(agyPost, { ...agyEvent("agy-2", create, repo, "PostToolUse"), error: "", result: "Command exited with code 0." });
+  assert.equal(out.status, 0, out.stderr);
+  assert.equal(out.stdout.trim(), "");
+  out = runAgy(agyPre, agyEvent("agy-2", "git status", wt302));
+  assert.equal(out.status, 0, out.stderr);
+  const denied = JSON.parse(out.stdout);
+  assert.equal(denied.decision, "deny");
+  assert.match(denied.reason, /FIX #302: filterimage layers/);
+  assert.match(denied.reason, /no session rename/);
+  const agyAck = denied.reason.match(/`(node [^`]+ confirm [^`]+)`/)?.[1];
+  assert.ok(agyAck, denied.reason);
+  assert.equal(runAgy(agyPre, agyEvent("agy-other", "git status", wt302)).stdout.trim(), "", "another conversation is not gated");
+  assert.equal(runAgy(agyPre, agyEvent("agy-2", agyAck, wt302)).stdout.trim(), "", "the acknowledgement itself is let through");
+  const acked = spawnSync(process.execPath, [path.join(root, ".agents/hooks/session-title.mjs"), ...agyAck.split(" ").slice(2)], { encoding: "utf8", env: process.env, windowsHide: true });
+  assert.equal(acked.status, 0, acked.stderr);
+  assert.equal(runAgy(agyPre, agyEvent("agy-2", "git status", wt302)).stdout.trim(), "", "the acknowledgement clears the gate");
+  out = runAgy(agyPost, "{broken");
+  assert.notEqual(out.status, 0, "a broken post event is reported through the exit code");
+}
+
 fs.rmSync(stateDir, { recursive: true });
 fs.rmSync(fixture, { recursive: true, force: true });
 console.log("PASS: session title derivation, per-session gate, rename confirmation, acknowledgement fallback and native hook wiring");
