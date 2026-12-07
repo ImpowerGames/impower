@@ -439,6 +439,77 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
     }
   }, 180_000);
 
+  test("keeps a rereading reader's place when a resize clamps the scroll position to the end", async () => {
+    const page = await open();
+    try {
+      await follow(page, 6);
+      await call(page, "click");
+      await follow(page, 10);
+      const end = await call<ScrollSample>(page, "scrolled");
+      const reading = await call<ScrollSample>(page, "read", end.top - 20);
+      expect(reading.atEnd, "the reader is above the end").toBe(false);
+      const clamped = await call<ScrollSample>(page, "resize", reading.client + 100);
+      expect(clamped.atEnd, "the taller box clamps the scroll position to the end").toBe(true);
+      expect(entry(clamped, 8).visibility, "message 8 is in view").toBe("visible");
+      await call(page, "click");
+      for (let i = 0; i < 1500; i += 1) {
+        await call(page, "tick", 20);
+        const sample = await call<StreamEntry>(page, "streamEntry", 0, message(8));
+        expect(sample.visibility, "message 8 is shown while the next run lands").toBe("visible");
+        expect(sample.top!, "message 8 stays in the box while the next run lands").toBeGreaterThanOrEqual(-0.5);
+        expect(sample.top!, "message 8 stays in the box while the next run lands").toBeLessThan(clamped.client);
+        if (sample.reserved === 0) {
+          break;
+        }
+      }
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
+
+  test("lets a reader leave the end with the wheel even when a beat holds the place before the scroll event arrives", async () => {
+    const page = await open();
+    try {
+      await follow(page, 6);
+      const end = await call<ScrollSample>(page, "scrolled");
+      expect(end.atEnd, "the stream follows its end").toBe(true);
+      const { held, settled } = await call<{ held: number; settled: ScrollSample }>(page, "wheelThenHold", -80);
+      expect(held, "the hold leaves the reader's upward scroll in place").toBe(end.top - 80);
+      expect(settled.top, "the reader stays 80 px above the end").toBe(end.top - 80);
+      expect(settled.atEnd).toBe(false);
+      await call(page, "click");
+      const landed = (await follow(page, 7)).at(-1)!;
+      expect(landed.atEnd, "the next run does not pull the reader back to the end").toBe(false);
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
+
+  test("keeps the reader's place when a script scrolls the thread, and follows again once the reader scrolls to the end", async () => {
+    const page = await open();
+    try {
+      await follow(page, 6);
+      await call(page, "read", 0);
+      expectRead(await call<StreamEntry>(page, "streamEntry", 0, message(1)), 0, "message 1 at the top of the box");
+      const scripted = await call<ScrollSample>(page, "hostScroll", 100_000);
+      expect(scripted.atEnd, "the script scrolled the thread to its end").toBe(true);
+      await call(page, "click");
+      const landed = (await follow(page, 7)).at(-1)!;
+      expect(landed.atEnd, "a scroll the reader did not make does not resume following").toBe(false);
+      expectRead(await call<StreamEntry>(page, "streamEntry", 0, message(1)), 0, "message 1 back where the reader left it");
+      await follow(page, 10);
+      const bottom = await call<ScrollSample>(page, "read", 100_000);
+      expect(bottom.atEnd).toBe(true);
+      await call(page, "click");
+      for (const n of [11, 12, 13]) {
+        const samples = await follow(page, n);
+        expectAtEnd(samples.at(-1)!, n);
+      }
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
+
   test("treats an entry below the view of a scaled player as out of view", async () => {
     const page = await open(
       { heading: "relative", headingHeight: 300 },

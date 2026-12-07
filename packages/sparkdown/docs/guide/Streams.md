@@ -93,6 +93,8 @@ style thread {
 
 While you reread, the stream's own entries keep your place. When the element that scrolls holds other content beside the stream, such as a heading or a footer, and no entry of the stream is in view, that content isn't tracked: a run that makes room in the stream can move it.
 
+Only your own scrolling of the thread decides whether it follows its end: the wheel, a finger, dragging its scrollbar, or a scroll key while the thread has focus. When something else scrolls the thread, such as a button or a resized window, the stream keeps your place and doesn't start following. Scroll the thread to its end yourself to have it follow the newest entry again.
+
 Saves and checkpoints keep the entries. The preview on a line and a step back show the entries the game would have at that line.
 
 With the text box and a stream both open, a line shows in both.

@@ -397,6 +397,20 @@ async function resize(height: number) {
   return still();
 }
 
+async function hostScroll(top: number) {
+  scrollerOf().scrollTo({ top, behavior: "instant" });
+  return still();
+}
+
+async function wheelThenHold(deltaY: number) {
+  const el = scrollerOf();
+  el.dispatchEvent(new WheelEvent("wheel", { deltaY }));
+  el.scrollTop += deltaY;
+  (el as any).__sdFollow.hold();
+  const held = el.scrollTop;
+  return { held, settled: await still() };
+}
+
 async function wheel(deltaY: number) {
   scrollerOf().dispatchEvent(new WheelEvent("wheel", { deltaY }));
   return still();
@@ -422,6 +436,8 @@ async function follow(text: string) {
   streamEntry,
   box,
   wheel,
+  hostScroll,
+  wheelThenHold,
   hide,
   resize,
   scrolled,

@@ -111,6 +111,10 @@ const BOTTOM_STREAM = `[${STREAM_STACK_ATTRIBUTE}="bottom"]`;
 
 const SUBPIXEL_SLACK_PX = 0.5;
 
+const READER_SCROLL_SETTLE_MS = 200;
+
+const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " ", "Spacebar"]);
+
 const offsetTopOf = (node: HTMLElement) => {
   let top = 0;
   for (let at: HTMLElement | null = node; at; at = at.offsetParent as HTMLElement | null) {
@@ -981,12 +985,17 @@ export default class UIManager extends Manager {
       pinned: boolean;
       moving: boolean;
       anchors: { node: HTMLElement; view: number }[];
-      intended?: number;
+      touching: boolean;
+      pressing: boolean;
+      readerUntil: number;
       hold: () => void;
     } = {
       pinned: true,
       moving: false,
       anchors: [],
+      touching: false,
+      pressing: false,
+      readerUntil: -Infinity,
       hold: () => {
         if (holdsBottom()) {
           hold(observer?.takeRecords() ?? []);
@@ -997,7 +1006,12 @@ export default class UIManager extends Manager {
     this._followed.add(el);
     const atEnd = () =>
       el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_END_SLACK_PX;
-    const scrollRange = () => el.scrollHeight - el.clientHeight;
+    const view = el.ownerDocument.defaultView;
+    const now = () => view?.performance.now() ?? Date.now();
+    const settle = () => {
+      follow.readerUntil = now() + READER_SCROLL_SETTLE_MS;
+    };
+    const readerScrolling = () => follow.touching || follow.pressing || now() <= follow.readerUntil;
     const holdsBottom = () =>
       el.matches(BOTTOM_STREAM) || el.querySelector(`:scope > ${BOTTOM_STREAM}`) != null;
     const placed = (node: Element) =>
@@ -1050,6 +1064,11 @@ export default class UIManager extends Manager {
         return;
       }
       if (follow.pinned) {
+        if (readerScrolling() && !atEnd()) {
+          follow.pinned = false;
+          remember();
+          return;
+        }
         follow.moving = false;
         jump(el.scrollHeight - el.clientHeight);
         return;
@@ -1058,7 +1077,6 @@ export default class UIManager extends Manager {
       const anchor = follow.anchors[0];
       if (!anchor) {
         remember();
-        follow.intended = el.scrollTop;
         return;
       }
       const at = layoutTop(anchor.node);
@@ -1069,7 +1087,6 @@ export default class UIManager extends Manager {
       for (const kept of follow.anchors) {
         kept.view = anchor.view + layoutTop(kept.node) - at;
       }
-      follow.intended = target;
     };
     const toEnd = () => {
       const reduce = this.reducesMotion();
@@ -1085,13 +1102,39 @@ export default class UIManager extends Manager {
     };
     const reading = (event: Event) => {
       follow.moving = false;
-      follow.intended = undefined;
+      if (event.type === "keydown" && !SCROLL_KEYS.has((event as KeyboardEvent).key)) {
+        return;
+      }
+      if (event.type === "pointerdown") {
+        const press = event as PointerEvent;
+        if (press.target !== el || (press.offsetX < el.clientWidth && press.offsetY < el.clientHeight)) {
+          return;
+        }
+        follow.pressing = true;
+      }
+      if (event.type === "touchstart") {
+        follow.touching = true;
+      }
+      settle();
       if (event.type === "wheel" && (event as WheelEvent).deltaY > 0 && atEnd() && holdsBottom()) {
         follow.pinned = true;
       }
     };
     for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
       el.addEventListener(event, reading, { passive: true });
+    }
+    const released = () => {
+      if (follow.touching || follow.pressing) {
+        follow.touching = false;
+        follow.pressing = false;
+        settle();
+      }
+    };
+    for (const event of ["touchend", "touchcancel"]) {
+      el.addEventListener(event, released, { passive: true });
+    }
+    for (const event of ["pointerup", "pointercancel"]) {
+      el.ownerDocument.addEventListener(event, released, { passive: true, capture: true });
     }
     el.addEventListener(
       "scroll",
@@ -1102,13 +1145,12 @@ export default class UIManager extends Manager {
           }
           return;
         }
-        if (!follow.pinned && follow.intended != null && holdsBottom()) {
-          const reached = Math.max(0, Math.min(follow.intended, scrollRange()));
-          if (Math.abs(el.scrollTop - reached) < SUBPIXEL_SLACK_PX) {
+        if (holdsBottom()) {
+          if (!readerScrolling()) {
             return;
           }
+          settle();
         }
-        follow.intended = undefined;
         follow.pinned = atEnd();
         if (!follow.pinned && holdsBottom()) {
           remember();
