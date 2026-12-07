@@ -385,6 +385,18 @@ function box(selector: string) {
   };
 }
 
+async function hide(index: number, text: string) {
+  const stream = document.querySelectorAll<HTMLElement>("#game-ui .stream")[index]!;
+  const entry = Array.from(stream.children).find((child) => textOf(child) === text) as HTMLElement;
+  entry.style.display = "none";
+  return still();
+}
+
+async function resize(height: number) {
+  scrollerOf().style.height = `${height}px`;
+  return still();
+}
+
 async function wheel(deltaY: number) {
   scrollerOf().dispatchEvent(new WheelEvent("wheel", { deltaY }));
   return still();
@@ -410,6 +422,8 @@ async function follow(text: string) {
   streamEntry,
   box,
   wheel,
+  hide,
+  resize,
   scrolled,
   still,
   read,

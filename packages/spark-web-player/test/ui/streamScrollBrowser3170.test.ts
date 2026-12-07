@@ -52,6 +52,7 @@ const thread = ({
   headingHeight = 32,
   shortCarried = false,
   still = false,
+  stack = "bottom" as "bottom" | "top",
   runs = [6, 10, 13],
 } = {}) => `define RAFFLES as character with
   name = "RAFFLES"
@@ -72,7 +73,7 @@ ${
 stream phone {
   advance = auto
   pause = 0.6s
-  stack = bottom${carry ? `\n  clear = run\n  carry = ${carry}` : ""}
+  stack = ${stack}${carry ? `\n  clear = run\n  carry = ${carry}` : ""}
 }
 
 style thread {
@@ -393,6 +394,44 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
         const samples = await follow(page, n);
         expectAtEnd(samples.at(-1)!, n);
       }
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
+
+  test("keeps the visible entries in place when the entry at the top of the view stops being laid out", async () => {
+    const page = await open();
+    try {
+      await follow(page, 6);
+      const second = await call<StreamEntry>(page, "streamEntry", 0, message(2));
+      expect(second.top, "message 2 has a place").not.toBeNull();
+      await call(page, "read", second.scrollTop + second.top!);
+      expectRead(await call<StreamEntry>(page, "streamEntry", 0, message(2)), 0, "message 2 at the top of the box");
+      const third = await call<StreamEntry>(page, "streamEntry", 0, message(3));
+      expect(third.visibility, "message 3 is shown").toBe("visible");
+      const at = third.top!;
+      await call(page, "hide", 0, message(2));
+      expectRead(await call<StreamEntry>(page, "streamEntry", 0, message(3)), at, "message 3 once message 2 is no longer laid out");
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
+
+  test("leaves a top-filling stream where the reader left it when they wheel down at an end the box reached by resizing", async () => {
+    const page = await open({ stack: "top" });
+    try {
+      await follow(page, 6);
+      const end = await call<ScrollSample>(page, "scrolled");
+      expect(end.atEnd, "the top-filling stream follows its end").toBe(true);
+      const reading = await call<ScrollSample>(page, "read", end.top - 60);
+      expect(reading.atEnd, "the reader is above the end").toBe(false);
+      const resized = await call<ScrollSample>(page, "resize", reading.client + 60);
+      expect(resized.top, "the resize leaves the scroll position alone").toBe(reading.top);
+      expect(resized.atEnd, "the taller box now ends where the reader is").toBe(true);
+      await call(page, "wheel", 100);
+      await call(page, "click");
+      const landed = (await follow(page, 7)).at(-1)!;
+      expect(landed.top, "the next line leaves the reader where they were").toBe(reading.top);
     } finally {
       await page.context().close();
     }

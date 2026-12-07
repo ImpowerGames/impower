@@ -1017,6 +1017,7 @@ export default class UIManager extends Manager {
         el.scrollTop = top;
       }
     };
+    const laidOut = (node: HTMLElement) => node.getClientRects().length > 0;
     const remember = () => {
       const frame = el.getBoundingClientRect();
       const scale = el.offsetHeight > 0 ? frame.height / el.offsetHeight : 1;
@@ -1024,6 +1025,9 @@ export default class UIManager extends Manager {
       const viewBottom = viewTop + el.clientHeight * scale;
       const seen: { node: HTMLElement; top: number }[] = [];
       for (const node of entries()) {
+        if (!laidOut(node)) {
+          continue;
+        }
         const box = node.getBoundingClientRect();
         if (box.bottom > viewTop && box.top < viewBottom) {
           seen.push({ node, top: box.top });
@@ -1034,7 +1038,10 @@ export default class UIManager extends Manager {
         .map(({ node }) => ({ node, view: layoutTop(node) - el.scrollTop }));
     };
     const holding = (node: HTMLElement) =>
-      node !== el && el.contains(node) && !node.hasAttribute(STREAM_RESERVED_ATTRIBUTE);
+      node !== el &&
+      el.contains(node) &&
+      !node.hasAttribute(STREAM_RESERVED_ATTRIBUTE) &&
+      laidOut(node);
     const hold = (records: MutationRecord[]) => {
       if (!holdsBottom()) {
         if (follow.pinned && records.some((record) => record.type === "childList")) {
@@ -1079,7 +1086,7 @@ export default class UIManager extends Manager {
     const reading = (event: Event) => {
       follow.moving = false;
       follow.intended = undefined;
-      if (event.type === "wheel" && (event as WheelEvent).deltaY > 0 && atEnd()) {
+      if (event.type === "wheel" && (event as WheelEvent).deltaY > 0 && atEnd() && holdsBottom()) {
         follow.pinned = true;
       }
     };
