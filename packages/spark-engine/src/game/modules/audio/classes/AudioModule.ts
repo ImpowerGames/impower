@@ -1,7 +1,7 @@
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { Module } from "../../../core/classes/Module";
-import { ownEntry } from "../../../core/utils/ownEntry";
+import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import type { AudioInstruction } from "../../../core/types/Instruction";
 import type {
   SettledLoop,
@@ -737,16 +737,9 @@ export class AudioModule extends Module<
           }
         } else if (update.control === "start") {
           this._state.channels ??= {};
-          let saved = ownEntry(this._state.channels, channel);
-          if (!saved) {
-            saved = {};
-            Object.defineProperty(this._state.channels, channel, {
-              value: saved,
-              writable: true,
-              enumerable: true,
-              configurable: true,
-            });
-          }
+          const saved =
+            ownEntry(this._state.channels, channel) ??
+            setOwnEntry(this._state.channels, channel, {});
           saved.looping ??= [];
           saved.looping.push({
             key: data.key,
@@ -801,26 +794,45 @@ export class AudioModule extends Module<
         (d) => !carriedStarts.has(d.key) || ownStarts.has(d.key),
       ),
     );
-    const loads = carriedPlans.map(({ audioToLoad: carriedAudio }) => {
-      const load = { loaded: carriedAudio.size === 0 };
-      if (!load.loaded && !this.context.system.simulating) {
-        this.loadAllAudio(Array.from(carriedAudio)).then((loaded) => {
-          load.loaded = loaded !== false;
-        });
+    const loads = new Map<string, { loaded: boolean }>();
+    for (const { audioToLoad: carriedAudio } of carriedPlans) {
+      for (const d of carriedAudio) {
+        if (loads.has(d.key)) {
+          continue;
+        }
+        const load = { loaded: false };
+        loads.set(d.key, load);
+        if (!this.context.system.simulating) {
+          this.loadAudio(d).then((loaded) => {
+            load.loaded = loaded !== false;
+          });
+        }
       }
-      return load;
-    });
+    }
+    const loaded = (d: LoadAudioPlayerParams) => loads.get(d.key)?.loaded ?? true;
     const updatesToSend = () => {
-      if (loads.every((load) => load.loaded)) {
+      if (Array.from(loads.values()).every((load) => load.loaded)) {
         return [...carriedPlans.flatMap((p) => p.updates), ...updates];
       }
-      const loadedCarried = carried.filter((_, i) => loads[i]?.loaded);
+      const loadedCarried = carried.flatMap((event, i) => {
+        if (Array.from(carriedPlans[i]!.audioToLoad).every(loaded)) {
+          return [event];
+        }
+        const assets = (event.assets ?? []).filter((asset) =>
+          this.getAllAudioData(channel, [asset]).every(loaded),
+        );
+        return assets.length > 0 ? [{ ...event, assets }] : [];
+      });
       if (this.channelPlanMarkIs(channel, planned)) {
         this.restoreChannelPlanState(channel, before);
-        return this.plan(channel, [...loadedCarried, ...sequence]).updates;
+        const replanned = this.plan(channel, [...loadedCarried, ...sequence]);
+        this._game.updateCheckpointState(this);
+        return replanned.updates;
       }
       return [
-        ...carriedPlans.flatMap((p, i) => (loads[i]?.loaded ? p.updates : [])),
+        ...carriedPlans.flatMap((p) =>
+          Array.from(p.audioToLoad).every(loaded) ? p.updates : [],
+        ),
         ...updates,
       ];
     };
@@ -884,12 +896,11 @@ export class AudioModule extends Module<
     }
     if (before.saved) {
       this._state.channels ??= {};
-      Object.defineProperty(this._state.channels, channel, {
-        value: JSON.parse(JSON.stringify(before.saved)),
-        writable: true,
-        enumerable: true,
-        configurable: true,
-      });
+      setOwnEntry(
+        this._state.channels,
+        channel,
+        JSON.parse(JSON.stringify(before.saved)),
+      );
     } else if (this._state.channels) {
       delete this._state.channels[channel];
     }

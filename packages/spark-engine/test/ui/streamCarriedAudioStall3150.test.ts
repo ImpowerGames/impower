@@ -203,6 +203,34 @@ describe("a click that finishes a gathered stream run while music carried from a
     expect(loops(h)).toEqual([]);
   });
 
+  test("presents a final line that stops a sound by name while that sound is still loading", async () => {
+    const h = await start({ carried: "  ((play ambient bell loop))", final: "  ((stop music chime))" });
+    const chime = holdChimeLoad(h);
+    await finishRun(h);
+    expect(chime.held.count).toBeGreaterThan(0);
+    expect(loops(h)).toEqual([["ambient", ["audio.bell"]]]);
+  });
+
+  test("plays the loaded sound of a carried directive whose other sound is still loading", async () => {
+    const h = await start({ carried: "  ((play ambient chime+bell loop))" });
+    const chime = holdChimeLoad(h);
+    await finishRun(h);
+    expect(chime.held.count).toBeGreaterThan(0);
+    expect(loops(h)).toEqual([["ambient", ["audio.bell"]]]);
+    expect(savedLoops(h, "ambient")).toEqual(["audio.bell"]);
+  });
+
+  test("keeps the final line's checkpoint in step with the audio the player received", async () => {
+    const h = await start({ before: "  ((play music theme loop))" });
+    const chime = holdChimeLoad(h);
+    await finishRun(h);
+    expect(chime.held.count).toBeGreaterThan(0);
+    expect(loops(h)).toEqual([["music", ["audio.theme"]]]);
+    const checkpoint = JSON.parse(h.game.checkpoints.at(-1)!);
+    const checkpointLoops = (checkpoint.modules.audio.channels?.music?.looping ?? []).map((l: any) => l.key);
+    expect(checkpointLoops).toEqual(["audio.theme"]);
+  });
+
   test("presents a final line that fades the carried sound by name while that sound is still loading", async () => {
     const h = await start({ final: "  ((fade music chime to 0.5 over 1))" });
     const chime = holdChimeLoad(h);
