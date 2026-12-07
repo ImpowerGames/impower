@@ -1,5 +1,7 @@
 import { createSparkdownParser } from "@impower/sparkdown/src/compiler/utils/createSparkdownParser";
-import { cueVariant, readCue, type CueReading } from "@impower/sparkdown/src/compiler/utils/readCue";
+import { cueVariant } from "@impower/sparkdown/src/compiler/utils/readCue";
+import type { DisplayCue } from "@impower/sparkdown/src/display/displayCue";
+import { writtenText } from "@impower/sparkdown/src/display/displayStyle";
 import { compareEngines } from "@impower/sparkdown/test/compiler/scopeEquality";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { Cue } from "../../src/game/modules/interpreter/classes/InterpreterModule";
@@ -111,29 +113,23 @@ function grammarColouring(): string[][] {
   return rows.map(inOrder);
 }
 
-function readingColouring(reading: CueReading): string[] {
-  const words: Coloured[] = [];
-  const colour = (role: string, part: { from: number; text: string } | undefined) => {
-    if (part?.text) words.push([part.from, `${role} ${part.text}`]);
-  };
-  colour("directives", reading.directives);
-  colour("name", reading.name);
-  colour("as", reading.as);
-  colour("speaker", reading.speaker);
-  colour("parenthetical", reading.parenthetical);
-  colour("variant", reading.variant);
-  return inOrder(words);
-}
-
-const expectedCue = (written: string, reading: CueReading): Cue => {
-  const variant = reading.variant ? cueVariant(reading.variant.text) : undefined;
+const expectedCue = (row: readonly string[]): Cue => {
+  const parts = new Map(
+    row.map((entry) => {
+      const [, role, ...words] = entry.split(" ");
+      return [role!, words.join(" ")] as const;
+    }),
+  );
+  const directives = parts.get("directives");
+  const speaker = parts.get("speaker");
+  const variant = parts.has("variant") ? cueVariant(parts.get("variant")!) : undefined;
   const cue: Cue = {
-    name: reading.name.text,
-    ...(reading.directives ? { directives: written.slice(reading.directives.from, reading.name.from) } : {}),
-    parenthetical: reading.parenthetical?.text ?? "",
+    name: parts.get("name") ?? "",
+    ...(directives ? { directives } : {}),
+    parenthetical: parts.get("parenthetical") ?? "",
     ...(variant ? { variant } : {}),
   };
-  if (reading.speaker && CHARACTERS.includes(reading.speaker.text)) cue.character = reading.speaker.text;
+  if (speaker && CHARACTERS.includes(speaker)) cue.character = speaker;
   return cue;
 };
 
@@ -147,9 +143,10 @@ beforeAll(async () => {
   const interpreter = (harness.game.module as any).interpreter;
   const seen: Cue[] = [];
   const resolveCue = interpreter.resolveCue.bind(interpreter);
-  interpreter.resolveCue = (text: string) => {
-    const cue = resolveCue(text);
-    seen.push(cue);
+  interpreter.resolveCue = (table: DisplayCue) => {
+    const cue: Cue = resolveCue(table);
+    const written = { ...cue, name: writtenText(cue.name) };
+    seen.push(cue.directives ? { ...written, directives: writtenText(cue.directives).trimEnd() } : written);
     return cue;
   };
   harness.jumpToFlow("start");
@@ -161,15 +158,11 @@ beforeAll(async () => {
   }
 });
 
-describe("the grammar splits a cue as the game reads it (#2283)", () => {
-  test.each(ROWS.map(([label, cue], i) => [label, cue, i] as const))("%s: `%s:`", (_label, cue, i) => {
-    expect(grammar[i]).toEqual(readingColouring(readCue(cue)));
-  });
-
+describe("the engine plays the cue as the grammar splits it (#2283)", () => {
   test.each(ROWS.map(([label, cue], i) => [label, cue, i] as const))(
-    "the engine resolves the cue the compiler hands it as the reading splits it, %s: `%s:`",
-    (_label, cue, i) => {
-      expect(resolved[i]).toEqual(expectedCue(cue, readCue(cue)));
+    "the engine resolves the cue the compiler hands it as the grammar splits it, %s: `%s:`",
+    (_label, _cue, i) => {
+      expect(resolved[i]).toEqual(expectedCue(grammar[i]!));
     },
   );
 

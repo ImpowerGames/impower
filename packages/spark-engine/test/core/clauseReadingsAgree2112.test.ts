@@ -8,10 +8,12 @@ import {
   DIRECTIVE_FLAG_WORDS,
   directiveOwners,
   directiveValueKind,
+  readDirective,
   readSourceDirectives,
   type SourceDirective,
 } from "@impower/sparkdown/src/compiler/utils/readDirective";
-import { getTimeValue } from "../../src/game/core/utils/getTimeValue";
+import type { CarriedDirective } from "@impower/sparkdown/src/display/displayStyle";
+import { getTimeValue } from "@impower/sparkdown/src/display/getTimeValue";
 import { compareEngines } from "@impower/sparkdown/test/compiler/scopeEquality";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { layoutStreams } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
@@ -619,19 +621,14 @@ interface Seen {
 
 function spyOnChunks(harness: ReturnType<typeof createHarness>): Seen[] {
   const interpreter = (harness.game.module as any).interpreter;
-  let parsed: Parsed[] = [];
-  const clauseValues = interpreter.assetClauses.bind(interpreter);
-  interpreter.assetClauses = (kind: string, clauses: Parsed[]) => {
-    parsed = [...clauses];
-    return clauseValues(kind, clauses);
-  };
   const seen: Seen[] = [];
   for (const name of ["createImageChunk", "createAudioChunk", "createLoadChunk", "createLayoutChunk", "createCutsceneChunk"]) {
     const original = interpreter[name].bind(interpreter);
-    interpreter[name] = (content: string) => {
-      parsed = [];
-      const chunk = original(content);
-      seen.push({ bracket: name === "createAudioChunk" ? "audio" : "image", content, chunk, parsed });
+    interpreter[name] = (directive: CarriedDirective) => {
+      const chunk = original(directive);
+      const content = directive.written.slice(2, -2);
+      const parsed = readDirective(directive.bracket, content).clauses;
+      seen.push({ bracket: directive.bracket, content, chunk, parsed });
       return chunk;
     };
   }

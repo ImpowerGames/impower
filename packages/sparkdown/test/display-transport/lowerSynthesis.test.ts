@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { ObjectValue } from "../../src/runtime/Value";
+import { carriedDirectives, writtenText } from "../../src/display/displayStyle";
 import { styleRuns } from "./styleRuns";
 
 function run(source: string) {
@@ -33,6 +34,11 @@ function run(source: string) {
 
 function field(obj: ObjectValue, key: string): unknown {
   return (obj.value?.get(key) as { value?: unknown } | undefined)?.value;
+}
+
+function cueField(obj: ObjectValue, part: string): unknown {
+  const cue = obj.value?.get("cue");
+  return cue instanceof ObjectValue ? field(cue, part) : undefined;
 }
 
 describe("lowerer synthesis: display() from authored prose", () => {
@@ -68,7 +74,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
     expect(field(instructions[0]!, "target")).toBe("dialogue");
-    expect(field(instructions[0]!, "character")).toBe("HERO");
+    expect(cueField(instructions[0]!, "name")).toBe("HERO");
     expect(field(instructions[0]!, "text")).toBe("Hello there.");
   });
 
@@ -79,13 +85,13 @@ describe("lowerer synthesis: display() from authored prose", () => {
     expect(errors).toEqual([]);
     let instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
-    expect(field(instructions[0]!, "character")).toBe("HERO");
+    expect(cueField(instructions[0]!, "name")).toBe("HERO");
     expect(field(instructions[0]!, "text")).toBe("First part.");
     expect(story.canContinue).toBe(true);
     story.Continue();
     instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
-    expect(field(instructions[0]!, "character")).toBe("HERO");
+    expect(cueField(instructions[0]!, "name")).toBe("HERO");
     expect(field(instructions[0]!, "text")).toBe("Second part.");
   });
 
@@ -103,16 +109,26 @@ describe("lowerer synthesis: display() from authored prose", () => {
     ]);
   });
 
-  test("an inline [[asset]] directive rides as text in the table", () => {
+  test("an inline [[asset]] directive rides the table as its carried reading, written back as authored", () => {
     const { story, errors } = run(
       `define BG as image with\n  src = "x"\nend\nscene start\n  The sun rises. [[show backdrop BG]]\n  done\nend\n`,
     );
     expect(errors).toEqual([]);
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
-    expect(field(instructions[0]!, "text")).toBe(
-      "The sun rises. [[show backdrop BG]]",
-    );
+    const text = field(instructions[0]!, "text") as string;
+    expect(writtenText(text)).toBe("The sun rises. [[show backdrop BG]]");
+    expect(carriedDirectives(text)).toEqual([
+      {
+        written: "[[show backdrop BG]]",
+        bracket: "image",
+        kind: "image",
+        control: "show",
+        target: "backdrop",
+        names: ["BG"],
+        clauses: {},
+      },
+    ]);
   });
 
   test("a trailing # tag rides the call's table", () => {
@@ -201,13 +217,13 @@ describe("lowerer synthesis: display() from authored prose", () => {
     ]);
   });
 
-  test("a styled character cue rides the table's character", () => {
+  test("a styled character cue rides the table's cue, split into its parts", () => {
     const { story, errors } = run(`scene start\n  *NOVA* (_sad_): Hey\n  done\nend\n`);
     expect(errors).toEqual([]);
     const [instruction] = story.currentDisplayInstructions;
-    expect(styleRuns(field(instruction!, "character") as string)).toEqual([
-      { text: "NOVA", marks: ["*"] },
-      { text: " (" },
+    expect(styleRuns(cueField(instruction!, "name") as string)).toEqual([{ text: "NOVA", marks: ["*"] }]);
+    expect(styleRuns(cueField(instruction!, "parenthetical") as string)).toEqual([
+      { text: "(" },
       { text: "sad", marks: ["_"] },
       { text: ")" },
     ]);
@@ -234,7 +250,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
     expect(field(instructions[0]!, "target")).toBe("dialogue");
-    expect(field(instructions[0]!, "character")).toBe("HERO");
+    expect(cueField(instructions[0]!, "name")).toBe("HERO");
     expect(field(instructions[0]!, "text")).toBe("A block line.");
   });
 

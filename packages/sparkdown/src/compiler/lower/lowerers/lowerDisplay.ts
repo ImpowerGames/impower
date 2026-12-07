@@ -48,6 +48,8 @@ import {
   stripStyleCodes,
 } from "../../../display/displayStyle";
 import { forwardBlockDiagnostics } from "../utils/unwrapBlock";
+import type { DisplayCue } from "../../../display/displayCue";
+import { cueVariant } from "../../utils/readCue";
 import { wrapInWeave } from "../utils/wrapInWeave";
 import { lowerSparkdownConditionalAlternatorBlock } from "./lowerSparkdownConditionalAlternatorBlock";
 import { opensAlternator } from "../../utils/alternatorDecision";
@@ -61,17 +63,18 @@ function buildDisplayCalls(
   mode: "inline" | "block",
   lineType: string,
   identifier: string | null,
+  cue: DisplayCue | null = null,
 ): ParsedObject[] {
   const leads = statementLeads(parent, ctx);
   const isContinuation = leads && lineType === "action";
   let target: string | undefined;
-  let character: string | undefined;
+  let character: DisplayCue | undefined;
   if (isContinuation) {
     target = undefined;
     character = undefined;
   } else if (lineType === "dialogue") {
     target = "dialogue";
-    character = identifier ?? undefined;
+    character = cue ?? undefined;
   } else if (lineType === "write") {
     target = identifier || undefined;
     character = undefined;
@@ -906,7 +909,7 @@ export function continuationRoutingRead(
 function lexicalRouting(
   node: SyntaxNode,
   ctx: LowerContext,
-): { target?: string; character?: string } | null {
+): { target?: string; character?: DisplayCue } | null {
   let sib = precedingConstruct(node);
   while (sib) {
     const lineType = DISPLAY_LINE_TYPES[sib.name];
@@ -922,7 +925,7 @@ function lexicalRouting(
     if (lineType === "dialogue") {
       return {
         target: "dialogue",
-        character: readCueSource(sib, ctx) || undefined,
+        character: readDisplayCueNodes(sib, ctx) ?? undefined,
       };
     }
     if (lineType === "write") {
@@ -1004,35 +1007,44 @@ function readIdentifier(
   return ctx.read(node.from, node.to).trim();
 }
 
-const CUE_PARTS: readonly SparkdownNodeName[] = [
-  "DialogueCharacterPosition",
-  "DialogueCharacterParenthetical",
-  "DialogueCharacterSpeaker",
-  "DialogueCharacterName",
-  "DialogueCharacterDirectives",
-];
-
-function readCueSource(
+function readDisplayCueNodes(
   node: SyntaxNode,
   ctx: Pick<LowerContext, "read">,
-): string | null {
+): DisplayCue | null {
   const cue = getDescendent("DialogueCharacter", node);
-  const head =
-    cue &&
-    (getDescendent("DialogueCharacterDirectives", cue) ??
-      getDescendent("DialogueCharacterName", cue));
-  if (!cue || !head) return null;
-  const to = Math.max(
-    ...CUE_PARTS.map((part) => getDescendent(part, cue)?.to ?? head.to),
-  );
-  return readStyledSource(cue, head.from, to, ctx).trim();
+  if (!cue) return null;
+  const part = (name: SparkdownNodeName) => getDescendent(name, cue);
+  const directives = part("DialogueCharacterDirectives");
+  const name = part("DialogueCharacterName");
+  if (!directives && !name) return null;
+  const speaker = part("DialogueCharacterSpeaker");
+  const parenthetical = part("DialogueCharacterParenthetical");
+  const variant = part("DialogueCharacterPositionContent");
+  const variantName = variant && cueVariant(ctx.read(variant.from, variant.to));
+  const styled = (from: number, to: number) =>
+    readStyledSource(cue, from, to, ctx, true, false);
+  return {
+    name: name ? styled(name.from, name.to) : "",
+    ...(directives
+      ? { directives: styled(directives.from, name?.from ?? directives.to) }
+      : {}),
+    ...(speaker ? { speaker: ctx.read(speaker.from, speaker.to) } : {}),
+    ...(parenthetical
+      ? {
+          parenthetical: styled(
+            parenthetical.firstChild!.to,
+            parenthetical.lastChild!.from,
+          ),
+        }
+      : {}),
+    ...(variantName ? { variant: variantName } : {}),
+  };
 }
 
 export function lowerInlineDialogue(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
 ): CompiledBlock {
-  const character = readCueSource(nodeRef.node, ctx);
   const { from, to } = extractInlineBodyRange(nodeRef);
   return wrapInWeave(
     buildDisplayCalls(
@@ -1042,7 +1054,8 @@ export function lowerInlineDialogue(
       ctx,
       "inline",
       "dialogue",
-      character,
+      null,
+      readDisplayCueNodes(nodeRef.node, ctx),
     ),
   );
 }
@@ -1133,7 +1146,6 @@ export function lowerBlockDialogue(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
 ): CompiledBlock {
-  const character = readCueSource(nodeRef.node, ctx);
   const { from, to } = extractBlockBodyRange(nodeRef, ctx);
   return wrapInWeave(
     buildDisplayCalls(
@@ -1143,7 +1155,8 @@ export function lowerBlockDialogue(
       ctx,
       "block",
       "dialogue",
-      character,
+      null,
+      readDisplayCueNodes(nodeRef.node, ctx),
     ),
   );
 }

@@ -31,11 +31,19 @@
                   }
                 },
                 {
-                  "key": "character",
+                  "key": "cue",
                   "value": {
-                    "type": "StringExpression",
-                    "content": [
-                      "N"
+                    "type": "ObjectExpression",
+                    "entries": [
+                      {
+                        "key": "name",
+                        "value": {
+                          "type": "StringExpression",
+                          "content": [
+                            "N"
+                          ]
+                        }
+                      }
                     ]
                   }
                 },

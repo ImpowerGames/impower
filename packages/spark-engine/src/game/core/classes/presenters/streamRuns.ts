@@ -2,7 +2,7 @@ import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { layoutStreams } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
 import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
-import { getTimeValue } from "../../utils/getTimeValue";
+import { getTimeValue } from "@impower/sparkdown/src/display/getTimeValue";
 import type { Game } from "../Game";
 import { layoutEvents, routeLine } from "./textLayouts";
 

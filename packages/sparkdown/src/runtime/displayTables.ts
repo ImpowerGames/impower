@@ -1,3 +1,4 @@
+import { DISPLAY_CUE_FIELDS } from "../display/displayCue";
 import { scanned } from "../display/displayStyle";
 import { codeWrittenTags, equalsInColonTags } from "../display/storyTags";
 import { ObjectValue, StringValue } from "./Value";
@@ -15,7 +16,13 @@ export function scannedTable<T>(payload: T): T | ObjectValue {
 }
 
 export function equalsInColonTagsInTable<T>(payload: T): T | ObjectValue {
-  return mapTableText(payload, equalsInColonTags, ["text", "character"]);
+  const mapped = mapTableText(payload, equalsInColonTags);
+  if (!(mapped instanceof ObjectValue)) return mapped;
+  const cue = mapped.value?.get("cue");
+  const coded = mapTableText(cue, equalsInColonTags, DISPLAY_CUE_FIELDS);
+  return coded instanceof ObjectValue && coded !== cue
+    ? new ObjectValue(new Map(mapped.value).set("cue", coded))
+    : mapped;
 }
 
 export function codeWrittenTagsInTable<T>(payload: T): T | ObjectValue {

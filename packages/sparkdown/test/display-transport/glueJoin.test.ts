@@ -3,6 +3,7 @@ import { continueShowedSomething } from "../runtime/runtimeTestHarness";
 import { testCompiler, testStory } from "../engineUnderTest";
 import type { Simulator } from "../../src/runtime/Simulator";
 import { ObjectValue } from "../../src/runtime/Value";
+import { writtenCueOf } from "./writtenCue";
 
 interface Step {
   text: string;
@@ -54,7 +55,7 @@ function steps(source: string, simulator?: Simulator): Step[] {
       text,
       tables: story.currentDisplayInstructions.map((t) => ({
         target: field(t, "target"),
-        character: field(t, "character"),
+        character: writtenCueOf(t),
         text: field(t, "text"),
       })),
     });

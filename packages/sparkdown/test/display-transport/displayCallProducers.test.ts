@@ -67,7 +67,14 @@ function steps(source: string): Step[] {
           Object.fromEntries(
             [...(t.value?.entries() ?? [])].map(([k, v]) => [
               k,
-              v instanceof ObjectValue
+              k === "cue" && v instanceof ObjectValue
+                ? Object.fromEntries(
+                    [...(v.value?.entries() ?? [])].map(([part, value]) => [
+                      part,
+                      writtenText((value as StringValue).value ?? ""),
+                    ]),
+                  )
+                : v instanceof ObjectValue
                 ? [...(v.value?.values() ?? [])].map(
                     (e) => (e as { value?: unknown }).value,
                   )
@@ -119,7 +126,7 @@ describe("display statements", () => {
     expect(step!.tables).toEqual([
       {
         target: "dialogue",
-        character: "HERO",
+        cue: { name: "HERO" },
         text: "Goodbye.",
         tags: ["final", "quiet"],
       },

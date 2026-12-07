@@ -26,7 +26,22 @@
                   "value": {
                     "type": "StringExpression",
                     "content": [
-                      "[[show backdrop rooftop_night]]"
+                      {
+                        "written": "[[show backdrop rooftop_night]]",
+                        "directives": [
+                          {
+                            "written": "[[show backdrop rooftop_night]]",
+                            "bracket": "image",
+                            "kind": "image",
+                            "control": "show",
+                            "target": "backdrop",
+                            "names": [
+                              "rooftop_night"
+                            ],
+                            "clauses": {}
+                          }
+                        ]
+                      }
                     ]
                   }
                 }

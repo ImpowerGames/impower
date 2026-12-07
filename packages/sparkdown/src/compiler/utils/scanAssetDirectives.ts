@@ -11,6 +11,7 @@ import {
   type SceneImageWrite,
 } from "../types/SceneAssets";
 import { directiveOwners, readDirective } from "./readDirective";
+import { type CarriedDirective, readDirectiveCode } from "../../display/displayStyle";
 
 const VARIABLES = GRAMMAR_DEFINITION.variables as unknown as Record<
   string,
@@ -145,6 +146,83 @@ const scanBody = (
   readNames(tokens.slice(2), kind === "image" ? names.image : names.audio);
 };
 
+const readCarriedNames = (list: readonly string[], into: string[]) => {
+  for (const name of list) {
+    if (name && name !== "none") {
+      into.push(name);
+    }
+  }
+};
+
+const carriedWrite = (directive: CarriedDirective): SceneImageWrite => {
+  const write: SceneImageWrite = {};
+  if (directive.target) {
+    write.target = directive.target;
+  }
+  const effects = directive.with?.map((entry) => entry.name) ?? [];
+  if (effects.length > 0) {
+    write.with = effects;
+  }
+  const { using, at, to } = directive.clauses;
+  if (typeof using === "string" && using) {
+    write.using = using;
+  }
+  if (directive.control === "hide") {
+    write.hide = true;
+    return write;
+  }
+  if (directive.control === "animate") {
+    write.animate = true;
+  }
+  const image = directive.names.filter((name) => name !== "none");
+  if (image.length > 0) {
+    write.image = image;
+  }
+  if (typeof at === "string" && at) {
+    write.at = at;
+  }
+  if (typeof to === "string" && to) {
+    write.to = to;
+  }
+  return write;
+};
+
+const scanCarried = (directive: CarriedDirective, names: ScannedNames) => {
+  const { kind, control, target } = directive;
+  const leading = target && !CLAUSE_KEYWORDS.has(target) ? target : undefined;
+  if (kind === "cutscene") {
+    if (leading) {
+      names.image.push(leading);
+    }
+    return;
+  }
+  if (kind === "load") {
+    if (leading) {
+      readCarriedNames([...leading.split("+"), ...directive.names], names.loads);
+    }
+    return;
+  }
+  if (kind === "layout") {
+    if (control === LayoutVerb.navigate) {
+      const destination = directive.destination;
+      if (destination && !CLAUSE_KEYWORDS.has(destination)) {
+        names.layouts.push(destination);
+      }
+    } else if (control === LayoutVerb.open && leading) {
+      names.layouts.push(leading);
+    }
+    return;
+  }
+  const into = kind === "audio" ? names.audio : names.image;
+  if (kind === "image" && (!control || IMAGE_CONTROLS.has(control))) {
+    names.writes.push(carriedWrite(directive));
+  }
+  if (control && NON_LOADING_CONTROLS.has(control)) {
+    return;
+  }
+  readCarriedNames(directive.names, into);
+};
+
 const imageWrite = (body: string): SceneImageWrite => {
   const reading = readDirective("image", body, "image");
   const write: SceneImageWrite = {};
@@ -224,6 +302,12 @@ export function scanAssetDirectives(
   for (let i = 0; i < text.length; ) {
     const char = text[i]!;
     const next = text[i + 1] ?? "";
+    const carried = readDirectiveCode(text, i);
+    if (carried) {
+      scanCarried(carried.directive, names);
+      i = carried.next;
+      continue;
+    }
     if (escaped) {
       escaped = false;
       i += 1;

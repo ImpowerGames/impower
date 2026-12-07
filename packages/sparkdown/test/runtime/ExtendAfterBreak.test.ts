@@ -7,6 +7,7 @@ import {
 import { testCompiler, testStory } from "../engineUnderTest";
 import { programContent, rootOf } from "../programListing";
 import { writtenText } from "../../src/display/displayStyle";
+import { writtenCueOf } from "../display-transport/writtenCue";
 
 const URI = "inmemory:///main.sd";
 
@@ -51,10 +52,12 @@ function run(
         const read = (key: string) =>
           (table.value?.get(key) as { value?: unknown } | undefined)?.value;
         const out: Table = {};
-        for (const key of ["target", "character", "text"] as const) {
+        for (const key of ["target", "text"] as const) {
           const value = read(key);
           if (typeof value === "string") out[key] = value;
         }
+        const character = writtenCueOf(table);
+        if (character !== undefined) out.character = character;
         for (const key of [
           "pause",
           "extend",

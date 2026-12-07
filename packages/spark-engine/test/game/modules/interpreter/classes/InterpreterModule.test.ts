@@ -10,6 +10,7 @@ import {
   tagCode,
 } from "@impower/sparkdown/src/display/displayStyle";
 import { LOOK_TAGS } from "@impower/sparkdown/src/display/storyTags";
+import { carriedText } from "@impower/sparkdown/test/display-transport/carriedText";
 import { FLAG_TAGS, VALUE_TAGS } from "../../../../../src/game/modules/ui/utils/parseRichText";
 
 const TARGET = "textbox";
@@ -477,46 +478,46 @@ describe("InterpreterModule text tags", () => {
 
   describe("assets", () => {
     it("routes an image tag to the image layer, not the text", () => {
-      expect(render("[[img]]").text).toBe("");
-      expect(assets("[[img]]").image).toEqual({
+      expect(render(carriedText("[[img]]")).text).toBe("");
+      expect(assets(carriedText("[[img]]")).image).toEqual({
         portrait: [{ control: "show", assets: ["img"] }],
       });
     });
 
     it("routes an audio tag to the audio layer, not the text", () => {
-      expect(render("((sfx))").text).toBe("");
-      expect(assets("((sfx))").audio).toEqual({
+      expect(render(carriedText("((sfx))")).text).toBe("");
+      expect(assets(carriedText("((sfx))")).audio).toEqual({
         sound: [{ control: "play", assets: ["sfx"] }],
       });
     });
 
     it("leaves one space where a spaced-out asset tag was removed", () => {
-      expect(render("The car ((sfx_vroom)) drove.").text).toBe(
+      expect(render(carriedText("The car ((sfx_vroom)) drove.")).text).toBe(
         "The car drove.",
       );
-      expect(render("The car [[img_car]] drove.").text).toBe("The car drove.");
+      expect(render(carriedText("The car [[img_car]] drove.")).text).toBe("The car drove.");
       expect(
-        render("The car ((sfx_vroom)) drove as he ((sfx_screech)) slammed.")
+        render(carriedText("The car ((sfx_vroom)) drove as he ((sfx_screech)) slammed."))
           .text,
       ).toBe("The car drove as he slammed.");
     });
 
     it("leaves no leading space when a spaced-out asset tag opens the line", () => {
-      expect(render("((sfx_vroom)) The car drove.").text).toBe(
+      expect(render(carriedText("((sfx_vroom)) The car drove.")).text).toBe(
         "The car drove.",
       );
     });
 
     it("keeps an unterminated image tag as literal text", () => {
-      const result = render("Look [[img and more.");
+      const result = render(carriedText("Look [[img and more."));
       expect(result.text).toBe("Look [[img and more.");
-      expect(assets("Look [[img and more.").image).toEqual({});
+      expect(assets(carriedText("Look [[img and more.")).image).toEqual({});
     });
 
     it("keeps an unterminated audio tag as literal text", () => {
-      const result = render("Hear ((sfx and more.");
+      const result = render(carriedText("Hear ((sfx and more."));
       expect(result.text).toBe("Hear ((sfx and more.");
-      expect(assets("Hear ((sfx and more.").audio).toEqual({});
+      expect(assets(carriedText("Hear ((sfx and more.")).audio).toEqual({});
     });
   });
 });

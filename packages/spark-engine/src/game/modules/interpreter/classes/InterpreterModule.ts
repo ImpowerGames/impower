@@ -6,9 +6,14 @@ import {
   SCANNED_MARKS,
   SPAN_CLOSE,
   SPAN_END,
+  PARENTHETICAL_CLOSE,
+  PARENTHETICAL_OPEN,
   isStyleCode,
+  readDirectiveCode,
   readSpanOpen,
   readTagCode,
+  type CarriedClauses,
+  type CarriedDirective,
   scanned,
   spanStyle,
   stripStyleCodes,
@@ -39,8 +44,7 @@ import type {
 } from "../../../core/types/Instructions";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import { beatKindOfTarget } from "../../../core/constants/BEAT_KIND_OF_TARGET";
-import { getNumberValue } from "../../../core/utils/getNumberValue";
-import { getTimeValue } from "../../../core/utils/getTimeValue";
+import { getNumberValue } from "@impower/sparkdown/src/display/getNumberValue";
 import { getSynthEnvelopeDuration } from "../../audio/utils/getSynthEnvelopeDuration";
 import { pictureLineEnd, screenLineEnd, withTiming, type AnimationContext } from "../../ui/utils/lineAnimations";
 import type { InterpreterBuiltins } from "../types/InterpreterBuiltins";
@@ -49,17 +53,11 @@ import type { InstructionOptions } from "../types/InstructionOptions";
 import type { Phrase } from "../types/Phrase";
 import { stressPhrases } from "../utils/stressPhrases";
 import { Matcher } from "./helpers/Matcher";
-import {
-  directiveKind,
-  directiveOwners,
-  parseDirectiveClauses,
-  readDirective,
-  type DirectiveClause,
-  type DirectiveKind,
-} from "@impower/sparkdown/src/compiler/utils/readDirective";
+import type { DirectiveBracket } from "@impower/sparkdown/src/compiler/utils/readDirective";
+import { carryBuiltDirective } from "@impower/sparkdown/src/compiler/utils/carryDirective";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { ownList } from "../../../core/utils/ownEntry";
-import { cueVariant, readCue } from "@impower/sparkdown/src/compiler/utils/readCue";
+import { readDisplayCue, type DisplayCue } from "@impower/sparkdown/src/display/displayCue";
 import {
   type CharacterNames,
   characterNames,
@@ -71,7 +69,7 @@ export interface InterpreterConfig {}
 export interface InterpreterState {
   buffer?: Instructions[];
   box?: ShownBox;
-  routing?: { target: string; character?: string; group?: string };
+  routing?: { target: string; character?: DisplayCue; group?: string };
 }
 
 export interface Cue {
@@ -122,12 +120,7 @@ export class InterpreterModule extends Module<
   CHAR_REGEX =
     /\p{RI}\p{RI}|\p{Emoji}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})?(\u{200D}\p{Emoji}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})?)+|\p{EPres}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})?|\p{Emoji}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})|./gsu;
 
-  PARENTHETICAL_REGEX =
-    /^([ \t]*)((?:[=].*?[=]|[<].*?[>]|[ \t]*)*)([ \t]*)([(][^()]*?[)])([ \t]*)((?:[=].*?[=]|[<].*?[>]|[ \t]*)*)$/;
-
   WHITESPACE_REGEX = /[ \t\r\n]+/;
-
-  ASSET_LINE_REGEX = /^[ \t]*(?:(?:\[\[.*?\]\]|\(\(.*?\)\))[ \t]*)+$/;
 
   protected _targetPrefixMap: Record<string, string> = {};
 
@@ -316,21 +309,14 @@ export class InterpreterModule extends Module<
     return beat;
   }
 
-  protected resolveCue(characterDeclaration: string): Cue {
-    const cue = readCue(characterDeclaration);
-    const characterNameMatch = cue.name.text;
-
+  protected resolveCue(cue: DisplayCue): Cue {
     const characterMap = this.context?.["character"] as any;
     const ownCharacter = (key: string) =>
       characterMap && Object.hasOwn(characterMap, key)
         ? characterMap[key]
         : undefined;
-    const writtenName = writtenText(characterNameMatch);
-    const character = cueCharacter(
-      this.context,
-      this._characterNames,
-      characterDeclaration,
-    );
+    const writtenName = writtenText(cue.name);
+    const character = cueCharacter(this.context, this._characterNames, cue);
     const characterObj = character ? ownCharacter(character) : undefined;
     const namedByAlias =
       characterObj &&
@@ -342,22 +328,23 @@ export class InterpreterModule extends Module<
       typeof characterObj?.name === "string" &&
       characterObj.name
         ? scanned(characterObj.name)
-        : characterNameMatch;
-    const variant = cue.variant ? cueVariant(cue.variant.text) : undefined;
+        : cue.name;
     return {
       name: characterName,
-      ...(cue.directives
-        ? {
-            directives: characterDeclaration.slice(
-              cue.directives.from,
-              cue.name.from,
-            ),
-          }
-        : {}),
-      parenthetical: cue.parenthetical?.text ?? "",
-      ...(variant ? { variant } : {}),
+      ...(cue.directives ? { directives: cue.directives } : {}),
+      parenthetical: cue.parenthetical ?? "",
+      ...(cue.variant ? { variant: cue.variant } : {}),
       character: characterObj?.$name,
     };
+  }
+
+  protected parentheticalOf(line: string): string | undefined {
+    const marked = stripTagCodes(line).trim();
+    const close = marked.length - PARENTHETICAL_CLOSE.length;
+    return marked.startsWith(PARENTHETICAL_OPEN) &&
+      marked.indexOf(PARENTHETICAL_CLOSE) === close
+      ? marked.slice(PARENTHETICAL_OPEN.length, close)
+      : undefined;
   }
 
   protected liftParenthetical(
@@ -366,15 +353,15 @@ export class InterpreterModule extends Module<
     const lines = content.split("\n");
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i]!;
-      if (!stripStyleCodes(line).trim() || this.ASSET_LINE_REGEX.test(line)) {
+      if (!stripStyleCodes(line).trim()) {
         continue;
       }
-      const match = stripTagCodes(line).match(this.PARENTHETICAL_REGEX);
-      if (!match) {
+      const parenthetical = this.parentheticalOf(line);
+      if (parenthetical === undefined) {
         return null;
       }
       lines.splice(i, 1);
-      return { parenthetical: match[4] || "", rest: lines.join("\n") };
+      return { parenthetical, rest: lines.join("\n") };
     }
     return null;
   }
@@ -413,7 +400,7 @@ export class InterpreterModule extends Module<
 
   protected appendBeat(
     target: string,
-    characterDeclaration: string | undefined,
+    writtenCue: DisplayCue | undefined,
     content: string,
     choices: string[],
     pause = false,
@@ -425,9 +412,7 @@ export class InterpreterModule extends Module<
     this._state.buffer ??= [];
     const defaultTarget = this._targetPrefixMap?.[""] || "";
     const box = this._state.box;
-    const ownCue = characterDeclaration
-      ? this.resolveCue(characterDeclaration)
-      : undefined;
+    const ownCue = writtenCue ? this.resolveCue(writtenCue) : undefined;
     const speaks = Boolean(ownCue?.name || ownCue?.character);
     const directives = (ownsDirectives && ownCue?.directives) || "";
     let boxContent = content;
@@ -481,7 +466,7 @@ export class InterpreterModule extends Module<
         characterParentheticalInstructions = this.parse(
           cue.parenthetical,
           "character_parenthetical",
-          options,
+          { ...options, parenthetical: true },
         );
       }
     }
@@ -689,16 +674,14 @@ export class InterpreterModule extends Module<
     const remembered = this._state.routing;
     const inherits =
       inheritGroup != null && remembered?.group === inheritGroup;
-    let routing: { target: string; character?: string } = { target: "" };
+    let routing: { target: string; character?: DisplayCue } = { target: "" };
     if (inherits) {
       routing = { target: remembered!.target };
       if (remembered!.character) routing.character = remembered!.character;
     } else if (routed) {
-      const characterRaw = read(routed, "character");
+      const cue = readDisplayCue(read(routed, "cue"));
       routing = { target: read(routed, "target") as string };
-      if (typeof characterRaw === "string" && characterRaw) {
-        routing.character = characterRaw;
-      }
+      if (cue) routing.character = cue;
     }
     if (tables.length > 0) {
       this._state.routing = group == null ? routing : { ...routing, group };
@@ -841,11 +824,30 @@ export class InterpreterModule extends Module<
     return getSynthEnvelopeDuration(synth?.envelope);
   }
 
-  protected createImageChunk(imageTagContent: string): Chunk {
+  protected directiveChunk(directive: CarriedDirective): Chunk {
+    switch (directive.kind) {
+      case "load":
+        return this.createLoadChunk(directive);
+      case "layout":
+        return this.createLayoutChunk(directive);
+      case "cutscene":
+        return this.createCutsceneChunk(directive);
+      case "audio":
+        return this.createAudioChunk(directive);
+      default:
+        return this.createImageChunk(directive);
+    }
+  }
+
+  protected scannedDirectiveChunk(bracket: DirectiveBracket, content: string): Chunk {
+    return this.directiveChunk(carryBuiltDirective(bracket, content));
+  }
+
+  protected createImageChunk(directive: CarriedDirective): Chunk {
     const defaultLayer =
       this.context?.config?.interpreter?.fallbacks?.layer;
     const imageChunk = this.createAssetChunk(
-      imageTagContent,
+      directive,
       "image",
       "show",
       defaultLayer,
@@ -856,41 +858,34 @@ export class InterpreterModule extends Module<
     return imageChunk;
   }
 
-  protected createLayoutChunk(layoutTagContent: string): Chunk {
-    const verb = layoutTagContent.replaceAll("\t", " ").trim().split(" ")[0];
+  protected createLayoutChunk(directive: CarriedDirective): Chunk {
     const layoutChunk =
-      verb === LayoutVerb.navigate
-        ? this.createNavigateChunk(layoutTagContent)
-        : this.createAssetChunk(
-            layoutTagContent,
-            "layout",
-            LayoutVerb.open,
-            "",
-          );
+      directive.control === LayoutVerb.navigate
+        ? this.createNavigateChunk(directive)
+        : this.createAssetChunk(directive, "layout", LayoutVerb.open, "");
     this.applyScreenWaitDuration(layoutChunk);
     return layoutChunk;
   }
 
-  protected createNavigateChunk(navigateTagContent: string): Chunk {
-    const reading = readDirective("image", navigateTagContent, "layout");
+  protected createNavigateChunk(directive: CarriedDirective): Chunk {
     return {
       tag: "layout",
       control: LayoutVerb.navigate,
-      target: reading.target?.text ?? "",
-      assets: reading.destination ? [reading.destination.text] : [],
-      ...this.assetClauses("layout", reading.clauses),
+      target: directive.target ?? "",
+      assets: directive.destination ? [directive.destination] : [],
+      ...this.carriedClauses(directive),
       duration: 0,
       speed: 1,
     };
   }
 
-  protected createLoadChunk(loadTagContent: string): Chunk {
-    return this.createAssetChunk(loadTagContent, "load", "load", "");
+  protected createLoadChunk(directive: CarriedDirective): Chunk {
+    return this.createAssetChunk(directive, "load", "load", "");
   }
 
-  protected createCutsceneChunk(cutsceneTagContent: string): Chunk {
+  protected createCutsceneChunk(directive: CarriedDirective): Chunk {
     const cutsceneChunk = this.createAssetChunk(
-      cutsceneTagContent,
+      directive,
       "cutscene",
       "play",
       "",
@@ -934,11 +929,11 @@ export class InterpreterModule extends Module<
     return Math.max(travel, pictureLineEnd(this.context as unknown as AnimationContext, instruction));
   }
 
-  protected createAudioChunk(audioTagContent: string): Chunk {
+  protected createAudioChunk(directive: CarriedDirective): Chunk {
     const defaultChannel =
       this.context?.config?.interpreter?.fallbacks?.channel;
     const audioChunk = this.createAssetChunk(
-      audioTagContent,
+      directive,
       "audio",
       "play",
       defaultChannel,
@@ -959,63 +954,39 @@ export class InterpreterModule extends Module<
   }
 
   protected createAssetChunk(
-    assetTagContent: string,
+    directive: CarriedDirective,
     tag: string,
     defaultControl: string,
     defaultTarget: string | undefined,
   ): Chunk {
-    const kind = tag as DirectiveKind;
-    const reading = readDirective(kind === "audio" ? "audio" : "image", assetTagContent, kind);
-    const { clauses, ...owned } = this.assetClauses(kind, reading.clauses);
-    const framing = kind === "image" ? reading.clauses.findLast((clause) => clause.word.text === "to") : undefined;
-    if (framing) {
-      clauses["to"] = framing.value?.text;
-    }
     return {
       tag,
-      control: reading.control?.text ?? defaultControl,
-      target: reading.target?.text ?? defaultTarget,
-      assets: reading.names.map((name) => name.text),
-      clauses,
-      ...owned,
+      control: directive.control ?? defaultControl,
+      target: directive.target ?? defaultTarget,
+      assets: [...directive.names],
+      ...this.carriedClauses(directive),
       duration: 0,
       speed: 1,
     };
   }
 
-  protected assetClauses(
-    kind: DirectiveKind,
-    parsed: readonly DirectiveClause<{ text: string }>[],
+  protected carriedClauses(
+    directive: CarriedDirective,
   ): { clauses: Record<string, unknown>; with?: WithInstruction[] } {
-    const owners = directiveOwners(kind, parsed);
-    const entries = owners.withs.flatMap((entry): WithInstruction[] =>
-      entry.name
-        ? [{ name: entry.name.text, ...this.assetClauseValues(entry.clauses) }]
-        : [],
-    );
+    const values = (clauses: CarriedClauses): Record<string, unknown> =>
+      Object.fromEntries(
+        Object.entries(clauses).map(([key, value]) => [key, value ?? undefined]),
+      );
     return {
-      clauses: this.assetClauseValues(owners.line),
-      ...(entries.length > 0 ? { with: entries } : {}),
+      clauses: values(directive.clauses),
+      ...(directive.with
+        ? {
+            with: directive.with.map(
+              (entry) => ({ name: entry.name, ...values(entry.clauses) }) as WithInstruction,
+            ),
+          }
+        : {}),
     };
-  }
-
-  protected parseAssetClauses(args: string[]): Record<string, unknown> {
-    return this.assetClauseValues(parseDirectiveClauses(args.map((text) => ({ text }))));
-  }
-
-  protected assetClauseValues(parsed: readonly DirectiveClause<{ text: string }>[]): Record<string, unknown> {
-    const clauses: Record<string, unknown> = {};
-    for (const { word, takesValue, value } of parsed) {
-      const key = word.text;
-      clauses[key] = !takesValue
-        ? true
-        : key === "after" || key === "over"
-          ? getTimeValue(value?.text)
-          : key === "to"
-            ? getNumberValue(value?.text)
-            : value?.text;
-    }
-    return clauses;
   }
 
   protected timedEntries(
@@ -1191,6 +1162,16 @@ export class InterpreterModule extends Module<
 
       const chars = textLine.match(this.CHAR_REGEX);
       if (chars) {
+        const playDirective = (chunk: Chunk, next: number): number => {
+          const phrase = { target: chunk.target, chunks: [chunk] };
+          linePhrases.push(phrase);
+          allPhrases.push(phrase);
+          startNewPhrase();
+          while (next < chars.length && this.isSpace(chars[next])) {
+            next += 1;
+          }
+          return next;
+        };
         for (let i = 0; i < chars.length; ) {
           const char = chars[i] ?? "";
           const nextChar = chars[i + 1] ?? "";
@@ -1198,6 +1179,11 @@ export class InterpreterModule extends Module<
           if (tagCode) {
             i = tagCode.next;
             actOnTag(tagCode.content);
+            continue;
+          }
+          const directiveCode = readDirectiveCode(chars, i);
+          if (directiveCode) {
+            i = playDirective(this.directiveChunk(directiveCode.directive), directiveCode.next);
             continue;
           }
           if (isStyleCode(char)) {
@@ -1229,74 +1215,25 @@ export class InterpreterModule extends Module<
                 escaped = true;
                 continue;
               }
-              if (char === "[" && nextChar === "[") {
-                let imageTagContent = "";
+              const bracket =
+                scanning && char === "[" && nextChar === "["
+                  ? ("image" as const)
+                  : scanning && char === "(" && nextChar === "("
+                    ? ("audio" as const)
+                    : undefined;
+              if (bracket) {
+                const closer = bracket === "image" ? "]" : ")";
+                let content = "";
                 let closed = false;
                 const startIndex = i;
                 i += 2;
                 while (i < chars.length) {
-                  if (chars[i] === "]" && chars[i + 1] === "]") {
+                  if (chars[i] === closer && chars[i + 1] === closer) {
                     closed = true;
-                    const kind = directiveKind("image", imageTagContent);
-                    const directiveChunk =
-                      kind === "load"
-                        ? this.createLoadChunk(imageTagContent)
-                        : kind === "layout"
-                          ? this.createLayoutChunk(imageTagContent)
-                          : kind === "cutscene"
-                            ? this.createCutsceneChunk(imageTagContent)
-                            : this.createImageChunk(imageTagContent);
-                    const phrase = {
-                      target: directiveChunk.target,
-                      chunks: [directiveChunk],
-                    };
-                    linePhrases.push(phrase);
-                    allPhrases.push(phrase);
-                    startNewPhrase();
-                    i += 2;
-                    while (i < chars.length) {
-                      if (!this.isSpace(chars[i])) {
-                        break;
-                      }
-                      i += 1;
-                    }
+                    i = playDirective(this.scannedDirectiveChunk(bracket, content), i + 2);
                     break;
                   }
-                  imageTagContent += chars[i];
-                  i += 1;
-                }
-                if (!closed) {
-                  i = startIndex;
-                  escaped = true;
-                }
-                continue;
-              }
-              if (char === "(" && nextChar === "(") {
-                let audioTagContent = "";
-                let closed = false;
-                const startIndex = i;
-                i += 2;
-                while (i < chars.length) {
-                  if (chars[i] === ")" && chars[i + 1] === ")") {
-                    closed = true;
-                    const audioChunk = this.createAudioChunk(audioTagContent);
-                    const phrase = {
-                      target: audioChunk.target,
-                      chunks: [audioChunk],
-                    };
-                    linePhrases.push(phrase);
-                    allPhrases.push(phrase);
-                    startNewPhrase();
-                    i += 2;
-                    while (i < chars.length) {
-                      if (!this.isSpace(chars[i])) {
-                        break;
-                      }
-                      i += 1;
-                    }
-                    break;
-                  }
-                  audioTagContent += chars[i];
+                  content += chars[i];
                   i += 1;
                 }
                 if (!closed) {
@@ -1575,7 +1512,7 @@ export class InterpreterModule extends Module<
     const lines = trimStyled(content ?? "").split("\n");
     for (let l = 0; l < lines.length; l += 1) {
       const line = trimStyled(lines[l]!, { end: false });
-      if (stripTagCodes(line).match(this.PARENTHETICAL_REGEX)) {
+      if (options?.parenthetical || this.parentheticalOf(line) !== undefined) {
         alignModifier = "center";
         speedModifier = 0;
         processLine(line, textTarget);

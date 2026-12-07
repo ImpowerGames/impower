@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { createSceneAssetCapture } from "../../src/compiler/types/SceneAssets";
 import { scanAssetDirectives } from "../../src/compiler/utils/scanAssetDirectives";
+import { carriedText } from "../display-transport/carriedText";
+import { DIRECTIVE } from "../../src/display/displayStyle";
 
-const scan = (text: string) => {
+const scanText = (text: string) => {
   const capture = createSceneAssetCapture();
   const beat = scanAssetDirectives(text, 0, capture);
   return { capture, beat };
+};
+
+const scan = (text: string) => {
+  const carried = carriedText(text);
+  const found = scanText(carried);
+  if (carried.includes(DIRECTIVE)) {
+    expect(found).toEqual(scanText(text));
+  }
+  return found;
 };
 
 describe("scanAssetDirectives", () => {
@@ -97,16 +108,22 @@ describe("scanAssetDirectives", () => {
   });
 
   it("skips escaped and raw brackets", () => {
-    const { capture, beat } = scan("\\[[not a directive]] `[[nor this]]`");
+    const { capture, beat } = scanText("\\[[not a directive]] `[[nor this]]`");
     expect(beat).toBeUndefined();
     expect(capture.dynamic).toBe(false);
   });
 
   it("accumulates beats on the capture in call order", () => {
     const capture = createSceneAssetCapture();
-    scanAssetDirectives("[[show backdrop a]]", 0, capture);
+    scanAssetDirectives(carriedText("[[show backdrop a]]"), 0, capture);
     scanAssetDirectives("plain text", 1, capture);
-    scanAssetDirectives("((play music b))", 2, capture);
+    scanAssetDirectives(carriedText("((play music b))"), 2, capture);
     expect(capture.beats.map((b) => b.address)).toEqual([0, 2]);
+  });
+
+  it("reads a carried directive and leaves a later unclosed opener dynamic", () => {
+    const { capture, beat } = scan("[[show portrait bunny]] [[show backdrop room:");
+    expect(beat?.image).toEqual(["bunny"]);
+    expect(capture.dynamicBases).toEqual(["room"]);
   });
 });

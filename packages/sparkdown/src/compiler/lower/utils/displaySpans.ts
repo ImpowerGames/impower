@@ -1,10 +1,14 @@
 import { type SyntaxNode } from "@lezer/common";
 import {
+  PARENTHETICAL_CLOSE,
+  PARENTHETICAL_OPEN,
   SPAN_CLOSE,
   SPAN_END,
+  directiveCode,
   spanOpen,
   tagCode,
 } from "../../../display/displayStyle";
+import { carryDirective } from "../../utils/carryDirective";
 import { findChildByName } from "../../utils/findChildByName";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
@@ -40,6 +44,11 @@ const RAW_SPANS: ReadonlySet<string> = nodeNameSet([
 
 const LITERAL_BRACKETS: ReadonlySet<string> = new Set(["(", "["]);
 
+const DIRECTIVE_NODES: ReadonlySet<string> = nodeNameSet([
+  "ImageCommand",
+  "AudioCommand",
+]);
+
 export interface SpanCode {
   at: number;
   code: string;
@@ -66,7 +75,8 @@ export function collectDisplaySpans(
   to: number,
   ctx: SourceReader,
   isOpaque: (node: SyntaxNode) => boolean = () => false,
-  escapeLiteralOpeners = false,
+  played = false,
+  escapeLiterals = played,
 ): DisplaySpans {
   const codes: SpanCode[] = [];
   const marks: { from: number; to: number }[] = [];
@@ -78,7 +88,7 @@ export function collectDisplaySpans(
     if (node.to <= from || node.from >= to) return;
     if (node !== root && isOpaque(node)) return;
     if (
-      escapeLiteralOpeners &&
+      escapeLiterals &&
       !raw &&
       node.name === "Punctuation" &&
       node.from >= from &&
@@ -89,11 +99,23 @@ export function collectDisplaySpans(
       return;
     }
     if (node.name === "LiteralDirectiveOpener") {
-      if (!escapeLiteralOpeners) return;
+      if (!escapeLiterals) return;
       for (let at = Math.max(node.from, from); at < Math.min(node.to, to); at += 1) {
         codes.push({ at, code: "\\", closes: false, depth });
       }
       return;
+    }
+    if (played && DIRECTIVE_NODES.has(node.name) && node.from >= from) {
+      const carried = carryDirective(node, ctx.read);
+      if (carried && carried.to <= to) {
+        hide(node.from, carried.to);
+        codes.push({ at: node.from, code: directiveCode(carried.directive), closes: false, depth });
+        return;
+      }
+    }
+    if (played && node.name === "ParentheticalLineContent" && node.from >= from && node.to <= to) {
+      codes.push({ at: node.from, code: PARENTHETICAL_OPEN, closes: false, depth });
+      codes.push({ at: node.to, code: PARENTHETICAL_CLOSE, closes: true, depth });
     }
     if (node.name === "TextCommand" && node.from >= from && node.to <= to) {
       hide(node.from, node.to);
@@ -214,9 +236,10 @@ export function readStyledSource(
   from: number,
   to: number,
   ctx: SourceReader,
-  escapeLiteralOpeners = false,
+  played = false,
+  escapeLiterals = played,
 ): string {
-  return writeStyledRange(collectDisplaySpans(root, from, to, ctx, undefined, escapeLiteralOpeners), from, to, ctx);
+  return writeStyledRange(collectDisplaySpans(root, from, to, ctx, undefined, played, escapeLiterals), from, to, ctx);
 }
 
 export function trimEndBeforeSpanEnds(raw: string): string {

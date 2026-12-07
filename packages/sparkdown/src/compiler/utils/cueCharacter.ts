@@ -1,5 +1,4 @@
 import { writtenText } from "../../display/displayStyle";
-import { readCue } from "./readCue";
 
 export type CharacterNames = Record<string, string>;
 
@@ -31,17 +30,16 @@ export const characterNames = (
 export const cueCharacter = (
   context: Record<string, any> | undefined,
   names: CharacterNames,
-  cue: string,
+  cue: { name: string; speaker?: string },
 ): string | undefined => {
   const characters = context?.["character"];
   const own = (key: string) =>
     characters && Object.hasOwn(characters, key) && characters[key]
       ? key
       : undefined;
-  const reading = readCue(cue);
-  if (reading.speaker) {
-    return own(reading.speaker.text);
+  if (cue.speaker) {
+    return own(cue.speaker);
   }
-  const written = writtenText(reading.name.text);
+  const written = writtenText(cue.name);
   return own(written) ?? own(names[written] || "");
 };

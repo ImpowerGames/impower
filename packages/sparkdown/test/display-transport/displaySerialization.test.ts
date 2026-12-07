@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { ObjectValue, StringValue } from "../../src/runtime/Value";
+import { cueTableFields } from "./writtenCue";
 import {
   SCAN_CLOSE,
   SCAN_OPEN,
@@ -261,13 +262,13 @@ describe("a save whose tag codes hold a value after a colon (#2391)", () => {
     );
     const storyA = testStory(compiled);
     storyA.Continue();
-    const cue = String(field(storyA.currentDisplayInstructions[0]!, "character"));
+    const cue = String(cueTableFields(storyA.currentDisplayInstructions[0]!)?.parenthetical);
     expect(cue).toContain(tagCode("color=red"));
     const json = JSON.stringify(colonCodes(JSON.parse(storyA.state.ToJson() as string)));
     expect(json).toContain(tagCode("color:red"));
     const storyB = testStory(compiled);
     storyB.state.LoadJson(json);
-    expect(String(field(storyB.currentDisplayInstructions[0]!, "character"))).toBe(cue);
+    expect(String(cueTableFields(storyB.currentDisplayInstructions[0]!)?.parenthetical)).toBe(cue);
   });
 
   test("reads a known tag written with a colon in a saved string with an equals sign", () => {

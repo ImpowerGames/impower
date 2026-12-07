@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
 import { characterNames, cueCharacter } from "../../src/compiler/utils/cueCharacter";
-import { readCue } from "../../src/compiler/utils/readCue";
+import { treeCueParts } from "./cueParts";
 import { compileScript, MAIN_URI } from "../program/programHarness";
 
 const DEFS = `define ada as character with
@@ -73,7 +73,7 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     expect(cue).toEqual({ DialogueCharacterDirectives: directives, DialogueCharacterName: name });
     expect(warnings(messages)).toEqual([]);
     const context = (program as any).context;
-    expect(cueCharacter(context, characterNames(context), line)).toBe("ada");
+    expect(cueCharacter(context, characterNames(context), { name })).toBe("ada");
   });
 
   test.each([
@@ -191,7 +191,6 @@ describe("a dialogue line that starts with directives keeps its character (#3148
   test("an unclosed opener followed by backslashes is given up in one pass", () => {
     const cue = `[[Draft ${"\\".repeat(40)} ADA`;
     const started = performance.now();
-    expect(readCue(cue).name.text).toBe(cue);
     const source = `scene start\n  ${cue}: Hello.\nend\n`;
     const names: string[] = [];
     createSparkdownParser()
@@ -219,15 +218,8 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     [`[[show illustration a] ADA`, { name: "[[show illustration a] ADA" }],
     [`[[show illustration a # x\\]]] ADA`, { directives: "[[show illustration a # x\\]]", name: "] ADA" }],
     [`[[open hud # note:# later]] ADA`, { name: "[[open hud" }],
-  ])("readCue reads `%s` as the grammar does", (cue, expected) => {
-    const reading = readCue(cue);
-    const parts = Object.fromEntries(
-      Object.entries(reading).map(([key, part]) => {
-        expect(cue.slice(part.from, part.to)).toBe(part.text);
-        return [key, part.text];
-      }),
-    );
-    expect(parts).toEqual(expected);
+  ])("the grammar reads the cue `%s` into its parts", (cue, expected) => {
+    expect(treeCueParts(cue)).toEqual(expected);
   });
 
   test.each([

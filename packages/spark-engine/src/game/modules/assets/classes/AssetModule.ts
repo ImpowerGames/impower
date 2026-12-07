@@ -8,7 +8,7 @@ import { Module } from "../../../core/classes/Module";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
 import { type LoadInstruction } from "../../../core/types/Instruction";
 import { type Instructions } from "../../../core/types/Instructions";
-import { getTimeValue } from "../../../core/utils/getTimeValue";
+import { getTimeValue } from "@impower/sparkdown/src/display/getTimeValue";
 import type { AssetsBuiltins, AssetsConfig } from "../types/AssetsBuiltins";
 import { assetItemKey, type AssetItem } from "../types/AssetItem";
 import { type LoadAssetsResult } from "../types/LoadAssetsResult";

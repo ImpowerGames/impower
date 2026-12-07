@@ -26,8 +26,38 @@
                   "value": {
                     "type": "StringExpression",
                     "content": [
-                      "[[show backdrop rooftop_night]]",
-                      "((play music stars))"
+                      {
+                        "written": "[[show backdrop rooftop_night]]",
+                        "directives": [
+                          {
+                            "written": "[[show backdrop rooftop_night]]",
+                            "bracket": "image",
+                            "kind": "image",
+                            "control": "show",
+                            "target": "backdrop",
+                            "names": [
+                              "rooftop_night"
+                            ],
+                            "clauses": {}
+                          }
+                        ]
+                      },
+                      {
+                        "written": "((play music stars))",
+                        "directives": [
+                          {
+                            "written": "((play music stars))",
+                            "bracket": "audio",
+                            "kind": "audio",
+                            "control": "play",
+                            "target": "music",
+                            "names": [
+                              "stars"
+                            ],
+                            "clauses": {}
+                          }
+                        ]
+                      }
                     ]
                   }
                 }

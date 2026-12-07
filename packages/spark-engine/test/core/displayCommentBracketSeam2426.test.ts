@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { CarriedDirective } from "@impower/sparkdown/src/display/displayStyle";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks } from "../ui/harness/uiTestHarness";
 
@@ -12,9 +13,9 @@ async function chunksOf(line: string): Promise<{ audio: string[]; image: string[
     ["createImageChunk", seen.image],
   ] as const) {
     const original = interpreter[name].bind(interpreter);
-    interpreter[name] = (content: string) => {
-      list.push(content);
-      return original(content);
+    interpreter[name] = (directive: CarriedDirective) => {
+      list.push(directive.written.slice(2, -2));
+      return original(directive);
     };
   }
   await harness.preview(0);

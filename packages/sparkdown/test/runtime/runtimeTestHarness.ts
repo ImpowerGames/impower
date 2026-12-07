@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { testCompiler, testStory, type TestStory } from "../engineUnderTest";
+import { writtenCueOf } from "../display-transport/writtenCue";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FIXTURE_ROOT = join(__dirname, "fixtures");
@@ -224,11 +225,11 @@ export function displayRouting(
 ): { target?: string; character?: string }[] {
   return story.currentDisplayInstructions.map((table) => {
     const routing: { target?: string; character?: string } = {};
-    for (const key of ["target", "character"] as const) {
-      const value = (table.value?.get(key) as { value?: unknown } | undefined)
-        ?.value;
-      if (typeof value === "string") routing[key] = value;
-    }
+    const target = (table.value?.get("target") as { value?: unknown } | undefined)
+      ?.value;
+    if (typeof target === "string") routing.target = target;
+    const character = writtenCueOf(table);
+    if (character !== undefined) routing.character = character;
     return routing;
   });
 }

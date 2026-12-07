@@ -106,15 +106,6 @@ export function codeWrittenTags(text: string): string {
       i += 2;
       continue;
     }
-    const directive = literal ? "" : c + (text[i + 1] ?? "");
-    if (directive === "[[" || directive === "((") {
-      const end = text.indexOf(directive === "[[" ? "]]" : "))", i + 2);
-      if (end >= 0) {
-        out += text.slice(i, end + 2);
-        i = end + 2;
-        continue;
-      }
-    }
     if (!literal && c === "<" && !/^\s?$/.test(text[i + 1] ?? "")) {
       const tag = /^<([^>:=\n]*)(?:[:=]([^>\n]*))?>/.exec(text.slice(i));
       const control = tag?.[1]?.trimEnd() ?? "";

@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { carryBuiltDirective } from "@impower/sparkdown/src/compiler/utils/carryDirective";
 import { newGame } from "../harness/startingValuesGame";
 import { compilePrelude } from "../harness/compilePrelude";
 import { requireChunks } from "../harness/compileProgram";
@@ -51,8 +52,8 @@ describe("the compiled prelude is the only source of the builtin values the modu
       ),
     );
     const interpreter = game.module.interpreter;
-    expect(interpreter.createImageChunk("cat").target).toBe("backdrop");
-    expect(interpreter.createAudioChunk("meow").target).toBeUndefined();
+    expect(interpreter.createImageChunk(carryBuiltDirective("image", "cat")).target).toBe("backdrop");
+    expect(interpreter.createAudioChunk(carryBuiltDirective("audio", "meow")).target).toBeUndefined();
   });
 
   test("changed typewriter, audio, metadata and world values reach the game context", () => {

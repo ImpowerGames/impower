@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { readCue } from "../../src/compiler/utils/readCue";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import { compileScript, errorsOf, MAIN_URI, storyBeats } from "../program/programHarness";
+import { writtenCue } from "../display-transport/writtenCue";
 
 const DEFS = `define ada as character with
   name = "ADA"
@@ -23,7 +23,11 @@ end
   expect(errors).toEqual([]);
   const characters = beats
     .flatMap((beat) => beat.tables as [string, unknown][][])
-    .flatMap((table) => table.filter(([key]) => key === "character").map(([, value]) => value));
+    .flatMap((table) =>
+      table
+        .filter(([key]) => key === "cue")
+        .map(([, value]) => writtenCue(Object.fromEntries(value as [string, string][]))),
+    );
   expect(characters).toHaveLength(1);
   return characters[0];
 }
@@ -68,16 +72,5 @@ end
       .filter((d) => (typeof d.message === "string" ? d.message : d.message.value) === "A variant uses letters, digits and `_`.")
       .map((d) => ({ line: d.range.start.line, text: line.slice(d.range.start.character - 2, d.range.end.character - 2) }));
     expect(warnings).toEqual([{ line: lineIndex, text: written }]);
-  });
-
-  test.each([
-    ["a line separator", " "],
-    ["a paragraph separator", " "],
-  ])("the game reads the cue after leading directives joined by %s, as VS Code's grammar does", (_label, separator) => {
-    const header = `[[show illustration a]]${separator}[[animate backdrop with shake]] ADA [angry]`;
-    const reading = readCue(` ${header}`);
-    expect(reading.directives?.text).toBe(`[[show illustration a]]${separator}[[animate backdrop with shake]]`);
-    expect(reading.name.text).toBe("ADA");
-    expect(reading.variant?.text).toBe("angry");
   });
 });

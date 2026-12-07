@@ -4,6 +4,7 @@ import {
   type SceneBeat,
 } from "../compiler/types/SceneAssets";
 import { scanAssetDirectives } from "../compiler/utils/scanAssetDirectives";
+import { DIRECTIVE } from "../display/displayStyle";
 import { CALL_TUNNEL, Op, flagsOf, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import { SymbolKind } from "./ProgramSymbols";
@@ -78,7 +79,7 @@ export const captureProgramAssets = (
         case Op.Str:
         case Op.Text: {
           const text = strings[arg];
-          if (text && (text.includes("[[") || text.includes("(("))) {
+          if (text && (text.includes(DIRECTIVE) || text.includes("[[") || text.includes("(("))) {
             const address = addressOf(id, beat >= 0 ? beat : offset);
             const before = capture.beats.at(-1);
             const scanned = scanAssetDirectives(text, address, capture);

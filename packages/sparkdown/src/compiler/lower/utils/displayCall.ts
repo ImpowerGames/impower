@@ -15,6 +15,7 @@ import {
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { ChoiceStartEcho } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import { SCAN_CLOSE, SCAN_OPEN } from "../../../display/displayStyle";
+import { DISPLAY_CUE_FIELDS, type DisplayCue } from "../../../display/displayCue";
 import type { LowerContext } from "../context";
 import { stampDebugMetadata } from "./debugMetadata";
 
@@ -26,7 +27,7 @@ export class ContinuationGroup extends Text {
 
 export function buildDisplayCall(
   target: string | undefined,
-  character: string | undefined,
+  cue: DisplayCue | undefined,
   body: ParsedObject[],
   range: { from: number; to: number } | null,
   ctx: LowerContext,
@@ -52,11 +53,18 @@ export function buildDisplayCall(
       ),
     );
   }
-  if (character) {
+  if (cue) {
     entries.push(
       new ObjectExpressionEntry(
-        "character",
-        new StringExpression([new Text(character)]),
+        "cue",
+        new ObjectExpression(
+          DISPLAY_CUE_FIELDS.flatMap((field) => {
+            const value = cue[field];
+            return value
+              ? [new ObjectExpressionEntry(field, new StringExpression([new Text(value)]))]
+              : [];
+          }),
+        ),
       ),
     );
   }

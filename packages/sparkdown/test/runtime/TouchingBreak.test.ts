@@ -5,6 +5,7 @@ import {
   makeRuntimeStoryFromSource,
 } from "./runtimeTestHarness";
 import type { TestStory } from "../engineUnderTest";
+import { writtenCueOf } from "../display-transport/writtenCue";
 
 interface Step {
   text: string;
@@ -25,11 +26,13 @@ function steps(story: TestStory): Step[] {
     for (const table of story.currentDisplayInstructions) {
       const read = (key: string) =>
         (table.value?.get(key) as { value?: unknown } | undefined)?.value;
-      for (const key of ["target", "character"] as const) {
-        const value = read(key);
-        if (typeof value === "string" && step[key] === undefined) {
-          step[key] = value;
-        }
+      const target = read("target");
+      if (typeof target === "string" && step.target === undefined) {
+        step.target = target;
+      }
+      const character = writtenCueOf(table);
+      if (character !== undefined && step.character === undefined) {
+        step.character = character;
       }
       for (const key of ["pause", "extend", "continues"] as const) {
         if (read(key) === true) step[key] = true;
@@ -296,7 +299,7 @@ describe("a `>` break that touches the words around it", () => {
   test("a cue's `[>]` is a character position, not a break", () => {
     const { steps: shown } = run(`HERO [>]:\n  Hi.\n`);
     expect(shown).toEqual([
-      { text: "Hi.\n", target: "dialogue", character: "HERO [>]" },
+      { text: "Hi.\n", target: "dialogue", character: "HERO [right]" },
     ]);
   });
 });

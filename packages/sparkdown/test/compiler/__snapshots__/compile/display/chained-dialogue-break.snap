@@ -31,11 +31,19 @@
                   }
                 },
                 {
-                  "key": "character",
+                  "key": "cue",
                   "value": {
-                    "type": "StringExpression",
-                    "content": [
-                      "RAFFLES"
+                    "type": "ObjectExpression",
+                    "entries": [
+                      {
+                        "key": "name",
+                        "value": {
+                          "type": "StringExpression",
+                          "content": [
+                            "RAFFLES"
+                          ]
+                        }
+                      }
                     ]
                   }
                 },
@@ -77,11 +85,19 @@
                   }
                 },
                 {
-                  "key": "character",
+                  "key": "cue",
                   "value": {
-                    "type": "StringExpression",
-                    "content": [
-                      "RAFFLES"
+                    "type": "ObjectExpression",
+                    "entries": [
+                      {
+                        "key": "name",
+                        "value": {
+                          "type": "StringExpression",
+                          "content": [
+                            "RAFFLES"
+                          ]
+                        }
+                      }
                     ]
                   }
                 },

@@ -1,7 +1,7 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { PICTURE_ELEMENT_NAME, sameTargetElement } from "@impower/sparkdown/src/compiler/utils/elementMatch";
 import type { ImageInstruction, WithInstruction } from "../../../core/types/Instruction";
-import { getTimeValue } from "../../../core/utils/getTimeValue";
+import { getTimeValue } from "@impower/sparkdown/src/display/getTimeValue";
 import { presenceStyleBlocks } from "../../../core/utils/presenceStyleBlocks";
 import type { LineAnimation } from "../classes/messages/WriteImageMessage";
 import type { Animation } from "../types/Animation";

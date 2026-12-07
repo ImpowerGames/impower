@@ -32,6 +32,7 @@ import { scopeDefineInstances } from "../../src/compiler/utils/scopeDefineInstan
 import { createLowerContextFromSource } from "../../src/compiler/lower/context";
 import { lower } from "../../src/compiler/lower/lower";
 import { SparkdownSyntaxNodeRef } from "../../src/compiler/types/SparkdownSyntaxNodeRef";
+import { carriedDirectives, DIRECTIVE, writtenText } from "../../src/display/displayStyle";
 import { parseSource } from "./grammarSnapshot";
 
 interface LoweredEntry {
@@ -257,7 +258,11 @@ function expressionToJson(expr: Expression | null | undefined): unknown {
       type: "StringExpression",
       content:
         expr.content?.map((c) => {
-          if (c instanceof Text) return c.text;
+          if (c instanceof Text) {
+            return c.text.includes(DIRECTIVE)
+              ? { written: writtenText(c.text), directives: carriedDirectives(c.text) }
+              : c.text;
+          }
           if (c instanceof Expression) return expressionToJson(c);
           return { type: c.constructor.name };
         }) ?? [],

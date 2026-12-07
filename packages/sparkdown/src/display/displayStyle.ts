@@ -1,3 +1,5 @@
+import type { DirectiveBracket, DirectiveKind } from "../compiler/utils/readDirective";
+
 export const SCANNED_MARKS: readonly string[] = ["^", "*", "_", "~~", "::"];
 
 const SCAN_OPEN_POINT = 0xe000;
@@ -5,6 +7,10 @@ const SCAN_CLOSE_POINT = 0xe001;
 const SPAN_CLOSE_POINT = 0xe002;
 const SPAN_END_POINT = 0xe003;
 const TAG_POINT = 0xe004;
+const DIRECTIVE_POINT = 0xe005;
+const PARENTHETICAL_OPEN_POINT = 0xe006;
+const PARENTHETICAL_CLOSE_POINT = 0xe007;
+const SINGLE_CODES = 8;
 const SPAN_KIND_BASE = 0xe010;
 const LENGTH_DIGIT_BASE = 0xe020;
 const LENGTH_DIGITS = 32;
@@ -16,22 +22,29 @@ export const SCAN_CLOSE = String.fromCharCode(SCAN_CLOSE_POINT);
 export const SPAN_CLOSE = String.fromCharCode(SPAN_CLOSE_POINT);
 export const SPAN_END = String.fromCharCode(SPAN_END_POINT);
 export const TAG = String.fromCharCode(TAG_POINT);
+export const DIRECTIVE = String.fromCharCode(DIRECTIVE_POINT);
+export const PARENTHETICAL_OPEN = String.fromCharCode(PARENTHETICAL_OPEN_POINT);
+export const PARENTHETICAL_CLOSE = String.fromCharCode(PARENTHETICAL_CLOSE_POINT);
 
 const SPAN_MARK_CHARACTERS = ["*", "_", "^", "~", ":", "`"];
 
 const range = (from: number, count: number) =>
   `${String.fromCharCode(from)}-${String.fromCharCode(from + count - 1)}`;
-const STYLE_CODE_CLASS = `[${range(SCAN_OPEN_POINT, 5)}${range(SPAN_KIND_BASE, SPAN_MARK_CHARACTERS.length)}${range(LENGTH_DIGIT_BASE, LENGTH_DIGITS)}${range(TAG_BYTE_BASE, TAG_BYTES)}]`;
+const STYLE_CODE_CLASS = `[${range(SCAN_OPEN_POINT, SINGLE_CODES)}${range(SPAN_KIND_BASE, SPAN_MARK_CHARACTERS.length)}${range(LENGTH_DIGIT_BASE, LENGTH_DIGITS)}${range(TAG_BYTE_BASE, TAG_BYTES)}]`;
 const STYLE_CODE = new RegExp(STYLE_CODE_CLASS);
 const STYLE_CODES = new RegExp(STYLE_CODE_CLASS, "g");
 const TAG_CODE = new RegExp(`${TAG}[${range(TAG_BYTE_BASE, TAG_BYTES)}]*`, "g");
 
-export function tagCode(content: string): string {
-  let code = TAG;
+const byteCode = (marker: string, content: string): string => {
+  let code = marker;
   for (const byte of new TextEncoder().encode(content)) {
     code += String.fromCharCode(TAG_BYTE_BASE + byte);
   }
   return code;
+};
+
+export function tagCode(content: string): string {
+  return byteCode(TAG, content);
 }
 
 const tagByte = (character: string | undefined): number => {
@@ -41,11 +54,12 @@ const tagByte = (character: string | undefined): number => {
     : -1;
 };
 
-export function readTagCode(
+const readByteCode = (
+  marker: string,
   characters: ArrayLike<string>,
   index: number,
-): { content: string; next: number } | undefined {
-  if (characters[index] !== TAG) return undefined;
+): { content: string; next: number } | undefined => {
+  if (characters[index] !== marker) return undefined;
   const bytes: number[] = [];
   let next = index + 1;
   for (let byte = tagByte(characters[next]); byte >= 0; byte = tagByte(characters[next])) {
@@ -53,10 +67,58 @@ export function readTagCode(
     next++;
   }
   return { content: new TextDecoder().decode(Uint8Array.from(bytes)), next };
+};
+
+export function readTagCode(
+  characters: ArrayLike<string>,
+  index: number,
+): { content: string; next: number } | undefined {
+  return readByteCode(TAG, characters, index);
 }
 
 export function isTagCodeCharacter(character: string): boolean {
   return character === TAG || tagByte(character) >= 0;
+}
+
+export type CarriedClauseValue = string | number | true | null;
+
+export type CarriedClauses = Record<string, CarriedClauseValue>;
+
+export interface CarriedWith {
+  name: string;
+  clauses: CarriedClauses;
+}
+
+export interface CarriedDirective {
+  written: string;
+  bracket: DirectiveBracket;
+  kind: DirectiveKind;
+  control?: string;
+  target?: string;
+  names: string[];
+  destination?: string;
+  clauses: CarriedClauses;
+  with?: CarriedWith[];
+}
+
+export function directiveCode(directive: CarriedDirective): string {
+  return byteCode(DIRECTIVE, JSON.stringify(directive));
+}
+
+export function readDirectiveCode(
+  characters: ArrayLike<string>,
+  index: number,
+): { directive: CarriedDirective; next: number } | undefined {
+  const code = readByteCode(DIRECTIVE, characters, index);
+  return code && { directive: JSON.parse(code.content) as CarriedDirective, next: code.next };
+}
+
+export function carriedDirectives(text: string): CarriedDirective[] {
+  const directives: CarriedDirective[] = [];
+  for (let at = text.indexOf(DIRECTIVE); at >= 0; at = text.indexOf(DIRECTIVE, at + 1)) {
+    directives.push(readDirectiveCode(text, at)!.directive);
+  }
+  return directives;
 }
 
 export function stripTagCodes(text: string): string {
@@ -158,6 +220,12 @@ export function writtenText(
     if (tag) {
       out += `<${tag.content}>`;
       i = tag.next;
+      continue;
+    }
+    const directive = readDirectiveCode(text, i);
+    if (directive) {
+      out += directive.directive.written;
+      i = directive.next;
       continue;
     }
     const opened = readSpanOpen(text, i, longest);
