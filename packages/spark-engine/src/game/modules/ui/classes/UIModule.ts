@@ -454,6 +454,7 @@ interface OwnedMotion {
   phase: MotionPhase;
   removes?: boolean;
   late?: boolean;
+  resumes?: boolean;
   started?: Promise<unknown>;
   start: () => Promise<unknown>;
   finish: () => void;
@@ -3973,6 +3974,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         });
       }
       if (!(await play("move"))) {
+        return;
+      }
+    }
+    const waited = new Set<OwnedMotion>();
+    for (;;) {
+      const late = line.motions.filter((m) => m.late && !waited.has(m));
+      if (late.length === 0) {
+        break;
+      }
+      for (const motion of late) {
+        waited.add(motion);
+      }
+      await Promise.allSettled(late.map((m) => m.started));
+      if (this._line !== line) {
+        this.dropHeld(line);
         return;
       }
     }
@@ -11153,13 +11169,26 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           });
           resume(settled);
         };
-        const leaving = line.motions.flatMap((motion) =>
-          motion.phase === "leave" && motion.started ? [motion.started] : [],
-        );
+        const leaves = async () => {
+          const waited = new Set<OwnedMotion>();
+          for (;;) {
+            const pending = line.motions.filter(
+              (motion) => motion.phase === "leave" && !motion.resumes && motion.started && !waited.has(motion),
+            );
+            if (pending.length === 0) {
+              return new Set<Element>();
+            }
+            for (const motion of pending) {
+              waited.add(motion);
+            }
+            await Promise.allSettled(pending.map((motion) => motion.started));
+          }
+        };
         $.own(line, {
           phase: "leave",
           removes: true,
-          start: () => Promise.allSettled(leaving).then(() => new Set<Element>()),
+          resumes: true,
+          start: leaves,
           finish: () => enter(false),
           settle: () => enter(true),
         });

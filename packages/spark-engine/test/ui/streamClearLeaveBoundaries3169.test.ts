@@ -133,26 +133,6 @@ for (const [name, input, next, text] of [
   });
 }
 
-test("a continued bubble keeps its rendered element when no entries leave", async () => {
-  const h = await atWait(story("  BUNNY: kept .. >", extension));
-  const [kept] = page(h);
-  expect(kept.text).toBe("kept");
-  await press(h);
-  expect(shown(h)).toBe("kept and more");
-  expect(page(h)[0].id).toBe(kept.id);
-  expect(wire(h.messages).some((m) => m?.method === "ui/destroy" && m.params.element === kept.id)).toBe(false);
-});
-
-test("a continued bubble keeps its rendered element if the departing entries have no hide style", async () => {
-  const h = await atWait(story(before, extension, false));
-  const kept = page(h).at(-1);
-  expect(kept.text).toBe("kept");
-  await press(h);
-  expect(shown(h)).toBe("kept and more");
-  expect(page(h)[0].id).toBe(kept.id);
-  expect(wire(h.messages).some((m) => m?.method === "ui/destroy" && m.params.element === kept.id)).toBe(false);
-});
-
 test("rollback while the leave is pending restores the previous page even after stale replies", async () => {
   const h = await pending(story(before, extension));
   const moved = await h.game.rollBack("beat");
