@@ -165,6 +165,7 @@ end
     await controller.select({ uri, line: 6 });
     expect(await controller.commit(setEnvelopePoint(envelopePoints(state()!.target.synth), false, 0, "level", 0.525))).toBe(true);
     expect(text()).toContain("  envelope = { points = { { time = 0.0451234567891234, level = 0.525 } } }\nend\n");
+    expect(setEnvelopePoint([{ time: 0, level: 1 }], false, 0, "level", 13.7 / 100).values["envelope.points"]).toEqual([{ time: 0, level: 0.137 }]);
   });
 
   it("leaves the compiled points alone when a source drag is cancelled after an edit that has not recompiled", async () => {
@@ -173,7 +174,7 @@ end
     const points = envelopePoints(state()!.target.synth);
     expect(await controller.commit(setEnvelopePoint(points, true, 5, "level", 0.5))).toBe(true);
     controller.draftField({ uri, line: LINE + 16, path: "envelope.points.6.level", value: 0.2 });
-    await vi.waitFor(() => expect(envelopePoints(state()!.draft!.synth)[6]?.level).toBe(0.2));
+    await vi.waitFor(() => expect(envelopePoints(state()!.draft!.synth)[6]?.["level"]).toBe(0.2));
     controller.draftField({ uri, line: LINE + 16, path: "envelope.points.6.level", value: null });
     expect(envelopePoints(state()!.target.synth)[6]).toEqual({ time: 0.046, level: 0.91 });
     expect(points[6]).toEqual({ time: 0.046, level: 0.91 });
