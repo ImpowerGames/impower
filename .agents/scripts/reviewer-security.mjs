@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {checkProxyAuthTemplate} from './codex-proxy-auth.mjs';
 import {removeTreeEntries} from './link-safe-removal.mjs';
 import {systemTemp} from '../skills/drive-web-editor/worktree-temp.mjs';
+import {geminiLinuxFollowUp} from './reviewer-defaults.mjs';
 
 export const minimumCodexVersion='0.154.0';
 export const minimumFullAccessCodexVersion='0.159.0';
@@ -133,7 +134,7 @@ export function nativeReviewerEnvironment(step,privateDirectory,source=process.e
 function buildNativeReviewerEnvironment(step,privateDirectory,source,{worktree,reportPosting},env) {
   const agyReview=step.nativeResult==='agy-stream-json';
   if(agyReview) {
-    if(reportPosting==='coordinator')throw new Error('A Gemini reviewer posts its own report; a coordinator-posted report has no Gemini route yet (ImpowerGames/impower-internal#3217)');
+    if(reportPosting==='coordinator')throw new Error(`A Gemini reviewer posts its own report; a coordinator-posted report has no Gemini route yet (${geminiLinuxFollowUp})`);
     for(const key of Object.keys(env))if(!agyProfileVariables.has(key.toLowerCase()))delete env[key];
     env.AGY_CLI_DISABLE_AUTO_UPDATE='true';
   }

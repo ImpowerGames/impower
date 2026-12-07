@@ -91,11 +91,17 @@ try {
     assert.throws(() => validateAgyReviewer(review({ permissions: { ...permissionsFor(directory), cwd: "relative" } }), plan), /absolute private directory/);
     assert.throws(() => validateAgyReviewer(review({ permissions: permissionsFor(repo) }), plan), /Gemini reviewer writes must exclude repository and supervisor state/);
     assert.throws(() => validateAgyReviewer(review({ permissions: permissionsFor(handoff) }), plan), /conflicts with journal state directory/);
-    for (const name of [agyReportName, ".agents"]) {
-      const occupied = freshDirectory(`reviewer-occupied-${name.replace(".", "")}`);
-      if (name === ".agents") fs.mkdirSync(path.join(occupied, name)); else fs.writeFileSync(path.join(occupied, name), "earlier");
-      assert.throws(() => validateAgyReviewer(review({ permissions: permissionsFor(occupied) }), plan), new RegExp(`must not already hold ${name.replace(".", "\\.")}`));
-    }
+    const occupied = freshDirectory("reviewer-occupied-agents");
+    fs.mkdirSync(path.join(occupied, ".agents"));
+    assert.throws(() => validateAgyReviewer(review({ permissions: permissionsFor(occupied) }), plan), /must not already hold \.agents/);
+    const dangling = freshDirectory("reviewer-dangling-agents");
+    fs.mkdirSync(path.join(scratch, "gone"));
+    fs.symlinkSync(path.join(scratch, "gone"), path.join(dangling, ".agents"), "junction");
+    fs.rmdirSync(path.join(scratch, "gone"));
+    assert.throws(() => validateAgyReviewer(review({ permissions: permissionsFor(dangling) }), plan), /must not already hold \.agents/, "a dangling link named .agents is refused");
+    const reported = freshDirectory("reviewer-own-report");
+    fs.writeFileSync(path.join(reported, agyReportName), "the reviewer's own draft");
+    assert.doesNotThrow(() => validateAgyReviewer(review({ permissions: permissionsFor(reported) }), plan), "the reviewer's directory may hold a report of its own");
     console.log("PASS: a Gemini reviewer step must run the exact agy grammar at its effort with full-access permissions in a fresh private directory, and every mismatch is named");
   }
 
@@ -164,8 +170,9 @@ try {
       const agyStep = { role: "review", model, nativeResult: "agy-stream-json", executable: process.execPath, args, effort, permissions: permissionsFor(directory) };
       assert.throws(() => nativeReviewerEnvironment(agyStep, artifacts, process.env, { worktree: repo, reportPosting: "coordinator" }), /no Gemini route yet \(ImpowerGames\/impower-internal#3217\)/);
       assert.equal(fs.existsSync(path.join(directory, ".agents")), false, "a refused environment installs no hooks");
+      assert.equal(ghCalls.length, 0, "a refused environment asks gh for no token");
       const env = nativeReviewerEnvironment(agyStep, artifacts, process.env, { worktree: repo });
-      for (const name of [secretName, "OPENAI_API_KEY", "GEMINI_API_KEY", "NODE_OPTIONS"]) assert.equal(Object.keys(env).some((key) => key.toUpperCase() === name), false, `the reviewer environment omits ${name}`);
+      assert.equal(ghCalls.length, 1, "the environment asks gh for the token once");      for (const name of [secretName, "OPENAI_API_KEY", "GEMINI_API_KEY", "NODE_OPTIONS"]) assert.equal(Object.keys(env).some((key) => key.toUpperCase() === name), false, `the reviewer environment omits ${name}`);
       assert.equal(env.GH_TOKEN, ghToken, "the reviewer receives the user's GitHub token from gh, not the ambient variable");
       assert.equal(env.GH_HOST, "github.com");
       assert.equal(path.dirname(env.GH_CONFIG_DIR), fs.realpathSync.native(artifacts), "the gh configuration lives in the launcher's private artifacts");
@@ -240,15 +247,32 @@ try {
       const conversation = rows.find((row) => row.event === "reviewer-conversation");
       assert.match(conversation.conversationId, /^[0-9a-f-]{36}$/);
       assert.equal(conversation.effective, `${model}-${effort}`);
-      assert.equal(conversation.report, path.join(fs.realpathSync.native(run.directory), agyReportName));
+      assert.equal(path.dirname(path.dirname(conversation.report)), path.dirname(run.journal), "the launcher keeps the report in its own artifacts directory beside the journal");
+      assert.equal(path.basename(conversation.report), agyReportName);
       const report = fs.readFileSync(conversation.report, "utf8");
       assert.match(report, /^### Adversarial review \(gemini-4-neon\)/, "the report is the result row's response");
       assert.match(report, /handoff-report-[0-9a-f-]{36}/);
       assert.deepEqual(rows.find((row) => row.event === "completed").commentIds, [commentId]);
-      assert.deepEqual(fs.readdirSync(run.directory).sort(), [...before, agyReportName].sort(), "only the report remains in the reviewer directory; the hooks are removed after exit");
+      assert.deepEqual(fs.readdirSync(run.directory).sort(), before.sort(), "the reviewer directory is left as it was; the hooks are removed after exit");
       assert.deepEqual(fs.readdirSync(slots), [], "the slot is released after confirmed exit");
       assert.ok(outcome);
       console.log("PASS: the launcher runs an Antigravity stand-in from its private directory with the hooks in place, verifies its stream and transcript, writes the report from the result row and journals the conversation");
+    }
+
+    {
+      const run = planFor("retained");
+      spawned.length = 0;
+      stub();
+      const priorRm = fs.rmSync;
+      fs.rmSync = (target, options) => { if (path.basename(String(target)) === "hooks.json" && String(target).startsWith(fs.realpathSync.native(run.directory))) throw Object.assign(new Error("EBUSY: hooks file held open"), { code: "EBUSY" }); return priorRm(target, options); };
+      const retainedSlots = path.join(scratch, "retained-slots");
+      try { await runHandoff(run.file, { slotRoot: retainedSlots }); } finally { fs.rmSync = priorRm; restore(); }
+      const events = fs.readFileSync(run.journal, "utf8").trim().split("\n").map((line) => JSON.parse(line).event);
+      assert.ok(events.indexOf("reviewer-state-retained") >= 0 && events.indexOf("reviewer-state-retained") < events.indexOf("exited"), `a failed hook removal is journalled before the exit: ${events.join(", ")}`);
+      assert.ok(events.includes("completed"), "the review still completes after its hooks could not be removed");
+      assert.deepEqual(fs.readdirSync(retainedSlots), [], "the slot is released although the hooks could not be removed");
+      fs.rmSync(path.join(run.directory, ".agents"), { recursive: true, force: true });
+      console.log("PASS: a reviewer whose hooks cannot be removed still has its exit journalled and its slot released, and the journal names the retained state");
     }
 
     {
@@ -277,6 +301,32 @@ try {
     }
 
     {
+      const run = planFor("no-transport", { step: { nativeResult: undefined, permissions: undefined } });
+      spawned.length = 0;
+      stub();
+      try { await assert.rejects(runHandoff(run.file, { slotRoot: path.join(scratch, "no-transport-slots") }), /A step running Gemini model gemini-4-neon needs nativeResult "agy-stream-json"/); } finally { restore(); }
+      assert.equal(spawned.length, 0, "a Gemini model without its transport starts no CLI");
+      assert.equal(fs.existsSync(run.journal), false, "a Gemini model without its transport is refused before the journal opens");
+      console.log("PASS: a step naming a Gemini model without the Antigravity transport is refused before launch");
+    }
+
+    {
+      const gemini = planFor("later-executable");
+      const plan = JSON.parse(fs.readFileSync(gemini.file, "utf8"));
+      plan.steps.later = { role: "implement", model: plan.writer, executable: "relative-writer", args: ["--model", plan.writer], prompt, next: [null] };
+      plan.steps.check.next = ["later"];
+      fs.writeFileSync(gemini.file, JSON.stringify(plan));
+      let versions = 0;
+      stub();
+      const stubbed = childProcess.execFileSync;
+      childProcess.execFileSync = (exe, argv, options) => { if (argv[0] === "--version") versions += 1; return stubbed(exe, argv, options); };
+      syncBuiltinESMExports();
+      try { await assert.rejects(runHandoff(gemini.file, { slotRoot: path.join(scratch, "executable-slots") }), /absolute executable/); } finally { restore(); }
+      assert.equal(versions, 0, "no reviewer executable runs while another step still fails a static check");
+      console.log("PASS: every static check on the plan passes before the launcher runs any reviewer executable");
+    }
+
+    {
       const run = planFor("probe");
       spawned.length = 0;
       stub({ probe: "invalid-model" });
@@ -291,7 +341,7 @@ try {
       process.env.FIXTURE_MODE = "wrong-effort";
       stub();
       try { await assert.rejects(runHandoff(run.file, { slotRoot: path.join(scratch, "effort-slots") }), /Gemini review stream does not verify; it needs the declared model and effort gemini-4-neon-medium in every transcript model row \(found "gemini-4-neon-low"\)/); } finally { restore(); delete process.env.FIXTURE_MODE; }
-      assert.equal(fs.existsSync(path.join(run.directory, agyReportName)), false, "an unverified stream writes no report");
+      assert.equal(fs.readFileSync(run.journal, "utf8").includes("reviewer-conversation"), false, "an unverified stream writes no report");
       console.log("PASS: a review whose transcript ran at another effort is refused and leaves no report");
     }
   } else {

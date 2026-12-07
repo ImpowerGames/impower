@@ -99,7 +99,7 @@ export function validateAgyReviewer(review,plan) {
   need(!extra.length,`no other step permissions (remove ${extra.join(', ')})`);
   if(missing.length)throw new Error(`Gemini reviewer step must run exactly agy ${expected.join(' ')} with its prompt on standard input; supply: ${missing.join('; ')}`);
   const root=assertPrivateReviewerDirectory(permission.cwd,plan,'Gemini');
-  for(const name of [agyReportName,'.agents'])if(fs.existsSync(path.join(root,name)))throw new Error(`The Gemini reviewer directory ${root} must not already hold ${name}: the launcher writes its report and hooks there`);
+  if(fs.lstatSync(path.join(root,'.agents'),{throwIfNoEntry:false}))throw new Error(`The Gemini reviewer directory ${root} must not already hold .agents: the launcher writes the reviewer hooks there`);
   return root;
 }
 

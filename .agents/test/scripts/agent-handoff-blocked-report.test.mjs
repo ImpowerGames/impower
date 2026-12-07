@@ -117,6 +117,17 @@ refuses(/completion artifact/, "a completion artifact naming comment IDs is refu
 refuses(/completion artifact/, "a completion artifact for another head is refused", () => fs.writeFileSync(completionFile, JSON.stringify({ ...JSON.parse(completion), head: "0".repeat(40) })));
 refuses(/completion artifact/, "a missing completion artifact is refused", () => fs.rmSync(completionFile));
 fs.writeFileSync(completionFile, completion);
+{
+  rewrite(original);
+  post();
+  journalWith((list) => {
+    const row = list.find((row) => row.event === "launching");
+    row.args = row.args.filter((arg, i, all) => arg !== "--output-last-message" && all[i - 1] !== "--output-last-message");
+    list.splice(list.findIndex((row) => row.event === "exited") + 1, 0, { event: "reviewer-conversation", index: 0, conversationId: "00000000-0000-4000-8000-000000000000", effective: "reviewer-test", report: reportFile });
+  })();
+  recordCoordinatorReport(journal, 601, readBack);
+  assert.deepEqual(events().slice(-3), ["completed", "report-posted", "finished"], "a launch whose report the launcher wrote from the reviewer's stream is recorded from its reviewer-conversation row");
+}
 console.log("PASS: a blocked journal is completed only with a clean exit on this reason, the launch's own report and a verbatim read-back");
 
 rewrite(original);

@@ -451,8 +451,9 @@ function blockedReview(rows, blocked) {
   if (rows.some((row) => row.event === "completed" && row.index === index)) throw new Error(`Launch ${index} already has a completed row`);
   const args = Array.isArray(launching.args) ? launching.args : [];
   const at = args.findIndex((arg) => ["--output-last-message", "-o"].includes(arg));
-  if (at < 0 || typeof args[at + 1] !== "string") throw new Error(`Launch ${index} recorded no reviewer report file (no --output-last-message argument), so no saved report is attributable to it`);
-  const report = coordinatorReport(args[at + 1], launching.head, launching.reportToken);
+  const saved = at >= 0 ? args[at + 1] : rows.find((row) => row.event === "reviewer-conversation" && row.index === index)?.report;
+  if (typeof saved !== "string") throw new Error(`Launch ${index} recorded no reviewer report file (no --output-last-message argument and no reviewer-conversation report), so no saved report is attributable to it`);
+  const report = coordinatorReport(saved, launching.head, launching.reportToken);
   let done;
   try { done = readCompletion(launching); }
   catch (error) { throw new Error(`Launch ${index} completion artifact at ${launching.completion} is unreadable: ${error.message}`); }
@@ -839,7 +840,7 @@ async function settledCompletion(rows, exited, journalFile, { readComment, cwd, 
   const step = plan && Object.hasOwn(plan.steps, launching.step) ? plan.steps[launching.step] : null;
   if (!step) throw new Error(`no launcher plan in its job directory names it and step ${launching.step}`);
   const output = rows.find((row) => row.event === "running" && row.index === exited.index)?.output ?? launching.output;
-  if (step.nativeResult) verifyNativeReviewResult(output, step.nativeResult);
+  if (step.nativeResult) verifyNativeReviewResult(output, step.nativeResult, { model: launching.model, effort: launching.reviewerEffort ?? step.effort });
   let done;
   try { done = readCompletion(launching); }
   catch (error) { throw new Error(`its completion artifact ${launching.completion} is unreadable (${error.message})`); }
@@ -1113,7 +1114,7 @@ export function providerError(output, diagnostics) {
     for (const line of logTail(file).split("\n").reverse()) {
       let row;
       try { row = JSON.parse(line); } catch { continue; }
-      const message = row?.type === "turn.failed" ? row.error?.message : row?.type === "error" ? row.message : row?.type === "result" && row.is_error ? row.result : undefined;
+      const message = row?.type === "turn.failed" ? row.error?.message : row?.type === "error" ? row.message : row?.type === "result" && row.is_error ? row.result : row?.event === "result" && row.result?.status === "ERROR" ? row.result.error : undefined;
       if (typeof message === "string" && message.trim()) return message.trim().slice(0, 2000);
     }
   }
@@ -1160,8 +1161,8 @@ export async function probeReviewerRoute(step, args, { cwd, env, timeoutMs = 120
     else probeArgs.push(args[index]);
   }
   const child = spawn(step.executable, probeArgs, { cwd, env, shell: false, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
-  let text = "";
-  child.stdout.on("data", (chunk) => { text = (text + chunk).slice(-65536); });
+  let text = "", stdout = "";
+  child.stdout.on("data", (chunk) => { text = (text + chunk).slice(-65536); stdout = (stdout + chunk).slice(-65536); });
   child.stderr.on("data", (chunk) => { text = (text + chunk).slice(-65536); });
   child.stdin.on("error", () => {});
   child.stdin.end(reviewerProbePrompt + "\n");
@@ -1189,7 +1190,7 @@ export async function probeReviewerRoute(step, args, { cwd, env, timeoutMs = 120
     child.unref();
     throw new Error(`Reviewer route ${step.model} probe child exit unconfirmed (PID ${child.pid}); preserve the worktree lock and confirm exit by hand${error ? `: ${error.message}` : ""}`);
   }
-  const agyResult = isAgyStep(step) ? text.replace(byteOrderMark, "").split(/\r?\n/).map((line) => { try { return JSON.parse(line); } catch { return null; } }).findLast((row) => row?.event === "result")?.result : undefined;
+  const agyResult = isAgyStep(step) ? stdout.replace(byteOrderMark, "").split(/\r?\n/).map((line) => { try { return JSON.parse(line); } catch { return null; } }).findLast((row) => row?.event === "result")?.result : undefined;
   const answered = isAgyStep(step) ? agyResult?.status === "SUCCESS" && /\bOK\b/i.test(String(agyResult.response ?? "")) : /\bOK\b/i.test(text);
   if (code === 0 && !timedOut && !error && answered) return;
   const detail = error ? error.message : timedOut ? `no answer within ${Math.round(timeoutMs / 1000)} seconds` : routeFailure(text) ?? (code === 0 ? `exited 0 without answering OK${text.trim() ? `: ${text.trim().split(/\r?\n/).at(-1).slice(0, 400)}` : " (no output)"}` : text.trim().split(/\r?\n/).at(-1)?.slice(0, 400));
@@ -1252,17 +1253,14 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
   for (const step of Object.values(config.steps)) {
     if (step.execution) executionCommands(step.execution, cwd);
     if(step.nativeResult!==undefined&&!['claude-json','codex-jsonl','agy-stream-json'].includes(step.nativeResult))throw new Error('Unsupported native reviewer result transport');
-    if(step.nativeResult==='agy-stream-json') {
-      validateAgyReviewer(step,{reviewer:config.reviewer,models:geminiReviewerModels(cwd),worktree:cwd,jobDir:path.dirname(journal)});
-      verifyReviewerExecutable({...step,transport:'native-agy-stream-json'},{env:probeEnv});
-    }
+    if (routeVendor(String(step.model ?? "")) === "gemini" && !isAgyStep(step)) throw new Error(`A step running Gemini model ${step.model} needs nativeResult "agy-stream-json"; the launcher runs a Gemini model only as a reviewer through the Antigravity CLI`);
+    if(step.nativeResult==='agy-stream-json') validateAgyReviewer(step,{reviewer:config.reviewer,models:geminiReviewerModels(cwd),worktree:cwd,jobDir:path.dirname(journal)});
     if(step.nativeResult==='codex-jsonl') {
       validateCodexReviewer(step,{reviewer:config.reviewer,worktree:cwd,jobDir:path.dirname(journal),secretSource:secretSourceFor(step)});
       if (step.role === "review" && codexReviewMode(step) === "sandboxed") {
         const directory = fs.realpathSync.native(step.permissions.cwd);
         completionDirectories.set(step, { directory, identity: completionDirectoryIdentity(directory) });
       }
-      verifyReviewerExecutable({...step,transport:'native-codex-jsonl'},{env:probeEnv});
     }
     if (step.role === "review" && (!Number.isInteger(step.round) || step.round < 1 || step.round > reviewRoundLimit)) throw new Error(`Review round must be 1..${reviewRoundLimit} on every review step before launch`);
     if (!["implement", "review", "adjudicate"].includes(step.role) || !path.isAbsolute(step.executable) || !Array.isArray(step.args) || !step.args.every((a) => typeof a === "string") || !path.isAbsolute(step.prompt)) throw new Error("Each role needs an absolute executable, argument array and prompt file");
@@ -1276,6 +1274,10 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       if (/^model:\s*(.+)$/m.exec(definition)?.[1].trim() !== step.model) throw new Error("Agent definition does not match the declared route");
     } else throw new Error("Launch must explicitly select its model or a checked pinned agent definition");
     if (!Array.isArray(step.next) || !step.next.length || !step.next.every((name) => name === null || Object.hasOwn(config.steps, name))) throw new Error("Each step needs declared next transitions");
+  }
+  for (const step of Object.values(config.steps)) {
+    if (step.nativeResult === "agy-stream-json") verifyReviewerExecutable({ ...step, transport: "native-agy-stream-json" }, { env: probeEnv });
+    if (step.nativeResult === "codex-jsonl") verifyReviewerExecutable({ ...step, transport: "native-codex-jsonl" }, { env: probeEnv });
   }
   if (Object.values(config.steps).some((step) => step.execution?.some((op) => op.kind === "editor"))) {
     const preflight = await editorPreflight({ cwd, env: probeEnv });
@@ -1440,7 +1442,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       }
       let result;
       const reportFlag = args.findIndex((arg) => ["--output-last-message", "-o"].includes(arg));
-      const probeCleanupAfterExit = reviewerHad ? { index, step: current, directory: reviewerDirectory, preserve: reviewerHad, keep: isAgyStep(step) ? path.join(processCwd, agyReportName) : reportFlag >= 0 ? args[reportFlag + 1] : undefined, workspace } : null;
+      const probeCleanupAfterExit = reviewerHad ? { index, step: current, directory: reviewerDirectory, preserve: reviewerHad, keep: !isAgyStep(step) && reportFlag >= 0 ? args[reportFlag + 1] : undefined, workspace } : null;
       try {
         child.stdin.on("error", () => {});
         let identityRow;
@@ -1487,7 +1489,10 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
         throw error;
       } finally {
         closeLogs();
-        if (!activeChild) discardAuth();
+        if (!activeChild) {
+          try { discardAuth(); }
+          catch (error) { try { append({ event: "reviewer-state-retained", index, step: current, reason: error.message }); } catch (journalError) { console.error(`Reviewer state was not removed (${error.message}) and the journal write naming it failed: ${journalError.message}`); } }
+        }
         await drainExecution();
       }
       try { append({ event: "exited", index, step: current, ...result, ...(executionService ? { executionDrained: executionDrained() } : {}) }); }
@@ -1517,7 +1522,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
           const native=verifyNativeReviewResult(output,step.nativeResult,step);
           if(native?.warnings?.length)append({event:"reviewer-warnings",index,step:current,warnings:native.warnings});
           if(isAgyStep(step)){
-            const report=path.join(processCwd,agyReportName);
+            const report=path.join(artifacts,agyReportName);
             fs.writeFileSync(report,native.response,{flag:'wx'});
             append({event:"reviewer-conversation",index,step:current,conversationId:native.conversationId,effective:native.effective,report});
           }
