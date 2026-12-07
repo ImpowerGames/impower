@@ -22,7 +22,8 @@ interface Sample {
   };
   rule: { visibility: string };
   before: { visibility: string };
-  messages: (Box & { text: string })[];
+  messages: (Box & { text: string; letters: number; typed: number })[];
+  entries: { text: string; visibility: string; letters: number; typed: number }[];
 }
 
 let game: any;
@@ -91,7 +92,24 @@ function sample(): Sample {
     before: { visibility: draft ? getComputedStyle(draft, "::before").visibility : "" },
     messages: Array.from(root.querySelectorAll<HTMLElement>(".thread > *"))
       .filter((el) => getComputedStyle(el).visibility === "visible")
-      .map((el) => ({ ...boxOf(el), text: el.querySelector(":scope > .text")?.textContent ?? "" })),
+      .map((el) => {
+        const letters = Array.from(el.querySelectorAll<HTMLElement>(".text_letter"));
+        return {
+          ...boxOf(el),
+          text: el.querySelector(":scope > .text")?.textContent ?? "",
+          letters: letters.length,
+          typed: letters.filter((letter) => Number(getComputedStyle(letter).opacity) > 0).length,
+        };
+      }),
+    entries: Array.from(root.querySelectorAll<HTMLElement>(".thread > *")).map((el) => {
+      const letters = Array.from(el.querySelectorAll<HTMLElement>(".text_letter"));
+      return {
+        text: el.querySelector(":scope > .text")?.textContent ?? "",
+        visibility: getComputedStyle(el).visibility,
+        letters: letters.length,
+        typed: letters.filter((letter) => Number(getComputedStyle(letter).opacity) > 0).length,
+      };
+    }),
   };
 }
 

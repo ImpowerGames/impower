@@ -230,12 +230,18 @@ const STYLE_SCOPE = "spark-web-player #game";
 
 const PLAYER_ELEMENT = "spark-web-player";
 
+const updatedOnly = (el: Element, created: Record<string, unknown> | null | undefined): string[] =>
+  [...(((el as any).__sdUpdatedAttrs as Set<string> | undefined) ?? [])].filter(
+    (name) => name !== PRESENCE_ATTRIBUTE && !(created && name in created) && el.hasAttribute(name),
+  );
+
 
 const WRITTEN_STATE = [
   "__sdId",
   "__sdRev",
   "__sdCreate",
   "__sdAttrs",
+  "__sdUpdatedAttrs",
   "__sdUpdatedContent",
   "__sdImg",
   "__sdImgRev",
@@ -2149,6 +2155,8 @@ export default class UIManager extends Manager {
         touched.push(params.content ? existing : existing.parentElement);
       } else if ((existing as any).__sdUpdatedContent && params.content) {
         touched.push(existing);
+      } else if (updatedOnly(existing, params.attributes).length > 0) {
+        touched.push(existing.parentElement);
       }
       if (parent && existing.parentElement !== parent) {
         touched.push(existing.parentElement, parent);
@@ -2250,6 +2258,12 @@ export default class UIManager extends Manager {
         this._presence.settle(el);
         el.removeAttribute(PRESENCE_ATTRIBUTE);
       }
+      if (reused) {
+        for (const name of updatedOnly(el, params.attributes)) {
+          applyAttribute(el, name, null);
+        }
+      }
+      delete (el as any).__sdUpdatedAttrs;
       const sig = createSignature(this._themeKey, params);
       const changed = !reused || (el as any).__sdCreate !== sig;
       if (changed) {
@@ -2365,6 +2379,10 @@ export default class UIManager extends Manager {
         }
         if (params.attributes != undefined) {
           if (params.attributes) {
+            const updated: Set<string> = ((element as any).__sdUpdatedAttrs ??= new Set());
+            for (const name of Object.keys(params.attributes)) {
+              updated.add(name);
+            }
             applyAttributes(element, params.attributes);
             if (element.getAttribute("data-follow") === "end") {
               this.followEnd(element);

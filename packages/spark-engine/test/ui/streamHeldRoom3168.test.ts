@@ -267,6 +267,7 @@ function sentSince(h: Harness, mark: number, id: string, key: string, value: unk
 interface Written {
   text: string;
   instant: boolean;
+  held: boolean;
 }
 
 function written(h: Harness, id: string, from = 0): Written[] {
@@ -276,6 +277,7 @@ function written(h: Harness, id: string, from = 0): Written[] {
     .map((m) => ({
       text: (m.params.instructions ?? []).map((i: any) => i.text ?? "").join(""),
       instant: Boolean(m.params.instant),
+      held: Boolean(m.params.held),
     }));
 }
 
@@ -357,7 +359,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     expect(said(h)).toBe("slight problem");
     expect(look(h, draft)).toBe("held");
     expect(lastSent(h, draft, "attributes", "data-held-room")).toBe("");
-    expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: true });
+    expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: false, held: true });
     expect(sentSince(h, 0, draft, "data-presence", "initial")).toBe(false);
 
     await tickUntil(h, "doors locked");
@@ -369,7 +371,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     expect(look(h, draft)).toBe("shown");
     expect(lastSent(h, draft, "attributes", "data-held-room")).toBeNull();
     expect(sentSince(h, before, draft, "data-presence", "initial")).toBe(true);
-    expect(written(h, draft, before).at(-1)).toEqual({ text: REPLY, instant: false });
+    expect(written(h, draft, before).at(-1)).toEqual({ text: REPLY, instant: false, held: false });
     expect(heldRoom(h).size).toBe(0);
   });
 
@@ -383,13 +385,13 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     await tickUntil(h, "slight problem");
     await typed(h);
     expect(look(h, draft)).toBe("held");
-    expect(written(h, draft).at(-1)).toEqual({ text: "second reply", instant: true });
+    expect(written(h, draft).at(-1)).toEqual({ text: "second reply", instant: false, held: true });
 
     const before = wire(h).length;
     await tickUntil(h, "second reply");
     expect(look(h, draft)).toBe("shown");
     expect(sentSince(h, before, draft, "data-presence", "initial")).toBe(true);
-    expect(written(h, draft, before).at(-1)).toEqual({ text: "second reply", instant: false });
+    expect(written(h, draft, before).at(-1)).toEqual({ text: "second reply", instant: false, held: false });
   });
 
   test("an element `#clear` empties is cleared in the player before the next reply's room is held in it", async () => {
@@ -418,7 +420,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
         .some((m) => m?.method === "ui/create" && m.params?.name === "text second"),
     ).toBe(true);
     expect(look(h, draft)).toBe("held");
-    expect(written(h, draft, from).at(-1)).toEqual({ text: REPLY, instant: true });
+    expect(written(h, draft, from).at(-1)).toEqual({ text: REPLY, instant: false, held: true });
   });
 
   test("a layout named `__proto__` holds room as any other layout does", async () => {
@@ -426,7 +428,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     const draft = idOf(h, "dialogue draft");
     expect(said(h)).toBe("slight problem");
     expect(look(h, draft)).toBe("held");
-    expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: true });
+    expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: false, held: true });
   });
 
   test("replacing the held element over and over leaves no record of the replaced ones", async () => {
@@ -439,7 +441,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     }
     const draft = idOf(h, "dialogue draft");
     expect(look(h, draft)).toBe("held");
-    expect([...(h.game.module.ui as any)._heldIds]).toEqual([draft]);
+    expect([...(h.game.module.ui as any)._heldRoom.keys()].map((el: any) => el.id)).toEqual([draft]);
   });
 
   test("a reactive remount elsewhere in the layout leaves the held element's words alone", async () => {
@@ -466,7 +468,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     const draft = idOf(h, "dialogue draft");
     expect(said(h)).toBe("slight problem");
     expect(look(h, draft)).toBe("held");
-    expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: true });
+    expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: false, held: true });
     await tickUntil(h, REPLY);
     expect(look(h, draft)).toBe("shown");
   });
@@ -497,7 +499,6 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     await flushMicrotasks(30);
     expect(said(h)).toBe("slight problem");
     expect((h.game.module.ui as any)._heldRoom.size).toBe(0);
-    expect([...(h.game.module.ui as any)._heldIds]).toEqual([]);
   });
 
   test("a reactive change of the held element's variant releases the room it no longer needs", async () => {
@@ -529,7 +530,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     } finally {
       h.game.connect = connect;
     }
-    expect(written(h, draft, from).at(-1)).toEqual({ text: REPLY, instant: true });
+    expect(written(h, draft, from).at(-1)).toEqual({ text: REPLY, instant: false, held: true });
   });
 
   test("an element held before a reconnect shows when the beat the game reconnects at has written it", async () => {
@@ -553,8 +554,8 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     const created = wire(h).findLastIndex(
       (m) => m?.method === "ui/create" && m.params?.element === restored,
     );
-    expect(sentSince(h, created, restored, "data-held-room", null)).toBe(true);
-    expect(look(h, restored)).toBe("shown");
+    expect(sentSince(h, created, restored, "data-held-room", "")).toBe(false);
+    expect((h.game.module.ui as any)._heldRoom.size).toBe(0);
     expect(written(h, restored).at(-1)?.text).toBe(REPLY);
   });
 
@@ -567,7 +568,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     await press(h);
     expect(said(h)).toBe("doors locked");
     expect(look(h, draft)).toBe("held");
-    expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: true });
+    expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: false, held: true });
   });
 
   test("a stream that waits for a click at each line, in a layout the script opened, writes the element when its line starts", async () => {
@@ -585,7 +586,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     await press(h);
     expect(said(h)).toBe(REPLY);
     expect(look(h, draft)).toBe("shown");
-    expect(written(h, draft, before).at(-1)).toEqual({ text: REPLY, instant: false });
+    expect(written(h, draft, before).at(-1)).toEqual({ text: REPLY, instant: false, held: false });
   });
 
   test("a click during the run shows every line and leaves no held room", async () => {
@@ -604,7 +605,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     const h = await previewed(EXAMPLE, "doors locked");
     const draft = idOf(h, "dialogue draft");
     expect(look(h, draft)).toBe("held");
-    expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: true });
+    expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: false, held: true });
   });
 
   test("a save taken during the run loads with the room held", async () => {
@@ -623,7 +624,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     await settle(loaded);
     const draft = idOf(loaded, "dialogue draft");
     expect(look(loaded, draft)).toBe("held");
-    expect(written(loaded, draft).at(-1)).toEqual({ text: REPLY, instant: true });
+    expect(written(loaded, draft).at(-1)).toEqual({ text: REPLY, instant: false, held: true });
   });
 
 });
@@ -634,7 +635,7 @@ describe("a layout that opened by itself, gathered to its close across clicks (I
     const east = idOf(h, "character_name duel_name", "east");
     expect(said(h)).toBe("Left one.");
     expect(look(h, east)).toBe("held");
-    expect(written(h, east).at(-1)).toEqual({ text: "BUNNY", instant: true });
+    expect(written(h, east).at(-1)).toEqual({ text: "BUNNY", instant: false, held: true });
 
     await typed(h);
     await press(h);
@@ -648,7 +649,27 @@ describe("a layout that opened by itself, gathered to its close across clicks (I
     expect(said(h)).toBe("Left one.");
     const restored = idOf(h, "character_name duel_name", "east");
     expect(look(h, restored)).toBe("held");
-    expect(written(h, restored).at(-1)).toEqual({ text: "BUNNY", instant: true });
+    expect(written(h, restored).at(-1)).toEqual({ text: "BUNNY", instant: false, held: true });
+  });
+});
+
+describe("a reserved entry of a gathered run (I-3210)", () => {
+  test("is written held while reserved and typed by its line's identical write when its line starts", async () => {
+    const h = await play(EXAMPLE);
+    const writesOf = (text: string, from = 0) =>
+      wire(h)
+        .slice(from)
+        .filter(
+          (m) =>
+            m?.method === "ui/write-text" &&
+            (m.params.instructions ?? []).map((i: any) => i.text ?? "").join("") === text,
+        )
+        .map((m) => ({ instant: Boolean(m.params.instant), held: Boolean(m.params.held) }));
+    expect(said(h)).toBe("slight problem");
+    expect(writesOf("doors locked")).toEqual([{ instant: false, held: true }]);
+    const before = wire(h).length;
+    await tickUntil(h, "doors locked");
+    expect(writesOf("doors locked", before)).toEqual([{ instant: false, held: false }]);
   });
 });
 
@@ -658,7 +679,7 @@ describe("the built-in `exchange` layout (I-3168)", () => {
     const right = idOf(h, "character_name exchange_name", "right");
     expect(said(h)).toBe("Left one.");
     expect(look(h, right)).toBe("held");
-    expect(written(h, right).at(-1)).toEqual({ text: "BUNNY", instant: true });
+    expect(written(h, right).at(-1)).toEqual({ text: "BUNNY", instant: false, held: true });
 
     const from = wire(h).length;
     for (const line of ["Right one.", "Left two.", "Right two."]) {

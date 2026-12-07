@@ -29,7 +29,8 @@ interface Sample {
   };
   rule: { visibility: string };
   before: { visibility: string };
-  messages: (Box & { text: string })[];
+  messages: (Box & { text: string; letters: number; typed: number })[];
+  entries: { text: string; visibility: string; letters: number; typed: number }[];
 }
 
 const REPLY = "Anything you can do about it? Because I would rather not wait out here all night.";
@@ -177,6 +178,16 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
     expect(starting.rule.visibility).toBe("visible");
     expect(starting.before.visibility).toBe("visible");
     expect(settled.draft.opacity).toBe(1);
+  });
+
+  test("a reserved message is laid out with no letter revealed until its line types it (I-3210)", () => {
+    const reserved = first.entries.find((e) => e.text === "doors locked")!;
+    expect(reserved.visibility).toBe("hidden");
+    expect(reserved.letters).toBe("doors locked".length);
+    expect(reserved.typed).toBe(0);
+    const typed = settled.entries.find((e) => e.text === "doors locked")!;
+    expect(typed.visibility).toBe("visible");
+    expect(typed.typed).toBe(typed.letters);
   });
 
   test("the reply types out in the room held for it", () => {
