@@ -44,6 +44,14 @@ export interface AudioState {
   channels?: Record<string, ChannelState>;
 }
 
+interface ChannelPlanState {
+  playingMap: Map<string, Map<string, LoadAudioPlayerParams>>;
+  state: AudioState;
+  plans: number;
+  playing: Map<string, LoadAudioPlayerParams> | undefined;
+  saved: ChannelState | undefined;
+}
+
 export type AudioMessageMap = LoadAudioPlayerMessageMap &
   UpdateAudioPlayersMessageMap;
 
@@ -127,6 +135,8 @@ export class AudioModule extends Module<
   protected _audible = new Map<string, Map<string, AudibleLoop>>();
 
   protected _sounding = new Map<string, Set<string>>();
+
+  protected _plans = new Map<string, number>();
 
   override onReset() {
     this._channelsCurrentlyPlaying = new Map();
@@ -420,7 +430,7 @@ export class AudioModule extends Module<
     return mixerName || channel || "";
   }
 
-  protected async loadAudio(data: LoadAudioPlayerParams): Promise<void> {
+  protected async loadAudio(data: LoadAudioPlayerParams): Promise<boolean> {
     const mixer = this.getMixerName(data.channel);
     const mixerGain = this.context?.mixer?.[mixer]?.gain ?? 1;
     const sampleRate = this._sampleRate;
@@ -436,8 +446,14 @@ export class AudioModule extends Module<
             held: true,
           }),
         );
-        if (!answer?.needsSamples || this._game.connection.epoch !== epoch) {
-          return;
+        if (!answer) {
+          return false;
+        }
+        if (!answer.needsSamples) {
+          return true;
+        }
+        if (this._game.connection.epoch !== epoch) {
+          return false;
         }
         this._pageHolds.delete(held);
       }
@@ -456,17 +472,19 @@ export class AudioModule extends Module<
       if (loaded && this._game.connection.epoch === epoch) {
         this._pageHolds.set(held, epoch);
       }
-      return;
+      return loaded != null;
     }
-    await this.emitSettled(
+    const loaded = await this.emitSettled(
       LoadAudioPlayerMessage.type.request({ ...data, mixer, mixerGain }),
     );
+    return loaded != null;
   }
 
   protected async loadAllAudio(
     dataArray: LoadAudioPlayerParams[],
-  ): Promise<void> {
-    await Promise.all(dataArray.map((d) => this.loadAudio(d)));
+  ): Promise<boolean> {
+    const loaded = await Promise.all(dataArray.map((d) => this.loadAudio(d)));
+    return loaded.every(Boolean);
   }
 
   protected getCues(syncedTo: string) {
@@ -750,13 +768,57 @@ export class AudioModule extends Module<
     autoTrigger = false,
   ): number {
     const { audioToLoad, updates } = this.plan(channel, sequence);
+    return this.scheduleTrigger(channel, audioToLoad, () => updates, autoTrigger);
+  }
+
+  scheduleWithCarried(
+    channel: string,
+    carried: AudioInstruction[],
+    sequence: AudioInstruction[],
+  ): number {
+    const before = this.channelPlanState(channel);
+    const carriedPlans = carried.map((event) => this.plan(channel, [event]));
+    const { audioToLoad, updates } = this.plan(channel, sequence);
+    const planned = this.channelPlanState(channel);
+    const loads = carriedPlans.map(({ audioToLoad: carriedAudio }) => {
+      const load = { loaded: carriedAudio.size === 0 };
+      if (!load.loaded && !this.context.system.simulating) {
+        this.loadAllAudio(Array.from(carriedAudio)).then((loaded) => {
+          load.loaded = loaded !== false;
+        });
+      }
+      return load;
+    });
+    const updatesToSend = () => {
+      if (loads.every((load) => load.loaded)) {
+        return [...carriedPlans.flatMap((p) => p.updates), ...updates];
+      }
+      const loadedCarried = carried.filter((_, i) => loads[i]?.loaded);
+      if (this.channelPlanStateIs(channel, planned)) {
+        this.restoreChannelPlanState(channel, before);
+        return this.plan(channel, [...loadedCarried, ...sequence]).updates;
+      }
+      return [
+        ...carriedPlans.flatMap((p, i) => (loads[i]?.loaded ? p.updates : [])),
+        ...updates,
+      ];
+    };
+    return this.scheduleTrigger(channel, audioToLoad, updatesToSend, false);
+  }
+
+  protected scheduleTrigger(
+    channel: string,
+    audioToLoad: Set<LoadAudioPlayerParams>,
+    updatesToSend: () => AudioPlayerUpdate[],
+    autoTrigger: boolean,
+  ): number {
     const id = this.nextTriggerId();
     if (this.context.system.simulating) {
       this.enableTrigger(id);
       return id;
     }
     const trigger = (time?: number) => {
-      this.update(channel, updates, time);
+      this.update(channel, updatesToSend(), time);
     };
     const epoch = this._game.connection.epoch;
     this.loadAllAudio(Array.from(audioToLoad)).then(() => {
@@ -768,44 +830,55 @@ export class AudioModule extends Module<
     return id;
   }
 
-  scheduleWithCarried(
-    channel: string,
-    carried: AudioInstruction[],
-    sequence: AudioInstruction[],
-  ): number {
-    const carriedPlans = carried.map((event) => {
-      const { audioToLoad, updates } = this.plan(channel, [event]);
-      return { audioToLoad, updates, loaded: audioToLoad.size === 0 };
-    });
-    const { audioToLoad, updates } = this.plan(channel, sequence);
-    const id = this.nextTriggerId();
-    if (this.context.system.simulating) {
-      this.enableTrigger(id);
-      return id;
-    }
-    for (const carriedPlan of carriedPlans) {
-      if (!carriedPlan.loaded) {
-        this.loadAllAudio(Array.from(carriedPlan.audioToLoad)).then(() => {
-          carriedPlan.loaded = true;
-        });
-      }
-    }
-    const trigger = (time?: number) => {
-      const loadedUpdates = carriedPlans.flatMap((carriedPlan) =>
-        carriedPlan.loaded ? carriedPlan.updates : [],
-      );
-      this.update(channel, [...loadedUpdates, ...updates], time);
+  protected channelPlanState(channel: string): ChannelPlanState {
+    const playing = this._channelsCurrentlyPlaying.get(channel);
+    const saved = Object.prototype.hasOwnProperty.call(
+      this._state.channels ?? {},
+      channel,
+    )
+      ? this._state.channels?.[channel]
+      : undefined;
+    return {
+      playingMap: this._channelsCurrentlyPlaying,
+      state: this._state,
+      plans: this._plans.get(channel) ?? 0,
+      playing: playing ? new Map(playing) : undefined,
+      saved: saved ? JSON.parse(JSON.stringify(saved)) : undefined,
     };
-    this.loadAllAudio(Array.from(audioToLoad)).then(() => {
-      this.enableTrigger(id, trigger);
-    });
-    return id;
+  }
+
+  protected channelPlanStateIs(channel: string, planned: ChannelPlanState) {
+    return (
+      this._channelsCurrentlyPlaying === planned.playingMap &&
+      this._state === planned.state &&
+      (this._plans.get(channel) ?? 0) === planned.plans
+    );
+  }
+
+  protected restoreChannelPlanState(channel: string, before: ChannelPlanState) {
+    if (before.playing) {
+      this._channelsCurrentlyPlaying.set(channel, new Map(before.playing));
+    } else {
+      this._channelsCurrentlyPlaying.delete(channel);
+    }
+    if (before.saved) {
+      this._state.channels ??= {};
+      Object.defineProperty(this._state.channels, channel, {
+        value: JSON.parse(JSON.stringify(before.saved)),
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+    } else if (this._state.channels) {
+      delete this._state.channels[channel];
+    }
   }
 
   protected plan(
     channel: string,
     sequence: AudioInstruction[],
   ): { audioToLoad: Set<LoadAudioPlayerParams>; updates: AudioPlayerUpdate[] } {
+    this._plans.set(channel, (this._plans.get(channel) ?? 0) + 1);
     const audioToLoad = new Set<LoadAudioPlayerParams>();
     const updates: AudioPlayerUpdate[] = [];
     for (const e of sequence) {
@@ -847,8 +920,10 @@ export class AudioModule extends Module<
       }
       if (event.assets && event.assets.length > 0) {
         for (const d of this.getAllAudioData(channel, event.assets)) {
-          audioToLoad.add(d);
           const update = this.process(channel, event, d);
+          if (update.control === "start") {
+            audioToLoad.add(d);
+          }
           this.setCurrentlyPlaying(channel, update, d);
           this.saveChannelState(channel, update, d);
           updates.push(update);

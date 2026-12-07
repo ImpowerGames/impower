@@ -5,7 +5,7 @@ import { flushMicrotasks } from "./harness/uiTestHarness";
 const LONG = "The first message has plenty of words to type slowly.";
 const FINAL = "The final message.";
 
-const source = ({ carried = "  ((play music chime loop))", final = "" } = {}) => `define ui as config with
+const source = ({ before = "", carried = "  ((play music chime loop))", final = "" } = {}) => `define ui as config with
   layouts_initial = { "textbox" }
 end
 
@@ -23,6 +23,10 @@ end
 
 define bell as audio with
   src = "https://example.com/bell.wav"
+end
+
+define theme as audio with
+  src = "https://example.com/theme.wav"
 end
 
 screen textbox {
@@ -50,6 +54,7 @@ stream handset {
 }
 
 scene start
+${before}
   JO: Ready to go.
   JO [message]: ${LONG}
 ${carried}
@@ -81,6 +86,19 @@ function holdChimeLoad(h: Harness) {
 
 const loops = (h: Harness) =>
   [...h.game.module.audio.loopsPlaying()].map(([channel, sounds]) => [channel, [...sounds.keys()].sort()]);
+
+const savedLoops = (h: Harness, channel: string) =>
+  (((h.game.module.audio as any)._state.channels?.[channel]?.looping ?? []) as { key: string }[])
+    .map((loop) => loop.key)
+    .sort();
+
+function failChimeLoad(h: Harness) {
+  const audio = h.game.module.audio as any;
+  const load = audio.loadAudio.bind(audio);
+  vi.spyOn(audio, "loadAudio").mockImplementation((data: any) =>
+    data?.name === "chime" ? Promise.resolve(false) : load(data),
+  );
+}
 
 const shownText = (h: Harness) =>
   (current(h)?._instructions?.text?.["dialogue"] ?? []).map((i: any) => i.text).join("");
@@ -116,6 +134,7 @@ describe("a click that finishes a gathered stream run while music carried from a
     await finishRun(h);
     expect(chime.held.count).toBeGreaterThan(0);
     expect(loops(h)).toEqual([]);
+    expect(savedLoops(h, "music")).toEqual([]);
     await settle(h, chime);
     expect(loops(h)).toEqual([]);
   });
@@ -146,8 +165,40 @@ describe("a click that finishes a gathered stream run while music carried from a
     await finishRun(h);
     expect(chime.held.count).toBeGreaterThan(0);
     expect(loops(h)).toEqual([["ambient", ["audio.bell"]]]);
+    expect(savedLoops(h, "ambient")).toEqual(["audio.bell"]);
     await settle(h, chime);
     expect(loops(h)).toEqual([["ambient", ["audio.bell"]]]);
+  });
+
+  test("still stops music that was playing before the run when the carried lines that replaced it are left out", async () => {
+    const h = await start({
+      before: "  ((play music theme loop))",
+      carried: "  ((play music chime loop))\n  ((stop music chime))",
+      final: "  ((play music bell loop))",
+    });
+    expect(loops(h)).toEqual([["music", ["audio.theme"]]]);
+    const chime = holdChimeLoad(h);
+    await finishRun(h);
+    expect(chime.held.count).toBeGreaterThan(0);
+    expect(loops(h)).toEqual([["music", ["audio.bell"]]]);
+    expect(savedLoops(h, "music")).toEqual(["audio.bell"]);
+  });
+
+  test("presents a final line that stops the carried sound by name while that sound is still loading", async () => {
+    const h = await start({ final: "  ((stop music chime))" });
+    const chime = holdChimeLoad(h);
+    await finishRun(h);
+    expect(chime.held.count).toBeGreaterThan(0);
+    expect(loops(h)).toEqual([]);
+  });
+
+  test("leaves out a carried sound whose load failed, so the music playing before the run keeps playing", async () => {
+    const h = await start({ before: "  ((play music theme loop))" });
+    expect(loops(h)).toEqual([["music", ["audio.theme"]]]);
+    failChimeLoad(h);
+    await finishRun(h);
+    expect(loops(h)).toEqual([["music", ["audio.theme"]]]);
+    expect(savedLoops(h, "music")).toEqual(["audio.theme"]);
   });
 
   test("sends loaded carried audio and the final line's own audio on a channel as one request, carried first", async () => {
