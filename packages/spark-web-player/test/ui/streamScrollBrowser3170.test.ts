@@ -373,6 +373,31 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
     }
   }, 180_000);
 
+  test("follows the end again when a reader a clamp left at the end wheels down", async () => {
+    const page = await open({ height: 140, carry: 4, shortCarried: true, still: true, runs: [6, 10, 11, 15] });
+    try {
+      await follow(page, 6);
+      await call(page, "click");
+      await follow(page, 10);
+      const eighth = await call<StreamEntry>(page, "streamEntry", 0, message(8));
+      expect(eighth.top, "message 8 has a place").not.toBeNull();
+      await call(page, "read", eighth.scrollTop + eighth.top!);
+      await call(page, "click");
+      await follow(page, 11);
+      const clamped = await call<{ scrollTop: number; atEnd: boolean; top: number | null }>(page, "box", ".messages");
+      expect(clamped.atEnd, "the one-line run's clear left the scroller at its end").toBe(true);
+      const wheeled = await call<ScrollSample>(page, "wheel", 100);
+      expect(wheeled.top, "a wheel at the end cannot move the scroller").toBe(clamped.scrollTop);
+      await call(page, "click");
+      for (const n of [12, 13, 14, 15]) {
+        const samples = await follow(page, n);
+        expectAtEnd(samples.at(-1)!, n);
+      }
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
+
   test("treats an entry below the view of a scaled player as out of view", async () => {
     const page = await open(
       { heading: "relative", headingHeight: 300 },

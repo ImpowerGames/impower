@@ -385,6 +385,11 @@ function box(selector: string) {
   };
 }
 
+async function wheel(deltaY: number) {
+  scrollerOf().dispatchEvent(new WheelEvent("wheel", { deltaY }));
+  return still();
+}
+
 async function follow(text: string) {
   const samples: ScrollSample[] = [];
   const landed = () =>
@@ -404,6 +409,7 @@ async function follow(text: string) {
 (window as unknown as { stackProbe: unknown }).stackProbe = {
   streamEntry,
   box,
+  wheel,
   scrolled,
   still,
   read,
