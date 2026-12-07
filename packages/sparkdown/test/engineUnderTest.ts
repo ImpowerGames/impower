@@ -12,17 +12,16 @@ import type { ProgramRoot } from "../src/program/ProgramRoot";
 import { ProgramStory } from "../src/program/ProgramStory";
 import { createStoryVm, type StoryVmCreated } from "../src/program/storyVm/StoryVm";
 import type { Host, VmOptions } from "../src/vm";
+import { CORPUS_HOST } from "./corpus/CasePlayer";
 
 const TEST_EXTERNAL = "__test_external";
 
 const EXTERNAL = /^external[ \t]+([A-Za-z_]\w*)[ \t]*\(([^)]*)\)[ \t]*$/gm;
 
-export const withTestExternals = (text: string): string => {
+export const withExternalBodies = (text: string, bodyOf: (name: string) => string): string => {
   const functions: string[] = [];
   const rewritten = text.replace(EXTERNAL, (_line, name: string) => {
-    functions.push(
-      `function ${name}(...)\n  return ${TEST_EXTERNAL}("${name}", ...)\nend\n`,
-    );
+    functions.push(`function ${name}(...)\n  ${bodyOf(name)}\nend\n`);
     return "";
   });
   return functions.length === 0
@@ -30,7 +29,22 @@ export const withTestExternals = (text: string): string => {
     : `${rewritten}${rewritten.endsWith("\n") ? "" : "\n"}\n${functions.join("\n")}`;
 };
 
+export const withTestExternals = (text: string): string =>
+  withExternalBodies(text, (name) => `return ${TEST_EXTERNAL}("${name}", ...)`);
+
 export type TestExternals = Map<string, (...args: any[]) => unknown>;
+
+let externalsOfTheStep: TestExternals | null = null;
+
+export const callingTestExternals = <T>(externals: TestExternals, work: () => T): T => {
+  const outer = externalsOfTheStep;
+  externalsOfTheStep = externals;
+  try {
+    return work();
+  } finally {
+    externalsOfTheStep = outer;
+  }
+};
 
 export class TestProgramStory extends ProgramStory {
   externals: TestExternals = new Map();
@@ -49,9 +63,9 @@ if (!STDLIB.has(TEST_EXTERNAL)) {
   (STDLIB as Map<string, StdLibEntry>).set(TEST_EXTERNAL, {
     ...signature,
     fn: (story: any, [name, ...args]: any[]) => {
-      const external = (story as Partial<TestProgramStory>).externals?.get(
-        name?.value,
-      );
+      const external = (
+        (story as Partial<TestProgramStory>).externals ?? externalsOfTheStep
+      )?.get(name?.value);
       if (!external) {
         story.Error(
           `Trying to call external function '${name?.value}' which has not been bound (and ink fallbacks disabled).`,
@@ -102,14 +116,7 @@ export function testStory(
   return story;
 }
 
-export const fixedHost = (host: Partial<Host> = {}): Host => ({
-  log: () => {},
-  unixTime: () => 0,
-  clock: () => 0,
-  localOffset: () => 0,
-  progress: () => {},
-  ...host,
-});
+export const fixedHost = (host: Partial<Host> = {}): Host => ({ ...CORPUS_HOST, ...host });
 
 export function testVm(
   root: ProgramRoot | undefined,

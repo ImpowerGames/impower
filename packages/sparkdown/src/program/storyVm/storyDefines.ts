@@ -1,3 +1,4 @@
+import { INDEX_DEPTH_LIMIT, storedFieldNames } from "../../runtime/storedFields";
 import { ObjectValue, StringValue, VariablePointerValue } from "../../runtime/Value";
 import type { Define, ValueMap } from "../../vm";
 import type { ProgramStory } from "../ProgramStory";
@@ -31,6 +32,28 @@ const levelsOf = (define: ObjectValue, copies: Map<ObjectValue, ValueMap>): Valu
   }
   return levels;
 };
+
+export const defineTableOf = (value: unknown): ObjectValue | null => {
+  let level: unknown = value;
+  for (let depth = 0; level instanceof ObjectValue && depth <= INDEX_DEPTH_LIMIT; depth += 1) {
+    const table: ObjectValue = level;
+    if (metaText(table, DEFINE_MARKER) !== null) {
+      return table;
+    }
+    level = table.metatable?.value?.get(INDEX_MARKER);
+  }
+  return null;
+};
+
+export const defineOfValue = (value: unknown): { type: string | null; name: string } | null => {
+  const define = defineTableOf(value);
+  return define
+    ? { type: metaText(define, DEFINE_PARENT_MARKER), name: metaText(define, DEFINE_MARKER)! }
+    : null;
+};
+
+export const readableStoredFieldsOf = (value: ObjectValue): string[] =>
+  defineTableOf(value) ? storedFieldNames(value, INDEX_DEPTH_LIMIT + 1) : [];
 
 export const definesOf = (story: ProgramStory): Define[] => {
   const variables = story.state.variablesState;

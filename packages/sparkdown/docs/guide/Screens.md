@@ -62,6 +62,26 @@ layout note {
 
 With these, `@note: Buy milk` opens `note`. A dialogue line after it closes `note` and opens `dialogue` inside the shared `frame`, and an action line after that closes `dialogue` and opens `action` in the same `frame`, which stays on screen because a layout of its screen is open throughout. A layout that is in a screen shares that screen's elements, as [6.3](#63-screens-groups-you-navigate-between) describes.
 
+A line's words go into a `text` directly inside the element that takes the line, whether that element is named after the kind or carries it as a class. A component counts as the elements it is made of, with whatever its caller gives it standing where its `slot` is. A `text` with another element between it and the element that takes the line receives nothing: `framed` below is made of a `box`, so in `dialogue { framed { text } }` the `box` stands between `dialogue` and `text`, and the line shows nowhere. To show the line inside a component or a container, put an element named after the kind directly around the `text` there:
+
+```sparkdown
+component framed {
+  box {
+    slot
+  }
+}
+
+layout phone {
+  dialogue {
+    framed {
+      dialogue { text }
+    }
+  }
+}
+```
+
+A [stream](./Streams.md) entry works the same way: in `stream { dialogue.bubble { framed { dialogue { text } } } }` the entry is named after the kind, so dialogue lines make entries, and each line shows in the inner `dialogue`, inside `framed`.
+
 A layout that opened by itself is still a layout: `[[open dialogue]]` keeps it open until `[[close dialogue]]`, whatever kind the lines after it are.
 
 #### Menus: the `choices` layout

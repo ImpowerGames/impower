@@ -598,6 +598,55 @@ export interface UIState {
   casts?: Record<string, CastState>;
 }
 
+export type ImageRecords = Pick<UIState, "image" | "pictureCleared">;
+
+export type StyleImageRecords = Pick<UIState, "styleImage" | "styleImageNames" | "styleConditions">;
+
+export function pickImageRecords(state: UIState): ImageRecords {
+  return { image: state.image, pictureCleared: state.pictureCleared };
+}
+
+export function pickStyleImageRecords(state: UIState): StyleImageRecords {
+  return {
+    styleImage: state.styleImage,
+    styleImageNames: state.styleImageNames,
+    styleConditions: state.styleConditions,
+  };
+}
+
+export function writeImageRecords(state: UIState, records: ImageRecords): void {
+  const { image, pictureCleared } = structuredClone(records);
+  if (image) {
+    state.image = image;
+  } else {
+    delete state.image;
+  }
+  if (pictureCleared) {
+    state.pictureCleared = pictureCleared;
+  } else {
+    delete state.pictureCleared;
+  }
+}
+
+export function writeStyleImageRecords(state: UIState, records: StyleImageRecords): void {
+  const { styleImage, styleImageNames, styleConditions } = structuredClone(records);
+  if (styleImage) {
+    state.styleImage = styleImage;
+  } else {
+    delete state.styleImage;
+  }
+  if (styleImageNames) {
+    state.styleImageNames = styleImageNames;
+  } else {
+    delete state.styleImageNames;
+  }
+  if (styleConditions) {
+    state.styleConditions = styleConditions;
+  } else {
+    delete state.styleConditions;
+  }
+}
+
 const PAGE_COLUMN = "textstream_column";
 
 const PAGE_SCROLLER = "textstream";
@@ -1069,6 +1118,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _clearedPictures?: Record<string, ImageState[]>;
 
+  protected _clearedStyleShows?: Record<string, Record<string, ImageState[]>>;
+
+  protected _imageRecordsBeforeWrite?: ImageRecords;
+
+  protected _styleReports?: Map<string, StyleImageRecord | undefined>;
+
   protected _uiOps = 0;
 
   protected _standingOps?: number;
@@ -1233,12 +1288,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._mountedScreens = new Map();
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
+    this._clearedStyleShows = undefined;
   }
 
   override async onLoad() {
     this._transientStyleImages?.clear();
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
+    this._clearedStyleShows = undefined;
     this.page.loaded();
     this.streams.loaded();
     this.casts.loaded();
@@ -1246,6 +1303,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override onPreview() {
     this._clearedPictures = undefined;
+    this._clearedStyleShows = undefined;
   }
 
   protected keptTargets(
@@ -1256,7 +1314,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return [];
     }
     const image = beat.image ?? {};
-    return Object.keys(cleared).filter(
+    const targets = new Set([...Object.keys(cleared), ...Object.keys(this._clearedStyleShows ?? {})]);
+    return [...targets].filter(
       (target) =>
         (beat.extended || image[target]) &&
         !image[target]?.some(
@@ -1284,18 +1343,78 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected clearTransientPictures(targets: string[]): Promise<void> {
     const cleared: Record<string, ImageState[]> = {};
+    const shows: Record<string, Record<string, ImageState[]>> = {};
     for (const target of targets) {
       const state = this._state.image?.[target];
       if (state?.length) {
         cleared[target] = state;
       }
+      for (const element of this.styleImageReach(target)) {
+        const held = this._state.styleImage?.[element.id]?.shows;
+        if (held) {
+          (shows[target] ??= {})[element.id] = structuredClone(held);
+        }
+      }
     }
     this._clearedPictures = cleared;
+    this._clearedStyleShows = shows;
     return this.image.clearMarked(targets);
   }
 
   override onRestart() {
     this._morphEpoch += 1;
+  }
+
+  imageRecords(): ImageRecords {
+    return structuredClone(pickImageRecords(this._state));
+  }
+
+  restoreImageRecords(records: ImageRecords): void {
+    writeImageRecords(this._state, records);
+  }
+
+  trackStyleReports(): void {
+    this._styleReports = new Map();
+  }
+
+  untrackStyleReports(): void {
+    this._styleReports = undefined;
+  }
+
+  withStyleReports(records: StyleImageRecords): StyleImageRecords {
+    const reports = this._styleReports;
+    if (!reports?.size) {
+      return records;
+    }
+    const styleImage = { ...records.styleImage };
+    const picture = (record: StyleImageRecord | undefined) =>
+      this.image.shownIn(record?.shows ?? [])?.assets.join(" ") ?? "";
+    for (const [id, record] of reports) {
+      const carried = styleImage[id];
+      if (carried && picture(carried) === picture(record)) {
+        continue;
+      }
+      if (record) {
+        styleImage[id] = structuredClone(record);
+      } else {
+        delete styleImage[id];
+      }
+    }
+    return { ...records, styleImage };
+  }
+
+  styleImageRecords(): StyleImageRecords {
+    return structuredClone(pickStyleImageRecords(this.state as UIState));
+  }
+
+  noteImageRecordsBeforeWrite(): void {
+    this._imageRecordsBeforeWrite ??= this.imageRecords();
+  }
+
+  takeImageRecordsBeforeWrite(): ImageRecords | undefined {
+    const records = this._imageRecordsBeforeWrite;
+    this._imageRecordsBeforeWrite = undefined;
+    return records;
   }
 
   forgetDisplayedImages() {
@@ -2317,6 +2436,51 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
+  restoreStyleImageShows(target: string, shows: Record<string, ImageState[]>): void {
+    for (const element of this.styleImageReach(target)) {
+      const record = this._state.styleImage?.[element.id];
+      if (!record) {
+        continue;
+      }
+      const kept = shows[element.id];
+      if (kept) {
+        record.shows = structuredClone(kept);
+      } else {
+        delete record.shows;
+      }
+    }
+  }
+
+  redrawStyleImageHolders(target: string, shows: Record<string, ImageState[]>): void {
+    for (const element of this.styleImageReach(target)) {
+      const kept = shows[element.id];
+      if (kept) {
+        this.redrawStyleImageHolder(element, kept);
+      }
+    }
+  }
+
+  keepStyleImageRecords(kept: StyleImageRecords): void {
+    const { styleImage, styleImageNames, styleConditions } = structuredClone(kept);
+    writeStyleImageRecords(this._state, { styleImage: this._state.styleImage, styleImageNames, styleConditions });
+    for (const [id, record] of Object.entries(styleImage ?? {})) {
+      const element = this.findElementById(id);
+      if (!element) {
+        continue;
+      }
+      const records = (this._state.styleImage ??= {});
+      if (JSON.stringify(records[id]) === JSON.stringify(record)) {
+        continue;
+      }
+      records[id] = record;
+      this.redrawStyleImageHolder(element, record.shows ?? []);
+    }
+  }
+
+  protected redrawStyleImageHolder(element: Element, shows: ImageState[]): void {
+    void this.image.restoreOn(this.styleImageTarget(element), element, this.pictureShown(shows) ? shows : null);
+  }
+
   forgetStyleImageShows(target: string): void {
     for (const element of this.styleImageReach(target)) {
       delete this._state.styleImage?.[element.id]?.shows;
@@ -2425,6 +2589,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!element || !this.holdsStyleImage(element)) {
       return;
     }
+    const reports = this._styleReports;
+    const durable = () => (this.state as UIState).styleImage?.[element.id];
+    const before = reports ? JSON.stringify(durable()) : undefined;
+    this.applyReceivedStyleImage(element, params);
+    if (reports) {
+      const after = durable();
+      if (JSON.stringify(after) !== before) {
+        reports.set(element.id, structuredClone(after));
+      }
+    }
+  }
+
+  protected applyReceivedStyleImage(element: Element, params: StyleImageParams): void {
     if (params.presence === "show" && this.receiveShowingImage(element, params.image)) {
       return;
     }
@@ -9385,16 +9562,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return;
         }
         const targets = $.keptTargets(beat);
+        const holders = $._clearedStyleShows ?? {};
         $._clearedPictures = undefined;
+        $._clearedStyleShows = undefined;
         await Promise.all(
           targets.map(async (target) => {
             const state = cleared[target];
+            $.restoreStyleImageShows(target, holders[target] ?? {});
+            let drawn: Promise<void> | undefined;
             if (state) {
               $._state.image ??= {};
               $._state.image[target] = state;
-              $.forgetStyleImageShows(target);
-              await this.applyChanges(target, state, true);
+              drawn = this.applyChanges(target, state, true);
             }
+            $.redrawStyleImageHolders(target, holders[target] ?? {});
+            await drawn;
           }),
         );
       }

@@ -1,0 +1,251 @@
+import type {
+  ChooseFailure,
+  Ending,
+  GlobalFailure,
+  SaveFailure,
+  SaveWriteFailure,
+  SetGlobalFailure,
+  Standing,
+  VmOptions,
+} from "../../src/vm";
+
+export const MAIN_FILE = "main.sd";
+export const MARKS_FILE = "case.json";
+export const STEPS_FILE = "steps.json";
+export const EXPECTED_FILE = "expected.jsonl";
+export const EDITS_FOLDER = "edits";
+
+export const STORY_FIELDS: ReadonlySet<string> = new Set(["text", "styledText", "display", "values", "value"]);
+
+export type Layer = "story" | "luau";
+
+export type Tolerance = "one-ulp";
+
+export interface RecordedFrom {
+  readonly file: string;
+  readonly test: string;
+}
+
+export interface CaseMarks {
+  readonly area: string;
+  readonly layer: Layer;
+  readonly tolerance?: Tolerance;
+  readonly recordedFrom?: RecordedFrom;
+}
+
+export type SpecialNumber = { readonly $number: "nan" | "inf" | "-inf" | "-0" };
+
+export type Plain =
+  | null
+  | boolean
+  | number
+  | string
+  | SpecialNumber
+  | readonly Plain[]
+  | { readonly [key: string]: Plain };
+
+export type PlainLiteral =
+  | null
+  | boolean
+  | number
+  | string
+  | SpecialNumber
+  | { readonly entries: readonly PlainLiteralEntry[] };
+
+export type PlainLiteralEntry =
+  | { readonly value: PlainLiteral }
+  | { readonly key: Exclude<PlainLiteral, null>; readonly value: PlainLiteral };
+
+export type Position = string;
+
+export const TOP_LEVEL_POSITION: Position = "start";
+
+const PATH_PART = "[A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?";
+
+export const PORTABLE_PATH_PART = new RegExp(`^${PATH_PART}$`);
+
+export const SOURCE_POSITION = new RegExp(`^(${PATH_PART}/)*${PATH_PART}:[1-9][0-9]*:[1-9][0-9]*$`);
+
+export type StartTargetStep =
+  | { readonly kind: "beginning" }
+  | { readonly kind: "flow"; readonly name: string; readonly args?: readonly PlainLiteral[] };
+
+export interface RunStepOptions {
+  readonly steps?: number;
+  readonly callbackSteps?: number;
+  readonly callDepth?: number;
+  readonly history?: "record" | "skip";
+  readonly tunnelAtBase?: "error" | "end";
+}
+
+export type Step =
+  | { readonly op: "createVm"; readonly options?: VmOptions }
+  | { readonly op: "setProgram"; readonly edit: string }
+  | { readonly op: "reset"; readonly seed?: number }
+  | { readonly op: "start"; readonly target: StartTargetStep }
+  | { readonly op: "run"; readonly options?: RunStepOptions }
+  | { readonly op: "choose"; readonly index: number }
+  | { readonly op: "call"; readonly name: string; readonly args: readonly Plain[] }
+  | { readonly op: "standing" }
+  | { readonly op: "global"; readonly name: string }
+  | { readonly op: "setGlobal"; readonly name: string; readonly value: Plain }
+  | { readonly op: "toSave"; readonly gameVersion: string; readonly as: string }
+  | { readonly op: "loadSave"; readonly save: string };
+
+export type StepOp = Step["op"];
+
+export type StepOf<Op extends StepOp> = Extract<Step, { op: Op }>;
+
+export interface BeatRecord {
+  readonly text: string;
+  readonly styledText: string;
+  readonly tags: readonly string[];
+  readonly display: readonly Plain[];
+}
+
+export interface ChoiceRecord {
+  readonly index: number;
+  readonly address: Position;
+  readonly text: string;
+  readonly styledText: string;
+  readonly tags: readonly string[];
+}
+
+export interface MenuRecord {
+  readonly site: Position;
+  readonly caption: BeatRecord | null;
+  readonly choices: readonly ChoiceRecord[];
+}
+
+export interface MenuTakenRecord extends MenuRecord {
+  readonly index: number;
+}
+
+export type StopRecord =
+  | { readonly kind: "beat"; readonly beat: BeatRecord }
+  | ({ readonly kind: "choices" } & MenuRecord)
+  | {
+      readonly kind: "ended";
+      readonly ending: Ending | null;
+      readonly last: BeatRecord | null;
+      readonly address: Position | null;
+      readonly tunnelReturn: boolean;
+    }
+  | { readonly kind: "stepLimit" }
+  | { readonly kind: "depthLimit" };
+
+export interface StandingRecord {
+  readonly status: Standing["status"];
+  readonly untouched: boolean;
+  readonly at: Position | null;
+  readonly previous: Position | null;
+  readonly restsAfter: Position | null;
+  readonly callDepth: number;
+}
+
+export interface DiagnosticRecord {
+  readonly severity: "error" | "warning";
+  readonly message: string;
+  readonly address: Position | null;
+}
+
+export interface DeclarationDiagnosticRecord extends DiagnosticRecord {
+  readonly declaration: Position;
+  readonly global: number;
+}
+
+export interface ConditionRecord {
+  readonly site: Position;
+  readonly value: boolean;
+}
+
+export interface CallRecordFields {
+  readonly diagnostics: readonly DiagnosticRecord[];
+  readonly conditions: readonly ConditionRecord[];
+  readonly draws: number;
+  readonly ambientReads: number;
+}
+
+export type CallFailureRecord =
+  | { readonly kind: "unknownFunction" }
+  | { readonly kind: "paused" }
+  | ({ readonly kind: "raised" } & CallRecordFields);
+
+export interface LoadReportRecord {
+  readonly beat: number;
+  readonly beats: number;
+  readonly exact: boolean;
+  readonly warnings: readonly string[];
+  readonly chosen: "taken" | "unplaced" | null;
+}
+
+interface Declined<Op extends StepOp, Failure> {
+  readonly op: Op;
+  readonly ok: false;
+  readonly failure: Failure;
+}
+
+export type StepRecord =
+  | {
+      readonly op: "createVm";
+      readonly ok: true;
+      readonly diagnostics: readonly DeclarationDiagnosticRecord[];
+    }
+  | {
+      readonly op: "setProgram";
+      readonly ok: true;
+      readonly declarations: "carried" | "rerun";
+      readonly diagnostics: readonly DeclarationDiagnosticRecord[];
+    }
+  | { readonly op: "reset"; readonly diagnostics: readonly DeclarationDiagnosticRecord[] }
+  | { readonly op: "start"; readonly ok: true }
+  | Declined<"start", { readonly kind: "unknownFlow"; readonly name: string }>
+  | ({
+      readonly op: "run";
+      readonly stop: StopRecord;
+      readonly standing: StandingRecord;
+    } & CallRecordFields)
+  | { readonly op: "choose"; readonly ok: true }
+  | Declined<"choose", ChooseFailure>
+  | ({ readonly op: "call"; readonly ok: true; readonly values: readonly Plain[] } & CallRecordFields)
+  | Declined<"call", CallFailureRecord>
+  | ({ readonly op: "standing" } & StandingRecord)
+  | { readonly op: "global"; readonly ok: true; readonly value: Plain }
+  | Declined<"global", GlobalFailure>
+  | { readonly op: "setGlobal"; readonly ok: true }
+  | Declined<"setGlobal", SetGlobalFailure>
+  | { readonly op: "toSave"; readonly ok: true }
+  | Declined<"toSave", SaveWriteFailure>
+  | {
+      readonly op: "loadSave";
+      readonly ok: true;
+      readonly report: LoadReportRecord;
+      readonly chose: MenuTakenRecord | null;
+      readonly diagnostics: readonly DiagnosticRecord[];
+    }
+  | Declined<"loadSave", SaveFailure>;
+
+export type RecordOf<Op extends StepOp> = Extract<StepRecord, { op: Op }>;
+
+export type Files = ReadonlyMap<string, string>;
+
+export interface CorpusCase {
+  readonly area: string;
+  readonly name: string;
+  readonly marks: CaseMarks;
+  readonly project: Files;
+  readonly edits: ReadonlyMap<string, Files>;
+  readonly steps: readonly Step[];
+  readonly expected: readonly StepRecord[];
+}
+
+export const caseIdOf = (corpusCase: Pick<CorpusCase, "area" | "name">): string =>
+  `${corpusCase.area}/${corpusCase.name}`;
+
+export interface Exemption {
+  readonly case: string;
+  readonly step: number;
+  readonly field: string;
+  readonly reason: string;
+  readonly ticket: string;
+}

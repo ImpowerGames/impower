@@ -183,7 +183,7 @@ try {
   }));
   const ext4Record = record().tickets[42].checkpoints.at(-1);
   assert.deepEqual([ext4Record.limit, ext4Record.authority], [4, invocation]);
-  assert.match(ext4.body, /`reviewRoundLimit` 4 and `extendedReviewAuthorization` set to the invocation quoted above/);
+  assert.match(ext4.body, /`reviewRoundLimit` 4 and `extendedReviewAuthorization` set to the authority in the fenced block above/);
   assert.doesNotThrow(() => validateReviewRecovery({ reviewRoundLimit: ext4Record.limit, extendedReviewAuthorization: ext4Record.authority, completedReviewRound: 3, reviewedHead: c.round2, finalCorrections: true, completedRoundReviews: 2, completedRoundReviewers: { corrections: 1, undirected: 1 }, plannedRoundReviewers: ["corrections", "undirected"] }));
 
   const round4 = journal(4, "undirected", ["undirected"], { head: c.repair, completed: { undirected: 1 }, plan: { reviewRoundLimit: 4, extendedReviewAuthorization: invocation } });
