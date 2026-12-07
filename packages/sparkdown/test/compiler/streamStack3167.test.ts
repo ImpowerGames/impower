@@ -56,7 +56,7 @@ describe("the `stack` stream setting (I-3167)", () => {
     expect(found).toEqual([]);
     expect(program.context?.["stream"]?.["phone"]).toMatchObject({ stack: "top" });
     expect(program.context?.["stream"]?.["$default"]).toMatchObject({ stack: "top" });
-    expect(program.context?.["stream"]?.["simultaneous"]).toMatchObject({ stack: "top" });
+    expect(program.context?.["stream"]?.["exchange"]).toMatchObject({ stack: "top" });
   });
 
   test("any other value gets a warning at the value with the setting's message", () => {
