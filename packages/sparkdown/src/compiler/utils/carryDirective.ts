@@ -21,7 +21,7 @@ import {
   type DirectiveWord,
 } from "./readDirective";
 
-export function carriedClauses(
+function carriedClauses(
   clauses: readonly DirectiveClause<{ text: string }>[],
 ): CarriedClauses {
   const values: CarriedClauses = {};
@@ -39,7 +39,12 @@ export function carriedClauses(
   return values;
 }
 
-function carriedReading(reading: DirectiveReading, written: string): CarriedDirective {
+type CarriedSource = Pick<
+  DirectiveReading,
+  "bracket" | "kind" | "control" | "target" | "names" | "destination" | "clauses"
+>;
+
+function carriedReading(reading: CarriedSource, written: string): CarriedDirective {
   const owners = directiveOwners(reading.kind, reading.clauses);
   const clauses = carriedClauses(owners.line);
   if (reading.kind === "image") {
@@ -86,10 +91,10 @@ function directiveParts(node: SyntaxNode): SyntaxNode[] {
   return parts;
 }
 
-export function readDirectiveNode(
+function readDirectiveNode(
   node: SyntaxNode,
   read: (from: number, to: number) => string,
-): (DirectiveReading & { from: number; to: number }) | undefined {
+): (CarriedSource & { from: number; to: number }) | undefined {
   const bracket = Object.hasOwn(DIRECTIVE_NODE_BRACKETS, node.name)
     ? DIRECTIVE_NODE_BRACKETS[node.name]
     : undefined;
@@ -99,7 +104,7 @@ export function readDirectiveNode(
     from: part.from,
     to,
   });
-  const reading: DirectiveReading = { bracket, kind: bracket, words: [], names: [], clauses: [], values: {} };
+  const reading: CarriedSource = { bracket, kind: bracket, names: [], clauses: [] };
   let end: SyntaxNode | undefined;
   for (const part of directiveParts(node)) {
     if (part.name === "ImageEndMark" || part.name === "AudioEndMark") {
@@ -134,13 +139,6 @@ export function readDirectiveNode(
     const destination = reading.clauses.shift()!.value;
     if (destination) reading.destination = destination;
   }
-  reading.words = [
-    ...(reading.control ? [reading.control] : []),
-    ...(reading.target ? [reading.target] : []),
-    ...reading.names,
-    ...(reading.destination ? [reading.destination] : []),
-    ...reading.clauses.flatMap((clause) => [clause.word, ...(clause.value ? [clause.value] : [])]),
-  ].sort((a, b) => a.from - b.from);
   return { ...reading, from: node.from, to: end.to };
 }
 

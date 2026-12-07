@@ -180,7 +180,45 @@ describe("a directive in a cue name plays on the beat that writes it (#3195)", (
   });
 });
 
+describe("a parenthetical line written in the script plays centred (#3195)", () => {
+  test("the compiler marks it and the player centres it", async () => {
+    const { errors, beats } = await textBeatsOf(["  MIA:", "    (softly)", "    A spoken line."]);
+    expect(errors).toEqual([]);
+    const centred = beats
+      .flatMap((beat) => Object.values(beat.text ?? {}).flat())
+      .filter((event) => event.style?.["text_align"] === "center")
+      .map((event) => event.text)
+      .join("");
+    expect(centred).toContain("(softly)");
+  });
+});
+
+describe("a script's own display table names its speaker (#3195)", () => {
+  test.each([
+    ["a `character` string", `  & display({ target = "dialogue", character = "MIA", text = "Hello." })`],
+    ["a `cue` table", `  & display({ target = "dialogue", cue = { name = "MIA" }, text = "Hello." })`],
+  ])("%s shows the speaker", async (_label, line) => {
+    const { errors, beats } = await textBeatsOf([line]);
+    expect(errors).toEqual([]);
+    expect(beats.map((beat) => beat.speaker?.name)).toEqual(["MIA"]);
+  });
+});
+
 describe("a code character written in a script is text, not a carried reading (#3195)", () => {
+  test("a directive marker followed by a code character that does not spell a carried reading compiles and plays", async () => {
+    const { errors, beats } = await textBeatsOf(["  Before  after."]);
+    expect(errors).toEqual([]);
+    expect(
+      beats.map((beat) =>
+        Object.values(beat.text ?? {})
+          .flat()
+          .map((event) => event.text)
+          .join("")
+          .replace(/\s+/g, " "),
+      ),
+    ).toEqual(["Before after."]);
+  });
+
   test("a literal directive marker compiles and plays as a line", async () => {
     const { errors, beats } = await textBeatsOf(["  Glyph  here."]);
     expect(errors).toEqual([]);

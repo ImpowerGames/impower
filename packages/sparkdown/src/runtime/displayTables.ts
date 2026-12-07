@@ -4,15 +4,21 @@ import { codeWrittenTags, equalsInColonTags } from "../display/storyTags";
 import { ObjectValue, StringValue } from "./Value";
 
 export function scannedTable<T>(payload: T): T | ObjectValue {
-  const text =
-    payload instanceof ObjectValue ? payload.value?.get("text") : undefined;
-  if (!(text instanceof StringValue) || !text.value) return payload;
-  return new ObjectValue(
-    new Map((payload as ObjectValue).value).set(
-      "text",
-      new StringValue(scanned(text.value)),
-    ),
-  );
+  const mapped = mapTableText(payload, scanned);
+  if (!(mapped instanceof ObjectValue) || !mapped.value) return mapped;
+  const cue = mapped.value.get("cue");
+  const character = mapped.value.get("character");
+  const scannedCue =
+    cue instanceof ObjectValue
+      ? mapTableText(cue, scanned, DISPLAY_CUE_FIELDS)
+      : character instanceof StringValue && character.value
+        ? new ObjectValue(
+            new Map([["name", new StringValue(scanned(character.value))]]),
+          )
+        : cue;
+  return scannedCue === cue
+    ? mapped
+    : new ObjectValue(new Map(mapped.value).set("cue", scannedCue));
 }
 
 export function equalsInColonTagsInTable<T>(payload: T): T | ObjectValue {

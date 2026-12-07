@@ -38,7 +38,6 @@ export function buildDisplayCall(
     extend?: boolean;
     glue?: boolean;
     inherit?: boolean;
-    repeats?: boolean;
     group?: string;
     open?: boolean;
     continues?: boolean;
@@ -80,7 +79,6 @@ export function buildDisplayCall(
     "extend",
     "glue",
     "inherit",
-    "repeats",
     "open",
     "continues",
   ] as const) {

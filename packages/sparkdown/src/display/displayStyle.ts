@@ -111,11 +111,39 @@ export function readDirectiveCode(
 ): { directive: CarriedDirective; next: number } | undefined {
   const code = readByteCode(DIRECTIVE, characters, index);
   if (!code?.content) return undefined;
+  let value: unknown;
   try {
-    return { directive: JSON.parse(code.content) as CarriedDirective, next: code.next };
+    value = JSON.parse(code.content);
   } catch {
     return undefined;
   }
+  return isCarriedDirective(value) ? { directive: value, next: code.next } : undefined;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+const isOptionalString = (value: unknown) =>
+  value === undefined || typeof value === "string";
+
+const isCarriedWith = (value: unknown) =>
+  isRecord(value) && typeof value["name"] === "string" && isRecord(value["clauses"]);
+
+function isCarriedDirective(value: unknown): value is CarriedDirective {
+  return (
+    isRecord(value) &&
+    typeof value["written"] === "string" &&
+    (value["bracket"] === "image" || value["bracket"] === "audio") &&
+    typeof value["kind"] === "string" &&
+    isOptionalString(value["control"]) &&
+    isOptionalString(value["target"]) &&
+    isOptionalString(value["destination"]) &&
+    Array.isArray(value["names"]) &&
+    value["names"].every((name) => typeof name === "string") &&
+    isRecord(value["clauses"]) &&
+    (value["with"] === undefined ||
+      (Array.isArray(value["with"]) && value["with"].every(isCarriedWith)))
+  );
 }
 
 export function carriedDirectives(text: string): CarriedDirective[] {

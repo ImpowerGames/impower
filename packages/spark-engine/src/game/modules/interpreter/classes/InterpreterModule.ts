@@ -490,7 +490,7 @@ export class InterpreterModule extends Module<
         const extended: Record<string, number> = {
           [textTarget]: box.text.length,
         };
-        if (cue?.name && cue.name === box.cue?.name) {
+        if (cue?.name && stripDirectiveCodes(cue.name) === stripDirectiveCodes(box.cue?.name ?? "")) {
           extended["character_name"] =
             characterNameInstructions?.text?.["character_name"]?.length ?? 0;
         }
@@ -687,8 +687,7 @@ export class InterpreterModule extends Module<
     if (tables.length > 0) {
       this._state.routing = group == null ? routing : { ...routing, group };
     }
-    const ownsDirectives =
-      read(routed, "inherit") !== true && read(routed, "repeats") !== true;
+    const ownsDirectives = read(routed, "inherit") !== true;
     const extending = tables.findLast((table) => read(table, "extend") === true);
     const extendText = read(extending, "text");
     this.appendBeat(

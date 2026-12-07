@@ -42,10 +42,10 @@ import {
 } from "../utils/displaySpans";
 import { lowerTagContent } from "../utils/lowerTagContent";
 import {
-  DIRECTIVE,
   SPAN_CLOSE,
   SPAN_END,
   readSpanOpen,
+  stripDirectiveCodes,
   stripStyleCodes,
 } from "../../../display/displayStyle";
 import { forwardBlockDiagnostics } from "../utils/unwrapBlock";
@@ -55,6 +55,9 @@ import { wrapInWeave } from "../utils/wrapInWeave";
 import { lowerSparkdownConditionalAlternatorBlock } from "./lowerSparkdownConditionalAlternatorBlock";
 import { opensAlternator } from "../../utils/alternatorDecision";
 import { lowerSparkdownSequentialAlternatorBlock } from "./lowerSparkdownSequentialAlternatorBlock";
+
+const unownedCue = (cue: DisplayCue | undefined): DisplayCue | undefined =>
+  cue && { ...cue, directives: undefined, name: stripDirectiveCodes(cue.name) };
 
 function buildDisplayCalls(
   parent: SyntaxNode,
@@ -98,12 +101,6 @@ function buildDisplayCalls(
     return joined;
   };
   const ranges = splitBodyRangeAtBreaks(parent, bodyStart, bodyEnd, ctx, mode);
-  const cueDirectives = Boolean(
-    character &&
-      (character.directives ||
-        // value-level: the cue name the lowerer already wrote, holding a directive code
-        character.name.includes(DIRECTIVE)),
-  );
   if (
     ranges.length === 1 &&
     !ranges[0]!.pause &&
@@ -182,7 +179,9 @@ function buildDisplayCalls(
       calls.push(
         buildDisplayCall(
           isContinuation && i > 0 ? joinedRouting()?.target : target,
-          isContinuation && i > 0 ? joinedRouting()?.character : character,
+          i > 0
+            ? unownedCue(isContinuation ? joinedRouting()?.character : character)
+            : character,
           body,
           stamped,
           ctx,
@@ -196,7 +195,6 @@ function buildDisplayCalls(
               ? `${ctx.filePath ?? ""}#${parent.from}`
               : undefined,
             inherit: isContinuation && i > 0,
-            repeats: cueDirectives && i > 0,
             open: divertJoins,
             continues: beatLeads,
           },
