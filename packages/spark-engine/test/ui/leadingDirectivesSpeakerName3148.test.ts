@@ -11,6 +11,7 @@ define picture as image with
 end
 
 layout main {
+  backdrop { image }
   illustration { image }
   character_name #clear { text }
   dialogue #clear { text }
@@ -25,6 +26,19 @@ const effects = (beat: Instructions | undefined) => [
   (beat?.image?.["illustration"] ?? []).flatMap((entry) => entry.assets ?? []),
   (beat?.audio?.["music"] ?? []).map((entry) => entry.control),
 ];
+
+const controlsByTarget = (beat: Instructions | undefined) => {
+  const controls = (events: Record<string, { control?: string; assets?: string[] }[]> = {}) =>
+    Object.fromEntries(
+      Object.entries(events)
+        .filter(([target]) => target !== "typewriter")
+        .map(([target, list]) => [
+          target,
+          list.map((entry) => [entry.control, ...(entry.assets ?? [])].join(" ")),
+        ]),
+    );
+  return { image: controls(beat?.image), audio: controls(beat?.audio) };
+};
 
 async function play(body: string, count: number) {
   const harness = createHarness(`${DEFINITIONS}\n\nscene start\n${body}\nend\n`);
@@ -203,6 +217,43 @@ describe("each line's leading cue directives run on the beat that line owns (#31
     );
     expect(effects(directed)).toEqual([["picture"], ["stop"]]);
     expect(directed?.audio?.["typewriter"]).toEqual(plain?.audio?.["typewriter"]);
+  });
+
+  test("a joined cue's directives after an earlier body directive keep their own targets and the voice", async () => {
+    const [plain] = await play(`  ADA: First [[hide illustration]] ..\n  ADA: .. again. >`, 1);
+    const [directed] = await play(
+      `  ADA: First [[hide illustration]] ..\n  [[show backdrop picture]] ((stop music)) ADA: .. again. >`,
+      1,
+    );
+    expect(controlsByTarget(directed)).toEqual({
+      image: { illustration: ["hide"], backdrop: ["show picture"] },
+      audio: { music: ["stop"] },
+    });
+    expect(directed?.audio?.["typewriter"]).toEqual(plain?.audio?.["typewriter"]);
+  });
+
+  test("a body directive after a joined cue keeps its own phrasing", async () => {
+    const [plain] = await play(`  ADA: One ..\n  ADA: .. [[hide illustration]] two? >`, 1);
+    const [directed] = await play(
+      `  ADA: One ..\n  [[show backdrop picture]] ADA: .. [[hide illustration]] two? >`,
+      1,
+    );
+    expect(controlsByTarget(directed).image).toEqual({
+      backdrop: ["show picture"],
+      illustration: ["hide"],
+    });
+    expect(directed?.audio?.["typewriter"]).toEqual(plain?.audio?.["typewriter"]);
+  });
+
+  test("interpolated text keeps private-use and noncharacter code points beside a joined cue", async () => {
+    for (const glyph of ["", "﷐"]) {
+      const [beat] = await play(
+        `  ADA: {"A${glyph}B"} ..\n  [[show backdrop picture]] ADA: .. C. >`,
+        1,
+      );
+      expect(readText(beat, "dialogue")).toBe(`A${glyph}B C.`);
+      expect(controlsByTarget(beat).image).toEqual({ backdrop: ["show picture"] });
+    }
   });
 
   test("a cue whose body only diverts runs its directives", async () => {

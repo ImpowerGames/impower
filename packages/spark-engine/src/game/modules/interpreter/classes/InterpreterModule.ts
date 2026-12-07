@@ -1,7 +1,6 @@
 import { getCharacterIdentifier } from "@impower/sparkdown/src/compiler/utils/getCharacterIdentifier";
 import type { Value, ValueMap } from "@impower/sparkdown/src/vm";
 import {
-  JOINED_DIRECTIVE,
   SCAN_CLOSE,
   SCAN_OPEN,
   SCANNED_MARKS,
@@ -92,6 +91,8 @@ export interface ShownBox {
 export interface InterpreterMessageMap extends Record<string, any> {}
 
 const VOICING_CONTROLS: ReadonlySet<string> = new Set(["play", "start", "queue"]);
+
+const JOINED_DIRECTIVE = String.fromCharCode(0xfdd0);
 
 const leadingCueDirectives = (
   declaration: string,
@@ -443,6 +444,7 @@ export class InterpreterModule extends Module<
     source?: ScriptLocation,
     onward = false,
     directives = "",
+    joinedDirectives = false,
   ): void {
     this._state.buffer ??= [];
     const defaultTarget = this._targetPrefixMap?.[""] || "";
@@ -473,6 +475,7 @@ export class InterpreterModule extends Module<
             character: typedBy?.character,
             variant: typedBy?.variant,
             spoken: true,
+            joinedDirectives,
           })
         : undefined;
     const carries = Boolean(
@@ -497,7 +500,11 @@ export class InterpreterModule extends Module<
     if (content || pause || directives) {
       const contentInstructions =
         boxInstructions ??
-        this.parse(content, textTarget, { ...options, spoken: true });
+        this.parse(content, textTarget, {
+          ...options,
+          spoken: true,
+          joinedDirectives,
+        });
       if (pause && !contentInstructions.text) {
         contentInstructions.text = { [textTarget]: [] };
       }
@@ -735,20 +742,23 @@ export class InterpreterModule extends Module<
       if (own && joinedText.length === 0) {
         directives += own;
       } else if (own) {
-        insertions.push({
-          at: joinedText.length,
-          directives: JOINED_DIRECTIVE + own.trim(),
-        });
+        insertions.push({ at: joinedText.length, directives: own.trim() });
       }
       const text = read(table, "text");
       if (typeof text === "string") joinedText += text;
     });
     let directedContent = content;
-    if (content.startsWith(joinedText)) {
+    const aligned = content.startsWith(joinedText);
+    const joinedDirectives =
+      aligned && insertions.length > 0 && !content.includes(JOINED_DIRECTIVE);
+    const mark = joinedDirectives ? JOINED_DIRECTIVE : "";
+    if (aligned) {
       for (const insertion of insertions.reverse()) {
         directedContent =
           directedContent.slice(0, insertion.at) +
+          mark +
           insertion.directives +
+          mark +
           directedContent.slice(insertion.at);
       }
     } else {
@@ -773,6 +783,7 @@ export class InterpreterModule extends Module<
       source,
       onward,
       directives,
+      joinedDirectives,
     );
   }
 
@@ -1262,18 +1273,18 @@ export class InterpreterModule extends Module<
               spanMarks.push([opened.mark]);
             } else if (char === SPAN_CLOSE || char === SPAN_END) {
               spanMarks.pop();
-            } else if (char === JOINED_DIRECTIVE) {
-              joinsDirective = true;
             }
             spanRaw = spanMarks.some(([m]) => m.startsWith("`"));
+            continue;
+          }
+          if (options?.joinedDirectives && char === JOINED_DIRECTIVE) {
+            joinsDirective = !joinsDirective;
+            i += 1;
             continue;
           }
           const opensDirective =
             (char === "[" && nextChar === "[") ||
             (char === "(" && nextChar === "(");
-          if (!opensDirective) {
-            joinsDirective = false;
-          }
           const scanning = scanDepth > 0;
           if (!escaped) {
             if (scanning && char === "`") {
@@ -1296,7 +1307,6 @@ export class InterpreterModule extends Module<
                   scanning,
                 );
                 if (closerAt < 0) {
-                  joinsDirective = false;
                   escaped = true;
                   continue;
                 }
@@ -1318,6 +1328,7 @@ export class InterpreterModule extends Module<
                   ? linePhrases.at(-1)
                   : undefined;
                 if (joinedPhrase) {
+                  directiveChunk.joined = true;
                   (joinedPhrase.chunks ??= []).push(directiveChunk);
                   currChunk = undefined;
                 } else {
@@ -1710,13 +1721,13 @@ export class InterpreterModule extends Module<
     const speaker = options?.spoken ? character : undefined;
     let voiced = false;
     const timedPhrases = allPhrases.flatMap((phrase): Phrase[] => {
-      if (!phrase.text || !phrase.chunks?.some((chunk) => chunk.tag)) {
+      if (!phrase.chunks?.some((chunk) => chunk.joined)) {
         return [phrase];
       }
       const parts: Phrase[] = [];
       let run: Chunk[] = [];
       for (const chunk of phrase.chunks) {
-        if (chunk.tag) {
+        if (chunk.joined) {
           if (run.length > 0) parts.push({ ...phrase, chunks: run });
           run = [];
           parts.push({ target: chunk.target, chunks: [chunk] });

@@ -2,6 +2,7 @@ import type { WithInstruction } from "../../../core/types/Instruction";
 
 export interface Chunk {
   tag?: string;
+  joined?: boolean;
   control?: string;
   target?: string;
   text?: string;

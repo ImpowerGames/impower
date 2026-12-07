@@ -5,7 +5,6 @@ const SCAN_CLOSE_POINT = 0xe001;
 const SPAN_CLOSE_POINT = 0xe002;
 const SPAN_END_POINT = 0xe003;
 const TAG_POINT = 0xe004;
-const JOINED_DIRECTIVE_POINT = 0xe005;
 const SPAN_KIND_BASE = 0xe010;
 const LENGTH_DIGIT_BASE = 0xe020;
 const LENGTH_DIGITS = 32;
@@ -17,13 +16,12 @@ export const SCAN_CLOSE = String.fromCharCode(SCAN_CLOSE_POINT);
 export const SPAN_CLOSE = String.fromCharCode(SPAN_CLOSE_POINT);
 export const SPAN_END = String.fromCharCode(SPAN_END_POINT);
 export const TAG = String.fromCharCode(TAG_POINT);
-export const JOINED_DIRECTIVE = String.fromCharCode(JOINED_DIRECTIVE_POINT);
 
 const SPAN_MARK_CHARACTERS = ["*", "_", "^", "~", ":", "`"];
 
 const range = (from: number, count: number) =>
   `${String.fromCharCode(from)}-${String.fromCharCode(from + count - 1)}`;
-const STYLE_CODE_CLASS = `[${range(SCAN_OPEN_POINT, 6)}${range(SPAN_KIND_BASE, SPAN_MARK_CHARACTERS.length)}${range(LENGTH_DIGIT_BASE, LENGTH_DIGITS)}${range(TAG_BYTE_BASE, TAG_BYTES)}]`;
+const STYLE_CODE_CLASS = `[${range(SCAN_OPEN_POINT, 5)}${range(SPAN_KIND_BASE, SPAN_MARK_CHARACTERS.length)}${range(LENGTH_DIGIT_BASE, LENGTH_DIGITS)}${range(TAG_BYTE_BASE, TAG_BYTES)}]`;
 const STYLE_CODE = new RegExp(STYLE_CODE_CLASS);
 const STYLE_CODES = new RegExp(STYLE_CODE_CLASS, "g");
 const TAG_CODE = new RegExp(`${TAG}[${range(TAG_BYTE_BASE, TAG_BYTES)}]*`, "g");
