@@ -1,0 +1,13 @@
+scene start
+  <- make_default_choice
+  Text.
+end
+
+scene make_default_choice
+  choose
+    + ->
+  then
+    {5}
+    fin
+  end
+end

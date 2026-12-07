@@ -8,6 +8,7 @@ import {
   type ProgramLocator,
 } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { initializersKept } from "@impower/sparkdown/src/program/initializersKept";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import {
@@ -22,19 +23,14 @@ import type {
   Host,
   Literal,
   RunResult,
+  SaveValue,
   SnapshotId,
   Standing,
   Stop,
   Value,
   Vm,
+  WatchedCapture,
 } from "@impower/sparkdown/src/vm";
-import {
-  durableAddress,
-  placeDurableAddress,
-  placesStatement,
-  statementSave,
-  type SavedFrameScopes,
-} from "@impower/sparkdown/src/program/ProgramSave";
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
 import {
@@ -60,37 +56,26 @@ import {
   routeDecisions,
   type ScriptStructure,
 } from "@impower/sparkdown/src/compiler/utils/routeDecisions";
+import { valueOfLiteral } from "@impower/sparkdown/src/program/startingValues";
 import {
-  applyStartValues,
-  carryStoreListing,
   globalsDeclaredBy,
-  startPlanKey,
-  startPlanOf,
-  startStoryAt,
-  startingValueListing,
-  startingValueTargets,
-  valueOfLiteral,
-  type StartPlan,
-  type StartingValueSource,
-} from "@impower/sparkdown/src/program/startingValues";
+  parametersOf,
+} from "@impower/sparkdown/src/program/rootStartingValues";
 import {
   ownEntry,
   parseLiteral,
+  isFormKey,
+  isPlaceKey,
+  isWholeCount,
+  listingItems,
+  startSettingKey,
+  startSettingOf,
+  type StartSetting,
+  type StartingValueItem,
   type StartingValueListing,
   type StartingValueSet,
   type StartingValues,
 } from "@impower/sparkdown/src/program/startingValueLiterals";
-import {
-  applySaveValueChanges,
-  countFormKey,
-  countOfFormKey,
-  formKeyedValues,
-  isFormKey,
-  isPlaceKey,
-  lineKeyedValues,
-  readStoryValues,
-  savedFrameValues,
-} from "@impower/sparkdown/src/program/saveValues";
 import {
   localKey,
   readLocalKey,
@@ -124,10 +109,6 @@ import {
   ObjectValue,
   VariablePointerValue,
 } from "@impower/sparkdown/src/runtime/Value";
-import type {
-  VariableBinding,
-  WriteWatch,
-} from "@impower/sparkdown/src/runtime/VariablesState";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
 import { beatIndexIn } from "../../modules/assets/utils/previewWindow";
 import {
@@ -195,6 +176,14 @@ import {
   validAddressPrefixLength,
 } from "../utils/routeResume";
 import { storyPositions, type StoryPositions } from "../utils/storyPositions";
+import { listedSaveValues } from "../utils/listedSaveValues";
+import {
+  fieldsOfDefine,
+  instanceStores,
+  startingValueListing,
+  storeItemsOf,
+  type StartingValueSource,
+} from "../utils/startingValueListing";
 import { CheckpointStore, type StoredCheckpoint } from "./CheckpointStore";
 import { Clock } from "./Clock";
 import { Connection } from "./Connection";
@@ -249,7 +238,7 @@ export type GameModules = InstanceMap<DefaultModuleConstructors>;
 export type M = { [name: string]: Module };
 
 export interface RouteStarts {
-  startPlans?: (from: string) => StartPlan | undefined;
+  startPlans?: (from: string) => StartSetting | undefined;
 }
 
 interface VariableOrigin {
@@ -623,37 +612,7 @@ export class Game<T extends M = {}> {
   }
 
 
-  protected _dataWatches: {
-    dataId: string;
-    scope?: string;
-    name: string;
-    blockScope: Map<string, InkObject> | null;
-    pointer: VariablePointerValue | null;
-    pointerState: object | null;
-    binding: VariableBinding | undefined;
-    bindingName: string;
-    last: unknown;
-    written: boolean;
-  }[] = [];
-
-  protected _cellTags = new WeakMap<VariablePointerValue, string>();
-
-  protected cellTag(cell: VariablePointerValue): string {
-    let tag = this._cellTags.get(cell);
-    if (tag === undefined) {
-      tag = uuid(16);
-      this._cellTags.set(cell, tag);
-    }
-    return tag;
-  }
-
-  protected _noteWrite: WriteWatch = (binding, name) => {
-    for (const watch of this._dataWatches) {
-      if (watch.binding === binding && watch.bindingName === name) {
-        watch.written = true;
-      }
-    }
-  };
+  protected _dataWatches: { dataId: string; scope?: string; name: string }[] = [];
 
   protected _simulation?: "none" | "simulating" | "success" | "fail";
   get simulation() {
@@ -796,9 +755,15 @@ export class Game<T extends M = {}> {
 
   protected _plannedRouteStart?: string;
 
-  protected _startPlans = new Map<string, { plan: StartPlan; json: string }>();
+  protected _startPlans = new Map<string, { plan: StartSetting; json: string }>();
 
   protected _startPlansRoot?: ProgramRoot | null;
+
+  protected _listedStores: { root: ProgramRoot; items: StartingValueItem[] } | null = null;
+
+  protected _listings = new Map<string, StartingValueListing>();
+
+  protected _listingsRoot?: ProgramRoot | null;
 
   protected _plannedRouteStepMap: Map<string, number> | null = null;
 
@@ -1000,7 +965,7 @@ export class Game<T extends M = {}> {
     let declared: readonly Diagnostic[] = [];
     if (this._vm) {
       const set = this._vm.setProgramRoot(chunks, {
-        initializersChanged: !Game.initializersKept(before, program),
+        initializersChanged: !initializersKept(before, program),
       });
       declared = set.diagnostics;
       this._seed = undefined;
@@ -1008,13 +973,12 @@ export class Game<T extends M = {}> {
       this._declarationsCarried = set.declarations === "carried";
       if (set.declarations === "rerun") {
         this._declarationsRun += 1;
-      } else if (before?.chunks) {
-        carryStoreListing(
-          before.chunks,
-          chunks,
-          before.storeTypes,
-          program.storeTypes,
-        );
+      } else if (
+        this._listedStores?.root === before?.chunks &&
+        JSON.stringify(before?.storeTypes ?? null) ===
+          JSON.stringify(program.storeTypes ?? null)
+      ) {
+        this._listedStores = { ...this._listedStores!, root: chunks };
       }
     } else {
       const created = createStoryVm(chunks, this._host, {
@@ -1282,20 +1246,6 @@ export class Game<T extends M = {}> {
     }
   }
 
-  protected static initializersKept(
-    before: SparkProgram | undefined,
-    program: SparkProgram,
-  ): boolean {
-    const changes = program.changes;
-    return Boolean(
-      before &&
-        changes?.chunks &&
-        !changes.chunks.initializers &&
-        changes.since !== undefined &&
-        changes.since === before.changes?.id,
-    );
-  }
-
   protected storyHost(progress: SystemConfiguration["progress"]): Host {
     return {
       log: (_level, text) => this.log(text, "info"),
@@ -1308,6 +1258,9 @@ export class Game<T extends M = {}> {
   }
 
   protected hookDirectStoryRuns(story: ProgramStory): void {
+    if (this._watchesDirectRuns) {
+      Game._directRuns.set(story, this);
+    }
     story.onEvaluateCondition = (value) => {
       this._runtimeState.recordCondition(value);
     };
@@ -1551,11 +1504,11 @@ export class Game<T extends M = {}> {
     };
   }
 
-  startPlan(from: string): StartPlan {
+  startPlan(from: string): StartSetting {
     return this.keptStartPlan(from).plan;
   }
 
-  protected keptStartPlan(from: string): { plan: StartPlan; json: string } {
+  protected keptStartPlan(from: string): { plan: StartSetting; json: string } {
     const root = this.root;
     if (this._startPlansRoot !== root) {
       this._startPlans.clear();
@@ -1563,22 +1516,66 @@ export class Game<T extends M = {}> {
     }
     let kept = this._startPlans.get(from);
     if (!kept) {
-      const plan = startPlanOf(
-        this.story,
+      const setting = startSettingOf(
         from,
-        this.startingValueSource(),
         ownEntry(this._startingValues, from),
+        parametersOf(root, from),
       );
-      kept = { plan, json: startPlanKey(plan) };
+      const plan = setting.values.length > 0 ? this.appliedSetting(setting) : setting;
+      kept = { plan, json: startSettingKey(plan) };
       this._startPlans.set(from, kept);
     }
     return kept;
   }
 
-  readonly startPlans = (from: string): StartPlan => this.startPlan(from);
+  protected appliedSetting(setting: StartSetting): StartSetting {
+    const listed = new Set(listingItems(this.startingValueListing(setting.from)).map(({ key }) => key));
+    return {
+      ...setting,
+      values: setting.values.filter(
+        ({ key, value }) =>
+          listed.has(key) && (key.startsWith("store:") || isWholeCount(value)),
+      ),
+    };
+  }
+
+  readonly startPlans = (from: string): StartSetting => this.startPlan(from);
+
+  protected listedStores(source: StartingValueSource): StartingValueItem[] {
+    const root = this.root;
+    if (this._listedStores?.root !== root) {
+      const vm = this.scratchVm();
+      vm.reset(0);
+      const values = vm.saveValues().values;
+      const defines = vm.defines();
+      const instanceFields = new Map<string, readonly string[]>();
+      for (const name of instanceStores(root, source, values, defines)) {
+        const named = vm.defineOf([name]);
+        if (named.ok) {
+          instanceFields.set(name, fieldsOfDefine(defines, named));
+        }
+      }
+      this._listedStores = {
+        root,
+        items: storeItemsOf(root, source, { values, defines, instanceFields }),
+      };
+    }
+    return this._listedStores.items;
+  }
 
   startingValueListing(from: string): StartingValueListing {
-    return startingValueListing(this.story, from, this.startingValueSource());
+    const root = this.root;
+    if (this._listingsRoot !== root) {
+      this._listings.clear();
+      this._listingsRoot = root;
+    }
+    let listing = this._listings.get(from);
+    if (!listing) {
+      const source = this.startingValueSource();
+      listing = startingValueListing(root, from, source, this.listedStores(source));
+      this._listings.set(from, listing);
+    }
+    return listing;
   }
 
   protected callStackScenes(): string[] {
@@ -1798,116 +1795,6 @@ export class Game<T extends M = {}> {
     ]);
   }
 
-  protected locateWatch(
-    program: ProgramStory,
-    watch: (typeof this._dataWatches)[number],
-  ) {
-    const variablesState = program.state.variablesState;
-    watch.written = false;
-    if (watch.scope === undefined) {
-      watch.binding = null;
-      watch.bindingName = watch.name;
-      watch.last =
-        variablesState.GetGlobalVariableValue(watch.name) ?? undefined;
-      return;
-    }
-    const callStack = program.state.callStack;
-    const frames =
-      program.debugFrames(callStack.currentThread.threadIndex) ?? [];
-    const named = frames.filter((frame) => frame.scope === watch.scope);
-    const held = watch.blockScope;
-    let scope: Map<string, InkObject> | null = null;
-    if (
-      held &&
-      held.has(watch.name) &&
-      named.some((frame) => frame.element.temporaryScopes.includes(held))
-    ) {
-      scope = held;
-    } else {
-      const scopes = named.at(-1)?.element.temporaryScopes ?? [];
-      for (let s = scopes.length - 1; s >= 0 && !scope; s -= 1) {
-        if (scopes[s]!.has(watch.name)) {
-          scope = scopes[s]!;
-        }
-      }
-    }
-    watch.blockScope = scope;
-    if (scope) {
-      const bound = scope.get(watch.name);
-      watch.pointer = bound instanceof VariablePointerValue ? bound : null;
-      watch.pointerState = variablesState;
-    } else if (!watch.pointer || watch.pointerState !== variablesState) {
-      watch.pointer = null;
-      watch.binding = undefined;
-      watch.bindingName = watch.name;
-      watch.last = undefined;
-      return;
-    }
-    const { binding, name } = scope
-      ? variablesState.BindingOf(scope, watch.name)
-      : variablesState.BindingThrough(watch.pointer!);
-    watch.binding = binding;
-    watch.bindingName = name;
-    watch.last = this.valueAtBinding(program, binding, name);
-  }
-
-  protected valueAtBinding(
-    program: ProgramStory,
-    binding: VariableBinding,
-    name: string,
-  ): unknown {
-    if (binding === null) {
-      return (
-        program.state.variablesState.GetGlobalVariableValue(name) ?? undefined
-      );
-    }
-    if (binding instanceof VariablePointerValue) {
-      return binding.closedValue ?? undefined;
-    }
-    return binding.get(name);
-  }
-
-  protected noticingWatchedWrites<T>(work: () => T): T {
-    if (this._dataWatches.length === 0) {
-      return work();
-    }
-    const variables = this.story.state.variablesState;
-    const watching = variables.writeWatch;
-    variables.writeWatch = (binding, name) => {
-      watching?.(binding, name);
-      this._noteWrite(binding, name);
-    };
-    try {
-      return work();
-    } finally {
-      variables.writeWatch = watching;
-    }
-  }
-
-  protected refreshDataWatches() {
-    const program = this.programStory;
-    for (const watch of this._dataWatches) {
-      this.locateWatch(program, watch);
-    }
-  }
-
-  protected dataWatchesChanged(): boolean {
-    const program = this.programStory;
-    let changed = false;
-    for (const watch of this._dataWatches) {
-      if (
-        watch.written &&
-        watch.binding !== undefined &&
-        this.valueAtBinding(program, watch.binding, watch.bindingName) !==
-          watch.last
-      ) {
-        changed = true;
-      }
-      this.locateWatch(program, watch);
-    }
-    return changed;
-  }
-
   protected programBreakpoint(
     address: number | undefined,
     message: string,
@@ -2044,18 +1931,7 @@ export class Game<T extends M = {}> {
           "No variable found at the breakpoint",
         );
       }
-      watches.push({
-        dataId: b.dataId,
-        scope,
-        name,
-        blockScope: null,
-        pointer: null,
-        pointerState: null,
-        binding: undefined,
-        bindingName: name,
-        last: undefined,
-        written: false,
-      });
+      watches.push({ dataId: b.dataId, scope, name });
       const first =
         scope === undefined
           ? (this.firstInSource(declarations) ??
@@ -2067,7 +1943,9 @@ export class Game<T extends M = {}> {
         : this.programBreakpoint(first, "No variable found at the breakpoint");
     });
     this._dataWatches = watches;
-    this.refreshDataWatches();
+    this._vm.setWatches(
+      watches.map((watch) => ({ scope: watch.scope ?? null, name: watch.name })),
+    );
     this.joinBreakAddresses();
     return actual;
   }
@@ -2105,35 +1983,37 @@ export class Game<T extends M = {}> {
     return Game.planRoute(this.story, this._program, from, to, budget);
   }
 
-  protected static readonly _directlyRun = new Set<WeakRef<Game<any>>>();
+  protected static readonly _directRuns = new WeakMap<object, Game<any>>();
+
+  protected static _directRunWatchers = 0;
 
   protected static readonly noticeDirectRun = (running: WatchedStory): void => {
-    for (const ref of Game._directlyRun) {
-      const game = ref.deref();
-      if (!game) {
-        Game._directlyRun.delete(ref);
-      } else if (game.story === running) {
-        const at = (running as ProgramStory).currentAddress;
-        game._host.progress(at >= 0 ? at : null);
-        return;
-      }
+    const game = Game._directRuns.get(running);
+    if (game && game.story === running) {
+      const at = (running as ProgramStory).currentAddress;
+      game._host.progress(at >= 0 ? at : null);
     }
   };
 
-  protected _directRunRef?: WeakRef<Game<any>>;
+  protected _watchesDirectRuns = false;
 
   protected watchDirectRuns(): void {
-    this._directRunRef = new WeakRef(this);
-    Game._directlyRun.add(this._directRunRef);
+    if (!this._watchesDirectRuns) {
+      this._watchesDirectRuns = true;
+      Game._directRunWatchers += 1;
+    }
+    Game._directRuns.set(this.story, this);
     executionWatch.listener = Game.noticeDirectRun;
   }
 
   protected unwatchDirectRuns(): void {
-    if (this._directRunRef) {
-      Game._directlyRun.delete(this._directRunRef);
+    if (this._watchesDirectRuns) {
+      Game._directRuns.delete(this.story);
+      this._watchesDirectRuns = false;
+      Game._directRunWatchers -= 1;
     }
     if (
-      Game._directlyRun.size === 0 &&
+      Game._directRunWatchers === 0 &&
       executionWatch.listener === Game.noticeDirectRun
     ) {
       executionWatch.listener = null;
@@ -3123,23 +3003,22 @@ export class Game<T extends M = {}> {
   }
 
   protected durableExecuted(executed: RecencyEntry[]): RecencyEntry[] {
-    const root = this.root;
     const out: RecencyEntry[] = [];
     for (const entry of executed) {
-      const form = typeof entry === "number" ? durableAddress(root, entry) : entry;
-      if (form !== undefined) {
+      const form = typeof entry === "number" ? this._vm.savedInstruction(entry) : entry;
+      if (form !== null) {
         out.push(form);
       }
     }
     return out;
   }
 
-  protected placedExecuted(root: ProgramRoot, saved: RecencyEntry[]): RecencyEntry[] {
+  protected placedExecuted(saved: RecencyEntry[]): RecencyEntry[] {
     const out: RecencyEntry[] = [];
     for (const entry of saved) {
       const address =
-        typeof entry === "string" ? placeDurableAddress(root, entry) : undefined;
-      if (address !== undefined) {
+        typeof entry === "string" ? this._vm.placeSavedInstruction(entry) : null;
+      if (address !== null) {
         out.push(address);
       }
     }
@@ -3148,37 +3027,22 @@ export class Game<T extends M = {}> {
 
   protected buildSave(omitDeltaState: boolean, withStory = true): string {
     let story = "";
-    let watchedCells: SaveData["watchedCells"];
-    const state = this.programStory.state;
-    try {
-      if (withStory) {
-        const watched = this._dataWatches.filter(
-          (watch) =>
-            watch.pointer && watch.pointerState === state.variablesState,
+    let watchedCells: SaveData["watchedCells"] = [];
+    if (withStory) {
+      const saved = this._vm.toSave(this._version);
+      if (saved.ok) {
+        story = saved.save;
+        watchedCells = saved.watched.map((capture) => ({
+          dataId: this._dataWatches[capture.watch]!.dataId,
+          savedAs: capture.savedAs,
+          lineage: capture.lineage,
+        }));
+      } else {
+        this.Error(
+          "The story stands inside a line whose start it did not keep, so it cannot be saved there.",
+          ErrorType.Error,
         );
-        if (watched.length > 0) {
-          state.cellsWritten = (cells) => {
-            watchedCells = [];
-            for (const watch of watched) {
-              const cell = cells.get(watch.pointer!);
-              if (cell !== undefined) {
-                watchedCells.push({
-                  dataId: watch.dataId,
-                  cell,
-                  tag: this.cellTag(watch.pointer!),
-                });
-              }
-            }
-          };
-        }
-        try {
-          story = this.story.toSave(this._version);
-        } finally {
-          state.cellsWritten = null;
-        }
       }
-    } catch (e: any) {
-      this.Error(e.message, ErrorType.Error);
     }
     const runtime = omitDeltaState
       ? this._runtimeState.toJSONWithoutCollections()
@@ -3191,7 +3055,7 @@ export class Game<T extends M = {}> {
       simulatedFrom:
         this._simulation !== "none" ? this._simulateFlow : undefined,
     };
-    if (watchedCells && watchedCells.length > 0) {
+    if (watchedCells.length > 0) {
       saveData.watchedCells = watchedCells;
     }
     const ending = this._ending?.kind ?? this.endedAs();
@@ -3205,10 +3069,11 @@ export class Game<T extends M = {}> {
     if (endingError) {
       saveData.endingError = endingError;
     }
+    const status = this._vm.standing().status;
     const beatStart =
-      this.programStory.state.beatImage === null
-        ? null
-        : this._beatStartInterpreter;
+      status === "paused" || status === "choosing"
+        ? this._beatStartInterpreter
+        : null;
     for (const k of this._moduleNames) {
       const module = this._modules[k];
       if (module) {
@@ -3223,16 +3088,15 @@ export class Game<T extends M = {}> {
   }
 
   load(saveJSON: string) {
-    return this.loadProgramSave(this.story, saveJSON);
+    return this.loadProgramSave(saveJSON);
   }
 
   protected formKeyedStoryValues(): SaveValues {
-    const source = this.startingValueSource();
-    const read = readStoryValues(this.story, source);
-    return {
-      values: formKeyedValues(this.story, source, read.values),
-      frames: read.frames,
-    };
+    return listedSaveValues(
+      this.root,
+      this._vm.saveValues(),
+      (key) => this._vm.savedKey(key) ?? key,
+    );
   }
 
   saveHere(entry?: SaveValues): GameSave | null {
@@ -3259,7 +3123,7 @@ export class Game<T extends M = {}> {
     }
     const beat = this.lastExecutedAddress();
     const statement =
-      beat !== undefined ? statementSave(this.root, beat) : undefined;
+      beat !== undefined ? this._vm.savedStatement(beat) : null;
     if (statement) {
       saveData.beat = statement;
     }
@@ -3314,19 +3178,29 @@ export class Game<T extends M = {}> {
     return true;
   }
 
-  protected scratchStory(): ProgramStory {
-    const story = new ProgramStory(this.root, {
-      saveHistory: this._saveHistory,
-    });
-    story.keepBeatImages = true;
-    return story;
+  protected scratchVm(): Vm {
+    return this._vm.sibling({ ...this._host, progress: () => {} }, { saveHistory: this._saveHistory }).vm;
+  }
+
+  protected static savedChanges(edits: readonly [string, string][]): SaveValue[] {
+    const changes: SaveValue[] = [];
+    for (const [key, text] of edits) {
+      const parsed = parseLiteral(text);
+      if (parsed.ok) {
+        changes.push({ key, value: parsed.value });
+      }
+    }
+    return changes;
   }
 
   saveRefusal(saveJSON: string): string | null {
     try {
       const saveData = JSON.parse(saveJSON) as SaveData;
-      this.story.checkSave(saveData.story);
-      if (saveData.beat && !placesStatement(this.root, saveData.beat)) {
+      const checked = this._vm.checkSave(saveData.story);
+      if (!checked.ok) {
+        return checked.failure.message;
+      }
+      if (saveData.beat && this._vm.placeSavedStatement(saveData.beat) === null) {
         return "The saved line is gone.";
       }
       return null;
@@ -3336,60 +3210,66 @@ export class Game<T extends M = {}> {
   }
 
   saveValuesOf(saveJSON: string): SaveValues {
-    const story = this.scratchStory();
-    story.loadSave((JSON.parse(saveJSON) as SaveData).story);
-    return readStoryValues(story, this.startingValueSource());
+    const vm = this.scratchVm();
+    const loaded = vm.loadSave((JSON.parse(saveJSON) as SaveData).story);
+    if (!loaded.ok) {
+      throw new Error(loaded.failure.message);
+    }
+    return listedSaveValues(this.root, vm.saveValues());
+  }
+
+  protected placedValues(values: Readonly<StartingValueSet>): StartingValueSet {
+    const out: StartingValueSet = {};
+    for (const [key, value] of Object.entries(values)) {
+      if (!isFormKey(key)) {
+        out[key] = value;
+        continue;
+      }
+      const place = this._vm.placeSavedKey(key);
+      if (place !== null) {
+        out[place] = value;
+      }
+    }
+    return out;
   }
 
   protected valuesOfSave(save: SaveSource): SaveValues {
-    const source = this.startingValueSource();
     if (save.entry) {
       return {
-        values: lineKeyedValues(this.story, source, save.entry.values),
+        values: this.placedValues(save.entry.values),
         frames: save.entry.frames,
       };
     }
-    const story = this.scratchStory();
+    const vm = this.scratchVm();
     const json = (JSON.parse(save.data) as SaveData).story;
-    let unplaced: SavedFrameScopes[] | undefined;
-    try {
-      story.loadSave(json);
-    } catch {
-      unplaced = story.loadSaveValues(json);
+    if (!vm.loadSave(json).ok) {
+      const loaded = vm.loadSaveValues(json);
+      if (!loaded.ok) {
+        throw new Error(loaded.failure.message);
+      }
     }
     if (save.edits?.length) {
-      applySaveValueChanges(story, source, Object.fromEntries(save.edits));
+      vm.applySaveValues(Game.savedChanges(save.edits));
     }
-    const read = readStoryValues(story, source);
-    if (!unplaced) {
-      return read;
-    }
-    const saved = savedFrameValues(story, unplaced, save.edits);
-    return {
-      values: {
-        ...Object.fromEntries(Object.entries(read.values).filter(([key]) => !readLocalKey(key))),
-        ...saved.values,
-      },
-      frames: saved.frames,
-    };
+    return listedSaveValues(this.root, vm.saveValues());
   }
 
   saveListing(save: SaveSource, start: string, keep: readonly string[] = []): SaveListed {
-    const root = this.root;
     const listing = this.startingValueListing(start);
-    const counts = startingValueTargets(this.story, this.startingValueSource()).counts;
-    const kept = new Map<number, string>();
+    const kept = new Map<string, string>();
     for (const key of keep) {
-      const countId = isFormKey(key) ? countOfFormKey(root, key) : undefined;
-      if (countId !== undefined && !kept.has(countId)) {
-        kept.set(countId, key);
+      const place = isFormKey(key) ? this._vm.placeSavedKey(key) : null;
+      if (place !== null && !kept.has(place)) {
+        kept.set(place, key);
       }
     }
     const rowKeys = new Map<string, string>();
     for (const item of listing.items) {
-      const countId = isPlaceKey(item.key) ? counts.get(item.key) : undefined;
-      if (countId !== undefined) {
-        rowKeys.set(item.key, kept.get(countId) ?? countFormKey(root, countId));
+      const form = isPlaceKey(item.key)
+        ? (kept.get(item.key) ?? this._vm.savedKey(item.key))
+        : null;
+      if (form !== null) {
+        rowKeys.set(item.key, form);
       }
     }
     const values = this.valuesOfSave(save);
@@ -3420,22 +3300,28 @@ export class Game<T extends M = {}> {
     if (!isFormKey(a) || !isFormKey(b)) {
       return false;
     }
-    const count = countOfFormKey(this.root, a);
-    return count !== undefined && count === countOfFormKey(this.root, b);
+    const place = this._vm.placeSavedKey(a);
+    return place !== null && place === this._vm.placeSavedKey(b);
   }
 
   protected editedData(save: SaveSource, edits: readonly [string, string][]): string {
     const saveData = JSON.parse(save.data) as SaveData;
-    const story = this.scratchStory();
-    const source = this.startingValueSource();
-    saveData.story = story.editedSave(saveData.story, () =>
-      applySaveValueChanges(story, source, Object.fromEntries(edits)),
-    );
+    const vm = this.scratchVm();
+    const loaded = vm.loadSave(saveData.story);
+    if (!loaded.ok) {
+      throw new Error(loaded.failure.message);
+    }
+    vm.applySaveValues(Game.savedChanges(edits));
+    const saved = vm.toSave(loaded.report.header.gameVersion);
+    if (!saved.ok) {
+      throw new Error("The edited save could not be written.");
+    }
+    saveData.story = saved.save;
     return JSON.stringify(saveData);
   }
 
   editSave(save: SaveSource, key: string, value: string): SaveSource {
-    if (isFormKey(key) && countOfFormKey(this.root, key) === undefined) {
+    if (isFormKey(key) && this._vm.placeSavedKey(key) === null) {
       throw new Error("The option or alternator is no longer in the script.");
     }
     const edits: [string, string][] = [
@@ -3500,17 +3386,13 @@ export class Game<T extends M = {}> {
       this.checkSaveModules(saveData);
       const rt = checkpoint.runtime;
       const runtime = RuntimeState.of({
-        pe: this.placedExecuted(this.root, this.durableExecuted(rt.pe)),
+        pe: this.placedExecuted(this.durableExecuted(rt.pe)),
         ce: rt.ce,
         cde: rt.cde,
       });
       if (!this._vm.loadSnapshot(checkpoint.snapshot).ok) {
         const json = this.checkpointJson(checkpoint);
         return json !== null && this.load(json);
-      }
-      for (const watch of this._dataWatches) {
-        watch.pointer = null;
-        watch.pointerState = null;
       }
       this.finishLoad(saveData, runtime);
       return true;
@@ -3563,7 +3445,26 @@ export class Game<T extends M = {}> {
       : null;
   }
 
-  protected loadProgramSave(program: ProgramStory, saveJSON: string): boolean {
+  protected watchedInSave(saveData: SaveData): WatchedCapture[] {
+    const watched: WatchedCapture[] = [];
+    if (!Array.isArray(saveData.watchedCells)) {
+      return watched;
+    }
+    for (const entry of saveData.watchedCells) {
+      const watch = this._dataWatches.findIndex((w) => w.dataId === entry?.dataId);
+      if (
+        watch >= 0 &&
+        Number.isInteger(entry?.savedAs) &&
+        Number.isInteger(entry?.lineage) &&
+        !watched.some((capture) => capture.watch === watch)
+      ) {
+        watched.push({ watch, savedAs: entry.savedAs, lineage: entry.lineage });
+      }
+    }
+    return watched;
+  }
+
+  protected loadProgramSave(saveJSON: string): boolean {
     try {
       const saveData: SaveData =
         typeof saveJSON === "string" ? JSON.parse(saveJSON) : saveJSON;
@@ -3575,50 +3476,19 @@ export class Game<T extends M = {}> {
         throw new Error("The save holds no runtime record to load");
       }
       const runtime = RuntimeState.read(saveData.runtime);
-      program.checkSave(saveData.story);
       runtime.pathsExecutedThisFrame = RecencySet.from(
-        this.placedExecuted(program.root, runtime.pathsExecutedThisFrame.toArray()),
+        this.placedExecuted(runtime.pathsExecutedThisFrame.toArray()),
       );
-      const noted = new Map<string, { cell: number; tag: string }>();
-      if (Array.isArray(saveData.watchedCells)) {
-        for (const entry of saveData.watchedCells) {
-          if (
-            typeof entry?.dataId === "string" &&
-            Number.isInteger(entry?.cell) &&
-            typeof entry?.tag === "string"
-          ) {
-            noted.set(entry.dataId, { cell: entry.cell, tag: entry.tag });
-          }
-        }
+      const loaded = this._vm.loadSave(saveData.story, {
+        watched: this.watchedInSave(saveData),
+      });
+      if (!loaded.ok) {
+        throw new Error(loaded.failure.message);
       }
-      for (const [dataId, note] of noted) {
-        const watch = this._dataWatches.find((w) => w.dataId === dataId);
-        if (!watch?.pointer || this._cellTags.get(watch.pointer) !== note.tag) {
-          noted.delete(dataId);
-        }
+      if (loaded.chose) {
+        this.noteChoiceTaken(loaded.chose.choices, loaded.chose.index);
       }
-      const read: { cells: Map<number, VariablePointerValue> | null } = {
-        cells: null,
-      };
-      if (noted.size > 0) {
-        program.state.cellsRead = (cells) => {
-          read.cells = new Map(cells);
-        };
-      }
-      try {
-        this.recordingStoryChoices(() => program.loadSave(saveData.story));
-      } finally {
-        program.state.cellsRead = null;
-      }
-      for (const watch of this._dataWatches) {
-        const note = noted.get(watch.dataId);
-        const cell = note ? read.cells?.get(note.cell) : undefined;
-        if (cell) {
-          this._cellTags.set(cell, note!.tag);
-        }
-        watch.pointer = cell ?? null;
-        watch.pointerState = cell ? program.state.variablesState : null;
-      }
+      this.reportDiagnostics(loaded.diagnostics);
       this.finishLoad(saveData, runtime);
       return true;
     } catch (e) {
@@ -3734,7 +3604,6 @@ export class Game<T extends M = {}> {
     this._awaiting = null;
 
     this.resetExecutionBudget();
-    this.refreshDataWatches();
 
     this.clearVariableReferences();
     this._coordinator = null;
@@ -3825,7 +3694,6 @@ export class Game<T extends M = {}> {
     this.cancelPreview();
     this._awaiting = null;
     this.resetExecutionBudget();
-    this.refreshDataWatches();
     const origin = {
       depth: this.stoppedDepth(),
       location: this._executingLocation,
@@ -3980,28 +3848,24 @@ export class Game<T extends M = {}> {
           );
         }
         const budget = this._executionStepsRemaining;
-        const run = this.noticingWatchedWrites(() =>
-          this._vm.run({
-            steps: 1,
-            callbackSteps: budget,
-            callDepth: this._callDepthLimit,
-            tunnelAtBase: this._tunnelEndsAtBase ? "end" : "error",
-            recordExecuted: this._breakAddresses.size > 0,
-            recordBeatAddresses: true,
-          }),
-        );
+        const run = this._vm.run({
+          steps: 1,
+          callbackSteps: budget,
+          callDepth: this._callDepthLimit,
+          tunnelAtBase: this._tunnelEndsAtBase ? "end" : "error",
+          recordExecuted: this._breakAddresses.size > 0,
+          recordBeatAddresses: true,
+          watches: this._dataWatches.length > 0 ? "check" : "ignore",
+        });
         this._executionStepsRemaining -= Math.max(0, run.steps - 1);
         const overran = run.steps - 1 > budget;
         this.noteRun(run, overran);
         if (overran) {
           continue;
         }
-        let hit = run.executed.some((address) =>
-          this._breakAddresses.has(address),
-        );
-        if (this._dataWatches.length > 0 && this.dataWatchesChanged()) {
-          hit = true;
-        }
+        const hit =
+          run.executed.some((address) => this._breakAddresses.has(address)) ||
+          run.breaks.some((hit) => hit.kind === "write");
         if (run.stop.kind === "depthLimit") {
           this._vm.end();
           this.Error(
@@ -4442,9 +4306,8 @@ export class Game<T extends M = {}> {
     if (withStartingValues) {
       const plan = this.startPlan(this.jumpStartOf(address));
       this.resetStory(plan.seed);
-      applyStartValues(this.story, plan);
       this._tunnelEndsAtBase = this.jumpEndsTunnelAtBase(address);
-      this.placeStory(address, plan.args ?? []);
+      this.placeStory(address, plan.args ?? [], plan);
       return;
     }
     this.resetStory();
@@ -4452,8 +4315,12 @@ export class Game<T extends M = {}> {
     this.placeStory(address);
   }
 
-  protected placeStory(address: ProgramAddress, args?: readonly Literal[]): void {
-    if (this._positions.jumpTo(address, args)) {
+  protected placeStory(
+    address: ProgramAddress,
+    args?: readonly Literal[],
+    preset?: StartSetting,
+  ): void {
+    if (this._positions.jumpTo(address, args, preset)) {
       throw new Error(`Address not found: ${address}`);
     }
   }
@@ -4468,7 +4335,9 @@ export class Game<T extends M = {}> {
     const plan = this.startPlan(flow);
     this.resetStory(plan.seed);
     this._tunnelEndsAtBase = this.root.startsAwayFromStart(flow);
-    startStoryAt(this.story, plan);
+    if (this._positions.startFlow(flow, plan.args, plan)) {
+      throw new Error(`Flow not found: ${flow}`);
+    }
   }
 
   protected notifyHitBreakpoint() {

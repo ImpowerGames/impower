@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { click, coordinator, firstBubble, release, startHeld, updateGame } from "./harness/reactiveDrivers";
 import { wire } from "./harness/wireMessages";
 
 const PICTURES = `define ui as config with
@@ -66,65 +66,24 @@ end
 
 type Harness = ReturnType<typeof createHarness>;
 
-const current = (h: Harness) => (h.game as any)._coordinator;
-
-async function tick(h: Harness, deltaMS = 0) {
-  h.game.update({ deltaMS } as never);
-  await flushMicrotasks(20);
-}
-
-async function click(h: Harness) {
-  await h.game.onReceive(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
-  await tick(h);
-}
-
-async function release(h: Harness) {
-  h.releasePresence();
-  h.releaseLayout();
-  await flushMicrotasks(20);
-}
-
-async function start(source: string) {
-  const h = createHarness(source, 0, {
-    reactive: true,
-    autoOpenAll: false,
-    holdPresence: true,
-    holdLayout: true,
-    beforeConnect: (game) => {
-      game.context.system.previewing = undefined;
-      game.context.system.composeBeats = true;
-    },
-  });
-  await h.ready;
-  expect(h.errors).toEqual([]);
-  h.game.start();
-  await flushMicrotasks(20);
-  for (let count = 0; count < 80 && !current(h)?._finishedExecution; count++) {
-    await release(h);
-    await tick(h, 100);
-  }
-  expect(current(h)?._finishedExecution).toBe(true);
-  return h;
-}
-
 async function typeFirstMessage(h: Harness) {
   await click(h);
-  for (let count = 0; count < 12 && !current(h)?._startedExecution; count++) {
-    await tick(h);
+  for (let count = 0; count < 12 && !coordinator(h)?._startedExecution; count++) {
+    await updateGame(h);
   }
-  for (let count = 0; count < 12 && current(h)._lineStartedMS == null; count++) {
+  for (let count = 0; count < 12 && coordinator(h)._lineStartedMS == null; count++) {
     await release(h);
-    await tick(h, 10);
+    await updateGame(h, 10);
   }
-  expect(current(h)?._startedExecution).toBe(true);
-  expect(current(h)?._finishedExecution).toBe(false);
+  expect(coordinator(h)?._startedExecution).toBe(true);
+  expect(coordinator(h)?._finishedExecution).toBe(false);
 }
 
 async function finishRun(h: Harness) {
   await click(h);
   for (let count = 0; count < 12; count++) {
     await release(h);
-    await tick(h);
+    await updateGame(h);
   }
 }
 
@@ -147,11 +106,6 @@ const pictureWrites = (h: Harness, target: string, src: string) =>
       JSON.stringify(message.params.instructions).includes(src),
   );
 
-const firstBubble = (h: Harness) =>
-  wire(h.messages)
-    .filter((m: any) => m?.method === "ui/write-text" && /dialogue_bubble-0$/.test(m.params?.target ?? "") && !m.params.held)
-    .at(-1)?.params;
-
 const expectFirstMessageWhole = (h: Harness) => {
   const first = firstBubble(h);
   expect(first?.instructions.map((i: any) => i.text).join("")).toBe(LONG);
@@ -160,7 +114,7 @@ const expectFirstMessageWhole = (h: Harness) => {
 
 describe("one click that finishes a gathered stream run leaves its pictures as they were (#3066)", () => {
   test("a picture a style chose after the line's script picture", async () => {
-    const h = await start(
+    const h = await startHeld(
       `${PICTURES}${TEXTBOX}
 style illustration {
   image = painting
@@ -182,7 +136,7 @@ ${story("[[show illustration script_picture]]")}`,
   });
 
   test("a cast portrait whose style picture changed after the line showed it", async () => {
-    const h = await start(
+    const h = await startHeld(
       `${PICTURES}${TEXTBOX}
 layout main {
   stage {
@@ -213,7 +167,7 @@ ${story("[[show portrait script_picture]]")}`,
   });
 
   test("an animation on the line is saved once", async () => {
-    const h = await start(`${PICTURES}${TEXTBOX}
+    const h = await startHeld(`${PICTURES}${TEXTBOX}
 scene start
   [[show backdrop painting]]
   JO: Ready to go.

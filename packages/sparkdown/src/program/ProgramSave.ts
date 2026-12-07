@@ -19,7 +19,8 @@ import {
 } from "./chunkParts";
 import { hash64 } from "./hash64";
 import { declaresGlobal } from "./declaresGlobal";
-import { Op, SET_VARARGS, flagsOf, opOf } from "./ProgramInstructions";
+import { Op, opOf } from "./ProgramInstructions";
+import { entryParameters } from "./rootStartingValues";
 import { copyCell, putCell, type CellCopy, type ProgramImage } from "./ProgramImages";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import {
@@ -283,28 +284,6 @@ const bindingFlowOf = (root: ProgramRoot, sequence: SequenceRow): number | undef
     return undefined;
   }
   return sequence.flow;
-};
-
-export const entryParameters = (
-  root: ProgramRoot,
-  flow: SequenceRow,
-): { name: string; vararg: boolean }[] => {
-  const entry = flow.arrays.chunks[0];
-  const out: { name: string; vararg: boolean }[] = [];
-  if (!entry || flow.arrays.lineStarts[0] !== -1) {
-    return out;
-  }
-  for (let at = 0; at < codeWords(entry); at += 2) {
-    const w0 = entry[HEADER_WORDS + at]!;
-    if (opOf(w0) !== Op.SetVar) {
-      break;
-    }
-    out.unshift({
-      name: root.table.strings[entry[HEADER_WORDS + at + 1]!]!,
-      vararg: (flagsOf(w0) & SET_VARARGS) !== 0,
-    });
-  }
-  return out;
 };
 
 type FlowRestart = NonNullable<ThreadCuts["restart"]>;
@@ -2511,9 +2490,6 @@ const statementPlacement = (root: ProgramRoot, saved: string): StatementPlacemen
   return new FormPlacer(root, form.listings ?? [], form.parts ?? []).placeStatement(form.st)
     ?.placed;
 };
-
-export const placesStatement = (root: ProgramRoot, saved: string): boolean =>
-  statementPlacement(root, saved) !== undefined;
 
 export const placeStatement = (root: ProgramRoot, saved: string): number | undefined => {
   const placed = statementPlacement(root, saved);

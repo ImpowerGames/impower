@@ -7,8 +7,13 @@ export function clearStage(
   transientLayers: string[],
 ): void {
   if (!instructions.extended) {
+    const written = new Set(
+      Object.keys(instructions.image ?? {}).map((key) =>
+        key.replace(/#\d+$/, ""),
+      ),
+    );
     game.module.ui.image.clearMarked(
-      transientLayers.filter((layer) => !instructions.image?.[layer]),
+      transientLayers.filter((layer) => !written.has(layer)),
     );
   }
   game.module.ui.image.restoreCleared(instructions);

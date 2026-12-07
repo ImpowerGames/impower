@@ -86,6 +86,7 @@
 .agents/test/skills/orchestrate-issues/integration.test.mjs
 .agents/test/skills/orchestrate-issues/issue-run.test.mjs
 .agents/test/skills/orchestrate-issues/recorded-delivery.test.mjs
+.agents/test/skills/orchestrate-issues/review-checkpoint-authority.test.mjs
 .agents/test/skills/orchestrate-issues/review-checkpoint.test.mjs
 .agents/test/skills/orchestrate-issues/review-jobs-walk.test.mjs
 .agents/test/skills/orchestrate-issues/snapshot-reads.test.mjs
