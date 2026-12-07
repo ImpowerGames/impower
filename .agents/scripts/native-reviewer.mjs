@@ -58,8 +58,8 @@ export function verifyAgyReviewResult(output,{model,effort,appDataDir=agyAppData
   if(!results.length)failures.push('a final result row (found none)');
   else if(results.length>1)failures.push(`one result row (found ${results.length})`);
   else if(rows.at(-1)!==results[0])failures.push(`no row after the result row (found ${rows.length-1-rows.indexOf(results[0])})`);
-  const result=results.length===1?results[0].result:undefined;
-  if(result&&result.status!=='SUCCESS')failures.push(`result status SUCCESS (found ${JSON.stringify(result.status)}${result.error?`: ${String(result.error).slice(0,300)}`:''})`);
+  const resultRow=results.length===1?results[0]:undefined,result=resultRow?.result;
+  if(resultRow&&result?.status!=='SUCCESS')failures.push(`result status SUCCESS (found ${JSON.stringify(result?.status)}${result?.error?`: ${String(result.error).slice(0,300)}`:''})`);
   if(result?.status==='SUCCESS'&&(typeof result.response!=='string'||!result.response.trim()))failures.push('a non-empty response in the result row');
   const effective=`${model}-${effort}`;
   if(!failures.length) {

@@ -6,7 +6,7 @@ import childProcess from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
-import { runHandoff as actualRunHandoff, validatePlanShape, checkCrossVendor } from "../../scripts/agent-handoff.mjs";
+import { runHandoff as actualRunHandoff, validatePlanShape, checkCrossVendor, providerError } from "../../scripts/agent-handoff.mjs";
 import { verifyReviewerExecutable, validateAgyReviewer, verifyAgyReviewResult, agyReviewerArgs, minimumAgyVersion, agyReportName } from "../../scripts/native-reviewer.mjs";
 import { nativeReviewerEnvironment, discardReviewerState, agyReviewerHookCommand, reviewerHookEntry } from "../../scripts/reviewer-security.mjs";
 import { routeVendor, geminiReviewerModels, usageLimitPattern } from "../../scripts/reviewer-defaults.mjs";
@@ -128,6 +128,12 @@ try {
     refuses([init(), result({ status: "ERROR", response: "", error: "RESOURCE_EXHAUSTED: quota reached" })], /result status SUCCESS \(found "ERROR": RESOURCE_EXHAUSTED: quota reached\)/, "an error result carries its error");
     refuses([init(), result({ response: "  " })], /a non-empty response in the result row/, "an empty response");
     refuses(["not json"], /every line must be one JSON row/, "a line that is not JSON");
+    refuses([init(), { event: "result" }], /result status SUCCESS \(found undefined\)/, "a result row without its result is refused, not a crash");
+    refuses([init(), { event: "result", result: null }], /result status SUCCESS \(found undefined\)/, "a result row with a null result is refused, not a crash");
+    refuses([init({ init: { model: "gemini-4-carbon", permission_mode: "default" } }), { event: "result" }], /permission_mode always-proceed.*declared model gemini-4-neon.*result status SUCCESS/, "a missing result joins the other failures");
+    const errorStream = path.join(scratch, "error-stream.jsonl");
+    fs.writeFileSync(errorStream, [init(), result({ status: "ERROR", response: "", error: "RESOURCE_EXHAUSTED: quota reached" })].map((row) => JSON.stringify(row)).join("\n") + "\n");
+    assert.equal(providerError(errorStream, errorStream), "RESOURCE_EXHAUSTED: quota reached", "a failed Gemini exit records the result row's error");
     let combined;
     try { verify([init({ init: { model: "gemini-4-carbon", permission_mode: "default" } }), result({ status: "ERROR" }), init()]); } catch (error) { combined = error.message; }
     for (const part of [/exactly one init row \(found 2\)/, /one result row|no row after/, /result status SUCCESS/]) assert.match(combined ?? "", part, "every failure is named together");
