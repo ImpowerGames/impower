@@ -448,6 +448,7 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
       const end = await call<ScrollSample>(page, "scrolled");
       const reading = await call<ScrollSample>(page, "read", end.top - 20);
       expect(reading.atEnd, "the reader is above the end").toBe(false);
+      await call(page, "quiet", 400);
       const clamped = await call<ScrollSample>(page, "resize", reading.client + 100);
       expect(clamped.atEnd, "the taller box clamps the scroll position to the end").toBe(true);
       expect(entry(clamped, 8).visibility, "message 8 is in view").toBe("visible");
@@ -491,6 +492,7 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
       await follow(page, 6);
       await call(page, "read", 0);
       expectRead(await call<StreamEntry>(page, "streamEntry", 0, message(1)), 0, "message 1 at the top of the box");
+      await call(page, "quiet", 400);
       const scripted = await call<ScrollSample>(page, "hostScroll", 100_000);
       expect(scripted.atEnd, "the script scrolled the thread to its end").toBe(true);
       await call(page, "click");

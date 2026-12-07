@@ -393,7 +393,14 @@ async function hide(index: number, text: string) {
 }
 
 async function resize(height: number) {
-  scrollerOf().style.height = `${height}px`;
+  const rule = document.createElement("style");
+  rule.textContent = `#game-ui .thread { height: ${height}px !important; }`;
+  document.head.append(rule);
+  return still();
+}
+
+async function quiet(ms: number) {
+  await new Promise((resolve) => setTimeout(resolve, ms));
   return still();
 }
 
@@ -438,6 +445,7 @@ async function follow(text: string) {
   wheel,
   hostScroll,
   wheelThenHold,
+  quiet,
   hide,
   resize,
   scrolled,
