@@ -1381,7 +1381,8 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       try{stderr=diagnostics===output?log:fs.openSync(diagnostics,'wx');}catch(error){fs.closeSync(log);throw error;}
       const closeLogs=()=>{try{fs.closeSync(log);}finally{if(stderr!==log)fs.closeSync(stderr);}};
       let slot,env;
-      const discardAuth=()=>discardReviewerState(step,env);
+      const discardAuth=()=>{try{discardReviewerState(step,env);return null;}catch(error){return error;}};
+      const retainedState=()=>{const failure=discardAuth();return failure?`; reviewer state not removed: ${failure.message}`:"";};
       try {
         env=step.role==='review'?nativeReviewerEnvironment(step,artifacts,secretSourceFor(step),{worktree:cwd,reportPosting:config.reportPosting}):{...process.env};
         for (const name of authSecrets) delete env[name];
@@ -1390,15 +1391,15 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
           await probeReviewerRoute(step, args, { cwd: processCwd, env, timeoutMs: probeTimeoutMs, onUnconfirmedExit: child => { activeChild = child; } });
           append({event:"route-probed",index,model:step.model});
         }
-      } catch (error) { closeLogs(); if (!activeChild) discardAuth(); throw error; }
+      } catch (error) { closeLogs(); if (!activeChild) error.message += retainedState(); throw error; }
       try { slot = step.role === "review" ? await reserveWithinBound(slotRoot, slotWaitSeconds, (occupied) => append({event:"waiting",index,slotWaitSeconds,occupied})) : null; }
-      catch (error) { closeLogs(); discardAuth(); throw error; }
+      catch (error) { closeLogs(); error.message += retainedState(); throw error; }
       if (slot) {
         try {
           slot.append({phase:"launching",head,output,completion,journal});
           append({event:"reserved",index,slot:slot.file,token:slot.token,owner:slot.owner});
         } catch (error) {
-          closeLogs(); discardAuth();
+          closeLogs(); error.message += retainedState();
           try { releaseReviewerSlot(slot); } catch (releaseError) { error.message += `; reservation retained at ${slot.file}: ${releaseError.message}`; }
           throw error;
         }
@@ -1434,7 +1435,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       } catch(error){
         if(child)launchError=error;
         else {
-          closeLogs();discardAuth();await drainExecution();if(executionFailure)error.message+=`; delegated execution: ${executionFailure.message}`;
+          closeLogs();error.message+=retainedState();await drainExecution();if(executionFailure)error.message+=`; delegated execution: ${executionFailure.message}`;
           let slotReleased=null;if(slot){try{releaseReviewerSlot(slot);slotReleased=true;}catch(releaseError){slotReleased=false;error.message+=`; reservation retained at ${slot.file}: ${releaseError.message}`;}}
           try{append({event:"not-started",index,step:current,reason:error.message,slotReleased,executionDrained:executionService?executionDrained():null});}catch(journalError){error.message+=`; not-started row not journalled: ${journalError.message}`;}
           throw error;
@@ -1490,8 +1491,8 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       } finally {
         closeLogs();
         if (!activeChild) {
-          try { discardAuth(); }
-          catch (error) { try { append({ event: "reviewer-state-retained", index, step: current, reason: error.message }); } catch (journalError) { console.error(`Reviewer state was not removed (${error.message}) and the journal write naming it failed: ${journalError.message}`); } }
+          const failure = discardAuth();
+          if (failure) { try { append({ event: "reviewer-state-retained", index, step: current, reason: failure.message }); } catch (journalError) { console.error(`Reviewer state was not removed (${failure.message}) and the journal write naming it failed: ${journalError.message}`); } }
         }
         await drainExecution();
       }

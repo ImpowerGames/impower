@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { runHandoff as actualRunHandoff, validatePlanShape, checkCrossVendor } from "../../scripts/agent-handoff.mjs";
 import { verifyReviewerExecutable, validateAgyReviewer, verifyAgyReviewResult, agyReviewerArgs, minimumAgyVersion, agyReportName } from "../../scripts/native-reviewer.mjs";
 import { nativeReviewerEnvironment, discardReviewerState, agyReviewerHookCommand, reviewerHookEntry } from "../../scripts/reviewer-security.mjs";
-import { routeVendor, geminiReviewerModels } from "../../scripts/reviewer-defaults.mjs";
+import { routeVendor, geminiReviewerModels, usageLimitPattern } from "../../scripts/reviewer-defaults.mjs";
 import { testScratch } from "../../scripts/review-job-root.mjs";
 import { removeScratch } from "../../scripts/remove-scratch.mjs";
 import { removeProbeCheckouts as guardedProbeCleanup } from "../../scripts/reviewer-probe-cleanup.mjs";
@@ -273,6 +273,34 @@ try {
       assert.deepEqual(fs.readdirSync(retainedSlots), [], "the slot is released although the hooks could not be removed");
       fs.rmSync(path.join(run.directory, ".agents"), { recursive: true, force: true });
       console.log("PASS: a reviewer whose hooks cannot be removed still has its exit journalled and its slot released, and the journal names the retained state");
+    }
+
+    {
+      const held = (directory) => (target) => path.basename(String(target)) === "hooks.json" && String(target).startsWith(fs.realpathSync.native(directory));
+      const priorRm = fs.rmSync;
+      const hold = (directory) => { fs.rmSync = (target, options) => { if (held(directory)(target)) throw Object.assign(new Error("EBUSY: hooks file held open"), { code: "EBUSY" }); return priorRm(target, options); }; };
+      const quota = planFor("retained-quota");
+      stub({ probe: "quota" });
+      hold(quota.directory);
+      try { await assert.rejects(runHandoff(quota.file, { slotRoot: path.join(scratch, "retained-quota-slots") }), /quota exceeded.*reviewer state not removed: EBUSY/); } finally { fs.rmSync = priorRm; restore(); }
+      const blocked = fs.readFileSync(quota.journal, "utf8").trim().split("\n").map((line) => JSON.parse(line)).find((row) => row.event === "blocked");
+      assert.match(blocked?.reason ?? "", usageLimitPattern, "a usage-limit probe failure keeps its reason when the hooks cannot be removed, so the journal still counts as usage-limit evidence");
+      fs.rmSync(path.join(quota.directory, ".agents"), { recursive: true, force: true });
+
+      const refused = planFor("retained-refused");
+      const refusedSlots = path.join(scratch, "retained-refused-slots");
+      stub();
+      let starts = 0;
+      const stubbedSpawn = childProcess.spawn;
+      childProcess.spawn = (exe, argv, options) => { if (exe === process.execPath && argv[0] === "--model" && ++starts === 2) throw new Error("spawn refused by the fixture"); return stubbedSpawn(exe, argv, options); };
+      syncBuiltinESMExports();
+      hold(refused.directory);
+      try { await assert.rejects(runHandoff(refused.file, { slotRoot: refusedSlots }), /spawn refused by the fixture; reviewer state not removed: EBUSY/); } finally { fs.rmSync = priorRm; restore(); }
+      const events = fs.readFileSync(refused.journal, "utf8").trim().split("\n").map((line) => JSON.parse(line).event);
+      assert.ok(events.includes("reserved") && events.includes("not-started"), `a launch refused after its reservation is journalled as not started: ${events.join(", ")}`);
+      assert.deepEqual(fs.readdirSync(refusedSlots), [], "the slot reserved before a refused spawn is released although the hooks could not be removed");
+      fs.rmSync(path.join(refused.directory, ".agents"), { recursive: true, force: true });
+      console.log("PASS: a hook removal that fails before the reviewer starts keeps the launch's own failure, journals it as not started and releases its slot");
     }
 
     {

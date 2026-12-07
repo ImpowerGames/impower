@@ -25,6 +25,11 @@ if (text.startsWith("Reviewer route probe")) {
     emit(result("ERROR", "", "invalid model selection"));
     process.exit(1);
   }
+  if (process.env.FIXTURE_PROBE === "quota") {
+    emit(init);
+    emit(result("ERROR", "", "RESOURCE_EXHAUSTED: quota exceeded for model"));
+    process.exit(1);
+  }
   emit(init);
   emit({ event: "step_update", step: { type: "PLANNER_RESPONSE" } });
   emit(result("SUCCESS", "OK"));
