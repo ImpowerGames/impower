@@ -157,6 +157,7 @@ console.log("PASS: the reviewer runs at the writer's effort within its family's 
   assert.deepEqual(applyResolvedReviewer(agyStep, neon), { ...agyStep, model: "gemini-4-neon", effort: "xhigh", args: ["--model", "gemini-4-neon", "--effort", "xhigh", "--output-format", "stream-json", "--dangerously-skip-permissions"] }, "a Gemini step left to the defaults receives its model and effort");
   assert.throws(() => applyResolvedReviewer({ ...agyStep, args: ["--effort", "low", ...agyStep.args] }, neon), /must not select its own model or effort/);
   assert.throws(() => applyResolvedReviewer({ ...agyStep, effort: "low" }, neon), /must not declare its own effort/);
+  assert.throws(() => applyResolvedReviewer({ role: "review", effort: "low", args: ["claude", "-p"] }, { reviewer: "claude-opus-5-5", reviewerEffort: "high", agent: "reviewer-opus-5-5" }), /must not declare its own effort/, "a Claude step left to the defaults may not declare its own effort either");
   assert.throws(() => applyResolvedReviewer(codexStep, neon), /needs a Gemini review step with nativeResult "agy-stream-json"/);
   assert.throws(() => applyResolvedReviewer(agyStep, sol), /needs a Codex exec reviewer step/);
   assert.throws(() => applyResolvedReviewer(agyStep, { reviewer: "claude-opus-5-5", reviewerEffort: "high", agent: "reviewer-opus-5-5" }), /needs a Claude reviewer step/);

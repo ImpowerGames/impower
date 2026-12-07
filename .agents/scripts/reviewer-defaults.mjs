@@ -214,11 +214,11 @@ export function applyResolvedReviewer(step, selection) {
   if (step.args.some(selects)) throw new Error("A review step resolved from defaults must not select its own model or effort");
   const agy = step.nativeResult === "agy-stream-json", codex = step.nativeResult === "codex-jsonl" || step.args[0] === "exec";
   const vendor = routeVendor(selection.reviewer);
+  if (step.effort !== undefined) throw new Error("A review step resolved from defaults must not declare its own effort");
   if (vendor === "claude") {
     if (agy || codex) throw new Error(`Resolved reviewer ${selection.reviewer} needs a Claude reviewer step`);
     return { ...step, model: selection.reviewer, args: [...step.args, "--agent", selection.agent, "--effort", selection.reviewerEffort] };
   }
-  if (step.effort !== undefined) throw new Error("A review step resolved from defaults must not declare its own effort");
   if (vendor === "gemini") {
     if (!agy) throw new Error(`Resolved reviewer ${selection.reviewer} needs a Gemini review step with nativeResult "agy-stream-json"`);
     return { ...step, model: selection.reviewer, effort: selection.reviewerEffort, args: ["--model", selection.reviewer, "--effort", selection.reviewerEffort, ...step.args] };
