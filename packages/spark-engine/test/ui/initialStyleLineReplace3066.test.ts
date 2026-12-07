@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { coordinator, press, tick } from "./harness/reactiveDrivers";
 import { wire } from "./harness/wireMessages";
 
 const SOURCE = (styles: string) => `define ben as character with
@@ -19,32 +19,18 @@ end
 
 type Harness = ReturnType<typeof createHarness>;
 
-const coordinator = (h: Harness): any => (h.game as any)._coordinator;
-
 const said = (h: Harness): string =>
   Object.values(coordinator(h)?._instructions?.text ?? {})
     .flatMap((events: any) => events.map((e: any) => e.text))
     .join("");
 
-async function tick(h: Harness, ms: number) {
-  coordinator(h)?.onUpdate({ deltaMS: ms });
-  await flushMicrotasks(10);
-}
-
 async function finishLine(h: Harness) {
   for (let i = 0; i < 100 && !coordinator(h)?._finishedExecution; i += 1) {
     h.releasePresence();
     await flushMicrotasks(10);
-    await tick(h, 100);
+    await tick(h, 100, 10);
   }
   expect(coordinator(h)._finishedExecution).toBe(true);
-}
-
-async function click(h: Harness) {
-  coordinator(h)?.onMessage(
-    EventMessage.type.notification({ type: "pointerdown", button: 0 } as never),
-  );
-  await tick(h, 0);
 }
 
 const box = (h: Harness, id: string): string => {
@@ -80,7 +66,7 @@ async function playThree(styles: string): Promise<string[]> {
   const seen: string[] = [];
   for (const line of ["First line.", "Second line.", "Third line."]) {
     if (seen.length > 0) {
-      await click(h);
+      await press(h, 10);
     }
     await finishLine(h);
     expect(said(h)).toContain(line);

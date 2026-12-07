@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { coordinator, press, release, tick } from "./harness/reactiveDrivers";
 import { wire } from "./harness/wireMessages";
 
 const SOURCE = `define ui as config with
@@ -50,8 +50,6 @@ end
 
 type Harness = ReturnType<typeof createHarness>;
 
-const coordinator = (h: Harness): any => (h.game as any)._coordinator;
-
 const said = (h: Harness): string =>
   Object.values(coordinator(h)?._instructions?.text ?? {})
     .flatMap((events: any) => events.map((e: any) => e.text))
@@ -82,24 +80,6 @@ const bubbles = (h: Harness): ({ text: string; instant: boolean } | undefined)[]
   });
 };
 
-async function tick(h: Harness, ms: number) {
-  coordinator(h)?.onUpdate({ deltaMS: ms });
-  await flushMicrotasks(10);
-}
-
-async function press(h: Harness) {
-  coordinator(h)?.onMessage(
-    EventMessage.type.notification({ type: "pointerdown", button: 0 } as never),
-  );
-  await tick(h, 0);
-}
-
-async function release(h: Harness) {
-  h.releasePresence();
-  h.releaseLayout();
-  await flushMicrotasks(20);
-}
-
 async function firstLineOfRun(): Promise<Harness> {
   const h = createHarness(SOURCE, 0, {
     reactive: true,
@@ -117,12 +97,12 @@ async function firstLineOfRun(): Promise<Harness> {
   await flushMicrotasks(10);
   for (let i = 0; i < 100 && !coordinator(h)?._finishedExecution; i += 1) {
     await release(h);
-    await tick(h, 100);
+    await tick(h, 100, 10);
   }
   expect(said(h)).toContain("hello");
-  await press(h);
+  await press(h, 10);
   for (let i = 0; i < 10 && !coordinator(h)?._startedExecution; i += 1) {
-    await tick(h, 0);
+    await tick(h, 0, 10);
   }
   expect(said(h)).toContain("one");
   expect(coordinator(h)._startedExecution).toBe(true);
@@ -132,11 +112,11 @@ async function firstLineOfRun(): Promise<Harness> {
 
 async function settleRun(h: Harness) {
   for (let i = 0; i < 5; i += 1) {
-    await tick(h, 0);
+    await tick(h, 0, 10);
   }
   await release(h);
   for (let i = 0; i < 5; i += 1) {
-    await tick(h, 0);
+    await tick(h, 0, 10);
   }
 }
 
@@ -154,7 +134,7 @@ describe("one click during the first line of a gathered stream run (I-3066)", ()
     expect(held?.params).toMatchObject({ held: true });
     expect(bubbles(h)[0]).toBeUndefined();
 
-    await press(h);
+    await press(h, 10);
     await settleRun(h);
 
     expect(said(h)).toContain("three");
@@ -166,13 +146,13 @@ describe("one click during the first line of a gathered stream run (I-3066)", ()
     const h = await firstLineOfRun();
     for (let i = 0; i < 10 && !bubbles(h)[0]; i += 1) {
       await release(h);
-      await tick(h, 10);
+      await tick(h, 10, 10);
     }
     expect(said(h)).toContain("one");
     expect(coordinator(h)._finishedExecution).toBe(false);
     expect(bubbles(h)[0]).toEqual({ text: "one", instant: false });
 
-    await press(h);
+    await press(h, 10);
     await settleRun(h);
 
     expect(said(h)).toContain("three");

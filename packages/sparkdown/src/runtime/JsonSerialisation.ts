@@ -21,6 +21,7 @@ import { InkObject } from "./Object";
 import { asOrNull } from "./TypeAssertion";
 import { throwNullException } from "./NullException";
 import { SimpleJson } from "./SimpleJson";
+import { storedFieldNames } from "./storedFields";
 import { stdLibMarker, stdLibMarkerName } from "./StdLibMarker";
 
 interface WriterMemo {
@@ -389,25 +390,7 @@ export class JsonSerialisation {
   }
 
   private static collectDefineStoreNames(objVal: ObjectValue): Set<string> {
-    const names = new Set<string>();
-    let cur: ObjectValue | null = objVal;
-    let guard = 0;
-    while (cur instanceof ObjectValue && guard++ < 64) {
-      const map = cur.value as Map<string, AbstractValue> | null;
-      const sp = map?.get("__storeProps");
-      if (sp instanceof ObjectValue) {
-        for (const v of (sp.value as Map<string, AbstractValue>).values()) {
-          if (v instanceof StringValue) names.add(v.value!);
-        }
-      }
-      const mt: ObjectValue | null = cur.metatable;
-      const idx: AbstractValue | null =
-        mt instanceof ObjectValue
-          ? ((mt.value as Map<string, AbstractValue>).get("__index") ?? null)
-          : null;
-      cur = idx instanceof ObjectValue ? idx : null;
-    }
-    return names;
+    return new Set(storedFieldNames(objVal, 64));
   }
 
   public static JArrayToRuntimeObjList(

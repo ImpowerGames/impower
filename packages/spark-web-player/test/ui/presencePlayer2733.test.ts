@@ -1,37 +1,9 @@
 import { Coordinator } from "@impower/spark-engine/src/game/core/classes/Coordinator";
 import { afterEach, describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
+import { FakeTransition, playBeat as play } from "./transitionFakes.fixture";
 
 const PRESENCE = "data-presence";
-
-class FakeTransition {
-  transitionProperty: string;
-  playState: AnimationPlayState = "running";
-  replaceState: AnimationReplaceState = "active";
-  playbackRate = 1;
-  startTime: number | null = 0;
-  currentTime: number | null = 0;
-  timeline = { currentTime: 0 };
-  finished: Promise<FakeTransition>;
-  effect: { target: Element; getComputedTiming: () => { endTime: number } };
-  protected done!: () => void;
-  constructor(target: Element, property: string, duration: number) {
-    this.transitionProperty = property;
-    this.effect = { target, getComputedTiming: () => ({ endTime: duration }) };
-    this.finished = new Promise((resolve) => {
-      this.done = () => {
-        this.playState = "finished";
-        resolve(this);
-      };
-    });
-  }
-  finish() {
-    this.done();
-  }
-  pause() {
-    this.playState = "paused";
-  }
-}
 
 const started = new Map<string, FakeTransition>();
 
@@ -83,17 +55,6 @@ async function playing(src: string) {
   await flushMicrotasks(10);
   h.game.context.system.previewing = undefined;
   return h;
-}
-
-async function play(h: Awaited<ReturnType<typeof playing>>, beat: Record<string, unknown>) {
-  const coordinator = new Coordinator(h.game, { end: 0, ...beat } as any);
-  for (let i = 0; i < 10; i += 1) {
-    await flushMicrotasks();
-    coordinator.onUpdate({ deltaMS: 0 } as any);
-  }
-  await flushMicrotasks(10);
-  await untilShown(h.overlay);
-  await flushMicrotasks(20);
 }
 
 const marks = (element: Element) => {

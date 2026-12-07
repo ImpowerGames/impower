@@ -317,6 +317,41 @@ describe("what the game hears of its story outside the VM's runs", () => {
     }
   });
 
+  test("hears the progress of its story's direct runs after a program update replaces the story", () => {
+    const heard: (number | null)[] = [];
+    const game = created(compiled(SPIN), (_game, at) => heard.push(at));
+    try {
+      game.updateProgram(compiled(SPIN.replace("Ready.", "Ready again.")));
+      heard.length = 0;
+      game.story.EvaluateFunction("spin", []);
+      expect(heard.length).toBeGreaterThan(0);
+    } finally {
+      game.destroy();
+    }
+  });
+
+  test("holds no weak reference to itself, which would keep it alive until the current job ends", () => {
+    const targets: unknown[] = [];
+    const Native = globalThis.WeakRef;
+    globalThis.WeakRef = class<T extends object> extends Native<T> {
+      constructor(target: T) {
+        super(target);
+        targets.push(target);
+      }
+    } as typeof WeakRef;
+    let game: Game | undefined;
+    try {
+      game = created(compiled(SPIN));
+    } finally {
+      globalThis.WeakRef = Native;
+    }
+    try {
+      expect(targets.includes(game)).toBe(false);
+    } finally {
+      game!.destroy();
+    }
+  });
+
   test("refuses to start a story whose declarations raise an error", () => {
     const program = atSecond(1, () => compiled(EXPIRING));
     expect(() => atSecond(3, () => created(program))).toThrow("expired initializer");
