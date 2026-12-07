@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { carriedText } from "@impower/sparkdown/test/display-transport/carriedText";
 
 const LAYOUTS = `layout main {
   textbox { dialogue { text } }
@@ -23,7 +24,7 @@ async function screenPlays(line: string, openFirst: boolean): Promise<string[]> 
   if (openFirst) {
     await ui.applyLayoutInstructions([{ control: "open", name: "menu" }], true);
   }
-  const beat = h.game.module.interpreter.parse(`[[${line}]] Hello`, "main", {} as any);
+  const beat = h.game.module.interpreter.parse(carriedText(`[[${line}]] Hello`), "main", {} as any);
   h.reset();
   await ui.applyLayoutInstructions(beat.layout!["menu"]!, false);
   await flushMicrotasks(50);

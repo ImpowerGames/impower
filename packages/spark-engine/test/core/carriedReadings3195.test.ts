@@ -159,3 +159,33 @@ describe("a directive and an inserted value inside each other play as they did (
     expect(sounds(beats)).toEqual([{ channel: "music", control: "play", assets: ["theme"] }]);
   });
 });
+
+const textBeatsOf = async (lines: string[]): Promise<{ errors: unknown[]; beats: Instructions[] }> => {
+  const harness = createHarness([...DEFS, "scene start", ...lines, "  done", "end", ""].join("\n"));
+  await harness.ready;
+  harness.jumpToFlow("start");
+  await flushMicrotasks(10);
+  const beats: Instructions[] = [];
+  for (let beat = harness.nextBeat(), count = 0; beat && count < 20; beat = harness.nextBeat(), count++) {
+    if (beat.text) beats.push(beat);
+  }
+  return { errors: harness.errors, beats };
+};
+
+describe("a directive in a cue name plays on the beat that writes it (#3195)", () => {
+  test("a later beat of the same cue shows the name and does not play its directive again", async () => {
+    const { beats } = await textBeatsOf(["  MIA [[show portrait mia]]: First. > Second. >"]);
+    expect(beats.map((beat) => images([beat]).map((image) => image.assets))).toEqual([[["mia"]], []]);
+    expect(beats.map((beat) => beat.speaker?.name)).toEqual(["MIA", "MIA"]);
+  });
+});
+
+describe("a code character written in a script is text, not a carried reading (#3195)", () => {
+  test("a literal directive marker compiles and plays as a line", async () => {
+    const { errors, beats } = await textBeatsOf(["  Glyph  here."]);
+    expect(errors).toEqual([]);
+    expect(beats.map((beat) => Object.values(beat.text ?? {}).flat().map((event) => event.text).join(""))).toEqual([
+      "Glyph  here.",
+    ]);
+  });
+});

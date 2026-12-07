@@ -110,15 +110,36 @@ export function readDirectiveCode(
   index: number,
 ): { directive: CarriedDirective; next: number } | undefined {
   const code = readByteCode(DIRECTIVE, characters, index);
-  return code && { directive: JSON.parse(code.content) as CarriedDirective, next: code.next };
+  if (!code?.content) return undefined;
+  try {
+    return { directive: JSON.parse(code.content) as CarriedDirective, next: code.next };
+  } catch {
+    return undefined;
+  }
 }
 
 export function carriedDirectives(text: string): CarriedDirective[] {
   const directives: CarriedDirective[] = [];
   for (let at = text.indexOf(DIRECTIVE); at >= 0; at = text.indexOf(DIRECTIVE, at + 1)) {
-    directives.push(readDirectiveCode(text, at)!.directive);
+    const code = readDirectiveCode(text, at);
+    if (code) directives.push(code.directive);
   }
   return directives;
+}
+
+export function stripDirectiveCodes(text: string): string {
+  if (!text.includes(DIRECTIVE)) return text;
+  let out = "";
+  for (let i = 0; i < text.length; ) {
+    const code = readDirectiveCode(text, i);
+    if (code) {
+      i = code.next;
+    } else {
+      out += text[i];
+      i++;
+    }
+  }
+  return out;
 }
 
 export function stripTagCodes(text: string): string {

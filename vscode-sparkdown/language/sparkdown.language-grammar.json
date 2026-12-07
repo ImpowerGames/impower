@@ -5087,8 +5087,11 @@
           ]
         },
         "2": {
-          "tag": "paren",
-          "name": "meta.brace.round.open.sd"
+          "patterns": [
+            {
+              "include": "#DialogueCharacterParentheticalOpenMark"
+            }
+          ]
         },
         "3": {
           "patterns": [
@@ -5112,8 +5115,11 @@
           ]
         },
         "6": {
-          "tag": "paren",
-          "name": "meta.brace.round.close.sd"
+          "patterns": [
+            {
+              "include": "#DialogueCharacterParentheticalCloseMark"
+            }
+          ]
         },
         "7": {
           "patterns": [
@@ -5123,6 +5129,16 @@
           ]
         }
       }
+    },
+    "DialogueCharacterParentheticalOpenMark": {
+      "tag": "paren",
+      "name": "meta.brace.round.open.sd",
+      "match": "(.+)"
+    },
+    "DialogueCharacterParentheticalCloseMark": {
+      "tag": "paren",
+      "name": "meta.brace.round.close.sd",
+      "match": "(.+)"
     },
     "DialogueCharacterPosition": {
       "tag": "meta",

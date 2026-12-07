@@ -205,7 +205,8 @@ sparkdown [0..185]
  │   │   │       │   └─ DialogueCharacterParenthetical [115..122]
  │   │   │       │       ├─ DialogueCharacterParenthetical_c1 [115..116]
  │   │   │       │       │   └─ Whitespace [115..116]: " "
- │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [116..117]: "("
+ │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [116..117]
+ │   │   │       │       │   └─ DialogueCharacterParentheticalOpenMark [116..117]: "("
  │   │   │       │       ├─ DialogueCharacterParenthetical_c3 117
  │   │   │       │       ├─ DialogueCharacterParenthetical_c4 [117..121]
  │   │   │       │       │   ├─ Word [117..118]: "V"
@@ -213,7 +214,8 @@ sparkdown [0..185]
  │   │   │       │       │   ├─ Word [119..120]: "O"
  │   │   │       │       │   └─ Punctuation [120..121]: "."
  │   │   │       │       ├─ DialogueCharacterParenthetical_c5 121
- │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [121..122]: ")"
+ │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [121..122]
+ │   │   │       │       │   └─ DialogueCharacterParentheticalCloseMark [121..122]: ")"
  │   │   │       │       └─ DialogueCharacterParenthetical_c7 122
  │   │   │       ├─ DialogueCharacter_c11 122
  │   │   │       ├─ DialogueCharacter_c12 [122..132]

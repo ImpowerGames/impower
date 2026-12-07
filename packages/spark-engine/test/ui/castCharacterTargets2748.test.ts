@@ -5,6 +5,7 @@ import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { Game } from "../../src/game/core/classes/Game";
 import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
 import { createHarness, flattenMessages, flushMicrotasks } from "./harness/uiTestHarness";
+import { carriedText } from "@impower/sparkdown/test/display-transport/carriedText";
 
 const MAIN = "file:///local/main.sd";
 
@@ -301,9 +302,9 @@ end
 end
 `);
     const interpreter: any = h.game.module.interpreter;
-    const withCharacter = interpreter.parse("[[mia@happy]] [[hide mia]]", "action");
+    const withCharacter = interpreter.parse(carriedText("[[mia@happy]] [[hide mia]]"), "action");
     expect(withCharacter.imageOrder).toEqual(["portrait", "mia"]);
-    const withoutCharacter = interpreter.parse("[[mia@happy]] [[hide portrait]]", "action");
+    const withoutCharacter = interpreter.parse(carriedText("[[mia@happy]] [[hide portrait]]"), "action");
     expect(withoutCharacter.imageOrder).toBeUndefined();
   });
 });

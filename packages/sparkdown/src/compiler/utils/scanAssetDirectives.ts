@@ -3,14 +3,13 @@ import GRAMMAR_DEFINITION from "../../../language/sparkdown.language-grammar.jso
 import {
   LAYOUT_VERBS,
   LayoutVerb,
-  isLayoutVerb,
 } from "../../../language/sparkdown.layout-verbs";
 import {
   type SceneAssetCapture,
   type SceneBeat,
   type SceneImageWrite,
 } from "../types/SceneAssets";
-import { directiveOwners, readDirective } from "./readDirective";
+import { carryBuiltDirective } from "./carryDirective";
 import { type CarriedDirective, readDirectiveCode } from "../../display/displayStyle";
 
 const VARIABLES = GRAMMAR_DEFINITION.variables as unknown as Record<
@@ -50,7 +49,6 @@ const CLAUSE_KEYWORDS = new Set<string>([
   ...(VARIABLES["IMAGE_CLAUSE_KEYWORDS"] ?? []),
   ...(VARIABLES["AUDIO_CLAUSE_KEYWORDS"] ?? []),
 ]);
-const LOAD_CONTROLS = new Set<string>(LOAD_CONTROL_KEYWORDS);
 const IMAGE_CONTROLS = new Set<string>(IMAGE_CONTROL_KEYWORDS);
 const MOVIE_CONTROLS = new Set<string>(MOVIE_CONTROL_KEYWORDS);
 
@@ -78,73 +76,6 @@ const tokenize = (body: string): string[] =>
     .replaceAll("\t", " ")
     .split(" ")
     .filter((t) => t !== "");
-
-const readNames = (tokens: string[], into: string[]) => {
-  for (const token of tokens) {
-    if (CLAUSE_KEYWORDS.has(token)) {
-      break;
-    }
-    for (const name of token.split("+")) {
-      if (name && name !== "none") {
-        into.push(name);
-      }
-    }
-  }
-};
-
-const scanBody = (
-  body: string,
-  kind: "image" | "audio",
-  names: ScannedNames,
-) => {
-  const tokens = tokenize(body);
-  const verb = tokens[0];
-  if (verb === undefined) {
-    return;
-  }
-  if (!CONTROL_KEYWORDS.has(verb)) {
-    readNames(tokens, kind === "image" ? names.image : names.audio);
-    if (kind === "image") {
-      names.writes.push(imageWrite(body));
-    }
-    return;
-  }
-  if (isCutsceneVerb(verb, kind)) {
-    const video = tokens[1];
-    if (video && !CLAUSE_KEYWORDS.has(video)) {
-      names.image.push(video);
-    }
-    return;
-  }
-  if (LOAD_CONTROLS.has(verb)) {
-    if (kind === "image") {
-      readNames(tokens.slice(1), names.loads);
-    }
-    return;
-  }
-  if (isLayoutVerb(verb)) {
-    if (verb === LayoutVerb.navigate) {
-      const toIndex = tokens.indexOf("to");
-      const destination = toIndex >= 0 ? tokens[toIndex + 1] : undefined;
-      if (destination && !CLAUSE_KEYWORDS.has(destination)) {
-        names.layouts.push(destination);
-      }
-    } else if (verb === LayoutVerb.open) {
-      const layout = tokens[1];
-      if (layout && !CLAUSE_KEYWORDS.has(layout)) {
-        names.layouts.push(layout);
-      }
-    }
-    return;
-  }
-  if (kind === "image" && IMAGE_CONTROLS.has(verb)) {
-    names.writes.push(imageWrite(body));
-  }
-  if (NON_LOADING_CONTROLS.has(verb)) {
-    return;
-  }
-  readNames(tokens.slice(2), kind === "image" ? names.image : names.audio);
-};
 
 const readCarriedNames = (list: readonly string[], into: string[]) => {
   for (const name of list) {
@@ -221,47 +152,6 @@ const scanCarried = (directive: CarriedDirective, names: ScannedNames) => {
     return;
   }
   readCarriedNames(directive.names, into);
-};
-
-const imageWrite = (body: string): SceneImageWrite => {
-  const reading = readDirective("image", body, "image");
-  const write: SceneImageWrite = {};
-  const target = reading.target?.text;
-  if (target) {
-    write.target = target;
-  }
-  const owners = directiveOwners(reading.kind, reading.clauses);
-  const effects = owners.withs.flatMap((entry) => (entry.name?.text ? [entry.name.text] : []));
-  if (effects.length > 0) {
-    write.with = effects;
-  }
-  const using = owners.using?.value?.text;
-  if (using) {
-    write.using = using;
-  }
-  if (reading.control?.text === "hide") {
-    write.hide = true;
-    return write;
-  }
-  if (reading.control?.text === "animate") {
-    write.animate = true;
-  }
-  const image = reading.names
-    .map((name) => name.text)
-    .filter((name) => name !== "none");
-  if (image.length > 0) {
-    write.image = image;
-  }
-  const at = reading.values["at"];
-  if (typeof at === "string" && at) {
-    write.at = at;
-  }
-  const to = reading.clauses.findLast((clause) => clause.word.text === "to")
-    ?.value?.text;
-  if (to) {
-    write.to = to;
-  }
-  return write;
 };
 
 const dynamicBaseOf = (
@@ -360,7 +250,7 @@ export function scanAssetDirectives(
       }
       break;
     }
-    scanBody(text.slice(bodyStart, closeIndex), opener, names);
+    scanCarried(carryBuiltDirective(opener, text.slice(bodyStart, closeIndex)), names);
     i = closeIndex + 2;
   }
   if (

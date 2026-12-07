@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { stubMedia } from "./mediaStubs";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
+import { carriedText } from "@impower/sparkdown/test/display-transport/carriedText";
 
 const source = `define P as image with
   src = "https://example.com/p.png"
@@ -83,7 +84,7 @@ async function settle(h: Awaited<ReturnType<typeof setup>>) {
 async function play(line: string) {
   const h = await setup();
   const before = Array.from(h.overlay.querySelectorAll<HTMLElement>(".portrait .image > *"));
-  const beat = h.game.module.interpreter.parse(line, "main", {} as any);
+  const beat = h.game.module.interpreter.parse(carriedText(line), "main", {} as any);
   void h.game.module.ui.image.write("portrait", beat.image!["portrait"]!, false);
   await settle(h);
   const after = Array.from(h.overlay.querySelectorAll<HTMLElement>(".portrait .image > *"));
@@ -113,7 +114,7 @@ function opacity(el: HTMLElement): number {
 }
 
 async function write(h: Awaited<ReturnType<typeof setup>>, line: string) {
-  const beat = h.game.module.interpreter.parse(line, "main", {} as any);
+  const beat = h.game.module.interpreter.parse(carriedText(line), "main", {} as any);
   void h.game.module.ui.image.write("portrait", beat.image!["portrait"]!, false);
   await settle(h);
 }

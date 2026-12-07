@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
 import { createHarness, flattenMessages, flushMicrotasks } from "./harness/uiTestHarness";
+import { carriedText } from "@impower/sparkdown/test/display-transport/carriedText";
 
 const ASSETS: File[] = [
   { uri: "inmemory:///bg.png", type: "image", name: "bg", ext: "png", src: "/file:/proj/bg.png?v=1" },
@@ -189,7 +190,7 @@ describe("a layer's picture travels to a framing with animate … to (I-2481)", 
     const h = createHarness(`${SOFA_FRAMING}scene start\n  Hi.\nend\n`, 0, { assets: ASSETS });
     await h.ready;
     const firstLetter = (line: string) => {
-      const text = h.game.module.interpreter.parse(`${line} Hello`, "main", {} as any).text ?? {};
+      const text = h.game.module.interpreter.parse(carriedText(`${line} Hello`), "main", {} as any).text ?? {};
       return Object.values(text).flat()[0] as { after?: number };
     };
     expect(firstLetter("[[animate backdrop to sofa over 1s after 0.5s wait]]").after).toBe(1.5);

@@ -981,12 +981,14 @@ sparkdown [0..1131]
  │   │   │       │   └─ DialogueCharacterParenthetical [380..391]
  │   │   │       │       ├─ DialogueCharacterParenthetical_c1 [380..381]
  │   │   │       │       │   └─ Whitespace [380..381]: " "
- │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [381..382]: "("
+ │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [381..382]
+ │   │   │       │       │   └─ DialogueCharacterParentheticalOpenMark [381..382]: "("
  │   │   │       │       ├─ DialogueCharacterParenthetical_c3 382
  │   │   │       │       ├─ DialogueCharacterParenthetical_c4 [382..390]
  │   │   │       │       │   └─ Word [382..390]: "cheerful"
  │   │   │       │       ├─ DialogueCharacterParenthetical_c5 390
- │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [390..391]: ")"
+ │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [390..391]
+ │   │   │       │       │   └─ DialogueCharacterParentheticalCloseMark [390..391]: ")"
  │   │   │       │       └─ DialogueCharacterParenthetical_c7 391
  │   │   │       ├─ DialogueCharacter_c11 391
  │   │   │       ├─ DialogueCharacter_c12 [391..395]

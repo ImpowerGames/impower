@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { carriedText } from "@impower/sparkdown/test/display-transport/carriedText";
 
 const ASSETS: File[] = [
   { uri: "inmemory:///bg.png", type: "image", name: "bg", ext: "png", src: "/file:/proj/bg.png?v=1" },
@@ -29,7 +30,7 @@ async function played(line: string, shown: readonly (readonly [layer: string, pi
   }
   await flushMicrotasks();
   const target = line.split(" ")[1]!;
-  const beat = h.game.module.interpreter.parse(`[[${line}]] Hello`, "main", {} as any);
+  const beat = h.game.module.interpreter.parse(carriedText(`[[${line}]] Hello`), "main", {} as any);
   h.reset();
   await ui.image.write(target, beat.image![target]!, false);
   await flushMicrotasks();
@@ -150,7 +151,7 @@ describe("every `with` plays wherever an `animate` line's instruction is read (I
       assets: ASSETS,
     });
     await h.ready;
-    const beat = h.game.module.interpreter.parse("[[animate portrait with shake with spin over 2s once wait]] Hello", "main", {} as any);
+    const beat = h.game.module.interpreter.parse(carriedText("[[animate portrait with shake with spin over 2s once wait]] Hello"), "main", {} as any);
     const entries = beat.image!["portrait"]![0]!.with!;
     expect(entries.map((entry) => entry.over)).toEqual([undefined, 2]);
     const firstLetter = Object.values(beat.text ?? {}).flat()[0] as { after?: number };

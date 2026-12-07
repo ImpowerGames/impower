@@ -3,6 +3,7 @@ import { resolveAnimationTargets } from "../../../spark-dom/src/utils/resolveAni
 import { keyframeScale } from "@impower/spark-engine/src/game/modules/ui/utils/keyframeScale";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
+import { carriedText } from "@impower/sparkdown/test/display-transport/carriedText";
 
 const source = `define P as image with
   src = "https://example.com/p.png"
@@ -45,7 +46,7 @@ const SETS = (keyframes: unknown) =>
 
 async function play(line: string) {
   const h = await setup();
-  const beat = h.game.module.interpreter.parse(line, "main", {} as any);
+  const beat = h.game.module.interpreter.parse(carriedText(line), "main", {} as any);
   void h.game.module.ui.image.write("portrait", beat.image!["portrait"]!, false);
   for (let i = 0; i < 10; i += 1) {
     await flushMicrotasks(10);

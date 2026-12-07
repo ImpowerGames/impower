@@ -36,7 +36,7 @@ layout main {
 }
 `;
 
-const table = (fields: Record<string, string | boolean>): ValueMap => ({
+const table = (fields: Record<string, string | boolean | { name: string }>): ValueMap => ({
   ...fields,
 });
 
@@ -54,7 +54,7 @@ describe("a beat of choices alone", () => {
       [
         table({
           target: "dialogue",
-          character: "HERO",
+          cue: { name: "HERO" },
           text: "A",
           group: "main.sd#1",
           pause: true,
@@ -70,7 +70,7 @@ describe("a beat of choices alone", () => {
       [
         table({
           target: "dialogue",
-          character: "VILLAIN",
+          cue: { name: "VILLAIN" },
           text: "B",
           group: "main.sd#1",
           inherit: true,

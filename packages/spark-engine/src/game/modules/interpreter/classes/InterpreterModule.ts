@@ -16,6 +16,7 @@ import {
   type CarriedDirective,
   scanned,
   spanStyle,
+  stripDirectiveCodes,
   stripStyleCodes,
   stripTagCodes,
   writtenText,
@@ -457,7 +458,7 @@ export class InterpreterModule extends Module<
       options.variant = cue.variant;
       if (directives || cue.name) {
         characterNameInstructions = this.parse(
-          directives + cue.name,
+          directives + (ownsDirectives && speaks ? cue.name : stripDirectiveCodes(cue.name)),
           "character_name",
           options,
         );

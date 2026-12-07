@@ -9,7 +9,6 @@ import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Obj
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { TunnelOnwards } from "../../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
 import { directiveCode } from "../../../display/displayStyle";
-import { carryBuiltDirective } from "../../utils/carryDirective";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import {
   containerValueNodes,
@@ -195,7 +194,19 @@ export function withDivertLoad(
   const directive = buildDisplayCall(
     undefined,
     undefined,
-    [new Text(directiveCode(carryBuiltDirective("image", `load ${name}`)))],
+    [
+      new Text(
+        directiveCode({
+          written: `[[load ${name}]]`,
+          bracket: "image",
+          kind: "load",
+          control: "load",
+          target: name,
+          names: [],
+          clauses: {},
+        }),
+      ),
+    ],
     divertNode,
     ctx,
   );

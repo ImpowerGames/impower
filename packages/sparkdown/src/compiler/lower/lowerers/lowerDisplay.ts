@@ -42,6 +42,7 @@ import {
 } from "../utils/displaySpans";
 import { lowerTagContent } from "../utils/lowerTagContent";
 import {
+  DIRECTIVE,
   SPAN_CLOSE,
   SPAN_END,
   readSpanOpen,
@@ -97,12 +98,12 @@ function buildDisplayCalls(
     return joined;
   };
   const ranges = splitBodyRangeAtBreaks(parent, bodyStart, bodyEnd, ctx, mode);
-  const cueDirectives =
-    lineType === "dialogue" &&
-    getDescendent(
-      "DialogueCharacterDirectives",
-      getDescendent("DialogueCharacter", parent) ?? parent,
-    ) != null;
+  const cueDirectives = Boolean(
+    character &&
+      (character.directives ||
+        // value-level: the cue name the lowerer already wrote, holding a directive code
+        character.name.includes(DIRECTIVE)),
+  );
   if (
     ranges.length === 1 &&
     !ranges[0]!.pause &&
@@ -1018,7 +1019,8 @@ function readDisplayCueNodes(
   const name = part("DialogueCharacterName");
   if (!directives && !name) return null;
   const speaker = part("DialogueCharacterSpeaker");
-  const parenthetical = part("DialogueCharacterParenthetical");
+  const parentheticalOpen = part("DialogueCharacterParentheticalOpenMark");
+  const parentheticalClose = part("DialogueCharacterParentheticalCloseMark");
   const variant = part("DialogueCharacterPositionContent");
   const variantName = variant && cueVariant(ctx.read(variant.from, variant.to));
   const styled = (from: number, to: number) =>
@@ -1029,13 +1031,8 @@ function readDisplayCueNodes(
       ? { directives: styled(directives.from, name?.from ?? directives.to) }
       : {}),
     ...(speaker ? { speaker: ctx.read(speaker.from, speaker.to) } : {}),
-    ...(parenthetical
-      ? {
-          parenthetical: styled(
-            parenthetical.firstChild!.to,
-            parenthetical.lastChild!.from,
-          ),
-        }
+    ...(parentheticalOpen && parentheticalClose
+      ? { parenthetical: styled(parentheticalOpen.from, parentheticalClose.to) }
       : {}),
     ...(variantName ? { variant: variantName } : {}),
   };

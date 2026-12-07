@@ -644,6 +644,13 @@ const compilerReadings = new Map<number, Reading>();
 const interpreterReadings = new Map<number, Reading>();
 const choiceCompilerReadings = new Map<string, Reading>();
 const choiceInterpreterReadings = new Map<string, Reading>();
+const playedUsings = new Map<number, unknown>();
+
+const lastWrittenUsing = (label: string) => {
+  const words = ROWS.find(([rowLabel]) => rowLabel === label)![2].split(" ");
+  const at = words.lastIndexOf("using");
+  return at < 0 ? undefined : words[at + 1];
+};
 
 beforeAll(async () => {
   for (const [line, found] of compilerReadingsOf(source, (line) => line % 2 === 1)) compilerReadings.set(line, found);
@@ -656,7 +663,10 @@ beforeAll(async () => {
     const before = seen.length;
     await harness.preview(lineOf(i));
     const found = seen[before];
-    if (found) interpreterReadings.set(lineOf(i), readingOf(found));
+    if (found) {
+      interpreterReadings.set(lineOf(i), readingOf(found));
+      playedUsings.set(lineOf(i), found.chunk.clauses?.["using"]);
+    }
   }
 
   for (const [label, text] of CHOICE_ROWS) {
@@ -754,6 +764,7 @@ describe("`using` is read as the line's on every row that writes it (I-2883)", (
     ["`using` on `clear`", ["transition:fade", "transition:screenfade"], []],
   ])("%s", (label, transitions, extraUsings) => {
     const line = lineOf(ROWS.findIndex(([rowLabel]) => rowLabel === label));
+    expect(playedUsings.get(line)).toBe(lastWrittenUsing(label));
     for (const reading of [interpreterReadings.get(line), compilerReadings.get(line)]) {
       expect(reading?.links.filter((link) => link.startsWith("transition:") && link !== "transition:shake")).toEqual(transitions);
       expect(reading?.extraUsings).toEqual(extraUsings);
@@ -771,6 +782,7 @@ describe("`load` and `play` lines read `using` and report each `with` (I-2886)",
     ["two `with` clauses on a `play` line", ["transition:fade"], [], ["with fade", "with shake"]],
   ])("%s", (label, transitions, extraUsings, usingLineWiths) => {
     const line = lineOf(ROWS.findIndex(([rowLabel]) => rowLabel === label));
+    expect(playedUsings.get(line)).toBe(lastWrittenUsing(label));
     for (const reading of [interpreterReadings.get(line), compilerReadings.get(line)]) {
       expect(reading?.links.filter((link) => link.startsWith("transition:"))).toEqual(transitions);
       expect(reading?.extraUsings).toEqual(extraUsings);

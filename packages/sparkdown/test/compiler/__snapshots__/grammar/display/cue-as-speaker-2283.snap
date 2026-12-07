@@ -99,7 +99,8 @@ sparkdown [0..243]
  │   │   │       │   └─ DialogueCharacterParenthetical [73..80]
  │   │   │       │       ├─ DialogueCharacterParenthetical_c1 [73..74]
  │   │   │       │       │   └─ Whitespace [73..74]: " "
- │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [74..75]: "("
+ │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [74..75]
+ │   │   │       │       │   └─ DialogueCharacterParentheticalOpenMark [74..75]: "("
  │   │   │       │       ├─ DialogueCharacterParenthetical_c3 75
  │   │   │       │       ├─ DialogueCharacterParenthetical_c4 [75..79]
  │   │   │       │       │   ├─ Word [75..76]: "O"
@@ -107,7 +108,8 @@ sparkdown [0..243]
  │   │   │       │       │   ├─ Word [77..78]: "S"
  │   │   │       │       │   └─ Punctuation [78..79]: "."
  │   │   │       │       ├─ DialogueCharacterParenthetical_c5 79
- │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [79..80]: ")"
+ │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [79..80]
+ │   │   │       │       │   └─ DialogueCharacterParentheticalCloseMark [79..80]: ")"
  │   │   │       │       └─ DialogueCharacterParenthetical_c7 80
  │   │   │       ├─ DialogueCharacter_c11 80
  │   │   │       ├─ DialogueCharacter_c12 [80..84]
@@ -330,7 +332,8 @@ sparkdown [0..243]
  │   │   │       │   └─ DialogueCharacterParenthetical [215..222]
  │   │   │       │       ├─ DialogueCharacterParenthetical_c1 [215..216]
  │   │   │       │       │   └─ Whitespace [215..216]: " "
- │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [216..217]: "("
+ │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [216..217]
+ │   │   │       │       │   └─ DialogueCharacterParentheticalOpenMark [216..217]: "("
  │   │   │       │       ├─ DialogueCharacterParenthetical_c3 217
  │   │   │       │       ├─ DialogueCharacterParenthetical_c4 [217..221]
  │   │   │       │       │   ├─ Word [217..218]: "V"
@@ -338,7 +341,8 @@ sparkdown [0..243]
  │   │   │       │       │   ├─ Word [219..220]: "O"
  │   │   │       │       │   └─ Punctuation [220..221]: "."
  │   │   │       │       ├─ DialogueCharacterParenthetical_c5 221
- │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [221..222]: ")"
+ │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [221..222]
+ │   │   │       │       │   └─ DialogueCharacterParentheticalCloseMark [221..222]: ")"
  │   │   │       │       └─ DialogueCharacterParenthetical_c7 222
  │   │   │       ├─ DialogueCharacter_c11 222
  │   │   │       ├─ DialogueCharacter_c12 [222..226]

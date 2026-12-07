@@ -2,6 +2,7 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/Spark
 import { createRasterImageDefinitions } from "@impower/sparkdown/src/attributes/rasterSource";
 import { resolveAttributes } from "@impower/sparkdown/src/attributes/resolveAttributes";
 import { evaluateAttributeVisibility } from "@impower/sparkdown/src/attributes/visibility";
+import { carriedDirectives } from "@impower/sparkdown/src/display/displayStyle";
 import { describe, expect, it } from "vitest";
 import { imageStacks } from "../../src/modules/spark-editor/utils/imageStacks";
 import {
@@ -123,7 +124,7 @@ describe("the reference the tester writes", () => {
     });
     const program = compiler.compile({ textDocument: { uri: main } }).program!;
     expect(program.diagnostics?.[main] ?? []).toEqual([]);
-    const shown = (program.chunks?.table.strings ?? []).join("\n");
+    const shown = (program.chunks?.table.strings ?? []).flatMap(carriedDirectives).flatMap((directive) => directive.names);
     expect(shown).toContain("mia@night");
     expect(shown).toContain("harbor@dusk");
   });

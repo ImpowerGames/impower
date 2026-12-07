@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { carriedText } from "@impower/sparkdown/test/display-transport/carriedText";
 
 const ASSETS: File[] = [
   { uri: "inmemory:///bg.png", type: "image", name: "bg", ext: "png", src: "/file:/proj/bg.png?v=1" },
@@ -57,7 +58,7 @@ async function played(line: string) {
     await ui.image.write(layer, [{ control: "show", assets: [picture] }], true);
   }
   await flushMicrotasks();
-  const beat = h.game.module.interpreter.parse(`[[${line}]] Hello`, "main", {} as any);
+  const beat = h.game.module.interpreter.parse(carriedText(`[[${line}]] Hello`), "main", {} as any);
   const target = Object.keys(beat.image ?? {})[0]!;
   h.reset();
   await ui.image.write(target, beat.image![target]!, false);
@@ -137,7 +138,7 @@ describe("`using` plays its transition in place of a picture line's own show or 
     await h.ready;
     h.jumpToFlow("start");
     const write = async (line: string) => {
-      const beat = h.game.module.interpreter.parse(`[[${line}]] Hello`, "main", {} as any);
+      const beat = h.game.module.interpreter.parse(carriedText(`[[${line}]] Hello`), "main", {} as any);
       h.reset();
       await h.game.module.ui.image.write("portrait", beat.image!["portrait"]!, false);
       await flushMicrotasks();

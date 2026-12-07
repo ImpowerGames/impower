@@ -4,8 +4,10 @@ import type { InkObject } from "./Object";
 import { StringBuilder } from "./StringBuilder";
 import { StringValue } from "./Value";
 import {
+  directiveCode,
   isStyleCode,
   isTagCodeCharacter,
+  readDirectiveCode,
   readTagCode,
   tagCode,
 } from "../display/displayStyle";
@@ -16,9 +18,15 @@ function withoutEscapes(str: string): string {
   for (let i = 0; i < str.length; i++) {
     let c = str.charAt(i);
     const tag = escaped ? undefined : readTagCode(str, i);
+    const directive = escaped ? undefined : readDirectiveCode(str, i);
     if (tag) {
       sb.Append(tagCode(withoutEscapes(tag.content)));
       i = tag.next - 1;
+    } else if (directive) {
+      sb.Append(
+        directiveCode({ ...directive.directive, written: withoutEscapes(directive.directive.written) }),
+      );
+      i = directive.next - 1;
     } else if (escaped) {
       sb.Append(c);
       escaped = false;

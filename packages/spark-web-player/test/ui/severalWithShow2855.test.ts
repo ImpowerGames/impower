@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { stubMedia } from "./mediaStubs";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
+import { carriedText } from "@impower/sparkdown/test/display-transport/carriedText";
 
 const source = `define P as image with
   src = "https://example.com/p.png"
@@ -55,7 +56,7 @@ async function settle(h: Awaited<ReturnType<typeof setup>>) {
 async function play(line: string) {
   const h = await setup();
   const before = Array.from(h.overlay.querySelectorAll<HTMLElement>(".portrait .image > *"));
-  const beat = h.game.module.interpreter.parse(line, "main", {} as any);
+  const beat = h.game.module.interpreter.parse(carriedText(line), "main", {} as any);
   void h.game.module.ui.image.write("portrait", beat.image!["portrait"]!, false);
   await settle(h);
   const after = Array.from(h.overlay.querySelectorAll<HTMLElement>(".portrait .image > *"));
@@ -140,7 +141,7 @@ describe("every `with` on a `show` or `hide` line plays on its picture (I-2855)"
     const before = Array.from(h.overlay.querySelectorAll<HTMLElement>(".portrait .image > *"));
     const inner = before[0]!.querySelector(".object");
     expect(inner).toBeTruthy();
-    const beat = h.game.module.interpreter.parse("[[show portrait Q with shake over 2s with pulse over 0.5s]]", "main", {} as any);
+    const beat = h.game.module.interpreter.parse(carriedText("[[show portrait Q with shake over 2s with pulse over 0.5s]]"), "main", {} as any);
     void h.game.module.ui.image.write("portrait", beat.image!["portrait"]!, false);
     await settle(h);
     const innerExits = animations.filter((a) => a.effect.target === inner).map((a) => Number(a.effect.timing.duration));
@@ -168,7 +169,7 @@ describe("every `with` on a `show` or `hide` line plays on its picture (I-2855)"
     const h = await setup("movie");
     const movie = h.overlay.querySelector(".portrait .image video");
     expect(movie).toBeTruthy();
-    const beat = h.game.module.interpreter.parse("[[hide portrait using screenfade over 1s with shake over 0.1s]]", "main", {} as any);
+    const beat = h.game.module.interpreter.parse(carriedText("[[hide portrait using screenfade over 1s with shake over 0.1s]]"), "main", {} as any);
     void h.game.module.ui.image.write("portrait", beat.image!["portrait"]!, false);
     await settle(h);
     const layer = h.overlay.querySelector(".portrait");

@@ -3501,8 +3501,8 @@ repository:
         patterns:
           - { include: "#Whitespace" }
       2:
-        tag: paren
-        name: meta.brace.round.open.sd
+        patterns:
+          - { include: "#DialogueCharacterParentheticalOpenMark" }
       3:
         patterns:
           - { include: "#ExtraWhitespace" }
@@ -3513,11 +3513,19 @@ repository:
         patterns:
           - { include: "#ExtraWhitespace" }
       6:
-        tag: paren
-        name: meta.brace.round.close.sd
+        patterns:
+          - { include: "#DialogueCharacterParentheticalCloseMark" }
       7:
         patterns:
           - { include: "#ExtraWhitespace" }
+
+  DialogueCharacterParentheticalOpenMark:
+    tag: paren
+    name: meta.brace.round.open.sd
+
+  DialogueCharacterParentheticalCloseMark:
+    tag: paren
+    name: meta.brace.round.close.sd
 
   DialogueCharacterPosition:
     tag: meta
