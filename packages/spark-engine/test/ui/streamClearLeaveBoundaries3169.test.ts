@@ -121,7 +121,7 @@ for (const [name, input, next, text] of [
   ["same variant", extension, "kept and more", "kept"],
   ["new variant", extension.replace("BUNNY: ..", "BUNNY [quiet]: .."), "kept and more", "kept"],
   ["no continuation", "  [[clear phone]] RAFFLES: another", "another", "kept"],
-]) {
+] as const) {
   test("replays the existing bubble on remount during the leave, " + name, async () => {
     const h = await pending(story(before, input), next);
     (h.game.story as any).variablesState.$("alternate", true);
