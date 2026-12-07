@@ -17,7 +17,25 @@ layout main {
   dialogue #clear { text }
 }`;
 
-const CUE = "[[show illustration picture]] ((stop music)) ADA [angry]";
+const PORTRAIT_DEFINITIONS = `define ada as character with
+  name = "ADA"
+end
+
+layout main {
+  stage { cast { actor { portrait { image } } } }
+  character_name #clear { text }
+  dialogue #clear { text }
+}`;
+
+const PORTRAIT_ASSET = {
+  uri: "file:///ada@happy.png",
+  type: "image",
+  name: "ada@happy",
+  ext: "png",
+  src: "https://example.com/ada.png",
+};
+
+const CUE ="[[show illustration picture]] ((stop music)) ADA [angry]";
 
 const readText = (beat: Instructions | undefined, target: string) =>
   (beat?.text?.[target] ?? []).map((event) => event.text ?? "").join("").trim();
@@ -292,6 +310,58 @@ describe("each line's leading cue directives run on the beat that line owns (#31
     expect(controlsByTarget(beat).image).toEqual({ backdrop: ["show picture", "hide"] });
     const [shown, hidden] = beat?.image?.["backdrop"] ?? [];
     expect(hidden?.after ?? 0).toBeGreaterThan(shown?.after ?? 0);
+  });
+
+  test("a joined cue's directive runs before a body directive written right after it", async () => {
+    const [beat] = await play(
+      `  ADA: First ..\n  [[show backdrop picture]] ADA: .. [[hide backdrop]] again. >`,
+      1,
+    );
+    expect(controlsByTarget(beat).image).toEqual({ backdrop: ["show picture", "hide"] });
+  });
+
+  test("a wait at the start of a joined line does not delay the cue's directives", async () => {
+    const [plain] = await play(
+      `  ADA: First ..\n  [[show backdrop picture]] ADA: .. again. >`,
+      1,
+    );
+    const [waiting] = await play(
+      `  ADA: First ..\n  [[show backdrop picture]] ADA: .. <wait=1>again. >`,
+      1,
+    );
+    expect(waiting?.image?.["backdrop"]?.[0]?.after).toBe(plain?.image?.["backdrop"]?.[0]?.after);
+  });
+
+  test("a joined cue's directive goes after earlier body directives on its layer whatever their delays", async () => {
+    const [beat] = await play(
+      `  ADA: First [[hide backdrop after 3s]] and [[show backdrop picture after 0s]] more ..\n  [[hide backdrop]] ADA: .. again. >`,
+      1,
+    );
+    expect(controlsByTarget(beat).image).toEqual({ backdrop: ["hide", "show picture", "hide"] });
+  });
+
+  test("a joined cue's portrait goes before a later named hide in the cast order", async () => {
+    const harness = createHarness(
+      `${PORTRAIT_DEFINITIONS}\n\nscene start\n  ADA: First ..\n  [[ada@happy]] ADA: .. again [[hide ada]] now. >\nend\n`,
+      0,
+      { assets: [PORTRAIT_ASSET] },
+    );
+    await harness.ready;
+    expect(harness.errors).toEqual([]);
+    harness.jumpToFlow("start");
+    const beat = harness.nextBeat();
+    expect(readText(beat, "dialogue")).toBe("First again now.");
+    expect(beat?.imageOrder).toEqual(["portrait", "ada"]);
+    const casts = harness.game.module.ui.casts;
+    casts.record(beat!);
+    const shown = casts.entries("main").some((entry) => {
+      const events = entry.image?.["portrait"] ?? [];
+      return (
+        events.some((event) => event.control === "show" && event.assets?.includes("ada@happy")) &&
+        !events.some((event) => event.control === "hide" && !event.assets?.length)
+      );
+    });
+    expect(shown).toBe(false);
   });
 
   test("a cue whose body only diverts runs its directives", async () => {

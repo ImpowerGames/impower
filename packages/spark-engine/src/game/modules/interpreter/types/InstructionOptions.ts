@@ -5,6 +5,7 @@ export interface InstructionOptions {
   variant?: string;
   spoken?: boolean;
   marks?: ContentMark[];
+  placements?: Map<object, number>;
 }
 
 export interface ContentMark {

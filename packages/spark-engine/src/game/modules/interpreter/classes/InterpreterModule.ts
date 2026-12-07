@@ -316,19 +316,55 @@ export class InterpreterModule extends Module<
     }
   }
 
-  protected mergeInTime(a: Instructions, b: Instructions): void {
-    this.merge(a, b);
-    for (const field of ["image", "audio", "layout"] as const) {
-      for (const [key, events] of Object.entries(b[field] ?? {})) {
-        const list = (a[field] as Record<string, { after?: number }[]>)[key]!;
-        for (const event of events as { after?: number }[]) {
-          list.splice(list.indexOf(event), 1);
-          const later = list.findIndex(
-            (other) => (other.after ?? 0) > (event.after ?? 0),
-          );
-          list.splice(later < 0 ? list.length : later, 0, event);
+  protected mergeAtOffset(
+    a: Instructions,
+    b: Instructions,
+    at: number,
+    placements: ReadonlyMap<object, number>,
+  ): void {
+    const written = (event: object | undefined) =>
+      event !== undefined && (placements.get(event) ?? -1) >= at;
+    const order = (i: Instructions) =>
+      i.imageOrder ??
+      Object.entries(i.image ?? {}).flatMap(([target, events]) =>
+        events.map(() => target),
+      );
+    let imageOrder: string[] | undefined = undefined;
+    if (a.imageOrder || b.imageOrder) {
+      const earlier = order(a);
+      const counts = new Map<string, number>();
+      let index = earlier.length;
+      for (let i = 0; i < earlier.length; i += 1) {
+        const target = earlier[i]!;
+        const count = counts.get(target) ?? 0;
+        counts.set(target, count + 1);
+        if (written(a.image?.[target]?.[count])) {
+          index = i;
+          break;
         }
       }
+      imageOrder = [
+        ...earlier.slice(0, index),
+        ...order(b),
+        ...earlier.slice(index),
+      ];
+    }
+    const { image, audio, layout, imageOrder: _order, ...rest } = b;
+    this.merge(a, rest);
+    for (const [field, lists] of [
+      ["image", image],
+      ["audio", audio],
+      ["layout", layout],
+    ] as const) {
+      for (const [key, events] of Object.entries(lists ?? {})) {
+        const table = (a[field] ??= {}) as Record<string, object[]>;
+        const list = ownList(table, key);
+        const later = list.findIndex((event) => written(event));
+        list.splice(later < 0 ? list.length : later, 0, ...events);
+      }
+    }
+    if (imageOrder) {
+      a.imageOrder = imageOrder;
     }
   }
 
@@ -494,6 +530,7 @@ export class InterpreterModule extends Module<
     const marks: ContentMark[] = joins.map((join) => ({
       at: Math.max(0, join.at - lifts),
     }));
+    const placements = new Map<object, number>();
     const boxTarget = box?.target ?? "";
     const typedBy = box?.cue ? boxCue : ownCue;
     const boxInstructions =
@@ -503,6 +540,7 @@ export class InterpreterModule extends Module<
             variant: typedBy?.variant,
             spoken: true,
             marks,
+            placements,
           })
         : undefined;
     const carries = Boolean(
@@ -527,7 +565,12 @@ export class InterpreterModule extends Module<
     if (content || pause || directives) {
       const contentInstructions =
         boxInstructions ??
-        this.parse(content, textTarget, { ...options, spoken: true, marks });
+        this.parse(content, textTarget, {
+          ...options,
+          spoken: true,
+          marks,
+          placements,
+        });
       const joinedInstructions = joins.map((join, index) =>
         this.parse(join.directives, textTarget, {
           ...directiveOptions,
@@ -581,9 +624,14 @@ export class InterpreterModule extends Module<
       if (characterNameInstructions) {
         this.merge(contentInstructions, characterNameInstructions, true);
       }
-      for (const joined of joinedInstructions) {
-        this.mergeInTime(contentInstructions, joined);
-      }
+      joinedInstructions.forEach((joined, index) => {
+        this.mergeAtOffset(
+          contentInstructions,
+          joined,
+          marks[index]!.at,
+          placements,
+        );
+      });
       const loads = contentInstructions.load;
       delete contentInstructions.load;
       const cutscenes = contentInstructions.cutscene;
@@ -1152,6 +1200,16 @@ export class InterpreterModule extends Module<
     let nextMark = 0;
     let pendingMarks: ContentMark[] = [];
     const markedChunks = new Map<Chunk, ContentMark[]>();
+    const chunkOffsets = new Map<Chunk, number>();
+    const claimMarks = (chunk: Chunk) => {
+      if (pendingMarks.length > 0) {
+        markedChunks.set(chunk, [
+          ...(markedChunks.get(chunk) ?? []),
+          ...pendingMarks,
+        ]);
+        pendingMarks = [];
+      }
+    };
 
     const activeMarks: [string][] = [];
     const spanMarks: [string][] = [];
@@ -1245,6 +1303,7 @@ export class InterpreterModule extends Module<
           if (!tag.argument) {
             waitChunk.text = "";
           }
+          claimMarks(waitChunk);
           const phrase = { target: textTarget, chunks: [waitChunk] };
           linePhrases.push(phrase);
           allPhrases.push(phrase);
@@ -1360,6 +1419,10 @@ export class InterpreterModule extends Module<
                         : kind === "audio"
                           ? this.createAudioChunk(tagContent)
                           : this.createImageChunk(tagContent);
+                if (marks.length > 0) {
+                  chunkOffsets.set(directiveChunk, charOffsets[i]!);
+                  claimMarks(directiveChunk);
+                }
                 const phrase = {
                   target: directiveChunk.target,
                   chunks: [directiveChunk],
@@ -1634,12 +1697,8 @@ export class InterpreterModule extends Module<
               }
             }
           }
-          if (pendingMarks.length > 0 && currChunk) {
-            markedChunks.set(currChunk, [
-              ...(markedChunks.get(currChunk) ?? []),
-              ...pendingMarks,
-            ]);
-            pendingMarks = [];
+          if (currChunk) {
+            claimMarks(currChunk);
           }
           i += 1;
         }
@@ -1648,15 +1707,22 @@ export class InterpreterModule extends Module<
     };
 
     const leadingShift = (raw: string, start: number) =>
-      start - [...raw.slice(0, start)].filter(isStyleCode).length;
-    const contentStart = trimStyledBounds(content ?? "").from;
-    let lineOffset = leadingShift(content ?? "", contentStart);
+      marks.length > 0
+        ? start - [...raw.slice(0, start)].filter(isStyleCode).length
+        : 0;
+    let lineOffset =
+      marks.length > 0
+        ? leadingShift(content ?? "", trimStyledBounds(content ?? "").from)
+        : 0;
     const lines = trimStyled(content ?? "").split("\n");
     for (let l = 0; l < lines.length; l += 1) {
       const rawLine = lines[l]!;
       const line = trimStyled(rawLine, { end: false });
-      const lineStart = trimStyledBounds(rawLine, { end: false }).from;
-      const offset = lineOffset + leadingShift(rawLine, lineStart);
+      const offset =
+        marks.length > 0
+          ? lineOffset +
+            leadingShift(rawLine, trimStyledBounds(rawLine, { end: false }).from)
+          : 0;
       lineOffset += rawLine.length + 1;
       if (stripTagCodes(line).match(this.PARENTHETICAL_REGEX)) {
         alignModifier = "center";
@@ -1691,6 +1757,7 @@ export class InterpreterModule extends Module<
       target,
       options,
       markedChunks,
+      chunkOffsets,
     );
   }
 
@@ -1700,7 +1767,12 @@ export class InterpreterModule extends Module<
     target: string,
     options?: InstructionOptions,
     markedChunks?: ReadonlyMap<Chunk, readonly ContentMark[]>,
+    chunkOffsets?: ReadonlyMap<Chunk, number>,
   ): Instructions {
+    const place = (chunk: Chunk, event: object) => {
+      const offset = chunkOffsets?.get(chunk);
+      if (offset !== undefined) options?.placements?.set(event, offset);
+    };
     const delay = options?.delay || 0;
     const choice = options?.choice;
     const character = options?.character;
@@ -1923,6 +1995,7 @@ export class InterpreterModule extends Module<
             ownList(result.image, target);
             result.image[target]!.push(event);
             (result.imageOrder ??= []).push(target);
+            place(c, event);
           }
           if (c.tag === "load") {
             const names = [c.target, ...(c.assets ?? [])].filter(
@@ -1993,6 +2066,7 @@ export class InterpreterModule extends Module<
               result.layout ??= {};
               ownList(result.layout, key);
               result.layout[key]!.push(event);
+              place(c, event);
             }
           }
           if (c.tag === "audio") {
@@ -2043,6 +2117,7 @@ export class InterpreterModule extends Module<
             result.audio ??= {};
             ownList(result.audio, target);
             result.audio[target]!.push(event);
+            place(c, event);
           }
           if (c.duration) {
             if (c.punctuatedSyllable) {
