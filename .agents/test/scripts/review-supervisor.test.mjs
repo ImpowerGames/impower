@@ -195,6 +195,8 @@ try {
     assert.doesNotThrow(()=>validateReviewPlan({...finalRound,completedRoundReviews:1,reviewers:2}),'a reviewer the final round still plans may review its corrections');
     assert.throws(()=>validateReviewPlan({...finalRound,completedRoundReviews:2,reviewers:2}),/no automatic review/);
     assert.throws(()=>validateReviewPlan({...f.input,reviewers:4}),/planned reviewer count/);
+    assert.throws(()=>validateReviewPlan({...f.input,reviewer:'gemini-4-neon',reviews:[{...f.input.reviews[0],args:f.input.reviews[0].args.map(arg=>arg===f.input.reviewer?'gemini-4-neon':arg)}]}),/supervised route has no Gemini reviewer.*#3218/,'a Gemini reviewer is refused on the supervised route');
+    assert.throws(()=>validateReviewPlan({...f.input,reviews:[{...f.input.reviews[0],transport:'native-agy-stream-json'}]}),/supervised route has no Gemini reviewer.*#3218/,'the Antigravity transport is refused on the supervised route');
     for(const flag of ['--fallback-model','--settings','--agents','--append-system-prompt'])assert.throws(()=>validateReviewPlan({...f.input,reviews:[{...f.input.reviews[0],args:[...f.input.reviews[0].args,flag,'override']}]}),/Unsupported automatic/);
   }
   {

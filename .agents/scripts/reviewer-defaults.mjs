@@ -8,7 +8,7 @@ export const efforts = ["low", "medium", "high", "xhigh", "max"];
 export const ticketEfforts = ["low", "medium", "high", "correctness-critical"];
 const stripContext = (value) => value.replace(/\[[^\]]+\]$/, "");
 const isClaude = (route) => route.startsWith("claude-");
-export const routeVendor = (route) => { const bare = stripContext(route); return isClaude(bare) ? "claude" : bare.startsWith("gpt-") ? "codex" : null; };
+export const routeVendor = (route) => { const bare = stripContext(route); return isClaude(bare) ? "claude" : bare.startsWith("gpt-") ? "codex" : bare.startsWith("gemini-") ? "gemini" : null; };
 export const writerEfforts = (writer) => isClaude(stripContext(writer)) ? efforts : [...efforts, "ultra"];
 
 export function checkWriterEffort(writer, writerEffort) {
@@ -21,6 +21,7 @@ export function validateReviewerDefaults(defaults, models) {
   const claudeRoutes = new Map(models.map(({ name, model }) => [model, name]));
   const codexRoutes = new Set(defaults.codexModels ?? []);
   if (!codexRoutes.size || ![...codexRoutes].every((route) => /^gpt-[a-z0-9][a-z0-9.-]*$/.test(route))) throw new Error("Reviewer defaults need a codexModels list of gpt- routes");
+  if (defaults.geminiModels !== undefined) checkGeminiModels(defaults);
   if (!Array.isArray(defaults.rows) || !defaults.rows.length) throw new Error("Reviewer defaults need rows");
   if (!Array.isArray(defaults.writers) || !defaults.writers.length) throw new Error("Reviewer defaults need a writers registry");
   const writers = new Set(defaults.writers);
@@ -56,6 +57,16 @@ export function validateReviewerDefaults(defaults, models) {
     }
   }
   return claudeRoutes;
+}
+
+function checkGeminiModels(defaults) {
+  const list = defaults.geminiModels;
+  if (!Array.isArray(list) || !list.length || new Set(list).size !== list.length || !list.every((route) => typeof route === "string" && /^gemini-[a-z0-9][a-z0-9.-]*$/.test(route))) throw new Error("Reviewer defaults need a geminiModels list of unique gemini- routes");
+  return list;
+}
+
+export function geminiReviewerModels(root) {
+  return checkGeminiModels(JSON.parse(fs.readFileSync(path.join(root, reviewerDefaultsFile), "utf8")));
 }
 
 export function readReviewerDefaults(root) {

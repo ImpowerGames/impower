@@ -1,5 +1,6 @@
 {
   "codexModels": ["gpt-6.1-terra", "gpt-5.6-sol", "gpt-6.2-sol", "gpt-6.2-astra"],
+  "geminiModels": ["gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen"],
   "writers": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "gpt-6.1-terra", "gpt-5.6-sol", "gpt-6.2-sol", "gpt-6.2-astra"],
   "rows": [
     { "ticketEffort": "low", "writer": "claude-fable-5-2", "writerEffort": "low",

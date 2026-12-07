@@ -7,9 +7,9 @@ import { fileURLToPath } from "node:url";
 import { randomUUID, createHash } from "node:crypto";
 import { reserveReviewerSlot, releaseReviewerSlot, processIdentity, reviewerSlotStatus } from "../../scripts/reviewer-slots.mjs";
 import { withJob,retryBusy,git,failureDetails,sameIdentity } from './review-job-store.mjs';
-import { verifyCodexReviewResult,validateCodexReviewer,verifyReviewerExecutable } from './native-reviewer.mjs';
-import {nativeReviewerEnvironment,protectPrivatePath,nativeCodexArgs,codexReviewMode,discardCodexAuthCopy} from './reviewer-security.mjs';
-import { resolveReviewer, applyResolvedReviewer, routeVendor } from "./reviewer-defaults.mjs";
+import { verifyCodexReviewResult,validateCodexReviewer,verifyReviewerExecutable,validateAgyReviewer,verifyAgyReviewResult,agyReportName,geminiLinuxFollowUp,byteOrderMark } from './native-reviewer.mjs';
+import {nativeReviewerEnvironment,protectPrivatePath,nativeCodexArgs,codexReviewMode,discardReviewerState} from './reviewer-security.mjs';
+import { resolveReviewer, applyResolvedReviewer, routeVendor, geminiReviewerModels } from "./reviewer-defaults.mjs";
 import { reviewJobRoot, assertInsideJobRoot, assertWalkedJobState, reviewJobFiles } from "./review-job-root.mjs";
 import { validateExecutionShape, executionCommands, startExecutionService, executionClientCommand } from "./reviewer-execution.mjs";
 import { installFingerprint, installChanges } from "./reviewed-install.mjs";
@@ -301,8 +301,9 @@ export function reviewAccounting(journals) {
   };
 }
 
-export function verifyNativeReviewResult(output,format='claude-json') {
+export function verifyNativeReviewResult(output,format='claude-json',step) {
   if(format==='codex-jsonl')return verifyCodexReviewResult(output);
+  if(format==='agy-stream-json')return verifyAgyReviewResult(output,{model:step?.model,effort:step?.effort});
   if(format!=='claude-json')throw new Error('Unsupported native reviewer result transport');
   if(fs.statSync(output).size>16*1024*1024)throw new Error('Native reviewer result exceeds bounded inspection');
   const text=fs.readFileSync(output,'utf8').trim();
@@ -344,6 +345,8 @@ export function validateReviewRecovery(config) {
 const planFields = ["pr", "ticket", "first", "completedReviewRound", "reviewedHead", "completedRoundReviews", "completedRoundReviewers", "plannedRoundReviewers", "finalCorrections", "reviewRoundLimit", "extendedReviewAuthorization", "slotWaitSeconds", "reportPosting"];
 const stepFields = new Set(["role", "model", "executable", "args", "prompt", "next", "round", "reviewers", "reviewerId", "attempt", "nativeResult", "effort", "permissions", "execution", "lens"]);
 const isCodexStep = (step) => step.nativeResult === "codex-jsonl" || step.args?.[0] === "exec";
+const isAgyStep = (step) => step.nativeResult === "agy-stream-json";
+const isPrivateReviewStep = (step) => isCodexStep(step) || isAgyStep(step);
 
 export const authorExperienceLenses = ["author-experience", "author-experience (short)"];
 export const authorEditorGrant = Object.freeze({ id: "author", kind: "editor", maxRequests: 20, timeoutSeconds: 600 });
@@ -391,13 +394,15 @@ export function validatePlanShape(config) {
     if (misplaced.length) throw new Error(`Move ${misplaced.join(", ")} from step ${name} to the top level of the plan; only round and reviewers, not completedReviewRound, belong on a review step`);
     const unknown = Object.keys(step).filter((field) => !stepFields.has(field));
     if (unknown.length) throw new Error(`Unknown step field${unknown.length === 1 ? "" : "s"} ${unknown.join(", ")} on step ${name}; use nativeResult: "codex-jsonl" for native Codex handling. The supervised route's transport is not a handoff step field`);
-    if (step.role === "review" && isCodexStep(step) && (typeof step.permissions?.cwd !== "string" || !path.isAbsolute(step.permissions.cwd))) throw new Error(`Codex review step ${name} needs an absolute permissions.cwd reviewer directory for its pre-launch snapshot`);
+    if (step.role === "review" && isPrivateReviewStep(step) && (typeof step.permissions?.cwd !== "string" || !path.isAbsolute(step.permissions.cwd))) throw new Error(`${isAgyStep(step) ? "Gemini" : "Codex"} review step ${name} needs an absolute permissions.cwd reviewer directory for its pre-launch snapshot`);
+    if (isAgyStep(step) && step.role !== "review") throw new Error(`Step ${name} is a Gemini step with role ${step.role}; the launcher runs a Gemini model only as a reviewer`);
     if (step?.reviewers !== undefined && !Array.isArray(step.reviewers) && (!Number.isInteger(step.reviewers) || step.reviewers < 1 || step.reviewers > 3)) throw new Error(`Step ${name} reviewers must be its round's planned reviewer count, an integer from 1 through 3, or its planned reviewer ids`);
     validateReviewerIdentity(name, step);
   }
   if (config.reportPosting !== undefined) {
     if (config.reportPosting !== "coordinator") throw new Error('reportPosting must be "coordinator" when set; omit it when the reviewer posts its own report');
     const steps = Object.values(config.steps);
+    if (steps.some(isAgyStep)) throw new Error(`A Gemini reviewer posts its own report; a coordinator-posted report has no Gemini route yet (${geminiLinuxFollowUp})`);
     if (config.maxSteps !== 1 || steps.length !== 1 || steps[0]?.role !== "review" || steps[0].nativeResult !== "codex-jsonl" || JSON.stringify(steps[0].next) !== "[null]") throw new Error('A coordinator-posted report needs a plan of one native Codex review: maxSteps 1, a single review step with nativeResult "codex-jsonl" and next [null]');
   }
 }
@@ -1062,14 +1067,14 @@ export function validateSlotWait(value) {
   if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > 3600)) throw new Error("slotWaitSeconds must be an integer from 0 through 3600");
 }
 
-const routeFailurePattern = /hit your .*limit|usage limit|rate limit|too many requests|\b(401|429)\s+(unauthori[sz]ed|too many)|(status|http|error)\W{0,3}(401|429)\b|unauthori[sz]ed|incorrect api key|invalid api key|not logged in|please run .*login|failed to authenticate|authentication (failed|error|required|expired)|API Error: 400|requires (a newer|claude code|version)|update claude code|model .*(not found|not available|not supported|does not exist)|quota exceeded|exceeded .*quota/i;
+const routeFailurePattern = /invalid model selection|hit your .*limit|usage limit|rate limit|too many requests|\b(401|429)\s+(unauthori[sz]ed|too many)|(status|http|error)\W{0,3}(401|429)\b|unauthori[sz]ed|incorrect api key|invalid api key|not logged in|please run .*login|failed to authenticate|authentication (failed|error|required|expired)|API Error: 400|requires (a newer|claude code|version)|update claude code|model .*(not found|not available|not supported|does not exist)|quota exceeded|exceeded .*quota/i;
 export const reviewerProbePrompt = "Reviewer route probe: reply with the single word OK and do nothing else.";
 
 function semanticMessages(line) {
   let parsed;
   try { parsed = JSON.parse(line); } catch { return undefined; }
   if (!parsed || typeof parsed !== "object") return undefined;
-  const fields = [parsed.result, parsed.error, parsed.error?.message, parsed.message];
+  const fields = [parsed.result, parsed.result?.error, parsed.error, parsed.error?.message, parsed.message];
   return fields.filter((field) => typeof field === "string");
 }
 
@@ -1188,7 +1193,8 @@ export async function probeReviewerRoute(step, args, { cwd, env, timeoutMs = 120
     child.unref();
     throw new Error(`Reviewer route ${step.model} probe child exit unconfirmed (PID ${child.pid}); preserve the worktree lock and confirm exit by hand${error ? `: ${error.message}` : ""}`);
   }
-  const answered = /\bOK\b/i.test(text);
+  const agyResult = isAgyStep(step) ? text.replace(byteOrderMark, "").split(/\r?\n/).map((line) => { try { return JSON.parse(line); } catch { return null; } }).findLast((row) => row?.event === "result")?.result : undefined;
+  const answered = isAgyStep(step) ? agyResult?.status === "SUCCESS" && /\bOK\b/i.test(String(agyResult.response ?? "")) : /\bOK\b/i.test(text);
   if (code === 0 && !timedOut && !error && answered) return;
   const detail = error ? error.message : timedOut ? `no answer within ${Math.round(timeoutMs / 1000)} seconds` : routeFailure(text) ?? (code === 0 ? `exited 0 without answering OK${text.trim() ? `: ${text.trim().split(/\r?\n/).at(-1).slice(0, 400)}` : " (no output)"}` : text.trim().split(/\r?\n/).at(-1)?.slice(0, 400));
   let version = "";
@@ -1246,7 +1252,11 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
   const completionDirectories = new Map();
   for (const step of Object.values(config.steps)) {
     if (step.execution) executionCommands(step.execution, cwd);
-    if(step.nativeResult!==undefined&&!['claude-json','codex-jsonl'].includes(step.nativeResult))throw new Error('Unsupported native reviewer result transport');
+    if(step.nativeResult!==undefined&&!['claude-json','codex-jsonl','agy-stream-json'].includes(step.nativeResult))throw new Error('Unsupported native reviewer result transport');
+    if(step.nativeResult==='agy-stream-json') {
+      validateAgyReviewer(step,{reviewer:config.reviewer,models:geminiReviewerModels(cwd),worktree:cwd,jobDir:path.dirname(journal)});
+      verifyReviewerExecutable({...step,transport:'native-agy-stream-json'},{env:probeEnv});
+    }
     if(step.nativeResult==='codex-jsonl') {
       validateCodexReviewer(step,{reviewer:config.reviewer,worktree:cwd,jobDir:path.dirname(journal),secretSource:secretSourceFor(step)});
       if (step.role === "review" && codexReviewMode(step) === "sandboxed") {
@@ -1337,8 +1347,9 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       if (step.role === "review") pullForReview({ coordinatorPosts, readPull, pr: config.pr, cwd, head, unread: (reason) => append({ event: "pull-unread", index, stage: "before-probe", reason }) });
       if (step.role === "review" && step.round === completedRound && head !== reviewedHead && !plannedPending) throw new Error("A pending lens in the same round requires the recorded reviewed head unless the round still plans a reviewer (the step's reviewers above completedRoundReviews); corrections after its last planned reviewer need a new round");
       const artifacts = fs.mkdtempSync(path.join(path.dirname(journal), `handoff-${index}-${step.role}-`));
-      if(step.nativeResult==='codex-jsonl')protectPrivatePath(artifacts);
+      if(step.nativeResult==='codex-jsonl'||isAgyStep(step))protectPrivatePath(artifacts);
       const native = step.nativeResult === "codex-jsonl";
+      const processCwd = isAgyStep(step) ? fs.realpathSync.native(step.permissions.cwd) : cwd;
       const workspace = completionDirectories.get(step);
       const reviewerDirectory = workspace?.directory ?? step.permissions?.cwd;
       const writable = workspace?.directory ?? (native ? fs.mkdtempSync(path.join(path.dirname(journal), `completion-${index}-`)) : artifacts);
@@ -1361,7 +1372,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
         : `\n\nHandoff contract: role=${step.role}, configured model=${step.model}, reviewed head=${head}.${step.role === "review" ? ` End your posted report with the line \`${reportToken}\`.` : ""} Write ${completion} with the editor tool as JSON: {"head":"<actual HEAD>","next":"<declared transition or null>","commentIds":[<numeric GitHub comment IDs>],"summary":"<result>"}. Allowed next steps: ${JSON.stringify(step.next)}. Review and adjudication must post their complete report/dispositions before completion; include those IDs. ${step.role === "implement" ? "Return the pull request to draft (gh pr ready --undo) before your first edit, and mark it ready (gh pr ready) on your pushed head before you finish. " : "Do not change the pull request's draft state. "}Do not approve or merge. Do not modify repository files during review.\n`);
       const diagnostics=step.nativeResult?path.join(artifacts,'stderr.log'):output;
       const reportNotBefore=new Date().toISOString();
-      const reviewerHad = step.role === "review" && isCodexStep(step) ? snapshotReviewerDirectory(reviewerDirectory) : null;
+      const reviewerHad = step.role === "review" && isPrivateReviewStep(step) ? snapshotReviewerDirectory(reviewerDirectory) : null;
       const completionEvidence = { completion, reviewerDirectory, workspaceCompletion };
       append({ event: "launching", index, step: current, role: step.role, model: step.model, ...(step.role === "review" ? reviewerRow : {}), ...(reviewerHad ? { reviewerDirectory, reviewerHad: [...reviewerHad] } : {}), round: step.round, ...(step.reviewerId !== undefined ? { reviewerId: step.reviewerId, attempt: step.attempt ?? 1, plannedReviewers: step.reviewers } : {}), completedRound, reviewedHead, completedRoundReviews, completedRoundReviewers, plannedRoundReviewers, finalCorrections, head, output, diagnostics, completion, workspaceCompletion, args,reportNotBefore,reportToken,...(coordinatorPosts ? { reportPosting: "coordinator", report: reportFile } : {}) });
       const log = fs.openSync(output, "wx");
@@ -1369,13 +1380,13 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       try{stderr=diagnostics===output?log:fs.openSync(diagnostics,'wx');}catch(error){fs.closeSync(log);throw error;}
       const closeLogs=()=>{try{fs.closeSync(log);}finally{if(stderr!==log)fs.closeSync(stderr);}};
       let slot,env;
-      const discardAuth=()=>discardCodexAuthCopy(step,env);
+      const discardAuth=()=>discardReviewerState(step,env);
       try {
         env=step.role==='review'?nativeReviewerEnvironment(step,artifacts,secretSourceFor(step),{worktree:cwd,reportPosting:config.reportPosting}):{...process.env};
         for (const name of authSecrets) delete env[name];
         for (const key of Object.keys(env)) if (/^IMPOWER_REVIEW_EXECUTION_/i.test(key)) delete env[key];
         if (step.role === "review") {
-          await probeReviewerRoute(step, args, { cwd, env, timeoutMs: probeTimeoutMs, onUnconfirmedExit: child => { activeChild = child; } });
+          await probeReviewerRoute(step, args, { cwd: processCwd, env, timeoutMs: probeTimeoutMs, onUnconfirmedExit: child => { activeChild = child; } });
           append({event:"route-probed",index,model:step.model});
         }
       } catch (error) { closeLogs(); if (!activeChild) discardAuth(); throw error; }
@@ -1400,7 +1411,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       };
       const executionClient = executionClientCommand(cwd);
       const executionPrompt = step.execution ? `\nLauncher execution service: the caller authorized these operations: ${step.execution.map(op => op.id).join(", ")}. Use the command ${executionClient} with no argument to list their exact commands. For tests and benchmarks, one operation ID requests and awaits its fixed-input result; each such ID runs once and later requests return its retained result. Editor operations instead require the bounded request JSON described below, with a separate requestId for each attempt. Requests execute outside the reviewer sandbox through the coordinator, against reviewed head ${head}; Vitest retains its machine-wide reservation (admission by measured free memory, in the reviewer pool) and process census. Read the actual test summaries or benchmark report in output; exit zero alone does not establish coverage. Do not print the service environment token. Other commands, arbitrary flags, external projects and reviewer-authored probes are not delegated.\n` : "";
-      const accessPrompt = step.nativeResult === "codex-jsonl" && codexReviewMode(step) === "full-access" ? `\nExecution access: you run without a sandbox, as the user, under the repository's shared hook policy (typed issues, shared stash, local test runs, write hazards). The reviewed checkout ${cwd} is frozen: do not modify it, and read it in place. The only tests you run are probes you write; never pass a committed test file to the runner, since the writer's recorded red/green and the head's workflow runs are its evidence. When you write a probe, clone reviewed head ${head} into your private directory, install dependencies there with PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1, and run the probe only through node scripts/test-suite.mjs run <package-dir> <test-file> [test-file ...] --wait <seconds> (with a package directory such as packages/sparkdown), which takes the machine-wide reservation in the reviewer pool (admission by measured free memory; ask for at most 600 seconds of wait, and record a not run as a verification gap rather than queueing again); make no clone otherwise. Record each command and its result in your report.${step.execution?.some(op => op.kind === "editor") ? ` For the editor, the delegated operation described below is the primary route. As a secondary route, the drive-web-editor skill is at ${path.join(cwd, ".agents", "skills", "drive-web-editor", "SKILL.md")}; running its driver from the frozen checkout is permitted, because driver state and the browser profile live outside the checkout.` : ""}\n` : "";
+      const accessPrompt = (step.nativeResult === "codex-jsonl" && codexReviewMode(step) === "full-access") || isAgyStep(step) ? `\nExecution access: you run without a sandbox, as the user, under the repository's shared hook policy (typed issues, shared stash, local test runs, write hazards). The reviewed checkout ${cwd} is frozen: do not modify it, and read it in place. The only tests you run are probes you write; never pass a committed test file to the runner, since the writer's recorded red/green and the head's workflow runs are its evidence. When you write a probe, clone reviewed head ${head} into your private directory, install dependencies there with PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1, and run the probe only through node scripts/test-suite.mjs run <package-dir> <test-file> [test-file ...] --wait <seconds> (with a package directory such as packages/sparkdown), which takes the machine-wide reservation in the reviewer pool (admission by measured free memory; ask for at most 600 seconds of wait, and record a not run as a verification gap rather than queueing again); make no clone otherwise. Record each command and its result in your report.${step.execution?.some(op => op.kind === "editor") ? ` For the editor, the delegated operation described below is the primary route. As a secondary route, the drive-web-editor skill is at ${path.join(cwd, ".agents", "skills", "drive-web-editor", "SKILL.md")}; running its driver from the frozen checkout is permitted, because driver state and the browser profile live outside the checkout.` : ""}\n` : "";
       const editorPrompt = step.execution?.some(op => op.kind === "editor") ? `\nEditor delegation: read ${path.join(cwd, ".agents/skills/review-pr/references/editor-delegation.md")}. For an editor operation, use ${executionClient} <operation-id> <absolute-request.json>. Write that JSON with your editor tool in your private directory. The coordinator starts the supported editor/player driver, applies bounded UI data and returns its transcript. The client saves PNG copies in your current private directory; open and inspect those images. Each requestId runs once; use a fresh requestId for a new attempt and repeat the identical request to retrieve retained evidence. The operation's maxRequests bounds attempts. The coordinator owns and stops this separate session after your process exits. Do not run up/down directly for this delegation or claim the lens was performed without inspecting successful task evidence and screenshots.\n` : "";
       try {
         if (step.execution) {
@@ -1414,7 +1425,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
           const frozen = gitHead(cwd);
           if (frozen !== head || gitStatus(cwd)) throw new Error(`The worktree moved to ${frozen}${gitStatus(cwd) ? " with uncommitted changes" : ""} after this step froze ${head}; no reviewer starts on a head other than the one it was given`);
           assertFreshCompletion();
-          child=spawn(step.executable,args,{cwd,env,shell:false,windowsHide:true,stdio:['pipe',log,stderr]});
+          child=spawn(step.executable,args,{cwd:processCwd,env,shell:false,windowsHide:true,stdio:['pipe',log,stderr]});
           activeChild=child;
           exited=new Promise(resolve=>{child.on('error',error=>{childError=error.message;});child.once('close',(code,signal)=>resolve({code,signal,error:childError}));});
         };
@@ -1430,7 +1441,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       }
       let result;
       const reportFlag = args.findIndex((arg) => ["--output-last-message", "-o"].includes(arg));
-      const probeCleanupAfterExit = reviewerHad ? { index, step: current, directory: reviewerDirectory, preserve: reviewerHad, keep: reportFlag >= 0 ? args[reportFlag + 1] : undefined, workspace } : null;
+      const probeCleanupAfterExit = reviewerHad ? { index, step: current, directory: reviewerDirectory, preserve: reviewerHad, keep: isAgyStep(step) ? path.join(processCwd, agyReportName) : reportFlag >= 0 ? args[reportFlag + 1] : undefined, workspace } : null;
       try {
         child.stdin.on("error", () => {});
         let identityRow;
@@ -1503,7 +1514,15 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       let done, awaiting;
       try {
         if (failedExit) append({ event: "review-state-checked", index, step: current, headUnchanged: gitHead(cwd) === head, changedPaths: gitStatus(cwd).split("\n").filter(Boolean).length, installChanges: installChanges(install, installFingerprint(cwd)) });
-        if(!failedExit&&step.nativeResult){const native=verifyNativeReviewResult(output,step.nativeResult);if(native?.warnings?.length)append({event:"reviewer-warnings",index,step:current,warnings:native.warnings});}
+        if(!failedExit&&step.nativeResult){
+          const native=verifyNativeReviewResult(output,step.nativeResult,step);
+          if(native?.warnings?.length)append({event:"reviewer-warnings",index,step:current,warnings:native.warnings});
+          if(isAgyStep(step)){
+            const report=path.join(processCwd,agyReportName);
+            fs.writeFileSync(report,native.response,{flag:'wx'});
+            append({event:"reviewer-conversation",index,step:current,conversationId:native.conversationId,effective:native.effective,report});
+          }
+        }
         if (step.role === "review") {
           const changedPaths = gitStatus(cwd).split("\n").filter(Boolean).length;
           if (gitHead(cwd) !== head || changedPaths) throw new Error(`Review changed the frozen head or worktree${changedPaths ? ` (${changedPaths} changed paths; restore them before trusting any evidence)` : ""}`);

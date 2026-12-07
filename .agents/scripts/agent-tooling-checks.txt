@@ -34,6 +34,7 @@
 .agents/test/scripts/detached-launch.test.mjs
 .agents/test/scripts/dev-preview.test.mjs
 .agents/test/scripts/filer-worktree.test.mjs
+.agents/test/scripts/gemini-reviewer.test.mjs
 .agents/test/scripts/link-agent-skills.test.mjs
 .agents/test/scripts/list-rationale-comments.test.mjs
 .agents/test/scripts/review-supervisor.test.mjs

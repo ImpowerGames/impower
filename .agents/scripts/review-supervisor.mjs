@@ -10,7 +10,7 @@ import { checkWriterEffort } from './reviewer-defaults.mjs';
 import { verifyClaimConfiguration } from './continuation-host.mjs';
 import { processIdentity } from '../../scripts/reviewer-slots.mjs';
 import { reviewJobRoot,assertInsideJobRoot,assertWalkedJobState } from './review-job-root.mjs';
-import { nativeResultType,validateCodexReviewer,verifyReviewerExecutable } from './native-reviewer.mjs';
+import { nativeResultType,validateCodexReviewer,verifyReviewerExecutable,geminiSupervisedFollowUp } from './native-reviewer.mjs';
 import { readRepos,reviewThread } from '../repos.mjs';
 import { readJson,writeExclusive,git,readEvents,appendEvent,withJob,retryBusy,recoverJobLock,alive,sameIdentity,currentIdentity,assertFrozen,reserveFreeze,assertJobFreeze,worktreePaths,failureDetails } from './review-job-store.mjs';
 
@@ -50,6 +50,7 @@ export function validateReviewPlan(input,{validateArgs=validateNativeReviewArgs,
   if(plan.reviewers!==undefined&&(!Number.isInteger(plan.reviewers)||plan.reviewers<1||plan.reviewers>3))throw new Error("reviewers must be the round's planned reviewer count, an integer from 1 through 3");
   checkReviewRound(plan.round,plan.completedReviewRound,(plan.finalCorrections??false)&&!plannedReviewerPending(plan.round,plan.completedReviewRound,plan.completedRoundReviews,plan.reviewers),limit);
   if(!Number.isInteger(plan.completedReviewRound)||plan.completedReviewRound<0)throw new Error('Recorded review round required');
+  if(/^gemini-/.test(String(plan.reviewer??''))||plan.reviews?.some?.(review=>review?.transport==='native-agy-stream-json'||/^gemini-/.test(String(review?.model??''))))throw new Error(`A Gemini reviewer runs only through the awaited launcher; the supervised route has no Gemini reviewer yet (${geminiSupervisedFollowUp})`);
   const ids=new Set(),reviewerRoots=[];
   for(const review of plan.reviews) {
     if(review.execution !== undefined) executionCommands(review.execution, plan.worktree);
