@@ -463,6 +463,10 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
           break;
         }
       }
+      await call(page, "finish");
+      const settled = await call<StreamEntry>(page, "streamEntry", 0, message(8));
+      expectRead(settled, entry(reading, 8).top, "message 8 back where the reader left it once the run settles");
+      expect((await call<ScrollSample>(page, "scrolled")).atEnd, "the stream did not start following").toBe(false);
     } finally {
       await page.context().close();
     }
