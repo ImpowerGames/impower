@@ -981,7 +981,7 @@ export default class UIManager extends Manager {
       pinned: boolean;
       moving: boolean;
       anchors: { node: HTMLElement; view: number }[];
-      left?: number;
+      intended?: number;
       hold: () => void;
     } = {
       pinned: true,
@@ -997,6 +997,7 @@ export default class UIManager extends Manager {
     this._followed.add(el);
     const atEnd = () =>
       el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_END_SLACK_PX;
+    const scrollRange = () => el.scrollHeight - el.clientHeight;
     const holdsBottom = () =>
       el.matches(BOTTOM_STREAM) || el.querySelector(`:scope > ${BOTTOM_STREAM}`) != null;
     const placed = (node: Element) =>
@@ -1050,7 +1051,7 @@ export default class UIManager extends Manager {
       const anchor = follow.anchors[0];
       if (!anchor) {
         remember();
-        follow.left = el.scrollTop;
+        follow.intended = el.scrollTop;
         return;
       }
       const at = layoutTop(anchor.node);
@@ -1061,7 +1062,7 @@ export default class UIManager extends Manager {
       for (const kept of follow.anchors) {
         kept.view = anchor.view + layoutTop(kept.node) - at;
       }
-      follow.left = el.scrollTop;
+      follow.intended = target;
     };
     const toEnd = () => {
       const reduce = this.reducesMotion();
@@ -1075,8 +1076,12 @@ export default class UIManager extends Manager {
         follow.moving = false;
       }
     };
-    const reading = () => {
+    const reading = (event: Event) => {
       follow.moving = false;
+      follow.intended = undefined;
+      if (event.type === "wheel" && (event as WheelEvent).deltaY > 0 && atEnd()) {
+        follow.pinned = true;
+      }
     };
     for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
       el.addEventListener(event, reading, { passive: true });
@@ -1090,11 +1095,13 @@ export default class UIManager extends Manager {
           }
           return;
         }
-        const held = !follow.pinned && holdsBottom();
-        if (held && follow.left != null && Math.abs(el.scrollTop - follow.left) < SUBPIXEL_SLACK_PX) {
-          return;
+        if (!follow.pinned && follow.intended != null && holdsBottom()) {
+          const reached = Math.max(0, Math.min(follow.intended, scrollRange()));
+          if (Math.abs(el.scrollTop - reached) < SUBPIXEL_SLACK_PX) {
+            return;
+          }
         }
-        follow.left = undefined;
+        follow.intended = undefined;
         follow.pinned = atEnd();
         if (!follow.pinned && holdsBottom()) {
           remember();

@@ -51,6 +51,7 @@ const thread = ({
   height = 240,
   headingHeight = 32,
   shortCarried = false,
+  still = false,
   runs = [6, 10, 13],
 } = {}) => `define RAFFLES as character with
   name = "RAFFLES"
@@ -98,11 +99,15 @@ style messages {
 }
 
 style bubble {
-  min-height = 50px
+  min-height = 50px${
+    still
+      ? ""
+      : `
   transition-property = opacity, translate, layout
   transition-duration = 0.38s
   transition-timing-function = linear
-  @initial { opacity = 0; translate = 0 12px }${ordered ? "\n  @nth-child(1) { order = 1 }" : ""}${stickyEntries ? "\n  position = sticky\n  top = -1000px" : ""}${shortCarried ? "\n  @carried { min-height = 20px; height = 20px }" : ""}
+  @initial { opacity = 0; translate = 0 12px }`
+  }${ordered ? "\n  @nth-child(1) { order = 1 }" : ""}${stickyEntries ? "\n  position = sticky\n  top = -1000px" : ""}${shortCarried ? "\n  @carried { min-height = 20px; height = 20px }" : ""}
 }
 
 scene start
@@ -334,7 +339,7 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
   }, 180_000);
 
   test("keeps a reader's place, and does not follow the end, after a clear clamps the scroll position", async () => {
-    const page = await open({ height: 140, carry: 4, shortCarried: true, runs: [6, 10, 11, 15] });
+    const page = await open({ height: 140, carry: 4, shortCarried: true, still: true, runs: [6, 10, 11, 15] });
     try {
       await follow(page, 6);
       await call(page, "click");
@@ -353,7 +358,7 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
         await call(page, "tick", 20);
         const sample = await call<StreamEntry>(page, "streamEntry", 0, message(8));
         expect(sample.visibility, "message 8 is shown while the next run lands").toBe("visible");
-        expect(sample.top!, "message 8, 20 px tall, stays at least partly in the box while the next run lands").toBeGreaterThan(-20);
+        expect(sample.top!, "message 8 stays in the box while the next run lands").toBeGreaterThanOrEqual(-0.5);
         expect(sample.top!, "message 8 stays in the box while the next run lands").toBeLessThan(140);
         if (sample.reserved === 0) {
           break;
