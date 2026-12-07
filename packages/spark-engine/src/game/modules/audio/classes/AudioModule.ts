@@ -921,7 +921,7 @@ export class AudioModule extends Module<
       if (event.assets && event.assets.length > 0) {
         for (const d of this.getAllAudioData(channel, event.assets)) {
           const update = this.process(channel, event, d);
-          if (update.control === "start") {
+          if (update.control !== "stop") {
             audioToLoad.add(d);
           }
           this.setCurrentlyPlaying(channel, update, d);
