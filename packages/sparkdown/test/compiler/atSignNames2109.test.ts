@@ -7,6 +7,7 @@ import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 import { stillExpected } from "../../src/compiler/utils/closeMatch";
 import { filterImage } from "../../src/compiler/utils/filterImage";
 import { getImageThing } from "../../src/compiler/utils/getImageThing";
+import { carriedDirectives } from "../../src/display/displayStyle";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 
 const LANGUAGE_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../language");
@@ -29,6 +30,9 @@ const compile = (text: string): SparkProgram => {
 
 const messages = (program: SparkProgram) =>
   (program.diagnostics?.[MAIN] ?? []).map((d) => `${d.range.start.line}:${d.code ?? ""}: ${typeof d.message === "string" ? d.message : d.message.value}`);
+
+const writtenDirectives = (program: SparkProgram) =>
+  (program.chunks?.table.strings ?? []).flatMap((s) => carriedDirectives(s).map((directive) => directive.written));
 
 const drawn = (program: SparkProgram, type: string, name: string) =>
   decodeURIComponent(filterImage(program.context!, program.context?.[type]?.[name]).src ?? "");
@@ -63,7 +67,7 @@ describe("@ inside names (#2109)", () => {
 end
 `);
     expect(messages(program)).toEqual([]);
-    const shown = (program.chunks?.table.strings ?? []).filter((s) => s.includes("mia@night"));
+    const shown = writtenDirectives(program).filter((s) => s.includes("mia@night"));
     expect(shown.some((s) => /mia@night(?![:~@\w])/.test(s)), shown.join("\n")).toBe(true);
     expect(program.context?.["filtered_image"]?.["mia@night:sad"]?.attributes).toEqual(["sad"]);
     expect(drawn(program, "filtered_image", "mia@night:sad")).toMatch(/id=['"]sad['"]/);
@@ -85,7 +89,7 @@ end
     expect(party).toMatch(/id=['"]sad['"]/);
     expect(party).toMatch(/id=['"]hat['"]/);
     expect(party).not.toMatch(/id=['"]happy['"]/);
-    expect(program.chunks?.table.strings.filter((s) => s.includes(" + "))).toEqual([
+    expect(writtenDirectives(program).filter((s) => s.includes(" + "))).toEqual([
       expect.stringContaining("mia@night + mia@party:hat"),
     ]);
     expect(program.sceneAssets?.["start"]?.image).toEqual(expect.arrayContaining(["mia@night", "mia@party"]));

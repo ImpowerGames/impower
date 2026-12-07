@@ -380,7 +380,7 @@ export class InterpreterModule extends Module<
     }
     if (cue?.name || cue?.character) {
       beat.speaker = {
-        name: stripStyleCodes(cue.name),
+        name: stripStyleCodes(stripDirectiveCodes(cue.name)).trim(),
         parenthetical: stripStyleCodes(cue.parenthetical),
       };
       if (cue.character) beat.speaker.character = cue.character;
