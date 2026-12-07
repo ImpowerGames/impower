@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { streamSettings } from "../../src/game/core/classes/presenters/streamRuns";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flattenMessages, flushMicrotasks } from "./harness/uiTestHarness";
+import { coordinator, press, tick, typed } from "./harness/reactiveDrivers";
 
 const DEFS = `define RAFFLES as character with
   name = "RAFFLES"
@@ -43,8 +43,6 @@ end
 const AUTO = "  advance = auto\n  pause = 0.2s";
 
 type Harness = ReturnType<typeof createHarness>;
-
-const coordinator = (h: Harness): any => (h.game as any)._coordinator;
 
 const lineText = (beat: Instructions | undefined): string =>
   (beat?.text?.["dialogue"] ?? []).map((event) => event.text).join("");
@@ -108,11 +106,6 @@ const placed = (h: Harness): string[] =>
     .sort((a, b) => Number(b.reserved) - Number(a.reserved) || a.index - b.index)
     .map((entry) => (entry.hidden ? `(${entry.text})` : entry.text));
 
-async function tick(h: Harness, ms: number) {
-  coordinator(h)?.onUpdate({ deltaMS: ms });
-  await flushMicrotasks(5);
-}
-
 async function play(source: string) {
   const h = createHarness(source, 0, { autoOpenAll: false });
   await h.ready;
@@ -137,20 +130,6 @@ async function tickUntil(h: Harness, line: string) {
   for (let i = 0; i < 5; i += 1) {
     await tick(h, 0);
   }
-}
-
-async function typed(h: Harness) {
-  for (let i = 0; i < 100 && !coordinator(h)?._finishedExecution; i += 1) {
-    await tick(h, 100);
-  }
-  expect(coordinator(h)?._finishedExecution).toBe(true);
-}
-
-async function press(h: Harness) {
-  coordinator(h)?.onMessage(
-    EventMessage.type.notification({ type: "pointerdown", button: 0 } as never),
-  );
-  await tick(h, 0);
 }
 
 describe("a gathered run in a stream with `stack = bottom` (I-3167)", () => {
