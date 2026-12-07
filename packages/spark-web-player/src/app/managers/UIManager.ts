@@ -1007,8 +1007,6 @@ export default class UIManager extends Manager {
       el.matches(BOTTOM_STREAM)
         ? placed(el)
         : placed(el).flatMap((child) => (child.matches(BOTTOM_STREAM) ? placed(child) : []));
-    const others = () =>
-      el.matches(BOTTOM_STREAM) ? [] : placed(el).filter((child) => !child.matches(BOTTOM_STREAM));
     const layoutTop = (node: HTMLElement) => offsetTopOf(node) - offsetTopOf(el);
     const jump = (top: number) => {
       if (typeof el.scrollTo === "function") {
@@ -1017,39 +1015,19 @@ export default class UIManager extends Manager {
         el.scrollTop = top;
       }
     };
-    const stuck = (node: HTMLElement, box: DOMRect, viewTop: number, viewBottom: number) => {
-      const style = node.ownerDocument.defaultView?.getComputedStyle(node);
-      if (style?.position === "fixed") {
-        return true;
-      }
-      if (style?.position !== "sticky") {
-        return false;
-      }
-      const top = Number.parseFloat(style.top);
-      const bottom = Number.parseFloat(style.bottom);
-      return (
-        (!Number.isNaN(top) && Math.abs(box.top - (viewTop + top)) < SUBPIXEL_SLACK_PX) ||
-        (!Number.isNaN(bottom) && Math.abs(box.bottom - (viewBottom - bottom)) < SUBPIXEL_SLACK_PX)
-      );
-    };
     const remember = () => {
       const viewTop = el.getBoundingClientRect().top + el.clientTop;
       const viewBottom = viewTop + el.clientHeight;
-      const inView = (nodes: HTMLElement[]) => {
-        const seen: { node: HTMLElement; top: number }[] = [];
-        for (const node of nodes) {
-          const box = node.getBoundingClientRect();
-          if (box.bottom > viewTop && box.top < viewBottom && !stuck(node, box, viewTop, viewBottom)) {
-            seen.push({ node, top: box.top });
-          }
+      const seen: { node: HTMLElement; top: number }[] = [];
+      for (const node of entries()) {
+        const box = node.getBoundingClientRect();
+        if (box.bottom > viewTop && box.top < viewBottom) {
+          seen.push({ node, top: box.top });
         }
-        return seen.sort((a, b) => a.top - b.top);
-      };
-      const seen = inView(entries());
-      follow.anchors = (seen.length > 0 ? seen : inView(others())).map(({ node }) => ({
-        node,
-        view: layoutTop(node) - el.scrollTop,
-      }));
+      }
+      follow.anchors = seen
+        .sort((a, b) => a.top - b.top)
+        .map(({ node }) => ({ node, view: layoutTop(node) - el.scrollTop }));
     };
     const holding = (node: HTMLElement) =>
       node !== el && el.contains(node) && !node.hasAttribute(STREAM_RESERVED_ATTRIBUTE);

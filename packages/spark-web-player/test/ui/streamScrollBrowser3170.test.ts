@@ -47,15 +47,16 @@ const thread = ({
   heading = "" as "" | "sticky" | "relative",
   stickyEntries = false,
   carry = 0,
+  footer = false,
 } = {}) => `define RAFFLES as character with
   name = "RAFFLES"
 end
 
 layout phone {
 ${
-  wrapped || shared || heading
+  wrapped || shared || heading || footer
     ? `  thread #height=240px {${heading ? `\n    heading "Chat"` : ""}
-    ${STREAM}${shared ? `\n    ${STREAM}` : ""}
+    ${STREAM}${shared ? `\n    ${STREAM}` : ""}${footer ? `\n    notes "Read receipts"` : ""}
   }`
     : `  stream.thread.messages #height=240px {
     dialogue.bubble { text }
@@ -80,6 +81,12 @@ style heading {
   height = 32px
   flex-shrink = 0
   background-color = #202020
+}
+
+style notes {
+  position = relative
+  height = 300px
+  flex-shrink = 0
 }
 
 style messages {
@@ -296,6 +303,28 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
       await call(page, "read", 0);
       expectRead(await call<StreamEntry>(page, "streamEntry", 0, message(1)), 0, "message 1 at the top of the box");
       await expectHeldThroughRun(page, 1, 0, "message 1");
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
+
+  test("does not track content outside the stream when no entry of the stream is in view", async () => {
+    const page = await open({ footer: true });
+    try {
+      await follow(page, 6);
+      const placed = await call<{ scrollTop: number; top: number | null }>(page, "box", ".notes");
+      expect(placed.top, "the notes have a place").not.toBeNull();
+      await call(page, "read", placed.scrollTop + placed.top!);
+      const reading = await call<{ scrollTop: number; atEnd: boolean; top: number | null }>(page, "box", ".notes");
+      near(reading.top!, 0, "the notes at the top of the box");
+      expect(reading.atEnd, "the reader is above the end").toBe(false);
+      const last = await call<StreamEntry>(page, "streamEntry", 0, message(6));
+      expect(last.top!, "no entry of the stream is in view").toBeLessThan(0);
+      await call(page, "click");
+      const moved = await call<{ scrollTop: number; top: number | null }>(page, "box", ".notes");
+      expect((await call<StreamEntry>(page, "streamEntry", 0, message(1))).reserved, "the run has reserved its room").toBeGreaterThan(0);
+      near(moved.scrollTop, reading.scrollTop, "the scroll position is left alone");
+      expect(moved.top!, "the run's room pushed the notes down").toBeGreaterThan(100);
     } finally {
       await page.context().close();
     }

@@ -375,6 +375,16 @@ function streamEntry(index: number, text: string) {
   };
 }
 
+function box(selector: string) {
+  const el = scrollerOf();
+  const target = document.querySelector<HTMLElement>(`#game-ui ${selector}`);
+  return {
+    scrollTop: el.scrollTop,
+    atEnd: el.scrollHeight - el.scrollTop - el.clientHeight <= 1,
+    top: target ? target.getBoundingClientRect().top - el.getBoundingClientRect().top : null,
+  };
+}
+
 async function follow(text: string) {
   const samples: ScrollSample[] = [];
   const landed = () =>
@@ -393,6 +403,7 @@ async function follow(text: string) {
 
 (window as unknown as { stackProbe: unknown }).stackProbe = {
   streamEntry,
+  box,
   scrolled,
   still,
   read,
