@@ -114,6 +114,8 @@ named(verdict(payload("edit_file", { Path: target, Edits: [] })), /could not che
 named(verdict(payload("edit_file", { Path: target, Edits: [{ Target: "a" }] })), /could not check.*Replacement/, "an edit without its replacement is denied");
 assert.equal(normalize(payload("edit_file", { Path: target, Target: "a", Replacement: "b" }), "antigravity").files[0].edits[0].replace_all, true, "edit_file replaces every occurrence of its Target");
 assert.equal(verdict(payload("sed_file", { TargetFile: target, Operations: [{ Pattern: "foo", Replacement: "bar" }] })), null, "a call whose arguments hold an array of objects is read");
+for (const [tool, args] of [["sed_file", { TargetFile: target }], ["sed_file", { TargetFile: target, Operations: 123 }], ["notebook_edit", { NotebookPath: target }]]) named(verdict(payload(tool, args)), /could not check.*no readable content/, `${tool} with a path and no readable content is denied`);
+named(verdict(payload("multi_replace_file_content", { TargetFile: target, ReplacementChunks: [] })), /could not check.*ReplacementChunks/, "an empty ReplacementChunks list is denied");
 
 fs.mkdirSync(path.join(root, ".tmp"), { recursive: true });
 const scratch = fs.mkdtempSync(path.join(root, ".tmp", "antigravity-hook-"));

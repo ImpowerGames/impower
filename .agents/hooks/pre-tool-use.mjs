@@ -79,7 +79,11 @@ function replacedTogether(before, edits) {
 }
 
 const replacement = (tool) => (chunk) => ({ old_string: argText(chunk, "TargetContent", tool), new_string: argText(chunk, "ReplacementContent", tool), replace_all: chunk.AllowMultiple === true });
-const everyString = (args, tool, pathKey) => ({ edits: stringsIn(args, new Set([pathKey, "toolSummary"])).map((text) => ({ new_string: text })) });
+const everyString = (args, tool, pathKey) => {
+  const texts = stringsIn(args, new Set([pathKey, "toolSummary"]));
+  if (!texts.length) throw new Error(`the ${tool} call has no readable content`);
+  return { edits: texts.map((text) => ({ new_string: text })) };
+};
 
 const ANTIGRAVITY_FILE_TOOLS = {
   write_file: (args, tool, pathKey, cwd) => {
@@ -95,7 +99,7 @@ const ANTIGRAVITY_FILE_TOOLS = {
   },
   replace_file_content: (args, tool) => ({ edits: [replacement(tool)(args)] }),
   multi_replace_file_content: (args, tool) => {
-    if (!Array.isArray(args.ReplacementChunks) || !args.ReplacementChunks.every((chunk) => chunk && typeof chunk === "object")) throw new Error(`the ${tool} call has no readable ReplacementChunks`);
+    if (!Array.isArray(args.ReplacementChunks) || !args.ReplacementChunks.length || !args.ReplacementChunks.every((chunk) => chunk && typeof chunk === "object")) throw new Error(`the ${tool} call has no readable ReplacementChunks`);
     return { edits: args.ReplacementChunks.map(replacement(tool)) };
   },
   sed_file: everyString,
