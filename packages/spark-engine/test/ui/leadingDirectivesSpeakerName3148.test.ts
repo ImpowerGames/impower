@@ -22,6 +22,7 @@ const PORTRAIT_DEFINITIONS = `define ada as character with
 end
 
 layout main {
+  backdrop { image }
   stage { cast { actor { portrait { image } } } }
   character_name #clear { text }
   dialogue #clear { text }
@@ -34,6 +35,35 @@ const PORTRAIT_ASSET = {
   ext: "png",
   src: "https://example.com/ada.png",
 };
+
+const VIDEO_ASSETS = ["intro", "outro"].map((name) => ({
+  uri: `file:///${name}.webm`,
+  type: "video",
+  name,
+  ext: "webm",
+  src: `https://example.com/${name}.webm`,
+}));
+
+async function playWithAssets(body: string) {
+  const harness = createHarness(
+    `${PORTRAIT_DEFINITIONS}\n\nscene start\n${body}\nend\n`,
+    0,
+    { assets: [PORTRAIT_ASSET, ...VIDEO_ASSETS] },
+  );
+  await harness.ready;
+  expect(harness.errors).toEqual([]);
+  harness.jumpToFlow("start");
+  return harness;
+}
+
+const portraitShown = (harness: Awaited<ReturnType<typeof playWithAssets>>) =>
+  harness.game.module.ui.casts.entries("main").some((entry) => {
+    const events = entry.image?.["portrait"] ?? [];
+    return (
+      events.some((event) => event.control === "show" && event.assets?.includes("ada@happy")) &&
+      !events.some((event) => event.control === "hide" && !event.assets?.length)
+    );
+  });
 
 const CUE ="[[show illustration picture]] ((stop music)) ADA [angry]";
 
@@ -329,7 +359,29 @@ describe("each line's leading cue directives run on the beat that line owns (#31
       `  ADA: First ..\n  [[show backdrop picture]] ADA: .. <wait=1>again. >`,
       1,
     );
+    expect(plain?.image?.["backdrop"]?.[0]?.after ?? 0).toBeGreaterThan(0);
     expect(waiting?.image?.["backdrop"]?.[0]?.after).toBe(plain?.image?.["backdrop"]?.[0]?.after);
+  });
+
+  test("a joined named hide goes after an earlier body portrait in the cast order", async () => {
+    const harness = await playWithAssets(
+      `  ADA: [[hide backdrop]] First [[ada@happy]] ..\n  [[hide ada]] ADA: .. again [[hide backdrop]] now. >`,
+    );
+    const beat = harness.nextBeat()!;
+    expect(beat.imageOrder).toEqual(["backdrop", "portrait", "ada", "backdrop"]);
+    harness.game.module.ui.casts.record(beat);
+    expect(portraitShown(harness)).toBe(false);
+  });
+
+  test("a joined cutscene plays before one written later in the line's body", async () => {
+    const harness = await playWithAssets(
+      `  ADA: First ..\n  [[play intro]] ADA: .. again [[play outro]] now. >`,
+    );
+    const names: string[] = [];
+    for (let beat = harness.nextBeat(); beat; beat = harness.nextBeat()) {
+      names.push(...(beat.cutscene ?? []).map((entry) => entry.name));
+    }
+    expect(names).toEqual(["intro", "outro"]);
   });
 
   test("a joined cue's directive goes after earlier body directives on its layer whatever their delays", async () => {
@@ -341,27 +393,14 @@ describe("each line's leading cue directives run on the beat that line owns (#31
   });
 
   test("a joined cue's portrait goes before a later named hide in the cast order", async () => {
-    const harness = createHarness(
-      `${PORTRAIT_DEFINITIONS}\n\nscene start\n  ADA: First ..\n  [[ada@happy]] ADA: .. again [[hide ada]] now. >\nend\n`,
-      0,
-      { assets: [PORTRAIT_ASSET] },
+    const harness = await playWithAssets(
+      `  ADA: First ..\n  [[ada@happy]] ADA: .. again [[hide ada]] now. >`,
     );
-    await harness.ready;
-    expect(harness.errors).toEqual([]);
-    harness.jumpToFlow("start");
     const beat = harness.nextBeat();
     expect(readText(beat, "dialogue")).toBe("First again now.");
     expect(beat?.imageOrder).toEqual(["portrait", "ada"]);
-    const casts = harness.game.module.ui.casts;
-    casts.record(beat!);
-    const shown = casts.entries("main").some((entry) => {
-      const events = entry.image?.["portrait"] ?? [];
-      return (
-        events.some((event) => event.control === "show" && event.assets?.includes("ada@happy")) &&
-        !events.some((event) => event.control === "hide" && !event.assets?.length)
-      );
-    });
-    expect(shown).toBe(false);
+    harness.game.module.ui.casts.record(beat!);
+    expect(portraitShown(harness)).toBe(false);
   });
 
   test("a cue whose body only diverts runs its directives", async () => {

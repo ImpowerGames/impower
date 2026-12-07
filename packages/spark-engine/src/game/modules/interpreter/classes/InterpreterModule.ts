@@ -349,8 +349,20 @@ export class InterpreterModule extends Module<
         ...earlier.slice(index),
       ];
     }
-    const { image, audio, layout, imageOrder: _order, ...rest } = b;
+    const {
+      image,
+      audio,
+      layout,
+      load,
+      cutscene,
+      imageOrder: _order,
+      ...rest
+    } = b;
     this.merge(a, rest);
+    const insert = (list: object[], events: readonly object[]) => {
+      const later = list.findIndex((event) => written(event));
+      list.splice(later < 0 ? list.length : later, 0, ...events);
+    };
     for (const [field, lists] of [
       ["image", image],
       ["audio", audio],
@@ -358,11 +370,11 @@ export class InterpreterModule extends Module<
     ] as const) {
       for (const [key, events] of Object.entries(lists ?? {})) {
         const table = (a[field] ??= {}) as Record<string, object[]>;
-        const list = ownList(table, key);
-        const later = list.findIndex((event) => written(event));
-        list.splice(later < 0 ? list.length : later, 0, ...events);
+        insert(ownList(table, key), events);
       }
     }
+    if (load) insert((a.load ??= []), load);
+    if (cutscene) insert((a.cutscene ??= []), cutscene);
     if (imageOrder) {
       a.imageOrder = imageOrder;
     }
@@ -530,7 +542,8 @@ export class InterpreterModule extends Module<
     const marks: ContentMark[] = joins.map((join) => ({
       at: Math.max(0, join.at - lifts),
     }));
-    const placements = new Map<object, number>();
+    const placements =
+      joins.length > 0 ? new Map<object, number>() : undefined;
     const boxTarget = box?.target ?? "";
     const typedBy = box?.cue ? boxCue : ownCue;
     const boxInstructions =
@@ -575,6 +588,7 @@ export class InterpreterModule extends Module<
         this.parse(join.directives, textTarget, {
           ...directiveOptions,
           delay: marks[index]?.time ?? 0,
+          placements: new Map(),
         }),
       );
       if (pause && !contentInstructions.text) {
@@ -629,9 +643,12 @@ export class InterpreterModule extends Module<
           contentInstructions,
           joined,
           marks[index]!.at,
-          placements,
+          placements!,
         );
       });
+      if (joins.length > 0) {
+        this.dropUncastImageOrder(contentInstructions);
+      }
       const loads = contentInstructions.load;
       delete contentInstructions.load;
       const cutscenes = contentInstructions.cutscene;
@@ -2009,6 +2026,7 @@ export class InterpreterModule extends Module<
               }
               result.load ??= [];
               result.load.push(event);
+              place(c, event);
             }
           }
           if (c.tag === "cutscene" && c.target) {
@@ -2025,6 +2043,7 @@ export class InterpreterModule extends Module<
             }
             result.cutscene ??= [];
             result.cutscene.push(event);
+            place(c, event);
           }
           if (c.tag === "layout") {
             const isNavigate = c.control === LayoutVerb.navigate;
@@ -2180,10 +2199,20 @@ export class InterpreterModule extends Module<
 
     result.end = time;
 
-    if (!result.imageOrder?.some((target) => getContextEntry(this.context, "character", target))) {
-      delete result.imageOrder;
+    if (!options?.placements) {
+      this.dropUncastImageOrder(result);
     }
 
     return result;
+  }
+
+  protected dropUncastImageOrder(instructions: Instructions): void {
+    if (
+      !instructions.imageOrder?.some((target) =>
+        getContextEntry(this.context, "character", target),
+      )
+    ) {
+      delete instructions.imageOrder;
+    }
   }
 }
