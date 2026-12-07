@@ -264,13 +264,14 @@ export interface EnvelopePointStop {
 
 export const envelopePointStops = (
   points: readonly Partial<Record<"time" | "level", unknown>>[] | undefined,
-  scale: number,
+  sampleRate = 1,
+  speed = 1,
 ): EnvelopePointStop[] | undefined =>
   Array.isArray(points) && points.length
     ? points
         .filter((p): p is { time: number; level: number } =>
           Number.isFinite(p?.time) && Number.isFinite(p?.level))
-        .map((p) => ({ at: Math.max(0, p.time) * scale, level: clamp(p.level, 0, 1) }))
+        .map((p) => ({ at: (Math.max(0, p.time) * sampleRate) / speed, level: clamp(p.level, 0, 1) }))
         .sort((a, b) => a.at - b.at)
     : undefined;
 
@@ -1184,7 +1185,7 @@ export const fillSoundBuffer = (
   const env_sustain_duration = synth.envelope.sustain;
   const env_release_duration = synth.envelope.release;
   const env_sustain_level = synth.envelope.level;
-  const points = envelopePointStops(synth.envelope.points, sampleRate / speed);
+  const points = envelopePointStops(synth.envelope.points, sampleRate, speed);
   let pointIndex = 0;
   const bandpass = synth.bandpass;
   if (bandpass?.on) {

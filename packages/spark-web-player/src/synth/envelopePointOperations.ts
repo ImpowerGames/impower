@@ -31,12 +31,25 @@ export function pointsWritten(fields: SynthFieldSources | undefined) {
   return fields?.[POINTS_PATH] != null;
 }
 
+function setValue(value: unknown): SynthSetValue | undefined {
+  if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") return value;
+  if (Array.isArray(value)) {
+    const items = value.map(setValue);
+    return items.every((item) => item !== undefined) ? items as SynthSetValue[] : undefined;
+  }
+  if (value == null || typeof value !== "object") return undefined;
+  return Object.fromEntries(Object.entries(value).flatMap(([key, item]) => {
+    const written = setValue(item);
+    return written === undefined ? [] : [[key, written]];
+  }));
+}
+
 function written(points: EnvelopePoint[]): SynthSetValue {
   return points.map((point) => {
     const ordered = ["time", "level", ...Object.keys(point).filter((key) => key !== "time" && key !== "level")];
     return Object.fromEntries(ordered.flatMap((key) => {
-      const value = point[key];
-      return typeof value === "number" || typeof value === "string" || typeof value === "boolean" ? [[key, value]] : [];
+      const value = setValue(point[key]);
+      return value === undefined ? [] : [[key, value]];
     }));
   });
 }
@@ -59,7 +72,7 @@ export function setEnvelopePoint(
 }
 
 export function nextEnvelopePoint(envelope: unknown, points: EnvelopePoint[], maxTime: number) {
-  const curve = envelopePointStops(points, 1);
+  const curve = envelopePointStops(points);
   let time = 0;
   let level = 1;
   if (curve?.length) {

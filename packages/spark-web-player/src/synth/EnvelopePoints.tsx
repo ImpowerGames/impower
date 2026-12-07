@@ -124,10 +124,14 @@ export function EnvelopePoints({
   const settleFocus = () => {
     const wanted = focus.current;
     if (!wanted) return;
-    const target = wanted.index == null
-      ? addRef.current
-      : addRef.current?.closest(".synth-records")
-        ?.querySelector<HTMLInputElement>(`[data-record-row="${wanted.index}"] [data-record-field="time"]`);
+    const list = addRef.current?.closest(".synth-records");
+    const row = wanted.index == null ? undefined : list?.querySelector(`[data-record-row="${wanted.index}"]`);
+    if (wanted.index != null && !row) return;
+    const usable = (element: HTMLElement | null | undefined) =>
+      element && !(element as HTMLButtonElement).disabled ? element : undefined;
+    const target = usable(row?.querySelector<HTMLElement>("input:not(:disabled), button:not(:disabled)")) ??
+      usable(addRef.current) ??
+      list?.querySelector<HTMLElement>(".synth-records-toggle");
     if (!target) return;
     focus.current = undefined;
     target.focus();

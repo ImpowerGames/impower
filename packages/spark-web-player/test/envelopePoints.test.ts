@@ -135,6 +135,51 @@ end
     expect(envelopePoints(state()!.target.synth)).toEqual(inherited);
   });
 
+  it("keeps an inherited point's other fields, whatever their key, when the child copies the points", async () => {
+    const source = story + `define base as synth with
+  envelope = { points = { { time = 0, level = 1, ["label-text"] = "attack", shape = { curve = { 1, 2 } } } } }
+end
+define child as base with
+  volume = 0.4
+end
+`;
+    const { controller, state, text } = setup(source);
+    await controller.select({ uri, line: 6 });
+    const inherited = envelopePoints(state()!.target.synth);
+    expect(await controller.commit(setEnvelopePoint(inherited, false, 0, "level", 0.5))).toBe(true);
+    expect(text()).toContain('  envelope = { points = { { time = 0, level = 0.5, ["label-text"] = "attack", shape = { curve = { 1, 2 } } } } }\nend\n');
+    await controller.select({ uri, line: 6 });
+    expect(state()?.target.diagnostic).toBeUndefined();
+    expect(envelopePoints(state()!.target.synth)).toEqual([{ time: 0, level: 0.5, "label-text": "attack", shape: { curve: [1, 2] } }]);
+  });
+
+  it("moves focus to a control the author can use after removing a point next to a calculated time", async () => {
+    const source = story + `define tap as synth with
+  envelope = { points = { { time = 0.01 * 2, level = 1 }, { time = 0.1, level = 0 } } }
+end
+`;
+    const { controller, state } = setup(source);
+    await controller.select({ uri, line: LINE });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const show = () => act(() => render(h(SynthInspector, { state: state()!, editor: controller, onPlay() {}, onBack() {} }), container));
+    show();
+    const remove = container.querySelector<HTMLButtonElement>('[aria-label="Remove envelope point 2"]')!;
+    remove.focus();
+    await act(async () => {
+      remove.click();
+      await vi.waitFor(() => expect(state()?.draft).toBeDefined(), { timeout: 15_000 });
+    });
+    show();
+    await vi.waitFor(() => {
+      show();
+      expect(container.querySelectorAll("[data-record-row]")).toHaveLength(1);
+      expect(document.activeElement?.getAttribute("aria-label")).toBe("Point 1 level (%)");
+    }, { timeout: 15_000 });
+    act(() => render(null, container));
+    container.remove();
+  });
+
   it("moves the caret's line with an edit above it so the same record stays highlighted", async () => {
     const { controller, state } = setup(story + typewriter);
     await controller.select({ uri, line: LINE + 16 });

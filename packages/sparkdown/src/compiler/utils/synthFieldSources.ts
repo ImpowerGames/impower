@@ -212,9 +212,17 @@ function valueText(value: SynthSetValue, step?: number, previous?: string): stri
   if (typeof value === "string") return JSON.stringify(value);
   const entries = isList(value)
     ? value.map((item) => valueText(item))
-    : Object.entries(value).map(([key, item]) => `${key} = ${valueText(item)}`);
+    : Object.entries(value).map(([key, item]) => `${keyText(key)} = ${valueText(item)}`);
   return entries.length ? `{ ${entries.join(", ")} }` : "{}";
 }
+
+const LUAU_KEYWORDS = new Set([
+  "and", "break", "continue", "do", "else", "elseif", "end", "false", "for", "function", "if", "in",
+  "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
+]);
+
+const keyText = (key: string) =>
+  /^[A-Za-z_][A-Za-z0-9_]*$/.test(key) && !LUAU_KEYWORDS.has(key) ? key : `[${JSON.stringify(key)}]`;
 
 const isList = (value: SynthSetValue): value is readonly SynthSetValue[] => Array.isArray(value);
 
@@ -302,21 +310,21 @@ function insertItem(text: string, list: Located, index: number, value: string): 
   const separator = separatorAfter(text, before.to, list.entries[index + 1]?.from ?? list.close!) ??
     (previous ? separatorAfter(text, previous.to, before.from) : undefined);
   const mark = separator === undefined ? "," : text[separator];
-  const ownLine = /^[ \t]*$/.test(text.slice(lineStart(text, before.from), before.from));
-  if (!ownLine) return [{ from: before.from, to: before.from, insert: `${value}${mark} ` }];
   const at = leadingCommentsStart(text, previous ? previous.to : list.open! + 1, before.from);
-  return [{ from: at, to: at, insert: `${indentAt(text, before.from)}${value}${mark}\n` }];
+  const line = lineStart(text, at);
+  if (!/^[ \t]*$/.test(text.slice(line, at))) return [{ from: at, to: at, insert: `${value}${mark} ` }];
+  return [{ from: line, to: line, insert: `${indentAt(text, at)}${value}${mark}\n` }];
 }
 
 function leadingCommentsStart(text: string, from: number, entryFrom: number) {
-  let start = lineStart(text, entryFrom);
+  let start = entryFrom;
   const comments = commentsIn(text, from, entryFrom);
   for (let index = comments.length - 1; index >= 0; index--) {
     const comment = comments[index]!;
-    const line = lineStart(text, comment.from);
-    if (line < from || !/^[ \t]*$/.test(text.slice(line, comment.from))) break;
-    if (!/^[ \t]*\r?\n$/.test(text.slice(comment.to, start))) break;
-    start = line;
+    const gap = text.slice(comment.to, start);
+    if (!/^[ \t]*(\r?\n[ \t]*)?$/.test(gap)) break;
+    if (gap.includes("\n") && !/^[ \t]*$/.test(text.slice(lineStart(text, comment.from), comment.from))) break;
+    start = comment.from;
   }
   return start;
 }

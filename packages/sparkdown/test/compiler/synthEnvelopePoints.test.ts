@@ -100,6 +100,42 @@ end
     });
   });
 
+  it("inserts a record before a block comment that leads the next record on its line", () => {
+    const block = `define tap as synth with
+  envelope = {
+    points = {
+      { time = 0, level = 1 },
+      --[[ End of attack ]] { time = 0.1, level = 0 },
+    }
+  }
+end
+`;
+    expect(edit(block, [{ kind: "insert", path: ["envelope", "points"], index: 1, value: { time: 0.05, level: 0.5 } }])).toEqual({
+      text: block.replace("      --[[ End of attack ]]", "      { time = 0.05, level = 0.5 },\n      --[[ End of attack ]]"),
+      count: 1,
+    });
+    const inline = block.replace("{ time = 0, level = 1 },\n      --[[", "{ time = 0, level = 1 }, --[[");
+    expect(edit(inline, [{ kind: "insert", path: ["envelope", "points"], index: 1, value: { time: 0.05, level: 0.5 } }])).toEqual({
+      text: inline.replace("--[[ End of attack ]]", "{ time = 0.05, level = 0.5 }, --[[ End of attack ]]"),
+      count: 1,
+    });
+  });
+
+  it("writes a record key that is not a plain name in brackets", () => {
+    const plain = `define tap as synth with
+  volume = 0.4
+end
+`;
+    expect(edit(plain, [{
+      kind: "set",
+      path: ["envelope", "points"],
+      value: [{ time: 0, level: 0.5, "label-text": "attack", end: true, shape: { curve: [1, 2] } }],
+    }])).toEqual({
+      text: plain.replace("end\n", '  envelope = { points = { { time = 0, level = 0.5, ["label-text"] = "attack", ["end"] = true, shape = { curve = { 1, 2 } } } } }\nend\n'),
+      count: 1,
+    });
+  });
+
   it("appends a record after the last one and gives that one a separator", () => {
     expect(edit(typewriter, [
       { kind: "insert", path: ["envelope", "points"], index: 10, value: { time: 0.08, level: 0 } },
