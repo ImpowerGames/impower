@@ -72,6 +72,34 @@ describe("envelope point records", () => {
     });
   });
 
+  it("inserts a record above the comments that lead the record it precedes", () => {
+    const commented = `define tap as synth with
+  envelope = {
+    points = {
+      { time = 0, level = 1 }, -- start
+      -- End of attack
+      -- (held)
+      { time = 0.1, level = 0 },
+    }
+  }
+end
+`;
+    expect(edit(commented, [{ kind: "insert", path: ["envelope", "points"], index: 1, value: { time: 0.05, level: 0.5 } }])).toEqual({
+      text: commented.replace("      -- End of attack\n", "      { time = 0.05, level = 0.5 },\n      -- End of attack\n"),
+      count: 1,
+    });
+    const first = commented.replace("      { time = 0, level = 1 }, -- start\n", "");
+    expect(edit(first, [{ kind: "insert", path: ["envelope", "points"], index: 0, value: { time: 0, level: 1 } }])).toEqual({
+      text: first.replace("      -- End of attack\n", "      { time = 0, level = 1 },\n      -- End of attack\n"),
+      count: 1,
+    });
+    const apart = commented.replace("-- (held)\n", "-- (held)\n\n");
+    expect(edit(apart, [{ kind: "insert", path: ["envelope", "points"], index: 1, value: { time: 0.05, level: 0.5 } }])).toEqual({
+      text: apart.replace("      { time = 0.1, level = 0 },\n", "      { time = 0.05, level = 0.5 },\n      { time = 0.1, level = 0 },\n"),
+      count: 1,
+    });
+  });
+
   it("appends a record after the last one and gives that one a separator", () => {
     expect(edit(typewriter, [
       { kind: "insert", path: ["envelope", "points"], index: 10, value: { time: 0.08, level: 0 } },

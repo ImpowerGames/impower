@@ -221,8 +221,21 @@ end
     expect(recordAt(fields, "envelope.points", line, 2)).toBe(0);
     expect(recordAt(fields, "envelope.points", line)).toBe(0);
     expect(state()).toMatchObject({ line, character: second });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const activeRow = () => {
+      act(() => render(h(SynthInspector, { state: state()!, onPlay() {}, onBack() {} }), container));
+      return container.querySelector("[data-record-row][data-active]")?.getAttribute("data-record-row");
+    };
+    expect(activeRow()).toBe("1");
+    await controller.select({ uri, line, character: inline.split("\n")[line]!.indexOf("0.045") });
+    expect(activeRow()).toBe("0");
+    await controller.select({ uri, line, character: second });
+    expect(activeRow()).toBe("1");
+    act(() => render(null, container));
+    container.remove();
 
-    const at = { line, character: inline.split("\n")[line]!.indexOf("{ time = 0.045") };
+    const at ={ line, character: inline.split("\n")[line]!.indexOf("{ time = 0.045") };
     controller.invalidate(uri, [{ range: { start: at, end: at }, text: "{ time = 0.02, level = 0.1 }, " }], 2);
     expect(state()).toMatchObject({ line, character: second + "{ time = 0.02, level = 0.1 }, ".length });
     expect(positionAfter({ line: 4, character: 9 }, [{ range: { start: { line: 4, character: 2 }, end: { line: 4, character: 2 } }, text: "a\nbc" }]))

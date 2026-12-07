@@ -7,7 +7,7 @@ import {
 } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import type { EditSynthParams } from "@impower/sparkdown/src/compiler/classes/messages/EditSynthMessage";
 import type { SynthEditResult, SynthOperation } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
-import { applySynthValues, valueAt, type SynthDraftValues } from "./synthFieldOperations";
+import { applySynthValues, removedValues, valueAt, type SynthDraftValues } from "./synthFieldOperations";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import type { InspectSynthResult, SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
@@ -362,9 +362,7 @@ export class SynthPreviewController {
       key,
       version: applied.version,
       group: removedGroup,
-      values: Object.fromEntries(Object.entries(target.fields ?? {})
-        .filter(([path, source]) => path.startsWith(`${removedGroup}.`) && source.kind === "literal" && !path.endsWith(".on"))
-        .map(([path, source]) => [path, source.value])),
+      values: removedValues(target.fields, removedGroup),
     } : undefined;
     const synth = applySynthValues(target.synth, target.inherited, change.values);
     const previous = this.draftRecord?.key === key ? this.draftRecord : undefined;

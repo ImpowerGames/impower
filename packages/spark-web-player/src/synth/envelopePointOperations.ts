@@ -1,3 +1,8 @@
+import {
+  envelopePointIndex,
+  envelopePointLevel,
+  envelopePointStops,
+} from "@impower/spark-engine/src/game/modules/audio/utils/synthesizeSound";
 import type { SynthFieldSources, SynthSetValue } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
 import { valueAt, type SynthChange } from "./synthFieldOperations";
 
@@ -54,18 +59,15 @@ export function setEnvelopePoint(
 }
 
 export function nextEnvelopePoint(envelope: unknown, points: EnvelopePoint[], maxTime: number) {
-  const timed = points
-    .filter((point): point is { time: number; level: number } => isNumber(point["time"]) && isNumber(point["level"]))
-    .map((point) => ({ time: Math.max(0, point.time), level: Math.min(1, Math.max(0, point.level)) }))
-    .sort((a, b) => a.time - b.time);
+  const curve = envelopePointStops(points, 1);
   let time = 0;
   let level = 1;
-  if (timed.length) {
+  if (curve?.length) {
     const length = Math.min(maxTime, Math.max(0, STAGES.reduce((sum, stage) => {
       const value = valueAt(envelope, stage);
       return sum + (isNumber(value) ? value : 0);
     }, 0)));
-    const stops = [0, ...timed.map((point) => point.time).filter((at) => at > 0 && at < length), length];
+    const stops = [0, ...curve.map((point) => point.at).filter((at) => at > 0 && at < length), length];
     let widest = 0;
     for (let i = 1; i < stops.length; i++) {
       const gap = stops[i]! - stops[i - 1]!;
@@ -74,12 +76,7 @@ export function nextEnvelopePoint(envelope: unknown, points: EnvelopePoint[], ma
         time = round(stops[i - 1]! + gap / 2);
       }
     }
-    const before = timed.findLast((point) => point.time <= time);
-    const after = timed.find((point) => point.time > time);
-    level = before && after
-      ? before.level + (after.level - before.level) * (time - before.time) / (after.time - before.time)
-      : (before ?? after)!.level;
-    level = round(Math.min(1, Math.max(0, level)));
+    level = round(envelopePointLevel(curve, envelopePointIndex(curve, time), time));
   }
   const after = points.findIndex((point) => isNumber(point["time"]) && point["time"] > time);
   return { index: after < 0 ? points.length : after, point: { time, level } };

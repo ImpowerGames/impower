@@ -303,7 +303,22 @@ function insertItem(text: string, list: Located, index: number, value: string): 
     (previous ? separatorAfter(text, previous.to, before.from) : undefined);
   const mark = separator === undefined ? "," : text[separator];
   const ownLine = /^[ \t]*$/.test(text.slice(lineStart(text, before.from), before.from));
-  return [{ from: before.from, to: before.from, insert: ownLine ? `${value}${mark}\n${indentAt(text, before.from)}` : `${value}${mark} ` }];
+  if (!ownLine) return [{ from: before.from, to: before.from, insert: `${value}${mark} ` }];
+  const at = leadingCommentsStart(text, previous ? previous.to : list.open! + 1, before.from);
+  return [{ from: at, to: at, insert: `${indentAt(text, before.from)}${value}${mark}\n` }];
+}
+
+function leadingCommentsStart(text: string, from: number, entryFrom: number) {
+  let start = lineStart(text, entryFrom);
+  const comments = commentsIn(text, from, entryFrom);
+  for (let index = comments.length - 1; index >= 0; index--) {
+    const comment = comments[index]!;
+    const line = lineStart(text, comment.from);
+    if (line < from || !/^[ \t]*$/.test(text.slice(line, comment.from))) break;
+    if (!/^[ \t]*\r?\n$/.test(text.slice(comment.to, start))) break;
+    start = line;
+  }
+  return start;
 }
 
 const commentsIn = (text: string, from: number, to: number) => readLuauTrivia(text, from, to).comments;

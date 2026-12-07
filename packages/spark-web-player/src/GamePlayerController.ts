@@ -676,7 +676,7 @@ export class GamePlayerController {
   }
 
   private followSynthCaret(point: SynthPreviewPoint) {
-    const caret = { line: point.line, character: 0 };
+    const caret = { line: point.line, character: point.character ?? 0 };
     void this.handleSelectedCompilerDocument(SelectedCompilerDocumentMessage.type.notification({
       textDocument: { uri: point.uri },
       selectedRange: { start: caret, end: caret },

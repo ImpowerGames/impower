@@ -351,6 +351,34 @@ end` }],
     }
   }, 120_000);
 
+  it("follows the host caret's column into the second record of a one-line points list", async () => {
+    const tap = "define tap as synth with\n  envelope = { points = { { time = 0.045, level = 0.035 }, { time = 0.046, level = 0.91 } } }\nend\n";
+    const text = story + tap;
+    const line = 4;
+    const character = text.split("\n")[line]!.indexOf("0.046");
+    const player = await createPlayerHarness({
+      files: [{ uri: MAIN_URI, text }],
+      startFrom: { file: MAIN_URI, line: 1 },
+    });
+    try {
+      await player.compile();
+      player.controller.registerProtocolHandlers();
+      Object.assign(player.workspace, {
+        inspectSynth: async (point: { uri: string; line: number }) =>
+          synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point)),
+      });
+      sendProtocolMessage(ConfigureSynthPreview.notification({
+        visible: true, followsCursor: true, playInspectorAudio: true, caret: { uri: MAIN_URI, line, character },
+      }));
+      await vi.waitFor(() => expect(player.controller._synth.state?.target.name).toBe("tap"));
+      expect(player.controller._synth.state).toMatchObject({ line, character });
+      const rendered = renderToString(h(SynthInspector, { state: player.controller._synth.state, onPlay() {}, onBack() {} }));
+      expect(rendered).toMatch(/data-record-row="1"[^>]*data-active/);
+    } finally {
+      player.dispose();
+    }
+  }, 120_000);
+
   it("compiles an external selection and retains its current render across unrelated compiles", async () => {
     const player = await createPlayerHarness({
       files: [
