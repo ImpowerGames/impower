@@ -500,6 +500,18 @@ end
     expect(writtenTo(h, replacement.params.element)).not.toContain("kept and more");
   });
 
+  test("a carried entry that a continuation with another variant will rebuild still gets its old text on a root that replaces it during the leave", async () => {
+    const h = await clearAfter(BOUNDARIES.replace("[[clear phone]] BUNNY: .. and more", "[[clear phone]] BUNNY [quiet]: .. and more"), "kept");
+    expect(shown(h)).toBe("kept and more");
+    await remountBranches(h);
+    const replacement = wire(h.messages).find(
+      (m: any) => m?.method === "ui/create" && m.params.name === "dialogue bubble alternate",
+    );
+    expect(replacement).toBeDefined();
+    expect(wire(h.messages).some((m: any) => m?.method === "ui/destroy")).toBe(false);
+    expect(writtenTo(h, replacement.params.element)).toEqual(["kept"]);
+  });
+
   test("a line that starts while a clear's entries are still leaving does not bring in the next page before they are removed", async () => {
     const h = await clearAfter(BOUNDARIES, "kept");
     const leaving = h

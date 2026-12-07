@@ -899,7 +899,7 @@ interface MountedStream {
   displaced?: boolean;
   bottom: boolean;
   awaitingLeave?: boolean;
-  growing?: { index: number; shown: StreamEntry };
+  growing?: { index: number; shown: StreamEntry; reused: boolean };
 }
 
 export const INPUT_WIDGETS: Record<
@@ -10902,7 +10902,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           if (line && carried.waits) {
             this.enterAfterLeave(line, mount, (settled) => {
               const shownNow = settled ? { instant: true } : (this._presented ?? presented);
-              const growing = mount.growing?.index;
+              const growing = mount.growing?.reused ? mount.growing.index : undefined;
               mount.growing = undefined;
               const grown =
                 growing === undefined ? undefined : $._state.streams?.[mount.key]?.entries[growing];
@@ -11068,9 +11068,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           if (grows) {
             const before = JSON.parse(content(previous[extended]!)) as StreamEntry;
             const after = entries[extended]!;
-            if (before.speaker === after.speaker && before.variant === after.variant) {
-              mount.growing = { index: extended, shown: before };
-            } else {
+            const reused = before.speaker === after.speaker && before.variant === after.variant;
+            mount.growing = { index: extended, shown: before, reused };
+            if (!reused) {
               const signature = signatures[extended]!;
               mount.rendered[extended] = signature.slice(0, signature.indexOf(":") + 1);
             }
