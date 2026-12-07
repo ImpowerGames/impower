@@ -1,8 +1,11 @@
-import { pathToFileURL } from "node:url";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const HARNESSES = ["claude", "codex", "antigravity"];
 const ANTIGRAVITY_SHELL = "powershell";
-const ANTIGRAVITY_SUBAGENT_TOOLS = new Set(["invoke_subagent", "define_subagent", "manage_subagents", "browser_subagent"]);
+const ANTIGRAVITY_SUBAGENT_TOOLS = new Set(["invoke_subagent", "define_subagent", "manage_subagents", "browser_subagent", "swarm", "schedule"]);
+const ANTIGRAVITY_UNCHECKED_TOOLS = new Set(["run_workflow"]);
 const ANTIGRAVITY_PATH_KEYS = ["Path", "TargetFile", "AbsolutePath", "NotebookPath", "FilePath", "File"];
 
 function eventCwd(payload) {
@@ -41,7 +44,7 @@ function patchFiles(command) {
 
 const stringsIn = (value, skip) =>
   typeof value === "string" ? [value]
-  : Array.isArray(value) ? value.flatMap((item) => stringsIn(item))
+  : Array.isArray(value) ? value.flatMap((item) => stringsIn(item, new Set()))
   : value && typeof value === "object" ? Object.entries(value).filter(([key]) => !skip.has(key)).flatMap(([, item]) => stringsIn(item, new Set()))
   : [];
 
@@ -50,13 +53,46 @@ function argText(args, key, tool) {
   return args[key];
 }
 
+function currentText(file, cwd) {
+  try { return fs.readFileSync(path.resolve(cwd ?? process.cwd(), file), "utf8"); }
+  catch (error) { if (error.code === "ENOENT") return ""; throw new Error(`the file the call changes could not be read (${error.message})`); }
+}
+
+function replacedTogether(before, edits) {
+  const lf = (text) => text.replace(/\r\n/g, "\n");
+  const original = lf(before);
+  const ranges = [];
+  for (const edit of edits) {
+    const target = lf(edit.old_string);
+    const first = target ? original.indexOf(target) : -1;
+    if (first < 0) return null;
+    for (let at = first; at >= 0; at = original.indexOf(target, at + target.length)) ranges.push({ at, end: at + target.length, text: lf(edit.new_string) });
+  }
+  ranges.sort((a, b) => a.at - b.at);
+  let after = "", from = 0;
+  for (const range of ranges) {
+    if (range.at < from) return null;
+    after += original.slice(from, range.at) + range.text;
+    from = range.end;
+  }
+  return after + original.slice(from);
+}
+
 const replacement = (tool) => (chunk) => ({ old_string: argText(chunk, "TargetContent", tool), new_string: argText(chunk, "ReplacementContent", tool), replace_all: chunk.AllowMultiple === true });
 const everyString = (args, tool, pathKey) => ({ edits: stringsIn(args, new Set([pathKey, "toolSummary"])).map((text) => ({ new_string: text })) });
 
 const ANTIGRAVITY_FILE_TOOLS = {
-  write_file: (args, tool) => ({ content: argText(args, "Content", tool) }),
+  write_file: (args, tool, pathKey, cwd) => {
+    const added = argText(args, "Content", tool);
+    return { content: (args.Append === true ? currentText(args[pathKey], cwd) : "") + added, added: [added] };
+  },
   write_to_file: (args, tool) => ({ content: argText(args, typeof args.CodeContent === "string" ? "CodeContent" : "Content", tool) }),
-  edit_file: (args, tool) => ({ edits: [{ old_string: argText(args, "Target", tool), new_string: argText(args, "Replacement", tool), replace_all: args.AllowMultiple === true }] }),
+  edit_file: (args, tool, pathKey, cwd) => {
+    if (args.Edits !== undefined && (!Array.isArray(args.Edits) || !args.Edits.length || !args.Edits.every((edit) => edit && typeof edit === "object"))) throw new Error(`the ${tool} call has no readable Edits`);
+    const edits = (args.Edits ?? [args]).map((edit) => ({ old_string: argText(edit, "Target", tool), new_string: argText(edit, "Replacement", tool), replace_all: true }));
+    const after = replacedTogether(currentText(args[pathKey], cwd), edits);
+    return after === null ? { edits } : { content: after, added: edits.map((edit) => edit.new_string) };
+  },
   replace_file_content: (args, tool) => ({ edits: [replacement(tool)(args)] }),
   multi_replace_file_content: (args, tool) => {
     if (!Array.isArray(args.ReplacementChunks) || !args.ReplacementChunks.every((chunk) => chunk && typeof chunk === "object")) throw new Error(`the ${tool} call has no readable ReplacementChunks`);
@@ -73,13 +109,15 @@ function normalizeAntigravity(payload) {
   const tool = call.name;
   const args = call.args && typeof call.args === "object" && !Array.isArray(call.args) ? call.args : {};
   const cwd = eventCwd(payload);
+  if (ANTIGRAVITY_UNCHECKED_TOOLS.has(tool)) throw new Error(`${tool} runs a script the hook cannot read; run its commands through run_command`);
   if (tool === "run_command") return { kind: "shell", command: argText(args, "CommandLine", tool), shell: ANTIGRAVITY_SHELL, cwd };
   const read = ANTIGRAVITY_FILE_TOOLS[tool];
   if (!read) return { kind: ANTIGRAVITY_SUBAGENT_TOOLS.has(tool) ? "subagent" : "other", tool };
   const pathKey = ANTIGRAVITY_PATH_KEYS.find((key) => typeof args[key] === "string" && args[key]);
   if (!pathKey) throw new Error(`the ${tool} call has no readable path (${ANTIGRAVITY_PATH_KEYS.join(", ")})`);
-  const file = { path: args[pathKey], ...read(args, tool, pathKey) };
-  const contents = typeof file.content === "string" ? [file.content] : file.edits.map((edit) => edit.new_string);
+  const { added, ...fields } = read(args, tool, pathKey, cwd);
+  const file = { path: args[pathKey], ...fields };
+  const contents = added ?? (typeof file.content === "string" ? [file.content] : file.edits.map((edit) => edit.new_string));
   return { kind: "edit", paths: [file.path], contents, files: [file], cwd };
 }
 
@@ -108,7 +146,7 @@ export function normalize(payload, harness) {
   return { kind: "other" };
 }
 
-const SUBAGENT_REASON = "A launcher-started reviewer runs alone: subagent tools are refused for it, so do the work in this session.";
+const SUBAGENT_REASON = "A launcher-started reviewer runs alone: subagent, swarm and schedule tools are refused for it, so do the work in this session.";
 const refusal = (reason) => JSON.stringify({ decision: "deny", reason });
 const unchecked = (error) => refusal(`Repository hook could not check this operation, so it is refused: ${error?.message ?? error}`);
 
@@ -152,7 +190,8 @@ export async function main(harness = process.argv[2], options = process.argv.sli
   if (reason) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } }));
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href.toLowerCase() === import.meta.url.toLowerCase()) {
+const entryPath = (file) => { try { return fs.realpathSync(file).toLowerCase(); } catch { return null; } };
+if (process.argv[1] && entryPath(process.argv[1]) === entryPath(fileURLToPath(import.meta.url))) {
   main().catch((error) => {
     if (process.argv[2] === "antigravity") process.stdout.write(unchecked(error));
     else { console.error(`Repository hook could not check this operation: ${error.message}`); process.exitCode = 2; }
