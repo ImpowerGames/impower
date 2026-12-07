@@ -4,7 +4,9 @@ import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import { chunkId } from "../../src/program/ProgramChunk";
-import { compileScript, MAIN_URI, programCompiler } from "./programHarness";
+import { compileScript, MAIN_URI, programCompiler, programSession, storyBeats } from "./programHarness";
+import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
+import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 
 function posAt(text: string, offset: number) {
   let line = 0;
@@ -335,7 +337,132 @@ describe("a bad initializer", () => {
     const result = compiled();
     expect(result.program.chunks).toBeUndefined();
     expect(result.logged).toEqual([
-      "StoryException: Ink had errors or warnings. It is strongly suggested that you assign an error handler to story.onError. The first issue was: RUNTIME ERROR: 'main' line 2: attempt to perform arithmetic (add) on number and string",
+      "Error: attempt to perform arithmetic (add) on number and string",
     ]);
   });
+
+  it("reports an initializer's error at the initializer's line", () => {
+    const text = 'const A = 2\nconst C = A * 3 + "x"\nscene start\n  Hello.\nend\n';
+    const { error } = console;
+    console.error = () => {};
+    try {
+      expect(diagnostics(text)).toEqual([
+        {
+          line: 1,
+          message:
+            "The compile stopped at this statement, so no program was made: attempt to perform arithmetic (add) on number and string",
+        },
+      ]);
+    } finally {
+      console.error = error;
+    }
+  });
+
+  it("reports an initializer's warning at the initializer's line and still emits the program", () => {
+    const { program } = compileScript(WARNING_SCRIPT);
+    expect(program.chunks).toBeDefined();
+    expect(reportsOf(program)).toEqual([JOIN_WARNING_AT(5)]);
+  });
+
+  it("plays a program whose initializer warned, leaving the warning to the compile", () => {
+    const { program } = compileScript(WARNING_SCRIPT.replace("scene start\n", "scene start\n  Played.\n"));
+    const { beats, errors } = storyBeats(new ProgramStory(program.chunks!));
+    expect(beats.map((beat) => beat.text)).toEqual(["Played.\n"]);
+    expect(errors).toEqual([]);
+  });
+
+  it("lets a story built from a program whose initializer warned carry its declarations to the next program", () => {
+    const s = programSession(WARNING_SCRIPT.replace("scene start\n", "scene start\n  Hello.\n"));
+    const story = new ProgramStory(s.root);
+    const next = s.edit("  Hello.", "  Hello there.");
+    expect(next).not.toBe(story.root);
+    expect(s.compiler.lastProgramBuild!.declarationsChanged).toBe(false);
+    expect(story.declarationsFor(next)).not.toBeNull();
+  });
+
+  it("leaves a starting value's warning to the compile when a story resets under an error handler", () => {
+    const { program } = compileScript(WARNING_SCRIPT);
+    const story = new ProgramStory(program.chunks!);
+    const handled: string[] = [];
+    story.onError = (message) => {
+      handled.push(message);
+    };
+    story.ResetState();
+    expect(story.declarationsRun).toBeGreaterThan(0);
+    expect(handled).toEqual([]);
+  });
+
+  it("reports an initializer's warning and a later initializer's error, and stops", () => {
+    const text = `${WARNING_SCRIPT}store b = a * 3 + "x"\n`;
+    const { error } = console;
+    console.error = () => {};
+    try {
+      const { program } = compileScript(text);
+      expect(program.chunks).toBeUndefined();
+      expect(reportsOf(program)).toEqual([
+        JOIN_WARNING_AT(5),
+        {
+          line: 9,
+          severity: DiagnosticSeverity.Error,
+          message:
+            "The compile stopped at this statement, so no program was made: attempt to perform arithmetic (add) on number and string",
+        },
+      ]);
+    } finally {
+      console.error = error;
+    }
+  });
+
+  it("keeps an initializer's warning through recompiles that do not rerun the initializers", () => {
+    const s = programSession(WARNING_SCRIPT);
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+    const runs = s.compiler.chunkStore!.initializerRuns;
+    s.edit("scene start\n", "scene start\n  Hello.\n");
+    expect(s.compiler.lastProgramBuild!.declarationsChanged).toBe(false);
+    expect(s.compiler.chunkStore!.initializerRuns).toBe(runs);
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+    s.edit("function trigger()", "\nfunction trigger()");
+    expect(s.compiler.chunkStore!.initializerRuns).toBe(runs);
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(6)]);
+  });
+
+  it("clears an initializer's warning once an edit removes it", () => {
+    const s = programSession(WARNING_SCRIPT);
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+    s.edit("continues = true", "continues = false");
+    expect(reportsOf(s.program)).toEqual([]);
+  });
+
+  it("reports no initializer warning while an edit elsewhere leaves the script with no program, and reports it again with the next program", () => {
+    const s = programSession(
+      WARNING_SCRIPT.replace("scene start\n", "store scores = { 1 }\n\nscene start\n  Hello.\n"),
+    );
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+    s.edit("  Hello.", "  You have {LIST_COUNT(scores)}.");
+    const broken = s.program;
+    expect(broken.chunks).toBeUndefined();
+    expect(reportsOf(broken).filter(({ severity }) => severity === DiagnosticSeverity.Warning)).toEqual([]);
+    const runs = s.compiler.chunkStore!.initializerRuns;
+    s.edit("  You have {LIST_COUNT(scores)}.", "  Hello.");
+    expect(s.compiler.chunkStore!.initializerRuns).toBe(runs);
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+  });});
+
+const WARNING_SCRIPT =
+  'function trigger()\n  display({text = "A", continues = true})\n  return 0\nend\n\nstore a = trigger()\n\nscene start\nend\n';
+
+const JOIN_WARNING_AT = (line: number) => ({
+  line,
+  severity: DiagnosticSeverity.Warning,
+  message:
+    "This starting value raised a warning when it ran: This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.",
 });
+
+const reportsOf = (program: SparkProgram) =>
+  Object.values(program.diagnostics ?? {})
+    .flat()
+    .map((d) => ({
+      line: d.range.start.line,
+      severity: d.severity,
+      message: typeof d.message === "string" ? d.message : d.message.value,
+    }));

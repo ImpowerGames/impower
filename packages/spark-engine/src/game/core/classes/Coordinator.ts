@@ -1,5 +1,6 @@
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
+import type { ImageRecords, StyleImageRecords } from "../../modules/ui/classes/UIModule";
 import type { Event } from "../types/Event";
 import type { AudioInstruction } from "../types/Instruction";
 import type { Instructions } from "../types/Instructions";
@@ -87,6 +88,21 @@ export class Coordinator<G extends Game> {
 
   protected _still = false;
 
+  protected _imageRecordsBefore?: ImageRecords;
+  get imageRecordsBefore(): ImageRecords | undefined {
+    return this._imageRecordsBefore;
+  }
+
+  protected _styleImageRecordsAfter?: StyleImageRecords;
+  get styleImageRecordsAfter(): StyleImageRecords | undefined {
+    return this._styleImageRecordsAfter;
+  }
+
+  protected _presented = false;
+  get presented(): boolean {
+    return this._presented;
+  }
+
   protected _lineStartedMS: number | null = 0;
 
   protected _presenters: Presenter[] = [];
@@ -117,6 +133,8 @@ export class Coordinator<G extends Game> {
 
   protected _executes = false;
 
+  protected _finishingBeforeStart = false;
+
   constructor(
     game: G,
     instructions: Instructions,
@@ -126,12 +144,16 @@ export class Coordinator<G extends Game> {
       playId?: number;
       held?: boolean;
       still?: boolean;
+      imageRecordsBefore?: ImageRecords;
+      styleImageRecordsAfter?: StyleImageRecords;
       whole?: boolean;
       audio?: Record<string, AudioInstruction[]>;
     },
   ) {
     this._game = game;
     this._still = Boolean(options?.still);
+    this._imageRecordsBefore = options?.imageRecordsBefore;
+    this._styleImageRecordsAfter = options?.styleImageRecordsAfter;
     this._whole = Boolean(options?.whole);
     this._playId = options?.playId;
     this._carriedAudio = options?.audio;
@@ -368,7 +390,14 @@ export class Coordinator<G extends Game> {
       (!instructions.onward ||
         advancesInStream(game, instructions, game.module.interpreter.queuedBeats))
     ) {
+      if (!this._startedExecution) {
+        this._finishingBeforeStart = true;
+        return 0;
+      }
       this._interacted = false;
+      if (!this._finishedExecution) {
+        this.showWhole();
+      }
       return 3;
     }
     if (this._lineStartedMS == null) {
@@ -439,7 +468,7 @@ export class Coordinator<G extends Game> {
 
   protected showWhole(): void {
     this._startLine?.();
-    this.display({ instant: true });
+    this.display({ instant: true, textOnly: true });
     this.finishExecution();
   }
 
@@ -459,6 +488,7 @@ export class Coordinator<G extends Game> {
     instant?: boolean;
     preview?: boolean;
     presented?: boolean;
+    textOnly?: boolean;
   }): ((deltaMS: number) => void) | undefined {
     this._recheckReadiness = undefined;
     const game = this._game;
@@ -487,6 +517,7 @@ export class Coordinator<G extends Game> {
     const presenters = this.presenters({
       instant,
       preview: previewing,
+      textOnly: options?.textOnly,
       choose: (index) => this.choose(index),
     });
     this._displayed = true;
@@ -501,9 +532,21 @@ export class Coordinator<G extends Game> {
     game.module.ui.casts.record(instructions);
     const presenter = {
       present: (time?: number) => {
+        game.module.ui.takeImageRecordsBeforeWrite();
         game.module.ui.line(instructions);
         for (const p of presenters) {
           p.present(time);
+        }
+        const written = game.module.ui.takeImageRecordsBeforeWrite();
+        if (written) {
+          this._imageRecordsBefore ??= written;
+          this._presented = true;
+          const kept = this._styleImageRecordsAfter;
+          this._styleImageRecordsAfter = undefined;
+          if (kept) {
+            game.module.ui.keepStyleImageRecords(game.module.ui.withStyleReports(kept));
+            game.module.ui.untrackStyleReports();
+          }
         }
       },
       finish: () => {
@@ -597,9 +640,9 @@ export class Coordinator<G extends Game> {
         loadTriggerId = assets.runLoad(pendingLoad);
         pendingLoad = null;
       }
-      const audioReady = audioTriggerIds.every((n) =>
-        game.module.audio.isReady(n),
-      );
+      const audioReady =
+        this._finishingBeforeStart ||
+        audioTriggerIds.every((n) => game.module.audio.isReady(n));
       const assetsReady =
         assetTriggerId == null || assets.isReady(assetTriggerId);
       const loadReady = loadTriggerId == null || assets.isReady(loadTriggerId);

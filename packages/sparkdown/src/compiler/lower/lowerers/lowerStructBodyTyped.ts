@@ -11,6 +11,7 @@ import { unescapeString } from "../utils/unescapeString";
 import { ErrorType } from "../../../runtime/Error";
 import type { InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
 import { structReference } from "../utils/structReference";
+import { setStructField } from "../../../runtime/StructDefinition";
 
 
 export interface SourceSpan {
@@ -340,10 +341,11 @@ function evaluate(
                 options.sources,
               )
             : null;
-        obj[key] = keyed ?? sub.value;
+        setStructField(obj, key, keyed ?? sub.value);
       } else {
-        obj[key] = {};
-        options.sources?.set(obj[key] as object, newSource(line));
+        const empty = {};
+        setStructField(obj, key, empty);
+        options.sources?.set(empty, newSource(line));
       }
       headers.push({
         key,
@@ -362,12 +364,17 @@ function evaluate(
       const key = keyNode ? ctx.read(keyNode.from, keyNode.to).trim() : "";
       if (key) {
         const value = firstDescendant(shape, FIELD_VALUE_NAMES);
-        obj[key] = options.literalKeys?.has(key)
-          ? readLiteralValue(value, ctx)
-          : readTypedValue(value, ctx);
+        setStructField(
+          obj,
+          key,
+          options.literalKeys?.has(key)
+            ? readLiteralValue(value, ctx)
+            : readTypedValue(value, ctx),
+        );
         source.keys.set(key, keyNode!);
         source.lines.set(key, line);
         if (value) source.values.set(key, value);
+        else source.values.delete(key);
         loose.push({ key, span: line });
       }
       continue;
@@ -375,8 +382,9 @@ function evaluate(
 
     const text = ctx.read(line.from, line.to).trim();
     if (text) {
-      obj[text] = {};
-      options.sources?.set(obj[text] as object, newSource(line));
+      const empty = {};
+      setStructField(obj, text, empty);
+      options.sources?.set(empty, newSource(line));
       source.keys.set(text, line);
       source.lines.set(text, line);
       loose.push({ key: text, span: line });

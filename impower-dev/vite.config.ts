@@ -146,7 +146,7 @@ const DEV_ONLY_ENV_KEYS = new Set(["VITE_SAME_ORIGIN_PREVIEW"]);
 
 const BROWSER_VARIABLES_ENV: Record<string, string> = {};
 Object.entries(process.env).forEach(([key, value]) => {
-  if (value && (key.startsWith("BROWSER_") || key.startsWith("VITE_"))) {
+  if (value && key.startsWith("VITE_")) {
     if (PRODUCTION && DEV_ONLY_ENV_KEYS.has(key)) {
       return;
     }

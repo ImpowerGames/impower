@@ -45,7 +45,7 @@ it("numbers the open script after the scripts before it, again once a script bef
   const active = script("chapter_2");
   mock.files = { [before.uri]: before, [active.uri]: active };
   const state = workspace.state.peek();
-  workspace.state.value = { ...state, project: { ...state.project, id: "project" }, sync: {} } as typeof state;
+  workspace.state.value = { ...state, project: { ...state.project, id: "project" }, storage: {} } as typeof state;
   const host = document.body.appendChild(document.createElement("div"));
   try {
     await act(async () => render(h(PreviewScreenplay, {}), host));

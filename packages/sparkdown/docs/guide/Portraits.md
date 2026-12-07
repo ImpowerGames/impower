@@ -558,7 +558,6 @@ The editor checks the portrait files and the script and reports these in the pro
 - A layer name that does not follow the rules, including one that holds a space character that is not an ordinary space.
 - Two different options marked `default` in the same group in the same folder. Only one can be the default.
 - A one-off option or group spelling close to a repeatedly used name, such as `eybrows.angry` beside `eyebrows.angry`. A unique expression alone is not treated as a typo.
-- A visible folder with named options but no selected or inherited default. Those layers stay hidden until you mark a resting option or select one in the script.
 - An image file missing its stacking-number prefix inside an otherwise numbered raster portrait folder or layer folder.
 - A folder without a number holding layer files inside a portrait folder. It is not a layer of that portrait; start its name with a number and a space to make it one.
 - A numbered folder directly in `assets`. It is in no portrait folder, so it is neither a layer nor a portrait; move it into the portrait folder it belongs to.
@@ -590,6 +589,8 @@ Migrate the native artwork's layer names before re-exporting: export normalizati
 ## Making a portrait move
 
 A portrait can also move between its states on its own, such as blinking from `eyes.open` to `eyes.closed` and back. [Portrait Morphs](./PortraitMorphs.md) shows how to prepare the layers and declare the movement, and [Talking](./PortraitMorphs.md#talking) shows how to make a character's mouth move while they speak. A portrait made of image files blinks and talks by showing, hiding and fading whole layer files ([Portraits made of image files](./PortraitMorphs.md#portraits-made-of-image-files)). Inside the file, a still portrait may use any SVG styling, but its root may be styled only as [How pictures are drawn before a line shows](#how-pictures-are-drawn-before-a-line-shows) lists, or it shows a placeholder in the previews and nothing in an exported game. A portrait that moves also has to avoid style sheets and the styles and transforms listed in [Art the morph can read](./PortraitMorphs.md#art-the-morph-can-read), or it shows without the morph.
+
+A style can choose a layered picture's options by condition with [`image`](./StyleProps.md#image), written as a script line writes them, so art outside the portrait, such as a text box or a button, bends between its states when the kind of line showing changes or the pointer moves over it.
 
 ## Quick reference
 

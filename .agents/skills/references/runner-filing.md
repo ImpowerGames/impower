@@ -35,14 +35,14 @@ Recognized direct link setup (`ln -s`, `mklink`, and `New-Item` with literal Jun
 
 Target and raw link-destination spellings retain parent components until linked ancestors have been inspected. A spelling such as node_modules/../file cannot erase dependency traversal before ownership checking. Ordinary parent paths through regular directories remain supported. Location transitions containing both parent components and traversed links retain uncertainty because shell logical and physical location modes can differ; relevant relative mutations then refuse, while verified absolute targets remain independent. This conservative linked-parent boundary also applies on Windows, where the operating system may normalize that spelling differently from POSIX.
 
-Both routes use `scripts/filer-worktree.mjs` from the main checkout. Include this lifecycle in each item's prompt, including the stable filing session identity as `--owner`:
+Both routes use `.agents/scripts/filer-worktree.mjs` from the main checkout. Include this lifecycle in each item's prompt, including the stable filing session identity as `--owner`:
 
 Pass the reproduction base or head as `--commit`. Create resolves it to a commit before allocating ownership and starts the owned branch there; the record stores that resolved initial commit. Omitting it retains the `origin/main` default. Never check out another commit, detach HEAD or move the owned branch inside the returned tree; create a separate owned tree for a different reproduction commit.
 
 ```sh
-node scripts/filer-worktree.mjs create --root <absolute-main-checkout> --owner <filing-session> --commit <reproduction-base-or-head>
-node scripts/filer-worktree.mjs check --record <absolute-owner.json> --owner <filing-session>
-node scripts/filer-worktree.mjs remove --record <absolute-owner.json> --owner <filing-session>
+node .agents/scripts/filer-worktree.mjs create --root <absolute-main-checkout> --owner <filing-session> --commit <reproduction-base-or-head>
+node .agents/scripts/filer-worktree.mjs check --record <absolute-owner.json> --owner <filing-session>
+node .agents/scripts/filer-worktree.mjs remove --record <absolute-owner.json> --owner <filing-session>
 ```
 
 Create returns the worktree, branch, ownership record and private artifacts directory outside checkouts. The helper's Git calls and guarded cleanup child remove inherited Git overrides, pin diagnostics to C and enable `core.longpaths` without changing repository configuration. It installs dependencies independently with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`; tooling-only filing adds `--tooling-only` to create and can later use `install --record ... --owner ...`. Never borrow another checkout's install. Ordinary workspace links whose physical targets stay inside this worktree are allowed. Keep repro evidence in the returned artifacts directory and stop owned servers before cleanup. Removal verifies ownership and the unchanged initial commit, saves uncommitted changes and untracked probes as a binary patch under the artifacts directory's `leftovers/` (recorded in `owner.json`), resets the tree, delegates to guarded clean-worktrees removal, verifies the tree and registration disappeared, then removes the unchanged owned branch. No separate probe deletion is needed.

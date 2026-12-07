@@ -116,7 +116,7 @@ describe("a checkpoint's runtime record", () => {
       expect(store.stats.deltas).toBeGreaterThan(4);
       for (let i = 0; i < store.length; i += 1) {
         expect(live[i]).toBeDefined();
-        expect({ i, record: store.imageAt(i)!.save["runtime"] }).toEqual({
+        expect({ i, record: store.snapshotAt(i)!.save["runtime"] }).toEqual({
           i,
           record: live[i],
         });
@@ -155,7 +155,7 @@ describe("a checkpoint's runtime record", () => {
     expect(records.some((r) => r.conditionsEncountered.length > 0)).toBe(true);
     expect(store.stats.deltas).toBeGreaterThan(2);
     for (let i = 0; i < store.length; i += 1) {
-      expect({ i, record: store.imageAt(i)!.save["runtime"] }).toEqual({
+      expect({ i, record: store.snapshotAt(i)!.save["runtime"] }).toEqual({
         i,
         record: live[i],
       });

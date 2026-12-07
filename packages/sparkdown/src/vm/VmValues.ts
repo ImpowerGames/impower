@@ -21,6 +21,18 @@ export type SetHostFieldFailure =
   | { readonly kind: "unknownGlobal" }
   | { readonly kind: "notTable"; readonly depth: number };
 
+export type GlobalPath = readonly [global: string, ...fields: string[]];
+
+export interface DefineOfRead extends Done {
+  readonly type: string | null;
+  readonly name: string;
+}
+
+export type DefineOfFailure =
+  | { readonly kind: "unknownGlobal" }
+  | { readonly kind: "notTable"; readonly depth: number }
+  | { readonly kind: "notDefined" };
+
 export interface Define {
   readonly type: string | null;
   readonly name: string;
@@ -41,6 +53,7 @@ export interface VmValues {
     value: Value,
   ): Done | Failed<SetHostFieldFailure>;
   defines(): readonly Define[];
+  defineOf(path: GlobalPath): DefineOfRead | Failed<DefineOfFailure>;
   entries(table: TableId): readonly TableEntry[] | null;
   holdRef(ref: ValueRef): boolean;
   releaseRef(ref: ValueRef): void;

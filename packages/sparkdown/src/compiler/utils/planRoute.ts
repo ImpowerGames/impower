@@ -8,11 +8,11 @@ import { chunkOfAddress } from "../../program/ProgramChunk";
 import { TOP_LEVEL_START, type ProgramAddress } from "../types/ProgramAddress";
 import { START_FLOW_NAME } from "../../program/ProgramSymbols";
 import { planRouteFallback } from "./planRouteFallback";
+import { startStoryAt } from "../../program/startingValues";
 import {
-  startPlanKey,
-  startStoryAt,
-  type StartPlan,
-} from "../../program/startingValues";
+  startSettingKey,
+  type StartSetting,
+} from "../../program/startingValueLiterals";
 import {
   gateWinsMenu,
   NO_PINS,
@@ -302,7 +302,7 @@ export interface SearchOptions {
 
   resumeFrom?: RouteResumePoint;
 
-  start?: StartPlan;
+  start?: StartSetting;
 
   stateImages?: boolean;
 
@@ -360,7 +360,7 @@ const levelZeroKey = (
     maxNodes,
     faithfulBudget.steps,
     faithfulBudget.total,
-    startPlanKey(options?.start),
+    startSettingKey(options?.start),
     options?.pins?.key ?? "",
   ]);
 
@@ -1449,7 +1449,7 @@ const makeStartNode = (
   story: Story,
   from: string,
   port: StatePort,
-  start?: StartPlan,
+  start?: StartSetting,
 ): SearchNode => {
   enterStart(story, from, start);
   return {
@@ -1468,7 +1468,7 @@ const makeStartNode = (
   };
 };
 
-export const enterStart = (story: Story, from: string, start?: StartPlan) => {
+export const enterStart = (story: Story, from: string, start?: StartSetting) => {
   story.endsTunnelAtBase = story.startsAwayFromStoryStart(from);
   if (start) {
     startStoryAt(story, { ...start, from });
@@ -1477,9 +1477,7 @@ export const enterStart = (story: Story, from: string, start?: StartPlan) => {
   if (!story.stateIsPristine) {
     resetStory(story);
   }
-  if (from === START_FLOW_NAME) {
-    story.ChooseStart();
-  } else {
+  if (from !== START_FLOW_NAME) {
     story.ChoosePathString(from);
   }
 };

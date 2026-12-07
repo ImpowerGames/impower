@@ -48,7 +48,7 @@ Every operation is synchronous, so outside a host function no run or call is eve
 
 `start`, `reset`, `restore`, `loadSnapshot`, `loadSave`, `loadSaveValues`, `setProgram` and `end` may be called in any status. They abandon a paused line and a showing menu.
 
-The script runs only inside `run`, `call` and `callTracked`; inside the operations that run the declarations, which are `createVm`, `sibling`, `reset`, `start` with a preset when it resets the story, and `setProgram` when the declarations do not carry; and inside `loadSave` when it takes a recorded choice again. Every other operation reads and writes a table's own entries and runs no metamethod.
+The script runs only inside `run`, `call` and `callTracked`; inside the operations that run the declarations, which are `createVm`, `sibling`, `reset`, `start` with a preset when it resets the story, and `setProgram` when the declarations do not carry; and inside `loadSave` when it takes a recorded choice again. The operations that read a program's save-value keys, which are `saveValues`, `applySaveValues`, `savedKey`, `placeSavedKey` and `start` with a preset, may also run the declarations on stories of the VM's own that no caller sees, the first time any of them reads that program's keys, to learn the declared stores and their fields; nothing they run reaches the caller's story. Every other operation reads and writes a table's own entries and runs no metamethod.
 
 A VM holds more than its story. The table says what each operation that replaces the story does to the rest:
 
@@ -117,7 +117,7 @@ Unlike a `Value`, a literal keeps a number key apart from a string key and keeps
 
 ### Keys in the current VM
 
-A VM is not required to tell a number key from a string key of the same text. The current VM stores every key of a table as text, so a table there has one entry for `1` and `"1"`. It copies a table out by these rules with its keys as it holds them: keys `"1"` to `"n"` make a list. In a `Literal` it gives a key whose text is a number as a number, and a literal that writes both the number and the string writes one entry, the later value winning. The rule above about two keys of the same text binds a VM that holds both. The difference between the two VMs is one of those the exemption list of I-3011 carries.
+A VM is not required to tell a number key from a string key of the same text. The current VM stores every key of a table as text, so a table there has one entry for `1` and `"1"`. It copies a table out by these rules with its keys as it holds them: keys `"1"` to `"n"` make a list. In a `Literal` it gives a key whose text is a number as a number, and a literal that writes both the number and the string writes one entry, the later value winning. It stores a key that is a table or a library function as text of the form `__tableid:<n>` or `__stdlibfn:<name>`, so a string key of exactly that form is taken for such a key and left out of a copy and of `entries`. The rule above about two keys of the same text binds a VM that holds both. The difference between the two VMs is one of those the exemption list of I-3011 carries.
 
 ## Program
 
@@ -127,7 +127,7 @@ Declared in `VmProgram.ts`.
 
 Constructs a VM. It is the `CreateVm` function each implementation exports, not an operation of `Vm`. It reads and checks the packed program, links every library function the program names, and runs the declarations, which give the globals their first values. A program compiled from a Luau script runs none of them (see [Terms](#terms)).
 
-- **Returns:** `vm`, and `diagnostics`, what the declarations raised.
+- **Returns:** `vm`; `diagnostics`, what the declarations raised; and `conditions`, each decision condition the declarations evaluated, as a run lists them.
 - **Fails:** `malformed`, when the bytes are not a packed program this VM reads; `unknownFunction`, when the program names a library function the VM does not have. Each carries a `message`.
 - **Afterwards:** the story stands at its beginning, `ready`, with no turn begun, and a run plays it from there. A program that has no beginning leaves it `stopped`.
 
@@ -148,14 +148,14 @@ Replaces the program with its next version. `update` is the packed update that t
 
 - **Does:** leaves the story as `reset` leaves it, with one difference. When the declarations carry, every global keeps the value it has and the declarations do not run. The VM decides whether they carry and says which happened in its answer. They carry when the update changes no declaration and no constant and nothing else stands in the way, and what else can is for [the corpus](#what-the-corpus-settles).
 - **Keeps:** the snapshots and the beat history. A position in either that the new program no longer holds as it was is placed by its saved form when it is restored. What else of a snapshot, a record or a count survives into the new program is for the corpus.
-- **Returns:** `declarations`, `"carried"` or `"rerun"`, and `diagnostics`, what the declarations raised when they ran again.
+- **Returns:** `declarations`, `"carried"` or `"rerun"`, and `diagnostics` and `conditions`, as `createVm`, from the declarations when they ran again.
 - **Fails:** `malformed` and `unknownFunction`, as `createVm`; `wrongBase`, when the update was not made from the program this VM holds.
 
 #### `sibling(host, options?)`
 
 Constructs another VM over the program this one holds, as `createVm` would from the same packed program, without reading the program again. The two share nothing else: a snapshot id or a table id of one is stale in the other.
 
-- **Returns:** `vm` and `diagnostics`, as `createVm`. It cannot fail, because the program is already linked.
+- **Returns:** `vm`, `diagnostics` and `conditions`, as `createVm`. It cannot fail, because the program is already linked.
 
 Editing a save uses a sibling: it loads the save, applies the changes and writes the save back, and the VM the game plays on is untouched.
 
@@ -167,7 +167,7 @@ Declared in `VmRunning.ts`.
 
 Returns the story to what construction gives: the declarations run again, and the story stands at its beginning with no turn begun. `seed` is a whole number that seeds the story's random generator. Without it the VM takes a seed from `host.unixTime()`.
 
-- **Returns:** `diagnostics`, what the declarations raised.
+- **Returns:** `diagnostics` and `conditions`, as `createVm`.
 
 #### `start(target, preset?)`
 
@@ -185,7 +185,7 @@ Without `preset`, the story is placed with the globals, counts and seed it has. 
 
 An untouched story (see [`standing`](#standing)) keeps the values its declarations gave it, and the declarations do not run again: it takes the preset's seed as it stands, unless the seed differs and the declarations drew from the random generator, when they run again under the new seed. Any other story is first reset as `reset(preset.seed)` does. So an initializer that reads the clock keeps its value across every start that does not run the declarations again.
 
-- **Returns:** `diagnostics`, what the declarations raised when a preset reset the story, and `skipped`, the preset values that were not applied, in the order given.
+- **Returns:** `diagnostics` and `conditions`, as `createVm`, from the declarations when a preset reset the story, and `skipped`, the preset values that were not applied, in the order given.
 - **Fails:** `unknownFlow`, `unknownAddress`.
 
 #### `run(options?)`
@@ -314,11 +314,20 @@ Writes one field of a table in which the host publishes its own state to the scr
 
 The write is the host's and not the story's. No snapshot records it, so restoring a snapshot does not undo it, the write summary does not count it, and a frozen table takes it. The changed set does record the table, so a layout bound to it refreshes.
 
+The current VM differs. It copies a table into a snapshot or a save whole, so a snapshot or save it takes holds a host field's value as it stood. On the VM that wrote the field, the adapter writes the host's live value back after every restore and after every save checked, written or refused, so none of them undoes it there. A `loadSave` or `loadSaveValues` that succeeds replaces the story's tables, and the loaded tables hold the value the save held until the host writes the field again. The difference is one the exemption list of I-3011 carries: the current VM cannot tell the host's field from the story's when it copies a table without a change to how it copies images, which the adapter does not make.
+
 - **Fails:** `unknownGlobal`; `notTable`, with `depth`, how many names of the path led to a table before one did not.
 
 #### `defines()`
 
 Every define a global holds or lists, as plain data. A define has `type`, the name of the type it is an instance of, or `null` for a type's own table; `name`; `within`, the names of the defines whose tables list it, a set, which holds its type and every type above that unless the script changed a listing; and `levels`, its own fields first and then the fields of each table it inherits from, nearest first. A level is a copy of that table's fields, leaving out the fields that hold another define. The engine lists a define under each name in `within` and merges the levels, because how they merge depends on the engine's schema.
+
+#### `defineOf(path)`
+
+Names the define a table belongs to: the define the table is, when the table is one, or else the nearest define the table inherits its fields from, as an instance made with `new` inherits from the define it was made from. The walk through `__index` goes no further than a script's field read does, so a define the script cannot reach is not named. `path`, a `GlobalPath`, is a global's name followed by any number of field names, each read as a table's own field, and the table is the value it reaches.
+
+- **Returns:** `type` and `name`, as `defines()` gives them for that define.
+- **Fails:** `unknownGlobal`; `notTable`, with `depth`, how many names of the path led to a table before one did not; `notDefined`, when the value the path reaches is not a table or inherits from no define.
 
 #### `entries(table)`
 
@@ -436,7 +445,7 @@ Declared in `VmSaveValues.ts`. These operations name a value by the key the edit
 | --- | --- | --- |
 | `seed` | the story's random seed | a whole number |
 | `store:<name>` | a declared global that is not a constant; a define instance is named `<Type>.<name>` | any literal |
-| `store:<name>.<field>` | one field of the table that store holds | any literal; nil removes the field |
+| `store:<name>.<field>` | one field the declarations give the table that store holds | any literal; nil removes the field |
 | `visits:<flow>` | how many times the scene, branch or label of that qualified name was visited | a whole number, 0 or more |
 | `place:<index>:<line>:<uri>` | the visit count of a once-only option or an alternator: the one at position `index`, counted from 0 in column order, among those on line `line` of the script `uri` | a whole number, 0 or more |
 | `form:<saved form>` | the same kind of count, named by its saved form, which survives edits to the script | a whole number, 0 or more |
@@ -446,15 +455,17 @@ Declared in `VmSaveValues.ts`. These operations name a value by the key the edit
 
 Lists what the story holds.
 
-- **Returns:** `values`: the `seed`; a `store:` value for every store that has a literal form, with one for each field of a table store and each stored field of a define instance; a `visits:` value for every scene, branch and label; and a `place:` value for every once-only option and alternator visited at least once. And `frames`, the frames of the current thread, outermost first. A frame is `flow`, the flow it stands in; `address`, where it stands or resumes; `scopes`, outermost first, each a list of locals with `name` and `value`, the value absent when the local holds something with no literal form; `scopeFlows`, the flow whose parameters each scope after the first holds; and `links`, each local that is bound by reference to a local of another frame, with that `frame` and `scope`.
+- **Returns:** `values`: the `seed`; a `store:` value for every store that has a literal form, with one for each field the declarations give a table store and each stored field of a define instance; a `visits:` value for every scene, branch and label; and a `place:` value for every once-only option and alternator visited at least once. And `frames`, the frames of the current thread, outermost first. A frame is `flow`, the flow it stands in; `address`, where it stands or resumes; `scopes`, outermost first, each a list of locals with `name` and `value`, the value absent when the local holds something with no literal form; `scopeFlows`, the flow whose parameters each scope after the first holds; and `links`, each local that is bound by reference to a local of another frame, with that `frame` and `scope`.
+
+A table store's keys are those its declarations give it, so replacing the table a store holds changes none of its keys.
 
 After `loadSaveValues`, `frames` are the frames the save wrote, each with an `address` of `null`.
 
 #### `applySaveValues(changes)`
 
-Applies each change, a key with its new value. A `seed` restarts the generator's sequence from the new seed. A count raised from zero is marked as visited on the current turn. A local bound by reference writes through to the variable it refers to.
+Applies each change, a key with its new value, checked against the story as the changes before it left it. A `seed` restarts the generator's sequence from the new seed. A count raised from zero is marked as visited on the current turn. A local bound by reference writes through to the variable it refers to.
 
-- **Returns:** `skipped`: each change that was not applied, in the order given, with `reason` `"unknownKey"`, when the key names nothing in this story, or `"wrongType"`, when the value is not of the kind the key takes. The other changes are applied.
+- **Returns:** `skipped`: each change that was not applied, in the order given, with `reason` `"unknownKey"`, when the key names nothing in this story, a `store:` field among them when the declarations do not give the store that field or the store holds no table, or `"wrongType"`, when the value is not of the kind the key takes. The other changes are applied.
 
 #### `loadSaveValues(save)`
 
@@ -505,7 +516,7 @@ Replaces the watches. A watch is `name` with a `scope`: `null` for a global, or 
 
 A watch follows one variable: the global, or the local of that name in the innermost scope of the innermost frame with that label. The VM looks for it when the watch is set, and a run that checks watches looks again when it begins and after every instruction of the story's own code, because scopes open and close as the story runs. A watch set before its local exists therefore follows the local from the instruction that declares it, so the next instruction that assigns it is a hit and the declaration is not one. A watch keeps the variable it already follows for as long as that variable is in scope, and an assignment made to a variable before the watch came to follow it is no hit.
 
-A watch may follow a captured variable, one that outlived the frame that declared it, which no frame holds and only closures reach. `toSave` lists each such watch in `watched`, as `watch`, `savedAs` (the number the save gave the variable) and `lineage` (a number the VM gives the variable and passes on). Handing an entry back in `loadSave`'s `options.watched` makes the watch follow the loaded variable, provided the watch still follows a variable of that lineage when the save is loaded. Otherwise the entry is ignored and the watch is found afresh.
+A watch may follow a captured variable, one that outlived the frame that declared it, which no frame holds and only closures reach. `toSave` lists each such watch in `watched`, as `watch`, `savedAs` (the number the save gave the variable) and `lineage` (a number the VM gives the variable and passes on, drawn at random so that a variable in another session does not share it). Handing an entry back in `loadSave`'s `options.watched` makes the watch follow the loaded variable, provided the watch still follows a variable of that lineage when the save is loaded. Otherwise the entry is ignored and the watch is found afresh.
 
 #### `threads()`
 
@@ -540,7 +551,7 @@ Writes one entry of a table. A nil value removes it. The write is seen as `setGl
 Declared in `VmSearch.ts`. The route planner and the game's route replay force decisions by handing the VM a script of verdicts.
 
 - Every verdict is keyed by the address of its decision site, and a site's verdicts are consumed in the order given.
-- A condition verdict is `{ kind: "condition", site, value }`. When the story evaluates the condition at a site with a verdict waiting, the condition takes the verdict's value.
+- A condition verdict is `{ kind: "condition", site, value }`. When the story evaluates the condition at a site with a verdict waiting, the condition takes the verdict's value. This holds wherever the condition is evaluated, the declarations included: a `reset`, a `start` whose preset runs them again and a program update that runs them again consume the verdicts waiting at their sites, and the `conditions` they return carry the forced values.
 - A menu verdict is `{ kind: "choice", site, choice }`, where `site` is the menu's site and `choice` is the address of the choice to take. Whenever a menu is showing and a verdict is waiting at its site, the VM consumes the verdict and takes the choice with that address as `choose` would, the first in the menu's order when several share it, and the run stops with `chose`. When the menu shows no choice with that address, the verdict is consumed all the same and the menu waits.
 - A run with `decisions: "pause"` stops before a decision site that has no condition verdict waiting, and takes every other decision without stopping.
 - A decision site met inside a library function, in the script it calls back, cannot pause the run, which stops only between instructions of the story's own code. What becomes of its condition and of a verdict waiting for it is for [the corpus](#what-the-corpus-settles).
@@ -652,6 +663,16 @@ for (;;) {
   }
 }
 ```
+
+## The adapter over the current VM
+
+`packages/sparkdown/src/program/storyVm` implements `Vm` over `ProgramStory` until I-3032 replaces it. The adapter takes its program by reference: `createStoryVm(root, host, options)` constructs a VM over a `ProgramRoot`, and `setProgramRoot(root, compiled?)` replaces the program and answers as `setProgram` does. `compiled.initializersChanged` is the compile's word that the code the declarations run changed, a top-level function they call included, and makes the declarations run again where comparing the two roots cannot tell. `setProgram` declines every packed update as `malformed`, and the adapter exports no `createVm`. A caller that holds a packed program or update loads it with `loadProgram` or `loadProgramUpdate` and hands the adapter the root it returns, which is how the corpus runner plays packed programs (`corpus/README.md`).
+
+The game's saves, debugger, interface and route planner still drive the story itself until I-3017 to I-3020 move them onto this surface. For them the adapter lends `story`, the `ProgramStory` it holds, and `imageOf(snapshot)`, the image behind a snapshot id; neither is part of `Vm`. While a `Vm` operation runs, the adapter sets aside an `onError` handler such a caller left on the story, so the operation's result carries the script's errors, and outside its operations the story hands its errors to that handler.
+
+The adapter reaches its host for `progress` and for the seed that construction, `reset` and a replaced program take from `unixTime`. The script's `log`, its clock and its local-time reads still reach the process directly until I-3022 moves them behind the host.
+
+A snapshot captured while the story is `paused` restores into the same line, so the next run goes on with that line instead of beginning another.
 
 ## Decisions
 
@@ -791,6 +812,14 @@ for (;;) {
 
 **Alternative:** a program parameter of a type both a root and bytes satisfy, which puts a type parameter on every use of `Vm`.
 
+### An instance names its define
+
+**Decision:** `defineOf` names the define a table belongs to, and the engine lists an instance's store fields in the order the define that `defineOf` names gives them in `defines()`. Checkpoint decision 9a013628 on I-3017 adds the operation, following the fallback of maintainer request I-3189.
+
+**Reason:** which define an instance was made from is the VM's knowledge. Worked out outside the VM, from the field names a VM accepts and the globals a declaration reads, it comes out wrong whenever two defines declare the same fields in different orders and the instance comes from a function call or a conditional.
+
+**Alternative:** an operation that returns an instance's store fields in order, which puts the engine's schema for stored fields into every VM. Working the define out outside the VM, as above.
+
 ### Open points other slices settle
 
 - Whether a menu's site as the planner reads it always equals the one the VM uses, whether a Luau condition can carry the decision flag, and whether the fallback planner replays earlier verdicts after restoring a snapshot taken mid-route: I-3020, recorded here.
@@ -839,7 +868,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `executedLog` | `RunResult.executed`, and `RunOptions.breakpoints` for the scan the game makes of it. |
 | `beatLog` | `RunResult.beatAddresses`. |
 | `onMakeChoice` | The `chose` stop for a choice a verdict took, and `SaveLoaded.chose` for one a load took again. A caller knows a choice it made with `choose`. |
-| `onEvaluateCondition` | `RunResult.conditions`, and `CallRecord.conditions` for a call. |
+| `onEvaluateCondition` | `RunResult.conditions`, `CallRecord.conditions` for a call, and `Declared.conditions` for the declarations. |
 | `simulator` | `setDecisions`, `extendDecisions`. |
 | `pauseBeforeEvaluatingConditions` | `RunOptions.decisions`. |
 | `pausedBeforeCondition` | `site` of a `decision` stop. |
@@ -986,7 +1015,7 @@ None is on the surface, as I-3011 settles.
 | `countOfFormKey` | `placeSavedKey`. |
 | `countFormKey` | `savedKey`. |
 | `globalsDeclaredBy` | Program root: it reads a declaration's code and no story. |
-| `carryStoreListing` | No counterpart: the store listing is the VM's own, kept across `setProgram`. |
+| `carryStoreListing` | No counterpart: the store targets, the keys `saveValues`, `applySaveValues` and a preset resolve, are the VM's own, kept across `setProgram` when the declarations carry. |
 
 ### VM classes imported outside the VM
 
@@ -1031,7 +1060,7 @@ None is on the surface, as I-3011 settles.
 | `storyDraws` | `draws` of a run and a call. |
 | `executionWatch.listener` | `Host.progress`. |
 | `imageDigest` | `snapshotDigest`. |
-| `startStoryAt` | `start` with a preset. |
+| `startStoryAt` | `start` with a preset, and for the first scene without arguments, which a start must not begin a turn for, `reset` with the preset's seed followed by `applySaveValues` with its values, a store's value before the values under it. |
 | `applyStartValues` | The preset of `start`. |
 | `applySaveValueChanges` | `applySaveValues`. |
 | `buildDefinesContext` | `defines`, merged by the engine. |
@@ -1043,7 +1072,9 @@ None is on the surface, as I-3011 settles.
 | `readStoryValues`, `savedFrameValues` | `saveValues`. |
 | `formKeyedValues`, `lineKeyedValues` | `savedKey` and `placeSavedKey`, applied to each key. |
 | `startPlanOf`, `bindStartArguments`, `valueOfLiteral` | The preset and the `args` of `start`; `setVariable` and `setEntry` take the literal itself. |
-| `startingValueListing`, `startingValueTargets` | The engine's, built from the program root and from `saveValues` of a sibling that has run nothing. |
+| `startingValueListing` | The engine's rows, built from the program root and from `saveValues`, `defines` and `defineOf` of a sibling that has run nothing. |
+| `startingValueTargets` | No counterpart: the VM's own record of which store, visit and place keys name a value it can read and write, the keys `saveValues` lists and `applySaveValues` and a preset resolve. An instance's fields are those of the define `defineOf` names for it. |
+| `JsonSerialisation.defineSerializationInfo`, as the starting value listing read an instance's stored fields | `defineOf`, with that define's levels from `defines`. |
 | `StartingValueSource.lineText` | No counterpart: the names an editor shows for a row come from the source, which the engine holds. |
 | `onDeclarationIssue` | `diagnostics` of the operations that run the declarations. |
 | `SaveRefused` | `SaveFailure`. |

@@ -55,7 +55,6 @@ describe("choosing a command fix", () => {
       openForFix: vi.fn(async () => null),
       openScript: vi.fn(async () => false),
       refreshDiagnostics: vi.fn(async () => {}),
-      recordScriptChange: vi.fn(async () => {}),
       runCommand: vi.fn(async () => true),
     };
     const problem = {
@@ -69,7 +68,6 @@ describe("choosing a command fix", () => {
     expect(deps.runCommand).toHaveBeenCalledWith(ADD_BOOM);
     expect(edits).not.toHaveBeenCalled();
     expect(deps.openForFix).not.toHaveBeenCalled();
-    expect(deps.recordScriptChange).not.toHaveBeenCalled();
     expect(snackbar.value).toBeNull();
   });
 });

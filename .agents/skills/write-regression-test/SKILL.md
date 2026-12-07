@@ -10,7 +10,7 @@ Commands run from the worktree root unless a package directory is specified.
 ## Choose the mode
 
 - **Reproduction-only:** for file-bug or initial investigation, use an existing harness, write the smallest assertion matching the symptom, run that file under the resource limits, inspect the failure and retain the evidence. Stop here: do not install a new package harness, run full verification, or require a fix merely to file a bug.
-- **Full verification:** for a fix or feature, complete test writing, red/green proof and the typecheck and tooling gates below. Package suites run in the Test Suite workflow once the PR is open.
+- **Full verification:** for a fix or feature, complete test writing, red/green proof and the typecheck and tooling gates below. Package suites run in the Test Suite workflow once the PR is marked ready.
 
 ## 1. Write the test
 
@@ -34,6 +34,6 @@ Inspect the actual failing assertion and full saved logs; a nonzero exit or unre
 
 ## 3. Broaden verification
 
-Read [suite, typecheck and standalone gates](references/suites.md) when the fix is ready. Run the tests you touched, typecheck the projects you touched with a filter (the typecheck workflow runs the whole gate on the pushed head), and run `node scripts/check-agent-tooling.mjs` for tooling (`--tier skills` for prose and hook edits). Stage new checks first and confirm discovered inventory, manifest validation, CI triggers and sparse inputs.
+Read [suite, typecheck and standalone gates](references/suites.md) when the fix is ready. Run the tests you touched, typecheck the projects you touched with a filter (the typecheck workflow runs the whole gate on the pushed head), and run `node .agents/scripts/check-agent-tooling.mjs` for tooling (`--tier skills` for prose and hook edits). Stage new checks first and confirm discovered inventory, manifest validation, CI triggers and sparse inputs.
 
 Keep the red and green assertions, the files you ran locally, platform skips and any incomplete attempts for the PR; the package suite result comes from the Test Suite workflow on the pushed head. A failure there that you believe pre-exists must be confirmed on `origin/main`, not inferred.

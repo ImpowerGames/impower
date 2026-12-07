@@ -13,14 +13,6 @@ export function useWorkspaceSession(): void {
     (async () => {
       const { Workspace } = await import("../../workspace/Workspace");
       try {
-        const info = await Workspace.sync.google.getCurrentAccount();
-        if (!cancelled) {
-          Workspace.window.setAccount(info);
-        }
-      } catch (err) {
-        console.error(err);
-      }
-      try {
         await Workspace.window.loadProject();
       } catch (err) {
         console.error(err);
@@ -38,12 +30,6 @@ export function useWorkspaceSession(): void {
 
   useEffect(() => {
     const onKey = async (e: KeyboardEvent) => {
-      if (workspaceShortcuts.matches(e, "format")) {
-        e.preventDefault();
-        const { Workspace } = await import("../../workspace/Workspace");
-        await Workspace.window.syncProject();
-        return;
-      }
       if (workspaceShortcuts.matches(e, "playFromHere")) {
         const game = workspace.state.peek().preview?.modes?.game;
         e.preventDefault();

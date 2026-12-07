@@ -648,10 +648,8 @@ describe("WorkspaceWindow store transitions", () => {
 
     it("finishEditingProjectName persists a changed name (regression: previousName captured before update)", async () => {
       const id = workspace.current.project.id;
-      vi.spyOn(
-        WorkspaceWindow.prototype,
-        "recordScriptChange",
-      ).mockResolvedValue(undefined as never);
+      const write = vi.mocked(Workspace.fs.writeProjectMetadata);
+      write.mockClear();
       workspace.current = {
         ...workspace.current,
         project: { ...workspace.current.project, id, name: "Old" },
@@ -659,6 +657,7 @@ describe("WorkspaceWindow store transitions", () => {
       const changed = await win.finishEditingProjectName("New");
       expect(changed).toBe(true);
       expect(workspace.current.project.name).toBe("New");
+      expect(write).toHaveBeenCalledWith(id, "name", "New");
     });
 
     it("an empty or blank commit restores the previous name without persisting", async () => {
@@ -678,10 +677,6 @@ describe("WorkspaceWindow store transitions", () => {
     });
 
     it("an empty commit on a project with no name yet takes the default name", async () => {
-      vi.spyOn(
-        WorkspaceWindow.prototype,
-        "recordScriptChange",
-      ).mockResolvedValue(undefined as never);
       workspace.current = {
         ...workspace.current,
         project: { ...workspace.current.project, name: undefined },
@@ -692,10 +687,6 @@ describe("WorkspaceWindow store transitions", () => {
     });
 
     it("a committed name is what Export Project downloads the zip as", async () => {
-      vi.spyOn(
-        WorkspaceWindow.prototype,
-        "recordScriptChange",
-      ).mockResolvedValue(undefined as never);
       const zip = new Uint8Array([1, 2, 3]);
       vi.spyOn(win, "exportLocalProject").mockResolvedValue(zip as never);
       current.window = win;
@@ -1148,7 +1139,7 @@ describe("WorkspaceWindow store transitions", () => {
       }
     });
 
-    it("keeps the project marked as being replaced for the whole import, whatever the sync status reads", async () => {
+    it("keeps the project marked as being replaced for the whole import, whatever the storage status reads", async () => {
       const { projectReplacing } = await import("../../src/modules/spark-editor/workspace/uploadSession");
       let release: () => void = () => {};
       const held = new Promise<void>((resolve) => {
@@ -1160,7 +1151,7 @@ describe("WorkspaceWindow store transitions", () => {
       await win.requestProjectReplace(Object.assign(new File(["zip"], "backup.zip"), { arrayBuffer: async () => new ArrayBuffer(3) }));
       const confirming = win.confirmProjectReplace();
       await vi.waitFor(() => expect(importing).toHaveBeenCalledTimes(1));
-      workspace.current = { ...workspace.current, sync: { ...workspace.current.sync, status: "unsynced" } };
+      workspace.current = { ...workspace.current, storage: { ...workspace.current.storage, status: "cached" } };
       expect(projectReplacing()).toBe(true);
       release();
       await confirming;
@@ -1179,7 +1170,7 @@ describe("WorkspaceWindow store transitions", () => {
       }],
     ] as const)("clears the replace mark when %s", async (_case, writeProjectZip, arrayBuffer) => {
       const { projectReplacing } = await import("../../src/modules/spark-editor/workspace/uploadSession");
-      workspace.current = { ...workspace.current, sync: { status: "cached" } };
+      workspace.current = { ...workspace.current, storage: { status: "cached" } };
       fs.writeProjectZip = vi.fn(writeProjectZip);
       try {
         await win.requestProjectReplace(Object.assign(new File(["zip"], "backup.zip"), { arrayBuffer }));
@@ -1228,7 +1219,7 @@ describe("WorkspaceWindow store transitions", () => {
     });
 
     it("marks the project as being replaced from the moment the writer confirms, before the backup's bytes are read", async () => {
-      workspace.current = { ...workspace.current, sync: { status: "cached" } };
+      workspace.current = { ...workspace.current, storage: { status: "cached" } };
       let release: (data: ArrayBuffer) => void = () => {};
       const bytes = new Promise<ArrayBuffer>((resolve) => {
         release = resolve;
@@ -1241,10 +1232,10 @@ describe("WorkspaceWindow store transitions", () => {
         await win.requestProjectReplace(file);
         const confirming = win.confirmProjectReplace();
         await Promise.resolve();
-        expect(workspace.current.sync.status).toBe("importing");
+        expect(workspace.current.storage.status).toBe("importing");
         release(new ArrayBuffer(0));
         await confirming;
-        expect(workspace.current.sync.status).toBe("cached");
+        expect(workspace.current.storage.status).toBe("cached");
       } finally {
         delete fs.writeProjectZip;
       }
@@ -1258,14 +1249,14 @@ describe("WorkspaceWindow store transitions", () => {
     ] as const)(
       "records a %s import failure with the file name and leaves the save status %s",
       async (reason, status) => {
-        workspace.current = { ...workspace.current, sync: { status: "cached" } };
+        workspace.current = { ...workspace.current, storage: { status: "cached" } };
         fs.writeProjectZip = vi.fn(async () => {
           throw new ProjectImportError({ reason });
         });
         try {
           await win.importLocalProject("backup.zip", new ArrayBuffer(0));
-          expect(workspace.current.sync.status).toBe(status);
-          expect(workspace.current.sync.importOutcome).toEqual({
+          expect(workspace.current.storage.status).toBe(status);
+          expect(workspace.current.storage.importOutcome).toEqual({
             status: "failed",
             fileName: "backup.zip",
             reason,
@@ -1282,15 +1273,15 @@ describe("WorkspaceWindow store transitions", () => {
     ] as const)(
       "records a failed save's rollback and, when it was complete is %s, leaves the save status %s",
       async (complete, status) => {
-        workspace.current = { ...workspace.current, sync: { status: "cached" } };
+        workspace.current = { ...workspace.current, storage: { status: "cached" } };
         const rollback = { complete, failed: complete ? [] : ["main.sd"], kept: [] };
         fs.writeProjectZip = vi.fn(async () => {
           throw new ProjectImportError({ reason: "storage", rollback });
         });
         try {
           await win.importLocalProject("backup.zip", new ArrayBuffer(0));
-          expect(workspace.current.sync.status).toBe(status);
-          expect(workspace.current.sync.importOutcome).toEqual({
+          expect(workspace.current.storage.status).toBe(status);
+          expect(workspace.current.storage.importOutcome).toEqual({
             status: "failed",
             fileName: "backup.zip",
             reason: "storage",

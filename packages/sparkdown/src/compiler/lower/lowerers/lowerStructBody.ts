@@ -12,6 +12,7 @@ import {
 } from "../utils/sparkleBlockEntries";
 import { unescapeString } from "../utils/unescapeString";
 import { structReference } from "../utils/structReference";
+import { setStructField } from "../../../runtime/StructDefinition";
 
 const FIELD_VALUE_NAMES: ReadonlySet<string> = nodeNameSet([
   "StringFieldValueInterpolated",
@@ -243,7 +244,7 @@ function evaluateElement(
     if (!Array.isArray(value) && holdsClearProp(segments, ctx)) {
       value["$clear"] = true;
     }
-    obj[keyOf(null)] = value;
+    setStructField(obj, keyOf(null), value);
     return;
   }
   let valueNode: SyntaxNode | null = null;
@@ -255,11 +256,15 @@ function evaluateElement(
   }
   const key = keyOf(valueNode);
   if (!key) return;
-  obj[key] = valueNode
-    ? readScalar(valueNode, ctx)
-    : holdsClearProp(segments, ctx)
-      ? { $clear: true }
-      : {};
+  setStructField(
+    obj,
+    key,
+    valueNode
+      ? readScalar(valueNode, ctx)
+      : holdsClearProp(segments, ctx)
+        ? { $clear: true }
+        : {},
+  );
 }
 
 const CLEAR_PROP_NAMES: ReadonlySet<string> = nodeNameSet(["LuauSparklePropAttribute"]);
@@ -310,14 +315,16 @@ function evaluate(
       const key = entry.key
         ? textWithoutAttributes(entry.key, ctx).trim()
         : "";
-      obj[key] = entry.children
-        ? evaluate(entry.children, ctx, elementKeys)
-        : {};
+      setStructField(
+        obj,
+        key,
+        entry.children ? evaluate(entry.children, ctx, elementKeys) : {},
+      );
     } else if (entry.kind === "property") {
       const keyNode = firstDescendant(shape, KEY_TOKEN_NAMES);
       const valueNode = firstDescendant(shape, FIELD_VALUE_NAMES);
       const key = keyNode ? ctx.read(keyNode.from, keyNode.to).trim() : "";
-      if (key) obj[key] = valueNode ? readScalar(valueNode, ctx) : parseScalar("");
+      if (key) setStructField(obj, key, valueNode ? readScalar(valueNode, ctx) : parseScalar(""));
     }
   }
   return arr ?? obj;

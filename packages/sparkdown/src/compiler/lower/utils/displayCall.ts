@@ -14,7 +14,7 @@ import {
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { ChoiceStartEcho } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
-import { SCAN_CLOSE, SCAN_OPEN } from "../../../runtime/displayStyle";
+import { SCAN_CLOSE, SCAN_OPEN } from "../../../display/displayStyle";
 import type { LowerContext } from "../context";
 import { stampDebugMetadata } from "./debugMetadata";
 
@@ -37,6 +37,7 @@ export function buildDisplayCall(
     extend?: boolean;
     glue?: boolean;
     inherit?: boolean;
+    repeats?: boolean;
     group?: string;
     open?: boolean;
     continues?: boolean;
@@ -71,6 +72,7 @@ export function buildDisplayCall(
     "extend",
     "glue",
     "inherit",
+    "repeats",
     "open",
     "continues",
   ] as const) {

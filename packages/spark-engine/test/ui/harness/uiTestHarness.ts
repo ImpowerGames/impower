@@ -1,3 +1,5 @@
+import { nextBeat } from "../../harness/nextBeat";
+import type { SystemConfiguration } from "../../../src/game/core/types/SystemConfiguration";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
@@ -137,6 +139,7 @@ export function createHarness(
     holdMotionEnded?: boolean;
     assets?: File[];
     scripts?: Record<string, string>;
+    progress?: SystemConfiguration["progress"];
   },
 ): UIHarness {
   const { program, errors } = compileUI(source, {
@@ -153,6 +156,7 @@ export function createHarness(
   const game = new Game({
     program: program as any,
     previewFrom: { file: MAIN_URI, line: startLine },
+    progress: opts?.progress,
     now: () => 0,
     setTimeout: ((fn: Function, ms?: number, ...args: any[]) => {
       if (ms != null && ms > 0) {
@@ -290,21 +294,7 @@ export function createHarness(
       game.jumpToFlow(flow);
     },
     nextBeat() {
-      const interpreter: any = game.module.interpreter;
-      const story: any = game.story;
-      let guard = 0;
-      while (story.canContinue && !interpreter.shouldFlush() && guard < 1000) {
-        story.ContinueAsync();
-        if (story.asyncContinueComplete && story.continueShowedSomething) {
-          interpreter.queue(
-            story.currentDisplayInstructions,
-            story.currentChoices.map((c: any) => c.styledText),
-            story.currentStyledText || "",
-          );
-        }
-        guard++;
-      }
-      return interpreter.flush();
+      return nextBeat(game);
     },
     async display(instructions: Instructions, instant: boolean) {
       if (!instructions) {

@@ -87,3 +87,21 @@ export function replaceEdit(text: string, find: string, insert: string): Edit {
   if (from < 0) throw new Error(`replaceEdit: ${JSON.stringify(find)} not found`);
   return { from, to: from + find.length, insert };
 }
+
+export function insertEditAt(text: string, find: string, offset: number, insert: string): Edit {
+  const at = text.indexOf(find);
+  if (at < 0) throw new Error(`insertEditAt: ${JSON.stringify(find)} not found`);
+  return { from: at + offset, to: at + offset, insert };
+}
+
+export function insertEdit(text: string, find: string, insert: string): Edit {
+  return insertEditAt(text, find, find.length, insert);
+}
+
+export function deleteLineEdit(text: string, find: string): Edit {
+  const at = text.indexOf(find);
+  if (at < 0) throw new Error(`deleteLineEdit: ${JSON.stringify(find)} not found`);
+  const lineStart = text.lastIndexOf("\n", at) + 1;
+  const lineEnd = text.indexOf("\n", at) + 1;
+  return { from: lineStart, to: lineEnd, insert: "" };
+}

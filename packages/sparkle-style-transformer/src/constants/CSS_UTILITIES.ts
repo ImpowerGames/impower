@@ -289,6 +289,10 @@ export const CSS_UTILITIES = {
     "": { "caret-color": "" },
   },
 
+  image: {
+    "": { "--image": "" },
+  },
+
   "spinner-color": {
     "": { "--spinner-color": "" },
   },

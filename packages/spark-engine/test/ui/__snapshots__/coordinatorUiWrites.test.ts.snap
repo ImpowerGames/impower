@@ -460,33 +460,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     ],
   ],
   [
-    "ui.image.clearMarked",
-    [
-      "backdrop",
-      "character_name",
-      "character_parenthetical",
-      "dialogue",
-      "action",
-      "continue_indicator",
-      "choice 0",
-      "choice 1",
-      "choice 2",
-      "title",
-      "heading",
-      "transitional",
-      "choice 3",
-      "choice 4",
-      "choice 5",
-    ],
-  ],
-  [
-    "ui.image.restoreCleared",
-    {
-      "extended": "[undefined]",
-      "image": "[undefined]",
-    },
-  ],
-  [
     "ui.reveal",
   ],
   [
@@ -1310,33 +1283,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
       "character_parenthetical",
       "character_name",
     ],
-  ],
-  [
-    "ui.image.clearMarked",
-    [
-      "backdrop",
-      "character_name",
-      "character_parenthetical",
-      "dialogue",
-      "action",
-      "continue_indicator",
-      "choice 0",
-      "choice 1",
-      "choice 2",
-      "title",
-      "heading",
-      "transitional",
-      "choice 3",
-      "choice 4",
-      "choice 5",
-    ],
-  ],
-  [
-    "ui.image.restoreCleared",
-    {
-      "extended": "[undefined]",
-      "image": "[undefined]",
-    },
   ],
   [
     "ui.reveal",

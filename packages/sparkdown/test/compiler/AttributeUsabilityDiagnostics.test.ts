@@ -3,14 +3,14 @@ import { buildAttributeVocabulary, diagnoseRareAttributeOptions, evaluateAttribu
 import { createRasterImageDefinitions } from "../../src/attributes/rasterSource";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 
-it("explains a missing resting choice only in visible scopes, without changing visibility", () => {
+it("hides a group with no resting choice and shows it once selected, with no diagnostic", () => {
  const v=buildAttributeVocabulary([{key:"shown",name:"details"},{key:"a",parent:"shown",name:"face.happy"},{key:"hidden",name:"hat.on"},{key:"b",parent:"hidden",name:"face.sad"}]);
  const result=evaluateAttributeVisibility(v,{});
  expect(result.visible["a"]).toBe(false);
- expect(result.diagnostics.filter(d=>d.code==="missing-folder-default")).toEqual([expect.objectContaining({folder:"details",path:"shown",group:"face"})]);
- expect(evaluateAttributeVisibility(v,{face:"happy"}).diagnostics.some(d=>d.code==="missing-folder-default")).toBe(false);
- const inherited=buildAttributeVocabulary([{key:"a",name:"face.happy default"},{key:"folder",name:"details"},{key:"b",parent:"folder",name:"face.happy"}]);
- expect(evaluateAttributeVisibility(inherited,{}).diagnostics.some(d=>d.code==="missing-folder-default")).toBe(false);
+ expect(result.diagnostics).toEqual([]);
+ const selected=evaluateAttributeVisibility(v,{face:"happy"});
+ expect(selected.visible["a"]).toBe(true);
+ expect(selected.diagnostics).toEqual([]);
 });
 it("warns about corroborated close spellings rather than every one-off option",()=>{
  const v=buildAttributeVocabulary([{key:"a",name:"face.angry"},{key:"b",name:"face.angry"},{key:"c",name:"face.angyr"},{key:"d",name:"face.surprised"},{key:"e",name:"hat.on"}]);

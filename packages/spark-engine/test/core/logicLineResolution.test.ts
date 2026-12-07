@@ -35,7 +35,7 @@ describe("logic line resolution (#824)", () => {
     });
     game.start();
     game.continue();
-    expect(game._story.variablesState["x"]).toBe(1);
+    expect(game.story.variablesState["x"]).toBe(1);
   });
 
   test("a preview of a logic line shows the beat it leads to, with its effect", async () => {

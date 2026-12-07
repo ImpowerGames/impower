@@ -1,13 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { SPEAKER_TARGETS } from "../../src/game/core/classes/presenters/InteractiveFictionPresenter";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { coordinator, press, tick } from "./harness/reactiveDrivers";
 
 type Harness = ReturnType<typeof createHarness>;
 type Step = { line: string; waits: boolean; pause?: number; layouts: Record<string, [number, number]> };
 
-const c = (h: Harness): any => (h.game as any)._coordinator;
-const shown = (h: Harness): string => Object.entries(c(h)?._instructions?.text ?? {})
+const shown = (h: Harness): string => Object.entries(coordinator(h)?._instructions?.text ?? {})
   .filter(([target]) => !target.startsWith("choice ") && !SPEAKER_TARGETS.includes(target))
   .flatMap(([, events]: [string, any]) => events.map((event: any) => event.text)).join("");
 const state = (h: Harness, name: string): [number, number] => [
@@ -16,16 +15,8 @@ const state = (h: Harness, name: string): [number, number] => [
 ];
 const positions = (h: Harness, names: string[]): number[] =>
   names.map((name) => h.game.module.ui.streams.runLines(name));
-async function tick(h: Harness, ms = 200) {
-  c(h)?.onUpdate({ deltaMS: ms });
-  await flushMicrotasks(5);
-}
-async function press(h: Harness) {
-  c(h)?.onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
-  await tick(h, 0);
-}
 async function finish(h: Harness) {
-  for (let i = 0; i < 100 && !c(h)?._finishedExecution; i += 1) await tick(h);
+  for (let i = 0; i < 100 && !coordinator(h)?._finishedExecution; i += 1) await tick(h, 200);
 }
 async function start(source: string) {
   const h = createHarness(source, 0, { autoOpenAll: false });
@@ -38,7 +29,7 @@ async function start(source: string) {
   return h;
 }
 function step(h: Harness, names: string[]): Step {
-  const instructions = c(h)._instructions;
+  const instructions = coordinator(h)._instructions;
   return {
     line: shown(h),
     waits: !instructions.auto,
@@ -58,7 +49,7 @@ async function walk(h: Harness, names: string[], last: string): Promise<Step[]> 
     if (current.waits) {
       await press(h);
     }
-    for (let i = 0; i < 100 && shown(h) === current.line; i += 1) await tick(h);
+    for (let i = 0; i < 100 && shown(h) === current.line; i += 1) await tick(h, 200);
   }
   return steps;
 }
@@ -323,7 +314,7 @@ describe("a save at a lane's hundredth-line wait (I-2743)", () => {
     const h = await start(source);
     await walk(h, ["phone", second], "l100");
     await finish(h);
-    expect(c(h)._instructions.auto).toBeUndefined();
+    expect(coordinator(h)._instructions.auto).toBeUndefined();
     const saved = h.game.saveHere();
     expect(saved).not.toBeNull();
     const loaded = createHarness(source, 0, { autoOpenAll: false });
@@ -333,13 +324,13 @@ describe("a save at a lane's hundredth-line wait (I-2743)", () => {
     loaded.game.start();
     await flushMicrotasks(10);
     expect(shown(loaded)).toBe("l100");
-    expect(c(loaded)._instructions.auto).toBeUndefined();
-    for (let i = 0; i < 20; i += 1) await tick(loaded);
+    expect(coordinator(loaded)._instructions.auto).toBeUndefined();
+    for (let i = 0; i < 20; i += 1) await tick(loaded, 200);
     expect(shown(loaded)).toBe("l100");
     expect(positions(loaded, ["phone", second])).toEqual([100, 3]);
     await press(loaded);
     expect(shown(loaded)).toBe("l101");
-    expect(c(loaded)._instructions.auto).toBe(true);
+    expect(coordinator(loaded)._instructions.auto).toBe(true);
   });
 
   test("loads still waiting there with one layout", async () => {
@@ -361,9 +352,9 @@ end
     loaded.game.start();
     await flushMicrotasks(10);
     expect(shown(loaded)).toBe("l100");
-    for (let i = 0; i < 20; i += 1) await tick(loaded);
+    for (let i = 0; i < 20; i += 1) await tick(loaded, 200);
     expect(shown(loaded)).toBe("l100");
-    expect(c(loaded)._instructions.auto).toBeUndefined();
+    expect(coordinator(loaded)._instructions.auto).toBeUndefined();
     await press(loaded);
     expect(shown(loaded)).toBe("l101");
     expect(state(loaded, "phone")).toEqual([105, 4]);

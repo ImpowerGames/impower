@@ -58,13 +58,7 @@ type Deps = {
     | "deleteFolder"
   >;
   ls: Pick<WorkspaceLanguageServer, "getScriptReferences">;
-  window: Pick<
-    WorkspaceWindow,
-    | "recordScriptChange"
-    | "recordAssetChange"
-    | "openFileEditor"
-    | "getActiveEditorForFile"
-  >;
+  window: Pick<WorkspaceWindow, "openFileEditor" | "getActiveEditorForFile">;
   autoRenameFiles: () => boolean;
 };
 
@@ -225,15 +219,6 @@ export default class WorkspaceScripts {
       .map(nameOf);
   }
 
-  protected async changed(kind: "file" | "folder") {
-    const { window } = this._workspace;
-    await window.recordScriptChange();
-    if (kind === "folder") {
-      await window.recordAssetChange();
-    }
-    await this.load();
-  }
-
   protected openProject(): string {
     const projectId = this.projectId;
     if (!projectId) {
@@ -269,7 +254,7 @@ export default class WorkspaceScripts {
       await fs.createFiles({ files: [{ uri, data: new ArrayBuffer(0) }] });
       this.unlisted.add(path);
       recordCreate(projectId, [uri], leaf);
-      await this.changed("file");
+      await this.load();
       return path;
     });
   }
@@ -280,7 +265,7 @@ export default class WorkspaceScripts {
       const path = joinPath(target, availableName(name, this.siblings(target)));
       await this._workspace.fs.createFolder(projectId, path);
       this.unlisted.add(path);
-      await this.changed("folder");
+      await this.load();
       return path;
     });
   }
@@ -305,7 +290,7 @@ export default class WorkspaceScripts {
     for (const path of openEditors) {
       window.openFileEditor(to + path.slice(from.length), path);
     }
-    await this.changed(kind);
+    await this.load();
     return to;
   }
 
@@ -377,7 +362,7 @@ export default class WorkspaceScripts {
     try {
       await moveToTrash(this._workspace.fs, this.projectId!, trashed, label);
     } finally {
-      await this.changed(folders ? "folder" : "file");
+      await this.load();
     }
   }
 }

@@ -324,10 +324,9 @@ function AssetsBrowser() {
   const uncounted = workspace.assetUsageFailed.value === projectId;
   const lists = useComputed(() => workspace.state.value.lists).value;
   const busy = useComputed(() => {
-    const status = workspace.signals.syncStatus.value;
+    const status = workspace.signals.storageStatus.value;
     return (
       workspace.importProgress.value != null ||
-      status === "syncing" ||
       status === "loading" ||
       status === "importing" ||
       status === "exporting"

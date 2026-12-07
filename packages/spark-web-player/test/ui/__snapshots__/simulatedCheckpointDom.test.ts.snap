@@ -2269,19 +2269,19 @@ spark-web-player #game .action {
     text-align: center;
   }
 }
-spark-web-player #game .simultaneous_names {
+spark-web-player #game .exchange_names {
   display: flex;
   flex-direction: row;
   width: 100%;
   max-width: 640px;
   margin: 0px auto;
 }
-spark-web-player #game .simultaneous_name {
+spark-web-player #game .exchange_name {
   &[data-variant=right] {
     margin-left: auto;
   }
 }
-spark-web-player #game .simultaneous_lines {
+spark-web-player #game .exchange_lines {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2290,7 +2290,7 @@ spark-web-player #game .simultaneous_lines {
   margin: 0px auto;
   padding-bottom: 24px;
 }
-spark-web-player #game .simultaneous_line {
+spark-web-player #game .exchange_line {
   max-width: 60%;
   opacity: 0.5;
   &[data-latest] {
@@ -3233,7 +3233,7 @@ spark-web-player #game .textstream_end {
                                       "tag": "div",
                                     },
                                   ],
-                                  "class": "character_name simultaneous_name",
+                                  "class": "character_name exchange_name",
                                   "style": "display: none;",
                                   "tag": "div",
                                 },
@@ -3251,23 +3251,23 @@ spark-web-player #game .textstream_end {
                                       "tag": "div",
                                     },
                                   ],
-                                  "class": "character_name simultaneous_name",
+                                  "class": "character_name exchange_name",
                                   "style": "display: none;",
                                   "tag": "div",
                                 },
                               ],
-                              "class": "simultaneous_names",
+                              "class": "exchange_names",
                               "tag": "div",
                             },
                             {
                               "attrs": {
                                 "data-follow": "end",
                               },
-                              "class": "stream simultaneous_lines",
+                              "class": "stream exchange_lines",
                               "tag": "div",
                             },
                           ],
-                          "class": "simultaneous",
+                          "class": "exchange",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },

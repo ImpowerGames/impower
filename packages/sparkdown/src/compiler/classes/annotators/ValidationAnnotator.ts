@@ -27,7 +27,7 @@ import {
   TYPE_NAME_EXTRA_QUALIFIER,
 } from "../../lower/utils/lineContinuation";
 import { FIELD_COLON } from "../../lower/utils/fieldColon";
-import { readStoryTag } from "../../../runtime/storyTags";
+import { readStoryTag } from "../../../display/storyTags";
 import { authoredIslandEnd, nextSignificantToken, typeCheckerReportsMissingValue } from "../../lower/utils/validateAssignmentValue";
 import { luauPositionOffset, readLuauBlock, readLuauExpressionAfter, readLuauMethod, readLuauStatements } from "../../typecheck/readLuauAst";
 import { closureReadingErrors } from "../../typecheck/closureReading";
@@ -48,6 +48,7 @@ import { RUN_WRAPPER_SUFFIX, runWrapperName } from "../../utils/runWrapper";
 import { propClosureHoldsExpression } from "../../utils/propClosureHoldsExpression";
 import { luauNameAtStart, LUAU_NAME_SOURCE } from "../../utils/luauName";
 import { usingRefusalOf, type UsingRefusal } from "../../utils/clauseWordKind";
+import { isPictureWithOptions, readStylePictureProp } from "../../utils/stylePictureProp";
 import {
   DIRECTIVE_CLAUSE_WORDS,
   DIRECTIVE_FLAG_WORDS,
@@ -1778,6 +1779,25 @@ export class ValidationAnnotator extends SparkdownAnnotator<
         return annotations;
       }
     }
+    if (nodeRef.name === "LuauStructBlockProperty" || nodeRef.name === "LuauSparklePropAttribute") {
+      const prop = readStylePictureProp(nodeRef.node, (from, to) => this.read(from, to));
+      if (prop?.property === "image" && prop.bound) {
+        annotations.push(
+          SparkdownAnnotation.mark<Diagnostic>({
+            message: "`image` takes a written picture, not a bound value.",
+            severity: "warning",
+          }).range(prop.bound.from, prop.bound.to),
+        );
+      }
+      if (prop?.property === "background-image" && prop.value && isPictureWithOptions(prop.value.text)) {
+        annotations.push(
+          SparkdownAnnotation.mark<Diagnostic>({
+            message: "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options.",
+            severity: "warning",
+          }).range(prop.value.from, prop.value.to),
+        );
+      }
+    }
     if (LUAU_SPARKLE_PROP_ATTRIBUTES.has(nodeRef.name)) {
       const nameNode = firstDescendant(nodeRef.node, PROP_ATTRIBUTE_NAME);
       const bound = firstDescendant(nodeRef.node, BOUND_PROP_VALUE);
@@ -1861,7 +1881,12 @@ export class ValidationAnnotator extends SparkdownAnnotator<
               ? `takes no arguments`
               : undefined;
         if (problem) {
-          const hint = called
+          const argument = called
+            ? /^\(\s*([\p{L}\p{N}_@-]+)\s*\)/u.exec(this.read(nodeRef.to, nodeRef.to + 200))?.[1]
+            : undefined;
+          const hint = state === "show" && argument
+            ? `> Write \`@showing(${argument})\` to apply while \`${argument}\` is on screen, or remove the parentheses after \`@show\``
+            : called
             ? `> Remove the parentheses after \`@${state}\``
             : `> e.g. \`@${state}(…)\`, with no space before \`(\``;
           annotations.push(

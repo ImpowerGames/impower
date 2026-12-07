@@ -6,7 +6,7 @@ import {
   choiceTextMarkers,
   readChoiceText,
 } from "../../utils/readChoiceText";
-import { trimStyled, writesNothing } from "../../../runtime/displayStyle";
+import { trimStyled, writesNothing } from "../../../display/displayStyle";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";

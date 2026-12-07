@@ -1,3 +1,10 @@
+import {
+  classBody,
+  type CodeRange,
+  ONIGURUMA_SPACE_RANGES,
+  parseRanges,
+} from "@impower/textmate-grammar-tree/src/grammar/utils/onigurumaRanges";
+
 export interface CuePart {
   text: string;
   from: number;
@@ -5,6 +12,7 @@ export interface CuePart {
 }
 
 export interface CueReading {
+  directives?: CuePart;
   name: CuePart;
   as?: CuePart;
   speaker?: CuePart;
@@ -12,7 +20,22 @@ export interface CueReading {
   variant?: CuePart;
 }
 
-const WS = "[^\\S\\n\\r]";
+const LINE_BREAKS = [0x0a, 0x0d];
+
+const withoutLineBreaks = (ranges: CodeRange[]): CodeRange[] =>
+  ranges.flatMap(([from, to]) => {
+    const kept: CodeRange[] = [];
+    let start = from;
+    for (const code of LINE_BREAKS) {
+      if (code < start || code > to) continue;
+      if (code > start) kept.push([start, code - 1]);
+      start = code + 1;
+    }
+    if (start <= to) kept.push([start, to]);
+    return kept;
+  });
+
+const WS = `[${classBody(withoutLineBreaks(parseRanges(ONIGURUMA_SPACE_RANGES)))}]`;
 
 const LUAU_NAME_END = "(?![a-zA-Z0-9_]|@[a-zA-Z0-9_])";
 
@@ -20,22 +43,36 @@ const LUAU_KEYWORD = `(?:and|break|do|else|elseif|end|false|for|function|if|in|l
 
 const DEFINE_NAME = `(?!${LUAU_KEYWORD})[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*${LUAU_NAME_END}`;
 
-const END_OF_CUE = `(?:$|${WS}*$|${WS}*[#]+(?=$|${WS}).*$)`;
+const END_OF_CUE = `(?:$|${WS}*$|${WS}*[#]+(?=$|${WS})[^\\r\\n]*$)`;
 
-const CUE_TAIL = `(${WS}*)(${WS}[(][^()\\r\\n]*?[)])?($|${WS}*)(${WS}\\[.*?\\])?`;
+const CUE_TAIL = `(${WS}*)(${WS}[(][^()\\r\\n]*?[)])?($|${WS}*)(${WS}\\[(?:[^\\[\\r\\n][^\\r\\n]*?)?\\])?`;
+
+const NON_SPACE = `[^${classBody(parseRanges(ONIGURUMA_SPACE_RANGES))}]`;
+
+const SEPARATOR = `(?<!\\\\):(?:${WS}|$|[#]+(?=$|${WS}))`;
+
+const IMAGE_COMMAND_CHAR = `[^\\]\\r\\n]`;
+
+const AUDIO_COMMAND_CHAR = `[^)\\r\\n]`;
+
+const DIRECTIVE = `(?:\\[\\[(?:(?!${SEPARATOR})${IMAGE_COMMAND_CHAR})*?\\]\\]|[(][(](?:(?!${SEPARATOR})${AUDIO_COMMAND_CHAR})*?[)][)])`;
+
+const DIRECTIVES = `(?:${DIRECTIVE}(?:${WS}*${DIRECTIVE})*)`;
 
 const CUE = new RegExp(
-  `^(${WS}*)(.*?)(?:(${WS}+)(as)(${WS}+)(${DEFINE_NAME}))?${CUE_TAIL}(${END_OF_CUE})$`,
+  `^(${WS}*)(${DIRECTIVES}?)(${WS}*?)((?:${NON_SPACE}[^\\r\\n]*?)?)(?:(${WS}+)(as)(${WS}+)(${DEFINE_NAME}))?${CUE_TAIL}(${END_OF_CUE})$`,
+  "u",
 );
 
-const ONLY_CUE_TAIL = new RegExp(`^${CUE_TAIL}${WS}*$`);
+const ONLY_CUE_TAIL = new RegExp(`^${CUE_TAIL}${WS}*$`, "u");
 
-const PARENTHETICAL = new RegExp(`^(${WS})([(]${WS}*[^()\\r\\n]*?${WS}*[)])`);
+const PARENTHETICAL = new RegExp(`^(${WS})([(]${WS}*[^()\\r\\n]*?${WS}*[)])`, "u");
 
-const VARIANT = new RegExp(`^(${WS}\\[${WS}*)(.*?)${WS}*\\]`);
+const VARIANT = new RegExp(`^(${WS}\\[${WS}*)([^\\r\\n]*?)${WS}*\\]`, "u");
 
 const SPEAKER_BEING_WRITTEN = new RegExp(
-  `^(.*[^\\s])${WS}+as${WS}+((?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]*)*)?)$`,
+  `^([^\\r\\n]*[^\\s])${WS}+as${WS}+((?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]*)*)?)$`,
+  "u",
 );
 
 const SPEAKER_REST = /^[a-zA-Z0-9_@]*/;
@@ -72,18 +109,20 @@ export function readCue(cue: string): CueReading {
     starts.push(at);
     at += group.length;
   }
-  const reading: CueReading = { name: part(groups[1]!, starts[1]!) };
-  if (groups[5]) {
-    reading.as = part(groups[3]!, starts[3]!);
-    reading.speaker = part(groups[5], starts[5]!);
+  const reading: CueReading = groups[1]
+    ? { directives: part(groups[1], starts[1]!), name: part(groups[3]!, starts[3]!) }
+    : { name: part(groups[3]!, starts[3]!) };
+  if (groups[7]) {
+    reading.as = part(groups[5]!, starts[5]!);
+    reading.speaker = part(groups[7], starts[7]!);
   }
-  const parenthetical = PARENTHETICAL.exec(groups[7]!);
+  const parenthetical = PARENTHETICAL.exec(groups[9]!);
   if (parenthetical) {
-    reading.parenthetical = part(parenthetical[2]!, starts[7]! + parenthetical[1]!.length);
+    reading.parenthetical = part(parenthetical[2]!, starts[9]! + parenthetical[1]!.length);
   }
-  const variant = VARIANT.exec(groups[9]!);
+  const variant = VARIANT.exec(groups[11]!);
   if (variant?.[2]) {
-    reading.variant = part(variant[2], starts[9]! + variant[1]!.length);
+    reading.variant = part(variant[2], starts[11]! + variant[1]!.length);
   }
   return reading;
 }

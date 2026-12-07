@@ -56,7 +56,7 @@ describe("LSP and runtime channels agree on a child morph", () => {
     const { program } = compileUI(SOURCE);
     const harness = createHarness(SOURCE);
     await harness.ready;
-    const runtime = buildDefinesContext((harness.game as any).story)["morph"]?.[name];
+    const runtime = buildDefinesContext(harness.game.vm.defines())["morph"]?.[name];
     const lsp = (program.context as any)?.["morph"]?.[name];
     expect(lsp).toBeDefined();
     expect(runtime).toMatchObject(stripEditorMeta(lsp));

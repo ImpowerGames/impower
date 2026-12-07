@@ -1,0 +1,128 @@
+import { describe, expect, test } from "vitest";
+import { runToStop, script, vmOf } from "./storyVmHarness";
+
+const STORY = script(
+  "store gold = 1",
+  "scene start",
+  "  First.",
+  "  & gold = 2",
+  "  Second.",
+  "  choose",
+  "    * Pay",
+  "      Paid.",
+  "    * Leave",
+  "      Left.",
+  "  end",
+  "  fin",
+  "end",
+);
+
+describe("the story VM's snapshot operations over ProgramStory", () => {
+  test("restores a snapshot in place and in the status it was captured in", () => {
+    const { vm } = vmOf(STORY);
+    vm.run({ steps: 1 });
+    expect(vm.standing().status).toBe("paused");
+    const paused = vm.capture("keyframe");
+    expect(runToStop(vm).texts).toEqual(["First.", "Second."]);
+    expect(vm.global("gold")).toEqual({ ok: true, value: 2 });
+
+    expect(vm.canRestore(paused)).toBe(true);
+    expect(vm.restore(paused)).toEqual({ ok: true });
+    expect(vm.standing().status).toBe("paused");
+    expect(vm.global("gold")).toEqual({ ok: true, value: 1 });
+    expect(runToStop(vm).texts).toEqual(["First.", "Second."]);
+  });
+
+  test("captures a delta that needs the keyframe before it, and refuses a released snapshot", () => {
+    const { vm } = vmOf(STORY);
+    const keyframe = vm.capture("keyframe");
+    vm.run();
+    const delta = vm.capture("delta");
+    expect(vm.snapshotNeeds(keyframe)).toEqual([]);
+    expect(vm.snapshotNeeds(delta)).toContain(keyframe);
+    expect(vm.snapshotsSize([keyframe, delta])).toBeGreaterThan(vm.snapshotsSize([keyframe])! - 1);
+
+    vm.releaseSnapshot(delta);
+    expect(vm.snapshotNeeds(delta)).toBeNull();
+    expect(vm.restore(delta)).toEqual({ ok: false, failure: { kind: "staleSnapshot" } });
+    expect(vm.snapshotsSize([delta])).toBeNull();
+    expect(vm.canRestore(delta)).toBe(false);
+    expect(vm.restore(keyframe)).toEqual({ ok: true });
+  });
+
+  test("refuses a released snapshot once a reset empties the history that kept it", () => {
+    const { vm } = vmOf(STORY);
+    vm.run();
+    const beat = vm.captureBeat("delta");
+    expect(vm.history().some((record) => record.snapshot === beat)).toBe(true);
+    vm.releaseSnapshot(beat);
+    expect(vm.canRestore(beat)).toBe(true);
+    vm.reset(1);
+    expect(vm.history()).toEqual([]);
+    expect(vm.canRestore(beat)).toBe(false);
+    expect(vm.restore(beat)).toEqual({ ok: false, failure: { kind: "staleSnapshot" } });
+  });
+
+  test("refuses a released id taken from the history once a reset empties the history", () => {
+    const { vm } = vmOf(STORY);
+    vm.run();
+    const recorded = vm.history().at(-1)!.snapshot;
+    vm.releaseSnapshot(recorded);
+    expect(vm.canRestore(recorded)).toBe(true);
+    vm.reset(1);
+    expect(vm.canRestore(recorded)).toBe(false);
+  });
+
+  test("keeps a released beat that is captured again, under the same id, after a reset", () => {
+    const { vm } = vmOf(STORY);
+    vm.run();
+    const beat = vm.captureBeat("delta");
+    vm.releaseSnapshot(beat);
+    expect(vm.captureBeat("delta")).toBe(beat);
+    vm.reset(1);
+    expect(vm.restore(beat)).toEqual({ ok: true });
+    expect(vm.captureBeat("delta")).toBe(beat);
+  });
+
+  test("records the beat history with the choices taken from each menu", () => {
+    const { vm } = vmOf(STORY);
+    const menu = runToStop(vm).last.stop;
+    if (menu.kind !== "choices") throw new Error("no menu");
+    const beat = vm.captureBeat("delta");
+    expect(vm.captureBeat("delta")).toBe(beat);
+    vm.choose(0);
+    runToStop(vm);
+    const history = vm.history();
+    expect(history.length).toBeGreaterThan(1);
+    expect(history.some((record) => record.decisions.includes(menu.choices[0]!.address))).toBe(true);
+    expect(history.every((record) => typeof record.snapshot === "number")).toBe(true);
+    const at = history[0]!;
+    expect(vm.restore(at.snapshot)).toEqual({ ok: true });
+    expect(runToStop(vm).texts[0]).toBe("First.");
+  });
+
+  test("loads a snapshot as its save would load, refusing one after a choice", () => {
+    const { vm } = vmOf(STORY);
+    vm.run();
+    const loaded = vm.capture("keyframe");
+    runToStop(vm);
+    expect(vm.loadSnapshot(loaded)).toEqual({ ok: true });
+    expect(vm.history()).toHaveLength(1);
+    expect(runToStop(vm).texts).toEqual(["Second."]);
+    vm.choose(0);
+    const after = vm.captureBeat("delta");
+    expect(vm.loadSnapshot(after)).toEqual({ ok: false, failure: { kind: "unloadable" } });
+    expect(vm.loadSnapshot(-1)).toEqual({ ok: false, failure: { kind: "staleSnapshot" } });
+  });
+
+  test("gives a released snapshot that nothing needs a new id when the same story is captured again", () => {
+    const { vm } = vmOf(STORY);
+    expect(vm.history()).toEqual([]);
+    const first = vm.captureBeat("delta");
+    vm.releaseSnapshot(first);
+    const again = vm.captureBeat("delta");
+    expect(again).not.toBe(first);
+    expect(vm.canRestore(first)).toBe(false);
+    expect(vm.canRestore(again)).toBe(true);
+  });
+});

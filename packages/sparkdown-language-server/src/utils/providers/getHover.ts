@@ -30,8 +30,9 @@ import {
 } from "./streamElementHelp";
 import { getAlternatorKeywordHover } from "./alternatorKeywordHelp";
 import { getClearPropHover } from "./clearPropHelp";
+import { getStyleImageHover } from "./styleImageHelp";
 import { getKindLayoutHover } from "./kindLayoutHelp";
-import { getPresenceBlockHover } from "./presenceBlockHelp";
+import { getPresenceBlockHover, SHOWING_DOCUMENTATION } from "./presenceBlockHelp";
 import { getSelectorAttributeHover } from "./selectorAttributeHelp";
 import { getVariantPropHover } from "./variantPropHelp";
 import {
@@ -108,9 +109,6 @@ const getLayoutControlHover = (
   };
 };
 
-const SHOWING_HOVER =
-  "`@showing(name)` applies while a layout or an element named `name` is on screen: a layout while it is open, an element while it or an element inside it has content. It holds across the whole game, so any element's style can use it.";
-
 const getShowingHover = (
   document: SparkdownDocument,
   tree: Tree,
@@ -123,7 +121,7 @@ const getShowingHover = (
     return null;
   }
   return {
-    contents: { kind: MarkupKind.Markdown, value: SHOWING_HOVER },
+    contents: { kind: MarkupKind.Markdown, value: SHOWING_DOCUMENTATION },
     range: document.range(state.from - 1, state.to),
   };
 };
@@ -484,6 +482,10 @@ export const getHover = async (
     const clearPropHover = getClearPropHover(document, tree, position);
     if (clearPropHover) {
       return clearPropHover;
+    }
+    const styleImageHover = getStyleImageHover(document, tree, position);
+    if (styleImageHover) {
+      return styleImageHover;
     }
     const variantPropHover = getVariantPropHover(document, tree, position, program);
     if (variantPropHover) {

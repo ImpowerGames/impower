@@ -1,17 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { Game } from "../../src/game/core/classes/Game";
 import { GameSavedSceneEntryMessage } from "../../src/game/core/classes/messages/GameSavedSceneEntryMessage";
 import type { GameSave, SaveSource } from "../../src/game/core/types/GameSave";
 import { flowScopeOwners } from "@impower/sparkdown/src/program/ProgramStoryState";
 import { savedParameterOf, type SavedFrame } from "@impower/sparkdown/src/program/saveValueSet";
 import { formatLiteral } from "@impower/sparkdown/src/program/startingValueLiterals";
-import { literalOfValue, parametersOf } from "@impower/sparkdown/src/program/startingValues";
+import { literalOfValue } from "@impower/sparkdown/src/program/startingValues";
+import { parametersOf } from "@impower/sparkdown/src/program/rootStartingValues";
 import {
   compileSrc,
   example,
   recompile,
   URI,
 } from "../harness/startingValuesGame";
+
+afterEach(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 
 const playGame = (program: unknown, compiler?: any) => {
   const game: any = new Game({

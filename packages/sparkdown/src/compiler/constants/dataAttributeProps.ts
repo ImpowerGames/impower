@@ -1,6 +1,6 @@
-import { PRESENCE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 
-export { PRESENCE_ATTRIBUTE };
+export { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE };
 
 export const DATA_ATTRIBUTE_PROPS: ReadonlySet<string> = new Set(["tooltip", "variant", "speaker"]);
 
@@ -12,6 +12,7 @@ export const ARIA_ATTRIBUTE_ALIASES: ReadonlyMap<string, string> = new Map([
 
 export const CUSTOM_PROPERTY_ALIASES: ReadonlyMap<string, string> = new Map([
   ["spinner-color", "--spinner-color"],
+  ["image", "--image"],
 ]);
 
 export const isAliasedAttributeProp = (prop: string): boolean =>
@@ -44,6 +45,10 @@ export const HANDLER_ATTRIBUTE = "data-ui-handler";
 
 export const DISPLAY_TARGET_ATTRIBUTE = "data-display-target";
 
+export const STREAM_STACK_ATTRIBUTE = "data-stream-stack";
+
+export const STREAM_RESERVED_ATTRIBUTE = "data-stream-reserved";
+
 export const DISPLAY_TARGETS: readonly string[] = [
   "backdrop",
   "portrait",
@@ -62,6 +67,9 @@ const RESERVED_ATTRIBUTES = new Set([
   HANDLER_ATTRIBUTE,
   DISPLAY_TARGET_ATTRIBUTE,
   PRESENCE_ATTRIBUTE,
+  STYLE_IMAGE_ATTRIBUTE,
+  STREAM_STACK_ATTRIBUTE,
+  STREAM_RESERVED_ATTRIBUTE,
 ]);
 
 export const isReservedAttribute = (prop: string): boolean =>

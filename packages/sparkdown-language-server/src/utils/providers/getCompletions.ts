@@ -72,6 +72,7 @@ import {
 } from "../annotations/getDeclarationScopes";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
 import { getLayoutPropCompletions } from "./clearPropHelp";
+import { getStylePictureNameCompletions, pictureAttributeRequest, stylePictureTypingAt } from "./styleImageHelp";
 import { getMorphCompletions } from "./getMorphCompletions";
 import {
   ALTERNATOR_KEYWORDS,
@@ -86,9 +87,10 @@ import {
   STREAM_ELEMENT,
   STREAM_ENTRY_STATE_DOCS,
   streamBlockCompletion,
+  streamSettingValueCompletions,
   templatedElementCompletions,
 } from "./streamElementHelp";
-import { presenceBlockDocumentation } from "./presenceBlockHelp";
+import { presenceBlockDocumentation, SHOWING_DOCUMENTATION } from "./presenceBlockHelp";
 import {
   isValuelessAttribute,
   labelKindOfProp,
@@ -1896,6 +1898,38 @@ const completionsAt = (
     }
   }
 
+  const pictureTyping = stylePictureTypingAt(
+    leftStack,
+    read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset),
+    documentCursorOffset,
+  );
+  if (program?.context && pictureTyping) {
+    const request = pictureAttributeRequest(pictureTyping);
+    if (request) {
+      const image =
+        program.context["filtered_image"]?.[request.name] ??
+        program.context["layered_image"]?.[request.name] ??
+        program.context["image"]?.[request.name];
+      const vocabulary = resolveImageAttributes(program.context, image, { visibility: false }).vocabulary;
+      if (vocabulary) {
+        for (const choice of attributeCompletionChoices(vocabulary, request.current, request.written)) {
+          completions.set(choice.label, attributeCompletionItem(
+            choice,
+            `${request.name} attribute`,
+            document.range(request.start + choice.offset, documentCursorOffset),
+            (attribute) => ({ type: "filtered_image", name: request.name,
+              filtered: { image: request.name, attributes: [...request.written, attribute] } }),
+          ));
+        }
+      }
+      return buildCompletions();
+    }
+    for (const item of getStylePictureNameCompletions(program, pictureTyping, (from, to) => document.range(from, to), documentCursorOffset)) {
+      completions.set(String(item.label), item);
+    }
+    return buildCompletions();
+  }
+
   const quotedAttribute = leftStack.find((node) =>
     node.name === "LuauDoubleQuotedString" || node.name === "LuauSingleQuotedString",
   );
@@ -2606,6 +2640,15 @@ const completionsAt = (
           },
         });
       }
+      completions.set("@showing(…)", {
+        label: "@showing(…)",
+        filterText: "@showing",
+        textEdit: { range, newText: "@showing($0)" },
+        insertTextFormat: InsertTextFormat.Snippet,
+        labelDetails: { description: "while on screen" },
+        kind: CompletionItemKind.Keyword,
+        documentation: { kind: MarkupKind.Markdown, value: SHOWING_DOCUMENTATION },
+      });
       for (const [state, value] of Object.entries(STREAM_ENTRY_STATE_DOCS)) {
         completions.set(`@${state}`, {
           label: `@${state}`,
@@ -2832,6 +2875,14 @@ const completionsAt = (
         valueCursorOffset,
         context,
       );
+      if (defineContext.type === STREAM_ELEMENT) {
+        for (const item of streamSettingValueCompletions(
+          propertyName,
+          context?.triggerCharacter === "=" ? " " : "",
+        )) {
+          completions.set(String(item.label), item);
+        }
+      }
     }
     return buildCompletions();
   }

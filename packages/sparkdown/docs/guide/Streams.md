@@ -58,7 +58,7 @@ layout phone {
 
 Here `RAFFLES [receive]:` makes an incoming bubble, `BUNNY [send]:` an outgoing one, and a line with any other variant, or none, a plain bubble. Without the last template those lines would add nothing. Every entry carries `#variant` and `#speaker` for its own line, whichever template made it, so `#variant=send { … }` and `#speaker=bunny { … }` in a style select it.
 
-A line of a kind with no template adds nothing to the stream. Each line adds one entry after the last, and types into its entry as it would into a box: the speaker's name goes to a `character_name` inside the entry, the line to the element named after its kind, and a click finishes the typing. Each line waits for a click before the next one, as a line in a box does, unless the stream advances by itself (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
+A line of a kind with no template adds nothing to the stream. Each line adds one entry after the last, and types into its entry as it would into a box: the speaker's name goes to a `character_name` inside the entry, the line to a `text` directly inside the element that takes it, and a click finishes the typing. A `text` given to a component's `slot` with another element between it and that element stays empty, so a template built from such a component puts an element named after the kind directly around the `text`, as in `dialogue.bubble { framed { dialogue { text } } }` ([A layout for each kind of text](./Screens.md#a-layout-for-each-kind-of-text)). Each line waits for a click before the next one, as a line in a box does, unless the stream advances by itself (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
 
 Whatever a line writes into its entry stays there as long as the entry does. Entries stay until `[[clear phone]]` or `[[close phone]]`. After a clear, the line the clear is on becomes the first entry, after any entries the stream's `carry` keeps (see [Clearing at each run](#clearing-at-each-run)); after a close, the layout opens empty the next time. `clear` works on any layout that holds a stream, and on `textstream` (see [Screens & Navigation](./Screens.md)). On a layout with no stream, the editor warns "`card` has no stream to clear." and the game ignores it.
 
@@ -129,6 +129,7 @@ end
 | `pause` | a time | `0.4s` | With `auto`, how long after a line finishes typing the next one starts. |
 | `clear` | `never`, `run` | `never` | With `run`, the entries of earlier runs leave when a new run starts. |
 | `carry` | a count | `0` | How many of the newest entries stay through a clear. |
+| `stack` | `top`, `bottom` | `top` | With `bottom`, each line arrives at the bottom of the stream and the entries before it move up. |
 
 The block is the only way to write these settings: `define phone as stream` is refused, as it is for styles, layouts, animations and morphs. A block that names no layout gets the warning "No layout is named `phnoe`."
 
@@ -136,7 +137,7 @@ A stream that advances by itself starts each line `pause` after the one before i
 
 ### Runs are gathered
 
-A run is every line a stream shows from one wait to the next. The game reads a run's lines before it shows any of them, as it reads a menu's options, makes room for all of them, and then shows them in order. The stream has the size its gathered entries need before the first line shows, and each entry takes its place when its line starts, so a box around the stream is sized once rather than growing with each line. Whether the lines then fill from the top or stack from the bottom is up to the stream's style.
+A run is every line a stream shows from one wait to the next. The game reads a run's lines before it shows any of them, as it reads a menu's options, makes room for all of them, and then shows them in order. The stream has the size its gathered entries need before the first line shows, and each entry takes its place when its line starts, so a box around the stream is sized once rather than growing with each line. The stream's `stack` setting decides where each line lands: with `top` each entry takes its own place in the room kept for the run, and with `bottom` each line lands under the entries already shown, which move up to make room (see [Stacking from the bottom](#stacking-from-the-bottom)).
 
 - A stream in a layout that opened by itself (see [Screens & Navigation](./Screens.md)) is gathered to that layout's close, so its box is sized once even when each line waits for a click or a line ends with `>`.
 - A stream in a layout you opened with `[[open NAME]]` is gathered to its next wait.
@@ -202,6 +203,49 @@ The order of a clear is fixed. The leaving entries play their `@hide` and are re
 - A carry larger than the number of entries keeps all of them.
 
 The preview on a line, a step back and a loaded save show the entries the game would have at that line: the carried ones and the run's lines up to it.
+
+### Stacking from the bottom
+
+With `stack = bottom`, each line arrives at the bottom of the stream and the entries before it move up, as messages do in a phone's chat:
+
+```sparkdown
+layout phone {
+  thread {
+    stream {
+      dialogue.bubble { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  stack = bottom
+}
+
+style bubble {
+  transition-property = opacity, translate, layout
+  transition-duration = 0.38s
+  @initial { opacity = 0; translate = 0 12px }
+}
+
+scene start
+  [[open phone]]
+  RAFFLES: slight problem
+  RAFFLES: doors locked
+  RAFFLES: any ideas
+end
+```
+
+The thread has the height of all three bubbles from the start. "slight problem" lands at the bottom, "doors locked" lands under it as it moves up, and "any ideas" lands under both.
+
+- A gathered run still makes room for every line before the first one shows. The room for the lines that have not started sits above every shown entry, including the entries of earlier runs when the stream does not clear, so the shown entries are together at the bottom.
+- A new entry arrives at its own place from its `@initial` look. It never travels down from the room that was kept for it. The entries above it move up by their `layout` transition when they have one, and jump when they have none.
+- The entries stay in line order, so a style that counts them, such as `@nth-child(2)` or the `+` selector, counts them as the script wrote them. An `order` you give the entries still applies: the room for the lines that have not started stays above every shown entry, and the shown entries are placed by your `order`, so `@nth-child(2) { order = -1 }` puts the second line above the first once it shows.
+- A stream taller than its entries holds them at its bottom, whether or not it is gathered. A style on the stream that sets its own alignment, such as `justify-content = flex-start`, wins. A stream whose entries overflow it can still be scrolled back to its first entry.
+- A click during a run shows the remaining lines at once, settled.
+- Under the reader's reduced-motion setting the entries above jump to their new place, and the new entry fades in without its slide.
+- The built-in `exchange` layout fills from the top.
 
 ## A cast keeps one entry per character
 

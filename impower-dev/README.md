@@ -57,7 +57,7 @@ for a separate-origin iframe. See the [root README](../README.md).
 
 ```
 src/
-  api/        Fastify server: routes, plugins, Google Drive sync, static serving
+  api/        Fastify server for static assets and the development middleware
   pages/      Client entry points (index.ts → the editor) + HTML shells
   modules/
     spark-editor/

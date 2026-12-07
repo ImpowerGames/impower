@@ -67,7 +67,7 @@ const createGame = (previewing?: boolean) => {
     initialLayoutsOpened: true,
     page: { shown: () => {} },
     streams: { shown: () => {}, record: () => {}, show: () => {} },
-    casts: { shown: () => {}, record: () => {}, show: () => {} },
+    casts: { shown: () => {}, record: () => {}, show: () => {}, showText: () => {} },
     openedLayoutsAfter: () => ["main", "textbox"],
     isScreen: () => false,
     screensClosedAfter: () => [],
@@ -75,7 +75,10 @@ const createGame = (previewing?: boolean) => {
     setMotion: () => {},
     beginLine: () => undefined,
     closeLine: () => {},
+    settleLinePictures: () => {},
     line: () => {},
+    noteImageRecordsBeforeWrite: () => {},
+    takeImageRecordsBeforeWrite: () => undefined,
     afterCompose: (work: () => void) => work(),
     getTransientTargets: () => {
       uiWrites.push("getTransientTargets");

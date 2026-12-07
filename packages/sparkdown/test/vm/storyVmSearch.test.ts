@@ -1,0 +1,102 @@
+import { describe, expect, test } from "vitest";
+import { runToStop, script, vmOf } from "./storyVmHarness";
+
+const STORY = script(
+  "store open = true",
+  "store n = 0",
+  "scene start",
+  "  if n > 0 then",
+  "    Positive.",
+  "  else",
+  "    Zero.",
+  "  end",
+  "  choose",
+  "    * if open Enter",
+  "      Entered.",
+  "    * Wait",
+  "      Waited.",
+  "  end",
+  "end",
+);
+
+const ifSite = (vm: ReturnType<typeof vmOf>["vm"]): number => {
+  const stop = vm.run({ decisions: "pause" }).stop;
+  if (stop.kind !== "decision") throw new Error(`stopped at ${stop.kind}`);
+  expect(stop).toMatchObject({ on: "jump", value: false, raised: [] });
+  return stop.site;
+};
+
+describe("the story VM's search operations over ProgramStory", () => {
+  test("takes a verdict added between runs at the site it paused before", () => {
+    const { vm } = vmOf(STORY);
+    const site = ifSite(vm);
+    const again = vm.run({ decisions: "pause" });
+    expect(again.stop).toMatchObject({ kind: "decision", site });
+    expect(again.steps).toBe(0);
+
+    vm.extendDecisions([{ kind: "condition", site, value: true }]);
+    const ran = vm.run({ decisions: "pause" });
+    expect(ran.conditions).toContainEqual({ site, value: true });
+    expect(ran.stop.kind === "beat" && ran.stop.beat.text.trim()).toBe("Positive.");
+    expect(vm.decisionCursors()).toEqual({
+      taken: 1,
+      conditions: [{ site, taken: 1 }],
+      choices: [],
+    });
+  });
+
+  test("pauses only before a site with no condition verdict waiting", () => {
+    const probe = vmOf(STORY).vm;
+    const site = ifSite(probe);
+    const { vm } = vmOf(STORY);
+    vm.setDecisions([{ kind: "condition", site, value: false }]);
+    let stop = vm.run({ decisions: "pause" }).stop;
+    const texts: string[] = [];
+    while (stop.kind === "beat") {
+      texts.push(stop.beat.text.trim());
+      stop = vm.run({ decisions: "pause" }).stop;
+    }
+    expect(texts).toEqual(["Zero."]);
+    expect(stop).toMatchObject({ kind: "decision", on: "choice", value: true });
+  });
+
+  test("applies a menu verdict whenever its menu is showing, and consumes one that names no choice", () => {
+    const { vm } = vmOf(STORY);
+    const menu = runToStop(vm).last.stop;
+    if (menu.kind !== "choices") throw new Error("no menu");
+    const wait = menu.choices.find((choice) => choice.text === "Wait")!;
+
+    vm.extendDecisions([{ kind: "choice", site: menu.site, choice: -5 }]);
+    expect(vm.run().stop.kind).toBe("choices");
+    expect(vm.decisionCursors().choices).toEqual([{ site: menu.site, taken: 1 }]);
+
+    vm.extendDecisions([{ kind: "choice", site: menu.site, choice: wait.address }]);
+    const chose = vm.run().stop;
+    expect(chose).toMatchObject({ kind: "chose", site: menu.site, index: wait.index });
+    expect(vm.standing().status).toBe("ready");
+    expect(runToStop(vm).texts).toEqual(["Wait", "Waited."]);
+
+    const ahead = vmOf(STORY).vm;
+    ahead.setDecisions([{ kind: "choice", site: menu.site, choice: wait.address }]);
+    const { last } = runToStop(ahead, {}, ["chose", "choices", "ended"]);
+    expect(last.stop).toMatchObject({ kind: "chose", index: wait.index });
+  });
+
+  test("digests equal stories equally and different stories differently", () => {
+    const { vm } = vmOf(STORY);
+    vm.capture("keyframe");
+    const first = vm.capture("delta");
+    const same = vm.capture("delta");
+    vm.setGlobal("n", 1);
+    const changed = vm.capture("delta");
+    expect(vm.snapshotDigest(first)).toBe(vm.snapshotDigest(same));
+    expect(vm.snapshotDigest(first)).not.toBe(vm.snapshotDigest(changed));
+    expect(vm.snapshotDigest(-1)).toBeNull();
+
+    vm.setGlobal("n", 0);
+    const zero = vm.capture("delta");
+    vm.setGlobal("n", -0);
+    const negative = vm.capture("delta");
+    expect(vm.snapshotDigest(zero)).not.toBe(vm.snapshotDigest(negative));
+  });
+});

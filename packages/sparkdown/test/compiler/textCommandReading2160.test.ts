@@ -7,7 +7,7 @@ import {
   TEXT_COMMAND,
   TEXT_COMMAND_CONTENT,
 } from "../../language/sparkdown.text-command";
-import { readStoryTag } from "../../src/runtime/storyTags";
+import { readStoryTag } from "../../src/display/storyTags";
 import { parseSource } from "./grammarSnapshot";
 import { treeScopeStackAt, vscodeScopeStacksPerChar } from "./scopeEquality";
 

@@ -46,7 +46,6 @@ import { usageGroups } from "./WorkspaceSearch";
 import { commonFolder, isInside, joinPath, MAIN_SCRIPT, nameOf, parentOf, scriptsHome } from "./scriptsListing";
 import type WorkspaceFileSystem from "./WorkspaceFileSystem";
 import type WorkspaceLanguageServer from "./WorkspaceLanguageServer";
-import type WorkspaceWindow from "./WorkspaceWindow";
 import workspace from "./WorkspaceStore";
 
 type Deps = {
@@ -76,7 +75,6 @@ type Deps = {
     WorkspaceLanguageServer,
     "getAssetUsage" | "getFileDiagnostics" | "onPublishedDiagnostics" | "getVariantPicture"
   >;
-  window: Pick<WorkspaceWindow, "recordScriptChange" | "recordAssetChange">;
   autoRenameFiles: () => boolean;
 };
 
@@ -335,7 +333,6 @@ export default class WorkspaceAssets {
     const projectId = this.requireProject();
     const path = joinPath(parent, availableName(name, this.siblings(parent)));
     await this._workspace.fs.createFolder(projectId, path);
-    await this._workspace.window.recordAssetChange();
     await this.load();
     return path;
   }
@@ -415,17 +412,12 @@ export default class WorkspaceAssets {
     if (kind === "folder") {
       return this.moveFolder(projectId, path, to);
     }
-    const { window } = this._workspace;
     const renamed = await renameOrReport(path, to, () =>
       renameFile(this._workspace, projectId, path, to),
     );
     if (!renamed.renamed) {
       return path;
     }
-    if (renamed.result.referencesUpdated > 0) {
-      await window.recordScriptChange();
-    }
-    await window.recordAssetChange();
     const also = renamed.result.also ?? [];
     if (also.length) {
       recordMoves(projectId, [{ from: path, to }, ...also], leaf);
@@ -539,11 +531,6 @@ export default class WorkspaceAssets {
       await this.load().catch(() => null);
       throw renameFailure(error);
     }
-    const { window } = this._workspace;
-    if (outcome.referencesUpdated > 0) {
-      await window.recordScriptChange();
-    }
-    await window.recordAssetChange();
     recordMoves(projectId, [...moves, ...outcome.also], label, "Rename", references);
     await this.load();
     showRenamed(title, outcome.referencesUpdated, [
@@ -574,7 +561,6 @@ export default class WorkspaceAssets {
       await this.load().catch(() => null);
       throw renameFailure(error);
     }
-    await this._workspace.window.recordAssetChange();
     recordMoves(projectId, moves, thingsLabel(listing, covered, assetEndings.peek()), "Move");
     await this.load();
     return moves;
@@ -800,7 +786,6 @@ export default class WorkspaceAssets {
       await this.load().catch(() => null);
       throw renameFailure(error);
     }
-    await this._workspace.window.recordAssetChange();
     recordMove(projectId, from, to, true);
     await this.load();
     return to;
@@ -821,7 +806,6 @@ export default class WorkspaceAssets {
     try {
       await moveToTrash(this._workspace.fs, projectId, trashed, label);
     } finally {
-      await this._workspace.window.recordAssetChange();
       await this.load();
     }
   }
@@ -949,9 +933,8 @@ export default class WorkspaceAssets {
     if (!text) {
       throw new NameError("Enter the address the link points to.");
     }
-    const { fs, window } = this._workspace;
+    const { fs } = this._workspace;
     await fs.writeTextDocument({ textDocument: { uri: fs.getFileUri(projectId, path), version: 0, text } });
-    await window.recordAssetChange();
     await this.load();
   }
 
@@ -1010,13 +993,12 @@ export default class WorkspaceAssets {
     data: ArrayBuffer,
     previous: ArrayBuffer,
   ): Promise<{ landed: true; error?: unknown } | { landed: false; unchanged: boolean; error: unknown }> {
-    const { fs, window } = this._workspace;
+    const { fs } = this._workspace;
     try {
       await fs.createFiles({ files: [{ uri, data: data.slice(0) }] });
     } catch (error) {
       const now = await fs.readFile({ file: { uri } }).catch(() => null);
       if (now && sameBytes(now, data)) {
-        await window.recordAssetChange();
         await this.load();
         return { landed: true, error };
       }
@@ -1026,7 +1008,6 @@ export default class WorkspaceAssets {
       }
       return { landed: false, unchanged, error };
     }
-    await window.recordAssetChange();
     await this.load();
     return { landed: true };
   }

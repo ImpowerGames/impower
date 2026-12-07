@@ -1,53 +1,86 @@
 import {
   TOP_LEVEL_START,
   type ProgramAddress,
-  type ProgramLocator,
 } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { rootLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
-import type { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
-import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
+import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
+import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
+import type {
+  Literal,
+  SaveValue,
+  StartFailure,
+  StartPreset,
+  Vm,
+} from "@impower/sparkdown/src/vm";
+
+export type PositionedVm = Pick<Vm, "standing" | "stack" | "start" | "applySaveValues">;
 
 export interface StoryPositions {
-  readonly locator: ProgramLocator;
   previous(): ProgramAddress | undefined;
   current(): ProgramAddress | undefined;
   scene(): string | undefined;
-  stack(): ProgramAddress[];
-  jumpTo(address: ProgramAddress): void;
-  jumpToFlow(flow: string): void;
-  holds(address: ProgramAddress | null | undefined): boolean;
+  stack(): readonly ProgramAddress[];
+  jumpTo(
+    address: ProgramAddress,
+    args?: readonly Literal[],
+    preset?: StartPreset,
+  ): StartFailure | null;
+  startFlow(
+    flow: string,
+    args?: readonly Literal[],
+    preset?: StartPreset,
+  ): StartFailure | null;
 }
 
-const programPositions = (story: ProgramStory): StoryPositions => ({
-  locator: rootLocator(story.root),
-  previous: () => {
-    const address = story.previousAddress;
-    return address >= 0 ? address : undefined;
-  },
-  current: () => {
-    const address = story.currentAddress;
-    return address >= 0 ? address : undefined;
-  },
-  scene: () => {
-    const position = story.state.position;
-    return position ? story.root.sceneOf(position.sequence) : undefined;
-  },
-  stack: () => story.stackAddresses(),
-  jumpTo: (address) => {
-    if (address === TOP_LEVEL_START) {
-      story.ChooseStart();
-    } else {
-      story.ChooseAddress(address);
-    }
-  },
-  jumpToFlow: (flow) => story.ChoosePathString(flow),
-  holds: (address) =>
-    address != null &&
-    story.root.position(chunkOfAddress(address)) !== undefined,
-});
+export const presetOrder = (values: readonly SaveValue[]): SaveValue[] => {
+  const stores = values.map(({ key }) => key).filter((key) => key.startsWith("store:"));
+  const within = (key: string): number =>
+    key.startsWith("store:") ? stores.filter((other) => key.startsWith(`${other}.`)).length : 0;
+  return values
+    .map((value, at) => ({ value, at, within: within(value.key) }))
+    .sort((a, b) => a.within - b.within || a.at - b.at)
+    .map(({ value }) => value);
+};
 
 export const storyPositions = (
-  story: ProgramStory,
-  _program: SparkProgram,
-): StoryPositions => programPositions(story);
+  vm: PositionedVm,
+  root: ProgramRoot,
+): StoryPositions => {
+  const startFlow = (
+    flow: string,
+    args?: readonly Literal[],
+    preset?: StartPreset,
+  ): StartFailure | null => {
+    if (flow === START_FLOW_NAME && !args?.length) {
+      if (preset && preset.values.length > 0) {
+        vm.applySaveValues(presetOrder(preset.values));
+      }
+      return null;
+    }
+    const started = vm.start({ kind: "flow", name: flow, args: args ?? [] }, preset);
+    return started.ok ? null : started.failure;
+  };
+  return {
+    previous: () => vm.standing().previous ?? undefined,
+    current: () => vm.standing().at ?? undefined,
+    scene: () => {
+      const standing = vm.standing();
+      if (standing.status === "stopped" || standing.status === "choosing") {
+        return undefined;
+      }
+      const address = standing.at ?? standing.restsAfter ?? standing.previous;
+      return address === null ? undefined : root.sceneAt(address);
+    },
+    stack: () => vm.stack(),
+    jumpTo: (address, args, preset) => {
+      if (address === TOP_LEVEL_START) {
+        return startFlow(START_FLOW_NAME, args, preset);
+      }
+      const started = vm.start(
+        { kind: "address", address, ...(args ? { args } : {}) },
+        preset,
+      );
+      return started.ok ? null : started.failure;
+    },
+    startFlow,
+  };
+};

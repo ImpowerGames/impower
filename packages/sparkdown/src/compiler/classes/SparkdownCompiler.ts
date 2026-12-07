@@ -45,6 +45,7 @@ import { SparkdownTypechecker } from "../typecheck/SparkdownTypechecker";
 import { configTypecheckSetting, frontMatterTypecheckSetting, unknownModeMessage } from "../typecheck/typecheckSettings";
 import { STDLIB_SIGNATURES } from "../../runtime/StdLibSignatures";
 import { executionWatch } from "../../runtime/ExecutionWatch";
+import { setStructField } from "../../runtime/StructDefinition";
 import { fontFileNameOf } from "../../attributes/fontFileName";
 import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
 import { createBesideImageDefinitions } from "../../attributes/besideSource";
@@ -274,7 +275,8 @@ import type { SparkSelector } from "../types/SparkSelector";
 import { cloneBuiltinStructs } from "../utils/cloneBuiltinStructs";
 import { collectLayerNames } from "../utils/collectLayerNames";
 import { layoutStreams } from "../utils/layoutStreams";
-import { variantLayoutClaims, variantLimitSpan } from "../utils/variantLayouts";
+import { propSpan } from "../utils/propSpan";
+import { unmatchedSpeakers, variantLayoutClaims, variantLimitSpan } from "../utils/variantLayouts";
 import { LayoutVerb } from "../../../language/sparkdown.layout-verbs";
 import { layoutDirectiveTargetNames } from "../utils/layoutDirectiveTargets";
 import { scopeDefineInstances } from "../utils/scopeDefineInstances";
@@ -301,7 +303,16 @@ import {
   usingRefusalOf,
 } from "../utils/clauseWordKind";
 import { closeMatch, closeMatchData, type CloseMatchData } from "../utils/closeMatch";
-import { layoutElementNames, layoutNames, showingNames } from "../utils/layoutElementNames";
+import {
+  imageHolders,
+  layoutElementNames,
+  layoutNames,
+  showingNames,
+  subjectHolds,
+  type ImageHolderEntry,
+} from "../utils/layoutElementNames";
+import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
+import { readStylePictureProp, stylePictureTargets } from "../utils/stylePictureProp";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
 import { selectorRefusalAt } from "../utils/selectorRefusal";
 import { cueVariant } from "../utils/readCue";
@@ -354,7 +365,10 @@ import {
   type MemoCandidate,
 } from "../../program/ProgramResolver";
 import type { ProgramStoryTables } from "../../program/ProgramRoot";
-import type { UnsupportedConstructSite } from "../../program/ChunkStore";
+import type {
+  DeclarationWarning,
+  UnsupportedConstructSite,
+} from "../../program/ChunkStore";
 import { StatementFailure } from "../../program/ProgramEmitter";
 import { unsupportedConstructMessage } from "../utils/unsupportedConstructMessage";
 import { MemoizedStatementNeeded, memoOf } from "../../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
@@ -882,6 +896,7 @@ export class SparkdownCompiler {
   lastProgramBuild?: ProgramBuild & { declarations: number; functions: number };
 
   protected _unsupported?: UnsupportedConstructSite;
+  protected _declarationWarnings: readonly DeclarationWarning[] = [];
   protected _programResolver?: ProgramResolver;
   protected _renamedNames: ParsedObject[] = [];
   protected _namesRolledBack: ParsedObject[] = [];
@@ -1626,6 +1641,7 @@ export class SparkdownCompiler {
     const uri = params.textDocument.uri;
     const startFrom = params.startFrom;
     this._unsupported = undefined;
+    this._declarationWarnings = [];
     this._programResolver?.enterEpoch();
 
     const cached = this._lastCompileResult;
@@ -2029,6 +2045,7 @@ export class SparkdownCompiler {
     this.buildContext(state, program);
     this.populateEngineChannels(program);
     this.populateImageThings(program);
+    this.populateStyleImages(program);
     this.populateMorphChannel(program);
     if (!this._config.skipValidation) {
       this.validateSyntax(program);
@@ -2037,11 +2054,13 @@ export class SparkdownCompiler {
       this.validateMorphs(program);
       this.validateWriteTargets(program);
       this.validateShowingNames(program);
+      this.validateStyleImages(program);
       this.validateAtRuleLists(program);
       this.validateCueVariants(program);
       this.validateClearTargets(program);
       this.validateStreamLayouts(program);
       this.validateVariantLayouts(program);
+      this.validateSpeakerNames(program);
       this.validateLints(program);
       this.validateTypes(program);
       this.validateStores(program);
@@ -2050,6 +2069,8 @@ export class SparkdownCompiler {
       this.reportUnsupportedConstruct(this._unsupported, program, onDiagnostic);
       this._unsupported = undefined;
     }
+    this.reportDeclarationWarnings(this._declarationWarnings, uri, onDiagnostic);
+    this._declarationWarnings = [];
     if (compileThrew) {
       this.reportCompileThrow(thrown, uri, program, onDiagnostic);
     }
@@ -3788,21 +3809,26 @@ export class SparkdownCompiler {
       this._chunkStoreBlocks && this._chunkStore.current
         ? this._chunkStoreChanges
         : undefined;
-    const build = this._chunkStore.build(
-      {
-        flows: flows.flows,
-        declarations: flows.declarations,
-        lineCount,
-        changed,
-        runFiles: runFileRecord(
-          runFiles,
-          projectRootUri(uri),
-          this._config.uriPathsAsWritten,
-        ),
-      },
-      !this._previewing && !flows.unsupported,
-      { ...tables, luauEntry: hasLuauExtension(uri) },
-    );
+    let build: ProgramBuild;
+    try {
+      build = this._chunkStore.build(
+        {
+          flows: flows.flows,
+          declarations: flows.declarations,
+          lineCount,
+          changed,
+          runFiles: runFileRecord(
+            runFiles,
+            projectRootUri(uri),
+            this._config.uriPathsAsWritten,
+          ),
+        },
+        !this._previewing && !flows.unsupported,
+        { ...tables, luauEntry: hasLuauExtension(uri) },
+      );
+    } finally {
+      this._declarationWarnings = this._chunkStore.declarationWarningsLastBuild;
+    }
     if (build.root && this._chunkStore.current === build.root) {
       this._chunkStoreBlocks = this._compilationIds;
       this.completeMemos();
@@ -3868,6 +3894,24 @@ export class SparkdownCompiler {
     onDiagnostic(message, ErrorType.Error, this.lineSource(unsupported.uri, line));
   }
 
+  protected reportDeclarationWarnings(
+    warnings: readonly DeclarationWarning[],
+    uri: string,
+    onDiagnostic: (
+      message: string,
+      type: ErrorType,
+      source: SourceMetadata | null,
+    ) => void,
+  ): void {
+    for (const { message, site } of warnings) {
+      onDiagnostic(
+        `This starting value raised a warning when it ran: ${message}`,
+        ErrorType.Warning,
+        this.lineSource(site?.uri ?? uri, site?.line ?? 0),
+      );
+    }
+  }
+
   protected reportCompileThrow(
     e: unknown,
     uri: string,
@@ -3900,7 +3944,7 @@ export class SparkdownCompiler {
   }
 
   protected lineSource(uri: string, line: number): SourceMetadata {
-    const text = this.documents.get(uri)?.getText().split("\n")[line] ?? "";
+    const text = this.documents.get(uri)?.getLineText(line).replace(/\r?\n$|\r$/, "") ?? "";
     const blank = text.trim() === "";
     return {
       filePath: uri,
@@ -4980,23 +5024,18 @@ export class SparkdownCompiler {
       if (k.startsWith("$")) {
         continue;
       }
-      result[k] =
-        typeof bv === "object" && bv !== null ? structuredClone(bv) : bv;
+      setStructField(
+        result,
+        k,
+        typeof bv === "object" && bv !== null ? structuredClone(bv) : bv,
+      );
     }
     for (const [k, v] of Object.entries(override)) {
-      const bv = (base as Record<string, any>)[k];
-      if (
-        bv != null &&
-        typeof bv === "object" &&
-        !Array.isArray(bv) &&
-        v != null &&
-        typeof v === "object" &&
-        !Array.isArray(v)
-      ) {
-        result[k] = this.inheritDefaults(bv, v);
-      } else {
-        result[k] = v;
-      }
+      setStructField(
+        result,
+        k,
+        Object.hasOwn(base, k) ? this.inheritDefaults(base[k], v) : v,
+      );
     }
     this.yieldSchemeVariants(base, override, result);
     return result;
@@ -5033,7 +5072,7 @@ export class SparkdownCompiler {
         const name = getSparklePropertyName(p);
         if (
           [...overridden].some((o) => name === o || name.startsWith(`${o}-`)) &&
-          !(own != null && typeof own === "object" && p in own)
+          !(own != null && typeof own === "object" && Object.hasOwn(own, p))
         ) {
           delete variant[p];
         }
@@ -5714,6 +5753,56 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "validateShowingNames", uri);
   }
 
+  populateStyleImages(program: SparkProgram) {
+    const found = collectStyleImages(program.context?.["style"]);
+    const sparkle = program.sparkle;
+    const inline = collectInlineImages([sparkle?.layouts, sparkle?.screens, sparkle?.components]);
+    for (const name of inline) {
+      found[name] ??= {};
+    }
+    if (Object.keys(found).length > 0) {
+      program.styleImages = found;
+    } else {
+      delete program.styleImages;
+    }
+  }
+
+  validateStyleImages(program: SparkProgram) {
+    const uri = program.uri;
+    profile("start", this._profilerId, "validateStyleImages", uri);
+    let holders: ImageHolderEntry[] | undefined;
+    for (const scriptUri of Object.keys(program.scripts)) {
+      const doc = this.documents.get(scriptUri);
+      const tree = doc ? this.documents.tree(scriptUri) : undefined;
+      if (!doc || !tree) continue;
+      const read = (from: number, to: number) => doc.read(from, to);
+      tree.iterate({
+        enter: (node) => {
+          if (node.name !== "LuauStructBlockProperty") {
+            return undefined;
+          }
+          const prop = readStylePictureProp(node.node, read);
+          if (prop?.property !== "image") {
+            return false;
+          }
+          holders ??= imageHolders(program);
+          const known = holders;
+          for (const target of stylePictureTargets(node.node, read).filter((subject) => subjectHolds(known, subject) === false)) {
+            ((program.diagnostics ??= {})[scriptUri] ??= []).push({
+              range: doc.range(prop.key.from, prop.key.to),
+              code: "style-image-holder",
+              severity: DiagnosticSeverity.Warning,
+              message: { kind: "markdown", value: `\`${target}\` has no \`image\` to show a picture in.` },
+              source: LANGUAGE_NAME,
+            });
+          }
+          return false;
+        },
+      });
+    }
+    profile("end", this._profilerId, "validateStyleImages", uri);
+  }
+
   validateCueVariants(program: SparkProgram) {
     const uri = program.uri;
     profile("start", this._profilerId, "validateCueVariants", uri);
@@ -5814,6 +5903,29 @@ export class SparkdownCompiler {
       });
     }
     profile("end", this._profilerId, "validateStreamLayouts", uri);
+  }
+
+  validateSpeakerNames(program: SparkProgram) {
+    const uri = program.uri;
+    profile("start", this._profilerId, "validateSpeakerNames", uri);
+    const characters = program.context?.["character"] ?? {};
+    for (const unmatched of unmatchedSpeakers(program.sparkle, characters)) {
+      const span = propSpan(unmatched.prop);
+      if (!span?.file || span.file === BUILTINS_PRELUDE_URI) continue;
+      const doc = this.documents.get(span.file);
+      if (!doc) continue;
+      const at = doc.read(span.from, span.to).lastIndexOf(unmatched.name);
+      const from = at < 0 ? span.from : span.from + at;
+      const to = at < 0 ? span.to : from + unmatched.name.length;
+      ((program.diagnostics ??= {})[span.file] ??= []).push({
+        range: doc.range(from, to),
+        code: "speaker-name",
+        severity: DiagnosticSeverity.Warning,
+        message: { kind: "markdown", value: `No character is named \`${unmatched.name}\`.` },
+        source: LANGUAGE_NAME,
+      });
+    }
+    profile("end", this._profilerId, "validateSpeakerNames", uri);
   }
 
   validateVariantLayouts(program: SparkProgram) {
