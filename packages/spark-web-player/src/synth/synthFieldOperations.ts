@@ -49,7 +49,7 @@ export function applySynthValues(synth: Table, inherited: Table | undefined, val
       if (!isTable(table[key]) && !Array.isArray(table[key])) table[key] = {};
       table = table[key] as Table;
     }
-    table[keys[keys.length - 1]!] = next;
+    table[keys[keys.length - 1]!] = clone(next);
   }
   return result;
 }

@@ -153,6 +153,47 @@ end
     expect(envelopePoints(state()!.target.synth)).toEqual([{ time: 0, level: 0.5, "label-text": "attack", shape: { curve: [1, 2] } }]);
   });
 
+  it("copies an inherited point's untouched numbers exactly when the child edits another field", async () => {
+    const source = story + `define base as synth with
+  envelope = { points = { { time = 0.0451234567891234, level = 1 } } }
+end
+define child as base with
+  volume = 0.4
+end
+`;
+    const { controller, state, text } = setup(source);
+    await controller.select({ uri, line: 6 });
+    expect(await controller.commit(setEnvelopePoint(envelopePoints(state()!.target.synth), false, 0, "level", 0.525))).toBe(true);
+    expect(text()).toContain("  envelope = { points = { { time = 0.0451234567891234, level = 0.525 } } }\nend\n");
+  });
+
+  it("leaves the compiled points alone when a source drag is cancelled after an edit that has not recompiled", async () => {
+    const { controller, state } = setup(story + typewriter);
+    await controller.select({ uri, line: LINE });
+    const points = envelopePoints(state()!.target.synth);
+    expect(await controller.commit(setEnvelopePoint(points, true, 5, "level", 0.5))).toBe(true);
+    controller.draftField({ uri, line: LINE + 16, path: "envelope.points.6.level", value: 0.2 });
+    await vi.waitFor(() => expect(envelopePoints(state()!.draft!.synth)[6]?.level).toBe(0.2));
+    controller.draftField({ uri, line: LINE + 16, path: "envelope.points.6.level", value: null });
+    expect(envelopePoints(state()!.target.synth)[6]).toEqual({ time: 0.046, level: 0.91 });
+    expect(points[6]).toEqual({ time: 0.046, level: 0.91 });
+  });
+
+  it("adds a point on a flat curve at exactly the curve's level", async () => {
+    const level = 0.12345649;
+    const envelope = { offset: 0, attack: 0.01, decay: 0, sustain: 0.09, release: 0 };
+    const flat = [{ time: 0, level }, { time: 0.1, level }];
+    const { point, index } = nextEnvelopePoint(envelope, flat, 5);
+    expect(point).toEqual({ time: 0.05, level });
+    const { controller, state } = setup(story + "define tap as synth with\nend\n");
+    await controller.select({ uri, line: LINE });
+    const base = state()!.target.synth! as Record<string, Record<string, unknown>>;
+    const synth = (points: unknown[]) => ({ ...base, envelope: { ...base["envelope"], ...envelope, level: 1, points } });
+    const was = await seededRender(synth(flat));
+    const now = await seededRender(synth([...flat.slice(0, index), point, ...flat.slice(index)]));
+    expect(largestDifference(was.volume, now.volume)).toBe(0);
+  });
+
   it("moves focus to a control the author can use after removing a point next to a calculated time", async () => {
     const source = story + `define tap as synth with
   envelope = { points = { { time = 0.01 * 2, level = 1 }, { time = 0.1, level = 0 } } }

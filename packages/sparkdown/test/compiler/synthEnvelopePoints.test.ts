@@ -136,6 +136,27 @@ end
     });
   });
 
+  it("writes a copied record's keys, strings and numbers as Luau reads them back", () => {
+    const plain = `define tap as synth with
+  volume = 0.4
+end
+`;
+    const bell = String.fromCharCode(7);
+    const result = edit(plain, [{
+      kind: "set",
+      path: ["envelope", "points"],
+      value: [{ time: 0.0451234567891234, level: 0.5, [`label${bell}`]: `a"b${bell}` }],
+    }]);
+    expect(result).toEqual({
+      text: plain.replace("end\n", `  envelope = { points = { { time = 0.0451234567891234, level = 0.5, ["label\\007"] = "a\\"b\\007" } } }\nend\n`),
+      count: 1,
+    });
+    const { document, tree } = open((result as { text: string }).text);
+    const sources = synthFieldSources(document, defineNodeAt(tree, document, 0)!);
+    expect(sources["envelope.points.0.time"]).toMatchObject({ kind: "literal", value: 0.0451234567891234 });
+    expect(sources[`envelope.points.0.label${bell}`]).toMatchObject({ kind: "literal", value: `a"b${bell}` });
+  });
+
   it("appends a record after the last one and gives that one a separator", () => {
     expect(edit(typewriter, [
       { kind: "insert", path: ["envelope", "points"], index: 10, value: { time: 0.08, level: 0 } },

@@ -14,6 +14,9 @@ import { readLuauExpressionAfter, readLuauTrivia } from "../typecheck/readLuauAs
 import type { Range } from "../types/SparkDiagnostic";
 import { findWithin } from "./declarationOnly";
 import { formatSynthNumber } from "./formatSynthNumber";
+import { isLuauName } from "./luauName";
+import { RESERVED } from "./luauReservedWords";
+import { quoteLuauString } from "./quoteLuauString";
 import { asSynthDeclaration, defineDeclarationAt, readPropertyKey } from "./synthDeclarationAt";
 import type { SparkProgram } from "../types/SparkProgram";
 
@@ -208,21 +211,21 @@ export function synthFieldSources(document: SparkdownDocument, define: SyntaxNod
 
 function valueText(value: SynthSetValue, step?: number, previous?: string): string {
   if (typeof value === "number") return formatSynthNumber(value, step, previous);
+  return writtenText(value);
+}
+
+function writtenText(value: SynthSetValue): string {
+  if (typeof value === "number") return Object.is(value, -0) ? "0" : String(value);
   if (typeof value === "boolean") return String(value);
-  if (typeof value === "string") return JSON.stringify(value);
+  if (typeof value === "string") return quoteLuauString(value);
   const entries = isList(value)
-    ? value.map((item) => valueText(item))
-    : Object.entries(value).map(([key, item]) => `${keyText(key)} = ${valueText(item)}`);
+    ? value.map(writtenText)
+    : Object.entries(value).map(([key, item]) => `${keyText(key)} = ${writtenText(item)}`);
   return entries.length ? `{ ${entries.join(", ")} }` : "{}";
 }
 
-const LUAU_KEYWORDS = new Set([
-  "and", "break", "continue", "do", "else", "elseif", "end", "false", "for", "function", "if", "in",
-  "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
-]);
-
 const keyText = (key: string) =>
-  /^[A-Za-z_][A-Za-z0-9_]*$/.test(key) && !LUAU_KEYWORDS.has(key) ? key : `[${JSON.stringify(key)}]`;
+  isLuauName(key) && !RESERVED.has(key) ? key : `[${quoteLuauString(key)}]`;
 
 const isList = (value: SynthSetValue): value is readonly SynthSetValue[] => Array.isArray(value);
 

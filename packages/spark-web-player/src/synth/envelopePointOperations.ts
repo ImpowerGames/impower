@@ -20,6 +20,8 @@ const isNumber = (value: unknown): value is number => typeof value === "number" 
 
 const round = (value: number) => +value.toFixed(6);
 
+const significant = (value: number) => +value.toPrecision(12);
+
 export function envelopePoints(synth: unknown): EnvelopePoint[] {
   const points = valueAt(synth, POINTS_PATH);
   return Array.isArray(points)
@@ -59,8 +61,9 @@ export function setEnvelopePoint(
   local: boolean,
   index: number,
   key: PointKey,
-  value: number,
+  entered: number,
 ): SynthChange {
+  const value = significant(entered);
   const next = points.map((point, i) => (i === index ? { ...point, [key]: value } : point));
   return {
     label: `Change envelope point ${index + 1} ${key}`,
@@ -89,7 +92,7 @@ export function nextEnvelopePoint(envelope: unknown, points: EnvelopePoint[], ma
         time = round(stops[i - 1]! + gap / 2);
       }
     }
-    level = round(envelopePointLevel(curve, envelopePointIndex(curve, time), time));
+    level = significant(envelopePointLevel(curve, envelopePointIndex(curve, time), time));
   }
   const after = points.findIndex((point) => isNumber(point["time"]) && point["time"] > time);
   return { index: after < 0 ? points.length : after, point: { time, level } };
