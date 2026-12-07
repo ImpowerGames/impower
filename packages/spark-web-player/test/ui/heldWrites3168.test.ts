@@ -129,6 +129,48 @@ describe("a line written ahead and held (I-3168, I-3210)", () => {
   });
 });
 
+describe("a held line released to its element and to one that holds nothing yet (I-3168)", () => {
+  const towards = (target: string, flags: { instant: boolean; held?: boolean }, time?: number) =>
+    WriteTextMessage.type.request({
+      ...line(flags, time).params,
+      target,
+    } as any);
+
+  const twoPlaces = () => {
+    const page = makePage();
+    page.overlay.innerHTML = `<div id="draft" class="dialogue draft"><div class="text"></div></div><div id="mirror" class="dialogue mirror"><div class="text"></div></div>`;
+    const lettersOf = (id: string) => Array.from(page.overlay.querySelectorAll(`#${id} .text .text_letter`));
+    return { page, lettersOf };
+  };
+
+  test("types the held copy in place and writes the other element once, with no second copy in the held one", async () => {
+    const { page, lettersOf } = twoPlaces();
+    await page.send(beat([towards("draft", { instant: false, held: true })]));
+    expect(lettersOf("draft")).toHaveLength(TEXT.length);
+    const held = lettersOf("draft");
+    await page.send(beat([towards("dialogue", { instant: false }, page.now())], page.now()));
+    expect(lettersOf("draft")).toEqual(held);
+    expect(lettersOf("mirror")).toHaveLength(TEXT.length);
+    page.frame(450);
+    const typed = held.filter((letter) => {
+      const reveal = (letter as any).__sdReveal as TimedAnimation | undefined;
+      return reveal?.currentTime != null && reveal.currentTime >= Number(reveal.effect.timing.delay ?? 0) - 1e-6;
+    }).length;
+    expect(typed).toBeGreaterThan(1);
+    expect(typed).toBeLessThan(TEXT.length);
+  });
+
+  test("shows the held copy at once and writes the other element once when the release is instant", async () => {
+    const { page, lettersOf } = twoPlaces();
+    await page.send(beat([towards("draft", { instant: false, held: true })]));
+    const held = lettersOf("draft");
+    await page.send(beat([towards("dialogue", { instant: true })]));
+    expect(lettersOf("draft")).toEqual(held);
+    expect(lettersOf("mirror")).toHaveLength(TEXT.length);
+    expect(page.revealed()).toBe(2 * TEXT.length);
+  });
+});
+
 describe("a write identical to what an element shows, with the same flags (I-3168)", () => {
   test("is skipped: the letters the first write drew stay in place", async () => {
     const page = makePage();
@@ -166,6 +208,17 @@ describe("an element created again with the same id (I-3168)", () => {
     await page.request(create());
     expect((page.ui as any).getElement("draft")).toBe(draft);
     expect(draft.hasAttribute("data-held-room")).toBe(false);
+  });
+
+  test("keeps the class its name gives it when an update changed the class", async () => {
+    const page = makePage();
+    await page.request(create());
+    await page.request(
+      UpdateElementMessage.type.request({ element: "draft", attributes: { class: "draft expanded" } } as any),
+    );
+    await page.request(create());
+    const draft = (page.ui as any).getElement("draft") as HTMLElement;
+    expect(draft.classList.contains("draft")).toBe(true);
   });
 
   test("loses it after a second identical create too, and keeps an attribute the create itself carries", async () => {

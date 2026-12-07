@@ -232,7 +232,12 @@ const PLAYER_ELEMENT = "spark-web-player";
 
 const updatedOnly = (el: Element, created: Record<string, unknown> | null | undefined): string[] =>
   [...(((el as any).__sdUpdatedAttrs as Set<string> | undefined) ?? [])].filter(
-    (name) => name !== PRESENCE_ATTRIBUTE && !(created && name in created) && el.hasAttribute(name),
+    (name) =>
+      name !== PRESENCE_ATTRIBUTE &&
+      name !== "class" &&
+      name !== "id" &&
+      !(created && name in created) &&
+      el.hasAttribute(name),
   );
 
 
@@ -2945,7 +2950,7 @@ export default class UIManager extends Manager {
     decision?: WriteDecision,
     held = false,
   ) {
-    const targetEls = this.writeTargets(target, elements);
+    let targetEls = this.writeTargets(target, elements);
     const stale = this._passBegun
       ? targetEls.filter((el) => this._staleTextTargets.has(el))
       : [];
@@ -2991,6 +2996,25 @@ export default class UIManager extends Manager {
         this.startHeldReveal(targetEls, startTime);
       }
       return;
+    }
+    const resumed =
+      decision === "rebuild" || held || instructions.length === 0
+        ? []
+        : targetEls.filter((el) => (el as any).__sdHeldReveal && holds(el));
+    if (resumed.length > 0) {
+      if (instant) {
+        for (const el of resumed) {
+          delete (el as any).__sdHeldReveal;
+          this.revealAtOnce(el);
+          (el as any).__sdTxtAtOnce = true;
+        }
+      } else {
+        this.startHeldReveal(resumed, startTime);
+      }
+      targetEls = targetEls.filter((el) => !resumed.includes(el));
+      if (targetEls.length === 0) {
+        return;
+      }
     }
     for (const el of targetEls) {
       if (

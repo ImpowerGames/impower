@@ -223,15 +223,47 @@ layout phone in handset_screen {
   "",
 );
 
-const openPage = async (source: string) => {
+const openPage = async (source: string, browserClock = false) => {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   const page = await context.newPage();
   page.on("pageerror", (error) => console.error(error.message));
   await page.goto(pathToFileURL(join(outDir, "page.html")).href);
   await page.waitForFunction(() => "heldRoomProbe" in window);
-  const first = await call<Sample>(page, "start", source, css, "position: relative; width: 640px; height: 480px;");
+  const first = await call<Sample>(
+    page,
+    "start",
+    source,
+    css,
+    "position: relative; width: 640px; height: 480px;",
+    browserClock,
+  );
   return { page, first };
 };
+
+describe("in Chromium, on the browser's clock, a reserved message of a gathered run (I-3210)", () => {
+  test("is laid out with no letter revealed while reserved, and types out letter by letter once its line starts", async () => {
+    const { page, first } = await openPage(EXAMPLE, true);
+    try {
+      const doors = (sample: Sample) => sample.entries.find((e) => e.text === "doors locked")!;
+      const reserved = doors(first);
+      expect(reserved.visibility).toBe("hidden");
+      expect(reserved.letters).toBe("doors locked".length);
+      expect(reserved.typed).toBe(0);
+      const counts = [doors(await call<Sample>(page, "untilMessageShows", "doors locked")).typed];
+      for (let i = 0; i < 40 && counts.at(-1)! < reserved.letters; i += 1) {
+        await call(page, "tick", 20);
+        const now = doors(await call<Sample>(page, "sample"));
+        if (now.visibility === "visible") {
+          counts.push(now.typed);
+        }
+      }
+      expect(counts.some((count) => count > 0 && count < reserved.letters)).toBe(true);
+      expect(counts.at(-1)).toBe(reserved.letters);
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+});
 
 describe("in Chromium, a held reply strip across saves and screens (I-3168)", () => {
   test("restoring a save where the room is held, twice, and then one where the reply was typed shows the reply", async () => {

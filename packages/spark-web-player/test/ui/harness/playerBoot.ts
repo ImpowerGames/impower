@@ -53,6 +53,7 @@ export async function bootPlayer(
   css: string,
   frameStyle: string,
   connected: (ui: any) => void = () => {},
+  now: () => number = () => 0,
 ): Promise<BootedPlayer> {
   const program = compile(source);
   document.body.innerHTML = `<style>${css}</style><spark-web-player><div id="game" style="${frameStyle}"><div id="game-ui" style="position: absolute; inset: 0;"></div></div></spark-web-player>`;
@@ -62,7 +63,7 @@ export async function bootPlayer(
     program,
     previewFrom: { file: MAIN_URI, line: 0 },
     composeBeats: true,
-    now: () => 0,
+    now,
     setTimeout: ((fn: Function, ms?: number, ...args: unknown[]) => {
       if (ms != null && ms > 0) {
         pending.push(() => fn(...args));

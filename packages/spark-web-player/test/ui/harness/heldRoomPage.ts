@@ -43,8 +43,14 @@ async function tick(ms: number) {
   await frame();
 }
 
-async function start(source: string, css: string, frameStyle: string) {
-  ({ game, ui } = await bootPlayer(source, css, frameStyle));
+async function start(source: string, css: string, frameStyle: string, browserClock = false) {
+  ({ game, ui } = await bootPlayer(
+    source,
+    css,
+    frameStyle,
+    undefined,
+    browserClock ? () => performance.now() : undefined,
+  ));
   for (let i = 0; i < 10 && !shown(); i += 1) {
     await tick(0);
   }
