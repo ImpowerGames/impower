@@ -404,3 +404,165 @@ describe("a bottom-stacking stream that clears, in saves, a step back and the pr
     expect(placed(h)).toEqual(["one", "two"]);
   });
 });
+
+describe("a clear's leave, with entries that remount, a line that is abandoned and a second clear (I-3169)", () => {
+  const BOUNDARIES = `define RAFFLES as character with
+  name = "RAFFLES"
+end
+
+define BUNNY as character with
+  name = "BUNNY"
+end
+
+store alternate = false
+
+component incoming {
+  if alternate then
+    dialogue.bubble.alternate {
+      text
+      continue_indicator { text "continue" }
+    }
+  else
+    dialogue.bubble.original {
+      text
+      continue_indicator { text "continue" }
+    }
+  end
+}
+
+layout phone {
+  stream {
+    incoming.dialogue
+  }
+}
+
+style bubble {
+  transition = layout 0.38s
+  @hide { opacity = 0; transition-duration = 0.22s }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.2s
+  stack = bottom
+  carry = 1
+}
+
+scene start
+  [[open phone]]
+  RAFFLES: one
+  RAFFLES: two
+  BUNNY: kept .. >
+  [[clear phone]] BUNNY: .. and more
+end
+`;
+
+  async function clearAfter(source: string, at: string, before?: (h: Harness) => void) {
+    const h = await start(source);
+    for (let i = 0; i < 100 && !(shown(h) === at && coordinator(h)?._finishedExecution); i += 1) {
+      h.releasePresence();
+      h.releaseLayout();
+      await tick(h, 100);
+    }
+    expect(shown(h)).toBe(at);
+    expect(coordinator(h)?._finishedExecution).toBe(true);
+    before?.(h);
+    h.reset();
+    await press(h);
+    for (let i = 0; i < 10; i += 1) {
+      await tick(h, 0);
+    }
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    return h;
+  }
+
+  const remountBranches = async (h: Harness) => {
+    (h.game.story as any).variablesState.$("alternate", true);
+    h.game.module.ui.refreshLayouts();
+    await flushMicrotasks(30);
+  };
+
+  const writtenTo = (h: Harness, id: string): string[] =>
+    wire(h.messages)
+      .filter((m: any) => m?.method === "ui/write-text" && m.params.elements?.includes(id))
+      .map((m: any) => m.params.instructions.map((i: any) => i.text).join(""));
+
+  test("a carried entry the next line continues gets its old text on a root that replaces it during the leave", async () => {
+    const h = await clearAfter(BOUNDARIES, "kept");
+    expect(shown(h)).toBe("kept and more");
+    await remountBranches(h);
+    const replacement = wire(h.messages).find(
+      (m: any) => m?.method === "ui/create" && m.params.name === "dialogue bubble alternate",
+    );
+    expect(replacement).toBeDefined();
+    expect(wire(h.messages).some((m: any) => m?.method === "ui/destroy")).toBe(false);
+    expect(writtenTo(h, replacement.params.element)).toContain("kept");
+    expect(writtenTo(h, replacement.params.element)).not.toContain("kept and more");
+  });
+
+  test("a line that starts while a clear's entries are still leaving does not bring in the next page before they are removed", async () => {
+    const h = await clearAfter(BOUNDARIES, "kept");
+    const leaving = h
+      .heldPresence()
+      .flatMap((m: any) => m.params.effects)
+      .filter((effect: any) => effect.presence === "hide")
+      .map((effect: any) => effect.element);
+    expect(leaving.length).toBeGreaterThan(0);
+    void (h.game.module.ui as any).beginLine(h.game.context.system.now());
+    await flushMicrotasks(30);
+    expect(
+      wire(h.messages).filter((m: any) => m?.method === "ui/destroy" && leaving.includes(m.params.element)),
+    ).toEqual([]);
+    expect(
+      wire(h.messages).filter((m: any) => m?.method === "ui/update" && m.params.attributes?.["data-carried"] === ""),
+    ).toEqual([]);
+  });
+
+  test("a continued carried entry takes the next line's saved styles, such as its hidden continue indicator, as the page turns", async () => {
+    let indicator = "";
+    const h = await clearAfter(BOUNDARIES, "kept", (h) => {
+      const ui = h.game.module.ui as any;
+      const [kept] = ui.collectNodes(mountOf(h).entries.at(-1).group);
+      const [element] = ui.searchForAll(kept, "continue_indicator");
+      indicator = element.id;
+      expect(lastSent(h, indicator, "style", "opacity")).toBe("1");
+    });
+    h.releasePresence();
+    h.releaseLayout();
+    await flushMicrotasks(40);
+    expect(lastSent(h, indicator, "style", "opacity")).toBe("0");
+  });
+
+  test("an entry carried through two clears keeps its carried mark on a root that replaces it during the second leave", async () => {
+    const source = BOUNDARIES.replace("carry = 1", "carry = 2")
+      .replace("BUNNY: kept .. >", "BUNNY: kept >")
+      .replace("BUNNY: .. and more", "BUNNY: last >\n  [[clear phone]] RAFFLES: next");
+    const h = await clearAfter(source, "kept");
+    for (let i = 0; i < 100 && !(shown(h) === "last" && coordinator(h)?._finishedExecution); i += 1) {
+      h.releasePresence();
+      h.releaseLayout();
+      await tick(h, 100);
+    }
+    expect(shown(h)).toBe("last");
+    const ui = h.game.module.ui as any;
+    const kept = ui.collectNodes(mountOf(h).entries[1].group)[0].id;
+    expect(lastSent(h, kept, "attributes", "data-carried")).toBe("");
+    h.reset();
+    await press(h);
+    for (let i = 0; i < 10; i += 1) {
+      await tick(h, 0);
+    }
+    expect(shown(h)).toBe("next");
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    await remountBranches(h);
+    const replacement = wire(h.messages).find(
+      (m: any) =>
+        m?.method === "ui/create" &&
+        m.params.name === "dialogue bubble alternate" &&
+        writtenTo(h, m.params.element).includes("kept"),
+    )?.params.element;
+    expect(replacement).toBeDefined();
+    expect(replacement).not.toBe(kept);
+    expect(lastSent(h, replacement, "attributes", "data-carried")).toBe("");
+  });
+});
