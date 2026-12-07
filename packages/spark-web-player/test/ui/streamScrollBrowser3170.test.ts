@@ -403,15 +403,17 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
     const page = await open();
     try {
       await follow(page, 6);
-      const second = await call<StreamEntry>(page, "streamEntry", 0, message(2));
-      expect(second.top, "message 2 has a place").not.toBeNull();
-      await call(page, "read", second.scrollTop + second.top!);
-      expectRead(await call<StreamEntry>(page, "streamEntry", 0, message(2)), 0, "message 2 at the top of the box");
-      const third = await call<StreamEntry>(page, "streamEntry", 0, message(3));
-      expect(third.visibility, "message 3 is shown").toBe("visible");
-      const at = third.top!;
-      await call(page, "hide", 0, message(2));
-      expectRead(await call<StreamEntry>(page, "streamEntry", 0, message(3)), at, "message 3 once message 2 is no longer laid out");
+      await call(page, "click");
+      await follow(page, 10);
+      const fifth = await call<StreamEntry>(page, "streamEntry", 0, message(5));
+      expect(fifth.top, "message 5 has a place").not.toBeNull();
+      await call(page, "read", fifth.scrollTop + fifth.top!);
+      expectRead(await call<StreamEntry>(page, "streamEntry", 0, message(5)), 0, "message 5 at the top of the box");
+      const sixth = await call<StreamEntry>(page, "streamEntry", 0, message(6));
+      expect(sixth.visibility, "message 6 is shown").toBe("visible");
+      const at = sixth.top!;
+      await call(page, "hide", 0, message(5));
+      expectRead(await call<StreamEntry>(page, "streamEntry", 0, message(6)), at, "message 6 once message 5 is no longer laid out");
     } finally {
       await page.context().close();
     }
