@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { runHandoff,checkReviewRound,plannedReviewerPending,verifyNativeReviewResult,validateReviewRecovery,validateNativeReviewArgs,configuredRoute,validateSlotWait,checkCrossVendor } from './agent-handoff.mjs';
 import { reviewerEnvironment } from './reviewer-security.mjs';
 import { executionCommands } from './reviewer-execution.mjs';
-import { checkWriterEffort } from './reviewer-defaults.mjs';
+import { checkWriterEffort,canonicalPlanModels } from './reviewer-defaults.mjs';
 import { verifyClaimConfiguration } from './continuation-host.mjs';
 import { processIdentity } from '../../scripts/reviewer-slots.mjs';
 import { reviewJobRoot,assertInsideJobRoot,assertWalkedJobState } from './review-job-root.mjs';
@@ -35,6 +35,7 @@ export function validateReviewPlan(input,{validateArgs=validateNativeReviewArgs,
   const plan=structuredClone(input);
   if(!path.isAbsolute(plan.worktree)||!path.isAbsolute(plan.jobDir))throw new Error('Absolute worktree and private jobDir required');
   plan.worktree=fs.realpathSync.native(plan.worktree);plan.jobDir=path.resolve(plan.jobDir);
+  canonicalPlanModels(plan,plan.worktree);
   plan.commonGit=git(plan.worktree,['rev-parse','--path-format=absolute','--git-common-dir']);
   if(!/^[a-f0-9]{40}$/.test(plan.head??'')||!/^[a-f0-9]{40}$/.test(plan.base??''))throw new Error('Full frozen head and base required');
   if(!Number.isSafeInteger(plan.pr)||plan.pr<1||!plan.writer||!plan.reviewer||configuredRoute(plan.writer)===configuredRoute(plan.reviewer))throw new Error('PR and distinct explicit model routes required');
@@ -76,7 +77,7 @@ export function validateReviewPlan(input,{validateArgs=validateNativeReviewArgs,
   }
   assertInsideJobRoot([['jobDir',plan.jobDir],...plan.reviews.flatMap(review=>[[`review ${review.id} prompt`,review.prompt],...(review.permissions?.cwd!==undefined?[[`review ${review.id} reviewer directory`,review.permissions.cwd]]:[])])],jobRoot??reviewJobRoot(plan.worktree),`in pr-${plan.pr}${path.sep}round-${plan.round}`);
   assertWalkedJobState([['jobDir',plan.jobDir,'directory']],jobRoot??reviewJobRoot(plan.worktree));
-  checkCrossVendor(plan,jobRoot??reviewJobRoot(plan.worktree));
+  checkCrossVendor(plan,jobRoot??reviewJobRoot(plan.worktree),Date.now(),{platform:process.platform,supervised:true});
   assertFrozen(plan);
   return plan;
 }

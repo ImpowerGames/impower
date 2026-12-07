@@ -38,7 +38,7 @@ try {
   Object.assign(process.env, ambient);
   const repo = path.join(scratch, "repo");
   fs.mkdirSync(path.join(repo, ".claude"), { recursive: true });
-  fs.copyFileSync(path.join(root, ".claude", "reviewer-defaults.json"), path.join(repo, ".claude", "reviewer-defaults.json"));
+  for (const name of ["reviewer-defaults.json", "reviewer-models.json"]) fs.copyFileSync(path.join(root, ".claude", name), path.join(repo, ".claude", name));
   const git = (...args) => childProcess.execFileSync("git", args, { cwd: repo, encoding: "utf8", windowsHide: true });
   git("init", "--quiet");
   git("add", ".");
@@ -249,6 +249,20 @@ try {
       assert.deepEqual(fs.readdirSync(slots), [], "the slot is released after confirmed exit");
       assert.ok(outcome);
       console.log("PASS: the launcher runs an Antigravity stand-in from its private directory with the hooks in place, verifies its stream and transcript, writes the report from the result row and journals the conversation");
+    }
+
+    {
+      const run = planFor("resolved", { plan: { writer: "opus", writerEffort: effort, reviewer: undefined }, step: { model: undefined, effort: undefined, args: args.slice(4) } });
+      spawned.length = 0;
+      stub();
+      try { await runHandoff(run.file, { slotRoot: path.join(scratch, "resolved-slots") }); } finally { restore(); }
+      const rows = fs.readFileSync(run.journal, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+      const launching = rows.find((row) => row.event === "launching");
+      assert.deepEqual([launching.model, launching.reviewerEffort], [model, effort], "a Claude writer with no reviewer named launches Neon at the writer's effort");
+      assert.deepEqual(launching.reviewerResolved, { writerFamily: "opus", writerEffort: effort, reviewerFamily: "neon", reviewerEffort: effort, tier: "middle" });
+      assert.deepEqual(spawned.map(({ argv }) => argv), [args, args], "the resolved model and effort lead the declared grammar");
+      assert.ok(rows.some((row) => row.event === "completed"));
+      console.log("PASS: a Claude writer named by family with no reviewer resolves to the Gemini reviewer of its tier at its effort, and the launcher runs it");
     }
 
     {

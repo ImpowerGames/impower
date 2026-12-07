@@ -9,7 +9,7 @@ import { reserveReviewerSlot, releaseReviewerSlot, processIdentity, reviewerSlot
 import { withJob,retryBusy,git,failureDetails,sameIdentity } from './review-job-store.mjs';
 import { verifyCodexReviewResult,validateCodexReviewer,verifyReviewerExecutable,validateAgyReviewer,verifyAgyReviewResult,agyReportName,geminiLinuxFollowUp,byteOrderMark } from './native-reviewer.mjs';
 import {nativeReviewerEnvironment,protectPrivatePath,nativeCodexArgs,codexReviewMode,discardReviewerState} from './reviewer-security.mjs';
-import { resolveReviewer, applyResolvedReviewer, routeVendor, geminiReviewerModels } from "./reviewer-defaults.mjs";
+import { resolveReviewer, applyResolvedReviewer, routeVendor, geminiReviewerModels, canonicalPlanModels, readUsageLimits, routeUnavailable, usageLimitPattern, resolvedRow } from "./reviewer-defaults.mjs";
 import { reviewJobRoot, assertInsideJobRoot, assertWalkedJobState, reviewJobFiles } from "./review-job-root.mjs";
 import { validateExecutionShape, executionCommands, startExecutionService, executionClientCommand } from "./reviewer-execution.mjs";
 import { installFingerprint, installChanges } from "./reviewed-install.mjs";
@@ -1125,14 +1125,13 @@ export function exitFailure(name, output, diagnostics) {
   return new Error(`Role ${name} failed${found ? `; route unavailable: ${found}` : ""}; inspect ${output}`);
 }
 
-const usageLimitPattern = /hit your .*limit|usage limit|rate limit|too many requests|\b429\s+too many|(status|http|error)\W{0,3}429\b|quota exceeded|exceeded .*quota/i;
-export const usageLimitWindowMs = 6 * 60 * 60 * 1000;
+const reviewerVendorNames = ["claude", "gemini", "codex"];
 
-export function checkCrossVendor(config, root, now = Date.now()) {
-  const vendor = routeVendor(config.writer);
+export function checkCrossVendor(config, root, now = Date.now(), setting = {}) {
+  const vendor = routeVendor(String(config.writer ?? ""));
   const evidence = config.usageLimitJournal;
   const authorization = config.sameVendorAuthorization;
-  if (vendor === null || vendor !== routeVendor(config.reviewer)) {
+  if (vendor === null || vendor !== routeVendor(String(config.reviewer ?? ""))) {
     if (evidence !== undefined || authorization !== undefined) throw new Error("usageLimitJournal and sameVendorAuthorization apply only to a reviewer of the writer's vendor");
     return undefined;
   }
@@ -1141,19 +1140,16 @@ export function checkCrossVendor(config, root, now = Date.now()) {
     if (evidence !== undefined) throw new Error("Supply usageLimitJournal or sameVendorAuthorization, not both");
     return { sameVendorAuthorization: authorization };
   }
-  const refuse = (why) => new Error(`Reviewer ${config.reviewer} shares the writer's vendor, which is allowed only after the cross-vendor default was blocked by a usage limit, or on the user's explicit request carried in sameVendorAuthorization: ${why}`);
-  if (typeof evidence !== "string" || !path.isAbsolute(evidence)) throw refuse("launch the cross-vendor default first and, if its journal ends blocked by a usage limit, supply that journal's absolute path as usageLimitJournal");
-  assertInsideJobRoot([["usageLimitJournal", evidence]], root, "the blocked cross-vendor plan's journal");
-  let rows;
-  try { rows = fs.readFileSync(evidence, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)); }
-  catch (error) { throw refuse(`usageLimitJournal ${evidence} is unreadable (${error.message})`); }
-  const launch = rows.findLastIndex((row) => row.event === "launching" && row.role === "review" && ![null, vendor].includes(routeVendor(String(row.model ?? ""))));
-  if (launch < 0) throw refuse(`${evidence} records no cross-vendor reviewer launch`);
-  const blocked = rows.slice(launch + 1).find((row) => row.event === "blocked");
-  if (!blocked || !usageLimitPattern.test(blocked.reason ?? "")) throw refuse(`${evidence} does not end blocked by a usage limit${blocked ? ` (${String(blocked.reason).slice(0, 200)})` : ""}; any other failure is fixed or reported, not reviewed around`);
-  const age = now - Date.parse(blocked.time);
-  if (!(age >= 0 && age <= usageLimitWindowMs)) throw refuse(`${evidence} was blocked at ${blocked.time}, more than ${usageLimitWindowMs / 3600000} hours ago; launch the cross-vendor default again`);
-  return { usageLimitJournal: evidence, usageLimitRoute: rows[launch].model, usageLimitReason: blocked.reason, usageLimitTime: blocked.time };
+  const refuse = (why) => new Error(`Reviewer ${config.reviewer} shares the writer's vendor, which is allowed only when both other vendors are blocked by a usage limit or have no route here, or on the user's explicit request carried in sameVendorAuthorization: ${why}`);
+  const others = reviewerVendorNames.filter((name) => name !== vendor);
+  const noRoute = others.map((name) => [name, routeUnavailable(name, setting)]).filter(([, detail]) => detail);
+  if (evidence === undefined && noRoute.length < others.length) throw refuse("launch the cross-vendor default first and, if its journal ends blocked by a usage limit, supply that journal's absolute path as usageLimitJournal");
+  let usageLimits;
+  try { usageLimits = readUsageLimits(config, root, now); }
+  catch (error) { throw refuse(error.message); }
+  const missing = others.find((name) => !usageLimits.some((entry) => entry.vendor === name) && !noRoute.some(([unrouted]) => unrouted === name));
+  if (missing) throw refuse(`no usage-limit evidence for ${missing}; a named same-vendor reviewer needs evidence for each other vendor that has a route here`);
+  return { usageLimits, ...(noRoute.length ? { noRoute: Object.fromEntries(noRoute) } : {}) };
 }
 
 export async function probeReviewerRoute(step, args, { cwd, env, timeoutMs = 120000, onUnconfirmedExit = () => {} }) {
@@ -1201,7 +1197,7 @@ export async function probeReviewerRoute(step, args, { cwd, env, timeoutMs = 120
   if (!codex) {
     try { version = `; installed CLI ${execFileSync(step.executable, ["--version"], { encoding: "utf8", timeout: 15000, windowsHide: true }).trim()}`; } catch {}
   }
-  throw new Error(`Reviewer route ${step.model} unavailable before slot reservation: ${detail || `exit code ${code}`}${version}; ${usageLimitPattern.test(detail ?? "") ? "wait for the limit to reset, or name this plan's journal as usageLimitJournal in a plan for a same-vendor reviewer" : "repair the route or wait for it to recover; this failure does not permit a same-vendor reviewer"}`);
+  throw new Error(`Reviewer route ${step.model} unavailable before slot reservation: ${detail || `exit code ${code}`}${version}; ${usageLimitPattern.test(detail ?? "") ? "wait for the limit to reset, or add this plan's journal to usageLimitJournal in a new plan, which takes the next reviewer vendor" : "repair the route or wait for it to recover; this failure does not permit another reviewer vendor"}`);
 }
 
 export function withholdCodexAuthSecrets(config, env = process.env) {
@@ -1230,12 +1226,15 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
   const root = jobRoot ?? reviewJobRoot(cwd);
   assertInsideJobRoot([["plan file", configFile], ["journal", journal], ...Object.entries(config.steps).flatMap(([name, step]) => [[`step ${name} prompt`, step?.prompt], ...(step?.permissions?.cwd !== undefined ? [[`step ${name} reviewer directory`, step.permissions.cwd]] : [])])], root, `in pr-${config.pr}${path.sep}round-<R>`);
   assertWalkedJobState([["plan file", configFile, "file"], ["journal", journal, "file"]], root);
-  const selection = resolveReviewer(config, cwd);
+  canonicalPlanModels(config, cwd);
+  const setting = { platform: process.platform, supervised: Boolean(automaticJob), coordinatorPosts: config.reportPosting === "coordinator" };
+  const usageLimits = config.reviewer === undefined ? readUsageLimits(config, root) : [];
+  const selection = resolveReviewer(config, cwd, { usageLimits, setting });
   config.reviewer = selection.reviewer;
   if (!config.writer || !config.reviewer || configuredRoute(config.writer) === configuredRoute(config.reviewer)) throw new Error("Supply distinct writer and reviewer model routes");
   if (selection.resolved) for (const [name, step] of Object.entries(config.steps)) if (step.role === "review") config.steps[name] = applyResolvedReviewer(step, selection);
-  const sameVendor = checkCrossVendor(config, root);
-  const reviewerRow = { ...(selection.resolved ? { reviewerEffort: selection.reviewerEffort, reviewerResolved: { writerEffort: config.writerEffort, rowWriterEffort: selection.rowWriterEffort, matchedOn: selection.matchedOn, ticketEffort: selection.ticketEffort, fallback: selection.fallback, index: selection.index } } : {}), ...(sameVendor ? { sameVendor } : {}) };
+  const sameVendor = selection.resolved ? undefined : checkCrossVendor(config, root, Date.now(), setting);
+  const reviewerRow = { ...(selection.resolved ? { reviewerEffort: selection.reviewerEffort, reviewerResolved: resolvedRow(selection) } : {}), ...(sameVendor ? { sameVendor } : {}) };
   const reviewRoundLimit = config.reviewRoundLimit ?? 3;
   let finalCorrections = validateReviewRecovery(config);
   if (!Number.isInteger(config.maxSteps) || config.maxSteps < 1 || config.maxSteps > 30) throw new Error("maxSteps must be 1..30");

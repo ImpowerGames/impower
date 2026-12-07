@@ -5,10 +5,10 @@ import {execFileSync} from 'node:child_process';
 import {git} from './review-job-store.mjs';
 import {assertReviewerDirectory} from './review-job-root.mjs';
 import {validateCodexSandboxStorage,validateCodexAuthHome,readCodexAuthSecret,codexReviewMode,isSupportedCodexVersion,minimumCodexVersion,minimumFullAccessCodexVersion} from './reviewer-security.mjs';
+import {geminiLinuxFollowUp} from './reviewer-defaults.mjs';
+export {geminiLinuxFollowUp,geminiSupervisedFollowUp} from './reviewer-defaults.mjs';
 
 export const minimumAgyVersion='1.5.25';
-export const geminiLinuxFollowUp='ImpowerGames/impower-internal#3217';
-export const geminiSupervisedFollowUp='ImpowerGames/impower-internal#3218';
 export const agyEfforts=['low','medium','high','xhigh','max'];
 export const agyReviewerArgs=(model,effort)=>['--model',model,'--effort',effort,'--output-format','stream-json','--dangerously-skip-permissions'];
 export const agyReportName='report.md';
