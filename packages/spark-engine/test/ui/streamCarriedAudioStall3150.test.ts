@@ -114,18 +114,25 @@ function failChimeLoad(h: Harness) {
 const shownText = (h: Harness) =>
   (coordinator(h)?._instructions?.text?.["dialogue"] ?? []).map((i: any) => i.text).join("");
 
-async function settleTicks(h: Harness) {
+async function settleTicks(h: Harness, stepMS = 100) {
   for (let count = 0; count < 12; count++) {
     await release(h);
-    await updateGame(h, 10);
+    await updateGame(h, stepMS);
   }
 }
 
-async function finishRun(h: Harness) {
+async function clickToFinishRun(h: Harness) {
   await click(h);
   expect(coordinator(h)?._instructions?.auto).toBe(true);
   await click(h);
-  await settleTicks(h);
+}
+
+const finalStarted = (h: Harness) =>
+  shownText(h) === FINAL && coordinator(h)?._startedExecution === true;
+
+async function finishRun(h: Harness, stepMS = 100) {
+  await clickToFinishRun(h);
+  await settleTicks(h, stepMS);
   expect(shownText(h)).toBe(FINAL);
   expect(coordinator(h)?._startedExecution).toBe(true);
   expect(wroteText(h, FINAL)).toBe(true);
@@ -254,9 +261,68 @@ describe("a click that finishes a gathered stream run while music carried from a
     const h = await start({ before: "  ((play music theme loop))" });
     expect(loops(h)).toEqual([["music", ["audio.theme"]]]);
     failChimeLoad(h);
-    await finishRun(h);
+    await finishRun(h, 10);
     expect(loops(h)).toEqual([["music", ["audio.theme"]]]);
     expect(savedLoops(h, "music")).toEqual(["audio.theme"]);
+  });
+
+  test("presents the final line at once when the player reports that a carried sound failed to load", async () => {
+    const h = await start();
+    failChimeLoad(h);
+    await clickToFinishRun(h);
+    for (let count = 0; count < 3 && !finalStarted(h); count++) {
+      await release(h);
+      await updateGame(h, 10);
+    }
+    expect(finalStarted(h)).toBe(true);
+    expect(loops(h)).toEqual([]);
+  });
+
+  test("waits about one second for a carried sound that does not load, then presents the final line without it", async () => {
+    const h = await start();
+    const chime = holdChimeLoad(h);
+    await clickToFinishRun(h);
+    for (let count = 0; count < 9; count++) {
+      await release(h);
+      await updateGame(h, 100);
+    }
+    expect(chime.held.count).toBeGreaterThan(0);
+    expect(finalStarted(h)).toBe(false);
+    for (let count = 0; count < 3; count++) {
+      await release(h);
+      await updateGame(h, 100);
+    }
+    expect(finalStarted(h)).toBe(true);
+    expect(wroteText(h, FINAL)).toBe(true);
+    expect(loops(h)).toEqual([]);
+  });
+
+  test("plays a carried sound that loads within the wait with the final line, in written order", async () => {
+    const h = await start({ carried: "  ((play ambient chime loop))", final: "  ((play ambient bell loop))" });
+    const chime = holdChimeLoad(h);
+    const audio = h.game.module.audio as any;
+    const update = audio.update.bind(audio);
+    const requests: string[][] = [];
+    vi.spyOn(audio, "update").mockImplementation((channel: any, updates: any, time: any) => {
+      if (channel === "ambient") {
+        requests.push(updates.map((u: any) => u.control === "start" ? u.key ?? "" : u.control));
+      }
+      return update(channel, updates, time);
+    });
+    await clickToFinishRun(h);
+    for (let count = 0; count < 4; count++) {
+      await release(h);
+      await updateGame(h, 100);
+    }
+    expect(chime.held.count).toBeGreaterThan(0);
+    expect(finalStarted(h)).toBe(false);
+    chime.settle();
+    await flushMicrotasks(20);
+    await settleTicks(h, 10);
+    expect(finalStarted(h)).toBe(true);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.filter((key) => key.startsWith("audio."))).toEqual(["audio.chime", "audio.bell"]);
+    expect(loops(h)).toEqual([["ambient", ["audio.bell", "audio.chime"]]]);
   });
 
   test("sends loaded carried audio and the final line's own audio on a channel as one request, carried first", async () => {

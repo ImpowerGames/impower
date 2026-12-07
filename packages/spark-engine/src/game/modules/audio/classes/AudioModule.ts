@@ -142,10 +142,13 @@ export class AudioModule extends Module<
 
   protected _plans = new Map<string, number>();
 
+  protected _carriedLoads = new Map<number, () => boolean>();
+
   override onReset() {
     this._channelsCurrentlyPlaying = new Map();
     this._audible = new Map();
     this._sounding = new Map();
+    this._carriedLoads = new Map();
   }
 
   protected _pagePlaying?: Map<string, Map<string, LoadAudioPlayerParams>>;
@@ -794,23 +797,26 @@ export class AudioModule extends Module<
         (d) => !carriedStarts.has(d.key) || ownStarts.has(d.key),
       ),
     );
-    const loads = new Map<string, { loaded: boolean }>();
+    const loads = new Map<string, { loaded: boolean; settled: boolean }>();
     for (const { audioToLoad: carriedAudio } of carriedPlans) {
       for (const d of carriedAudio) {
         if (loads.has(d.key)) {
           continue;
         }
-        const load = { loaded: false };
+        const load = { loaded: false, settled: false };
         loads.set(d.key, load);
         if (!this.context.system.simulating) {
           this.loadAudio(d).then((loaded) => {
             load.loaded = loaded !== false;
+            load.settled = true;
           });
         }
       }
     }
     const loaded = (d: LoadAudioPlayerParams) => loads.get(d.key)?.loaded ?? true;
+    let id = 0;
     const updatesToSend = () => {
+      this._carriedLoads.delete(id);
       if (Array.from(loads.values()).every((load) => load.loaded)) {
         return [...carriedPlans.flatMap((p) => p.updates), ...updates];
       }
@@ -836,7 +842,15 @@ export class AudioModule extends Module<
         ...updates,
       ];
     };
-    return this.scheduleTrigger(channel, ownAudioToLoad, updatesToSend, false);
+    id = this.scheduleTrigger(channel, ownAudioToLoad, updatesToSend, false);
+    this._carriedLoads.set(id, () =>
+      Array.from(loads.values()).every((load) => load.settled),
+    );
+    return id;
+  }
+
+  carriedLoadsSettled(triggerId: number): boolean {
+    return this._carriedLoads.get(triggerId)?.() ?? true;
   }
 
   protected scheduleTrigger(

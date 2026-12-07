@@ -7,6 +7,8 @@ import type { Instructions } from "../types/Instructions";
 import { isAdvanceKey } from "../utils/isAdvanceKey";
 import { pageKey } from "../utils/pageKey";
 import { BEAT_LEAD_MS } from "../utils/sharedClock";
+
+const CARRIED_AUDIO_WAIT_MS = 1000;
 import { Clock } from "./Clock";
 import type { Game } from "./Game";
 import { EventMessage } from "./messages/EventMessage";
@@ -616,6 +618,11 @@ export class Coordinator<G extends Game> {
     }
 
     let elapsedMS = 0;
+    let carriedWaitedMS = 0;
+    const carriedWaitOver = () =>
+      carriedAudio.size === 0 ||
+      carriedWaitedMS >= CARRIED_AUDIO_WAIT_MS ||
+      audioTriggerIds.every((n) => game.module.audio.carriedLoadsSettled(n));
     let ready = false;
     let started = false;
     let readyBetweenTicksAt: number | null = null;
@@ -643,7 +650,8 @@ export class Coordinator<G extends Game> {
       }
       const audioReady =
         this._finishingBeforeStart ||
-        audioTriggerIds.every((n) => game.module.audio.isReady(n));
+        (audioTriggerIds.every((n) => game.module.audio.isReady(n)) &&
+          carriedWaitOver());
       const assetsReady =
         assetTriggerId == null || assets.isReady(assetTriggerId);
       const loadReady = loadTriggerId == null || assets.isReady(loadTriggerId);
@@ -686,6 +694,7 @@ export class Coordinator<G extends Game> {
     };
     const handleTick = (deltaMS: number): void => {
       if (!ready) {
+        carriedWaitedMS += deltaMS;
         becomeReady();
       } else if (started && !finished) {
         const sinceReady =
