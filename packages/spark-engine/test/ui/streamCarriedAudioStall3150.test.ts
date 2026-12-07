@@ -102,10 +102,12 @@ const savedLoops = (h: Harness, channel: string) =>
     .sort();
 
 function failChimeLoad(h: Harness) {
-  const audio = h.game.module.audio as any;
-  const load = audio.loadAudio.bind(audio);
-  vi.spyOn(audio, "loadAudio").mockImplementation((data: any) =>
-    data?.name === "chime" ? Promise.resolve(false) : load(data),
+  const connection = h.game.connection as any;
+  const emit = connection.emit.bind(connection);
+  vi.spyOn(connection, "emit").mockImplementation((msg: any, transfer: any) =>
+    msg?.method === "audio/load" && msg.params?.name === "chime"
+      ? Promise.reject({ code: -32000, message: "chime.wav could not be decoded" })
+      : emit(msg, transfer),
   );
 }
 
@@ -199,6 +201,25 @@ describe("a click that finishes a gathered stream run while music carried from a
     await finishRun(h);
     expect(chime.held.count).toBeGreaterThan(0);
     expect(loops(h)).toEqual([]);
+  });
+
+  test("presents a final line that fades the carried sound by name while that sound is still loading", async () => {
+    const h = await start({ final: "  ((fade music chime to 0.5 over 1))" });
+    const chime = holdChimeLoad(h);
+    await finishRun(h);
+    expect(chime.held.count).toBeGreaterThan(0);
+    expect(loops(h)).toEqual([]);
+    expect(savedLoops(h, "music")).toEqual([]);
+  });
+
+  test("leaves no saved loop behind for a channel named like an Object property when its carried loop is left out", async () => {
+    const h = await start({ carried: "  ((play constructor chime loop))" });
+    const chime = holdChimeLoad(h);
+    await finishRun(h);
+    expect(chime.held.count).toBeGreaterThan(0);
+    expect(loops(h)).toEqual([]);
+    expect(savedLoops(h, "constructor")).toEqual([]);
+    expect(Object.hasOwn(Object, "looping")).toBe(false);
   });
 
   test("leaves out a carried sound whose load failed, so the music playing before the run keeps playing", async () => {

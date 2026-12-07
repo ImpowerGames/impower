@@ -1,6 +1,7 @@
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { Module } from "../../../core/classes/Module";
+import { ownEntry } from "../../../core/utils/ownEntry";
 import type { AudioInstruction } from "../../../core/types/Instruction";
 import type {
   SettledLoop,
@@ -44,10 +45,13 @@ export interface AudioState {
   channels?: Record<string, ChannelState>;
 }
 
-interface ChannelPlanState {
+interface ChannelPlanMark {
   playingMap: Map<string, Map<string, LoadAudioPlayerParams>>;
   state: AudioState;
   plans: number;
+}
+
+interface ChannelPlanState {
   playing: Map<string, LoadAudioPlayerParams> | undefined;
   saved: ChannelState | undefined;
 }
@@ -707,24 +711,23 @@ export class AudioModule extends Module<
       update.control === "await" ||
       (update.control === "start" && !update.loop)
     ) {
+      const saved = ownEntry(this._state.channels, channel);
       if (data?.key) {
-        const existingUpdateIndex = this._state.channels?.[
-          channel
-        ]?.looping?.findIndex((s) => s.key === data.key);
+        const existingUpdateIndex = saved?.looping?.findIndex(
+          (s) => s.key === data.key,
+        );
         if (existingUpdateIndex != null && existingUpdateIndex >= 0) {
-          this._state.channels?.[channel]?.looping?.splice(
-            existingUpdateIndex,
-            1,
-          );
+          saved?.looping?.splice(existingUpdateIndex, 1);
         }
       } else {
-        delete this._state.channels?.[channel]?.looping;
+        delete saved?.looping;
       }
     } else {
       if (data?.key) {
-        const existingUpdate = this._state.channels?.[channel]?.looping?.find(
-          (s) => s.key === data.key,
-        );
+        const existingUpdate = ownEntry(
+          this._state.channels,
+          channel,
+        )?.looping?.find((s) => s.key === data.key);
         if (existingUpdate) {
           if (data.syncedTo != null) {
             existingUpdate.syncedTo ??= data.syncedTo;
@@ -734,9 +737,18 @@ export class AudioModule extends Module<
           }
         } else if (update.control === "start") {
           this._state.channels ??= {};
-          this._state.channels[channel] ??= {};
-          this._state.channels[channel].looping ??= [];
-          this._state.channels[channel].looping.push({
+          let saved = ownEntry(this._state.channels, channel);
+          if (!saved) {
+            saved = {};
+            Object.defineProperty(this._state.channels, channel, {
+              value: saved,
+              writable: true,
+              enumerable: true,
+              configurable: true,
+            });
+          }
+          saved.looping ??= [];
+          saved.looping.push({
             key: data.key,
             syncedTo: data.syncedTo,
             to: update.to,
@@ -779,7 +791,16 @@ export class AudioModule extends Module<
     const before = this.channelPlanState(channel);
     const carriedPlans = carried.map((event) => this.plan(channel, [event]));
     const { audioToLoad, updates } = this.plan(channel, sequence);
-    const planned = this.channelPlanState(channel);
+    const planned = this.channelPlanMark(channel);
+    const startedKeys = (planUpdates: AudioPlayerUpdate[]) =>
+      planUpdates.flatMap((u) => (u.control === "start" && u.key ? [u.key] : []));
+    const carriedStarts = new Set(carriedPlans.flatMap((p) => startedKeys(p.updates)));
+    const ownStarts = new Set(startedKeys(updates));
+    const ownAudioToLoad = new Set(
+      Array.from(audioToLoad).filter(
+        (d) => !carriedStarts.has(d.key) || ownStarts.has(d.key),
+      ),
+    );
     const loads = carriedPlans.map(({ audioToLoad: carriedAudio }) => {
       const load = { loaded: carriedAudio.size === 0 };
       if (!load.loaded && !this.context.system.simulating) {
@@ -794,7 +815,7 @@ export class AudioModule extends Module<
         return [...carriedPlans.flatMap((p) => p.updates), ...updates];
       }
       const loadedCarried = carried.filter((_, i) => loads[i]?.loaded);
-      if (this.channelPlanStateIs(channel, planned)) {
+      if (this.channelPlanMarkIs(channel, planned)) {
         this.restoreChannelPlanState(channel, before);
         return this.plan(channel, [...loadedCarried, ...sequence]).updates;
       }
@@ -803,7 +824,7 @@ export class AudioModule extends Module<
         ...updates,
       ];
     };
-    return this.scheduleTrigger(channel, audioToLoad, updatesToSend, false);
+    return this.scheduleTrigger(channel, ownAudioToLoad, updatesToSend, false);
   }
 
   protected scheduleTrigger(
@@ -830,29 +851,29 @@ export class AudioModule extends Module<
     return id;
   }
 
-  protected channelPlanState(channel: string): ChannelPlanState {
-    const playing = this._channelsCurrentlyPlaying.get(channel);
-    const saved = Object.prototype.hasOwnProperty.call(
-      this._state.channels ?? {},
-      channel,
-    )
-      ? this._state.channels?.[channel]
-      : undefined;
+  protected channelPlanMark(channel: string): ChannelPlanMark {
     return {
       playingMap: this._channelsCurrentlyPlaying,
       state: this._state,
       plans: this._plans.get(channel) ?? 0,
-      playing: playing ? new Map(playing) : undefined,
-      saved: saved ? JSON.parse(JSON.stringify(saved)) : undefined,
     };
   }
 
-  protected channelPlanStateIs(channel: string, planned: ChannelPlanState) {
+  protected channelPlanMarkIs(channel: string, mark: ChannelPlanMark) {
     return (
-      this._channelsCurrentlyPlaying === planned.playingMap &&
-      this._state === planned.state &&
-      (this._plans.get(channel) ?? 0) === planned.plans
+      this._channelsCurrentlyPlaying === mark.playingMap &&
+      this._state === mark.state &&
+      (this._plans.get(channel) ?? 0) === mark.plans
     );
+  }
+
+  protected channelPlanState(channel: string): ChannelPlanState {
+    const playing = this._channelsCurrentlyPlaying.get(channel);
+    const saved = ownEntry(this._state.channels, channel);
+    return {
+      playing: playing ? new Map(playing) : undefined,
+      saved: saved ? JSON.parse(JSON.stringify(saved)) : undefined,
+    };
   }
 
   protected restoreChannelPlanState(channel: string, before: ChannelPlanState) {
