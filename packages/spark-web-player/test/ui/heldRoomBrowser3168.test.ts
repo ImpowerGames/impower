@@ -21,6 +21,7 @@ interface Sample {
     visibility: string;
     opacity: number;
     presence: string | null;
+    marker: string | null;
     text: string;
     lines: number;
     letters: number;
@@ -183,4 +184,82 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
     expect(starting.draft.typed).toBeLessThan(REPLY.length);
     expect(settled.draft.typed).toBe(REPLY.length);
   });
+});
+
+const SCREENED = EXAMPLE.replace(
+  `layout phone {
+  handset {`,
+  `screen handset_screen {
+  slot
+  compose {
+    dialogue.draft #variant=send #clear {
+      rule
+      text
+    }
+  }
+}
+
+layout phone in handset_screen {
+  handset {`,
+).replace(
+  `    compose {
+      dialogue.draft #variant=send #clear {
+        rule
+        text
+      }
+    }
+`,
+  "",
+);
+
+const openPage = async (source: string) => {
+  const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => console.error(error.message));
+  await page.goto(pathToFileURL(join(outDir, "page.html")).href);
+  await page.waitForFunction(() => "heldRoomProbe" in window);
+  const first = await call<Sample>(page, "start", source, css, "position: relative; width: 640px; height: 480px;");
+  return { page, first };
+};
+
+describe("in Chromium, a held reply strip across saves and screens (I-3168)", () => {
+  test("restoring a save where the room is held, twice, and then one where the reply was typed shows the reply", async () => {
+    const { page, first } = await openPage(EXAMPLE);
+    try {
+      expect(first.draft.marker).toBe("");
+      const early = await call<string>(page, "saveHere");
+      const typed = await call<Sample>(page, "untilTyped", REPLY);
+      expect(typed.draft.visibility).toBe("visible");
+      const later = await call<string>(page, "saveHere");
+      for (let i = 0; i < 2; i += 1) {
+        const held = await call<Sample>(page, "load", early);
+        expect(held.shown).toBe("slight problem");
+        expect(held.draft.marker).toBe("");
+        expect(held.draft.visibility).toBe("hidden");
+      }
+      const resumed = await call<Sample>(page, "load", later);
+      expect(resumed.shown).toBe(REPLY);
+      expect(resumed.draft.marker).toBeNull();
+      expect(resumed.draft.visibility).toBe("visible");
+      expect(resumed.draft.text).toBe(REPLY);
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+
+  test("a draft in the stream layout's host screen holds the reply's room from the first line", async () => {
+    const { page, first } = await openPage(SCREENED);
+    try {
+      expect(first.shown).toBe("slight problem");
+      expect(first.draft.marker).toBe("");
+      expect(first.draft.visibility).toBe("hidden");
+      expect(first.draft.text).toBe(REPLY);
+      const typed = await call<Sample>(page, "untilTyped", REPLY);
+      expect(typed.draft.visibility).toBe("visible");
+      near(typed.draft.height, first.draft.height, "the draft's height");
+      near(typed.compose.height, first.compose.height, "the strip's height");
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
 });

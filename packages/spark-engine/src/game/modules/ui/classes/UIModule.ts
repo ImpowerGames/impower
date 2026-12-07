@@ -3442,15 +3442,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (marked) {
       this._styleMarked.add(el);
     }
-    const stale = this._staleHeldIds.delete(id);
-    const attributes =
-      marked || stale
-        ? {
-            ...state?.attributes,
-            ...(marked ? { [STYLE_IMAGE_ATTRIBUTE]: "" } : {}),
-            ...(stale ? { [HELD_ROOM_ATTRIBUTE]: null } : {}),
-          }
-        : state?.attributes;
+    const attributes = marked ? { ...state?.attributes, [STYLE_IMAGE_ATTRIBUTE]: "" } : state?.attributes;
     this.noteElementShowing(el, state);
     this._screenEdits += 1;
     if (this.carriesDisplayTarget(el)) {
@@ -3473,6 +3465,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ...(before ? { before: before.id } : {}),
       }),
     );
+    if (this._staleHeldIds.delete(id)) {
+      this.updateElement(el, { attributes: { [HELD_ROOM_ATTRIBUTE]: null } });
+    }
     if (parent && before && this.styleMatchesSiblings()) {
       this.remarkStyleImages(parent.children.slice(parent.children.indexOf(el) + 1));
     }
@@ -10825,10 +10820,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         const plan = new Map<Element, { target: string; events: TextInstruction[] }>();
         for (const [layout, ahead] of Object.entries($._state.streamAhead ?? {})) {
-          const root = $._mountedLayouts.get(layout)?.element;
+          const mounted = $._mountedLayouts.get(layout);
+          const root = mounted?.element;
           if (!root || !$.attached(root)) {
             continue;
           }
+          const host = mounted.screen ? $._mountedScreens.get(mounted.screen)?.element : undefined;
+          const others = host
+            ? [...$._mountedLayouts]
+                .filter(([name, other]) => name !== layout && $.isWithin(other.element, host))
+                .map(([, other]) => other.element)
+            : [];
+          const owns = (el: Element) =>
+            $.isWithin(el, root) ||
+            (host !== undefined &&
+              $.isWithin(el, host) &&
+              !others.some((other) => $.isWithin(el, other)));
           const claimed = new Set<Element>();
           const lines = this._line ? [this._line, ...ahead] : ahead;
           const first = lines.length - ahead.length;
@@ -10838,12 +10845,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 continue;
               }
               for (const el of $.lineTargets(target, line)) {
-                if (
-                  claimed.has(el) ||
-                  !$.isWithin(el, root) ||
-                  $.insideStream(el) ||
-                  $.insideCast(el)
-                ) {
+                if (claimed.has(el) || !owns(el)) {
                   continue;
                 }
                 claimed.add(el);

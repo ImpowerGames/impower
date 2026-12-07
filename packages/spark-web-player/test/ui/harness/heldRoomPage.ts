@@ -14,6 +14,7 @@ interface Sample {
     visibility: string;
     opacity: number;
     presence: string | null;
+    marker: string | null;
     text: string;
     lines: number;
     letters: number;
@@ -73,6 +74,7 @@ function sample(): Sample {
       visibility: style?.visibility ?? "",
       opacity: Number(style?.opacity ?? NaN),
       presence: draft?.getAttribute("data-presence") ?? null,
+      marker: draft?.getAttribute("data-held-room") ?? null,
       text: text?.textContent ?? "",
       lines: text ? Math.round(text.getBoundingClientRect().height / lineHeight) : 0,
       letters: draft?.querySelectorAll(".text_letter").length ?? 0,
@@ -101,6 +103,33 @@ async function untilStarts(text: string) {
     throw new Error(`never reached "${text}", at "${shown()}"`);
   }
   return sample();
+}
+
+function saveHere(): string {
+  return game.saveHere().data;
+}
+
+async function load(data: string) {
+  if (!game.loadToResume(data)) {
+    throw new Error("the save did not load");
+  }
+  await game.connect(game.connection._send);
+  game.module.ui.sweepReconcile();
+  game.start();
+  for (let i = 0; i < 12; i += 1) {
+    await tick(0);
+  }
+  return sample();
+}
+
+async function untilTyped(text: string) {
+  for (let i = 0; i < 300; i += 1) {
+    if (shown() === text && coordinator()?._finishedExecution) {
+      return sample();
+    }
+    await tick(50);
+  }
+  throw new Error(`"${text}" never finished, at "${shown()}"`);
 }
 
 async function untilMessageShows(text: string) {
@@ -147,5 +176,8 @@ async function finish() {
   untilStarts,
   untilMessageShows,
   untilDraftShows,
+  untilTyped,
+  saveHere,
+  load,
   finish,
 };

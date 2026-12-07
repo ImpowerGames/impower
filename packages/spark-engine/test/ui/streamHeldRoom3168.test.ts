@@ -157,6 +157,32 @@ end
 
 ${EXAMPLE.replace("dialogue.draft #variant=send #clear {", "dialogue.draft #variant={side} #clear {")}`;
 
+const SCREENED = EXAMPLE.replace(
+  `layout phone {
+  handset {`,
+  `screen handset_screen {
+  slot
+  compose {
+    dialogue.draft #variant=send #clear {
+      rule
+      text
+    }
+  }
+}
+
+layout phone in handset_screen {
+  handset {`,
+).replace(
+  `    compose {
+      dialogue.draft #variant=send #clear {
+        rule
+        text
+      }
+    }
+`,
+  "",
+);
+
 const EXCHANGE = `define raffles as character with
   name = "RAFFLES"
 end
@@ -435,6 +461,16 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     expect(written(h, draft, from)).toEqual([]);
   });
 
+  test("an empty element in the stream layout's host screen holds room as one in the layout does", async () => {
+    const h = await play(SCREENED);
+    const draft = idOf(h, "dialogue draft");
+    expect(said(h)).toBe("slight problem");
+    expect(look(h, draft)).toBe("held");
+    expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: true });
+    await tickUntil(h, REPLY);
+    expect(look(h, draft)).toBe("shown");
+  });
+
   test("holding room leaves an element's own inline visibility as the author wrote it", async () => {
     const h = await play(INLINE_HIDDEN);
     const draft = idOf(h, "dialogue draft");
@@ -514,10 +550,10 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     expect(said(h)).toBe(REPLY);
     const restored = idOf(h, "dialogue draft");
     expect(restored).toBe(draft);
-    const recreated = wire(h).findLast(
+    const created = wire(h).findLastIndex(
       (m) => m?.method === "ui/create" && m.params?.element === restored,
     );
-    expect(recreated.params.attributes?.["data-held-room"]).toBeNull();
+    expect(sentSince(h, created, restored, "data-held-room", null)).toBe(true);
     expect(look(h, restored)).toBe("shown");
     expect(written(h, restored).at(-1)?.text).toBe(REPLY);
   });
