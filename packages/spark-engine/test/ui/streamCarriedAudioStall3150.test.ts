@@ -1,6 +1,15 @@
 import { describe, expect, test, vi } from "vitest";
-import { click, current, type Harness, release, startPlaying, tick, wroteText } from "./harness/streamRunSteps";
-import { flushMicrotasks } from "./harness/uiTestHarness";
+import {
+  click,
+  coordinator,
+  release,
+  startHeld,
+  updateGame,
+  wroteText,
+} from "./harness/reactiveDrivers";
+import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+
+type Harness = ReturnType<typeof createHarness>;
 
 const LONG = "The first message has plenty of words to type slowly.";
 const FINAL = "The final message.";
@@ -64,7 +73,7 @@ ${final}
 end
 `;
 
-const start = (lines?: Parameters<typeof source>[0]) => startPlaying(source(lines));
+const start = (lines?: Parameters<typeof source>[0]) => startHeld(source(lines));
 
 function holdChimeLoad(h: Harness) {
   const audio = h.game.module.audio as any;
@@ -101,22 +110,22 @@ function failChimeLoad(h: Harness) {
 }
 
 const shownText = (h: Harness) =>
-  (current(h)?._instructions?.text?.["dialogue"] ?? []).map((i: any) => i.text).join("");
+  (coordinator(h)?._instructions?.text?.["dialogue"] ?? []).map((i: any) => i.text).join("");
 
 async function settleTicks(h: Harness) {
   for (let count = 0; count < 12; count++) {
     await release(h);
-    await tick(h, 10);
+    await updateGame(h, 10);
   }
 }
 
 async function finishRun(h: Harness) {
   await click(h);
-  expect(current(h)?._instructions?.auto).toBe(true);
+  expect(coordinator(h)?._instructions?.auto).toBe(true);
   await click(h);
   await settleTicks(h);
   expect(shownText(h)).toBe(FINAL);
-  expect(current(h)?._startedExecution).toBe(true);
+  expect(coordinator(h)?._startedExecution).toBe(true);
   expect(wroteText(h, FINAL)).toBe(true);
   expect(h.game.module.ui.image.shown("backdrop")?.assets).toEqual(["painting"]);
 }
@@ -124,7 +133,7 @@ async function finishRun(h: Harness) {
 async function settle(h: Harness, chime: ReturnType<typeof holdChimeLoad>) {
   chime.settle();
   await flushMicrotasks(20);
-  await tick(h, 10);
+  await updateGame(h, 10);
 }
 
 describe("a click that finishes a gathered stream run while music carried from a skipped line is still loading (#3150)", () => {
