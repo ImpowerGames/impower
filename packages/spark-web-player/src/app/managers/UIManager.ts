@@ -981,6 +981,7 @@ export default class UIManager extends Manager {
       pinned: boolean;
       moving: boolean;
       anchors: { node: HTMLElement; view: number }[];
+      left?: number;
       hold: () => void;
     } = {
       pinned: true,
@@ -1016,8 +1017,10 @@ export default class UIManager extends Manager {
       }
     };
     const remember = () => {
-      const viewTop = el.getBoundingClientRect().top + el.clientTop;
-      const viewBottom = viewTop + el.clientHeight;
+      const frame = el.getBoundingClientRect();
+      const scale = el.offsetHeight > 0 ? frame.height / el.offsetHeight : 1;
+      const viewTop = frame.top + el.clientTop * scale;
+      const viewBottom = viewTop + el.clientHeight * scale;
       const seen: { node: HTMLElement; top: number }[] = [];
       for (const node of entries()) {
         const box = node.getBoundingClientRect();
@@ -1047,6 +1050,7 @@ export default class UIManager extends Manager {
       const anchor = follow.anchors[0];
       if (!anchor) {
         remember();
+        follow.left = el.scrollTop;
         return;
       }
       const at = layoutTop(anchor.node);
@@ -1057,6 +1061,7 @@ export default class UIManager extends Manager {
       for (const kept of follow.anchors) {
         kept.view = anchor.view + layoutTop(kept.node) - at;
       }
+      follow.left = el.scrollTop;
     };
     const toEnd = () => {
       const reduce = this.reducesMotion();
@@ -1085,6 +1090,11 @@ export default class UIManager extends Manager {
           }
           return;
         }
+        const held = !follow.pinned && holdsBottom();
+        if (held && follow.left != null && Math.abs(el.scrollTop - follow.left) < SUBPIXEL_SLACK_PX) {
+          return;
+        }
+        follow.left = undefined;
         follow.pinned = atEnd();
         if (!follow.pinned && holdsBottom()) {
           remember();

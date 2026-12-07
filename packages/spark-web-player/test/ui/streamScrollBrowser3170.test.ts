@@ -48,6 +48,10 @@ const thread = ({
   stickyEntries = false,
   carry = 0,
   footer = false,
+  height = 240,
+  headingHeight = 32,
+  shortCarried = false,
+  runs = [6, 10, 13],
 } = {}) => `define RAFFLES as character with
   name = "RAFFLES"
 end
@@ -55,10 +59,10 @@ end
 layout phone {
 ${
   wrapped || shared || heading || footer
-    ? `  thread #height=240px {${heading ? `\n    heading "Chat"` : ""}
+    ? `  thread #height=${height}px {${heading ? `\n    heading "Chat"` : ""}
     ${STREAM}${shared ? `\n    ${STREAM}` : ""}${footer ? `\n    notes "Read receipts"` : ""}
   }`
-    : `  stream.thread.messages #height=240px {
+    : `  stream.thread.messages #height=${height}px {
     dialogue.bubble { text }
   }`
 }
@@ -78,7 +82,7 @@ style thread {
 style heading {
   position = ${heading || "sticky"}
   top = 0
-  height = 32px
+  height = ${headingHeight}px
   flex-shrink = 0
   background-color = #202020
 }
@@ -98,14 +102,12 @@ style bubble {
   transition-property = opacity, translate, layout
   transition-duration = 0.38s
   transition-timing-function = linear
-  @initial { opacity = 0; translate = 0 12px }${ordered ? "\n  @nth-child(1) { order = 1 }" : ""}${stickyEntries ? "\n  position = sticky\n  top = -1000px" : ""}
+  @initial { opacity = 0; translate = 0 12px }${ordered ? "\n  @nth-child(1) { order = 1 }" : ""}${stickyEntries ? "\n  position = sticky\n  top = -1000px" : ""}${shortCarried ? "\n  @carried { min-height = 20px; height = 20px }" : ""}
 }
 
 scene start
   [[open phone]]
-${lines(1, 6)}
-${lines(7, 10)}
-${lines(11, 13)}
+${runs.map((to, i) => lines(i === 0 ? 1 : runs[i - 1]! + 1, to)).join("\n")}
 end
 `;
 
@@ -114,7 +116,8 @@ const browser = streamStackBrowser();
 const open = (
   options: Parameters<typeof thread>[0] = {},
   reducedMotion: "reduce" | "no-preference" = "no-preference",
-) => browser.open(thread(options), reducedMotion);
+  frame?: string,
+) => browser.open(thread(options), reducedMotion, frame);
 
 const follow = (page: Page, n: number) => call<ScrollSample[]>(page, "follow", message(n));
 
@@ -325,6 +328,74 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
       expect((await call<StreamEntry>(page, "streamEntry", 0, message(1))).reserved, "the run has reserved its room").toBeGreaterThan(0);
       near(moved.scrollTop, reading.scrollTop, "the scroll position is left alone");
       expect(moved.top!, "the run's room pushed the notes down").toBeGreaterThan(100);
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
+
+  test("keeps a reader's place, and does not follow the end, after a clear clamps the scroll position", async () => {
+    const page = await open({ height: 140, carry: 4, shortCarried: true, runs: [6, 10, 11, 15] });
+    try {
+      await follow(page, 6);
+      await call(page, "click");
+      await follow(page, 10);
+      const eighth = await call<StreamEntry>(page, "streamEntry", 0, message(8));
+      expect(eighth.top, "message 8 has a place").not.toBeNull();
+      await call(page, "read", eighth.scrollTop + eighth.top!);
+      expectRead(await call<StreamEntry>(page, "streamEntry", 0, message(8)), 0, "message 8 at the top of the box");
+      await call(page, "click");
+      await follow(page, 11);
+      const clamped = await call<{ scrollTop: number; atEnd: boolean; top: number | null }>(page, "box", ".messages");
+      expect(clamped.atEnd, "the one-line run's clear left the scroller at its end").toBe(true);
+      const after = await call<StreamEntry>(page, "streamEntry", 0, message(8));
+      expect(after.visibility, "message 8 survived the clear").toBe("visible");
+      expect(after.top!, "message 8 is still in the box").toBeGreaterThanOrEqual(-0.5);
+      await call(page, "click");
+      for (let i = 0; i < 1500; i += 1) {
+        await call(page, "tick", 20);
+        const sample = await call<StreamEntry>(page, "streamEntry", 0, message(8));
+        expect(sample.visibility, "message 8 is shown while the next run lands").toBe("visible");
+        expect(sample.top!, "message 8 stays in the box while the next run lands").toBeGreaterThanOrEqual(-0.5);
+        expect(sample.top!, "message 8 stays in the box while the next run lands").toBeLessThan(140);
+        if (sample.reserved === 0) {
+          break;
+        }
+      }
+      await call(page, "finish");
+      const settled = await call<StreamEntry>(page, "streamEntry", 0, message(8));
+      expect(settled.top!, "message 8 is in the box once the run settles").toBeGreaterThanOrEqual(-0.5);
+      expect(settled.top!, "message 8 is in the box once the run settles").toBeLessThan(140);
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
+
+  test("treats an entry below the view of a scaled player as out of view", async () => {
+    const page = await open(
+      { heading: "relative", headingHeight: 300 },
+      "no-preference",
+      "position: relative; width: 640px; height: 480px; transform: scale(0.5); transform-origin: 0 0;",
+    );
+    try {
+      await follow(page, 6);
+      await call(page, "read", 0);
+      const reading = await call<{ scrollTop: number; atEnd: boolean; top: number | null }>(page, "box", ".heading");
+      expect(reading.scrollTop).toBe(0);
+      near(reading.top!, 0, "the heading at the top of the box");
+      expect(
+        (await call<StreamEntry>(page, "streamEntry", 0, message(1))).top!,
+        "message 1 is below the 120 px the scaled box shows",
+      ).toBeGreaterThan(120);
+      await call(page, "click");
+      for (let i = 0; i < 1500; i += 1) {
+        const sample = await call<{ scrollTop: number; top: number | null }>(page, "box", ".heading");
+        expect(sample.scrollTop, "the scroll position is left alone while the run lands").toBe(0);
+        near(sample.top!, 0, "the heading while the run lands");
+        if ((await call<StreamEntry>(page, "streamEntry", 0, message(1))).reserved === 0) {
+          break;
+        }
+        await call(page, "tick", 20);
+      }
     } finally {
       await page.context().close();
     }

@@ -40,13 +40,17 @@ export function streamStackBrowser() {
     rmSync(outDir, { recursive: true, force: true });
   }, 60_000);
 
-  const open = async (source: string, reducedMotion: "reduce" | "no-preference" = "no-preference") => {
+  const open = async (
+    source: string,
+    reducedMotion: "reduce" | "no-preference" = "no-preference",
+    frame = "position: relative; width: 640px; height: 480px;",
+  ) => {
     const context = await browser.newContext({ viewport: { width: 640, height: 480 }, reducedMotion });
     const page = await context.newPage();
     page.on("pageerror", (error) => console.error(error.message));
     await page.goto(pathToFileURL(join(outDir, "page.html")).href);
     await page.waitForFunction(() => "stackProbe" in window);
-    await call(page, "start", source, css, "position: relative; width: 640px; height: 480px;");
+    await call(page, "start", source, css, frame);
     return page;
   };
 
