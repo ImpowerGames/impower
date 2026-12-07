@@ -93,7 +93,7 @@ console.log("PASS: the reviewer runs at the writer's effort within its family's 
   assert.equal(resolveReviewer({ writer: "gemini-4-neon", writerEffort: "low" }, root, { usageLimits: [limit("claude")], setting: { platform: "linux" } }).reviewer, "gpt-6.2-sol", "a Gemini writer's second vendor is Codex");
   assert.equal(resolveReviewer({ writer: "claude-opus-5-5", writerEffort: "medium", reviewer: "gpt-6.2-astra" }, root).reviewer, "gpt-6.2-astra", "a named reviewer overrides the table");
   assert.equal(resolveReviewer({ writer: "claude-opus-5-5", writerEffort: "medium", reviewer: "gpt-6.2-astra" }, root).resolved, false);
-  assert.throws(() => resolveReviewer({ writer: "claude-opus-5-5", writerEffort: "medium", reviewer: "gpt-6.2-astra", reviewerEffort: "high" }, root), /Remove reviewerEffort/);
+  for (const reviewer of ["gpt-6.2-astra", undefined]) assert.throws(() => resolveReviewer({ writer: "claude-opus-5-5", writerEffort: "medium", reviewer, reviewerEffort: "high" }, root), (error) => /^Remove reviewerEffort/.test(error.message) && /named reviewer's effort comes from its step's own arguments/.test(error.message) && /resolved reviewer runs at the writer's effort/.test(error.message), `reviewerEffort with ${reviewer ? "a named" : "no"} reviewer is refused with the one rule for both cases`);
   assert.throws(() => resolveReviewer({ writer: "claude-opus-5-5", writerEffort: "medium", sameVendorAuthorization: "use Sonnet" }, root), /applies only to a named reviewer of the writer's vendor/);
   assert.throws(() => resolveReviewer({ writer: "claude-opus-5-5", writerEffort: "medium", reviewer: null }, root), /Omit reviewer/);
   console.log("PASS: the second vendor is taken on evidence for the first or when the first has no route, the neighbour only on evidence for both, and a named reviewer overrides");
@@ -103,8 +103,9 @@ console.log("PASS: the reviewer runs at the writer's effort within its family's 
   assert.equal(modelId("neon", defaults), "gemini-4-neon");
   assert.equal(modelId("opus[1m]", defaults), "claude-opus-5-5[1m]");
   assert.equal(modelId("claude-opus-4-8", defaults), "claude-opus-4-8", "an id is stored as given");
-  const plan = { writer: "opus", reviewer: "neon", steps: { review: { role: "review", model: "neon" }, fix: { role: "implement", model: "opus" } } };
+  const plan = { writer: "opus", reviewer: "neon", steps: { review: { role: "review", model: "neon" }, fix: { role: "implement", model: "opus" } }, reviews: [{ model: "neon" }] };
   canonicalPlanModels(plan, root);
+  assert.equal(plan.reviews[0].model, "gemini-4-neon", "a supervised plan's reviews are stored by id too");
   assert.deepEqual([plan.writer, plan.reviewer, plan.steps.review.model, plan.steps.fix.model], ["claude-opus-5-5", "gemini-4-neon", "gemini-4-neon", "claude-opus-5-5"], "family names in a plan are stored as the family's latest id");
   assert.equal(pick("sonnet", "low"), "gemini-4-hydrogen/low", "the resolver accepts a family name");
   assert.throws(() => pick("quartz", "low"), /Writer quartz is not a known model id or family; known families: fable, opus, sonnet, carbon, neon, hydrogen, astra, sol, terra/);
@@ -191,7 +192,7 @@ try {
     efforts: ["low", "medium", "high", "xhigh", "max", "ultra"],
     vendors: { claude: { prefix: "claude-", reviewerVendors: ["gemini", "codex"], defaultWriter: "c1" }, gemini: { prefix: "gemini-", reviewerVendors: ["claude", "codex"], defaultWriter: "g1" }, codex: { prefix: "gpt-", reviewerVendors: ["claude", "gemini"], defaultWriter: "x1" } },
     families: {
-      c1: { vendor: "claude", ids: ["claude-fixture-one"], writerEfforts: ["low", "medium", "high", "xhigh", "max"], reviewerEfforts: ["low", "medium", "high"] },
+      c1: { vendor: "claude", ids: ["claude-fixture-one"], writerEfforts: ["low", "medium", "high", "xhigh", "max"], reviewerEfforts: ["high", "low", "medium"] },
       c2: { vendor: "claude", ids: ["claude-fixture-two"], writerEfforts: ["low", "medium", "high", "xhigh", "max"], reviewerEfforts: ["low", "medium", "high", "xhigh", "max"] },
       g1: { vendor: "gemini", ids: ["gemini-fixture-one"], writerEfforts: ["low", "medium"], reviewerEfforts: ["low", "medium"] },
       g2: { vendor: "gemini", ids: ["gemini-fixture-two"], writerEfforts: ["low", "medium"], reviewerEfforts: ["low", "medium"] },

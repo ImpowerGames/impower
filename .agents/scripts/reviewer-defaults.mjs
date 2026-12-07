@@ -98,7 +98,7 @@ export function modelId(name, defaults) {
 const familyNamePattern = /^[a-z][a-z0-9]*(?:\[[^\]]+\])?$/;
 
 export function canonicalPlanModels(plan, root) {
-  const steps = Object.values(plan.steps ?? {}).filter((step) => step && typeof step === "object");
+  const steps = [...Object.values(plan.steps ?? {}), ...(Array.isArray(plan.reviews) ? plan.reviews : [])].filter((step) => step && typeof step === "object");
   if (![plan.writer, plan.reviewer, ...steps.map((step) => step.model)].some((value) => typeof value === "string" && familyNamePattern.test(value))) return plan;
   let defaults;
   try { defaults = readReviewerDefaults(root); }
@@ -154,10 +154,10 @@ export function resolveReviewer(config, root, { usageLimits = [], setting = {} }
   checkWriterEffort(config.writer, config.writerEffort);
   if (config.reviewer === null) throw new Error("Omit reviewer to use the defaults, or supply an explicit reviewer route");
   if (config.reviewer !== undefined) {
-    if (config.reviewerEffort !== undefined) throw new Error("Remove reviewerEffort: it applies only when the reviewer is resolved from the defaults; an explicit step's own arguments select the effort");
+    if (config.reviewerEffort !== undefined) throw new Error("Remove reviewerEffort: a named reviewer's effort comes from its step's own arguments, and a resolved reviewer runs at the writer's effort within its family's ceiling");
     return { reviewer: config.reviewer, resolved: false };
   }
-  if (config.reviewerEffort !== undefined) throw new Error("Remove reviewerEffort: a resolved reviewer runs at the writer's effort, within its family's ceiling");
+  if (config.reviewerEffort !== undefined) throw new Error("Remove reviewerEffort: a resolved reviewer runs at the writer's effort within its family's ceiling, and a named reviewer's effort comes from its step's own arguments");
   if (config.sameVendorAuthorization !== undefined) throw new Error("sameVendorAuthorization applies only to a named reviewer of the writer's vendor; name that reviewer in the plan");
   const defaults = readReviewerDefaults(root);
   const { table } = defaults;
@@ -194,7 +194,7 @@ export function resolveReviewer(config, root, { usageLimits = [], setting = {} }
     writerEffort: config.writerEffort,
     reviewerFamily: reviewerFamilyName,
     tier: tierName,
-    ...(reviewerEffort !== config.writerEffort ? { effortCeiling: reviewerFamily.reviewerEfforts.at(-1) } : {}),
+    ...(reviewerEffort !== config.writerEffort ? { effortCeiling: ceilingEffort(table.efforts.at(-1), reviewerFamily.reviewerEfforts, table.efforts) } : {}),
     ...(skipped.length ? { skipped } : {}),
     ...(vendor ? {} : { sameVendor: true }),
   };
