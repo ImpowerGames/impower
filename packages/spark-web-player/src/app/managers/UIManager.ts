@@ -109,6 +109,8 @@ const FOLLOW_END_SLACK_PX = 4;
 
 const BOTTOM_STREAM = `[${STREAM_STACK_ATTRIBUTE}="bottom"]`;
 
+const SUBPIXEL_SLACK_PX = 0.5;
+
 const offsetTopOf = (node: HTMLElement) => {
   let top = 0;
   for (let at: HTMLElement | null = node; at; at = at.offsetParent as HTMLElement | null) {
@@ -978,7 +980,7 @@ export default class UIManager extends Manager {
     const follow: {
       pinned: boolean;
       moving: boolean;
-      anchors: { node: HTMLElement; at: number }[];
+      anchors: { node: HTMLElement; view: number }[];
       hold: () => void;
     } = {
       pinned: true,
@@ -1001,10 +1003,12 @@ export default class UIManager extends Manager {
         (child): child is HTMLElement =>
           !child.hasAttribute(STREAM_RESERVED_ATTRIBUTE) && "offsetTop" in child,
       );
-    const anchorable = () =>
+    const entries = () =>
       el.matches(BOTTOM_STREAM)
         ? placed(el)
-        : placed(el).flatMap((child) => (child.matches(BOTTOM_STREAM) ? placed(child) : [child]));
+        : placed(el).flatMap((child) => (child.matches(BOTTOM_STREAM) ? placed(child) : []));
+    const others = () =>
+      el.matches(BOTTOM_STREAM) ? [] : placed(el).filter((child) => !child.matches(BOTTOM_STREAM));
     const layoutTop = (node: HTMLElement) => offsetTopOf(node) - offsetTopOf(el);
     const jump = (top: number) => {
       if (typeof el.scrollTo === "function") {
@@ -1013,22 +1017,39 @@ export default class UIManager extends Manager {
         el.scrollTop = top;
       }
     };
-    const pinnedToView = (node: HTMLElement) => {
-      const position = node.ownerDocument.defaultView?.getComputedStyle(node).position;
-      return position === "sticky" || position === "fixed";
+    const stuck = (node: HTMLElement, box: DOMRect, viewTop: number, viewBottom: number) => {
+      const style = node.ownerDocument.defaultView?.getComputedStyle(node);
+      if (style?.position === "fixed") {
+        return true;
+      }
+      if (style?.position !== "sticky") {
+        return false;
+      }
+      const top = Number.parseFloat(style.top);
+      const bottom = Number.parseFloat(style.bottom);
+      return (
+        (!Number.isNaN(top) && Math.abs(box.top - (viewTop + top)) < SUBPIXEL_SLACK_PX) ||
+        (!Number.isNaN(bottom) && Math.abs(box.bottom - (viewBottom - bottom)) < SUBPIXEL_SLACK_PX)
+      );
     };
     const remember = () => {
       const viewTop = el.getBoundingClientRect().top + el.clientTop;
       const viewBottom = viewTop + el.clientHeight;
-      const seen: { node: HTMLElement; top: number }[] = [];
-      for (const child of anchorable()) {
-        const box = child.getBoundingClientRect();
-        if (box.bottom > viewTop && box.top < viewBottom && !pinnedToView(child)) {
-          seen.push({ node: child, top: box.top });
+      const inView = (nodes: HTMLElement[]) => {
+        const seen: { node: HTMLElement; top: number }[] = [];
+        for (const node of nodes) {
+          const box = node.getBoundingClientRect();
+          if (box.bottom > viewTop && box.top < viewBottom && !stuck(node, box, viewTop, viewBottom)) {
+            seen.push({ node, top: box.top });
+          }
         }
-      }
-      seen.sort((a, b) => a.top - b.top);
-      follow.anchors = seen.map(({ node }) => ({ node, at: layoutTop(node) }));
+        return seen.sort((a, b) => a.top - b.top);
+      };
+      const seen = inView(entries());
+      follow.anchors = (seen.length > 0 ? seen : inView(others())).map(({ node }) => ({
+        node,
+        view: layoutTop(node) - el.scrollTop,
+      }));
     };
     const holding = (node: HTMLElement) =>
       node !== el && el.contains(node) && !node.hasAttribute(STREAM_RESERVED_ATTRIBUTE);
@@ -1050,12 +1071,13 @@ export default class UIManager extends Manager {
         remember();
         return;
       }
-      const shift = layoutTop(anchor.node) - anchor.at;
-      if (shift !== 0) {
-        jump(el.scrollTop + shift);
+      const at = layoutTop(anchor.node);
+      const target = at - anchor.view;
+      if (Math.abs(target - el.scrollTop) >= SUBPIXEL_SLACK_PX) {
+        jump(target);
       }
       for (const kept of follow.anchors) {
-        kept.at = layoutTop(kept.node);
+        kept.view = anchor.view + layoutTop(kept.node) - at;
       }
     };
     const toEnd = () => {
