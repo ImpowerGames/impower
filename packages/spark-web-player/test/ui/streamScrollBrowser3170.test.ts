@@ -39,14 +39,21 @@ const STREAM = `stream.messages {
       dialogue.bubble { text }
     }`;
 
-const thread = ({ smooth = false, wrapped = false, ordered = false, shared = false } = {}) => `define RAFFLES as character with
+const thread = ({
+  smooth = false,
+  wrapped = false,
+  ordered = false,
+  shared = false,
+  sticky = false,
+  cleared = false,
+} = {}) => `define RAFFLES as character with
   name = "RAFFLES"
 end
 
 layout phone {
 ${
-  wrapped || shared
-    ? `  thread #height=240px {
+  wrapped || shared || sticky
+    ? `  thread #height=240px {${sticky ? `\n    heading "Chat"` : ""}
     ${STREAM}${shared ? `\n    ${STREAM}` : ""}
   }`
     : `  stream.thread.messages #height=240px {
@@ -58,12 +65,20 @@ ${
 stream phone {
   advance = auto
   pause = 0.6s
-  stack = bottom
+  stack = bottom${cleared ? "\n  clear = run\n  carry = 4" : ""}
 }
 
 style thread {
   overflow-y = auto
   pointer-events = auto${smooth ? "\n  scroll-behavior = smooth" : ""}
+}
+
+style heading {
+  position = sticky
+  top = 0
+  height = 32px
+  flex-shrink = 0
+  background-color = #202020
 }
 
 style messages {
@@ -99,6 +114,12 @@ const entry = (sample: ScrollSample, n: number) => sample.entries.find((e) => e.
 
 const near = (actual: number, expected: number, label: string) =>
   expect(Math.abs(actual - expected), `${label}: ${actual} against ${expected}`).toBeLessThan(0.6);
+
+const expectRead = (sample: StreamEntry, expected: number, label: string) => {
+  expect(sample.visibility, `${label}: the entry is on the page and shown`).toBe("visible");
+  expect(sample.top, `${label}: the entry has a place`).not.toBeNull();
+  near(sample.top!, expected, label);
+};
 
 const expectAtEnd = (sample: ScrollSample, n: number) => {
   expect(sample.atEnd, `the stream is at its end once ${message(n)} lands`).toBe(true);
@@ -208,28 +229,87 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
     try {
       await follow(page, 6);
       const landed = await call<StreamEntry>(page, "streamEntry", 1, message(1));
+      expect(landed.top, "the second stream's message 1 has a place").not.toBeNull();
       await call(page, "read", landed.scrollTop + landed.top!);
-      const reading = await call<StreamEntry>(page, "streamEntry", 1, message(1));
-      near(reading.top!, 0, "the second stream's message 1 at the top of the box");
-      expect(
-        (await call<StreamEntry>(page, "streamEntry", 0, message(6))).top!,
-        "the first stream is above the box",
-      ).toBeLessThan(0);
+      expectRead(await call<StreamEntry>(page, "streamEntry", 1, message(1)), 0, "the second stream's message 1 at the top of the box");
+      const above = await call<StreamEntry>(page, "streamEntry", 0, message(6));
+      expect(above.top, "the first stream's message 6 has a place").not.toBeNull();
+      expect(above.top!, "the first stream is above the box").toBeLessThan(0);
       await call(page, "click");
       const reserved = await call<StreamEntry>(page, "streamEntry", 1, message(1));
       expect(reserved.reserved, "the run has reserved its room").toBeGreaterThan(0);
-      near(reserved.top!, 0, "the second stream's message 1 when the run starts");
+      expectRead(reserved, 0, "the second stream's message 1 when the run starts");
       for (let i = 0; i < 1500; i += 1) {
         await call(page, "tick", 20);
         const sample = await call<StreamEntry>(page, "streamEntry", 1, message(1));
-        near(sample.top!, 0, "the second stream's message 1 while the run's lines land");
+        expectRead(sample, 0, "the second stream's message 1 while the run's lines land");
         if (sample.reserved === 0) {
           break;
         }
       }
       await call(page, "finish");
-      near((await call<StreamEntry>(page, "streamEntry", 1, message(1))).top!, 0, "the second stream's message 1 once the run settles");
+      expectRead(await call<StreamEntry>(page, "streamEntry", 1, message(1)), 0, "the second stream's message 1 once the run settles");
       expect((await call<StreamEntry>(page, "streamEntry", 1, message(10))).visibility).toBe("visible");
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
+
+  test("keeps a reader on the entry under a sticky heading in the scroller, not on the heading", async () => {
+    const page = await open({ sticky: true });
+    try {
+      await follow(page, 6);
+      await call(page, "read", 0);
+      const reading = await call<StreamEntry>(page, "streamEntry", 0, message(1));
+      expectRead(reading, 32, "message 1 just under the heading");
+      await call(page, "click");
+      const reserved = await call<StreamEntry>(page, "streamEntry", 0, message(1));
+      expect(reserved.reserved, "the run has reserved its room").toBeGreaterThan(0);
+      expectRead(reserved, 32, "message 1 when the run starts");
+      for (let i = 0; i < 1500; i += 1) {
+        await call(page, "tick", 20);
+        const sample = await call<StreamEntry>(page, "streamEntry", 0, message(1));
+        expectRead(sample, 32, "message 1 while the run's lines land");
+        if (sample.reserved === 0) {
+          break;
+        }
+      }
+      await call(page, "finish");
+      expectRead(await call<StreamEntry>(page, "streamEntry", 0, message(1)), 32, "message 1 once the run settles");
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
+
+  test("keeps a reader on an entry that survives a clear when the clear removes the entry above it", async () => {
+    const page = await open({ cleared: true });
+    try {
+      await follow(page, 6);
+      const second = await call<StreamEntry>(page, "streamEntry", 0, message(2));
+      expect(second.top, "message 2 has a place").not.toBeNull();
+      await call(page, "read", second.scrollTop + second.top!);
+      expectRead(await call<StreamEntry>(page, "streamEntry", 0, message(2)), 0, "message 2 at the top of the box");
+      const kept = await call<StreamEntry>(page, "streamEntry", 0, message(3));
+      expect(kept.visibility, "message 3 is shown").toBe("visible");
+      const at = kept.top!;
+      expect(at, "message 3 is inside the box").toBeLessThan(240);
+      await call(page, "click");
+      for (let i = 0; i < 1500; i += 1) {
+        const gone = await call<StreamEntry>(page, "streamEntry", 0, message(2));
+        const sample = await call<StreamEntry>(page, "streamEntry", 0, message(3));
+        expectRead(sample, at, "message 3 while the clear removes message 2 and the run's lines land");
+        if (gone.top === null && sample.reserved === 0) {
+          break;
+        }
+        await call(page, "tick", 20);
+      }
+      expect((await call<StreamEntry>(page, "streamEntry", 0, message(2))).top, "the clear removed message 2").toBeNull();
+      await call(page, "finish");
+      const settled = await call<StreamEntry>(page, "streamEntry", 0, message(3));
+      expect(settled.visibility, "message 3 is still shown once the run settles").toBe("visible");
+      expect(settled.scrollTop, "the page shrank to its new size, so the scroller is at its top").toBe(0);
+      expect(settled.top!, "message 3 is in the box once the run settles").toBeGreaterThanOrEqual(-0.5);
+      expect(settled.top!, "message 3 is no lower than the reader left it").toBeLessThan(at + 0.6);
     } finally {
       await page.context().close();
     }

@@ -978,11 +978,12 @@ export default class UIManager extends Manager {
     const follow: {
       pinned: boolean;
       moving: boolean;
-      anchor?: { node: HTMLElement; at: number };
+      anchors: { node: HTMLElement; at: number }[];
       hold: () => void;
     } = {
       pinned: true,
       moving: false,
+      anchors: [],
       hold: () => {
         if (holdsBottom()) {
           hold(observer?.takeRecords() ?? []);
@@ -1012,20 +1013,25 @@ export default class UIManager extends Manager {
         el.scrollTop = top;
       }
     };
+    const pinnedToView = (node: HTMLElement) => {
+      const position = node.ownerDocument.defaultView?.getComputedStyle(node).position;
+      return position === "sticky" || position === "fixed";
+    };
     const remember = () => {
       const viewTop = el.getBoundingClientRect().top + el.clientTop;
       const viewBottom = viewTop + el.clientHeight;
-      let node: HTMLElement | undefined;
-      let nodeTop = Infinity;
+      const seen: { node: HTMLElement; top: number }[] = [];
       for (const child of anchorable()) {
         const box = child.getBoundingClientRect();
-        if (box.bottom > viewTop && box.top < viewBottom && box.top < nodeTop) {
-          node = child;
-          nodeTop = box.top;
+        if (box.bottom > viewTop && box.top < viewBottom && !pinnedToView(child)) {
+          seen.push({ node: child, top: box.top });
         }
       }
-      follow.anchor = node ? { node, at: layoutTop(node) } : undefined;
+      seen.sort((a, b) => a.top - b.top);
+      follow.anchors = seen.map(({ node }) => ({ node, at: layoutTop(node) }));
     };
+    const holding = (node: HTMLElement) =>
+      node !== el && el.contains(node) && !node.hasAttribute(STREAM_RESERVED_ATTRIBUTE);
     const hold = (records: MutationRecord[]) => {
       if (!holdsBottom()) {
         if (follow.pinned && records.some((record) => record.type === "childList")) {
@@ -1038,21 +1044,19 @@ export default class UIManager extends Manager {
         jump(el.scrollHeight - el.clientHeight);
         return;
       }
-      const anchor = follow.anchor;
-      if (
-        anchor &&
-        anchor.node !== el &&
-        el.contains(anchor.node) &&
-        !anchor.node.hasAttribute(STREAM_RESERVED_ATTRIBUTE)
-      ) {
-        const at = layoutTop(anchor.node);
-        if (at !== anchor.at) {
-          jump(el.scrollTop + at - anchor.at);
-          anchor.at = at;
-        }
+      follow.anchors = follow.anchors.filter((anchor) => holding(anchor.node));
+      const anchor = follow.anchors[0];
+      if (!anchor) {
+        remember();
         return;
       }
-      remember();
+      const shift = layoutTop(anchor.node) - anchor.at;
+      if (shift !== 0) {
+        jump(el.scrollTop + shift);
+      }
+      for (const kept of follow.anchors) {
+        kept.at = layoutTop(kept.node);
+      }
     };
     const toEnd = () => {
       const reduce = this.reducesMotion();
