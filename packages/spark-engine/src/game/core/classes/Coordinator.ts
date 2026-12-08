@@ -619,10 +619,20 @@ export class Coordinator<G extends Game> {
 
     let elapsedMS = 0;
     let carriedWaitedMS = 0;
-    const carriedWaitOver = () =>
-      carriedAudio.size === 0 ||
-      carriedWaitedMS >= CARRIED_AUDIO_WAIT_MS ||
-      audioTriggerIds.every((n) => game.module.audio.carriedLoadsSettled(n));
+    let carriedWaitEnded = carriedAudio.size === 0;
+    const carriedWaitOver = () => {
+      if (!carriedWaitEnded) {
+        const audio = game.module.audio;
+        carriedWaitEnded =
+          carriedWaitedMS >= CARRIED_AUDIO_WAIT_MS ||
+          audioTriggerIds.every((n) => audio.carriedLoadsSettled(n)) ||
+          audioTriggerIds.some((n) => audio.carriedLoadFailed(n));
+        if (carriedWaitEnded) {
+          audio.endCarriedWait(audioTriggerIds);
+        }
+      }
+      return carriedWaitEnded;
+    };
     let ready = false;
     let started = false;
     let readyBetweenTicksAt: number | null = null;
@@ -648,10 +658,11 @@ export class Coordinator<G extends Game> {
         loadTriggerId = assets.runLoad(pendingLoad);
         pendingLoad = null;
       }
+      const carriedWaitDone = carriedWaitOver();
       const audioReady =
         this._finishingBeforeStart ||
         (audioTriggerIds.every((n) => game.module.audio.isReady(n)) &&
-          carriedWaitOver());
+          carriedWaitDone);
       const assetsReady =
         assetTriggerId == null || assets.isReady(assetTriggerId);
       const loadReady = loadTriggerId == null || assets.isReady(loadTriggerId);

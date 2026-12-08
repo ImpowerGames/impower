@@ -142,7 +142,10 @@ export class AudioModule extends Module<
 
   protected _plans = new Map<string, number>();
 
-  protected _carriedLoads = new Map<number, () => boolean>();
+  protected _carriedLoads = new Map<
+    number,
+    { settled: () => boolean; failed: () => boolean; freeze: () => Set<string> }
+  >();
 
   override onReset() {
     this._channelsCurrentlyPlaying = new Map();
@@ -489,9 +492,8 @@ export class AudioModule extends Module<
 
   protected async loadAllAudio(
     dataArray: LoadAudioPlayerParams[],
-  ): Promise<boolean> {
-    const loaded = await Promise.all(dataArray.map((d) => this.loadAudio(d)));
-    return loaded.every(Boolean);
+  ): Promise<void> {
+    await Promise.all(dataArray.map((d) => this.loadAudio(d)));
   }
 
   protected getCues(syncedTo: string) {
@@ -813,44 +815,62 @@ export class AudioModule extends Module<
         }
       }
     }
-    const loaded = (d: LoadAudioPlayerParams) => loads.get(d.key)?.loaded ?? true;
+    let frozen: Set<string> | null = null;
+    const freeze = () => {
+      frozen ??= new Set(
+        Array.from(loads).flatMap(([key, load]) => (load.loaded ? [key] : [])),
+      );
+      return frozen;
+    };
     let id = 0;
     const updatesToSend = () => {
       this._carriedLoads.delete(id);
-      if (Array.from(loads.values()).every((load) => load.loaded)) {
+      const kept = freeze();
+      if (kept.size === loads.size) {
         return [...carriedPlans.flatMap((p) => p.updates), ...updates];
       }
-      const loadedCarried = carried.flatMap((event, i) => {
-        if (Array.from(carriedPlans[i]!.audioToLoad).every(loaded)) {
-          return [event];
-        }
-        const assets = (event.assets ?? []).filter((asset) =>
-          this.getAllAudioData(channel, [asset]).every(loaded),
-        );
-        return assets.length > 0 ? [{ ...event, assets }] : [];
-      });
+      const included = (d: LoadAudioPlayerParams) =>
+        !loads.has(d.key) || kept.has(d.key) || ownStarts.has(d.key);
+      const keptCarried = carried.filter(
+        (_, i) =>
+          carriedPlans[i]!.audioToLoad.size === 0 ||
+          Array.from(carriedPlans[i]!.audioToLoad).some(included),
+      );
       if (this.channelPlanMarkIs(channel, planned)) {
         this.restoreChannelPlanState(channel, before);
-        const replanned = this.plan(channel, [...loadedCarried, ...sequence]);
+        const replanned = this.plan(channel, [...keptCarried, ...sequence], included);
         this._game.updateCheckpointState(this);
         return replanned.updates;
       }
       return [
         ...carriedPlans.flatMap((p) =>
-          Array.from(p.audioToLoad).every(loaded) ? p.updates : [],
+          Array.from(p.audioToLoad).every(included) ? p.updates : [],
         ),
         ...updates,
       ];
     };
     id = this.scheduleTrigger(channel, ownAudioToLoad, updatesToSend, false);
-    this._carriedLoads.set(id, () =>
-      Array.from(loads.values()).every((load) => load.settled),
-    );
+    this._carriedLoads.set(id, {
+      settled: () => Array.from(loads.values()).every((load) => load.settled),
+      failed: () =>
+        Array.from(loads.values()).some((load) => load.settled && !load.loaded),
+      freeze,
+    });
     return id;
   }
 
   carriedLoadsSettled(triggerId: number): boolean {
-    return this._carriedLoads.get(triggerId)?.() ?? true;
+    return this._carriedLoads.get(triggerId)?.settled() ?? true;
+  }
+
+  carriedLoadFailed(triggerId: number): boolean {
+    return this._carriedLoads.get(triggerId)?.failed() ?? false;
+  }
+
+  endCarriedWait(triggerIds: number[]): void {
+    for (const id of triggerIds) {
+      this._carriedLoads.get(id)?.freeze();
+    }
   }
 
   protected scheduleTrigger(
@@ -923,6 +943,7 @@ export class AudioModule extends Module<
   protected plan(
     channel: string,
     sequence: AudioInstruction[],
+    included: (d: LoadAudioPlayerParams) => boolean = () => true,
   ): { audioToLoad: Set<LoadAudioPlayerParams>; updates: AudioPlayerUpdate[] } {
     this._plans.set(channel, (this._plans.get(channel) ?? 0) + 1);
     const audioToLoad = new Set<LoadAudioPlayerParams>();
@@ -966,6 +987,9 @@ export class AudioModule extends Module<
       }
       if (event.assets && event.assets.length > 0) {
         for (const d of this.getAllAudioData(channel, event.assets)) {
+          if (!included(d)) {
+            continue;
+          }
           const update = this.process(channel, event, d);
           if (update.control !== "stop") {
             audioToLoad.add(d);

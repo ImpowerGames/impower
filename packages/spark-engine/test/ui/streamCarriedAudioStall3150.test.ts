@@ -38,6 +38,10 @@ define theme as audio with
   src = "https://example.com/theme.wav"
 end
 
+define duo as layered_audio with
+  assets = { chime, bell }
+end
+
 screen textbox {
   panel {
     illustration { image }
@@ -75,7 +79,20 @@ end
 
 const start = (lines?: Parameters<typeof source>[0]) => startHeld(source(lines));
 
-function holdChimeLoad(h: Harness) {
+function holdPaintingReadiness(h: Harness) {
+  const assets = h.game.module.assets;
+  const prepare = assets.prepareBeat.bind(assets);
+  const isReady = assets.isReady.bind(assets);
+  const held = Number.MAX_SAFE_INTEGER;
+  const gate = { ready: false };
+  vi.spyOn(assets, "prepareBeat").mockImplementation((beat) =>
+    beat.image?.["backdrop"]?.some((event) => event.assets?.includes("painting")) ? held : prepare(beat),
+  );
+  vi.spyOn(assets, "isReady").mockImplementation((id) => (id === held ? gate.ready : isReady(id)));
+  return gate;
+}
+
+function holdChimeLoad(h: Harness, name = "chime") {
   const audio = h.game.module.audio as any;
   const load = audio.loadAudio.bind(audio);
   let settle = () => {};
@@ -84,7 +101,7 @@ function holdChimeLoad(h: Harness) {
   });
   const held = { count: 0 };
   vi.spyOn(audio, "loadAudio").mockImplementation((data: any) => {
-    if (data?.name === "chime") {
+    if (data?.name === name) {
       held.count += 1;
       return loaded.then(() => load(data));
     }
@@ -276,6 +293,54 @@ describe("a click that finishes a gathered stream run while music carried from a
     }
     expect(finalStarted(h)).toBe(true);
     expect(loops(h)).toEqual([]);
+  });
+
+  test("ends the wait at once when one carried sound fails while another is still loading", async () => {
+    const h = await start({
+      carried: "  ((play ambient chime loop))\n  ((play ambient bell loop))\n  ((play ambient theme loop))",
+    });
+    failChimeLoad(h);
+    const bell = holdChimeLoad(h, "bell");
+    await clickToFinishRun(h);
+    for (let count = 0; count < 3 && !finalStarted(h); count++) {
+      await release(h);
+      await updateGame(h, 10);
+    }
+    expect(bell.held.count).toBeGreaterThan(0);
+    expect(finalStarted(h)).toBe(true);
+    expect(loops(h)).toEqual([["ambient", ["audio.theme"]]]);
+  });
+
+  test("leaves out a carried sound that loads after the wait ended while the final picture was still loading", async () => {
+    const h = await start();
+    const chime = holdChimeLoad(h);
+    const painting = holdPaintingReadiness(h);
+    await clickToFinishRun(h);
+    for (let count = 0; count < 12; count++) {
+      await release(h);
+      await updateGame(h, 100);
+    }
+    expect(chime.held.count).toBeGreaterThan(0);
+    expect(finalStarted(h)).toBe(false);
+    chime.settle();
+    await flushMicrotasks(20);
+    await updateGame(h, 10);
+    painting.ready = true;
+    await settleTicks(h, 10);
+    expect(finalStarted(h)).toBe(true);
+    expect(loops(h)).toEqual([]);
+    expect(savedLoops(h, "music")).toEqual([]);
+  });
+
+  test("plays the loaded layer of a carried layered sound whose other layer is still loading", async () => {
+    const h = await start({ carried: "  ((play ambient duo loop))" });
+    const chime = holdChimeLoad(h);
+    await finishRun(h);
+    expect(chime.held.count).toBeGreaterThan(0);
+    const playing = loops(h);
+    expect(playing.map(([channel]) => channel)).toEqual(["ambient"]);
+    expect((playing[0]![1] as string[]).some((key) => key.includes("bell"))).toBe(true);
+    expect((playing[0]![1] as string[]).some((key) => key.includes("chime"))).toBe(false);
   });
 
   test("waits about one second for a carried sound that does not load, then presents the final line without it", async () => {
