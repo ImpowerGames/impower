@@ -41,7 +41,7 @@ import {
 } from "../compiler/lower/statementMemo";
 import { MemoizedStatementNeeded } from "../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import { StatementFailure, UnsupportedConstruct } from "./ProgramEmitter";
-import { createStoryVm } from "./storyVm/StoryVm";
+import { createStoryVm, type StoryVm } from "./storyVm/StoryVm";
 import type { DeclarationDiagnostic, Diagnostic, Host } from "../vm";
 import { declaresGlobal } from "./declaresGlobal";
 import {
@@ -906,7 +906,7 @@ export class ChunkStore {
     let failure: DeclarationDiagnostic | undefined;
     if (declarationsChanged || this._declarationsFailed) {
       this.initializerRuns += 1;
-      const { diagnostics } = createStoryVm(root, DECLARATION_HOST);
+      const diagnostics = this.declare(root, commit);
       const declarationChunksById = new Map(
         declarationChunks.map((chunk) => [chunkId(chunk), chunk] as const),
       );
@@ -954,6 +954,26 @@ export class ChunkStore {
       declarationsChanged,
     };
     return { root, coverage, declarationsChanged };
+  }
+
+  get declarationVm(): StoryVm | undefined {
+    return this._declarationVm;
+  }
+
+  protected declare(
+    root: ProgramRoot,
+    commit: boolean,
+  ): readonly DeclarationDiagnostic[] {
+    if (!commit) {
+      return createStoryVm(root, DECLARATION_HOST).diagnostics;
+    }
+    const held = this._declarationVm;
+    if (held && held.story.root.generation === root.generation) {
+      return held.setProgramRoot(root, { initializersChanged: true }).diagnostics;
+    }
+    const { vm, diagnostics } = createStoryVm(root, DECLARATION_HOST);
+    this._declarationVm = vm;
+    return diagnostics;
   }
 
   protected commit(
@@ -1187,6 +1207,8 @@ export class ChunkStore {
 
   protected _declarationsFailed = false;
 
+  protected _declarationVm: StoryVm | undefined;
+
   protected _declarationWarnings: readonly DeclarationDiagnostic[] = [];
 
   protected _symbolRemaps: Int32Array[] = [];
@@ -1218,6 +1240,7 @@ export class ChunkStore {
     }
     const remap = reseedProgramTable(this.table, { symbols: live });
     renumberAnonymousSymbols(this.table);
+    this._declarationVm = undefined;
     this._readers = new Map();
     this._committedFacts = new Map();
     this._committedLabels = new Map();
