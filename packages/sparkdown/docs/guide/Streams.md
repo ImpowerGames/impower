@@ -149,7 +149,7 @@ A run is every line a stream shows from one wait to the next. The game reads a r
 - With `clear = run`, a stream is gathered to its next clear, in a layout that opened by itself as well as in one you opened, so each page is sized on its own.
 - A line that ends with `>>` is not a wait, so a run is gathered through it, in a stream that waits for a click as well.
 - Reading stops at a menu.
-- A run holds at most 100 lines. In a longer stretch with no wait, such as lines written in an endless loop, the stream waits for a click at every hundredth line, and each part of up to 100 lines is gathered and sized on its own.
+- The game reads at most 100 lines ahead. A longer run, such as lines written in an endless loop, is gathered in parts of up to 100 lines, and each part makes its room when its first line starts, so the stream grows once at the 101st line, once at the 201st, and so on. A stream that advances by itself goes on into the next part with no click.
 
 Pictures, sounds and directives written on a line happen when that line starts, not when it is read. Game logic between gathered lines runs before the first of them shows; to make a line wait for that logic, end the line before it with `>`.
 
@@ -205,7 +205,7 @@ The stream's box changes size once at a clear. It keeps the leaving page's size 
 - `[[clear NAME]]` keeps the newest entries `carry` names too, with either value of `clear`. `[[close NAME]]` always empties the stream.
 - `@carried` is true on an entry that was kept through a clear, and on no other. A carried entry keeps what its line wrote and the template it was made from, and it is no longer `@latest` once a newer entry arrives.
 - With `advance = click`, every line that does not end with `>>` waits for a click, so each such line ends a run, and `clear = run` clears at the line after it.
-- The wait at a run's hundredth line ends that run too, so the line after it starts a fresh page.
+- A run longer than 100 lines keeps one page: the 101st line adds to it rather than turning to a fresh one.
 - A line that continues the newest entry (see [Joining Lines](./JoiningLines.md)) keeps that entry through the clear and adds to it, even with `carry = 0`; the entry is then `@carried`.
 - A picture or name a cast shows with a line stays while that line's entry is carried.
 - A carry larger than the number of entries keeps all of them.

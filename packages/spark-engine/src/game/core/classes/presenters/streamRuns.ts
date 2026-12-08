@@ -24,6 +24,7 @@ export interface StreamGathering {
 export interface StreamLane {
   gathering: StreamGathering;
   ahead: Instructions[];
+  follows: boolean;
   ends: boolean;
   waits: boolean;
 }
@@ -35,7 +36,7 @@ export interface StreamRun {
 
 const BUILT_IN_PAUSE = 0.4;
 
-export const RUN_LINE_LIMIT = 100;
+const RUN_LINE_LIMIT = 100;
 
 const streamLayouts = new WeakMap<object, boolean>();
 
@@ -127,8 +128,10 @@ export function streamRun(
     lanes.set(gathering.layout, {
       gathering,
       ahead: [],
+      follows: false,
       ends,
-      waits: ends || position % RUN_LINE_LIMIT === 0,
+      waits:
+        ends || (gathering.settings.advance === "click" && position % RUN_LINE_LIMIT === 0),
     });
     if (!lanes.get(gathering.layout)!.waits) {
       positions.set(gathering.layout, position);
@@ -155,6 +158,11 @@ export function streamRun(
         positions.delete(layout);
         continue;
       }
+      lane.follows = true;
+      if (position % RUN_LINE_LIMIT === 0) {
+        positions.delete(layout);
+        continue;
+      }
       lane.ahead.push(routed);
       if (endsRun(beat, lane.gathering) || (position + 1) % RUN_LINE_LIMIT === 0) {
         positions.delete(layout);
@@ -171,7 +179,7 @@ const advancesBy = (lanes: readonly StreamLane[], beat: Instructions): boolean =
   lanes.length > 0 &&
   lanes.every(
     (lane) =>
-      lane.gathering.settings.advance === "auto" && !lane.waits && lane.ahead.length > 0,
+      lane.gathering.settings.advance === "auto" && !lane.waits && lane.follows,
   ) &&
   !beat.waits &&
   !beat.hold &&
