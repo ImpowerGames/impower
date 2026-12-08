@@ -182,6 +182,50 @@ test.each(["click", "settle", "abandon"] as const)("a late retirement is destroy
   expect(destroys(h).filter((id) => id === kept)).toHaveLength(1);
 });
 
+test("a late hide the renderer never answers does not stall the line once it is settled", async () => {
+  const h = await start(fixture({ continuation: true }));
+  const ui = uiOf(h);
+  const plays: { done: boolean }[] = [];
+  const playOut = ui.playOut.bind(ui);
+  ui.playOut = (line: unknown) => {
+    const play = { done: false };
+    plays.push(play);
+    return playOut(line).finally(() => {
+      play.done = true;
+    });
+  };
+  const kept = roots(h).at(-1)!;
+  await press(h);
+  expect(storyText(h)).toBe("kept adds these words");
+  const endCompose = ui.endCompose.bind(ui);
+  let swapped = false;
+  ui.endCompose = (...args: unknown[]) => {
+    if (ui._compose?.adopted && !swapped) {
+      swapped = true;
+      queueMicrotask(() => {
+        (h.game.story as any).variablesState.$("swap", true);
+        ui.refreshLayouts();
+      });
+    }
+    return endCompose(...args);
+  };
+  h.releasePresence();
+  h.releaseLayout();
+  await flushMicrotasks(100);
+  expect(swapped).toBe(true);
+  const unanswered = hides(h).filter((request) =>
+    request.params.effects.some((effect: any) => effect.element === kept),
+  );
+  expect(unanswered).toHaveLength(1);
+  h.releaseLayout();
+  await flushMicrotasks(100);
+  expect(plays.some((play) => !play.done)).toBe(true);
+  await press(h);
+  await flushMicrotasks(100);
+  expect(plays.every((play) => play.done)).toBe(true);
+  expect(destroys(h).filter((id) => id === kept)).toHaveLength(1);
+});
+
 async function continueWithoutWait(compose: boolean, departure: boolean, instant: boolean) {
   const h = await start(fixture({ departure, hide: false, continuation: true }), compose);
   const kept = roots(h).at(-1);

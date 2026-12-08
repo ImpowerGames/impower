@@ -473,6 +473,8 @@ interface LineWait {
   held: IMessage[];
   motions: OwnedMotion[];
   leavePlayed?: boolean;
+  settling: Promise<void>;
+  settle: () => void;
   resolve: (time: number | null) => void;
 }
 
@@ -3740,11 +3742,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return undefined;
     }
     return new Promise<number | null>((resolve) => {
+      let settle = () => {};
+      const settling = new Promise<void>((done) => {
+        settle = done;
+      });
       this._line = {
         time,
         presenting: true,
         held: [],
         motions: [],
+        settling,
+        settle,
         resolve,
       };
     });
@@ -3779,6 +3787,28 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._line = undefined;
     }
     line.resolve(time);
+  }
+
+  protected async leavesEnded(line: LineWait): Promise<void> {
+    const waited = new Set<OwnedMotion>();
+    for (;;) {
+      const pending = line.motions.filter(
+        (motion) => motion.phase === "leave" && !motion.resumes && motion.started && !waited.has(motion),
+      );
+      if (pending.length === 0) {
+        return;
+      }
+      for (const motion of pending) {
+        waited.add(motion);
+      }
+      const settled = await Promise.race([
+        Promise.allSettled(pending.map((motion) => motion.started)).then(() => false),
+        line.settling.then(() => true),
+      ]);
+      if (settled) {
+        return;
+      }
+    }
   }
 
   protected own(line: LineWait, motion: OwnedMotion): void {
@@ -3900,6 +3930,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected settleLine(line = this._line): void {
     if (line && this._line === line) {
+      line.settle();
       this.endLine(line, null);
       for (const motion of line.motions) {
         motion.settle();
@@ -3977,20 +4008,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return;
       }
     }
-    const waited = new Set<OwnedMotion>();
-    for (;;) {
-      const late = line.motions.filter((m) => m.late && !waited.has(m));
-      if (late.length === 0) {
-        break;
-      }
-      for (const motion of late) {
-        waited.add(motion);
-      }
-      await Promise.allSettled(late.map((m) => m.started));
-      if (this._line !== line) {
-        this.dropHeld(line);
-        return;
-      }
+    await this.leavesEnded(line);
+    if (this._line !== line) {
+      this.dropHeld(line);
+      return;
     }
     if (!(await play("arrive"))) {
       return;
@@ -11169,26 +11190,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           });
           resume(settled);
         };
-        const leaves = async () => {
-          const waited = new Set<OwnedMotion>();
-          for (;;) {
-            const pending = line.motions.filter(
-              (motion) => motion.phase === "leave" && !motion.resumes && motion.started && !waited.has(motion),
-            );
-            if (pending.length === 0) {
-              return new Set<Element>();
-            }
-            for (const motion of pending) {
-              waited.add(motion);
-            }
-            await Promise.allSettled(pending.map((motion) => motion.started));
-          }
-        };
         $.own(line, {
           phase: "leave",
           removes: true,
           resumes: true,
-          start: leaves,
+          start: () => $.leavesEnded(line).then(() => new Set<Element>()),
           finish: () => enter(false),
           settle: () => enter(true),
         });
