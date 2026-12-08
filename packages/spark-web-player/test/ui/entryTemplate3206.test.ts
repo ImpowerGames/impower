@@ -68,7 +68,7 @@ describe("a stream entry made from a template element shows its line in the play
   });
 
   test("a child of the stream that is not a template makes no entries", async () => {
-    const h = await playAll("  stream {\n    dialogue.bubble { text }\n  }");
+    const h = await playAll("  stream {\n    dialogue.bubble { dialogue { text } }\n  }");
     expect(h.overlay.querySelectorAll(".phone > .stream > *").length, h.overlay.innerHTML).toBe(0);
   });
 });

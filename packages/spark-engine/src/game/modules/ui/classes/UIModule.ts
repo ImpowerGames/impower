@@ -858,27 +858,43 @@ interface EntryLabels {
 type ScopeContext = Pick<ReactiveScope, "slots" | "base" | "labels">;
 
 const STATIC_STRING = /^(["'])([^"'\\\n]*)\1$/;
+const STATIC_TEMPLATE = /^`([^`{\\\n]*)`$/;
 const STATIC_NUMBER = /^-?\d+(?:\.\d+)?$/;
 const STATIC_WORDS: Readonly<Record<string, unknown>> = { true: true, false: false, nil: undefined };
+const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+const BRACED = /^[{]([^]*)[}]$/;
+
+const scopeName = (binding: Binding): string | undefined => {
+  const written = binding.source.trim();
+  const source = (BRACED.exec(written)?.[1] ?? written).trim();
+  return IDENTIFIER.test(source) && (binding.params ?? []).includes(source) ? source : undefined;
+};
 
 function staticArgument(arg: PropValue | undefined, outer: ReactiveEnv): { value: unknown } | undefined {
   if (arg?.kind === "literal") {
     return { value: arg.value };
   }
+  if (arg?.kind === "content") {
+    return arg.content.every((part) => part.kind === "literal")
+      ? { value: arg.content.map((part) => (part.kind === "literal" ? part.text : "")).join("") }
+      : undefined;
+  }
   if (arg?.kind !== "binding") {
     return undefined;
   }
+  const name = scopeName(arg.binding);
+  if (name !== undefined) {
+    return name in outer ? { value: outer[name] } : undefined;
+  }
   const source = arg.binding.source.trim();
-  const params = arg.binding.params ?? [];
-  if (params.length === 1 && params[0] === source) {
-    return source in outer ? { value: outer[source] } : undefined;
-  }
-  if (params.length > 0) {
-    return undefined;
-  }
   const quoted = STATIC_STRING.exec(source);
   if (quoted) {
     return { value: quoted[2] };
+  }
+  const template = STATIC_TEMPLATE.exec(source);
+  if (template) {
+    return { value: template[1] };
   }
   if (STATIC_NUMBER.test(source)) {
     return { value: Number(source) };
@@ -2089,14 +2105,35 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       value = prop.value;
     } else {
       const env = envOf();
-      const reads =
+      const bindings =
         prop.kind === "binding"
-          ? (prop.binding.params ?? [])
-          : prop.content.flatMap((part) => (part.kind === "binding" ? (part.binding.params ?? []) : []));
-      if (!reads.every((name) => name in env)) {
-        return undefined;
+          ? [prop.binding]
+          : prop.content.flatMap((part) => (part.kind === "binding" ? [part.binding] : []));
+      if (bindings.every((binding) => (binding.params ?? []).every((name) => name in env))) {
+        value = this.resolveProp(prop, env);
+      } else {
+        const known = (binding: Binding): { value: unknown } | undefined => {
+          const name = scopeName(binding);
+          return name !== undefined && name in env ? { value: env[name] } : undefined;
+        };
+        if (prop.kind === "binding") {
+          const read = known(prop.binding);
+          if (!read) {
+            return undefined;
+          }
+          value = read.value;
+        } else {
+          let text = "";
+          for (const part of prop.content) {
+            const read = part.kind === "binding" ? known(part.binding) : { value: part.text };
+            if (!read) {
+              return undefined;
+            }
+            text += read.value == null ? "" : String(read.value);
+          }
+          value = text;
+        }
       }
-      value = this.resolveProp(prop, env);
     }
     return value == null || value === "" ? undefined : String(value);
   }

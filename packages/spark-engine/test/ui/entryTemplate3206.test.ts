@@ -125,7 +125,7 @@ describe("a stream's entries come from its template elements (#3206)", () => {
   });
 
   test("a child of the stream that is not a template makes no entries", () => {
-    const h = play(phone("      dialogue.bubble { text }"));
+    const h = play(phone("      dialogue.bubble { dialogue { text } }"));
     h.tapTo("Hello?");
     expect(h.entries()).toEqual([]);
   });
@@ -688,17 +688,41 @@ end
     });
   });
 
-  test("an enclosing component forwards its own parameter to the stream before the layout mounts", async () => {
-    const h = await begin(`${CHARACTERS}
-component feed(who) {
+  const FEED = `component feed(who) {
   stream { template.dialogue #speaker={who} { text } }
-}
+}`;
+  test.each([
+    ["an enclosing component passes its own parameter on", `${FEED}
 
 component outer(person) {
   feed(person)
-}
+}`, `outer("mia")`],
+    ["an enclosing component passes one of two parameters on", `${FEED}
 
-layout phone { outer("mia") }
+component outer(person, spare) {
+  feed(person)
+}`, `outer("mia", "unused")`],
+    ["an enclosing component with a parameter passes a constant", `${FEED}
+
+component outer(spare) {
+  feed("mia")
+}`, `outer("unused")`],
+    ["the argument is text", FEED, "feed(`mia`)"],
+    ["another argument needs story code", `store calls = 0
+
+function count_arg()
+  calls = calls + 1
+  return "x"
+end
+
+component feed(who, unused) {
+  stream { template.dialogue #speaker={who} { text } }
+}`, `feed("mia", count_arg())`],
+  ])("a stream reads its component's argument before the layout mounts when %s", async (_, components, call) => {
+    const h = await begin(`${CHARACTERS}
+${components}
+
+layout phone { ${call} }
 
 scene start
   [[open phone]] MIA: First line.
@@ -723,8 +747,8 @@ function count_arg()
   return "mia"
 end
 
-component feed(unused) {
-  stream { template.dialogue #variant=side #speaker=mia { text } }
+component feed(who) {
+  stream { template.dialogue #variant=side #speaker={who} { text } }
 }
 
 layout phone { feed(count_arg()) }
