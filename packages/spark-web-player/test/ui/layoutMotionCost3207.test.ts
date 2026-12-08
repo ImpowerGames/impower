@@ -109,11 +109,14 @@ const open = async (): Promise<Page> => {
   return page;
 };
 
-const land = async (count: number): Promise<Landing> => {
+const land = async (count: number, css = ""): Promise<Landing> => {
   const page = await open();
   try {
-    return await page.evaluate((count) => {
+    return await page.evaluate(({ count, css }) => {
       const w = window as any;
+      const extra = document.createElement("style");
+      extra.textContent = css;
+      document.head.append(extra);
       const thread = document.querySelector<HTMLElement>(".thread")!;
       const stream = document.querySelector<HTMLElement>(".stream")!;
       for (let n = 1; n < count; n += 1) {
@@ -144,7 +147,7 @@ const land = async (count: number): Promise<Landing> => {
         after: after[i]!,
       }));
       return { measured: boxes.size, inThread: thread.querySelectorAll("*").length, moved };
-    }, count);
+    }, { count, css });
   } finally {
     await page.close();
   }
@@ -161,6 +164,17 @@ test("one landing measures the same number of elements at 100 and at 300 settled
   expect(hundred.measured, "a landing measures the entries around the visible thread, not the whole thread").toBeLessThan(
     hundred.inThread / 2,
   );
+}, 60_000);
+
+test("bubbles that clip more content than their box still measure the same number of elements at 100 and at 300", async () => {
+  const css = ".bubble { height: 50px; min-height: 0; overflow: hidden; } .text { height: 56px; }";
+  const hundred = await land(100, css);
+  const threeHundred = await land(300, css);
+  expect(
+    threeHundred.measured,
+    `measured ${threeHundred.measured} elements at 300 against ${hundred.measured} at 100`,
+  ).toBeLessThanOrEqual(hundred.measured + 2);
+  expect(hundred.measured, "far clipped bubbles are skipped").toBeLessThan(hundred.inThread / 2);
 }, 60_000);
 
 const expectSlides = (result: Slide) => {

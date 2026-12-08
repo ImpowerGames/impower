@@ -5,7 +5,7 @@ import { call, streamStackBrowser } from "./harness/streamStackBrowser";
 interface Reads {
   entries: number;
   inside: number;
-  letterBoxes: number;
+  typewriterGeometry: number;
   settled: number;
   boxes: number;
   letters: number;
@@ -55,7 +55,7 @@ end
 const browser = streamStackBrowser();
 
 describe("the player's measure of one beat in a long stream (I-3207)", () => {
-  test("reads about as much inside the entries at 44 settled messages as at 20, one rect per added entry, and never a letter's box", async () => {
+  test("reads about as much inside the entries at 44 settled messages as at 20, one rect per added entry, and never a typewriter piece's geometry", async () => {
     const page = await browser.open(SCRIPT);
     await call(page, "follow", message(20));
     const fewer = await call<Reads>(page, "measureReads");
@@ -68,7 +68,8 @@ describe("the player's measure of one beat in a long stream (I-3207)", () => {
       more.entries - fewer.entries,
       `entry reads: ${more.entries} at 44 against ${fewer.entries} at 20`,
     ).toBeLessThanOrEqual((more.settled - fewer.settled) * 1.5);
-    expect(fewer.letterBoxes + more.letterBoxes, "letters' boxes read").toBe(0);
+    expect(fewer.typewriterGeometry, "geometry reads on letters, words, spaces and lines at 20").toBe(0);
+    expect(more.typewriterGeometry, "geometry reads on letters, words, spaces and lines at 44").toBe(0);
     expect(fewer.letters + more.letters, "letters measured").toBe(0);
     await page.close();
   }, 300_000);
@@ -84,6 +85,12 @@ describe("the player's measure of one beat in a long stream (I-3207)", () => {
     );
     expect(plain.letters, "no rule: letters are passed by").toBe(0);
     expect(ruled.letters, "a rule that may match: letters near view are measured").toBeGreaterThan(0);
+    const variable = await call<Reads>(
+      page,
+      "measureReads",
+      ".bubble .text_letter { transition-property: var(--motion, opacity); transition-duration: 0.3s; }",
+    );
+    expect(variable.letters, "a rule whose transition is a variable: letters near view are measured").toBeGreaterThan(0);
     await page.close();
   }, 300_000);
 });

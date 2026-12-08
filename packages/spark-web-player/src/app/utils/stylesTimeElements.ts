@@ -1,37 +1,11 @@
-const NAMES_LAYOUT = /\blayout\b/;
+import { splitSelectorTopLevel } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 
-const splitTopLevel = (text: string, at: (ch: string) => boolean): string[] => {
-  const parts: string[] = [];
-  let depth = 0;
-  let quote = "";
-  let part = "";
-  for (const ch of text) {
-    if (quote) {
-      part += ch;
-      if (ch === quote) {
-        quote = "";
-      }
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      quote = ch;
-    } else if (ch === "(" || ch === "[") {
-      depth += 1;
-    } else if (ch === ")" || ch === "]") {
-      depth -= 1;
-    } else if (depth === 0 && at(ch)) {
-      parts.push(part);
-      part = "";
-      continue;
-    }
-    part += ch;
-  }
-  parts.push(part);
-  return parts;
-};
+const MAY_NAME_LAYOUT = /\blayout\b|var\(/;
+
+const COMBINATOR = /[\s>+~]/;
 
 const subjectOf = (selector: string): string =>
-  splitTopLevel(selector.trim(), (ch) => /[\s>+~]/.test(ch))
+  splitSelectorTopLevel(selector.trim(), (c) => COMBINATOR.test(c))
     .filter((part) => part.trim())
     .pop()
     ?.trim() ?? "";
@@ -59,9 +33,9 @@ const subjectMayMatch = (selector: string, samples: Element[], parent: boolean):
   });
 };
 
-const namesLayout = (style: CSSStyleDeclaration): boolean =>
-  NAMES_LAYOUT.test(style.getPropertyValue("transition-property")) ||
-  NAMES_LAYOUT.test(style.getPropertyValue("transition"));
+export const mayNameLayout = (style: CSSStyleDeclaration): boolean =>
+  MAY_NAME_LAYOUT.test(style.getPropertyValue("transition-property")) ||
+  MAY_NAME_LAYOUT.test(style.getPropertyValue("transition"));
 
 const rulesTime = (rules: CSSRuleList | undefined, samples: Element[], parent: boolean): boolean => {
   for (const rule of Array.from(rules ?? [])) {
@@ -71,10 +45,10 @@ const rulesTime = (rules: CSSRuleList | undefined, samples: Element[], parent: b
       cssRules?: CSSRuleList;
     };
     if (styled.selectorText != null && styled.style) {
-      const matches = splitTopLevel(styled.selectorText, (ch) => ch === ",").some((selector) =>
+      const matches = splitSelectorTopLevel(styled.selectorText, (c) => c === ",").some((selector) =>
         subjectMayMatch(selector, samples, parent),
       );
-      if (matches && namesLayout(styled.style)) {
+      if (matches && mayNameLayout(styled.style)) {
         return true;
       }
       if (rulesTime(styled.cssRules, samples, matches)) {

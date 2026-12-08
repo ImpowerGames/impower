@@ -446,15 +446,16 @@ function measureReads(css = "") {
     sheet.textContent = css;
     document.head.append(sheet);
   }
-  const reads = { entries: 0, inside: 0, letterBoxes: 0 };
-  const note = (el: Element, box: boolean) => {
+  const typewritten = ["text_line", "text_space", "text_word", "text_letter"];
+  const reads = { entries: 0, inside: 0, typewriterGeometry: 0 };
+  const note = (el: Element, geometry: boolean) => {
     if (el.parentElement === stream) {
       reads.entries += 1;
     } else if (stream.contains(el)) {
       reads.inside += 1;
     }
-    if (box && el.classList.contains("text_letter")) {
-      reads.letterBoxes += 1;
+    if (geometry && typewritten.some((name) => el.classList.contains(name))) {
+      reads.typewriterGeometry += 1;
     }
   };
   const proto = Element.prototype;
@@ -462,7 +463,7 @@ function measureReads(css = "") {
   const rects = proto.getClientRects;
   const style = window.getComputedStyle;
   proto.getBoundingClientRect = function (this: Element) {
-    note(this, false);
+    note(this, true);
     return rect.call(this);
   };
   proto.getClientRects = function (this: Element) {

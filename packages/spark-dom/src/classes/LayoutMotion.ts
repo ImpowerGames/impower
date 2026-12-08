@@ -330,8 +330,15 @@ const reachBelow = (
   return CLIPPING.test(x) || CLIPPING.test(y) ? undefined : outer;
 };
 
-const overflows = (el: Element) =>
-  el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
+const VISIBLE = /^(?:visible)?$/;
+
+const spills = (el: Element, view: Window & typeof globalThis) => {
+  if (el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight) {
+    return false;
+  }
+  const style = view.getComputedStyle(el);
+  return VISIBLE.test(style.overflowX ?? "") && VISIBLE.test(style.overflowY ?? "");
+};
 
 const reaches = (rect: DOMRect, reach: Reach) =>
   (rect.width === 0 && rect.height === 0) ||
@@ -384,7 +391,7 @@ export default class LayoutMotion {
           visit(node, reach);
           continue;
         }
-        if (reach && !reaches(node.getBoundingClientRect(), reach) && !overflows(node)) {
+        if (reach && !reaches(node.getBoundingClientRect(), reach) && !spills(node, view)) {
           continue;
         }
         if (node instanceof view.HTMLElement && !placeless?.(node)) {

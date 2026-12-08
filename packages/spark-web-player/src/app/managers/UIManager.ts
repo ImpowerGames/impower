@@ -77,7 +77,7 @@ import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE } from "../../../../sparkle-s
 import { getCssEquivalent } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { readCssPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import { answeredInBeat } from "../utils/answeredInBeat";
-import { stylesTimeElements } from "../utils/stylesTimeElements";
+import { mayNameLayout, stylesTimeElements } from "../utils/stylesTimeElements";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
@@ -1876,7 +1876,7 @@ export default class UIManager extends Manager {
       overlay,
       names,
       (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null,
-      typewriterTimed ? undefined : (el) => TYPEWRITTEN.has(el.className),
+      typewriterTimed ? undefined : (el) => TYPEWRITTEN.has(el.className) && !mayNameLayout(el.style),
     );
   }
 
