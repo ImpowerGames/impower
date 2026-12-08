@@ -183,7 +183,7 @@ describe("the values of a save", () => {
   });
 
   test("of a save that cannot be placed are listed and edited all the same, its frames included", (context) => {
-    const story = memoryStory(LOCALS_ELSEWHERE, context);
+    const story = memoryStory(LOCALS_ELSEWHERE, context, { saveHistory: 1 });
     run(story);
     story.perform({ op: "toSave", gameVersion: "", as: "at-first" });
     story.edit(mainFile(lines("store seen = 0", "", "scene start", "  Something else.", "end")));
