@@ -68,9 +68,13 @@ const ownedAgyHooks=new WeakMap();
 export function discardReviewerState(_step,env) {
   const hooks=ownedAgyHooks.get(env);
   if(hooks){
-    fs.rmSync(hooks,{force:true});
-    try{fs.rmdirSync(path.dirname(hooks));}catch(error){if(!['ENOENT','ENOTEMPTY'].includes(error.code))throw error;}
     ownedAgyHooks.delete(env);
+    const now=fs.lstatSync(hooks.folder,{bigint:true,throwIfNoEntry:false});
+    if(now&&(!now.isDirectory()||now.isSymbolicLink()||now.dev!==hooks.dev||now.ino!==hooks.ino))throw new Error(`Reviewer hooks directory ${hooks.folder} is no longer the directory the launcher created; nothing was removed through it`);
+    if(now){
+      fs.rmSync(hooks.file,{force:true});
+      try{fs.rmdirSync(hooks.folder);}catch(error){if(!['ENOENT','ENOTEMPTY'].includes(error.code))throw error;}
+    }
   }
   const home=ownedCodexHomes.get(env);
   if(!home)return;
@@ -124,6 +128,11 @@ export function installAgyReviewerHooks(directory,{entry=reviewerHookEntry,env=p
 }
 
 const agyProfileVariables=new Set(['systemroot','systemdrive','windir','comspec','path','pathext','temp','tmp','userprofile','homedrive','homepath','appdata','localappdata','programdata','programfiles','programfiles(x86)','programw6432','commonprogramfiles','commonprogramfiles(x86)','commonprogramw6432','username','userdomain','computername','os','number_of_processors','processor_architecture','psmodulepath','antigravity_app_data_dir']);
+export function agyProfileEnvironment(source=process.env) {
+  const env=Object.fromEntries(Object.entries(source).filter(([key])=>agyProfileVariables.has(key.toLowerCase())));
+  env.AGY_CLI_DISABLE_AUTO_UPDATE='true';
+  return env;
+}
 
 export function nativeReviewerEnvironment(step,privateDirectory,source=process.env,options={}) {
   const env=reviewerEnvironment(source);
@@ -135,14 +144,20 @@ function buildNativeReviewerEnvironment(step,privateDirectory,source,{worktree,r
   const agyReview=step.nativeResult==='agy-stream-json';
   if(agyReview) {
     if(reportPosting==='coordinator')throw new Error(`A Gemini reviewer posts its own report; a coordinator-posted report has no Gemini route yet (${geminiLinuxFollowUp})`);
-    for(const key of Object.keys(env))if(!agyProfileVariables.has(key.toLowerCase()))delete env[key];
-    env.AGY_CLI_DISABLE_AUTO_UPDATE='true';
+    const profile=agyProfileEnvironment(env);
+    for(const key of Object.keys(env))delete env[key];
+    Object.assign(env,profile);
   }
   env.GIT_OPTIONAL_LOCKS='0';
   env.IMPOWER_TEST_POOL='reviewer';
   const codexReview=step.nativeResult==='codex-jsonl'||(step.model?.startsWith('gpt-')&&step.args?.[0]==='exec');
   if(!codexReview&&!agyReview)return env;
-  if(agyReview)ownedAgyHooks.set(env,installAgyReviewerHooks(fs.realpathSync.native(step.permissions.cwd),{env}));
+  if(agyReview){
+    const file=installAgyReviewerHooks(fs.realpathSync.native(step.permissions.cwd),{env});
+    const folder=path.dirname(file);
+    const {dev,ino}=fs.lstatSync(folder,{bigint:true});
+    ownedAgyHooks.set(env,{file,folder,dev,ino});
+  }
   else if(step.nativeResult==='codex-jsonl'&&codexReviewMode(step)==='full-access') {
     const secret=step.permissions?.codexAuthEnv!==undefined;
     const auth=secret?readCodexAuthSecret(step.permissions,source):fs.readFileSync(path.join(validateCodexAuthHome(step.permissions,worktree),'auth.json'));

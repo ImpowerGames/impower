@@ -179,7 +179,7 @@ try {
       assert.equal(ghCalls.length, 0, "a refused environment asks gh for no token");
       const env = nativeReviewerEnvironment(agyStep, artifacts, process.env, { worktree: repo });
       assert.equal(ghCalls.length, 1, "the environment asks gh for the token once");      for (const name of [secretName, "OPENAI_API_KEY", "GEMINI_API_KEY", "NODE_OPTIONS"]) assert.equal(Object.keys(env).some((key) => key.toUpperCase() === name), false, `the reviewer environment omits ${name}`);
-      assert.equal(env.GH_TOKEN, ghToken, "the reviewer receives the user's GitHub token from gh, not the ambient variable");
+      assert.equal(env.GH_TOKEN, ghToken, "the reviewer receives the token gh resolves for the coordinator, never a copy of the ambient variable");
       assert.equal(env.GH_HOST, "github.com");
       assert.equal(path.dirname(env.GH_CONFIG_DIR), fs.realpathSync.native(artifacts), "the gh configuration lives in the launcher's private artifacts");
       assert.equal(env.AGY_CLI_DISABLE_AUTO_UPDATE, "true", "the CLI does not update itself during a review");
@@ -190,6 +190,18 @@ try {
       assert.deepEqual(hooks, { "impower-reviewer": { PreToolUse: [{ matcher: "", hooks: [{ type: "command", command: agyReviewerHookCommand(reviewerHookEntry), timeout: 30 }] }] } }, "the hooks are written in the reviewer directory before it starts");
       discardReviewerState(agyStep, env);
       assert.equal(fs.existsSync(path.join(directory, ".agents")), false, "discarding the reviewer state removes the hooks the launcher installed");
+      const swappedDirectory = freshDirectory("reviewer-swapped");
+      const swappedStep = { ...agyStep, permissions: permissionsFor(swappedDirectory) };
+      const swapped = nativeReviewerEnvironment(swappedStep, artifacts, process.env, { worktree: repo });
+      const unrelated = freshDirectory("unrelated-hooks");
+      fs.writeFileSync(path.join(unrelated, "hooks.json"), "{}");
+      const link = path.join(swappedDirectory, ".agents");
+      fs.rmSync(link, { recursive: true });
+      fs.symlinkSync(unrelated, link, "junction");
+      try {
+        assert.throws(() => discardReviewerState(swappedStep, swapped), /no longer the directory the launcher created; nothing was removed through it/);
+        assert.equal(fs.existsSync(path.join(unrelated, "hooks.json")), true, "teardown removes nothing through a link that replaced the hooks directory");
+      } finally { if (fs.lstatSync(link, { throwIfNoEntry: false })) fs.unlinkSync(link); }
       const pathKey = Object.keys(process.env).find((key) => key.toUpperCase() === "PATH");
       const second = freshDirectory("reviewer-no-node");
       assert.throws(() => nativeReviewerEnvironment({ ...agyStep, permissions: permissionsFor(second) }, artifacts, { ...process.env, [pathKey]: scratch }, { worktree: repo }), /node is not on the Gemini reviewer's PATH/);
@@ -211,9 +223,13 @@ try {
     const commentId = 5704126300;
     const ticketUrl = `https://api.github.com/repos/${ON.internal}/issues/12`;
     const spawned = [];
+    const versionEnvs = [];
+    const holdsNoSecret = (env, what) => {
+      for (const name of [secretName, "OPENAI_API_KEY", "GEMINI_API_KEY", "GH_TOKEN", "NODE_OPTIONS"]) assert.equal(Object.keys(env ?? process.env).some((key) => key.toUpperCase() === name), false, `${what} does not receive ${name}`);
+    };
     const stub = ({ probe } = {}) => {
       childProcess.execFileSync = (exe, argv, options) => {
-        if (exe === process.execPath && argv[0] === "--version") return `${minimumAgyVersion}\n`;
+        if (exe === process.execPath && argv[0] === "--version") { versionEnvs.push(options?.env); return `${minimumAgyVersion}\n`; }
         if (exe === "gh" && argv[0] === "auth") return `${ghToken}\n`;
         if (exe === "gh" && argv[0] === "api" && /issues\/comments\/\d+$/.test(argv[1])) {
           const head = priorExec("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8", windowsHide: true }).trim();
@@ -232,6 +248,7 @@ try {
     {
       const run = planFor("conforming");
       const before = fs.readdirSync(run.directory);
+      versionEnvs.length = 0;
       stub();
       let outcome;
       try { outcome = await runHandoff(run.file, { slotRoot: slots }); } finally { restore(); }
@@ -239,6 +256,8 @@ try {
       const at = (event) => rows.findIndex((row) => row.event === event);
       assert.ok(at("route-probed") >= 0 && at("route-probed") < at("reserved") && at("reserved") < at("running") && at("running") < at("exited") && at("exited") < at("reviewer-conversation") && at("reviewer-conversation") < at("completed"), `probe, reservation, launch, exit, conversation and completion are journalled in order: ${rows.map((row) => row.event).join(", ")}`);
       assert.equal(spawned.length, 2, "the route probe and the review each start the CLI once");
+      assert.equal(versionEnvs.length, 1, "the launcher checks the CLI's version once");
+      holdsNoSecret(versionEnvs[0], "the CLI's version check");
       for (const { argv, cwd, env } of spawned) {
         assert.deepEqual(argv, args, "the CLI runs exactly the declared grammar");
         assert.equal(cwd, fs.realpathSync.native(run.directory), "the CLI starts in the private reviewer directory");
@@ -363,9 +382,12 @@ try {
     {
       const run = planFor("probe");
       spawned.length = 0;
+      versionEnvs.length = 0;
       stub({ probe: "invalid-model" });
       try { await assert.rejects(runHandoff(run.file, { slotRoot: path.join(scratch, "probe-slots") }), /unavailable before slot reservation: invalid model selection; installed CLI 1\.5\.25/); } finally { restore(); }
       assert.equal(spawned.length, 1, "only the probe ran");
+      assert.equal(versionEnvs.length, 2, "the launcher checks the version, and the failed probe's diagnostic reads it again");
+      versionEnvs.forEach((env, index) => holdsNoSecret(env, `version call ${index + 1}`));
       assert.equal(fs.existsSync(path.join(scratch, "probe-slots")), false, "a failed probe reserves no slot");
       console.log("PASS: a route probe that ends with an invalid model selection is reported before slot reservation with the installed CLI version");
     }

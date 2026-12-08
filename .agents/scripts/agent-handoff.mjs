@@ -8,7 +8,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { reserveReviewerSlot, releaseReviewerSlot, processIdentity, reviewerSlotStatus } from "../../scripts/reviewer-slots.mjs";
 import { withJob,retryBusy,git,failureDetails,sameIdentity } from './review-job-store.mjs';
 import { verifyCodexReviewResult,validateCodexReviewer,verifyReviewerExecutable,validateAgyReviewer,verifyAgyReviewResult,agyReportName,geminiLinuxFollowUp,byteOrderMark } from './native-reviewer.mjs';
-import {nativeReviewerEnvironment,protectPrivatePath,nativeCodexArgs,codexReviewMode,discardReviewerState} from './reviewer-security.mjs';
+import {nativeReviewerEnvironment,protectPrivatePath,nativeCodexArgs,codexReviewMode,discardReviewerState,agyProfileEnvironment} from './reviewer-security.mjs';
 import { resolveReviewer, applyResolvedReviewer, routeVendor, geminiReviewerModels, canonicalPlanModels, readUsageLimits, routeUnavailable, usageLimitPattern, resolvedRow } from "./reviewer-defaults.mjs";
 import { reviewJobRoot, assertInsideJobRoot, assertWalkedJobState, reviewJobFiles } from "./review-job-root.mjs";
 import { validateExecutionShape, executionCommands, startExecutionService, executionClientCommand } from "./reviewer-execution.mjs";
@@ -1196,7 +1196,7 @@ export async function probeReviewerRoute(step, args, { cwd, env, timeoutMs = 120
   const detail = error ? error.message : timedOut ? `no answer within ${Math.round(timeoutMs / 1000)} seconds` : routeFailure(text) ?? (code === 0 ? `exited 0 without answering OK${text.trim() ? `: ${text.trim().split(/\r?\n/).at(-1).slice(0, 400)}` : " (no output)"}` : text.trim().split(/\r?\n/).at(-1)?.slice(0, 400));
   let version = "";
   if (!codex) {
-    try { version = `; installed CLI ${execFileSync(step.executable, ["--version"], { encoding: "utf8", timeout: 15000, windowsHide: true }).trim()}`; } catch {}
+    try { version = `; installed CLI ${execFileSync(step.executable, ["--version"], { cwd, env: isAgyStep(step) ? agyProfileEnvironment(env) : env, encoding: "utf8", timeout: 15000, windowsHide: true }).trim()}`; } catch {}
   }
   throw new Error(`Reviewer route ${step.model} unavailable before slot reservation: ${detail || `exit code ${code}`}${version}; ${usageLimitPattern.test(detail ?? "") ? "wait for the limit to reset, or add this plan's journal to usageLimitJournal in a new plan, which takes the next reviewer vendor" : "repair the route or wait for it to recover; this failure does not permit another reviewer vendor"}`);
 }
@@ -1276,7 +1276,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
     if (!Array.isArray(step.next) || !step.next.length || !step.next.every((name) => name === null || Object.hasOwn(config.steps, name))) throw new Error("Each step needs declared next transitions");
   }
   for (const step of Object.values(config.steps)) {
-    if (step.nativeResult === "agy-stream-json") verifyReviewerExecutable({ ...step, transport: "native-agy-stream-json" }, { env: probeEnv });
+    if (step.nativeResult === "agy-stream-json") verifyReviewerExecutable({ ...step, transport: "native-agy-stream-json" }, { env: agyProfileEnvironment(probeEnv) });
     if (step.nativeResult === "codex-jsonl") verifyReviewerExecutable({ ...step, transport: "native-codex-jsonl" }, { env: probeEnv });
   }
   if (Object.values(config.steps).some((step) => step.execution?.some((op) => op.kind === "editor"))) {
