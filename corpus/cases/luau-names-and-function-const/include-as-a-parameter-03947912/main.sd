@@ -1,0 +1,6 @@
+function f(INCLUDE)
+  return INCLUDE
+end
+scene start
+  Go {f(2)}.
+end

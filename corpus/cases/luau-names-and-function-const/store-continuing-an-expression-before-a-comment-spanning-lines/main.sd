@@ -1,0 +1,21 @@
+function f()
+  local store = 3
+  return
+    store --[[ note
+    ]]
+end
+function g()
+  local store = 3
+  return 1 +
+    store --[[ note
+    ]]
+end
+function h()
+  local a,
+    store --[[ note
+    ]] = 1, 2
+  return a + store
+end
+scene start
+  Go {f()} {g()} {h()}.
+end

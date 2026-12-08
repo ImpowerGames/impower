@@ -1,0 +1,13 @@
+store t = {"a", "b"}
+store x = true
+scene start
+  choose
+    + Go *far \/* c */ away* now
+      Body.
+      done
+  end
+end
+scene next
+  Next.
+  done
+end

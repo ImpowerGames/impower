@@ -1,0 +1,8 @@
+store g = 0
+layout form {
+  button "Go" @click={ const a, b = 1, 2 g = a + b }
+}
+const a = 5
+scene start
+  Value {g} {a}.
+end

@@ -1,0 +1,9 @@
+scene start
+  -> next /* why
+  because */
+  done
+end
+scene next
+  Next.
+  done
+end

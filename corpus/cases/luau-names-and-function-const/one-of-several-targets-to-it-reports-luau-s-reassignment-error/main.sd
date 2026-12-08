@@ -1,0 +1,9 @@
+function run()
+  const X = 1
+  local y
+  y, X = 2, 3
+  return X
+end
+scene start
+  Go {run()}.
+end

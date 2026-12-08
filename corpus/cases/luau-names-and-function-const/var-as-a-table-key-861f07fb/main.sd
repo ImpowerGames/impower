@@ -1,0 +1,8 @@
+function f()
+  local t = {var = 4}
+  t.var = t.var + 1
+  return t.var
+end
+scene start
+  Go {f()}.
+end

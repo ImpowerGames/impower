@@ -1,0 +1,8 @@
+{
+  "area": "luau-comment-trivia-1321",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LuauCommentTrivia1321.test.ts",
+    "test": "a comment between a modifier and `function` keeps the function > a level-four comment holding `]`"
+  }
+}

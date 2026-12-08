@@ -1,0 +1,8 @@
+{
+  "area": "story-block-comment",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/StoryBlockComment.test.ts",
+    "test": "`/* */` story block comments > a comment across several lines is not shown and leaves no blank line"
+  }
+}

@@ -1,0 +1,7 @@
+function f()
+  local a, --[[ next ]] const = 1, 2
+  return a + const
+end
+scene start
+  Go {f()}.
+end

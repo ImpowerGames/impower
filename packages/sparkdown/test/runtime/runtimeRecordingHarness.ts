@@ -38,7 +38,7 @@ export function makeRuntimeStoryFromSource(source: string, context: RecordingCon
   return makeRuntimeStoryFromFiles(new Map([[MAIN_FILE, source]]), context);
 }
 
-function makeRuntimeStoryFromFiles(files: Files, context: RecordingContext): RecordedRuntimeContext {
+export function makeRuntimeStoryFromFiles(files: Files, context: RecordingContext): RecordedRuntimeContext {
   const { story, program } = recordedStory(files, "story", context);
   return { story, ...compileMessages(program.program), root: program.compiled };
 }

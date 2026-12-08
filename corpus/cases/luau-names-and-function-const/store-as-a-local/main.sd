@@ -1,0 +1,7 @@
+function f()
+  local store = 1
+  return store
+end
+scene start
+  Go {f()}.
+end
