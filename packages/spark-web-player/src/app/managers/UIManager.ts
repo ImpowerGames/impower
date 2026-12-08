@@ -77,7 +77,6 @@ import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE } from "../../../../sparkle-s
 import { getCssEquivalent } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { readCssPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import { answeredInBeat } from "../utils/answeredInBeat";
-import { mayNameLayout, stylesMayTimeLayout } from "../utils/stylesMayTimeLayout";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
@@ -113,8 +112,6 @@ const BOTTOM_STREAM = `[${STREAM_STACK_ATTRIBUTE}="bottom"]`;
 const SUBPIXEL_SLACK_PX = 0.5;
 
 const READER_SCROLL_SETTLE_MS = 200;
-
-const TYPEWRITTEN = new Set(["text_line", "text_space", "text_word", "text_letter"]);
 
 const SCROLL_KEYS = new Map([
   ["ArrowUp", -1],
@@ -1866,21 +1863,15 @@ export default class UIManager extends Manager {
       this._layoutMotion.settle();
       return undefined;
     }
-    let incoming: boolean | undefined;
-    const names = () =>
-      (incoming ??= ops.some((op) =>
-        namesLayoutTransition(JSON.stringify((op as { params?: unknown }).params ?? null)),
-      ));
-    const typewriterTimed = stylesMayTimeLayout(overlay.ownerDocument, this._layoutSheets) || names();
     return this._layoutMotion.measure(
       overlay,
-      names,
+      () =>
+        ops.some((op) =>
+          namesLayoutTransition(JSON.stringify((op as { params?: unknown }).params ?? null)),
+        ),
       (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null,
-      typewriterTimed ? undefined : (el) => TYPEWRITTEN.has(el.className) && !mayNameLayout(el.style),
     );
   }
-
-  protected _layoutSheets = new WeakMap<CSSStyleSheet, boolean>();
 
   protected applyBeat(
     params: BeatParams,

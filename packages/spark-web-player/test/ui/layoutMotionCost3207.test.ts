@@ -189,34 +189,6 @@ test("bubbles that overflow sideways, or sit in a list that hides its overflow, 
   }
 }, 120_000);
 
-test("elements the caller marks as timed only are passed by unless they name a layout transition", async () => {
-  const page = await open();
-  try {
-    const result = await page.evaluate(() => {
-      const w = window as any;
-      const stream = document.querySelector<HTMLElement>(".stream")!;
-      stream.append(w.bubble(1));
-      const spans = Array.from(stream.querySelectorAll("span")) as HTMLElement[];
-      spans[0]!.classList.add("mover");
-      const motion = new w.LayoutMotion();
-      const boxes: Map<HTMLElement, unknown> = motion.measure(
-        document.getElementById("root"),
-        () => true,
-        undefined,
-        (el: HTMLElement) => el.tagName === "SPAN",
-      );
-      return {
-        spans: spans.filter((span) => boxes.has(span)).length,
-        timed: boxes.has(spans[0]!),
-        bubble: boxes.has(stream.children[0] as HTMLElement),
-      };
-    });
-    expect(result, "only the timed span and the bubble are measured").toEqual({ spans: 1, timed: true, bubble: true });
-  } finally {
-    await page.close();
-  }
-}, 60_000);
-
 const expectSlides = (result: Slide) => {
   expect(result.measured, "the element is measured").toBe(true);
   expect(Math.abs(result.after - result.before), "the beat moves the element").toBeGreaterThan(50);

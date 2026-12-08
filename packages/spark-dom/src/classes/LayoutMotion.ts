@@ -403,7 +403,6 @@ export default class LayoutMotion {
     root: HTMLElement,
     incoming?: () => boolean,
     placeless?: (el: HTMLElement) => boolean,
-    timedOnly?: (el: HTMLElement) => boolean,
   ): Map<HTMLElement, LayoutBox> | undefined {
     const view = root.ownerDocument.defaultView;
     if (!view || (!this.styled(root) && !incoming?.())) {
@@ -412,16 +411,8 @@ export default class LayoutMotion {
     }
     const boxes = new Map<HTMLElement, LayoutBox>();
     const pass = newPass();
-    const passed = (el: Element) =>
-      el instanceof view.HTMLElement &&
-      timedOnly?.(el) === true &&
-      getLayoutTiming(view.getComputedStyle(el)) === undefined;
     const visit = (parent: Element, reach: Reach | undefined) => {
       for (const node of Array.from(parent.children)) {
-        if (passed(node)) {
-          visit(node, reach);
-          continue;
-        }
         if (reach && !reaches(node, reach, view)) {
           continue;
         }

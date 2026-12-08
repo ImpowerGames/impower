@@ -73,12 +73,4 @@ describe("the player's measure of one beat in a long stream (I-3207)", () => {
     );
     await page.close();
   }, 300_000);
-
-  test("measures the letters near view while a page rule's transition may name layout", async () => {
-    const page = await browser.open(SCRIPT);
-    await call(page, "follow", message(12));
-    const read = await call<Reads>(page, "measureReads");
-    expect(read.letters, "the bubbles' layout rule is a page rule naming layout: letters near view are measured").toBeGreaterThan(0);
-    await page.close();
-  }, 300_000);
 });
