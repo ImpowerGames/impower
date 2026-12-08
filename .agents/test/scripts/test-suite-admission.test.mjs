@@ -323,7 +323,7 @@ tolerateClosedOutput();tolerateClosedOutput(process.stderr);console.log('reader 
   assert.ok(waits[0].detail.includes(file), "the diagnostic names the unreadable file");
   reservation.release();
 
-  for (const waitMs of [0, 80]) {
+  for (const waitMs of [0, 80]) await withReservationClock(async () => {
     fs.writeFileSync(file, bytes);
     const began = Date.now();
     let attempts = 0;
@@ -339,7 +339,7 @@ tolerateClosedOutput();tolerateClosedOutput(process.stderr);console.log('reader 
     assert.equal(fs.readFileSync(file, "utf8"), bytes, "malformed evidence stays intact");
     assert.equal(fs.existsSync(slotFile(root, 1)), false);
     assert.equal(fs.existsSync(path.join(root, "guard.json")), false);
-  }
+  });
   fs.unlinkSync(file);
   let attempts = 0;
   await assert.rejects(acquireWaiting("unrelated parse failure", { ...live, root, waitMs: 80,
@@ -355,9 +355,134 @@ const until = async (condition, what, ms = 15000) => {
   }
 };
 
-assert.equal(admissionFloorMb, 4096, "the floor is one run's worst case with headroom");
-assert.equal(admissionSlots, 3);
-assert.equal(poolSlotLimit, 2);
+{
+  const holders = [];
+  for (const [index, requiredMb] of [3072, 4096, 5120, 6144, 7168, 8192].entries()) {
+    const pool = index % 2 === 0 ? "writer" : "reviewer";
+    const freeMb = requiredMb - 1;
+    assert.throws(() => acquire("below threshold", { ...live, pool, memory: () => freeMb }), error => {
+      assert.equal(error.waitable, "memory");
+      assert.equal(error.freeMb, freeMb);
+      assert.match(error.message, new RegExp(`${freeMb} MB is below the ${requiredMb} MB required for admission`));
+      return true;
+    });
+    const holder = acquire(`at threshold ${requiredMb}`, { ...live, pool, memory: () => requiredMb });
+    if (index >= 3) {
+      assert.deepEqual(read(path.join(store, "last-admitted.json")),
+        { pool, token: holder.record.token, at: holder.record.heldSince },
+        "a three-slot checkout can read the committed marker immediately after an upper-slot admission");
+    }
+    holders.push(holder);
+  }
+  assert.deepEqual(holders.map(holder => path.basename(holder.file)), [
+    "reservation.json", "reservation-2.json", "reservation-3.json", "reservation-4.json", "reservation-5.json", "reservation-6.json",
+  ]);
+  assert.throws(() => acquire("seventh", live), error => error.waitable === "reservation"
+    && error.holders.length === 6 && /Existing suite running in every slot \(6 of 6\)/.test(error.message));
+  const first = holders[0];
+  const sixth = holders.at(-1);
+  const peer = { pid: 4000030, start: "sixth slot" };
+  const identify = pid => pid === peer.pid ? peer : live.identify(pid);
+  const record = { ...sixth.record, version: 2, owner: peer };
+  fs.writeFileSync(sixth.file, JSON.stringify(record));
+  assert.deepEqual(await waitForUnit(first, { ...live, identify, memory: () => 3072, census: ({ accounted }) => {
+    assert.deepEqual(accounted.get(peer.pid), peer, "the unit census accounts for the holder in slot six");
+    return [];
+  } }), { freeMb: 3072 });
+  await withReservationClock(async () => {
+    const rows = [];
+    await assert.rejects(waitForUnit(first, { ...live, identify, memory: () => 3071, deadline: Date.now() + 80,
+      pollMs: 10, onWait: row => rows.push(row) }), /3071 MB is below the 3072 MB floor/);
+    assert.ok(rows.length > 0 && rows.every(row => row.waiting === "memory" && row.freeMb === 3071 && row.floorMb === 3072));
+  });
+  assert.equal(read(first.file).token, first.record.token, "the holder was not evicted");
+  assert.deepEqual(recoverReservations(live).map(entry => entry.file), [sixth.file], "recovery scans slot six");
+  assert.equal(read(path.join(store, `recovered-${record.token}.json`)).token, record.token);
+  holders.pop();
+  holders.forEach(holder => holder.release());
+  console.log("PASS: memory admission boundaries hold for zero through five holders, and a held unit uses the plain floor");
+}
+
+assert.equal(admissionFloorMb, 3072);
+assert.equal(processApi.admissionReserveMb, 1024);
+assert.equal(admissionSlots, 6);
+assert.equal(poolSlotLimit, 4);
+
+{
+  const root = path.join(scratch, "upper-slot-publication");
+  const options = { ...live, root };
+  const holders = ["writer", "reviewer", "writer"].map((pool, index) => acquire(`holder ${index + 1}`, { ...options, pool }));
+  const marker = path.join(root, "last-admitted.json");
+  const fourth = slotFile(root, 4);
+  const originalRename = fs.renameSync;
+  const prior = { pool: "writer", token: holders[2].record.token, at: holders[2].record.heldSince };
+  for (const refusedFile of [fourth, marker]) {
+    fs.writeFileSync(marker, JSON.stringify(prior));
+    fs.renameSync = (from, to) => {
+      if (to === refusedFile) throw Object.assign(new Error("publication refused"), { code: "EIO" });
+      return originalRename(from, to);
+    };
+    try {
+      await assert.rejects(acquireWaiting("failed upper admission", { ...options, pool: "reviewer", waitMs: 1000,
+        onWait: () => assert.fail("a published slot must never retry admission") }), /publication refused/);
+    } finally {
+      fs.renameSync = originalRename;
+    }
+    assert.equal(fs.existsSync(fourth), false);
+    assert.deepEqual(read(marker), prior, "a failed upper-slot admission leaves the previous pool turn");
+  }
+  const waits = [];
+  let refused = false;
+  fs.renameSync = (from, to) => {
+    if (to === marker && !refused && fs.existsSync(fourth)) {
+      refused = true;
+      throw Object.assign(new Error("pool marker busy"), { code: "EBUSY" });
+    }
+    return originalRename(from, to);
+  };
+  let next;
+  try {
+    await assert.doesNotReject(async () => {
+      next = await withReservationClock(() => acquireWaiting("after transient marker failure", {
+        ...options, pool: "reviewer", waitMs: 100, pollMs: 10,
+        onWait: row => {
+          waits.push(row.waiting);
+          assert.equal(fs.existsSync(fourth), false, "retry waits after the slot is withdrawn");
+          assert.deepEqual(read(marker), prior);
+        },
+      }));
+    }, "a transient pool marker lock waits and admits after rollback");
+  } finally {
+    fs.renameSync = originalRename;
+  }
+  assert.equal(refused, true);
+  assert.deepEqual(waits, ["reservation files"]);
+  assert.equal(next.slot, 4);
+  next.release();
+  holders.forEach(holder => holder.release());
+  console.log("PASS: upper-slot publication failures leave the previous turn and a transient marker failure retries after rollback");
+}
+
+{
+  const writers = Array.from({ length: 4 }, (_, index) => acquire(`writer ${index + 1}`, live));
+  assert.throws(() => acquire("fifth writer", live), error => error.waitable === "pool slots"
+    && /writer pool holds its 4 slots/.test(error.message));
+  const reviewer = acquire("fifth holder", { ...live, pool: "reviewer" });
+  assert.equal(reviewer.slot, 5);
+  assert.throws(() => acquire("beside a foreign process", { ...live, pool: "reviewer", census: () => [4242] }),
+    error => error.waitable === "vitest processes" && /already running: 4242/.test(error.message));
+  await withReservationClock(async () => {
+    const rows = [];
+    await assert.rejects(acquireWaiting("low memory", { ...live, pool: "reviewer", memory: () => 8191,
+      waitMs: 80, pollMs: 10, onWait: row => rows.push(row) }), error => error.waitable === "memory"
+      && /free memory 8191 MB \(8192 MB required for admission\)/.test(error.message));
+    assert.ok(rows.length > 0 && rows.every(row => row.waiting === "memory" && row.freeMb === 8191
+      && row.requiredMb === 8192 && /8191 MB is below the 8192 MB required for admission/.test(row.detail)));
+  });
+  reviewer.release();
+  writers.forEach(holder => holder.release());
+  console.log("PASS: the pool limit leaves slots for reviewers, foreign processes still block admission, and waits report the admission threshold");
+}
 
 {
   const probeClone = path.join(scratch, "impower.review-jobs", "pr-1", "round-1", "codex", "clone", "packages", "sparkdown");
@@ -413,27 +538,13 @@ assert.equal(poolSlotLimit, 2);
   assert.equal(first.slot, 1); assert.equal(first.file, slotFile(store, 1)); assert.equal(path.basename(first.file), "reservation.json");
   assert.equal(read(first.file).pool, "writer"); assert.equal(read(first.file).slot, 1);
   const second = acquire("second", { ...live, pool: "reviewer" });
-  assert.equal(second.slot, 2, "a second run is admitted while memory is above the floor");
+  assert.equal(second.slot, 2);
   const third = acquire("third", { ...live, pool: "writer" });
-  assert.equal(third.slot, 3, "and a third");
-  assert.throws(() => acquire("fourth", { ...live, pool: "reviewer" }), error => error.waitable === "reservation" && error.holders.length === 3 && /Existing suite running in every slot \(3 of 3\)/.test(error.message), "a fourth waits on the cap");
+  assert.equal(third.slot, 3);
   second.release();
-  assert.throws(() => acquire("third writer", { ...live, pool: "writer" }), error => error.waitable === "pool slots" && /writer pool holds its 2 slots/.test(error.message), "one pool never holds all three slots");
-  const reviewer = acquire("reviewer into the free slot", { ...live, pool: "reviewer" });
-  assert.equal(reviewer.slot, 2, "the slot the pool limit keeps free is reachable by the other pool");
-  reviewer.release();
-  assert.throws(() => acquire("low memory", { ...live, pool: "reviewer", memory: () => admissionFloorMb - 1 }), error => error.waitable === "memory" && error.freeMb === 4095 && /4095 MB is below the 4096 MB floor/.test(error.message), "a reading below the floor refuses admission");
-  const atFloor = acquire("at the floor", { ...live, pool: "reviewer", memory: () => admissionFloorMb });
-  assert.equal(atFloor.slot, 2, "a reading at the floor admits");
-  atFloor.release();
   assert.throws(() => acquire("unreadable", { ...live, pool: "reviewer", memory: () => { throw new Error("CIM query failed"); } }), /CIM query failed/, "a reading that cannot be taken refuses");
   assert.throws(() => acquire("not a number", { ...live, pool: "reviewer", memory: () => NaN }), /Free memory reading unavailable/);
   assert.equal(fs.existsSync(slotFile(store, 2)), false, "nothing was admitted");
-  const rows = [];
-  await assert.rejects(waitForUnit(first, { ...live, memory: () => 1000, deadline: Date.now() + 3000, pollMs: 20, onWait: row => rows.push(row) }), /1000 MB is below the 4096 MB floor/, "a unit waits while the reading is below the floor and ends at the deadline");
-  assert.ok(rows.length > 0 && rows.every(row => row.waiting === "memory" && row.freeMb === 1000 && row.floorMb === 4096), "unit waits report the reading");
-  assert.equal(read(first.file).token, first.record.token, "the holder was not evicted");
-  assert.deepEqual(await waitForUnit(first, { ...live, deadline: Date.now() + 300 }), { freeMb: 8192 }, "the unit proceeds once memory returns");
   first.update({ phase: "running", child: { pid: 777, start: "engine" } });
   const seen = [];
   assert.deepEqual(await waitForUnit(third, { ...live, deadline: Date.now() + 100, pollMs: 20, census: ({ accounted }) => { seen.push([...accounted.keys()].sort()); return accounted.has(777) ? [777] : []; } }), { freeMb: 8192 });
@@ -485,11 +596,12 @@ assert.equal(poolSlotLimit, 2);
   fs.unlinkSync(slotFile(store, 2));
   first.release();
   assert.deepEqual(slotFiles(store).filter(file => fs.existsSync(file)), [], "every slot is released");
-  console.log("PASS: a second and third run are admitted above the floor, a fourth waits on the cap, one pool keeps one slot free, the floor refuses admission and only delays a holder's next unit");
+  console.log("PASS: peer identity, foreign processes and queued resumes are checked before admission and at unit boundaries");
 }
 
 {
   const hold = (name, pool) => acquire(name, { ...live, pool });
+  const peers = [hold("held writer", "writer"), hold("held reviewer 1", "reviewer"), hold("held reviewer 2", "reviewer")];
   const a = hold("A", "writer"), b = hold("B", "reviewer"), c = hold("C", "writer");
   const order = [], waits = {};
   const queue = (name, pool) => {
@@ -505,7 +617,7 @@ assert.equal(poolSlotLimit, 2);
   const r2 = queue("R2", "reviewer");
   await until(() => waits.R2.length > 0, "R2's first wait");
   assert.equal(waitingRows().length, 4, "every waiter has a row");
-  assert.ok(waits.W1.some(row => row.waiting === "reservation" && row.position === 1 && row.queued >= 1 && row.holders.length === 3 && row.freeMb === 8192), `rows carry the reason, the position, the holders and the reading: ${JSON.stringify(waits.W1[0])}`);
+  assert.ok(waits.W1.some(row => row.waiting === "reservation" && row.position === 1 && row.queued >= 1 && row.holders.length === 6 && row.freeMb === 8192), `rows carry the reason, the position, the holders and the reading: ${JSON.stringify(waits.W1[0])}`);
   await until(() => waits.R2.some(row => row.queued === 4), "R2 to see the whole queue");
   assert.ok(waits.R2.some(row => row.position === 4 && row.queued === 4), "the newest waiter is last");
   assert.throws(() => acquire("impatient", { ...live, pool: "reviewer" }), error => error.waitable === "reservation", "no slot, no admission for anyone");
@@ -543,24 +655,25 @@ assert.equal(poolSlotLimit, 2);
   assert.equal(afterDead.record.run, "after a dead waiter", "a dead waiter does not hold the queue");
   assert.ok(fs.existsSync(path.join(store, "recovered-waiting-dead-row.json")), "the dead waiter's row is set aside as recovered evidence");
   assert.equal(fs.existsSync(path.join(store, "waiting-dead-row.json")), false);
-  assert.deepEqual([R2, admittedLater, afterDead].map(holder => holder.slot).sort(), [1, 2, 3]);
+  assert.deepEqual([R2, admittedLater, afterDead].map(holder => holder.slot).sort(), [4, 5, 6]);
   await assert.rejects(acquireWaiting("late reviewer", { ...live, pool: "reviewer", waitMs: 1500, pollMs: 50 }), error => {
-    assert.match(error.message, /^Existing suite running in every slot \(3 of 3\)/);
+    assert.match(error.message, /^Existing suite running in every slot \(6 of 6\)/);
     assert.match(error.message, /waited [0-9]+ s: queue position 1 of 1; holders: /);
     assert.match(error.message, /after a dead waiter \(writer, slot \d, reserved\)/);
-    assert.match(error.message, /free memory 8192 MB \(floor 4096 MB\)/);
+    assert.match(error.message, /free memory 8192 MB \(9216 MB required for admission\)/);
     assert.match(error.message, /the Test Suite workflow on the pushed head is the route for the files that did not run/);
-    return error.waitable === "reservation" && error.holders.length === 3;
+    return error.waitable === "reservation" && error.holders.length === 6;
   }, "the refusal reports the queue state");
   assert.deepEqual(waitingRows(), [], "a run that gives up withdraws its row");
   R2.release(); admittedLater.release(); afterDead.release();
+  peers.forEach(holder => holder.release());
   console.log("PASS: waiters are admitted oldest first alternating between pools, a dead waiter's row is recovered, and the expired wait names position, holders, reading and route");
 }
 
 {
   const root = path.join(scratch, "same-millisecond");fs.mkdirSync(root);
   const tied = { ...live, root };
-  const held = ["A", "B", "C"].map((name, at) => acquire(name, { ...tied, pool: at === 1 ? "reviewer" : "writer" }));
+  const held = ["A", "B", "C", "D", "E", "F"].map((name, index) => acquire(name, { ...tied, pool: index % 2 ? "reviewer" : "writer" }));
   const rows = () => fs.readdirSync(root).filter(name => name.startsWith("waiting-")).map(name => read(path.join(root, name)));
   const realNow = Date.now;
   let inverted = 0;
@@ -590,9 +703,10 @@ assert.equal(poolSlotLimit, 2);
   const older = { version: 2, token: "older-checkout", owner, run: path.join(scratch, "older-run"), heldSince: new Date().toISOString(), heldUptime: os.uptime(), phase: "reserved" };
   fs.writeFileSync(slotFile(store, 1), JSON.stringify(older, null, 2) + "\n");
   assert.throws(() => acquire("single slot", { ...live, pool: "writer", slots: 1 }), error => /Existing suite running/.test(error.message) && error.holder.run === older.run && error.holder.pool === "writer" && error.holder.slot === 1, "a store of one slot honours the older record");
-  const beside = acquire("beside the older checkout", { ...live, pool: "writer" });
+  assert.throws(() => acquire("below reserve for older checkout", { ...live, memory: () => 4095 }),
+    error => error.waitable === "memory" && error.holder.run === older.run);
+  const beside = acquire("beside the older checkout", { ...live, memory: () => 4096 });
   assert.equal(beside.slot, 2, "the new code takes the next slot");
-  assert.throws(() => acquire("writer pool full", { ...live, pool: "writer" }), error => error.waitable === "pool slots", "the older checkout's run counts as a writer");
   assert.deepEqual(read(slotFile(store, 1)), older, "the older record is untouched");
   beside.release();
   fs.unlinkSync(slotFile(store, 1));
@@ -600,9 +714,27 @@ assert.equal(poolSlotLimit, 2);
 }
 
 {
+  const heldSince = new Date().toISOString();
+  const heldUptime = os.uptime();
+  const oldSlots = ["reservation.json", "reservation-2.json", "reservation-3.json"];
+  for (const [index, name] of oldSlots.entries()) {
+    const file = path.join(store, name);
+    const record = { version: 2, token: randomUUID(), owner, run: path.join(scratch, name),
+      pool: index === 1 ? "reviewer" : "writer", slot: index + 1, heldSince, heldUptime, phase: "reserved" };
+    fs.writeFileSync(file, JSON.stringify(record));
+    assert.throws(() => acquire("below reserve for three-slot checkout", { ...live, memory: () => 4095 }),
+      error => error.waitable === "memory" && error.holder.run === record.run);
+    acquire("at reserve for three-slot checkout", { ...live, memory: () => 4096 }).release();
+    assert.deepEqual(read(file), record);
+    fs.unlinkSync(file);
+  }
+  console.log("PASS: a record from a three-slot checkout is counted toward the reserve in any of its original slots");
+}
+
+{
   fs.writeFileSync(path.join(store, "waiting-row-one.json"), JSON.stringify({ token: "row-one", owner, pool: "writer", run: "somewhere", arrivedAt: new Date().toISOString() }));
   const seen = withProbeCleanupGuard(files => ({ files, guard: fs.existsSync(path.join(store, "guard.json")) }), { root: store });
-  assert.deepEqual(seen.files, [...slotFiles(store), path.join(store, "waiting-row-one.json")], "the callback sees the three slots and the waiting row");
+  assert.deepEqual(seen.files, [...slotFiles(store), path.join(store, "waiting-row-one.json")], "the callback sees the six slots and the waiting row");
   assert.equal(seen.guard, true, "the guard is held while the callback runs");
   assert.equal(fs.existsSync(path.join(store, "guard.json")), false, "and released afterwards");
   fs.unlinkSync(path.join(store, "waiting-row-one.json"));
@@ -686,14 +818,14 @@ assert.equal(poolSlotLimit, 2);
 
   const events = path.join(worktree, ".git", "engine-control-events.jsonl");
   const before = fs.readFileSync(events, "utf8").split("\n").filter(Boolean).length;
-  const holders = ["one", "two", "three"].map((name, index) => acquire(name, { ...live, pool: index === 1 ? "reviewer" : "writer" }));
+  const holders = ["one", "two", "three", "four", "five", "six"].map((name, index) => acquire(name, { ...live, pool: index % 2 ? "reviewer" : "writer" }));
   const refused = [];
   console.log = (...args) => { refused.push(args.join(" ")); };
   try {
     await assert.rejects(main(["run", worktree, "c.test.ts", "--wait", "5"], dependencies("writer")), error => error.notRun === true
-      && /Existing suite running in every slot \(3 of 3\)/.test(error.message) && /queue position 1 of 1/.test(error.message)
-      && /holders: one \(writer, slot 1, reserved\); two \(reviewer, slot 2, reserved\); three \(writer, slot 3, reserved\)/.test(error.message)
-      && /free memory 8192 MB \(floor 4096 MB\)/.test(error.message) && /Test Suite workflow on the pushed head/.test(error.message), "the expired wait is a not-run that reports the queue state");
+      && /Existing suite running in every slot \(6 of 6\)/.test(error.message) && /queue position 1 of 1/.test(error.message)
+      && /holders: one \(writer, slot 1, reserved\); .*; six \(reviewer, slot 6, reserved\)/.test(error.message)
+      && /free memory 8192 MB \(9216 MB required for admission\)/.test(error.message) && /Test Suite workflow on the pushed head/.test(error.message), "the expired wait is a not-run that reports the queue state");
   } finally { console.log = log; }
   assert.ok(refused.some(line => line.includes('"waiting":"reservation"') && line.includes('"position":1')), `the wait rows carried the position: ${refused.join(" | ")}`);
   assert.ok(!refused.includes('{"status":"acquired"}'), "nothing was admitted");
@@ -710,7 +842,7 @@ assert.equal(poolSlotLimit, 2);
   finally { console.log = log; }
   assert.equal(exit, 1, "the stalled run is an ordinary incomplete failure");
   const summary = JSON.parse(stalled.find(line => line.includes('"coordinationError"')) ?? "{}");
-  assert.match(summary.diagnostics?.coordinationError ?? "", /1000 MB is below the 4096 MB floor/, `the stall is named: ${stalled.join("\n")}`);
+  assert.match(summary.diagnostics?.coordinationError ?? "", /1000 MB is below the 3072 MB floor/, `the stall is named: ${stalled.join("\n")}`);
   assert.deepEqual(summary.completed?.map(file => path.basename(file.file ?? file)), ["a.test.ts"], `the completed file keeps its result: ${JSON.stringify(summary.completed)}`);
   assert.deepEqual(summary.unfinished?.map(file => [path.basename(file.file), file.status]), [["b.test.ts", "not-run"]], "the remaining file ends not run");
   assert.ok(stalled.some(line => line.includes('"waiting":"memory"') && line.includes('"freeMb":1000')), "the unit wait reported the reading");
