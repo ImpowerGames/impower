@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { findTemplate, layoutStreams } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { Game } from "../../src/game/core/classes/Game";
 import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
-import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { clickToContinue } from "./harness/reactiveDrivers";
+import { createHarness, flushMicrotasks, settle } from "./harness/uiTestHarness";
 
 const MAIN = "file:///local/main.sd";
 
@@ -493,10 +493,9 @@ end
     expect(miaPortrait(loaded)).toEqual(["mia@sad"]);
   });
 
-  test("a saved stream's entries keep the templates they were made from after the templates are reordered", async () => {
-    const ALPHA = "    template.dialogue.alpha #variant=a { text }";
-    const BETA = "    template.dialogue.beta { text }";
-    const source = (templates: string[]) => `${CHARACTERS}
+  const ALPHA = "    template.dialogue.alpha #variant=a { text }";
+  const BETA = "    template.dialogue.beta { text }";
+  const reorderable = (templates: string[]) => `${CHARACTERS}
 layout phone {
   stream {
 ${templates.join("\n")}
@@ -511,18 +510,96 @@ scene start
   MIA: four
 end
 `;
-    const saving = game(source([ALPHA, BETA]));
-    saving.start();
-    advance(saving, "three");
-    const saved = saving.saveHere();
+  const resume = async (source: string, save?: string) => {
+    const h = createHarness(source, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      beforeConnect: (g: Game) => {
+        if (save !== undefined) expect(g.loadToResume(save)).toBe(true);
+      },
+    });
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.game.context.system.previewing = undefined;
+    h.game.start();
+    await settle(h);
+    return h;
+  };
+  const mountedTemplates = (h: Awaited<ReturnType<typeof resume>>) => {
+    interface Node {
+      name: string;
+      children: Node[];
+    }
+    const visit = (node: Node): string[] => {
+      const [tag, , name] = node.name.split(" ");
+      return tag === "template" ? [name ?? ""] : node.children.flatMap(visit);
+    };
+    return visit((h.game.module.ui as unknown as { _root: Node })._root);
+  };
+  const savedAfterThree = async () => {
+    const h = await resume(reorderable([ALPHA, BETA]));
+    for (let i = 0; i < 12 && (h.game.story.currentText ?? "").trim() !== "three"; i += 1) {
+      await clickToContinue(h);
+    }
+    expect((h.game.story.currentText ?? "").trim()).toBe("three");
+    const saved = h.game.saveHere();
     expect(saved).not.toBeNull();
-    const loaded = game(source([BETA, ALPHA]));
-    expect(loaded.loadToResume(saved!.data)).toBe(true);
-    loaded.start();
-    const [stream] = layoutStreams(loaded.program?.sparkle, "phone");
-    const madeFrom = (loaded.module.ui.streams.entries("phone") as StreamEntry[]).map(
-      (entry) => findTemplate(stream!.templates, entry.template, entry.templateKey)?.classes.join("."),
-    );
-    expect(madeFrom).toEqual(["dialogue.alpha", "dialogue.beta", "dialogue.beta"]);
+    return saved!.data;
+  };
+
+  test.each([
+    ["the templates reordered", [BETA, ALPHA]],
+    ["the templates reordered and one restyled inside", [BETA, "    template.dialogue.alpha #variant=a { text { opacity = 0.5 } }"]],
+  ])("a saved stream's entries mount the templates they were made from after loading into %s", async (_, after) => {
+    const h = await resume(reorderable(after as string[]), await savedAfterThree());
+    expect(mountedTemplates(h)).toEqual(["alpha", "beta", "beta"]);
+  });
+
+  test("a stream template with a bound #speaker that matches takes the line without opening another layout", async () => {
+    const h = await resume(`${CHARACTERS}
+store selected = "mia"
+
+layout phone {
+  stream {
+    template.dialogue.alpha #speaker={selected} { text }
+  }
+}
+
+scene start
+  [[open phone]]
+  MIA: one
+  MIA: two
+end
+`);
+    for (let i = 0; i < 12 && (h.game.story.currentText ?? "").trim() !== "two"; i += 1) {
+      await clickToContinue(h);
+    }
+    expect(mountedTemplates(h)).toEqual(["alpha", "alpha"]);
+    const mounted = (h.game.module.ui as unknown as { _mountedLayouts: Map<string, unknown> })._mountedLayouts;
+    expect([...mounted.keys()]).not.toContain("dialogue");
+  });
+
+  test("a component named template does not take over a stream's entries", async () => {
+    const h = await resume(`${CHARACTERS}
+component template {
+  banner
+}
+
+layout phone {
+  stream {
+    template.dialogue.alpha { text }
+  }
+}
+
+scene start
+  [[open phone]]
+  MIA: one
+  MIA: two
+end
+`);
+    for (let i = 0; i < 12 && (h.game.story.currentText ?? "").trim() !== "two"; i += 1) {
+      await clickToContinue(h);
+    }
+    expect(mountedTemplates(h)).toEqual(["alpha", "alpha"]);
   });
 });

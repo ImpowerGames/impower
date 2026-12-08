@@ -2,7 +2,7 @@ import type { SparkProgram } from "../types/SparkProgram";
 import type { BodyNode, ElementNode, PropValue } from "../types/SparkleNode";
 import type { SparkRange } from "../types/SparkRange";
 import { controlFlowBodies, foldLayoutTree,walkLayoutTree, type LayoutTreeBranch, type LayoutTreeElement } from "./layoutTree";
-import { chooseTemplate, elementNames, isTemplated } from "./layoutStreams";
+import { chooseTemplate, elementNames, isTemplated, type TemplateLabelOf } from "./layoutStreams";
 import { propSpan } from "./propSpan";
 
 type Sparkle = SparkProgram["sparkle"];
@@ -38,20 +38,27 @@ export { elementNames };
 export interface ShowsLineOptions {
   boundShows?: boolean;
   anySpeaker?: boolean;
+  labelOf?: TemplateLabelOf;
 }
 
 export function showsLine(
   element: LayoutTreeElement,
   kind: string,
   line: LineLabels,
-  { boundShows = false, anySpeaker = false }: ShowsLineOptions = {},
+  { boundShows = false, anySpeaker = false, labelOf }: ShowsLineOptions = {},
 ): boolean {
   if (element.call || element.cast || isTemplated(element.node) || !elementNames(element.node).includes(kind)) {
     return false;
   }
   if (element.template) {
     const { owner, index, components, slots } = element.template;
-    return chooseTemplate(owner, [kind], line, { anySpeaker, components, caller: slots }) === index;
+    const templateLabel: TemplateLabelOf =
+      labelOf ??
+      ((template, key) => {
+        const label = writtenLabel(template, key);
+        return label === null ? (boundShows ? line[key] : undefined) : label;
+      });
+    return chooseTemplate(owner, [kind], line, { anySpeaker, components, caller: slots, labelOf: templateLabel }) === index;
   }
   const shows = (key: keyof LineLabels) => {
     const label = writtenLabel(element.node, key);
@@ -110,7 +117,8 @@ export const holdsLine = (
   kind: string,
   line: LineLabels,
   branch?: LayoutTreeBranch,
-): boolean => receivesLine(sparkle, layoutName, kind, line, {}, branch);
+  labelOf?: TemplateLabelOf,
+): boolean => receivesLine(sparkle, layoutName, kind, line, labelOf ? { labelOf } : {}, branch);
 
 export const holdsElement = (
   sparkle: Sparkle | undefined,

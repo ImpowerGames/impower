@@ -1,5 +1,6 @@
 import type { SparkProgram } from "../types/SparkProgram";
 import type { BodyNode, ComponentNode, ElementNode, StreamNode } from "../types/SparkleNode";
+import { hashText } from "../../morph/hash";
 import { controlFlowBodies, fillsOf, walkLayoutTree } from "./layoutTree";
 
 export const TEMPLATED_TAGS: ReadonlySet<string> = new Set(["stream", "cast"]);
@@ -178,12 +179,9 @@ export function templateSignature(template: ElementNode): string {
   if (cached !== undefined) {
     return cached;
   }
-  const text = JSON.stringify(template, (key, value) => (POSITIONAL_KEYS.has(key) ? undefined : value));
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i += 1) {
-    hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
-  }
-  const signature = `${hash.toString(36)}.${text.length.toString(36)}`;
+  const signature = hashText(
+    JSON.stringify(template, (key, value) => (POSITIONAL_KEYS.has(key) ? undefined : value)),
+  );
   signatures.set(template, signature);
   return signature;
 }

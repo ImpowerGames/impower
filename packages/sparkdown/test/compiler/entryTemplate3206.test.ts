@@ -89,6 +89,29 @@ describe("a stream or a cast keeps only its template elements (#3206)", () => {
     expect(warnings(source)).toContain(`3: ${NOT_TEMPLATE("cast", "actor")}`);
   });
 
+  test("a component named template, stream or cast is ignored with a warning", () => {
+    const source = `component template {
+  banner
+}
+
+component cast {
+  banner
+}
+
+layout phone {
+  stream {
+    template.dialogue { text }
+  }
+}
+`;
+    const { program } = compile(source);
+    expect(Object.keys(program.sparkle?.components ?? {})).toEqual([]);
+    expect(warnings(source).filter((w) => w.includes("cannot be named"))).toEqual([
+      "1: `template` is a built-in element of streams and casts, so a component cannot be named `template`; this component is ignored.",
+      "5: `cast` is a built-in element of streams and casts, so a component cannot be named `cast`; this component is ignored.",
+    ]);
+  });
+
   test("a template outside a stream or a cast is dropped with a warning", () => {
     const source = `layout card {
   template.dialogue { text }

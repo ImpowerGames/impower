@@ -916,6 +916,7 @@ interface CastWrite {
 }
 
 interface MountedStream {
+  at: StreamAt;
   key: string;
   element: Element;
   node: StreamNode;
@@ -5829,13 +5830,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const templated = this.templatedKeyOf(parent, node, layoutStreams);
     if (templated) {
-      const { key, layout } = templated;
+      const { key, layout, index } = templated;
       const bottom = streamSettings(this._game, layout).stack === "bottom";
       if (bottom) {
         this.updateElement(el, { attributes: { [STREAM_STACK_ATTRIBUTE]: "bottom" } });
       }
       const mounted: MountedStream = {
         key,
+        at: { layout, index },
         element: el,
         node,
         scope,
@@ -5853,12 +5855,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     parent: Element,
     node: StreamNode,
     find: typeof layoutStreams,
-  ): { key: string; layout: string } | undefined {
+  ): { key: string; layout: string; index: number } | undefined {
     for (const [name, { element }] of this._mountedLayouts) {
       for (let el: Element | null = parent; el; el = el.parent) {
         if (el === element) {
           const index = find(this._game.program?.sparkle, name).indexOf(node);
-          return index >= 0 ? { key: streamKey(name, index), layout: name } : undefined;
+          return index >= 0 ? { key: streamKey(name, index), layout: name, index } : undefined;
         }
       }
     }
@@ -7651,7 +7653,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   layoutHoldsLine(layoutName: string, element: string, line: LineLabels): boolean {
     const sparkle = this._game.program?.sparkle;
     return sparkle?.layouts
-      ? holdsLine(sparkle, layoutName, element, line, (node) => this.mountedBranch(layoutName, node))
+      ? holdsLine(
+          sparkle,
+          layoutName,
+          element,
+          line,
+          (node) => this.mountedBranch(layoutName, node),
+          (template, key) => this.templateLabel(template, key, {}),
+        )
       : this.layoutHolds(layoutName, [element], true);
   }
 
@@ -11610,7 +11619,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           labels: { parent: mount.element, entry },
         });
         const template =
-          findTemplate(mount.node.templates, entry.template, entry.templateKey) ?? mount.node.templates[entry.template];
+          findTemplate(mount.node.templates, entry.template, entry.templateKey) ??
+          mount.node.templates[
+            entry.templateKey === undefined
+              ? entry.template
+              : this.templateFor(
+                  mount.node,
+                  {
+                    text: entry.text,
+                    ...(entry.variant ? { variant: entry.variant } : {}),
+                    ...(entry.speaker ? { speaker: { character: entry.speaker } } : {}),
+                  } as Instructions,
+                  mount.at,
+                )
+          ];
         const group = template
           ? $.mountChildren(mount.element, [lineLabelled(template, entry)], scope, null)
           : [];

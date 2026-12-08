@@ -886,7 +886,7 @@ function streamIgnoredEntries(
   return ignored;
 }
 
-function warnAt(from: number, to: number, message: string, ctx: LowerContext): void {
+export function warnAt(from: number, to: number, message: string, ctx: LowerContext): void {
   ctx.diagnostics?.push({
     message,
     severity: ErrorType.Warning,
