@@ -144,6 +144,7 @@ export function readUsageLimitEvidence(journal, writerVendor, root, now = Date.n
   if (!launched || launched.role !== "review" || [null, writerVendor].includes(routeVendor(String(launched.model ?? "")))) throw refuse(`records no cross-vendor reviewer launch${launched ? ` as the step it ends on (${launched.role} ${launched.model})` : ""}`);
   const blocked = rows[blockedAt];
   if (!blocked || !usageLimitPattern.test(blocked.reason ?? "")) throw refuse(`does not end blocked by a usage limit${blocked ? ` (${String(blocked.reason).slice(0, 200)})` : ""}; any other failure is fixed or reported, not reviewed around`);
+  if (rows.some((row) => row.event === "completed" && row.index === launched.index)) throw refuse(`counts launch ${launched.index}'s review as completed, so its usage limit did not stop that reviewer`);
   const age = now - Date.parse(blocked.time);
   if (!(age >= 0 && age <= usageLimitWindowMs)) throw refuse(`was blocked at ${blocked.time}, more than ${usageLimitWindowMs / 3600000} hours ago; launch that vendor's reviewer again`);
   return { vendor: routeVendor(rows[launch].model), usageLimitJournal: journal, usageLimitRoute: rows[launch].model, usageLimitReason: blocked.reason, usageLimitTime: blocked.time };
