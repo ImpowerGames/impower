@@ -8,9 +8,9 @@ export interface ConformanceResult {
   returnedOK: boolean;
 }
 
-const OK_MARKER = "__LUAU_CONFORMANCE_OK__";
+export const OK_MARKER = "__LUAU_CONFORMANCE_OK__";
 
-const PREAMBLE = `scene start
+export const PREAMBLE = `scene start
   & run()
   : ${OK_MARKER}
   done
@@ -19,7 +19,7 @@ end
 function run()
 `;
 
-const EPILOGUE = `
+export const EPILOGUE = `
 end
 `;
 
