@@ -765,7 +765,7 @@ end
     expect(entry!.emptied).toEqual(["image|portrait"]);
   });
 
-  test("an entry whose root a store replaces keeps its #speaker, #variant and @latest", async () => {
+  test("an entry whose element a store replaces keeps its #speaker, #variant and @latest on its template, and its picture", async () => {
     const { h, ui, show, imageWrites } = await harness(`${CHARACTERS}
 store swapped = false
 
@@ -779,7 +779,7 @@ component actor_template {
 
 layout main {
   stage {
-    cast { template { actor_template } }
+    cast { template.entry { actor_template } }
   }
 }
 
@@ -801,8 +801,9 @@ end
       return marks;
     };
     await show({ ...line("mia", "One.", "mia@happy"), variant: "left" });
+    const [entry] = ui.findElements("entry") as any[];
     const [before] = ui.findElements("actor") as any[];
-    expect(marksOf(before.id)).toEqual({ "data-speaker": "mia", "data-variant": "left", "data-latest": "" });
+    expect(marksOf(entry.id)).toEqual({ "data-speaker": "mia", "data-variant": "left", "data-latest": "" });
     (h.game.story as any).variablesState.$("swapped", true);
     ui.refreshLayouts();
     await flushMicrotasks(60);
@@ -810,6 +811,7 @@ end
     expect(after.id).not.toBe(before.id);
     const portrait = after.children.find((child: any) => child.name === "portrait");
     expect(imageWrites(portrait.id).at(-1)?.params.instructions.at(-1)?.content?.imageNames).toBe("mia@happy");
-    expect(marksOf(after.id)).toEqual({ "data-speaker": "mia", "data-variant": "left", "data-latest": "" });
+    expect(ui.findElements("entry").map((el: any) => el.id)).toEqual([entry.id]);
+    expect(marksOf(entry.id)).toEqual({ "data-speaker": "mia", "data-variant": "left", "data-latest": "" });
   });
 });

@@ -88,6 +88,7 @@ import {
   STREAM_ENTRY_STATE_DOCS,
   streamBlockCompletion,
   streamSettingValueCompletions,
+  TEMPLATE_ELEMENT,
   templatedElementCompletions,
   templatedOwnerAt,
   templateElementCompletion,
@@ -1221,6 +1222,7 @@ const addSparkleBodyCompletions = (
   visit(program?.sparkle?.layouts);
   visit(program?.sparkle?.screens);
   visit(program?.sparkle?.components);
+  tags.delete(TEMPLATE_ELEMENT);
   for (const tag of tags) {
     if (!completions.has(tag)) {
       completions.set(tag, {

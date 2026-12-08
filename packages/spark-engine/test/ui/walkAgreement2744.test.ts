@@ -77,28 +77,30 @@ layout phone in inbox {
     shownIn: "dialogue",
   },
   {
-    name: "a component as a stream template",
+    name: "a component inside a stream template",
     source: `component incoming {
-  dialogue #variant=receive { text }
+  dialogue { text }
 }
 
 layout phone {
   stream {
-    template { incoming }
+    template #variant=receive { incoming }
   }
 }`,
-    shownIn: "dialogue",
+    shownIn: "phone",
+    entries: "stream",
   },
   {
     name: "an element nested inside a stream template",
     source: `layout phone {
   stream {
-    template.bubble {
-      dialogue #variant=receive { text }
+    template.bubble #variant=receive {
+      dialogue { text }
     }
   }
 }`,
-    shownIn: "dialogue",
+    shownIn: "phone",
+    entries: "stream",
   },
   {
     name: "a stream nested inside a stream template",

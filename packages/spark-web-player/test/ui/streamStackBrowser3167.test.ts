@@ -6,6 +6,7 @@ import { call, streamStackBrowser } from "./harness/streamStackBrowser";
 interface Entry {
   text: string;
   classes: string[];
+  inner: string[];
   top: number;
   bottom: number;
   height: number;
@@ -295,7 +296,7 @@ component swap {
 layout phone {
   thread {
     stream {
-      template.swap.dialogue { text }
+      template.bubble { swap { dialogue { text } } }
     }
   }
 }
@@ -314,12 +315,16 @@ scene start
 end
 `;
 
+const SWAP_TEMPLATE = "template.bubble { swap { dialogue { text } } }";
+
+const ALTERNATE = "template #variant=alternate { swap }\n      template.dialogue.steady { text }";
+
 const branchOf = (sample: Sample) =>
-  sample.entries.map((e) => e.classes.find((name) => name === "first" || name === "second"));
+  sample.entries.map((e) => e.inner.find((name) => name === "first" || name === "second"));
 
 const stateOf = (sample: Sample) => sample.entries.map((e) => [e.visibility, e.reserved]);
 
-describe("in Chromium, a reserved entry whose template root is replaced (I-3167)", () => {
+describe("in Chromium, a reserved entry whose template's content is replaced (I-3167)", () => {
   test.each(["bottom", "top"] as const)(
     "by a condition stays hidden, and reserved with stack %s, until its line starts; a released entry stays released",
     async (stack) => {
@@ -365,10 +370,10 @@ describe("in Chromium, a reserved entry whose template root is replaced (I-3167)
     120_000,
   );
 
-  test("keeps its place in line order when only the oldest entry's root is replaced", async () => {
+  test("keeps its place in line order when only the oldest entry's content is replaced", async () => {
     const story = SWAPPED("bottom")
       .replaceAll(/box\.(first|second) \{ slot \}/g, "dialogue.$1 { text }")
-      .replace("swap.dialogue { text }", "swap.dialogue #variant=alternate { text }\n      dialogue.steady { text }")
+      .replace(SWAP_TEMPLATE, ALTERNATE)
       .replace("RAFFLES: slight problem", "RAFFLES [alternate]: slight problem");
     const page = await open(story);
     try {
@@ -445,9 +450,9 @@ component later {
 layout phone {
   thread {
     stream.messages {
-      template.swap.dialogue #variant=alternate { text }
+      template #variant=alternate { swap }
       template.dialogue.steady { text }
-      ${kind === "two" ? "later.dialogue #variant=late { text }" : ""}
+      ${kind === "two" ? "template #variant=late { later }" : ""}
     }
   }
 }
@@ -475,9 +480,9 @@ const inLineOrder = (sample: Sample, texts: readonly string[], label: string) =>
   }
 };
 
-describe("in Chromium, later root replacements in a stream (I-3167)", () => {
+describe("in Chromium, later content replacements in a stream (I-3167)", () => {
   test.each(["bottom", "top"] as const)(
-    "keep line order when the oldest entry's root and then the newest entry's root are replaced, with stack %s",
+    "keep line order when the oldest entry's content and then the newest entry's content are replaced, with stack %s",
     async (stack) => {
       const page = await open(SELECTIVE(stack, "two"));
       try {
@@ -497,18 +502,18 @@ describe("in Chromium, later root replacements in a stream (I-3167)", () => {
   );
 
   test.each(["bottom", "top"] as const)(
-    "keep line order when an unrelated refresh runs after a loop replaced the oldest entry's root, with stack %s",
+    "keep line order when an unrelated refresh runs after a loop replaced the oldest entry's content, with stack %s",
     async (stack) => {
       const page = await open(SELECTIVE(stack, "steady"));
-      const texts = ["new root", "doors locked", "any ideas"];
       try {
         await call<Sample>(page, "until", "any ideas");
         const swapped = await call<Sample>(page, "evaluate", "toggle");
         expect(branchOf(swapped)).toEqual(["second", undefined, undefined]);
-        inLineOrder(swapped, texts, "after the loop's first iteration");
+        expect(swapped.entries[0]!.inner).not.toContain("first");
+        inLineOrder(swapped, LINES, "after the loop's first iteration");
         const again = await call<Sample>(page, "evaluate", "refreshOther");
         expect(branchOf(again)).toEqual(["second", undefined, undefined]);
-        inLineOrder(again, texts, "after an unrelated refresh");
+        inLineOrder(again, LINES, "after an unrelated refresh");
       } finally {
         await page.context().close();
       }
@@ -520,7 +525,7 @@ describe("in Chromium, later root replacements in a stream (I-3167)", () => {
 const OLDEST_THEN_RUN = (stack: "top" | "bottom") =>
   SWAPPED(stack)
     .replaceAll(/box\.(first|second) \{ slot \}/g, "dialogue.$1 { text }")
-    .replace("swap.dialogue { text }", "swap.dialogue #variant=alternate { text }\n      dialogue.steady { text }")
+    .replace(SWAP_TEMPLATE, ALTERNATE)
     .replace("RAFFLES: slight problem", "RAFFLES [alternate]: slight problem")
     .replace("RAFFLES: doors locked", "RAFFLES: doors locked >")
     .replace("RAFFLES: any ideas", "RAFFLES: any ideas\n  RAFFLES: maybe");
@@ -541,9 +546,9 @@ const marksOf = (page: Page) =>
     ]),
   );
 
-describe("in Chromium, a replaced root and the entries around it (I-3167)", () => {
+describe("in Chromium, replaced content and the entries around it (I-3167)", () => {
   test.each(["bottom", "top"] as const)(
-    "a run that starts after the oldest entry's root was replaced lands under the earlier lines, with stack %s",
+    "a run that starts after the oldest entry's content was replaced lands under the earlier lines, with stack %s",
     async (stack) => {
       const page = await open(OLDEST_THEN_RUN(stack));
       try {
@@ -560,7 +565,7 @@ describe("in Chromium, a replaced root and the entries around it (I-3167)", () =
     120_000,
   );
 
-  test("a carried entry keeps @carried, and the newest @latest, when their roots are replaced", async () => {
+  test("a carried entry keeps @carried, and the newest @latest, when their content is replaced", async () => {
     const page = await open(CARRIED_SWAP);
     try {
       await call(page, "until", "doors locked");
@@ -587,10 +592,10 @@ describe("in Chromium, a replaced root and the entries around it (I-3167)", () =
     }
   }, 120_000);
 
-  test("an entry still arriving keeps its arrival when an older entry's root is replaced", async () => {
+  test("an entry still arriving keeps its arrival when an older entry's content is replaced", async () => {
     const story = `${SWAPPED("bottom")
       .replaceAll(/box\.(first|second) \{ slot \}/g, "dialogue.$1 { text }")
-      .replace("swap.dialogue { text }", "swap.dialogue #variant=alternate { text }\n      dialogue.steady { text }")
+      .replace(SWAP_TEMPLATE, ALTERNATE)
       .replace("RAFFLES: slight problem", "RAFFLES [alternate]: slight problem")}
 style steady {
   transition-property = opacity, translate, layout
@@ -625,22 +630,16 @@ style steady {
 const ARRIVING_SWAP = (stack: "top" | "bottom") => `${SWAPPED(stack)
   .replaceAll(/box\.(first|second) \{ slot \}/g, "dialogue.$1 { text }")
   .replace("RAFFLES: any ideas", "RAFFLES: any ideas\n  RAFFLES: maybe")}
-style first {
-  transition-property = opacity, translate, layout
-  transition-duration = 0.38s
-  @initial { opacity = 0; translate = 0 12px }
-}
-
-style second {
+style bubble {
   transition-property = opacity, translate, layout
   transition-duration = 0.38s
   @initial { opacity = 0; translate = 0 12px }
 }
 `;
 
-describe("in Chromium, a line whose own root is replaced while it arrives (I-3167)", () => {
+describe("in Chromium, a line whose template's content is replaced while it arrives (I-3167)", () => {
   test.each(["bottom", "top"] as const)(
-    "still fades in from @initial at its place, with stack %s",
+    "keeps arriving as it was, and then settles, with stack %s",
     async (stack) => {
       const page = await open(ARRIVING_SWAP(stack));
       try {
@@ -656,14 +655,19 @@ describe("in Chromium, a line whose own root is replaced while it arrives (I-316
         }
         const before = await call<Sample>(page, "sample");
         expect(before.shown).toBe("doors locked");
-        expect((await marksOf(page))[1]![2]).toBe(stack === "bottom" ? "initial" : "show");
+        const presence = stack === "bottom" ? "initial" : "show";
+        expect((await marksOf(page))[1]![2]).toBe(presence);
         const swapped = await call<Sample>(page, "evaluate", "toggle");
         expect(branchOf(swapped)[1]).toBe("second");
         const arriving = swapped.entries[1]!;
-        expect(arriving.visibility).toBe("visible");
-        expect(arriving.opacity).toBeLessThan(1);
-        expect(arriving.transitions.sort()).toEqual(["opacity", "translate"]);
-        expect((await marksOf(page))[1]![2]).toBe("show");
+        expect(arriving.visibility).toBe(before.entries[1]!.visibility);
+        expect(arriving.transitions.sort()).toEqual([...before.entries[1]!.transitions].sort());
+        expect((await marksOf(page))[1]![2]).toBe(presence);
+        if (stack === "top") {
+          expect(arriving.visibility).toBe("visible");
+          expect(arriving.opacity).toBeLessThan(1);
+          expect(arriving.transitions.sort()).toEqual(["opacity", "translate"]);
+        }
         const settled = await call<Sample>(page, "finish");
         expect(settled.entries[1]!.opacity).toBe(1);
         expect((await marksOf(page))[1]![2]).toBeNull();
@@ -718,7 +722,7 @@ function toggle()
 end
 
 component message {
-  dialogue.steady { slot }
+  dialogue { slot }
   if expanded then
     box.original { text "old badge" }
   else
@@ -729,7 +733,7 @@ component message {
 layout phone {
   thread {
     stream {
-      template.message.dialogue { text }
+      template.steady { message { text } }
     }
   }
 }
@@ -782,8 +786,8 @@ component empty {
 layout phone {
   thread {
     stream {
-      template.swap.dialogue #variant=alternate { text }
-      template.empty.dialogue #variant=quiet { text }
+      template #variant=alternate { swap { text } }
+      template #variant=quiet { empty { text } }
       template.dialogue.steady { text }
     }
   }
@@ -822,7 +826,7 @@ describe("in Chromium, stream arrivals that the stream plays itself (I-3167)", (
     120_000,
   );
 
-  test("replacing one root of an arriving entry leaves its unchanged root's fade running", async () => {
+  test("replacing an element inside an arriving entry leaves the entry's fade running", async () => {
     const page = await open(BADGED);
     try {
       await call(page, "finish");
@@ -831,6 +835,9 @@ describe("in Chromium, stream arrivals that the stream plays itself (I-3167)", (
         await call(page, "tick", 20);
         caught = await page.evaluate(() => {
           const root = document.querySelectorAll("#game-ui .stream > .steady")[1];
+          if (!root?.querySelector(".original")) {
+            return false;
+          }
           const fade = root
             ?.getAnimations()
             .find((animation) => animation instanceof CSSTransition && animation.transitionProperty === "opacity");
@@ -853,7 +860,7 @@ describe("in Chromium, stream arrivals that the stream plays itself (I-3167)", (
         const { root, fade, changes } = (window as any).arriving;
         return {
           sameRoot: document.querySelectorAll("#game-ui .stream > .steady")[1] === root,
-          newBadge: Boolean(root.nextElementSibling?.classList.contains("replacement")),
+          newBadge: Boolean(root.querySelector(":scope > .replacement")) && !root.querySelector(".original"),
           stillFading: root.getAnimations().includes(fade),
           changes,
         };
@@ -864,16 +871,20 @@ describe("in Chromium, stream arrivals that the stream plays itself (I-3167)", (
     }
   }, 120_000);
 
-  test("a run whose first entry has no root still lands under the earlier lines after a replacement", async () => {
+  test("a run whose first entry's content is emptied still lands under the earlier lines after a replacement", async () => {
     const page = await open(ROOTLESS);
     try {
       const first = await call<Sample>(page, "until", "second line");
       expect(first.entries.map((e) => e.text)).toEqual(["first line", "second line"]);
       const swapped = await call<Sample>(page, "evaluate", "toggle");
-      expect(swapped.entries[0]!.classes).toContain("replacement");
+      expect(swapped.entries[0]!.inner).toContain("replacement");
       await call(page, "click");
       const next = await call<Sample>(page, "until", "fifth line");
-      inLineOrder(next, ["first line", "second line", "fourth line", "fifth line"], "the second run");
+      inLineOrder(
+        { ...next, entries: next.entries.filter((e) => e.text !== "") },
+        ["first line", "second line", "fourth line", "fifth line"],
+        "the second run",
+      );
     } finally {
       await page.context().close();
     }
@@ -891,7 +902,7 @@ function nextBadge()
 end
 
 component message {
-  dialogue.steady { slot }
+  dialogue { slot }
   if badge == 0 then
     box.old { text "original badge" }
   elseif badge == 1 then
@@ -904,7 +915,7 @@ component message {
 layout phone {
   thread {
     stream {
-      template.message.dialogue { text }
+      template.steady { message { text } }
     }
   }
 }
@@ -940,7 +951,7 @@ end
 const badgeState = (page: Page) =>
   page.evaluate(() => {
     const root = document.querySelectorAll<HTMLElement>("#game-ui .stream > .steady")[1];
-    const badge = root?.nextElementSibling as HTMLElement | undefined;
+    const badge = root?.querySelector<HTMLElement>(":scope > .box") ?? undefined;
     const properties = (element?: HTMLElement) =>
       element
         ?.getAnimations()
@@ -954,8 +965,8 @@ const badgeState = (page: Page) =>
     };
   });
 
-describe("in Chromium, successive replacements beside an arriving root (I-3167)", () => {
-  test("a second replacement root arrives while the unchanged root is still fading", async () => {
+describe("in Chromium, successive replacements inside an arriving entry (I-3167)", () => {
+  test("a second replacement element arrives while the entry is still fading", async () => {
     const page = await open(SUCCESSIVE_BADGES);
     try {
       await call(page, "finish");
@@ -976,7 +987,7 @@ describe("in Chromium, successive replacements beside an arriving root (I-3167)"
       expect(slow.steady).toContain("opacity");
       expect(slow.badgePresence).toBe("show");
       expect(slow.badge.sort()).toEqual(["opacity", "translate"]);
-      expect(slow.latest).toEqual([true, true]);
+      expect(slow.latest).toEqual([true, false]);
     } finally {
       await page.context().close();
     }

@@ -226,7 +226,7 @@ const SITES: Site[] = [
       const ui: any = h.game.module.ui;
       const touched = new Set(ui.findElements(kind.slot).map((el: any) => el.id));
       if (kind.stream) {
-        expect(ui.getTransientTargets()).not.toContain("dialogue bubble");
+        expect(ui.getTransientTargets()).not.toContain("template dialogue bubble");
       }
       return ui
         .getTransientTargets()

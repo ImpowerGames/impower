@@ -285,7 +285,7 @@ end
   });
 
   test.each(["constructor", "toString", "__proto__"])("a layout named %s that opens by itself gathers its run", async (name) => {
-    const h = await start(`${layout(name, `note.${name} { text }`)}stream ${name} { advance = auto; pause = 0.8s }
+    const h = await start(`${layout(name, `template.note.${name} { text }`)}stream ${name} { advance = auto; pause = 0.8s }
 scene start
   @${name}: one
   @${name}: two >

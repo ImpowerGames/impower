@@ -58,7 +58,7 @@ describe("the player draws a stream's entries (#2738)", () => {
     await showNext(h);
     const first = entriesOf(h);
     expect(first.map(textOf)).toEqual(["slight problem"]);
-    expect(first.map((el) => el.className)).toEqual(["dialogue bubble"]);
+    expect(first.map((el) => el.className)).toEqual(["template dialogue bubble"]);
     expect(first.map((el) => el.hasAttribute("data-latest"))).toEqual([true]);
 
     await showNext(h);

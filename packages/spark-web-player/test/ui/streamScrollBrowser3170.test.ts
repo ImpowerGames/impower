@@ -65,7 +65,7 @@ ${
     ${STREAM}${shared ? `\n    ${STREAM}` : ""}${footer ? `\n    notes "Read receipts"` : ""}
   }`
     : `  stream.thread.messages #height=${height}px {
-    dialogue.bubble { text }
+    template.dialogue.bubble { text }
   }`
 }
 }
