@@ -11,7 +11,7 @@ const contextOf = (value) => /\[[^\]]+\]$/.exec(value)?.[0] ?? "";
 const isClaude = (route) => route.startsWith("claude-");
 export const routeVendor = (route) => { const bare = stripContext(route); return isClaude(bare) ? "claude" : bare.startsWith("gpt-") ? "codex" : bare.startsWith("gemini-") ? "gemini" : null; };
 export const writerEfforts = (writer) => ["claude", "gemini"].includes(routeVendor(writer)) ? efforts : [...efforts, "ultra"];
-export const usageLimitPattern = /hit your .*limit|usage limit|rate limit|too many requests|\b429\s+too many|(status|http|error)\W{0,3}429\b|quota exceeded|exceeded .*quota/i;
+export const usageLimitPattern = /hit your .*limit|usage limit|rate limit|too many requests|\b429\s+too many|(status|http|error)\W{0,3}429\b|quota exceeded|exceeded .*quota|resource_exhausted/i;
 export const usageLimitWindowMs = 6 * 60 * 60 * 1000;
 export const geminiLinuxFollowUp = "ImpowerGames/impower-internal#3217";
 export const geminiSupervisedFollowUp = "ImpowerGames/impower-internal#3218";

@@ -134,6 +134,7 @@ try {
     const errorStream = path.join(scratch, "error-stream.jsonl");
     fs.writeFileSync(errorStream, [init(), result({ status: "ERROR", response: "", error: "RESOURCE_EXHAUSTED: quota reached" })].map((row) => JSON.stringify(row)).join("\n") + "\n");
     assert.equal(providerError(errorStream, errorStream), "RESOURCE_EXHAUSTED: quota reached", "a failed Gemini exit records the result row's error");
+    assert.match("RESOURCE_EXHAUSTED: quota reached", usageLimitPattern, "Google's quota status counts as usage-limit evidence");
     let combined;
     try { verify([init({ init: { model: "gemini-4-carbon", permission_mode: "default" } }), result({ status: "ERROR" }), init()]); } catch (error) { combined = error.message; }
     for (const part of [/exactly one init row \(found 2\)/, /one result row|no row after/, /result status SUCCESS/]) assert.match(combined ?? "", part, "every failure is named together");
