@@ -3789,26 +3789,31 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     line.resolve(time);
   }
 
-  protected async leavesEnded(line: LineWait): Promise<void> {
-    const waited = new Set<OwnedMotion>();
-    for (;;) {
-      const pending = line.motions.filter(
+  protected leavesEnded(line: LineWait, waited = new Set<OwnedMotion>()): Promise<void> | undefined {
+    const pending = () => {
+      const found = line.motions.filter(
         (motion) => motion.phase === "leave" && !motion.resumes && motion.started && !waited.has(motion),
       );
-      if (pending.length === 0) {
-        return;
-      }
-      for (const motion of pending) {
+      for (const motion of found) {
         waited.add(motion);
       }
-      const settled = await Promise.race([
-        Promise.allSettled(pending.map((motion) => motion.started)).then(() => false),
-        line.settling.then(() => true),
-      ]);
-      if (settled) {
-        return;
-      }
+      return found;
+    };
+    const first = pending();
+    if (first.length === 0) {
+      return undefined;
     }
+    return (async () => {
+      for (let leaving = first; leaving.length > 0; leaving = pending()) {
+        const settled = await Promise.race([
+          Promise.allSettled(leaving.map((motion) => motion.started)).then(() => false),
+          line.settling.then(() => true),
+        ]);
+        if (settled) {
+          return;
+        }
+      }
+    })();
   }
 
   protected own(line: LineWait, motion: OwnedMotion): void {
@@ -3964,8 +3969,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected async playOut(line: LineWait): Promise<void> {
     let anyMoved = false;
+    const left = new Set<OwnedMotion>();
     const play = async (phase: MotionPhase) => {
       const due = this.startPhase(line, phase);
+      if (phase === "leave") {
+        for (const motion of due) {
+          left.add(motion);
+        }
+      }
       const results = await Promise.all(due.map((m) => m.started));
       if (this._line !== line) {
         this.dropHeld(line);
@@ -4008,10 +4019,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return;
       }
     }
-    await this.leavesEnded(line);
-    if (this._line !== line) {
-      this.dropHeld(line);
-      return;
+    const leaving = this.leavesEnded(line, left);
+    if (leaving) {
+      await leaving;
+      if (this._line !== line) {
+        this.dropHeld(line);
+        return;
+      }
     }
     if (!(await play("arrive"))) {
       return;
@@ -11194,7 +11208,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           phase: "leave",
           removes: true,
           resumes: true,
-          start: () => $.leavesEnded(line).then(() => new Set<Element>()),
+          start: () => ($.leavesEnded(line) ?? Promise.resolve()).then(() => new Set<Element>()),
           finish: () => enter(false),
           settle: () => enter(true),
         });
