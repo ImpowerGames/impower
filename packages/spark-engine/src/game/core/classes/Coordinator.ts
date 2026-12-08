@@ -136,6 +136,8 @@ export class Coordinator<G extends Game> {
 
   protected _finishingBeforeStart = false;
 
+  protected _audioTriggerIds: number[] = [];
+
   constructor(
     game: G,
     instructions: Instructions,
@@ -177,6 +179,11 @@ export class Coordinator<G extends Game> {
     } else {
       this.onExecute();
     }
+  }
+
+  release(): void {
+    this._game.module.audio.releaseTriggers(this._audioTriggerIds);
+    this._audioTriggerIds = [];
   }
 
   get playing(): boolean {
@@ -589,6 +596,7 @@ export class Coordinator<G extends Game> {
                 : game.module.audio.schedule(target, own);
             },
           );
+    this._audioTriggerIds.push(...audioTriggerIds);
 
     const assets = game.module.assets;
     const simulating = Boolean(game.context.system.simulating);
@@ -664,11 +672,12 @@ export class Coordinator<G extends Game> {
         loadTriggerId = assets.runLoad(pendingLoad);
         pendingLoad = null;
       }
+      const audioLoaded = audioTriggerIds
+        .map((n) => game.module.audio.isReady(n))
+        .every(Boolean);
       const carriedWaitDone = carriedWaitOver();
       const audioReady =
-        this._finishingBeforeStart ||
-        (audioTriggerIds.every((n) => game.module.audio.isReady(n)) &&
-          carriedWaitDone);
+        this._finishingBeforeStart || (audioLoaded && carriedWaitDone);
       const assetsReady =
         assetTriggerId == null || assets.isReady(assetTriggerId);
       const loadReady = loadTriggerId == null || assets.isReady(loadTriggerId);
