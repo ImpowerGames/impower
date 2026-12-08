@@ -1,0 +1,153 @@
+import { type File } from "@impower/sparkdown/src/compiler/types/File";
+import { describe, expect, test } from "vitest";
+import { type Clock } from "../../src/game/core/classes/Clock";
+import { Coordinator } from "../../src/game/core/classes/Coordinator";
+import { type Game } from "../../src/game/core/classes/Game";
+import {
+  createHarness,
+  flattenMessages,
+  flushMicrotasks,
+} from "./harness/uiTestHarness";
+
+const SPRITE: File = {
+  uri: "inmemory:///sprite.png",
+  type: "image",
+  name: "SPRITE",
+  ext: "png",
+  src: "/file:/proj/sprite.png?v=1",
+} as File;
+
+const STORY = `define HERO as character with
+  name = "HERO"
+end
+
+define beep as audio with
+  src = "https://example.com/beep.wav"
+end
+
+define SPRITE as image with
+  src = "${SPRITE.src}"
+end
+
+layout main {
+  textbox {
+    character_info {
+      character_name #clear {
+        text
+      }
+    }
+    dialogue #clear {
+      text
+    }
+  }
+}
+
+scene start
+  HERO:
+    [[show portrait SPRITE]]
+    ((play sound beep))
+    The first line.
+end
+`;
+
+const playing = (game: Game) => {
+  game.context.system.composeBeats = true;
+  game.context.system.previewing = undefined;
+};
+
+const tick = (deltaMS = 0) => ({ deltaMS }) as Clock;
+
+const beepMessages = (messages: any[]) =>
+  flattenMessages(messages).filter(
+    (m) =>
+      (m.method === "audio/load" && m.params?.key?.includes("beep")) ||
+      (m.method === "audio/update" &&
+        (m.params?.updates ?? []).some(
+          (u: any) => u.control === "start" && u.key?.includes("beep"),
+        )),
+  );
+
+async function stepUntil(
+  coordinator: Coordinator<Game>,
+  h: ReturnType<typeof createHarness>,
+  rounds = 10,
+) {
+  for (let i = 0; i < rounds; i += 1) {
+    h.releaseAssets();
+    await flushMicrotasks(20);
+    coordinator.onUpdate(tick(16));
+  }
+  await flushMicrotasks(20);
+}
+
+async function waitingBeat() {
+  const h = createHarness(STORY, 0, {
+    assets: [SPRITE],
+    holdAssets: true,
+    beforeConnect: playing,
+  });
+  await h.ready;
+  h.jumpToFlow("start");
+  const beat = h.nextBeat();
+  expect(beat?.audio?.["sound"]).toBeTruthy();
+  const coordinator = new Coordinator(h.game, beat!);
+  for (let i = 0; i < 10; i += 1) {
+    await flushMicrotasks(20);
+    coordinator.onUpdate(tick(16));
+  }
+  return { h, coordinator };
+}
+
+describe("a beat that waits to start across a page reconnect (#3225)", () => {
+  test("loads its sound on the new page before starting it", async () => {
+    const { h, coordinator } = await waitingBeat();
+    expect(beepMessages(h.messages).map((m) => m.method)).toEqual([
+      "audio/load",
+    ]);
+
+    void h.reconnect();
+    await flushMicrotasks(40);
+    const mark = h.messages.length;
+
+    await stepUntil(coordinator, h);
+
+    expect(beepMessages(h.messages.slice(mark)).map((m) => m.method)).toEqual([
+      "audio/load",
+      "audio/update",
+    ]);
+  });
+
+  test("starts its sound once, with one load, when no reconnect comes between", async () => {
+    const { h, coordinator } = await waitingBeat();
+
+    await stepUntil(coordinator, h);
+
+    expect(beepMessages(h.messages).map((m) => m.method)).toEqual([
+      "audio/load",
+      "audio/update",
+    ]);
+  });
+
+  test("a sound started after a reconnect that came once it was ready loads on the new page first", async () => {
+    const h = createHarness(STORY, 0, { beforeConnect: playing });
+    await h.ready;
+    const audio = h.game.module.audio;
+    const id = audio.schedule("sound", [
+      { control: "play", assets: ["beep"] } as any,
+    ]);
+    await flushMicrotasks(20);
+    expect(audio.isReady(id)).toBe(true);
+
+    await h.reconnect();
+    await flushMicrotasks(20);
+    const mark = h.messages.length;
+
+    audio.triggerAll([id], 100);
+    await flushMicrotasks(20);
+
+    expect(beepMessages(h.messages.slice(mark)).map((m) => m.method)).toEqual([
+      "audio/load",
+      "audio/update",
+    ]);
+  });
+});

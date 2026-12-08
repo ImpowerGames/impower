@@ -68,6 +68,15 @@ export class AudioModule extends Module<
 
   protected _pageHolds = new Map<string, number>();
 
+  protected _triggerLoads = new Map<
+    number,
+    {
+      audio: LoadAudioPlayerParams[];
+      fire: (time?: number) => void;
+      epoch: number | null;
+    }
+  >();
+
   override onReceiveNotification(msg: NotificationMessage): void {
     if (AudioClockMessage.type.isNotification(msg)) {
       this._outputLatency = msg.params.outputLatency;
@@ -758,14 +767,77 @@ export class AudioModule extends Module<
     const trigger = (time?: number) => {
       this.update(channel, updates, time);
     };
+    if (autoTrigger) {
+      const epoch = this._game.connection.epoch;
+      this.loadAllAudio(Array.from(audioToLoad)).then(() => {
+        this.enableTrigger(id, trigger);
+        if (!this.superseded(epoch)) {
+          trigger();
+        }
+      });
+      return id;
+    }
+    this._triggerLoads.set(id, {
+      audio: Array.from(audioToLoad),
+      fire: trigger,
+      epoch: null,
+    });
+    this.loadTrigger(id, false);
+    return id;
+  }
+
+  protected loadTrigger(id: number, fireOnLoad: boolean): void {
+    const pending = this._triggerLoads.get(id);
+    if (!pending) {
+      return;
+    }
+    pending.epoch = null;
+    this._triggerReady.delete(id);
     const epoch = this._game.connection.epoch;
-    this.loadAllAudio(Array.from(audioToLoad)).then(() => {
-      this.enableTrigger(id, trigger);
-      if (autoTrigger && !this.superseded(epoch)) {
-        trigger();
+    this.loadAllAudio(pending.audio).then(() => {
+      if (this._triggerLoads.get(id) !== pending) {
+        return;
+      }
+      pending.epoch = epoch;
+      this.enableTrigger(id, pending.fire);
+      if (fireOnLoad) {
+        this.trigger(id);
       }
     });
-    return id;
+  }
+
+  protected loadSuperseded(id: number): boolean {
+    const loadedIn = this._triggerLoads.get(id)?.epoch;
+    return loadedIn != null && this.superseded(loadedIn);
+  }
+
+  override isReady(triggerId: number): boolean {
+    if (this.loadSuperseded(triggerId)) {
+      this.loadTrigger(triggerId, false);
+      return false;
+    }
+    return super.isReady(triggerId);
+  }
+
+  override trigger(triggerId: number, time?: number): void {
+    if (this.loadSuperseded(triggerId)) {
+      this.loadTrigger(triggerId, true);
+      return;
+    }
+    super.trigger(triggerId, time);
+    this._triggerLoads.delete(triggerId);
+  }
+
+  override triggerAll(triggerIds: number[], time?: number): void {
+    if (
+      triggerIds.every(
+        (id) => this.loadSuperseded(id) || super.isReady(id),
+      )
+    ) {
+      for (const id of triggerIds) {
+        this.trigger(id, time);
+      }
+    }
   }
 
   protected plan(
