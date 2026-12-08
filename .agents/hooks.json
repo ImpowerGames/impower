@@ -1,0 +1,28 @@
+{
+  "impower": {
+    "PreToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node hooks/pre-tool-use.mjs antigravity || echo {\"decision\":\"deny\",\"reason\":\"Repository hook: node could not run .agents/hooks/pre-tool-use.mjs, so this call is refused; put node on PATH and repair the checkout.\"}",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node hooks/post-tool-use.mjs antigravity",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
