@@ -752,7 +752,6 @@ export class AudioModule extends Module<
     const { audioToLoad, updates } = this.plan(channel, sequence);
     const id = this.nextTriggerId();
     if (this.context.system.simulating) {
-      this.enableTrigger(id);
       return id;
     }
     const trigger = (time?: number) => {
