@@ -14,6 +14,12 @@ export const DISPLAY_CUE_FIELDS = [
   "variant",
 ] as const satisfies readonly (keyof DisplayCue)[];
 
+export const DISPLAY_CUE_TEXT_FIELDS = [
+  "name",
+  "directives",
+  "parenthetical",
+] as const satisfies readonly (keyof DisplayCue)[];
+
 export function readDisplayCue(
   table: unknown,
 ): DisplayCue | undefined {

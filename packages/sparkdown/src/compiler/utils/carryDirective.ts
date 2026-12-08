@@ -6,6 +6,7 @@ import type {
   CarriedWith,
 } from "../../display/displayStyle";
 import { LayoutVerb } from "../../../language/sparkdown.layout-verbs";
+import { clauseKeywordNode, clauseValueNode } from "./assetClauseTree";
 import { getNumberValue } from "../../display/getNumberValue";
 import { getTimeValue } from "../../display/getTimeValue";
 import {
@@ -120,8 +121,8 @@ function readDirectiveNode(
       const filter = getDescendent("AssetCommandFilter", part);
       if (none) reading.names.push(word(none, filter?.to ?? none.to));
     } else if (part.name === "AssetCommandValueClause" || part.name === "AssetCommandBareClause") {
-      const keyword = getDescendent("AssetCommandClauseKeyword", part);
-      const value = getDescendent("AssetCommandClauseValue", part);
+      const keyword = clauseKeywordNode(part);
+      const value = clauseValueNode(part);
       if (!keyword) continue;
       const clause = word(keyword);
       reading.clauses.push({

@@ -1,4 +1,4 @@
-import { DISPLAY_CUE_FIELDS } from "../display/displayCue";
+import { DISPLAY_CUE_FIELDS, DISPLAY_CUE_TEXT_FIELDS } from "../display/displayCue";
 import { scanned } from "../display/displayStyle";
 import { codeWrittenTags, equalsInColonTags } from "../display/storyTags";
 import { ObjectValue, StringValue } from "./Value";
@@ -10,13 +10,13 @@ export function scannedTable<T>(payload: T): T | ObjectValue {
   const character = mapped.value.get("character");
   const scannedCue =
     cue instanceof ObjectValue
-      ? mapTableText(cue, scanned, DISPLAY_CUE_FIELDS)
+      ? mapTableText(cue, scanned, DISPLAY_CUE_TEXT_FIELDS)
       : character instanceof StringValue && character.value
         ? new ObjectValue(
             new Map([["name", new StringValue(scanned(character.value))]]),
           )
         : cue;
-  return scannedCue === cue
+  return scannedCue === cue || !scannedCue
     ? mapped
     : new ObjectValue(new Map(mapped.value).set("cue", scannedCue));
 }

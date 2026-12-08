@@ -465,7 +465,7 @@ export class InterpreterModule extends Module<
       }
       if (cue.parenthetical) {
         characterParentheticalInstructions = this.parse(
-          cue.parenthetical,
+          ownsDirectives && speaks ? cue.parenthetical : stripDirectiveCodes(cue.parenthetical),
           "character_parenthetical",
           { ...options, parenthetical: true },
         );
@@ -1227,7 +1227,11 @@ export class InterpreterModule extends Module<
                 let closed = false;
                 const startIndex = i;
                 i += 2;
-                while (i < chars.length) {
+                while (
+                  i < chars.length &&
+                  chars[i] !== SCAN_OPEN &&
+                  chars[i] !== SCAN_CLOSE
+                ) {
                   if (chars[i] === closer && chars[i + 1] === closer) {
                     closed = true;
                     i = playDirective(this.scannedDirectiveChunk(bracket, content), i + 2);

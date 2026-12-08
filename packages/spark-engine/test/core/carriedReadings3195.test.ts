@@ -105,6 +105,7 @@ const DEFS = [
   'store t = {"talk"}',
   'store v = "[[show portrait mia with shake]]"',
   'store a = "((play music theme))"',
+  'store u = "[[show portrait mia"',
   "",
 ];
 
@@ -180,6 +181,23 @@ describe("a directive in a cue name plays on the beat that writes it (#3195)", (
   });
 });
 
+describe("a directive in the cue's parenthetical plays on the beat that writes it (#3195)", () => {
+  test("a later beat of the same cue does not play it again", async () => {
+    const { beats } = await textBeatsOf(["  MIA ([[show portrait mia]] whispering): First. > Second. >"]);
+    expect(beats.map((beat) => images([beat]).map((image) => image.assets))).toEqual([[["mia"]], []]);
+  });
+});
+
+describe("an unclosed directive in an inserted value ends with the value (#3195)", () => {
+  test("it does not take a closer the script wrote after the value", async () => {
+    const { errors, beats } = await textBeatsOf(["  Read {u} now. ]] Done."]);
+    expect(errors).toEqual([]);
+    expect(images(beats)).toEqual([]);
+    const shown = beats.map((beat) => Object.values(beat.text ?? {}).flat().map((event) => event.text).join(""));
+    expect(shown.join("")).toContain("now. ]] Done.");
+  });
+});
+
 describe("a parenthetical line written in the script plays centred (#3195)", () => {
   test("the compiler marks it and the player centres it", async () => {
     const { errors, beats } = await textBeatsOf(["  MIA:", "    (softly)", "    A spoken line."]);
@@ -204,7 +222,19 @@ describe("a script's own display table names its speaker (#3195)", () => {
   });
 });
 
-describe("a code character written in a script is text, not a carried reading (#3195)", () => {
+describe("a script's own cue table names its defined speaker (#3195)", () => {
+  test("its `speaker` resolves the character as written", async () => {
+    const { errors, beats } = await textBeatsOf([
+      `  & display({ target = "dialogue", cue = { name = "Stranger", speaker = "mia", variant = "left" }, text = "Hello." })`,
+    ]);
+    expect(errors).toEqual([]);
+    expect(beats.map((beat) => [beat.speaker?.name, beat.speaker?.character, beat.variant])).toEqual([
+      ["Stranger", "mia", "left"],
+    ]);
+  });
+});
+
+describe("a code character written in a script is dropped, not read as a carried reading (#3195)", () => {
   test("a directive marker followed by a code character that does not spell a carried reading compiles and plays", async () => {
     const { errors, beats } = await textBeatsOf(["  Before  after."]);
     expect(errors).toEqual([]);
@@ -219,7 +249,7 @@ describe("a code character written in a script is text, not a carried reading (#
     ).toEqual(["Before after."]);
   });
 
-  test("a literal directive marker compiles and plays as a line", async () => {
+  test("a lone directive marker compiles and plays the line without it", async () => {
     const { errors, beats } = await textBeatsOf(["  Glyph  here."]);
     expect(errors).toEqual([]);
     expect(beats.map((beat) => Object.values(beat.text ?? {}).flat().map((event) => event.text).join(""))).toEqual([

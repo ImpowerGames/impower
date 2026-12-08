@@ -57,7 +57,12 @@ import { opensAlternator } from "../../utils/alternatorDecision";
 import { lowerSparkdownSequentialAlternatorBlock } from "./lowerSparkdownSequentialAlternatorBlock";
 
 const unownedCue = (cue: DisplayCue | undefined): DisplayCue | undefined =>
-  cue && { ...cue, directives: undefined, name: stripDirectiveCodes(cue.name) };
+  cue && {
+    ...cue,
+    directives: undefined,
+    name: stripDirectiveCodes(cue.name),
+    parenthetical: cue.parenthetical && stripDirectiveCodes(cue.parenthetical),
+  };
 
 function buildDisplayCalls(
   parent: SyntaxNode,
