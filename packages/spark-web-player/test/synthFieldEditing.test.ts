@@ -128,20 +128,14 @@ describe("synth field editing", () => {
   }, 60_000);
 
   it("says a queued edit was not written when the edit before it never finishes compiling", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      const { controller, state, text } = setup();
-      await controller.select({ uri, line: 4 });
-      const attack = controller.commit(setField("envelope.attack", 0.02, 0.001));
-      const release = controller.commit(setField("envelope.release", 0.09, 0.001));
-      expect(await attack).toBe(true);
-      await vi.advanceTimersByTimeAsync(15_000);
-      expect(await release).toBe(false);
-      expect(state()?.message).toBe("The previous edit has not finished compiling, so this edit was not written.");
-      expect(text()).toBe(story + coin.replace("attack = 0.010", "attack = 0.020"));
-    } finally {
-      vi.useRealTimers();
-    }
+    const { controller, state, text } = setup();
+    await controller.select({ uri, line: 4 });
+    const attack = controller.commit(setField("envelope.attack", 0.02, 0.001));
+    const release = controller.commit(setField("envelope.release", 0.09, 0.001));
+    expect(await attack).toBe(true);
+    expect(await release).toBe(false);
+    expect(state()?.message).toBe("The previous edit has not finished compiling, so this edit was not written.");
+    expect(text()).toBe(story + coin.replace("attack = 0.010", "attack = 0.020"));
   }, 60_000);
 
   it("restores an arpeggio's tone list as a list when it is switched off and on again", async () => {

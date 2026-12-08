@@ -193,7 +193,7 @@ export class SynthPreviewController {
   private landing?: { owner: SynthOwner; version: number };
   private landed: (() => boolean)[] = [];
   private sessions = 0;
-  private lastAudition: Promise<unknown> = Promise.resolve();
+  private lastAudition?: Promise<unknown>;
 
   constructor(private readonly host: SynthPreviewHost) {}
 
@@ -224,26 +224,36 @@ export class SynthPreviewController {
     return new Promise((resolve) => {
       let done = false;
       let waited = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
       const finish = (ready: boolean) => {
         if (done) return;
         done = true;
-        clearTimeout(timer);
+        if (timer) clearTimeout(timer);
         this.landed = this.landed.filter((waiting) => waiting !== landed);
         if (!ready) this.landing = undefined;
         resolve({ ready, waited });
       };
-      const timer = setTimeout(() => finish(false), LANDING_TIMEOUT_MS);
+      const wait = () => {
+        timer ??= setTimeout(() => finish(false), LANDING_TIMEOUT_MS);
+      };
       const landed = () => {
         const landing = this.landing;
         const target = this.state?.target;
         if (landing && target && sameOwner(target, landing.owner) &&
             (target.version < landing.version || (!target.synth && !target.diagnostic))) return false;
         this.landing = undefined;
-        void this.lastAudition.then(() => finish(true), () => finish(true));
+        const audition = this.lastAudition;
+        if (!audition) {
+          finish(true);
+        } else {
+          wait();
+          void audition.then(() => finish(true), () => finish(true));
+        }
         return true;
       };
       if (!landed()) {
         waited = true;
+        wait();
         this.landed.push(landed);
       }
     });
@@ -456,7 +466,11 @@ export class SynthPreviewController {
     this.refresh();
     const version = applied.version ?? this.host.sourceVersion?.(target.uri);
     if (current() && version != null) {
-      this.lastAudition = this.auditionAt({ uri: target.uri, line: target.range.start.line, version });
+      const audition = this.auditionAt({ uri: target.uri, line: target.range.start.line, version });
+      this.lastAudition = audition;
+      void audition.finally(() => {
+        if (this.lastAudition === audition) this.lastAudition = undefined;
+      });
     }
     return true;
   }
