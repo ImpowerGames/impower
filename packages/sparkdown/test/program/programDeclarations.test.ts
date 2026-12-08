@@ -541,14 +541,16 @@ describe("the declaration VM a chunk store keeps between compiles", () => {
     expect(store.declarationVm).toBeUndefined();
     const root = s.edit("store a = 2", "store a = 7");
     expect(root.generation).toBe(vm!.story.root.generation + 1);
-    expect(store.declarationVm).toBeDefined();
-    expect(store.declarationVm).not.toBe(vm);
-    expect(store.declarationVm!.story.root).toBe(root);
+    const rebuilt = store.declarationVm;
+    expect(rebuilt).toBeDefined();
+    expect(rebuilt).not.toBe(vm);
+    expect(rebuilt!.story.root).toBe(root);
     expect(globalsOf(new ProgramStory(root), ["a", "g"])).toEqual(
       coldGlobals(s.text, ["a", "g"]),
     );
     const next = s.edit("store a = 7", "store a = 8");
-    expect(store.declarationVm!.story.root).toBe(next);
+    expect(store.declarationVm).toBe(rebuilt);
+    expect(rebuilt!.story.root).toBe(next);
     expect(reportsOf(s.program)).toEqual(coldReports(s.text));
   });
 
