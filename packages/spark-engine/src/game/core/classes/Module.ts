@@ -107,6 +107,12 @@ export abstract class Module<
     this._triggerReady.set(triggerId, callback ?? true);
   }
 
+  releaseTriggers(triggerIds: number[]): void {
+    for (const id of triggerIds) {
+      this._triggerReady.delete(id);
+    }
+  }
+
   isReady(triggerId: number) {
     return Boolean(this._triggerReady.has(triggerId));
   }

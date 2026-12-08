@@ -137,7 +137,7 @@ describe("a gathered run in a stream with `stack = bottom` (I-3167)", () => {
     const h = createHarness(RUN(`${AUTO}\n  stack = bottom`), 0, { autoOpenAll: false });
     await h.ready;
     expect(streamSettings(h.game, "phone").stack).toBe("bottom");
-    expect(streamSettings(h.game, "simultaneous").stack).toBe("top");
+    expect(streamSettings(h.game, "exchange").stack).toBe("top");
     const plain = createHarness(RUN(AUTO), 0, { autoOpenAll: false });
     await plain.ready;
     expect(streamSettings(plain.game, "phone").stack).toBe("top");

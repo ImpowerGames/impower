@@ -43,7 +43,7 @@ layout heading {
   heading { text }
 }
 
-layout simultaneous in textbox {
+layout exchange in textbox {
   names {
     character_name #variant=left { text }
     character_name #variant=right { text }
@@ -54,7 +54,7 @@ layout simultaneous in textbox {
   }
 }
 
-stream simultaneous {
+stream exchange {
   advance = auto
 }
 
@@ -142,7 +142,7 @@ style frame {
     background-color = #222222
     color = #f8f4ea
   }
-  @showing(simultaneous) { width = 92% }
+  @showing(exchange) { width = 92% }
   @variant(left) { translate = -6px 0 }
   @variant(right) { translate = 6px 0 }
 }
