@@ -96,6 +96,12 @@ function PointInput({
   );
 }
 
+interface PointsView {
+  synth: Record<string, unknown>;
+  points: EnvelopePoint[];
+  local: boolean;
+}
+
 export function EnvelopePoints({
   shown,
   fields,
@@ -137,9 +143,12 @@ export function EnvelopePoints({
     target.focus();
   };
   useEffect(settleFocus);
-  const commit = async (change: SynthChange, next?: { index?: number }) => {
-    focus.current = next;
-    const done = await editor.commit(change);
+  const commit = async (make: (view: PointsView) => { change: SynthChange; focus?: { index?: number } } | undefined) => {
+    const done = await editor.commit((view) => {
+      const made = make({ synth: view.synth, points: envelopePoints(view.synth), local: pointsWritten(view.target.fields) });
+      focus.current = made?.focus;
+      return made?.change;
+    });
     if (!done) {
       focus.current = undefined;
       return;
@@ -158,7 +167,7 @@ export function EnvelopePoints({
           column={column}
           value={point[column.key]}
           disabled={!canEdit || source?.kind === "expression"}
-          onCommit={(value) => void commit(setEnvelopePoint(points, local, index, column.key, value))}
+          onCommit={(value) => void commit((view) => ({ change: setEnvelopePoint(view.points, view.local, index, column.key, value) }))}
           onInvalid={(message) => setInvalid(message ? { index, message } : undefined)}
         />
       );
@@ -184,14 +193,19 @@ export function EnvelopePoints({
       note={listCalculated && listSource ? <small class="synth-field-note">{calculatedNote(listSource)}</small> : undefined}
       onToggle={onToggle}
       onAdd={() => {
-        const change = addEnvelopePoint(valueAt(shown, "envelope"), points, local, maxTime);
         if (!open) onToggle();
-        void commit(change, { index: change.index });
+        void commit((view) => {
+          const change = addEnvelopePoint(valueAt(view.synth, "envelope"), view.points, view.local, maxTime);
+          return { change, focus: { index: change.index } };
+        });
       }}
       onRemove={(index) => {
         setInvalid(undefined);
-        const remaining = points.length - 1;
-        void commit(removeEnvelopePoint(points, local, index), remaining ? { index: Math.min(index, remaining - 1) } : {});
+        void commit((view) => {
+          if (index >= view.points.length) return undefined;
+          const remaining = view.points.length - 1;
+          return { change: removeEnvelopePoint(view.points, view.local, index), focus: remaining ? { index: Math.min(index, remaining - 1) } : {} };
+        });
       }}
     />
   );

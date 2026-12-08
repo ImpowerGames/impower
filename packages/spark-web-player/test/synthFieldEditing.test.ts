@@ -80,6 +80,19 @@ describe("synth field editing", () => {
     expect(text()).toBe(story + coin.replace("end\n", "  vibrato = { on = true, rate = 7, strength = 0.25 }\nend\n"));
   });
 
+  it("writes a scalar edit and a switch pressed before that edit has landed, in order", async () => {
+    const { controller, state, text } = setup();
+    await controller.select({ uri, line: 4 });
+    const attack = controller.commit(setField("envelope.attack", 0.02, 0.001));
+    const vibrato = controller.commit((view) => switchModulator("vibrato", true, view.target.inherited, view.target.fields));
+    expect(await attack).toBe(true);
+    expect(text()).toBe(story + coin.replace("attack = 0.010", "attack = 0.020"));
+    await controller.select({ uri, line: 4 });
+    expect(await vibrato).toBe(true);
+    expect(text()).toBe(story + coin.replace("attack = 0.010", "attack = 0.020").replace("end\n", "  vibrato = { on = true }\nend\n"));
+    expect(state()?.message).toBeUndefined();
+  });
+
   it("restores an arpeggio's tone list as a list when it is switched off and on again", async () => {
     const arp = "define arp as synth with\n  arpeggio = { on = true, rate = 8, tones = { 1, 2 } }\nend\n";
     const { controller, state, text } = setup(story + arp);

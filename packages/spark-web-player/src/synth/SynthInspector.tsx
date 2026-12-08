@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { EnvelopePoints } from "./EnvelopePoints";
 import { POINTS_PATH } from "./envelopePointOperations";
 import { calculatedNote, recordAt, sourceOf, useChange } from "./fieldSources";
-import { sameSynthDeclaration, type SynthDeclarationIdentity, type SynthPreviewState } from "./SynthPreviewController";
+import { sameSynthDeclaration, type SynthCommit, type SynthDeclarationIdentity, type SynthPreviewState } from "./SynthPreviewController";
 import {
   effectChain,
   moveEffect,
@@ -14,7 +14,6 @@ import {
   setField,
   switchModulator,
   valueAt,
-  type SynthChange,
   type SynthDraftValues,
 } from "./synthFieldOperations";
 import { synthParameterPlot } from "./synthParameterPlot";
@@ -24,7 +23,7 @@ export interface SynthEditor {
   beginGesture(paths: readonly string[]): void;
   draftValues(values: SynthDraftValues, begin?: boolean): void;
   cancelDraft(): void;
-  commit(change: SynthChange): Promise<boolean>;
+  commit(change: SynthCommit): Promise<boolean>;
   restorable(group: string): SynthDraftValues | undefined;
 }
 
@@ -527,20 +526,27 @@ export function SynthInspector({
             const groupLocal = general ? specs.some(({ key: field }) => fields?.[field]) : groupSource != null;
             const position = chain.indexOf(key);
             const move = (direction: -1 | 1) => {
-              const change = moveEffect(shown, key, direction);
-              if (change?.operations.length) void edit.commit(change);
+              if (!moveEffect(shown, key, direction)?.operations.length) return;
+              void edit.commit((view) => {
+                const change = moveEffect(view.synth, key, direction);
+                return change?.operations.length ? change : undefined;
+              });
             };
-            const toggle = () => void edit.commit(switchModulator(key, !on, target.inherited, fields, on ? undefined : edit.restorable(key)));
+            const next = !on;
+            const toggle = () => void edit.commit((view) =>
+              switchModulator(key, next, view.target.inherited, view.target.fields, next ? edit.restorable(key) : undefined));
             const resetGroup = () => {
               if (!general) {
                 void edit.commit(resetField(key));
                 return;
               }
-              const local = specs.filter(({ key: field }) => fields?.[field]).map(({ key: field }) => field);
-              void edit.commit({
-                label: "Reset General",
-                operations: local.map((field) => ({ kind: "reset", path: [field] })),
-                values: Object.fromEntries(local.map((field) => [field, undefined])),
+              void edit.commit((view) => {
+                const local = specs.filter(({ key: field }) => view.target.fields?.[field]).map(({ key: field }) => field);
+                return {
+                  label: "Reset General",
+                  operations: local.map((field) => ({ kind: "reset", path: [field] })),
+                  values: Object.fromEntries(local.map((field) => [field, undefined])),
+                };
               });
             };
             return (

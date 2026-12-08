@@ -241,6 +241,33 @@ end
     container.remove();
   }, 60_000);
 
+  for (const [action, expected] of [
+    ["Add", (text: string) => text.includes("{ time = 0.046, level = 0.75 }") && text.includes("{ time = 0.029, level = 0.07 }")],
+    ["Remove", (text: string) => text.includes("{ time = 0.046, level = 0.75 }") && !text.includes("{ time = 0.011, level = 1 }")],
+  ] as const) {
+    it(`keeps a typed point value when ${action} is pressed before that edit has landed`, async () => {
+      const { controller, state, text } = setup(story + typewriter);
+      await controller.select({ uri, line: LINE + 16 });
+      const container = document.createElement("div");
+      document.body.append(container);
+      const show = () => act(() => render(h(SynthInspector, { state: state()!, editor: controller, onPlay() {}, onBack() {} }), container));
+      show();
+      const level = container.querySelector<HTMLInputElement>('[aria-label="Point 7 level (%)"]')!;
+      level.value = "75";
+      level.dispatchEvent(new Event("change"));
+      const button = action === "Add"
+        ? container.querySelector<HTMLButtonElement>(".synth-records-add")!
+        : container.querySelector<HTMLButtonElement>('[aria-label="Remove envelope point 2"]')!;
+      button.click();
+      await vi.waitFor(() => expect(text()).toContain("{ time = 0.046, level = 0.75 }"), { timeout: 15_000 });
+      await controller.select({ uri, line: LINE + 16 });
+      await vi.waitFor(() => expect(expected(text())).toBe(true), { timeout: 15_000 });
+      expect(state()?.message).toBeUndefined();
+      act(() => render(null, container));
+      container.remove();
+    }, 60_000);
+  }
+
   it("moves the caret's line with an edit above it so the same record stays highlighted", async () => {
     const { controller, state } = setup(story + typewriter);
     await controller.select({ uri, line: LINE + 16 });
@@ -305,7 +332,9 @@ end
     level.value = "52.5";
     level.dispatchEvent(new Event("change"));
     expect(commit).toHaveBeenCalledTimes(1);
-    expect(commit.mock.calls[0]![0]).toMatchObject({
+    const made = commit.mock.calls[0]![0];
+    const target = state()!.target;
+    expect(typeof made === "function" ? made({ synth: target.synth!, target }) : made).toMatchObject({
       operations: [{ kind: "set", path: ["envelope", "points", "6", "level"], value: 0.525 }],
     });
     act(() => render(null, container));

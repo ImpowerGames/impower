@@ -6,8 +6,8 @@ import {
   type SynthPreviewPoint,
 } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import type { EditSynthParams } from "@impower/sparkdown/src/compiler/classes/messages/EditSynthMessage";
-import type { SynthEditResult, SynthOperation } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
-import { applySynthValues, removedValues, valueAt, type SynthDraftValues } from "./synthFieldOperations";
+import type { SynthEditResult } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
+import { applySynthValues, removedValues, valueAt, type SynthChange, type SynthDraftValues } from "./synthFieldOperations";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import type { InspectSynthResult, SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
@@ -25,6 +25,13 @@ export interface SynthDraft {
   audio?: RenderSynthResult;
   committed: boolean;
 }
+
+export interface SynthCommitView {
+  synth: Record<string, unknown>;
+  target: NonNullable<InspectSynthResult>;
+}
+
+export type SynthCommit = SynthChange | ((view: SynthCommitView) => SynthChange | undefined);
 
 export interface SynthPreviewState {
   target: NonNullable<InspectSynthResult>;
@@ -174,6 +181,9 @@ export class SynthPreviewController {
   private removed?: { key: string; version?: number; group: string; values: SynthDraftValues };
   private gestureStart?: { key: string; base: Record<string, string> };
   private editedPoint?: SynthPreviewPoint;
+  private commits: Promise<unknown> = Promise.resolve();
+  private landing?: { key: string; version: number };
+  private landed: (() => boolean)[] = [];
 
   constructor(private readonly host: SynthPreviewHost) {}
 
@@ -196,6 +206,21 @@ export class SynthPreviewController {
     this.host.change(state && current && state.target.synth
       ? { ...state, draft: { values: current.values, synth: current.synth, audio: current.audio, committed: current.committed } }
       : state);
+    if (this.landed.length) this.landed = this.landed.filter((settled) => !settled());
+  }
+
+  private untilLanded(): Promise<void> {
+    return new Promise((resolve) => {
+      const settled = () => {
+        const landing = this.landing;
+        const target = this.state?.target;
+        if (landing && target && targetKey(target) === landing.key && target.version < landing.version) return false;
+        this.landing = undefined;
+        resolve();
+        return true;
+      };
+      if (!settled()) this.landed.push(settled);
+    });
   }
 
   private refresh() {
@@ -304,12 +329,26 @@ export class SynthPreviewController {
     this.refresh();
   }
 
-  async commit(change: { label: string; operations: SynthOperation[]; values: SynthDraftValues }): Promise<boolean> {
-    const target = this.state?.target;
-    if (!target?.synth || target.diagnostic || !this.host.edit || !this.host.apply) return false;
-    const key = targetKey(target);
+  commit(change: SynthCommit): Promise<boolean> {
+    const shown = this.state?.target;
+    const key = shown ? targetKey(shown) : undefined;
     const started = this.gestureStart;
     this.gestureStart = undefined;
+    const queued = this.commits.then(() => this.untilLanded()).then(() => this.commitNow(change, key, started));
+    this.commits = queued.catch(() => undefined);
+    return queued;
+  }
+
+  private async commitNow(
+    commit: SynthCommit,
+    key: string | undefined,
+    started: SynthPreviewController["gestureStart"],
+  ): Promise<boolean> {
+    const target = this.state?.target;
+    if (!target?.synth || target.diagnostic || !this.host.edit || !this.host.apply) return false;
+    if (key === undefined || targetKey(target) !== key) return false;
+    const change = typeof commit === "function" ? commit({ synth: this.shownBase(target) ?? target.synth, target }) : commit;
+    if (!change) return false;
     const gesture = ++this.gestures;
     this.supersedeAuditions();
     const current = () => gesture === this.gestures && this.state != null && targetKey(this.state.target) === key;
@@ -356,6 +395,8 @@ export class SynthPreviewController {
       applied = { applied: false };
     }
     if (!applied.applied) return refuse("The script changed before the edit could be applied.");
+    const landed = applied.version ?? this.host.sourceVersion?.(target.uri);
+    if (landed != null && landed > target.version) this.landing = { key, version: landed };
     const removedGroup = change.operations.length === 1 && change.operations[0]!.kind === "reset" &&
       change.operations[0]!.path.length === 1 ? change.operations[0]!.path[0] : undefined;
     this.removed = removedGroup ? {
