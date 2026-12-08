@@ -210,6 +210,11 @@ export const putCell = (cell: VariablePointerValue, copy: CellCopy): void => {
   cell.scopeIndex = copy.scopeIndex;
 };
 
+export interface UnreachedCopies {
+  readonly tables: WeakMap<ObjectValue, TableCopy>;
+  readonly cells: WeakMap<VariablePointerValue, CellCopy>;
+}
+
 export interface ProgramImage {
   readonly id: number;
   readonly images: ProgramImages;
@@ -217,6 +222,7 @@ export interface ProgramImage {
   readonly keyframe: ProgramImage;
   readonly depth: number;
   readonly reached: WeakSet<object> | null;
+  readonly unreached: UnreachedCopies | null;
   readonly link: BridgeLink | null;
   readonly table: ProgramTable;
   readonly generation: number;
@@ -324,6 +330,13 @@ export const captureImage = (
     for (const cell of reached.cells) {
       if (images.pristineCell(cell)) cells.set(cell, copyCell(cell));
     }
+    const unreached: UnreachedCopies = { tables: new WeakMap(), cells: new WeakMap() };
+    for (const table of images.writtenTables()) {
+      if (!reached.tables.has(table)) unreached.tables.set(table, copyTable(table));
+    }
+    for (const cell of images.writtenCells()) {
+      if (!reached.cells.has(cell)) unreached.cells.set(cell, copyCell(cell));
+    }
     const reachedSet = new WeakSet<object>();
     reached.tables.forEach((table) => reachedSet.add(table));
     reached.cells.forEach((cell) => reachedSet.add(cell));
@@ -339,6 +352,7 @@ export const captureImage = (
       keyframe: null!,
       depth: 0,
       reached: reachedSet,
+      unreached,
       link:
         parent && images.bridgeable(parent)
           ? images.linkTo(parent, {
@@ -397,6 +411,7 @@ export const captureImage = (
       keyframe: parent!.keyframe,
       depth: parent!.depth + 1,
       reached: null,
+      unreached: null,
       link: null,
       table: root.table,
       generation: root.generation,
@@ -543,11 +558,17 @@ export const restoreImage = (
   images.stats.wholeRestores += 1;
   const keyed = keyedStateOf(image);
   for (const table of images.writtenTables()) {
-    const copy = keyed.tables.get(table) ?? images.pristineTable(table);
+    const copy =
+      keyed.tables.get(table) ??
+      image.keyframe.unreached!.tables.get(table) ??
+      images.pristineTable(table);
     if (copy) putTable(table, copy);
   }
   for (const cell of images.writtenCells()) {
-    const copy = keyed.cells.get(cell) ?? images.pristineCell(cell);
+    const copy =
+      keyed.cells.get(cell) ??
+      image.keyframe.unreached!.cells.get(cell) ??
+      images.pristineCell(cell);
     if (copy) putCell(cell, copy);
   }
   const variables = state.variablesState;
@@ -609,7 +630,10 @@ const tableIn = (
     const copy = at.tables.get(table);
     if (copy) return copy;
   }
-  return images.pristineTable(table);
+  return (
+    chain[chain.length - 1]!.unreached!.tables.get(table) ??
+    images.pristineTable(table)
+  );
 };
 
 const cellIn = (
@@ -621,7 +645,10 @@ const cellIn = (
     const copy = at.cells.get(cell);
     if (copy) return copy;
   }
-  return images.pristineCell(cell);
+  return (
+    chain[chain.length - 1]!.unreached!.cells.get(cell) ??
+    images.pristineCell(cell)
+  );
 };
 
 interface Keys {
