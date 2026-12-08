@@ -10,9 +10,10 @@ export { processIdentity };
 export const machineRoot = process.platform === "win32"
   ? path.join(process.env.ProgramData || "C:\\ProgramData", "Impower", "test-suite")
   : "/var/tmp/impower-test-suite";
-export const admissionFloorMb = 4096;
-export const admissionSlots = 3;
-export const poolSlotLimit = 2;
+export const admissionFloorMb = 3072;
+export const admissionReserveMb = 1024;
+export const admissionSlots = 6;
+export const poolSlotLimit = 4;
 export const pools = Object.freeze(["writer", "reviewer"]);
 export const slotFile = (root, index) => path.join(root, index === 1 ? "reservation.json" : `reservation-${index}.json`);
 export const slotFiles = (root = machineRoot, slots = admissionSlots) => Array.from({ length: slots }, (_, index) => slotFile(root, index + 1));
@@ -709,6 +710,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
       recoverInterrupted(root, interrupted, publication);
     }
     const summaries = holders.map(holder => holderSummary(holder.record, holder.index, observedAt));
+    const requiredMb = floorMb + admissionReserveMb * holders.length;
     const owner = lookup(process.pid);
     if (!owner) throw new Error("Coordinator identity unavailable");
     const others = waitingQueue(root, lookup, holders.map(holder => holder.record)).filter(row => !waiting || row.token !== waiting.token);
@@ -732,13 +734,13 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
           waiting.published = true;
         }
       }
-      return Object.assign(new Error(message), { waitable, holders: summaries, holder: summaries[0], freeMb, floorMb, position, queued: candidates.length });
+      return Object.assign(new Error(message), { waitable, holders: summaries, holder: summaries[0], freeMb, requiredMb, position, queued: candidates.length });
     };
     const sameRun = holders.find(holder => holder.record.run === run);
     if (sameRun) throw blocked("reservation", `Existing suite running for ${run}; inspect ${sameRun.file}`);
     if (holders.length >= slots) throw blocked("reservation", `Existing suite running in every slot (${holders.length} of ${slots}); inspect ${holders.map(holder => holder.file).join(", ")}`);
     if (poolHolders(pool) >= poolSlotLimit) throw blocked("pool slots", `The ${pool} pool holds its ${poolSlotLimit} slots`);
-    if (freeMb < floorMb) throw blocked("memory", `Free memory ${freeMb} MB is below the ${floorMb} MB floor`);
+    if (freeMb < requiredMb) throw blocked("memory", `Free memory ${freeMb} MB is below the ${requiredMb} MB required for admission`);
     if (foreign.length) throw blocked("vitest processes", `Vitest processes already running: ${foreign.join(", ")}`);
     const admissible = candidates.filter(row => poolHolders(row.pool) < poolSlotLimit && !holders.some(holder => holder.record.run === row.run));
     const preferred = admissible.filter(row => row.pool !== last?.pool);
@@ -863,7 +865,7 @@ const describeHolders = holders => holders?.length
 
 function expired(error, waitedMs) {
   const message = `${error.message}; waited ${Math.round(waitedMs / 1000)} s`
-    + (error.waitable ? `: queue position ${error.position} of ${error.queued}; holders: ${describeHolders(error.holders)}; free memory ${error.freeMb} MB (floor ${error.floorMb} MB)` : "")
+    + (error.waitable ? `: queue position ${error.position} of ${error.queued}; holders: ${describeHolders(error.holders)}; free memory ${error.freeMb} MB (${error.requiredMb} MB required for admission)` : "")
     + "; the Test Suite workflow on the pushed head is the route for the files that did not run";
   return Object.assign(new Error(message), error, { message });
 }
@@ -888,7 +890,7 @@ export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = 
         throw reason ? expired(error, Date.now() - began) : error;
       }
       onWait({ waiting: reason, detail: error.message, ...(error.holder ? { holder: error.holder } : {}),
-        ...(error.waitable ? { holders: error.holders, position: error.position, queued: error.queued, freeMb: error.freeMb, floorMb: error.floorMb } : {}) });
+        ...(error.waitable ? { holders: error.holders, position: error.position, queued: error.queued, freeMb: error.freeMb, requiredMb: error.requiredMb } : {}) });
       previousError = error;
       await pause(pollMs, deadline);
     }
