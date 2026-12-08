@@ -1,7 +1,7 @@
 import type { SparkProgram } from "../types/SparkProgram";
 import type { BodyNode, ElementNode } from "../types/SparkleNode";
-import { droppedEntries, isTemplated, templateKindsOf } from "./layoutStreams";
-import { controlFlowBodies } from "./layoutTree";
+import { droppedEntries, isTemplated, templateKinds, templateKindsOf, type TemplateCaller } from "./layoutStreams";
+import { controlFlowBodies, walkLayoutTree } from "./layoutTree";
 
 type Sparkle = SparkProgram["sparkle"];
 
@@ -59,10 +59,31 @@ export function entryTemplateWarnings(
       warnings.push({ at: prop, code: "template-prop", message });
     }
   };
+  let callers: Map<ElementNode, (TemplateCaller | undefined)[]> | undefined;
+  const callersOf = (node: ElementNode): (TemplateCaller | undefined)[] => {
+    if (!callers) {
+      const found = new Map<ElementNode, (TemplateCaller | undefined)[]>();
+      for (const layout of Object.keys(sparkle?.layouts ?? {})) {
+        walkLayoutTree(sparkle, layout, ({ node: seen, template }) => {
+          if (template?.choice === seen) {
+            found.set(seen, [...(found.get(seen) ?? []), template.slots]);
+          }
+        });
+      }
+      callers = found;
+    }
+    return callers.get(node) ?? [];
+  };
+  const takesLine = (taken: ReadonlySet<string>) => [...taken].some((name) => kinds.has(name));
   const template = (node: ElementNode, owner: string) => {
     if (owner === "stream") {
       const taken = templateKindsOf(node, components);
-      if (!taken.readsCallerSlot && ![...taken.kinds].some((name) => kinds.has(name))) {
+      const calls = taken.readsCallerSlot ? callersOf(node) : [];
+      const takes =
+        takesLine(taken.kinds) ||
+        (taken.readsCallerSlot &&
+          (calls.length === 0 || calls.some((caller) => takesLine(templateKinds(node, components, caller)))));
+      if (!takes) {
         warnings.push({ at: node, code: "template-kind", message: templateTakesNoLine() });
       }
     } else {

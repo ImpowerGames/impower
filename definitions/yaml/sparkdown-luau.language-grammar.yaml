@@ -2392,7 +2392,7 @@ repository:
     tag: definitionKeyword
     name: keyword.other.component.builtin.name.sd
     # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
-    match: "{{LUAU_NAME_START}}(template|stream|cast)(?![-_0-9\\p{L}]|[@][0-9_\\p{L}])"
+    match: "{{LUAU_NAME_START}}(template|stream|cast)(?!{{IDENTIFIER_GOES_ON}})"
 
   LuauSparkleElementPart:
     patterns:

@@ -78,7 +78,7 @@ function gatheringsOf(
   const sparkle = game.program?.sparkle;
   const opened = ui.autoLayoutsAfter(events);
   return ui.openedLayoutsAfter(events).flatMap((layout) => {
-    if (!layoutStreams(sparkle, layout).some((node) => ui.streams.templateFor(node, routed) >= 0)) {
+    if (!layoutStreams(sparkle, layout).some((node, index) => ui.streams.templateFor(node, routed, { layout, index }) >= 0)) {
       return [];
     }
     const settings = streamSettings(game, layout);

@@ -18,6 +18,7 @@ export interface LayoutTreeElement {
   cast: boolean;
   template?: LayoutTreeTemplate;
   call?: true;
+  slots?: TemplateCaller;
 }
 
 export type LayoutTreeRegions = "some" | "every";
@@ -84,6 +85,7 @@ export function foldLayoutTree(
       cast: where.cast,
       ...(where.template ? { template: where.template } : {}),
       ...(call ? { call } : {}),
+      ...(where.slots ? { slots: where.slots } : {}),
     });
   const list = (nodes: readonly BodyNode[] | undefined, where: Where): boolean =>
     (nodes ?? []).some((node) => body(node, where));

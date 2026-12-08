@@ -299,3 +299,91 @@ end
     expect(portrait(reordered)).toEqual(["mia@sad"]);
   });
 });
+
+describe("a template's choice follows its own stream and character (#3206)", () => {
+  test("each layout's instance of a component's stream takes the kind its own caller fills in", async () => {
+    const h = createHarness(
+      `${CHARACTERS}
+component feed {
+  stream {
+    template { slot.message }
+  }
+}
+
+layout conversation {
+  feed { fill.message { dialogue { text } } }
+}
+
+layout narration {
+  feed { fill.message { action { text } } }
+}
+
+scene start
+  [[open conversation]]
+  [[open narration]]
+  MIA: One dialogue.
+  One action.
+end
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.jumpToFlow("start");
+    for (let beat = h.nextBeat(); beat; beat = h.nextBeat()) {
+      new Coordinator(h.game, beat);
+      await flushMicrotasks(25);
+    }
+    const streams = h.game.module.ui.streams;
+    const lines = (layout: string, kind: string) =>
+      (streams.entries(layout) as StreamEntry[]).map((entry) => (entry.text[kind] ?? []).map((e) => e.text).join("").trim());
+    expect([lines("conversation", "dialogue"), lines("narration", "action")]).toEqual([["One dialogue."], ["One action."]]);
+  });
+
+  test("a cast entry keeps the template it was made from when the bound #speaker that chose it changes", async () => {
+    const h = createHarness(
+      `${CHARACTERS}
+store selected = "mia"
+
+layout main {
+  cast {
+    template.other { fallback { image } }
+    template.special #speaker={selected} { portrait { image } }
+  }
+}
+
+scene start
+  [[mia@happy]]
+  MIA: First.
+  [[mia@sad]]
+  MIA: Second.
+end
+`,
+      0,
+      { reactive: true, assets: PICTURES as never },
+    );
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.jumpToFlow("start");
+    const ui = h.game.module.ui;
+    const portrait = () =>
+      (ui.casts.entries("main") as CastEntry[])
+        .find((entry) => entry.speaker === "mia")
+        ?.image?.["portrait"]?.findLast((event) => event.control === "show" && event.assets?.length)?.assets;
+    let beat = h.nextBeat();
+    for (; beat && !portrait(); beat = h.nextBeat()) {
+      new Coordinator(h.game, beat);
+      await flushMicrotasks(25);
+    }
+    expect(portrait()).toEqual(["mia@happy"]);
+    (h.game.story as any).variablesState.$("selected", "sam");
+    ui.refreshLayouts();
+    await flushMicrotasks(15);
+    for (; beat; beat = h.nextBeat()) {
+      new Coordinator(h.game, beat);
+      await flushMicrotasks(25);
+    }
+    expect(portrait()).toEqual(["mia@sad"]);
+  });
+});

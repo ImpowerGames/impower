@@ -169,6 +169,21 @@ layout phone {
     expect(holdsLine(program.sparkle, "phone", "dialogue", {})).toBe(true);
   });
 
+  test("a template whose caller slot every call leaves unfilled is reported as taking no line", () => {
+    const unfilled = `component feed {
+  stream {
+    template { slot.message }
+  }
+}
+
+layout excerpt {
+  feed
+}
+`;
+    expect(warnings(unfilled).filter((w) => w.endsWith(NO_KIND))).toEqual([`3: ${NO_KIND}`]);
+    expect(warnings(unfilled.replace("  feed\n}", "  feed { fill.message { dialogue { text } } }\n}")).filter((w) => w.endsWith(NO_KIND))).toEqual([]);
+  });
+
   test("a component call written directly inside a stream is told to go inside a template", () => {
     expect(
       warnings(`component framed {

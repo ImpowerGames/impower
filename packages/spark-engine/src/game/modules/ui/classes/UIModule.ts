@@ -76,8 +76,9 @@ import {
   isStream,
   isTemplated,
   layoutCasts,
+  layoutStreamCallers,
   layoutStreams,
-  type TemplateCaller,
+  templateSignature,
   type TemplateLabel,
 } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
 import {
@@ -877,6 +878,11 @@ interface CastEntryView {
   scope: ReactiveScope;
   written: Map<string, string>;
   marks: string;
+}
+
+interface StreamAt {
+  layout: string;
+  index: number;
 }
 
 interface MountedCast {
@@ -1998,25 +2004,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ((!limit.variant || limit.variant === line?.variant) &&
         (!limit.speaker || limit.speaker === line?.speaker))
     );
-  }
-
-  protected _slotCallers = new WeakMap<SlotMap, TemplateCaller>();
-
-  protected slotCaller(slots: SlotMap | undefined): TemplateCaller | undefined {
-    if (!slots) {
-      return undefined;
-    }
-    let caller = this._slotCallers.get(slots);
-    if (!caller) {
-      const outer = slots.values().next().value?.scope.slots;
-      caller = {
-        fills: new Map([...slots].map(([name, slot]) => [name, slot.children])),
-        slots: this.slotCaller(outer),
-        stack: [],
-      };
-      this._slotCallers.set(slots, caller);
-    }
-    return caller;
   }
 
   protected templateLabel(template: ElementNode, key: TemplateLabel, env: ReactiveEnv): string | undefined {
@@ -10599,7 +10586,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const nodes = layoutStreams(sparkle, layout);
           const lane = run?.lanes.get(layout);
           const gathered = lane !== undefined;
-          const member = nodes.some((node) => this.entryFor(node, instructions));
+          const member = nodes.some((node, index) => this.entryFor(node, instructions, { layout, index }));
           const previous = this.runOf(layout);
           const repeated = nodes.some(
             (_, index) => states[streamKey(layout, index)]?.beat === beat,
@@ -10636,7 +10623,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               ? stream.entries.slice(stream.entries.length - (stream.reserved ?? 0))
               : lane
                 ? lane.ahead.flatMap((next) => {
-                    const entry = this.entryFor(node, next);
+                    const entry = this.entryFor(node, next, { layout, index });
                     return entry && !entry.shown ? [entry] : [];
                   })
                 : [];
@@ -10646,6 +10633,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               instructions,
               { repeat, carry, closed },
               ahead,
+              { layout, index },
             );
             stream.beat = beat;
             stream.key = key;
@@ -10675,12 +10663,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         instructions: Instructions,
         options: { repeat: boolean; carry?: number; closed: boolean },
         ahead: StreamEntry[],
+        at: StreamAt,
       ): void {
         const started = stream.entries.slice(
           0,
           stream.entries.length - (stream.reserved ?? 0),
         );
-        const line = this.entryFor(node, instructions);
+        const line = this.entryFor(node, instructions, at);
         const extendsLast = (entries: readonly StreamEntry[]): boolean => {
           const last = entries[entries.length - 1];
           return Boolean(
@@ -10757,13 +10746,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      templateFor(node: StreamNode, instructions: Instructions): number {
-        const scope = [...this._mounted.values()].flat().find((mount) => mount.node === node)?.scope;
-        const env = scope?.env ?? {};
-        const caller = $.slotCaller(scope?.slots);
+      templateFor(node: StreamNode, instructions: Instructions, at: StreamAt): number {
+        const sparkle = $._game.program?.sparkle;
+        const env = this._mounted.get(streamKey(at.layout, at.index))?.[0]?.scope.env ?? {};
+        const caller = layoutStreamCallers(sparkle, at.layout)[at.index];
         return streamTemplate(node, instructions, {
           labelOf: (child, key) => $.templateLabel(child, key, env),
-          ...($._game.program?.sparkle?.components ? { components: $._game.program.sparkle.components } : {}),
+          ...(sparkle?.components ? { components: sparkle.components } : {}),
           ...(caller ? { caller } : {}),
         });
       }
@@ -10771,13 +10760,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       protected entryFor(
         node: StreamNode,
         instructions: Instructions,
+        at: StreamAt,
       ): StreamEntry | undefined {
         const text = Object.fromEntries(
           Object.entries(instructions.text ?? {}).filter(
             ([target]) => !target.startsWith("choice "),
           ),
         );
-        const template = this.templateFor(node, instructions);
+        const template = this.templateFor(node, instructions, at);
         if (template < 0) {
           return undefined;
         }
@@ -11602,12 +11592,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const hidden = new Set<number>();
         const touched = new Set<string>();
         const holds = (target: string) => node.templates.some((t) => this.holds(t, target));
-        const holdsFor = (owner: string, target: string) => this.holds(this.templateOf(node, owner), target);
+        const holdsFor = (owner: string, target: string) =>
+          this.holds(this.templateOf(node, cast.entries.find((e) => e.speaker === owner) ?? { speaker: owner }, key), target);
         const queue = (write: Omit<CastWrite, "key">) => this.queue({ key, ...write });
         const entryOf = (owner: string): CastEntry => {
           let entry = cast.entries.find((e) => e.speaker === owner);
           if (!entry) {
-            entry = { id: cast.next, speaker: owner };
+            const template = this.chosen(node, owner, key);
+            entry = { id: cast.next, speaker: owner, template, templateKey: templateSignature(node.templates[template]!) };
             cast.next += 1;
             cast.entries.push(entry);
             created.add(entry.id);
@@ -11772,13 +11764,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 if (
                   touched.has(`${entry.id}|${written}`) ||
                   entry.emptied?.includes(written) ||
-                  !this.clears(this.templateOf(node, entry.speaker), target) ||
+                  !this.clears(this.templateOf(node, entry, key), target) ||
                   !this.holdsContent(entry, kind, target) ||
                   this.onScreen(entry.lines?.[target], opened)
                 ) {
                   continue;
                 }
-                if (this.find(this.templateOf(node, entry.speaker), target, (n) => !marksClear(n))) {
+                if (this.find(this.templateOf(node, entry, key), target, (n) => !marksClear(n))) {
                   (entry.emptied ??= []).push(written);
                   queue({ id: entry.id, kind, target, [kind]: null, only: "marked" });
                   continue;
@@ -11876,14 +11868,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._pending.set(`${write.key}|${write.id}|${write.kind}|${write.target}`, write);
       }
 
-      protected chosen(node: StreamNode, owner: string): number {
-        const env =
-          [...this._mounted.values()].flat().find((mount) => mount.node === node)?.scope.env ?? {};
-        return chooseCastTemplate(node, owner, (template, key) => $.templateLabel(template, key, env));
+      protected chosen(node: StreamNode, owner: string, key: string): number {
+        const env = this._mounted.get(key)?.[0]?.scope.env ?? {};
+        return chooseCastTemplate(node, owner, (template, label) => $.templateLabel(template, label, env));
       }
 
-      protected templateOf(node: StreamNode, owner: string): ElementNode | undefined {
-        return node.templates[this.chosen(node, owner)];
+      protected templateOf(
+        node: StreamNode,
+        entry: Pick<CastEntry, "speaker" | "template" | "templateKey">,
+        key: string,
+      ): ElementNode | undefined {
+        const saved = entry.template !== undefined ? node.templates[entry.template] : undefined;
+        if (saved && templateSignature(saved) === entry.templateKey) {
+          return saved;
+        }
+        return node.templates[this.chosen(node, entry.speaker, key)];
       }
 
       protected ownerOf(asset: string): string {
@@ -12101,7 +12100,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected build(mount: MountedCast, entry: CastEntry): CastEntryView {
         const scope = $.makeScope(mount.scope.env, { slots: mount.scope.slots, base: mount.scope.base });
-        const template = this.templateOf(mount.node, entry.speaker);
+        const template = this.templateOf(mount.node, entry, mount.key);
         const group = template ? $.mountChildren(mount.element, [template], scope, null) : [];
         return { group, scope, written: new Map(), marks: "" };
       }

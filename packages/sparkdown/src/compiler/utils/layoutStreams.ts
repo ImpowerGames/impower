@@ -169,6 +169,9 @@ export function chooseTemplate(
   return chosen;
 }
 
+export const templateSignature = (template: ElementNode): string =>
+  JSON.stringify([template.classes, template.props]);
+
 export function chooseCastTemplate(
   node: StreamNode,
   character: string,
@@ -194,15 +197,41 @@ export function layoutCasts(
   return layoutTemplated(sparkle, layoutName, isCast);
 }
 
+const callersBySparkle = new WeakMap<object, Map<string, (TemplateCaller | undefined)[]>>();
+
+export function layoutStreamCallers(
+  sparkle: SparkProgram["sparkle"] | undefined,
+  layoutName: string,
+): (TemplateCaller | undefined)[] {
+  if (!sparkle) {
+    return [];
+  }
+  let byLayout = callersBySparkle.get(sparkle);
+  if (!byLayout) {
+    byLayout = new Map();
+    callersBySparkle.set(sparkle, byLayout);
+  }
+  const cached = byLayout.get(layoutName);
+  if (cached) {
+    return cached;
+  }
+  const callers: (TemplateCaller | undefined)[] = [];
+  layoutTemplated(sparkle, layoutName, isStream, callers);
+  byLayout.set(layoutName, callers);
+  return callers;
+}
+
 function layoutTemplated(
   sparkle: SparkProgram["sparkle"] | undefined,
   layoutName: string,
   wanted: (node: ElementNode) => boolean,
+  callers?: (TemplateCaller | undefined)[],
 ): StreamNode[] {
   const found: StreamNode[] = [];
-  walkLayoutTree(sparkle, layoutName, ({ node, template, screen }) => {
+  walkLayoutTree(sparkle, layoutName, ({ node, template, screen, slots }) => {
     if (!template && !screen && isTemplated(node) && wanted(node) && !found.includes(node)) {
       found.push(node);
+      callers?.push(slots);
     }
   });
   return found;
