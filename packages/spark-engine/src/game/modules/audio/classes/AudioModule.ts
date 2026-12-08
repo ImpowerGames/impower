@@ -953,6 +953,14 @@ export class AudioModule extends Module<
     }
   }
 
+  override releaseTriggers(triggerIds: number[]): void {
+    for (const id of triggerIds) {
+      this._triggerLoads.delete(id);
+      this._carriedLoads.delete(id);
+    }
+    super.releaseTriggers(triggerIds);
+  }
+
   protected scheduleTrigger(
     channel: string,
     audioToLoad: Set<LoadAudioPlayerParams>,

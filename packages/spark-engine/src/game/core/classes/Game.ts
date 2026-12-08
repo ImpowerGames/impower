@@ -393,6 +393,14 @@ export class Game<T extends M = {}> {
 
   protected _coordinator: Coordinator<typeof this> | null = null;
 
+  protected dropCoordinator(): void {
+    const dropped = this._coordinator;
+    this._coordinator = null;
+    if (dropped && dropped !== this._beatPlay?.coordinator) {
+      dropped.release();
+    }
+  }
+
   protected _holdingFlush = false;
 
   protected _held: { instructions: Instructions | null } | null = null;
@@ -1425,6 +1433,7 @@ export class Game<T extends M = {}> {
       if (before && replaced.presented) {
         this.module.ui.restoreImageRecords(before);
       }
+      this.dropCoordinator();
       this._coordinator = new Coordinator(this, shown, {
         settled: "restored",
         imageRecordsBefore: before,
@@ -2773,7 +2782,7 @@ export class Game<T extends M = {}> {
     this._moduleNames = [];
     this._connection.incoming.removeAllListeners();
     this._connection.outgoing.removeAllListeners();
-    this._coordinator = null;
+    this.dropCoordinator();
   }
 
   updateCheckpointState(module: object): void {
@@ -2906,7 +2915,7 @@ export class Game<T extends M = {}> {
     const roll = ++this._rolls;
     this._ending = null;
     this._errorEnding = null;
-    this._coordinator = null;
+    this.dropCoordinator();
     ui.setMotion(false);
     this.clearChoices("rollback cleanup");
     this._run.moveTo(target);
@@ -2950,6 +2959,7 @@ export class Game<T extends M = {}> {
     this.showStartingDisplayMode();
     this.noteShownChoices(beat.shown);
     this._shownBeatOnScreen = beat.shown;
+    this.dropCoordinator();
     this._coordinator = new Coordinator(this, beat.shown, {
       settled: "restored",
     });
@@ -3617,7 +3627,7 @@ export class Game<T extends M = {}> {
     this.resetExecutionBudget();
 
     this.clearVariableReferences();
-    this._coordinator = null;
+    this.dropCoordinator();
     let done = false;
     const outer = !this._stepping;
     this._stepping = true;
@@ -4149,6 +4159,7 @@ export class Game<T extends M = {}> {
   ) {
     const ending = this.storyEnding(instructions);
     if (instructions) {
+      this.dropCoordinator();
       this._coordinator = new Coordinator(this, instructions, {
         settled: drawing === "settled" ? "presented" : undefined,
         held: drawing === "held",
@@ -5601,7 +5612,7 @@ export class Game<T extends M = {}> {
       this._holdingFlush = false;
       held = this._held;
       this._held = null;
-      this._coordinator = null;
+      this.dropCoordinator();
     }
     const executed = this.executedParams();
     this._previewShowsBeat = held?.instructions != null;
@@ -5815,6 +5826,7 @@ export class Game<T extends M = {}> {
     if (this._coordinator === play.coordinator) {
       this._coordinator = null;
     }
+    play.coordinator.release();
     if (this._clock && this._state !== "running") {
       this._clock.remove(this._tickBeatPlay);
       this._clock.stop();
@@ -5833,7 +5845,7 @@ export class Game<T extends M = {}> {
       audio.settlePreview();
       this.module.ui.sweepBeforePlay();
     }
-    this._coordinator = null;
+    this.dropCoordinator();
     if (instructions) {
       this._coordinator = new Coordinator(
         this,
