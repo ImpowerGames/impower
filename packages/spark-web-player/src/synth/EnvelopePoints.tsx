@@ -102,32 +102,42 @@ interface PointsView {
   local: boolean;
 }
 
-interface Shift {
-  kind: "insert" | "remove";
-  index: number;
-}
+type Landed =
+  | { kind: "insert" | "remove"; index: number }
+  | { kind: "set"; index: number; key: PointKey; value: number };
 
 interface PointCommit {
   change: SynthChange;
   focus?: { index?: number };
-  shift?: Shift;
+  landed?: Landed;
 }
 
 const MOVED = "The point changed in the script before this edit could be written.";
 
-function shifted(index: number, shifts: readonly Shift[]): number | undefined {
+function follow(index: number, record: EnvelopePoint, landed: readonly Landed[]) {
   let at = index;
-  for (const shift of shifts) {
-    if (shift.kind === "insert") {
-      if (at >= shift.index) at += 1;
-    } else if (at === shift.index) {
-      return undefined;
-    } else if (at > shift.index) {
-      at -= 1;
+  let expected = record;
+  for (const entry of landed) {
+    if (entry.kind === "insert") {
+      if (at >= entry.index) at += 1;
+    } else if (entry.kind === "remove") {
+      if (at === entry.index) return undefined;
+      if (at > entry.index) at -= 1;
+    } else if (entry.kind === "set" && entry.index === at) {
+      expected = { ...expected, [entry.key]: entry.value };
     }
   }
-  return at;
+  return { at, expected };
 }
+
+const canonical = (value: unknown): unknown =>
+  Array.isArray(value) ? value.map(canonical)
+    : value != null && typeof value === "object"
+      ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical((value as Record<string, unknown>)[key])]))
+      : value;
+
+const sameRecord = (a: EnvelopePoint | undefined, b: EnvelopePoint) =>
+  a != null && JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 
 export function EnvelopePoints({
   shown,
@@ -170,23 +180,24 @@ export function EnvelopePoints({
     target.focus();
   };
   useEffect(settleFocus);
-  const shifts = useRef<Shift[]>([]);
-  const locate = (view: PointsView, index: number, since: number, time: unknown) => {
-    const at = shifted(index, shifts.current.slice(since));
-    if (at !== undefined && view.points[at]?.["time"] === time) return at;
-    const matches = view.points.flatMap((point, i) => (point["time"] === time ? [i] : []));
+  const landed = useRef<Landed[]>([]);
+  const locate = (view: PointsView, index: number, since: number, record: EnvelopePoint | undefined) => {
+    const followed = record && follow(index, record, landed.current.slice(since));
+    if (!followed) return undefined;
+    if (sameRecord(view.points[followed.at], followed.expected)) return followed.at;
+    const matches = view.points.flatMap((point, i) => (sameRecord(point, followed.expected) ? [i] : []));
     return matches.length === 1 ? matches[0] : undefined;
   };
   const commit = async (make: (view: PointsView) => PointCommit | string | undefined) => {
-    let shift: Shift | undefined;
+    let entry: Landed | undefined;
     const done = await editor.commit((view) => {
       const made = make({ synth: view.synth, points: envelopePoints(view.synth), local: pointsWritten(view.target.fields) });
       if (typeof made === "string") return made;
       focus.current = made?.focus;
-      shift = made?.shift;
+      entry = made?.landed;
       return made?.change;
     });
-    if (done && shift) shifts.current.push(shift);
+    if (done && entry) landed.current.push(entry);
     if (!done) {
       focus.current = undefined;
       return;
@@ -206,12 +217,14 @@ export function EnvelopePoints({
           value={point[column.key]}
           disabled={!canEdit || source?.kind === "expression"}
           onCommit={(value) => {
-            const since = shifts.current.length;
-            const time = point["time"];
+            const since = landed.current.length;
             void commit((view) => {
-              const at = locate(view, index, since, time);
+              const at = locate(view, index, since, point);
               if (at === undefined) return MOVED;
-              return { change: setEnvelopePoint(view.points, view.local, at, column.key, value) };
+              return {
+                change: setEnvelopePoint(view.points, view.local, at, column.key, value),
+                landed: { kind: "set", index: at, key: column.key, value },
+              };
             });
           }}
           onInvalid={(message) => setInvalid(message ? { index, message } : undefined)}
@@ -242,21 +255,21 @@ export function EnvelopePoints({
         if (!open) onToggle();
         void commit((view) => {
           const change = addEnvelopePoint(valueAt(view.synth, "envelope"), view.points, view.local, maxTime);
-          return { change, focus: { index: change.index }, shift: { kind: "insert", index: change.index } };
+          return { change, focus: { index: change.index }, landed: { kind: "insert", index: change.index } };
         });
       }}
       onRemove={(index) => {
         setInvalid(undefined);
-        const since = shifts.current.length;
-        const time = points[index]?.["time"];
+        const since = landed.current.length;
+        const record = points[index];
         void commit((view) => {
-          const at = locate(view, index, since, time);
+          const at = locate(view, index, since, record);
           if (at === undefined) return MOVED;
           const remaining = view.points.length - 1;
           return {
             change: removeEnvelopePoint(view.points, view.local, at),
             focus: remaining ? { index: Math.min(at, remaining - 1) } : {},
-            shift: { kind: "remove", index: at },
+            landed: { kind: "remove", index: at },
           };
         });
       }}

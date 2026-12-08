@@ -319,6 +319,67 @@ end
     expect(text()).toContain("{ time = 0.029, level = 0.35 }");
   }, 60_000);
 
+  it("follows the pressed record through same-time points and the list's own edits", async () => {
+    const run = async (points: string, press: (container: HTMLElement, controller: ReturnType<typeof setup>["controller"]) => Promise<void> | void,
+      outside?: (text: string) => string) => {
+      const source = story + `define tap as synth with
+  envelope = { attack = 0.01, sustain = 0.09, points = { ${points} } }
+end
+`;
+      const harness = setup(source);
+      await harness.controller.select({ uri, line: LINE });
+      const outcomes: (boolean | undefined)[] = [];
+      const commit = harness.controller.commit.bind(harness.controller);
+      harness.controller.commit = (change) => {
+        const index = outcomes.push(undefined) - 1;
+        const result = commit(change);
+        void result.then((written) => { outcomes[index] = written; });
+        return result;
+      };
+      const container = document.createElement("div");
+      document.body.append(container);
+      act(() => render(h(SynthInspector, { state: harness.state()!, editor: harness.controller, onPlay() {}, onBack() {} }), container));
+      const attack = harness.controller.commit(setField("envelope.attack", 0.02, 0.001));
+      await press(container, harness.controller);
+      expect(await attack).toBe(true);
+      if (outside) harness.type(outside(harness.text()));
+      const until = async (check: () => void) => {
+        await vi.waitFor(async () => {
+          await harness.controller.select({ uri, line: LINE });
+          check();
+        }, { timeout: 20_000, interval: 250 });
+      };
+      return { ...harness, outcomes, until, close: () => { act(() => render(null, container)); container.remove(); } };
+    };
+    const click = (label: string) => (container: HTMLElement) => container.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!.click();
+
+    const sameTime = await run("{ time = 0, level = 1 }, { time = 0.02, level = 0.5 }", click("Remove envelope point 2"),
+      (text) => text.replace("{ time = 0.02, level = 0.5 }", "{ time = 0.02, level = 0.8 }, { time = 0.02, level = 0.5 }"));
+    await sameTime.until(() => expect(sameTime.text()).not.toContain("{ time = 0.02, level = 0.5 }"));
+    expect(sameTime.text()).toContain("{ time = 0, level = 1 }, { time = 0.02, level = 0.8 }");
+    sameTime.close();
+
+    const twice = await run("{ time = 0.01, level = 1 }, { time = 0.01, level = 0.5 }, { time = 0.03, level = 0 }", (container) => {
+      click("Remove envelope point 1")(container);
+      click("Remove envelope point 1")(container);
+    });
+    await twice.until(() => expect(twice.outcomes).toEqual([true, true, false]));
+    expect(twice.text()).not.toContain("{ time = 0.01, level = 1 }");
+    expect(twice.text()).toContain("{ time = 0.01, level = 0.5 }");
+    twice.close();
+
+    const retimed = await run("{ time = 0, level = 1 }, { time = 0.02, level = 0.5 }", (container) => {
+      const time = container.querySelector<HTMLInputElement>('[aria-label="Point 2 time (ms)"]')!;
+      time.value = "30";
+      time.dispatchEvent(new Event("change"));
+      const level = container.querySelector<HTMLInputElement>('[aria-label="Point 2 level (%)"]')!;
+      level.value = "75";
+      level.dispatchEvent(new Event("change"));
+    });
+    await retimed.until(() => expect(retimed.text()).toContain("{ time = 0.03, level = 0.75 }"));
+    retimed.close();
+  }, 120_000);
+
   it("removes the pressed record when the script gains a point before the queued Remove runs", async () => {
     const source = story + `define tap as synth with
   envelope = { attack = 0.01, sustain = 0.09, points = { { time = 0, level = 1 }, { time = 0.02, level = 0.5 } } }

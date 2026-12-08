@@ -18,6 +18,8 @@ const SAMPLE_RATE = 48_000;
 
 const LANDING_TIMEOUT_MS = 15_000;
 
+const AUDITION_WAIT_MS = 2_000;
+
 type SynthOwner = Pick<NonNullable<InspectSynthResult>, "uri" | "name" | "parent">;
 
 const ownerOf = ({ uri, name, parent }: SynthOwner): SynthOwner => ({ uri, name, parent });
@@ -183,7 +185,6 @@ export class SynthPreviewController {
 
   private draftRecord?: DraftRecord;
   private draftRenders = 0;
-  private gestures = 0;
   private auditionRequests = 0;
   private auditioning?: { uri: string; version: number; scripts?: Readonly<Record<string, number>>; playing: boolean; cancel(): void };
   private removed?: { key: string; version?: number; group: string; values: SynthDraftValues };
@@ -225,10 +226,12 @@ export class SynthPreviewController {
       let done = false;
       let waited = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
+      let heard: ReturnType<typeof setTimeout> | undefined;
       const finish = (ready: boolean) => {
         if (done) return;
         done = true;
         if (timer) clearTimeout(timer);
+        if (heard) clearTimeout(heard);
         this.landed = this.landed.filter((waiting) => waiting !== landed);
         if (!ready) this.landing = undefined;
         resolve({ ready, waited });
@@ -242,11 +245,12 @@ export class SynthPreviewController {
         if (landing && target && sameOwner(target, landing.owner) &&
             (target.version < landing.version || (!target.synth && !target.diagnostic))) return false;
         this.landing = undefined;
+        if (timer) clearTimeout(timer);
         const audition = this.lastAudition;
         if (!audition) {
           finish(true);
         } else {
-          wait();
+          heard = setTimeout(() => finish(true), AUDITION_WAIT_MS);
           void audition.then(() => finish(true), () => finish(true));
         }
         return true;
@@ -357,7 +361,6 @@ export class SynthPreviewController {
   }
 
   cancelDraft() {
-    ++this.gestures;
     this.supersedeAuditions();
     this.gestureStart = undefined;
     if (!this.draftRecord || this.draftRecord.committed) return;
@@ -400,7 +403,6 @@ export class SynthPreviewController {
     const change = typeof commit === "function" ? commit({ synth: base, target }) : commit;
     if (typeof change === "string") return unwritten(change);
     if (!change) return false;
-    ++this.gestures;
     this.supersedeAuditions();
     const current = () => session === this.sessions && this.state != null && targetKey(this.state.target) === key;
     const refuse = (message: string) => {
@@ -485,7 +487,6 @@ export class SynthPreviewController {
   }
 
   auditionField({ uri, line, version }: AuditionSynthParams): Promise<SynthAuditionOutcome> {
-    ++this.gestures;
     this.gestureStart = undefined;
     const target = this.state?.target;
     const draft = this.draftRecord;
