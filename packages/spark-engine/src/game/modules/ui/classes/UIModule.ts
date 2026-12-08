@@ -860,7 +860,6 @@ interface StreamEntryView {
   group: ReactiveGroup;
   scope: ReactiveScope;
   reserved?: boolean;
-  roots: Element[];
   arriving?: boolean;
   revealing?: boolean;
   carried?: boolean;
@@ -924,7 +923,6 @@ interface MountedStream {
   entries: StreamEntryView[];
   rendered: string[];
   latest?: StreamEntryView;
-  displaced?: boolean;
   bottom: boolean;
   awaitingLeave?: boolean;
   growing?: { index: number; shown: StreamEntry; reused: boolean };
@@ -7166,12 +7164,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     for (const stream of scope.streams) {
-      const edits = this._screenEdits;
       for (const entry of stream.entries) {
         this.refreshScope(entry.scope, changes);
-      }
-      if (this._screenEdits !== edits) {
-        this.streams.settleRoots(stream);
       }
     }
     for (const cast of scope.casts) {
@@ -11285,12 +11279,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const entry = entries[i]!;
           const view = this.build(mount, entry);
           mount.entries.push(view);
-          if (mount.displaced && view.roots.length > 0) {
-            mount.displaced = false;
-            for (const root of view.roots) {
-              $.moveElement(root, null, true);
-            }
-          }
           mount.rendered.push(signatures[i]!);
           if (i < started) {
             this.restate(view, null);
@@ -11503,54 +11491,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      settleRoots(mount: MountedStream): void {
-        const entries = $._state.streams?.[mount.key]?.entries ?? [];
-        mount.entries.forEach((view, index) => {
-          const roots = $.collectNodes(view.group);
-          if (roots.length === view.roots.length && roots.every((root, i) => root === view.roots[i])) {
-            return;
-          }
-          const earlier = new Set(view.roots);
-          const fresh = roots.filter((root) => !earlier.has(root));
-          view.roots = roots;
-          mount.displaced = true;
-          let anchor = this.after(mount, view);
-          for (let i = roots.length - 1; i >= 0; i -= 1) {
-            if (!earlier.has(roots[i]!)) {
-              $.moveElement(roots[i]!, anchor, true);
-            }
-            anchor = roots[i]!;
-          }
-          if (view.reserved) {
-            this.restate(view, "hidden", mount.bottom);
-            return;
-          }
-          if (view.revealing) {
-            for (const root of fresh) {
-              $.updateElement(root, { style: { visibility: "hidden" } });
-            }
-          }
-          const showing = Boolean(view.showing?.size);
-          if (view.arriving || showing) {
-            for (const root of fresh) {
-              $.updateElement(root, { attributes: $.presenceMark(root, true) });
-            }
-          }
-          if (showing && fresh.length > 0) {
-            this.showView(view, fresh);
-          }
-          const marks = {
-            ...((mount.awaitingLeave ? view.carried : entries[index]?.carried) ? { "data-carried": "" } : {}),
-            ...(view === mount.latest ? { "data-latest": "" } : {}),
-          };
-          if (Object.keys(marks).length > 0) {
-            for (const root of fresh) {
-              $.updateElement(root, { attributes: marks });
-            }
-          }
-        });
-      }
-
       protected showView(view: StreamEntryView, roots: Element[]): Promise<Set<Element>> {
         const shown = $.present(roots, "show", undefined, null);
         const showing = (view.showing ??= new Set());
@@ -11665,7 +11605,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const group = template
           ? $.mountChildren(mount.element, [lineLabelled(template, entry)], scope, null)
           : [];
-        const view: StreamEntryView = { group, scope, roots: $.collectNodes(group) };
+        const view: StreamEntryView = { group, scope };
         $._groupTails.set(group, () => this.after(mount, view));
         return view;
       }
