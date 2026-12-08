@@ -406,4 +406,74 @@ refusesSettled(/Completion directory identity changed/, "a replacement at the sa
   fs.writeFileSync(workspaceArtifact, JSON.stringify(workspaceResult));
 });
 console.log("PASS: settled workspace completion accepts only this attempt's plain file or a validated report when the file is absent");
+
+{
+  const geminiModel = "gemini-4-neon";
+  const geminiEffort = "medium";
+  const appData = path.join(scratch, "agy-profile");
+  const conversationId = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5";
+  const streamFile = (dir, status) => {
+    const file = path.join(dir, "reviewer-output.jsonl");
+    const result = status === "SUCCESS" ? { conversation_id: conversationId, status, response: "### Adversarial review\n\nNo findings." } : { conversation_id: conversationId, status, response: "", error: "RESOURCE_EXHAUSTED: quota reached" };
+    fs.writeFileSync(file, [{ event: "init", conversation_id: conversationId, init: { model: geminiModel, permission_mode: "always-proceed" } }, { event: "result", result }].map((row) => JSON.stringify(row)).join("\n") + "\n");
+    return file;
+  };
+  const transcriptDir = path.join(appData, "brain", conversationId, ".system_generated", "logs");
+  fs.mkdirSync(transcriptDir, { recursive: true });
+  fs.writeFileSync(path.join(transcriptDir, "transcript.jsonl"), JSON.stringify({ type: "PLANNER_RESPONSE", model: `${geminiModel}-${geminiEffort}` }) + "\n");
+  const geminiStep = (journalFile) => ({ worktree, pr: 1948, completedReviewRound: 0, writer: "claude-opus-5-5", writerEffort: geminiEffort, reviewer: geminiModel, maxSteps: 1, first: "gemini", journal: journalFile, steps: {
+    gemini: { role: "review", round: 1, reviewerId: "undirected", reviewers: ["undirected"], model: geminiModel, effort: geminiEffort, nativeResult: "agy-stream-json", executable: process.execPath, args: [], prompt, next: [null] },
+  } });
+  const geminiToken = "handoff-report-2b7e9a10-5c4d-4e3f-9a8b-7c6d5e4f3a2b";
+  const geminiReport = `### Adversarial review — undirected (${geminiModel})\n\nRound 1; reviewed head ${head}.\n\nNo findings.\n\n${geminiToken}`;
+  const geminiLaunch = (dir, journalFile, extra) => {
+    const completionFile = path.join(dir, "completion.json");
+    fs.writeFileSync(completionFile, JSON.stringify({ head, next: null, commentIds: [6381200400], summary: "Posted the review report" }));
+    fs.writeFileSync(path.join(dir, "plan.json"), JSON.stringify(geminiStep(journalFile)));
+    return [
+      { time: "2026-10-24T05:38:20.963Z", event: "coordinator", pid: coordinatorIdentity.pid, processIdentity: coordinatorIdentity, thread: settledThread },
+      { time: "2026-10-24T05:38:23.823Z", event: "launching", index: 0, step: "gemini", role: "review", model: geminiModel, reviewerEffort: geminiEffort, agyAppDataDir: appData, round: 1, reviewerId: "undirected", attempt: 1, head, completion: completionFile, reportNotBefore: launchedAt, reportToken: geminiToken },
+      { time: "2026-10-24T05:38:38.602Z", event: "running", index: 0, step: "gemini", pid: childIdentity.pid, startedAt: "2026-10-24T05:38:38.602Z", head, output: extra.output, completion: completionFile },
+      { time: "2026-10-24T05:38:38.603Z", event: "identified", index: 0, step: "gemini", childIdentity, token: "66781144-c87e-4c1c-aef4-f1c06bc9144c" },
+    ];
+  };
+  const geminiReadBack = (dir) => {
+    const file = path.join(dir, "read-back.json");
+    fs.writeFileSync(file, JSON.stringify({ id: 6381200400, issue_url: threadUrl, created_at: "2026-10-24T06:00:00Z", body: geminiReport }));
+    return file;
+  };
+
+  const failedDir = path.join(jobDir, "launch-gemini-failed");
+  fs.mkdirSync(failedDir);
+  const failedJournal = path.join(failedDir, "journal.jsonl");
+  const failedOutput = streamFile(failedDir, "ERROR");
+  const failedRows = [
+    ...geminiLaunch(failedDir, failedJournal, { output: failedOutput }),
+    { time: "2026-10-24T07:10:00.000Z", event: "exited", index: 0, step: "gemini", code: 1, signal: null },
+    { time: "2026-10-24T07:10:00.100Z", event: "review-state-checked", index: 0, step: "gemini", headUnchanged: true, changedPaths: 0, installChanges: [] },
+    { time: "2026-10-24T07:10:00.200Z", event: "blocked", reason: `Role gemini failed; route unavailable: RESOURCE_EXHAUSTED: quota reached; inspect ${failedOutput}` },
+  ];
+  fs.writeFileSync(failedJournal, failedRows.map((row) => JSON.stringify(row)).join("\n") + "\n");
+  const failedBefore = fs.readFileSync(failedJournal, "utf8");
+  assert.throws(() => recordCoordinatorReport(failedJournal, 6381200400, geminiReadBack(failedDir)), /Gemini reviewer exited with code 1, and a Gemini review counts only with a verified stream ending in SUCCESS/, "a Gemini reviewer's report posted before a failed exit is not counted");
+  assert.equal(fs.readFileSync(failedJournal, "utf8"), failedBefore, "the refused Gemini record writes nothing");
+
+  const settleGemini = (name, status) => {
+    const dir = path.join(jobDir, name);
+    fs.mkdirSync(dir);
+    const journalFile = path.join(dir, "journal.jsonl");
+    fs.writeFileSync(journalFile, geminiLaunch(dir, journalFile, { output: streamFile(dir, status) }).map((row) => JSON.stringify(row)).join("\n") + "\n");
+    fs.writeFileSync(path.join(dir, "agent-handoff.lock.recovered-1792831772796.json"), JSON.stringify({ journal: journalFile, processIdentity: coordinatorIdentity }));
+    settleLaunch(journalFile, { identifyProcess: () => null });
+    return { dir, journalFile };
+  };
+  const unverified = settleGemini("launch-gemini-settled-error", "ERROR");
+  const unverifiedBefore = fs.readFileSync(unverified.journalFile, "utf8");
+  assert.throws(() => recordCoordinatorReport(unverified.journalFile, 6381200400, geminiReadBack(unverified.dir)), /Launch 0's Gemini review is not counted: Gemini review stream does not verify; it needs result status SUCCESS/, "a settled Gemini launch whose stream does not end in SUCCESS is not counted");
+  assert.equal(fs.readFileSync(unverified.journalFile, "utf8"), unverifiedBefore, "the refused settled Gemini record writes nothing");
+  const verified = settleGemini("launch-gemini-settled", "SUCCESS");
+  recordCoordinatorReport(verified.journalFile, 6381200400, geminiReadBack(verified.dir));
+  assert.deepEqual(readJournalRows(verified.journalFile).map((row) => row.event).slice(-3), ["completed", "report-posted", "finished"], "a settled Gemini launch whose stream and transcript verify is counted");
+  console.log("PASS: a Gemini reviewer's own report is counted after a failed exit never, and after a settled launch only when its stream and transcript verify");
+}
 fs.rmSync(scratch, { recursive: true, force: true });

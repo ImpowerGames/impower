@@ -477,6 +477,12 @@ function settledReview(rows, journalFile) {
   const plan = planNaming(journalFile);
   const step = plan && Object.hasOwn(plan.steps, launching.step) ? plan.steps[launching.step] : null;
   if (!step || !Array.isArray(step.next)) throw new Error(`Launch ${index}: no launcher plan in its job directory names this journal and step ${launching.step}`);
+  if (isAgyStep(step)) {
+    const output = evidence.running?.output ?? launching.output;
+    if (typeof output !== "string") throw new Error(`Launch ${index} records no reviewer output, so its Gemini review is not counted`);
+    try { verifyNativeReviewResult(output, step.nativeResult, { model: launching.model, effort: launching.reviewerEffort ?? step.effort, appDataDir: launching.agyAppDataDir }); }
+    catch (error) { throw new Error(`Launch ${index}'s Gemini review is not counted: ${error.message}`); }
+  }
   if (typeof launching.completion !== "string") throw new Error(`Launch ${index} records no completion artifact path`);
   let wroteArtifact = false;
   let done = null;
@@ -532,6 +538,7 @@ function failedExitReview(rows, blocked, journalFile) {
   const plan = planNaming(journalFile);
   const step = plan && Object.hasOwn(plan.steps, launching.step) ? plan.steps[launching.step] : null;
   if (!step || !Array.isArray(step.next)) throw new Error(`Launch ${index}: no launcher plan in its job directory names this journal and step ${launching.step}`);
+  if (isAgyStep(step)) throw new Error(`Launch ${index}'s Gemini reviewer exited with code ${exited.code}, and a Gemini review counts only with a verified stream ending in SUCCESS, so its report is not counted`);
   let done;
   try { done = readCompletion(launching); }
   catch (error) { throw new Error(`Launch ${index} completion artifact at ${launching.completion} is unreadable: ${error.message}`); }
@@ -1517,7 +1524,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       }
       if(executionFailure)throw executionFailure;
       const failedExit = result.code !== 0 ? { exitCode: result.code, ...(result.signal ? { exitSignal: result.signal } : {}), providerError: providerError(output, diagnostics) } : null;
-      if (failedExit && (step.role !== "review" || coordinatorPosts)) throw exitFailure(current, output, diagnostics);
+      if (failedExit && (step.role !== "review" || coordinatorPosts || isAgyStep(step))) throw exitFailure(current, output, diagnostics);
       let done, awaiting;
       try {
         if (failedExit) append({ event: "review-state-checked", index, step: current, headUnchanged: gitHead(cwd) === head, changedPaths: gitStatus(cwd).split("\n").filter(Boolean).length, installChanges: installChanges(install, installFingerprint(cwd)) });

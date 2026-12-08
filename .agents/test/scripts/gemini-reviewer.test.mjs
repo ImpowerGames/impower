@@ -235,7 +235,8 @@ try {
         if (exe === "gh" && argv[0] === "auth") return `${ghToken}\n`;
         if (exe === "gh" && argv[0] === "api" && /issues\/comments\/\d+$/.test(argv[1])) {
           const head = priorExec("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8", windowsHide: true }).trim();
-          return JSON.stringify({ id: Number(/(\d+)$/.exec(argv[1])[1]), body: `Reviewed head ${head}.`, created_at: new Date(Date.now() + 60000).toISOString(), issue_url: ticketUrl });
+          const token = process.env.FIXTURE_MODE === "posted-then-quota" ? JSON.parse(fs.readFileSync(capture, "utf8")).token : null;
+          return JSON.stringify({ id: Number(/(\d+)$/.exec(argv[1])[1]), body: token ? `Reviewed head ${head}.\n\n${token}` : `Reviewed head ${head}.`, created_at: new Date(Date.now() + 60000).toISOString(), issue_url: ticketUrl });
         }
         return priorExec(exe, argv, options);
       };
@@ -402,6 +403,17 @@ try {
       try { await assert.rejects(runHandoff(run.file, { slotRoot: path.join(scratch, "effort-slots") }), /Gemini review stream does not verify; it needs the declared model and effort gemini-4-neon-medium in every transcript model row \(found "gemini-4-neon-low"\)/); } finally { restore(); delete process.env.FIXTURE_MODE; }
       assert.equal(fs.readFileSync(run.journal, "utf8").includes("reviewer-conversation"), false, "an unverified stream writes no report");
       console.log("PASS: a review whose transcript ran at another effort is refused and leaves no report");
+    }
+
+    {
+      const run = planFor("posted-then-quota");
+      process.env.FIXTURE_MODE = "posted-then-quota";
+      stub();
+      try { await assert.rejects(runHandoff(run.file, { slotRoot: path.join(scratch, "posted-quota-slots") }), /Role check failed; route unavailable: .*RESOURCE_EXHAUSTED: quota reached/); } finally { restore(); delete process.env.FIXTURE_MODE; }
+      const events = fs.readFileSync(run.journal, "utf8").trim().split("\n").map((line) => JSON.parse(line).event);
+      assert.equal(events.includes("completed"), false, `a Gemini reviewer that posted its report and then failed is not counted: ${events.join(", ")}`);
+      assert.equal(events.at(-1), "blocked");
+      console.log("PASS: a Gemini reviewer that posts its report and then exits with a quota error is blocked, not counted, since its stream never ends in SUCCESS");
     }
   } else {
     const run = planFor("platform");

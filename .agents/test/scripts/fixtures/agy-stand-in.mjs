@@ -56,6 +56,14 @@ const head = /reviewed head=([0-9a-f]{40})/.exec(text)[1];
 const token = /End your posted report with the line `([^`]+)`/.exec(text)[1];
 const completion = /Write (.*?) with the editor tool/.exec(text)[1];
 fs.writeFileSync(completion, JSON.stringify({ head, next: null, commentIds: [Number(process.env.FIXTURE_COMMENT_ID)], summary: "Posted the review report" }));
+if (process.env.FIXTURE_MODE === "posted-then-quota") {
+  fs.writeFileSync(process.env.FIXTURE_CAPTURE, JSON.stringify({ cwd: process.cwd(), hooks, hookAnswers, token }));
+  transcript(`${model}-${effort}`);
+  emit(init);
+  emit(result("ERROR", "", "RESOURCE_EXHAUSTED: quota reached"));
+  console.error("Shutting down the agent session.");
+  process.exit(1);
+}
 const report = `### Adversarial review (${model})\n\nRound 1; reviewed head ${head}.\n\nNo findings.\n\n${token}\n`;
 transcript(process.env.FIXTURE_MODE === "wrong-effort" ? `${model}-low` : `${model}-${effort}`);
 emit(init);
