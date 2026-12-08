@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { ShowingMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/ShowingMessage";
+import { SHOWING_ATTRIBUTE } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { FakeTransition, playBeat as play } from "./transitionFakes.fixture";
 
@@ -72,7 +73,8 @@ describe("the player plays an author's motion as written under the reader's redu
     const { h, actor } = await reducing();
     const doc = h.overlay.ownerDocument;
     const move = new FakeTransition(actor, "left", 180);
-    (doc as any).getAnimations = () => [move];
+    (doc as any).getAnimations = () =>
+      (h.overlay.getAttribute(SHOWING_ATTRIBUTE) ?? "").split(" ").includes("action") ? [move] : [];
     (h.ui as any).onReceiveNotification(ShowingMessage.type.notification({ changes: { action: 1 } }));
     await flushMicrotasks(5);
     expect(move.playState).toBe("running");
