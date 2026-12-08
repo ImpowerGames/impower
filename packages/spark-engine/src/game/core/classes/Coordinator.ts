@@ -658,11 +658,12 @@ export class Coordinator<G extends Game> {
         loadTriggerId = assets.runLoad(pendingLoad);
         pendingLoad = null;
       }
+      const audioLoaded = audioTriggerIds
+        .map((n) => game.module.audio.isReady(n))
+        .every(Boolean);
       const carriedWaitDone = carriedWaitOver();
       const audioReady =
-        this._finishingBeforeStart ||
-        (audioTriggerIds.every((n) => game.module.audio.isReady(n)) &&
-          carriedWaitDone);
+        this._finishingBeforeStart || (audioLoaded && carriedWaitDone);
       const assetsReady =
         assetTriggerId == null || assets.isReady(assetTriggerId);
       const loadReady = loadTriggerId == null || assets.isReady(loadTriggerId);

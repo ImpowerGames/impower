@@ -41,6 +41,13 @@ export interface AudibleLoop {
   looping: boolean;
 }
 
+interface TriggerLoad {
+  audio: LoadAudioPlayerParams[];
+  reloadAlso?: () => void;
+  fire: (time?: number) => void;
+  page: number;
+}
+
 export interface AudioState {
   channels?: Record<string, ChannelState>;
 }
@@ -79,6 +86,8 @@ export class AudioModule extends Module<
   protected _sampleRate?: number;
 
   protected _pageHolds = new Map<string, number>();
+
+  protected _triggerLoads = new Map<number, TriggerLoad>();
 
   override onReceiveNotification(msg: NotificationMessage): void {
     if (AudioClockMessage.type.isNotification(msg)) {
@@ -848,22 +857,37 @@ export class AudioModule extends Module<
       ),
     );
     const loads = new Map<string, { loaded: boolean; settled: boolean }>();
-    for (const { audioToLoad: carriedAudio } of carriedPlans) {
-      for (const d of carriedAudio) {
-        if (loads.has(d.key)) {
-          continue;
-        }
-        const load = { loaded: false, settled: false };
-        loads.set(d.key, load);
-        if (!this.context.system.simulating) {
-          this.loadAudio(d).then((loaded) => {
-            load.loaded = loaded !== false;
-            load.settled = true;
-          });
+    const carriedAudio = new Map<string, LoadAudioPlayerParams>();
+    for (const { audioToLoad: planned } of carriedPlans) {
+      for (const d of planned) {
+        if (!carriedAudio.has(d.key)) {
+          carriedAudio.set(d.key, d);
         }
       }
     }
+    const loadCarried = (d: LoadAudioPlayerParams) => {
+      const load = { loaded: false, settled: false };
+      loads.set(d.key, load);
+      if (!this.context.system.simulating) {
+        this.loadAudio(d).then((loaded) => {
+          if (loads.get(d.key) === load) {
+            load.loaded = loaded !== false;
+            load.settled = true;
+          }
+        });
+      }
+    };
+    for (const d of carriedAudio.values()) {
+      loadCarried(d);
+    }
     let frozen: Set<string> | null = null;
+    const reloadCarried = () => {
+      for (const d of carriedAudio.values()) {
+        if (!frozen || frozen.has(d.key)) {
+          loadCarried(d);
+        }
+      }
+    };
     const freeze = () => {
       frozen ??= new Set(
         Array.from(loads).flatMap(([key, load]) => (load.loaded ? [key] : [])),
@@ -873,7 +897,9 @@ export class AudioModule extends Module<
     let id = 0;
     const updatesToSend = () => {
       this._carriedLoads.delete(id);
-      const kept = freeze();
+      const kept = new Set(
+        Array.from(freeze()).filter((key) => loads.get(key)?.loaded),
+      );
       if (kept.size === loads.size) {
         return [...carriedPlans.flatMap((p) => p.updates), ...updates];
       }
@@ -897,7 +923,13 @@ export class AudioModule extends Module<
         ...updates,
       ];
     };
-    id = this.scheduleTrigger(channel, ownAudioToLoad, updatesToSend, false);
+    id = this.scheduleTrigger(
+      channel,
+      ownAudioToLoad,
+      updatesToSend,
+      false,
+      reloadCarried,
+    );
     this._carriedLoads.set(id, {
       settled: () => Array.from(loads.values()).every((load) => load.settled),
       failed: () =>
@@ -926,6 +958,7 @@ export class AudioModule extends Module<
     audioToLoad: Set<LoadAudioPlayerParams>,
     updatesToSend: () => AudioPlayerUpdate[],
     autoTrigger: boolean,
+    reloadAlso?: () => void,
   ): number {
     const id = this.nextTriggerId();
     if (this.context.system.simulating) {
@@ -934,19 +967,75 @@ export class AudioModule extends Module<
     const trigger = (time?: number) => {
       this.update(channel, updatesToSend(), time);
     };
-    const epoch = this._game.connection.epoch;
-    this.loadAllAudio(Array.from(audioToLoad)).then(() => {
-      this.enableTrigger(id, trigger);
-      if (!autoTrigger) {
-        return;
-      }
-      if (this.superseded(epoch)) {
-        this._triggerReady.delete(id);
-      } else {
-        this.trigger(id);
+    if (autoTrigger) {
+      const epoch = this._game.connection.epoch;
+      this.loadAllAudio(Array.from(audioToLoad)).then(() => {
+        this.enableTrigger(id, trigger);
+        if (this.superseded(epoch)) {
+          this._triggerReady.delete(id);
+        } else {
+          this.trigger(id);
+        }
+      });
+      return id;
+    }
+    const pending: TriggerLoad = {
+      audio: Array.from(audioToLoad),
+      reloadAlso,
+      fire: trigger,
+      page: this._game.connection.page,
+    };
+    this._triggerLoads.set(id, pending);
+    this.loadTrigger(id, pending);
+    return id;
+  }
+
+  protected loadTrigger(id: number, pending: TriggerLoad): void {
+    const page = this._game.connection.page;
+    pending.page = page;
+    this._triggerReady.delete(id);
+    this.loadAllAudio(pending.audio).then(() => {
+      if (
+        this._triggerLoads.get(id) === pending &&
+        pending.page === page &&
+        this._game.connection.page === page
+      ) {
+        this.enableTrigger(id, pending.fire);
       }
     });
-    return id;
+  }
+
+  protected loadedOnPage(triggerId: number): boolean {
+    const pending = this._triggerLoads.get(triggerId);
+    return !pending || pending.page === this._game.connection.page;
+  }
+
+  override isReady(triggerId: number): boolean {
+    const pending = this._triggerLoads.get(triggerId);
+    if (pending && !this.loadedOnPage(triggerId)) {
+      pending.reloadAlso?.();
+      this.loadTrigger(triggerId, pending);
+      return false;
+    }
+    return super.isReady(triggerId);
+  }
+
+  override trigger(triggerId: number, time?: number): void {
+    if (!super.isReady(triggerId) || !this.loadedOnPage(triggerId)) {
+      return;
+    }
+    this._triggerLoads.delete(triggerId);
+    super.trigger(triggerId, time);
+  }
+
+  override triggerAll(triggerIds: number[], time?: number): void {
+    if (
+      triggerIds.every((id) => super.isReady(id) && this.loadedOnPage(id))
+    ) {
+      for (const id of triggerIds) {
+        this.trigger(id, time);
+      }
+    }
   }
 
   protected channelPlanMark(channel: string): ChannelPlanMark {
