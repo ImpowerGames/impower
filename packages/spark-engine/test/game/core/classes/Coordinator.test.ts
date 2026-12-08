@@ -139,6 +139,8 @@ const createGame = (
         isReady: () => true,
         triggerAll: (_ids: number[], time?: number) =>
           calls.audioTriggerTimes.push(time),
+        awaitStart: () => {},
+        endTurn: () => {},
         outputLatency: overrides.outputLatency ?? 0,
       },
       assets: {

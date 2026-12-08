@@ -445,7 +445,7 @@ end
     expect(reserved(h, "note")).toBe(98);
   });
 
-  test("an automatic run longer than 100 lines keeps its box for 100 lines and waits at the hundredth", async () => {
+  test("an automatic run longer than 100 lines keeps its box for 100 lines and goes on to the 101st with no click", async () => {
     const lines = Array.from(
       { length: 101 },
       (_, i) => `  RAFFLES: line${i + 1}${i === 100 ? " >" : ""}`,
@@ -457,11 +457,10 @@ end
     expect(entries(h)).toHaveLength(100);
     await tickUntil(h, "line100", 200000, 200);
     expect(entries(h)).toHaveLength(100);
-    expect(coordinator(h)._instructions.auto).toBeUndefined();
-    await waits(h);
-    await finishThenPress(h);
-    expect(shown(h)).toBe("line101");
+    expect(coordinator(h)._instructions.auto).toBe(true);
+    await tickUntil(h, "line101");
     expect(entries(h)).toHaveLength(101);
+    expect(coordinator(h)._instructions.auto).toBeUndefined();
   });
 });
 

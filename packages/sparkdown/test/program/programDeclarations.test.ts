@@ -466,3 +466,161 @@ const reportsOf = (program: SparkProgram) =>
       severity: d.severity,
       message: typeof d.message === "string" ? d.message : d.message.value,
     }));
+
+const DECLARING_SCRIPT = [
+  "store a = 1",
+  "const K = 2",
+  "define hero as character with",
+  '  name = "Hero"',
+  "end",
+  "store g = f()",
+  "scene start",
+  "  Line {a} {K} {g}.",
+  "end",
+  "",
+  "function f()",
+  "  return 1",
+  "end",
+  "",
+].join("\n");
+
+const quietly = <T>(run: () => T): T => {
+  const { warn, error, log } = console;
+  console.warn = console.error = console.log = () => {};
+  try {
+    return run();
+  } finally {
+    console.warn = warn;
+    console.error = error;
+    console.log = log;
+  }
+};
+
+const coldReports = (text: string) => reportsOf(quietly(() => compileScript(text)).program);
+
+describe("the declaration VM a chunk store keeps between compiles", () => {
+  it("is updated in place when a store, const, define or top-level function changes, and stands on the committed root", () => {
+    const s = programSession(DECLARING_SCRIPT);
+    const store = s.compiler.chunkStore!;
+    const vm = store.declarationVm;
+    expect(vm).toBeDefined();
+    expect(vm!.story.root).toBe(store.current);
+    const edits: [string, string][] = [
+      ["store a = 1", "store a = 3"],
+      ["const K = 2", "const K = 4"],
+      ['  name = "Hero"', '  name = "Heroine"'],
+      ["  return 1", "  return 5"],
+    ];
+    for (const [find, replace] of edits) {
+      const runs = store.initializerRuns;
+      const root = s.edit(find, replace);
+      expect(root, find).toBeDefined();
+      expect(s.compiler.lastProgramBuild!.declarationsChanged, find).toBe(true);
+      expect(store.initializerRuns, find).toBe(runs + 1);
+      expect(store.declarationVm, find).toBe(vm);
+      expect(vm!.story.root, find).toBe(root);
+      expect(vm!.global("g"), find).toEqual(
+        expect.objectContaining({ ok: true }),
+      );
+    }
+    expect(globalsOf(new ProgramStory(store.current!), ["a", "K", "g"])).toEqual({
+      a: 3,
+      K: 4,
+      g: 5,
+    });
+    expect(reportsOf(s.program)).toEqual(coldReports(s.text));
+  });
+
+  it("is built again after the table is reseeded, on the reseeded root", () => {
+    const s = programSession(DECLARING_SCRIPT);
+    const store = s.compiler.chunkStore!;
+    const vm = store.declarationVm;
+    s.edit("store a = 1", "store a = 2");
+    expect(store.declarationVm).toBe(vm);
+    s.reseed();
+    expect(store.declarationVm).toBeUndefined();
+    const root = s.edit("store a = 2", "store a = 7");
+    expect(root.generation).toBe(vm!.story.root.generation + 1);
+    const rebuilt = store.declarationVm;
+    expect(rebuilt).toBeDefined();
+    expect(rebuilt).not.toBe(vm);
+    expect(rebuilt!.story.root).toBe(root);
+    expect(globalsOf(new ProgramStory(root), ["a", "g"])).toEqual(
+      coldGlobals(s.text, ["a", "g"]),
+    );
+    const next = s.edit("store a = 7", "store a = 8");
+    expect(store.declarationVm).toBe(rebuilt);
+    expect(rebuilt!.story.root).toBe(next);
+    expect(reportsOf(s.program)).toEqual(coldReports(s.text));
+  });
+
+  it("reports a cold compile's initializer errors and warnings through a regression, a fix and a revert", () => {
+    const s = programSession(`${WARNING_SCRIPT}store b = 1\n`);
+    const vm = s.compiler.chunkStore!.declarationVm;
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+    const steps: [string, string][] = [
+      ["store b = 1", 'store b = a * 3 + "x"'],
+      ['store b = a * 3 + "x"', "store b = a * 3"],
+      ["continues = true", "continues = false"],
+      ["store b = a * 3", 'store b = a * 3 + "x"'],
+      ["continues = false", "continues = true"],
+      ['store b = a * 3 + "x"', "store b = 1"],
+    ];
+    const outcomes: string[] = [];
+    for (const [find, replace] of steps) {
+      s.edit(find, replace);
+      expect(reportsOf(s.program), replace).toEqual(coldReports(s.text));
+      outcomes.push(
+        s.program.chunks
+          ? `program, ${reportsOf(s.program).length} warning`
+          : "error",
+      );
+    }
+    expect(outcomes).toEqual([
+      "error",
+      "program, 1 warning",
+      "program, 0 warning",
+      "error",
+      "error",
+      "program, 1 warning",
+    ]);
+    expect(s.compiler.chunkStore!.declarationVm).toBe(vm);
+    expect(vm!.story.root).toBe(s.compiler.chunkStore!.current);
+  });
+
+  it("is left on the committed root by a preview compile that changes a declaration", () => {
+    const s = programSession(DECLARING_SCRIPT);
+    const store = s.compiler.chunkStore!;
+    const vm = store.declarationVm;
+    const committed = store.current;
+    const runs = store.initializerRuns;
+    const at = s.text.indexOf("store a = 1");
+    const preview = quietly(() =>
+      s.compiler.previewCompile({
+        textDocument: { uri: MAIN_URI, version: 1 },
+        contentChanges: [
+          {
+            range: {
+              start: posAt(s.text, at),
+              end: posAt(s.text, at + "store a = 1".length),
+            },
+            text: 'store a = 1 + "x"',
+          },
+        ],
+        root: { uri: MAIN_URI },
+      } as never),
+    );
+    expect(store.initializerRuns).toBe(runs + 1);
+    expect(preview.program?.chunks).toBeUndefined();
+    expect(store.current).toBe(committed);
+    expect(store.declarationVm).toBe(vm);
+    expect(vm!.story.root).toBe(committed);
+    const root = s.edit("store a = 1", "store a = 6");
+    expect(store.declarationVm).toBe(vm);
+    expect(vm!.story.root).toBe(root);
+    expect(globalsOf(new ProgramStory(root), ["a", "g"])).toEqual(
+      coldGlobals(s.text, ["a", "g"]),
+    );
+    expect(reportsOf(s.program)).toEqual(coldReports(s.text));
+  });
+});

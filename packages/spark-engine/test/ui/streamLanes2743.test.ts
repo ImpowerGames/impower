@@ -160,7 +160,7 @@ end
     await finish(h);
     await press(h);
     expect(shown(h)).toBe("l100");
-    expect(coordinator(h)._instructions.auto).toBeUndefined();
+    expect(coordinator(h)._instructions.auto).toBe(true);
     expect(state(h, "note")).toEqual([100, 0]);
   });
 });

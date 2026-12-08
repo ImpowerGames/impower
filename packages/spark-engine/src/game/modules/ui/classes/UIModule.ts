@@ -32,11 +32,7 @@ import type { MorphRecipe, MorphRef, MorphTiming } from "@impower/sparkdown/src/
 import { linePick } from "@impower/sparkdown/src/compiler/utils/linePick";
 import { default_morph } from "../constructors/default_morph";
 import { pageKey } from "../../../core/utils/pageKey";
-import {
-  RUN_LINE_LIMIT,
-  streamSettings,
-  type StreamRun,
-} from "../../../core/classes/presenters/streamRuns";
+import { streamSettings, type StreamRun } from "../../../core/classes/presenters/streamRuns";
 import { lineLabelled, streamKey, streamTemplate } from "../utils/streamTemplate";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
@@ -10792,7 +10788,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             restarted ||
             (settings.clear === "run" &&
               member &&
-              (!previous || Boolean(previous.ends) || previous.lines % RUN_LINE_LIMIT === 0));
+              (!previous || Boolean(previous.ends)));
           const carry = clears ? settings.carry : undefined;
           const kept =
             repeated || instructions.hold
