@@ -18,6 +18,7 @@ export type LuauRunStatus = "ok" | "compile-error" | "runtime-error";
 export interface LuauRun {
   status: LuauRunStatus;
   output: string;
+  prints: string[];
   returned: string;
   error: string | null;
 }
@@ -80,6 +81,18 @@ export async function loadOfficialLuauVm(): Promise<LuauVm> {
     const length = module.ccall(size, "number", [], []);
     return decoder.decode(module.HEAPU8.slice(pointer, pointer + length));
   };
+  const prints = () => {
+    const pointer = module.ccall("output_data", "number", [], []);
+    const count = module.ccall("print_count", "number", [], []);
+    const lines: string[] = [];
+    let start = 0;
+    for (let index = 0; index < count; index += 1) {
+      const end = module.ccall("print_end", "number", ["number"], [index]);
+      lines.push(decoder.decode(module.HEAPU8.slice(pointer + start, pointer + end - 1)));
+      start = end;
+    }
+    return lines;
+  };
   return (source, options = {}) => {
     const bytes =
       typeof source === "string" ? Buffer.from(source, "utf8") : source;
@@ -106,6 +119,7 @@ export async function loadOfficialLuauVm(): Promise<LuauVm> {
     return {
       status,
       output: read("output_data", "output_size"),
+      prints: prints(),
       returned: read("returned_data", "returned_size"),
       error: status === "ok" ? null : read("failure_data", "failure_size"),
     };

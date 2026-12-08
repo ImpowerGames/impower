@@ -27,6 +27,7 @@ describe("the official Luau VM oracle", () => {
     expect(vm('print("a", 1, nil, 2.5, 1e308 * 10)\nprint()\nreturn "OK", 3')).toEqual({
       status: "ok",
       output: "a\t1\tnil\t2.5\tinf\n\n",
+      prints: ["a\t1\tnil\t2.5\tinf", ""],
       returned: "OK\t3",
       error: null,
     });
@@ -36,6 +37,7 @@ describe("the official Luau VM oracle", () => {
     expect(vm('print("before")\nlocal t = nil\nreturn t.x', { chunkname: "=case" })).toEqual({
       status: "runtime-error",
       output: "before\n",
+      prints: ["before"],
       returned: "",
       error: "case:3: attempt to index nil with 'x'",
     });
@@ -43,6 +45,14 @@ describe("the official Luau VM oracle", () => {
 
   test("names an error object that is not a string", () => {
     expect(vm("error({})").error).toBe("(error object is a table value)");
+  });
+
+  test("runs with the Luau flags the command-line tools enable", () => {
+    expect(vm("const x = 1\nreturn x")).toMatchObject({ status: "ok", returned: "1" });
+  });
+
+  test("returns each print's text apart, a line feed inside one included", () => {
+    expect(vm('print("a\\nb")\nprint()\nprint("c", 1)').prints).toEqual(["a\nb", "", "c\t1"]);
   });
 
   test("returns a runtime error from formatting a returned value, with nothing returned", () => {

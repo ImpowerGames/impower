@@ -72,7 +72,7 @@ execFileSync(
     "-sENVIRONMENT=node",
     "-sALLOW_MEMORY_GROWTH=1",
     "-sSTACK_SIZE=8388608",
-    "-sEXPORTED_FUNCTIONS=_run_snippet,_output_data,_output_size,_returned_data,_returned_size,_failure_data,_failure_size,_malloc,_free",
+    "-sEXPORTED_FUNCTIONS=_run_snippet,_output_data,_output_size,_print_count,_print_end,_returned_data,_returned_size,_failure_data,_failure_size,_malloc,_free",
     "-sEXPORTED_RUNTIME_METHODS=ccall,HEAPU8",
     "-o",
     join(outputDir, "luau-vm.cjs"),

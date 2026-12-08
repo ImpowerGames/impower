@@ -7,15 +7,21 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
-static bool flagsSet = []() {
+static void enableFlags()
+{
+    static bool enabled = false;
+    if (enabled)
+        return;
     for (Luau::FValue<bool>* flag = Luau::FValue<bool>::list; flag; flag = flag->next)
         if (strncmp(flag->name, "Luau", 4) == 0 && !Luau::isAnalysisFlagExperimental(flag->name))
             flag->value = true;
-    return true;
-}();
+    enabled = true;
+}
 
 static std::string output;
+static std::vector<size_t> printEnds;
 static std::string returned;
 static std::string failure;
 static long long interrupts;
@@ -47,6 +53,7 @@ static int capturePrint(lua_State* L)
 {
     appendValues(L, 1, lua_gettop(L), output);
     output.append("\n", 1);
+    printEnds.push_back(output.size());
     return 0;
 }
 
@@ -121,7 +128,9 @@ static int finish(lua_State* L, int status)
 
 extern "C" int run_snippet(const char* source, size_t length, const char* chunkname, double limit)
 {
+    enableFlags();
     output.clear();
+    printEnds.clear();
     returned.clear();
     failure.clear();
     interrupts = 0;
@@ -181,6 +190,16 @@ extern "C" const char* output_data()
 extern "C" size_t output_size()
 {
     return output.size();
+}
+
+extern "C" size_t print_count()
+{
+    return printEnds.size();
+}
+
+extern "C" size_t print_end(size_t index)
+{
+    return index < printEnds.size() ? printEnds[index] : 0;
 }
 
 extern "C" const char* returned_data()

@@ -2,8 +2,8 @@
   "upstream": "c8cf2864adec33eb4eb5b4cc7e0708aa74893ba0",
   "emscripten": "4.0.10",
   "sha256": {
-    "bridge.cpp": "b4325bd2f4b409cdf02f9e44dc685321f9e80cde8f888e34898100e6e52d0a6a",
-    "luau-vm.cjs": "527adfdcb4e4ecbbd3ca2309f3ff82a3845d98b3c5822acfb0606844c5bcaf9d",
-    "luau-vm.wasm": "92c660194a5cf808f0c0d54c2a938b82deede442fa71605cc8409fac4dfcb2c6"
+    "bridge.cpp": "1f1b0aa440138b8c38c2591cfc5c6a74b108ccd18b2109b3b84a321f1dde5002",
+    "luau-vm.cjs": "9d52e2ec490f4d46df0f8357a4a8de742c5d92a742639a72d14873786ef9253e",
+    "luau-vm.wasm": "38d7c426ef30d7e4c6bd7832191ecaeed9e4f84bc43a5ad9a59e6579d0a76cc4"
   }
 }

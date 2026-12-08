@@ -98,6 +98,45 @@ describe("checking a plain-Luau case against the official Luau VM", () => {
     expect(verdict.expected[2]).toMatchObject({ stop: { kind: "beat", beat: { text: "a\nb\t1\n" } } });
   });
 
+  test("restates an error message as Luau raises it", () => {
+    const recorded = played("string.rep()");
+    const verdict = checkAgainstLuau(recorded, vm);
+    expect(verdict).toMatchObject({
+      kind: "differs",
+      step: 3,
+      difference: {
+        field: "diagnostics[0].message",
+        expected: "missing argument #1 to 'rep' (string expected)",
+        actual: "missing argument #1 to 'rep'",
+      },
+    });
+    if (verdict.kind !== "differs") return;
+    replayExemptedCase(
+      { ...recorded, expected: verdict.expected },
+      { case: "snippet", step: 3, field: "diagnostics[0].message", reason: "r", ticket: "I-1" },
+    );
+  });
+
+  test("refuses a case whose VM shows two prints as one beat, though the text is the same", () => {
+    const recorded = played('print("a")\nprint("b")');
+    const [first, second] = recorded.expected
+      .map((record, index) => ({ record, index }))
+      .filter(({ record }) => record.op === "run" && record.stop.kind === "beat")
+      .map(({ index }) => index);
+    const merged = recorded.expected[first!]!;
+    if (merged.op !== "run" || merged.stop.kind !== "beat") throw new Error("expected a beat");
+    const beat = { ...merged.stop.beat, text: "a\nb\n", styledText: `${scanned("a\nb")}\n`, display: [{ text: scanned("a\nb") }] };
+    const expected = [...recorded.expected];
+    expected[first!] = { ...merged, stop: { kind: "beat", beat } };
+    expected.splice(second!, 1);
+    const steps = [...recorded.steps];
+    steps.splice(second!, 1);
+    expect(checkAgainstLuau({ ...recorded, steps, expected }, vm)).toMatchObject({
+      kind: "unrestatable",
+      reason: "Luau prints 2 lines, and the VM prints 1",
+    });
+  });
+
   test("refuses to restate a case whose VM stops where Luau runs on", () => {
     expect(checkAgainstLuau(played('assert(#"é" == 2)\nprint("after")'), vm)).toMatchObject({
       kind: "unrestatable",
