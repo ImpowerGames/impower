@@ -17,6 +17,7 @@ export function formatSynthNumber(value: number, step?: number, previous?: strin
     while (trimmed.length > previousDigits && trimmed.endsWith("0")) trimmed = trimmed.slice(0, -1);
     text = trimmed ? `${whole}.${trimmed}` : whole!;
   }
+  if (Number(text) === 0 && significant(value) !== 0) return String(significant(value));
   return text === "-0" ? "0" : text;
 }
 

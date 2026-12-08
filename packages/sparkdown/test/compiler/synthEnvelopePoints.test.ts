@@ -157,6 +157,40 @@ end
     expect(sources[`envelope.points.0.label${bell}`]).toMatchObject({ kind: "literal", value: `a"b${bell}` });
   });
 
+  it("reads a list ending in a call or varargs as calculated, since its length is only known when it runs", () => {
+    for (const tail of ["pointPair()", "..."]) {
+      const { document, tree } = open(`define tap as synth with
+  envelope = { points = { { time = 0, level = 1 }, ${tail} } }
+end
+`);
+      const sources = synthFieldSources(document, defineNodeAt(tree, document, 0)!);
+      expect(sources["envelope.points"]).toMatchObject({ kind: "expression" });
+      expect(sources["envelope.points.0"]).toBeUndefined();
+    }
+  });
+
+  it("removes every repeated points key with the last visible record, so inherited points apply", () => {
+    const repeated = `define tap as base with
+  envelope = { points = { { time = 0, level = 0.5 } }, points = { { time = 0.1, level = 0.75 } } }
+end
+`;
+    expect(edit(repeated, [{ kind: "reset", path: ["envelope", "points", "0"] }])).toEqual({
+      text: "define tap as base with\nend\n",
+      count: 1,
+    });
+  });
+
+  it("writes a tiny nonzero value without rounding it to zero", () => {
+    const one = `define tap as synth with
+  envelope = { points = { { time = 0, level = 0.5 } } }
+end
+`;
+    expect(edit(one, [{ kind: "set", path: ["envelope", "points", "0", "level"], value: 1e-21 }])).toEqual({
+      text: one.replace("level = 0.5", "level = 1e-21"),
+      count: 1,
+    });
+  });
+
   it("appends a record after the last one and gives that one a separator", () => {
     expect(edit(typewriter, [
       { kind: "insert", path: ["envelope", "points"], index: 10, value: { time: 0.08, level: 0 } },

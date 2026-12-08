@@ -1,11 +1,13 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SparkdownDocument } from "../classes/SparkdownDocument";
 import {
+  AstExprCall,
   AstExprConstantBool,
   AstExprConstantNumber,
   AstExprConstantString,
   AstExprTable,
   AstExprUnary,
+  AstExprVarargs,
   TableItemKind,
   UnaryOp,
   type AstExpr,
@@ -94,6 +96,8 @@ function readValue(document: SparkdownDocument, expr: AstExpr, from: number, to:
   if (expr instanceof AstExprTable) {
     const entries: Entry[] = [];
     if (expr.items.length && expr.items.every((item) => item.kind === TableItemKind.List)) {
+      const last = expr.items[expr.items.length - 1]!.value;
+      if (last instanceof AstExprCall || last instanceof AstExprVarargs) return { kind: "expression" };
       expr.items.forEach((item, index) => {
         const valueFrom = offsetOf(document, item.value.location.begin);
         const valueTo = offsetOf(document, item.value.location.end);
@@ -480,7 +484,7 @@ function planReset(document: SparkdownDocument, body: Body, path: readonly strin
   let level = chain.length - 1;
   while (level > 0 && chain[level]!.entries.every((entry) => entry.key === chain[level]!.key)) {
     const parent = chain[level - 1]!;
-    if (parent.entries.filter((entry) => entry.key === parent.key).length > 1) break;
+    if (parent.close === undefined && parent.entries.filter((entry) => entry.key === parent.key).length > 1) break;
     const table = parent.entries[lastIndexOfKey(parent.entries, parent.key)]!.value;
     if (!isContainer(table)) break;
     const inside = chain[level]!.entries;

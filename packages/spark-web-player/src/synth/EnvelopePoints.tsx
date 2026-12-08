@@ -168,7 +168,6 @@ export function EnvelopePoints({
       cells,
       removeLabel: `Remove envelope point ${index + 1}`,
       active: active === index,
-      inherited: !local,
       note: notes.length ? <small class="synth-field-note" role={invalid?.index === index ? "alert" : undefined}>{notes.join(" ")}</small> : undefined,
     };
   });

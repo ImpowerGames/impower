@@ -9,7 +9,6 @@ export interface RecordRow {
   cells: ComponentChildren[];
   removeLabel: string;
   active?: boolean;
-  inherited?: boolean;
   note?: ComponentChildren;
 }
 
@@ -95,7 +94,6 @@ export function RecordList({
             role="row"
             data-record-row={index}
             data-active={row.active ? "" : undefined}
-            data-source={row.inherited ? "inherited" : undefined}
           >
             <span class="synth-record-index" role="rowheader">{index + 1}</span>
             {row.cells.map((cell, column) => <span key={column} role="cell">{cell}</span>)}
