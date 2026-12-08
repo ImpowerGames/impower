@@ -104,7 +104,11 @@ for (const [tool, args] of Object.entries(fileTools)) {
   assert.ok(request.contents.includes("plain words") || request.contents.some((text) => typeof text === "string" && text.includes("plain words")), tool);
 }
 
-for (const tool of ["read_file", "search_web", "manage_task", "send_message"]) assert.equal(verdict(payload(tool, { Path: target })), null, `${tool} is neither a shell command nor a file write`);
+for (const tool of ["read_file", "search_web", "send_message"]) assert.equal(verdict(payload(tool, { Path: target })), null, `${tool} is neither a shell command nor a file write`);
+for (const Action of ["list", "status", "kill"]) assert.equal(verdict(payload("manage_task", { Action, TaskId: "task-1" })), null, `manage_task may ${Action} a task`);
+named(verdict(payload("manage_task", { Action: "send_input", TaskId: "task-1", Input: "npx vitest run\n" })), /manage_task may only list, check or kill a task \(found Action "send_input" with Input\)/, "input sent to a running task is denied");
+named(verdict(payload("manage_task", { Action: "status", TaskId: "task-1", Input: "npx vitest run\n" })), /found Action "status" with Input/, "Input on a read-only action is denied");
+named(verdict(payload("manage_task", { TaskId: "task-1" })), /found Action undefined/, "a manage_task call with no Action is denied");
 
 const multi = normalize(payload("edit_file", { Path: target, Edits: [{ Target: "a", Replacement: "plain words" }, { Target: "b", Replacement: "more words" }] }), "antigravity");
 assert.deepEqual(multi.files[0].edits, [{ old_string: "a", new_string: "plain words", replace_all: true }, { old_string: "b", new_string: "more words", replace_all: true }], "edit_file's Edits form is read edit by edit, each replacing every occurrence");

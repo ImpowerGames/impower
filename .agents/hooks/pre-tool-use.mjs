@@ -6,6 +6,7 @@ const HARNESSES = ["claude", "codex", "antigravity"];
 const ANTIGRAVITY_SHELL = "powershell";
 const ANTIGRAVITY_SUBAGENT_TOOLS = new Set(["invoke_subagent", "define_subagent", "manage_subagents", "browser_subagent", "swarm", "schedule"]);
 const ANTIGRAVITY_UNCHECKED_TOOLS = new Set(["run_workflow"]);
+const ANTIGRAVITY_TASK_ACTIONS = new Set(["list", "status", "kill"]);
 const ANTIGRAVITY_PATH_KEYS = ["Path", "TargetFile", "AbsolutePath", "NotebookPath", "FilePath", "File"];
 
 function eventCwd(payload) {
@@ -114,6 +115,7 @@ function normalizeAntigravity(payload) {
   const args = call.args && typeof call.args === "object" && !Array.isArray(call.args) ? call.args : {};
   const cwd = eventCwd(payload);
   if (ANTIGRAVITY_UNCHECKED_TOOLS.has(tool)) throw new Error(`${tool} runs a script the hook cannot read; run its commands through run_command`);
+  if (tool === "manage_task" && (!ANTIGRAVITY_TASK_ACTIONS.has(args.Action) || args.Input !== undefined)) throw new Error(`manage_task may only list, check or kill a task (found Action ${JSON.stringify(args.Action)}${args.Input !== undefined ? " with Input" : ""}); input to a running task is not checked against the shell policy, so run the command through run_command`);
   if (tool === "run_command") return { kind: "shell", command: argText(args, "CommandLine", tool), shell: ANTIGRAVITY_SHELL, cwd };
   const read = ANTIGRAVITY_FILE_TOOLS[tool];
   if (!read) return { kind: ANTIGRAVITY_SUBAGENT_TOOLS.has(tool) ? "subagent" : "other", tool };
