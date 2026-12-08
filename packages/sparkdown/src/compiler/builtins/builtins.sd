@@ -4048,11 +4048,11 @@ layout exchange in textbox {
     }
   }
   stream.exchange_lines {
-    dialogue.exchange_line #variant=left {
+    template.dialogue.exchange_line #variant=left {
       stroke
       text
     }
-    dialogue.exchange_line #variant=right {
+    template.dialogue.exchange_line #variant=right {
       stroke
       text
     }

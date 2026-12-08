@@ -18,8 +18,8 @@ scene start
 end
 `;
 
-const SCREEN_BODY = story("  stream { dialogue.bubble { text } }", "decoration");
-const IN_LAYOUT = story("", "thread { stream { dialogue.bubble { text } } }");
+const SCREEN_BODY = story("  stream { template.dialogue.bubble { text } }", "decoration");
+const IN_LAYOUT = story("", "thread { stream { template.dialogue.bubble { text } } }");
 
 async function play(source: string) {
   const h = createHarness(source, 0, { autoOpenAll: false });
@@ -81,9 +81,9 @@ describe("a stream written in a screen's body (#2900)", () => {
   });
 
   test.each([
-    ["if", "  if true then\n    cast { portrait { image } }\n  end"],
-    ["match", "  match 1 do\n    case 1\n      cast { portrait { image } }\n  end"],
-    ["for", "  for item in { 1, 2 } do\n    cast { portrait { image } }\n  end"],
+    ["if", "  if true then\n    cast { template.portrait { image } }\n  end"],
+    ["match", "  match 1 do\n    case 1\n      cast { template.portrait { image } }\n  end"],
+    ["for", "  for item in { 1, 2 } do\n    cast { template.portrait { image } }\n  end"],
   ])("a cast in a screen's body inside %s is reported once, at the cast's name", (_kind, body) => {
     const source = story(body, "decoration");
     expect(messages(source)).toEqual([CAST_WARNING]);
@@ -97,7 +97,7 @@ describe("a stream written in a screen's body (#2900)", () => {
   });
 
   test("a stream nested in a screen-body stream's template is reported only as the outer stream", () => {
-    const source = story("  stream { dialogue.bubble { text } stream { action { text } } }", "decoration");
+    const source = story("  stream { template.dialogue.bubble { text } stream { template.action { text } } }", "decoration");
     expect(messages(source)).toEqual([STREAM_WARNING]);
   });
 

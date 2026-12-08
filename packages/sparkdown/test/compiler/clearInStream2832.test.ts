@@ -29,7 +29,7 @@ describe("#clear inside a stream (#2832)", () => {
       clearDiagnostics(`layout phone {
   thread {
     stream {
-      dialogue.bubble #clear { text }
+      template.dialogue.bubble #clear { text }
     }
   }
 }
@@ -41,7 +41,7 @@ describe("#clear inside a stream (#2832)", () => {
     expect(
       clearDiagnostics(`layout phone {
   stream {
-    dialogue.bubble {
+    template.dialogue.bubble {
       box {
         text #clear
       }
@@ -58,7 +58,7 @@ describe("#clear inside a stream (#2832)", () => {
   thread {
     dialogue.bubble #clear { text }
     stream {
-      action.note { text }
+      template.action.note { text }
     }
   }
 }

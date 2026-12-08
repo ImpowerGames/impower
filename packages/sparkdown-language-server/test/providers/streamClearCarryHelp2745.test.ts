@@ -12,7 +12,7 @@ import { compileProject, complete } from "./completionHarness";
 const LAYOUT = `layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }

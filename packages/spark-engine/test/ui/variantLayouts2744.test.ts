@@ -33,8 +33,8 @@ const PHONE = `${DEFS}
 layout phone {
   thread {
     stream {
-      dialogue.bubble.incoming #variant=receive { text }
-      dialogue.bubble.outgoing #variant=send { text }
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send { text }
     }
   }
 }
@@ -225,8 +225,8 @@ end
 layout exchange {
   panel {
     stream.duo_lines {
-      dialogue.duo_line #variant=left { text }
-      dialogue.duo_line #variant=right { text }
+      template.dialogue.duo_line #variant=left { text }
+      template.dialogue.duo_line #variant=right { text }
     }
   }
 }
@@ -306,7 +306,7 @@ end
   test("a stream in a screen's body does not pick a layout, so the line shows in the dialogue box", async () => {
     const h = await play(`${DEFS}
 screen inbox {
-  stream { dialogue.bubble #variant=receive { text } }
+  stream { template.dialogue.bubble #variant=receive { text } }
   slot
 }
 
@@ -350,7 +350,7 @@ component incoming {
 
 layout phone {
   stream {
-    incoming.dialogue #variant=receive
+    template.dialogue #variant=receive { incoming }
   }
 }
 
@@ -394,7 +394,7 @@ component incoming {
 
 layout phone {
   stream {
-    incoming.dialogue #variant=receive
+    template.dialogue #variant=receive { incoming }
   }
 }
 
@@ -435,7 +435,7 @@ end
 
 component thread {
   stream {
-    passthrough.dialogue { slot }
+    template.dialogue { passthrough { slot } }
   }
 }
 
@@ -502,7 +502,7 @@ describe("a stream entry rebuilt from saved state (I-2744)", () => {
   test("keeps a visibility its saved styles give it", async () => {
     const h = createHarness(
       `layout phone {
-  stream { dialogue.bubble { text } }
+  stream { template.dialogue.bubble { text } }
 }
 
 scene start
@@ -557,8 +557,8 @@ describe("a stream makes each entry from the template for its line's variant (I-
   const LOG = `${DEFS}
 layout log {
   stream {
-    dialogue.mine #variant=left { text }
-    dialogue.any { text }
+    template.dialogue.mine #variant=left { text }
+    template.dialogue.any { text }
   }
 }
 
@@ -837,7 +837,7 @@ store side = "${side}"
 
 layout phone {
   stream {
-    dialogue.bubble #variant={side} { text }
+    template.dialogue.bubble #variant={side} { text }
   }
 }
 
@@ -879,7 +879,7 @@ end
 
 component feed(side) {
   stream {
-    dialogue.bubble #variant={side} { text }
+    template.dialogue.bubble #variant={side} { text }
   }
 }
 

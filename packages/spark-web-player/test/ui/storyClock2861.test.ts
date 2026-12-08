@@ -423,13 +423,13 @@ describe("a line first presented during a pause keeps its time on every path (#2
       kind: "a stream entry",
       name: "phone",
       selector: ".phone .stream",
-      layout: `layout phone {\n  stream.feed {\n    dialogue.bubble {\n      ${branch}\n    }\n  }\n}`,
+      layout: `layout phone {\n  stream.feed {\n    template.dialogue.bubble {\n      ${branch}\n    }\n  }\n}`,
     },
     {
       kind: "a stream mounted twice by a for loop",
       name: "phone",
       selector: ".phone .stream",
-      layout: `layout phone {\n  for row in rows do\n    stream.feed {\n      dialogue.bubble {\n        ${branch}\n      }\n    }\n  end\n}`,
+      layout: `layout phone {\n  for row in rows do\n    stream.feed {\n      template.dialogue.bubble {\n        ${branch}\n      }\n    }\n  end\n}`,
     },
   ];
 

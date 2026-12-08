@@ -25,14 +25,14 @@ end
 layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }
 
 layout note {
   stream {
-    note.memo { text }
+    template.note.memo { text }
   }
 }
 `;
@@ -513,12 +513,12 @@ describe("a line that continues the newest entry across a close (I-2745)", () =>
 end
 
 layout main {
-  cast { actor { portrait #clear { image } } }
+  cast { template.actor { portrait #clear { image } } }
 }
 
 layout phone {
   stream {
-    dialogue.bubble { text }
+    template.dialogue.bubble { text }
   }
 }
 
@@ -567,12 +567,12 @@ describe("a cast picture shown with a carried line (I-2745)", () => {
 end
 
 layout main {
-  cast { actor { portrait #clear { image } } }
+  cast { template.actor { portrait #clear { image } } }
 }
 
 layout phone {
   stream {
-    dialogue.bubble { text }
+    template.dialogue.bubble { text }
   }
 }
 

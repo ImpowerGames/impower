@@ -24,7 +24,7 @@ describe("the cast element (#2746)", () => {
     const ast = layoutAst(`layout main {
   stage {
     cast {
-      actor {
+      template.actor {
         portrait #clear { image }
       }
     }
@@ -36,7 +36,7 @@ describe("the cast element (#2746)", () => {
     expect(stage.children).toEqual([
       {
         ...element("cast"),
-        templates: [element("actor", [element("portrait", [element("image")], CLEAR)])],
+        templates: [{ ...element("template", [element("portrait", [element("image")], CLEAR)]), classes: ["actor"] }],
       },
     ]);
   });
@@ -44,7 +44,7 @@ describe("the cast element (#2746)", () => {
   test("the guide's cast layout and style compile together with no diagnostics", () => {
     const examples = guideExamples("Streams.md")
       .map((example) => example.code)
-      .filter((code) => code.includes("cast {") || code.includes("style actor"));
+      .filter((code) => (code.includes("cast {") && code.includes("backdrop")) || code.includes("style actor"));
     expect(examples).toHaveLength(2);
     const uri = "file:///main.sd";
     const compiler = new SparkdownCompiler();
@@ -57,21 +57,21 @@ describe("the cast element (#2746)", () => {
     expect(program.diagnostics?.[uri] ?? []).toEqual([]);
     expect(program.sparkle?.layouts?.["main"]?.children[0]).toMatchObject({
       tag: "stage",
-      children: [{ tag: "backdrop" }, { tag: "cast", templates: [{ tag: "actor" }] }],
+      children: [{ tag: "backdrop" }, { tag: "cast", templates: [{ tag: "template", classes: ["actor"] }] }],
     });
   });
 
   test("a cast with a one-level template compiles to a cast node holding the picture element", () => {
     const ast = layoutAst(`layout main {
   stage {
-    cast { portrait #clear { image } }
+    cast { template.portrait #clear { image } }
   }
 }
 `);
     expect(ast.main.children[0].children).toEqual([
       {
         ...element("cast"),
-        templates: [element("portrait", [element("image")], CLEAR)],
+        templates: [{ ...element("template", [element("image")], CLEAR), classes: ["portrait"] }],
       },
     ]);
   });

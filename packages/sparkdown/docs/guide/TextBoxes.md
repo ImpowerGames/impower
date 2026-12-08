@@ -141,7 +141,7 @@ end
 
 ## 22.7 Streams
 
-A `text` element holds one line. A `stream` adds a copy of the elements inside it for each line that goes to it, and each copy is an entry ([Streams and Casts](./Streams.md)). A `stream NAME { }` block sets the streams in the layout of that name ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)):
+A `text` element holds one line. A `stream` adds a copy of one of the `template` elements written inside it for each line that goes to it, and each copy is an entry ([Streams and Casts](./Streams.md)). A `stream NAME { }` block sets the streams in the layout of that name ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)):
 
 ```sparkdown
 stream phone {
@@ -170,8 +170,8 @@ layout exchange in textbox {
     character_name #variant=right { text }
   }
   stream.lines {
-    dialogue.line #variant=left { text }
-    dialogue.line #variant=right { text }
+    template.dialogue.line #variant=left { text }
+    template.dialogue.line #variant=right { text }
   }
 }
 
@@ -262,12 +262,12 @@ A phone thread is the same parts with other names. Received messages are `[recei
 layout phone {
   handset {
     stream.thread {
-      dialogue.bubble.incoming.typing #variant=receive {
+      template.dialogue.bubble.incoming.typing #variant=receive {
         dots "• • •"
         text
       }
-      dialogue.bubble.incoming #variant=earlier { text }
-      dialogue.bubble.outgoing #variant=send { text }
+      template.dialogue.bubble.incoming #variant=earlier { text }
+      template.dialogue.bubble.outgoing #variant=send { text }
     }
   }
 }
@@ -347,7 +347,7 @@ A `cast` keeps one entry per character, so a character's picture is one element 
 layout main {
   stage {
     cast {
-      actor {
+      template.actor {
         portrait #clear { image }
       }
     }

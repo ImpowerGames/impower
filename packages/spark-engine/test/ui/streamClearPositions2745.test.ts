@@ -26,18 +26,18 @@ const story = (phone: string, lines: string, log = "  advance = auto\n  pause = 
 end
 
 layout main {
-  cast { actor { portrait #clear { image } } }
+  cast { template.actor { portrait #clear { image } } }
 }
 
 layout phone {
   stream {
-    dialogue.bubble { text }
+    template.dialogue.bubble { text }
   }
 }
 
 layout log {
   stream {
-    dialogue.line { text }
+    template.dialogue.line { text }
   }
 }
 
@@ -363,7 +363,7 @@ end
 
 layout phone {
   stream {
-    dialogue.bubble { text }
+    template.dialogue.bubble { text }
   }
 }
 

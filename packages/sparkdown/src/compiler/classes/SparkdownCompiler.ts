@@ -276,6 +276,7 @@ import { cloneBuiltinStructs } from "../utils/cloneBuiltinStructs";
 import { collectLayerNames } from "../utils/collectLayerNames";
 import { layoutStreams } from "../utils/layoutStreams";
 import { propSpan } from "../utils/propSpan";
+import { BUILT_IN_LINE_KINDS, entryTemplateWarnings } from "../utils/entryTemplates";
 import { unmatchedSpeakers, variantLayoutClaims, variantLimitSpan } from "../utils/variantLayouts";
 import { LayoutVerb } from "../../../language/sparkdown.layout-verbs";
 import { layoutDirectiveTargetNames } from "../utils/layoutDirectiveTargets";
@@ -2061,6 +2062,7 @@ export class SparkdownCompiler {
       this.validateStreamLayouts(program);
       this.validateVariantLayouts(program);
       this.validateSpeakerNames(program);
+      this.validateEntryTemplates(program);
       this.validateLints(program);
       this.validateTypes(program);
       this.validateStores(program);
@@ -5926,6 +5928,39 @@ export class SparkdownCompiler {
       });
     }
     profile("end", this._profilerId, "validateSpeakerNames", uri);
+  }
+
+  validateEntryTemplates(program: SparkProgram) {
+    const uri = program.uri;
+    profile("start", this._profilerId, "validateEntryTemplates", uri);
+    const kinds = new Set(BUILT_IN_LINE_KINDS);
+    for (const scriptUri of Object.keys(program.scripts)) {
+      const doc = this.documents.get(scriptUri);
+      const tree = doc ? this.documents.tree(scriptUri) : undefined;
+      if (!doc || !tree) continue;
+      tree.iterate({
+        enter: (node) => {
+          if (node.name !== "WriteTarget") return undefined;
+          const target = doc.read(node.from, node.to).trim().split("#")[0] ?? "";
+          if (target) kinds.add(target);
+          return false;
+        },
+      });
+    }
+    for (const warning of entryTemplateWarnings(program.sparkle, kinds)) {
+      const span = propSpan(warning.at);
+      if (!span?.file || span.file === BUILTINS_PRELUDE_URI) continue;
+      const doc = this.documents.get(span.file);
+      if (!doc) continue;
+      ((program.diagnostics ??= {})[span.file] ??= []).push({
+        range: doc.range(span.from, span.to),
+        code: warning.code,
+        severity: DiagnosticSeverity.Warning,
+        message: { kind: "markdown", value: warning.message },
+        source: LANGUAGE_NAME,
+      });
+    }
+    profile("end", this._profilerId, "validateEntryTemplates", uri);
   }
 
   validateVariantLayouts(program: SparkProgram) {

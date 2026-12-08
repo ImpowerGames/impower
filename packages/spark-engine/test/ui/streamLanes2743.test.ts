@@ -32,7 +32,7 @@ const actor = `define RAFFLES as character with
   name = "RAFFLES"
 end
 `;
-const layout = (name: string, templates = "dialogue { text }") => `layout ${name} {
+const layout = (name: string, templates = "template.dialogue { text }") => `layout ${name} {
   thread { stream { ${templates} } }
 }
 `;
@@ -122,7 +122,7 @@ end
   });
 
   test("an auto-opened lane keeps its room across a manual primary's wait", async () => {
-    const source = `${actor}${layout("note", "note { text }; dialogue { text }")}${layout("phone")}${settings("phone")}
+    const source = `${actor}${layout("note", "template.note { text }; template.dialogue { text }")}${layout("phone")}${settings("phone")}
 scene start
   [[open phone]]
   @note: one
@@ -141,7 +141,7 @@ end
   });
 
   test("a secondary auto-opened layout does not reset its count at a manual layout's wait", async () => {
-    const source = `${actor}${layout("note", "note { text }; dialogue { text }")}${layout("phone")}${settings("phone")}${settings("note")}
+    const source = `${actor}${layout("note", "template.note { text }; template.dialogue { text }")}${layout("phone")}${settings("phone")}${settings("note")}
 scene start
   [[open phone]]
   @note: l1

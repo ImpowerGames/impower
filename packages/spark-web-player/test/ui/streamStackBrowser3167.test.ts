@@ -37,7 +37,7 @@ end
 layout phone {
   thread {
     stream.messages {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }
@@ -74,7 +74,7 @@ end
 
 layout log {
   stream.lines #height=300px {
-    dialogue.line { text }
+    template.dialogue.line { text }
   }
 }
 
@@ -295,7 +295,7 @@ component swap {
 layout phone {
   thread {
     stream {
-      swap.dialogue { text }
+      template.swap.dialogue { text }
     }
   }
 }
@@ -445,8 +445,8 @@ component later {
 layout phone {
   thread {
     stream.messages {
-      swap.dialogue #variant=alternate { text }
-      dialogue.steady { text }
+      template.swap.dialogue #variant=alternate { text }
+      template.dialogue.steady { text }
       ${kind === "two" ? "later.dialogue #variant=late { text }" : ""}
     }
   }
@@ -682,7 +682,7 @@ end
 layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }
@@ -729,7 +729,7 @@ component message {
 layout phone {
   thread {
     stream {
-      message.dialogue { text }
+      template.message.dialogue { text }
     }
   }
 }
@@ -782,9 +782,9 @@ component empty {
 layout phone {
   thread {
     stream {
-      swap.dialogue #variant=alternate { text }
-      empty.dialogue #variant=quiet { text }
-      dialogue.steady { text }
+      template.swap.dialogue #variant=alternate { text }
+      template.empty.dialogue #variant=quiet { text }
+      template.dialogue.steady { text }
     }
   }
 }
@@ -904,7 +904,7 @@ component message {
 layout phone {
   thread {
     stream {
-      message.dialogue { text }
+      template.message.dialogue { text }
     }
   }
 }

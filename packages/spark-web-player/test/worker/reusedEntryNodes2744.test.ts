@@ -8,7 +8,7 @@ end
 layout phone {
   thread {
     stream {
-      dialogue.bubble #opacity=1 {
+      template.dialogue.bubble #opacity=1 {
         text
         continue_indicator { text = ▼ }
       }

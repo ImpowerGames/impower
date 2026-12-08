@@ -74,8 +74,8 @@ layout exchange in textbox {
     character_name.exchange_name #variant=right { stroke; text }
   }
   stream.exchange_lines {
-    dialogue.exchange_line #variant=left { stroke; text }
-    dialogue.exchange_line #variant=right { stroke; text }
+    template.dialogue.exchange_line #variant=left { stroke; text }
+    template.dialogue.exchange_line #variant=right { stroke; text }
   }
 }
 
@@ -92,8 +92,8 @@ A message thread uses the same rules with other names:
 layout phone {
   thread {
     stream {
-      dialogue.bubble.incoming #variant=receive { text }
-      dialogue.bubble.outgoing #variant=send { text }
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send { text }
     }
   }
 }
@@ -106,6 +106,8 @@ end
 ```
 
 The first line opens `phone`, and the action line closes it. To keep the phone up through narration, write `[[open phone]]` first; it then stays until `[[close phone]]`, and the labelled lines go to it.
+
+In a stream, `#variant` and `#speaker` go on the `template` and choose which lines it takes ([Streams and Casts](./Streams.md#a-stream-adds-an-entry-for-each-line)). On an element inside a template they limit nothing, and the editor warns that they limit the lines of an entry only on its `template`.
 
 When two layouts limit elements of one kind to one variant, the editor warns "`left` dialogue lines could open `exchange` or `duel`. Limit only one layout's elements to a variant." and the line opens the one written first, which for a built-in layout is the built-in.
 

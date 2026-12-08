@@ -15,7 +15,7 @@ end
 layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }
@@ -176,8 +176,8 @@ end
 
 layout phone {
   thread {
-    stream { dialogue.bubble { text } }
-    stream { action.memo { text } }
+    stream { template.dialogue.bubble { text } }
+    stream { template.action.memo { text } }
   }
 }
 
@@ -213,11 +213,11 @@ describe("a run that two open layouts receive (I-2743)", () => {
 end
 
 layout phone {
-  thread { stream { dialogue { text } } }
+  thread { stream { template.dialogue { text } } }
 }
 
 layout log {
-  thread { stream { dialogue { text } } }
+  thread { stream { template.dialogue { text } } }
 }
 
 stream phone {
@@ -311,7 +311,7 @@ end
 
 layout phone {
   thread {
-    stream { dialogue.bubble { text } }
+    stream { template.dialogue.bubble { text } }
   }
 }
 

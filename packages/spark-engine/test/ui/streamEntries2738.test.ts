@@ -26,7 +26,7 @@ end
 layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }
@@ -169,7 +169,7 @@ end
 component feed(n) {
   label "outside {n}"
   stream {
-    dialogue.bubble {
+    template.dialogue.bubble {
       text
       label "inside {n}"
     }

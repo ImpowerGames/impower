@@ -17,8 +17,8 @@ end
 
 const DUEL = `layout duel in textbox {
   stream {
-    dialogue #variant=left { text }
-    dialogue #variant=right { text }
+    template.dialogue #variant=left { text }
+    template.dialogue #variant=right { text }
   }
 }
 `;
@@ -26,8 +26,8 @@ const DUEL = `layout duel in textbox {
 const PHONE = `layout phone {
   thread {
     stream {
-      dialogue.bubble.incoming #variant=receive { text }
-      dialogue.bubble.outgoing #variant=send { text }
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send { text }
     }
   }
 }
@@ -210,7 +210,7 @@ ${SCENE}`),
     expect(
       warningsIn(`layout duel {
   stream {
-    bubble {
+    template.bubble {
       dialogue #variant=left { text }
     }
   }
@@ -272,7 +272,7 @@ describe("hover on #variant= in a layout (I-2744)", { timeout: 60000 }, () => {
     const hover = await hoverAt(
       `layout phone {
   stream {
-    bubble.dialogue #variant=receive { text }
+    template.bubble.dialogue #variant=receive { text }
   }
 }
 ${SCENE}`,

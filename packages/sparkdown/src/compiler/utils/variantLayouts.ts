@@ -53,7 +53,8 @@ export function showsLine(
     return false;
   }
   if (element.template) {
-    return chooseTemplate(element.template.owner, [kind], line.variant) === element.template.index;
+    const { owner, index, components } = element.template;
+    return chooseTemplate(owner, [kind], line, { anySpeaker, components }) === index;
   }
   const shows = (key: keyof LineLabels) => {
     const label = writtenLabel(element.node, key);
@@ -153,6 +154,7 @@ const NOT_LINE_KINDS: ReadonlySet<string> = new Set([
   "mask",
   "stream",
   "cast",
+  "template",
 ]);
 
 const limitsBySparkle = new WeakMap<object, Map<string, VariantLimit[]>>();

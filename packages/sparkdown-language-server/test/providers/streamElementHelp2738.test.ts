@@ -10,7 +10,7 @@ const URI = "file:///proj/main.sd";
 const LAYOUTS = `layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }
