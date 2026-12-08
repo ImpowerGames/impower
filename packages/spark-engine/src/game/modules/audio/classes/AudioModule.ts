@@ -344,13 +344,13 @@ export class AudioModule extends Module<
   }
 
   override async onRestore() {
-    this._heardPage += 1;
     if (this.context.mixer) {
       for (const [k, v] of Object.entries(this.context.mixer)) {
         this.configure(k, v.gain);
       }
     }
     if (!this.context.system.previewing) {
+      this._heardPage += 1;
       await Promise.all(
         this.savedChannels().map((channel) => this.restoreChannel(channel)),
       );
