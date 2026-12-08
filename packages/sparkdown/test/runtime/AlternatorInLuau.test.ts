@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testStory } from "../engineUnderTest";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, describeRoot, errorsOf, programSession, storyRun } from "../program/programHarness";
+import { compileScript, describeRoot, errorsOf, programSession, recordedScript, storyRun } from "../program/programHarness";
 import { makeRuntimeStoryFromSource, runToEnd, type RecordingContext } from "./runtimeRecordingHarness";
 import * as internal from "./runtimeTestHarness";
 
@@ -396,24 +395,23 @@ describe("an alternator written as a statement in a function (I-1397)", () => {
     ).toEqual({ output: "Log ababab.\n", errors: [] });
   });
 
-  test("a scene's `&` statement runs one arm each time the line runs", () => {
-    const { program } = compileScript(
-      lines(
-        ...TRAIL,
-        "store passes = 0",
-        "scene start",
-        "  label top",
-        "  & passes = passes + 1",
-        '  & cycle | add("a") | add("b") end',
-        "  if passes < 3 then",
-        "    -> top",
-        "  end",
-        "  Log {trail}.",
-        "end",
-      ),
+  test("a scene's `&` statement runs one arm each time the line runs", (context) => {
+    const source = lines(
+      ...TRAIL,
+      "store passes = 0",
+      "scene start",
+      "  label top",
+      "  & passes = passes + 1",
+      '  & cycle | add("a") | add("b") end',
+      "  if passes < 3 then",
+      "    -> top",
+      "  end",
+      "  Log {trail}.",
+      "end",
     );
+    const { program } = compileScript(source);
     expect(errorsOf(program)).toEqual([]);
-    expect(storyRun(new ProgramStory(program.chunks!)).beats.map((beat) => beat.text)).toEqual(["Log aba.\n"]);
+    expect(storyRun(recordedScript(source, context)).beats.map((beat) => beat.text)).toEqual(["Log aba.\n"]);
   });
 
   test("in a `do` block", (context) => {

@@ -1,25 +1,31 @@
 import { describe, expect, it } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 import { ProgramStory } from "../../src/program/ProgramStory";
+import type { RecordingContext } from "../corpus/recordedTests";
 import {
   compileScript,
   MAIN_URI,
   programCompiler,
+  recordedScript,
   storyBeats,
 } from "../program/programHarness";
+import type { PlayedStory } from "../program/storyRun";
 
-const outcome = ({ program }: { program: SparkProgram }) => {
+const outcome = ({ program }: { program: SparkProgram }, play: () => PlayedStory) => {
   const diagnostics = Object.values(program.diagnostics ?? {})
     .flat()
     .filter((d) => d.severity === 1 || d.severity === 2)
     .map((d) => d.message);
   expect(program.chunks).toBeDefined();
-  const beats = storyBeats(new ProgramStory(program.chunks!));
+  const beats = storyBeats(play());
   return {
     text: beats.beats.map((b) => b.text).join(""),
     errors: [...diagnostics, ...beats.errors],
   };
 };
+
+const recordedOutcome = (source: string, context: RecordingContext) =>
+  outcome(compileScript(source), () => recordedScript(source, context));
 
 const inScene = (text: string): string => {
   const lines = text.trimEnd().split("\n");
@@ -33,7 +39,7 @@ const inScene = (text: string): string => {
   ].join("\n");
 };
 
-const run = (text: string) => outcome(compileScript(inScene(text)));
+const run = (text: string, context: RecordingContext) => recordedOutcome(inScene(text), context);
 
 const cases: [string, string, string][] = [
   [
@@ -85,18 +91,19 @@ const runAfterEdit = (text: string, before: string, after: string) => {
       },
     ],
   });
-  return outcome(c.compile());
+  const compiled = c.compile();
+  return outcome(compiled, () => new ProgramStory(compiled.program.chunks!));
 };
 
 describe("rebinding a top-level function through _G (I-1091)", () => {
-  it.each(cases)("%s", (_name, text, expected) => {
-    expect(run(text)).toEqual({ text: expected, errors: [] });
+  it.for(cases)("%s", ([_name, text, expected], context) => {
+    expect(run(text, context)).toEqual({ text: expected, errors: [] });
   });
 
-  it("a write through _G past a local of the name rebinds the global", () => {
+  it("a write through _G past a local of the name rebinds the global", (context) => {
     const text =
       "function f() return 7 end\nfunction swap()\n  local f = 3\n  _G.f = function() return f end\nend\nscene start\n  & swap()\n  f is {f()}.\nend\n";
-    expect(outcome(compileScript(text))).toEqual({
+    expect(recordedOutcome(text, context)).toEqual({
       text: "f is 3.\n",
       errors: [
         expect.objectContaining({
