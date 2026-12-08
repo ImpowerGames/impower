@@ -766,6 +766,10 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
       catch (cause) {
         try { unlinkOwned(file, fileIdentity); }
         catch (cleanup) { throw new AggregateError([cause, cleanup], `Pool turn and reservation cleanup failed at ${file}: ${cause.message}; ${cleanup.message}`); }
+        if (cause.reservationFilesBusy && !cause.reservationRetryUnsafe) {
+          published = false;
+          throw cause;
+        }
         throw new Error(`Pool turn could not be recorded at ${file}: ${cause.message}`, { cause });
       }
     }

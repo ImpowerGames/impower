@@ -415,8 +415,8 @@ assert.equal(poolSlotLimit, 4);
   const marker = path.join(root, "last-admitted.json");
   const fourth = slotFile(root, 4);
   const originalRename = fs.renameSync;
+  const prior = { pool: "writer", token: holders[2].record.token, at: holders[2].record.heldSince };
   for (const refusedFile of [fourth, marker]) {
-    const prior = { pool: "writer", token: holders[2].record.token, at: holders[2].record.heldSince };
     fs.writeFileSync(marker, JSON.stringify(prior));
     fs.renameSync = (from, to) => {
       if (to === refusedFile) throw Object.assign(new Error("publication refused"), { code: "EIO" });
@@ -431,11 +431,36 @@ assert.equal(poolSlotLimit, 4);
     assert.equal(fs.existsSync(fourth), false);
     assert.deepEqual(read(marker), prior, "a failed upper-slot admission leaves the previous pool turn");
   }
-  const next = acquire("after failed upper admission", { ...options, pool: "reviewer" });
+  const waits = [];
+  let refused = false;
+  fs.renameSync = (from, to) => {
+    if (to === marker && !refused && fs.existsSync(fourth)) {
+      refused = true;
+      throw Object.assign(new Error("pool marker busy"), { code: "EBUSY" });
+    }
+    return originalRename(from, to);
+  };
+  let next;
+  try {
+    await assert.doesNotReject(async () => {
+      next = await withReservationClock(() => acquireWaiting("after transient marker failure", {
+        ...options, pool: "reviewer", waitMs: 100, pollMs: 10,
+        onWait: row => {
+          waits.push(row.waiting);
+          assert.equal(fs.existsSync(fourth), false, "retry waits after the slot is withdrawn");
+          assert.deepEqual(read(marker), prior);
+        },
+      }));
+    }, "a transient pool marker lock waits and admits after rollback");
+  } finally {
+    fs.renameSync = originalRename;
+  }
+  assert.equal(refused, true);
+  assert.deepEqual(waits, ["reservation files"]);
   assert.equal(next.slot, 4);
   next.release();
   holders.forEach(holder => holder.release());
-  console.log("PASS: upper-slot publication failures leave the previous turn and no held slot");
+  console.log("PASS: upper-slot publication failures leave the previous turn and a transient marker failure retries after rollback");
 }
 
 {
