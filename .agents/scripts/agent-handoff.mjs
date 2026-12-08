@@ -836,7 +836,10 @@ async function settledCompletion(rows, exited, journalFile, { readComment, cwd, 
   if (launching?.role !== "review") throw new Error(`launch ${exited.index} is not a review`);
   if (blockedReason === undefined) throw new Error("its launcher ended without journalling why the launch blocked, so the review is not counted; relaunch that reviewer with a higher attempt");
   if (!onlyDrainFailures(blockedReason)) throw new Error(`its launcher was blocked by more than the drain, which confirming the drain does not answer: ${blockedReason ?? "no reason recorded"}`);
-  if (exited.code !== 0 || exited.signal) throw new Error(`its reviewer exited with code ${exited.code}${exited.signal ? ` (signal ${exited.signal})` : ""}`);
+  if (exited.code !== 0 || exited.signal) {
+    const output = rows.find((row) => row.event === "running" && row.index === exited.index)?.output ?? launching.output;
+    throw new Error(`its reviewer exited with code ${exited.code}${exited.signal ? ` (signal ${exited.signal})` : ""}${typeof output === "string" ? `; ${exitFailure(launching.step, output, launching.diagnostics ?? output).message}` : ""}`);
+  }
   if (rows.some((row) => row.event === "completed" && row.index === exited.index)) throw new Error(`launch ${exited.index} already has a completed row`);
   const state = rows.find((row) => row.event === "review-state-checked" && row.index === exited.index);
   if (!state) throw new Error("its launcher recorded no check of the reviewed head, worktree and install at the reviewer's exit (it predates that record), so the review is not counted; relaunch that reviewer with a higher attempt");
@@ -1078,11 +1081,11 @@ export function validateSlotWait(value) {
 const routeFailurePattern = /invalid model selection|hit your .*limit|usage limit|rate limit|too many requests|\b(401|429)\s+(unauthori[sz]ed|too many)|(status|http|error)\W{0,3}(401|429)\b|unauthori[sz]ed|incorrect api key|invalid api key|not logged in|please run .*login|failed to authenticate|authentication (failed|error|required|expired)|API Error: 400|requires (a newer|claude code|version)|update claude code|model .*(not found|not available|not supported|does not exist)|quota exceeded|exceeded .*quota/i;
 export const reviewerProbePrompt = "Reviewer route probe: reply with the single word OK and do nothing else.";
 
-function semanticMessages(line) {
+function providerMessages(line) {
   let parsed;
   try { parsed = JSON.parse(line); } catch { return undefined; }
-  if (!parsed || typeof parsed !== "object") return undefined;
-  const fields = [parsed.result, parsed.result?.error, parsed.error, parsed.error?.message, parsed.message];
+  if (!parsed || typeof parsed !== "object") return [];
+  const fields = [parsed.is_error === true ? parsed.result : undefined, parsed.result?.error, parsed.error, parsed.error?.message, parsed.type === "error" ? parsed.message : undefined];
   return fields.filter((field) => typeof field === "string");
 }
 
@@ -1097,11 +1100,15 @@ const isRouteFailure = (text) => usageLimitPattern.test(text) || routeFailurePat
 
 export function routeFailure(text) {
   for (const line of text.split(/\r?\n/).reverse()) {
-    for (const message of semanticMessages(line) ?? []) {
+    const messages = providerMessages(line);
+    if (!messages) {
+      if (isRouteFailure(line)) return failureExcerpt(line);
+      continue;
+    }
+    for (const message of messages) {
       const found = message.split(/\r?\n/).reverse().find(isRouteFailure);
       if (found) return failureExcerpt(found);
     }
-    if (isRouteFailure(line)) return failureExcerpt(line);
   }
   return undefined;
 }

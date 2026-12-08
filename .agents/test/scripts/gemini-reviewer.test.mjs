@@ -136,6 +136,10 @@ try {
     assert.equal(providerError(errorStream, errorStream), "RESOURCE_EXHAUSTED: quota reached", "a failed Gemini exit records the result row's error");
     assert.match("RESOURCE_EXHAUSTED: quota reached", usageLimitPattern, "Google's quota status counts as usage-limit evidence");
     assert.equal(routeFailure(`${fs.readFileSync(errorStream, "utf8")}Shutting down the agent session.\n`), "RESOURCE_EXHAUSTED: quota reached", "a failed Gemini exit names its quota error, not the shutdown message after it");
+    const toolStep = { event: "step_update", step_update: { conversation_id: "c", state: "DONE", step_type: "tool", tool_name: "run_command", tool_info: { name: "run_command", parameters: { CommandLine: "rg \"rate limit|usage limit\" .agents" }, output: "agent-handoff.mjs: You've hit your usage limit; RESOURCE_EXHAUSTED" } } };
+    assert.equal(routeFailure([init(), toolStep, result({ status: "ERROR", response: "", error: "the tool process crashed" })].map((row) => JSON.stringify(row)).join("\n") + "\n"), undefined, "a review whose tool calls read rate-limit text did not hit a limit: only the provider's error fields count");
+    assert.equal(routeFailure(JSON.stringify({ type: "result", is_error: false, result: "Findings: the usage limit wording is not matched" })), undefined, "a successful response that discusses usage limits is not a route failure");
+    assert.equal(routeFailure(JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: "429 Too Many Requests is handled" } })), undefined, "a Codex message that mentions a rate limit is not a route failure");
     let combined;
     try { verify([init({ init: { model: "gemini-4-carbon", permission_mode: "default" } }), result({ status: "ERROR" }), init()]); } catch (error) { combined = error.message; }
     for (const part of [/exactly one init row \(found 2\)/, /one result row|no row after/, /result status SUCCESS/]) assert.match(combined ?? "", part, "every failure is named together");

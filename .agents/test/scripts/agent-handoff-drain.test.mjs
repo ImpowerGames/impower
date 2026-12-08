@@ -13,6 +13,7 @@ import { readRepos } from "../../repos.mjs";
 import { sessionDir } from "../../skills/drive-web-editor/session-dir.mjs";
 import { readJournals, roundState } from "../../skills/orchestrate-issues/review-checkpoint.mjs";
 import { stopExitHandler } from "../../skills/drive-web-editor/driver.mjs";
+import { readUsageLimitEvidence } from "../../scripts/reviewer-defaults.mjs";
 
 const launcher = fileURLToPath(new URL("../../scripts/agent-handoff.mjs", import.meta.url));
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-handoff-drain-"));
@@ -100,7 +101,7 @@ const head = "85c2ec9b2930617de3da95c4e78da826498855c4";
 const thread = { repo: "ImpowerGames/impower-internal", number: 1091, issueUrl: "https://api.github.com/repos/ImpowerGames/impower-internal/issues/1091" };
 const goodComment = (t, id) => ({ id, issue_url: t.issueUrl, body: `Report for ${head}` });
 
-const fixture = (name, { thread, coordinator = launcherGone, state, planName = "plan.json", session: withSession = true, startedIdentity = upChild, downPids = [stopped.pid], datedAt = recordedAt, alsoBlockedBy = null, stateChecked = true, stateRow = {}, probeCleanup = "removed", planStep = {}, launchingRow = {}, runningRow = {} } = {}) => {
+const fixture = (name, { thread, coordinator = launcherGone, state, planName = "plan.json", session: withSession = true, startedIdentity = upChild, downPids = [stopped.pid], datedAt = recordedAt, alsoBlockedBy = null, stateChecked = true, stateRow = {}, probeCleanup = "removed", planStep = {}, launchingRow = {}, runningRow = {}, exitedRow = {} } = {}) => {
   const launchDir = path.join(scratch, name, "round-1", "launch-ax-1");
   const execution = path.join(launchDir, "handoff-0-review", "execution-x");
   const session = path.join(execution, "editor-author-x");
@@ -130,7 +131,7 @@ const fixture = (name, { thread, coordinator = launcherGone, state, planName = "
     { time: at(37), event: "reserved", index: 0 },
     { time: at(37), event: "execution-service", index: 0, head, directory: execution, operations: [{ id: "author", kind: "editor" }] },
     { time: at(37), event: "running", index: 0, step: "review-ax", pid: 1, head, ...runningRow },
-    { time: at(43), event: "exited", index: 0, step: "review-ax", code: 0, signal: null, executionDrained: false },
+    { time: at(43), event: "exited", index: 0, step: "review-ax", code: 0, signal: null, executionDrained: false, ...exitedRow },
     ...(stateChecked ? [{ time: at(43), event: "review-state-checked", index: 0, step: "review-ax", headUnchanged: true, changedPaths: 0, installChanges: [], ...stateRow }] : []),
     {
       removed: { time: at(43), event: "probe-checkouts-removed", index: 0, step: "review-ax" },
@@ -363,7 +364,16 @@ console.log("PASS: a clean review blocked only by its drain completes once the d
   assert.equal(recovered.ended, "finished", `a Gemini review completes from a shell with another app data directory: ${recovered.reason ?? ""}`);
   assert.equal(journalRows(gemini.journal).filter((row) => row.event === "completed").length, 1, "the Gemini review is counted once");
 }
-console.log("PASS: confirm-drained verifies a Gemini review's transcript in the app data directory its launch recorded");
+{
+  const quotaStream = path.join(scratch, "gemini-quota-process.log");
+  fs.writeFileSync(quotaStream, [{ event: "init", conversation_id: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", init: { permission_mode: "always-proceed", model: "gemini-4-neon" } }, { event: "result", result: { status: "ERROR", response: "", error: "RESOURCE_EXHAUSTED: quota reached" } }].map((row) => JSON.stringify(row)).join("\n") + "\n");
+  const quota = fixture("launch-gemini-quota", { thread, state: {}, planStep: { nativeResult: "agy-stream-json", effort: "high" }, launchingRow: { model: "gemini-4-neon", reviewerEffort: "high" }, runningRow: { output: quotaStream }, exitedRow: { code: 1 } });
+  const drained = await confirmWith(quota.journal, { census: quietCensus, env, readComment: goodComment });
+  assert.equal(drained.ended, "blocked", "a Gemini reviewer that exited with a usage limit is not counted once its drain is confirmed");
+  assert.match(journalRows(quota.journal).at(-1).reason, /exited with code 1; Role review-ax failed; route unavailable: RESOURCE_EXHAUSTED: quota reached/, "the drain's blocked row keeps the provider's usage limit");
+  assert.equal(readUsageLimitEvidence(quota.journal, "claude", scratch).vendor, "gemini", "the drained journal still counts as Gemini usage-limit evidence");
+}
+console.log("PASS: confirm-drained verifies a Gemini review's transcript in the app data directory its launch recorded, and keeps a Gemini usage limit as evidence after the drain");
 
 for (const probeCleanup of ["failed", "skipped"]) {
   const cleanup = fixture(`launch-probe-${probeCleanup}`, { probeCleanup });
