@@ -89,7 +89,7 @@ style thread {
 }
 ```
 
-`pointer-events = auto` lets the reader scroll the stream with the wheel or a finger. Scroll up to reread, and it stays where you are until you scroll back to the bottom. Under the reader's reduced-motion setting it jumps instead of scrolling smoothly. A stream with `stack = bottom`, [described below](#stacking-from-the-bottom), scrolls the same way: its first entry can be scrolled into view, it stays at its end as each line lands, and the entries you are rereading stay where they are while a run makes room for its lines and while those lines land. Each new line lands at the bottom, so the stream holds its end without scrolling, even when its style asks for smooth scrolling. An `order` you give the entries can place the newest one above the end, and the stream still holds its end.
+`pointer-events = auto` lets the reader scroll the stream with the wheel or a finger. Scroll up to reread, and it stays where you are until you scroll back to the bottom. A stream with `stack = bottom`, [described below](#stacking-from-the-bottom), scrolls the same way: its first entry can be scrolled into view, it stays at its end as each line lands, and the entries you are rereading stay where they are while a run makes room for its lines and while those lines land. Each new line lands at the bottom, so the stream holds its end without scrolling, even when its style asks for smooth scrolling. An `order` you give the entries can place the newest one above the end, and the stream still holds its end.
 
 While you reread, the stream's own entries keep your place. When the element that scrolls holds other content beside the stream, such as a heading or a footer, and no entry of the stream is in view, that content isn't tracked: a run that makes room in the stream can move it.
 
@@ -250,7 +250,6 @@ The thread has the height of all three bubbles from the start. "slight problem" 
 - The entries stay in line order, so a style that counts them, such as `@nth-child(2)` or the `+` selector, counts them as the script wrote them. An `order` you give the entries still applies: the room for the lines that have not started stays above every shown entry, and the shown entries are placed by your `order`, so `@nth-child(2) { order = -1 }` puts the second line above the first once it shows.
 - A stream taller than its entries holds them at its bottom, whether or not it is gathered. A style on the stream that sets its own alignment, such as `justify-content = flex-start`, wins. A stream whose entries overflow it can still be scrolled back to its first entry.
 - A click during a run shows the remaining lines at once, settled.
-- Under the reader's reduced-motion setting the entries above jump to their new place, and the new entry fades in without its slide.
 - The built-in `exchange` layout fills from the top.
 
 ## A cast keeps one entry per character
