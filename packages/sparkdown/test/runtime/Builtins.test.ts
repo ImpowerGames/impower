@@ -26,7 +26,7 @@ describe("Builtins (ported from inkjs)", () => {
   test("count.turns() reads 0 after a start plan places the story at its start", () => {
     const ctx = internal.makeRuntimeStoryFromFile("builtins", "count-turns");
     runToEnd(ctx.story);
-    startStoryAt(ctx.story, { from: START_FLOW_NAME, seed: 7, stores: [], counts: [] });
+    startStoryAt(ctx.story, { from: START_FLOW_NAME, seed: 7, values: [] });
     expect(runToEnd(ctx.story)).toBe("0\n");
   });
 
@@ -45,8 +45,7 @@ describe("Builtins (ported from inkjs)", () => {
     startStoryAt(ctx.story, {
       from: START_FLOW_NAME,
       seed: 7,
-      stores: [],
-      counts: [],
+      values: [],
       args: [42],
     });
     expect(runToEnd(ctx.story)).toBe("Value 42 turn 1.\n");

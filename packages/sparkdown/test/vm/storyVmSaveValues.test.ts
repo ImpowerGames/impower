@@ -138,4 +138,55 @@ describe("the story VM's save value operations over ProgramStory", () => {
     expect(other.applySaveValues([{ key: `local:${frame}:item`, value: 2 }]).skipped).toEqual([]);
     expect(other.saveValues().frames[frame]!.scopes.flat()).toContainEqual({ name: "item", value: 2 });
   });
+
+  test.each([
+    ["applying a save value", (vm: ReturnType<typeof vmOf>["vm"]) => vm.applySaveValues([{ key: "store:gold", value: 8 }])],
+    ["setting a global", (vm: ReturnType<typeof vmOf>["vm"]) => vm.setGlobal("gold", 8)],
+  ])("writes into a save made right after a choice a value set by %s", (_, write) => {
+    const story = script(
+      "store gold = 1",
+      "scene start",
+      "  Before.",
+      "  choose",
+      "    * [Apple]",
+      "      Apple {gold}.",
+      "    * [Pear]",
+      "      Pear {gold}.",
+      "  end",
+      "end",
+    );
+    const { vm } = vmOf(story);
+    expect(runToStop(vm).last.stop.kind).toBe("choices");
+    expect(vm.choose(1)).toEqual({ ok: true });
+    write(vm);
+    const saved = vm.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    const other = vmOf(story).vm;
+    expect(other.loadSave(saved.save).ok).toBe(true);
+    expect(runToStop(other).texts).toContain("Pear 8.");
+  });
+
+  test("lists a store and a local whose tables hold a function as partial literals", () => {
+    const story = script(
+      "store kit = {count = 2, use = function() return 1 end}",
+      "scene start",
+      "  local pack = {size = 3, open = function() return 2 end}",
+      "  First.",
+      "  Second.",
+      "end",
+    );
+    const { vm } = vmOf(story);
+    vm.run();
+    const { values, frames } = vm.saveValues();
+    expect(values).toContainEqual({
+      key: "store:kit",
+      value: { entries: [{ key: "count", value: 2 }], partial: true },
+    });
+    expect(frames.flatMap((frame) => frame.scopes.flat())).toContainEqual({
+      name: "pack",
+      value: { entries: [{ key: "size", value: 3 }], partial: true },
+    });
+    expect(vm.applySaveValues([{ key: "store:kit", value: { entries: [{ key: "count", value: 4 }], partial: true } }]).skipped).toEqual([]);
+    expect(vm.global("kit")).toEqual({ ok: true, value: { count: 4 } });
+  });
 });

@@ -1,31 +1,22 @@
 import { describe, expect, test } from "vitest";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { coordinator, press, tick } from "./harness/reactiveDrivers";
 
 type Harness = ReturnType<typeof createHarness>;
-const c = (h: Harness): any => (h.game as any)._coordinator;
-const shown = (h: Harness): string => Object.entries(c(h)?._instructions?.text ?? {})
+const shown = (h: Harness): string => Object.entries(coordinator(h)?._instructions?.text ?? {})
   .filter(([target]) => ["dialogue", "action", "note"].includes(target))
   .flatMap(([, events]: [string, any]) => events.map((event: any) => event.text)).join("");
 const state = (h: Harness, name: string): [number, number] => [
   h.game.module.ui.streams.entries(name).length,
   (h.game.module.ui as any)._state.streams?.[`${name}/0`]?.reserved ?? 0,
 ];
-async function tick(h: Harness, ms = 200) {
-  c(h)?.onUpdate({ deltaMS: ms });
-  await flushMicrotasks(5);
-}
-async function press(h: Harness) {
-  c(h)?.onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
-  await tick(h, 0);
-}
 async function until(h: Harness, line: string) {
-  for (let i = 0; i < 100 && shown(h) !== line; i += 1) await tick(h);
+  for (let i = 0; i < 100 && shown(h) !== line; i += 1) await tick(h, 200);
   expect(shown(h)).toBe(line);
 }
 async function finish(h: Harness) {
-  for (let i = 0; i < 100 && !c(h)?._finishedExecution; i += 1) await tick(h);
-  expect(c(h)?._finishedExecution).toBe(true);
+  for (let i = 0; i < 100 && !coordinator(h)?._finishedExecution; i += 1) await tick(h, 200);
+  expect(coordinator(h)?._finishedExecution).toBe(true);
 }
 async function play(source: string) {
   const h = createHarness(source, 0, { autoOpenAll: false });
@@ -123,7 +114,7 @@ end
 `;
     const h = await play(source);
     expect([state(h, "phone"), state(h, "log")]).toEqual([[3, 2], [1, 0]]);
-    expect(c(h)._instructions.auto).toBeUndefined();
+    expect(coordinator(h)._instructions.auto).toBeUndefined();
     await finish(h);
     await press(h);
     expect(shown(h)).toBe("two");
@@ -169,7 +160,7 @@ end
     await finish(h);
     await press(h);
     expect(shown(h)).toBe("l100");
-    expect(c(h)._instructions.auto).toBeUndefined();
+    expect(coordinator(h)._instructions.auto).toBeUndefined();
     expect(state(h, "note")).toEqual([100, 0]);
   });
 });

@@ -16,14 +16,14 @@ interface Followed {
   written: boolean;
 }
 
-let nextLineage = 1;
-
 const lineages = new WeakMap<VariablePointerValue, number>();
+
+const freshLineage = (): number => 1 + Math.floor(Math.random() * (Number.MAX_SAFE_INTEGER - 1));
 
 const lineageOf = (cell: VariablePointerValue): number => {
   let lineage = lineages.get(cell);
   if (lineage === undefined) {
-    lineage = nextLineage++;
+    lineage = freshLineage();
     lineages.set(cell, lineage);
   }
   return lineage;

@@ -22,7 +22,7 @@ interface Arrival {
 
 async function arrive(reserved: boolean): Promise<Arrival> {
   document.body.innerHTML = PAGE;
-  const player = new PresencePlayer(new AnimationHold(), () => false);
+  const player = new PresencePlayer(new AnimationHold());
   const stream = document.getElementById("stream")!;
   const bubble = document.createElement("div");
   bubble.className = "bubble pulse";

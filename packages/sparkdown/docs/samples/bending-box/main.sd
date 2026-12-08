@@ -78,7 +78,7 @@ style frame {
   margin = 0 auto 24px
   color = #111111
   transition = layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)
-  @showing(simultaneous) { width = 92% }
+  @showing(exchange) { width = 92% }
   @showing(phone) {
     min-height = min(340px, 62%)
     transition = layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)
@@ -91,7 +91,7 @@ style box {
   image = ui_box
   @showing(action) { image = ui_box:rim.action }
   @showing(display) { image = ui_box:screen.on }
-  @showing(simultaneous) { image = ui_box:header.on }
+  @showing(exchange) { image = ui_box:header.on }
   @showing(phone) { image = ui_box:shape.phone }
 }
 
@@ -115,7 +115,7 @@ style page {
   padding = 66px 16% 32px 11%
 }
 
-style simultaneous_lines {
+style exchange_lines {
   position = relative
   padding = 64px 12% 40px
 }
