@@ -70,7 +70,7 @@ const SECTIONS = [
   "22.8 An exchange, step by step",
   "22.9 A message thread, step by step",
   "22.10 Casts",
-  "22.11 The editor preview, stepping back, skipping and reduced motion",
+  "22.11 The editor preview, stepping back and skipping",
   "22.12 How the sample differs from the prototype",
 ];
 
