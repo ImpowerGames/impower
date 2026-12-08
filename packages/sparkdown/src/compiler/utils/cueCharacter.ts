@@ -1,4 +1,4 @@
-import { stripDirectiveCodes, writtenText } from "../../display/displayStyle";
+import { writtenText } from "../../display/displayStyle";
 
 export type CharacterNames = Record<string, string>;
 
@@ -40,6 +40,6 @@ export const cueCharacter = (
   if (cue.speaker) {
     return own(cue.speaker);
   }
-  const written = writtenText(stripDirectiveCodes(cue.name)).trim();
+  const written = writtenText(cue.name).trim();
   return own(written) ?? own(names[written] || "");
 };

@@ -49,7 +49,7 @@ import {
   stripStyleCodes,
 } from "../../../display/displayStyle";
 import { forwardBlockDiagnostics } from "../utils/unwrapBlock";
-import type { DisplayCue } from "../../../display/displayCue";
+import { shownCue, type DisplayCue } from "../../../display/displayCue";
 import { cueVariant } from "../../utils/readCue";
 import { wrapInWeave } from "../utils/wrapInWeave";
 import { lowerSparkdownConditionalAlternatorBlock } from "./lowerSparkdownConditionalAlternatorBlock";
@@ -57,12 +57,7 @@ import { opensAlternator } from "../../utils/alternatorDecision";
 import { lowerSparkdownSequentialAlternatorBlock } from "./lowerSparkdownSequentialAlternatorBlock";
 
 const unownedCue = (cue: DisplayCue | undefined): DisplayCue | undefined =>
-  cue && {
-    ...cue,
-    directives: undefined,
-    name: stripDirectiveCodes(cue.name),
-    parenthetical: cue.parenthetical && stripDirectiveCodes(cue.parenthetical),
-  };
+  cue && shownCue(cue);
 
 function buildDisplayCalls(
   parent: SyntaxNode,
@@ -1028,14 +1023,27 @@ function readDisplayCueNodes(
   const variantName = variant && cueVariant(ctx.read(variant.from, variant.to));
   const styled = (from: number, to: number) =>
     readStyledSource(cue, from, to, ctx, true, false);
+  const shownAndPlayed = <F extends "name" | "parenthetical">(
+    field: F,
+    played: string,
+  ) => {
+    const shown = stripDirectiveCodes(played);
+    return shown === played
+      ? { [field]: shown }
+      : { [field]: shown, [`${field}_played`]: played };
+  };
   return {
-    name: name ? styled(name.from, name.to) : "",
+    name: "",
+    ...(name ? shownAndPlayed("name", styled(name.from, name.to)) : {}),
     ...(directives
       ? { directives: styled(directives.from, name?.from ?? directives.to) }
       : {}),
     ...(speaker ? { speaker: ctx.read(speaker.from, speaker.to) } : {}),
     ...(parentheticalOpen && parentheticalClose
-      ? { parenthetical: styled(parentheticalOpen.from, parentheticalClose.to) }
+      ? shownAndPlayed(
+          "parenthetical",
+          styled(parentheticalOpen.from, parentheticalClose.to),
+        )
       : {}),
     ...(variantName ? { variant: variantName } : {}),
   };

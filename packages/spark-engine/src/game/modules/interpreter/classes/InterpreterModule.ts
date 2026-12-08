@@ -15,7 +15,6 @@ import {
   type CarriedDirective,
   scanned,
   spanStyle,
-  stripDirectiveCodes,
   stripStyleCodes,
   stripTagCodes,
   writtenText,
@@ -57,7 +56,7 @@ import type { DirectiveBracket } from "@impower/sparkdown/src/compiler/utils/rea
 import { carryBuiltDirective } from "@impower/sparkdown/src/compiler/utils/carryDirective";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { ownList } from "../../../core/utils/ownEntry";
-import { readDisplayCue, type DisplayCue } from "@impower/sparkdown/src/display/displayCue";
+import { readDisplayCue, shownCue, type DisplayCue } from "@impower/sparkdown/src/display/displayCue";
 import {
   type CharacterNames,
   characterNames,
@@ -74,8 +73,10 @@ export interface InterpreterState {
 
 export interface Cue {
   name: string;
+  name_played?: string;
   directives?: string;
   parenthetical: string;
+  parenthetical_played?: string;
   variant?: string;
   character?: string;
 }
@@ -83,8 +84,19 @@ export interface Cue {
 export interface ShownBox {
   target: string;
   cue?: Cue;
+  cueText?: Record<string, TextInstruction[]>;
   text: TextInstruction[];
 }
+
+const CUE_TARGETS = ["character_name", "character_parenthetical"] as const;
+
+const shownEvents = (events: readonly TextInstruction[]): TextInstruction[] =>
+  events.map((event) => {
+    const copy = { ...event };
+    delete copy.after;
+    delete copy.over;
+    return copy;
+  });
 
 export interface InterpreterMessageMap extends Record<string, any> {}
 
@@ -318,24 +330,32 @@ export class InterpreterModule extends Module<
       characterMap && Object.hasOwn(characterMap, key)
         ? characterMap[key]
         : undefined;
-    const writtenName = writtenText(stripDirectiveCodes(cue.name)).trim();
+    const writtenName = writtenText(cue.name).trim();
     const character = cueCharacter(this.context, this._characterNames, cue);
     const characterObj = character ? ownCharacter(character) : undefined;
     const namedByAlias =
       characterObj &&
       writtenName !== characterObj.$name &&
       writtenName !== characterObj.name;
-    const characterName =
+    const definedName =
       !cue.speaker &&
       !namedByAlias &&
       typeof characterObj?.name === "string" &&
       characterObj.name
-        ? directiveCodes(cue.name) + scanned(characterObj.name)
-        : cue.name;
+        ? scanned(characterObj.name)
+        : undefined;
+    const namePlayed =
+      definedName !== undefined && cue.name_played
+        ? directiveCodes(cue.name_played) + definedName
+        : cue.name_played;
     return {
-      name: characterName,
+      name: definedName ?? cue.name,
+      ...(namePlayed ? { name_played: namePlayed } : {}),
       ...(cue.directives ? { directives: cue.directives } : {}),
       parenthetical: cue.parenthetical ?? "",
+      ...(cue.parenthetical_played
+        ? { parenthetical_played: cue.parenthetical_played }
+        : {}),
       ...(cue.variant ? { variant: cue.variant } : {}),
       character: characterObj?.$name,
     };
@@ -378,7 +398,7 @@ export class InterpreterModule extends Module<
     }
     if (cue?.name || cue?.character) {
       beat.speaker = {
-        name: stripStyleCodes(stripDirectiveCodes(cue.name)).trim(),
+        name: stripStyleCodes(cue.name).trim(),
         parenthetical: stripStyleCodes(cue.parenthetical),
       };
       if (cue.character) beat.speaker.character = cue.character;
@@ -406,14 +426,13 @@ export class InterpreterModule extends Module<
     extend?: { spaces: string },
     source?: ScriptLocation,
     onward = false,
-    ownsDirectives = true,
   ): void {
     this._state.buffer ??= [];
     const defaultTarget = this._targetPrefixMap?.[""] || "";
     const box = this._state.box;
     const ownCue = writtenCue ? this.resolveCue(writtenCue) : undefined;
     const speaks = Boolean(ownCue?.name || ownCue?.character);
-    const directives = (ownsDirectives && ownCue?.directives) || "";
+    const directives = ownCue?.directives ?? "";
     let boxContent = content;
     let boxCue = box?.cue;
     let lifted: { parenthetical: string; rest: string } | null = null;
@@ -454,21 +473,24 @@ export class InterpreterModule extends Module<
     if (cue) {
       options.character = cue.character;
       options.variant = cue.variant;
-      const ownsName = ownsDirectives && cue.name === ownCue?.name;
-      const ownsParenthetical =
-        ownsDirectives &&
-        (cue.parenthetical === ownCue?.parenthetical ||
-          cue.parenthetical === lifted?.parenthetical);
-      if (ownsName) {
-        if (directives || cue.name) {
-          characterNameInstructions = this.parse(directives + cue.name, "character_name", options);
+      const ownName = !carries || speaks ? ownCue : undefined;
+      const parentheticalPlayed = ownCue?.parenthetical
+        ? (ownCue.parenthetical_played ?? ownCue.parenthetical)
+        : carries
+          ? lifted?.parenthetical || undefined
+          : undefined;
+      if (ownName) {
+        const namePlayed = ownName.name_played ?? ownName.name;
+        if (directives || namePlayed) {
+          characterNameInstructions = this.parse(directives + namePlayed, "character_name", options);
         }
       } else {
-        if (cue.name) {
-          characterNameInstructions = this.parse(cue.name, "character_name", {
-            ...options,
-            skipsDirectives: true,
-          });
+        const shownName = box?.cueText?.["character_name"];
+        if (cue.name && shownName) {
+          characterNameInstructions = {
+            text: { character_name: shownEvents(shownName) },
+            end: 0,
+          };
         }
         if (directives) {
           const leading = this.parse(directives, "character_name", options);
@@ -479,12 +501,18 @@ export class InterpreterModule extends Module<
           }
         }
       }
-      if (cue.parenthetical) {
+      const shownParenthetical = box?.cueText?.["character_parenthetical"];
+      if (parentheticalPlayed) {
         characterParentheticalInstructions = this.parse(
-          cue.parenthetical,
+          parentheticalPlayed,
           "character_parenthetical",
-          { ...options, parenthetical: true, skipsDirectives: !ownsParenthetical },
+          { ...options, parenthetical: true },
         );
+      } else if (cue.parenthetical && shownParenthetical) {
+        characterParentheticalInstructions = {
+          text: { character_parenthetical: shownEvents(shownParenthetical) },
+          end: 0,
+        };
       }
     }
     if (content || pause) {
@@ -506,7 +534,7 @@ export class InterpreterModule extends Module<
         const extended: Record<string, number> = {
           [textTarget]: box.text.length,
         };
-        if (cue?.name && stripDirectiveCodes(cue.name) === stripDirectiveCodes(box.cue?.name ?? "")) {
+        if (cue?.name && cue.name === box.cue?.name) {
           extended["character_name"] =
             characterNameInstructions?.text?.["character_name"]?.length ?? 0;
         }
@@ -582,19 +610,23 @@ export class InterpreterModule extends Module<
         this._state.buffer.push(this.cutsceneBeat(cutscene));
       }
       if (extend) {
-        const shown = (contentInstructions.text?.[textTarget] ?? []).map(
-          (event) => {
-            const copy = { ...event };
-            delete copy.after;
-            delete copy.over;
-            return copy;
-          },
-        );
+        const shown = shownEvents(contentInstructions.text?.[textTarget] ?? []);
         for (const space of extend.spaces) {
           shown.push({ control: "show", text: space });
         }
         this._state.box = { target: textTarget, text: shown };
-        if (cue) this._state.box.cue = cue;
+        if (cue) {
+          this._state.box.cue = shownCue(cue);
+          const cueText: Record<string, TextInstruction[]> = {};
+          for (const [cueTarget, instructions] of [
+            [CUE_TARGETS[0], characterNameInstructions],
+            [CUE_TARGETS[1], characterParentheticalInstructions],
+          ] as const) {
+            const events = instructions?.text?.[cueTarget];
+            if (events?.length) cueText[cueTarget] = shownEvents(events);
+          }
+          this._state.box.cueText = cueText;
+        }
       } else if (contentInstructions.text) {
         delete this._state.box;
       }
@@ -701,9 +733,12 @@ export class InterpreterModule extends Module<
       if (cue) routing.character = cue;
     }
     if (tables.length > 0) {
-      this._state.routing = group == null ? routing : { ...routing, group };
+      const remembered = routing.character
+        ? { ...routing, character: shownCue(routing.character) }
+        : routing;
+      this._state.routing =
+        group == null ? remembered : { ...remembered, group };
     }
-    const ownsDirectives = read(routed, "inherit") !== true;
     const extending = tables.findLast((table) => read(table, "extend") === true);
     const extendText = read(extending, "text");
     this.appendBeat(
@@ -722,7 +757,6 @@ export class InterpreterModule extends Module<
         : undefined,
       source,
       onward,
-      ownsDirectives,
     );
   }
 
@@ -1179,12 +1213,10 @@ export class InterpreterModule extends Module<
       const chars = textLine.match(this.CHAR_REGEX);
       if (chars) {
         const playDirective = (chunk: Chunk, next: number): number => {
-          if (!options?.skipsDirectives) {
-            const phrase = { target: chunk.target, chunks: [chunk] };
-            linePhrases.push(phrase);
-            allPhrases.push(phrase);
-            startNewPhrase();
-          }
+          const phrase = { target: chunk.target, chunks: [chunk] };
+          linePhrases.push(phrase);
+          allPhrases.push(phrase);
+          startNewPhrase();
           while (next < chars.length && this.isSpace(chars[next])) {
             next += 1;
           }

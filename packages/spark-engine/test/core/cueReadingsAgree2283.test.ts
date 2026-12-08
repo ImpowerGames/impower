@@ -145,7 +145,12 @@ beforeAll(async () => {
   const resolveCue = interpreter.resolveCue.bind(interpreter);
   interpreter.resolveCue = (table: DisplayCue) => {
     const cue: Cue = resolveCue(table);
-    const written = { ...cue, name: writtenText(cue.name) };
+    const { name_played, parenthetical_played, ...shown } = cue;
+    const written = {
+      ...shown,
+      name: writtenText(name_played ?? cue.name),
+      parenthetical: parenthetical_played ?? cue.parenthetical,
+    };
     seen.push(cue.directives ? { ...written, directives: writtenText(cue.directives).trimEnd() } : written);
     return cue;
   };

@@ -1,24 +1,44 @@
 export interface DisplayCue {
   name: string;
+  name_played?: string;
   directives?: string;
   speaker?: string;
   parenthetical?: string;
+  parenthetical_played?: string;
   variant?: string;
 }
 
 export const DISPLAY_CUE_FIELDS = [
   "name",
+  "name_played",
   "directives",
   "speaker",
   "parenthetical",
+  "parenthetical_played",
   "variant",
 ] as const satisfies readonly (keyof DisplayCue)[];
 
 export const DISPLAY_CUE_TEXT_FIELDS = [
   "name",
+  "name_played",
   "directives",
   "parenthetical",
+  "parenthetical_played",
 ] as const satisfies readonly (keyof DisplayCue)[];
+
+export const DISPLAY_CUE_PLAYED_FIELDS = [
+  "name_played",
+  "directives",
+  "parenthetical_played",
+] as const satisfies readonly (keyof DisplayCue)[];
+
+export function shownCue<T extends Partial<Record<(typeof DISPLAY_CUE_PLAYED_FIELDS)[number], string>>>(
+  cue: T,
+): T {
+  const shown = { ...cue };
+  for (const field of DISPLAY_CUE_PLAYED_FIELDS) delete shown[field];
+  return shown;
+}
 
 export function readDisplayCue(
   table: unknown,

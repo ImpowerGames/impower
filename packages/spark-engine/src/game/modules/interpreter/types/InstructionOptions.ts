@@ -5,5 +5,4 @@ export interface InstructionOptions {
   variant?: string;
   spoken?: boolean;
   parenthetical?: boolean;
-  skipsDirectives?: boolean;
 }

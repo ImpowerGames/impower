@@ -194,6 +194,26 @@ describe("a continued box does not play the parenthetical it carries on (#3195)"
     expect(errors).toEqual([]);
     expect(beats.map((beat) => images([beat]).map((image) => image.assets))).toEqual([[["mia"]], []]);
   });
+
+  test("it shows the cue it carries on as the box showed it, as it does the body, and parses it once", async () => {
+    const parse = vi.spyOn(InterpreterModule.prototype, "parse");
+    try {
+      const { errors, beats } = await textBeatsOf([
+        "  MIA [[show portrait mia]] (very [[show portrait first]] softly): First. .. >",
+        "  .. Second. >",
+      ]);
+      expect(errors).toEqual([]);
+      expect(beats.map(portraits)).toEqual([["first", "mia"], []]);
+      expect(beats.map((beat) => beat.speaker?.name)).toEqual(["MIA", "MIA"]);
+      expect(cueParentheticals(beats)).toEqual(["(very softly)", "(very softly)"]);
+      const cueParses = parse.mock.calls.filter(([, target]) =>
+        ["character_name", "character_parenthetical"].includes(target),
+      );
+      expect(cueParses.map(([, target]) => target)).toEqual(["character_name", "character_parenthetical"]);
+    } finally {
+      parse.mockRestore();
+    }
+  });
 });
 
 describe("a directive in the cue's parenthetical plays on the beat that writes it (#3195)", () => {
