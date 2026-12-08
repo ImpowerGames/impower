@@ -718,8 +718,8 @@ describe("upvalues", () => {
     CallStack.prototype.SetTemporaryVariable = setTemporaryVariable;
   });
 
-  it("are shared by sibling closures, and each pass of a loop closes its own", () => {
-    expect(shown()).toEqual(["Shared 2, looped 123.\n"]);
+  it("are shared by sibling closures, and each pass of a loop closes its own", (context) => {
+    expect(texts(storyBeats(recordedScript(text, context)).beats)).toEqual(["Shared 2, looped 123.\n"]);
   });
 
   it("fails when sibling closures do not share their cell", () => {

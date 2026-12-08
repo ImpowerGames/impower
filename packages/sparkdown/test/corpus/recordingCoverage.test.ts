@@ -122,9 +122,10 @@ describe("the coverage of a test file by the corpus", () => {
   });
 
   test("a line for the whole of a file is refused where every test has a case or a line of its own", () => {
-    const { file } = fileOf({ compiles: "pass" });
-    expect(coverageProblems(corpusRoot, file, [], [wholeLine(PATH)])).toEqual([
-      `unrecorded.jsonl lists the whole of ${PATH}, and every test of its folder has a case or a line of its own.`,
+    const path = "packages/sparkdown/test/runtime/WholeRuntime.test.ts";
+    const { file } = fileOf({ compiles: "pass" }, path);
+    expect(coverageProblems(corpusRoot, file, [], [wholeLine(path)])).toEqual([
+      `unrecorded.jsonl lists the whole of ${path}, and every test of its folder has a case or a line of its own.`,
     ]);
   });
 });
