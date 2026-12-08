@@ -96,7 +96,7 @@ end
 const LINES = ["slight problem", "doors locked", "any ideas"];
 const RED = "rgb(255, 0, 0)";
 
-const open = streamStackBrowser("stream-stack-");
+const { open } = streamStackBrowser();
 
 const near = (actual: number, expected: number, label: string) =>
   expect(Math.abs(actual - expected), `${label}: ${actual} against ${expected}`).toBeLessThan(0.6);

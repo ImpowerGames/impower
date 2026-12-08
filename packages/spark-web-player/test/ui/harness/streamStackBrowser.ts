@@ -12,13 +12,13 @@ export const call = <T = unknown>(page: Page, name: string, ...args: unknown[]):
     { name, args },
   ) as Promise<T>;
 
-export function streamStackBrowser(prefix: string) {
+export function streamStackBrowser() {
   let outDir: string;
   let browser: Browser;
   let css: string;
 
   beforeAll(async () => {
-    outDir = mkdtempSync(join(tmpdir(), prefix));
+    outDir = mkdtempSync(join(tmpdir(), "stream-stack-"));
     await build({
       entryPoints: [resolve(__dirname, "streamStackPage.ts")],
       bundle: true,
@@ -38,15 +38,22 @@ export function streamStackBrowser(prefix: string) {
   afterAll(async () => {
     await browser?.close();
     rmSync(outDir, { recursive: true, force: true });
-  });
+  }, 60_000);
 
-  return async (source: string, reducedMotion: "reduce" | "no-preference" = "no-preference") => {
-    const context = await browser.newContext({ viewport: { width: 640, height: 480 }, reducedMotion });
+  const open = async (
+    source: string,
+    reducedMotion: "reduce" | "no-preference" = "no-preference",
+    frame = "position: relative; width: 640px; height: 480px;",
+    hasTouch = false,
+  ) => {
+    const context = await browser.newContext({ viewport: { width: 640, height: 480 }, reducedMotion, hasTouch });
     const page = await context.newPage();
     page.on("pageerror", (error) => console.error(error.message));
     await page.goto(pathToFileURL(join(outDir, "page.html")).href);
     await page.waitForFunction(() => "stackProbe" in window);
-    await call(page, "start", source, css, "position: relative; width: 640px; height: 480px;");
+    await call(page, "start", source, css, frame);
     return page;
   };
+
+  return { open };
 }

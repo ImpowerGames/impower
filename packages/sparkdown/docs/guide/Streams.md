@@ -89,7 +89,11 @@ style thread {
 }
 ```
 
-`pointer-events = auto` lets the reader scroll the stream with the wheel or a finger. Scroll up to reread, and it stays where you are until you scroll back to the bottom. Under the reader's reduced-motion setting it jumps instead of scrolling smoothly.
+`pointer-events = auto` lets the reader scroll the stream with the wheel or a finger. Scroll up to reread, and it stays where you are until you scroll back to the bottom. Under the reader's reduced-motion setting it jumps instead of scrolling smoothly. A stream with `stack = bottom`, [described below](#stacking-from-the-bottom), scrolls the same way: its first entry can be scrolled into view, it stays at its end as each line lands, and the entries you are rereading stay where they are while a run makes room for its lines and while those lines land. Each new line lands at the bottom, so the stream holds its end without scrolling, even when its style asks for smooth scrolling. An `order` you give the entries can place the newest one above the end, and the stream still holds its end.
+
+While you reread, the stream's own entries keep your place. When the element that scrolls holds other content beside the stream, such as a heading or a footer, and no entry of the stream is in view, that content isn't tracked: a run that makes room in the stream can move it.
+
+Only your own scrolling of the thread decides whether it follows its end: the wheel, a finger, dragging its scrollbar, or a scroll key while the thread has focus. When something else scrolls the thread, such as a button or a resized window, the stream keeps your place and doesn't start following. Scroll the thread to its end yourself to have it follow the newest entry again.
 
 Saves and checkpoints keep the entries. The preview on a line and a step back show the entries the game would have at that line.
 
@@ -149,7 +153,9 @@ A run is every line a stream shows from one wait to the next. The game reads a r
 
 Pictures, sounds and directives written on a line happen when that line starts, not when it is read. Game logic between gathered lines runs before the first of them shows; to make a line wait for that logic, end the line before it with `>`.
 
-Each wait is one step: stepping back from a line after a run returns to the wait before it, and a save taken at a wait loads with the lines shown up to it. The preview on a line inside a run makes room for every gathered line and shows the lines up to the one you picked.
+An empty element beside the stream holds room the same way for the run's next line that writes to it. The line has to be one the stream takes: a line the stream has no template for goes elsewhere, so the run ends before it and nothing holds room for it. A reply strip therefore holds room for a `[send]` reply only when the stream also has a template for that variant, such as `dialogue.bubble.outgoing #variant=send { text }` beside `dialogue.bubble.incoming #variant=receive { text }`. From the start of the run, or from the moment it becomes empty during the run, the element takes the size that line's words will take, with nothing visible, so a reply strip under a thread is already as tall as a reply that wraps, and the messages above it do not move when the reply starts. When the line starts, its words show in the room already there and the element keeps its size. The element plays `@initial` and `@show` when the line starts, not when the room is held, and nothing inside it, such as a rule drawn in a reply strip, shows while the room is held. An element that still holds an earlier line's words gets no room until it is empty, for example when `#clear` empties it. Room is held for words only: a picture written to an element is placed when its line starts. A run that is not gathered holds no room, so with `advance = click` in a layout you opened, the element is written when its line starts; a line before it that ends with `>>` gathers the run through it, and then the element holds its room from that earlier line. In the built-in `exchange` layout the second speaker's name holds its room from the run's first line.
+
+Each wait is one step: stepping back from a line after a run returns to the wait before it, and a save taken at a wait loads with the lines shown up to it. The preview on a line inside a run makes room for every gathered line, holds the room an element beside the stream would hold there, and shows the lines up to the one you picked. A click during a run shows every line up to its wait and leaves no room held.
 
 ### Clearing at each run
 
@@ -248,7 +254,7 @@ The thread has the height of all three bubbles from the start. "slight problem" 
 - At a clear (see [Clearing at each run](#clearing-at-each-run)), the first line of the new run holds its room at the bottom while the carried entries move, and the carried entries go straight to the place just above that room, in line order, in one move. The first line then arrives without moving them, and each later line pushes them up, so they are at the top of the page once the run's last line has landed. The preview on a line inside the run, a step back and a loaded save show the carried entries and the run's lines up to that line at the bottom, with the room for the later lines above them.
 - A click during a run shows the remaining lines at once, settled.
 - Under the reader's reduced-motion setting the entries above jump to their new place, and the new entry fades in without its slide.
-- The built-in `simultaneous` layout fills from the top.
+- The built-in `exchange` layout fills from the top.
 
 ## A cast keeps one entry per character
 

@@ -18,7 +18,10 @@ import { getHiddenUntilAnimation } from "../../../../spark-dom/src/utils/getHidd
 import { getRevealAnimation } from "../../../../spark-dom/src/utils/getRevealAnimation";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
 import { BeatMarks } from "../utils/BeatMarks";
-import { STREAM_RESERVED_ATTRIBUTE } from "../../../../sparkdown/src/compiler/constants/dataAttributeProps";
+import {
+  STREAM_RESERVED_ATTRIBUTE,
+  STREAM_STACK_ATTRIBUTE,
+} from "../../../../sparkdown/src/compiler/constants/dataAttributeProps";
 import type { TextInstruction } from "../../../../spark-engine/src/game/core/types/Instruction";
 import type { Animation } from "../../../../spark-engine/src/game/modules/ui/types/Animation";
 import { AnimateElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
@@ -103,6 +106,31 @@ type WriteDecision =
 type WriteKind = typeof WriteTextMessage.type | typeof WriteImageMessage.type;
 
 const FOLLOW_END_SLACK_PX = 4;
+
+const BOTTOM_STREAM = `[${STREAM_STACK_ATTRIBUTE}="bottom"]`;
+
+const SUBPIXEL_SLACK_PX = 0.5;
+
+const READER_SCROLL_SETTLE_MS = 200;
+
+const SCROLL_KEYS = new Map([
+  ["ArrowUp", -1],
+  ["ArrowDown", 1],
+  ["PageUp", -1],
+  ["PageDown", 1],
+  ["Home", -1],
+  ["End", 1],
+  [" ", 1],
+  ["Spacebar", 1],
+]);
+
+const offsetTopOf = (node: HTMLElement) => {
+  let top = 0;
+  for (let at: HTMLElement | null = node; at; at = at.offsetParent as HTMLElement | null) {
+    top += at.offsetTop;
+  }
+  return top;
+};
 
 type WriteParams = { target: string; instructions: any[]; elements?: string[] };
 
@@ -230,12 +258,23 @@ const STYLE_SCOPE = "spark-web-player #game";
 
 const PLAYER_ELEMENT = "spark-web-player";
 
+const updatedOnly = (el: Element, created: Record<string, unknown> | null | undefined): string[] =>
+  [...(((el as any).__sdUpdatedAttrs as Set<string> | undefined) ?? [])].filter(
+    (name) =>
+      name !== PRESENCE_ATTRIBUTE &&
+      name !== "class" &&
+      name !== "id" &&
+      !(created && name in created) &&
+      el.hasAttribute(name),
+  );
+
 
 const WRITTEN_STATE = [
   "__sdId",
   "__sdRev",
   "__sdCreate",
   "__sdAttrs",
+  "__sdUpdatedAttrs",
   "__sdUpdatedContent",
   "__sdImg",
   "__sdImgRev",
@@ -902,6 +941,7 @@ export default class UIManager extends Manager {
     }
     this._listeners = {};
     this._elements.clear();
+    this._followed.clear();
     this._disposed = true;
     this._unsettledMovies.clear();
     this.clearPreviewReplays();
@@ -944,14 +984,142 @@ export default class UIManager extends Manager {
     this._clearing.clear();
   }
 
+  protected _followed = new Set<HTMLElement>();
+
+  protected holdFollowedPlaces() {
+    for (const el of this._followed) {
+      if (el.isConnected) {
+        (el as any).__sdFollow?.hold();
+      } else {
+        this._followed.delete(el);
+      }
+    }
+  }
+
   protected followEnd(el: HTMLElement) {
     if ((el as any).__sdFollow) {
       return;
     }
-    const follow = { pinned: true, moving: false };
+    let observer: MutationObserver | undefined;
+    const follow: {
+      pinned: boolean;
+      moving: boolean;
+      anchors: { node: HTMLElement; view: number }[];
+      touching: boolean;
+      pressing: boolean;
+      readerUntil: number;
+      toward: number;
+      seen: number;
+      hold: () => void;
+    } = {
+      pinned: true,
+      moving: false,
+      anchors: [],
+      touching: false,
+      pressing: false,
+      readerUntil: -Infinity,
+      toward: 0,
+      seen: el.scrollTop,
+      hold: () => {
+        if (holdsBottom()) {
+          hold(observer?.takeRecords() ?? []);
+        }
+      },
+    };
     (el as any).__sdFollow = follow;
+    this._followed.add(el);
     const atEnd = () =>
       el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_END_SLACK_PX;
+    const view = el.ownerDocument.defaultView;
+    const now = () => view?.performance.now() ?? Date.now();
+    const settle = () => {
+      follow.readerUntil = now() + READER_SCROLL_SETTLE_MS;
+    };
+    const readerScrolling = () => follow.touching || follow.pressing || now() <= follow.readerUntil;
+    const holdsBottom = () =>
+      el.matches(BOTTOM_STREAM) || el.querySelector(`:scope > ${BOTTOM_STREAM}`) != null;
+    const placed = (node: Element) =>
+      Array.from(node.children).filter(
+        (child): child is HTMLElement =>
+          !child.hasAttribute(STREAM_RESERVED_ATTRIBUTE) && "offsetTop" in child,
+      );
+    const entries = () =>
+      el.matches(BOTTOM_STREAM)
+        ? placed(el)
+        : placed(el).flatMap((child) => (child.matches(BOTTOM_STREAM) ? placed(child) : []));
+    const layoutTop = (node: HTMLElement) => offsetTopOf(node) - offsetTopOf(el);
+    const jump = (top: number) => {
+      if (typeof el.scrollTo === "function") {
+        el.scrollTo({ top, behavior: "instant" });
+      } else {
+        el.scrollTop = top;
+      }
+      follow.seen = el.scrollTop;
+    };
+    const laidOut = (node: HTMLElement) => node.getClientRects().length > 0;
+    const remember = () => {
+      const frame = el.getBoundingClientRect();
+      const scale = el.offsetHeight > 0 ? frame.height / el.offsetHeight : 1;
+      const viewTop = frame.top + el.clientTop * scale;
+      const viewBottom = viewTop + el.clientHeight * scale;
+      const seen: { node: HTMLElement; top: number }[] = [];
+      for (const node of entries()) {
+        if (!laidOut(node)) {
+          continue;
+        }
+        const box = node.getBoundingClientRect();
+        if (box.bottom > viewTop && box.top < viewBottom) {
+          seen.push({ node, top: box.top });
+        }
+      }
+      follow.anchors = seen
+        .sort((a, b) => a.top - b.top)
+        .map(({ node }) => ({ node, view: layoutTop(node) - el.scrollTop }));
+    };
+    const holding = (node: HTMLElement) =>
+      node !== el &&
+      el.contains(node) &&
+      !node.hasAttribute(STREAM_RESERVED_ATTRIBUTE) &&
+      laidOut(node);
+    const hold = (records: MutationRecord[]) => {
+      if (!holdsBottom()) {
+        if (follow.pinned && records.some((record) => record.type === "childList")) {
+          toEnd();
+        }
+        return;
+      }
+      const unreported = readerScrolling() && !atEnd() ? el.scrollTop - follow.seen : 0;
+      if (follow.pinned) {
+        if (unreported <= -SUBPIXEL_SLACK_PX) {
+          follow.pinned = false;
+          follow.seen = el.scrollTop;
+          remember();
+          return;
+        }
+        follow.moving = false;
+        jump(el.scrollHeight - el.clientHeight);
+        return;
+      }
+      follow.anchors = follow.anchors.filter((anchor) => holding(anchor.node));
+      const anchor = follow.anchors[0];
+      if (!anchor) {
+        remember();
+        return;
+      }
+      if (Math.abs(unreported) >= SUBPIXEL_SLACK_PX) {
+        anchor.view -= unreported;
+      }
+      const at = layoutTop(anchor.node);
+      const target = at - anchor.view;
+      if (Math.abs(target - el.scrollTop) >= SUBPIXEL_SLACK_PX) {
+        jump(target);
+      } else {
+        follow.seen = el.scrollTop;
+      }
+      for (const kept of follow.anchors) {
+        kept.view = anchor.view + layoutTop(kept.node) - at;
+      }
+    };
     const toEnd = () => {
       const reduce = this.reducesMotion();
       follow.moving = true;
@@ -964,33 +1132,99 @@ export default class UIManager extends Manager {
         follow.moving = false;
       }
     };
-    const reading = () => {
+    const doc = el.ownerDocument;
+    const releases = ["pointerup", "pointercancel"];
+    const unpressed = () => {
+      for (const event of releases) {
+        doc.removeEventListener(event, unpressed, true);
+      }
+      follow.pressing = false;
+      settle();
+    };
+    const reading = (event: Event) => {
       follow.moving = false;
+      if (event.type === "keydown") {
+        const key = event as KeyboardEvent;
+        const toward = SCROLL_KEYS.get(key.key);
+        if (toward === undefined) {
+          return;
+        }
+        follow.toward = key.shiftKey && (key.key === " " || key.key === "Spacebar") ? -1 : toward;
+      }
+      if (event.type === "wheel") {
+        const deltaY = (event as WheelEvent).deltaY;
+        if (deltaY === 0) {
+          return;
+        }
+        follow.toward = Math.sign(deltaY);
+      }
+      if (event.type === "pointerdown") {
+        const press = event as PointerEvent;
+        if (press.target !== el || (press.offsetX < el.clientWidth && press.offsetY < el.clientHeight)) {
+          return;
+        }
+        follow.pressing = true;
+        follow.toward = 0;
+        for (const release of releases) {
+          doc.addEventListener(release, unpressed, { passive: true, capture: true });
+        }
+      }
+      if (event.type === "touchstart") {
+        follow.touching = true;
+        follow.toward = 0;
+      }
+      settle();
+      if (event.type === "wheel" && follow.toward > 0 && atEnd() && holdsBottom()) {
+        follow.pinned = true;
+      }
     };
     for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
       el.addEventListener(event, reading, { passive: true });
     }
+    const lifted = (event: Event) => {
+      if (follow.touching && (event as TouchEvent).touches.length === 0) {
+        follow.touching = false;
+        settle();
+      }
+    };
+    for (const event of ["touchend", "touchcancel"]) {
+      el.addEventListener(event, lifted, { passive: true });
+    }
     el.addEventListener(
       "scroll",
       () => {
+        const moved = el.scrollTop - follow.seen;
+        follow.seen = el.scrollTop;
         if (follow.moving) {
           if (atEnd()) {
             follow.moving = false;
           }
           return;
         }
-        follow.pinned = atEnd();
+        if (holdsBottom()) {
+          if (!readerScrolling() || moved * follow.toward <= -SUBPIXEL_SLACK_PX) {
+            return;
+          }
+          settle();
+          follow.pinned = atEnd() && (follow.pinned || follow.toward >= 0);
+        } else {
+          follow.pinned = atEnd();
+        }
+        if (!follow.pinned && holdsBottom()) {
+          remember();
+        }
       },
       { passive: true },
     );
-    const view = el.ownerDocument.defaultView;
-    const Observer = view?.MutationObserver;
+    const Observer = el.ownerDocument.defaultView?.MutationObserver;
     if (Observer) {
-      new Observer(() => {
-        if (follow.pinned) {
-          toEnd();
-        }
-      }).observe(el, { childList: true, subtree: true });
+      observer = new Observer(hold);
+      observer.observe(el, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: [STREAM_RESERVED_ATTRIBUTE, STREAM_STACK_ATTRIBUTE, "style", "class"],
+      });
     }
   }
 
@@ -1697,6 +1931,7 @@ export default class UIManager extends Manager {
       this._passBegun = false;
       this.sweepReconcile();
     }
+    this.holdFollowedPlaces();
     this._layoutMotion.play(layouts);
     if (before) {
       this.veilMade(params, before);
@@ -2149,6 +2384,8 @@ export default class UIManager extends Manager {
         touched.push(params.content ? existing : existing.parentElement);
       } else if ((existing as any).__sdUpdatedContent && params.content) {
         touched.push(existing);
+      } else if (updatedOnly(existing, params.attributes).length > 0) {
+        touched.push(existing.parentElement);
       }
       if (parent && existing.parentElement !== parent) {
         touched.push(existing.parentElement, parent);
@@ -2250,6 +2487,12 @@ export default class UIManager extends Manager {
         this._presence.settle(el);
         el.removeAttribute(PRESENCE_ATTRIBUTE);
       }
+      if (reused) {
+        for (const name of updatedOnly(el, params.attributes)) {
+          applyAttribute(el, name, null);
+        }
+      }
+      delete (el as any).__sdUpdatedAttrs;
       const sig = createSignature(this._themeKey, params);
       const changed = !reused || (el as any).__sdCreate !== sig;
       if (changed) {
@@ -2365,6 +2608,10 @@ export default class UIManager extends Manager {
         }
         if (params.attributes != undefined) {
           if (params.attributes) {
+            const updated: Set<string> = ((element as any).__sdUpdatedAttrs ??= new Set());
+            for (const name of Object.keys(params.attributes)) {
+              updated.add(name);
+            }
             applyAttributes(element, params.attributes);
             if (element.getAttribute("data-follow") === "end") {
               this.followEnd(element);
@@ -2927,7 +3174,7 @@ export default class UIManager extends Manager {
     decision?: WriteDecision,
     held = false,
   ) {
-    const targetEls = this.writeTargets(target, elements);
+    let targetEls = this.writeTargets(target, elements);
     const stale = this._passBegun
       ? targetEls.filter((el) => this._staleTextTargets.has(el))
       : [];
@@ -2973,6 +3220,25 @@ export default class UIManager extends Manager {
         this.startHeldReveal(targetEls, startTime);
       }
       return;
+    }
+    const resumed =
+      decision === "rebuild" || held || instructions.length === 0
+        ? []
+        : targetEls.filter((el) => (el as any).__sdHeldReveal && holds(el));
+    if (resumed.length > 0) {
+      if (instant) {
+        for (const el of resumed) {
+          delete (el as any).__sdHeldReveal;
+          this.revealAtOnce(el);
+          (el as any).__sdTxtAtOnce = true;
+        }
+      } else {
+        this.startHeldReveal(resumed, startTime);
+      }
+      targetEls = targetEls.filter((el) => !resumed.includes(el));
+      if (targetEls.length === 0) {
+        return;
+      }
     }
     for (const el of targetEls) {
       if (

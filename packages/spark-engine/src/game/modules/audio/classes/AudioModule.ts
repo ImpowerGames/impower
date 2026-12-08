@@ -1,6 +1,7 @@
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { Module } from "../../../core/classes/Module";
+import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import type { AudioInstruction } from "../../../core/types/Instruction";
 import type {
   SettledLoop,
@@ -42,6 +43,17 @@ export interface AudibleLoop {
 
 export interface AudioState {
   channels?: Record<string, ChannelState>;
+}
+
+interface ChannelPlanMark {
+  playingMap: Map<string, Map<string, LoadAudioPlayerParams>>;
+  state: AudioState;
+  plans: number;
+}
+
+interface ChannelPlanState {
+  playing: Map<string, LoadAudioPlayerParams> | undefined;
+  saved: ChannelState | undefined;
 }
 
 export type AudioMessageMap = LoadAudioPlayerMessageMap &
@@ -128,10 +140,18 @@ export class AudioModule extends Module<
 
   protected _sounding = new Map<string, Set<string>>();
 
+  protected _plans = new Map<string, number>();
+
+  protected _carriedLoads = new Map<
+    number,
+    { settled: () => boolean; failed: () => boolean; freeze: () => Set<string> }
+  >();
+
   override onReset() {
     this._channelsCurrentlyPlaying = new Map();
     this._audible = new Map();
     this._sounding = new Map();
+    this._carriedLoads = new Map();
   }
 
   protected _pagePlaying?: Map<string, Map<string, LoadAudioPlayerParams>>;
@@ -295,7 +315,6 @@ export class AudioModule extends Module<
       update: AudioPlayerUpdate;
       data: LoadAudioPlayerParams[];
     }[] = [];
-    const audioToLoad: LoadAudioPlayerParams[] = [];
     const channelState = this._state.channels?.[channel];
     if (channelState?.looping) {
       for (const state of channelState.looping) {
@@ -317,26 +336,75 @@ export class AudioModule extends Module<
               d.cues = cues;
             }
           }
-          audioToLoad.push(d);
           this.setCurrentlyPlaying(channel, update, d);
         }
         restored.push({ update, data: dataArray });
       }
     }
-    await this.loadAllAudio(audioToLoad);
+    const loading = restored.map((entry) => {
+      const load = { ...entry, loaded: false, promise: Promise.resolve() };
+      load.promise = this.loadAllAudio(entry.data).then(() => {
+        load.loaded = true;
+      });
+      return load;
+    });
+    const all = Promise.all(loading.map(({ promise }) => promise));
+    const timeoutSeconds = this._game.module?.assets?.config.restore_timeout ?? 0;
+    if (timeoutSeconds > 0) {
+      await Promise.race([
+        all,
+        new Promise<void>((resolve) =>
+          this.context.system.setTimeout(resolve, timeoutSeconds * 1000),
+        ),
+      ]);
+    } else {
+      await all;
+    }
     if (this.superseded(epoch)) {
       return;
     }
-    const playing = this._channelsCurrentlyPlaying.get(channel);
+    const startable = ({
+      update,
+      data,
+    }: (typeof loading)[number]): AudioPlayerUpdate | undefined => {
+      const playing = this._channelsCurrentlyPlaying.get(channel);
+      if (
+        data.length > 0 &&
+        !data.some((d) => d.key && playing?.has(d.key))
+      ) {
+        return undefined;
+      }
+      if (!update.key) {
+        return update;
+      }
+      const held = this.loopsHeld().get(channel);
+      if (!held?.has(update.key)) {
+        return undefined;
+      }
+      return { ...update, to: held.get(update.key) ?? 1 };
+    };
     this.update(
       channel,
-      restored
-        .filter(
-          ({ data }) =>
-            data.length === 0 || data.some((d) => d.key && playing?.has(d.key)),
-        )
-        .map(({ update }) => update),
+      loading
+        .filter(({ loaded }) => loaded)
+        .map(startable)
+        .filter((update): update is AudioPlayerUpdate => update != null),
     );
+    for (const late of loading.filter(({ loaded }) => !loaded)) {
+      void late.promise.then(() => {
+        if (
+          this.superseded(epoch) ||
+          (late.update.key &&
+            this._audible.get(channel)?.get(late.update.key)?.looping)
+        ) {
+          return;
+        }
+        const update = startable(late);
+        if (update) {
+          this.update(channel, [update]);
+        }
+      });
+    }
   }
 
   protected noteSounding(channel: string, updates: AudioPlayerUpdate[]): void {
@@ -420,7 +488,7 @@ export class AudioModule extends Module<
     return mixerName || channel || "";
   }
 
-  protected async loadAudio(data: LoadAudioPlayerParams): Promise<void> {
+  protected async loadAudio(data: LoadAudioPlayerParams): Promise<boolean> {
     const mixer = this.getMixerName(data.channel);
     const mixerGain = this.context?.mixer?.[mixer]?.gain ?? 1;
     const sampleRate = this._sampleRate;
@@ -436,8 +504,14 @@ export class AudioModule extends Module<
             held: true,
           }),
         );
-        if (!answer?.needsSamples || this._game.connection.epoch !== epoch) {
-          return;
+        if (!answer) {
+          return false;
+        }
+        if (!answer.needsSamples) {
+          return true;
+        }
+        if (this._game.connection.epoch !== epoch) {
+          return false;
         }
         this._pageHolds.delete(held);
       }
@@ -456,11 +530,12 @@ export class AudioModule extends Module<
       if (loaded && this._game.connection.epoch === epoch) {
         this._pageHolds.set(held, epoch);
       }
-      return;
+      return loaded != null;
     }
-    await this.emitSettled(
+    const loaded = await this.emitSettled(
       LoadAudioPlayerMessage.type.request({ ...data, mixer, mixerGain }),
     );
+    return loaded != null;
   }
 
   protected async loadAllAudio(
@@ -689,24 +764,23 @@ export class AudioModule extends Module<
       update.control === "await" ||
       (update.control === "start" && !update.loop)
     ) {
+      const saved = ownEntry(this._state.channels, channel);
       if (data?.key) {
-        const existingUpdateIndex = this._state.channels?.[
-          channel
-        ]?.looping?.findIndex((s) => s.key === data.key);
+        const existingUpdateIndex = saved?.looping?.findIndex(
+          (s) => s.key === data.key,
+        );
         if (existingUpdateIndex != null && existingUpdateIndex >= 0) {
-          this._state.channels?.[channel]?.looping?.splice(
-            existingUpdateIndex,
-            1,
-          );
+          saved?.looping?.splice(existingUpdateIndex, 1);
         }
       } else {
-        delete this._state.channels?.[channel]?.looping;
+        delete saved?.looping;
       }
     } else {
       if (data?.key) {
-        const existingUpdate = this._state.channels?.[channel]?.looping?.find(
-          (s) => s.key === data.key,
-        );
+        const existingUpdate = ownEntry(
+          this._state.channels,
+          channel,
+        )?.looping?.find((s) => s.key === data.key);
         if (existingUpdate) {
           if (data.syncedTo != null) {
             existingUpdate.syncedTo ??= data.syncedTo;
@@ -716,9 +790,11 @@ export class AudioModule extends Module<
           }
         } else if (update.control === "start") {
           this._state.channels ??= {};
-          this._state.channels[channel] ??= {};
-          this._state.channels[channel].looping ??= [];
-          this._state.channels[channel].looping.push({
+          const saved =
+            ownEntry(this._state.channels, channel) ??
+            setOwnEntry(this._state.channels, channel, {});
+          saved.looping ??= [];
+          saved.looping.push({
             key: data.key,
             syncedTo: data.syncedTo,
             to: update.to,
@@ -750,28 +826,178 @@ export class AudioModule extends Module<
     autoTrigger = false,
   ): number {
     const { audioToLoad, updates } = this.plan(channel, sequence);
+    return this.scheduleTrigger(channel, audioToLoad, () => updates, autoTrigger);
+  }
+
+  scheduleWithCarried(
+    channel: string,
+    carried: AudioInstruction[],
+    sequence: AudioInstruction[],
+  ): number {
+    const before = this.channelPlanState(channel);
+    const carriedPlans = carried.map((event) => this.plan(channel, [event]));
+    const { audioToLoad, updates } = this.plan(channel, sequence);
+    const planned = this.channelPlanMark(channel);
+    const startedKeys = (planUpdates: AudioPlayerUpdate[]) =>
+      planUpdates.flatMap((u) => (u.control === "start" && u.key ? [u.key] : []));
+    const carriedStarts = new Set(carriedPlans.flatMap((p) => startedKeys(p.updates)));
+    const ownStarts = new Set(startedKeys(updates));
+    const ownAudioToLoad = new Set(
+      Array.from(audioToLoad).filter(
+        (d) => !carriedStarts.has(d.key) || ownStarts.has(d.key),
+      ),
+    );
+    const loads = new Map<string, { loaded: boolean; settled: boolean }>();
+    for (const { audioToLoad: carriedAudio } of carriedPlans) {
+      for (const d of carriedAudio) {
+        if (loads.has(d.key)) {
+          continue;
+        }
+        const load = { loaded: false, settled: false };
+        loads.set(d.key, load);
+        if (!this.context.system.simulating) {
+          this.loadAudio(d).then((loaded) => {
+            load.loaded = loaded !== false;
+            load.settled = true;
+          });
+        }
+      }
+    }
+    let frozen: Set<string> | null = null;
+    const freeze = () => {
+      frozen ??= new Set(
+        Array.from(loads).flatMap(([key, load]) => (load.loaded ? [key] : [])),
+      );
+      return frozen;
+    };
+    let id = 0;
+    const updatesToSend = () => {
+      this._carriedLoads.delete(id);
+      const kept = freeze();
+      if (kept.size === loads.size) {
+        return [...carriedPlans.flatMap((p) => p.updates), ...updates];
+      }
+      const included = (d: LoadAudioPlayerParams) =>
+        !loads.has(d.key) || kept.has(d.key) || ownStarts.has(d.key);
+      const keptCarried = carried.filter(
+        (_, i) =>
+          carriedPlans[i]!.audioToLoad.size === 0 ||
+          Array.from(carriedPlans[i]!.audioToLoad).some(included),
+      );
+      if (this.channelPlanMarkIs(channel, planned)) {
+        this.restoreChannelPlanState(channel, before);
+        const replanned = this.plan(channel, [...keptCarried, ...sequence], included);
+        this._game.updateCheckpointState(this);
+        return replanned.updates;
+      }
+      return [
+        ...carriedPlans.flatMap((p) =>
+          Array.from(p.audioToLoad).every(included) ? p.updates : [],
+        ),
+        ...updates,
+      ];
+    };
+    id = this.scheduleTrigger(channel, ownAudioToLoad, updatesToSend, false);
+    this._carriedLoads.set(id, {
+      settled: () => Array.from(loads.values()).every((load) => load.settled),
+      failed: () =>
+        Array.from(loads.values()).some((load) => load.settled && !load.loaded),
+      freeze,
+    });
+    return id;
+  }
+
+  carriedLoadsSettled(triggerId: number): boolean {
+    return this._carriedLoads.get(triggerId)?.settled() ?? true;
+  }
+
+  carriedLoadFailed(triggerId: number): boolean {
+    return this._carriedLoads.get(triggerId)?.failed() ?? false;
+  }
+
+  endCarriedWait(triggerIds: number[]): void {
+    for (const id of triggerIds) {
+      this._carriedLoads.get(id)?.freeze();
+    }
+  }
+
+  protected scheduleTrigger(
+    channel: string,
+    audioToLoad: Set<LoadAudioPlayerParams>,
+    updatesToSend: () => AudioPlayerUpdate[],
+    autoTrigger: boolean,
+  ): number {
     const id = this.nextTriggerId();
     if (this.context.system.simulating) {
-      this.enableTrigger(id);
       return id;
     }
     const trigger = (time?: number) => {
-      this.update(channel, updates, time);
+      this.update(channel, updatesToSend(), time);
     };
     const epoch = this._game.connection.epoch;
     this.loadAllAudio(Array.from(audioToLoad)).then(() => {
       this.enableTrigger(id, trigger);
-      if (autoTrigger && !this.superseded(epoch)) {
-        trigger();
+      if (!autoTrigger) {
+        return;
+      }
+      if (this.superseded(epoch)) {
+        this._triggerReady.delete(id);
+      } else {
+        this.trigger(id);
       }
     });
     return id;
   }
 
+  protected channelPlanMark(channel: string): ChannelPlanMark {
+    return {
+      playingMap: this._channelsCurrentlyPlaying,
+      state: this._state,
+      plans: this._plans.get(channel) ?? 0,
+    };
+  }
+
+  protected channelPlanMarkIs(channel: string, mark: ChannelPlanMark) {
+    return (
+      this._channelsCurrentlyPlaying === mark.playingMap &&
+      this._state === mark.state &&
+      (this._plans.get(channel) ?? 0) === mark.plans
+    );
+  }
+
+  protected channelPlanState(channel: string): ChannelPlanState {
+    const playing = this._channelsCurrentlyPlaying.get(channel);
+    const saved = ownEntry(this._state.channels, channel);
+    return {
+      playing: playing ? new Map(playing) : undefined,
+      saved: saved ? JSON.parse(JSON.stringify(saved)) : undefined,
+    };
+  }
+
+  protected restoreChannelPlanState(channel: string, before: ChannelPlanState) {
+    if (before.playing) {
+      this._channelsCurrentlyPlaying.set(channel, new Map(before.playing));
+    } else {
+      this._channelsCurrentlyPlaying.delete(channel);
+    }
+    if (before.saved) {
+      this._state.channels ??= {};
+      setOwnEntry(
+        this._state.channels,
+        channel,
+        JSON.parse(JSON.stringify(before.saved)),
+      );
+    } else if (this._state.channels) {
+      delete this._state.channels[channel];
+    }
+  }
+
   protected plan(
     channel: string,
     sequence: AudioInstruction[],
+    included: (d: LoadAudioPlayerParams) => boolean = () => true,
   ): { audioToLoad: Set<LoadAudioPlayerParams>; updates: AudioPlayerUpdate[] } {
+    this._plans.set(channel, (this._plans.get(channel) ?? 0) + 1);
     const audioToLoad = new Set<LoadAudioPlayerParams>();
     const updates: AudioPlayerUpdate[] = [];
     for (const e of sequence) {
@@ -813,8 +1039,13 @@ export class AudioModule extends Module<
       }
       if (event.assets && event.assets.length > 0) {
         for (const d of this.getAllAudioData(channel, event.assets)) {
-          audioToLoad.add(d);
+          if (!included(d)) {
+            continue;
+          }
           const update = this.process(channel, event, d);
+          if (update.control !== "stop") {
+            audioToLoad.add(d);
+          }
           this.setCurrentlyPlaying(channel, update, d);
           this.saveChannelState(channel, update, d);
           updates.push(update);

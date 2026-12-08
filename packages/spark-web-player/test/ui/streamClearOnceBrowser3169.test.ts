@@ -79,7 +79,7 @@ const CARRIED = "Anything you can do about it?";
 const FIRST = "maybe";
 const LAST = "could try picking it";
 
-const open = streamStackBrowser("stream-clear-once-");
+const { open } = streamStackBrowser();
 
 const near = (actual: number, expected: number, label: string) =>
   expect(Math.abs(actual - expected), `${label}: ${actual} against ${expected}`).toBeLessThan(0.6);

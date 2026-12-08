@@ -13,8 +13,8 @@ describe("@variant(name) and @speaker(name) compile to marks on the game's root 
     expect(written("@speaker(bunny)")).toBe(':where([data-line-speaker="bunny"]) &');
     expect(written("@speaker(bunny@night)")).toBe(':where([data-line-speaker="bunny@night"]) &');
     expect(written("@variant(left) @hovered")).toBe(':where([data-line-variant="left"]) &:hover');
-    expect(written("@showing(simultaneous) @variant(left)")).toBe(
-      ':where([data-showing~="simultaneous"][data-line-variant="left"]) &',
+    expect(written("@showing(exchange) @variant(left)")).toBe(
+      ':where([data-showing~="exchange"][data-line-variant="left"]) &',
     );
   });
 

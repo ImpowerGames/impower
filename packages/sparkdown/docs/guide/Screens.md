@@ -224,7 +224,7 @@ style frame {
   width = 70%
   min-height = 160px
   transition = layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)
-  @showing(simultaneous) { width = 92% }
+  @showing(exchange) { width = 92% }
   @showing(phone) {
     min-height = min(340px, 62%)
     transition = layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)
@@ -237,12 +237,12 @@ style box {
   image = ui_box
   @showing(action) { image = ui_box:rim.action }
   @showing(display) { image = ui_box:screen.on }
-  @showing(simultaneous) { image = ui_box:header.on }
+  @showing(exchange) { image = ui_box:header.on }
   @showing(phone) { image = ui_box:shape.phone }
 }
 ```
 
-`box` fills the frame, and `slot` places the open layout's text over it. A dialogue line shows `ui_box` with its defaults. An action line, a line written with `@display:`, an exchange of `[left]` and `[right]` lines in the built-in `simultaneous` layout ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)) and a `[receive]` or `[send]` line in `phone` each make one `@showing` block hold, and that block names the whole picture to show. Only one of these layouts is open at a time, so only one block holds. The frame widens for the exchange and grows taller for the phone, to 340 pixels or 62% of the screen's height, whichever is smaller, through its `layout` transition ([Animating place and size](./StyleProps.md#animating-place-and-size-with-layout)), and the picture stretches with it. The sample also gives `dialogue` and `action` layouts of their own, so that their text sits on the paper.
+`box` fills the frame, and `slot` places the open layout's text over it. A dialogue line shows `ui_box` with its defaults. An action line, a line written with `@display:`, an exchange of `[left]` and `[right]` lines in the built-in `exchange` layout ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)) and a `[receive]` or `[send]` line in `phone` each make one `@showing` block hold, and that block names the whole picture to show. Only one of these layouts is open at a time, so only one block holds. The frame widens for the exchange and grows taller for the phone, to 340 pixels or 62% of the screen's height, whichever is smaller, through its `layout` transition ([Animating place and size](./StyleProps.md#animating-place-and-size-with-layout)), and the picture stretches with it. The sample also gives `dialogue` and `action` layouts of their own, so that their text sits on the paper.
 
 #### The bends
 

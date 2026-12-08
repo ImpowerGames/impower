@@ -2776,6 +2776,17 @@ export class Game<T extends M = {}> {
     this._coordinator = null;
   }
 
+  updateCheckpointState(module: object): void {
+    const name = this._moduleNames.find((k) => this._modules[k] === module);
+    if (name && this._checkpoints.length > 0) {
+      this._checkpoints.replaceModuleState(
+        this._checkpoints.length - 1,
+        name,
+        this._modules[name]!.state,
+      );
+    }
+  }
+
   checkpoint(): void {
     this._checkpoints.capture();
     this._checkpointStepCursors.length = this._checkpoints.length;

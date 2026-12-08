@@ -1,22 +1,5 @@
-import { Game } from "../../../../spark-engine/src/game/core/classes/Game";
 import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
-import { AssetCache } from "../../../src/app/assets/AssetCache";
-import { AudioClock } from "../../../src/app/AudioClock";
-import { Manager } from "../../../src/app/Manager";
-import { MessageRouter } from "../../../src/app/MessageRouter";
-import AssetManager from "../../../src/app/managers/AssetManager";
-import UIManager from "../../../src/app/managers/UIManager";
-import { SparkdownCompiler } from "../../../../sparkdown/src/compiler/classes/SparkdownCompiler";
-
-const MAIN_URI = "inmemory:///main.sd";
-
-class SilentManager extends Manager {
-  override async onReceiveRequest(msg: { method: string }) {
-    return msg.method.startsWith("audio/") || msg.method.startsWith("world/")
-      ? { result: null }
-      : undefined;
-  }
-}
+import { bootPlayer, flush } from "./playerBoot";
 
 interface EntrySample {
   text: string;
@@ -43,12 +26,6 @@ interface Sample {
 let game: any;
 let ui: any;
 
-const flush = async (rounds = 10) => {
-  for (let i = 0; i < rounds; i += 1) {
-    await Promise.resolve();
-  }
-};
-
 const coordinator = () => game?._coordinator;
 
 const shown = (): string =>
@@ -63,84 +40,11 @@ async function tick(ms: number) {
   await frame();
 }
 
-function compile(source: string) {
-  const compiler = new SparkdownCompiler();
-  compiler.configure({
-    useBuiltinsPrelude: true,
-    seedBuiltinsIntoStory: true,
-    files: [
-      {
-        uri: MAIN_URI,
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ] as never,
-  });
-  return compiler.compile({ textDocument: { uri: MAIN_URI } }).program;
-}
-
 async function start(source: string, css: string, frame: string) {
-  const program = compile(source);
-  document.body.innerHTML = `<style>${css}</style><spark-web-player><div id="game" style="${frame}"><div id="game-ui" style="position: absolute; inset: 0;"></div></div></spark-web-player>`;
-  const overlay = document.getElementById("game-ui") as HTMLElement;
-  const pending: Function[] = [];
-  game = new Game({
-    program,
-    previewFrom: { file: MAIN_URI, line: 0 },
-    composeBeats: true,
-    now: () => 0,
-    setTimeout: ((fn: Function, ms?: number, ...args: unknown[]) => {
-      if (ms != null && ms > 0) {
-        pending.push(() => fn(...args));
-        return pending.length;
-      }
-      fn(...args);
-      return 0;
-    }) as never,
-  } as never);
-  game.module.ui._reactive = true;
-  let router: MessageRouter;
-  const app: any = {
-    overlay,
-    emit: (message: unknown) => game.connection.receive(structuredClone(message)),
-    assetCache: new AssetCache({
-      createImage: () => {
-        const target: any = { onload: null, onerror: null, naturalWidth: 10, naturalHeight: 10 };
-        let src = "";
-        Object.defineProperty(target, "src", {
-          get: () => src,
-          set: (value: string) => {
-            src = value;
-            queueMicrotask(() => target.onload?.call(target, {}));
-          },
-        });
-        return target;
-      },
-    }),
-    audioClock: new AudioClock(0, () => 0),
-    audio: { decodeAudioBuffer: async () => null, playingKeys: () => [] },
-  };
-  app.answer = (message: unknown, work: Promise<unknown>) => router.answer(message as never, work as never);
-  ui = new UIManager(app);
-  const assets = new AssetManager(app);
-  void assets.onInit();
-  const silent = new SilentManager(app);
-  router = new MessageRouter(
-    () => [ui, assets, silent] as never,
-    (message) => game.connection.receive(structuredClone(message)),
-  );
-  await game.connect((msg: unknown) => router.receive(structuredClone(msg) as never));
-  await flush(30);
-  watchMotion();
-  game.module.ui.sweepReconcile();
-  await flush(30);
-  game.context.system.previewing = undefined;
-  game.start();
-  await flush(30);
+  ({ game, ui } = await bootPlayer(source, css, frame, (booted) => {
+    ui = booted;
+    watchMotion();
+  }));
   for (let i = 0; i < 10 && !shown(); i += 1) {
     await tick(0);
   }
@@ -245,7 +149,10 @@ async function across(text: string) {
       shown() === text &&
       entry &&
       getComputedStyle(entry).visibility === "visible" &&
-      document.getAnimations().length === 0
+      Number(getComputedStyle(entry).opacity) === 1 &&
+      entriesOf().every((el) =>
+        el.getAnimations().every((animation) => animation.playState !== "running"),
+      )
     ) {
       break;
     }
@@ -336,8 +243,220 @@ function hiddenMove(markup: string) {
   return result;
 }
 
+const scrollerOf = () => {
+  const stream = document.querySelector<HTMLElement>("#game-ui .stream")!;
+  return ["auto", "scroll"].includes(getComputedStyle(stream).overflowY) ? stream : stream.parentElement!;
+};
+
+interface ScrollSample {
+  shown: string;
+  top: number;
+  height: number;
+  client: number;
+  atEnd: boolean;
+  entries: { text: string; top: number; bottom: number; visibility: string; reserved: boolean }[];
+}
+
+function scrolled(): ScrollSample {
+  const el = scrollerOf();
+  const box = el.getBoundingClientRect();
+  return {
+    shown: shown(),
+    top: el.scrollTop,
+    height: el.scrollHeight,
+    client: el.clientHeight,
+    atEnd: el.scrollHeight - el.scrollTop - el.clientHeight <= 1,
+    entries: entriesOf().map((entry) => {
+      const rect = entry.getBoundingClientRect();
+      return {
+        text: textOf(entry),
+        top: rect.top - box.top,
+        bottom: rect.bottom - box.top,
+        visibility: getComputedStyle(entry).visibility,
+        reserved: entry.hasAttribute("data-stream-reserved"),
+      };
+    }),
+  };
+}
+
+async function still() {
+  const el = scrollerOf();
+  let last = Number.NaN;
+  let steady = 0;
+  for (let i = 0; i < 300 && steady < 5; i += 1) {
+    await frame();
+    steady = el.scrollTop === last ? steady + 1 : 0;
+    last = el.scrollTop;
+  }
+  return scrolled();
+}
+
+async function read(top: number) {
+  const el = scrollerOf();
+  el.dispatchEvent(new WheelEvent("wheel", { deltaY: top - el.scrollTop }));
+  el.scrollTo({ top, behavior: "instant" });
+  return still();
+}
+
+function streamEntry(index: number, text: string) {
+  const el = scrollerOf();
+  const stream = document.querySelectorAll<HTMLElement>("#game-ui .stream")[index]!;
+  const entry = Array.from(stream.children).find((child) => textOf(child) === text);
+  return {
+    scrollTop: el.scrollTop,
+    top: entry ? entry.getBoundingClientRect().top - el.getBoundingClientRect().top : null,
+    visibility: entry ? getComputedStyle(entry).visibility : null,
+    reserved: stream.querySelectorAll(":scope > [data-stream-reserved]").length,
+  };
+}
+
+function box(selector: string) {
+  const el = scrollerOf();
+  const target = document.querySelector<HTMLElement>(`#game-ui ${selector}`);
+  return {
+    scrollTop: el.scrollTop,
+    atEnd: el.scrollHeight - el.scrollTop - el.clientHeight <= 1,
+    top: target ? target.getBoundingClientRect().top - el.getBoundingClientRect().top : null,
+  };
+}
+
+async function hide(index: number, text: string) {
+  const stream = document.querySelectorAll<HTMLElement>("#game-ui .stream")[index]!;
+  const entry = Array.from(stream.children).find((child) => textOf(child) === text) as HTMLElement;
+  entry.style.display = "none";
+  return still();
+}
+
+async function resize(height: number) {
+  const rule = document.createElement("style");
+  rule.textContent = `#game-ui .thread { height: ${height}px !important; }`;
+  document.head.append(rule);
+  return still();
+}
+
+async function quiet(ms: number) {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+  return still();
+}
+
+async function hostScroll(top: number) {
+  scrollerOf().scrollTo({ top, behavior: "instant" });
+  return still();
+}
+
+async function wheelThenHold(deltaY: number) {
+  const el = scrollerOf();
+  el.dispatchEvent(new WheelEvent("wheel", { deltaY }));
+  el.scrollTop += deltaY;
+  (el as any).__sdFollow.hold();
+  const held = el.scrollTop;
+  return { held, settled: await still() };
+}
+
+async function wheel(deltaY: number) {
+  scrollerOf().dispatchEvent(new WheelEvent("wheel", { deltaY }));
+  return still();
+}
+
+const releaseListeners = new Map<string, Set<unknown>>([
+  ["pointerup", new Set()],
+  ["pointercancel", new Set()],
+]);
+const addDocumentListener = document.addEventListener.bind(document);
+const removeDocumentListener = document.removeEventListener.bind(document);
+document.addEventListener = ((type: string, listener: EventListener, options?: AddEventListenerOptions) => {
+  releaseListeners.get(type)?.add(listener);
+  addDocumentListener(type, listener, options);
+}) as typeof document.addEventListener;
+document.removeEventListener = ((type: string, listener: EventListener, options?: EventListenerOptions) => {
+  releaseListeners.get(type)?.delete(listener);
+  removeDocumentListener(type, listener, options);
+}) as typeof document.removeEventListener;
+
+const documentReleases = () => [...releaseListeners.values()].reduce((count, set) => count + set.size, 0);
+
+function pressScrollbar() {
+  const el = scrollerOf();
+  const rect = el.getBoundingClientRect();
+  const clientX = rect.left + el.clientLeft + el.clientWidth + 1;
+  el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX, clientY: rect.top + 10 }));
+  return documentReleases();
+}
+
+function releasePress() {
+  scrollerOf().dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  return documentReleases();
+}
+
+async function wheelThenReserve(deltaY: number, room: number) {
+  const el = scrollerOf();
+  const stream = document.querySelector<HTMLElement>("#game-ui .stream")!;
+  const before = el.scrollTop;
+  el.dispatchEvent(new WheelEvent("wheel", { deltaY }));
+  const reserved = document.createElement("div");
+  reserved.setAttribute("data-stream-reserved", "");
+  reserved.style.flex = `0 0 ${room}px`;
+  reserved.style.visibility = "hidden";
+  stream.append(reserved);
+  const settled = await still();
+  reserved.remove();
+  return { before, settled };
+}
+
+async function readThen(top: number, then: "host" | "resize", value: number) {
+  const el = scrollerOf();
+  const started = performance.now();
+  el.dispatchEvent(new WheelEvent("wheel", { deltaY: top - el.scrollTop }));
+  el.scrollTo({ top, behavior: "instant" });
+  await frame();
+  const read = el.scrollTop;
+  if (then === "host") {
+    el.scrollTo({ top: value, behavior: "instant" });
+  } else {
+    const rule = document.createElement("style");
+    rule.textContent = `#game-ui .thread { height: ${value}px !important; }`;
+    document.head.append(rule);
+  }
+  await frame();
+  const elapsed = performance.now() - started;
+  return { read, elapsed, settled: await still() };
+}
+
+async function follow(text: string) {
+  const samples: ScrollSample[] = [];
+  const landed = () =>
+    entriesOf().some((el) => textOf(el) === text && getComputedStyle(el).visibility === "visible");
+  for (let elapsed = 0; elapsed < 60000 && !landed(); elapsed += 20) {
+    await tick(20);
+    samples.push(scrolled());
+  }
+  if (!landed()) {
+    throw new Error(`never landed "${text}", at "${shown()}"`);
+  }
+  await finish();
+  samples.push(await still());
+  return samples;
+}
+
 (window as unknown as { stackProbe: unknown }).stackProbe = {
   across,
+  streamEntry,
+  documentReleases,
+  pressScrollbar,
+  releasePress,
+  wheelThenReserve,
+  readThen,
+  box,
+  wheel,
+  hostScroll,
+  wheelThenHold,
+  quiet,
+  hide,
+  resize,
+  scrolled,
+  still,
+  read,
+  follow,
   hiddenMove,
   evaluate,
   until,
