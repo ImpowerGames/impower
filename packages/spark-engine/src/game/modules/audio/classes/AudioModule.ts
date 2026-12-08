@@ -43,7 +43,7 @@ export interface AudibleLoop {
 
 interface TriggerLoad {
   audio: LoadAudioPlayerParams[];
-  reloadAlso?: () => LoadAudioPlayerParams[];
+  reloadAlso?: () => void;
   fire: (time?: number) => void;
   epoch: number;
 }
@@ -882,14 +882,11 @@ export class AudioModule extends Module<
     }
     let frozen: Set<string> | null = null;
     const reloadCarried = () => {
-      if (frozen) {
-        const kept = frozen;
-        return Array.from(carriedAudio.values()).filter((d) => kept.has(d.key));
-      }
       for (const d of carriedAudio.values()) {
-        loadCarried(d);
+        if (!frozen || frozen.has(d.key)) {
+          loadCarried(d);
+        }
       }
-      return [];
     };
     const freeze = () => {
       frozen ??= new Set(
@@ -900,7 +897,9 @@ export class AudioModule extends Module<
     let id = 0;
     const updatesToSend = () => {
       this._carriedLoads.delete(id);
-      const kept = freeze();
+      const kept = new Set(
+        Array.from(freeze()).filter((key) => loads.get(key)?.loaded),
+      );
       if (kept.size === loads.size) {
         return [...carriedPlans.flatMap((p) => p.updates), ...updates];
       }
@@ -959,7 +958,7 @@ export class AudioModule extends Module<
     audioToLoad: Set<LoadAudioPlayerParams>,
     updatesToSend: () => AudioPlayerUpdate[],
     autoTrigger: boolean,
-    reloadAlso?: () => LoadAudioPlayerParams[],
+    reloadAlso?: () => void,
   ): number {
     const id = this.nextTriggerId();
     if (this.context.system.simulating) {
@@ -987,19 +986,15 @@ export class AudioModule extends Module<
       epoch: this._game.connection.epoch,
     };
     this._triggerLoads.set(id, pending);
-    this.loadTrigger(id, pending, pending.audio);
+    this.loadTrigger(id, pending);
     return id;
   }
 
-  protected loadTrigger(
-    id: number,
-    pending: TriggerLoad,
-    audio: LoadAudioPlayerParams[],
-  ): void {
+  protected loadTrigger(id: number, pending: TriggerLoad): void {
     const epoch = this._game.connection.epoch;
     pending.epoch = epoch;
     this._triggerReady.delete(id);
-    this.loadAllAudio(audio).then(() => {
+    this.loadAllAudio(pending.audio).then(() => {
       if (
         this._triggerLoads.get(id) === pending &&
         pending.epoch === epoch &&
@@ -1013,23 +1008,22 @@ export class AudioModule extends Module<
   override isReady(triggerId: number): boolean {
     const pending = this._triggerLoads.get(triggerId);
     if (pending && this.superseded(pending.epoch)) {
-      this.loadTrigger(triggerId, pending, [
-        ...pending.audio,
-        ...(pending.reloadAlso?.() ?? []),
-      ]);
+      pending.reloadAlso?.();
+      this.loadTrigger(triggerId, pending);
       return false;
     }
     return super.isReady(triggerId);
   }
 
   override trigger(triggerId: number, time?: number): void {
+    if (!super.isReady(triggerId)) {
+      return;
+    }
     const pending = this._triggerLoads.get(triggerId);
-    if (pending && super.isReady(triggerId)) {
-      this._triggerLoads.delete(triggerId);
-      if (this.superseded(pending.epoch)) {
-        this._triggerReady.delete(triggerId);
-        return;
-      }
+    this._triggerLoads.delete(triggerId);
+    if (pending && this.superseded(pending.epoch)) {
+      this._triggerReady.delete(triggerId);
+      return;
     }
     super.trigger(triggerId, time);
   }

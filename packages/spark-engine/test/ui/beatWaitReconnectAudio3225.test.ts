@@ -281,41 +281,75 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
     expect(audio.carriedLoadFailed(id)).toBe(false);
   });
 
-  test("a carried sound the line kept is loaded on the new page before the line is ready", async () => {
+  test.each([
+    ["answers", ["beep", "boop"]],
+    ["never answers", ["beep"]],
+    ["fails", ["beep"]],
+  ] as const)(
+    "a carried sound the line kept starts with the line only once the new page loads it, without holding the line, when that page %s",
+    async (answer, started) => {
+      const h = createHarness(STORY, 0, { beforeConnect: playing });
+      await h.ready;
+      const audio = h.game.module.audio;
+      const id = audio.scheduleWithCarried(
+        "sound",
+        [{ control: "play", assets: ["boop"] } as any],
+        [{ control: "play", assets: ["beep"] } as any],
+      );
+      await flushMicrotasks(20);
+      audio.endCarriedWait([id]);
+
+      await h.reconnect();
+      await flushMicrotasks(20);
+      h.holdAudioLoads(true);
+      expect(audio.isReady(id)).toBe(false);
+      const held = h.heldAudioLoads();
+      const carried = held.filter((m) => m.params?.key?.includes("boop"));
+      expect(carried).toHaveLength(1);
+
+      if (answer === "answers") {
+        h.releaseAudioLoads(carried);
+      } else if (answer === "fails") {
+        h.game.connection.receive({
+          jsonrpc: "2.0",
+          id: carried[0].id,
+          method: carried[0].method,
+          error: { code: -32000, message: "load failed" },
+        } as any);
+      }
+      h.releaseAudioLoads(held.filter((m) => m.params?.key?.includes("beep")));
+      await flushMicrotasks(20);
+      expect(audio.isReady(id)).toBe(true);
+
+      const mark = h.messages.length;
+      audio.triggerAll([id], 100);
+      await flushMicrotasks(20);
+      const starts = flattenMessages(h.messages.slice(mark))
+        .filter((m) => m.method === "audio/update")
+        .flatMap((m) => m.params.updates)
+        .filter((u: any) => u.control === "start")
+        .map((u: any) => (String(u.key).includes("boop") ? "boop" : "beep"));
+      expect(starts.sort()).toEqual([...started]);
+    },
+  );
+
+  test("a direct trigger call on a load the reconnect superseded neither starts nor reloads it", async () => {
     const h = createHarness(STORY, 0, { beforeConnect: playing });
     await h.ready;
+    h.holdAudioLoads(true);
     const audio = h.game.module.audio;
-    const id = audio.scheduleWithCarried(
-      "sound",
-      [{ control: "play", assets: ["boop"] } as any],
-      [{ control: "play", assets: ["beep"] } as any],
-    );
+    const id = audio.schedule("sound", [
+      { control: "play", assets: ["beep"] } as any,
+    ]);
     await flushMicrotasks(20);
-    audio.endCarriedWait([id]);
 
     await h.reconnect();
     await flushMicrotasks(20);
-    h.holdAudioLoads(true);
-    expect(audio.isReady(id)).toBe(false);
-    const held = h.heldAudioLoads();
-
-    h.releaseAudioLoads(held.filter((m) => m.params?.key?.includes("beep")));
-    await flushMicrotasks(20);
-    expect(audio.isReady(id)).toBe(false);
-
-    h.releaseAudioLoads();
-    await flushMicrotasks(20);
-    expect(audio.isReady(id)).toBe(true);
     const mark = h.messages.length;
-    audio.triggerAll([id], 100);
+    audio.trigger(id, 100);
     await flushMicrotasks(20);
-    const starts = flattenMessages(h.messages.slice(mark))
-      .filter((m) => m.method === "audio/update")
-      .flatMap((m) => m.params.updates)
-      .filter((u: any) => u.control === "start")
-      .map((u: any) => u.key);
-    expect(starts.some((key: string) => key.includes("boop"))).toBe(true);
-    expect(starts.some((key: string) => key.includes("beep"))).toBe(true);
+
+    expect(beepMessages(h.messages.slice(mark))).toEqual([]);
   });
 
   test("a trigger fired after a reconnect before any readiness check sends nothing to the new page", async () => {
