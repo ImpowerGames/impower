@@ -75,7 +75,7 @@ export const recordCase = (
     marks: { area: identity.area, layer: identity.layer, recordedFrom: identity.recordedFrom },
     project: constantExternals(story.sources),
     edits: new Map([...story.edits].map(([edit, files]) => [edit, constantExternals(files)])),
-    saves: story.storedSaves,
+    ...(story.storedSaves.size > 0 ? { saves: story.storedSaves } : {}),
     steps: story.steps,
     expected: story.records,
   };

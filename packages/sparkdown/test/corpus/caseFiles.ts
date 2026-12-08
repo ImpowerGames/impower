@@ -425,7 +425,7 @@ export const parseCase = (ref: CaseRef, files: Files): CorpusCase => {
     marks,
     project: byPath(project),
     edits: byPath([...edits].map(([edit, inside]) => [edit, byPath(inside)])),
-    saves: byPath(saves),
+    ...(saves.size > 0 ? { saves: byPath(saves) } : {}),
     steps,
     expected,
   };

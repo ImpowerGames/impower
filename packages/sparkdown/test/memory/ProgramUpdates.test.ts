@@ -33,7 +33,7 @@ const edited = (from: string, to: string): Files => {
 };
 
 describe("a program update", () => {
-  test("that changes no code a declaration runs carries the declared globals over, and the story plays on with the new line", (context) => {
+  test("that changes no code a declaration runs carries the declared globals over, and the story plays again from its beginning with them", (context) => {
     const story = memoryStory(STEPS, context);
     expect([runText(story), runText(story)]).toEqual(["One 0 2.", "Two 1."]);
     expect(story.edit(edited("  Three {n}.", "  Three, now {n}."))).toEqual({
@@ -43,7 +43,7 @@ describe("a program update", () => {
       diagnostics: [],
     });
     expect(story.perform({ op: "global", name: "n" })).toEqual({ op: "global", ok: true, value: 1 });
-    expect(playOn(story).beats).toEqual(["Three, now 11.", "Four 111."]);
+    expect(playOn(story).beats).toEqual(["One 1 2.", "Two 2.", "Three, now 12.", "Four 112."]);
   });
 
   test("that changes a global's initial value runs the declarations again", (context) => {

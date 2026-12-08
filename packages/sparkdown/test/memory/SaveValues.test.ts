@@ -37,6 +37,21 @@ const LOCALS = lines(
   "end",
 );
 
+const LOCALS_ELSEWHERE = lines(
+  "store seen = 0",
+  "",
+  "scene start",
+  "  -> inside",
+  "end",
+  "",
+  "scene inside",
+  "  local x = 1",
+  "  local t = { a = 2 }",
+  "  First {x} {t.a}.",
+  "  Second {x} {t.a}.",
+  "end",
+);
+
 const RANDOM = lines("scene start", "  Drew {math.random(1, 1000)}.", "  Drew {math.random(1, 1000)}.", "end");
 
 const valueOf = (story: CorpusStory, key: string) =>
@@ -58,7 +73,7 @@ describe("the values of a save", () => {
       { key: "store:n", value: 1 },
       { key: "store:t", value: { entries: [{ key: "a", value: 1 }] } },
       { key: "store:t.a", value: 1 },
-      { key: "visits:start", value: 2 },
+      { key: "visits:start", value: 1 },
       { key: CYCLE_KEY, value: 2 },
       { key: CHOICE_KEY, value: 1 },
       { key: "seed", value: 76 },
@@ -168,10 +183,11 @@ describe("the values of a save", () => {
   });
 
   test("of a save that cannot be placed are listed and edited all the same, its frames included", (context) => {
-    const story = memoryStory(LOCALS, context);
+    const story = memoryStory(LOCALS_ELSEWHERE, context);
     run(story);
     story.perform({ op: "toSave", gameVersion: "", as: "at-first" });
     story.edit(mainFile(lines("store seen = 0", "", "scene start", "  Something else.", "end")));
+    expect(runText(story)).toBe("Something else.");
     expect(story.perform({ op: "loadSave", save: "at-first" })).toMatchObject({ ok: false, failure: { kind: "unplaced" } });
     expect(story.perform({ op: "loadSaveValues", save: "at-first" })).toEqual({ op: "loadSaveValues", ok: true });
     const values = story.perform({ op: "saveValues" });
