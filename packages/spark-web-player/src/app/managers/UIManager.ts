@@ -230,12 +230,23 @@ const STYLE_SCOPE = "spark-web-player #game";
 
 const PLAYER_ELEMENT = "spark-web-player";
 
+const updatedOnly = (el: Element, created: Record<string, unknown> | null | undefined): string[] =>
+  [...(((el as any).__sdUpdatedAttrs as Set<string> | undefined) ?? [])].filter(
+    (name) =>
+      name !== PRESENCE_ATTRIBUTE &&
+      name !== "class" &&
+      name !== "id" &&
+      !(created && name in created) &&
+      el.hasAttribute(name),
+  );
+
 
 const WRITTEN_STATE = [
   "__sdId",
   "__sdRev",
   "__sdCreate",
   "__sdAttrs",
+  "__sdUpdatedAttrs",
   "__sdUpdatedContent",
   "__sdImg",
   "__sdImgRev",
@@ -2149,6 +2160,8 @@ export default class UIManager extends Manager {
         touched.push(params.content ? existing : existing.parentElement);
       } else if ((existing as any).__sdUpdatedContent && params.content) {
         touched.push(existing);
+      } else if (updatedOnly(existing, params.attributes).length > 0) {
+        touched.push(existing.parentElement);
       }
       if (parent && existing.parentElement !== parent) {
         touched.push(existing.parentElement, parent);
@@ -2250,6 +2263,12 @@ export default class UIManager extends Manager {
         this._presence.settle(el);
         el.removeAttribute(PRESENCE_ATTRIBUTE);
       }
+      if (reused) {
+        for (const name of updatedOnly(el, params.attributes)) {
+          applyAttribute(el, name, null);
+        }
+      }
+      delete (el as any).__sdUpdatedAttrs;
       const sig = createSignature(this._themeKey, params);
       const changed = !reused || (el as any).__sdCreate !== sig;
       if (changed) {
@@ -2365,6 +2384,10 @@ export default class UIManager extends Manager {
         }
         if (params.attributes != undefined) {
           if (params.attributes) {
+            const updated: Set<string> = ((element as any).__sdUpdatedAttrs ??= new Set());
+            for (const name of Object.keys(params.attributes)) {
+              updated.add(name);
+            }
             applyAttributes(element, params.attributes);
             if (element.getAttribute("data-follow") === "end") {
               this.followEnd(element);
@@ -2927,7 +2950,7 @@ export default class UIManager extends Manager {
     decision?: WriteDecision,
     held = false,
   ) {
-    const targetEls = this.writeTargets(target, elements);
+    let targetEls = this.writeTargets(target, elements);
     const stale = this._passBegun
       ? targetEls.filter((el) => this._staleTextTargets.has(el))
       : [];
@@ -2973,6 +2996,25 @@ export default class UIManager extends Manager {
         this.startHeldReveal(targetEls, startTime);
       }
       return;
+    }
+    const resumed =
+      decision === "rebuild" || held || instructions.length === 0
+        ? []
+        : targetEls.filter((el) => (el as any).__sdHeldReveal && holds(el));
+    if (resumed.length > 0) {
+      if (instant) {
+        for (const el of resumed) {
+          delete (el as any).__sdHeldReveal;
+          this.revealAtOnce(el);
+          (el as any).__sdTxtAtOnce = true;
+        }
+      } else {
+        this.startHeldReveal(resumed, startTime);
+      }
+      targetEls = targetEls.filter((el) => !resumed.includes(el));
+      if (targetEls.length === 0) {
+        return;
+      }
     }
     for (const el of targetEls) {
       if (
