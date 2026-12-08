@@ -101,6 +101,12 @@ export interface InterpreterMessageMap extends Record<string, any> {}
 
 const VOICING_CONTROLS: ReadonlySet<string> = new Set(["play", "start", "queue"]);
 
+const imageOrderOf = (instructions: Instructions): string[] =>
+  instructions.imageOrder ??
+  Object.entries(instructions.image ?? {}).flatMap(([target, events]) =>
+    events.map(() => target),
+  );
+
 const leadingCueDirectives = (
   declaration: string,
   cue = readCue(declaration),
@@ -213,10 +219,9 @@ export class InterpreterModule extends Module<
 
   merge(a: Instructions, b: Instructions, prefix = false): void {
     if (a.imageOrder || b.imageOrder) {
-      const order = (i: Instructions) =>
-        i.imageOrder ??
-        Object.entries(i.image ?? {}).flatMap(([target, events]) => events.map(() => target));
-      a.imageOrder = prefix ? [...order(b), ...order(a)] : [...order(a), ...order(b)];
+      a.imageOrder = prefix
+        ? [...imageOrderOf(b), ...imageOrderOf(a)]
+        : [...imageOrderOf(a), ...imageOrderOf(b)];
     }
     if (a.text || b.text) {
       a.text ??= {};
@@ -324,14 +329,9 @@ export class InterpreterModule extends Module<
   ): void {
     const written = (event: object | undefined) =>
       event !== undefined && (placements.get(event) ?? -1) >= at;
-    const order = (i: Instructions) =>
-      i.imageOrder ??
-      Object.entries(i.image ?? {}).flatMap(([target, events]) =>
-        events.map(() => target),
-      );
     let imageOrder: string[] | undefined = undefined;
     if (a.imageOrder || b.imageOrder) {
-      const earlier = order(a);
+      const earlier = imageOrderOf(a);
       const counts = new Map<string, number>();
       let index = earlier.length;
       for (let i = 0; i < earlier.length; i += 1) {
@@ -345,7 +345,7 @@ export class InterpreterModule extends Module<
       }
       imageOrder = [
         ...earlier.slice(0, index),
-        ...order(b),
+        ...imageOrderOf(b),
         ...earlier.slice(index),
       ];
     }
@@ -370,7 +370,14 @@ export class InterpreterModule extends Module<
     ] as const) {
       for (const [key, events] of Object.entries(lists ?? {})) {
         const table = (a[field] ??= {}) as Record<string, object[]>;
-        insert(ownList(table, key), events);
+        if (Object.hasOwn(table, key)) {
+          insert(table[key]!, events);
+          continue;
+        }
+        const entries = Object.entries(table);
+        const later = entries.findIndex(([, list]) => list.some(written));
+        entries.splice(later < 0 ? entries.length : later, 0, [key, [...events]]);
+        Object.assign(a, { [field]: Object.fromEntries(entries) });
       }
     }
     if (load) insert((a.load ??= []), load);
@@ -648,6 +655,22 @@ export class InterpreterModule extends Module<
       });
       if (joins.length > 0) {
         this.dropUncastImageOrder(contentInstructions);
+      }
+      const voicedBy =
+        contentInstructions.speech?.character ?? options.character;
+      if (
+        voicedBy &&
+        !contentInstructions.speech?.voiced &&
+        contentInstructions.audio?.["voice"]?.some(
+          (event) =>
+            VOICING_CONTROLS.has(event.control) &&
+            Boolean(event.assets?.length),
+        )
+      ) {
+        contentInstructions.speech = {
+          ...(contentInstructions.speech ?? { character: voicedBy, spans: [] }),
+          voiced: true,
+        };
       }
       const loads = contentInstructions.load;
       delete contentInstructions.load;

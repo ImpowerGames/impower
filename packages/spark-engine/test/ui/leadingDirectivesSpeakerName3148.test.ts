@@ -56,7 +56,42 @@ async function playWithAssets(body: string) {
   return harness;
 }
 
-const portraitShown = (harness: Awaited<ReturnType<typeof playWithAssets>>) =>
+const MENU_DEFINITIONS = `define ada as character with
+  name = "ADA"
+end
+
+define narration as audio with
+  src = "https://example.com/narration.wav"
+end
+
+layout main {
+  character_name #clear { text }
+  dialogue #clear { text }
+}
+
+screen menu {
+  panel { slot }
+}
+
+layout title in menu {
+  title_page { text "Title" }
+}
+
+layout settings in menu {
+  settings_page { text "Settings" }
+}`;
+
+async function playMenu(body: string) {
+  const harness = createHarness(`${MENU_DEFINITIONS}\n\nscene start\n${body}\nend\n`, 0, {
+    autoOpenAll: false,
+  });
+  await harness.ready;
+  expect(harness.errors).toEqual([]);
+  harness.jumpToFlow("start");
+  return harness;
+}
+
+const portraitShown =(harness: Awaited<ReturnType<typeof playWithAssets>>) =>
   harness.game.module.ui.casts.entries("main").some((entry) => {
     const events = entry.image?.["portrait"] ?? [];
     return (
@@ -371,6 +406,28 @@ describe("each line's leading cue directives run on the beat that line owns (#31
     expect(beat.imageOrder).toEqual(["backdrop", "portrait", "ada", "backdrop"]);
     harness.game.module.ui.casts.record(beat);
     expect(portraitShown(harness)).toBe(false);
+  });
+
+  test("a joined navigation runs before one written later in the line's body", async () => {
+    const harness = await playMenu(
+      `  ADA: First ..\n  [[navigate menu to title]] ADA: .. [[navigate menu to settings]] again. >`,
+    );
+    const beat = harness.nextBeat()!;
+    const events = Object.values(beat.layout ?? {}).flat();
+    expect(events.map((event) => event.name)).toEqual(["title", "settings"]);
+    expect(harness.game.module.ui.openedLayoutsAfter(events)).toEqual(["main", "settings"]);
+  });
+
+  test("a voice clip in a joined cue or a leading cue plays as the speaker's recorded speech", async () => {
+    for (const body of [
+      `  ADA: First ..\n  ADA: .. ((play voice narration)) again. >`,
+      `  ADA: First ..\n  ((play voice narration)) ADA: .. again. >`,
+      `  ((play voice narration)) ADA: First again. >`,
+    ]) {
+      const beat = (await playMenu(body)).nextBeat();
+      expect(beat?.audio?.["voice"]?.[0]?.assets).toEqual(["narration"]);
+      expect(beat?.speech?.voiced).toBe(true);
+    }
   });
 
   test("a joined cutscene plays before one written later in the line's body", async () => {
