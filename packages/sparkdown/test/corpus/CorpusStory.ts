@@ -53,7 +53,7 @@ export class CorpusStory {
     },
   );
 
-  protected readonly _player: CasePlayer;
+  protected _player: CasePlayer | null;
   protected readonly _steps: Step[] = [];
   protected readonly _records: StepRecord[] = [];
   protected readonly _externals: TestExternals = new Map();
@@ -84,6 +84,18 @@ export class CorpusStory {
         return Reflect.set(target, property, value, receiver);
       },
     });
+  }
+
+  seal(): void {
+    this._player = null;
+  }
+
+  protected get player(): CasePlayer {
+    if (!this._player) {
+      this._playedOutsideItsTest = true;
+      throw new Error("A recorded story plays only while the test that made it runs, and that test has finished.");
+    }
+    return this._player;
   }
 
   get playedOutsideItsTest(): boolean {
@@ -262,7 +274,8 @@ export class CorpusStory {
       this._playedOutsideItsTest = true;
     }
     const before = ambientReads.count;
-    const record = callingTestExternals(this._externals, () => this._player.play(step));
+    const player = this.player;
+    const record = callingTestExternals(this._externals, () => player.play(step));
     this._ambientReads += ambientReads.count - before;
     this._steps.push(step);
     this._records.push(record);
@@ -316,7 +329,7 @@ export class CorpusStory {
     if (!record.ok) {
       throw new Error(`The story cannot be saved where it stands: ${record.failure.kind}.`);
     }
-    const save = this._player.saveNamed(name);
+    const save = this.player.saveNamed(name);
     this._saveNames.set(save, name);
     return save;
   }

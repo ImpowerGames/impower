@@ -502,6 +502,15 @@ describe("what a recorded story refuses", () => {
     expect(story["collapseWhitespace"]).toBe(false);
   });
 
+  test("refuses a step once it is sealed, and counts it as played outside its test", (context) => {
+    const { story } = recordedStory(GREETING, "story", context, null);
+    expect(story.Continue()).toBe("Hello.\n");
+    story.seal();
+    expect(() => story.Continue()).toThrow(/plays only while the test that made it runs/);
+    expect(story.playedOutsideItsTest).toBe(true);
+    expect(story.steps).toHaveLength(3);
+  });
+
   test("takes a creation option only before its first step", (context) => {
     const { story } = recordedStory(GREETING, "story", context, null);
     story.Continue();

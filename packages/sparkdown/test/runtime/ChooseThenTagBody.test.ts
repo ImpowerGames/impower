@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTree";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { testCompiler } from "../engineUnderTest";
+import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 
 const SRC = `scene start
   choose
@@ -23,7 +24,7 @@ end
 `;
 
 describe("choose…then…end tag body", () => {
-  test("a `##` tag line in the then-body parses as a Tag and runs", () => {
+  test("a `##` tag line in the then-body parses as a Tag and runs", (context) => {
     const compiler = testCompiler();
     compiler.configure({
       files: [
@@ -56,7 +57,7 @@ describe("choose…then…end tag body", () => {
     expect(tree).toContain("FinalImage");
     expect(tree).toContain("Tag");
 
-    const story = testStory(result.program.chunks);
+    const story = makeRuntimeStoryFromSource(SRC, context).story;
     const rtErrors: string[] = [];
     story.onError = (m: string) => rtErrors.push(m);
     story.ContinueMaximally();

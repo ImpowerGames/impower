@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { testCompiler } from "../engineUnderTest";
+import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 
 const compile = (text: string) => {
   const compiler = testCompiler();
@@ -67,8 +68,8 @@ end
     });
   });
 
-  test("a define whose table holds DOTTED struct refs still compiles to a runnable story", () => {
-    const result = compile(`define mus_a_group as layered_audio with
+  test("a define whose table holds DOTTED struct refs still compiles to a runnable story", (context) => {
+    const source = `define mus_a_group as layered_audio with
   assets = {
     audio.mus_a_bass,
     audio.mus_a_flute,
@@ -79,14 +80,15 @@ scene start
   Hello.
   done
 end
-`);
+`;
+    const result = compile(source);
     const la = result.program.context?.["layered_audio"]?.["mus_a_group"];
     expect(la!["assets"]).toEqual([
       { $type: "audio", $name: "mus_a_bass" },
       { $type: "audio", $name: "mus_a_flute" },
     ]);
     expect(result.program.chunks).toBeDefined();
-    const story = testStory(result.program.chunks);
+    const story = makeRuntimeStoryFromSource(source, context).story;
     const errors: string[] = [];
     story.onError = (m: string) => errors.push(m);
     const out = story.ContinueMaximally();

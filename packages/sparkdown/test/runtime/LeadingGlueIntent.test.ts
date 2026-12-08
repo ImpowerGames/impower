@@ -3,8 +3,9 @@ import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler"
 import {
   continueShowedSomething,
   displayRouting,
-  makeRuntimeStoryFromSource, type RecordingContext, type CorpusStory,
+  makeRuntimeStoryFromSource, type RecordingContext, type CorpusStory, type RuntimeStory,
 } from "./runtimeRecordingHarness";
+import * as internal from "./runtimeTestHarness";
 import { programListing, stringCount } from "../programListing";
 
 const NOT_JOINED =
@@ -219,7 +220,7 @@ describe("a line that ends with `..` before a line that does not begin with `..`
 
 describe("the offer to join", () => {
   const CLICK = `scene start\n  A .. >\n  .. B\nend\n\nscene elsewhere\n  .. C\nend\n\nfunction aside()\n  print("Aside.")\nend\n`;
-  const continuesOf = (story: CorpusStory) =>
+  const continuesOf = (story: RuntimeStory) =>
     story.currentDisplayInstructions.map(
       (table) =>
         (table.value?.get("continues") as { value?: unknown } | undefined)
@@ -235,11 +236,17 @@ describe("the offer to join", () => {
     expect(ctx.story.Continue()).toBe("A\n");
     return { story: ctx.story, warnings };
   };
+  const startedInternal = () => {
+    const ctx = internal.makeRuntimeStoryFromSource(CLICK);
+    expect(ctx.errorMessages).toEqual([]);
+    expect(ctx.story.Continue()).toBe("A\n");
+    return { story: ctx.story };
+  };
 
-  test("survives a save and a load between the click's two steps", (context) => {
-    const { story } = started(context);
+  test("survives a save and a load between the click's two steps", () => {
+    const { story } = startedInternal();
     const saved = story.state.ToJson();
-    const again = makeRuntimeStoryFromSource(CLICK, context);
+    const again = internal.makeRuntimeStoryFromSource(CLICK);
     const warnings: string[] = [];
     again.story.onError = (message) => warnings.push(message);
     again.story.state.LoadJson(saved);

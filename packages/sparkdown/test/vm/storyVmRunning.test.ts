@@ -57,6 +57,19 @@ describe("the story VM's running operations over ProgramStory", () => {
     expect(vm.choose(0)).toEqual({ ok: false, failure: { kind: "noMenu" } });
   });
 
+  test("ends with the tags a line wrote after the last line end as its last beat", () => {
+    const { vm } = vmOf(script("scene start", "  Content.", "  # closing tag", "  fin", "end"));
+    expect(vm.run().stop).toMatchObject({ kind: "beat", beat: { text: "Content.\n" } });
+    const ended = runToStop(vm).last.stop;
+    expect(ended).toMatchObject({ kind: "ended", ending: "fin" });
+    expect(ended.kind === "ended" ? ended.last : null).toEqual({
+      text: "",
+      styledText: expect.any(String),
+      tags: [expect.stringMatching(/^\s*closing tag\s*$/)],
+      display: [],
+    });
+  });
+
   test("pauses at a step limit and goes on with the line in the next run", () => {
     const { vm } = vmOf(MENU);
     const limited = vm.run({ steps: 1 });

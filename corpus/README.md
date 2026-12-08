@@ -236,7 +236,7 @@ The covered folders are of two kinds. In `packages/sparkdown/test/runtime/` ever
 
 A program or compiler test file plays stories outside the recording harness when it imports, as a value and not only as a type, a module of the VM (`src/runtime/`, `src/program/storyVm/`, the story, save and state modules of `src/program/`, and the route planner of `src/compiler/utils/`) or a test harness that makes stories of its own, such as `testStory` from `packages/sparkdown/test/engineUnderTest.ts`. `packages/sparkdown/test/corpus/outsidePlays.ts` lists them.
 
-A test that failed is left to its own failure. The harness only records stories made in a covered folder.
+A test that failed is left to its own failure. The harness only records stories made in a covered folder. When a test of a covered folder finishes, each story it made lets go of its VM and program and keeps only its steps and records, so a file holds one test's VMs at a time; a step asked of such a story afterwards fails.
 
 Each line of `unrecorded.jsonl` is one object, which `schema/unrecorded.schema.json` checks, and no two lines name the same test or the same whole file:
 
