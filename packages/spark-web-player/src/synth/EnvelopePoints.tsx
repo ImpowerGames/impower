@@ -102,6 +102,31 @@ interface PointsView {
   local: boolean;
 }
 
+interface Shift {
+  kind: "insert" | "remove";
+  index: number;
+}
+
+interface PointCommit {
+  change: SynthChange;
+  focus?: { index?: number };
+  shift?: Shift;
+}
+
+function shifted(index: number, shifts: readonly Shift[]): number | undefined {
+  let at = index;
+  for (const shift of shifts) {
+    if (shift.kind === "insert") {
+      if (at >= shift.index) at += 1;
+    } else if (at === shift.index) {
+      return undefined;
+    } else if (at > shift.index) {
+      at -= 1;
+    }
+  }
+  return at;
+}
+
 export function EnvelopePoints({
   shown,
   fields,
@@ -143,12 +168,16 @@ export function EnvelopePoints({
     target.focus();
   };
   useEffect(settleFocus);
-  const commit = async (make: (view: PointsView) => { change: SynthChange; focus?: { index?: number } } | undefined) => {
+  const shifts = useRef<Shift[]>([]);
+  const commit = async (make: (view: PointsView) => PointCommit | undefined) => {
+    let shift: Shift | undefined;
     const done = await editor.commit((view) => {
       const made = make({ synth: view.synth, points: envelopePoints(view.synth), local: pointsWritten(view.target.fields) });
       focus.current = made?.focus;
+      shift = made?.shift;
       return made?.change;
     });
+    if (done && shift) shifts.current.push(shift);
     if (!done) {
       focus.current = undefined;
       return;
@@ -167,7 +196,14 @@ export function EnvelopePoints({
           column={column}
           value={point[column.key]}
           disabled={!canEdit || source?.kind === "expression"}
-          onCommit={(value) => void commit((view) => ({ change: setEnvelopePoint(view.points, view.local, index, column.key, value) }))}
+          onCommit={(value) => {
+            const since = shifts.current.length;
+            void commit((view) => {
+              const at = shifted(index, shifts.current.slice(since));
+              if (at === undefined || at >= view.points.length) return undefined;
+              return { change: setEnvelopePoint(view.points, view.local, at, column.key, value) };
+            });
+          }}
           onInvalid={(message) => setInvalid(message ? { index, message } : undefined)}
         />
       );
@@ -196,15 +232,21 @@ export function EnvelopePoints({
         if (!open) onToggle();
         void commit((view) => {
           const change = addEnvelopePoint(valueAt(view.synth, "envelope"), view.points, view.local, maxTime);
-          return { change, focus: { index: change.index } };
+          return { change, focus: { index: change.index }, shift: { kind: "insert", index: change.index } };
         });
       }}
       onRemove={(index) => {
         setInvalid(undefined);
+        const since = shifts.current.length;
         void commit((view) => {
-          if (index >= view.points.length) return undefined;
+          const at = shifted(index, shifts.current.slice(since));
+          if (at === undefined || at >= view.points.length) return undefined;
           const remaining = view.points.length - 1;
-          return { change: removeEnvelopePoint(view.points, view.local, index), focus: remaining ? { index: Math.min(index, remaining - 1) } : {} };
+          return {
+            change: removeEnvelopePoint(view.points, view.local, at),
+            focus: remaining ? { index: Math.min(at, remaining - 1) } : {},
+            shift: { kind: "remove", index: at },
+          };
         });
       }}
     />

@@ -16,6 +16,8 @@ import { scriptsAt, type SynthAuditionEdit, type SynthAuditionResolution } from 
 
 const SAMPLE_RATE = 48_000;
 
+const LANDING_TIMEOUT_MS = 15_000;
+
 const targetId = ({ uri, version, projectRevision, name, range }: NonNullable<InspectSynthResult>) =>
   JSON.stringify([uri, version, projectRevision, name, range.start.line, range.start.character]);
 
@@ -182,8 +184,10 @@ export class SynthPreviewController {
   private gestureStart?: { key: string; base: Record<string, string> };
   private editedPoint?: SynthPreviewPoint;
   private commits: Promise<unknown> = Promise.resolve();
-  private landing?: { key: string; version: number };
+  private landing?: { target: SynthDeclarationIdentity; version: number };
   private landed: (() => boolean)[] = [];
+  private sessions = 0;
+  private lastAudition: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly host: SynthPreviewHost) {}
 
@@ -196,6 +200,7 @@ export class SynthPreviewController {
   }
 
   private show(state: SynthPreviewState | null) {
+    if (!state) ++this.sessions;
     this.state = state;
     const draft = this.draftRecord;
     if (draft && (!state || draft.key !== targetKey(state.target) ||
@@ -209,17 +214,32 @@ export class SynthPreviewController {
     if (this.landed.length) this.landed = this.landed.filter((settled) => !settled());
   }
 
-  private untilLanded(): Promise<void> {
+  private settle(): Promise<{ ready: boolean; waited: boolean }> {
     return new Promise((resolve) => {
-      const settled = () => {
+      let done = false;
+      let waited = false;
+      const finish = (ready: boolean) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        this.landed = this.landed.filter((waiting) => waiting !== landed);
+        if (!ready) this.landing = undefined;
+        resolve({ ready, waited });
+      };
+      const timer = setTimeout(() => finish(false), LANDING_TIMEOUT_MS);
+      const landed = () => {
         const landing = this.landing;
         const target = this.state?.target;
-        if (landing && target && targetKey(target) === landing.key && target.version < landing.version) return false;
+        if (landing && target && sameSynthDeclaration(target, landing.target) &&
+            (target.version < landing.version || (!target.synth && !target.diagnostic))) return false;
         this.landing = undefined;
-        resolve();
+        void this.lastAudition.then(() => finish(true), () => finish(true));
         return true;
       };
-      if (!settled()) this.landed.push(settled);
+      if (!landed()) {
+        waited = true;
+        this.landed.push(landed);
+      }
     });
   }
 
@@ -331,23 +351,37 @@ export class SynthPreviewController {
 
   commit(change: SynthCommit): Promise<boolean> {
     const shown = this.state?.target;
-    const key = shown ? targetKey(shown) : undefined;
+    const owner = shown ? { uri: shown.uri, name: shown.name, declarationId: shown.declarationId } : undefined;
+    const session = this.sessions;
     const started = this.gestureStart;
     this.gestureStart = undefined;
-    const queued = this.commits.then(() => this.untilLanded()).then(() => this.commitNow(change, key, started));
+    const queued = this.commits.then(() => this.settle()).then((settled) => this.commitNow(change, owner, session, started, settled));
     this.commits = queued.catch(() => undefined);
     return queued;
   }
 
   private async commitNow(
     commit: SynthCommit,
-    key: string | undefined,
+    owner: SynthDeclarationIdentity | undefined,
+    session: number,
     started: SynthPreviewController["gestureStart"],
+    { ready, waited }: { ready: boolean; waited: boolean },
   ): Promise<boolean> {
     const target = this.state?.target;
-    if (!target?.synth || target.diagnostic || !this.host.edit || !this.host.apply) return false;
-    if (key === undefined || targetKey(target) !== key) return false;
-    const change = typeof commit === "function" ? commit({ synth: this.shownBase(target) ?? target.synth, target }) : commit;
+    if (!owner || session !== this.sessions || !target || !sameSynthDeclaration(target, owner)) return false;
+    const unwritten = (message: string) => {
+      if (this.state) this.show({ ...this.state, message });
+      return false;
+    };
+    if (!ready) return unwritten("The previous edit has not finished compiling, so this edit was not written.");
+    if (!target.synth || target.diagnostic) {
+      return waited ? unwritten(`${target.diagnostic ?? "The synth could not be read."} This edit was not written.`) : false;
+    }
+    if (!this.host.edit || !this.host.apply) return false;
+    const key = targetKey(target);
+    const draft = this.draftRecord;
+    const base = draft?.committed && draft.key === key && target.version <= draft.version ? draft.synth : target.synth;
+    const change = typeof commit === "function" ? commit({ synth: base, target }) : commit;
     if (!change) return false;
     const gesture = ++this.gestures;
     this.supersedeAuditions();
@@ -396,7 +430,9 @@ export class SynthPreviewController {
     }
     if (!applied.applied) return refuse("The script changed before the edit could be applied.");
     const landed = applied.version ?? this.host.sourceVersion?.(target.uri);
-    if (landed != null && landed > target.version) this.landing = { key, version: landed };
+    if (landed != null && landed > target.version) {
+      this.landing = { target: { uri: target.uri, name: target.name, declarationId: target.declarationId }, version: landed };
+    }
     const removedGroup = change.operations.length === 1 && change.operations[0]!.kind === "reset" &&
       change.operations[0]!.path.length === 1 ? change.operations[0]!.path[0] : undefined;
     this.removed = removedGroup ? {
@@ -414,7 +450,7 @@ export class SynthPreviewController {
     this.refresh();
     const version = applied.version ?? this.host.sourceVersion?.(target.uri);
     if (current() && version != null) {
-      void this.auditionAt({ uri: target.uri, line: target.range.start.line, version });
+      this.lastAudition = this.auditionAt({ uri: target.uri, line: target.range.start.line, version });
     }
     return true;
   }

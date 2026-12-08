@@ -12,6 +12,7 @@ import {
   setEnvelopePoint,
 } from "../src/synth/envelopePointOperations";
 import { recordAt } from "../src/synth/fieldSources";
+import { valueAt } from "../src/synth/synthFieldOperations";
 import { SynthInspector, type SynthEditor } from "../src/synth/SynthInspector";
 import { positionAfter } from "../src/synth/SynthPreviewController";
 import { setup, story, uri } from "./synthFieldHarness";
@@ -267,6 +268,48 @@ end
       container.remove();
     }, 60_000);
   }
+
+  it("removes the two rows pressed, and adds from the typed curve, when the presses come before the edits land", async () => {
+    const removing = setup(story + typewriter);
+    await removing.controller.select({ uri, line: LINE + 16 });
+    const container = document.createElement("div");
+    document.body.append(container);
+    act(() => render(h(SynthInspector, { state: removing.state()!, editor: removing.controller, onPlay() {}, onBack() {} }), container));
+    container.querySelector<HTMLButtonElement>('[aria-label="Remove envelope point 1"]')!.click();
+    container.querySelector<HTMLButtonElement>('[aria-label="Remove envelope point 2"]')!.click();
+    await vi.waitFor(() => expect(removing.text()).not.toContain("{ time = 0, level = 1 }"), { timeout: 15_000 });
+    await removing.controller.select({ uri, line: LINE + 16 });
+    await vi.waitFor(() => expect(removing.text()).not.toContain("{ time = 0.011, level = 1 }"), { timeout: 15_000 });
+    expect(removing.text()).toContain("{ time = 0.012, level = 0.36 }");
+    act(() => render(null, container));
+
+    const adding = setup(story + typewriter);
+    await adding.controller.select({ uri, line: LINE + 16 });
+    act(() => render(h(SynthInspector, { state: adding.state()!, editor: adding.controller, onPlay() {}, onBack() {} }), container));
+    const level = container.querySelector<HTMLInputElement>('[aria-label="Point 4 level (%)"]')!;
+    level.value = "50";
+    level.dispatchEvent(new Event("change"));
+    container.querySelector<HTMLButtonElement>(".synth-records-add")!.click();
+    await vi.waitFor(() => expect(adding.text()).toContain("{ time = 0.023, level = 0.5 }"), { timeout: 15_000 });
+    await adding.controller.select({ uri, line: LINE + 16 });
+    await vi.waitFor(() => expect(adding.text()).toContain("{ time = 0.029, level = 0.2675 }"), { timeout: 15_000 });
+    act(() => render(null, container));
+    container.remove();
+  }, 60_000);
+
+  it("adds from the compiled curve when the script changed outside the inspector before the queued Add ran", async () => {
+    const { controller, state, text, type } = setup(story + typewriter);
+    await controller.select({ uri, line: LINE });
+    const points = envelopePoints(state()!.target.synth);
+    const typed = controller.commit(setEnvelopePoint(points, true, 3, "level", 0.5));
+    const added = controller.commit((view) =>
+      addEnvelopePoint(valueAt(view.synth, "envelope"), envelopePoints(view.synth), true, 5));
+    expect(await typed).toBe(true);
+    type(text().replace("{ time = 0.035, level = 0.035 },", "{ time = 0.035, level = 0.2 },"));
+    await controller.select({ uri, line: LINE });
+    expect(await added).toBe(true);
+    expect(text()).toContain("{ time = 0.029, level = 0.35 }");
+  }, 60_000);
 
   it("moves the caret's line with an edit above it so the same record stays highlighted", async () => {
     const { controller, state } = setup(story + typewriter);
