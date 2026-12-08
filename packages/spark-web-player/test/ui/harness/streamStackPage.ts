@@ -407,7 +407,62 @@ async function follow(text: string) {
   return samples;
 }
 
+function measureReads(css = "") {
+  const stream = document.querySelector<HTMLElement>("#game-ui .stream")!;
+  let sheet: HTMLStyleElement | undefined;
+  if (css) {
+    sheet = document.createElement("style");
+    sheet.textContent = css;
+    document.head.append(sheet);
+  }
+  const reads = { entries: 0, inside: 0, letterBoxes: 0 };
+  const note = (el: Element, box: boolean) => {
+    if (el.parentElement === stream) {
+      reads.entries += 1;
+    } else if (stream.contains(el)) {
+      reads.inside += 1;
+    }
+    if (box && el.classList.contains("text_letter")) {
+      reads.letterBoxes += 1;
+    }
+  };
+  const proto = Element.prototype;
+  const rect = proto.getBoundingClientRect;
+  const rects = proto.getClientRects;
+  const style = window.getComputedStyle;
+  proto.getBoundingClientRect = function (this: Element) {
+    note(this, false);
+    return rect.call(this);
+  };
+  proto.getClientRects = function (this: Element) {
+    note(this, true);
+    return rects.call(this);
+  };
+  window.getComputedStyle = (el: Element, pseudo?: string | null) => {
+    note(el, false);
+    return style.call(window, el, pseudo);
+  };
+  let boxes: Map<HTMLElement, unknown> | undefined;
+  try {
+    boxes = ui.measureLayouts({ time: 0 }, []);
+  } finally {
+    proto.getBoundingClientRect = rect;
+    proto.getClientRects = rects;
+    window.getComputedStyle = style;
+    sheet?.remove();
+  }
+  const settled = Array.from(stream.children).filter((child) => !child.hasAttribute("data-stream-reserved")).length;
+  const measured = [...(boxes?.keys() ?? [])];
+  return {
+    ...reads,
+    settled,
+    boxes: measured.length,
+    letters: measured.filter((el) => el.classList.contains("text_letter")).length,
+  };
+}
+
 (window as unknown as { stackProbe: unknown }).stackProbe = {
+  measureReads,
   streamEntry,
   documentReleases,
   pressScrollbar,

@@ -77,6 +77,7 @@ import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE } from "../../../../sparkle-s
 import { getCssEquivalent } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { readCssPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import { answeredInBeat } from "../utils/answeredInBeat";
+import { stylesTimeElements } from "../utils/stylesTimeElements";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
@@ -1884,15 +1885,31 @@ export default class UIManager extends Manager {
       this._layoutMotion.settle();
       return undefined;
     }
+    let incoming: boolean | undefined;
+    const names = () =>
+      (incoming ??= ops.some((op) =>
+        namesLayoutTransition(JSON.stringify((op as { params?: unknown }).params ?? null)),
+      ));
+    const typewriterTimed = this.stylesTimeTypewriter(overlay.ownerDocument) || names();
     return this._layoutMotion.measure(
       overlay,
-      () =>
-        ops.some((op) =>
-          namesLayoutTransition(JSON.stringify((op as { params?: unknown }).params ?? null)),
-        ),
+      names,
       (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null,
-      (el) => TYPEWRITTEN.has(el.className),
+      typewriterTimed ? undefined : (el) => TYPEWRITTEN.has(el.className),
     );
+  }
+
+  protected _typewriterSheets = new WeakMap<CSSStyleSheet, boolean>();
+
+  protected _typewriterSamples?: Element[];
+
+  protected stylesTimeTypewriter(doc: Document): boolean {
+    this._typewriterSamples ??= [...TYPEWRITTEN].map((name) => {
+      const sample = doc.createElement(name === "text_line" ? "div" : "span");
+      sample.className = name;
+      return sample;
+    });
+    return stylesTimeElements(doc, this._typewriterSamples, this._typewriterSheets);
   }
 
   protected applyBeat(

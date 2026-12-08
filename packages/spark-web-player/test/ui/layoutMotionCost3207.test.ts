@@ -23,7 +23,51 @@ const CSS = `body { margin: 0; }
 .thread { height: 240px; overflow-y: auto; }
 .stream { display: flex; flex-direction: column; gap: 6px; }
 .bubble { min-height: 50px; transition-property: opacity, layout; transition-duration: 0.38s; transition-timing-function: linear; }
-.text span { display: inline-block; }`;
+.text span { display: inline-block; }
+.mover { transition-property: layout; transition-duration: 0.38s; transition-timing-function: linear; }`;
+
+interface Slide {
+  measured: boolean;
+  before: number;
+  after: number;
+  start: number;
+}
+
+const slide = async (setup: string, change: string): Promise<Slide> => {
+  const page = await open();
+  try {
+    return await page.evaluate(
+      ({ setup, change }) => {
+        const w = window as any;
+        const thread = document.querySelector<HTMLElement>(".thread")!;
+        const stream = document.querySelector<HTMLElement>(".stream")!;
+        for (let n = 1; n <= 40; n += 1) {
+          stream.append(w.bubble(n));
+        }
+        thread.scrollTop = thread.scrollHeight;
+        new Function("thread", "stream", setup)(thread, stream);
+        const target = document.getElementById("target")!;
+        const before = target.getBoundingClientRect().left;
+        const motion = new w.LayoutMotion();
+        const boxes: Map<HTMLElement, unknown> = motion.measure(document.getElementById("root"), () => true);
+        new Function("target", change)(target);
+        const after = target.getBoundingClientRect().left;
+        motion.play(boxes);
+        for (const animation of target.getAnimations()) {
+          animation.pause();
+          animation.currentTime = 0;
+        }
+        for (const callback of w.frames.splice(0)) {
+          callback(performance.now());
+        }
+        return { measured: boxes.has(target), before, after, start: target.getBoundingClientRect().left };
+      },
+      { setup, change },
+    );
+  } finally {
+    await page.close();
+  }
+};
 
 let browser: Browser;
 let script: string;
@@ -116,6 +160,45 @@ test("one landing measures the same number of elements at 100 and at 300 settled
   ).toBeLessThanOrEqual(hundred.measured + 2);
   expect(hundred.measured, "a landing measures the entries around the visible thread, not the whole thread").toBeLessThan(
     hundred.inThread / 2,
+  );
+}, 60_000);
+
+const expectSlides = (result: Slide) => {
+  expect(result.measured, "the element is measured").toBe(true);
+  expect(Math.abs(result.after - result.before), "the beat moves the element").toBeGreaterThan(50);
+  expect(Math.abs(result.start - result.before), `it starts at ${result.start} against ${result.before}`).toBeLessThan(0.6);
+};
+
+test("a child that overflows a wrapper far above the visible thread down into view still slides", async () => {
+  expectSlides(
+    await slide(
+      `const wrapper = stream.children[0];
+       const child = document.createElement("div");
+       child.id = "target";
+       child.className = "mover";
+       child.style.cssText = "position: relative; width: 80px; height: 20px; left: 0px;";
+       wrapper.append(child);
+       const view = thread.getBoundingClientRect().top + 20;
+       child.style.top = (view - child.getBoundingClientRect().top) + "px";`,
+      `target.style.left = "200px";`,
+    ),
+  );
+}, 60_000);
+
+test("a card parked far outside a stage that hides its overflow inside the visible thread still slides in", async () => {
+  expectSlides(
+    await slide(
+      `const stage = document.createElement("div");
+       stage.style.cssText = "position: relative; width: 300px; height: 60px; overflow: hidden;";
+       const card = document.createElement("div");
+       card.id = "target";
+       card.className = "mover";
+       card.style.cssText = "position: absolute; top: 5px; left: -2000px; width: 100px; height: 40px;";
+       stage.append(card);
+       stream.append(stage);
+       thread.scrollTop = thread.scrollHeight;`,
+      `target.style.left = "20px";`,
+    ),
   );
 }, 60_000);
 

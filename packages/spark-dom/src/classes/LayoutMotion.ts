@@ -301,16 +301,7 @@ const reachAround = (left: number, top: number, width: number, height: number): 
   bottom: top + height * 1.5,
 });
 
-const reachOf = (el: Element, view: Window & typeof globalThis): Reach | undefined => {
-  const style = view.getComputedStyle(el);
-  if (!SCROLLING.test(style.overflowX ?? "") && !SCROLLING.test(style.overflowY ?? "")) {
-    return undefined;
-  }
-  const rect = el.getBoundingClientRect();
-  return rect.width > 0 && rect.height > 0
-    ? reachAround(rect.left, rect.top, rect.width, rect.height)
-    : undefined;
-};
+const CLIPPING = /^(?:hidden|clip)$/;
 
 const within = (inner: Reach | undefined, outer: Reach | undefined): Reach | undefined =>
   inner && outer
@@ -321,6 +312,26 @@ const within = (inner: Reach | undefined, outer: Reach | undefined): Reach | und
         bottom: Math.min(inner.bottom, outer.bottom),
       }
     : (inner ?? outer);
+
+const reachBelow = (
+  el: Element,
+  view: Window & typeof globalThis,
+  outer: Reach | undefined,
+): Reach | undefined => {
+  const style = view.getComputedStyle(el);
+  const x = style.overflowX ?? "";
+  const y = style.overflowY ?? "";
+  if (SCROLLING.test(x) || SCROLLING.test(y)) {
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0
+      ? within(reachAround(rect.left, rect.top, rect.width, rect.height), outer)
+      : outer;
+  }
+  return CLIPPING.test(x) || CLIPPING.test(y) ? undefined : outer;
+};
+
+const overflows = (el: Element) =>
+  el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
 
 const reaches = (rect: DOMRect, reach: Reach) =>
   (rect.width === 0 && rect.height === 0) ||
@@ -373,7 +384,7 @@ export default class LayoutMotion {
           visit(node, reach);
           continue;
         }
-        if (reach && !reaches(node.getBoundingClientRect(), reach)) {
+        if (reach && !reaches(node.getBoundingClientRect(), reach) && !overflows(node)) {
           continue;
         }
         if (node instanceof view.HTMLElement && !placeless?.(node)) {
@@ -382,10 +393,10 @@ export default class LayoutMotion {
             boxes.set(node, box);
           }
         }
-        visit(node, within(reachOf(node, view), reach));
+        visit(node, reachBelow(node, view, reach));
       }
     };
-    visit(root, reachOf(root, view));
+    visit(root, reachBelow(root, view, undefined));
     return boxes;
   }
 
@@ -536,16 +547,25 @@ export default class LayoutMotion {
       this.settle();
       return false;
     }
-    const shifted: [HTMLElement, Motion][] = [];
+    const shifted = new Map<Element, Motion>();
     const write = () => {
-      for (const [, motion] of shifted.splice(0)) {
+      for (const motion of shifted.values()) {
         (motion.clock.effect as KeyframeEffect | null)?.setKeyframes(
           translateFrames(motion.shift),
         );
       }
+      shifted.clear();
+    };
+    const pendingAbove = (el: Element) => {
+      for (let node = el.parentElement; node; node = node.parentElement) {
+        if (shifted.has(node)) {
+          return true;
+        }
+      }
+      return false;
     };
     for (const [el, motion] of ordered) {
-      if (shifted.some(([above]) => above.contains(el))) {
+      if (shifted.size > 0 && pendingAbove(el)) {
         write();
       }
       const view = el.ownerDocument.defaultView;
@@ -557,7 +577,7 @@ export default class LayoutMotion {
       const shift = settledShift(this.shiftOf(el, motion, progress, pass));
       if (shift.x !== motion.shift.x || shift.y !== motion.shift.y) {
         motion.shift = shift;
-        shifted.push([el, motion]);
+        shifted.set(el, motion);
       }
     }
     write();
