@@ -7,7 +7,8 @@ import { CaseProgram } from "./CaseProgram";
 import { CORPUS_ROOT } from "./corpusRoot";
 import { isCovered, repoPathOf } from "./coveredFolders";
 import { CorpusStory } from "./CorpusStory";
-import { recordCase, storyUnrecordableReason, type CaseIdentity, type RecordOutcome } from "./recordCase";
+import { loadOfficialLuauVm } from "../luau-conformance/officialLuauVm";
+import { recordCase, storyUnrecordableReason, type CaseIdentity, type LuauOracle, type RecordOutcome } from "./recordCase";
 import {
   passedFinally,
   shareRecording,
@@ -44,7 +45,14 @@ interface MadeStory {
 export class CaseRecorder {
   protected readonly _made: MadeStory[] = [];
 
-  constructor(readonly corpusRoot: string) {}
+  constructor(
+    readonly corpusRoot: string,
+    protected _oracle: LuauOracle | null = null,
+  ) {}
+
+  useOracle(oracle: LuauOracle): void {
+    this._oracle = oracle;
+  }
 
   track(context: RecordingContext, story: CorpusStory, layer: Layer): void {
     this._made.push({ test: context.task, story, layer });
@@ -130,7 +138,7 @@ export class CaseRecorder {
         continue;
       }
       try {
-        yield { test, outcome: recordCase(this.corpusRoot, story, identity) };
+        yield { test, outcome: recordCase(this.corpusRoot, story, identity, this._oracle) };
       } catch (error) {
         if (!(error instanceof CaseExistsError)) {
           throw error;
@@ -157,13 +165,26 @@ export const announce = (outcomes: readonly RecordOutcome[]): void => {
       console.warn(`corpus: ${outcome.id} was not recorded, because ${outcome.reason}.`);
     } else if (outcome.kind === "exists") {
       console.warn(`corpus: ${outcome.id} was not recorded: ${outcome.reason}`);
+    } else if (outcome.kind === "exempted") {
+      console.warn(`corpus: ${outcome.id} was recorded with what Luau does and exempted under ${outcome.exemption.ticket}: ${outcome.exemption.reason}`);
     }
   }
 };
 
 export const sharedRecorder = new CaseRecorder(CORPUS_ROOT);
 
-shareRecording({ settle: (write) => sharedRecorder.settleYielding(write), announce });
+shareRecording({
+  settle: async (write) => {
+    if (write) {
+      sharedRecorder.useOracle({
+        vm: await loadOfficialLuauVm(),
+        ticket: process.env["SPARKDOWN_CORPUS_LUAU_TICKET"] || null,
+      });
+    }
+    return sharedRecorder.settleYielding(write);
+  },
+  announce,
+});
 
 export const recordedStory = (
   sources: Files,
