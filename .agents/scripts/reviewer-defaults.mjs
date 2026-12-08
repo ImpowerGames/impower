@@ -40,7 +40,8 @@ export function validateReviewerDefaults(table, models) {
     if (typeof vendor.prefix !== "string" || !/^[a-z]+-$/.test(vendor.prefix)) fail(`vendor ${name} needs an id prefix such as "claude-"`);
     const others = vendorNames.filter((other) => other !== name);
     if (!Array.isArray(vendor.reviewerVendors) || vendor.reviewerVendors.length !== others.length || new Set(vendor.reviewerVendors).size !== others.length || !others.every((other) => vendor.reviewerVendors.includes(other))) fail(`vendor ${name} reviewerVendors must list each other vendor once (${others.join(", ")})`);
-    if (families[vendor.defaultWriter]?.vendor !== name) fail(`vendor ${name} defaultWriter must name one of its families`);
+    const unknown = Object.keys(vendor).filter((field) => field !== "prefix" && field !== "reviewerVendors");
+    if (unknown.length) fail(`vendor ${name} holds unknown field${unknown.length === 1 ? "" : "s"} ${unknown.join(", ")}; a vendor holds only prefix and reviewerVendors, and the writer model used when none is named is in .claude/writer-defaults.json`);
   }
   const ids = new Map();
   for (const [name, family] of Object.entries(families)) {
@@ -143,11 +144,11 @@ export function readUsageLimitEvidence(journal, writerVendor, root, now = Date.n
   const launched = rows[launch];
   if (!launched || launched.role !== "review" || [null, writerVendor].includes(routeVendor(String(launched.model ?? "")))) throw refuse(`records no cross-vendor reviewer launch${launched ? ` as the step it ends on (${launched.role} ${launched.model})` : ""}`);
   const blocked = rows[blockedAt];
-  if (!blocked || !usageLimitPattern.test(blocked.reason ?? "")) throw refuse(`does not end blocked by a usage limit${blocked ? ` (${String(blocked.reason).slice(0, 200)})` : ""}; any other failure is fixed or reported, not reviewed around`);
+  if (!blocked || typeof blocked.usageLimit !== "string" || !usageLimitPattern.test(blocked.usageLimit)) throw refuse(`does not end blocked by a usage limit the provider reported${blocked ? ` (${String(blocked.reason).slice(0, 200)})` : ""}; any other failure is fixed or reported, not reviewed around`);
   if (rows.some((row) => row.event === "completed" && row.index === launched.index)) throw refuse(`counts launch ${launched.index}'s review as completed, so its usage limit did not stop that reviewer`);
   const age = now - Date.parse(blocked.time);
   if (!(age >= 0 && age <= usageLimitWindowMs)) throw refuse(`was blocked at ${blocked.time}, more than ${usageLimitWindowMs / 3600000} hours ago; launch that vendor's reviewer again`);
-  return { vendor: routeVendor(rows[launch].model), usageLimitJournal: journal, usageLimitRoute: rows[launch].model, usageLimitReason: blocked.reason, usageLimitTime: blocked.time };
+  return { vendor: routeVendor(rows[launch].model), usageLimitJournal: journal, usageLimitRoute: rows[launch].model, usageLimitReason: blocked.usageLimit, usageLimitTime: blocked.time };
 }
 
 export function readUsageLimits(config, root, now = Date.now()) {

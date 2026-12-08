@@ -1,9 +1,9 @@
 {
   "efforts": ["low", "medium", "high", "xhigh", "max", "ultra"],
   "vendors": {
-    "claude": { "prefix": "claude-", "reviewerVendors": ["gemini", "codex"], "defaultWriter": "opus" },
-    "gemini": { "prefix": "gemini-", "reviewerVendors": ["claude", "codex"], "defaultWriter": "neon" },
-    "codex": { "prefix": "gpt-", "reviewerVendors": ["claude", "gemini"], "defaultWriter": "sol" }
+    "claude": { "prefix": "claude-", "reviewerVendors": ["gemini", "codex"] },
+    "gemini": { "prefix": "gemini-", "reviewerVendors": ["claude", "codex"] },
+    "codex": { "prefix": "gpt-", "reviewerVendors": ["claude", "gemini"] }
   },
   "families": {
     "fable": { "vendor": "claude", "ids": ["claude-fable-5-2"], "writerEfforts": ["low", "medium", "high", "xhigh", "max"], "reviewerEfforts": ["low", "medium", "high", "xhigh", "max"] },

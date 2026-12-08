@@ -6,7 +6,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { runHandoff as actualRunHandoff, checkCrossVendor } from "../../scripts/agent-handoff.mjs";
-import { readReviewerDefaults, resolveReviewer, applyResolvedReviewer, validateReviewerDefaults, usageLimitWindowMs, modelId, canonicalPlanModels, readUsageLimits, writerEfforts } from "../../scripts/reviewer-defaults.mjs";
+import { readReviewerDefaults, resolveReviewer, applyResolvedReviewer, validateReviewerDefaults, usageLimitWindowMs, modelId, familyOf, canonicalPlanModels, readUsageLimits, writerEfforts } from "../../scripts/reviewer-defaults.mjs";
 import { readRepos } from "../../repos.mjs";
 
 const reposDir = fs.mkdtempSync(path.join(os.tmpdir(), "impower-repos-off-"));
@@ -62,8 +62,14 @@ assert.equal(pick("gpt-6.2-astra", "ultra"), "claude-fable-5-2/max", "a Codex wr
 assert.equal(pick("claude-opus-4-8", "medium"), "gemini-4-neon/medium", "an older id resolves through its family to the mapped family's latest id");
 assert.equal(pick("gpt-5.6-sol", "high"), "claude-opus-5-5/high", "an older Codex id resolves through its family");
 assert.equal(pick("claude-opus-5-5[1m]", "medium"), "gemini-4-neon/medium", "a context-window suffix does not change the writer's family");
+const writerDefaults = JSON.parse(fs.readFileSync(path.join(root, ".claude", "writer-defaults.json"), "utf8"));
+assert.equal(writerDefaults.orchestrators.claude.model, "claude-opus-5-5", "a Claude orchestrator's default writer is Opus 5.5");
+for (const [harness, { model }] of Object.entries(writerDefaults.orchestrators)) {
+  const family = familyOf(defaults, model);
+  assert.equal(family?.ids[0], model, `the ${harness} orchestrator's default writer ${model} is its family's latest id in the reviewer table`);
+  assert.equal(family.vendor, harness, `the ${harness} orchestrator's default writer ${model} belongs to its own vendor`);
+}
 for (const [effort, field] of [["low", "Low"], ["medium", "Medium"], ["high", "High"]]) {
-  assert.equal(modelId(table.vendors.claude.defaultWriter, defaults), "claude-opus-5-5");
   assert.equal(pick("claude-opus-5-5", effort), `gemini-4-neon/${effort}`, `ticket Effort ${field} runs the default writer at ${effort} with Neon at ${effort}`);
   assert.equal(pick("gemini-4-neon", effort), `claude-opus-5-5/${effort}`, `a Neon writer at ${effort} is reviewed by Opus 5.5 at ${effort}`);
 }
@@ -122,7 +128,7 @@ console.log("PASS: the reviewer runs at the writer's effort within its family's 
   const models = [{ name: "reviewer-a", model: "claude-a" }];
   const base = () => ({
     efforts: ["low", "medium", "high", "xhigh", "max", "ultra"],
-    vendors: { claude: { prefix: "claude-", reviewerVendors: ["gemini", "codex"], defaultWriter: "ca" }, gemini: { prefix: "gemini-", reviewerVendors: ["claude", "codex"], defaultWriter: "ga" }, codex: { prefix: "gpt-", reviewerVendors: ["claude", "gemini"], defaultWriter: "xa" } },
+    vendors: { claude: { prefix: "claude-", reviewerVendors: ["gemini", "codex"] }, gemini: { prefix: "gemini-", reviewerVendors: ["claude", "codex"] }, codex: { prefix: "gpt-", reviewerVendors: ["claude", "gemini"] } },
     families: { ca: { vendor: "claude", ids: ["claude-a"], writerEfforts: ["low"], reviewerEfforts: ["low"] }, ga: { vendor: "gemini", ids: ["gemini-a"], writerEfforts: ["low"], reviewerEfforts: ["low"] }, xa: { vendor: "codex", ids: ["gpt-a"], writerEfforts: ["low"], reviewerEfforts: ["low"] }, cb: { vendor: "claude", ids: ["claude-a2"], writerEfforts: ["low"], reviewerEfforts: ["low"] }, gb: { vendor: "gemini", ids: ["gemini-b"], writerEfforts: ["low"], reviewerEfforts: ["low"] }, xb: { vendor: "codex", ids: ["gpt-b"], writerEfforts: ["low"], reviewerEfforts: ["low"] } },
     tiers: { one: { families: { claude: "ca", gemini: "ga", codex: "xa" }, neighbour: "two" }, two: { families: { claude: "cb", gemini: "gb", codex: "xb" }, neighbour: "one" } },
   });
@@ -140,7 +146,7 @@ console.log("PASS: the reviewer runs at the writer's effort within its family's 
   refuses((t) => { t.tiers.two.families.claude = "ca"; }, /family ca is in both tiers one and two/);
   refuses((t) => { t.tiers.one.families.gemini = "xa"; }, /tier one gemini family xa is not a gemini family/);
   refuses((t) => { t.tiers.one.neighbour = "one"; }, /tier one needs a neighbour, another tier/);
-  refuses((t) => { t.vendors.claude.defaultWriter = "ga"; }, /vendor claude defaultWriter must name one of its families/);
+  refuses((t) => { t.vendors.claude.defaultWriter = "ca"; }, /vendor claude holds unknown field defaultWriter; .*\.claude\/writer-defaults\.json/);
   refuses((t) => { t.families.gc = { vendor: "gemini", ids: ["gemini-c"], writerEfforts: ["low"], reviewerEfforts: ["low"] }; }, /family gc is in no tier/);
   refuses((t) => { t.families.ca.writerEfforts = []; }, /family ca needs writerEfforts/);
   assert.ok(table.families.fable.ids.every((id) => registry.some(({ model }) => model === id) || id !== table.families.fable.ids[0]), "the Fable family's latest id has a reviewer definition");
@@ -196,7 +202,7 @@ try {
   const git = (...args) => execFileSync("git", args, { cwd: worktree, encoding: "utf8", windowsHide: true, env: { ...process.env, GIT_AUTHOR_NAME: "test", GIT_AUTHOR_EMAIL: "test@example.invalid", GIT_COMMITTER_NAME: "test", GIT_COMMITTER_EMAIL: "test@example.invalid" } });
   const fixtureTable = {
     efforts: ["low", "medium", "high", "xhigh", "max", "ultra"],
-    vendors: { claude: { prefix: "claude-", reviewerVendors: ["gemini", "codex"], defaultWriter: "c1" }, gemini: { prefix: "gemini-", reviewerVendors: ["claude", "codex"], defaultWriter: "g1" }, codex: { prefix: "gpt-", reviewerVendors: ["claude", "gemini"], defaultWriter: "x1" } },
+    vendors: { claude: { prefix: "claude-", reviewerVendors: ["gemini", "codex"] }, gemini: { prefix: "gemini-", reviewerVendors: ["claude", "codex"] }, codex: { prefix: "gpt-", reviewerVendors: ["claude", "gemini"] } },
     families: {
       c1: { vendor: "claude", ids: ["claude-fixture-one"], writerEfforts: ["low", "medium", "high", "xhigh", "max"], reviewerEfforts: ["high", "low", "medium"] },
       c2: { vendor: "claude", ids: ["claude-fixture-two"], writerEfforts: ["low", "medium", "high", "xhigh", "max"], reviewerEfforts: ["low", "medium", "high", "xhigh", "max"] },
@@ -242,9 +248,9 @@ try {
   assert.match(result.error.message, process.platform === "win32" ? /Resolved reviewer gemini-fixture-two needs a Gemini review step/ : /Resolved reviewer gpt-fixture-two needs a Codex exec reviewer step/, "a Claude writer's reviewer is Gemini where Gemini has a route, else Codex");
   assert.equal(result.launching, undefined);
 
-  const blockedJournal = (name, reason, { model, time = new Date().toISOString() }) => {
+  const blockedJournal = (name, reason, { model, time = new Date().toISOString(), usageLimit = reason }) => {
     const evidence = path.join(jobs, `${name}.jsonl`);
-    fs.writeFileSync(evidence, [{ event: "launching", role: "review", model }, { event: "blocked", reason, time }].map((entry) => JSON.stringify(entry)).join("\n") + "\n");
+    fs.writeFileSync(evidence, [{ event: "launching", role: "review", model }, { event: "blocked", reason, ...(usageLimit === null ? {} : { usageLimit }), time }].map((entry) => JSON.stringify(entry)).join("\n") + "\n");
     return evidence;
   };
   const limitReason = "Reviewer route unavailable before slot reservation: You've hit your usage limit; wait for the limit to reset";
@@ -262,14 +268,16 @@ try {
     assert.match(outcome.error?.message ?? "", pattern, message);
     assert.equal(fs.existsSync(config.journal), false, `refused before the journal opens: ${message}`);
   };
-  await refused({ writer: "claude-fixture-two", writerEffort: "medium", usageLimitJournal: blockedJournal("blocked-credential", "401 Unauthorized: Incorrect API key provided", { model: "gemini-fixture-two" }) }, /does not end blocked by a usage limit \(401 Unauthorized/, "a rejected credential is not a usage limit");
+  await refused({ writer: "claude-fixture-two", writerEffort: "medium", usageLimitJournal: blockedJournal("blocked-credential", "401 Unauthorized: Incorrect API key provided", { model: "gemini-fixture-two", usageLimit: null }) }, /does not end blocked by a usage limit the provider reported \(401 Unauthorized/, "a rejected credential is not a usage limit");
+  const answered = `Reviewer route gemini-fixture-two unavailable before slot reservation: exited 0 without answering OK: ${JSON.stringify({ event: "result", result: { status: "SUCCESS", response: "I can explain the rate limit" } })}; repair the route or wait for it to recover`;
+  await refused({ writer: "claude-fixture-two", writerEffort: "medium", usageLimitJournal: blockedJournal("blocked-response", answered, { model: "gemini-fixture-two", usageLimit: null }) }, /does not end blocked by a usage limit the provider reported/, "limit wording in a blocked reason is not evidence without the provider-reported usageLimit field");
   await refused({ writer: "claude-fixture-two", writerEffort: "medium", usageLimitJournal: blockedJournal("blocked-stale", limitReason, { model: "gemini-fixture-two", time: new Date(Date.now() - usageLimitWindowMs - 60000).toISOString() }) }, /more than 6 hours ago/, "a stale usage limit is retried, not assumed");
   await refused({ writer: "claude-fixture-two", writerEffort: "medium", usageLimitJournal: claudeLimited }, /records no cross-vendor reviewer launch/, "a limit on the writer's own vendor is not evidence");
   const adjudicatorLimited = path.join(jobs, "blocked-adjudicator.jsonl");
-  fs.writeFileSync(adjudicatorLimited, [{ event: "launching", index: 0, role: "review", model: "gemini-fixture-two" }, { event: "completed", index: 0 }, { event: "launching", index: 1, role: "adjudicate", model: "claude-fixture-two" }, { event: "blocked", reason: limitReason, time: new Date().toISOString() }].map((entry) => JSON.stringify(entry)).join("\n") + "\n");
+  fs.writeFileSync(adjudicatorLimited, [{ event: "launching", index: 0, role: "review", model: "gemini-fixture-two" }, { event: "completed", index: 0 }, { event: "launching", index: 1, role: "adjudicate", model: "claude-fixture-two" }, { event: "blocked", reason: limitReason, usageLimit: limitReason, time: new Date().toISOString() }].map((entry) => JSON.stringify(entry)).join("\n") + "\n");
   await refused({ writer: "claude-fixture-two", writerEffort: "medium", usageLimitJournal: adjudicatorLimited }, /records no cross-vendor reviewer launch as the step it ends on \(adjudicate claude-fixture-two\)/, "a limit on a later step of the writer's vendor is not evidence against the reviewer that completed before it");
   const recordedLimited = path.join(jobs, "blocked-recorded.jsonl");
-  fs.writeFileSync(recordedLimited, [{ event: "launching", index: 0, role: "review", model: "gemini-fixture-two" }, { event: "exited", index: 0, code: 1 }, { event: "blocked", reason: `Role review failed; route unavailable: ${limitReason}; inspect output.log`, time: new Date().toISOString() }, { event: "completed", index: 0, postedBy: "reviewer" }, { event: "report-posted", index: 0 }, { event: "finished" }].map((entry) => JSON.stringify(entry)).join("\n") + "\n");
+  fs.writeFileSync(recordedLimited, [{ event: "launching", index: 0, role: "review", model: "gemini-fixture-two" }, { event: "exited", index: 0, code: 1 }, { event: "blocked", reason: `Role review failed; route unavailable: ${limitReason}; inspect output.log`, usageLimit: limitReason, time: new Date().toISOString() }, { event: "completed", index: 0, postedBy: "reviewer" }, { event: "report-posted", index: 0 }, { event: "finished" }].map((entry) => JSON.stringify(entry)).join("\n") + "\n");
   await refused({ writer: "claude-fixture-two", writerEffort: "medium", usageLimitJournal: recordedLimited }, /counts launch 0's review as completed, so its usage limit did not stop that reviewer/, "a limit on a launch whose report record-report later counted is not evidence");
   await refused({ writer: "claude-fixture-two", writerEffort: "medium", usageLimitJournal: path.join(jobs, "absent.jsonl") }, /is unreadable/, "a missing journal is refused");
   await refused({ writer: "claude-fixture-two", writerEffort: "medium", usageLimitJournal: path.join(os.tmpdir(), "outside.jsonl") }, /Review job paths must lie under/, "evidence outside the job root is refused");
