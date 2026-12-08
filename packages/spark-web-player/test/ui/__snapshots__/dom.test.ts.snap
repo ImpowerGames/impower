@@ -2293,6 +2293,10 @@ spark-web-player #game .exchange_lines {
 spark-web-player #game .exchange_line {
   max-width: 60%;
   opacity: 0.5;
+  >.dialogue {
+    width: auto;
+    margin: 0px;
+  }
   &[data-latest] {
     opacity: 1;
   }
@@ -5020,6 +5024,10 @@ spark-web-player #game .exchange_lines {
 spark-web-player #game .exchange_line {
   max-width: 60%;
   opacity: 0.5;
+  >.dialogue {
+    width: auto;
+    margin: 0px;
+  }
   &[data-latest] {
     opacity: 1;
   }
@@ -7713,6 +7721,10 @@ spark-web-player #game .exchange_lines {
 spark-web-player #game .exchange_line {
   max-width: 60%;
   opacity: 0.5;
+  >.dialogue {
+    width: auto;
+    margin: 0px;
+  }
   &[data-latest] {
     opacity: 1;
   }
@@ -10524,6 +10536,10 @@ spark-web-player #game .exchange_lines {
 spark-web-player #game .exchange_line {
   max-width: 60%;
   opacity: 0.5;
+  >.dialogue {
+    width: auto;
+    margin: 0px;
+  }
   &[data-latest] {
     opacity: 1;
   }
@@ -13198,6 +13214,10 @@ spark-web-player #game .exchange_lines {
 spark-web-player #game .exchange_line {
   max-width: 60%;
   opacity: 0.5;
+  >.dialogue {
+    width: auto;
+    margin: 0px;
+  }
   &[data-latest] {
     opacity: 1;
   }
@@ -15912,6 +15932,10 @@ spark-web-player #game .exchange_lines {
 spark-web-player #game .exchange_line {
   max-width: 60%;
   opacity: 0.5;
+  >.dialogue {
+    width: auto;
+    margin: 0px;
+  }
   &[data-latest] {
     opacity: 1;
   }
@@ -18517,6 +18541,10 @@ spark-web-player #game .exchange_lines {
 spark-web-player #game .exchange_line {
   max-width: 60%;
   opacity: 0.5;
+  >.dialogue {
+    width: auto;
+    margin: 0px;
+  }
   &[data-latest] {
     opacity: 1;
   }
@@ -21453,6 +21481,10 @@ spark-web-player #game .exchange_lines {
 spark-web-player #game .exchange_line {
   max-width: 60%;
   opacity: 0.5;
+  >.dialogue {
+    width: auto;
+    margin: 0px;
+  }
   &[data-latest] {
     opacity: 1;
   }
@@ -24389,6 +24421,10 @@ spark-web-player #game .exchange_lines {
 spark-web-player #game .exchange_line {
   max-width: 60%;
   opacity: 0.5;
+  >.dialogue {
+    width: auto;
+    margin: 0px;
+  }
   &[data-latest] {
     opacity: 1;
   }
@@ -27325,6 +27361,10 @@ spark-web-player #game .exchange_lines {
 spark-web-player #game .exchange_line {
   max-width: 60%;
   opacity: 0.5;
+  >.dialogue {
+    width: auto;
+    margin: 0px;
+  }
   &[data-latest] {
     opacity: 1;
   }
@@ -30261,6 +30301,10 @@ spark-web-player #game .exchange_lines {
 spark-web-player #game .exchange_line {
   max-width: 60%;
   opacity: 0.5;
+  >.dialogue {
+    width: auto;
+    margin: 0px;
+  }
   &[data-latest] {
     opacity: 1;
   }
