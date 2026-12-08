@@ -290,7 +290,7 @@ end
     level.value = "50";
     level.dispatchEvent(new Event("change"));
     container.querySelector<HTMLButtonElement>(".synth-records-add")!.click();
-    await vi.waitFor(() => expect(adding.text()).toContain("{ time = 0.023, level = 0.5 }"), { timeout: 15_000 });
+    await vi.waitFor(() => expect(adding.text()).toContain("{ time = 0.023, level = 0.500 }"), { timeout: 15_000 });
     await adding.controller.select({ uri, line: LINE + 16 });
     await vi.waitFor(() => expect(adding.text()).toContain("{ time = 0.029, level = 0.2675 }"), { timeout: 15_000 });
     act(() => render(null, container));
@@ -298,8 +298,14 @@ end
   }, 60_000);
 
   it("adds from the compiled curve when the script changed outside the inspector before the queued Add ran", async () => {
-    const { controller, state, text, type } = setup(story + typewriter);
+    const { controller, state, text, type, render } = setup(story + typewriter);
     await controller.select({ uri, line: LINE });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    render.mockImplementation(async (synth: Synth, sampleRate: number) => {
+      if (envelopePoints(synth)[4]?.["level"] === 0.2) await held;
+      return { samples: Float32Array.of(0, 0), sampleRate, envelope: [0, 1], pitch: [440, 440] };
+    });
     const points = envelopePoints(state()!.target.synth);
     const typed = controller.commit(setEnvelopePoint(points, true, 3, "level", 0.5));
     const added = controller.commit((view) =>
@@ -307,7 +313,9 @@ end
     expect(await typed).toBe(true);
     type(text().replace("{ time = 0.035, level = 0.035 },", "{ time = 0.035, level = 0.2 },"));
     await controller.select({ uri, line: LINE });
+    expect(state()?.draft?.committed).toBe(true);
     expect(await added).toBe(true);
+    release();
     expect(text()).toContain("{ time = 0.029, level = 0.35 }");
   }, 60_000);
 

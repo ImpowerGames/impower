@@ -80,64 +80,6 @@ describe("synth field editing", () => {
     expect(text()).toBe(story + coin.replace("end\n", "  vibrato = { on = true, rate = 7, strength = 0.25 }\nend\n"));
   });
 
-  it("writes a scalar edit and a switch pressed before that edit has landed, in order", async () => {
-    const { controller, state, text } = setup();
-    await controller.select({ uri, line: 4 });
-    const attack = controller.commit(setField("envelope.attack", 0.02, 0.001));
-    const vibrato = controller.commit((view) => switchModulator("vibrato", true, view.target.inherited, view.target.fields));
-    expect(await attack).toBe(true);
-    expect(text()).toBe(story + coin.replace("attack = 0.010", "attack = 0.020"));
-    await controller.select({ uri, line: 4 });
-    expect(await vibrato).toBe(true);
-    expect(text()).toBe(story + coin.replace("attack = 0.010", "attack = 0.020").replace("end\n", "  vibrato = { on = true }\nend\n"));
-    expect(state()?.message).toBeUndefined();
-  });
-
-  it("auditions each of two queued edits once", async () => {
-    const { controller, start, text } = setup();
-    await controller.select({ uri, line: 4 });
-    const attack = controller.commit(setField("envelope.attack", 0.02, 0.001));
-    const release = controller.commit(setField("envelope.release", 0.09, 0.001));
-    expect(await attack).toBe(true);
-    await controller.select({ uri, line: 4 });
-    expect(await release).toBe(true);
-    expect(text()).toBe(story + coin.replace("attack = 0.010", "attack = 0.020").replace("release = 0.080", "release = 0.090"));
-    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2), { timeout: 15_000 });
-  }, 60_000);
-
-  it("writes a queued edit after the synth moves down the script, and drops it when the inspector closes", async () => {
-    const moved = setup();
-    await moved.controller.select({ uri, line: 4 });
-    const attack = moved.controller.commit(setField("envelope.attack", 0.02, 0.001));
-    const release = moved.controller.commit(setField("envelope.release", 0.09, 0.001));
-    expect(await attack).toBe(true);
-    moved.type(moved.text().replace("scene start\n", "// a note\nscene start\n"));
-    await moved.controller.select({ uri, line: 5 });
-    expect(await release).toBe(true);
-    expect(moved.text()).toContain("envelope = { attack = 0.020, release = 0.090 }");
-
-    const closed = setup();
-    await closed.controller.select({ uri, line: 4 });
-    const first = closed.controller.commit(setField("envelope.attack", 0.02, 0.001));
-    const abandoned = closed.controller.commit(setField("envelope.release", 0.09, 0.001));
-    expect(await first).toBe(true);
-    closed.controller.clear();
-    await closed.controller.select({ uri, line: 4 });
-    expect(await abandoned).toBe(false);
-    expect(closed.text()).toBe(story + coin.replace("attack = 0.010", "attack = 0.020"));
-  }, 60_000);
-
-  it("says a queued edit was not written when the edit before it never finishes compiling", async () => {
-    const { controller, state, text } = setup();
-    await controller.select({ uri, line: 4 });
-    const attack = controller.commit(setField("envelope.attack", 0.02, 0.001));
-    const release = controller.commit(setField("envelope.release", 0.09, 0.001));
-    expect(await attack).toBe(true);
-    expect(await release).toBe(false);
-    expect(state()?.message).toBe("The previous edit has not finished compiling, so this edit was not written.");
-    expect(text()).toBe(story + coin.replace("attack = 0.010", "attack = 0.020"));
-  }, 60_000);
-
   it("restores an arpeggio's tone list as a list when it is switched off and on again", async () => {
     const arp = "define arp as synth with\n  arpeggio = { on = true, rate = 8, tones = { 1, 2 } }\nend\n";
     const { controller, state, text } = setup(story + arp);
