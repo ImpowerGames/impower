@@ -761,8 +761,13 @@ export class AudioModule extends Module<
     const epoch = this._game.connection.epoch;
     this.loadAllAudio(Array.from(audioToLoad)).then(() => {
       this.enableTrigger(id, trigger);
-      if (autoTrigger && !this.superseded(epoch)) {
-        trigger();
+      if (!autoTrigger) {
+        return;
+      }
+      if (this.superseded(epoch)) {
+        this._triggerReady.delete(id);
+      } else {
+        this.trigger(id);
       }
     });
     return id;
