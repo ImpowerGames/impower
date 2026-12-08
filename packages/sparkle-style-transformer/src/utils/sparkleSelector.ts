@@ -769,7 +769,7 @@ const unquoted = (selector: string) =>
 
 const hasNestingSelector = (selector: string) => unquoted(selector).includes("&");
 
-export const splitSelectorTopLevel = (selector: string, at: (c: string) => boolean): string[] => {
+const splitTopLevelCommas = (selector: string): string[] => {
   const parts: string[] = [];
   let depth = 0;
   let quote: string | null = null;
@@ -785,7 +785,7 @@ export const splitSelectorTopLevel = (selector: string, at: (c: string) => boole
     else if (c === '"' || c === "'") quote = c;
     else if (c === "(" || c === "[") depth++;
     else if (c === ")" || c === "]") depth--;
-    else if (depth === 0 && at(c)) {
+    else if (c === "," && depth === 0) {
       parts.push(selector.slice(start, i));
       start = i + 1;
     }
@@ -793,8 +793,6 @@ export const splitSelectorTopLevel = (selector: string, at: (c: string) => boole
   parts.push(selector.slice(start));
   return parts;
 };
-
-const splitTopLevelCommas = (selector: string): string[] => splitSelectorTopLevel(selector, (c) => c === ",");
 
 const liftColorScheme = (selector: string): string => {
   if (!unquoted(selector).includes(`@${COLOR_SCHEME_STATE}(`)) {

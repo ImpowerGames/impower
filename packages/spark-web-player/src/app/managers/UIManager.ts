@@ -77,7 +77,7 @@ import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE } from "../../../../sparkle-s
 import { getCssEquivalent } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { readCssPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import { answeredInBeat } from "../utils/answeredInBeat";
-import { mayNameLayout, stylesTimeElements } from "../utils/stylesTimeElements";
+import { mayNameLayout, stylesMayTimeLayout } from "../utils/stylesMayTimeLayout";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
@@ -114,16 +114,7 @@ const SUBPIXEL_SLACK_PX = 0.5;
 
 const READER_SCROLL_SETTLE_MS = 200;
 
-const TYPEWRITER_PIECES = {
-  line: { tag: "div", name: "text_line" },
-  space: { tag: "span", name: "text_space" },
-  word: { tag: "span", name: "text_word" },
-  letter: { tag: "span", name: "text_letter" },
-} as const;
-
-type TypewriterPiece = (typeof TYPEWRITER_PIECES)[keyof typeof TYPEWRITER_PIECES];
-
-const TYPEWRITTEN = new Set<string>(Object.values(TYPEWRITER_PIECES).map((piece) => piece.name));
+const TYPEWRITTEN = new Set(["text_line", "text_space", "text_word", "text_letter"]);
 
 const SCROLL_KEYS = new Map([
   ["ArrowUp", -1],
@@ -1880,7 +1871,7 @@ export default class UIManager extends Manager {
       (incoming ??= ops.some((op) =>
         namesLayoutTransition(JSON.stringify((op as { params?: unknown }).params ?? null)),
       ));
-    const typewriterTimed = this.stylesTimeTypewriter(overlay.ownerDocument) || names();
+    const typewriterTimed = stylesMayTimeLayout(overlay.ownerDocument, this._layoutSheets) || names();
     return this._layoutMotion.measure(
       overlay,
       names,
@@ -1889,18 +1880,7 @@ export default class UIManager extends Manager {
     );
   }
 
-  protected _typewriterSheets = new WeakMap<CSSStyleSheet, boolean>();
-
-  protected _typewriterSamples?: Element[];
-
-  protected stylesTimeTypewriter(doc: Document): boolean {
-    this._typewriterSamples ??= Object.values(TYPEWRITER_PIECES).map(({ tag, name }) => {
-      const sample = doc.createElement(tag);
-      sample.className = name;
-      return sample;
-    });
-    return stylesTimeElements(doc, this._typewriterSamples, this._typewriterSheets);
-  }
+  protected _layoutSheets = new WeakMap<CSSStyleSheet, boolean>();
 
   protected applyBeat(
     params: BeatParams,
@@ -2959,12 +2939,15 @@ export default class UIManager extends Manager {
     let index = 0;
     const createEl = (
       parent: HTMLElement,
-      piece: TypewriterPiece,
+      type: string,
+      name: string | undefined,
       style: Record<string, string | number | null> | undefined,
       text: string | undefined,
     ): HTMLElement => {
-      const el = document.createElement(piece.tag);
-      el.className = piece.name;
+      const el = document.createElement(type);
+      if (name) {
+        el.className = name;
+      }
       if (text != null) {
         el.textContent = text;
       }
@@ -2987,14 +2970,16 @@ export default class UIManager extends Manager {
       if (textAlign !== prevTextAlign) {
         lineWrapperEl = createEl(
           contentEl,
-          TYPEWRITER_PIECES.line,
+          "div",
+          "text_line",
           alignStyle,
           undefined,
         );
       } else if (wasNewline === undefined || isNewline !== wasNewline) {
         lineWrapperEl = createEl(
           contentEl,
-          TYPEWRITER_PIECES.line,
+          "div",
+          "text_line",
           undefined,
           undefined,
         );
@@ -3010,7 +2995,8 @@ export default class UIManager extends Manager {
       if (text === "\n" || isSpace) {
         wordWrapperEl = createEl(
           lineWrapperEl || contentEl,
-          TYPEWRITER_PIECES.space,
+          "span",
+          "text_space",
           alignStyle,
           undefined,
         );
@@ -3021,7 +3007,8 @@ export default class UIManager extends Manager {
       ) {
         wordWrapperEl = createEl(
           lineWrapperEl || contentEl,
-          TYPEWRITER_PIECES.word,
+          "span",
+          "text_word",
           alignStyle,
           undefined,
         );
@@ -3032,7 +3019,8 @@ export default class UIManager extends Manager {
       const textParentEl = wordWrapperEl || lineWrapperEl || contentEl;
       const newSpanEl = createEl(
         textParentEl,
-        TYPEWRITER_PIECES.letter,
+        "span",
+        "text_letter",
         style,
         text === "\n" ? "" : text,
       );
