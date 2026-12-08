@@ -45,6 +45,13 @@ describe("the official Luau VM oracle", () => {
     expect(vm("error({})").error).toBe("(error object is a table value)");
   });
 
+  test("returns a runtime error from formatting a returned value, with nothing returned", () => {
+    const run = vm('return 1, setmetatable({}, { __tostring = function() error("boom") end })');
+    expect(run.status).toBe("runtime-error");
+    expect(run.returned).toBe("");
+    expect(run.error).toBe("main:1: boom");
+  });
+
   test("returns a compile error without running anything", () => {
     const run = vm('print("never")\nlocal = 1');
     expect(run.status).toBe("compile-error");

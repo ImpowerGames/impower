@@ -89,7 +89,19 @@ export const vmTranscript = (records: readonly StepRecord[]): Transcript => {
   };
 };
 
-const sameTranscript = (a: Transcript, b: Transcript): boolean =>
+const groupedLike = (lines: readonly string[], shape: readonly string[]): string[] | null => {
+  const grouped: string[] = [];
+  let at = 0;
+  for (const line of shape) {
+    const count = line.split("\n").length;
+    if (at + count > lines.length) return null;
+    grouped.push(lines.slice(at, at + count).join("\n"));
+    at += count;
+  }
+  return at === lines.length ? grouped : null;
+};
+
+const sameTranscript =(a: Transcript, b: Transcript): boolean =>
   a.completed === b.completed &&
   a.error === b.error &&
   a.lines.length === b.lines.length &&
@@ -104,7 +116,7 @@ const restatedBeat = (beat: BeatRecord, from: string, to: string): BeatRecord | 
   if (JSON.stringify(beat.display) !== JSON.stringify([{ text: styled }])) {
     return "a printed line that differs from Luau's carries a display table other than its text";
   }
-  const shown = styled === from ? to : `${SCAN_OPEN}${to}${SCAN_CLOSE}`;
+  const shown = (styled === from && from !== "") || to === "" ? to : `${SCAN_OPEN}${to}${SCAN_CLOSE}`;
   return { ...beat, text: `${to}\n`, styledText: `${shown}\n`, display: [{ text: shown }] };
 };
 
@@ -153,8 +165,9 @@ export const checkAgainstLuau = (corpusCase: CorpusCase, vm: LuauVm): OracleVerd
   if (snippet === null) {
     return { kind: "not-plain-luau" };
   }
-  const luau = luauTranscript(vm, snippet);
   const recorded = vmTranscript(corpusCase.expected);
+  const printed = luauTranscript(vm, snippet);
+  const luau = { ...printed, lines: groupedLike(printed.lines, recorded.lines) ?? printed.lines };
   if (sameTranscript(luau, recorded)) {
     return { kind: "agrees", luau };
   }

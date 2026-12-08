@@ -136,7 +136,7 @@ if (requestedRecorder) {
   afterAll(async () => {
     requestedRecorder.useOracle({
       vm: await loadOfficialLuauVm(),
-      ticket: process.env["SPARKDOWN_CORPUS_LUAU_TICKET"] ?? null,
+      ticket: process.env["SPARKDOWN_CORPUS_LUAU_TICKET"] || null,
     });
     announce(requestedRecorder.finish());
   });

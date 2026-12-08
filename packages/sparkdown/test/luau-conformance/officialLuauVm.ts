@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -12,8 +12,6 @@ export const OFFICIAL_VM_FILES = [
 
 const artifact = new URL("luau-vm.cjs", OFFICIAL_VM_DIR);
 const wasm = new URL("luau-vm.wasm", OFFICIAL_VM_DIR);
-
-export const officialLuauVmAvailable = existsSync(artifact) && existsSync(wasm);
 
 export type LuauRunStatus = "ok" | "compile-error" | "runtime-error";
 

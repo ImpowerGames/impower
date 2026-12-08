@@ -87,6 +87,17 @@ describe("checking a plain-Luau case against the official Luau VM", () => {
     replayExemptedCase(restated, { case: "snippet", step: 4, field: "stop.beat.display[0].text", reason: "r", ticket: "I-1" });
   });
 
+  test("reads a printed line holding a line feed as the one line the VM printed", () => {
+    expect(checkAgainstLuau(played('print("a\\nb")\nprint("c")'), vm)).toMatchObject({
+      kind: "agrees",
+      luau: { lines: ["a\nb", "c"], completed: true, error: null },
+    });
+    const verdict = checkAgainstLuau(played('print("a\\nb", 1)'), vm);
+    expect(verdict).toMatchObject({ kind: "differs", luau: { lines: ["a\nb\t1"] }, vm: { lines: ["a\nb 1"] } });
+    if (verdict.kind !== "differs") return;
+    expect(verdict.expected[2]).toMatchObject({ stop: { kind: "beat", beat: { text: "a\nb\t1\n" } } });
+  });
+
   test("refuses to restate a case whose VM stops where Luau runs on", () => {
     expect(checkAgainstLuau(played('assert(#"é" == 2)\nprint("after")'), vm)).toMatchObject({
       kind: "unrestatable",
@@ -104,6 +115,7 @@ describe("recording a plain-Luau case", () => {
   const withTicket = new CaseRecorder(corpusRoot);
   const withoutTicket = new CaseRecorder(corpusRoot);
   const withoutOracle = new CaseRecorder(corpusRoot);
+  const withBadTicket = new CaseRecorder(corpusRoot);
 
   afterAll(() => {
     rmSync(corpusRoot, { recursive: true, force: true });
@@ -128,6 +140,10 @@ describe("recording a plain-Luau case", () => {
 
   test("a plain-Luau test recorded with no oracle", (context) => {
     expect(play('print("z")', withoutOracle, context)).toContain("z");
+  });
+
+  test("a plain-Luau test recorded with a ticket an exemption cannot name", (context) => {
+    expect(play('print("w", 3)', withBadTicket, context)).toContain("w 3");
   });
 
   test("writes Luau's records and an exemption for a difference, and the case alone where the VM agrees", () => {
@@ -155,6 +171,10 @@ describe("recording a plain-Luau case", () => {
     const [unchecked] = withoutOracle.finish();
     expect(unchecked).toMatchObject({ kind: "unrecordable" });
     expect(unchecked?.kind === "unrecordable" && unchecked.reason).toMatch(/no oracle/);
+    withBadTicket.useOracle({ vm, ticket: "3266" });
+    const [misnamed] = withBadTicket.finish();
+    expect(misnamed).toMatchObject({ kind: "unrecordable" });
+    expect(misnamed?.kind === "unrecordable" && misnamed.reason).toMatch(/its exemption cannot be listed/);
     expect(listCases(corpusRoot).map((ref) => ref.name).sort()).toEqual([
       "a-plain-luau-test-that-agrees-with-luau",
       "a-plain-luau-test-whose-print-differs-from-luau-s",

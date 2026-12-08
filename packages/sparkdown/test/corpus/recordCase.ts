@@ -2,7 +2,7 @@ import { stripStyleCodes } from "../../src/display/displayStyle";
 import { formatLiteral } from "../../src/program/startingValueLiterals";
 import { withExternalBodies } from "../engineUnderTest";
 import type { LuauVm } from "../luau-conformance/officialLuauVm";
-import { addExemption, caseFilesOf, parseCase, writeCaseFiles } from "./caseFiles";
+import { caseFilesOf, exemptionAdder, parseCase, writeCaseFiles } from "./caseFiles";
 import { caseIdOf, type CorpusCase, type Exemption, type Layer, type RecordedFrom } from "./caseFormat";
 import type { CorpusStory } from "./CorpusStory";
 import { firstMalformedString } from "./corpusText";
@@ -128,7 +128,17 @@ export const recordCase = (
   };
   const files = caseFilesOf(corrected);
   replayExemptedCase(parseCase(corrected, files), exemption);
+  let addExemption: () => void;
+  try {
+    addExemption = exemptionAdder(corpusRoot, identity.area, exemption);
+  } catch (error) {
+    return {
+      kind: "unrecordable",
+      id,
+      reason: `its script is plain Luau and differs from Luau (${difference}), and its exemption cannot be listed: ${(error as Error).message}`,
+    };
+  }
   writeCaseFiles(corpusRoot, corrected, files);
-  addExemption(corpusRoot, identity.area, exemption);
+  addExemption();
   return { kind: "exempted", id, exemption };
 };

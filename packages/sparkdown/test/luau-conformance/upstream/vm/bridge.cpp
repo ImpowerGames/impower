@@ -50,6 +50,12 @@ static int capturePrint(lua_State* L)
     return 0;
 }
 
+static int formatReturned(lua_State* L)
+{
+    appendValues(L, 1, lua_gettop(L), returned);
+    return 0;
+}
+
 static int loadstring(lua_State* L)
 {
     size_t l = 0;
@@ -151,8 +157,14 @@ extern "C" int run_snippet(const char* source, size_t length, const char* chunkn
     int status = lua_resume(L, NULL, 0);
     if (status == LUA_OK)
     {
-        appendValues(L, 1, lua_gettop(L), returned);
-        return finish(L, 0);
+        int count = lua_gettop(L);
+        lua_pushcfunction(L, formatReturned, "formatReturned");
+        lua_insert(L, 1);
+        if (lua_pcall(L, count, 0, 0) == LUA_OK)
+            return finish(L, 0);
+        returned.clear();
+        setFailure(L);
+        return finish(L, 2);
     }
     if (status == LUA_YIELD)
         failure = "thread yielded unexpectedly";
