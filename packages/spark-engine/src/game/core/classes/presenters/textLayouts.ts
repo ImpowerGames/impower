@@ -210,7 +210,7 @@ function lineKind(game: Game, instructions: Instructions): TextKind | undefined 
   const speaker = instructions.speaker?.character;
   const labelled = variant
     ? variantLayouts(game.program?.sparkle, name, variant).find((layout) =>
-        game.module.ui.layoutHoldsLine(layout, name, { variant, ...(speaker ? { speaker } : {}) }),
+        game.module.ui.layoutClaimsLine(layout, name, { variant, ...(speaker ? { speaker } : {}) }),
       )
     : undefined;
   return {

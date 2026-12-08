@@ -120,6 +120,25 @@ export const holdsLine = (
   labelOf?: TemplateLabelOf,
 ): boolean => receivesLine(sparkle, layoutName, kind, line, labelOf ? { labelOf } : {}, branch);
 
+export const claimsVariantLine = (
+  sparkle: Sparkle | undefined,
+  layoutName: string,
+  kind: string,
+  line: LineLabels,
+  branch?: LayoutTreeBranch,
+  labelOf?: TemplateLabelOf,
+): boolean =>
+  line.variant !== undefined &&
+  receivesLine(
+    sparkle,
+    layoutName,
+    kind,
+    line,
+    labelOf ? { labelOf } : {},
+    branch,
+    (element) => elementVariant(variantCarrier(element)) === line.variant,
+  );
+
 export const holdsElement = (
   sparkle: Sparkle | undefined,
   layoutName: string,

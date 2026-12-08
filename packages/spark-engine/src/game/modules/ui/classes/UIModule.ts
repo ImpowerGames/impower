@@ -86,6 +86,7 @@ import {
 import {
   holdsElement,
   holdsLine,
+  claimsVariantLine,
   limitsLine,
   showsLine,
 } from "@impower/sparkdown/src/compiler/utils/variantLayouts";
@@ -856,14 +857,40 @@ interface EntryLabels {
 
 type ScopeContext = Pick<ReactiveScope, "slots" | "base" | "labels">;
 
+const STATIC_STRING = /^(["'])([^"'\\\n]*)\1$/;
+const STATIC_NUMBER = /^-?\d+(?:\.\d+)?$/;
+const STATIC_WORDS: Readonly<Record<string, unknown>> = { true: true, false: false, nil: undefined };
+
+function staticArgument(arg: PropValue | undefined, outer: ReactiveEnv): { value: unknown } | undefined {
+  if (arg?.kind === "literal") {
+    return { value: arg.value };
+  }
+  if (arg?.kind !== "binding") {
+    return undefined;
+  }
+  const source = arg.binding.source.trim();
+  const params = arg.binding.params ?? [];
+  if (params.length === 1 && params[0] === source) {
+    return source in outer ? { value: outer[source] } : undefined;
+  }
+  if (params.length > 0) {
+    return undefined;
+  }
+  const quoted = STATIC_STRING.exec(source);
+  if (quoted) {
+    return { value: quoted[2] };
+  }
+  if (STATIC_NUMBER.test(source)) {
+    return { value: Number(source) };
+  }
+  return Object.hasOwn(STATIC_WORDS, source) ? { value: STATIC_WORDS[source] } : undefined;
+}
+
 interface StreamEntryView {
   group: ReactiveGroup;
   scope: ReactiveScope;
   reserved?: boolean;
-  arriving?: boolean;
-  revealing?: boolean;
   carried?: boolean;
-  showing?: Set<Promise<Set<Element>>>;
 }
 
 interface Presented {
@@ -2037,16 +2064,40 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected callerEnv(caller: TemplateCaller | undefined): ReactiveEnv {
     const env: ReactiveEnv = {};
-    const comp = caller?.call ? this._game.program?.sparkle?.components?.[caller.call.tag] : undefined;
-    if (caller?.call && comp) {
-      this.applyComponentParams(comp, caller.call, this.callerEnv(caller.slots), env);
+    const call = caller?.call;
+    const comp = call ? this._game.program?.sparkle?.components?.[call.tag] : undefined;
+    if (!call || !comp) {
+      return env;
     }
+    const outer = this.callerEnv(caller.slots);
+    (comp.params ?? []).forEach((name, i) => {
+      const known = staticArgument(call.params?.[i], outer);
+      if (known) {
+        env[name] = known.value;
+      }
+    });
     return env;
   }
 
-  protected templateLabel(template: ElementNode, key: TemplateLabel, env: ReactiveEnv): string | undefined {
+  protected templateLabel(template: ElementNode, key: TemplateLabel, envOf: () => ReactiveEnv): string | undefined {
     const prop = Object.hasOwn(template.props ?? {}, key) ? template.props[key] : undefined;
-    const value = prop ? this.resolveProp(prop, env) : undefined;
+    if (!prop) {
+      return undefined;
+    }
+    let value: unknown;
+    if (prop.kind === "literal") {
+      value = prop.value;
+    } else {
+      const env = envOf();
+      const reads =
+        prop.kind === "binding"
+          ? (prop.binding.params ?? [])
+          : prop.content.flatMap((part) => (part.kind === "binding" ? (part.binding.params ?? []) : []));
+      if (!reads.every((name) => name in env)) {
+        return undefined;
+      }
+      value = this.resolveProp(prop, env);
+    }
     return value == null || value === "" ? undefined : String(value);
   }
 
@@ -5820,7 +5871,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _heldRoom = new Map<Element, { target: string; signature: string }>();
 
 
-  protected _groupTails = new WeakMap<ReactiveGroup, () => Element | null>();
 
   protected mountStream(
     parent: Element,
@@ -6952,7 +7002,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const owner = region.owner;
     if (!owner) {
-      return this._groupTails.get(group)?.() ?? null;
+      return null;
     }
     if (owner.kind === "for") {
       const idx = owner.iterations.findIndex(
@@ -7662,9 +7712,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           element,
           line,
           (node) => this.mountedBranch(layoutName, node),
-          (template, key) => this.templateLabel(template, key, this.streams.envOf(layoutName, template)),
+          (template, key) => this.templateLabel(template, key, () => this.streams.envOf(layoutName, template)),
         )
       : this.layoutHolds(layoutName, [element], true);
+  }
+
+  layoutClaimsLine(layoutName: string, element: string, line: LineLabels): boolean {
+    return claimsVariantLine(
+      this._game.program?.sparkle,
+      layoutName,
+      element,
+      line,
+      (node) => this.mountedBranch(layoutName, node),
+      (template, key) => this.templateLabel(template, key, () => this.streams.envOf(layoutName, template)),
+    );
   }
 
   protected mountedBranch(layoutName: string, node: IfNode | MatchNode | ForNode): number | undefined {
@@ -10894,10 +10955,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       templateFor(node: StreamNode, instructions: Instructions, at: StreamAt): number {
         const sparkle = $._game.program?.sparkle;
         const scope = this._mounted.get(streamKey(at.layout, at.index))?.[0]?.scope;
-        const env = this.scopeEnv(at);
+        let env: ReactiveEnv | undefined;
+        const envOf = () => (env ??= this.scopeEnv(at));
         const caller = scope?.slots ? $.slotCaller(scope.slots) : layoutStreamCallers(sparkle, at.layout)[at.index];
         return streamTemplate(node, instructions, {
-          labelOf: (child, key) => $.templateLabel(child, key, env),
+          labelOf: (child, key) => $.templateLabel(child, key, envOf),
           ...(sparkle?.components ? { components: sparkle.components } : {}),
           ...(caller ? { caller } : {}),
         });
@@ -11491,14 +11553,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      protected showView(view: StreamEntryView, roots: Element[]): Promise<Set<Element>> {
-        const shown = $.present(roots, "show", undefined, null);
-        const showing = (view.showing ??= new Set());
-        showing.add(shown);
-        void shown.finally(() => showing.delete(shown));
-        return shown;
-      }
-
       protected arriveView(view: StreamEntryView): void {
         const roots = $.collectNodes(view.group);
         for (const root of roots) {
@@ -11506,19 +11560,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         const line = $.composingLine();
         if (!line) {
-          void this.showView(view, roots);
+          void $.present(roots, "show", undefined, null);
           return;
         }
-        view.arriving = true;
         $.own(line, {
           phase: "arrive",
-          start: () => {
-            view.arriving = false;
-            return this.showView(view, $.collectNodes(view.group));
-          },
+          start: () => $.present($.collectNodes(view.group), "show", undefined, null),
           finish: () => {},
           settle: () => {
-            view.arriving = false;
             for (const root of $.collectNodes(view.group)) {
               $.updateElement(root, { attributes: { [PRESENCE_ATTRIBUTE]: null } });
             }
@@ -11561,16 +11610,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected showReserved(view: StreamEntryView): void {
-        const show = () => {
-          view.revealing = false;
-          this.unhide(view);
-        };
+        const show = () => this.unhide(view);
         const line = $.composingLine();
         if (!line) {
           show();
           return;
         }
-        view.revealing = true;
         $.own(line, {
           phase: "arrive",
           start: () => {
@@ -11606,22 +11651,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           ? $.mountChildren(mount.element, [lineLabelled(template, entry)], scope, null)
           : [];
         const view: StreamEntryView = { group, scope };
-        $._groupTails.set(group, () => this.after(mount, view));
         return view;
-      }
-
-      protected after(mount: MountedStream, view: StreamEntryView): Element | null {
-        const index = mount.entries.indexOf(view);
-        if (index < 0) {
-          return null;
-        }
-        for (let i = index + 1; i < mount.entries.length; i += 1) {
-          const first = $.firstLiveOfGroup(mount.entries[i]!.group);
-          if (first) {
-            return first;
-          }
-        }
-        return null;
       }
 
       protected write(
@@ -12075,7 +12105,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected chosen(node: StreamNode, owner: string, key: string): number {
         const env = this._mounted.get(key)?.[0]?.scope.env ?? {};
-        return chooseCastTemplate(node, owner, (template, label) => $.templateLabel(template, label, env));
+        return chooseCastTemplate(node, owner, (template, label) => $.templateLabel(template, label, () => env));
       }
 
       protected templateOf(

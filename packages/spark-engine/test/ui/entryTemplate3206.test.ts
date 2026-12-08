@@ -662,10 +662,16 @@ end
     expect(mountedLayouts(h)).toContain("phone");
   });
 
-  test("a variant template limited to another speaker does not claim the line's layout", async () => {
+  test.each([
+    ["alone", ""],
+    ["beside an unlimited template", "template.dialogue.fallback { text }"],
+  ])("a variant template limited to another speaker does not claim the line's layout %s", async (_, fallback) => {
     const h = await begin(`${CHARACTERS}
 layout phone {
-  stream { template.dialogue #variant=side #speaker=mia { text } }
+  stream {
+    template.dialogue #variant=side #speaker=mia { text }
+    ${fallback}
+  }
 }
 
 scene start
@@ -680,6 +686,63 @@ end
       phone: false,
       dialogue: true,
     });
+  });
+
+  test("an enclosing component forwards its own parameter to the stream before the layout mounts", async () => {
+    const h = await begin(`${CHARACTERS}
+component feed(who) {
+  stream { template.dialogue #speaker={who} { text } }
+}
+
+component outer(person) {
+  feed(person)
+}
+
+layout phone { outer("mia") }
+
+scene start
+  [[open phone]] MIA: First line.
+end
+`);
+    await reach(h, "First line.");
+    for (let i = 0; i < 12; i += 1) {
+      await tick(h, 100);
+    }
+    expect({ dialogue: mountedLayouts(h).includes("dialogue"), entries: phoneEntries(h) }).toEqual({
+      dialogue: false,
+      entries: [["First line.", false]],
+    });
+  });
+
+  test("routing a line does not run the arguments of a component in a layout that stays closed", async () => {
+    const h = await begin(`${CHARACTERS}
+store calls = 0
+
+function count_arg()
+  calls = calls + 1
+  return "mia"
+end
+
+component feed(unused) {
+  stream { template.dialogue #variant=side #speaker=mia { text } }
+}
+
+layout phone { feed(count_arg()) }
+
+layout receiver { dialogue { text } }
+
+scene start
+  [[open receiver]] MIA [side]: Already received.
+end
+`);
+    await reach(h, "Already received.");
+    for (let i = 0; i < 12; i += 1) {
+      await tick(h, 100);
+    }
+    expect({
+      phone: mountedLayouts(h).includes("phone"),
+      calls: (h.game.story as unknown as { variablesState: { $: (name: string) => unknown } }).variablesState.$("calls"),
+    }).toEqual({ phone: false, calls: 0 });
   });
 
   test("a template's #speaker bound to its component's parameter is read in the mounted stream when routing", async () => {
