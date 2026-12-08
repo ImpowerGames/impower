@@ -18,6 +18,12 @@ const SAMPLE_RATE = 48_000;
 
 const LANDING_TIMEOUT_MS = 15_000;
 
+type SynthOwner = Pick<NonNullable<InspectSynthResult>, "uri" | "name" | "parent">;
+
+const ownerOf = ({ uri, name, parent }: SynthOwner): SynthOwner => ({ uri, name, parent });
+
+const sameOwner = (a: SynthOwner, b: SynthOwner) => a.uri === b.uri && a.name === b.name && (a.parent ?? null) === (b.parent ?? null);
+
 const targetId = ({ uri, version, projectRevision, name, range }: NonNullable<InspectSynthResult>) =>
   JSON.stringify([uri, version, projectRevision, name, range.start.line, range.start.character]);
 
@@ -184,7 +190,7 @@ export class SynthPreviewController {
   private gestureStart?: { key: string; base: Record<string, string> };
   private editedPoint?: SynthPreviewPoint;
   private commits: Promise<unknown> = Promise.resolve();
-  private landing?: { target: SynthDeclarationIdentity; version: number };
+  private landing?: { owner: SynthOwner; version: number };
   private landed: (() => boolean)[] = [];
   private sessions = 0;
   private lastAudition: Promise<unknown> = Promise.resolve();
@@ -230,7 +236,7 @@ export class SynthPreviewController {
       const landed = () => {
         const landing = this.landing;
         const target = this.state?.target;
-        if (landing && target && sameSynthDeclaration(target, landing.target) &&
+        if (landing && target && sameOwner(target, landing.owner) &&
             (target.version < landing.version || (!target.synth && !target.diagnostic))) return false;
         this.landing = undefined;
         void this.lastAudition.then(() => finish(true), () => finish(true));
@@ -351,7 +357,7 @@ export class SynthPreviewController {
 
   commit(change: SynthCommit): Promise<boolean> {
     const shown = this.state?.target;
-    const owner = shown ? { uri: shown.uri, name: shown.name, declarationId: shown.declarationId } : undefined;
+    const owner = shown ? ownerOf(shown) : undefined;
     const session = this.sessions;
     const started = this.gestureStart;
     this.gestureStart = undefined;
@@ -362,13 +368,13 @@ export class SynthPreviewController {
 
   private async commitNow(
     commit: SynthCommit,
-    owner: SynthDeclarationIdentity | undefined,
+    owner: SynthOwner | undefined,
     session: number,
     started: SynthPreviewController["gestureStart"],
     { ready, waited }: { ready: boolean; waited: boolean },
   ): Promise<boolean> {
     const target = this.state?.target;
-    if (!owner || session !== this.sessions || !target || !sameSynthDeclaration(target, owner)) return false;
+    if (!owner || session !== this.sessions || !target || !sameOwner(target, owner)) return false;
     const unwritten = (message: string) => {
       if (this.state) this.show({ ...this.state, message });
       return false;
@@ -431,7 +437,7 @@ export class SynthPreviewController {
     if (!applied.applied) return refuse("The script changed before the edit could be applied.");
     const landed = applied.version ?? this.host.sourceVersion?.(target.uri);
     if (landed != null && landed > target.version) {
-      this.landing = { target: { uri: target.uri, name: target.name, declarationId: target.declarationId }, version: landed };
+      this.landing = { owner: ownerOf(target), version: landed };
     }
     const removedGroup = change.operations.length === 1 && change.operations[0]!.kind === "reset" &&
       change.operations[0]!.path.length === 1 ? change.operations[0]!.path[0] : undefined;
