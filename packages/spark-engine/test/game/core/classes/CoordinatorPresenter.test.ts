@@ -111,6 +111,8 @@ const createGame = (previewing?: boolean) => {
         schedule: () => 0,
         isReady: () => true,
         triggerAll: () => {},
+        awaitStart: () => {},
+        endTurn: () => {},
         outputLatency: 0,
       },
       assets: {

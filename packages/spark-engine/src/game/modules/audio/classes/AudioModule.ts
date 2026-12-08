@@ -114,6 +114,7 @@ export class AudioModule extends Module<
   forgetHeard(): void {
     this._audible = new Map();
     this._sounding = new Map();
+    this._loopStartEpochs = new Map();
   }
 
   silence(): void {
@@ -154,6 +155,8 @@ export class AudioModule extends Module<
 
   protected _sounding = new Map<string, Set<string>>();
 
+  protected _loopStartEpochs = new Map<string, number>();
+
   protected _plans = new Map<string, number>();
 
   protected _carriedLoads = new Map<
@@ -171,6 +174,7 @@ export class AudioModule extends Module<
     this._channelsCurrentlyPlaying = new Map();
     this._audible = new Map();
     this._sounding = new Map();
+    this._loopStartEpochs = new Map();
     this._carriedLoads = new Map();
     this.forgetAwaitedStarts();
   }
@@ -192,6 +196,7 @@ export class AudioModule extends Module<
   }
 
   awaitStart(triggerIds: number[]): void {
+    const ended = [...this._awaitingStart.keys()];
     this._awaitingStart = new Map();
     this._awaitingTriggers = new Set(triggerIds);
     for (const id of triggerIds) {
@@ -201,18 +206,47 @@ export class AudioModule extends Module<
       }
     }
     this._plannedFrom = new Map();
+    this.settleChannels(ended);
   }
 
   endTurn(triggerIds: number[]): void {
     if (!triggerIds.some((id) => this._awaitingTriggers.has(id))) {
       return;
     }
-    const channels = [...this._awaitingStart.keys()];
+    const ended = [...this._awaitingStart.keys()];
     this._awaitingStart = new Map();
     this._awaitingTriggers = new Set();
-    if (!this.context.system.simulating) {
-      this.startSilentLoops(channels);
+    this.settleChannels(ended);
+  }
+
+  protected settleChannels(channels: string[]): void {
+    if (channels.length === 0 || this.context.system.simulating) {
+      return;
     }
+    const held = this.loopsHeld();
+    for (const channel of channels) {
+      const keys = held.get(channel) ?? new Map<string, number | undefined>();
+      const changes: AudioPlayerUpdate[] = [];
+      for (const [key, loop] of this._audible.get(channel) ?? []) {
+        if (!loop.looping) {
+          continue;
+        }
+        if (!keys.has(key)) {
+          changes.push({ control: "stop", key, now: true });
+        } else if ((keys.get(key) ?? 1) !== (loop.to ?? 1)) {
+          changes.push({ control: "fade", key, to: keys.get(key) ?? 1, now: true });
+        }
+      }
+      if (changes.length > 0) {
+        this.update(channel, changes);
+      }
+    }
+    this.startSilentLoops(channels);
+  }
+
+  protected savedChannelCopy(channel: string): ChannelState | undefined {
+    const saved = ownEntry(this._state.channels, channel);
+    return saved ? JSON.parse(JSON.stringify(saved)) : undefined;
   }
 
   protected savedLoops(channel: string): ChannelState["looping"] {
@@ -459,6 +493,12 @@ export class AudioModule extends Module<
       if (!update.key) {
         return update;
       }
+      if (
+        this._audible.get(channel)?.get(update.key)?.looping &&
+        this._loopStartEpochs.get(`${channel}/${update.key}`) === epoch
+      ) {
+        return undefined;
+      }
       const held = this.loopsHeld().get(channel);
       if (!held?.has(update.key)) {
         return undefined;
@@ -516,6 +556,9 @@ export class AudioModule extends Module<
     let audible = this._audible.get(channel);
     for (const update of updates) {
       if (update.control === "stop") {
+        for (const key of update.key ? [update.key] : [...(audible?.keys() ?? [])]) {
+          this._loopStartEpochs.delete(`${channel}/${key}`);
+        }
         if (update.key) {
           audible?.delete(update.key);
         } else {
@@ -528,6 +571,10 @@ export class AudioModule extends Module<
             this._audible.set(channel, audible);
           }
           audible.set(update.key, { to: update.to, looping: true });
+          this._loopStartEpochs.set(
+            `${channel}/${update.key}`,
+            this._game.connection.epoch,
+          );
         } else if (update.loop === false) {
           const loop = audible?.get(update.key);
           if (loop) {
@@ -907,12 +954,7 @@ export class AudioModule extends Module<
     sequence: AudioInstruction[],
     autoTrigger = false,
   ): number {
-    const saved = autoTrigger
-      ? undefined
-      : ownEntry(this._state.channels, channel);
-    const before: ChannelState | undefined = saved
-      ? JSON.parse(JSON.stringify(saved))
-      : undefined;
+    const before = autoTrigger ? undefined : this.savedChannelCopy(channel);
     const { audioToLoad, updates } = this.plan(channel, sequence);
     const id = this.scheduleTrigger(
       channel,
@@ -1153,10 +1195,9 @@ export class AudioModule extends Module<
 
   protected channelPlanState(channel: string): ChannelPlanState {
     const playing = this._channelsCurrentlyPlaying.get(channel);
-    const saved = ownEntry(this._state.channels, channel);
     return {
       playing: playing ? new Map(playing) : undefined,
-      saved: saved ? JSON.parse(JSON.stringify(saved)) : undefined,
+      saved: this.savedChannelCopy(channel),
     };
   }
 

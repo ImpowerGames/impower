@@ -315,32 +315,161 @@ end
     expect(starts(h.messages)).toEqual([{ to: 1, time: undefined }]);
   });
 
-  test("a save after a line finished before its loop loaded restores the loop on load, as a reconnect does", async () => {
-    const h = harness(waitingLine("", "((play music theme loop))"));
-    await finishBeforeLoopLoads(h);
-    const saved = h.game.save() as string;
+  async function loadedFresh(source: string, saved: string) {
+    const fresh = harness(source);
+    await fresh.ready;
+    expect(fresh.game.load(saved)).toBe(true);
+    fresh.reset();
+    void fresh.reconnect();
+    await flushMicrotasks(60);
+    return fresh;
+  }
 
-    h.game.load(saved);
+  test("a save after a line finished before its loop loaded restores the loop when loaded into a new game", async () => {
+    const source = waitingLine("", "((play music theme loop))");
+    const h = harness(source);
+    await finishBeforeLoopLoads(h);
+
+    const fresh = await loadedFresh(source, h.game.save() as string);
+    expect(starts(fresh.messages)).toEqual([{ to: 1, time: undefined }]);
+  });
+
+  test("a save taken while a line waits loads into a new game with that line's turn over, so its loop sounds", async () => {
+    const h = harness(SKIPPED_THEN_WAITING);
+    await skipToSuccessorWait(h);
+
+    const fresh = await loadedFresh(
+      SKIPPED_THEN_WAITING,
+      h.game.save() as string,
+    );
+    expect(starts(fresh.messages, "audio.next_theme")).toEqual([
+      { to: 1, time: undefined },
+    ]);
+    expect(starts(fresh.messages)).toEqual([]);
+  });
+
+  const music = (messages: any[]) =>
+    flattenMessages(messages)
+      .filter((m) => m.method === "audio/update" && m.params?.channel === "music")
+      .flatMap((m) =>
+        (m.params.updates ?? []).map((u: any) => ({
+          control: u.control,
+          key: u.key,
+        })),
+      );
+
+  test("skipping a line that replaces the music stops the old loop as it starts the new one", async () => {
+    const source = `${DEFINES}
+scene start
+${LOOP_LINE}
+  HERO:
+    [[show portrait SPRITE]]
+    ((play music next_theme loop))
+    The skipped line.
+
+  HERO:
+    The successor.
+end
+`;
+    const h = harness(source);
+    await h.ready;
+    h.jumpToFlow("start");
+    h.game.continue();
+    for (let i = 0; i < 12; i += 1) {
+      h.releaseAssets();
+      await flushMicrotasks(20);
+      h.game.update(tick(16));
+    }
+    expect(starts(h.messages)).toHaveLength(1);
+    h.game.continue();
+    for (let i = 0; i < 10; i += 1) {
+      await flushMicrotasks(20);
+      h.game.update(tick(16));
+    }
+    expect(h.heldAssetLoadCount()).toBeGreaterThan(0);
+    h.reset();
+
+    h.game.continue();
+    for (let i = 0; i < 12; i += 1) {
+      h.releaseAssets();
+      await flushMicrotasks(20);
+      h.game.update(tick(16));
+    }
+    const skipped = music(h.messages);
+    expect(skipped).toContainEqual({ control: "stop", key: "audio.theme" });
+    expect(
+      skipped.filter((u) => u.control === "start").map((u) => u.key),
+    ).toEqual(["audio.next_theme"]);
+
     h.reset();
     void h.reconnect();
     await flushMicrotasks(60);
+    expect(
+      music(h.messages).filter((u) => u.control === "start").map((u) => u.key),
+    ).toEqual(["audio.next_theme"]);
+  });
+
+  test("skipping a waiting line while a reconnect restores sends its loop's start once to the new page", async () => {
+    const source = `${DEFINES}
+scene start
+  HERO:
+    [[show portrait SPRITE]]
+    ((play music theme loop))
+    The skipped line.
+
+  HERO:
+    The successor.
+end
+`;
+    const h = harness(source);
+    await h.ready;
+    h.jumpToFlow("start");
+    h.game.continue();
+    for (let i = 0; i < 10; i += 1) {
+      await flushMicrotasks(20);
+      h.game.update(tick(16));
+    }
+    expect(h.heldAssetLoadCount()).toBeGreaterThan(0);
+    expect(starts(h.messages)).toEqual([]);
+
+    h.reset();
+    const reconnecting = h.reconnect();
+    h.game.continue();
+    for (let i = 0; i < 12; i += 1) {
+      h.releaseAssets();
+      await flushMicrotasks(20);
+      h.game.update(tick(16));
+    }
+    await reconnecting;
     expect(starts(h.messages)).toEqual([{ to: 1, time: undefined }]);
   });
 
-  test("a save taken while a line waits loads with that line's turn over, so its loop sounds", async () => {
-    const h = harness(SKIPPED_THEN_WAITING);
-    await skipToSuccessorWait(h);
-    const saved = h.game.save() as string;
-
-    h.holdAudioLoads(false);
-    h.game.load(saved);
-    h.reset();
-    void h.reconnect();
-    await flushMicrotasks(60);
-    expect(starts(h.messages, "audio.next_theme")).toEqual([
-      { to: 1, time: undefined },
-    ]);
+  test("finishing an animated preview with a click starts the loop it was still loading", async () => {
+    const source = `${DEFINES}
+scene start
+${LOOP_LINE}end
+`;
+    const line = source
+      .split("\n")
+      .findIndex((text) => text.includes("The first line."));
+    const h = createHarness(source, line);
+    await h.ready;
+    h.game.setPreviewAudio(true);
+    h.holdAudioLoads(true);
+    expect(
+      await h.game.preview(MAIN_URI, line, undefined, undefined, { playId: 1 }),
+    ).not.toBeNull();
+    await flushMicrotasks(30);
+    expect(h.game.playingBeat).toBe(true);
     expect(starts(h.messages)).toEqual([]);
+
+    h.emitEvent("pointerdown", "root", { button: 0 });
+    await flushMicrotasks(30);
+    expect(h.game.playingBeat).toBe(false);
+    h.holdAudioLoads(false);
+    h.releaseAudioLoads();
+    await flushMicrotasks(60);
+    expect(starts(h.messages)).toEqual([{ to: 1, time: undefined }]);
   });
 
   test("settling a still preview starts the loop its animated play was still loading", async () => {
