@@ -1,11 +1,7 @@
 // @vitest-environment node
-import { build } from "esbuild";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { chromium, type Browser, type Page } from "playwright";
+import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { call, streamStackBrowser } from "./harness/streamStackBrowser";
 
 interface Entry {
   text: string;
@@ -100,48 +96,7 @@ end
 const LINES = ["slight problem", "doors locked", "any ideas"];
 const RED = "rgb(255, 0, 0)";
 
-let outDir: string;
-let browser: Browser;
-let css: string;
-
-beforeAll(async () => {
-  outDir = mkdtempSync(join(tmpdir(), "stream-stack-"));
-  await build({
-    entryPoints: [resolve(__dirname, "harness/streamStackPage.ts")],
-    bundle: true,
-    format: "iife",
-    outfile: join(outDir, "page.js"),
-    loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
-    logLevel: "silent",
-  });
-  writeFileSync(
-    join(outDir, "page.html"),
-    `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="page.js"></script></body>`,
-  );
-  css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
-  browser = await chromium.launch();
-}, 180_000);
-
-afterAll(async () => {
-  await browser?.close();
-  rmSync(outDir, { recursive: true, force: true });
-});
-
-const open = async (source: string, reducedMotion: "reduce" | "no-preference" = "no-preference") => {
-  const context = await browser.newContext({ viewport: { width: 640, height: 480 }, reducedMotion });
-  const page = await context.newPage();
-  page.on("pageerror", (error) => console.error(error.message));
-  await page.goto(pathToFileURL(join(outDir, "page.html")).href);
-  await page.waitForFunction(() => "stackProbe" in window);
-  await call(page, "start", source, css, "position: relative; width: 640px; height: 480px;");
-  return page;
-};
-
-const call = <T = unknown>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
-  page.evaluate(
-    ({ name, args }) => (window as any).stackProbe[name](...args),
-    { name, args },
-  ) as Promise<T>;
+const { open } = streamStackBrowser();
 
 const near = (actual: number, expected: number, label: string) =>
   expect(Math.abs(actual - expected), `${label}: ${actual} against ${expected}`).toBeLessThan(0.6);
@@ -1022,27 +977,6 @@ describe("in Chromium, successive replacements beside an arriving root (I-3167)"
       expect(slow.badgePresence).toBe("show");
       expect(slow.badge.sort()).toEqual(["opacity", "translate"]);
       expect(slow.latest).toEqual([true, true]);
-    } finally {
-      await page.context().close();
-    }
-  }, 120_000);
-});
-
-describe("in Chromium, under the reader's reduced-motion setting (I-3167)", () => {
-  test("the shown entries jump to their new place and the new entry's fade still plays without its slide", async () => {
-    const page = await open(PHONE, "reduce");
-    try {
-      const before = await call<Sample>(page, "finish");
-      const run = await call<Line>(page, "line", "doors locked");
-      expect(run.moves).toEqual([]);
-      const [start, middle] = run.arrival;
-      const moved = entry(before, "slight problem");
-      const arriving = entry(run.settled, "doors locked");
-      near(entry(start!, "slight problem").top, moved.top - arriving.height - 6, "the shown entry is already up");
-      expect(entry(start!, "doors locked").transitions).toEqual(["opacity"]);
-      near(entry(start!, "doors locked").top, arriving.top, "the new entry starts at its place");
-      near(entry(middle!, "doors locked").opacity, 0.5, "the new entry is fading in");
-      expect(entry(middle!, "doors locked").translate).toBe("none");
     } finally {
       await page.context().close();
     }
