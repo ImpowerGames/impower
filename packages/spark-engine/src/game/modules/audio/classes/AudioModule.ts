@@ -114,7 +114,7 @@ export class AudioModule extends Module<
   forgetHeard(): void {
     this._audible = new Map();
     this._sounding = new Map();
-    this._loopStarts = new Map();
+    this._loopStartEpochs = new Map();
   }
 
   silence(): void {
@@ -155,9 +155,7 @@ export class AudioModule extends Module<
 
   protected _sounding = new Map<string, Set<string>>();
 
-  protected _loopStarts = new Map<string, { epoch: number; page: number }>();
-
-  protected _heardPage = 0;
+  protected _loopStartEpochs = new Map<string, number>();
 
   protected _plans = new Map<string, number>();
 
@@ -176,7 +174,7 @@ export class AudioModule extends Module<
     this._channelsCurrentlyPlaying = new Map();
     this._audible = new Map();
     this._sounding = new Map();
-    this._loopStarts = new Map();
+    this._loopStartEpochs = new Map();
     this._carriedLoads = new Map();
     this.forgetAwaitedStarts();
   }
@@ -343,6 +341,13 @@ export class AudioModule extends Module<
     this._pagePlaying = undefined;
   }
 
+  override async onConnected() {
+    if (!this.context.system.previewing) {
+      this._audible = new Map();
+      this._loopStartEpochs = new Map();
+    }
+  }
+
   override async onRestore() {
     if (this.context.mixer) {
       for (const [k, v] of Object.entries(this.context.mixer)) {
@@ -350,7 +355,6 @@ export class AudioModule extends Module<
       }
     }
     if (!this.context.system.previewing) {
-      this._heardPage += 1;
       await Promise.all(
         this.savedChannels().map((channel) => this.restoreChannel(channel)),
       );
@@ -375,15 +379,7 @@ export class AudioModule extends Module<
     return new Map(
       [...this._audible].map(([channel, keys]) => [
         channel,
-        new Map(
-          [...keys]
-            .filter(
-              ([key]) =>
-                this._loopStarts.get(`${channel}/${key}`)?.page ===
-                this._heardPage,
-            )
-            .map(([key, loop]) => [key, { ...loop }]),
-        ),
+        new Map([...keys].map(([key, loop]) => [key, { ...loop }])),
       ]),
     );
   }
@@ -512,11 +508,9 @@ export class AudioModule extends Module<
         failed: false,
         promise: Promise.resolve(),
       };
-      load.promise = this.loadAllAudio(entry.data).then(() => {
+      load.promise = this.loadAllAudio(entry.data).then((answered) => {
         load.loaded = true;
-        load.failed = entry.data.some((d) =>
-          this._rejectedLoads.has(`${d.channel}/${d.key}`),
-        );
+        load.failed = answered === false;
       });
       return load;
     });
@@ -569,7 +563,7 @@ export class AudioModule extends Module<
       }
       if (
         this._audible.get(channel)?.get(update.key)?.looping &&
-        this._loopStarts.get(`${channel}/${update.key}`)?.epoch === epoch
+        this._loopStartEpochs.get(`${channel}/${update.key}`) === epoch
       ) {
         return undefined;
       }
@@ -629,7 +623,7 @@ export class AudioModule extends Module<
     for (const update of updates) {
       if (update.control === "stop") {
         for (const key of update.key ? [update.key] : [...(audible?.keys() ?? [])]) {
-          this._loopStarts.delete(`${channel}/${key}`);
+          this._loopStartEpochs.delete(`${channel}/${key}`);
         }
         if (update.key) {
           audible?.delete(update.key);
@@ -643,10 +637,10 @@ export class AudioModule extends Module<
             this._audible.set(channel, audible);
           }
           audible.set(update.key, { to: update.to, looping: true });
-          this._loopStarts.set(`${channel}/${update.key}`, {
-            epoch: this._game.connection.epoch,
-            page: this._heardPage,
-          });
+          this._loopStartEpochs.set(
+            `${channel}/${update.key}`,
+            this._game.connection.epoch,
+          );
         } else if (update.loop === false) {
           const loop = audible?.get(update.key);
           if (loop) {
@@ -689,12 +683,27 @@ export class AudioModule extends Module<
     return mixerName || channel || "";
   }
 
+  protected _loadOutcomes = new WeakMap<
+    LoadAudioPlayerParams,
+    "loaded" | "empty" | "rejected"
+  >();
+
   protected async loadAudio(data: LoadAudioPlayerParams): Promise<boolean> {
+    const outcome = await this.requestLoad(data);
+    this._loadOutcomes.set(data, outcome);
+    return outcome === "loaded";
+  }
+
+  protected async requestLoad(
+    data: LoadAudioPlayerParams,
+  ): Promise<"loaded" | "empty" | "rejected"> {
     const mixer = this.getMixerName(data.channel);
     const mixerGain = this.context?.mixer?.[mixer]?.gain ?? 1;
     const sampleRate = this._sampleRate;
     const held = `${data.channel}/${data.key}`;
     const epoch = this._game.connection.epoch;
+    const outcome = (answer: unknown) =>
+      answer === undefined ? "rejected" : answer === null ? "empty" : "loaded";
     if (data.synth && data.tones && sampleRate) {
       if (this._pageHolds.get(held) === epoch) {
         const answer = await this.emitSettled(
@@ -706,13 +715,13 @@ export class AudioModule extends Module<
           }),
         );
         if (!answer) {
-          return false;
+          return outcome(answer);
         }
         if (!answer.needsSamples) {
-          return true;
+          return "loaded";
         }
         if (this._game.connection.epoch !== epoch) {
-          return false;
+          return "empty";
         }
         this._pageHolds.delete(held);
       }
@@ -731,30 +740,19 @@ export class AudioModule extends Module<
       if (loaded && this._game.connection.epoch === epoch) {
         this._pageHolds.set(held, epoch);
       }
-      this.noteLoadRejected(held, loaded === undefined);
-      return loaded != null;
+      return outcome(loaded);
     }
     const loaded = await this.emitSettled(
       LoadAudioPlayerMessage.type.request({ ...data, mixer, mixerGain }),
     );
-    this.noteLoadRejected(held, loaded === undefined);
-    return loaded != null;
-  }
-
-  protected _rejectedLoads = new Set<string>();
-
-  protected noteLoadRejected(held: string, rejected: boolean): void {
-    if (rejected) {
-      this._rejectedLoads.add(held);
-    } else {
-      this._rejectedLoads.delete(held);
-    }
+    return outcome(loaded);
   }
 
   protected async loadAllAudio(
     dataArray: LoadAudioPlayerParams[],
-  ): Promise<void> {
+  ): Promise<boolean | void> {
     await Promise.all(dataArray.map((d) => this.loadAudio(d)));
+    return !dataArray.some((d) => this._loadOutcomes.get(d) === "rejected");
   }
 
   protected getCues(syncedTo: string) {

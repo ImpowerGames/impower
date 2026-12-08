@@ -470,6 +470,71 @@ end
     ]);
   });
 
+  test("after a reconnect, skipping a line that plays the old page's loop again starts it on the new page", async () => {
+    const source = `${DEFINES}
+scene start
+${LOOP_LINE}
+  HERO:
+    [[show portrait SPRITE]]
+    ((play music next_theme loop))
+    The skipped line.
+
+  HERO:
+    [[show portrait SPRITE]]
+    ((play music theme loop))
+    The line that brings the theme back.
+
+  HERO:
+    The successor.
+end
+`;
+    const h = harness(source);
+    await h.ready;
+    h.jumpToFlow("start");
+    h.game.start();
+    for (let i = 0; i < 12; i += 1) {
+      h.releaseAssets();
+      await flushMicrotasks(20);
+      h.game.update(tick(16));
+    }
+    expect(starts(h.messages)).toHaveLength(1);
+
+    h.holdAudioLoads(true);
+    h.game.continue();
+    for (let i = 0; i < 10; i += 1) {
+      await flushMicrotasks(20);
+      h.game.update(tick(16));
+    }
+    h.game.continue();
+    for (let i = 0; i < 10; i += 1) {
+      await flushMicrotasks(20);
+      h.game.update(tick(16));
+    }
+    expect(musicBatches(h.messages)).toEqual([
+      [["start", "audio.theme"]],
+    ]);
+
+    h.reset();
+    h.holdAudioLoads(false);
+    h.releaseAudioLoads();
+    await h.reconnect();
+    await flushMicrotasks(60);
+    h.reset();
+
+    h.game.continue();
+    for (let i = 0; i < 12; i += 1) {
+      h.releaseAssets();
+      await flushMicrotasks(20);
+      h.game.update(tick(16));
+    }
+    expect(h.game.story.currentText?.trim()).toBe("The successor.");
+    expect(
+      musicBatches(h.messages)
+        .flat()
+        .filter(([control]: string[]) => control === "start"),
+    ).toContainEqual(["start", "audio.theme"]);
+  });
+
   test("skipping a waiting line while a reconnect restores sends its loop's start once to the new page", async () => {
     const source = `${DEFINES}
 scene start
