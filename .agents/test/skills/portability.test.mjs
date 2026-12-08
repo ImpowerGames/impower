@@ -9,7 +9,7 @@ import { checkReviewRound } from "../../scripts/agent-handoff.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", windowsHide: true }).split("\0").filter(Boolean);
 const skills = files.filter((f) => /^\.agents\/skills\/[^/]+\/SKILL.md$/.test(f));
-const forbidden = /\b(?:opus|sonnet|haiku|fable)\b|claude-|gpt-\d|Skill tool|Agent tool|subagent_type|Write\/Edit|set_session_title|scratchpad|CLAUDE\.md/ig;
+const forbidden = /\b(?:opus|sonnet|haiku|fable|antigravity|agy)\b|claude-|gpt-\d|gemini-\d|Skill tool|Agent tool|subagent_type|Write\/Edit|set_session_title|scratchpad|CLAUDE\.md/ig;
 export const violations = (text) => [...text.matchAll(forbidden)].map((m) => m[0]);
 assert.ok(skills.length >= 9, "shared skill discovery is incomplete");
 const runnerDocs = new Set([
@@ -42,7 +42,7 @@ export const scanFindings = (fileList, read) => fileList
   .filter(([, found]) => found.length);
 for (const skill of skills) assert.ok(isScanned(skill), "the scan covers " + skill);
 for (const [file, found] of scanFindings(files, (f) => fs.readFileSync(path.join(root, f), "utf8"))) assert.deepEqual(found, [], file);
-for (const token of ["opus", "sonnet", "haiku", "fable", "claude-x", "gpt-6-test", "Skill tool", "Agent tool", "subagent_type", "Write/Edit", "set_session_title", "scratchpad", "CLAUDE.md"]) assert.ok(violations("instruction " + token).length, token);
+for (const token of ["opus", "sonnet", "haiku", "fable", "claude-x", "gpt-6-test", "gemini-4-neon", "Antigravity CLI", "agy --model", "Skill tool", "Agent tool", "subagent_type", "Write/Edit", "set_session_title", "scratchpad", "CLAUDE.md"]) assert.ok(violations("instruction " + token).length, token);
 assert.deepEqual(violations("Read the repository's agent instructions; use an editor capability and a private directory."), []);
 for (const file of vendoredAllowances.keys()) assert.ok(files.includes(file), "allowance names a tracked file: " + file);
 const vendoredFile = ".agents/skills/modern-web-guidance/SKILL.md";
@@ -55,8 +55,10 @@ const probeFiles = {
   ".agents/skills/modern-web-guidance/guides/new.md": "use the Skill tool",
   ".agents/skills/file-task/SKILL.md": "a policy in CLAUDE.md",
   ".agents/skills/references/runner-writing.md": "CLAUDE.md",
+  ".agents/skills/review-pr/SKILL.md": "launch a gemini-4-neon reviewer",
+  ".agents/skills/RUNNERS.md": "gemini-4-neon through the Antigravity CLI (agy)",
 };
-assert.deepEqual(scanFindings(Object.keys(probeFiles), (f) => probeFiles[f]).map(([f]) => f), [vendoredFile, ".agents/skills/modern-web-guidance/guides/new.md", ".agents/skills/file-task/SKILL.md"], "the scan reports added tokens in vendored files and in other skills, and skips only runner docs");
+assert.deepEqual(scanFindings(Object.keys(probeFiles), (f) => probeFiles[f]).map(([f]) => f), [vendoredFile, ".agents/skills/modern-web-guidance/guides/new.md", ".agents/skills/file-task/SKILL.md", ".agents/skills/review-pr/SKILL.md"], "the scan reports added tokens in vendored files and in other skills, and skips only runner docs");
 assert.equal(files.filter((f) => f.startsWith(".claude/skills/")).length, 0);
 const reviewFiles = ["SKILL.md", "references/launch.md", "references/reviewer-prompt.md", "references/adjudication.md", "references/later-rounds.md", "HANDOFF.md"];
 const prompt = reviewFiles.map((file) => fs.readFileSync(path.join(root, ".agents/skills/review-pr", file), "utf8")).join("\n");
