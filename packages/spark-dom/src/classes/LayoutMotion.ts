@@ -358,12 +358,21 @@ const reaches = (el: Element, reach: Reach, view: Window & typeof globalThis) =>
     return false;
   }
   const style = view.getComputedStyle(el);
+  const sized = el as Partial<HTMLElement>;
+  const scaleX = sized.offsetWidth ? rect.width / sized.offsetWidth : 1;
+  const scaleY = sized.offsetHeight ? rect.height / sized.offsetHeight : 1;
   return overlaps(
     {
       left: rect.left,
       top: rect.top,
-      right: wide && VISIBLE.test(style.overflowX ?? "") ? Math.max(rect.right, rect.left + el.scrollWidth) : rect.right,
-      bottom: tall && VISIBLE.test(style.overflowY ?? "") ? Math.max(rect.bottom, rect.top + el.scrollHeight) : rect.bottom,
+      right:
+        wide && VISIBLE.test(style.overflowX ?? "")
+          ? Math.max(rect.right, rect.left + el.scrollWidth * scaleX)
+          : rect.right,
+      bottom:
+        tall && VISIBLE.test(style.overflowY ?? "")
+          ? Math.max(rect.bottom, rect.top + el.scrollHeight * scaleY)
+          : rect.bottom,
     },
     reach,
   );

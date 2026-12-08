@@ -97,6 +97,13 @@ describe("the player's measure of one beat in a long stream (I-3207)", () => {
       ".text_letter { @container (max-width: 1px) { transition: layout 0.3s linear; } }",
     );
     expect(contained.letters, "a container query, false now, nested in a letter rule: letters near view are measured").toBeGreaterThan(0);
+    for (const css of [
+      ".bubble { :is(&[data-on] .text_letter) { transition: layout 0.3s linear; } }",
+      ".bubble[data-on] { transition: layout 0.3s linear; } .text_letter { transition: inherit; }",
+    ]) {
+      const read = await call<Reads>(page, "measureReads", css);
+      expect(read.letters, `${css}: letters near view are measured`).toBeGreaterThan(0);
+    }
     await page.close();
   }, 300_000);
 });

@@ -114,7 +114,16 @@ const SUBPIXEL_SLACK_PX = 0.5;
 
 const READER_SCROLL_SETTLE_MS = 200;
 
-const TYPEWRITTEN = new Set(["text_line", "text_space", "text_word", "text_letter"]);
+const TYPEWRITER_PIECES = {
+  line: { tag: "div", name: "text_line" },
+  space: { tag: "span", name: "text_space" },
+  word: { tag: "span", name: "text_word" },
+  letter: { tag: "span", name: "text_letter" },
+} as const;
+
+type TypewriterPiece = (typeof TYPEWRITER_PIECES)[keyof typeof TYPEWRITER_PIECES];
+
+const TYPEWRITTEN = new Set<string>(Object.values(TYPEWRITER_PIECES).map((piece) => piece.name));
 
 const SCROLL_KEYS = new Map([
   ["ArrowUp", -1],
@@ -1885,8 +1894,8 @@ export default class UIManager extends Manager {
   protected _typewriterSamples?: Element[];
 
   protected stylesTimeTypewriter(doc: Document): boolean {
-    this._typewriterSamples ??= [...TYPEWRITTEN].map((name) => {
-      const sample = doc.createElement(name === "text_line" ? "div" : "span");
+    this._typewriterSamples ??= Object.values(TYPEWRITER_PIECES).map(({ tag, name }) => {
+      const sample = doc.createElement(tag);
       sample.className = name;
       return sample;
     });
@@ -2950,15 +2959,12 @@ export default class UIManager extends Manager {
     let index = 0;
     const createEl = (
       parent: HTMLElement,
-      type: string,
-      name: string | undefined,
+      piece: TypewriterPiece,
       style: Record<string, string | number | null> | undefined,
       text: string | undefined,
     ): HTMLElement => {
-      const el = document.createElement(type);
-      if (name) {
-        el.className = name;
-      }
+      const el = document.createElement(piece.tag);
+      el.className = piece.name;
       if (text != null) {
         el.textContent = text;
       }
@@ -2981,16 +2987,14 @@ export default class UIManager extends Manager {
       if (textAlign !== prevTextAlign) {
         lineWrapperEl = createEl(
           contentEl,
-          "div",
-          "text_line",
+          TYPEWRITER_PIECES.line,
           alignStyle,
           undefined,
         );
       } else if (wasNewline === undefined || isNewline !== wasNewline) {
         lineWrapperEl = createEl(
           contentEl,
-          "div",
-          "text_line",
+          TYPEWRITER_PIECES.line,
           undefined,
           undefined,
         );
@@ -3006,8 +3010,7 @@ export default class UIManager extends Manager {
       if (text === "\n" || isSpace) {
         wordWrapperEl = createEl(
           lineWrapperEl || contentEl,
-          "span",
-          "text_space",
+          TYPEWRITER_PIECES.space,
           alignStyle,
           undefined,
         );
@@ -3018,8 +3021,7 @@ export default class UIManager extends Manager {
       ) {
         wordWrapperEl = createEl(
           lineWrapperEl || contentEl,
-          "span",
-          "text_word",
+          TYPEWRITER_PIECES.word,
           alignStyle,
           undefined,
         );
@@ -3030,8 +3032,7 @@ export default class UIManager extends Manager {
       const textParentEl = wordWrapperEl || lineWrapperEl || contentEl;
       const newSpanEl = createEl(
         textParentEl,
-        "span",
-        "text_letter",
+        TYPEWRITER_PIECES.letter,
         style,
         text === "\n" ? "" : text,
       );

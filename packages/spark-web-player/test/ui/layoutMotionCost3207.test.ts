@@ -228,6 +228,24 @@ test("a child that overflows a far wrapper clipping only the other axis down int
   );
 }, 60_000);
 
+test("a child already in view below a far wrapper that is scaled still slides", async () => {
+  expectSlides(
+    await slide(
+      `const wrapper = stream.children[0];
+       wrapper.style.transform = "scaleY(2)";
+       wrapper.style.transformOrigin = "top";
+       const child = document.createElement("div");
+       child.id = "target";
+       child.className = "mover";
+       child.style.cssText = "position: relative; width: 80px; height: 20px; left: 0px;";
+       wrapper.append(child);
+       const view = thread.getBoundingClientRect().top + 20;
+       child.style.top = (view - child.getBoundingClientRect().top) / 2 + "px";`,
+      `target.style.left = "200px";`,
+    ),
+  );
+}, 60_000);
+
 test("a card parked far outside a stage that hides its overflow inside the visible thread still slides in", async () => {
   expectSlides(
     await slide(

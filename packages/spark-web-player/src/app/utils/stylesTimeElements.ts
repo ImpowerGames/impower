@@ -1,6 +1,6 @@
 import { splitSelectorTopLevel } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 
-const MAY_NAME_LAYOUT = /\blayout\b|var\(/;
+const MAY_NAME_LAYOUT = /\blayout\b|var\(|\binherit\b|\brevert\b|\brevert-layer\b/;
 
 const COMBINATOR = /[\s>+~]/;
 
@@ -20,10 +20,11 @@ const subjectMayMatch = (selector: string, samples: Element[], parent: boolean):
   if (/::|:(?:before|after|first-line|first-letter)\b/.test(subject)) {
     return false;
   }
-  if (subject.includes("&")) {
+  const stripped = stripConditions(subject).trim();
+  if (stripped === "&") {
     return parent;
   }
-  const kept = stripConditions(subject).trim() || "*";
+  const kept = stripped.replace(/&/g, "") || "*";
   return samples.some((sample) => {
     try {
       return sample.matches(kept);
