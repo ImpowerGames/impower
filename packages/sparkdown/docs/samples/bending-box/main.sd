@@ -120,6 +120,12 @@ style exchange_lines {
   padding = 64px 12% 40px
 }
 
+style exchange_line {
+  > character_name {
+    position = static
+  }
+}
+
 style action {
   position = absolute
   inset = 0

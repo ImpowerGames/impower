@@ -3787,6 +3787,10 @@ style exchange_lines {
 style exchange_line {
   max_width = 60%
   opacity = 0.5
+  > dialogue {
+    width = auto
+    margin = 0
+  }
   @latest {
     opacity = 1
   }
@@ -4024,21 +4028,25 @@ layout transitional in textbox {
 
 layout exchange in textbox {
   stream.exchange_lines {
-    template.dialogue.exchange_line #variant=left {
+    template.exchange_line #variant=left {
       character_name {
         stroke
         text
       }
-      stroke
-      text
+      dialogue {
+        stroke
+        text
+      }
     }
-    template.dialogue.exchange_line #variant=right {
+    template.exchange_line #variant=right {
       character_name {
         stroke
         text
       }
-      stroke
-      text
+      dialogue {
+        stroke
+        text
+      }
     }
   }
 }

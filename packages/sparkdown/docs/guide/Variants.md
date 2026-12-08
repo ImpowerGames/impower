@@ -74,15 +74,13 @@ The built-in exchange looks plain: the lines sit on two sides, each with its spe
 ```sparkdown
 layout exchange in textbox {
   stream.exchange_lines {
-    template.dialogue.exchange_line #variant=left {
+    template.exchange_line #variant=left {
       character_name { stroke; text }
-      stroke
-      text
+      dialogue { stroke; text }
     }
-    template.dialogue.exchange_line #variant=right {
+    template.exchange_line #variant=right {
       character_name { stroke; text }
-      stroke
-      text
+      dialogue { stroke; text }
     }
   }
 }
