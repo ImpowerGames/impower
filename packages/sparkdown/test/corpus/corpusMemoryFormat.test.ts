@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { caseFilesOf, parseCase } from "./caseFiles";
-import type { Files } from "./caseFormat";
+import { caseFilesOf, listCases, parseCase, readCase } from "./caseFiles";
+import type { CorpusCase, Files, StepRecord } from "./caseFormat";
 import { checkedRecord, checkedSteps } from "./caseSchema";
+import { CORPUS_ROOT } from "./corpusRoot";
+import { replayCase } from "./replayCase";
 
 const REF = { area: "saves", name: "a-case" };
 
@@ -190,4 +192,35 @@ describe("reading a case with stored saves, snapshots and forms", () => {
       parseCase(REF, filesOf([{ op: "createVm" }, { op: "history", as: "h" }], [CREATED, { op: "history", beats: [BEAT("h-1", ["other.sd:1:1"])] }])),
     ).toThrow("saves/a-case/expected.jsonl line 2 places decisions at other.sd:1:1, and the project holds no other.sd.");
   });
+});
+
+describe("a case that loads a stored save", () => {
+  const shipped = listCases(CORPUS_ROOT).filter(
+    (ref) => ref.area === "stored-saves" && ref.name.startsWith("loads-the-shipped-save-of-format-version-"),
+  );
+
+  test("is in the corpus for each shipped format version", () => {
+    expect(shipped).toHaveLength(3);
+  });
+
+  const withFirstBeatAfterLoad = (recorded: CorpusCase, text: string): { changed: CorpusCase; step: number } => {
+    const loaded = recorded.steps.findIndex((step) => step.op === "loadSave");
+    const run = recorded.steps.findIndex((step, index) => index > loaded && step.op === "run");
+    const expected = JSON.parse(JSON.stringify(recorded.expected)) as StepRecord[];
+    const record = expected[run] as { stop: { beat: { text: string } } };
+    record.stop.beat.text = text;
+    return { changed: { ...recorded, expected }, step: run + 1 };
+  };
+
+  for (const ref of shipped) {
+    test(`${ref.name} replays, and fails when the first beat after the load differs by one record`, () => {
+      const recorded = readCase(CORPUS_ROOT, ref);
+      expect(recorded.saves?.size).toBe(1);
+      replayCase(recorded);
+      const { changed, step } = withFirstBeatAfterLoad(recorded, "Bumped 13.\n");
+      expect(() => replayCase(changed)).toThrow(
+        `differs at step ${step} (run), field stop.beat.text: the case expects ${JSON.stringify("Bumped 13.\n")}, and the VM gave ${JSON.stringify("Bumped 12.\n")}.`,
+      );
+    });
+  }
 });
