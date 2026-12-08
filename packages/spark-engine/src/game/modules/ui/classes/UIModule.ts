@@ -7659,7 +7659,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           element,
           line,
           (node) => this.mountedBranch(layoutName, node),
-          (template, key) => this.templateLabel(template, key, {}),
+          (template, key) => this.templateLabel(template, key, this.streams.envOf(layoutName, template)),
         )
       : this.layoutHolds(layoutName, [element], true);
   }
@@ -10778,11 +10778,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           stream.entries.length - (stream.reserved ?? 0),
         );
         const line = this.entryFor(node, instructions, at);
+        const sameTemplate = (a: StreamEntry, b: StreamEntry) =>
+          a.templateKey !== undefined && b.templateKey !== undefined
+            ? a.templateKey === b.templateKey
+            : a.template === b.template;
         const extendsLast = (entries: readonly StreamEntry[]): boolean => {
           const last = entries[entries.length - 1];
           return Boolean(
             line?.shown &&
-              last?.template === line.template &&
+              last &&
+              sameTemplate(last, line) &&
               Object.keys(line.shown).every((target) => last.text[target]),
           );
         };
@@ -10852,6 +10857,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         } else {
           delete stream.absorbed;
         }
+      }
+
+      envOf(layout: string, template: ElementNode): ReactiveEnv {
+        for (const [key, mounts] of this._mounted) {
+          if (!key.startsWith(`${layout}/`)) {
+            continue;
+          }
+          const mount = mounts.find((m) => m.node.templates.includes(template));
+          if (mount) {
+            return mount.scope.env;
+          }
+        }
+        return {};
       }
 
       templateFor(node: StreamNode, instructions: Instructions, at: StreamAt): number {

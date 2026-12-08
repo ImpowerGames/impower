@@ -98,6 +98,10 @@ component cast {
   banner
 }
 
+component stream {
+  banner
+}
+
 layout phone {
   stream {
     template.dialogue { text }
@@ -109,6 +113,7 @@ layout phone {
     expect(warnings(source).filter((w) => w.includes("cannot be named"))).toEqual([
       "1: `template` is a built-in element of streams and casts, so a component cannot be named `template`; this component is ignored.",
       "5: `cast` is a built-in element of streams and casts, so a component cannot be named `cast`; this component is ignored.",
+      "9: `stream` is a built-in element of streams and casts, so a component cannot be named `stream`; this component is ignored.",
     ]);
   });
 

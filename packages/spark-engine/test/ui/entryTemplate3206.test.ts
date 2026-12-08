@@ -1,11 +1,11 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { Game } from "../../src/game/core/classes/Game";
 import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
-import { clickToContinue } from "./harness/reactiveDrivers";
+import { clickToContinue, coordinator, finishThenPress, tick } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks, settle } from "./harness/uiTestHarness";
 
 const MAIN = "file:///local/main.sd";
@@ -601,5 +601,99 @@ end
       await clickToContinue(h);
     }
     expect(mountedTemplates(h)).toEqual(["alpha", "alpha"]);
+  });
+});
+
+describe("routing and resuming read a template the way the stream that holds it does (#3206)", () => {
+  const begin = async (source: string, save?: string) => {
+    const h = createHarness(source, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      beforeConnect: (g: Game) => {
+        g.context.system.previewing = undefined;
+        if (save !== undefined) {
+          expect(g.loadToResume(save)).toBe(true);
+        }
+      },
+    });
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.game.start();
+    await flushMicrotasks(10);
+    return h;
+  };
+  const shownNow = (h: Awaited<ReturnType<typeof begin>>) =>
+    ((coordinator(h)?._instructions?.text?.dialogue ?? []) as { text: string }[]).map((i) => i.text).join("");
+  const reach = async (h: Awaited<ReturnType<typeof begin>>, line: string) => {
+    for (let i = 0; i < 100 && shownNow(h) !== line; i += 1) {
+      await tick(h, 100);
+    }
+    expect(shownNow(h)).toBe(line);
+  };
+
+  test("a template's #speaker bound to its component's parameter is read in the mounted stream when routing", async () => {
+    const h = await begin(`${CHARACTERS}
+component feed(who) {
+  stream {
+    template.dialogue.alpha #speaker={who} { text }
+  }
+}
+
+layout phone {
+  feed("mia")
+}
+
+scene start
+  [[open phone]]
+  MIA: one >
+  MIA: two
+end
+`);
+    await settle(h);
+    const ui = h.game.module.ui;
+    const report = vi.spyOn(h.game, "reportDiagnostics").mockImplementation(() => {});
+    expect(ui.layoutHoldsLine("phone", "dialogue", { speaker: "mia" })).toBe(true);
+    expect(report.mock.calls.flatMap(([diagnostics]) => diagnostics.map((d) => d.message))).toEqual([]);
+  });
+
+  test("a save on a cleared run's continued line resumes as one carried entry after the templates move", async () => {
+    const MIA_TEMPLATE = "    template.dialogue.alpha #speaker=mia { text }";
+    const OTHER = "    template.dialogue.beta { text }";
+    const story = (templates: string[]) => `${CHARACTERS}
+layout phone {
+  stream {
+${templates.join("\n")}
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.2s
+  stack = bottom
+  carry = 1
+}
+
+scene start
+  [[open phone]]
+  MIA: one
+  MIA: kept .. >
+  [[clear phone]] MIA: .. and more >
+  MIA: last
+end
+`;
+    const saving = await begin(story([MIA_TEMPLATE, OTHER]));
+    await reach(saving, "kept");
+    await finishThenPress(saving);
+    await reach(saving, "kept and more");
+    const saved = saving.game.saveHere();
+    expect(saved).not.toBeNull();
+    const reordered = await begin(story([OTHER, MIA_TEMPLATE]), saved!.data);
+    await reach(reordered, "kept and more");
+    expect(
+      (reordered.game.module.ui.streams.entries("phone") as StreamEntry[]).map((entry) => [
+        (entry.text["dialogue"] ?? []).map((e) => e.text).join(""),
+        Boolean(entry.carried),
+      ]),
+    ).toEqual([["kept and more", true]]);
   });
 });
