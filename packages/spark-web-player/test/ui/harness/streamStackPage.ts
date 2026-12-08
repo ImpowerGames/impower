@@ -474,6 +474,26 @@ function measureReads(css = "") {
     note(el, false);
     return style.call(window, el, pseudo);
   };
+  const getters: [object, string, PropertyDescriptor][] = [];
+  const watchGetters = (owner: object, names: string[]) => {
+    for (const name of names) {
+      const descriptor = Object.getOwnPropertyDescriptor(owner, name);
+      const get = descriptor?.get;
+      if (!descriptor || !get) {
+        continue;
+      }
+      getters.push([owner, name, descriptor]);
+      Object.defineProperty(owner, name, {
+        ...descriptor,
+        get(this: Element) {
+          note(this, true);
+          return get.call(this);
+        },
+      });
+    }
+  };
+  watchGetters(HTMLElement.prototype, ["offsetWidth", "offsetHeight", "offsetLeft", "offsetTop", "offsetParent"]);
+  watchGetters(proto, ["clientWidth", "clientHeight", "clientLeft", "clientTop", "scrollWidth", "scrollHeight"]);
   let boxes: Map<HTMLElement, unknown> | undefined;
   try {
     boxes = ui.measureLayouts({ time: 0 }, []);
@@ -481,6 +501,9 @@ function measureReads(css = "") {
     proto.getBoundingClientRect = rect;
     proto.getClientRects = rects;
     window.getComputedStyle = style;
+    for (const [owner, name, descriptor] of getters) {
+      Object.defineProperty(owner, name, descriptor);
+    }
     sheet?.remove();
   }
   const settled = Array.from(stream.children).filter((child) => !child.hasAttribute("data-stream-reserved")).length;

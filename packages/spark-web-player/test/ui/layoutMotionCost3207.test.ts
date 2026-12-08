@@ -177,6 +177,18 @@ test("bubbles that clip more content than their box still measure the same numbe
   expect(hundred.measured, "far clipped bubbles are skipped").toBeLessThan(hundred.inThread / 2);
 }, 60_000);
 
+test("bubbles that overflow sideways, or sit in a list that hides its overflow, still measure the same number of elements at 100 and at 300", async () => {
+  for (const css of [".text { width: 800px; }", ".stream { overflow: hidden; }"]) {
+    const hundred = await land(100, css);
+    const threeHundred = await land(300, css);
+    expect(
+      threeHundred.measured,
+      `${css}: measured ${threeHundred.measured} elements at 300 against ${hundred.measured} at 100`,
+    ).toBeLessThanOrEqual(hundred.measured + 2);
+    expect(hundred.measured, `${css}: far bubbles are skipped`).toBeLessThan(hundred.inThread / 2);
+  }
+}, 120_000);
+
 const expectSlides = (result: Slide) => {
   expect(result.measured, "the element is measured").toBe(true);
   expect(Math.abs(result.after - result.before), "the beat moves the element").toBeGreaterThan(50);
@@ -187,6 +199,23 @@ test("a child that overflows a wrapper far above the visible thread down into vi
   expectSlides(
     await slide(
       `const wrapper = stream.children[0];
+       const child = document.createElement("div");
+       child.id = "target";
+       child.className = "mover";
+       child.style.cssText = "position: relative; width: 80px; height: 20px; left: 0px;";
+       wrapper.append(child);
+       const view = thread.getBoundingClientRect().top + 20;
+       child.style.top = (view - child.getBoundingClientRect().top) + "px";`,
+      `target.style.left = "200px";`,
+    ),
+  );
+}, 60_000);
+
+test("a child that overflows a far wrapper clipping only the other axis down into view still slides", async () => {
+  expectSlides(
+    await slide(
+      `const wrapper = stream.children[0];
+       wrapper.style.overflowX = "clip";
        const child = document.createElement("div");
        child.id = "target";
        child.className = "mover";

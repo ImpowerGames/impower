@@ -327,25 +327,47 @@ const reachBelow = (
       ? within(reachAround(rect.left, rect.top, rect.width, rect.height), outer)
       : outer;
   }
-  return CLIPPING.test(x) || CLIPPING.test(y) ? undefined : outer;
+  if (!outer || !(CLIPPING.test(x) || CLIPPING.test(y))) {
+    return outer;
+  }
+  const rect = el.getBoundingClientRect();
+  const inside =
+    rect.left >= outer.left &&
+    rect.right <= outer.right &&
+    rect.top >= outer.top &&
+    rect.bottom <= outer.bottom;
+  return inside ? undefined : outer;
 };
 
 const VISIBLE = /^(?:visible)?$/;
 
-const spills = (el: Element, view: Window & typeof globalThis) => {
-  if (el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight) {
+const overlaps = (edges: Reach, reach: Reach) =>
+  edges.right >= reach.left &&
+  edges.left <= reach.right &&
+  edges.bottom >= reach.top &&
+  edges.top <= reach.bottom;
+
+const reaches = (el: Element, reach: Reach, view: Window & typeof globalThis) => {
+  const rect = el.getBoundingClientRect();
+  if ((rect.width === 0 && rect.height === 0) || overlaps(rect, reach)) {
+    return true;
+  }
+  const wide = el.scrollWidth > el.clientWidth;
+  const tall = el.scrollHeight > el.clientHeight;
+  if (!wide && !tall) {
     return false;
   }
   const style = view.getComputedStyle(el);
-  return VISIBLE.test(style.overflowX ?? "") && VISIBLE.test(style.overflowY ?? "");
+  return overlaps(
+    {
+      left: rect.left,
+      top: rect.top,
+      right: wide && VISIBLE.test(style.overflowX ?? "") ? Math.max(rect.right, rect.left + el.scrollWidth) : rect.right,
+      bottom: tall && VISIBLE.test(style.overflowY ?? "") ? Math.max(rect.bottom, rect.top + el.scrollHeight) : rect.bottom,
+    },
+    reach,
+  );
 };
-
-const reaches = (rect: DOMRect, reach: Reach) =>
-  (rect.width === 0 && rect.height === 0) ||
-  (rect.right >= reach.left &&
-    rect.left <= reach.right &&
-    rect.bottom >= reach.top &&
-    rect.top <= reach.bottom);
 
 const depthOf = (el: Element) => {
   let depth = 0;
@@ -391,7 +413,7 @@ export default class LayoutMotion {
           visit(node, reach);
           continue;
         }
-        if (reach && !reaches(node.getBoundingClientRect(), reach) && !spills(node, view)) {
+        if (reach && !reaches(node, reach, view)) {
           continue;
         }
         if (node instanceof view.HTMLElement && !placeless?.(node)) {

@@ -54,6 +54,8 @@ const rulesTime = (rules: CSSRuleList | undefined, samples: Element[], parent: b
       if (rulesTime(styled.cssRules, samples, matches)) {
         return true;
       }
+    } else if (styled.style && parent && mayNameLayout(styled.style)) {
+      return true;
     } else if (rulesTime(styled.cssRules, samples, parent)) {
       return true;
     }
