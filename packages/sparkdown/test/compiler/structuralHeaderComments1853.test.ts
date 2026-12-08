@@ -1,8 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, errorsOf, storyBeats } from "../program/programHarness";
+import { compileScript, errorsOf, recordedScript, storyBeats } from "../program/programHarness";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 
 const repository = GRAMMAR_DEFINITION.repository as Record<string, { begin?: string; match?: string }>;
@@ -108,16 +107,15 @@ describe("a ternary's clause `elseif` opens the scope its condition begins in", 
     }
   });
 
-  test.each([
+  test.for<[string, string, string]>([
     ["true", "false", "big"],
     ["false", "true", "medium"],
     ["false", "false", "small"],
-  ])("a story brace shows the clause's value when the conditions are %s and %s", (x, y, text) => {
-    const { program } = compileScript(
-      `store x = ${x}\nstore y = ${y}\nscene start\n  The value is {if x then "big" elseif y then "medium" else "small"}.\nend\n`,
-    );
+  ])("a story brace shows the clause's value when the conditions are %s and %s", ([x, y, text], context) => {
+    const source = `store x = ${x}\nstore y = ${y}\nscene start\n  The value is {if x then "big" elseif y then "medium" else "small"}.\nend\n`;
+    const { program } = compileScript(source);
     expect(errorsOf(program)).toEqual([]);
-    expect(storyBeats(new ProgramStory(program.chunks!)).beats.map((beat) => beat.text)).toEqual([`The value is ${text}.\n`]);
+    expect(storyBeats(recordedScript(source, context)).beats.map((beat) => beat.text)).toEqual([`The value is ${text}.\n`]);
   });
 
   test("a store's value with clauses compiles without errors", () => {

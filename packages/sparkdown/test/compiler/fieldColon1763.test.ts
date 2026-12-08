@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { recordedScript } from "../program/programHarness";
 import { compileSource } from "./compileSnapshot";
 
 const URI = "file:///main.sd";
@@ -59,18 +59,18 @@ describe("a field written with `:`", () => {
     expect(struct.keyframes).toHaveLength(2);
   });
 
-  test("a `define` keeps the field", () => {
-    const program = compile("define box with\n  speed: 2\nend\n\n-> start\nscene start\n  S {box.speed}\n  fin\n\nend\n");
-    const story = new ProgramStory(program.chunks!);
+  test("a `define` keeps the field", (context) => {
+    const source = "define box with\n  speed: 2\nend\n\n-> start\nscene start\n  S {box.speed}\n  fin\n\nend\n";
+    const story = recordedScript(source, context);
     const errors: string[] = [];
     story.onError = (message: string) => errors.push(message);
     expect(story.ContinueMaximally()).toBe("S 2\n");
     expect(errors).toEqual([]);
   });
 
-  test.each(["local", "store", "if"])("a `define` keeps a field keyed `%s`", (key) => {
-    const program = compile(`define box with\n  ${key} : 3\nend\n\n-> start\nscene start\n  S {box["${key}"]}\n  fin\n\nend\n`);
-    const story = new ProgramStory(program.chunks!);
+  test.for(["local", "store", "if"])("a `define` keeps a field keyed `%s`", (key, context) => {
+    const source = `define box with\n  ${key} : 3\nend\n\n-> start\nscene start\n  S {box["${key}"]}\n  fin\n\nend\n`;
+    const story = recordedScript(source, context);
     const errors: string[] = [];
     story.onError = (message: string) => errors.push(message);
     expect(story.ContinueMaximally()).toBe("S 3\n");

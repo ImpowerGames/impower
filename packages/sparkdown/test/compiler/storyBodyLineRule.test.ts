@@ -3,7 +3,8 @@ import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import type { RecordingContext } from "../corpus/recordedStory";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
 import { parseOfficialTree } from "./officialAstTestUtils";
 
@@ -28,8 +29,8 @@ const compiledErrors = (c: SparkdownCompiler): string[] => {
     .sort();
 };
 
-const run = (text: string) => {
-  const ctx = makeRuntimeStoryFromSource(text);
+const run = (text: string, context: RecordingContext) => {
+  const ctx = makeRuntimeStoryFromSource(text, context);
   return { errors: ctx.errorMessages, warnings: ctx.warningMessages, output: ctx.story.ContinueMaximally() };
 };
 
@@ -90,7 +91,7 @@ const missingIn = (source: string, statement: string): string => {
 };
 
 describe("a trailing operator does not carry a story statement on (#1254)", () => {
-  test.each([
+  test.for<[string, string]>([
     ["a declaration", "local a = 1 +"],
     ["a `store` declaration", "store a = 1 +"],
     ["an `&` declaration", "& local a = 1 +"],
@@ -98,16 +99,16 @@ describe("a trailing operator does not carry a story statement on (#1254)", () =
     ["a logical operator", "local a = true and"],
     ["a comparison", "local a = 1 =="],
     ["a concatenation", 'local a = "x" ..'],
-  ])("%s ending in an operator leaves the next line to the story", (_name, statement) => {
+  ])("%s ending in an operator leaves the next line to the story", ([_name, statement], context) => {
     const source = placed(`${statement}\nThe first story line is story, not an operand.\nAfter.\n`);
     expect(errorsOf(source)).toEqual([missingIn(source, statement)]);
     expect(nodesCrossing(source, "The first")).toEqual([]);
-    const { warnings, output } = run(source);
+    const { warnings, output } = run(source, context);
     expect(warnings).toEqual([]);
     expect(output).toBe("The first story line is story, not an operand.\nAfter.\n");
   });
 
-  test("in a scene", () => {
+  test("in a scene", (context) => {
     const source = [
       "scene start",
       "  local a = 1 +",
@@ -118,36 +119,36 @@ describe("a trailing operator does not carry a story statement on (#1254)", () =
       "",
     ].join("\n");
     expect(errorsOf(source)).toEqual(["1:15-2:0 Expected identifier when parsing expression, got <eof>"]);
-    const { warnings, output } = run(source);
+    const { warnings, output } = run(source, context);
     expect(warnings).toEqual([]);
     expect(output).toBe("The first story line must not be an operand.\nAfter 2.\n");
   });
 });
 
 describe("an if expression's `else` or `then` ending its line does not take the next line (#1658)", () => {
-  test.each([
+  test.for<[string, string]>([
     ["a reassignment's `else`", "store ready = true\nstore x = 0\nx = if ready then 1 else"],
     ["a reassignment's `then`", "store ready = true\nstore x = 0\nx = if ready then"],
-  ])("%s in the start scene", (_name, statement) => {
+  ])("%s in the start scene", ([_name, statement], context) => {
     const source = placed(`${statement}\nThe hero waits.\nAfter this, the hero moves.\n`);
     expect(errorsOf(source)).toEqual([missingIn(source, statement)]);
     expect(nodesCrossing(source, "The hero")).toEqual([]);
-    const { warnings, output } = run(source);
+    const { warnings, output } = run(source, context);
     expect(warnings).toEqual([]);
     expect(output).toBe("The hero waits.\nAfter this, the hero moves.\n");
   });
 
-  test("a declaration's `else` in a scene", () => {
+  test("a declaration's `else` in a scene", (context) => {
     const statement = "local x = if ready then 1 else";
     const source = `store ready = true\n${inScene(`${statement}\nThe hero waits.\nAfter this, the hero moves.\n`)}`;
     expect(errorsOf(source)).toEqual([missingIn(source, statement)]);
     expect(nodesCrossing(source, "The hero")).toEqual([]);
-    const { warnings, output } = run(source);
+    const { warnings, output } = run(source, context);
     expect(warnings).toEqual([]);
     expect(output).toBe("The hero waits.\nAfter this, the hero moves.\n");
   });
 
-  test("an indented reassignment in a scene, with the story line at column 0", () => {
+  test("an indented reassignment in a scene, with the story line at column 0", (context) => {
     const source = [
       "store ready = true",
       "store x = 0",
@@ -159,7 +160,7 @@ describe("an if expression's `else` or `then` ending its line does not take the 
       "",
     ].join("\n");
     expect(errorsOf(source)).toEqual(["3:26-4:0 Expected identifier when parsing expression, got <eof>"]);
-    const { warnings, output } = run(source);
+    const { warnings, output } = run(source, context);
     expect(warnings).toEqual([]);
     expect(output).toBe("The hero waits.\nAfter this, the hero moves.\n");
   });
@@ -183,15 +184,15 @@ describe("an else value that begins with `end` on the next column-0 line (#1206)
 });
 
 describe("a block comment after a story declaration's keyword stays in the declaration (#1200)", () => {
-  test.each([
+  test.for<[string, string, string]>([
     ["local", "local --[[c]] r = 1\nValue {r}.\n", "Value 1.\n"],
     ["store", "store --[[c]] r = 1\nValue {r}.\n", "Value 1.\n"],
     ["const", "const --[[c]] r = 1\nValue {r}.\n", "Value 1.\n"],
     ["two targets", "local --[[c]] r, s = 1, 2\nValue {r}{s}.\n", "Value 12.\n"],
     ["a comment glued to the target", "local --[[c]]r = 1\nValue {r}.\n", "Value 1.\n"],
     ["an `&` declaration", "& local --[[c]] r = 1\nValue {r}.\n", "Value 1.\n"],
-  ])("%s", (_name, lines, expected) => {
-    const { errors, warnings, output } = run(placed(lines));
+  ])("%s", ([_name, lines, expected], context) => {
+    const { errors, warnings, output } = run(placed(lines), context);
     expect(errors).toEqual([]);
     expect(warnings).toEqual([]);
     expect(output).toBe(expected);
@@ -209,15 +210,15 @@ describe("a block comment after a story declaration's keyword stays in the decla
 });
 
 describe("a block comment after a story declaration's target is never story text (#1207)", () => {
-  test.each([
+  test.for<[string, string]>([
     ["an untyped target", "local a --[[b]]print(1)"],
     ["a space before the call", "local a --[[b]] print(1)"],
     ["a typed target", "local a: number --[[b]]print(1)"],
     ["a target list", "local a, b --[[c]]print(1)"],
     ["a comment that spans lines", "local a --[[b\n]]print(1)"],
-  ])("%s", (_name, statement) => {
+  ])("%s", ([_name, statement], context) => {
     const source = inScene(`${statement}\nAfter.\n`);
-    const { errors, output } = run(source);
+    const { errors, output } = run(source, context);
     expect(errors).toEqual([]);
     expect(output).toBe("1\nAfter.\n");
     const written = indented(statement);
@@ -243,13 +244,13 @@ describe("a block comment after a story declaration's target is never story text
 });
 
 describe("a story `if` whose condition ends its line with a method colon (#1199, story form)", () => {
-  test("the story line under it is not read into the condition", () => {
+  test("the story line under it is not read into the condition", (context) => {
     const source = "store flag = true\n\nscene start\n  if flag:\n    Went down the true side.\n  end\nend\n";
     expect(errorsOf(source)).toEqual(["3:10-4:0 Expected identifier when parsing method name, got <eof>"]);
     expect(nodesCrossing(source, "    Went")).toEqual([
       expect.objectContaining({ name: "LuauSparkdownIfBlock" }),
     ]);
-    const { warnings } = run(source);
+    const { warnings } = run(source, context);
     expect(warnings).toEqual([]);
   });
 });
@@ -305,7 +306,7 @@ describe("a story `if` header ends at its line", () => {
 });
 
 describe("a story loop header ends at its line", () => {
-  test.each([
+  test.for<[string, string, string]>([
     ["a `for` with its body on later lines", "store x = 0\nscene start\n  for i = 1, 3 do\n    x = i\n  end\n  Value {x}.\nend\n", "Value 3.\n"],
     ["a one-line `for`", "store x = 0\nscene start\n  for i = 1, 3 do x = i end\n  Value {x}.\nend\n", "Value 3.\n"],
     ["a `while`", "store x = 3\nscene start\n  while x > 0 do\n    x = x - 1\n  end\n  Value {x}.\nend\n", "Value 0.\n"],
@@ -315,8 +316,8 @@ describe("a story loop header ends at its line", () => {
       "scene start\n  Value {f()}.\nend\nfunction f()\n  local x = 0\n  for\n    i = 1, 3\n  do\n    x = i\n  end\n  return x\nend\n",
       "Value 3.\n",
     ],
-  ])("%s still runs", (_name, source, expected) => {
-    const { errors, output } = run(source);
+  ])("%s still runs", ([_name, source, expected], context) => {
+    const { errors, output } = run(source, context);
     expect(errors).toEqual([]);
     expect(output).toBe(expected);
   });
@@ -331,13 +332,13 @@ describe("a story loop header ends at its line", () => {
     expect(nodesCrossing(source, later)).toEqual([]);
   });
 
-  test.each(["& while true", "& for k, v", "& for i = 1, 3"])(
+  test.for(["& while true", "& for k, v", "& for i = 1, 3"])(
     "`%s` before a story line reports Luau's error at its line's end",
-    (header) => {
+    (header, context) => {
       const native = parseOfficialTree(`${header.slice(2)}\n`).errors[0]!;
       const source = inScene(`${header}\nThe hero waits.\n`);
       expect(errorsOf(source)).toEqual([`${SCENE_LINES}:${header.length + 2}-${SCENE_LINES + 1}:0 ${native.message}`]);
-      expect(run(source).output).toBe("The hero waits.\n");
+      expect(run(source, context).output).toBe("The hero waits.\n");
     },
   );
 
@@ -350,23 +351,23 @@ describe("a story loop header ends at its line", () => {
     ]);
   });
 
-  test.each([
+  test.for<[string, string]>([
     ["& while false do end while true", "Expected 'do' when parsing while loop, got <eof>"],
     ["& while false do end for k, v", "Expected 'in' when parsing for loop, got <eof>"],
     ["& for i = 1, 0 do end while true", "Expected 'do' when parsing while loop, got <eof>"],
     ["& for i = 1, 0 do end for k, v", "Expected 'in' when parsing for loop, got <eof>"],
-  ])("a header-only loop after a whole loop on its marked line still reports its error: `%s`", (line, message) => {
+  ])("a header-only loop after a whole loop on its marked line still reports its error: `%s`", ([line, message], context) => {
     const source = inScene(`${line}\nThe hero waits.\n`);
     expect(errorsOf(source)).toEqual([`${SCENE_LINES}:${line.length + 2}-${SCENE_LINES + 1}:0 ${message}`]);
-    expect(run(source).output).toBe("The hero waits.\n");
+    expect(run(source, context).output).toBe("The hero waits.\n");
   });
 
-  test.each([
+  test.for<[string, string, string]>([
     ["while", "store x = 0\nscene start\n  & while x < 2 do x = x + 1 end\n  Value {x}.\nend\n", "Value 2.\n"],
     ["for", "store x = 0\nscene start\n  & for i = 1, 3 do x = i end\n  Value {x}.\nend\n", "Value 3.\n"],
-  ])("a marked `%s` with its `do` block still runs", (_keyword, source, output) => {
+  ])("a marked `%s` with its `do` block still runs", ([_keyword, source, output], context) => {
     expect(errorsOf(source)).toEqual([]);
-    expect(run(source).output).toBe(output);
+    expect(run(source, context).output).toBe(output);
   });
 
   test.each([
@@ -377,13 +378,13 @@ describe("a story loop header ends at its line", () => {
     expect(errorsOf(inScene(`${header}\nStory.\n`))).toEqual([error]);
   });
 
-  test.each(["for i = 1, 3", "for", "while true", "while", "for _, v in pairs({})"])(
+  test.for(["for i = 1, 3", "for", "while true", "while", "for _, v in pairs({})"])(
     "`%s` before a story line reports Luau's error at its line's end",
-    (header) => {
+    (header, context) => {
       const native = parseOfficialTree(`${header}\n`).errors[0]!;
       const source = inScene(`${header}\nThe hero waits.\n`);
       expect(errorsOf(source)).toEqual([`${SCENE_LINES}:${header.length + 2}-${SCENE_LINES + 1}:0 ${native.message}`]);
-      expect(run(source).output).toBe("The hero waits.\n");
+      expect(run(source, context).output).toBe("The hero waits.\n");
     },
   );
 
@@ -413,7 +414,7 @@ describe("a story loop header ends at its line", () => {
 });
 
 describe("a statement later on the line keeps its own continuation", () => {
-  test.each([
+  test.for<[string, string, string]>([
     ["a function", inScene("local a = 1 local function f()\n  return 2\nend\nValue {f()}.\n"), "Value 2.\n"],
     ["a reassignment's call", inScene("local a = 0 a = math.max(1,\n  2)\nValue {a}.\n"), "Value 2.\n"],
     ["a declaration's call", inScene("local a = 0 local b = math.max(1,\n  2)\nValue {b}.\n"), "Value 2.\n"],
@@ -431,9 +432,9 @@ describe("a statement later on the line keeps its own continuation", () => {
     ["a long string", `${SCENE}  local a = 0 a = [[two\nlines]]\n  Value {a}.\nend\n`, "Value two\nlines.\n"],
     ["a block comment", inScene("local a = 0 a = --[[two\nlines]] 2\nValue {a}.\n"), "Value 2.\n"],
     ["a story `while`", inScene("local a = 0 while a < 2 do\n  a = a + 1\nend\nValue {a}.\n"), "Value 2.\n"],
-  ])("%s", (_name, source, output) => {
+  ])("%s", ([_name, source, output], context) => {
     expect(errorsOf(source)).toEqual([]);
-    expect(run(source).output).toBe(output);
+    expect(run(source, context).output).toBe(output);
   });
 
   test.each([
@@ -453,10 +454,10 @@ describe("a statement later on the line keeps its own continuation", () => {
     expect(nodes.find((node) => node.from === mark)?.name).toBe("LuauSparkdownExplicitStatement");
   });
 
-  test("a statement inside the later block still ends at its own line", () => {
+  test("a statement inside the later block still ends at its own line", (context) => {
     const source = inScene("local a = 0 if true then\n  local b = 1 +\n  local c = 2\n  Value {c}.\nend\n");
     expect(errorsOf(source)).toEqual(["2:17-3:0 Expected identifier when parsing expression, got <eof>"]);
-    expect(run(source).output).toBe("Value 2.\n");
+    expect(run(source, context).output).toBe("Value 2.\n");
   });
 
   test.each([
@@ -496,21 +497,21 @@ describe("a block comment that runs over lines carries a story statement on", ()
 });
 
 describe("brackets carry a story statement on", () => {
-  test("a multi-line store table declares", () => {
+  test("a multi-line store table declares", (context) => {
     const source = "store inventory = {\n  sword = 1,\n  shield = 2,\n}\nscene start\n  Count {inventory.sword + inventory.shield}.\nend\n";
-    const { errors, warnings, output } = run(source);
+    const { errors, warnings, output } = run(source, context);
     expect(errors).toEqual([]);
     expect(warnings).toEqual([]);
     expect(output).toBe("Count 3.\n");
   });
 
-  test.each([
+  test.for<[string, string, string]>([
     ["a declaration", inScene("local x = math.max(1,\n  2)\nValue {x}.\n"), "Value 2.\n"],
     ["an `&` line", "store x = 0\nscene start\n  & x = math.max(1,\n    2)\n  Value {x}.\nend\n", "Value 2.\n"],
     ["an `&` table", "store t = {}\nscene start\n  & t.c = {\n    3,\n  }\n  Value {t.c[1]}.\nend\n", "Value 3.\n"],
     ["an attribute list", "store f = @[\n  native\n] function() return 5 end\nscene start\n  Value {f()}.\nend\n", "Value 5.\n"],
-  ])("a bracket spans lines in %s", (_name, source, expected) => {
-    const { errors, output } = run(source);
+  ])("a bracket spans lines in %s", ([_name, source, expected], context) => {
+    const { errors, output } = run(source, context);
     expect(errors).toEqual([]);
     expect(output).toBe(expected);
   });
@@ -614,9 +615,9 @@ describe("the story statement rules", () => {
 });
 
 describe("a type does not go on at a `|` line at story scope", () => {
-  test("a declaration ending in its type ends at its line", () => {
+  test("a declaration ending in its type ends at its line", (context) => {
     const source = inScene("local v: number?\n| string\nAfter.\n");
     expect(nodesCrossing(source, "| string")).toEqual([]);
-    expect(run(source).output).toBe("| string\nAfter.\n");
+    expect(run(source, context).output).toBe("| string\nAfter.\n");
   });
 });

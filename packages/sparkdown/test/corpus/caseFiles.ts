@@ -410,9 +410,10 @@ export const readUnrecorded = (corpusRoot: string): UnrecordedTest[] => {
   return linesOf(readCorpusText(file, UNRECORDED_FILE), UNRECORDED_FILE).map((line, index) => {
     const where = `${UNRECORDED_FILE} line ${index + 1}`;
     const entry = checkedUnrecorded(parseCorpusJson(line, where), where);
-    const key = JSON.stringify([entry.file, entry.test]);
+    const key = JSON.stringify([entry.file, entry.test ?? null]);
     if (seen.has(key)) {
-      throw new Error(`${where} lists ${entry.test} of ${entry.file}, and an earlier line already does.`);
+      const what = entry.test === undefined ? `the whole of ${entry.file}` : `${entry.test} of ${entry.file}`;
+      throw new Error(`${where} lists ${what}, and an earlier line already does.`);
     }
     seen.add(key);
     return entry;

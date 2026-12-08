@@ -2,7 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { parseSource } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
 
@@ -125,7 +125,7 @@ describe("text the grammar cannot read is reported where it is written (I-2055)"
 });
 
 describe("a same-line `&` still ends a declaration, reassignment or `until` condition and starts the next statement (I-2038)", () => {
-  test.each([
+  test.for<[string, string]>([
     ["scene start\n  local a = 0 & a = 2\n  Value {a}.\nend\n", "Value 2.\n"],
     ["store b = 0\nscene start\n  b = 1 & b = b + 2\n  Value {b}.\nend\n", "Value 3.\n"],
     ["scene start\n  local done = false\n  local n = 0\n  repeat\n    n = n + 1\n  until n > 1 & done = true\n  Value {n} {done}.\nend\n", "Value 2 true.\n"],
@@ -138,11 +138,11 @@ describe("a same-line `&` still ends a declaration, reassignment or `until` cond
     ['scene start\n  local v = #"ab" & v = v + 1\n  Value {v}.\nend\n', "Value 3.\n"],
     ["scene start\n  local v = 2 == 2 & v = not v\n  Value {v}.\nend\n", "Value false.\n"],
     ["scene start\n  local v = -1 & v = v - 1\n  Value {v}.\nend\n", "Value -2.\n"],
-  ])("%j plays as two statements", async (text, output) => {
+  ])("%j plays as two statements", async ([text, output], context) => {
     const { divergences } = await compareEnginesFull(text);
     expect(divergences, formatDivergences(text, divergences)).toEqual([]);
     expect(skippedNodes(text)).toEqual([]);
-    const ctx = makeRuntimeStoryFromSource(text);
+    const ctx = makeRuntimeStoryFromSource(text, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(output);
   });

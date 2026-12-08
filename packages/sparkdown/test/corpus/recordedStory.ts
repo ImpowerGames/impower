@@ -85,12 +85,24 @@ export class CaseRecorder {
     const kept = this._made.splice(0).filter(({ test, story }) => passedFinally(test) && story.steps.length > 0);
     const ordinals = new Map<RecordedTest, number>();
     const owners = new Map<string, RecordedTest>();
+    const reasons = new Map<RecordedTest, string>();
+    for (const { test, story } of kept) {
+      const reason = testUnrecordableReason(test) ?? storyUnrecordableReason(story);
+      if (reason !== null && !reasons.has(test)) {
+        reasons.set(test, reason);
+      }
+    }
     return kept.map(({ test, story, layer }): SettledStory => {
       const ordinal = (ordinals.get(test) ?? 0) + 1;
       ordinals.set(test, ordinal);
       const identity = identityOf(test, layer, ordinal);
       const id = caseIdOf(identity);
-      const reason = testUnrecordableReason(test) ?? storyUnrecordableReason(story);
+      const testReason = testUnrecordableReason(test);
+      const sibling = reasons.get(test);
+      const reason =
+        testReason ??
+        storyUnrecordableReason(story) ??
+        (sibling === undefined ? null : `another story its test made cannot be recorded: ${sibling}`);
       if (reason !== null) {
         return { test, outcome: { kind: "unrecordable", id, reason } };
       }

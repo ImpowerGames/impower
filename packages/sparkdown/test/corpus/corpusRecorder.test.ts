@@ -287,6 +287,13 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(story.Continue()).toBe("Hello.\n");
   });
 
+  test("a test that plays a story twice, once with carriage returns", (context) => {
+    for (const end of ["\n", "\r\n"]) {
+      const { story } = recordedStory(new Map([[MAIN_FILE, ["scene start", "  Hello.", "end", ""].join(end)]]), "story", context, recording);
+      expect(story.Continue()).toBe("Hello.\n");
+    }
+  });
+
   test("writes no case for those tests, and says why", () => {
     const names = finishRecording();
     const unrecorded: [string, string][] = [
@@ -312,6 +319,14 @@ describe("recording a test's externals and what reaches the machine", () => {
       ],
       [
         "a-test-whose-source-ends-its-lines-with-carriage-returns",
+        "its source main.sd holds a carriage return, and a case's files end their lines with line feeds alone",
+      ],
+      [
+        "a-test-that-plays-a-story-twice-once-with-carriage-returns",
+        "another story its test made cannot be recorded: its source main.sd holds a carriage return, and a case's files end their lines with line feeds alone",
+      ],
+      [
+        "a-test-that-plays-a-story-twice-once-with-carriage-returns-2",
         "its source main.sd holds a carriage return, and a case's files end their lines with line feeds alone",
       ],
     ];

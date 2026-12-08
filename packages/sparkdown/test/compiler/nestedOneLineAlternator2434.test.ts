@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import type { RecordingContext } from "../corpus/recordedStory";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { getParser } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences, vscodeScopeStacksPerChar } from "./scopeEquality";
 
@@ -11,8 +12,8 @@ const OPEN_MESSAGE =
 
 const looped = (line: string) => ["scene start", "  for i = 1, 4 do", `    ${line}`, "  end", "  After.", "end", ""].join("\n");
 
-const play = (text: string) => {
-  const ctx = makeRuntimeStoryFromSource(text);
+const play = (text: string, context: RecordingContext) => {
+  const ctx = makeRuntimeStoryFromSource(text, context);
   return { errors: ctx.errorMessages, warnings: ctx.warningMessages, out: ctx.story.ContinueMaximally() };
 };
 
@@ -60,17 +61,17 @@ describe("a one-line alternator block inside an arm of another one-line block", 
     expect(nestedInArms(text)).toEqual(blocks);
   });
 
-  test.each([
+  test.for<[string, string, string]>([
     ["the ticket's line", TICKET, "Before.\nIn A.\nThree.\nAfter.\n"],
     ["a sequential block in the last arm", looped("cycle | One. | queue | In A. | In B. end end"), "One.\nIn A.\nOne.\nIn B.\nAfter.\n"],
     ["blocks nested two deep", looped("cycle | cycle | cycle | D1. | D2. end | I2. end | O2. end"), "D1.\nO2.\nI2.\nO2.\nAfter.\n"],
-  ])("the game plays %s's nested block as alternatives", (_, text, out) => {
-    expect(play(text)).toEqual({ errors: [], warnings: [], out });
+  ])("the game plays %s's nested block as alternatives", ([_, text, out], context) => {
+    expect(play(text, context)).toEqual({ errors: [], warnings: [], out });
   });
 
-  test("the game plays a nested conditional block as it plays on its own line", () => {
-    const alone = play(looped("match(1) | Small. | Big. end"));
-    const nested = play(looped("cycle | match(1) | Small. | Big. end | Two. end"));
+  test("the game plays a nested conditional block as it plays on its own line", (context) => {
+    const alone = play(looped("match(1) | Small. | Big. end"), context);
+    const nested = play(looped("cycle | match(1) | Small. | Big. end | Two. end"), context);
     expect(alone.errors).toEqual([]);
     const [chosen] = alone.out.split("\n");
     expect(["Small.", "Big."]).toContain(chosen);
@@ -85,24 +86,24 @@ describe("a one-line alternator block inside an arm of another one-line block", 
     expect(scopes[inner]!.some((scope) => scope.startsWith("keyword.control"))).toBe(true);
   });
 
-  test("a backslash keeps a keyword in an arm a word", () => {
+  test("a backslash keeps a keyword in an arm a word", (context) => {
     const text = looped("cycle | \\queue | shuffle end");
     expect(nestedInArms(text)).toEqual([]);
-    expect(play(text)).toEqual({ errors: [], warnings: [], out: "queue\nshuffle\nqueue\nshuffle\nAfter.\n" });
+    expect(play(text, context)).toEqual({ errors: [], warnings: [], out: "queue\nshuffle\nqueue\nshuffle\nAfter.\n" });
   });
 
-  test("a keyword later in an arm's words stays a word", () => {
+  test("a keyword later in an arm's words stays a word", (context) => {
     const text = looped("cycle | Ride the cycle | Walk the chain end");
     expect(nestedInArms(text)).toEqual([]);
-    expect(play(text)).toEqual({ errors: [], warnings: [], out: "Ride the cycle\nWalk the chain\nRide the cycle\nWalk the chain\nAfter.\n" });
+    expect(play(text, context)).toEqual({ errors: [], warnings: [], out: "Ride the cycle\nWalk the chain\nRide the cycle\nWalk the chain\nAfter.\n" });
   });
 
-  test.each([
+  test.for([
     ["queue", "Before.\nIn A.\nAfter.\n"],
     ["cycle", "Before.\nIn A.\nAfter.\n"],
-  ])("a multi-line block whose arm holds a one-line %s block plays it with no error", (keyword, out) => {
+  ])("a multi-line block whose arm holds a one-line %s block plays it with no error", ([keyword, out], context) => {
     const text = `scene start\n  Before.\n  queue\n  | ${keyword} | In A. | In B. end\n  | Out.\n  end\n  After.\nend\n`;
-    expect(play(text)).toEqual({ errors: [], warnings: [], out });
+    expect(play(text, context)).toEqual({ errors: [], warnings: [], out });
   });
 
   test.each([
@@ -117,12 +118,12 @@ describe("a one-line alternator block inside an arm of another one-line block", 
     expect(errorLines(text)).toContainEqual({ line: headerLine, message: OPEN_MESSAGE });
   });
 
-  test.each([
+  test.for<[string, string]>([
     ["an end on the next arm's line", "scene start\n  cycle | A.\n  | B. end\n  After.\nend\n"],
     ["an end on its own line after a continued arm", "scene start\n  cycle | A.\n  | B.\n  end\n  After.\nend\n"],
     ["a closed nested block", TICKET],
-  ])("a one-line block with %s reports nothing", (_, text) => {
+  ])("a one-line block with %s reports nothing", ([_, text], context) => {
     expect(errorLines(text).map((d) => d.message)).not.toContain(OPEN_MESSAGE);
-    expect(play(text).errors).toEqual([]);
+    expect(play(text, context).errors).toEqual([]);
   });
 });

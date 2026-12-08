@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { testCompiler } from "../engineUnderTest";
+import { recordedScript, type RecordingContext } from "../program/programHarness";
 
 const URI = "file:///main.sd";
 
-function run(text: string) {
+function run(text: string, context: RecordingContext) {
   const compiler = testCompiler();
   compiler.configure({
     files: [
@@ -23,7 +24,7 @@ function run(text: string) {
   const errors = (result.program.diagnostics?.[URI] ?? [])
     .filter((d: any) => d.severity === DiagnosticSeverity.Error)
     .map((d: any) => (typeof d.message === "string" ? d.message : d.message.value));
-  const story = testStory(result.program.chunks);
+  const story = recordedScript(text, context);
   const output = story.ContinueMaximally();
   return { total: story.variablesState.$("total"), output, errors };
 }
@@ -55,16 +56,17 @@ const CASES: [string, number][] = [
 ];
 
 describe("a one-line marked control statement runs", () => {
-  it.each(CASES)("in a scene: %s", (line, expected) => {
-    const { total, output, errors } = run(inScene(line));
+  it.for(CASES)("in a scene: %s", ([line, expected], context) => {
+    const { total, output, errors } = run(inScene(line), context);
     expect(errors).toEqual([]);
     expect(total).toBe(expected);
     expect(output).toContain("after");
   });
 
-  it("the multi-line form still runs", () => {
+  it("the multi-line form still runs", (context) => {
     const { total } = run(
       inScene(["for i = 1, 3 do", "    total += i", "  end"].join("\n")),
+      context,
     );
     expect(total).toBe(6);
   });

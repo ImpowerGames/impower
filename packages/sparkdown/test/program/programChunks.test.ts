@@ -8,7 +8,7 @@ import {
 } from "../../src/program/ProgramChunk";
 import { TOP_LEVEL_STATEMENT_MESSAGE } from "../../src/compiler/utils/declarationOnly";
 import { unsupportedConstructMessage } from "../../src/compiler/utils/unsupportedConstructMessage";
-import { compileScript, errorsOf, storyBeats } from "./programHarness";
+import { compileScript, errorsOf, recordedScript, storyBeats } from "./programHarness";
 
 const PREAMBLE_THEN =
   "  if true then\n    * [B]\n    label mid\n    * [C]\n  end\n";
@@ -154,10 +154,10 @@ const SHOWS: Record<string, [string, Shown[], string[]?]> = {
 
 describe("the engine", () => {
   for (const [name, [text, beats, errors = []]] of Object.entries(SHOWS)) {
-    it(`shows ${name}`, () => {
+    it(`shows ${name}`, (context) => {
       const { program } = compileScript(text);
       expect(program.chunks).toBeDefined();
-      const actual = storyBeats(new ProgramStory(program.chunks!));
+      const actual = storyBeats(recordedScript(text, context));
       const shown = actual.beats.map((beat, i): Shown => {
         const want = beats[i];
         const text = beat.text.trim();
@@ -177,10 +177,10 @@ describe("the engine", () => {
     const { program } = compileScript("scene start\n  Inside.\nend\nAfter end.\n");
     expect(errorsOf(program)).toContainEqual([3, TOP_LEVEL_STATEMENT_MESSAGE]);
   });
-  it("reports a warning with the line of the call that raised it", () => {
-    const { program } = compileScript(inStart("First.\n.. Second.\n"), {
+  it("reports a warning with the line of the call that raised it", (context) => {
+    compileScript(inStart("First.\n.. Second.\n"), {
     });
-    const { errors } = storyBeats(new ProgramStory(program.chunks!));
+    const { errors } = storyBeats(recordedScript(inStart("First.\n.. Second.\n"), context));
     expect(errors).toEqual([
       "2: RUNTIME WARNING: 'main' line 3: This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.",
     ]);

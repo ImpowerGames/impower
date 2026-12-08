@@ -203,7 +203,7 @@ A case is listed at most once, and only a case the corpus holds is listed. Every
 
 ## Recording a case
 
-Expected records are recorded from tests and never typed. A test that drives its story through the recording harness (`packages/sparkdown/test/runtime/runtimeRecordingHarness.ts`) plays it through the surface. It passes the harness its own vitest test context, as in `makeRuntimeStoryFromFile(feature, name, context)`, `makeRuntimeStoryFromDirectory(feature, name, context)` and `makeRuntimeStoryFromSource(source, context)`; a test that runs once for each of a list of cases is written with `test.for`, whose callback takes the context after the case. In recording mode the harness writes the steps the test made and the records the surface returned:
+Expected records are recorded from tests and never typed. A test that drives its story through the recording harness (`packages/sparkdown/test/runtime/runtimeRecordingHarness.ts`) plays it through the surface. It passes the harness its own vitest test context, as in `makeRuntimeStoryFromFile(feature, name, context)`, `makeRuntimeStoryFromDirectory(feature, name, context)` and `makeRuntimeStoryFromSource(source, context)`. A program or compiler test does the same through `recordedScript(source, context)` in `packages/sparkdown/test/program/programHarness.ts`, whose source is a string or a map from file URI to text. A test that runs once for each of a list of cases is written with `test.for`, whose callback takes the context after the case. In recording mode the harness writes the steps the test made and the records the surface returned:
 
 ```sh
 SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown test/runtime/Choices.test.ts
@@ -224,23 +224,27 @@ A case proves what the VM returned for the steps the test made. What the compile
 
 ## Tests with no case
 
-The tests of a covered folder, `packages/sparkdown/test/runtime/`, each have a case or a line in `unrecorded.jsonl`, and never both. A test that is skipped is not counted. After each test file of a covered folder finishes, in an ordinary run as in a recording, a hook that the package's vitest configuration loads checks the file, and fails it when:
+The covered folders are of two kinds. In `packages/sparkdown/test/runtime/` every test has a case or a line in `unrecorded.jsonl`, and never both. In `packages/sparkdown/test/program/`, `packages/sparkdown/test/compiler/` and the test files directly under `packages/sparkdown/test/`, a test that plays no story is a check of the compiler and needs neither; a test that plays one has a case or a line. A test that is skipped is not counted. After each test file of a covered folder finishes, in an ordinary run as in a recording, a hook that the package's vitest configuration loads checks the file, and fails it when:
 
-- a test that passed played no story through the recording harness, or played one that cannot be recorded, and has no line;
+- a test that passed played a story that cannot be recorded, or, in `runtime/`, played no story through the recording harness, and has no line;
 - a test that passed records a case the corpus does not hold, or one recorded from another test;
 - a test that is recorded also has a line;
 - a line names a test the file does not hold;
-- a case recorded from the file names a test the file does not hold, or a test that passed and no longer records it.
+- a case recorded from the file names a test the file does not hold, or a test that passed and no longer records it;
+- a program or compiler test file plays stories outside the recording harness and `unrecorded.jsonl` lists neither the whole file nor any of its tests;
+- a line lists the whole of a file beside lines for its tests, or a file whose tests record stories, or a file that plays nothing outside the recording harness, or a file in `runtime/`.
+
+A program or compiler test file plays stories outside the recording harness when it imports, as a value and not only as a type, a module of the VM (`src/runtime/`, `src/program/storyVm/`, the story, save and state modules of `src/program/`, and the route planner of `src/compiler/utils/`) or a test harness that makes stories of its own, such as `testStory` from `packages/sparkdown/test/engineUnderTest.ts`. `packages/sparkdown/test/corpus/outsidePlays.ts` lists them.
 
 A test that failed is left to its own failure. The harness only records stories made in a covered folder.
 
-Each line of `unrecorded.jsonl` is one object, which `schema/unrecorded.schema.json` checks, and no two lines name the same test:
+Each line of `unrecorded.jsonl` is one object, which `schema/unrecorded.schema.json` checks, and no two lines name the same test or the same whole file:
 
 | Field | Holds |
 | --- | --- |
 | `file` | the test file's path in the repository |
-| `test` | the test's full name: its suites' titles and its own, joined by ` > ` |
-| `reason` | what keeps the test from a case: the VM internals it reads, or what the format cannot carry |
+| `test` | the test's full name: its suites' titles and its own, joined by ` > `; a line without it lists every test of a program or compiler test file |
+| `reason` | what keeps the test from a case: the VM internals it reads, what the format cannot carry, or that it checks the compiler |
 | `fate` | what becomes of the test |
 
 ## Limits
@@ -248,6 +252,7 @@ Each line of `unrecorded.jsonl` is one object, which `schema/unrecorded.schema.j
 What the TypeScript tools do not prove:
 
 - The harness ties a step to the test vitest is running when the step runs. Work left running by an earlier test that plays a story while that story's own test runs counts as the story's test.
+- The hook finds the stories a program or compiler test plays outside the recording harness by the file's imports, not per test. Once a file has a line for one of its tests, another test of that file that plays outside the harness has no line and is not detected.
 - The link checks look at each folder when a reader or the harness reaches it. A link another process puts in place of a folder during a read or a write is not detected.
 - Numbers are read as doubles, so a reader cannot tell a whole-number field written with more digits than a double holds from the rounded value.
 - The path rules aim at one file per path on Windows, macOS and Linux file systems. They do not cover every reserved name or length limit of every file system.

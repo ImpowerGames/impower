@@ -5,7 +5,8 @@ import onig from "vscode-oniguruma";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import type { RecordingContext } from "../corpus/recordedStory";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { compileSource } from "./compileSnapshot";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
 import { loadOfficialLuau } from "./officialLuau";
@@ -28,8 +29,8 @@ const errorsOf = (text: string): string[] => {
     .sort();
 };
 
-const run = (text: string) => {
-  const ctx = makeRuntimeStoryFromSource(text);
+const run = (text: string, context: RecordingContext) => {
+  const ctx = makeRuntimeStoryFromSource(text, context);
   return { errors: ctx.errorMessages, warnings: ctx.warningMessages, output: ctx.story.ContinueMaximally() };
 };
 
@@ -90,18 +91,18 @@ describe("closers close blocks and nothing else", () => {
     expect(repository["LuauUntilStatement"]).toBeUndefined();
   });
 
-  test("#1195 a repeat nested directly in another takes the first until", () => {
+  test("#1195 a repeat nested directly in another takes the first until", (context) => {
     const loops = "function f()\n  local n = 0\n  repeat\n    repeat n = n + 1 until true\n  until true\n  return n\nend\nscene start\n  Result {f()}.\nend\n";
-    expect(run(loops)).toEqual({ errors: [], warnings: [], output: "Result 1.\n" });
+    expect(run(loops, context)).toEqual({ errors: [], warnings: [], output: "Result 1.\n" });
     const oneLine = "function f()\n  local n = 0\n  repeat repeat n = n + 1 until true until true\n  return n\nend\nscene start\n  Result {f()}.\nend\n";
-    expect(run(oneLine)).toEqual({ errors: [], warnings: [], output: "Result 1.\n" });
+    expect(run(oneLine, context)).toEqual({ errors: [], warnings: [], output: "Result 1.\n" });
     const story = "store n = 0\nscene start\n  repeat\n    repeat n = n + 1 until true\n  until n >= 1\n  Count {n}.\nend\n";
-    expect(run(story)).toEqual({ errors: [], warnings: [], output: "Count 1.\n" });
+    expect(run(story, context)).toEqual({ errors: [], warnings: [], output: "Count 1.\n" });
   });
 
-  test("#922 an until glued to an operand closes its repeat", () => {
+  test("#922 an until glued to an operand closes its repeat", (context) => {
     const source = "scene start\n  Value {f()}.\nend\nfunction f()\n  local n = 0\n  repeat n = (n + 1)until n > 2\n  return n\nend\n";
-    expect(run(source)).toEqual({ errors: [], warnings: [], output: "Value 3.\n" });
+    expect(run(source, context)).toEqual({ errors: [], warnings: [], output: "Value 3.\n" });
   });
 
   test("#922 a keyword glued to an operand ends the operation, with no unfinished node", () => {
@@ -202,15 +203,15 @@ describe("a reserved word is never a name", () => {
     expect(read("end名")).toEqual({ tree: null, vscode: null });
   });
 
-  test("#922 `do local y = (1)end` keeps the function's end", () => {
+  test("#922 `do local y = (1)end` keeps the function's end", (context) => {
     const source = "scene start\n  Value {f()}.\n  -> after\nend\nfunction f()\n  do local y = (1)end\n  return 2\nend\nscene after\n  After.\nend\n";
-    expect(run(source).output).toBe("Value 2.\nAfter.\n");
+    expect(run(source, context).output).toBe("Value 2.\nAfter.\n");
     expect(stripAnsi(dumpTree(source))).not.toMatch(/LuauVariableName \[\d+\.\.\d+\]: "end"/);
   });
 
-  test("#924 `local x = if a then 2 else 3 end` keeps its block's end", () => {
+  test("#924 `local x = if a then 2 else 3 end` keeps its block's end", (context) => {
     const source = "scene start\n  Value {g()}.\nend\nfunction g()\n  local function foo(a) local x = if a then 2 else 3 end\n  return 1\nend\n";
-    expect(run(source).output).toBe("Value 1.\n");
+    expect(run(source, context).output).toBe("Value 1.\n");
     expect(stripAnsi(dumpTree(source))).not.toMatch(/LuauVariableName \[\d+\.\.\d+\]: "end"/);
   });
 
@@ -262,53 +263,53 @@ describe("a reserved word is never a name", () => {
     expect(errorsOf(source)).toContain(error);
   });
 
-  test("a define's key may be a modifier, and a reserved word's value may hold assignments (#1081)", () => {
+  test("a define's key may be a modifier, and a reserved word's value may hold assignments (#1081)", (context) => {
     const source =
       "define cfg with\n  repeat = function() local inner = 7; return inner end\n  local = 3\n  store = 4\n  read = 5\n  local x = 8\n  store y = 9\nend\nscene start\n  Value {cfg['repeat']()} {cfg['local']} {cfg.store} {cfg.read} {cfg.x} {cfg.y}.\nend\n";
-    expect(run(source)).toEqual({ errors: [], warnings: [], output: "Value 7 3 4 5 8 9.\n" });
+    expect(run(source, context)).toEqual({ errors: [], warnings: [], output: "Value 7 3 4 5 8 9.\n" });
   });
 
-  test("a define's key may be a reserved word (#1081)", () => {
+  test("a define's key may be a reserved word (#1081)", (context) => {
     const source = "define cfg with\n  repeat = 3\n  if = 4\n  x = 5\nend\nscene start\n  Value {cfg['repeat']} {cfg['if']} {cfg.x}.\nend\n";
-    expect(run(source)).toEqual({ errors: [], warnings: [], output: "Value 3 4 5.\n" });
+    expect(run(source, context)).toEqual({ errors: [], warnings: [], output: "Value 3 4 5.\n" });
   });
 });
 
 describe("a structural word is a name outside its shape (#984)", () => {
   const WORDS = ["style", "layout", "screen", "component", "animation", "theme", "morph", "match", "plural", "queue", "cycle", "chain", "shuffle", "continue"];
 
-  test.each(["hp", ...WORDS])("a local named %s is read inside a function", (word) => {
+  test.for(["hp", ...WORDS])("a local named %s is read inside a function", (word, context) => {
     const source = `scene start\n  Value {f()}.\nend\nfunction f()\n  local ${word} = 7\n  local y = ${word}\n  return y\nend\n`;
-    expect(run(source)).toMatchObject({ errors: [], output: "Value 7.\n" });
+    expect(run(source, context)).toMatchObject({ errors: [], output: "Value 7.\n" });
   });
 
-  test.each(["hp", "match", "plural", "queue", "cycle", "chain", "shuffle", "continue", "layout"])("a store named %s is read in interpolation", (word) => {
-    expect(run(`store ${word} = 1\n\nscene start\n  You have {${word}} left.\nend\n`)).toMatchObject({ errors: [], output: "You have 1 left.\n" });
+  test.for(["hp", "match", "plural", "queue", "cycle", "chain", "shuffle", "continue", "layout"])("a store named %s is read in interpolation", (word, context) => {
+    expect(run(`store ${word} = 1\n\nscene start\n  You have {${word}} left.\nend\n`, context)).toMatchObject({ errors: [], output: "You have 1 left.\n" });
   });
 
-  test.each(["hp", ...WORDS])("return %s leaves the function's end to the function", (word) => {
+  test.for(["hp", ...WORDS])("return %s leaves the function's end to the function", (word, context) => {
     const source = `scene start\n  Value {f()}.\n  -> after\nend\nfunction f()\n  local ${word} = 7\n  return ${word}\nend\n\nscene after\n  After.\nend\n`;
-    expect(run(source)).toMatchObject({ errors: [], output: "Value 7.\nAfter.\n" });
+    expect(run(source, context)).toMatchObject({ errors: [], output: "Value 7.\nAfter.\n" });
   });
 
-  test("a local named continue is assigned, and continue is a statement where one begins", () => {
+  test("a local named continue is assigned, and continue is a statement where one begins", (context) => {
     const source = "scene start\n  Value {f()} {g()}.\nend\nfunction f()\n  local continue = 1\n  continue = continue + 1\n  return continue\nend\nfunction g()\n  local n = 0\n  for i = 1, 3 do\n    if i == 2 then continue end\n    n = n + i\n  end\n  return n\nend\n";
-    expect(run(source)).toMatchObject({ errors: [], output: "Value 2 4.\n" });
+    expect(run(source, context)).toMatchObject({ errors: [], output: "Value 2 4.\n" });
   });
 
-  test.each([
+  test.for([
     ["queue", 'local s = queue .. "a|b"', "qa|b"],
     ["cycle", 'local s = tostring(cycle) .. "|"', "q|"],
     ["match", "local s = match :: number | string", "q"],
     ["queue", "local s = queue :: number | string", "q"],
     ["shuffle", 'local s, t = shuffle, "|"', "q"],
-  ])("a %s with a later `|` on its line is a name: %s", (word, statement, value) => {
+  ])("a %s with a later `|` on its line is a name: %s", ([word, statement, value], context) => {
     const source = `scene start\n  Value {f()}.\nend\nfunction f()\n  local ${word} = "q"\n  ${statement}\n  return s\nend\n`;
-    expect(run(source)).toEqual({ errors: [], warnings: expect.any(Array), output: `Value ${value}.\n` });
+    expect(run(source, context)).toEqual({ errors: [], warnings: expect.any(Array), output: `Value ${value}.\n` });
     expect(stripAnsi(dumpTree(source))).not.toMatch(/AlternatorBlock \[/);
   });
 
-  test.each([
+  test.for([
     ['queue("a|b")', "a|b"],
     ['queue "a|b"', "a|b"],
     ['queue {"a|b"}', "table"],
@@ -316,36 +317,36 @@ describe("a structural word is a name outside its shape (#984)", () => {
     ["queue [==[a|b]==]", "a|b"],
     ["queue([====[a|b]====])", "a|b"],
     ["queue([==========[a|b]==========])", "a|b"],
-  ])("a call %s with a `|` in its string is a call", (call, value) => {
+  ])("a call %s with a `|` in its string is a call", ([call, value], context) => {
     const source = `scene start\n  Value {f()}.\nend\nfunction f()\n  local queue = function(s) return if type(s) == "table" then "table" else s end\n  local s = ${call}\n  return s\nend\n`;
-    expect(run(source)).toEqual({ errors: [], warnings: [], output: `Value ${value}.\n` });
+    expect(run(source, context)).toEqual({ errors: [], warnings: [], output: `Value ${value}.\n` });
     expect(stripAnsi(dumpTree(source))).not.toMatch(/AlternatorArms \[/);
   });
 
-  test.each(['{cycle [===[a]===] | "b" end}', '{cycle [====[a]====] | "b" end}'])("an inline alternator whose head is a long string still alternates: %s", (alternator) => {
-    expect(run(`scene start\n  Value ${alternator}.\nend\n`)).toEqual({
+  test.for(['{cycle [===[a]===] | "b" end}', '{cycle [====[a]====] | "b" end}'])("an inline alternator whose head is a long string still alternates: %s", (alternator, context) => {
+    expect(run(`scene start\n  Value ${alternator}.\nend\n`, context)).toEqual({
       errors: ["A `cycle` takes no value before its first `|`; write its arms as `| ...`"],
       warnings: [],
       output: "Value b.\n",
     });
   });
 
-  test.each(["queue -- note", "shuffle cycle --[[ note ]]"])("a block-form head %j with a comment after it still opens its block", (head) => {
+  test.for(["queue -- note", "shuffle cycle --[[ note ]]"])("a block-form head %j with a comment after it still opens its block", (head, context) => {
     const source = `function f()\n  ${head}\n    | print(1)\n    | print(2)\n  end\n  return 3\nend\nscene start\n  Value {f()}.\nend\n`;
-    expect(run(source)).toMatchObject({ errors: [], output: expect.stringMatching(/^Value [12]3\.\n$/) });
+    expect(run(source, context)).toMatchObject({ errors: [], output: expect.stringMatching(/^Value [12]3\.\n$/) });
     expect(stripAnsi(dumpTree(source))).toMatch(/─ LuauSequentialAlternatorLineStart \[/);
     expect(stripAnsi(dumpTree(source))).toMatch(/─ LuauAlternatorArms \[/);
   });
 
-  test("a value after a block comment on the `=`'s line stays on that line", () => {
+  test("a value after a block comment on the `=`'s line stays on that line", (context) => {
     const source = "function f()\n  local x = --[====[ n ]====] 5\n  return x\nend\nscene start\n  Value {f()}.\nend\n";
-    expect(run(source)).toEqual({ errors: [], warnings: [], output: "Value 5.\n" });
+    expect(run(source, context)).toEqual({ errors: [], warnings: [], output: "Value 5.\n" });
   });
 
-  test("the scope opened at an `=` ends at a later line's first token in define bodies, and narrative statements end at their line", () => {
+  test("the scope opened at an `=` ends at a later line's first token in define bodies, and narrative statements end at their line", (context) => {
     const tree = (source: string) => stripAnsi(dumpTree(source));
     expect(tree("scene A\n  y = -- note\n  Hello there.\nend\n")).toMatch(/─ ActionLineEnd \[/);
-    expect(run("define cfg with\n  sameLine = if true then 10 else 0\n  nextLine =\n    if true then 10 else 0\nend\nscene start\n  Values {cfg.sameLine} {cfg.nextLine}.\nend\n")).toEqual({
+    expect(run("define cfg with\n  sameLine = if true then 10 else 0\n  nextLine =\n    if true then 10 else 0\nend\nscene start\n  Values {cfg.sameLine} {cfg.nextLine}.\nend\n", context)).toEqual({
       errors: [],
       warnings: [],
       output: "Values 10 10.\n",
@@ -397,9 +398,9 @@ describe("a name's boundary", () => {
 });
 
 describe("require is a call (#879)", () => {
-  test("a function that calls require keeps its shape and reports nothing", () => {
+  test("a function that calls require keeps its shape and reports nothing", (context) => {
     const source = "scene start\n  Value {f()}.\nend\nfunction f()\n  if false then\n    local _m = require(1)\n  end\n  return 1\nend\n";
-    expect(run(source)).toEqual({ errors: [], warnings: [], output: "Value 1.\n" });
+    expect(run(source, context)).toEqual({ errors: [], warnings: [], output: "Value 1.\n" });
     const tree = stripAnsi(dumpTree(source));
     expect(tree).toMatch(/LuauStdLibFunctions \[\d+\.\.\d+\]: "require"/);
     expect(tree).not.toMatch(/ERROR_INCOMPLETE|LuauUnread/);
@@ -407,19 +408,19 @@ describe("require is a call (#879)", () => {
 });
 
 describe("an `=` that ends its line reads its value from the next line (#1247)", () => {
-  test("an if expression there is the declared value", () => {
+  test("an if expression there is the declared value", (context) => {
     const source = "function f(c)\n  local x =\n    if c then 1 else 2\n  return x\nend\n\nscene start\n  {f(true)} {f(false)}\nend\n";
-    expect(run(source)).toEqual({ errors: [], warnings: [], output: "1 2\n" });
+    expect(run(source, context)).toEqual({ errors: [], warnings: [], output: "1 2\n" });
   });
 
-  test("and the reassigned one, unindented too, which Luau's linter warns about", () => {
+  test("and the reassigned one, unindented too, which Luau's linter warns about", (context) => {
     const source = "function f(c)\n  local x\n  x =\nif c then 1 else 2\n  return x\nend\n\nscene start\n  {f(true)} {f(false)}\nend\n";
-    expect(run(source)).toEqual({ errors: [], warnings: ["Statement spans multiple lines; use indentation to silence"], output: "1 2\n" });
+    expect(run(source, context)).toEqual({ errors: [], warnings: ["Statement spans multiple lines; use indentation to silence"], output: "1 2\n" });
   });
 
-  test("an if statement after a complete assignment stays a statement", () => {
+  test("an if statement after a complete assignment stays a statement", (context) => {
     const source = "function f(c)\n  local x = 0\n  if c then\n    x = 1\n  end\n  return x\nend\n\nscene start\n  {f(true)} {f(false)}\nend\n";
-    expect(run(source)).toEqual({ errors: [], warnings: [], output: "1 0\n" });
+    expect(run(source, context)).toEqual({ errors: [], warnings: [], output: "1 0\n" });
   });
 
   test("a statement on the next line is not a value", () => {
@@ -428,12 +429,12 @@ describe("an `=` that ends its line reads its value from the next line (#1247)",
     }
   });
 
-  test.each(["-- note =", "-- note +=", "--[[ a ]] -- note ="])("an `=` inside a comment after a complete declaration is not one: %s", (comment) => {
+  test.for(["-- note =", "-- note +=", "--[[ a ]] -- note ="])("an `=` inside a comment after a complete declaration is not one: %s", (comment, context) => {
     const source = `function f(c)\n  local x = 0 ${comment}\nif c then\n  x = 1\nend\n  return x\nend\n\nscene start\n  {f(true)} {f(false)}\nend\n`;
-    expect(run(source)).toEqual({ errors: [], warnings: [], output: "1 0\n" });
+    expect(run(source, context)).toEqual({ errors: [], warnings: [], output: "1 0\n" });
   });
 
-  test.each([
+  test.for([
     ["a line comment", "local x = -- note\n    if c then 1 else 2"],
     ["a block comment", "local x = --[[ note ]]\n    if c then 1 else 2"],
     ["a reassignment's line comment", "local x\n  x = -- note\n    if c then 1 else 2"],
@@ -442,9 +443,9 @@ describe("an `=` that ends its line reads its value from the next line (#1247)",
     ["a block comment that spans lines", "local x = --[[ first\n  second ]]\n    if c then 1 else 2"],
     ["a block comment of a high level", "local x = --[====[ note ]====]\n    if c then 1 else 2"],
     ["a block comment whose closing line holds the value", "local x = --[[ a\n b ]] if c then 1\n  else 2"],
-  ])("after %s", (_name, statement) => {
+  ])("after %s", ([_name, statement], context) => {
     const source = `function f(c)\n  ${statement}\n  return x\nend\n\nscene start\n  {f(true)} {f(false)}\nend\n`;
-    expect(run(source)).toEqual({ errors: [], warnings: [], output: "1 2\n" });
+    expect(run(source, context)).toEqual({ errors: [], warnings: [], output: "1 2\n" });
   });
 });
 

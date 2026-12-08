@@ -5,15 +5,16 @@ import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler"
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 import { isTrivia } from "../../src/compiler/lint/luauTree";
 import { ALTERNATOR_CANDIDATES, alternatorArms } from "../../src/compiler/utils/alternatorDecision";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import type { RecordingContext } from "../corpus/recordedStory";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { getParser } from "./grammarSnapshot";
 import { Editor, expectParity, openRegistry } from "./incrementalParity";
 import { compareEnginesFull, formatDivergences, vscodeScopeStacksPerChar } from "./scopeEquality";
 
 const URI = "inmemory:///main.sd";
 
-const run = (text: string) => {
-  const ctx = makeRuntimeStoryFromSource(text);
+const run = (text: string, context: RecordingContext) => {
+  const ctx = makeRuntimeStoryFromSource(text, context);
   return { errors: ctx.errorMessages, warnings: ctx.warningMessages, output: ctx.story.ContinueMaximally() };
 };
 
@@ -159,9 +160,9 @@ describe("a nested alternator whose end stands against the outer bar reads as th
     const spaced = spacedOf(compact);
     const gaps = gapsOf(compact);
 
-    test("the story prints what the spaced spelling prints", () => {
-      expect(run(compact)).toEqual(run(spaced));
-      expect(run(compact).output).toBe(output);
+    test("the story prints what the spaced spelling prints", (context) => {
+      expect(run(compact, context)).toEqual(run(spaced, context));
+      expect(run(compact, context).output).toBe(output);
     });
 
     test("the arms are the spaced spelling's", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { compileSource } from "./compileSnapshot";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 
 const inStart = (body: string) =>
   `scene start\n${body
@@ -55,14 +55,14 @@ describe("lowerer grammar distinctions", () => {
     expect(compileSource(`${line}\n`).find((e) => e.block?.run)?.block?.run?.path).toBe("scripts/start");
   });
 
-  test.each([
+  test.for([
     "Before > .. load forest",
     "Before .. > .. load forest",
     ":\n  .. load forest",
     "Before > ..\tload forest",
     ":\n  ..\tload forest",
-  ])("%s keeps a load directive after spaced glue", (line) => {
-    const { story, errorMessages } = makeRuntimeStoryFromSource(inStart(`${line}\ndone`));
+  ])("%s keeps a load directive after spaced glue", (line, context) => {
+    const { story, errorMessages } = makeRuntimeStoryFromSource(inStart(`${line}\ndone`), context);
     expect(errorMessages).toEqual([]);
     const warnings: string[] = [];
     story.onError = (message) => warnings.push(message);
@@ -91,7 +91,7 @@ describe("lowerer grammar distinctions", () => {
     expect(stripAnsi(dumpTree("layout main {\n  button @click=go\n}\n"))).toContain("LuauSparkleEventHandlerName");
   });
 
-  test.each([
+  test.for([
     "load forest",
     ": load forest",
     ".. load forest",
@@ -100,8 +100,8 @@ describe("lowerer grammar distinctions", () => {
     ":\n  \n\n  load forest",
     ":\n  // preload the next scene\n  load forest",
   ])(
-    "%s remains a load directive", (line) => {
-      const { story, errorMessages } = makeRuntimeStoryFromSource(inStart(`${line}\ndone`));
+    "%s remains a load directive", (line, context) => {
+      const { story, errorMessages } = makeRuntimeStoryFromSource(inStart(`${line}\ndone`), context);
       expect(errorMessages).toEqual([]);
       story.Continue();
       const fields = story.currentDisplayInstructions[0]?.value;
@@ -110,9 +110,10 @@ describe("lowerer grammar distinctions", () => {
     },
   );
 
-  test("a load after a break is a directive, but dialogue and mid-line words stay text", () => {
+  test("a load after a break is a directive, but dialogue and mid-line words stay text", (context) => {
     const { story } = makeRuntimeStoryFromSource(
       inStart("Before > load forest\nHERO: load forest\nWe load forest\ndone"),
+      context,
     );
     story.Continue();
     story.Continue();
@@ -121,17 +122,18 @@ describe("lowerer grammar distinctions", () => {
     expect(story.Continue()).toBe("We load forest\n");
   });
 
-  test("tags substitute only lone variables", () => {
+  test("tags substitute only lone variables", (context) => {
     const { story, errorMessages } = makeRuntimeStoryFromSource(
       `store amount = 8\n${inStart("Text # {amount} { amount } {amount + 1} {amount.value} {amount[1]} {fn()}\ndone")}`,
+      context,
     );
     expect(errorMessages).toEqual([]);
     story.Continue();
     expect(story.currentTags).toEqual(["8 8 {amount + 1} {amount.value} {amount[1]} {fn()}"]);
   });
 
-  test("a load word without arguments remains literal text", () => {
-    const { story } = makeRuntimeStoryFromSource(inStart("load \ndone"));
+  test("a load word without arguments remains literal text", (context) => {
+    const { story } = makeRuntimeStoryFromSource(inStart("load \ndone"), context);
     expect(story.Continue()).toBe("load\n");
     expect(story.currentDisplayInstructions[0]?.value?.has("load")).toBe(false);
   });

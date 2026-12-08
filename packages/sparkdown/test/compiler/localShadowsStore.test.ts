@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 
 const MAIN = "file://proj/main.sd";
 
@@ -86,9 +86,10 @@ describe("a local or parameter that shares a store's name", () => {
     ).toEqual([]);
   });
 
-  it("reads the local inside its function and the store outside it", () => {
+  it("reads the local inside its function and the store outside it", (context) => {
     const ctx = makeRuntimeStoryFromSource(
       "store health = 5\nscene start\n  Value {f(2)} {health}.\nend\nfunction f(n)\n  local health = n\n  return health\nend\n",
+      context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Value 2 5.\n");

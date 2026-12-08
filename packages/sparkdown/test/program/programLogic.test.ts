@@ -29,7 +29,14 @@ import {
   type ProgramChunk,
 } from "../../src/program/ProgramChunk";
 import { unsupportedConstructMessage } from "../../src/compiler/utils/unsupportedConstructMessage";
-import { compileScript, errorsOf, MAIN_URI, storyBeats } from "./programHarness";
+import {
+  compileScript,
+  errorsOf,
+  MAIN_URI,
+  recordedScript,
+  storyBeats,
+  type RecordingContext,
+} from "./programHarness";
 import {
   handWrittenProgram,
   traceHandWritten,
@@ -41,6 +48,11 @@ const chunked = (text: string): ProgramRoot => {
   const { program } = compileScript(text);
   expect(program.chunks).toBeDefined();
   return program.chunks!;
+};
+
+const recordedOf = (context: RecordingContext, text: string) => {
+  chunked(text);
+  return recordedScript(text, context);
 };
 
 const instructionsOf = (root: ProgramRoot, chunk: ProgramChunk): string[] =>
@@ -1005,16 +1017,16 @@ const SHOWS: Record<keyof typeof SCRIPTS, string[]> = {
 
 describe("the engine", () => {
   for (const [name, text] of Object.entries(SCRIPTS)) {
-    it(`shows ${name}`, () => {
-      const actual = storyBeats(new ProgramStory(chunked(text)));
+    it(`shows ${name}`, (context) => {
+      const actual = storyBeats(recordedOf(context, text));
       expect(actual.beats.map((beat) => beat.text.trim())).toEqual(SHOWS[name]);
       expect(actual.errors).toEqual([]);
     });
   }
 
-  it("ends a while body's local with its pass", () => {
+  it("ends a while body's local with its pass", (context) => {
     const text = SCRIPTS["a while body's local that shadows an outer one"]!;
-    const { beats } = storyBeats(new ProgramStory(chunked(text)));
+    const { beats } = storyBeats(recordedOf(context, text));
     expect(beats.map((beat) => beat.text)).toEqual([
       "Inner 1.\n",
       "Inner 2.\n",
@@ -1023,9 +1035,9 @@ describe("the engine", () => {
     ]);
   });
 
-  it("raises a runtime error in an expression, with its line", () => {
+  it("raises a runtime error in an expression, with its line", (context) => {
     const text = start("local z = nil\nBefore.\nlocal w = z + 1\nAfter.\n");
-    const actual = storyBeats(new ProgramStory(chunked(text)));
+    const actual = storyBeats(recordedOf(context, text));
     expect(actual.beats.map((beat) => beat.text)).toEqual(["Before.\n"]);
     expect(actual.errors).toEqual([
       "1: RUNTIME ERROR: 'main' line 4: attempt to perform arithmetic (add) on nil and number",
@@ -1078,13 +1090,13 @@ describe("the constructs a compile builds", () => {
     }
   });
 
-  it.each([
+  it.for<[string, string, string, string[]]>([
     ["an assignment", "store x = 0\n", "& x =\nx is {x}.\n", ["x is 0.\n"]],
     ["a compound assignment", "store x = 1\n", "& x +=\nx is {x}.\n", ["x is 1.\n"]],
     ["a local", "", "local a = \nHello {a == nil}.\n", ["Hello true.\n"]],
     ["several locals", "", "local a, b =\nb = 2\nHello {a == nil} {b}.\n", ["Hello true 2.\n"]],
-  ])("emits and runs %s the parser left without its value", (_name, declarations, body, beats) => {
-    expect(storyBeats(new ProgramStory(chunked(start(body, declarations)))).beats.map((b) => b.text)).toEqual(beats);
+  ])("emits and runs %s the parser left without its value", ([, declarations, body, beats], context) => {
+    expect(storyBeats(recordedOf(context, start(body, declarations))).beats.map((b) => b.text)).toEqual(beats);
   });
 
   it("emits a table literal of more than 65,535 pairs", () => {
