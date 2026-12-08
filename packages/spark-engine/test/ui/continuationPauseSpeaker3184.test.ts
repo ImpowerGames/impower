@@ -35,4 +35,20 @@ describe("a continuation's later beat after a pause keeps its speaker in continu
     expect(beats.map((beat) => beat?.speaker)).toEqual([ADA, ADA, ADA]);
     expect(beats.map((beat) => beat?.variant)).toEqual(["angry", "angry", "angry"]);
   });
+
+  test.each([
+    ["without a pause", "  ADA [angry]: First. -> later"],
+    ["after a pause", "  ADA [angry]: First. .. > -> later"],
+  ])("a continuation reached by a divert %s keeps ADA on its later beat", async (_label, start) => {
+    const harness = createHarness(
+      `${DEFINITIONS}\n\nscene start\n${start}\nend\n\nscene later\n  .. again > Later. >\nend\n`,
+    );
+    await harness.ready;
+    expect(harness.errors).toEqual([]);
+    harness.jumpToFlow("start");
+    const beats = Array.from({ length: 3 }, () => harness.nextBeat());
+    const later = beats.find((beat) => readText(beat, "dialogue") === "Later.");
+    expect(later?.speaker).toEqual(ADA);
+    expect(later?.variant).toBe("angry");
+  });
 });
