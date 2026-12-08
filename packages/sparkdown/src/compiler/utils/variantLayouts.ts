@@ -2,7 +2,7 @@ import type { SparkProgram } from "../types/SparkProgram";
 import type { BodyNode, ElementNode, PropValue } from "../types/SparkleNode";
 import type { SparkRange } from "../types/SparkRange";
 import { controlFlowBodies, foldLayoutTree,walkLayoutTree, type LayoutTreeBranch, type LayoutTreeElement } from "./layoutTree";
-import { chooseTemplate, elementNames, isTemplated, TEMPLATE_TAG, type TemplateLabelOf } from "./layoutStreams";
+import { chooseTemplate, elementNames, isTemplated, type TemplateLabelOf } from "./layoutStreams";
 import { propSpan } from "./propSpan";
 
 type Sparkle = SparkProgram["sparkle"];
@@ -14,18 +14,16 @@ export interface LineLabels {
   speaker?: string;
 }
 
-const labelledProp = (node: ElementNode, key: keyof LineLabels): PropValue | undefined =>
-  node.tag === TEMPLATE_TAG && Object.hasOwn(node.props ?? {}, key) ? node.props[key] : undefined;
-
-export const limitsVariant = (node: ElementNode): boolean => labelledProp(node, "variant") !== undefined;
+export const limitsVariant = (node: ElementNode): boolean =>
+  Object.hasOwn(node.props ?? {}, "variant");
 
 export function elementVariant(node: ElementNode): string | undefined {
-  const prop = labelledProp(node, "variant");
+  const prop = limitsVariant(node) ? node.props["variant"] : undefined;
   return prop?.kind === "literal" && prop.value !== "" ? String(prop.value) : undefined;
 }
 
 const writtenLabel = (node: ElementNode, key: keyof LineLabels): string | null | undefined => {
-  const prop = labelledProp(node, key);
+  const prop = Object.hasOwn(node.props ?? {}, key) ? node.props[key] : undefined;
   if (!prop || (prop.kind === "literal" && prop.value === "")) {
     return undefined;
   }
@@ -33,7 +31,7 @@ const writtenLabel = (node: ElementNode, key: keyof LineLabels): string | null |
 };
 
 export const limitsLine = (node: ElementNode): boolean =>
-  limitsVariant(node) || labelledProp(node, "speaker") !== undefined;
+  limitsVariant(node) || Object.hasOwn(node.props ?? {}, "speaker");
 
 export { elementNames };
 

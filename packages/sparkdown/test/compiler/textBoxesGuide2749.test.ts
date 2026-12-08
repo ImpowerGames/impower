@@ -99,10 +99,10 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
   });
 
   test("the exchange and thread stories compile with the layouts their sections build", () => {
-    const [exchangeLayout, lineStyle, frame, exchangeStory] = sparkdownBlocks(section("22.8 An exchange, step by step"));
-    const exchange = compile(`${CHARACTERS}\n${exchangeLayout}\n${lineStyle}\n${frame}\n${exchangeStory}`);
+    const [exchangeLayout, lineStyle, frameAndNames, exchangeStory] = sparkdownBlocks(section("22.8 An exchange, step by step"));
+    const exchange = compile(`${CHARACTERS}\n${exchangeLayout}\n${lineStyle}\n${frameAndNames}\n${exchangeStory}`);
     expect(diagnosticsOf(exchange)).toEqual([]);
-    expect(exchange.context?.["style"]?.["names"]).toBeUndefined();
+    expect(exchange.context?.["style"]?.["names"]).toMatchObject({ display: "flex", "flex-direction": "row", "justify-content": "space-between" });
     const [threadLayout, dots, bubble, typewriters, threadStory] = sparkdownBlocks(section("22.9 A message thread, step by step"));
     const [streamBlock] = sparkdownBlocks(section("22.7 Streams"));
     const [receive] = sparkdownBlocks(section("22.6 Variants and speakers"));
@@ -149,7 +149,7 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     expect(String(style["frame"]?.["transition-property"])).toContain("layout");
     expect(style["dots"]).toMatchObject({ display: "none" });
     expect(style["typing"]).toMatchObject({ "@show": { "> dots": { display: "block" }, "> text": { display: "none" } } });
-    expect(style["names"]).toBeUndefined();
+    expect(style["names"]).toMatchObject({ "flex-direction": "row" });
     expect(style["line"]).toMatchObject({
       "@latest": { opacity: "1", scale: "1" },
       "#variant=left": { "@initial": { translate: "-150px 0" } },

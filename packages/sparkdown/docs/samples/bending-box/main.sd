@@ -104,7 +104,7 @@ style character_name {
 }
 
 style character_name {
-  @variant(right) {
+  #variant=right {
     left = auto
     right = 9%
   }
@@ -118,12 +118,6 @@ style page {
 style exchange_lines {
   position = relative
   padding = 64px 12% 40px
-}
-
-style exchange_line {
-  > character_name {
-    position = static
-  }
 }
 
 style action {

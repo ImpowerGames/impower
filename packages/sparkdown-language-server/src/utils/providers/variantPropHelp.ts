@@ -2,7 +2,7 @@ import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import { sparkleElementParts } from "@impower/sparkdown/src/compiler/lower/utils/sparkleBlockEntries";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { notOnCastTemplate, onlyOnTemplate } from "@impower/sparkdown/src/compiler/utils/entryTemplates";
+import { notOnCastTemplate, onlyOnTemplateItself } from "@impower/sparkdown/src/compiler/utils/entryTemplates";
 import { TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
 import { variantLayoutKinds } from "@impower/sparkdown/src/compiler/utils/variantLayouts";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
@@ -20,9 +20,18 @@ const listed = (words: readonly string[]) => {
   return named.length > 1 ? `${named.slice(0, -1).join(", ")} or ${named.at(-1)}` : (named[0] ?? "");
 };
 
-export const variantPropDocumentation = (variant: string, layout: string, kinds: readonly string[]) =>
+export type VariantPropPlace = "element" | "stream-template";
+
+export const variantPropDocumentation = (
+  variant: string,
+  layout: string,
+  kinds: readonly string[],
+  place: VariantPropPlace = "element",
+) =>
   [
-    `\`#variant=${variant}\` limits this template to lines labelled \`${variant}\` in their cue's brackets, as \`BUNNY [${variant}]:\` is labelled \`${variant}\`: a \`${variant}\` line makes its entry from this template ahead of a template with no \`#variant\`.`,
+    place === "stream-template"
+      ? `\`#variant=${variant}\` limits this template to lines labelled \`${variant}\` in their cue's brackets, as \`BUNNY [${variant}]:\` is labelled \`${variant}\`: a \`${variant}\` line makes its entry from this template ahead of a template with no \`#variant\`.`
+      : `\`#variant=${variant}\` limits this element to lines labelled \`${variant}\` in their cue's brackets, as \`BUNNY [${variant}]:\` is labelled \`${variant}\`.`,
     ...(kinds.length > 0 && layout
       ? [
           `\`${layout}\` opens by itself for a \`${variant}\` line written to ${listed(kinds)}, as \`BUNNY [${variant}]:\` writes to \`dialogue\`, unless a layout you opened already holds that line, and closes at the first line that belongs in a different layout.`,
@@ -49,7 +58,7 @@ export const getVariantPropHover = (
     return null;
   }
   const range = document.range(attribute.from, attribute.to);
-  const [own, owner] = stack
+  const [own, owner, ...outer] = stack
     .filter((node) => node.name === "LuauSparkleElement")
     .map((node) => {
       const name = sparkleElementParts(node).name;
@@ -58,14 +67,15 @@ export const getVariantPropHover = (
   if (own === TEMPLATE_TAG && owner === "cast") {
     return { contents: { kind: MarkupKind.Markdown, value: notOnCastTemplate("variant") }, range };
   }
-  if (own !== TEMPLATE_TAG || owner !== "stream") {
-    return { contents: { kind: MarkupKind.Markdown, value: onlyOnTemplate("variant") }, range };
+  if (own !== TEMPLATE_TAG && [owner, ...outer].includes(TEMPLATE_TAG)) {
+    return { contents: { kind: MarkupKind.Markdown, value: onlyOnTemplateItself("variant") }, range };
   }
+  const place: VariantPropPlace = own === TEMPLATE_TAG && owner === "stream" ? "stream-template" : "element";
   const nameNode = getDescendent("LuauDefineName", layoutNode);
   const layout = nameNode ? document.read(nameNode.from, nameNode.to).trim() : "";
   const kinds = layout ? variantLayoutKinds(program?.sparkle, layout, variant) : [];
   return {
-    contents: { kind: MarkupKind.Markdown, value: variantPropDocumentation(variant, layout, kinds) },
+    contents: { kind: MarkupKind.Markdown, value: variantPropDocumentation(variant, layout, kinds, place) },
     range,
   };
 };

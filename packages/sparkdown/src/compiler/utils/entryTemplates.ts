@@ -44,10 +44,8 @@ export const notOnCastTemplate = (key: string) =>
     ? "`#variant` only applies to a `template` inside a stream. A cast's `template` is chosen by `#speaker` when a character's entry is made, and a style's `#variant=` block still selects the entry by its character's newest line."
     : `\`#${key}\` only applies to a \`template\` inside a stream, so it has no effect on a cast's \`template\`.`;
 
-export const onlyOnTemplate = (key: string) =>
-  key === "speaker"
-    ? "`#speaker` chooses lines only on a `template` in a stream or a cast, so it is ignored here."
-    : `\`#${key}\` chooses lines only on a \`template\` in a stream, so it is ignored here.`;
+export const onlyOnTemplateItself = (key: string) =>
+  `\`#${key}\` limits the lines of an entry only on its \`template\`, so it limits nothing on an element inside one.`;
 
 export function entryTemplateWarnings(
   sparkle: Sparkle | undefined,
@@ -104,8 +102,10 @@ export function entryTemplateWarnings(
     for (const key of STREAM_TEMPLATE_PROPS) {
       propWarning(node, key, onlyOnStreamTemplate(key));
     }
-    for (const key of LINE_LIMIT_PROPS) {
-      propWarning(node, key, onlyOnTemplate(key));
+    if (inside) {
+      for (const key of LINE_LIMIT_PROPS) {
+        propWarning(node, key, onlyOnTemplateItself(key));
+      }
     }
     if (isTemplated(node)) {
       for (const dropped of droppedEntries(node)) {

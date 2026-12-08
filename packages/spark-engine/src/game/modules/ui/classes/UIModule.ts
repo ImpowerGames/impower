@@ -79,7 +79,6 @@ import {
   layoutCasts,
   layoutStreamCallers,
   layoutStreams,
-  TEMPLATE_TAG,
   templateSignature,
   templatesReadScope,
   type TemplateCaller,
@@ -835,12 +834,8 @@ const isEmptyContent = (node: BodyNode): boolean =>
 const isStruct = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const LINE_LABEL_PROPS: ReadonlySet<string> = new Set(["variant", "speaker"]);
-
 const renderedProps = (node: ElementNode) =>
-  Object.entries(node.props).filter(
-    ([prop]) => !ENGINE_PROPS.has(prop) && (node.tag === TEMPLATE_TAG || !LINE_LABEL_PROPS.has(prop)),
-  );
+  Object.entries(node.props).filter(([prop]) => !ENGINE_PROPS.has(prop));
 
 interface ReactiveScope {
   env: ReactiveEnv;
