@@ -813,7 +813,9 @@ export class AudioModule extends Module<
   }
 
   override trigger(triggerId: number, time?: number): void {
-    this._triggerLoads.delete(triggerId);
+    if (super.isReady(triggerId)) {
+      this._triggerLoads.delete(triggerId);
+    }
     super.trigger(triggerId, time);
   }
 

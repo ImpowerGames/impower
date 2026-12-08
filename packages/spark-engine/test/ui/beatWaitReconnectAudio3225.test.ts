@@ -26,6 +26,10 @@ define beep as audio with
   src = "https://example.com/beep.wav"
 end
 
+define boop as audio with
+  src = "https://example.com/boop.wav"
+end
+
 define SPRITE as image with
   src = "${SPRITE.src}"
 end
@@ -47,6 +51,7 @@ scene start
   HERO:
     [[show portrait SPRITE]]
     ((play sound beep))
+    ((play voice boop))
     The first line.
 end
 `;
@@ -67,6 +72,11 @@ const beepMessages = (messages: any[]) =>
           (u: any) => u.control === "start" && u.key?.includes("beep"),
         )),
   );
+
+const loadedKeys = (messages: any[]) =>
+  flattenMessages(messages)
+    .filter((m) => m.method === "audio/load")
+    .map((m) => m.params?.key);
 
 const playedBeatAt = (messages: any[]) =>
   messages.findIndex((m) => m.method === "ui/beat" && m.params?.time != null);
@@ -200,6 +210,41 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
     expect(beepMessages(h.messages.slice(mark)).map((m) => m.method)).toEqual([
       "audio/load",
     ]);
+  });
+
+  test("reloads every channel's sounds on the first check after a reconnect", async () => {
+    const { h, coordinator } = await waitingBeat();
+
+    await h.reconnect();
+    await flushMicrotasks(40);
+    const mark = h.messages.length;
+    coordinator.onUpdate(tick(16));
+
+    const keys = loadedKeys(h.messages.slice(mark));
+    expect(keys.some((key) => key?.includes("beep"))).toBe(true);
+    expect(keys.some((key) => key?.includes("boop"))).toBe(true);
+  });
+
+  test("a trigger called while its first load is in flight starts once that load is answered", async () => {
+    const h = createHarness(STORY, 0, { beforeConnect: playing });
+    await h.ready;
+    h.holdAudioLoads(true);
+    const audio = h.game.module.audio;
+    const id = audio.schedule("sound", [
+      { control: "play", assets: ["beep"] } as any,
+    ]);
+    await flushMicrotasks(20);
+    audio.trigger(id, 100);
+    h.releaseAudioLoads();
+    await flushMicrotasks(20);
+    expect(audio.isReady(id)).toBe(true);
+
+    audio.trigger(id, 120);
+    await flushMicrotasks(20);
+
+    const sent = beepMessages(h.messages);
+    expect(sent.map((m) => m.method)).toEqual(["audio/load", "audio/update"]);
+    expect(sent[1].params.time).toBe(120);
   });
 
   test("starts its sound once, with one load, when no reconnect comes between", async () => {
