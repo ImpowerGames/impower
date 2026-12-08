@@ -34,19 +34,17 @@ export function makeRuntimeStoryFromDirectory(
   feature: string,
   name: string,
 ): RuntimeTestContext {
-  const fixtureRoot = join(FIXTURE_ROOT, feature, name);
-  const files = collectSparkdownFiles(fixtureRoot);
   const baseUri = `inmemory://${feature}/${name}/`;
   const mainUri = `${baseUri}main.sd`;
 
   const compiler = testCompiler();
   compiler.configure({
-    files: files.map((f) => ({
-      uri: `${baseUri}${f.relativePath}`,
+    files: [...fixtureFiles(feature, name)].map(([relativePath, text]) => ({
+      uri: `${baseUri}${relativePath}`,
       type: "script",
-      name: f.relativePath.replace(/\.sd$/, ""),
+      name: relativePath.replace(/\.sd$/, ""),
       ext: "sd",
-      text: f.text,
+      text,
       version: 1,
       languageId: "sparkdown",
     })),
@@ -55,25 +53,16 @@ export function makeRuntimeStoryFromDirectory(
   return runCompiledStory(compiler, mainUri);
 }
 
-interface FixtureFile {
-  relativePath: string;
-  text: string;
-}
-
-function collectSparkdownFiles(root: string): FixtureFile[] {
-  const files: FixtureFile[] = [];
+export function fixtureFiles(feature: string, name: string): Map<string, string> {
+  const root = join(FIXTURE_ROOT, feature, name);
+  const files = new Map<string, string>();
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir)) {
       const abs = join(dir, entry);
-      const stats = statSync(abs);
-      if (stats.isDirectory()) {
+      if (statSync(abs).isDirectory()) {
         walk(abs);
       } else if (entry.endsWith(".sd")) {
-        const relativePath = relative(root, abs).split(sep).join("/");
-        files.push({
-          relativePath,
-          text: readFileSync(abs, "utf8"),
-        });
+        files.set(relative(root, abs).split(sep).join("/"), readFileSync(abs, "utf8"));
       }
     }
   };

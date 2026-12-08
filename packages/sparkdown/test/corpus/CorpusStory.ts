@@ -1,5 +1,5 @@
 import { ambientReads } from "../../src/runtime/AmbientReads";
-import type { Scalar, Value } from "../../src/vm";
+import type { Scalar, Value, VmOptions } from "../../src/vm";
 import { callingTestExternals, type TestExternals } from "../engineUnderTest";
 import type {
   BeatRecord,
@@ -21,21 +21,31 @@ import { fromPlain, isScalar, toPlain, toPlainLiteral } from "./plainValues";
 const ERROR = 1;
 const WARNING = 2;
 
+export interface GlobalReader {
+  $(name: string): unknown;
+  [name: string]: unknown;
+}
+
 export type StoryErrorHandler = (message: string, type: number) => void;
 
 export class CorpusStory {
   onError: StoryErrorHandler | null = null;
 
-  readonly state = {
+  readonly state = Object.freeze({
     ToJson: (): string => this.save(),
     toJson: (): string => this.save(),
     LoadJson: (save: string): void => this.load(save),
-  };
+  });
 
-  readonly variablesState: Record<string, unknown> = new Proxy(
-    {},
+  readonly variablesState: GlobalReader = new Proxy(
+    {} as GlobalReader,
     {
-      get: (_target, name) => (typeof name === "string" ? this.globalNamed(name) : undefined),
+      get: (_target, name) => {
+        if (name === "$") {
+          return (global: string) => this.globalNamed(global);
+        }
+        return typeof name === "string" ? this.globalNamed(name) : undefined;
+      },
       set: (_target, name, value: unknown) => {
         this.setGlobalNamed(String(name), value);
         return true;
@@ -56,6 +66,7 @@ export class CorpusStory {
   protected _menu: readonly ChoiceRecord[] | null = [];
 
   protected _playedOutsideItsTest = false;
+  protected _options: VmOptions = {};
 
   constructor(
     program: CaseProgram,
@@ -63,6 +74,16 @@ export class CorpusStory {
     protected readonly _ownerRunning: () => boolean = () => true,
   ) {
     this._player = new CasePlayer(program);
+    return new Proxy(this, {
+      set: (target, property, value, receiver) => {
+        if (!(property in target)) {
+          throw new Error(
+            `A recorded story has no ${String(property)}, so the surface cannot carry what setting it does; drive this test through the internal harness.`,
+          );
+        }
+        return Reflect.set(target, property, value, receiver);
+      },
+    });
   }
 
   get playedOutsideItsTest(): boolean {
@@ -96,6 +117,50 @@ export class CorpusStory {
 
   get currentTags(): readonly string[] {
     return this._shown?.tags ?? [];
+  }
+
+  get currentErrors(): readonly string[] {
+    return [];
+  }
+
+  get currentWarnings(): readonly string[] {
+    return [];
+  }
+
+  get hasError(): boolean {
+    return false;
+  }
+
+  get hasWarning(): boolean {
+    return false;
+  }
+
+  get collapseWhitespace(): boolean {
+    return this._options.collapseWhitespace ?? true;
+  }
+
+  set collapseWhitespace(collapse: boolean) {
+    this.setOption("collapseWhitespace", collapse);
+  }
+
+  get processEscapes(): boolean {
+    return this._options.processEscapes ?? true;
+  }
+
+  set processEscapes(process: boolean) {
+    this.setOption("processEscapes", process);
+  }
+
+  get currentDisplay(): readonly Value[] {
+    return (this._shown?.display ?? []).map(fromPlain);
+  }
+
+  get currentDisplayInstructions(): readonly DisplayTable[] {
+    return this.currentDisplay.map(displayTableOf);
+  }
+
+  get continueShowedSomething(): boolean {
+    return this.currentText !== "" || this.currentDisplay.length > 0 || this.currentChoices.length > 0;
   }
 
   get currentChoices(): readonly ChoiceRecord[] {
@@ -182,9 +247,16 @@ export class CorpusStory {
     });
   }
 
+  protected setOption(name: "collapseWhitespace" | "processEscapes", value: boolean): void {
+    if (this._steps.length > 0) {
+      throw new Error(`The VM surface takes ${name} when the VM is created, so a recorded story sets it before its first step.`);
+    }
+    this._options = { ...this._options, [name]: value };
+  }
+
   protected play<Op extends StepOp>(step: StepOf<Op>): RecordOf<Op> {
     if (this._steps.length === 0 && step.op !== "createVm") {
-      this.play({ op: "createVm" });
+      this.play(Object.keys(this._options).length > 0 ? { op: "createVm", options: this._options } : { op: "createVm" });
     }
     if (!this._ownerRunning()) {
       this._playedOutsideItsTest = true;
@@ -281,6 +353,18 @@ export class CorpusStory {
     return value;
   };
 }
+
+export interface DisplayTable {
+  readonly value: ReadonlyMap<string, { readonly value: Value }>;
+}
+
+const displayTableOf = (display: Value): DisplayTable => ({
+  value: new Map(
+    display !== null && typeof display === "object" && !Array.isArray(display)
+      ? Object.entries(display).map(([key, value]) => [key, { value }])
+      : [],
+  ),
+});
 
 const shownBy = (stop: StopRecord): BeatRecord | null => {
   switch (stop.kind) {

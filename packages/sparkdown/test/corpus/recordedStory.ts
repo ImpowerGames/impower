@@ -1,12 +1,12 @@
-import { relative, sep } from "node:path";
-import { afterAll, type RunnerTestCase, type TaskContext } from "vitest";
+import type { RunnerTask, RunnerTestCase, TaskContext } from "vitest";
 import { getCurrentTest } from "vitest/suite";
 import { withTestExternals } from "../engineUnderTest";
 import { CaseExistsError } from "./caseFiles";
 import { caseIdOf, type Files, type Layer } from "./caseFormat";
-import { areaOfTestFile, caseNameOfTest } from "./caseNames";
+import { areaOfTestFile, caseNameOfTest, titlesShareCaseName } from "./caseNames";
 import { CaseProgram } from "./CaseProgram";
-import { CORPUS_ROOT, REPO_ROOT } from "./corpusRoot";
+import { CORPUS_ROOT } from "./corpusRoot";
+import { isCovered, repoPathOf } from "./coveredFolders";
 import { CorpusStory } from "./CorpusStory";
 import { recordCase, storyUnrecordableReason, type CaseIdentity, type RecordOutcome } from "./recordCase";
 
@@ -17,7 +17,7 @@ export interface RecordedStory {
 
 export type RecordingContext = TaskContext<RunnerTestCase>;
 
-type RecordedTest = RecordingContext["task"];
+export type RecordedTest = RecordingContext["task"];
 
 interface MadeStory {
   readonly test: RecordedTest;
@@ -25,7 +25,15 @@ interface MadeStory {
   readonly layer: Layer;
 }
 
-const titlesOf = (test: RecordedTest): string[] => {
+export interface SettledStory {
+  readonly test: RecordedTest;
+  readonly outcome: RecordOutcome;
+}
+
+export const testsOf = (task: RunnerTask): RecordedTest[] =>
+  task.type === "test" ? [task as RecordedTest] : "tasks" in task ? task.tasks.flatMap(testsOf) : [];
+
+export const titlesOf = (test: RecordedTest): string[] => {
   const titles = [test.name];
   for (let suite = test.suite; suite && suite !== test.file; suite = suite.suite) {
     titles.unshift(suite.name);
@@ -70,28 +78,35 @@ export class CaseRecorder {
   }
 
   finish(): RecordOutcome[] {
+    return this.settle(true).map(({ outcome }) => outcome);
+  }
+
+  settle(write: boolean): SettledStory[] {
     const kept = this._made.splice(0).filter(({ test, story }) => passedFinally(test) && story.steps.length > 0);
     const ordinals = new Map<RecordedTest, number>();
     const owners = new Map<string, RecordedTest>();
-    return kept.map(({ test, story, layer }) => {
+    return kept.map(({ test, story, layer }): SettledStory => {
       const ordinal = (ordinals.get(test) ?? 0) + 1;
       ordinals.set(test, ordinal);
       const identity = identityOf(test, layer, ordinal);
       const id = caseIdOf(identity);
       const reason = testUnrecordableReason(test) ?? storyUnrecordableReason(story);
       if (reason !== null) {
-        return { kind: "unrecordable", id, reason };
+        return { test, outcome: { kind: "unrecordable", id, reason } };
       }
       const owner = owners.get(id);
       if (owner !== undefined && owner !== test) {
         throw new Error(`Two tests of ${identity.recordedFrom.file} would record the case ${id}; give one of them another name.`);
       }
       owners.set(id, test);
+      if (!write) {
+        return { test, outcome: { kind: "recordable", id } };
+      }
       try {
-        return recordCase(this.corpusRoot, story, identity);
+        return { test, outcome: recordCase(this.corpusRoot, story, identity) };
       } catch (error) {
         if (error instanceof CaseExistsError) {
-          return { kind: "exists", id, reason: error.message };
+          return { test, outcome: { kind: "exists", id, reason: error.message } };
         }
         throw error;
       }
@@ -101,10 +116,16 @@ export class CaseRecorder {
 
 const identityOf = (test: RecordedTest, layer: Layer, ordinal: number): CaseIdentity => ({
   area: areaOfTestFile(test.file.filepath),
-  name: caseNameOfTest(test.name, ordinal),
+  name: caseNameOfTest(
+    test.name,
+    ordinal,
+    testsOf(test.file).some((other) => other !== test && titlesShareCaseName(test.name, other.name))
+      ? titlesOf(test).join(" > ")
+      : null,
+  ),
   layer,
   recordedFrom: {
-    file: relative(REPO_ROOT, test.file.filepath).split(sep).join("/"),
+    file: repoPathOf(test.file),
     test: titlesOf(test).join(" > "),
   },
 });
@@ -119,22 +140,24 @@ export const announce = (outcomes: readonly RecordOutcome[]): void => {
   }
 };
 
-const requestedRecorder =
-  process.env["SPARKDOWN_CORPUS_RECORD"] === "1" ? new CaseRecorder(CORPUS_ROOT) : null;
+export const recordingRequested = process.env["SPARKDOWN_CORPUS_RECORD"] === "1";
 
-if (requestedRecorder) {
-  afterAll(() => announce(requestedRecorder.finish()));
-}
+export const sharedRecorder = new CaseRecorder(CORPUS_ROOT);
 
 export const recordedStory = (
   sources: Files,
   layer: Layer,
   context: RecordingContext,
-  recorder: CaseRecorder | null = requestedRecorder,
+  recorder: CaseRecorder | null = sharedRecorder,
 ): RecordedStory => {
   const program = new CaseProgram(
     new Map([...sources].map(([path, text]) => [path, withTestExternals(text)])),
   );
+  if (recorder === sharedRecorder && !isCovered(repoPathOf(context.task.file))) {
+    throw new Error(
+      `${repoPathOf(context.task.file)} is outside the folders whose tests the corpus covers, so its stories pass their own recorder.`,
+    );
+  }
   const story = new CorpusStory(program, sources, () => getCurrentTest() === context.task);
   recorder?.track(context, story, layer);
   return { story, program };

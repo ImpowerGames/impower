@@ -16,13 +16,15 @@ import {
   type Files,
   type Step,
   type StepRecord,
+  type UnrecordedTest,
 } from "./caseFormat";
-import { checkedExemption, checkedMarks, checkedRecord, checkedSteps } from "./caseSchema";
+import { checkedExemption, checkedMarks, checkedRecord, checkedSteps, checkedUnrecorded } from "./caseSchema";
 import { checkCorpusText, parseCorpusJson, readCorpusText } from "./corpusText";
 
 const CASES_FOLDER = "cases";
 const EXEMPTIONS_FOLDER = "exemptions";
 const EXEMPTIONS_EXTENSION = ".jsonl";
+const UNRECORDED_FILE = "unrecorded.jsonl";
 
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -397,4 +399,22 @@ export const readExemptions = (corpusRoot: string): Map<string, Exemption> => {
     });
   }
   return exemptions;
+};
+
+export const readUnrecorded = (corpusRoot: string): UnrecordedTest[] => {
+  const file = join(corpusRoot, UNRECORDED_FILE);
+  if (!existsSync(file)) {
+    return [];
+  }
+  const seen = new Set<string>();
+  return linesOf(readCorpusText(file, UNRECORDED_FILE), UNRECORDED_FILE).map((line, index) => {
+    const where = `${UNRECORDED_FILE} line ${index + 1}`;
+    const entry = checkedUnrecorded(parseCorpusJson(line, where), where);
+    const key = JSON.stringify([entry.file, entry.test]);
+    if (seen.has(key)) {
+      throw new Error(`${where} lists ${entry.test} of ${entry.file}, and an earlier line already does.`);
+    }
+    seen.add(key);
+    return entry;
+  });
 };

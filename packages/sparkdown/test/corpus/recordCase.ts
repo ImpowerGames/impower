@@ -16,6 +16,7 @@ export interface CaseIdentity {
 
 export type RecordOutcome =
   | { readonly kind: "written"; readonly id: string }
+  | { readonly kind: "recordable"; readonly id: string }
   | { readonly kind: "unrecordable"; readonly id: string; readonly reason: string }
   | { readonly kind: "exists"; readonly id: string; readonly reason: string };
 

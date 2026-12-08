@@ -472,3 +472,26 @@ describe("a retried test", () => {
     expect(listCases(retriedRoot)).toEqual([]);
   });
 });
+
+describe("what a recorded story refuses", () => {
+  test("refuses to set a member it does not have, whose effect the surface cannot carry", (context) => {
+    const story: Record<string, unknown> = recordedStory(GREETING, "story", context, null).story as never;
+    expect(() => {
+      story["onExecute"] = () => {};
+    }).toThrow(/has no onExecute/);
+    expect(() => {
+      (story["state"] as Record<string, unknown>)["PushToOutputStream"] = () => {};
+    }).toThrow(TypeError);
+    story["onError"] = () => {};
+    story["collapseWhitespace"] = false;
+    expect(story["collapseWhitespace"]).toBe(false);
+  });
+
+  test("takes a creation option only before its first step", (context) => {
+    const { story } = recordedStory(GREETING, "story", context, null);
+    story.Continue();
+    expect(() => {
+      story.collapseWhitespace = false;
+    }).toThrow(/before its first step/);
+  });
+});

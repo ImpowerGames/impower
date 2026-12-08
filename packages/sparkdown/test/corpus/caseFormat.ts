@@ -242,6 +242,13 @@ export interface CorpusCase {
 export const caseIdOf = (corpusCase: Pick<CorpusCase, "area" | "name">): string =>
   `${corpusCase.area}/${corpusCase.name}`;
 
+export interface UnrecordedTest {
+  readonly file: string;
+  readonly test: string;
+  readonly reason: string;
+  readonly fate: string;
+}
+
 export interface Exemption {
   readonly case: string;
   readonly step: number;

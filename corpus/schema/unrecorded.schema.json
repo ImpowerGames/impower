@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "unrecorded.schema.json",
+  "title": "One test that has no case (a line of unrecorded.jsonl)",
+  "type": "object",
+  "required": ["file", "test", "reason", "fate"],
+  "additionalProperties": false,
+  "properties": {
+    "file": { "type": "string", "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*\\.test\\.ts$" },
+    "test": { "type": "string", "minLength": 1 },
+    "reason": { "type": "string", "minLength": 1 },
+    "fate": { "type": "string", "minLength": 1 }
+  }
+}
