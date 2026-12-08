@@ -63,6 +63,11 @@ interface ChannelPlanState {
   saved: ChannelState | undefined;
 }
 
+interface PlannedFrom {
+  channel: string;
+  saved: ChannelState | undefined;
+}
+
 export type AudioMessageMap = LoadAudioPlayerMessageMap &
   UpdateAudioPlayersMessageMap;
 
@@ -109,6 +114,7 @@ export class AudioModule extends Module<
   forgetHeard(): void {
     this._audible = new Map();
     this._sounding = new Map();
+    this._loopStartEpochs = new Map();
   }
 
   silence(): void {
@@ -149,6 +155,8 @@ export class AudioModule extends Module<
 
   protected _sounding = new Map<string, Set<string>>();
 
+  protected _loopStartEpochs = new Map<string, number>();
+
   protected _plans = new Map<string, number>();
 
   protected _carriedLoads = new Map<
@@ -156,11 +164,138 @@ export class AudioModule extends Module<
     { settled: () => boolean; failed: () => boolean; freeze: () => Set<string> }
   >();
 
+  protected _plannedFrom = new Map<number, PlannedFrom>();
+
+  protected _awaitingStart = new Map<string, ChannelState | undefined>();
+
+  protected _awaitingTriggers = new Set<number>();
+
   override onReset() {
     this._channelsCurrentlyPlaying = new Map();
     this._audible = new Map();
     this._sounding = new Map();
+    this._loopStartEpochs = new Map();
     this._carriedLoads = new Map();
+    this.forgetAwaitedStarts();
+  }
+
+  protected forgetAwaitedStarts(): void {
+    this._plannedFrom = new Map();
+    this._awaitingStart = new Map();
+    this._awaitingTriggers = new Set();
+  }
+
+  protected notePlannedFrom(
+    triggerId: number,
+    channel: string,
+    saved: ChannelState | undefined,
+  ): void {
+    if (!this.context.system.simulating) {
+      this._plannedFrom.set(triggerId, { channel, saved });
+    }
+  }
+
+  awaitStart(triggerIds: number[]): void {
+    const ended = [...this._awaitingStart.keys()];
+    this._awaitingStart = new Map();
+    this._awaitingTriggers = new Set(triggerIds);
+    for (const id of triggerIds) {
+      const planned = this._plannedFrom.get(id);
+      if (planned && !this._awaitingStart.has(planned.channel)) {
+        this._awaitingStart.set(planned.channel, planned.saved);
+      }
+    }
+    this._plannedFrom = new Map();
+    this.settleChannels(ended);
+  }
+
+  endTurn(triggerIds: number[]): void {
+    if (!triggerIds.some((id) => this._awaitingTriggers.has(id))) {
+      return;
+    }
+    const ended = [...this._awaitingStart.keys()];
+    this._awaitingStart = new Map();
+    this._awaitingTriggers = new Set();
+    this.settleChannels(ended);
+  }
+
+  protected muted(): boolean {
+    return Boolean(this.context.system.previewing) && !this._game.previewAudio;
+  }
+
+  protected heldFade(
+    key: string,
+    loop: AudibleLoop | undefined,
+    keys: ReadonlyMap<string, number | undefined>,
+  ): AudioPlayerUpdate | undefined {
+    if (!loop?.looping || !keys.has(key)) {
+      return undefined;
+    }
+    const to = keys.get(key) ?? 1;
+    return to !== (loop.to ?? 1)
+      ? { control: "fade", key, to, now: true }
+      : undefined;
+  }
+
+  protected settleChannels(channels: string[]): void {
+    if (
+      channels.length === 0 ||
+      this.context.system.simulating ||
+      this.muted()
+    ) {
+      return;
+    }
+    const held = this.loopsHeld();
+    for (const channel of channels) {
+      const keys = held.get(channel) ?? new Map<string, number | undefined>();
+      const audible = this._audible.get(channel);
+      const replaced: string[] = [];
+      const fades: AudioPlayerUpdate[] = [];
+      for (const [key, loop] of audible ?? []) {
+        if (loop.looping && !keys.has(key)) {
+          replaced.push(key);
+        }
+        const fade = this.heldFade(key, loop, keys);
+        if (fade) {
+          fades.push(fade);
+        }
+      }
+      if (fades.length > 0) {
+        this.update(channel, fades);
+      }
+      const silent = new Set(
+        [...keys.keys()].filter((key) => !audible?.get(key)?.looping),
+      );
+      if (silent.size > 0) {
+        void this.restoreChannel(channel, silent, replaced);
+      } else if (replaced.length > 0) {
+        this.update(
+          channel,
+          replaced.map((key) => ({ control: "stop", key, now: true })),
+        );
+      }
+    }
+  }
+
+  protected savedChannelCopy(channel: string): ChannelState | undefined {
+    const saved = ownEntry(this._state.channels, channel);
+    return saved ? JSON.parse(JSON.stringify(saved)) : undefined;
+  }
+
+  protected savedLoops(channel: string): ChannelState["looping"] {
+    if (this._awaitingStart.has(channel)) {
+      return this._awaitingStart.get(channel)?.looping;
+    }
+    return ownEntry(this._state.channels, channel)?.looping;
+  }
+
+  protected savedChannels(): string[] {
+    return Array.from(
+      new Set([
+        ...Object.keys(this._state.channels ?? {}),
+        ...this._awaitingStart.keys(),
+      ]),
+    );
   }
 
   protected _pagePlaying?: Map<string, Map<string, LoadAudioPlayerParams>>;
@@ -195,6 +330,7 @@ export class AudioModule extends Module<
   }
 
   override async onLoad() {
+    this.forgetAwaitedStarts();
     if (this._game.replaying) {
       this._channelsCurrentlyPlaying = this.playingFromState();
     }
@@ -205,6 +341,12 @@ export class AudioModule extends Module<
     this._pagePlaying = undefined;
   }
 
+  override async onConnected() {
+    if (!this.context.system.previewing) {
+      this.forgetHeard();
+    }
+  }
+
   override async onRestore() {
     if (this.context.mixer) {
       for (const [k, v] of Object.entries(this.context.mixer)) {
@@ -212,23 +354,17 @@ export class AudioModule extends Module<
       }
     }
     if (!this.context.system.previewing) {
-      if (this._state.channels) {
-        await Promise.all(
-          Object.keys(this._state.channels).map((channel) =>
-            this.restoreChannel(channel),
-          ),
-        );
-      }
+      await Promise.all(
+        this.savedChannels().map((channel) => this.restoreChannel(channel)),
+      );
     }
   }
 
   loopsHeld(): Map<string, Map<string, number | undefined>> {
     const held = new Map<string, Map<string, number | undefined>>();
-    for (const [channel, channelState] of Object.entries(
-      this._state.channels ?? {},
-    )) {
+    for (const channel of this.savedChannels()) {
       const keys = new Map<string, number | undefined>();
-      for (const { key, to } of channelState?.looping ?? []) {
+      for (const { key, to } of this.savedLoops(channel) ?? []) {
         if (key) {
           keys.set(key, to);
         }
@@ -281,12 +417,13 @@ export class AudioModule extends Module<
       const was = before.get(channel);
       const starts = new Set<string>();
       const fades: AudioPlayerUpdate[] = [];
-      for (const [key, to] of keys) {
+      for (const key of keys.keys()) {
         const audible = was?.get(key);
         if (audible?.looping) {
           loops.push({ channel, key, play: "continue" });
-          if ((to ?? 1) !== (audible.to ?? 1)) {
-            fades.push({ control: "fade", key, to: to ?? 1, now: true });
+          const fade = this.heldFade(key, audible, keys);
+          if (fade) {
+            fades.push(fade);
           }
         } else if (audible) {
           loops.push({ channel, key, play: "continue" });
@@ -307,7 +444,13 @@ export class AudioModule extends Module<
   }
 
   restartPending(): void {
-    for (const [channel, keys] of this.loopsHeld()) {
+    this.startSilentLoops(this.savedChannels());
+  }
+
+  protected startSilentLoops(channels: string[]): void {
+    const held = this.loopsHeld();
+    for (const channel of channels) {
+      const keys = held.get(channel) ?? new Map<string, number | undefined>();
       const audible = this._audible.get(channel);
       const silent = new Set(
         [...keys.keys()].filter((key) => !audible?.get(key)?.looping),
@@ -318,15 +461,20 @@ export class AudioModule extends Module<
     }
   }
 
-  protected async restoreChannel(channel: string, only?: ReadonlySet<string>) {
+  protected async restoreChannel(
+    channel: string,
+    only?: ReadonlySet<string>,
+    replaced: readonly string[] = [],
+  ) {
     const epoch = this._game.connection.epoch;
     const restored: {
       update: AudioPlayerUpdate;
       data: LoadAudioPlayerParams[];
     }[] = [];
-    const channelState = this._state.channels?.[channel];
-    if (channelState?.looping) {
-      for (const state of channelState.looping) {
+    const awaiting = this._awaitingStart.has(channel);
+    const looping = this.savedLoops(channel);
+    if (looping) {
+      for (const state of looping) {
         if (only && !(state.key && only.has(state.key))) {
           continue;
         }
@@ -345,15 +493,23 @@ export class AudioModule extends Module<
               d.cues = cues;
             }
           }
-          this.setCurrentlyPlaying(channel, update, d);
+          if (!awaiting) {
+            this.setCurrentlyPlaying(channel, update, d);
+          }
         }
         restored.push({ update, data: dataArray });
       }
     }
     const loading = restored.map((entry) => {
-      const load = { ...entry, loaded: false, promise: Promise.resolve() };
-      load.promise = this.loadAllAudio(entry.data).then(() => {
+      const load = {
+        ...entry,
+        loaded: false,
+        failed: false,
+        promise: Promise.resolve(),
+      };
+      load.promise = this.loadAllAudio(entry.data).then((answered) => {
         load.loaded = true;
+        load.failed = answered === false;
       });
       return load;
     });
@@ -369,15 +525,33 @@ export class AudioModule extends Module<
     } else {
       await all;
     }
-    if (this.superseded(epoch)) {
+    if (this.superseded(epoch) || this.muted()) {
       return;
     }
+    let stopsSent = false;
+    const withStops = (starts: AudioPlayerUpdate[]): AudioPlayerUpdate[] => {
+      if (stopsSent || starts.length === 0) {
+        return starts;
+      }
+      stopsSent = true;
+      const held = this.loopsHeld().get(channel);
+      const audible = this._audible.get(channel);
+      const stops: AudioPlayerUpdate[] = replaced
+        .filter((key) => !held?.has(key) && audible?.get(key)?.looping)
+        .map((key) => ({ control: "stop", key, now: true }));
+      return [...stops, ...starts];
+    };
     const startable = ({
       update,
       data,
+      failed,
     }: (typeof loading)[number]): AudioPlayerUpdate | undefined => {
+      if (failed) {
+        return undefined;
+      }
       const playing = this._channelsCurrentlyPlaying.get(channel);
       if (
+        !this._awaitingStart.has(channel) &&
         data.length > 0 &&
         !data.some((d) => d.key && playing?.has(d.key))
       ) {
@@ -385,6 +559,12 @@ export class AudioModule extends Module<
       }
       if (!update.key) {
         return update;
+      }
+      if (
+        this._audible.get(channel)?.get(update.key)?.looping &&
+        this._loopStartEpochs.get(`${channel}/${update.key}`) === epoch
+      ) {
+        return undefined;
       }
       const held = this.loopsHeld().get(channel);
       if (!held?.has(update.key)) {
@@ -394,23 +574,21 @@ export class AudioModule extends Module<
     };
     this.update(
       channel,
-      loading
-        .filter(({ loaded }) => loaded)
-        .map(startable)
-        .filter((update): update is AudioPlayerUpdate => update != null),
+      withStops(
+        loading
+          .filter(({ loaded }) => loaded)
+          .map(startable)
+          .filter((update): update is AudioPlayerUpdate => update != null),
+      ),
     );
     for (const late of loading.filter(({ loaded }) => !loaded)) {
       void late.promise.then(() => {
-        if (
-          this.superseded(epoch) ||
-          (late.update.key &&
-            this._audible.get(channel)?.get(late.update.key)?.looping)
-        ) {
+        if (this.superseded(epoch) || this.muted()) {
           return;
         }
         const update = startable(late);
         if (update) {
-          this.update(channel, [update]);
+          this.update(channel, withStops([update]));
         }
       });
     }
@@ -443,6 +621,9 @@ export class AudioModule extends Module<
     let audible = this._audible.get(channel);
     for (const update of updates) {
       if (update.control === "stop") {
+        for (const key of update.key ? [update.key] : [...(audible?.keys() ?? [])]) {
+          this._loopStartEpochs.delete(`${channel}/${key}`);
+        }
         if (update.key) {
           audible?.delete(update.key);
         } else {
@@ -455,6 +636,10 @@ export class AudioModule extends Module<
             this._audible.set(channel, audible);
           }
           audible.set(update.key, { to: update.to, looping: true });
+          this._loopStartEpochs.set(
+            `${channel}/${update.key}`,
+            this._game.connection.epoch,
+          );
         } else if (update.loop === false) {
           const loop = audible?.get(update.key);
           if (loop) {
@@ -497,12 +682,27 @@ export class AudioModule extends Module<
     return mixerName || channel || "";
   }
 
+  protected _loadOutcomes = new WeakMap<
+    LoadAudioPlayerParams,
+    "loaded" | "empty" | "rejected"
+  >();
+
   protected async loadAudio(data: LoadAudioPlayerParams): Promise<boolean> {
+    const outcome = await this.requestLoad(data);
+    this._loadOutcomes.set(data, outcome);
+    return outcome === "loaded";
+  }
+
+  protected async requestLoad(
+    data: LoadAudioPlayerParams,
+  ): Promise<"loaded" | "empty" | "rejected"> {
     const mixer = this.getMixerName(data.channel);
     const mixerGain = this.context?.mixer?.[mixer]?.gain ?? 1;
     const sampleRate = this._sampleRate;
     const held = `${data.channel}/${data.key}`;
     const epoch = this._game.connection.epoch;
+    const outcome = (answer: unknown) =>
+      answer === undefined ? "rejected" : answer === null ? "empty" : "loaded";
     if (data.synth && data.tones && sampleRate) {
       if (this._pageHolds.get(held) === epoch) {
         const answer = await this.emitSettled(
@@ -514,13 +714,13 @@ export class AudioModule extends Module<
           }),
         );
         if (!answer) {
-          return false;
+          return outcome(answer);
         }
         if (!answer.needsSamples) {
-          return true;
+          return "loaded";
         }
         if (this._game.connection.epoch !== epoch) {
-          return false;
+          return "empty";
         }
         this._pageHolds.delete(held);
       }
@@ -539,18 +739,19 @@ export class AudioModule extends Module<
       if (loaded && this._game.connection.epoch === epoch) {
         this._pageHolds.set(held, epoch);
       }
-      return loaded != null;
+      return outcome(loaded);
     }
     const loaded = await this.emitSettled(
       LoadAudioPlayerMessage.type.request({ ...data, mixer, mixerGain }),
     );
-    return loaded != null;
+    return outcome(loaded);
   }
 
   protected async loadAllAudio(
     dataArray: LoadAudioPlayerParams[],
-  ): Promise<void> {
+  ): Promise<boolean | void> {
     await Promise.all(dataArray.map((d) => this.loadAudio(d)));
+    return !dataArray.some((d) => this._loadOutcomes.get(d) === "rejected");
   }
 
   protected getCues(syncedTo: string) {
@@ -834,8 +1035,18 @@ export class AudioModule extends Module<
     sequence: AudioInstruction[],
     autoTrigger = false,
   ): number {
+    const before = autoTrigger ? undefined : this.savedChannelCopy(channel);
     const { audioToLoad, updates } = this.plan(channel, sequence);
-    return this.scheduleTrigger(channel, audioToLoad, () => updates, autoTrigger);
+    const id = this.scheduleTrigger(
+      channel,
+      audioToLoad,
+      () => updates,
+      autoTrigger,
+    );
+    if (!autoTrigger) {
+      this.notePlannedFrom(id, channel, before);
+    }
+    return id;
   }
 
   scheduleWithCarried(
@@ -930,6 +1141,7 @@ export class AudioModule extends Module<
       false,
       reloadCarried,
     );
+    this.notePlannedFrom(id, channel, before.saved);
     this._carriedLoads.set(id, {
       settled: () => Array.from(loads.values()).every((load) => load.settled),
       failed: () =>
@@ -1064,10 +1276,9 @@ export class AudioModule extends Module<
 
   protected channelPlanState(channel: string): ChannelPlanState {
     const playing = this._channelsCurrentlyPlaying.get(channel);
-    const saved = ownEntry(this._state.channels, channel);
     return {
       playing: playing ? new Map(playing) : undefined,
-      saved: saved ? JSON.parse(JSON.stringify(saved)) : undefined,
+      saved: this.savedChannelCopy(channel),
     };
   }
 

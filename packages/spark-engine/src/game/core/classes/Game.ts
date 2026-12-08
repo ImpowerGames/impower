@@ -3610,6 +3610,7 @@ export class Game<T extends M = {}> {
     this.resetExecutionBudget();
 
     this.clearVariableReferences();
+    this._coordinator?.endTurn();
     this.dropCoordinator();
     let done = false;
     const outer = !this._stepping;
@@ -3821,7 +3822,7 @@ export class Game<T extends M = {}> {
           return true;
         }
         if (this._finishingRun && instructions) {
-          if (instructions.auto) {
+          if (instructions.auto && !instructions.gatherEnds) {
             for (const [channel, events] of Object.entries(instructions.audio ?? {})) {
               if (!SKIPPED_AUDIO_CHANNELS.has(channel)) {
                 ownList(this._finishingRun.audio, channel).push(...events);
