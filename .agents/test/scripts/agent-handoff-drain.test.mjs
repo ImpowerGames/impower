@@ -100,7 +100,7 @@ const head = "85c2ec9b2930617de3da95c4e78da826498855c4";
 const thread = { repo: "ImpowerGames/impower-internal", number: 1091, issueUrl: "https://api.github.com/repos/ImpowerGames/impower-internal/issues/1091" };
 const goodComment = (t, id) => ({ id, issue_url: t.issueUrl, body: `Report for ${head}` });
 
-const fixture = (name, { thread, coordinator = launcherGone, state, planName = "plan.json", session: withSession = true, startedIdentity = upChild, downPids = [stopped.pid], datedAt = recordedAt, alsoBlockedBy = null, stateChecked = true, stateRow = {}, probeCleanup = "removed" } = {}) => {
+const fixture = (name, { thread, coordinator = launcherGone, state, planName = "plan.json", session: withSession = true, startedIdentity = upChild, downPids = [stopped.pid], datedAt = recordedAt, alsoBlockedBy = null, stateChecked = true, stateRow = {}, probeCleanup = "removed", planStep = {}, launchingRow = {}, runningRow = {} } = {}) => {
   const launchDir = path.join(scratch, name, "round-1", "launch-ax-1");
   const execution = path.join(launchDir, "handoff-0-review", "execution-x");
   const session = path.join(execution, "editor-author-x");
@@ -122,14 +122,14 @@ const fixture = (name, { thread, coordinator = launcherGone, state, planName = "
   const journal = path.join(launchDir, "journal.jsonl");
   const completion = path.join(launchDir, "completion.json");
   fs.writeFileSync(completion, JSON.stringify({ head, next: null, commentIds: [6302234332], summary: "Author-experience review complete; no findings." }));
-  fs.writeFileSync(path.join(launchDir, planName), JSON.stringify({ journal, steps: { "review-ax": { role: "review", next: [null] } } }));
+  fs.writeFileSync(path.join(launchDir, planName), JSON.stringify({ journal, steps: { "review-ax": { role: "review", next: [null], ...planStep } } }));
   const at = (s) => `2026-10-20T21:${String(s).padStart(2, "0")}:00.000Z`;
   const rows = [
     { time: at(37), event: "coordinator", pid: coordinator.pid, processIdentity: coordinator, ...(thread ? { thread } : {}) },
-    { time: at(37), event: "launching", index: 0, step: "review-ax", role: "review", round: 1, reviewerId: "ax", attempt: 1, plannedReviewers: ["ax"], completedRound: 0, reviewedHead: null, completedRoundReviews: null, completedRoundReviewers: null, plannedRoundReviewers: null, finalCorrections: false, head, completion },
+    { time: at(37), event: "launching", index: 0, step: "review-ax", role: "review", round: 1, reviewerId: "ax", attempt: 1, plannedReviewers: ["ax"], completedRound: 0, reviewedHead: null, completedRoundReviews: null, completedRoundReviewers: null, plannedRoundReviewers: null, finalCorrections: false, head, completion, ...launchingRow },
     { time: at(37), event: "reserved", index: 0 },
     { time: at(37), event: "execution-service", index: 0, head, directory: execution, operations: [{ id: "author", kind: "editor" }] },
-    { time: at(37), event: "running", index: 0, step: "review-ax", pid: 1, head },
+    { time: at(37), event: "running", index: 0, step: "review-ax", pid: 1, head, ...runningRow },
     { time: at(43), event: "exited", index: 0, step: "review-ax", code: 0, signal: null, executionDrained: false },
     ...(stateChecked ? [{ time: at(43), event: "review-state-checked", index: 0, step: "review-ax", headUnchanged: true, changedPaths: 0, installChanges: [], ...stateRow }] : []),
     {
@@ -345,6 +345,25 @@ assert.ok(Date.parse(completed.recordedAt) >= verifiedAt, "recordedAt is taken a
 assert.deepEqual(roundState(readJournals(reviewed.jobDir)).blockers, [], "the round completes and nothing blocks the checkpoint");
 await refusedUnchanged(reviewed.journal, () => confirm(reviewed.journal), /already confirmed/, "a finished journal");
 console.log("PASS: a clean review blocked only by its drain completes once the drain is confirmed and its report verifies");
+
+{
+  const model = "gemini-4-neon", effort = "high", conversationId = "0f6c2a51-9b7e-4d3a-8c21-5e4f3a2b1c0d";
+  const launchProfile = path.join(scratch, "agy-launch-profile");
+  const logs = path.join(launchProfile, "brain", conversationId, ".system_generated", "logs");
+  fs.mkdirSync(logs, { recursive: true });
+  fs.writeFileSync(path.join(logs, "transcript.jsonl"), [{ type: "USER_INPUT", content: "prompt" }, { type: "PLANNER_RESPONSE", model: `${model}-${effort}` }].map((row) => JSON.stringify(row)).join("\n") + "\n");
+  const stream = path.join(scratch, "gemini-drained-process.log");
+  fs.writeFileSync(stream, [{ event: "init", conversation_id: conversationId, init: { permission_mode: "always-proceed", model } }, { event: "result", result: { status: "SUCCESS", response: `Report for ${head}` } }].map((row) => JSON.stringify(row)).join("\n") + "\n");
+  const gemini = fixture("launch-gemini", { thread, state: {}, planStep: { nativeResult: "agy-stream-json", effort }, launchingRow: { model, reviewerEffort: effort, agyAppDataDir: launchProfile }, runningRow: { output: stream } });
+  const prior = process.env.ANTIGRAVITY_APP_DATA_DIR;
+  process.env.ANTIGRAVITY_APP_DATA_DIR = path.join(scratch, "agy-recovery-profile");
+  let recovered;
+  try { recovered = await confirmWith(gemini.journal, { census: quietCensus, env, readComment: goodComment }); }
+  finally { if (prior === undefined) delete process.env.ANTIGRAVITY_APP_DATA_DIR; else process.env.ANTIGRAVITY_APP_DATA_DIR = prior; }
+  assert.equal(recovered.ended, "finished", `a Gemini review completes from a shell with another app data directory: ${recovered.reason ?? ""}`);
+  assert.equal(journalRows(gemini.journal).filter((row) => row.event === "completed").length, 1, "the Gemini review is counted once");
+}
+console.log("PASS: confirm-drained verifies a Gemini review's transcript in the app data directory its launch recorded");
 
 for (const probeCleanup of ["failed", "skipped"]) {
   const cleanup = fixture(`launch-probe-${probeCleanup}`, { probeCleanup });

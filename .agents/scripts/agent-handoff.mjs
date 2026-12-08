@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { randomUUID, createHash } from "node:crypto";
 import { reserveReviewerSlot, releaseReviewerSlot, processIdentity, reviewerSlotStatus } from "../../scripts/reviewer-slots.mjs";
 import { withJob,retryBusy,git,failureDetails,sameIdentity } from './review-job-store.mjs';
-import { verifyCodexReviewResult,validateCodexReviewer,verifyReviewerExecutable,validateAgyReviewer,verifyAgyReviewResult,agyReportName,geminiLinuxFollowUp,byteOrderMark } from './native-reviewer.mjs';
+import { verifyCodexReviewResult,validateCodexReviewer,verifyReviewerExecutable,validateAgyReviewer,verifyAgyReviewResult,agyReportName,agyAppDataDir,geminiLinuxFollowUp,byteOrderMark } from './native-reviewer.mjs';
 import {nativeReviewerEnvironment,protectPrivatePath,nativeCodexArgs,codexReviewMode,discardReviewerState,agyProfileEnvironment} from './reviewer-security.mjs';
 import { resolveReviewer, applyResolvedReviewer, routeVendor, geminiReviewerModels, canonicalPlanModels, readUsageLimits, routeUnavailable, usageLimitPattern, resolvedRow } from "./reviewer-defaults.mjs";
 import { reviewJobRoot, assertInsideJobRoot, assertWalkedJobState, reviewJobFiles } from "./review-job-root.mjs";
@@ -303,7 +303,7 @@ export function reviewAccounting(journals) {
 
 export function verifyNativeReviewResult(output,format='claude-json',step) {
   if(format==='codex-jsonl')return verifyCodexReviewResult(output);
-  if(format==='agy-stream-json')return verifyAgyReviewResult(output,{model:step?.model,effort:step?.effort});
+  if(format==='agy-stream-json')return verifyAgyReviewResult(output,{model:step?.model,effort:step?.effort,appDataDir:step?.appDataDir});
   if(format!=='claude-json')throw new Error('Unsupported native reviewer result transport');
   if(fs.statSync(output).size>16*1024*1024)throw new Error('Native reviewer result exceeds bounded inspection');
   const text=fs.readFileSync(output,'utf8').trim();
@@ -840,7 +840,7 @@ async function settledCompletion(rows, exited, journalFile, { readComment, cwd, 
   const step = plan && Object.hasOwn(plan.steps, launching.step) ? plan.steps[launching.step] : null;
   if (!step) throw new Error(`no launcher plan in its job directory names it and step ${launching.step}`);
   const output = rows.find((row) => row.event === "running" && row.index === exited.index)?.output ?? launching.output;
-  if (step.nativeResult) verifyNativeReviewResult(output, step.nativeResult, { model: launching.model, effort: launching.reviewerEffort ?? step.effort });
+  if (step.nativeResult) verifyNativeReviewResult(output, step.nativeResult, { model: launching.model, effort: launching.reviewerEffort ?? step.effort, appDataDir: launching.agyAppDataDir });
   let done;
   try { done = readCompletion(launching); }
   catch (error) { throw new Error(`its completion artifact ${launching.completion} is unreadable (${error.message})`); }
@@ -1086,13 +1086,15 @@ function failureExcerpt(text) {
   return span.trim().slice(0, 400);
 }
 
+const isRouteFailure = (text) => usageLimitPattern.test(text) || routeFailurePattern.test(text);
+
 export function routeFailure(text) {
   for (const line of text.split(/\r?\n/).reverse()) {
     for (const message of semanticMessages(line) ?? []) {
-      const found = message.split(/\r?\n/).reverse().find((candidate) => routeFailurePattern.test(candidate));
+      const found = message.split(/\r?\n/).reverse().find(isRouteFailure);
       if (found) return failureExcerpt(found);
     }
-    if (routeFailurePattern.test(line)) return failureExcerpt(line);
+    if (isRouteFailure(line)) return failureExcerpt(line);
   }
   return undefined;
 }
@@ -1374,7 +1376,8 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       const reportNotBefore=new Date().toISOString();
       const reviewerHad = step.role === "review" && isPrivateReviewStep(step) ? snapshotReviewerDirectory(reviewerDirectory) : null;
       const completionEvidence = { completion, reviewerDirectory, workspaceCompletion };
-      append({ event: "launching", index, step: current, role: step.role, model: step.model, ...(step.role === "review" ? reviewerRow : {}), ...(reviewerHad ? { reviewerDirectory, reviewerHad: [...reviewerHad] } : {}), round: step.round, ...(step.reviewerId !== undefined ? { reviewerId: step.reviewerId, attempt: step.attempt ?? 1, plannedReviewers: step.reviewers } : {}), completedRound, reviewedHead, completedRoundReviews, completedRoundReviewers, plannedRoundReviewers, finalCorrections, head, output, diagnostics, completion, workspaceCompletion, args,reportNotBefore,reportToken,...(coordinatorPosts ? { reportPosting: "coordinator", report: reportFile } : {}) });
+      const appDataDir = isAgyStep(step) ? path.resolve(agyAppDataDir(secretSourceFor(step))) : undefined;
+      append({ event: "launching", index, step: current, role: step.role, model: step.model, ...(appDataDir ? { agyAppDataDir: appDataDir } : {}), ...(step.role === "review" ? reviewerRow : {}), ...(reviewerHad ? { reviewerDirectory, reviewerHad: [...reviewerHad] } : {}), round: step.round, ...(step.reviewerId !== undefined ? { reviewerId: step.reviewerId, attempt: step.attempt ?? 1, plannedReviewers: step.reviewers } : {}), completedRound, reviewedHead, completedRoundReviews, completedRoundReviewers, plannedRoundReviewers, finalCorrections, head, output, diagnostics, completion, workspaceCompletion, args,reportNotBefore,reportToken,...(coordinatorPosts ? { reportPosting: "coordinator", report: reportFile } : {}) });
       const log = fs.openSync(output, "wx");
       let stderr;
       try{stderr=diagnostics===output?log:fs.openSync(diagnostics,'wx');}catch(error){fs.closeSync(log);throw error;}
@@ -1519,7 +1522,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       try {
         if (failedExit) append({ event: "review-state-checked", index, step: current, headUnchanged: gitHead(cwd) === head, changedPaths: gitStatus(cwd).split("\n").filter(Boolean).length, installChanges: installChanges(install, installFingerprint(cwd)) });
         if(!failedExit&&step.nativeResult){
-          const native=verifyNativeReviewResult(output,step.nativeResult,step);
+          const native=verifyNativeReviewResult(output,step.nativeResult,{...step,appDataDir});
           if(native?.warnings?.length)append({event:"reviewer-warnings",index,step:current,warnings:native.warnings});
           if(isAgyStep(step)){
             const report=path.join(artifacts,agyReportName);

@@ -27,7 +27,8 @@ if (text.startsWith("Reviewer route probe")) {
   }
   if (process.env.FIXTURE_PROBE === "quota") {
     emit(init);
-    emit(result("ERROR", "", "RESOURCE_EXHAUSTED: quota exceeded for model"));
+    emit(result("ERROR", "", "RESOURCE_EXHAUSTED: quota reached"));
+    console.error("Shutting down the agent session.");
     process.exit(1);
   }
   emit(init);

@@ -6,7 +6,7 @@ import childProcess from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
-import { runHandoff as actualRunHandoff, validatePlanShape, checkCrossVendor, providerError } from "../../scripts/agent-handoff.mjs";
+import { runHandoff as actualRunHandoff, validatePlanShape, checkCrossVendor, providerError, routeFailure } from "../../scripts/agent-handoff.mjs";
 import { verifyReviewerExecutable, validateAgyReviewer, verifyAgyReviewResult, agyReviewerArgs, minimumAgyVersion, agyReportName } from "../../scripts/native-reviewer.mjs";
 import { nativeReviewerEnvironment, discardReviewerState, agyReviewerHookCommand, reviewerHookEntry } from "../../scripts/reviewer-security.mjs";
 import { routeVendor, geminiReviewerModels, usageLimitPattern } from "../../scripts/reviewer-defaults.mjs";
@@ -135,6 +135,7 @@ try {
     fs.writeFileSync(errorStream, [init(), result({ status: "ERROR", response: "", error: "RESOURCE_EXHAUSTED: quota reached" })].map((row) => JSON.stringify(row)).join("\n") + "\n");
     assert.equal(providerError(errorStream, errorStream), "RESOURCE_EXHAUSTED: quota reached", "a failed Gemini exit records the result row's error");
     assert.match("RESOURCE_EXHAUSTED: quota reached", usageLimitPattern, "Google's quota status counts as usage-limit evidence");
+    assert.equal(routeFailure(`${fs.readFileSync(errorStream, "utf8")}Shutting down the agent session.\n`), "RESOURCE_EXHAUSTED: quota reached", "a failed Gemini exit names its quota error, not the shutdown message after it");
     let combined;
     try { verify([init({ init: { model: "gemini-4-carbon", permission_mode: "default" } }), result({ status: "ERROR" }), init()]); } catch (error) { combined = error.message; }
     for (const part of [/exactly one init row \(found 2\)/, /one result row|no row after/, /result status SUCCESS/]) assert.match(combined ?? "", part, "every failure is named together");
@@ -257,6 +258,7 @@ try {
       const at = (event) => rows.findIndex((row) => row.event === event);
       assert.ok(at("route-probed") >= 0 && at("route-probed") < at("reserved") && at("reserved") < at("running") && at("running") < at("exited") && at("exited") < at("reviewer-conversation") && at("reviewer-conversation") < at("completed"), `probe, reservation, launch, exit, conversation and completion are journalled in order: ${rows.map((row) => row.event).join(", ")}`);
       assert.equal(spawned.length, 2, "the route probe and the review each start the CLI once");
+      assert.equal(rows[at("launching")].agyAppDataDir, path.resolve(ambient.ANTIGRAVITY_APP_DATA_DIR), "the launching row records the app data directory the CLI writes its transcript to");
       assert.equal(versionEnvs.length, 1, "the launcher checks the CLI's version once");
       holdsNoSecret(versionEnvs[0], "the CLI's version check");
       for (const { argv, cwd, env } of spawned) {
@@ -308,7 +310,7 @@ try {
       const quota = planFor("retained-quota");
       stub({ probe: "quota" });
       hold(quota.directory);
-      try { await assert.rejects(runHandoff(quota.file, { slotRoot: path.join(scratch, "retained-quota-slots") }), /quota exceeded.*reviewer state not removed: EBUSY/); } finally { fs.rmSync = priorRm; restore(); }
+      try { await assert.rejects(runHandoff(quota.file, { slotRoot: path.join(scratch, "retained-quota-slots") }), /RESOURCE_EXHAUSTED: quota reached.*reviewer state not removed: EBUSY/); } finally { fs.rmSync = priorRm; restore(); }
       const blocked = fs.readFileSync(quota.journal, "utf8").trim().split("\n").map((line) => JSON.parse(line)).find((row) => row.event === "blocked");
       assert.match(blocked?.reason ?? "", usageLimitPattern, "a usage-limit probe failure keeps its reason when the hooks cannot be removed, so the journal still counts as usage-limit evidence");
       fs.rmSync(path.join(quota.directory, ".agents"), { recursive: true, force: true });
