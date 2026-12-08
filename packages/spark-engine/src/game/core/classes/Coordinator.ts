@@ -393,6 +393,7 @@ export class Coordinator<G extends Game> {
     }
     if (
       instructions.auto &&
+      !instructions.gatherEnds &&
       this._interacted &&
       !waitingForChoice &&
       (!instructions.onward ||
