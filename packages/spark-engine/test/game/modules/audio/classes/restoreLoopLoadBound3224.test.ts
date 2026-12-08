@@ -5,6 +5,7 @@ import { AudioModule } from "../../../../../src/game/modules/audio/classes/Audio
 
 class RestoreProbe extends AudioModule {
   started: string[] = [];
+  startedTo = new Map<string, number | undefined>();
   answerSilent: () => void = () => {};
 
   seed(state: any) {
@@ -28,6 +29,7 @@ class RestoreProbe extends AudioModule {
     for (const update of updates) {
       if (update.control === "start" && update.key) {
         this.started.push(update.key);
+        this.startedTo.set(update.key, update.to);
       }
     }
   }
@@ -74,6 +76,20 @@ describe("restore is bounded by restore_timeout when a saved loop never loads (#
     audio.answerSilent();
     await settle();
     expect(audio.started).toEqual(["ok", "silent"]);
+  });
+
+  it("starts a late loop at the level the state holds when its load answers", async () => {
+    const { audio } = createProbe();
+    await restoreWithin(audio, 1000);
+    audio.seed({
+      channels: {
+        music: { looping: [{ key: "ok" }, { key: "silent", to: 0.2 }] },
+      },
+    });
+    audio.answerSilent();
+    await settle();
+    expect(audio.started).toEqual(["ok", "silent"]);
+    expect(audio.startedTo.get("silent")).toBe(0.2);
   });
 
   it("does not start a late loop the state no longer lists", async () => {

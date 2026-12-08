@@ -343,30 +343,46 @@ export class AudioModule extends Module<
     if (this.superseded(epoch)) {
       return;
     }
-    const playable = (data: LoadAudioPlayerParams[]) => {
+    const startable = ({
+      update,
+      data,
+    }: (typeof loading)[number]): AudioPlayerUpdate | undefined => {
       const playing = this._channelsCurrentlyPlaying.get(channel);
-      return (
-        data.length === 0 || data.some((d) => d.key && playing?.has(d.key))
-      );
+      if (
+        data.length > 0 &&
+        !data.some((d) => d.key && playing?.has(d.key))
+      ) {
+        return undefined;
+      }
+      if (!update.key) {
+        return update;
+      }
+      const held = this.loopsHeld().get(channel);
+      if (!held?.has(update.key)) {
+        return undefined;
+      }
+      return { ...update, to: held.get(update.key) ?? 1 };
     };
     this.update(
       channel,
       loading
-        .filter(({ loaded, data }) => loaded && playable(data))
-        .map(({ update }) => update),
+        .filter(({ loaded }) => loaded)
+        .map(startable)
+        .filter((update): update is AudioPlayerUpdate => update != null),
     );
     for (const late of loading.filter(({ loaded }) => !loaded)) {
       void late.promise.then(() => {
         if (
           this.superseded(epoch) ||
-          !late.update.key ||
-          !this.loopsHeld().get(channel)?.has(late.update.key) ||
-          this._audible.get(channel)?.get(late.update.key)?.looping ||
-          !playable(late.data)
+          (late.update.key &&
+            this._audible.get(channel)?.get(late.update.key)?.looping)
         ) {
           return;
         }
-        this.update(channel, [late.update]);
+        const update = startable(late);
+        if (update) {
+          this.update(channel, [update]);
+        }
       });
     }
   }
