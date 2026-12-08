@@ -1,0 +1,9 @@
+{
+  "upstream": "c8cf2864adec33eb4eb5b4cc7e0708aa74893ba0",
+  "emscripten": "4.0.10",
+  "sha256": {
+    "bridge.cpp": "4b661a237a5a29b3a9bf7de63970c8035797faee1ea1c2d3779c53372669d515",
+    "luau-vm.cjs": "527adfdcb4e4ecbbd3ca2309f3ff82a3845d98b3c5822acfb0606844c5bcaf9d",
+    "luau-vm.wasm": "4b7437cb3c6e222e2a603471022c437c544ea1aa518fec42a73c02a4dd40caa2"
+  }
+}

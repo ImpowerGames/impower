@@ -221,6 +221,20 @@ SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown tes
 
 A case proves what the VM returned for the steps the test made. What the compiler reports for the source, its error and warning messages, stays with the test, which goes on checking it in its ordinary run.
 
+## Cases of the Luau layer
+
+A case of the `"luau"` layer states what Luau does, so its records come from the official Luau compiler and VM and not from the TypeScript VM. That VM is built to WebAssembly from the pinned upstream Luau checkout, with the build and its pin described in `packages/sparkdown/test/luau-conformance/upstream/VENDORING.md`, and `packages/sparkdown/test/luau-conformance/officialLuauVm.ts` loads it after checking each built file against the hash its build recorded.
+
+The area `luau-upstream` holds the upstream Luau conformance files vendored under `packages/sparkdown/test/luau-conformance/upstream/conformance/`. Each file is a case named after it, or a skip in `UPSTREAM_SKIPS` of `upstreamCorpus.ts` that names the Luau feature Sparkdown has no form of; a skipped file has no case. A case's `main.sd` declares `store result = conformance_result()`, and `conformance_result` returns what `pcall` of the file's text, as one function's body, returns after the status. Its steps are `createVm` and `global` of `result`, and it expects `"OK"`, the value each file returns when Luau runs it to its end. The file's text is the vendored file with the patches of `upstreamPatches.ts`, each of which rewrites syntax Sparkdown has no form of into syntax it reads the same way, and with every byte that is not part of well-formed UTF-8 written as a `\xNN` escape. `UpstreamConformance.test.ts` checks that each case's files are exactly the ones the vendored file gives and that the official VM runs each patched file to its end and returns `"OK"`; in recording mode it writes the case of each file that has none. A file the TypeScript VM does not return `"OK"` for is on `exemptions/luau-upstream.jsonl`, first differing at step 2, field `value`.
+
+A test records a story of the Luau layer by passing `"luau"` to `recordedStory` of `packages/sparkdown/test/corpus/recordedStory.ts`. When that story is a plain Luau snippet, a single `main.sd` that wraps the snippet the way `conformanceTestHarness.ts` does, with no edits, it is checked against the official VM before its case is written. The snippet's printed lines, whether it ran to its end and the message of the error it raised, without the chunk name and line before it, are compared with what the TypeScript VM's records hold:
+
+- Where they agree, the case is written as recorded.
+- Where only the text differs, the case is written with Luau's text in place of the TypeScript VM's, and the case goes on its area's exemption list at the first step and field where the TypeScript VM now differs. The exemption's ticket is the one `SPARKDOWN_CORPUS_LUAU_TICKET` names, written `I-<number>`; without it the case is not recorded, and the report gives the difference.
+- Where the two differ in whether the snippet ran to its end, in how many lines it printed, or in whether it raised an error, no case can restate Luau's run from the TypeScript VM's records, and the case is not recorded.
+
+A Luau-layer story that is not such a snippet is written as recorded, like a story of the `"story"` layer.
+
 ## Limits
 
 What the TypeScript tools do not prove:

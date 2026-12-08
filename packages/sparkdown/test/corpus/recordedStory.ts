@@ -8,7 +8,8 @@ import { areaOfTestFile, caseNameOfTest } from "./caseNames";
 import { CaseProgram } from "./CaseProgram";
 import { CORPUS_ROOT, REPO_ROOT } from "./corpusRoot";
 import { CorpusStory } from "./CorpusStory";
-import { recordCase, storyUnrecordableReason, type CaseIdentity, type RecordOutcome } from "./recordCase";
+import { loadOfficialLuauVm } from "../luau-conformance/officialLuauVm";
+import { recordCase, storyUnrecordableReason, type CaseIdentity, type LuauOracle, type RecordOutcome } from "./recordCase";
 
 export interface RecordedStory {
   readonly story: CorpusStory;
@@ -63,7 +64,14 @@ export const testUnrecordableReason = (test: RecordedTask): string | null => {
 export class CaseRecorder {
   protected readonly _made: MadeStory[] = [];
 
-  constructor(readonly corpusRoot: string) {}
+  constructor(
+    readonly corpusRoot: string,
+    protected _oracle: LuauOracle | null = null,
+  ) {}
+
+  useOracle(oracle: LuauOracle): void {
+    this._oracle = oracle;
+  }
 
   track(context: RecordingContext, story: CorpusStory, layer: Layer): void {
     this._made.push({ test: context.task, story, layer });
@@ -88,7 +96,7 @@ export class CaseRecorder {
       }
       owners.set(id, test);
       try {
-        return recordCase(this.corpusRoot, story, identity);
+        return recordCase(this.corpusRoot, story, identity, this._oracle);
       } catch (error) {
         if (error instanceof CaseExistsError) {
           return { kind: "exists", id, reason: error.message };
@@ -115,6 +123,8 @@ export const announce = (outcomes: readonly RecordOutcome[]): void => {
       console.warn(`corpus: ${outcome.id} was not recorded, because ${outcome.reason}.`);
     } else if (outcome.kind === "exists") {
       console.warn(`corpus: ${outcome.id} was not recorded: ${outcome.reason}`);
+    } else if (outcome.kind === "exempted") {
+      console.warn(`corpus: ${outcome.id} was recorded with what Luau does and exempted under ${outcome.exemption.ticket}: ${outcome.exemption.reason}`);
     }
   }
 };
@@ -123,7 +133,13 @@ const requestedRecorder =
   process.env["SPARKDOWN_CORPUS_RECORD"] === "1" ? new CaseRecorder(CORPUS_ROOT) : null;
 
 if (requestedRecorder) {
-  afterAll(() => announce(requestedRecorder.finish()));
+  afterAll(async () => {
+    requestedRecorder.useOracle({
+      vm: await loadOfficialLuauVm(),
+      ticket: process.env["SPARKDOWN_CORPUS_LUAU_TICKET"] ?? null,
+    });
+    announce(requestedRecorder.finish());
+  });
 }
 
 export const recordedStory = (
