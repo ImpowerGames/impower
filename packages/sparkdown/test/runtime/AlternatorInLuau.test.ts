@@ -234,7 +234,7 @@ describe("the names an alternator's head and arms read, in a closure (round 1, c
     });
   });
 
-  test("an arm reads the local its statement declares, capturing no outer local of its name", (context) => {
+  test("an arm reads the local its statement declares, capturing no outer local of its name", () => {
     const source = lines(
       "function make(y)",
       "  return function()",
@@ -243,7 +243,7 @@ describe("the names an alternator's head and arms read, in a closure (round 1, c
       "end",
       ...inScene('local g = make(string.rep("retention-marker", 100))', "Value {g()}."),
     );
-    const { story, errorMessages } = makeRuntimeStoryFromSource(source, context);
+    const { story, errorMessages } = internal.makeRuntimeStoryFromSource(source);
     expect(errorMessages).toEqual([]);
     expect(runToEnd(story)).toBe("Value 3.\n");
     expect(story.state.toJson().includes("retention-marker")).toBe(false);
@@ -260,9 +260,9 @@ describe("the names an alternator's head and arms read, in a closure (round 1, c
   test.for([
     ["a value before the arm's last", "    return function() return cycle | y 3 end end"],
     ["a sequential alternator's head", "    return function() return cycle y | 3 end end"],
-  ] as const)("%s, which nothing reads, keeps nothing alive in a save", ([_name, body], context) => {
+  ] as const)("%s, which nothing reads, keeps nothing alive in a save", ([_name, body]) => {
     const source = lines("function make(y)", body, "end", ...inScene('local g = make(string.rep("unused-marker", 100))', "Value {g()}."));
-    const { story, errorMessages } = makeRuntimeStoryFromSource(source, context);
+    const { story, errorMessages } = internal.makeRuntimeStoryFromSource(source);
     expect(errorMessages).toEqual(_name.includes("head") ? ["A `cycle` takes no value before its first `|`; write its arms as `| ...`"] : []);
     expect(runToEnd(story)).toBe("Value 3.\n");
     expect(story.state.toJson().includes("unused-marker")).toBe(false);

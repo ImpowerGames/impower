@@ -1,4 +1,5 @@
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
+import type { TestStory } from "../engineUnderTest";
 import { MAIN_FILE, type Files } from "../corpus/caseFormat";
 import type { CorpusStory } from "../corpus/CorpusStory";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
@@ -7,6 +8,8 @@ import { compileMessages, fixtureFiles, fixtureSource } from "./runtimeTestHarne
 export { collectDiagnostics, collectDiagnosticsFromFile } from "./runtimeTestHarness";
 export type { RecordingContext } from "../corpus/recordedStory";
 export type { CorpusStory } from "../corpus/CorpusStory";
+
+export type RuntimeStory = CorpusStory | TestStory;
 
 export interface RecordedRuntimeContext {
   story: CorpusStory;
@@ -48,21 +51,22 @@ export function continueShowedSomething(story: { readonly continueShowedSomethin
   return story.continueShowedSomething;
 }
 
-export function displayRouting(story: CorpusStory): { target?: string; character?: string }[] {
-  return story.currentDisplayInstructions.map((table) => {
+export function displayRouting(story: RuntimeStory): { target?: string; character?: string }[] {
+  const tables: readonly { readonly value?: { get(key: string): unknown } | null }[] = story.currentDisplayInstructions;
+  return tables.map((table) => {
     const routing: { target?: string; character?: string } = {};
     for (const key of ["target", "character"] as const) {
-      const value = table.value.get(key)?.value;
+      const value = (table.value?.get(key) as { value?: unknown } | undefined)?.value;
       if (typeof value === "string") routing[key] = value;
     }
     return routing;
   });
 }
 
-export function continueBeats(story: CorpusStory): { text: string; routing: string | null }[] {
+export function continueBeats(story: RuntimeStory): { text: string; routing: string | null }[] {
   const beats: { text: string; routing: string | null }[] = [];
   while (story.canContinue) {
-    const text = story.Continue();
+    const text = story.Continue() ?? "";
     if (!continueShowedSomething(story)) continue;
     const routed = displayRouting(story).find((r) => r.target);
     beats.push({

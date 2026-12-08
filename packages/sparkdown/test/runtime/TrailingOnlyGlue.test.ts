@@ -3,12 +3,11 @@ import { testCompiler, testStory, type TestStory } from "../engineUnderTest";
 import {
   continueShowedSomething,
   displayRouting,
-  makeRuntimeStoryFromSource, type CorpusStory, type RecordingContext,
+  makeRuntimeStoryFromSource, type RecordingContext, type RuntimeStory,
 } from "./runtimeRecordingHarness";
 import * as internal from "./runtimeTestHarness";
 import { programListing, stringCount } from "../programListing";
 import { writtenText } from "../../src/display/displayStyle";
-type RuntimeStory = CorpusStory;
 
 type Routing = { target?: string; character?: string };
 
@@ -733,9 +732,9 @@ end
     }
   });
 
-  test("carries a caption's own waiting line end", (context) => {
+  test("carries a caption's own waiting line end", () => {
     const source = `choose\n  Outer.\n  if true then\n    choose\n      Inner.\n      & print("Aside.")\n      * Inner choice\n    end\n  end\n  * Outer choice\nend\n`;
-    const ctx = makeStory(context, source);
+    const ctx = makeInternalStory(source);
     expect(ctx.errorMessages).toEqual([]);
     expect(texts(ctx.story)).toEqual([
       "Outer.\n",
@@ -743,9 +742,9 @@ end
       "Aside.\n",
       "\n",
     ]);
-    const first = makeStory(context, source);
+    const first = makeInternalStory(source);
     expect(first.story.Continue()).toBe("Outer.\n");
-    const again = makeStory(context, source);
+    const again = makeInternalStory(source);
     again.story.state.LoadJson(first.story.state.ToJson());
     expect(again.story.Continue()).toBe("Inner.\n");
     expect(again.story.Continue()).toBe("Aside.\n");
