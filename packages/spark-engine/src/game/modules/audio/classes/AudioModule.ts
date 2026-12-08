@@ -295,7 +295,6 @@ export class AudioModule extends Module<
       update: AudioPlayerUpdate;
       data: LoadAudioPlayerParams[];
     }[] = [];
-    const audioToLoad: LoadAudioPlayerParams[] = [];
     const channelState = this._state.channels?.[channel];
     if (channelState?.looping) {
       for (const state of channelState.looping) {
@@ -317,26 +316,59 @@ export class AudioModule extends Module<
               d.cues = cues;
             }
           }
-          audioToLoad.push(d);
           this.setCurrentlyPlaying(channel, update, d);
         }
         restored.push({ update, data: dataArray });
       }
     }
-    await this.loadAllAudio(audioToLoad);
+    const loading = restored.map((entry) => {
+      const load = { ...entry, loaded: false, promise: Promise.resolve() };
+      load.promise = this.loadAllAudio(entry.data).then(() => {
+        load.loaded = true;
+      });
+      return load;
+    });
+    const all = Promise.all(loading.map(({ promise }) => promise));
+    const timeoutSeconds = this._game.module?.assets?.config.restore_timeout ?? 0;
+    if (timeoutSeconds > 0) {
+      await Promise.race([
+        all,
+        new Promise<void>((resolve) =>
+          this.context.system.setTimeout(resolve, timeoutSeconds * 1000),
+        ),
+      ]);
+    } else {
+      await all;
+    }
     if (this.superseded(epoch)) {
       return;
     }
-    const playing = this._channelsCurrentlyPlaying.get(channel);
+    const playable = (data: LoadAudioPlayerParams[]) => {
+      const playing = this._channelsCurrentlyPlaying.get(channel);
+      return (
+        data.length === 0 || data.some((d) => d.key && playing?.has(d.key))
+      );
+    };
     this.update(
       channel,
-      restored
-        .filter(
-          ({ data }) =>
-            data.length === 0 || data.some((d) => d.key && playing?.has(d.key)),
-        )
+      loading
+        .filter(({ loaded, data }) => loaded && playable(data))
         .map(({ update }) => update),
     );
+    for (const late of loading.filter(({ loaded }) => !loaded)) {
+      void late.promise.then(() => {
+        if (
+          this.superseded(epoch) ||
+          !late.update.key ||
+          !this.loopsHeld().get(channel)?.has(late.update.key) ||
+          this._audible.get(channel)?.get(late.update.key)?.looping ||
+          !playable(late.data)
+        ) {
+          return;
+        }
+        this.update(channel, [late.update]);
+      });
+    }
   }
 
   protected noteSounding(channel: string, updates: AudioPlayerUpdate[]): void {
