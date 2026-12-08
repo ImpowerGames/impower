@@ -45,7 +45,9 @@ export interface UIHarness {
   heldExits(): any[];
   releaseExits(count?: number): number;
   releaseMotionEnded(): number;
-  dropAudioLoads(drop: boolean): void;
+  holdAudioLoads(hold: boolean): void;
+  heldAudioLoads(): any[];
+  releaseAudioLoads(loads?: any[]): number;
 }
 
 export function compileUI(
@@ -185,7 +187,8 @@ export function createHarness(
   const heldAnimations: any[] = [];
   const heldExits: any[] = [];
   const heldMotionEnded: any[] = [];
-  let droppingAudioLoads = false;
+  let holdingAudioLoads = false;
+  const heldAudioLoads: any[] = [];
   const holdsLayout = (msg: any) =>
     opts?.holdLayout === true &&
     msg?.method === "ui/layout" &&
@@ -234,7 +237,8 @@ export function createHarness(
       }
     }
     if (msg && typeof msg === "object" && "id" in msg && "params" in msg) {
-      if (droppingAudioLoads && msg.method === "audio/load") {
+      if (holdingAudioLoads && msg.method === "audio/load") {
+        heldAudioLoads.push(msg);
         return;
       }
       if (opts?.holdAssets && msg.method === "assets/load") {
@@ -454,8 +458,21 @@ export function createHarness(
       }
       return held.length;
     },
-    dropAudioLoads(drop: boolean) {
-      droppingAudioLoads = drop;
+    holdAudioLoads(hold: boolean) {
+      holdingAudioLoads = hold;
+    },
+    heldAudioLoads() {
+      return [...heldAudioLoads];
+    },
+    releaseAudioLoads(loads?: any[]) {
+      const released = heldAudioLoads.filter(
+        (msg) => !loads || loads.includes(msg),
+      );
+      for (const msg of released) {
+        heldAudioLoads.splice(heldAudioLoads.indexOf(msg), 1);
+        reply(msg);
+      }
+      return released.length;
     },
   };
 
