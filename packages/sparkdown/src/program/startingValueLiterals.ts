@@ -1,7 +1,7 @@
 import { RESERVED } from "../compiler/utils/luauReservedWords";
 import { isLuauName, LUAU_NAME_SOURCE } from "../compiler/utils/luauName";
 import { numberLiteralValue } from "../compiler/utils/numberLiteralValue";
-import { quoteLuauString } from "../compiler/utils/quoteLuauString";
+import { luauNumberText, quoteLuauString } from "../compiler/utils/luauLiteralText";
 import {
   processLuauEscapes,
   stringLiteralValue,
@@ -483,17 +483,6 @@ export const parseLiteral = (text: string): ParsedLiteral => {
   }
 };
 
-const formatNumber = (n: number) =>
-  Number.isNaN(n)
-    ? "0/0"
-    : n === Infinity
-      ? "math.huge"
-      : n === -Infinity
-        ? "-math.huge"
-        : Object.is(n, -0)
-          ? "-0"
-          : String(n);
-
 export const formatLiteral = (value: Literal): string => {
   if (value === null) {
     return "nil";
@@ -502,7 +491,7 @@ export const formatLiteral = (value: Literal): string => {
     return String(value);
   }
   if (typeof value === "number") {
-    return formatNumber(value);
+    return luauNumberText(value);
   }
   if (typeof value === "string") {
     return quoteLuauString(value);

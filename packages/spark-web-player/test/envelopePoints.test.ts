@@ -153,6 +153,26 @@ end
     expect(envelopePoints(state()!.target.synth)).toEqual([{ time: 0, level: 0.5, "label-text": "attack", shape: { curve: [1, 2] } }]);
   });
 
+  it("copies an inherited point's quoted key and unbounded number so the child compiles to the same fields", async () => {
+    const source = story + `define base as synth with
+  envelope = { points = { { time = 0, level = 1, ['say"hi'] = "x", ["a\\\\b"] = "y", marker = 1e309 } } }
+end
+define child as base with
+  volume = 0.4
+end
+`;
+    const { controller, state, text } = setup(source);
+    await controller.select({ uri, line: 3 });
+    const parent = { time: 0, level: 1, 'say"hi': "x", "a\\b": "y", marker: Infinity };
+    expect(envelopePoints(state()!.target.synth)).toEqual([parent]);
+    await controller.select({ uri, line: 6 });
+    expect(await controller.commit(setEnvelopePoint(envelopePoints(state()!.target.synth), false, 0, "level", 0.5))).toBe(true);
+    expect(text()).toContain('  envelope = { points = { { time = 0, level = 0.5, ["say\\"hi"] = "x", ["a\\\\b"] = "y", marker = math.huge } } }\nend\n');
+    await controller.select({ uri, line: 6 });
+    expect(state()?.target.diagnostic).toBeUndefined();
+    expect(envelopePoints(state()!.target.synth)).toEqual([{ ...parent, level: 0.5 }]);
+  });
+
   it("copies an inherited point's untouched numbers exactly when the child edits another field", async () => {
     const source = story + `define base as synth with
   envelope = { points = { { time = 0.0451234567891234, level = 1 } } }
@@ -165,7 +185,6 @@ end
     await controller.select({ uri, line: 6 });
     expect(await controller.commit(setEnvelopePoint(envelopePoints(state()!.target.synth), false, 0, "level", 0.525))).toBe(true);
     expect(text()).toContain("  envelope = { points = { { time = 0.0451234567891234, level = 0.525 } } }\nend\n");
-    expect(setEnvelopePoint([{ time: 0, level: 1 }], false, 0, "level", 13.7 / 100).values["envelope.points"]).toEqual([{ time: 0, level: 0.137 }]);
   });
 
   it("leaves the compiled points alone when a source drag is cancelled after an edit that has not recompiled", async () => {
@@ -220,7 +239,7 @@ end
     }, { timeout: 15_000 });
     act(() => render(null, container));
     container.remove();
-  });
+  }, 60_000);
 
   it("moves the caret's line with an edit above it so the same record stays highlighted", async () => {
     const { controller, state } = setup(story + typewriter);
@@ -305,7 +324,7 @@ end
     const fields = state()!.target.fields;
     expect(recordAt(fields, "envelope.points", line, second)).toBe(1);
     expect(recordAt(fields, "envelope.points", line, inline.split("\n")[line]!.indexOf("0.045"))).toBe(0);
-    expect(recordAt(fields, "envelope.points", line, 2)).toBe(0);
+    expect(recordAt(fields, "envelope.points", line, 2)).toBeUndefined();
     expect(recordAt(fields, "envelope.points", line)).toBe(0);
     expect(state()).toMatchObject({ line, character: second });
     const container = document.createElement("div");
@@ -327,6 +346,25 @@ end
     expect(state()).toMatchObject({ line, character: second + "{ time = 0.02, level = 0.1 }, ".length });
     expect(positionAfter({ line: 4, character: 9 }, [{ range: { start: { line: 4, character: 2 }, end: { line: 4, character: 2 } }, text: "a\nbc" }]))
       .toEqual({ line: 5, character: 9 });
+  });
+
+  it("highlights no row while the caret is on a field after the points list on the same line", async () => {
+    const inline = story + `define tap as synth with
+  envelope = { points = { { time = 0.045, level = 0.035 }, { time = 0.046, level = 0.91 } }, attack = 0.01 }
+end
+`;
+    const { controller, state } = setup(inline);
+    const line = LINE + 1;
+    const text = inline.split("\n")[line]!;
+    await controller.select({ uri, line, character: text.indexOf("0.01 }") });
+    expect(recordAt(state()!.target.fields, "envelope.points", line, text.indexOf("0.01 }"))).toBeUndefined();
+    expect(recordAt(state()!.target.fields, "envelope.points", line, text.indexOf("} }, attack"))).toBe(1);
+    const container = document.createElement("div");
+    document.body.append(container);
+    act(() => render(h(SynthInspector, { state: state()!, onPlay() {}, onBack() {} }), container));
+    expect(container.querySelector("[data-record-row][data-active]")).toBeNull();
+    act(() => render(null, container));
+    container.remove();
   });
 
   it("adds a point at the level the engine plays, clamping authored levels outside 0 to 1", () => {

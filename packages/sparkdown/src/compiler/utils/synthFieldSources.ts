@@ -16,7 +16,7 @@ import { findWithin } from "./declarationOnly";
 import { formatSynthNumber } from "./formatSynthNumber";
 import { isLuauName } from "./luauName";
 import { RESERVED } from "./luauReservedWords";
-import { quoteLuauString } from "./quoteLuauString";
+import { luauNumberText, quoteLuauString } from "./luauLiteralText";
 import { asSynthDeclaration, defineDeclarationAt, readPropertyKey } from "./synthDeclarationAt";
 import type { SparkProgram } from "../types/SparkProgram";
 
@@ -215,7 +215,7 @@ function valueText(value: SynthSetValue, step?: number, previous?: string): stri
 }
 
 function writtenText(value: SynthSetValue): string {
-  if (typeof value === "number") return Object.is(value, -0) ? "0" : String(value);
+  if (typeof value === "number") return luauNumberText(value);
   if (typeof value === "boolean") return String(value);
   if (typeof value === "string") return quoteLuauString(value);
   const entries = isList(value)

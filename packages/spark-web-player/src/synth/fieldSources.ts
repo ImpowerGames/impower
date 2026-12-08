@@ -25,6 +25,8 @@ export function recordAt(
 ): number | undefined {
   if (line == null || !fields) return undefined;
   const caret = character == null ? undefined : { line, character };
+  const list = fields[path]?.range;
+  if (caret && list && !(atOrBefore(list.start, caret) && atOrBefore(caret, list.end))) return undefined;
   let following: number | undefined;
   let last: number | undefined;
   for (let index = 0; fields[`${path}.${index}`]; index++) {

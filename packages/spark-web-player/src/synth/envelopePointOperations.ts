@@ -61,9 +61,8 @@ export function setEnvelopePoint(
   local: boolean,
   index: number,
   key: PointKey,
-  entered: number,
+  value: number,
 ): SynthChange {
-  const value = significant(entered);
   const next = points.map((point, i) => (i === index ? { ...point, [key]: value } : point));
   return {
     label: `Change envelope point ${index + 1} ${key}`,
