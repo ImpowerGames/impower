@@ -2,7 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { describe, expect, test } from "vitest";
 import { isOneLineStorySet, storyAlternatorArms } from "../../src/compiler/utils/alternatorDecision";
-import type { RecordingContext } from "../corpus/recordedStory";
+import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { getParser } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";

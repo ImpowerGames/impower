@@ -1,0 +1,8 @@
+{
+  "area": "luau-names-and-function-const",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LuauNamesAndFunctionConst.test.ts",
+    "test": "a Luau keyword is still not a name (#1292) > `local nil = 1` is rejected with Luau's message"
+  }
+}

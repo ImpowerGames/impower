@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "vitest";
-import type { RecordingContext } from "../corpus/recordedStory";
+import type { RecordingContext } from "../corpus/recordedTests";
 import { testCompiler } from "../engineUnderTest";
 import { recordedScript } from "../program/programHarness";
 import { loadOfficialLuau } from "./officialLuau";

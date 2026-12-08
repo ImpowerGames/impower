@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
-import type { RecordingContext } from "../corpus/recordedStory";
+import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 
 const URI = "inmemory:///main.sd";

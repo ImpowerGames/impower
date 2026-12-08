@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { RecordingContext } from "../corpus/recordedStory";
+import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { isOneLineStorySet } from "../../src/compiler/utils/alternatorDecision";
 import { getParser } from "./grammarSnapshot";

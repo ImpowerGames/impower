@@ -5,7 +5,7 @@ import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler"
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 import { isTrivia } from "../../src/compiler/lint/luauTree";
 import { ALTERNATOR_CANDIDATES, alternatorArms } from "../../src/compiler/utils/alternatorDecision";
-import type { RecordingContext } from "../corpus/recordedStory";
+import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { getParser } from "./grammarSnapshot";
 import { Editor, expectParity, openRegistry } from "./incrementalParity";

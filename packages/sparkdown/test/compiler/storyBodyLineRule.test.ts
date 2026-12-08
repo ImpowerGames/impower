@@ -3,7 +3,7 @@ import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
-import type { RecordingContext } from "../corpus/recordedStory";
+import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
 import { parseOfficialTree } from "./officialAstTestUtils";

@@ -1,6 +1,8 @@
 import { afterAll, type RunnerTestFile } from "vitest";
 import { coverageOf, repoPathOf } from "./coveredFolders";
 
+const SETTLE_TIMEOUT_MS = 600_000;
+
 afterAll(async (suite) => {
   const file = suite as RunnerTestFile;
   const path = repoPathOf(file);
@@ -8,19 +10,21 @@ afterAll(async (suite) => {
   if (coverage === null) {
     return;
   }
-  const { coverageProblems } = await import("./recordingCoverage");
-  const { announce, recordingRequested, sharedRecorder } = await import("./recordedStory");
-  const { readUnrecorded } = await import("./caseFiles");
-  const { outsidePlaysOfFile } = await import("./outsidePlays");
-  const settled = sharedRecorder.settle(recordingRequested);
-  if (recordingRequested) {
-    announce(settled.map(({ outcome }) => outcome));
+  const { recordingRequested, sharedRecording } = await import("./recordedTests");
+  const recording = sharedRecording();
+  const settled = recording ? await recording.settle(recordingRequested) : [];
+  if (recording && recordingRequested) {
+    recording.announce(settled.map(({ outcome }) => outcome));
   }
-  const problems = coverageProblems(sharedRecorder.corpusRoot, file, settled, readUnrecorded(sharedRecorder.corpusRoot), {
+  const { coverageProblems } = await import("./recordingCoverage");
+  const { readUnrecorded } = await import("./caseFiles");
+  const { CORPUS_ROOT } = await import("./corpusRoot");
+  const { outsidePlaysOfFile } = await import("./outsidePlays");
+  const problems = coverageProblems(CORPUS_ROOT, file, settled, readUnrecorded(CORPUS_ROOT), {
     coverage,
     outsidePlays: coverage === "story-tests" ? outsidePlaysOfFile(path) : [],
   });
   if (problems.length > 0) {
     throw new Error(`The corpus does not cover ${path}:\n${problems.join("\n")}`);
   }
-});
+}, SETTLE_TIMEOUT_MS);

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
-import type { RecordingContext } from "../corpus/recordedStory";
+import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { alternatorArms } from "../../src/compiler/utils/alternatorDecision";
 import { dumpTree, getParser, stripAnsi } from "./grammarSnapshot";

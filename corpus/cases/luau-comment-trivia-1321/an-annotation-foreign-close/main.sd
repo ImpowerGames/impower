@@ -1,0 +1,8 @@
+function f()
+  local id: --[====[a]=====]b]====] <T>(T) -> T = function(v) return v end
+  local w = id(5)
+  return w
+end
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,11 @@
+scene start
+  choose
+    + [Wait /* draft
+      hidden ] -> next */ here] now
+      done
+  end
+end
+scene next
+  Next.
+  done
+end

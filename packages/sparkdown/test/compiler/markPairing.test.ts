@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { RecordingContext } from "../corpus/recordedStory";
+import type { RecordingContext } from "../corpus/recordedTests";
 import { recordedScript } from "../program/programHarness";
 import CORPUS from "./fixtures/mark-pairing-corpus.json";
 import { parseSource } from "./grammarSnapshot";

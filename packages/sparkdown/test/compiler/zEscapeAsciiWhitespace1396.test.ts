@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { processLuauEscapes } from "../../src/compiler/utils/stringLiteralValue";
-import type { RecordingContext } from "../corpus/recordedStory";
+import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 
 const bs = String.fromCharCode(92);

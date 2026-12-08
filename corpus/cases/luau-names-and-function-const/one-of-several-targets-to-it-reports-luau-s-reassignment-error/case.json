@@ -1,0 +1,8 @@
+{
+  "area": "luau-names-and-function-const",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LuauNamesAndFunctionConst.test.ts",
+    "test": "a `const` inside a function follows Luau (#1293) > one of several targets to it reports Luau's reassignment error"
+  }
+}

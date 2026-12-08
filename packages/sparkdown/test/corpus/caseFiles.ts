@@ -343,6 +343,15 @@ export const readCase = (corpusRoot: string, ref: CaseRef): CorpusCase => {
   return parseCase(ref, filesUnder(caseFolder(corpusRoot, ref), caseIdOf(ref)));
 };
 
+export const readCaseMarks = (corpusRoot: string, ref: CaseRef): CaseMarks => {
+  refuseLinksTo(corpusRoot, ref, 3);
+  const where = `${caseIdOf(ref)}/${MARKS_FILE}`;
+  return checkedMarks(parseCorpusJson(readCorpusText(join(caseFolder(corpusRoot, ref), MARKS_FILE), where), where), where);
+};
+
+export const caseExistsMessage = (corpusRoot: string, ref: CaseRef): string =>
+  `${caseIdOf(ref)} already has ${caseFolder(corpusRoot, ref)}; delete that folder to write the case again.`;
+
 export class CaseExistsError extends Error {
   override readonly name = "CaseExistsError";
 }
@@ -356,7 +365,7 @@ export const writeCaseFiles = (corpusRoot: string, ref: CaseRef, files: Files): 
     mkdirSync(folder);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") {
-      throw new CaseExistsError(`${caseIdOf(ref)} already has ${folder}; delete that folder to write the case again.`);
+      throw new CaseExistsError(caseExistsMessage(corpusRoot, ref));
     }
     throw error;
   }

@@ -3,7 +3,7 @@ import type { SyntaxNode } from "@lezer/common";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
 import { functionSpans } from "../programListing";
-import type { RecordingContext } from "../corpus/recordedStory";
+import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { checkLuau, describeDiagnostic } from "../luau-conformance/typecheckTestHarness";
 import { loadOfficialLuau } from "./officialLuau";

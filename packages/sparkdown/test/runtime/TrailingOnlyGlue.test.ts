@@ -3,6 +3,7 @@ import { testCompiler, testStory, type TestStory } from "../engineUnderTest";
 import {
   continueShowedSomething,
   displayRouting,
+  makeRuntimeStoryFromFiles,
   makeRuntimeStoryFromSource, type RecordingContext, type RuntimeStory,
 } from "./runtimeRecordingHarness";
 import * as internal from "./runtimeTestHarness";
@@ -76,6 +77,10 @@ function inStart(source: string): string {
 
 function makeStory(context: RecordingContext, source: string) {
   return makeRuntimeStoryFromSource(inStart(source), context);
+}
+
+function makeStoryWithFiles(context: RecordingContext, text: string, others: Record<string, string>) {
+  return makeRuntimeStoryFromFiles(new Map([...Object.entries(others), ["main.sd", inStart(text)]]), context);
 }
 
 function makeInternalStory(source: string) {
@@ -507,13 +512,13 @@ end
     expect(rings).toBe(1);
   });
 
-  test("runs through an external another script of the project declares", () => {
+  test("runs through an external another script of the project declares", (context) => {
     const program = compile(
       `choose\n  Pick.\n  & ring()\n  * One\nend\n`,
       { "api.sd": `external ring()\n` },
     );
     expect(errorsIn(program)).toEqual([]);
-    const story = testStory(program.chunks);
+    const { story } = makeStoryWithFiles(context, `choose\n  Pick.\n  & ring()\n  * One\nend\n`, { "api.sd": `external ring()\n` });
     let rings = 0;
     story.BindExternalFunction("ring", () => {
       rings++;
@@ -523,13 +528,13 @@ end
     expect(rings).toBe(1);
   });
 
-  test("closes its line before a function another script of the project defines", () => {
+  test("closes its line before a function another script of the project defines", (context) => {
     const program = compile(
       `choose\n  Pick.\n  & aside()\n  * One\nend\n`,
       { "api.sd": `function aside()\n  print("Aside.")\nend\n` },
     );
     expect(errorsIn(program)).toEqual([]);
-    const story = testStory(program.chunks);
+    const { story } = makeStoryWithFiles(context, `choose\n  Pick.\n  & aside()\n  * One\nend\n`, { "api.sd": `function aside()\n  print("Aside.")\nend\n` });
     expect(story.Continue()).toBe("Pick.\n");
   });
 

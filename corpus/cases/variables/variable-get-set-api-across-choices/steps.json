@@ -1,0 +1,23 @@
+[
+  {"op":"createVm"},
+  {"op":"standing"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"global","name":"x"},
+  {"op":"setGlobal","name":"x","value":10},
+  {"op":"choose","index":0},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"global","name":"x"},
+  {"op":"setGlobal","name":"x","value":8.5},
+  {"op":"choose","index":0},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"global","name":"x"},
+  {"op":"setGlobal","name":"x","value":"a string"},
+  {"op":"choose","index":0},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"global","name":"x"},
+  {"op":"global","name":"z"}
+]

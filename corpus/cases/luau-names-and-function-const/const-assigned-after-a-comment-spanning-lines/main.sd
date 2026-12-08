@@ -1,0 +1,9 @@
+function f()
+  local const = 1
+  const --[[ explain the update
+  ]] = 3
+  return const
+end
+scene start
+  Go {f()}.
+end
