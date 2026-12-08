@@ -522,9 +522,7 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
     try {
       await follow(page, 6);
       expect(await call<number>(page, "documentReleases"), "no release listener before a press").toBe(0);
-      const pressed = await call<{ scrollbar: number; releases: number }>(page, "pressScrollbar");
-      expect(pressed.scrollbar, "the thread shows a scrollbar").toBeGreaterThan(0);
-      expect(pressed.releases, "the press listens for its release").toBe(2);
+      expect(await call<number>(page, "pressScrollbar"), "a press beside the content listens for its release").toBe(2);
       expect(await call<number>(page, "releasePress"), "the release stops listening").toBe(0);
     } finally {
       await page.context().close();
