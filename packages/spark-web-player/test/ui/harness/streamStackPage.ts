@@ -438,7 +438,77 @@ async function follow(text: string) {
   return samples;
 }
 
+function measureReads() {
+  const stream = document.querySelector<HTMLElement>("#game-ui .stream")!;
+  const typewritten = ["text_line", "text_space", "text_word", "text_letter"];
+  const reads = { entries: 0, inside: 0, typewriterGeometry: 0 };
+  const note = (el: Element, geometry: boolean) => {
+    if (el.parentElement === stream) {
+      reads.entries += 1;
+    } else if (stream.contains(el)) {
+      reads.inside += 1;
+    }
+    if (geometry && typewritten.some((name) => el.classList.contains(name))) {
+      reads.typewriterGeometry += 1;
+    }
+  };
+  const proto = Element.prototype;
+  const rect = proto.getBoundingClientRect;
+  const rects = proto.getClientRects;
+  const style = window.getComputedStyle;
+  proto.getBoundingClientRect = function (this: Element) {
+    note(this, true);
+    return rect.call(this);
+  };
+  proto.getClientRects = function (this: Element) {
+    note(this, true);
+    return rects.call(this);
+  };
+  window.getComputedStyle = (el: Element, pseudo?: string | null) => {
+    note(el, false);
+    return style.call(window, el, pseudo);
+  };
+  const getters: [object, string, PropertyDescriptor][] = [];
+  const watchGetters = (owner: object, names: string[]) => {
+    for (const name of names) {
+      const descriptor = Object.getOwnPropertyDescriptor(owner, name);
+      const get = descriptor?.get;
+      if (!descriptor || !get) {
+        continue;
+      }
+      getters.push([owner, name, descriptor]);
+      Object.defineProperty(owner, name, {
+        ...descriptor,
+        get(this: Element) {
+          note(this, true);
+          return get.call(this);
+        },
+      });
+    }
+  };
+  watchGetters(HTMLElement.prototype, ["offsetWidth", "offsetHeight", "offsetLeft", "offsetTop", "offsetParent"]);
+  watchGetters(proto, ["clientWidth", "clientHeight", "clientLeft", "clientTop", "scrollWidth", "scrollHeight"]);
+  let boxes: Map<HTMLElement, unknown> | undefined;
+  try {
+    boxes = ui.measureLayouts({ time: 0 }, []);
+  } finally {
+    proto.getBoundingClientRect = rect;
+    proto.getClientRects = rects;
+    window.getComputedStyle = style;
+    for (const [owner, name, descriptor] of getters) {
+      Object.defineProperty(owner, name, descriptor);
+    }
+  }
+  const settled = Array.from(stream.children).filter((child) => !child.hasAttribute("data-stream-reserved")).length;
+  return {
+    ...reads,
+    settled,
+    boxes: boxes?.size ?? 0,
+  };
+}
+
 (window as unknown as { stackProbe: unknown }).stackProbe = {
+  measureReads,
   across,
   streamEntry,
   documentReleases,
