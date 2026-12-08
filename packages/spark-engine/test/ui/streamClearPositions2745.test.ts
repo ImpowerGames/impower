@@ -205,7 +205,7 @@ describe("a clear in each position, beside a second layout receiving the same ru
       `l99 | phone ${Array.from({ length: 99 }, (_, i) => `l${i + 1}`).join(",")} | log ${Array.from({ length: 100 }, (_, i) => `l${i + 1}`).join(",")} | cast - | waits`,
     ]);
     expect(at("l100")).toEqual([
-      `l100 | phone l99*,l100,l101 (1 reserved) | log ${Array.from({ length: 100 }, (_, i) => `l${i + 1}`).join(",")} | cast - | waits`,
+      `l100 | phone l99*,l100,l101 (1 reserved) | log ${Array.from({ length: 100 }, (_, i) => `l${i + 1}`).join(",")} | cast - | auto`,
     ]);
     expect(at("l101")).toEqual([
       `l101 | phone l99*,l100,l101 | log ${Array.from({ length: 101 }, (_, i) => `l${i + 1}`).join(",")} | cast - | waits`,

@@ -103,7 +103,7 @@ end
     ]);
   });
 
-  test("one layout reaching its hundredth line before the other: the line waits there and only that layout starts a new run", async () => {
+  test("one layout reaching its hundredth line before the other: the line goes on with no click and only that layout gathers a new part", async () => {
     const h = await start(`${actor}${layout("phone")}${layout("log")}${settings("phone")}${settings("log")}
 scene start
   [[open phone]]
@@ -113,7 +113,7 @@ ${lines(98, 105, " >")}
 end
 `);
     const steps = await walk(h, ["phone", "log"], "l105");
-    expect(steps.filter((s) => s.waits).map((s) => s.line)).toEqual(["l100", "l105"]);
+    expect(steps.filter((s) => s.waits).map((s) => s.line)).toEqual(["l105"]);
     const at = (line: string) => steps.find((s) => s.line === line)?.layouts;
     expect(at("l97")).toEqual({ phone: [100, 3], log: [0, 0] });
     expect(at("l98")).toEqual({ phone: [100, 2], log: [8, 7] });
@@ -308,11 +308,10 @@ ${lines(98, 105, " >")}
 end
 `;
 
-describe("a save at a lane's hundredth-line wait (I-2743)", () => {
-  test.each(["log", "__proto__"])("loads still waiting there, beside a layout named %s", async (second) => {
-    const source = CAPPED(second);
+describe("a save at the wait after a lane's hundredth line (I-2743)", () => {
+  async function saveAndLoad(source: string, names: string[]) {
     const h = await start(source);
-    await walk(h, ["phone", second], "l100");
+    await walk(h, names, "l105");
     await finish(h);
     expect(coordinator(h)._instructions.auto).toBeUndefined();
     const saved = h.game.saveHere();
@@ -323,40 +322,29 @@ describe("a save at a lane's hundredth-line wait (I-2743)", () => {
     expect(loaded.game.loadToResume(saved!.data)).toBe(true);
     loaded.game.start();
     await flushMicrotasks(10);
-    expect(shown(loaded)).toBe("l100");
-    expect(coordinator(loaded)._instructions.auto).toBeUndefined();
+    expect(shown(loaded)).toBe("l105");
     for (let i = 0; i < 20; i += 1) await tick(loaded, 200);
-    expect(shown(loaded)).toBe("l100");
-    expect(positions(loaded, ["phone", second])).toEqual([100, 3]);
-    await press(loaded);
-    expect(shown(loaded)).toBe("l101");
-    expect(coordinator(loaded)._instructions.auto).toBe(true);
+    expect(shown(loaded)).toBe("l105");
+    expect(coordinator(loaded)._instructions.auto).toBeUndefined();
+    return loaded;
+  }
+
+  test.each(["log", "__proto__"])("loads still waiting there, beside a layout named %s", async (second) => {
+    const loaded = await saveAndLoad(CAPPED(second), ["phone", second]);
+    expect(positions(loaded, ["phone", second])).toEqual([0, 0]);
+    expect([state(loaded, "phone"), state(loaded, second)]).toEqual([[105, 0], [8, 0]]);
   });
 
   test("loads still waiting there with one layout", async () => {
-    const source = `${actor}${layout("phone")}${settings("phone")}
+    const loaded = await saveAndLoad(
+      `${actor}${layout("phone")}${settings("phone")}
 scene start
   [[open phone]]
 ${lines(1, 105, " >")}
 end
-`;
-    const h = await start(source);
-    await walk(h, ["phone"], "l100");
-    await finish(h);
-    const saved = h.game.saveHere();
-    expect(saved).not.toBeNull();
-    const loaded = createHarness(source, 0, { autoOpenAll: false });
-    await loaded.ready;
-    loaded.game.context.system.previewing = undefined;
-    expect(loaded.game.loadToResume(saved!.data)).toBe(true);
-    loaded.game.start();
-    await flushMicrotasks(10);
-    expect(shown(loaded)).toBe("l100");
-    for (let i = 0; i < 20; i += 1) await tick(loaded, 200);
-    expect(shown(loaded)).toBe("l100");
-    expect(coordinator(loaded)._instructions.auto).toBeUndefined();
-    await press(loaded);
-    expect(shown(loaded)).toBe("l101");
-    expect(state(loaded, "phone")).toEqual([105, 4]);
+`,
+      ["phone"],
+    );
+    expect(state(loaded, "phone")).toEqual([105, 0]);
   });
 });
