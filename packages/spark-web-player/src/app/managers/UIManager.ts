@@ -1088,9 +1088,9 @@ export default class UIManager extends Manager {
         }
         return;
       }
-      const unreported = readerScrolling() ? el.scrollTop - follow.seen : 0;
+      const unreported = readerScrolling() && !atEnd() ? el.scrollTop - follow.seen : 0;
       if (follow.pinned) {
-        if (unreported <= -SUBPIXEL_SLACK_PX && !atEnd()) {
+        if (unreported <= -SUBPIXEL_SLACK_PX) {
           follow.pinned = false;
           follow.seen = el.scrollTop;
           remember();

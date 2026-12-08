@@ -558,8 +558,9 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
     const page = await open();
     try {
       const end = (await follow(page, 6)).at(-1)!;
-      const reading = await call<ScrollSample>(page, "read", end.top - 100);
+      const reading = await call<ScrollSample>(page, "read", end.top - 40);
       expect(reading.atEnd).toBe(false);
+      expect(reading.top, "the reader has room to wheel up 30 px").toBeGreaterThan(30);
       const { held, settled } = await call<{ held: number; settled: ScrollSample }>(page, "wheelThenHold", -30);
       expect(held, "the hold leaves the wheel's movement in place").toBe(reading.top - 30);
       expect(settled.top, "the reader stays where the wheel took them").toBe(reading.top - 30);

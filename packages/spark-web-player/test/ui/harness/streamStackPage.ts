@@ -346,6 +346,10 @@ const documentReleases = () => [...releaseListeners.values()].reduce((count, set
 
 function pressScrollbar() {
   const el = scrollerOf();
+  const bar = document.createElement("style");
+  bar.textContent = "#game-ui ::-webkit-scrollbar { width: 12px; }";
+  document.head.append(bar);
+  void el.offsetWidth;
   const rect = el.getBoundingClientRect();
   el.dispatchEvent(
     new PointerEvent("pointerdown", { bubbles: true, clientX: rect.right - 2, clientY: rect.top + 10 }),
