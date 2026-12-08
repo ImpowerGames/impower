@@ -39,6 +39,15 @@ spark-web-player :where([data-stream-stack="bottom"]) {
   justify-content: safe flex-end;
 }
 
+spark-web-player [data-follow="end"]:is([data-stream-stack="bottom"], :has(> [data-stream-stack="bottom"])) {
+  overflow-anchor: none;
+}
+
+spark-web-player [data-follow="end"]:is([data-stream-stack="bottom"], :has(> [data-stream-stack="bottom"])),
+spark-web-player [data-follow="end"]:is([data-stream-stack="bottom"], :has(> [data-stream-stack="bottom"])) * {
+  touch-action: pan-y;
+}
+
 spark-web-player [data-stream-stack="bottom"] > [data-stream-reserved] {
   order: -2147483648 !important;
 }

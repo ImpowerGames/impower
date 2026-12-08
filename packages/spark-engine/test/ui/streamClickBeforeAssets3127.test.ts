@@ -1,7 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { createHarness } from "./harness/uiTestHarness";
-import { click, coordinator, firstBubble, release, startHeld, updateGame } from "./harness/reactiveDrivers";
-import { wire } from "./harness/wireMessages";
+import { click, coordinator, firstBubble, release, startHeld, updateGame, wroteText } from "./harness/reactiveDrivers";
 
 const LONG = "The first message has plenty of words to type slowly.";
 const FINAL = "The final message.";
@@ -74,13 +73,6 @@ function holdPaintingReadiness(h: Harness) {
 const backdropShows = (h: Harness) =>
   (h.game.module.ui.state.image?.["backdrop"] ?? []).filter((state) => state.control === "show");
 
-const wroteText = (h: Harness, text: string) =>
-  wire(h.messages).some(
-    (m: any) =>
-      m?.method === "ui/write-text" &&
-      !m.params?.held &&
-      (m.params?.instructions ?? []).map((i: any) => i.text).join("") === text,
-  );
 
 describe("a click while a gathered stream run's first line waits for its images (#3127)", () => {
   test("keeps the line's picture and still finishes the run once the line presents", async () => {

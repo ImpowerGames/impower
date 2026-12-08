@@ -1,11 +1,7 @@
 // @vitest-environment node
-import { build } from "esbuild";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { chromium, type Browser, type Page } from "playwright";
+import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { call, streamStackBrowser } from "./harness/streamStackBrowser";
 
 interface Entry {
   text: string;
@@ -100,48 +96,7 @@ end
 const LINES = ["slight problem", "doors locked", "any ideas"];
 const RED = "rgb(255, 0, 0)";
 
-let outDir: string;
-let browser: Browser;
-let css: string;
-
-beforeAll(async () => {
-  outDir = mkdtempSync(join(tmpdir(), "stream-stack-"));
-  await build({
-    entryPoints: [resolve(__dirname, "harness/streamStackPage.ts")],
-    bundle: true,
-    format: "iife",
-    outfile: join(outDir, "page.js"),
-    loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
-    logLevel: "silent",
-  });
-  writeFileSync(
-    join(outDir, "page.html"),
-    `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="page.js"></script></body>`,
-  );
-  css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
-  browser = await chromium.launch();
-}, 180_000);
-
-afterAll(async () => {
-  await browser?.close();
-  rmSync(outDir, { recursive: true, force: true });
-});
-
-const open = async (source: string, reducedMotion: "reduce" | "no-preference" = "no-preference") => {
-  const context = await browser.newContext({ viewport: { width: 640, height: 480 }, reducedMotion });
-  const page = await context.newPage();
-  page.on("pageerror", (error) => console.error(error.message));
-  await page.goto(pathToFileURL(join(outDir, "page.html")).href);
-  await page.waitForFunction(() => "stackProbe" in window);
-  await call(page, "start", source, css, "position: relative; width: 640px; height: 480px;");
-  return page;
-};
-
-const call = <T = unknown>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
-  page.evaluate(
-    ({ name, args }) => (window as any).stackProbe[name](...args),
-    { name, args },
-  ) as Promise<T>;
+const { open } = streamStackBrowser();
 
 const near = (actual: number, expected: number, label: string) =>
   expect(Math.abs(actual - expected), `${label}: ${actual} against ${expected}`).toBeLessThan(0.6);
