@@ -155,6 +155,7 @@ describe("recording a plain-Luau case", () => {
   const withoutTicket = new CaseRecorder(corpusRoot);
   const withoutOracle = new CaseRecorder(corpusRoot);
   const withBadTicket = new CaseRecorder(corpusRoot);
+  const siblingRefused = new CaseRecorder(corpusRoot);
 
   afterAll(() => {
     rmSync(corpusRoot, { recursive: true, force: true });
@@ -183,6 +184,11 @@ describe("recording a plain-Luau case", () => {
 
   test("a plain-Luau test recorded with a ticket an exemption cannot name", (context) => {
     expect(play('print("w", 3)', withBadTicket, context)).toContain("w 3");
+  });
+
+  test("a plain-Luau test whose second story differs from Luau with no ticket", (context) => {
+    expect(play('print("v")', siblingRefused, context)).toContain("v");
+    expect(play('print("u", 4)', siblingRefused, context)).toContain("u 4");
   });
 
   test("writes Luau's records and an exemption for a difference, and the case alone where the VM agrees", () => {
@@ -214,6 +220,21 @@ describe("recording a plain-Luau case", () => {
     const [misnamed] = withBadTicket.finish();
     expect(misnamed).toMatchObject({ kind: "unrecordable" });
     expect(misnamed?.kind === "unrecordable" && misnamed.reason).toMatch(/its exemption cannot be listed/);
+    expect(listCases(corpusRoot).map((ref) => ref.name).sort()).toEqual([
+      "a-plain-luau-test-that-agrees-with-luau",
+      "a-plain-luau-test-whose-print-differs-from-luau-s",
+    ]);
+  });
+
+  test("writes nothing for a test when the oracle refuses one of its stories", () => {
+    siblingRefused.useOracle({ vm, ticket: null });
+    const [agreeing, differing] = siblingRefused.finish();
+    expect(differing).toMatchObject({ kind: "unrecordable" });
+    expect(differing?.kind === "unrecordable" && differing.reason).toMatch(/SPARKDOWN_CORPUS_LUAU_TICKET/);
+    expect(agreeing).toMatchObject({ kind: "unrecordable" });
+    expect(agreeing?.kind === "unrecordable" && agreeing.reason).toBe(
+      `another story its test made cannot be recorded: ${differing?.id}`,
+    );
     expect(listCases(corpusRoot).map((ref) => ref.name).sort()).toEqual([
       "a-plain-luau-test-that-agrees-with-luau",
       "a-plain-luau-test-whose-print-differs-from-luau-s",

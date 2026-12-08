@@ -35,11 +35,11 @@ export const coverageProblems = (
       if (entry) {
         problems.push(`${name} is recorded, and unrecorded.jsonl also lists it.`);
       }
-      if (cases.length < stories.length) {
+      if (cases.length === 0) {
         problems.push(
-          `${name} records ${stories.length} case${stories.length === 1 ? "" : "s"}, and the corpus holds ${cases.length} recorded from it; record it with SPARKDOWN_CORPUS_RECORD=1.`,
+          `${name} records ${stories.length} case${stories.length === 1 ? "" : "s"}, and the corpus holds none recorded from it; record it with SPARKDOWN_CORPUS_RECORD=1.`,
         );
-      } else if (cases.length > stories.length) {
+      } else if (cases.length !== stories.length) {
         problems.push(
           `${name} records ${stories.length} case${stories.length === 1 ? "" : "s"}, and the corpus holds ${cases.length} recorded from it (${cases.join(", ")}); delete them and record it again.`,
         );

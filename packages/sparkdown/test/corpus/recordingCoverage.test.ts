@@ -63,7 +63,7 @@ describe("the coverage of a test file by the corpus", () => {
       [recordable(tests.get("plays")!, "plays"), recordable(tests.get("plays again")!, "plays-again")],
       [],
     );
-    expect(problems).toEqual(["plays again records 1 case, and the corpus holds 0 recorded from it; record it with SPARKDOWN_CORPUS_RECORD=1."]);
+    expect(problems).toEqual(["plays again records 1 case, and the corpus holds none recorded from it; record it with SPARKDOWN_CORPUS_RECORD=1."]);
   });
 
   test("a test with no story needs a line on the unrecorded list", () => {
@@ -127,6 +127,14 @@ describe("the coverage of a test file by the corpus", () => {
     const { file, tests } = fileOf({ plays: "pass", renamed: "skip", stopped: "skip" });
     expect(coverageProblems(corpusRoot, file, [recordable(tests.get("plays")!, "plays")], [])).toEqual([
       `plays records 1 case, and the corpus holds 2 recorded from it (${AREA}/plays, ${AREA}/plays-2); delete them and record it again.`,
+    ]);
+  });
+
+  test("names a test that holds some of the cases it records now, with how to record them all", () => {
+    const { file, tests } = fileOf({ plays: "pass", renamed: "skip", stopped: "skip" });
+    const plays = tests.get("plays")!;
+    expect(coverageProblems(corpusRoot, file, [recordable(plays, "plays"), recordable(plays, "plays-2"), recordable(plays, "plays-3")], [])).toEqual([
+      `plays records 3 cases, and the corpus holds 2 recorded from it (${AREA}/plays, ${AREA}/plays-2); delete them and record it again.`,
     ]);
   });
 

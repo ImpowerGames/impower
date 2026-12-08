@@ -351,10 +351,10 @@ export const readCaseMarks = (corpusRoot: string, ref: CaseRef): CaseMarks => {
 
 export const casesRecordedFrom = (corpusRoot: string, area: string, file: string): Map<string, string[]> => {
   const held = new Map<string, string[]>();
-  for (const ref of listCases(corpusRoot)) {
-    if (ref.area !== area) {
-      continue;
-    }
+  refuseLink(corpusRoot, CASES_FOLDER);
+  refuseLink(corpusRoot, `${CASES_FOLDER}/${area}`);
+  for (const name of foldersIn(corpusRoot, `${CASES_FOLDER}/${area}`)) {
+    const ref = { area, name };
     const recordedFrom = readCaseMarks(corpusRoot, ref).recordedFrom;
     if (recordedFrom?.file === file) {
       held.set(recordedFrom.test, [...(held.get(recordedFrom.test) ?? []), caseIdOf(ref)]);

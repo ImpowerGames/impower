@@ -187,16 +187,27 @@ export function collectDiagnosticsFromFile(
   );
 }
 
-export function runToEnd(story: TestStory): string {
+export interface ContinuingStory {
+  readonly canContinue: boolean;
+  readonly continueShowedSomething: boolean;
+  readonly currentDisplayInstructions: readonly {
+    readonly value?: { get(key: string): unknown } | null;
+  }[];
+  Continue(): string | null | undefined;
+}
+
+export function runToEnd(story: { ContinueMaximally(): string }): string {
   return story.ContinueMaximally();
 }
 
-export function continueShowedSomething(story: TestStory): boolean {
+export function continueShowedSomething(story: {
+  readonly continueShowedSomething: boolean;
+}): boolean {
   return story.continueShowedSomething;
 }
 
 export function displayRouting(
-  story: TestStory,
+  story: Pick<ContinuingStory, "currentDisplayInstructions">,
 ): { target?: string; character?: string }[] {
   return story.currentDisplayInstructions.map((table) => {
     const routing: { target?: string; character?: string } = {};
@@ -210,7 +221,7 @@ export function displayRouting(
 }
 
 export function continueBeats(
-  story: TestStory,
+  story: ContinuingStory,
 ): { text: string; routing: string | null }[] {
   const beats: { text: string; routing: string | null }[] = [];
   while (story.canContinue) {

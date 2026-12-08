@@ -7,6 +7,7 @@ import { MAIN_FILE, type CorpusCase, type Files, type Step } from "./caseFormat"
 import { caseNameOfTest } from "./caseNames";
 import { CasePlayer } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
+import { REPO_ROOT } from "./corpusRoot";
 import { announce, CaseRecorder, passedFinally, recordedStory, testUnrecordableReason } from "./recordedStory";
 import { replayCase } from "./replayCase";
 
@@ -458,6 +459,16 @@ describe("the story object a recorded test drives", () => {
     expect(raised).toHaveLength(1);
     expect(raised[0]![0]).toContain("broken");
     expect(raised[0]![1]).toBe(1);
+  });
+
+  test("keeps the shared recording of a covered folder to story-layer stories", (context) => {
+    const covered = {
+      ...context,
+      task: { ...context.task, file: { ...context.task.file, filepath: join(REPO_ROOT, "packages/sparkdown/test/runtime/Covered.test.ts") } },
+    } as unknown as typeof context;
+    expect(() => recordedStory(GREETING, "luau", covered)).toThrow(
+      "packages/sparkdown/test/runtime/Covered.test.ts is in a covered folder, whose shared recording holds story-layer stories; a test there that records a luau-layer story passes its own CaseRecorder.",
+    );
   });
 
   test("refuses what the surface cannot do", (context) => {

@@ -35,7 +35,7 @@ const OPTIONS = {
 export const selfClipClass = (text) => SELF_CLIP.test(text);
 
 export function scannedFiles(root = ROOT) {
-  return execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", windowsHide: true })
+  return execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 })
     .split("\0")
     .filter((f) => SCANNED.test(f))
     .map((f) => ({ path: f, source: readFileSync(path.join(root, f), "utf8") }));

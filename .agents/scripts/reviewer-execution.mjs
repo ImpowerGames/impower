@@ -7,7 +7,7 @@ import { processIdentity } from "../../scripts/reviewer-slots.mjs";
 import { createEditorSession, editorFixtureFiles, editorImages, editorRequestBytes, validateEditorRequest, executionPassed } from "./reviewer-editor.mjs";
 import { createReceiptDescriptor, awaitReceiptDisposition } from "../../scripts/test-suite-receipt.mjs";
 
-const git = (root, args) => execFileSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true }).trim();
+const git = (root, args) => execFileSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 }).trim();
 const inside = (root, file) => { const relative = path.relative(root, file); return relative && !relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative); };
 const integer = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 

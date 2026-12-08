@@ -5,11 +5,14 @@ const SETTLE_TIMEOUT_MS = 600_000;
 
 afterAll(async (suite) => {
   const file = suite as RunnerTestFile;
-  if (!isCovered(repoPathOf(file))) {
-    return;
-  }
   const { recordingRequested, sharedRecording } = await import("./recordedTests");
   const recording = sharedRecording();
+  if (!isCovered(repoPathOf(file))) {
+    if (recording && recordingRequested) {
+      recording.announce((await recording.settle(true)).map(({ outcome }) => outcome));
+    }
+    return;
+  }
   const settled = recording ? await recording.settle(recordingRequested) : [];
   if (recording && recordingRequested) {
     recording.announce(settled.map(({ outcome }) => outcome));

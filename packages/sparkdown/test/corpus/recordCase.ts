@@ -71,16 +71,21 @@ export const storyUnrecordableReason = (story: CorpusStory): string | null => {
 const shown = (value: unknown): string =>
   value === undefined ? "nothing" : JSON.stringify(typeof value === "string" ? stripStyleCodes(value) : value);
 
-export const recordCase = (
+export type JudgedCase =
+  | { readonly kind: "unrecordable"; readonly reason: string }
+  | {
+      readonly kind: "recordable";
+      readonly corpusCase: CorpusCase;
+      readonly exemption: Exemption | null;
+      readonly addExemption: (() => void) | null;
+    };
+
+export const judgeCase = (
   corpusRoot: string,
   story: CorpusStory,
   identity: CaseIdentity,
   oracle: LuauOracle | null = null,
-): RecordOutcome => {
-  const id = caseIdOf(identity);
-  if (existsSync(caseFolder(corpusRoot, identity))) {
-    throw new CaseExistsError(caseExistsMessage(corpusRoot, identity));
-  }
+): JudgedCase => {
   const recorded: CorpusCase = {
     area: identity.area,
     name: identity.name,
@@ -96,15 +101,11 @@ export const recordCase = (
     expected: story.records,
   };
   if (plainLuauOf(recorded) === null) {
-    const files = caseFilesOf(recorded);
-    replayCase(parseCase(recorded, files));
-    writeCaseFiles(corpusRoot, recorded, files);
-    return { kind: "written", id };
+    return { kind: "recordable", corpusCase: recorded, exemption: null, addExemption: null };
   }
   if (oracle === null) {
     return {
       kind: "unrecordable",
-      id,
       reason: "its script is plain Luau, which is checked against the official Luau VM, and this recording has no oracle",
     };
   }
@@ -112,26 +113,20 @@ export const recordCase = (
   if (verdict.kind === "unrestatable") {
     return {
       kind: "unrecordable",
-      id,
       reason: `its script is plain Luau and the VM differs from Luau in a way a case cannot restate: ${verdict.reason}`,
     };
   }
   if (verdict.kind !== "differs") {
-    const files = caseFilesOf(recorded);
-    replayCase(parseCase(recorded, files));
-    writeCaseFiles(corpusRoot, recorded, files);
-    return { kind: "written", id };
+    return { kind: "recordable", corpusCase: recorded, exemption: null, addExemption: null };
   }
   const { field, expected, actual } = verdict.difference;
   const difference = `at step ${verdict.step}, field ${field}, Luau gives ${shown(expected)} and the TypeScript VM gives ${shown(actual)}`;
   if (oracle.ticket === null) {
     return {
       kind: "unrecordable",
-      id,
       reason: `its script is plain Luau and differs from Luau (${difference}); record it again with SPARKDOWN_CORPUS_LUAU_TICKET naming the ticket that tracks the difference`,
     };
   }
-  const corrected: CorpusCase = { ...recorded, expected: verdict.expected };
   const exemption: Exemption = {
     case: identity.name,
     step: verdict.step,
@@ -139,19 +134,53 @@ export const recordCase = (
     reason: `The TypeScript VM differs from Luau: ${difference}.`,
     ticket: oracle.ticket,
   };
-  const files = caseFilesOf(corrected);
-  replayExemptedCase(parseCase(corrected, files), exemption);
-  let addExemption: () => void;
   try {
-    addExemption = exemptionAdder(corpusRoot, identity.area, exemption);
+    return {
+      kind: "recordable",
+      corpusCase: { ...recorded, expected: verdict.expected },
+      exemption,
+      addExemption: exemptionAdder(corpusRoot, identity.area, exemption),
+    };
   } catch (error) {
     return {
       kind: "unrecordable",
-      id,
       reason: `its script is plain Luau and differs from Luau (${difference}), and its exemption cannot be listed: ${(error as Error).message}`,
     };
   }
-  writeCaseFiles(corpusRoot, corrected, files);
-  addExemption();
+};
+
+export const writeJudgedCase = (
+  corpusRoot: string,
+  judged: Extract<JudgedCase, { kind: "recordable" }>,
+): RecordOutcome => {
+  const { corpusCase, exemption, addExemption } = judged;
+  const id = caseIdOf(corpusCase);
+  if (existsSync(caseFolder(corpusRoot, corpusCase))) {
+    throw new CaseExistsError(caseExistsMessage(corpusRoot, corpusCase));
+  }
+  const files = caseFilesOf(corpusCase);
+  if (exemption === null) {
+    replayCase(parseCase(corpusCase, files));
+    writeCaseFiles(corpusRoot, corpusCase, files);
+    return { kind: "written", id };
+  }
+  replayExemptedCase(parseCase(corpusCase, files), exemption);
+  writeCaseFiles(corpusRoot, corpusCase, files);
+  addExemption?.();
   return { kind: "exempted", id, exemption };
+};
+
+export const recordCase = (
+  corpusRoot: string,
+  story: CorpusStory,
+  identity: CaseIdentity,
+  oracle: LuauOracle | null = null,
+): RecordOutcome => {
+  if (existsSync(caseFolder(corpusRoot, identity))) {
+    throw new CaseExistsError(caseExistsMessage(corpusRoot, identity));
+  }
+  const judged = judgeCase(corpusRoot, story, identity, oracle);
+  return judged.kind === "unrecordable"
+    ? { kind: "unrecordable", id: caseIdOf(identity), reason: judged.reason }
+    : writeJudgedCase(corpusRoot, judged);
 };
