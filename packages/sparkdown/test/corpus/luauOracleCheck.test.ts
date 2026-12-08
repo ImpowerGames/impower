@@ -241,3 +241,40 @@ describe("recording a plain-Luau case", () => {
     ]);
   });
 });
+
+describe("recording several plain-Luau cases that differ from Luau", () => {
+  const corpusRoot = mkdtempSync(join(tmpdir(), "corpus-oracle-several-"));
+  const first = new CaseRecorder(corpusRoot);
+  const again = new CaseRecorder(corpusRoot);
+
+  afterAll(() => {
+    rmSync(corpusRoot, { recursive: true, force: true });
+  });
+
+  const play = (snippet: string, context: Parameters<typeof recordedStory>[2]) => {
+    for (const recorder of [first, again]) {
+      const { story } = recordedStory(new Map([[MAIN_FILE, wrapConformanceSource(snippet)]]), "luau", context, recorder);
+      story.ContinueMaximally();
+    }
+  };
+
+  test("a first test whose print differs from Luau's", (context) => {
+    play('print("p", 5)', context);
+  });
+
+  test("a second test whose print differs from Luau's", (context) => {
+    play('print("q", 6)', context);
+  });
+
+  test("lists an exemption for each case it records, and records none of them again", () => {
+    first.useOracle({ vm, ticket: "I-7" });
+    expect(first.finish().map((outcome) => outcome.kind)).toEqual(["exempted", "exempted"]);
+    const area = "luau-oracle-check";
+    expect([...readExemptions(corpusRoot).keys()].sort()).toEqual([
+      `${area}/a-first-test-whose-print-differs-from-luau-s`,
+      `${area}/a-second-test-whose-print-differs-from-luau-s`,
+    ]);
+    again.useOracle({ vm, ticket: "I-7" });
+    expect(again.finish().map((outcome) => outcome.kind)).toEqual(["exists", "exists"]);
+  });
+});

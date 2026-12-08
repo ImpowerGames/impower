@@ -18,8 +18,6 @@ const tracked = execFileSync("git", ["ls-files", "-z", "--", "*.sd"], {
 
 const TOKEN_CHANGES_UNDER_TICKET: Readonly<Record<string, string>> = {
   "corpus/cases/luau-upstream/closure/main.sd": "I-3270",
-  "corpus/cases/luau-upstream/stringinterp/main.sd": "I-3269",
-  "corpus/cases/luau-upstream/tables/main.sd": "I-3269",
 };
 
 test("the corpus holds the tracked scripts", () => {

@@ -77,7 +77,6 @@ export type JudgedCase =
       readonly kind: "recordable";
       readonly corpusCase: CorpusCase;
       readonly exemption: Exemption | null;
-      readonly addExemption: (() => void) | null;
     };
 
 export const judgeCase = (
@@ -101,7 +100,7 @@ export const judgeCase = (
     expected: story.records,
   };
   if (plainLuauOf(recorded) === null) {
-    return { kind: "recordable", corpusCase: recorded, exemption: null, addExemption: null };
+    return { kind: "recordable", corpusCase: recorded, exemption: null };
   }
   if (oracle === null) {
     return {
@@ -117,7 +116,7 @@ export const judgeCase = (
     };
   }
   if (verdict.kind !== "differs") {
-    return { kind: "recordable", corpusCase: recorded, exemption: null, addExemption: null };
+    return { kind: "recordable", corpusCase: recorded, exemption: null };
   }
   const { field, expected, actual } = verdict.difference;
   const difference = `at step ${verdict.step}, field ${field}, Luau gives ${shown(expected)} and the TypeScript VM gives ${shown(actual)}`;
@@ -135,25 +134,21 @@ export const judgeCase = (
     ticket: oracle.ticket,
   };
   try {
-    return {
-      kind: "recordable",
-      corpusCase: { ...recorded, expected: verdict.expected },
-      exemption,
-      addExemption: exemptionAdder(corpusRoot, identity.area, exemption),
-    };
+    exemptionAdder(corpusRoot, identity.area, exemption);
   } catch (error) {
     return {
       kind: "unrecordable",
       reason: `its script is plain Luau and differs from Luau (${difference}), and its exemption cannot be listed: ${(error as Error).message}`,
     };
   }
+  return { kind: "recordable", corpusCase: { ...recorded, expected: verdict.expected }, exemption };
 };
 
 export const writeJudgedCase = (
   corpusRoot: string,
   judged: Extract<JudgedCase, { kind: "recordable" }>,
 ): RecordOutcome => {
-  const { corpusCase, exemption, addExemption } = judged;
+  const { corpusCase, exemption } = judged;
   const id = caseIdOf(corpusCase);
   if (existsSync(caseFolder(corpusRoot, corpusCase))) {
     throw new CaseExistsError(caseExistsMessage(corpusRoot, corpusCase));
@@ -164,9 +159,10 @@ export const writeJudgedCase = (
     writeCaseFiles(corpusRoot, corpusCase, files);
     return { kind: "written", id };
   }
+  const addExemption = exemptionAdder(corpusRoot, corpusCase.area, exemption);
   replayExemptedCase(parseCase(corpusCase, files), exemption);
   writeCaseFiles(corpusRoot, corpusCase, files);
-  addExemption?.();
+  addExemption();
   return { kind: "exempted", id, exemption };
 };
 

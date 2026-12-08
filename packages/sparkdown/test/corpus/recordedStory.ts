@@ -96,6 +96,16 @@ export class CaseRecorder {
       ordinals.set(test, ordinal);
       return { test, story, layer, ordinal, reason: testUnrecordableReason(test) ?? storyUnrecordableReason(story) };
     });
+    const heldByFile = new Map<string, Map<string, string[]>>();
+    const heldFrom = (test: RecordedTest): readonly string[] => {
+      const file = repoPathOf(test.file);
+      let held = heldByFile.get(file);
+      if (!held) {
+        held = casesRecordedFrom(this.corpusRoot, areaOfTestFile(test.file.filepath), file);
+        heldByFile.set(file, held);
+      }
+      return held.get(titlesOf(test).join(" > ")) ?? [];
+    };
     const judgements = new Map<CorpusStory, { readonly id: string; readonly judged: JudgedCase }>();
     let recording = new Set<RecordedTest>();
     let identities: CaseIdentity[] = [];
@@ -120,7 +130,7 @@ export class CaseRecorder {
       stories.forEach((story, index) => {
         const identity = identities[index]!;
         const id = caseIdOf(identity);
-        if (story.reason !== null || judgements.get(story.story)?.id === id) {
+        if (story.reason !== null || heldFrom(story.test).length > 0 || judgements.get(story.story)?.id === id) {
           return;
         }
         const judged = judgeCase(this.corpusRoot, story.story, identity, this._oracle);
@@ -135,16 +145,6 @@ export class CaseRecorder {
       }
     }
     const owners = new Map<string, RecordedTest>();
-    const heldByFile = new Map<string, Map<string, string[]>>();
-    const heldFrom = (test: RecordedTest): readonly string[] => {
-      const file = repoPathOf(test.file);
-      let held = heldByFile.get(file);
-      if (!held) {
-        held = casesRecordedFrom(this.corpusRoot, areaOfTestFile(test.file.filepath), file);
-        heldByFile.set(file, held);
-      }
-      return held.get(titlesOf(test).join(" > ")) ?? [];
-    };
     for (const [index, { test, story, reason }] of stories.entries()) {
       const identity = identities[index]!;
       const id = caseIdOf(identity);
