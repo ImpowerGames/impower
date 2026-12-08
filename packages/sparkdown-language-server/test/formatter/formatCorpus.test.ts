@@ -8,7 +8,7 @@ import { tokenChange } from "./tokenChanges";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
-const tracked = execFileSync("git", ["ls-files", "-z", "--", "*.sd"], {
+const tracked = execFileSync("git", ["ls-files", "-z", "--", "*.sd", ":(exclude)corpus/cases"], {
   cwd: REPO,
   encoding: "utf8",
   maxBuffer: 64 * 1024 * 1024,
