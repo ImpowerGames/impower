@@ -6,7 +6,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { runHandoff as actualRunHandoff, checkCrossVendor } from "../../scripts/agent-handoff.mjs";
-import { readReviewerDefaults, resolveReviewer, applyResolvedReviewer, validateReviewerDefaults, usageLimitWindowMs, modelId, canonicalPlanModels, readUsageLimits } from "../../scripts/reviewer-defaults.mjs";
+import { readReviewerDefaults, resolveReviewer, applyResolvedReviewer, validateReviewerDefaults, usageLimitWindowMs, modelId, canonicalPlanModels, readUsageLimits, writerEfforts } from "../../scripts/reviewer-defaults.mjs";
 import { readRepos } from "../../repos.mjs";
 
 const reposDir = fs.mkdtempSync(path.join(os.tmpdir(), "impower-repos-off-"));
@@ -70,7 +70,10 @@ for (const [effort, field] of [["low", "Low"], ["medium", "Medium"], ["high", "H
 const ceiling = resolveReviewer({ writer: "claude-opus-5-5", writerEffort: "max" }, root, { setting: windows });
 assert.deepEqual([ceiling.writerEffort, ceiling.reviewerEffort, ceiling.effortCeiling, ceiling.writerFamily, ceiling.reviewerFamily, ceiling.tier], ["max", "xhigh", "xhigh", "opus", "neon", "middle"], "the selection records both efforts and the reviewer family's ceiling");
 assert.equal(resolveReviewer({ writer: "claude-opus-5-5", writerEffort: "high" }, root, { setting: windows }).effortCeiling, undefined, "no ceiling is recorded when the efforts match");
-assert.throws(() => pick("gemini-4-carbon", "xhigh"), /Writer family carbon runs at low, medium, high, not xhigh/);
+assert.throws(() => pick("gemini-4-carbon", "xhigh"), /Supply writerEffort for gemini-4-carbon \(low, medium, high\)/);
+assert.deepEqual(writerEfforts("gemini-4-carbon"), ["low", "medium", "high"], "a writer's efforts come from its family in the table, for the orchestrator and route preflight too");
+assert.deepEqual(writerEfforts("gpt-6.2-sol"), ["low", "medium", "high", "xhigh", "max", "ultra"]);
+assert.deepEqual(writerEfforts("gpt-7-unlisted"), ["low", "medium", "high", "xhigh", "max", "ultra"], "a model the table does not list takes its vendor's efforts");
 assert.throws(() => pick("claude-opus-5-5", "ultra"), /writerEffort for claude-opus-5-5 \(low, medium, high, xhigh, max\)/);
 console.log("PASS: the reviewer runs at the writer's effort within its family's ceiling, older ids and context suffixes resolve through their families, and ticket Effort sets only the writer's effort");
 
@@ -89,7 +92,9 @@ console.log("PASS: the reviewer runs at the writer's effort within its family's 
   }
   const neighbour = resolve(["gemini", "codex"]);
   assert.deepEqual([neighbour.reviewer, neighbour.reviewerEffort, neighbour.sameVendor], ["claude-sonnet-5-5", "high", true], "evidence for both other vendors takes the same-vendor neighbour");
-  assert.equal(resolve(["codex"], { platform: "linux" }).reviewer, "claude-sonnet-5-5", "on Linux the codex evidence alone reaches the neighbour, since Gemini has no route there");
+  assert.throws(() => resolve(["codex"], { platform: "linux" }), /No cross-vendor reviewer for claude-opus-5-5 here: a Gemini reviewer has no linux route .*codex is blocked by a usage limit .*needs usage-limit evidence for both gemini and codex, so name the reviewer the user asked for with sameVendorAuthorization/, "on Linux the codex evidence alone does not reach the same-vendor neighbour, since Gemini has no evidence, only no route");
+  assert.throws(() => resolveReviewer({ writer: "gpt-6.2-sol", writerEffort: "high" }, root, { setting: { platform: "win32", coordinatorPosts: true } }), /No cross-vendor reviewer for gpt-6.2-sol here: a coordinator-posted report runs a native Codex reviewer only, so a Claude reviewer has no route there; a Gemini reviewer has no coordinator-posted route/, "a Codex writer whose report the coordinator posts has no cross-vendor route, and says so before launch");
+  assert.equal(resolveReviewer({ writer: "claude-opus-5-5", writerEffort: "high" }, root, { setting: { platform: "win32", coordinatorPosts: true } }).reviewer, "gpt-6.2-sol", "a Claude writer whose report the coordinator posts takes Codex, the transport that mode runs");
   assert.equal(resolveReviewer({ writer: "gemini-4-neon", writerEffort: "low" }, root, { usageLimits: [limit("claude")], setting: { platform: "linux" } }).reviewer, "gpt-6.2-sol", "a Gemini writer's second vendor is Codex");
   assert.equal(resolveReviewer({ writer: "claude-opus-5-5", writerEffort: "medium", reviewer: "gpt-6.2-astra" }, root).reviewer, "gpt-6.2-astra", "a named reviewer overrides the table");
   assert.equal(resolveReviewer({ writer: "claude-opus-5-5", writerEffort: "medium", reviewer: "gpt-6.2-astra" }, root).resolved, false);
@@ -260,6 +265,9 @@ try {
   await refused({ writer: "claude-fixture-two", writerEffort: "medium", usageLimitJournal: blockedJournal("blocked-credential", "401 Unauthorized: Incorrect API key provided", { model: "gemini-fixture-two" }) }, /does not end blocked by a usage limit \(401 Unauthorized/, "a rejected credential is not a usage limit");
   await refused({ writer: "claude-fixture-two", writerEffort: "medium", usageLimitJournal: blockedJournal("blocked-stale", limitReason, { model: "gemini-fixture-two", time: new Date(Date.now() - usageLimitWindowMs - 60000).toISOString() }) }, /more than 6 hours ago/, "a stale usage limit is retried, not assumed");
   await refused({ writer: "claude-fixture-two", writerEffort: "medium", usageLimitJournal: claudeLimited }, /records no cross-vendor reviewer launch/, "a limit on the writer's own vendor is not evidence");
+  const adjudicatorLimited = path.join(jobs, "blocked-adjudicator.jsonl");
+  fs.writeFileSync(adjudicatorLimited, [{ event: "launching", index: 0, role: "review", model: "gemini-fixture-two" }, { event: "completed", index: 0 }, { event: "launching", index: 1, role: "adjudicate", model: "claude-fixture-two" }, { event: "blocked", reason: limitReason, time: new Date().toISOString() }].map((entry) => JSON.stringify(entry)).join("\n") + "\n");
+  await refused({ writer: "claude-fixture-two", writerEffort: "medium", usageLimitJournal: adjudicatorLimited }, /records no cross-vendor reviewer launch as the step it ends on \(adjudicate claude-fixture-two\)/, "a limit on a later step of the writer's vendor is not evidence against the reviewer that completed before it");
   await refused({ writer: "claude-fixture-two", writerEffort: "medium", usageLimitJournal: path.join(jobs, "absent.jsonl") }, /is unreadable/, "a missing journal is refused");
   await refused({ writer: "claude-fixture-two", writerEffort: "medium", usageLimitJournal: path.join(os.tmpdir(), "outside.jsonl") }, /Review job paths must lie under/, "evidence outside the job root is refused");
   await refused({ writer: "claude-fixture-two", writerEffort: "medium", usageLimitJournal: [geminiLimited, blockedJournal("blocked-gemini-again", limitReason, { model: "gemini-fixture-one" })] }, /two journals for gemini/, "one journal per vendor");
@@ -288,6 +296,8 @@ try {
     assert.equal(readUsageLimits({ writer: "claude-w", usageLimitJournal: blockedJournal("blocked-wording", reason, { model: "gpt-r" }) }, jobs)[0].vendor, "codex", `a usage limit is recognised: ${reason}`);
   }
   assert.equal(checkCrossVendor({ writer: "writer-test", reviewer: "reviewer-test" }, scratch), undefined, "routes of neither known vendor are not judged");
+  assert.throws(() => checkCrossVendor({ writer: "claude-fixture-two", reviewer: "claude-fixture-one", usageLimitJournal: codexLimited }, jobs, Date.now(), { platform: "linux" }), /no usage-limit evidence for gemini \(a Gemini reviewer has no linux route .*so no evidence can exist for it here\)/, "on Linux a named same-vendor reviewer still needs evidence for Gemini, which has no route there, or the user's request");
+  assert.throws(() => checkCrossVendor({ writer: "gpt-fixture-one", reviewer: "gpt-fixture-two" }, jobs, Date.now(), { platform: "win32", coordinatorPosts: true }), /launch the cross-vendor default first/, "both other vendors lacking a route is not evidence for a same-vendor reviewer");
   console.log("PASS: usage-limit journals move the resolved reviewer along the vendor order and gate a named same-vendor reviewer on evidence for both other vendors or the user's request");
 
   const probeBlocked = async (mode) => {

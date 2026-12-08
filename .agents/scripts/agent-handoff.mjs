@@ -1141,16 +1141,15 @@ export function checkCrossVendor(config, root, now = Date.now(), setting = {}) {
     if (evidence !== undefined) throw new Error("Supply usageLimitJournal or sameVendorAuthorization, not both");
     return { sameVendorAuthorization: authorization };
   }
-  const refuse = (why) => new Error(`Reviewer ${config.reviewer} shares the writer's vendor, which is allowed only when both other vendors are blocked by a usage limit or have no route here, or on the user's explicit request carried in sameVendorAuthorization: ${why}`);
+  const refuse = (why) => new Error(`Reviewer ${config.reviewer} shares the writer's vendor, which is allowed only when both other vendors are blocked by a usage limit, or on the user's explicit request carried in sameVendorAuthorization: ${why}`);
   const others = reviewerVendorNames.filter((name) => name !== vendor);
-  const noRoute = others.map((name) => [name, routeUnavailable(name, setting)]).filter(([, detail]) => detail);
-  if (evidence === undefined && noRoute.length < others.length) throw refuse("launch the cross-vendor default first and, if its journal ends blocked by a usage limit, supply that journal's absolute path as usageLimitJournal");
+  if (evidence === undefined) throw refuse("launch the cross-vendor default first and, if its journal ends blocked by a usage limit, supply that journal's absolute path as usageLimitJournal");
   let usageLimits;
   try { usageLimits = readUsageLimits(config, root, now); }
   catch (error) { throw refuse(error.message); }
-  const missing = others.find((name) => !usageLimits.some((entry) => entry.vendor === name) && !noRoute.some(([unrouted]) => unrouted === name));
-  if (missing) throw refuse(`no usage-limit evidence for ${missing}; a named same-vendor reviewer needs evidence for each other vendor that has a route here`);
-  return { usageLimits, ...(noRoute.length ? { noRoute: Object.fromEntries(noRoute) } : {}) };
+  const missing = others.find((name) => !usageLimits.some((entry) => entry.vendor === name));
+  if (missing) throw refuse(`no usage-limit evidence for ${missing}${routeUnavailable(missing, setting) ? ` (${routeUnavailable(missing, setting)}, so no evidence can exist for it here)` : ""}; a named same-vendor reviewer needs evidence for both other vendors`);
+  return { usageLimits };
 }
 
 export async function probeReviewerRoute(step, args, { cwd, env, timeoutMs = 120000, onUnconfirmedExit = () => {} }) {

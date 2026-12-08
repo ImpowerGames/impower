@@ -1,6 +1,6 @@
 # Default reviewer routes
 
-Every launcher plan supplies `writer` and `writerEffort` read from the runner, not from the model's own description of itself; the launcher and the supervised route refuse a plan without a valid `writerEffort` (`low`, `medium`, `high`, `xhigh` or `max`, and also `ultra` for a Codex writer). When the plan omits `reviewer`, the launcher resolves it from the repository's defaults table.
+Every launcher plan supplies `writer` and `writerEffort` read from the runner, not from the model's own description of itself; the launcher and the supervised route refuse a plan without a valid `writerEffort`: one of the writer family's efforts in the table below, or, for a model the table does not list, `low`, `medium`, `high`, `xhigh` or `max`, and also `ultra` for a Codex writer. The orchestrator and the writer route preflight check writer efforts the same way. When the plan omits `reviewer`, the launcher resolves it from the repository's defaults table.
 
 ## Discover the writer's model and effort
 
@@ -30,9 +30,9 @@ A family name is accepted wherever a plan names a model: `writer`, `reviewer` an
 
 1. The writer is found by id or family name; an older id resolves through its family. A writer in no family is refused with the list of known families.
 2. `writerEffort` must be an effort the writer's family runs at as a writer.
-3. The reviewer vendor is the first vendor in the writer vendor's order that has neither usage-limit evidence nor a missing route here. A Gemini reviewer has no route on Linux or with coordinator-posted reports ([ImpowerGames/impower-internal#3217](https://github.com/ImpowerGames/impower-internal/issues/3217)) and none on the supervised route ([ImpowerGames/impower-internal#3218](https://github.com/ImpowerGames/impower-internal/issues/3218)).
+3. The reviewer vendor is the first vendor in the writer vendor's order that has neither usage-limit evidence nor a missing route here. A Gemini reviewer has no route on Linux or with coordinator-posted reports ([ImpowerGames/impower-internal#3217](https://github.com/ImpowerGames/impower-internal/issues/3217)) and none on the supervised route ([ImpowerGames/impower-internal#3218](https://github.com/ImpowerGames/impower-internal/issues/3218)). A Claude reviewer has no route with coordinator-posted reports, which run a native Codex reviewer only.
 4. The reviewer family is that vendor's family in the writer's tier.
-5. When both other vendors are skipped, the reviewer is the writer's own vendor's family in the tier's same-vendor neighbour.
+5. When both other vendors are skipped for usage-limit evidence, the reviewer is the writer's own vendor's family in the tier's same-vendor neighbour. When they are skipped and either has no route here, the resolver refuses and names each reason: a missing route is no evidence of a limit, so the same-vendor reviewer then needs the user's request (below), a setting where that vendor has a route, or the limit's reset.
 6. The reviewer runs at the writer's effort, or, when its family lacks that effort, at the highest effort the family supports below it, in the order `low`, `medium`, `high`, `xhigh`, `max`, `ultra`.
 7. The reviewer route is the reviewer family's newest id.
 
@@ -50,7 +50,7 @@ The first vendor in the order is always launched first. When its probe or run en
 
 An explicit `reviewer` bypasses the table and is used unchanged; combining it with `reviewerEffort` is refused, since the explicit step's own arguments select the effort (a Codex step carries `--model <route>`, `-c model_reasoning_effort="<effort>"` and matching step `model` and `effort` fields, and a Gemini step `--model <route> --effort <effort>`, as [runner review](runner-review.md) describes), and `reviewer: null` is refused rather than read as a request for the default. A named reviewer of either other vendor overrides the order without evidence; the caller may choose a stronger reviewer than the default when the change is riskier than its ticket label.
 
-A named reviewer of the writer's own vendor needs, for each other vendor, usage-limit evidence in `usageLimitJournal` or no route here; the `launching` row records them as `sameVendor.usageLimits` and `sameVendor.noRoute`. The user's explicit request for a same-vendor reviewer, carried verbatim in `sameVendorAuthorization`, takes the evidence's place and is recorded as `sameVendor.sameVendorAuthorization`. Both fields together, either field on a cross-vendor plan, and `sameVendorAuthorization` on a plan that leaves the reviewer to the defaults are refused.
+A named reviewer of the writer's own vendor needs usage-limit evidence in `usageLimitJournal` for both other vendors, whether or not either has a route here; the `launching` row records it as `sameVendor.usageLimits`. The user's explicit request for a same-vendor reviewer, carried verbatim in `sameVendorAuthorization`, takes the evidence's place and is recorded as `sameVendor.sameVendorAuthorization`. Both fields together, either field on a cross-vendor plan, and `sameVendorAuthorization` on a plan that leaves the reviewer to the defaults are refused.
 
 ## Launch shapes
 

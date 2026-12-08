@@ -10,15 +10,22 @@ const stripContext = (value) => value.replace(/\[[^\]]+\]$/, "");
 const contextOf = (value) => /\[[^\]]+\]$/.exec(value)?.[0] ?? "";
 const isClaude = (route) => route.startsWith("claude-");
 export const routeVendor = (route) => { const bare = stripContext(route); return isClaude(bare) ? "claude" : bare.startsWith("gpt-") ? "codex" : bare.startsWith("gemini-") ? "gemini" : null; };
-export const writerEfforts = (writer) => ["claude", "gemini"].includes(routeVendor(writer)) ? efforts : [...efforts, "ultra"];
+const moduleRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const vendorWriterEfforts = (writer) => ["claude", "gemini"].includes(routeVendor(writer)) ? efforts : [...efforts, "ultra"];
+export function writerEfforts(writer, root = moduleRoot) {
+  let defaults;
+  try { defaults = readReviewerDefaults(root); }
+  catch (error) { if (error.code === "ENOENT") return vendorWriterEfforts(writer); throw error; }
+  return familyOf(defaults, writer)?.writerEfforts ?? vendorWriterEfforts(writer);
+}
 export const usageLimitPattern = /hit your .*limit|usage limit|rate limit|too many requests|\b429\s+too many|(status|http|error)\W{0,3}429\b|quota exceeded|exceeded .*quota|resource_exhausted/i;
 export const usageLimitWindowMs = 6 * 60 * 60 * 1000;
 export const geminiLinuxFollowUp = "ImpowerGames/impower-internal#3217";
 export const geminiSupervisedFollowUp = "ImpowerGames/impower-internal#3218";
 
-export function checkWriterEffort(writer, writerEffort) {
+export function checkWriterEffort(writer, writerEffort, root) {
   if (typeof writer !== "string" || !writer) throw new Error("Supply the writer route");
-  const allowed = writerEfforts(writer);
+  const allowed = writerEfforts(writer, root);
   if (!allowed.includes(writerEffort)) throw new Error(`Supply writerEffort for ${writer} (${allowed.join(", ")})`);
 }
 
@@ -111,6 +118,7 @@ export function canonicalPlanModels(plan, root) {
 }
 
 export function routeUnavailable(vendor, { platform = process.platform, supervised = false, coordinatorPosts = false } = {}) {
+  if (vendor === "claude" && coordinatorPosts) return "a coordinator-posted report runs a native Codex reviewer only, so a Claude reviewer has no route there";
   if (vendor !== "gemini") return null;
   if (platform !== "win32") return `a Gemini reviewer has no ${platform} route (${geminiLinuxFollowUp})`;
   if (coordinatorPosts) return `a Gemini reviewer has no coordinator-posted route (${geminiLinuxFollowUp})`;
@@ -130,9 +138,11 @@ export function readUsageLimitEvidence(journal, writerVendor, root, now = Date.n
   let rows;
   try { rows = fs.readFileSync(journal, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)); }
   catch (error) { throw refuse(`is unreadable (${error.message})`); }
-  const launch = rows.findLastIndex((row) => row.event === "launching" && row.role === "review" && ![null, writerVendor].includes(routeVendor(String(row.model ?? ""))));
-  if (launch < 0) throw refuse("records no cross-vendor reviewer launch");
-  const blocked = rows.slice(launch + 1).find((row) => row.event === "blocked");
+  const blockedAt = rows.findLastIndex((row) => row.event === "blocked");
+  const launch = rows.slice(0, blockedAt < 0 ? rows.length : blockedAt).findLastIndex((row) => row.event === "launching");
+  const launched = rows[launch];
+  if (!launched || launched.role !== "review" || [null, writerVendor].includes(routeVendor(String(launched.model ?? "")))) throw refuse(`records no cross-vendor reviewer launch${launched ? ` as the step it ends on (${launched.role} ${launched.model})` : ""}`);
+  const blocked = rows[blockedAt];
   if (!blocked || !usageLimitPattern.test(blocked.reason ?? "")) throw refuse(`does not end blocked by a usage limit${blocked ? ` (${String(blocked.reason).slice(0, 200)})` : ""}; any other failure is fixed or reported, not reviewed around`);
   const age = now - Date.parse(blocked.time);
   if (!(age >= 0 && age <= usageLimitWindowMs)) throw refuse(`was blocked at ${blocked.time}, more than ${usageLimitWindowMs / 3600000} hours ago; launch that vendor's reviewer again`);
@@ -151,7 +161,7 @@ export function readUsageLimits(config, root, now = Date.now()) {
 }
 
 export function resolveReviewer(config, root, { usageLimits = [], setting = {} } = {}) {
-  checkWriterEffort(config.writer, config.writerEffort);
+  checkWriterEffort(config.writer, config.writerEffort, root);
   if (config.reviewer === null) throw new Error("Omit reviewer to use the defaults, or supply an explicit reviewer route");
   if (config.reviewer !== undefined) {
     if (config.reviewerEffort !== undefined) throw new Error("Remove reviewerEffort: a named reviewer's effort comes from its step's own arguments, and a resolved reviewer runs at the writer's effort within its family's ceiling");
@@ -163,7 +173,6 @@ export function resolveReviewer(config, root, { usageLimits = [], setting = {} }
   const { table } = defaults;
   const writerFamily = familyOf(defaults, config.writer);
   if (!writerFamily) throw new Error(`Writer ${config.writer} is not a known model id or family; known families: ${Object.keys(table.families).join(", ")}; supply an explicit reviewer for another writer`);
-  if (!writerFamily.writerEfforts.includes(config.writerEffort)) throw new Error(`Writer family ${writerFamily.name} runs at ${writerFamily.writerEfforts.join(", ")}, not ${config.writerEffort}`);
   const tierName = defaults.tierOf.get(writerFamily.name), tier = table.tiers[tierName];
   const writerVendor = writerFamily.vendor;
   const blocked = new Map(usageLimits.map((entry) => [entry.vendor, entry]));
@@ -178,6 +187,8 @@ export function resolveReviewer(config, root, { usageLimits = [], setting = {} }
     vendor = candidate;
     break;
   }
+  const unrouted = skipped.filter((skip) => skip.reason === "no-route");
+  if (!vendor && unrouted.length) throw new Error(`No cross-vendor reviewer for ${config.writer} here: ${skipped.map((skip) => skip.reason === "no-route" ? skip.detail : `${skip.vendor} is blocked by a usage limit (${skip.usageLimitJournal})`).join("; ")}. A same-vendor reviewer needs usage-limit evidence for both ${table.vendors[writerVendor].reviewerVendors.join(" and ")}, so name the reviewer the user asked for with sameVendorAuthorization, run where ${unrouted.map((skip) => skip.vendor).join(" and ")} has a route, or wait for the limit to reset`);
   const unused = usageLimits.filter((entry) => !skipped.some((skip) => skip.vendor === entry.vendor));
   if (unused.length) throw new Error(`usageLimitJournal ${unused.map((entry) => entry.usageLimitJournal).join(", ")} records a limit on ${unused.map((entry) => entry.vendor).join(", ")}, which this writer's vendor order does not reach: ${table.vendors[writerVendor].reviewerVendors.join(" then ")}; a later vendor is taken only once each earlier one is blocked`);
   const reviewerFamilyName = vendor ? tier.families[vendor] : table.tiers[tier.neighbour].families[writerVendor];
