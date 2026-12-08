@@ -1,4 +1,3 @@
-import type { StreamNode } from "../types/SparkleNode";
 import { droppedEntries } from "./layoutStreams";
 import { propSpan } from "./propSpan";
 
@@ -24,7 +23,7 @@ export function rebaseSparkleSpans(trees: unknown, lines: number, offset: number
     if (at) {
       move(at);
     }
-    for (const dropped of droppedEntries(record as StreamNode)) {
+    for (const dropped of droppedEntries(record)) {
       const span = propSpan(dropped);
       if (span) {
         move(span);

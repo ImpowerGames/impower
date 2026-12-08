@@ -6,6 +6,7 @@ import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler"
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 import type { StreamNode } from "../../src/compiler/types/SparkleNode";
 import { chooseCastTemplate, chooseTemplate, templateKinds } from "../../src/compiler/utils/layoutStreams";
+import { holdsLine } from "../../src/compiler/utils/variantLayouts";
 import { compileSource } from "./compileSnapshot";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -51,6 +52,19 @@ const NO_KIND =
   "This `template` takes no line: it carries no kind of line and holds no element named after one. Name the kind on it, as in `template.dialogue`, or put an element such as `dialogue { text }` inside it.";
 
 describe("a stream or a cast keeps only its template elements (#3206)", () => {
+  test("a built-in element written as a property directly inside a stream is dropped with the template form to write", () => {
+    expect(
+      warnings(`layout phone {
+  stream {
+    text = "stray"
+  }
+}
+`).filter((w) => w.includes("makes none")),
+    ).toEqual([
+      "3: A stream makes its entries only from `template` elements, so `text` makes none. Put it inside one: `template { text = … }`.",
+    ]);
+  });
+
   test("the stream's templates are its template children, and a non-template child is dropped with a warning naming the template form", () => {
     const source = `layout phone {
   stream {
@@ -118,6 +132,41 @@ layout phone {
 
   test("that template is reported as taking no line, and the one whose slot places the kind is not", () => {
     expect(warnings(source).filter((w) => w.endsWith(NO_KIND))).toEqual([`11: ${NO_KIND}`]);
+  });
+
+  test("a component nested in itself inside a template still places the kind its caller gives it", () => {
+    const nested = `component framed {
+  box { slot }
+}
+
+layout phone {
+  stream {
+    template.bubble { framed { framed { dialogue { text } } } }
+  }
+}
+`;
+    const { program } = compile(nested);
+    const stream = program.sparkle!.layouts!["phone"]!.children[0] as StreamNode;
+    expect(templateKinds(stream.templates[0]!, program.sparkle!.components!).has("dialogue")).toBe(true);
+    expect(warnings(nested).filter((w) => w.endsWith(NO_KIND))).toEqual([]);
+  });
+
+  test("a template declared in a component takes the kind its caller fills into the component's slot", () => {
+    const filled = `component thread {
+  stream {
+    template.bubble { slot.message }
+  }
+}
+
+layout phone {
+  thread {
+    fill.message { dialogue { text } }
+  }
+}
+`;
+    const { program } = compile(filled);
+    expect(warnings(filled).filter((w) => w.endsWith(NO_KIND))).toEqual([]);
+    expect(holdsLine(program.sparkle, "phone", "dialogue", {})).toBe(true);
   });
 
   test("a component call written directly inside a stream is told to go inside a template", () => {
@@ -339,19 +388,35 @@ describe("stream, cast and template are highlighted as built-in elements (#3206)
     const names: string[] = [];
     documents.tree(uri)!.iterate({
       enter: (node) => {
-        if (node.name === "BuiltinComponentName") names.push(text.slice(node.from, node.to));
+        if (node.name === "LuauSparkleEntryElementName") names.push(text.slice(node.from, node.to));
       },
     });
-    expect(names).toEqual(["stream", "template", "text", "cast", "template", "image"]);
+    expect(names).toEqual(["stream", "template", "cast", "template"]);
+  });
+
+  test("a property written `template = …` in a block is not an element and is not highlighted as one", () => {
+    const uri = "file:///main.sd";
+    const text = 'layout main {\n  frame {\n    template = "stray"\n  }\n}\n';
+    const documents = new SparkdownDocumentRegistry(["references"]);
+    documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
+    const named: string[] = [];
+    documents.tree(uri)!.iterate({
+      enter: (node) => {
+        if (node.name === "LuauSparkleEntryElementName" || node.name === "BuiltinComponentName") named.push(node.name);
+      },
+    });
+    expect(named).toEqual([]);
+    expect(layoutAst(text).main.children[0].children).toEqual([]);
   });
 
   test.each(["packages/sparkdown/language", "vscode-sparkdown/language"])(
     "the grammar generated into %s names them as built-in elements",
     (dir) => {
       const grammar = JSON.parse(readFileSync(resolve(HERE, "../../../..", dir, "sparkdown.language-grammar.json"), "utf8"));
-      const match: string = grammar.repository.BuiltinComponentName.match;
+      const match: string = grammar.repository.LuauSparkleEntryElementName.match;
       for (const name of ["stream", "cast", "template"]) {
         expect(match).toMatch(new RegExp(`[(|]${name}[|)]`));
+        expect(grammar.repository.BuiltinComponentName.match).not.toMatch(new RegExp(`[(|]${name}[|)]`));
       }
     },
   );

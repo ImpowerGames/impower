@@ -1,5 +1,5 @@
-import type { ComponentNode, ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/types/SparkleNode";
-import { chooseTemplate, type TemplateLabelOf } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
+import type { ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/types/SparkleNode";
+import { chooseTemplate, type ChooseTemplateOptions } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
 import type { Instructions } from "../../../core/types/Instructions";
 import { SPEAKER_TARGETS } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 
@@ -22,8 +22,7 @@ export function lineLabelled(
 export function streamTemplate(
   node: StreamNode,
   instructions: Instructions,
-  labelOf?: TemplateLabelOf,
-  components?: Readonly<Record<string, ComponentNode | undefined>>,
+  options: Omit<ChooseTemplateOptions, "anySpeaker"> = {},
 ): number {
   const lines = Object.keys(instructions.text ?? {}).filter(
     (target) => !target.startsWith("choice ") && !SPEAKER_TARGETS.includes(target),
@@ -36,6 +35,6 @@ export function streamTemplate(
       ...(instructions.variant ? { variant: instructions.variant } : {}),
       ...(speaker ? { speaker } : {}),
     },
-    { ...(labelOf ? { labelOf } : {}), ...(components ? { components } : {}) },
+    options,
   );
 }

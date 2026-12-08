@@ -90,7 +90,7 @@ import {
   streamSettingValueCompletions,
   TEMPLATE_ELEMENT,
   templatedElementCompletions,
-  templatedOwnerAt,
+  templatedOwnerOf,
   templateElementCompletion,
 } from "./streamElementHelp";
 import { presenceBlockDocumentation, SHOWING_DOCUMENTATION } from "./presenceBlockHelp";
@@ -2708,7 +2708,7 @@ const completionsAt = (
         completions,
         program,
         braceDefine.type,
-        templatedOwnerAt(document.getText(), documentCursorOffset),
+        templatedOwnerOf(braceBlock, read),
       );
       return buildCompletions();
     }

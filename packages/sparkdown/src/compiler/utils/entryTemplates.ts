@@ -1,6 +1,6 @@
 import type { SparkProgram } from "../types/SparkProgram";
 import type { BodyNode, ElementNode } from "../types/SparkleNode";
-import { droppedEntries, isTemplated, templateKinds } from "./layoutStreams";
+import { droppedEntries, isTemplated, templateKindsOf } from "./layoutStreams";
 import { controlFlowBodies } from "./layoutTree";
 
 type Sparkle = SparkProgram["sparkle"];
@@ -19,10 +19,19 @@ export interface EntryTemplateWarning {
   message: string;
 }
 
-export const notTemplate = (owner: string, head: string, component: boolean) =>
-  component
-    ? `A ${owner} makes its entries only from \`template\` elements, so \`${head}\` makes none. Put it inside one: \`template { ${head} { … } }\`.`
-    : `A ${owner} makes its entries only from \`template\` elements, so \`${head}\` makes none. Write \`template.${head}\`.`;
+export type DroppedForm = "element" | "component" | "property";
+
+export const notTemplate = (owner: string, head: string, form: DroppedForm) => {
+  const lead = `A ${owner} makes its entries only from \`template\` elements, so \`${head}\` makes none.`;
+  switch (form) {
+    case "component":
+      return `${lead} Put it inside one: \`template { ${head} { … } }\`.`;
+    case "property":
+      return `${lead} Put it inside one: \`template { ${head} = … }\`.`;
+    default:
+      return `${lead} Write \`template.${head}\`.`;
+  }
+};
 
 export const templateTakesNoLine = () =>
   "This `template` takes no line: it carries no kind of line and holds no element named after one. Name the kind on it, as in `template.dialogue`, or put an element such as `dialogue { text }` inside it.";
@@ -52,8 +61,8 @@ export function entryTemplateWarnings(
   };
   const template = (node: ElementNode, owner: string) => {
     if (owner === "stream") {
-      const taken = templateKinds(node, components);
-      if (![...taken].some((name) => kinds.has(name))) {
+      const taken = templateKindsOf(node, components);
+      if (!taken.readsCallerSlot && ![...taken.kinds].some((name) => kinds.has(name))) {
         warnings.push({ at: node, code: "template-kind", message: templateTakesNoLine() });
       }
     } else {
@@ -77,7 +86,11 @@ export function entryTemplateWarnings(
         warnings.push({
           at: dropped,
           code: "template-required",
-          message: notTemplate(node.tag, dropped.head, Object.hasOwn(components, dropped.tag)),
+          message: notTemplate(
+            node.tag,
+            dropped.head,
+            dropped.scalar ? "property" : Object.hasOwn(components, dropped.tag) ? "component" : "element",
+          ),
         });
       }
       node.templates.forEach((child) => template(child, node.tag));

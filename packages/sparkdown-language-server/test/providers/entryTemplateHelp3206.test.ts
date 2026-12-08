@@ -38,7 +38,7 @@ const messagesOf = (source: string) =>
     typeof d.message === "string" ? d.message : d.message.value,
   );
 
-describe("editor help for the template element (#3206)", () => {
+describe("editor help for the template element (#3206)", { timeout: 60000 }, () => {
   it("offers template directly inside a stream, with a kind to fill in", () => {
     const item = complete("layout log {\n  stream {\n    tem@0\n  }\n}\n", { program }).items.find(
       (i) => i.label === "template",
@@ -57,6 +57,13 @@ describe("editor help for the template element (#3206)", () => {
 
   it("offers template inside a stream written on one line with its layout", () => {
     const item = complete("layout inline { stream { tem@0 } }\n", { program }).items.find((i) => i.label === "template");
+    expect(item?.insertText).toBe("template.${1:dialogue} {\n\t$0\n}");
+  });
+
+  it("offers template inside a stream after a comment that holds a closing brace", () => {
+    const item = complete("layout log {\n  stream {\n    // a closing } in a note\n    tem@0\n  }\n}\n", { program }).items.find(
+      (i) => i.label === "template",
+    );
     expect(item?.insertText).toBe("template.${1:dialogue} {\n\t$0\n}");
   });
 

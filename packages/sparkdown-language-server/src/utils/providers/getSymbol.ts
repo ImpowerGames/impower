@@ -92,6 +92,7 @@ export const getSymbol = (
         n.name === "BuiltinComponentName" ||
         n.name === "CustomComponentName" ||
         n.name === "LuauSparkleElementName" ||
+        n.name === "LuauSparkleEntryElementName" ||
         n.name === "LuauSparkleClassName" ||
         n.name === "ComponentName" ||
         n.name === "PropertyName" ||

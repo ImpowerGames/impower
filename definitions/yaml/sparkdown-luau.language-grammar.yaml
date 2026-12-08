@@ -2056,6 +2056,7 @@ repository:
     beginCaptures:
       1:
         patterns:
+          - { include: "#LuauSparkleEntryElementName" }
           - { include: "#BuiltinComponentName" }
           - { include: "#LuauSparkleElementName" }
     patterns:
@@ -2385,6 +2386,13 @@ repository:
     tag: className
     name: entity.name.type.class.view.sd
     match: (.+)
+
+  LuauSparkleEntryElementName:
+    # lookaround: LuauSparkleElementName takes a longer element name that begins with one of these words (`stream_log`, `cast-list`, `template2`); the boundary leaves that name whole for it.
+    tag: definitionKeyword
+    name: keyword.other.component.builtin.name.sd
+    # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
+    match: "{{LUAU_NAME_START}}(template|stream|cast)(?![-_0-9\\p{L}]|[@][0-9_\\p{L}])"
 
   LuauSparkleElementPart:
     patterns:

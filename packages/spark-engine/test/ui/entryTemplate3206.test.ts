@@ -9,7 +9,7 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const MAIN = "file:///local/main.sd";
 
-const PICTURES = ["mia@happy", "sam@calm"].map((name) => ({
+const PICTURES = ["mia@happy", "mia@sad", "sam@calm"].map((name) => ({
   uri: `file:///${name}.png`,
   type: "image",
   name,
@@ -242,5 +242,60 @@ end
   test("a child of the cast that is not a template makes no entries", async () => {
     const { actors } = await run("      actor { portrait { image } }");
     expect(actors).toEqual([]);
+  });
+});
+
+describe("a saved cast entry follows its character's template (#3206)", () => {
+  const story = (templates: string[]) => `${CHARACTERS}
+layout main {
+  stage {
+    cast {
+      ${templates.join("\n      ")}
+    }
+  }
+}
+
+scene start
+  [[mia@happy]]
+  MIA: Before the save.
+  [[mia@sad]]
+  MIA: After the save.
+end
+`;
+  const DEFAULT = "template.actor { backdrop { image } }";
+  const MIA = "template.actor.mia #speaker=mia { portrait { image } }";
+  const portrait = (game: Game) =>
+    game.module.ui.casts
+      .entries("main")
+      .find((entry) => entry.speaker === "mia")
+      ?.image?.["portrait"]?.findLast((event) => event.control === "show" && event.assets?.length)?.assets;
+  const advanceTo = (game: Game, text: string) => {
+    for (let i = 0; i < 8 && (game.story.currentText ?? "").trim() !== text; i += 1) {
+      game.clickedToContinue();
+    }
+    expect((game.story.currentText ?? "").trim()).toBe(text);
+  };
+  const make = (templates: string[]) =>
+    new Game({
+      now: () => 0,
+      setTimeout: (() => 0) as never,
+      resolve: (path: string) => path,
+      fetch: async () => "",
+      log: () => {},
+      program: compile(story(templates)),
+    } as never);
+
+  test("a save made before the templates are reordered still updates the character's picture after loading", () => {
+    const original = make([DEFAULT, MIA]);
+    original.start();
+    advanceTo(original, "Before the save.");
+    expect(portrait(original)).toEqual(["mia@happy"]);
+    const saved = original.saveHere();
+    expect(saved).not.toBeNull();
+    const reordered = make([MIA, DEFAULT]);
+    expect(reordered.loadToResume(saved!.data)).toBe(true);
+    reordered.start();
+    advanceTo(reordered, "After the save.");
+    expect(portrait(reordered)).toEqual(["mia@sad"]);
   });
 });

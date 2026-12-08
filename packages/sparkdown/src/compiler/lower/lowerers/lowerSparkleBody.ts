@@ -829,7 +829,18 @@ function streamClearProps(container: SyntaxNode, ctx: LowerContext): SyntaxNode[
 function nonTemplateEntries(container: SyntaxNode, ctx: LowerContext): DroppedEntry[] {
   const found: DroppedEntry[] = [];
   for (const entry of sparkleBlockEntries(container)) {
-    if (entry.name !== "LuauSparkleElement" || isContinuation(entry, ctx)) {
+    if (isContinuation(entry, ctx)) {
+      continue;
+    }
+    if (entry.name === "LuauStructBlockProperty") {
+      const key = firstDescendant(entry, KEY_TOKEN_NAMES);
+      if (key?.name === "BuiltinComponentName") {
+        const tag = ctx.read(key.from, key.to).trim();
+        found.push(locateProp({ tag, head: tag, scalar: true as const }, bindingSpan(key.from, key.to, ctx)));
+      }
+      continue;
+    }
+    if (entry.name !== "LuauSparkleElement") {
       continue;
     }
     const name = sparkleElementParts(entry).name;

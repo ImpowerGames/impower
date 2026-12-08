@@ -1,6 +1,6 @@
 import type { SparkProgram } from "../types/SparkProgram";
 import type { BodyNode, ComponentNode, ElementNode, ForNode, IfNode, MatchNode, StreamNode } from "../types/SparkleNode";
-import { isCast, isTemplated } from "./layoutStreams";
+import { isCast, isTemplated, type TemplateCaller } from "./layoutStreams";
 
 type Sparkle = SparkProgram["sparkle"];
 
@@ -9,6 +9,7 @@ export interface LayoutTreeTemplate {
   index: number;
   choice: ElementNode;
   components: Readonly<Record<string, ComponentNode | undefined>>;
+  slots: TemplateCaller | undefined;
 }
 
 export interface LayoutTreeElement {
@@ -131,7 +132,7 @@ export function foldLayoutTree(
       }
       const cast = isCast(node);
       return node.templates.some((template, index) =>
-        element(template, { ...where, cast, template: { owner: node, index, choice: template, components } }),
+        element(template, { ...where, cast, template: { owner: node, index, choice: template, components, slots: where.slots } }),
       );
     }
     const component = Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;

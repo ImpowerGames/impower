@@ -2,7 +2,7 @@ import type { SparkProgram } from "../types/SparkProgram";
 import type { BodyNode, ElementNode, PropValue } from "../types/SparkleNode";
 import type { SparkRange } from "../types/SparkRange";
 import { controlFlowBodies, foldLayoutTree,walkLayoutTree, type LayoutTreeBranch, type LayoutTreeElement } from "./layoutTree";
-import { chooseTemplate, isTemplated } from "./layoutStreams";
+import { chooseTemplate, elementNames, isTemplated } from "./layoutStreams";
 import { propSpan } from "./propSpan";
 
 type Sparkle = SparkProgram["sparkle"];
@@ -33,10 +33,7 @@ const writtenLabel = (node: ElementNode, key: keyof LineLabels): string | null |
 export const limitsLine = (node: ElementNode): boolean =>
   limitsVariant(node) || Object.hasOwn(node.props ?? {}, "speaker");
 
-export const elementNames = (node: ElementNode): string[] =>
-  [node.tag, node.name, ...(node.classes ?? [])].filter(
-    (name): name is string => typeof name === "string" && name !== "",
-  );
+export { elementNames };
 
 export interface ShowsLineOptions {
   boundShows?: boolean;
@@ -53,8 +50,8 @@ export function showsLine(
     return false;
   }
   if (element.template) {
-    const { owner, index, components } = element.template;
-    return chooseTemplate(owner, [kind], line, { anySpeaker, components }) === index;
+    const { owner, index, components, slots } = element.template;
+    return chooseTemplate(owner, [kind], line, { anySpeaker, components, caller: slots }) === index;
   }
   const shows = (key: keyof LineLabels) => {
     const label = writtenLabel(element.node, key);

@@ -20,6 +20,7 @@ export type TemplateLabel = "variant" | "speaker";
 export interface DroppedEntry {
   tag: string;
   head: string;
+  scalar?: true;
 }
 
 const DROPPED_ENTRIES = Symbol("droppedEntries");
@@ -31,7 +32,7 @@ export function recordDroppedEntries(node: StreamNode, dropped: DroppedEntry[]):
   return node;
 }
 
-export const droppedEntries = (node: StreamNode): readonly DroppedEntry[] =>
+export const droppedEntries = (node: object): readonly DroppedEntry[] =>
   (node as { [DROPPED_ENTRIES]?: DroppedEntry[] })[DROPPED_ENTRIES] ?? [];
 
 export interface TemplateLine {
@@ -43,31 +44,50 @@ export type TemplateLabelOf = (template: ElementNode, key: TemplateLabel) => str
 
 type Components = Readonly<Record<string, ComponentNode | undefined>>;
 
-interface Caller {
-  fills: ReadonlyMap<string, BodyNode[]>;
-  outer: Caller | undefined;
+export interface TemplateCaller {
+  fills: ReadonlyMap<string, readonly BodyNode[]>;
+  slots: TemplateCaller | undefined;
+  stack: readonly string[];
 }
 
-const names = (node: ElementNode): string[] =>
+export const elementNames = (node: ElementNode): string[] =>
   [node.tag, node.name, ...(node.classes ?? [])].filter(
     (name): name is string => typeof name === "string" && name !== "",
   );
 
-const kindsByTemplate = new WeakMap<ElementNode, WeakMap<object, ReadonlySet<string>>>();
+export interface TemplateKinds {
+  kinds: ReadonlySet<string>;
+  readsCallerSlot: boolean;
+}
 
 const NO_COMPONENTS: Components = {};
 
-export function templateKinds(
+const NO_CALLER = {};
+
+const kindsByTemplate = new WeakMap<ElementNode, WeakMap<object, WeakMap<object, TemplateKinds>>>();
+
+export function templateKindsOf(
   template: ElementNode,
   components: Components = NO_COMPONENTS,
-): ReadonlySet<string> {
+  caller?: TemplateCaller,
+): TemplateKinds {
   let byComponents = kindsByTemplate.get(template);
-  const cached = byComponents?.get(components);
+  if (!byComponents) {
+    byComponents = new WeakMap();
+    kindsByTemplate.set(template, byComponents);
+  }
+  let byCaller = byComponents.get(components);
+  if (!byCaller) {
+    byCaller = new WeakMap();
+    byComponents.set(components, byCaller);
+  }
+  const cached = byCaller.get(caller ?? NO_CALLER);
   if (cached) {
     return cached;
   }
-  const found = new Set<string>(template.classes ?? []);
-  const visit = (nodes: readonly BodyNode[] | undefined, calls: readonly string[], caller?: Caller) => {
+  const kinds = new Set<string>(template.classes ?? []);
+  let readsCallerSlot = false;
+  const visit = (nodes: readonly BodyNode[] | undefined, stack: readonly string[], slots: TemplateCaller | undefined) => {
     for (const node of nodes ?? []) {
       if (node.kind === "element") {
         if (isTemplated(node)) {
@@ -75,26 +95,33 @@ export function templateKinds(
         }
         const component = Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;
         if (!component) {
-          names(node).forEach((name) => found.add(name));
-          visit(node.children, calls, caller);
-        } else if (!calls.includes(node.tag)) {
-          visit(component.children, [...calls, node.tag], { fills: fillsOf(node), outer: caller });
+          elementNames(node).forEach((name) => kinds.add(name));
+          visit(node.children, stack, slots);
+        } else if (!stack.includes(node.tag)) {
+          visit(component.children, [...stack, node.tag], { fills: fillsOf(node), slots, stack });
         }
       } else if (node.kind === "if" || node.kind === "match" || node.kind === "for") {
-        controlFlowBodies(node).forEach((body) => visit(body, calls, caller));
-      } else if (node.kind === "slot" && caller) {
-        visit(caller.fills.get(node.name ?? ""), calls, caller.outer);
+        controlFlowBodies(node).forEach((body) => visit(body, stack, slots));
+      } else if (node.kind === "slot") {
+        if (slots) {
+          visit(slots.fills.get(node.name ?? ""), slots.stack, slots.slots);
+        } else {
+          readsCallerSlot = true;
+        }
       }
     }
   };
-  visit(template.children, []);
-  if (!byComponents) {
-    byComponents = new WeakMap();
-    kindsByTemplate.set(template, byComponents);
-  }
-  byComponents.set(components, found);
-  return found;
+  visit(template.children, [], caller);
+  const result: TemplateKinds = { kinds, readsCallerSlot };
+  byCaller.set(caller ?? NO_CALLER, result);
+  return result;
 }
+
+export const templateKinds = (
+  template: ElementNode,
+  components?: Components,
+  caller?: TemplateCaller,
+): ReadonlySet<string> => templateKindsOf(template, components, caller).kinds;
 
 export const writtenTemplateLabel: TemplateLabelOf = (template, key) => {
   const prop = Object.hasOwn(template.props ?? {}, key) ? template.props[key] : undefined;
@@ -108,18 +135,19 @@ export interface ChooseTemplateOptions {
   labelOf?: TemplateLabelOf;
   anySpeaker?: boolean;
   components?: Components;
+  caller?: TemplateCaller;
 }
 
 export function chooseTemplate(
   node: StreamNode,
   kinds: readonly string[],
   line: TemplateLine,
-  { labelOf = writtenTemplateLabel, anySpeaker = false, components }: ChooseTemplateOptions = {},
+  { labelOf = writtenTemplateLabel, anySpeaker = false, components, caller }: ChooseTemplateOptions = {},
 ): number {
   let chosen = -1;
   let best = Infinity;
   node.templates.forEach((template, index) => {
-    const taken = templateKinds(template, components);
+    const taken = templateKinds(template, components, caller);
     if (!kinds.some((kind) => taken.has(kind))) {
       return;
     }

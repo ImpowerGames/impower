@@ -1,5 +1,10 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
 import { STREAM_STACKS } from "@impower/sparkdown/src/compiler/lower/utils/validateStreamBody";
+import {
+  braceBodyOwner,
+  sparkleElementKeyParts,
+  type BraceBlockPath,
+} from "@impower/sparkdown/src/compiler/utils/braceBlocks";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
@@ -91,29 +96,16 @@ const TEMPLATE_PLACEHOLDERS: Readonly<Record<string, string>> = {
   [CAST_ELEMENT]: "actor",
 };
 
-const ELEMENT_HEAD = /^\s*([A-Za-z_][\w-]*)(?=[.#\s{])/;
-
-const HEAD_START = /[\n{};]/;
-
-export const templatedOwnerAt = (text: string, offset: number): string | undefined => {
-  let depth = 0;
-  for (let i = offset - 1; i >= 0; i -= 1) {
-    const ch = text[i];
-    if (ch === "}") {
-      depth += 1;
-    } else if (ch === "{") {
-      if (depth === 0) {
-        let start = i;
-        while (start > 0 && !HEAD_START.test(text[start - 1]!)) {
-          start -= 1;
-        }
-        const tag = ELEMENT_HEAD.exec(text.slice(start, i + 1))?.[1];
-        return tag && TEMPLATED_ELEMENTS.has(tag) ? tag : undefined;
-      }
-      depth -= 1;
-    }
+export const templatedOwnerOf = (
+  block: BraceBlockPath | null,
+  read: (from: number, to: number) => string,
+): string | undefined => {
+  if (block?.body.name !== "LuauSparkleElementBlock") {
+    return undefined;
   }
-  return undefined;
+  const name = sparkleElementKeyParts(braceBodyOwner(block.body)).name;
+  const tag = name ? read(name.from, name.to).trim() : "";
+  return TEMPLATED_ELEMENTS.has(tag) ? tag : undefined;
 };
 
 export const templateElementCompletion = (owner: string): CompletionItem => ({
@@ -146,7 +138,7 @@ export const getTemplatedElementHover = (
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
   const name = stack.find(
-    (node) => node.name === "LuauSparkleElementName" || node.name === "BuiltinComponentName",
+    (node) => node.name === "LuauSparkleElementName" || node.name === "LuauSparkleEntryElementName",
   );
   if (!name || !stack.some((node) => LAYOUT_BODIES.has(node.name))) {
     return null;
