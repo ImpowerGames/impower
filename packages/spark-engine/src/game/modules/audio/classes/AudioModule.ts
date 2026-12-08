@@ -512,9 +512,11 @@ export class AudioModule extends Module<
         failed: false,
         promise: Promise.resolve(),
       };
-      load.promise = this.loadAllAudio(entry.data).then((loaded) => {
+      load.promise = this.loadAllAudio(entry.data).then(() => {
         load.loaded = true;
-        load.failed = loaded === false;
+        load.failed = entry.data.some((d) =>
+          this._rejectedLoads.has(`${d.channel}/${d.key}`),
+        );
       });
       return load;
     });
@@ -729,19 +731,30 @@ export class AudioModule extends Module<
       if (loaded && this._game.connection.epoch === epoch) {
         this._pageHolds.set(held, epoch);
       }
+      this.noteLoadRejected(held, loaded === undefined);
       return loaded != null;
     }
     const loaded = await this.emitSettled(
       LoadAudioPlayerMessage.type.request({ ...data, mixer, mixerGain }),
     );
+    this.noteLoadRejected(held, loaded === undefined);
     return loaded != null;
+  }
+
+  protected _rejectedLoads = new Set<string>();
+
+  protected noteLoadRejected(held: string, rejected: boolean): void {
+    if (rejected) {
+      this._rejectedLoads.add(held);
+    } else {
+      this._rejectedLoads.delete(held);
+    }
   }
 
   protected async loadAllAudio(
     dataArray: LoadAudioPlayerParams[],
-  ): Promise<boolean | void> {
-    const loaded = await Promise.all(dataArray.map((d) => this.loadAudio(d)));
-    return loaded.every(Boolean);
+  ): Promise<void> {
+    await Promise.all(dataArray.map((d) => this.loadAudio(d)));
   }
 
   protected getCues(syncedTo: string) {
