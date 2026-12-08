@@ -285,6 +285,99 @@ const translateFrames = (shift: LayoutPoint): Keyframe[] => {
   return [{ translate }, { translate }];
 };
 
+interface Reach {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+const SCROLLING = /^(?:auto|scroll|overlay)$/;
+
+const reachAround = (left: number, top: number, width: number, height: number): Reach => ({
+  left: left - width / 2,
+  top: top - height / 2,
+  right: left + width * 1.5,
+  bottom: top + height * 1.5,
+});
+
+const CLIPPING = /^(?:hidden|clip)$/;
+
+const within = (inner: Reach | undefined, outer: Reach | undefined): Reach | undefined =>
+  inner && outer
+    ? {
+        left: Math.max(inner.left, outer.left),
+        top: Math.max(inner.top, outer.top),
+        right: Math.min(inner.right, outer.right),
+        bottom: Math.min(inner.bottom, outer.bottom),
+      }
+    : (inner ?? outer);
+
+const reachBelow = (
+  el: Element,
+  view: Window & typeof globalThis,
+  outer: Reach | undefined,
+): Reach | undefined => {
+  const style = view.getComputedStyle(el);
+  const x = style.overflowX ?? "";
+  const y = style.overflowY ?? "";
+  if (SCROLLING.test(x) || SCROLLING.test(y)) {
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0
+      ? within(reachAround(rect.left, rect.top, rect.width, rect.height), outer)
+      : outer;
+  }
+  if (!outer || !(CLIPPING.test(x) || CLIPPING.test(y))) {
+    return outer;
+  }
+  const rect = el.getBoundingClientRect();
+  const inside =
+    rect.left >= outer.left &&
+    rect.right <= outer.right &&
+    rect.top >= outer.top &&
+    rect.bottom <= outer.bottom;
+  return inside ? undefined : outer;
+};
+
+const VISIBLE = /^(?:visible)?$/;
+
+const overlaps = (edges: Reach, reach: Reach) =>
+  edges.right >= reach.left &&
+  edges.left <= reach.right &&
+  edges.bottom >= reach.top &&
+  edges.top <= reach.bottom;
+
+const reaches = (el: Element, reach: Reach, view: Window & typeof globalThis) => {
+  const rect = el.getBoundingClientRect();
+  if ((rect.width === 0 && rect.height === 0) || overlaps(rect, reach)) {
+    return true;
+  }
+  const wide = el.scrollWidth > el.clientWidth;
+  const tall = el.scrollHeight > el.clientHeight;
+  if (!wide && !tall) {
+    return false;
+  }
+  const style = view.getComputedStyle(el);
+  const sized = el as Partial<HTMLElement>;
+  const scaleX = sized.offsetWidth ? rect.width / sized.offsetWidth : 1;
+  const scaleY = sized.offsetHeight ? rect.height / sized.offsetHeight : 1;
+  return overlaps(
+    {
+      left: rect.left,
+      top: rect.top,
+      right:
+        wide && VISIBLE.test(style.overflowX ?? "")
+          ? Math.max(rect.right, rect.left + el.scrollWidth * scaleX)
+          : rect.right,
+      bottom:
+        tall && VISIBLE.test(style.overflowY ?? "")
+          ? Math.max(rect.bottom, rect.top + el.scrollHeight * scaleY)
+          : rect.bottom,
+    },
+    reach,
+  );
+};
+
 const depthOf = (el: Element) => {
   let depth = 0;
   for (let node = el.parentElement; node; node = node.parentElement) {
@@ -318,14 +411,23 @@ export default class LayoutMotion {
     }
     const boxes = new Map<HTMLElement, LayoutBox>();
     const pass = newPass();
-    for (const node of Array.from(root.querySelectorAll("*"))) {
-      if (node instanceof view.HTMLElement) {
-        const box = this.boxOf(node, pass, root);
-        if (box && !placeless?.(node)) {
-          boxes.set(node, box);
+    const visit = (parent: Element, reach: Reach | undefined) => {
+      for (const node of Array.from(parent.children)) {
+        if (reach && !reaches(node, reach, view)) {
+          continue;
+        }
+        if (node instanceof view.HTMLElement && !placeless?.(node)) {
+          const box = this.boxOf(node, pass, root);
+          if (box) {
+            boxes.set(node, box);
+          }
+        }
+        if (node.firstElementChild) {
+          visit(node, reachBelow(node, view, reach));
         }
       }
-    }
+    };
+    visit(root, reachBelow(root, view, undefined));
     return boxes;
   }
 
@@ -476,7 +578,27 @@ export default class LayoutMotion {
       this.settle();
       return false;
     }
+    const shifted = new Map<Element, Motion>();
+    const write = () => {
+      for (const motion of shifted.values()) {
+        (motion.clock.effect as KeyframeEffect | null)?.setKeyframes(
+          translateFrames(motion.shift),
+        );
+      }
+      shifted.clear();
+    };
+    const pendingAbove = (el: Element) => {
+      for (let node = el.parentElement; node; node = node.parentElement) {
+        if (shifted.has(node)) {
+          return true;
+        }
+      }
+      return false;
+    };
     for (const [el, motion] of ordered) {
+      if (shifted.size > 0 && pendingAbove(el)) {
+        write();
+      }
       const view = el.ownerDocument.defaultView;
       if (!el.isConnected || !view || !this.alignedWithin(el.parentElement, pass, view)) {
         this.stop(el);
@@ -486,11 +608,10 @@ export default class LayoutMotion {
       const shift = settledShift(this.shiftOf(el, motion, progress, pass));
       if (shift.x !== motion.shift.x || shift.y !== motion.shift.y) {
         motion.shift = shift;
-        (motion.clock.effect as KeyframeEffect | null)?.setKeyframes(
-          translateFrames(shift),
-        );
+        shifted.set(el, motion);
       }
     }
+    write();
     this.release();
     return this._motions.size > 0;
   }
