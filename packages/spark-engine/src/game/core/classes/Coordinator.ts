@@ -136,6 +136,8 @@ export class Coordinator<G extends Game> {
 
   protected _finishingBeforeStart = false;
 
+  protected _audioTriggerIds: number[] = [];
+
   constructor(
     game: G,
     instructions: Instructions,
@@ -177,6 +179,11 @@ export class Coordinator<G extends Game> {
     } else {
       this.onExecute();
     }
+  }
+
+  release(): void {
+    this._game.module.audio.releaseTriggers(this._audioTriggerIds);
+    this._audioTriggerIds = [];
   }
 
   get playing(): boolean {
@@ -583,6 +590,7 @@ export class Coordinator<G extends Game> {
                 : game.module.audio.schedule(target, own);
             },
           );
+    this._audioTriggerIds.push(...audioTriggerIds);
     game.module.audio.awaitStart(audioTriggerIds);
 
     const assets = game.module.assets;
