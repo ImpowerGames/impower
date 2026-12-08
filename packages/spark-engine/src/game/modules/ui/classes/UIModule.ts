@@ -1312,6 +1312,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._events = {};
     this._mountedLayouts = new Map();
     this._mountedScreens = new Map();
+    this._premounts = new Map();
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;
@@ -5526,6 +5527,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   constructLayoutsFromAst(...structNames: string[]): void {
     this._mountedLayouts = new Map();
     this._mountedScreens = new Map();
+    this._premounts = new Map();
     const layouts = this._game.program?.sparkle?.layouts;
     if (!layouts) {
       return;
@@ -7783,7 +7785,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     for (const event of events) {
-      const layout = event.control === LayoutVerb.open ? sparkle.layouts[event.name] : undefined;
+      const opens = event.control === LayoutVerb.open || event.control === LayoutVerb.navigate;
+      const layout = opens ? sparkle.layouts[event.name] : undefined;
       if (!layout || this._mountedLayouts.has(event.name) || !templatesReadScope(sparkle, event.name)) {
         continue;
       }
@@ -7798,6 +7801,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const hidden = frame && frame !== framed ? frame.element : element;
       this.updateElement(hidden, { style: { visibility: "hidden" } });
       this._premounts.set(event.name, { element, hidden, framed });
+    }
+  }
+
+  protected layoutShown(name: string): boolean {
+    return this._mountedLayouts.has(name) && !this._premounts.has(name);
+  }
+
+  protected releasePremount(premount: { element: Element; hidden: Element } | undefined): void {
+    if (premount && premount.hidden !== premount.element) {
+      this.updateElement(premount.hidden, { style: { visibility: null } });
     }
   }
 
@@ -7876,6 +7889,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         (name === "loading" && !this._loading)
       ) {
         mounted?.();
+        this.releasePremount(premount);
         if (
           pendingOpen.cancelled &&
           !this._mountedLayouts.has(name) &&
@@ -7990,6 +8004,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const open of opens ?? []) {
       open.cancelled = true;
       open.cancel();
+    }
+    if (name) {
+      this.releasePremount(this._premounts.get(name));
+      this._premounts.delete(name);
     }
     const entry = name ? this._mountedLayouts.get(name) : undefined;
     if (!entry) {
@@ -8714,7 +8732,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const { toClose, pending } = this.navigateTargets(e.name, e.screen);
       return {
         closing: toClose,
-        changes: toClose.length > 0 || pending.some((name) => this.openPending(name)) || !this._mountedLayouts.has(e.name),
+        changes: toClose.length > 0 || pending.some((name) => this.openPending(name)) || !this.layoutShown(e.name),
       };
     }
     return { closing: [], changes: true };
@@ -8740,7 +8758,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const departing = closing.flatMap((name) => this._mountedLayouts.get(name)?.element ?? []);
     const ridesArrival =
       e.control === LayoutVerb.open ||
-      (e.control === LayoutVerb.navigate && departing.length === 0 && !this._mountedLayouts.has(e.name));
+      (e.control === LayoutVerb.navigate && departing.length === 0 && !this.layoutShown(e.name));
     if (!changes) {
       return { parts: [], ridesArrival };
     }

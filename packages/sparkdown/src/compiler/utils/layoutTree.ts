@@ -17,7 +17,6 @@ export interface LayoutTreeElement {
   screen: boolean;
   cast: boolean;
   template?: LayoutTreeTemplate;
-  call?: true;
   slots?: TemplateCaller;
 }
 
@@ -78,13 +77,12 @@ export function foldLayoutTree(
     return false;
   }
   const components = sparkle.components ?? {};
-  const seen = (node: ElementNode, where: Where, call?: true): boolean =>
+  const seen = (node: ElementNode, where: Where): boolean =>
     test({
       node,
       screen: where.screen,
       cast: where.cast,
       ...(where.template ? { template: where.template } : {}),
-      ...(call ? { call } : {}),
       ...(where.slots ? { slots: where.slots } : {}),
     });
   const list = (nodes: readonly BodyNode[] | undefined, where: Where): boolean =>
@@ -140,9 +138,6 @@ export function foldLayoutTree(
     const component = Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;
     if (!component) {
       return seen(node, where) || list(node.children, where);
-    }
-    if (where.template?.choice === node && seen(node, where, true)) {
-      return true;
     }
     if (where.stack.includes(node.tag)) {
       return false;

@@ -779,6 +779,84 @@ end
     });
   });
 
+  test("a line on the beat that navigates a screen to its stream's layout shows only in the stream", async () => {
+    const h = await begin(`${CHARACTERS}
+${FEED}
+
+store people = { "mia" }
+
+screen device {
+}
+
+layout phone in device {
+  for person in people do
+    feed(person)
+  end
+}
+
+scene start
+  [[navigate device to phone]] MIA: First line.
+end
+`);
+    await reach(h, "First line.");
+    for (let i = 0; i < 12; i += 1) {
+      await tick(h, 100);
+    }
+    expect({ dialogue: mountedLayouts(h).includes("dialogue"), entries: phoneEntries(h) }).toEqual({
+      dialogue: false,
+      entries: [["First line.", false]],
+    });
+  });
+
+  test("a layout constructed before its line and closed before it opens leaves its screen showing", async () => {
+    const h = await begin(`${CHARACTERS}
+${FEED}
+
+screen overlay {
+}
+
+layout phone in overlay {
+  feed("mia")
+}
+
+layout status in overlay {
+  text "Status"
+}
+
+scene start
+  MIA: First line.
+end
+`);
+    await reach(h, "First line.");
+    const ui = h.game.module.ui as unknown as {
+      premountOpened(events: { control: string; name: string }[]): void;
+      openLayout(name: string): Promise<void>;
+      closeLayout(name: string): Promise<void>;
+      _mountedLayouts: Map<string, unknown>;
+      _mountedScreens: Map<string, { element: { id: string } }>;
+    };
+    ui.premountOpened([{ control: "open", name: "phone" }]);
+    const frame = ui._mountedScreens.get("overlay")!.element.id;
+    await ui.openLayout("status");
+    await ui.closeLayout("phone");
+    await settle(h);
+    const visibility = h.messages
+      .flatMap(function flat(m: any): any[] {
+        return (m?.method === "ui/batch" || m?.method === "ui/beat") && Array.isArray(m.params?.messages)
+          ? m.params.messages.flatMap(flat)
+          : [m];
+      })
+      .filter((m: any) => (m?.method === "ui/create" || m?.method === "ui/update") && m.params?.element === frame)
+      .map((m: any) => (m.params.style && "visibility" in m.params.style ? m.params.style.visibility : undefined))
+      .filter((value: unknown) => value !== undefined)
+      .at(-1);
+    expect({
+      status: ui._mountedLayouts.has("status"),
+      phone: ui._mountedLayouts.has("phone"),
+      visibility,
+    }).toEqual({ status: true, phone: false, visibility: null });
+  });
+
   test("routing a line does not run the arguments of a component in a layout that stays closed", async () => {
     const h = await begin(`${CHARACTERS}
 store calls = 0

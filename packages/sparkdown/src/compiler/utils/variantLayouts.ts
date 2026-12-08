@@ -47,7 +47,7 @@ export function showsLine(
   line: LineLabels,
   { boundShows = false, anySpeaker = false, labelOf }: ShowsLineOptions = {},
 ): boolean {
-  if (element.call || element.cast || isTemplated(element.node) || !elementNames(element.node).includes(kind)) {
+  if (element.cast || isTemplated(element.node) || !elementNames(element.node).includes(kind)) {
     return false;
   }
   if (element.template) {
@@ -149,7 +149,6 @@ export const holdsElement = (
     sparkle,
     layoutName,
     (element) =>
-      !element.call &&
       (!outsideCasts || !element.cast) &&
       elementNames(element.node).some((name) => names.has(name)),
     "some",
