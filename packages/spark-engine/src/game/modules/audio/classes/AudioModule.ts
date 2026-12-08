@@ -203,10 +203,15 @@ export class AudioModule extends Module<
     this._plannedFrom = new Map();
   }
 
-  startAwaited(triggerIds: number[]): void {
-    if (triggerIds.some((id) => this._awaitingTriggers.has(id))) {
-      this._awaitingStart = new Map();
-      this._awaitingTriggers = new Set();
+  endTurn(triggerIds: number[]): void {
+    if (!triggerIds.some((id) => this._awaitingTriggers.has(id))) {
+      return;
+    }
+    const channels = [...this._awaitingStart.keys()];
+    this._awaitingStart = new Map();
+    this._awaitingTriggers = new Set();
+    if (!this.context.system.simulating) {
+      this.startSilentLoops(channels);
     }
   }
 
@@ -365,7 +370,13 @@ export class AudioModule extends Module<
   }
 
   restartPending(): void {
-    for (const [channel, keys] of this.loopsHeld()) {
+    this.startSilentLoops(this.savedChannels());
+  }
+
+  protected startSilentLoops(channels: string[]): void {
+    const held = this.loopsHeld();
+    for (const channel of channels) {
+      const keys = held.get(channel) ?? new Map<string, number | undefined>();
       const audible = this._audible.get(channel);
       const silent = new Set(
         [...keys.keys()].filter((key) => !audible?.get(key)?.looping),
@@ -896,7 +907,12 @@ export class AudioModule extends Module<
     sequence: AudioInstruction[],
     autoTrigger = false,
   ): number {
-    const before = this.channelPlanState(channel).saved;
+    const saved = autoTrigger
+      ? undefined
+      : ownEntry(this._state.channels, channel);
+    const before: ChannelState | undefined = saved
+      ? JSON.parse(JSON.stringify(saved))
+      : undefined;
     const { audioToLoad, updates } = this.plan(channel, sequence);
     const id = this.scheduleTrigger(
       channel,

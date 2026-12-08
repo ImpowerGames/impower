@@ -181,6 +181,10 @@ export class Coordinator<G extends Game> {
     }
   }
 
+  endTurn(): void {
+    this._game.module.audio.endTurn(this._audioTriggerIds);
+  }
+
   release(): void {
     this._game.module.audio.releaseTriggers(this._audioTriggerIds);
     this._audioTriggerIds = [];
@@ -657,10 +661,10 @@ export class Coordinator<G extends Game> {
       this._lineStartedMS = time === beatTime ? 0 : this._elapsedMS;
       const now = game.context.system.now();
       const at = time ?? now + BEAT_LEAD_MS;
-      game.module.audio.startAwaited(audioTriggerIds);
       if (sound) {
         game.module.audio.triggerAll(audioTriggerIds, at);
       }
+      game.module.audio.endTurn(audioTriggerIds);
       elapsedMS = -(at - now + game.module.audio.outputLatency * 1000);
     };
     const becomeReady = (): boolean => {
