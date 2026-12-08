@@ -1,7 +1,7 @@
 import { EFFECT, EffectChainState } from "@impower/spark-engine/src/game/modules/audio/utils/synthesizeSound";
-import type { SynthFieldSources, SynthFieldValue, SynthOperation } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
+import type { SynthFieldSources, SynthFieldValue, SynthOperation, SynthSetValue } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
 
-export type SynthDraftValues = Record<string, SynthFieldValue | readonly Readonly<Record<string, unknown>>[] | undefined>;
+export type SynthDraftValues = Record<string, SynthFieldValue | readonly unknown[] | undefined>;
 
 export interface SynthChange {
   label: string;
@@ -72,6 +72,40 @@ export function resetField(path: string): SynthChange {
   };
 }
 
+export function restorableValues(group: string, fields: SynthFieldSources | undefined): SynthDraftValues {
+  const values: SynthDraftValues = {};
+  const lists = new Map<string, unknown[] | null>();
+  for (const [path, source] of Object.entries(fields ?? {})) {
+    if (!path.startsWith(`${group}.`)) continue;
+    const keys = path.split(".");
+    const index = keys.findIndex(isIndex);
+    if (index < 0) {
+      if (source.kind === "literal" && !path.endsWith(".on")) values[path] = source.value;
+      continue;
+    }
+    const list = keys.slice(0, index).join(".");
+    if (lists.get(list) === null) continue;
+    if (source.kind === "expression") {
+      lists.set(list, null);
+      continue;
+    }
+    if (source.kind !== "literal") continue;
+    const items = lists.get(list) ?? [];
+    lists.set(list, items);
+    let container: Record<string, unknown> = items as unknown as Record<string, unknown>;
+    const rest = keys.slice(index);
+    rest.slice(0, -1).forEach((key, depth) => {
+      container[key] ??= isIndex(rest[depth + 1]!) ? [] : {};
+      container = container[key] as Record<string, unknown>;
+    });
+    container[rest[rest.length - 1]!] = source.value;
+  }
+  for (const [list, items] of lists) {
+    if (items) values[list] = items;
+  }
+  return values;
+}
+
 export function switchModulator(
   group: string,
   on: boolean,
@@ -85,9 +119,9 @@ export function switchModulator(
   if (on) {
     if (restore && Object.keys(restore).length && !local) {
       const values: SynthDraftValues = { [`${group}.on`]: true, ...restore };
-      const table = Object.fromEntries(Object.entries(values)
-        .filter((entry): entry is [string, SynthFieldValue] => entry[1] !== undefined)
-        .map(([path, value]) => [path.slice(group.length + 1), value]));
+      const table: Record<string, SynthSetValue> = Object.fromEntries(Object.entries(values)
+        .filter((entry) => entry[1] !== undefined)
+        .map(([path, value]) => [path.slice(group.length + 1), value as SynthSetValue]));
       return { label, operations: [{ kind: "set", path: [group], value: table }], values };
     }
     if (inheritedOn && fields?.[`${group}.on`]) {

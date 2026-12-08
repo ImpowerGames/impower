@@ -179,7 +179,7 @@ export class SparkdownPreviewGamePanelManager {
       : this._lastSourceCaret ? undefined
         : vscode.window.visibleTextEditors?.find(({ document }) => document.languageId === "sparkdown");
     const caret = editor
-      ? { uri: editor.document.uri.toString(), line: editor.selection.active.line }
+      ? { uri: editor.document.uri.toString(), line: editor.selection.active.line, character: editor.selection.active.character }
       : this._lastSourceCaret;
     if (editor && editor === active) this._lastSourceCaret = caret;
     const panel = this._panel;
@@ -767,7 +767,7 @@ export class SparkdownPreviewGamePanelManager {
   async notifyChangedActiveEditor(editor: vscode.TextEditor) {
     const document = editor.document;
     if (document.languageId !== "sparkdown") return;
-    this._lastSourceCaret = { uri: document.uri.toString(), line: editor.selection.active.line };
+    this._lastSourceCaret = { uri: document.uri.toString(), line: editor.selection.active.line, character: editor.selection.active.character };
     if (this._connected && this._panel?.visible && !this._gameRunning &&
         !vscode.debug.activeDebugSession &&
         vscode.workspace.getConfiguration("sparkdown.game", document.uri)
@@ -849,7 +849,7 @@ export class SparkdownPreviewGamePanelManager {
     editor: vscode.TextEditor,
   ) {
     if (editor === vscode.window.activeTextEditor) {
-      this._lastSourceCaret = { uri: document.uri.toString(), line: selectedRange.active.line };
+      this._lastSourceCaret = { uri: document.uri.toString(), line: selectedRange.active.line, character: selectedRange.active.character };
     }
     this.sendNotification(DidSelectTextDocumentMessage.type, {
       textDocument: { uri: document.uri.toString() },

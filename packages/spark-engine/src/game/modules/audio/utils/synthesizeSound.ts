@@ -6,6 +6,7 @@
  */
 
 import type { Synth as GameSynth } from "../types/Synth";
+import { normalizeEnvelopePoints } from "./envelopePoints";
 import type { OscillatorType } from "../types/OscillatorType";
 
 export type { Direction, Modulator } from "../types/Synth";
@@ -1153,17 +1154,10 @@ export const fillSoundBuffer = (
   const env_sustain_duration = synth.envelope.sustain;
   const env_release_duration = synth.envelope.release;
   const env_sustain_level = synth.envelope.level;
-  const authoredPoints = synth.envelope.points;
-  const points =
-    Array.isArray(authoredPoints) && authoredPoints.length
-      ? authoredPoints
-          .filter((p) => Number.isFinite(p?.time) && Number.isFinite(p?.level))
-          .map((p) => ({
-            sample: (Math.max(0, p.time) * sampleRate) / speed,
-            level: clamp(p.level, 0, 1),
-          }))
-          .sort((a, b) => a.sample - b.sample)
-      : undefined;
+  const points = normalizeEnvelopePoints(synth.envelope.points)?.map((p) => ({
+    sample: (p.time * sampleRate) / speed,
+    level: p.level,
+  }));
   let pointIndex = 0;
   const bandpass = synth.bandpass;
   if (bandpass?.on) {

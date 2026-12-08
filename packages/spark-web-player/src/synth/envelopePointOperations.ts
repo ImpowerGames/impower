@@ -1,4 +1,5 @@
 import type { SynthFieldSources, SynthSetValue } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
+import { envelopePointLevel, normalizeEnvelopePoints } from "@impower/spark-engine/src/game/modules/audio/utils/envelopePoints";
 import { valueAt, type SynthChange } from "./synthFieldOperations";
 
 export const POINTS_PATH = "envelope.points";
@@ -54,10 +55,7 @@ export function setEnvelopePoint(
 }
 
 export function nextEnvelopePoint(envelope: unknown, points: EnvelopePoint[], maxTime: number) {
-  const timed = points
-    .filter((point): point is { time: number; level: number } => isNumber(point["time"]) && isNumber(point["level"]))
-    .map((point) => ({ time: Math.max(0, point.time), level: Math.min(1, Math.max(0, point.level)) }))
-    .sort((a, b) => a.time - b.time);
+  const timed = normalizeEnvelopePoints(points) ?? [];
   let time = 0;
   let level = 1;
   if (timed.length) {
@@ -74,12 +72,7 @@ export function nextEnvelopePoint(envelope: unknown, points: EnvelopePoint[], ma
         time = round(stops[i - 1]! + gap / 2);
       }
     }
-    const before = timed.findLast((point) => point.time <= time);
-    const after = timed.find((point) => point.time > time);
-    level = before && after
-      ? before.level + (after.level - before.level) * (time - before.time) / (after.time - before.time)
-      : (before ?? after)!.level;
-    level = round(Math.min(1, Math.max(0, level)));
+    level = round(envelopePointLevel(timed, time));
   }
   const after = points.findIndex((point) => isNumber(point["time"]) && point["time"] > time);
   return { index: after < 0 ? points.length : after, point: { time, level } };

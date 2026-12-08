@@ -295,15 +295,29 @@ function insertEntry(
   return separator === undefined ? [{ from: last.to, to: last.to, insert: "," }, item] : [item];
 }
 
+const startsLine = (text: string, offset: number) => /^[ \t]*$/.test(text.slice(lineStart(text, offset), offset));
+
+function leadingCommentsStart(text: string, from: number, at: number) {
+  let start = at;
+  const comments = commentsIn(text, from, at);
+  for (let i = comments.length - 1; i >= 0; i--) {
+    const comment = comments[i]!;
+    if (!startsLine(text, comment.from) || lineEnd(text, comment.to) + 1 !== lineStart(text, start)) break;
+    start = comment.from;
+  }
+  return start;
+}
+
 function insertItem(text: string, list: Located, index: number, value: string): Change[] {
-  const before = list.entries[index];
-  if (!before) return insertEntry(text, list, undefined, value);
+  const next = list.entries[index];
+  if (!next) return insertEntry(text, list, undefined, value);
   const previous = list.entries[index - 1];
-  const separator = separatorAfter(text, before.to, list.entries[index + 1]?.from ?? list.close!) ??
-    (previous ? separatorAfter(text, previous.to, before.from) : undefined);
+  const separator = separatorAfter(text, next.to, list.entries[index + 1]?.from ?? list.close!) ??
+    (previous ? separatorAfter(text, previous.to, next.from) : undefined);
   const mark = separator === undefined ? "," : text[separator];
-  const ownLine = /^[ \t]*$/.test(text.slice(lineStart(text, before.from), before.from));
-  return [{ from: before.from, to: before.from, insert: ownLine ? `${value}${mark}\n${indentAt(text, before.from)}` : `${value}${mark} ` }];
+  if (!startsLine(text, next.from)) return [{ from: next.from, to: next.from, insert: `${value}${mark} ` }];
+  const at = leadingCommentsStart(text, previous ? previous.to : list.open! + 1, next.from);
+  return [{ from: at, to: at, insert: `${value}${mark}\n${indentAt(text, at)}` }];
 }
 
 const commentsIn = (text: string, from: number, to: number) => readLuauTrivia(text, from, to).comments;

@@ -11,10 +11,15 @@ import {
   removeEnvelopePoint,
   setEnvelopePoint,
 } from "../src/synth/envelopePointOperations";
+import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
+import { ConfigureSynthPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { InspectSynthMessage, synthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import { recordAt } from "../src/synth/fieldSources";
+import { restorableValues, switchModulator } from "../src/synth/synthFieldOperations";
 import { SynthInspector, type SynthEditor } from "../src/synth/SynthInspector";
-import { positionAfter } from "../src/synth/SynthPreviewController";
+import { positionAfter, type SynthPreviewState } from "../src/synth/SynthPreviewController";
 import { setup, story, uri } from "./synthFieldHarness";
+import { createPlayerHarness, MAIN_URI } from "./worker/playerHarness";
 
 const typewriter = readFileSync(
   resolve(__dirname, "../../spark-engine/test/game/modules/audio/fixtures/story_key.sd"),
@@ -227,6 +232,70 @@ end
     expect(state()).toMatchObject({ line, character: second + "{ time = 0.02, level = 0.1 }, ".length });
     expect(positionAfter({ line: 4, character: 9 }, [{ range: { start: { line: 4, character: 2 }, end: { line: 4, character: 2 } }, text: "a\nbc" }]))
       .toEqual({ line: 5, character: 9 });
+  });
+
+  it("renders the highlight on the record under the caret's column", async () => {
+    const inline = story + `define tap as synth with
+  envelope = { points = { { time = 0.045, level = 0.035 }, { time = 0.046, level = 0.91 } } }
+end
+`;
+    const { controller, state } = setup(inline);
+    const line = LINE + 1;
+    const container = document.createElement("div");
+    document.body.append(container);
+    const active = () => container.querySelector("[data-record-row][data-active]")?.getAttribute("data-record-row");
+    for (const [needle, row] of [["0.046", "1"], ["0.045", "0"]] as const) {
+      await controller.select({ uri, line, character: inline.split("\n")[line]!.indexOf(needle) });
+      act(() => render(h(SynthInspector, { state: state()!, onPlay() {}, onBack() {} }), container));
+      expect(active()).toBe(row);
+    }
+    act(() => render(null, container));
+    container.remove();
+  });
+
+  it("highlights the record under a caret column the host sends when the preview opens", async () => {
+    const line = 4;
+    const text = story + `define tap as synth with
+  envelope = { points = { { time = 0.045, level = 0.035 }, { time = 0.046, level = 0.91 } } }
+end
+`;
+    const player = await createPlayerHarness({ files: [{ uri: MAIN_URI, text }], startFrom: { file: MAIN_URI, line: 1 } });
+    try {
+      await player.compile();
+      player.controller.registerProtocolHandlers();
+      Object.assign(player.workspace, {
+        inspectSynth: async (point: { uri: string; line: number }) =>
+          synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point)),
+      });
+      const character = text.split("\n")[line]!.indexOf("0.046");
+      sendProtocolMessage(ConfigureSynthPreview.notification({
+        visible: true, followsCursor: true, playInspectorAudio: false, caret: { uri: MAIN_URI, line, character },
+      }));
+      const synth = (player.controller as unknown as { _synth: { state: SynthPreviewState | null } })._synth;
+      await vi.waitFor(() => expect(synth.state?.target.synth).toBeDefined());
+      expect(synth.state).toMatchObject({ line, character });
+      expect(recordAt(synth.state!.target.fields, "envelope.points", line, synth.state!.character)).toBe(1);
+    } finally {
+      player.dispose();
+    }
+  }, 120_000);
+
+  it("switches an arpeggio with tones off and on again and writes its tones back as a list", async () => {
+    const source = story + "define tap as synth with\n  arpeggio = { on = true, rate = 8, tones = { 1, 2 } }\nend\n";
+    const { controller, state, text } = setup(source);
+    await controller.select({ uri, line: LINE });
+    expect(await controller.commit(switchModulator("arpeggio", false, state()!.target.inherited, state()!.target.fields))).toBe(true);
+    expect(text()).not.toContain("arpeggio");
+    await controller.select({ uri, line: LINE });
+    const restore = controller.restorable("arpeggio");
+    expect(restore).toEqual({ "arpeggio.rate": 8, "arpeggio.tones": [1, 2] });
+    expect(await controller.commit(switchModulator("arpeggio", true, state()!.target.inherited, state()!.target.fields, restore))).toBe(true);
+    expect(text()).toContain("arpeggio = { on = true, rate = 8, tones = { 1, 2 } }");
+    expect(restorableValues("arpeggio", {
+      "arpeggio.tones": { kind: "list", range: state()!.target.range },
+      "arpeggio.tones.0": { kind: "literal", value: 1, range: state()!.target.range },
+      "arpeggio.tones.1": { kind: "expression", range: state()!.target.range },
+    })).toEqual({});
   });
 
   it("adds a point at the level the engine plays, clamping authored levels outside 0 to 1", () => {
