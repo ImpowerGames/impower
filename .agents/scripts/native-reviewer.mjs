@@ -1,11 +1,29 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {git} from './review-job-store.mjs';
 import {assertReviewerDirectory} from './review-job-root.mjs';
 import {validateCodexSandboxStorage,validateCodexAuthHome,readCodexAuthSecret,codexReviewMode,isSupportedCodexVersion,minimumCodexVersion,minimumFullAccessCodexVersion} from './reviewer-security.mjs';
+import {geminiLinuxFollowUp} from './reviewer-defaults.mjs';
+export {geminiLinuxFollowUp,geminiSupervisedFollowUp} from './reviewer-defaults.mjs';
+
+export const minimumAgyVersion='1.5.25';
+export const agyEfforts=['low','medium','high','xhigh','max'];
+export const agyReviewerArgs=(model,effort)=>['--model',model,'--effort',effort,'--output-format','stream-json','--dangerously-skip-permissions'];
+export const agyReportName='report.md';
+export const byteOrderMark=new RegExp('^'+String.fromCharCode(0xfeff));
+const agyPermissionFields=['sandbox','approvalPolicy','networkAccess','artifactWrites','cwd'];
+
+export function verifyAgyExecutable(review,{platform=process.platform,env=process.env}={}) {
+  if(platform==='linux')throw new Error(`A Gemini reviewer has no Linux route yet (${geminiLinuxFollowUp}); launch it on Windows`);
+  if(platform!=='win32')throw new Error('A Gemini reviewer is verified on Windows only');
+  const version=execFileSync(review.executable,['--version'],{encoding:'utf8',windowsHide:true,timeout:15000,env}).trim();
+  if(!isSupportedCodexVersion(version,minimumAgyVersion))throw new Error(`The Antigravity CLI reports version ${JSON.stringify(version.slice(0,80))}; a Gemini reviewer needs release ${minimumAgyVersion} or later`);
+}
 
 export function verifyReviewerExecutable(review,{platform=process.platform,env=process.env}={}) {
+  if(review.transport==='native-agy-stream-json')return verifyAgyExecutable(review,{platform,env});
   if(review.transport!=='native-codex-jsonl')return;
   const fullAccess=codexReviewMode(review)==='full-access';
   if(platform==='linux'&&!fullAccess)throw new Error('The sandboxed native Codex reviewer is verified on Windows only, since it needs the elevated Windows sandbox; on Linux use the full-access grammar');
@@ -18,8 +36,84 @@ export function verifyReviewerExecutable(review,{platform=process.platform,env=p
 export const nativeResultType=transport=>{
   if(transport==='native-claude-json')return 'claude-json';
   if(transport==='native-codex-jsonl')return 'codex-jsonl';
+  if(transport==='native-agy-stream-json')return 'agy-stream-json';
   throw new Error('Unsupported native reviewer result transport');
 };
+
+export const agyTranscript=(appDataDir,conversationId)=>path.join(appDataDir,'brain',conversationId,'.system_generated','logs','transcript.jsonl');
+export const agyAppDataDir=(env=process.env)=>env.ANTIGRAVITY_APP_DATA_DIR||path.join(os.homedir(),'.gemini','antigravity-cli');
+
+export function verifyAgyReviewResult(output,{model,effort,appDataDir=agyAppDataDir()}) {
+  if(fs.statSync(output).size>16*1024*1024)throw new Error('Native reviewer result exceeds bounded inspection');
+  const lines=fs.readFileSync(output,'utf8').replace(byteOrderMark,'').split(/\r?\n/).filter(line=>line.trim());
+  let rows;try{rows=lines.map(line=>JSON.parse(line));}catch{throw new Error('Invalid Gemini stream-json output: every line must be one JSON row');}
+  const failures=[];
+  const inits=rows.filter(row=>row?.event==='init'),results=rows.filter(row=>row?.event==='result');
+  if(inits.length!==1)failures.push(`exactly one init row (found ${inits.length})`);
+  const init=inits.length===1?inits[0]:undefined;
+  if(init&&init.init?.permission_mode!=='always-proceed')failures.push(`permission_mode always-proceed in the init row (found ${JSON.stringify(init.init?.permission_mode)})`);
+  if(init&&init.init?.model!==model)failures.push(`the declared model ${model} in the init row (found ${JSON.stringify(init.init?.model)})`);
+  const conversationId=init?.conversation_id;
+  if(init&&(typeof conversationId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(conversationId)))failures.push('a conversation id in the init row');
+  if(!results.length)failures.push('a final result row (found none)');
+  else if(results.length>1)failures.push(`one result row (found ${results.length})`);
+  else if(rows.at(-1)!==results[0])failures.push(`no row after the result row (found ${rows.length-1-rows.indexOf(results[0])})`);
+  const resultRow=results.length===1?results[0]:undefined,result=resultRow?.result;
+  if(resultRow&&result?.status!=='SUCCESS')failures.push(`result status SUCCESS (found ${JSON.stringify(result?.status)}${result?.error?`: ${String(result.error).slice(0,300)}`:''})`);
+  if(result?.status==='SUCCESS'&&(typeof result.response!=='string'||!result.response.trim()))failures.push('a non-empty response in the result row');
+  const effective=`${model}-${effort}`;
+  if(!failures.length) {
+    const transcript=agyTranscript(appDataDir,conversationId);
+    let models;
+    try{models=fs.readFileSync(transcript,'utf8').split(/\r?\n/).filter(line=>line.trim()).map(line=>JSON.parse(line)).filter(row=>row?.type==='PLANNER_RESPONSE').map(row=>row.model);}
+    catch(error){throw new Error(`Gemini review effective model unverified: transcript ${transcript} is unreadable (${error.message})`);}
+    if(!models.length)failures.push(`a model row in transcript ${transcript}`);
+    const other=models.filter(found=>found!==effective);
+    if(other.length)failures.push(`the declared model and effort ${effective} in every transcript model row (found ${[...new Set(other)].map(found=>JSON.stringify(found)).join(', ')})`);
+  }
+  if(failures.length)throw new Error(`Gemini review stream does not verify; it needs ${failures.join('; ')}`);
+  return {conversationId,status:'completed',response:result.response,effective,warnings:[]};
+}
+
+export function validateAgyReviewer(review,plan) {
+  assertAgyReviewerShape(review,plan);
+  const root=assertPrivateReviewerDirectory(review.permissions.cwd,plan,'Gemini');
+  if(fs.lstatSync(path.join(root,'.agents'),{throwIfNoEntry:false}))throw new Error(`The Gemini reviewer directory ${root} must not already hold .agents: the launcher writes the reviewer hooks there`);
+  return root;
+}
+
+export function assertAgyReviewerShape(review,plan) {
+  const missing=[];
+  const need=(ok,label)=>{if(!ok)missing.push(label);};
+  const effortValid=agyEfforts.includes(review.effort);
+  need(effortValid,`step effort (${agyEfforts.join(', ')})`);
+  need(typeof plan.reviewer==='string'&&plan.reviewer.startsWith('gemini-'),'a gemini- reviewer model');
+  if(Array.isArray(plan.models)&&typeof plan.reviewer==='string')need(plan.models.includes(plan.reviewer),`a known Gemini model (${plan.models.join(', ')}), not ${plan.reviewer}`);
+  const expected=agyReviewerArgs(plan.reviewer,effortValid?review.effort:'<step effort>');
+  const args=Array.isArray(review.args)?review.args:[];
+  for(let index=0;index<Math.max(expected.length,args.length);index++) {
+    if(args[index]===expected[index])continue;
+    if(index>=expected.length)missing.push(`no extra argument ${JSON.stringify(args[index])} at position ${index+1}`);
+    else missing.push(`${JSON.stringify(expected[index])} at position ${index+1}${args[index]===undefined?'':` in place of ${JSON.stringify(args[index])}`}`);
+  }
+  const permission=review.permissions??{};
+  need(permission.sandbox==='danger-full-access','step permissions.sandbox "danger-full-access"');
+  need(permission.approvalPolicy==='never','step permissions.approvalPolicy "never"');
+  need(permission.networkAccess===true,'step permissions.networkAccess true');
+  need(permission.artifactWrites==='handoff-directory','step permissions.artifactWrites "handoff-directory"');
+  need(path.isAbsolute(permission.cwd??''),'step permissions.cwd as an absolute private directory');
+  const extra=Object.keys(permission).filter(field=>!agyPermissionFields.includes(field));
+  need(!extra.length,`no other step permissions (remove ${extra.join(', ')})`);
+  if(missing.length)throw new Error(`Gemini reviewer step must run exactly agy ${expected.join(' ')} with its prompt on standard input; supply: ${missing.join('; ')}`);
+}
+
+function assertPrivateReviewerDirectory(directory,plan,label) {
+  const root=assertReviewerDirectory(directory),worktree=fs.realpathSync.native(plan.worktree),job=fs.existsSync(plan.jobDir)?fs.realpathSync.native(plan.jobDir):path.join(fs.realpathSync.native(path.dirname(plan.jobDir)),path.basename(plan.jobDir));
+  const common=fs.realpathSync.native(git(worktree,['rev-parse','--path-format=absolute','--git-common-dir']));
+  if(contains(root,worktree)||contains(worktree,root)||contains(root,common)||contains(common,root))throw new Error(`${label} reviewer writes must exclude repository and supervisor state: reviewer directory ${root}, worktree ${worktree}, common Git directory ${common}`);
+  if(contains(root,job)||contains(job,root))throw new Error(`${label} reviewer writes must exclude repository and supervisor state: reviewer directory ${root} conflicts with journal state directory ${job}; put the journal in a sibling state directory such as launch-<reviewer-id>, outside the reviewer directory`);
+  return root;
+}
 
 export function verifyCodexReviewResult(output) {
   if(fs.statSync(output).size>16*1024*1024)throw new Error('Native reviewer result exceeds bounded inspection');
@@ -98,10 +192,7 @@ export function validateCodexReviewer(review,plan) {
   need(values.has('--cd')&&values.get('--cd')===permission.cwd,'--cd <step permissions.cwd>');
   need(values.has('--output-last-message'),'--output-last-message <fresh report in step permissions.cwd>');
   if(missing.length)throw new Error(`Codex reviewer step lacks its isolated effective configuration; supply: ${missing.join('; ')}`);
-  const root=assertReviewerDirectory(permission.cwd),worktree=fs.realpathSync.native(plan.worktree),job=fs.existsSync(plan.jobDir)?fs.realpathSync.native(plan.jobDir):path.join(fs.realpathSync.native(path.dirname(plan.jobDir)),path.basename(plan.jobDir));
-  const common=fs.realpathSync.native(git(worktree,['rev-parse','--path-format=absolute','--git-common-dir']));
-  if(contains(root,worktree)||contains(worktree,root)||contains(root,common)||contains(common,root))throw new Error(`Codex reviewer writes must exclude repository and supervisor state: reviewer directory ${root}, worktree ${worktree}, common Git directory ${common}`);
-  if(contains(root,job)||contains(job,root))throw new Error(`Codex reviewer writes must exclude repository and supervisor state: reviewer directory ${root} conflicts with journal state directory ${job}; put the journal in a sibling state directory such as launch-<reviewer-id>, outside the reviewer directory`);
+  const root=assertPrivateReviewerDirectory(permission.cwd,plan,'Codex'),worktree=fs.realpathSync.native(plan.worktree),job=fs.existsSync(plan.jobDir)?fs.realpathSync.native(plan.jobDir):path.join(fs.realpathSync.native(path.dirname(plan.jobDir)),path.basename(plan.jobDir));
   if(fullAccess&&permission.codexAuthEnv!==undefined)readCodexAuthSecret(permission,plan.secretSource??process.env);
   else if(fullAccess)validateCodexAuthHome(permission,worktree);
   else validateCodexSandboxStorage(permission,job,worktree);
