@@ -881,7 +881,6 @@ export class AudioModule extends Module<
   ): number {
     const id = this.nextTriggerId();
     if (this.context.system.simulating) {
-      this.enableTrigger(id);
       return id;
     }
     const trigger = (time?: number) => {
