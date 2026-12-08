@@ -673,7 +673,6 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
   test("treats an entry below the view of a scaled player as out of view", async () => {
     const page = await open(
       { heading: "relative", headingHeight: 300 },
-      "no-preference",
       "position: relative; width: 640px; height: 480px; transform: scale(0.5); transform-origin: 0 0;",
     );
     try {
