@@ -157,7 +157,7 @@ describe("the engine", () => {
     it(`shows ${name}`, (context) => {
       const { program } = compileScript(text);
       expect(program.chunks).toBeDefined();
-      const actual = storyBeats(recordedScript(text, context));
+      const actual = storyBeats(errors.length > 0 ? new ProgramStory(program.chunks!) : recordedScript(text, context));
       const shown = actual.beats.map((beat, i): Shown => {
         const want = beats[i];
         const text = beat.text.trim();
@@ -177,10 +177,10 @@ describe("the engine", () => {
     const { program } = compileScript("scene start\n  Inside.\nend\nAfter end.\n");
     expect(errorsOf(program)).toContainEqual([3, TOP_LEVEL_STATEMENT_MESSAGE]);
   });
-  it("reports a warning with the line of the call that raised it", (context) => {
-    compileScript(inStart("First.\n.. Second.\n"), {
+  it("reports a warning with the line of the call that raised it", () => {
+    const { program } = compileScript(inStart("First.\n.. Second.\n"), {
     });
-    const { errors } = storyBeats(recordedScript(inStart("First.\n.. Second.\n"), context));
+    const { errors } = storyBeats(new ProgramStory(program.chunks!));
     expect(errors).toEqual([
       "2: RUNTIME WARNING: 'main' line 3: This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.",
     ]);

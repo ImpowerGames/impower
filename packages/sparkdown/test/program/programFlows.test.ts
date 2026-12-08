@@ -597,7 +597,7 @@ describe("flows on the program engine", () => {
     expect(depth).toBe(3);
   });
 
-  it("runs a jump to a target the program does not define as a runtime error, at the jump's line", (context) => {
+  it("runs a jump to a target the program does not define as a runtime error, at the jump's line", () => {
     const text = ["scene start", "  Before.", "  -> nowhere", "end", ""].join("\n");
     const { program } = silence(() => compileScript(text));
     expect(program.chunks).toBeDefined();
@@ -605,7 +605,7 @@ describe("flows on the program engine", () => {
       .flat()
       .map((d: any) => d.message?.value ?? d.message);
     expect(messages).toContain("target not found: `-> nowhere`");
-    const run = storyBeats(recordedScript(text, context));
+    const run = storyBeats(new ProgramStory(program.chunks!));
     expect(texts(run)).toEqual(["Before."]);
     expect(run.errors).toEqual(["1: RUNTIME ERROR: 'main' line 3: Divert target not found."]);
   });

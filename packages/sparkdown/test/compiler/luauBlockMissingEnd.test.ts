@@ -231,7 +231,7 @@ describe("Luau block without `end`", () => {
     expect(luauEndErrors(diags)).toEqual([[3, "Expected 'end' (to close 'function' at line 2), got <eof>"]]);
   });
 
-  test.for([
+  test.for<[string, string[]]>([
     [
       "a function whose body holds lines that are not Luau statements",
       ["function greet", "  Hello there.", "  How are you?", "end"],
@@ -446,7 +446,7 @@ describe("Luau block without `end`", () => {
     expect(missingEndErrors(diags)).toEqual([]);
   });
 
-  test.for([
+  test.for<[string, string]>([
     ["spaces", "end   "],
     ["a `//` comment", "end // note"],
     ["a divert", "end -> DONE"],
@@ -478,12 +478,12 @@ describe("Luau block without `end`", () => {
     expect(missingEndErrors(diags)).toEqual([]);
   });
 
-  test.for([
+  test.for<[string, string[]]>([
     ["`while` loop", ["while false do", "  a = 1"]],
     ["`for` loop", ["for i = 1, 2 do", "  a = 1"]],
     ["`while` loop", ["while false do", "  Hello."]],
   ])(
-    "an unclosed top-level %s at the end of the file is an error on its header",
+    "an unclosed top-level %s at the end of the file is an error on its header: %j",
     ([kind, lines], context) => {
       const errs = missingEndErrors(
         compile([...lines, "", "Hello there.", "done", ""].join("\n"), context).diags,
@@ -652,12 +652,12 @@ describe("Luau block without `end`", () => {
     expect(diags.filter((d) => d.severity === 1)).toEqual([]);
   });
 
-  test.for([
+  test.for<[string, string]>([
     ["`while` loop", "while false do"],
     ["`for` loop", "for i = 1, 2 do"],
     ["`for` loop", "for k, v in pairs({}) do"],
   ])(
-    "text after a %s's `end` in a scene is a warning, not an error",
+    "text after a %s's `end` in a scene is a warning, not an error: %s",
     ([kind, header], context) => {
       const { diags } = compile(
         ["scene start", `  ${header}`, "    x = 1", "  end of story.", "end", ""].join("\n"),

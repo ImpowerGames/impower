@@ -1035,9 +1035,9 @@ describe("the engine", () => {
     ]);
   });
 
-  it("raises a runtime error in an expression, with its line", (context) => {
+  it("raises a runtime error in an expression, with its line", () => {
     const text = start("local z = nil\nBefore.\nlocal w = z + 1\nAfter.\n");
-    const actual = storyBeats(recordedOf(context, text));
+    const actual = storyBeats(new ProgramStory(chunked(text)));
     expect(actual.beats.map((beat) => beat.text)).toEqual(["Before.\n"]);
     expect(actual.errors).toEqual([
       "1: RUNTIME ERROR: 'main' line 4: attempt to perform arithmetic (add) on nil and number",
