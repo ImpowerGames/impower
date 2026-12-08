@@ -48,7 +48,7 @@ export function controlFlowBodies(node: IfNode | MatchNode | ForNode): (readonly
   }
 }
 
-function fillsOf(call: ElementNode): Map<string, BodyNode[]> {
+export function fillsOf(call: ElementNode): Map<string, BodyNode[]> {
   const fills = new Map<string, BodyNode[]>();
   const unnamed: BodyNode[] = [];
   for (const child of call.children) {

@@ -143,6 +143,26 @@ describe("a stream's entries come from its template elements (#3206)", () => {
     ]);
   });
 
+  test("a template whose component has no slot for the kind element does not take the line ahead of the fallback", () => {
+    const h = play(
+      phone(`      template.incoming #variant=receive { badge { dialogue { text } } }
+      template.dialogue.fallback { text }`).replace(
+        "layout phone {",
+        `component badge {
+  box { slot.caption }
+}
+
+layout phone {`,
+      ),
+    );
+    h.tapTo("Hello?");
+    expect(h.entries().map((entry) => [lineOf(entry), entry.template])).toEqual([
+      ["dialogue: slight problem", 1],
+      ["dialogue: Anything you can do about it?", 1],
+      ["dialogue: Hello?", 1],
+    ]);
+  });
+
   test("a template limited by #speaker takes that character's lines, and one matching #variant ranks ahead of it", () => {
     const h = play(
       phone(`      template.bubble.bunny #speaker=bunny { dialogue { text } }

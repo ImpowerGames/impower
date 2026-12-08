@@ -3,7 +3,7 @@ import type { SparkRange } from "../types/SparkRange";
 
 const PROP_SPAN = Symbol("propSpan");
 
-export function locateProp<T extends PropValue | ElementNode>(prop: T, span: SparkRange): T {
+export function locateProp<T extends PropValue | ElementNode | object>(prop: T, span: SparkRange): T {
   Object.defineProperty(prop, PROP_SPAN, { value: span, configurable: true });
   return prop;
 }

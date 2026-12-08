@@ -1,6 +1,6 @@
 import type { SparkProgram } from "../types/SparkProgram";
 import type { BodyNode, ElementNode } from "../types/SparkleNode";
-import { isTemplated, templateKinds } from "./layoutStreams";
+import { droppedEntries, isTemplated, templateKinds } from "./layoutStreams";
 import { controlFlowBodies } from "./layoutTree";
 
 type Sparkle = SparkProgram["sparkle"];
@@ -15,9 +15,14 @@ const CAST_IGNORED_PROPS = ["add", "from", "variant"] as const;
 
 export interface EntryTemplateWarning {
   at: object;
-  code: "template-kind" | "template-prop";
+  code: "template-kind" | "template-prop" | "template-required";
   message: string;
 }
+
+export const notTemplate = (owner: string, head: string, component: boolean) =>
+  component
+    ? `A ${owner} makes its entries only from \`template\` elements, so \`${head}\` makes none. Put it inside one: \`template { ${head} { … } }\`.`
+    : `A ${owner} makes its entries only from \`template\` elements, so \`${head}\` makes none. Write \`template.${head}\`.`;
 
 export const templateTakesNoLine = () =>
   "This `template` takes no line: it carries no kind of line and holds no element named after one. Name the kind on it, as in `template.dialogue`, or put an element such as `dialogue { text }` inside it.";
@@ -68,6 +73,13 @@ export function entryTemplateWarnings(
       }
     }
     if (isTemplated(node)) {
+      for (const dropped of droppedEntries(node)) {
+        warnings.push({
+          at: dropped,
+          code: "template-required",
+          message: notTemplate(node.tag, dropped.head, Object.hasOwn(components, dropped.tag)),
+        });
+      }
       node.templates.forEach((child) => template(child, node.tag));
     }
     list(node.children, inside);

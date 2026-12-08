@@ -206,7 +206,7 @@ ${SCENE}`),
     ]);
   });
 
-  it("does not warn for an element nested inside a stream template, which takes no line", () => {
+  it("does not count a #variant on an element nested inside a stream template, which limits nothing", () => {
     expect(
       warningsIn(`layout duel {
   stream {
@@ -262,7 +262,8 @@ describe("hover on #variant= in a layout (I-2744)", { timeout: 60000 }, () => {
   it("says which lines the element takes and that its layout opens for them", async () => {
     const hover = await hoverAt(`${PHONE}${SCENE}`, "#variant=receive");
     expect(hover?.marked).toBe("#variant=receive");
-    expect(hover?.value).toContain("limits this element to lines labelled `receive`");
+    expect(hover?.value).toContain("limits this template to lines labelled `receive`");
+    expect(hover?.value).toContain("makes its entry from this template ahead of a template with no `#variant`");
     expect(hover?.value).toContain(
       "`phone` opens by itself for a `receive` line written to `dialogue`, `bubble` or `incoming`",
     );
@@ -290,6 +291,7 @@ ${SCENE}`,
       "#variant=left",
     );
     expect(hover?.value).toContain("limits this element to lines labelled `left`");
+    expect(hover?.value).not.toContain("template");
     expect(hover?.value).not.toContain("opens by itself");
   });
 });

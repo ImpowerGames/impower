@@ -55,6 +55,36 @@ describe("editor help for the template element (#3206)", () => {
     expect(item?.insertText).toBe("template.${1:actor} {\n\t$0\n}");
   });
 
+  it("offers template inside a stream written on one line with its layout", () => {
+    const item = complete("layout inline { stream { tem@0 } }\n", { program }).items.find((i) => i.label === "template");
+    expect(item?.insertText).toBe("template.${1:dialogue} {\n\t$0\n}");
+  });
+
+  it("describes #variant by where it is written, as the warnings do", async () => {
+    const source = `layout phone {
+  stream {
+    template.dialogue #variant=receive { dots #variant=left { text } }
+  }
+  cast {
+    template.actor #variant=right { portrait { image } }
+  }
+  box #variant=shout { text }
+}
+`;
+    expect((await hoverAt(source, "#variant=receive"))?.value).toContain(
+      "limits this template to lines labelled `receive`",
+    );
+    expect((await hoverAt(source, "#variant=left"))?.value).toBe(
+      "`#variant` limits the lines of an entry only on its `template`, so it limits nothing on an element inside one.",
+    );
+    expect((await hoverAt(source, "#variant=right"))?.value).toContain(
+      "`#variant` only applies to a `template` inside a stream.",
+    );
+    const plain = (await hoverAt(source, "#variant=shout"))?.value;
+    expect(plain).toContain("limits this element to lines labelled `shout`");
+    expect(plain).not.toContain("template");
+  });
+
   it("does not offer template outside a stream or a cast, or inside a template", () => {
     for (const source of [
       "layout log {\n  tem@0\n}\n",

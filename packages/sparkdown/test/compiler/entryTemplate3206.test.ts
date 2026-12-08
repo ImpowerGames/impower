@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 import type { StreamNode } from "../../src/compiler/types/SparkleNode";
-import { chooseCastTemplate, chooseTemplate } from "../../src/compiler/utils/layoutStreams";
+import { chooseCastTemplate, chooseTemplate, templateKinds } from "../../src/compiler/utils/layoutStreams";
 import { compileSource } from "./compileSnapshot";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -87,6 +87,108 @@ describe("a stream or a cast keeps only its template elements (#3206)", () => {
     expect(card.children.map((c: any) => c.tag)).toEqual(["frame"]);
     expect(card.children[0].children).toEqual([]);
     expect(warnings(source).filter((w) => w.endsWith(OUTSIDE))).toEqual([`2: ${OUTSIDE}`, `4: ${OUTSIDE}`]);
+  });
+});
+
+describe("a template built from a component takes only the kinds the component places (#3206)", () => {
+  const source = `component badge {
+  box { slot.caption }
+}
+
+component framed {
+  box { slot }
+}
+
+layout phone {
+  stream {
+    template.incoming #variant=receive { badge { dialogue { text } } }
+    template.framed { framed { dialogue { text } } }
+  }
+}
+`;
+
+  test("content given to a component with no slot for it does not make the template take its kind", () => {
+    const { program } = compile(source);
+    const stream = program.sparkle!.layouts!["phone"]!.children[0] as StreamNode;
+    const components = program.sparkle!.components!;
+    expect(chooseTemplate(stream, ["dialogue"], { variant: "receive" }, { components })).toBe(1);
+    expect(templateKinds(stream.templates[0]!, components).has("dialogue")).toBe(false);
+    expect(templateKinds(stream.templates[1]!, components).has("dialogue")).toBe(true);
+  });
+
+  test("that template is reported as taking no line, and the one whose slot places the kind is not", () => {
+    expect(warnings(source).filter((w) => w.endsWith(NO_KIND))).toEqual([`11: ${NO_KIND}`]);
+  });
+
+  test("a component call written directly inside a stream is told to go inside a template", () => {
+    expect(
+      warnings(`component framed {
+  box { slot }
+}
+
+layout phone {
+  stream {
+    framed { dialogue { text } }
+  }
+}
+`).filter((w) => w.includes("makes none")),
+    ).toEqual([
+      "7: A stream makes its entries only from `template` elements, so `framed` makes none. Put it inside one: `template { framed { … } }`.",
+    ]);
+  });
+});
+
+describe("the template warnings after an edit above the layout (#3206)", () => {
+  const URI = "inmemory:///main.sd";
+  const SOURCE = `scene main
+  Hello.
+end
+
+component framed {
+  box { slot }
+}
+
+layout phone {
+  stream {
+    framed { dialogue { text } }
+    dialogue.bubble { text }
+    template.bubble { text }
+    template.dialogue { dots #variant=left { text } }
+  }
+}
+`;
+  const file = (text: string, version: number) => ({
+    uri: URI,
+    type: "script",
+    name: "main",
+    ext: "sd",
+    text,
+    version,
+    languageId: "sparkdown",
+  });
+  const marked = (compiler: SparkdownCompiler, text: string): string[] => {
+    const program = compiler.compile({ textDocument: { uri: URI } }).program;
+    const lines = text.split("\n");
+    return ((program.diagnostics as any)?.[URI] ?? [])
+      .filter((d: any) => typeof d.code === "string" && d.code.startsWith("template-"))
+      .map((d: any) => `${d.range.start.line}:${lines[d.range.start.line]!.slice(d.range.start.character, d.range.end.character)}`)
+      .sort();
+  };
+
+  test("mark the same words a fresh compile marks", () => {
+    const compiler = new SparkdownCompiler();
+    compiler.configure({ files: [file(SOURCE, 1)] } as never);
+    expect(marked(compiler, SOURCE)).toEqual(["10:framed", "11:dialogue", "12:template", "13:#variant=left"]);
+    const inserted = "  Hello again.\n  And again.\n";
+    const edited = SOURCE.replace("  Hello.\n", `  Hello.\n${inserted}`);
+    compiler.updateDocument({
+      textDocument: { uri: URI, version: 2 },
+      contentChanges: [{ range: { start: { line: 2, character: 0 }, end: { line: 2, character: 0 } }, text: inserted }],
+    } as never);
+    const fresh = new SparkdownCompiler();
+    fresh.configure({ files: [file(edited, 1)] } as never);
+    expect(marked(compiler, edited)).toEqual(marked(fresh, edited));
+    expect(marked(compiler, edited)).toEqual(["12:framed", "13:dialogue", "14:template", "15:#variant=left"]);
   });
 });
 

@@ -459,6 +459,14 @@ const BINARY_TABLE_RESEED_RATIO = 1.5;
 const BINARY_TABLE_RESEED_MIN_SLACK = 512;
 
 const LANGUAGE_NAME = GRAMMAR_DEFINITION.name.toLowerCase();
+
+interface WrittenTarget {
+  scriptUri: string;
+  doc: SparkdownDocument;
+  written: string;
+  target: string;
+  start: number;
+}
 const BUILTINS_PRELUDE_URI = "file:///__builtins__.sd";
 
 
@@ -2053,7 +2061,8 @@ export class SparkdownCompiler {
       this.validateReferences(program);
       this.validateImageAttributes(program);
       this.validateMorphs(program);
-      this.validateWriteTargets(program);
+      const writeTargets = this.writeTargets(program);
+      this.validateWriteTargets(program, writeTargets);
       this.validateShowingNames(program);
       this.validateStyleImages(program);
       this.validateAtRuleLists(program);
@@ -2062,7 +2071,7 @@ export class SparkdownCompiler {
       this.validateStreamLayouts(program);
       this.validateVariantLayouts(program);
       this.validateSpeakerNames(program);
-      this.validateEntryTemplates(program);
+      this.validateEntryTemplates(program, writeTargets);
       this.validateLints(program);
       this.validateTypes(program);
       this.validateStores(program);
@@ -5612,10 +5621,8 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "validateMorphs", uri);
   }
 
-  validateWriteTargets(program: SparkProgram) {
-    const uri = program.uri;
-    profile("start", this._profilerId, "validateWriteTargets", uri);
-    const { named, classed } = layoutElementNames(program);
+  writeTargets(program: SparkProgram): WrittenTarget[] {
+    const found: WrittenTarget[] = [];
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       const tree = doc ? this.documents.tree(scriptUri) : undefined;
@@ -5623,32 +5630,47 @@ export class SparkdownCompiler {
       tree.iterate({
         enter: (node) => {
           if (node.name !== "WriteTarget") return undefined;
-          const written = doc.read(node.from, node.to).trim();
-          const target = written.split("#")[0] ?? "";
-          const leaf = target.split(".").at(-1) ?? "";
-          if (!target || named.has(target)) return false;
-          const start = node.from + Math.max(0, doc.read(node.from, node.to).indexOf(written));
-          const declared = classed.get(target);
-          const match = declared ? undefined : closeMatch(target, named);
-          const hint = declared
-            ? ` \`${declared}\` makes an element of class \`${target}\`, not one named \`${target}\`; name it \`${target} { text }\` to write to it.`
-            : leaf !== target && named.has(leaf)
-              ? ` A write target is one element name, not a path; write to \`${leaf}\`.`
-              : match
-              ? ` Did you mean \`${match}\`?`
-              : " Name a layout element after it, such as `" + target + " { text }`.";
-          ((program.diagnostics ??= {})[scriptUri] ??= []).push({
-            range: doc.range(start, start + written.length),
-            code: "write-target",
-            severity: DiagnosticSeverity.Warning,
-            message: {
-              kind: "markdown",
-              value: `No layout element is named \`${target}\`, so this line draws nothing.${hint}`,
-            },
-            source: LANGUAGE_NAME,
+          const text = doc.read(node.from, node.to);
+          const written = text.trim();
+          found.push({
+            scriptUri,
+            doc,
+            written,
+            target: written.split("#")[0] ?? "",
+            start: node.from + Math.max(0, text.indexOf(written)),
           });
           return false;
         },
+      });
+    }
+    return found;
+  }
+
+  validateWriteTargets(program: SparkProgram, targets: readonly WrittenTarget[] = this.writeTargets(program)) {
+    const uri = program.uri;
+    profile("start", this._profilerId, "validateWriteTargets", uri);
+    const { named, classed } = layoutElementNames(program);
+    for (const { scriptUri, doc, written, target, start } of targets) {
+      const leaf = target.split(".").at(-1) ?? "";
+      if (!target || named.has(target)) continue;
+      const declared = classed.get(target);
+      const match = declared ? undefined : closeMatch(target, named);
+      const hint = declared
+        ? ` \`${declared}\` makes an element of class \`${target}\`, not one named \`${target}\`; name it \`${target} { text }\` to write to it.`
+        : leaf !== target && named.has(leaf)
+          ? ` A write target is one element name, not a path; write to \`${leaf}\`.`
+          : match
+          ? ` Did you mean \`${match}\`?`
+          : " Name a layout element after it, such as `" + target + " { text }`.";
+      ((program.diagnostics ??= {})[scriptUri] ??= []).push({
+        range: doc.range(start, start + written.length),
+        code: "write-target",
+        severity: DiagnosticSeverity.Warning,
+        message: {
+          kind: "markdown",
+          value: `No layout element is named \`${target}\`, so this line draws nothing.${hint}`,
+        },
+        source: LANGUAGE_NAME,
       });
     }
     profile("end", this._profilerId, "validateWriteTargets", uri);
@@ -5930,22 +5952,12 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "validateSpeakerNames", uri);
   }
 
-  validateEntryTemplates(program: SparkProgram) {
+  validateEntryTemplates(program: SparkProgram, targets: readonly WrittenTarget[] = this.writeTargets(program)) {
     const uri = program.uri;
     profile("start", this._profilerId, "validateEntryTemplates", uri);
     const kinds = new Set(BUILT_IN_LINE_KINDS);
-    for (const scriptUri of Object.keys(program.scripts)) {
-      const doc = this.documents.get(scriptUri);
-      const tree = doc ? this.documents.tree(scriptUri) : undefined;
-      if (!doc || !tree) continue;
-      tree.iterate({
-        enter: (node) => {
-          if (node.name !== "WriteTarget") return undefined;
-          const target = doc.read(node.from, node.to).trim().split("#")[0] ?? "";
-          if (target) kinds.add(target);
-          return false;
-        },
-      });
+    for (const { target } of targets) {
+      if (target) kinds.add(target);
     }
     for (const warning of entryTemplateWarnings(program.sparkle, kinds)) {
       const span = propSpan(warning.at);

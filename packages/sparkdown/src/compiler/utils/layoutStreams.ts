@@ -1,6 +1,6 @@
 import type { SparkProgram } from "../types/SparkProgram";
 import type { BodyNode, ComponentNode, ElementNode, StreamNode } from "../types/SparkleNode";
-import { controlFlowBodies, walkLayoutTree } from "./layoutTree";
+import { controlFlowBodies, fillsOf, walkLayoutTree } from "./layoutTree";
 
 export const TEMPLATED_TAGS: ReadonlySet<string> = new Set(["stream", "cast"]);
 
@@ -17,6 +17,23 @@ export const isCast = (node: ElementNode): node is StreamNode =>
 
 export type TemplateLabel = "variant" | "speaker";
 
+export interface DroppedEntry {
+  tag: string;
+  head: string;
+}
+
+const DROPPED_ENTRIES = Symbol("droppedEntries");
+
+export function recordDroppedEntries(node: StreamNode, dropped: DroppedEntry[]): StreamNode {
+  if (dropped.length > 0) {
+    Object.defineProperty(node, DROPPED_ENTRIES, { value: dropped, configurable: true });
+  }
+  return node;
+}
+
+export const droppedEntries = (node: StreamNode): readonly DroppedEntry[] =>
+  (node as { [DROPPED_ENTRIES]?: DroppedEntry[] })[DROPPED_ENTRIES] ?? [];
+
 export interface TemplateLine {
   variant?: string;
   speaker?: string;
@@ -25,6 +42,11 @@ export interface TemplateLine {
 export type TemplateLabelOf = (template: ElementNode, key: TemplateLabel) => string | undefined;
 
 type Components = Readonly<Record<string, ComponentNode | undefined>>;
+
+interface Caller {
+  fills: ReadonlyMap<string, BodyNode[]>;
+  outer: Caller | undefined;
+}
 
 const names = (node: ElementNode): string[] =>
   [node.tag, node.name, ...(node.classes ?? [])].filter(
@@ -45,22 +67,23 @@ export function templateKinds(
     return cached;
   }
   const found = new Set<string>(template.classes ?? []);
-  const visit = (nodes: readonly BodyNode[] | undefined, calls: readonly string[]) => {
+  const visit = (nodes: readonly BodyNode[] | undefined, calls: readonly string[], caller?: Caller) => {
     for (const node of nodes ?? []) {
       if (node.kind === "element") {
         if (isTemplated(node)) {
           continue;
         }
-        names(node).forEach((name) => found.add(name));
-        visit(node.children, calls);
         const component = Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;
-        if (component && !calls.includes(node.tag)) {
-          visit(component.children, [...calls, node.tag]);
+        if (!component) {
+          names(node).forEach((name) => found.add(name));
+          visit(node.children, calls, caller);
+        } else if (!calls.includes(node.tag)) {
+          visit(component.children, [...calls, node.tag], { fills: fillsOf(node), outer: caller });
         }
       } else if (node.kind === "if" || node.kind === "match" || node.kind === "for") {
-        controlFlowBodies(node).forEach((body) => visit(body, calls));
-      } else if (node.kind === "fill") {
-        visit(node.children, calls);
+        controlFlowBodies(node).forEach((body) => visit(body, calls, caller));
+      } else if (node.kind === "slot" && caller) {
+        visit(caller.fills.get(node.name ?? ""), calls, caller.outer);
       }
     }
   };

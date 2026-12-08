@@ -93,6 +93,8 @@ const TEMPLATE_PLACEHOLDERS: Readonly<Record<string, string>> = {
 
 const ELEMENT_HEAD = /^\s*([A-Za-z_][\w-]*)(?=[.#\s{])/;
 
+const HEAD_START = /[\n{};]/;
+
 export const templatedOwnerAt = (text: string, offset: number): string | undefined => {
   let depth = 0;
   for (let i = offset - 1; i >= 0; i -= 1) {
@@ -101,8 +103,11 @@ export const templatedOwnerAt = (text: string, offset: number): string | undefin
       depth += 1;
     } else if (ch === "{") {
       if (depth === 0) {
-        const lineStart = text.lastIndexOf("\n", i - 1) + 1;
-        const tag = ELEMENT_HEAD.exec(text.slice(lineStart, i + 1))?.[1];
+        let start = i;
+        while (start > 0 && !HEAD_START.test(text[start - 1]!)) {
+          start -= 1;
+        }
+        const tag = ELEMENT_HEAD.exec(text.slice(start, i + 1))?.[1];
         return tag && TEMPLATED_ELEMENTS.has(tag) ? tag : undefined;
       }
       depth -= 1;

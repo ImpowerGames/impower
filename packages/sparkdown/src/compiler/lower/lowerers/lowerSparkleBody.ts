@@ -41,7 +41,7 @@ import {
 } from "../utils/statementShape";
 import { documentTag } from "../utils/documentTag";
 import { unescapeString } from "../utils/unescapeString";
-import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../utils/layoutStreams";
+import { isTemplated, recordDroppedEntries, TEMPLATE_TAG, TEMPLATED_TAGS, type DroppedEntry } from "../../utils/layoutStreams";
 import { locateProp } from "../../utils/propSpan";
 import { structValueNode } from "../utils/structValueNode";
 import {
@@ -750,24 +750,24 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
     for (const word of blockContent ? streamIgnoredEntries(blockContent, ctx) : []) {
       warnAt(word.from, word.to, entryIgnored(tag, word.text), ctx);
     }
-    for (const child of blockContent ? nonTemplateEntries(blockContent, ctx) : []) {
-      warnAt(child.from, child.to, notTemplate(tag, child.text), ctx);
-    }
     for (const prop of blockContent && tag === "stream" ? streamClearProps(blockContent, ctx) : []) {
       warnAt(prop.from, prop.to, STREAM_CLEAR_IGNORED, ctx);
     }
-    return {
-      kind: "element",
-      tag,
-      classes: read.classes,
-      props: { ...read.props, ...sub.props },
-      events: read.events,
-      children: [],
-      templates: sub.children.filter(
-        (child): child is ElementNode =>
-          child.kind === "element" && child.tag === TEMPLATE_TAG && !isTemplated(child),
-      ),
-    };
+    return recordDroppedEntries(
+      {
+        kind: "element",
+        tag,
+        classes: read.classes,
+        props: { ...read.props, ...sub.props },
+        events: read.events,
+        children: [],
+        templates: sub.children.filter(
+          (child): child is ElementNode =>
+            child.kind === "element" && child.tag === TEMPLATE_TAG && !isTemplated(child),
+        ),
+      },
+      blockContent ? nonTemplateEntries(blockContent, ctx) : [],
+    );
   }
   const element: ElementNode = {
     kind: "element",
@@ -800,9 +800,6 @@ const IN_SCREEN_BODY: Readonly<Record<string, string>> = {
 const entryIgnored = (tag: string, word: string) =>
   `A ${tag} makes its entries from the \`template\` elements written directly inside it, so this \`${word}\` is ignored.`;
 
-const notTemplate = (tag: string, head: string) =>
-  `A ${tag} makes its entries only from \`template\` elements, so \`${head}\` makes none. Write \`template.${head}\`.`;
-
 const TEMPLATE_OUTSIDE =
   "A `template` makes entries only when it is written directly inside a `stream` or a `cast`, so this one is ignored.";
 
@@ -829,11 +826,8 @@ function streamClearProps(container: SyntaxNode, ctx: LowerContext): SyntaxNode[
   return found;
 }
 
-function nonTemplateEntries(
-  container: SyntaxNode,
-  ctx: LowerContext,
-): { from: number; to: number; text: string }[] {
-  const found: { from: number; to: number; text: string }[] = [];
+function nonTemplateEntries(container: SyntaxNode, ctx: LowerContext): DroppedEntry[] {
+  const found: DroppedEntry[] = [];
   for (const entry of sparkleBlockEntries(container)) {
     if (entry.name !== "LuauSparkleElement" || isContinuation(entry, ctx)) {
       continue;
@@ -844,7 +838,7 @@ function nonTemplateEntries(
       continue;
     }
     const head = [tag, ...partClasses(sparklePartNodes(entry), ctx)].join(".");
-    found.push({ from: name.from, to: name.to, text: head });
+    found.push(locateProp({ tag, head }, bindingSpan(name.from, name.to, ctx)));
   }
   return found;
 }
