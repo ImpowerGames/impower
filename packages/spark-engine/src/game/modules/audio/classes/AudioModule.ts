@@ -63,10 +63,9 @@ interface ChannelPlanState {
   saved: ChannelState | undefined;
 }
 
-interface PendingLoopStarts {
-  state: AudioState;
+interface PlannedFrom {
   channel: string;
-  keys: Set<string>;
+  saved: ChannelState | undefined;
 }
 
 export type AudioMessageMap = LoadAudioPlayerMessageMap &
@@ -162,54 +161,69 @@ export class AudioModule extends Module<
     { settled: () => boolean; failed: () => boolean; freeze: () => Set<string> }
   >();
 
-  protected _pendingLoopStarts = new Map<number, PendingLoopStarts>();
+  protected _plannedFrom = new Map<number, PlannedFrom>();
+
+  protected _awaitingStart = new Map<string, ChannelState | undefined>();
+
+  protected _awaitingTriggers = new Set<number>();
 
   override onReset() {
     this._channelsCurrentlyPlaying = new Map();
     this._audible = new Map();
     this._sounding = new Map();
     this._carriedLoads = new Map();
-    this._pendingLoopStarts = new Map();
+    this.forgetAwaitedStarts();
   }
 
-  protected savedLoopKeys(channel: string): Set<string> {
-    return new Set(
-      (ownEntry(this._state.channels, channel)?.looping ?? []).flatMap(
-        ({ key }) => (key ? [key] : []),
-      ),
-    );
+  protected forgetAwaitedStarts(): void {
+    this._plannedFrom = new Map();
+    this._awaitingStart = new Map();
+    this._awaitingTriggers = new Set();
   }
 
-  protected notePendingLoopStarts(
+  protected notePlannedFrom(
     triggerId: number,
     channel: string,
-    before: ReadonlySet<string>,
+    saved: ChannelState | undefined,
   ): void {
-    if (this.context.system.simulating) {
-      return;
-    }
-    const keys = new Set(
-      [...this.savedLoopKeys(channel)].filter((key) => !before.has(key)),
-    );
-    if (keys.size > 0) {
-      this._pendingLoopStarts.set(triggerId, {
-        state: this._state,
-        channel,
-        keys,
-      });
+    if (!this.context.system.simulating) {
+      this._plannedFrom.set(triggerId, { channel, saved });
     }
   }
 
-  protected loopsAwaitingStart(channel: string): Set<string> {
-    const keys = new Set<string>();
-    for (const pending of this._pendingLoopStarts.values()) {
-      if (pending.state === this._state && pending.channel === channel) {
-        for (const key of pending.keys) {
-          keys.add(key);
-        }
+  awaitStart(triggerIds: number[]): void {
+    this._awaitingStart = new Map();
+    this._awaitingTriggers = new Set(triggerIds);
+    for (const id of triggerIds) {
+      const planned = this._plannedFrom.get(id);
+      if (planned && !this._awaitingStart.has(planned.channel)) {
+        this._awaitingStart.set(planned.channel, planned.saved);
       }
     }
-    return keys;
+    this._plannedFrom = new Map();
+  }
+
+  startAwaited(triggerIds: number[]): void {
+    if (triggerIds.some((id) => this._awaitingTriggers.has(id))) {
+      this._awaitingStart = new Map();
+      this._awaitingTriggers = new Set();
+    }
+  }
+
+  protected savedLoops(channel: string): ChannelState["looping"] {
+    if (this._awaitingStart.has(channel)) {
+      return this._awaitingStart.get(channel)?.looping;
+    }
+    return ownEntry(this._state.channels, channel)?.looping;
+  }
+
+  protected savedChannels(): string[] {
+    return Array.from(
+      new Set([
+        ...Object.keys(this._state.channels ?? {}),
+        ...this._awaitingStart.keys(),
+      ]),
+    );
   }
 
   protected _pagePlaying?: Map<string, Map<string, LoadAudioPlayerParams>>;
@@ -244,6 +258,7 @@ export class AudioModule extends Module<
   }
 
   override async onLoad() {
+    this.forgetAwaitedStarts();
     if (this._game.replaying) {
       this._channelsCurrentlyPlaying = this.playingFromState();
     }
@@ -261,33 +276,17 @@ export class AudioModule extends Module<
       }
     }
     if (!this.context.system.previewing) {
-      if (this._state.channels) {
-        await Promise.all(
-          Object.keys(this._state.channels).map((channel) => {
-            const awaiting = this.loopsAwaitingStart(channel);
-            return this.restoreChannel(
-              channel,
-              awaiting.size > 0
-                ? new Set(
-                    [...this.savedLoopKeys(channel)].filter(
-                      (key) => !awaiting.has(key),
-                    ),
-                  )
-                : undefined,
-            );
-          }),
-        );
-      }
+      await Promise.all(
+        this.savedChannels().map((channel) => this.restoreChannel(channel)),
+      );
     }
   }
 
   loopsHeld(): Map<string, Map<string, number | undefined>> {
     const held = new Map<string, Map<string, number | undefined>>();
-    for (const [channel, channelState] of Object.entries(
-      this._state.channels ?? {},
-    )) {
+    for (const channel of this.savedChannels()) {
       const keys = new Map<string, number | undefined>();
-      for (const { key, to } of channelState?.looping ?? []) {
+      for (const { key, to } of this.savedLoops(channel) ?? []) {
         if (key) {
           keys.set(key, to);
         }
@@ -368,11 +367,8 @@ export class AudioModule extends Module<
   restartPending(): void {
     for (const [channel, keys] of this.loopsHeld()) {
       const audible = this._audible.get(channel);
-      const awaiting = this.loopsAwaitingStart(channel);
       const silent = new Set(
-        [...keys.keys()].filter(
-          (key) => !audible?.get(key)?.looping && !awaiting.has(key),
-        ),
+        [...keys.keys()].filter((key) => !audible?.get(key)?.looping),
       );
       if (silent.size > 0) {
         void this.restoreChannel(channel, silent);
@@ -386,9 +382,10 @@ export class AudioModule extends Module<
       update: AudioPlayerUpdate;
       data: LoadAudioPlayerParams[];
     }[] = [];
-    const channelState = this._state.channels?.[channel];
-    if (channelState?.looping) {
-      for (const state of channelState.looping) {
+    const awaiting = this._awaitingStart.has(channel);
+    const looping = this.savedLoops(channel);
+    if (looping) {
+      for (const state of looping) {
         if (only && !(state.key && only.has(state.key))) {
           continue;
         }
@@ -407,7 +404,9 @@ export class AudioModule extends Module<
               d.cues = cues;
             }
           }
-          this.setCurrentlyPlaying(channel, update, d);
+          if (!awaiting) {
+            this.setCurrentlyPlaying(channel, update, d);
+          }
         }
         restored.push({ update, data: dataArray });
       }
@@ -440,6 +439,7 @@ export class AudioModule extends Module<
     }: (typeof loading)[number]): AudioPlayerUpdate | undefined => {
       const playing = this._channelsCurrentlyPlaying.get(channel);
       if (
+        !this._awaitingStart.has(channel) &&
         data.length > 0 &&
         !data.some((d) => d.key && playing?.has(d.key))
       ) {
@@ -896,7 +896,7 @@ export class AudioModule extends Module<
     sequence: AudioInstruction[],
     autoTrigger = false,
   ): number {
-    const before = this.savedLoopKeys(channel);
+    const before = this.channelPlanState(channel).saved;
     const { audioToLoad, updates } = this.plan(channel, sequence);
     const id = this.scheduleTrigger(
       channel,
@@ -905,7 +905,7 @@ export class AudioModule extends Module<
       autoTrigger,
     );
     if (!autoTrigger) {
-      this.notePendingLoopStarts(id, channel, before);
+      this.notePlannedFrom(id, channel, before);
     }
     return id;
   }
@@ -916,7 +916,6 @@ export class AudioModule extends Module<
     sequence: AudioInstruction[],
   ): number {
     const before = this.channelPlanState(channel);
-    const loopKeysBefore = this.savedLoopKeys(channel);
     const carriedPlans = carried.map((event) => this.plan(channel, [event]));
     const { audioToLoad, updates } = this.plan(channel, sequence);
     const planned = this.channelPlanMark(channel);
@@ -1003,7 +1002,7 @@ export class AudioModule extends Module<
       false,
       reloadCarried,
     );
-    this.notePendingLoopStarts(id, channel, loopKeysBefore);
+    this.notePlannedFrom(id, channel, before.saved);
     this._carriedLoads.set(id, {
       settled: () => Array.from(loads.values()).every((load) => load.settled),
       failed: () =>
@@ -1095,7 +1094,6 @@ export class AudioModule extends Module<
   }
 
   override trigger(triggerId: number, time?: number): void {
-    this._pendingLoopStarts.delete(triggerId);
     if (!super.isReady(triggerId) || !this.loadedOnPage(triggerId)) {
       return;
     }
@@ -1104,9 +1102,6 @@ export class AudioModule extends Module<
   }
 
   override triggerAll(triggerIds: number[], time?: number): void {
-    for (const id of triggerIds) {
-      this._pendingLoopStarts.delete(id);
-    }
     if (
       triggerIds.every((id) => super.isReady(id) && this.loadedOnPage(id))
     ) {

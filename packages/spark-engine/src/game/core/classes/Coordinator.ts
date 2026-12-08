@@ -583,6 +583,7 @@ export class Coordinator<G extends Game> {
                 : game.module.audio.schedule(target, own);
             },
           );
+    game.module.audio.awaitStart(audioTriggerIds);
 
     const assets = game.module.assets;
     const simulating = Boolean(game.context.system.simulating);
@@ -648,6 +649,7 @@ export class Coordinator<G extends Game> {
       this._lineStartedMS = time === beatTime ? 0 : this._elapsedMS;
       const now = game.context.system.now();
       const at = time ?? now + BEAT_LEAD_MS;
+      game.module.audio.startAwaited(audioTriggerIds);
       if (sound) {
         game.module.audio.triggerAll(audioTriggerIds, at);
       }
