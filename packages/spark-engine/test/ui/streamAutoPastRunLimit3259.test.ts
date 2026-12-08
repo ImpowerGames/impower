@@ -151,6 +151,44 @@ end
     expect(h.game.ending).toBeNull();
     expect(entries(h)).toHaveLength(200);
   });
+
+  test("a click on the last line of a gathered part moves to the next line, as at a wait", async () => {
+    const lines = Array.from(
+      { length: 110 },
+      (_, i) => `  RAFFLES: l${i + 1}${i === 109 ? " >" : ""}`,
+    ).join("\n");
+    const h = await play(`define RAFFLES as character with
+  name = "RAFFLES"
+end
+
+layout phone {
+  thread {
+    stream {
+      dialogue.bubble { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 5s
+}
+
+scene start
+  [[open phone]]
+${lines}
+end
+`);
+    expect(shown(h)).toBe("l1");
+    await finishThenPress(h);
+    expect(shown(h)).toBe("l100");
+    expect(coordinator(h)._instructions.auto).toBe(true);
+    expect(coordinator(h)._instructions.gatherEnds).toBe(true);
+    await press(h);
+    expect(shown(h)).toBe("l101");
+    expect(entries(h)).toHaveLength(110);
+    expect(reserved(h)).toBe(9);
+  });
 });
 
 describe("a stream that waits for a click at its 100th line (I-3259)", () => {
