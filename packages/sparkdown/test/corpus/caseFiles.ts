@@ -511,6 +511,26 @@ export const writeCaseFiles = (corpusRoot: string, ref: CaseRef, files: Files): 
 export const writeCase = (corpusRoot: string, corpusCase: CorpusCase): void =>
   writeCaseFiles(corpusRoot, corpusCase, caseFilesOf(corpusCase));
 
+export const exemptionAdder = (corpusRoot: string, area: string, exemption: Exemption): (() => void) => {
+  checkName("area of an exemption list", area);
+  const line = JSON.stringify(checkedExemption(exemption, `the exemption of ${area}/${exemption.case}`));
+  refuseLink(corpusRoot, EXEMPTIONS_FOLDER);
+  const folder = join(corpusRoot, EXEMPTIONS_FOLDER);
+  const file = join(folder, `${area}${EXEMPTIONS_EXTENSION}`);
+  const where = `${EXEMPTIONS_FOLDER}/${area}${EXEMPTIONS_EXTENSION}`;
+  refuseLink(corpusRoot, where);
+  const lines = existsSync(file) ? linesOf(readCorpusText(file, where), where) : [];
+  for (const existing of lines) {
+    if (checkedExemption(parseCorpusJson(existing, where), where).case === exemption.case) {
+      throw new Error(`${where} already exempts ${area}/${exemption.case}.`);
+    }
+  }
+  return () => {
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(file, `${[...lines, line].join("\n")}\n`);
+  };
+};
+
 export const readExemptions = (corpusRoot: string): Map<string, Exemption> => {
   const folder = join(corpusRoot, EXEMPTIONS_FOLDER);
   const exemptions = new Map<string, Exemption>();

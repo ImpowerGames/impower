@@ -3839,7 +3839,7 @@ export class Game<T extends M = {}> {
           return true;
         }
         if (this._finishingRun && instructions) {
-          if (instructions.auto) {
+          if (instructions.auto && !instructions.gatherEnds) {
             for (const [channel, events] of Object.entries(instructions.audio ?? {})) {
               if (!SKIPPED_AUDIO_CHANNELS.has(channel)) {
                 ownList(this._finishingRun.audio, channel).push(...events);

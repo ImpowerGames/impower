@@ -281,6 +281,14 @@ const saveHeaderOf = (save: string): SaveParsed | Failed<SaveReadFailure> => {
 
 type HostTable = Map<string, AbstractValue>;
 
+type HostFields = Map<string, AbstractValue | null>;
+
+interface HostWrite {
+  readonly path: readonly string[];
+  readonly fields: HostFields;
+}
+
+
 const writeHostField = (map: HostTable, field: string, value: AbstractValue | null): void => {
   if (value === null) {
     map.delete(field);
@@ -379,10 +387,12 @@ export class StoryVm implements Vm {
   protected readonly _snapshots = new StorySnapshots(() =>
     this._story.history.records.map((record) => record.image),
   );
+  protected readonly _bridgeable = (image: ProgramImage): boolean => this._snapshots.bridgeable(image);
   protected readonly _decisions = new DecisionScript();
   protected readonly _watches = new StoryWatches();
-  protected _hostTables = new Set<WeakRef<HostTable>>();
-  protected _hostFields = new WeakMap<HostTable, Map<string, AbstractValue | null>>();
+  protected readonly _hostFields = new Map<HostTable, HostWrite>();
+  protected _agedHostTables: WeakRef<HostTable>[] = [];
+  protected _agedHostFields = new WeakMap<HostTable, HostFields>();
   protected readonly _targets: RefTargets = {
     table: (id) => this.tableOf(id),
     storyFunction: (id) => this._refs.storyFunction(id),
@@ -593,28 +603,18 @@ export class StoryVm implements Vm {
   setHostField(path: HostFieldPath, value: Value): Done | Failed<SetHostFieldFailure> {
     return this.operate(() => {
       const variables = this._story.state.variablesState;
-      if (!variables.GlobalVariableExistsWithName(path[0])) {
+      const tablePath = path.slice(0, -1);
+      const table = this.hostTableAt(tablePath);
+      if (table === null) {
         return fail({ kind: "unknownGlobal" });
       }
-      let table: InkObject | null | undefined = this.globalValue(path[0]);
-      for (let depth = 0; depth < path.length - 1; depth += 1) {
-        if (!isStoryTable(table)) {
-          return fail({ kind: "notTable", depth });
-        }
-        if (depth < path.length - 2) {
-          table = table.value!.get(path[depth + 1]!);
-        }
+      if (!isStoryTable(table)) {
+        return fail({ kind: "notTable", depth: table.depth });
       }
-      const map = (table as ObjectValue).value!;
+      const map = table.value!;
       const field = path[path.length - 1]!;
       const written = value === null ? null : copyIn(value);
-      let fields = this._hostFields.get(map);
-      if (!fields) {
-        fields = new Map();
-        this._hostFields.set(map, fields);
-        this._hostTables.add(new WeakRef(map));
-      }
-      fields.set(field, written);
+      this.hostWriteTo(map, tablePath).fields.set(field, written);
       writeHostField(map, field, written);
       variables.recordReactiveTableChange(map);
       return DONE;
@@ -860,7 +860,7 @@ export class StoryVm implements Vm {
         chose = { ...this.menu(choices), index };
       };
       try {
-        this.script(() => story.loadSave(save));
+        this.script(() => this.keepingHostFields(() => story.loadSave(save), true));
       } finally {
         story.state.cellsRead = null;
         story.onMakeChoice = null;
@@ -1164,6 +1164,8 @@ export class StoryVm implements Vm {
       story.onError = onError;
       story.onEvaluateCondition = onEvaluateCondition;
       this.attach();
+      this._snapshots.noteHistory();
+      this.ageHostFields();
       this._busy = false;
     }
   }
@@ -1173,6 +1175,7 @@ export class StoryVm implements Vm {
   }
 
   protected attach(): void {
+    this._story.images.bridgeable = this._bridgeable;
     const state = this._story.state;
     if (state === this._attached) {
       return;
@@ -1201,6 +1204,7 @@ export class StoryVm implements Vm {
   protected replaced(): void {
     this.attach();
     this.tablesReplaced();
+    this._snapshots.ageUnneeded();
     this._untouched = true;
   }
 
@@ -1225,24 +1229,75 @@ export class StoryVm implements Vm {
     }
   }
 
-  protected hostFields(): [HostTable, Map<string, AbstractValue | null>][] {
-    const live: [HostTable, Map<string, AbstractValue | null>][] = [];
-    for (const ref of this._hostTables) {
-      const map = ref.deref();
-      const fields = map ? this._hostFields.get(map) : undefined;
-      if (map && fields) {
-        live.push([map, fields]);
-      } else {
-        this._hostTables.delete(ref);
+  protected hostWriteTo(map: HostTable, path: readonly string[]): HostWrite {
+    const known = this._hostFields.get(map);
+    if (known) {
+      return known;
+    }
+    const fields = this._agedHostFields.get(map) ?? new Map();
+    if (this._agedHostFields.delete(map)) {
+      this._agedHostTables = this._agedHostTables.filter((ref) => ref.deref() !== map);
+    }
+    const write = { path, fields };
+    this._hostFields.set(map, write);
+    return write;
+  }
+
+  protected hostTableAt(path: readonly string[]): ObjectValue | { readonly depth: number } | null {
+    if (!this._story.state.variablesState.GlobalVariableExistsWithName(path[0]!)) {
+      return null;
+    }
+    let table: InkObject | null | undefined = this.globalValue(path[0]!);
+    for (let depth = 0; depth < path.length; depth += 1) {
+      if (!isStoryTable(table)) {
+        return { depth };
+      }
+      if (depth < path.length - 1) {
+        table = table.value!.get(path[depth + 1]!);
       }
     }
+    return table as ObjectValue;
+  }
+
+  protected ageHostFields(): void {
+    let aged = false;
+    for (const [map, write] of this._hostFields) {
+      const table = this.hostTableAt(write.path);
+      if (!isStoryTable(table) || table.value !== map) {
+        this._hostFields.delete(map);
+        this._agedHostFields.set(map, write.fields);
+        this._agedHostTables.push(new WeakRef(map));
+        aged = true;
+      }
+    }
+    if (aged) {
+      this._agedHostTables = this._agedHostTables.filter((ref) => ref.deref() !== undefined);
+    }
+  }
+
+  protected hostFields(): [HostTable, HostFields][] {
+    const live: [HostTable, HostFields][] = [];
+    for (const [map, write] of this._hostFields) {
+      live.push([map, write.fields]);
+    }
+    const aged: WeakRef<HostTable>[] = [];
+    for (const ref of this._agedHostTables) {
+      const map = ref.deref();
+      const fields = map && this._agedHostFields.get(map);
+      if (map && fields) {
+        live.push([map, fields]);
+        aged.push(ref);
+      }
+    }
+    this._agedHostTables = aged;
     return live;
   }
 
   protected tablesReplaced(): void {
     this._refs.invalidate();
-    this._hostTables.clear();
-    this._hostFields = new WeakMap();
+    this._hostFields.clear();
+    this._agedHostTables = [];
+    this._agedHostFields = new WeakMap();
     this._loaded = null;
   }
 

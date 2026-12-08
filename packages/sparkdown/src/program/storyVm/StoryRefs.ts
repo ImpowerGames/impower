@@ -9,23 +9,30 @@ type RefKind = "table" | "function";
 
 interface Slot {
   readonly kind: RefKind;
-  readonly ref: WeakRef<object>;
+  readonly target: object;
 }
 
-interface Hold {
-  readonly kind: RefKind;
-  readonly target: object;
+interface Hold extends Slot {
   count: number;
+}
+
+interface AgedSlot {
+  readonly kind: RefKind;
+  readonly ref: WeakRef<object>;
 }
 
 let nextRefId = 1;
 
+const AGE_FLOOR = 1024;
+
 export class StoryRefs {
   protected _ids = new WeakMap<object, number>();
   protected _slots = new Map<number, Slot>();
+  protected _aged = new Map<number, AgedSlot>();
   protected _tables = new WeakMap<TableMap, ObjectValue>();
   protected _holds = new Map<number, Hold>();
-  protected _recent = new Set<object>();
+  protected _recent = new Set<number>();
+  protected _ageAt = AGE_FLOOR;
 
   tableId(table: ObjectValue): TableId {
     const map = table.value as TableMap;
@@ -86,33 +93,44 @@ export class StoryRefs {
       held.count -= 1;
       if (held.count <= 0) {
         this._holds.delete(id);
+        if (!this._recent.has(id)) {
+          this._slots.delete(id);
+          this._aged.set(id, { kind: held.kind, ref: new WeakRef(held.target) });
+        }
       }
     }
   }
 
   forgetRecent(): void {
     this._recent.clear();
+    this._ageAt = Math.max(AGE_FLOOR, this._holds.size * 2);
+    if (this._slots.size >= this._ageAt) {
+      this.age();
+    }
   }
 
   invalidate(): void {
     this._ids = new WeakMap();
     this._slots.clear();
+    this._aged.clear();
     this._tables = new WeakMap();
     this._holds.clear();
     this._recent.clear();
   }
 
   protected idOf(kind: RefKind, target: object): number {
-    this._recent.add(target);
-    const known = this._ids.get(target);
-    if (known !== undefined) {
-      return known;
+    let id = this._ids.get(target);
+    if (id === undefined) {
+      id = nextRefId++;
+      this._ids.set(target, id);
     }
-    const id = nextRefId++;
-    this._ids.set(target, id);
-    this._slots.set(id, { kind, ref: new WeakRef(target) });
-    if (this._slots.size % 1024 === 0) {
-      this.prune();
+    this._recent.add(id);
+    if (!this._slots.has(id)) {
+      this._aged.delete(id);
+      this._slots.set(id, { kind, target });
+      if (this._slots.size >= this._ageAt) {
+        this.age();
+      }
     }
     return id;
   }
@@ -123,14 +141,25 @@ export class StoryRefs {
       return held.kind === kind ? held.target : null;
     }
     const slot = this._slots.get(id);
-    return slot?.kind === kind ? (slot.ref.deref() ?? null) : null;
+    if (slot) {
+      return slot.kind === kind ? slot.target : null;
+    }
+    const aged = this._aged.get(id);
+    return aged?.kind === kind ? (aged.ref.deref() ?? null) : null;
   }
 
-  protected prune(): void {
-    for (const [id, slot] of this._slots) {
-      if (!slot.ref.deref() && !this._holds.has(id)) {
-        this._slots.delete(id);
+  protected age(): void {
+    for (const [id, aged] of this._aged) {
+      if (!aged.ref.deref()) {
+        this._aged.delete(id);
       }
     }
+    for (const [id, slot] of this._slots) {
+      if (!this._recent.has(id) && !this._holds.has(id)) {
+        this._slots.delete(id);
+        this._aged.set(id, { kind: slot.kind, ref: new WeakRef(slot.target) });
+      }
+    }
+    this._ageAt = Math.max(AGE_FLOOR, this._slots.size * 2);
   }
 }

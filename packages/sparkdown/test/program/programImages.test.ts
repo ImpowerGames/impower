@@ -6,6 +6,7 @@ import {
 } from "../../src/compiler/utils/planRoute";
 import { MultiValue, ObjectValue, StringValue } from "../../src/runtime/Value";
 import {
+  MAX_BRIDGED_KEYFRAMES,
   MAX_DELTA_DEPTH,
   ProgramImages,
   imageDigest,
@@ -569,6 +570,27 @@ describe("the digest and restores a route search reads", () => {
     expect(s.restore(fork)).toBe(true);
     expect(s.state.toJson()).toBe(json);
     expect(stats.wholeRestores).toBe(before);
+  });
+
+  it("restores a fork whole once more keyframes than it bridges were taken after it, and by what changed while it bridges them", () => {
+    const run = (keyframesAfter: number) => {
+      const s = story(WRITES.replace("if hits < 3 then", "if hits < 40 then"));
+      const stats = s.images.stats;
+      expect(next(s, 1)).toEqual(["First 3 0."]);
+      const fork = s.capture();
+      const json = s.state.toJson();
+      for (let i = 0; i < keyframesAfter; i += 1) {
+        next(s, 1);
+        s.capture(true);
+      }
+      next(s, 1);
+      const before = stats.wholeRestores;
+      expect(s.restore(fork)).toBe(true);
+      expect(s.state.toJson()).toBe(json);
+      return stats.wholeRestores - before;
+    };
+    expect(run(MAX_BRIDGED_KEYFRAMES)).toBe(0);
+    expect(run(MAX_BRIDGED_KEYFRAMES + 1)).toBe(1);
   });
 });
 
