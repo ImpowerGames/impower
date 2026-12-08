@@ -226,10 +226,7 @@ end
       ).length;
     const beep = () =>
       flattenMessages(h.messages).filter(
-        (m: any) =>
-          m.method.startsWith("audio/") &&
-          m.method !== "audio/load" &&
-          JSON.stringify(m.params).includes("beep"),
+        (m: any) => m.method.startsWith("audio/") && JSON.stringify(m.params).includes("beep"),
       ).length;
     expect(shown(h)).toBe("one");
     expect(entries(h)).toEqual(["one", "two"]);
@@ -240,12 +237,12 @@ end
     await tickUntil(h, "two");
     await flushMicrotasks(10);
     expect(sky()).toBeGreaterThan(0);
+    expect(beep()).toBeGreaterThan(0);
     h.releaseAssets();
     for (let i = 0; i < 5; i += 1) {
       await tick(h, 10);
     }
     expect(drawn()).toBeGreaterThan(0);
-    expect(beep()).toBeGreaterThan(0);
   });
 });
 

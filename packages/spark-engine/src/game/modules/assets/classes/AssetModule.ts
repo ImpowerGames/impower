@@ -428,23 +428,6 @@ export class AssetModule extends Module<
     return id;
   }
 
-  prefetchRun(beats: readonly Instructions[]): void {
-    if (this.silent || beats.length === 0) {
-      return;
-    }
-    const images = this.resolveImageItems(beats.flatMap((beat) => this.imageNamesOf(beat)));
-    const audio = this.timed
-      ? this.resolveAudioItems(
-          beats.flatMap((beat) =>
-            Object.values(beat.audio ?? {}).flatMap((events) =>
-              events.flatMap((event) => (event.control === "stop" ? [] : (event.assets ?? []))),
-            ),
-          ),
-        )
-      : [];
-    this.prefetch([...images, ...audio], 2);
-  }
-
   prepareLayout(name: string): Promise<void> | undefined {
     if (this.silent || !name) {
       return undefined;
