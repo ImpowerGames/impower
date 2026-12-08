@@ -243,21 +243,6 @@ interface VariableOrigin {
   path: string[];
 }
 
-const isEvaluable =(value: unknown, depth = 0): boolean => {
-  if (value === undefined || typeof value === "function") {
-    return false;
-  }
-  if (value === null || typeof value !== "object") {
-    return true;
-  }
-  if (value instanceof Map || value instanceof Set || depth > 8) {
-    return false;
-  }
-  return Object.values(value).every(
-    (item) => item === undefined || isEvaluable(item, depth + 1),
-  );
-};
-
 export const evaluationRecord = (
   values: ReadonlyMap<string, unknown>,
 ): Record<string, unknown> => {
@@ -4906,9 +4891,18 @@ export class Game<T extends M = {}> {
     }
     const path = new Set(within).add(ref.table);
     const table = new Map<string, unknown>();
-    for (const entry of this._vm.entries(ref.table) ?? []) {
+    const entries = this._vm.entries(ref.table) ?? [];
+    const textKeys = new Set(
+      entries.flatMap((entry) =>
+        typeof entry.key === "string" ? [entry.key] : [],
+      ),
+    );
+    for (const entry of entries) {
       const value = entry.value;
       if (value.kind === "table" && (path.has(value.table) || path.size > 8)) {
+        continue;
+      }
+      if (typeof entry.key === "number" && textKeys.has(String(entry.key))) {
         continue;
       }
       const plain = this.plainValue(value, path);
@@ -4941,13 +4935,16 @@ export class Game<T extends M = {}> {
       return null;
     }
     const top = frames.at(-1);
-    const ran = this.lastExecutedAddress();
     if (
       !top ||
       top.address !== null ||
-      ran === undefined ||
-      thread !== this.currentThread()
+      thread !== this.currentThread() ||
+      this._vm.standing().at !== null
     ) {
+      return [...frames];
+    }
+    const ran = this.lastExecutedAddress();
+    if (ran === undefined) {
       return [...frames];
     }
     const flow = this.root.position(chunkOfAddress(ran))?.sequence.flow ?? -1;
@@ -5044,10 +5041,18 @@ export class Game<T extends M = {}> {
     const written = this._vm
       .variables(target!)
       ?.find((variable) => variable.name === name);
-    return this.refInfo(name, written?.value ?? { kind: "value", value: null }, {
-      kind: "data",
-      visibility: scope === "vars" ? "public" : "private",
-    });
+    return this.refInfo(
+      name,
+      written?.value ?? { kind: "value", value: null },
+      {
+        kind: "data",
+        visibility: scope === "vars" ? "public" : "private",
+      },
+      target!.kind === "frame"
+        ? this._vm.frames(target!.thread)?.[target!.frame]?.scope
+        : undefined,
+      { scope, threadId, frameId, path: [name] },
+    );
   }
 
   setChildVariable(varRef: number, key: string, text: string): Variable {
@@ -5077,10 +5082,16 @@ export class Game<T extends M = {}> {
     const written = this._vm
       .entries(table)
       ?.find((e) => String(e.key) === key)?.value;
-    return this.refInfo(key, written ?? { kind: "value", value: null }, {
-      kind: "property",
-      visibility: "public",
-    });
+    return this.refInfo(
+      key,
+      written ?? { kind: "value", value: null },
+      {
+        kind: "property",
+        visibility: "public",
+      },
+      undefined,
+      { ...origin, path: [...origin.path, key] },
+    );
   }
 
   protected literalOf(text: string): Literal {
@@ -5184,10 +5195,14 @@ export class Game<T extends M = {}> {
   }
 
   protected static listedOrder(entries: readonly TableEntry[]): TableEntry[] {
-    const byKey = new Map(entries.map((entry) => [String(entry.key), entry]));
+    const byKey = new Map(
+      entries.flatMap((entry) =>
+        typeof entry.key === "number" ? [[entry.key, entry] as const] : [],
+      ),
+    );
     const listed: TableEntry[] = [];
-    for (let i = 1; byKey.has(String(i)); i += 1) {
-      listed.push(byKey.get(String(i))!);
+    for (let i = 1; byKey.has(i); i += 1) {
+      listed.push(byKey.get(i)!);
     }
     const inArray = new Set(listed);
     return [...listed, ...entries.filter((entry) => !inArray.has(entry))];

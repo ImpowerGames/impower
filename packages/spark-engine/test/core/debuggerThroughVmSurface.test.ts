@@ -81,7 +81,7 @@ const SOURCE = [
   "",
 ].join("\n");
 
-const pausedGame = (text: string, line: number) => {
+const gameOf = (text: string): Game => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     files: [
@@ -90,7 +90,7 @@ const pausedGame = (text: string, line: number) => {
     seedBuiltinsIntoStory: true,
   });
   const program = compiler.compile({ textDocument: { uri: MAIN } }).program as SparkProgram;
-  const game = new Game({
+  return new Game({
     program,
     now: () => 0,
     setTimeout: (() => 0) as never,
@@ -98,6 +98,10 @@ const pausedGame = (text: string, line: number) => {
     fetch: async () => "",
     log: () => {},
   } as never);
+};
+
+const pausedGame = (text: string, line: number) => {
+  const game = gameOf(text);
   const hits: unknown[] = [];
   game.connection.outgoing.addListener("game/hitBreakpoint", (m) => {
     hits.push(m);
@@ -162,6 +166,34 @@ describe("the debugger reaches the story VM through its surface", () => {
     game.continue();
     expect(hits.length).toBe(before + 1);
     expect(shown(game.getVarVariables())["gold"]).toBe("15");
+  });
+
+  test("names the thread and frame by the flow the story was moved to before it runs there", () => {
+    const game = gameOf(
+      ["scene start", "  From start.", "  done", "end", "scene other", "  From other.", "  done", "end", ""].join("\n"),
+    );
+    game.start();
+    expect(game.getThreads().map((thread) => thread.name)).toEqual(["start"]);
+    game.jumpToFlow("other");
+    unreachableStory(game);
+    const thread = game.getThreads()[0]!;
+    expect(thread.name).toBe("other");
+    expect(game.getStackTrace(thread.id).stackFrames.map((frame) => frame.name)).toEqual(["other"]);
+  });
+
+  test("changes an entry of a table that Set Value wrote", () => {
+    const { game } = pausedGame(SOURCE, 5);
+    unreachableStory(game);
+    const thread = game.getThreads()[0]!;
+    const frame = game.getStackTrace(thread.id).stackFrames[0]!.id;
+    const bag = game.setVariable("temps", "bag", "{ a = 1 }", thread.id, frame);
+    game.setChildVariable(bag.variablesReference, "a", "2");
+    const party = game.setVariable("vars", "party", "{ b = 1 }");
+    game.setChildVariable(party.variablesReference, "b", "3");
+    expect(JSON.parse(JSON.stringify(game.getEvaluationContext(thread.id, frame, "bag")))).toEqual({ bag: { a: 2 } });
+    expect(JSON.parse(JSON.stringify(game.getEvaluationContext(thread.id, frame, "party")))).toEqual({
+      party: { b: 3 },
+    });
   });
 
   test("the game's breakpoints, stepping, threads, frames and variables reach no story", () => {

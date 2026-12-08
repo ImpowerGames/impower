@@ -116,7 +116,7 @@ import {
   placeStatement,
   statementSave,
 } from "../ProgramSave";
-import { SymbolKind, UNDEFINED_KIND } from "../ProgramSymbols";
+import { ANONYMOUS_FUNCTION_LABEL, SymbolKind, UNDEFINED_KIND } from "../ProgramSymbols";
 import {
   applyStartPreset,
   bindStartArguments,
@@ -966,12 +966,13 @@ export class StoryVm implements Vm {
   functionName(fn: number): string | null {
     return this.operate(() => {
       const target = this._refs.storyFunction(fn);
-      if (target instanceof SymbolValue) {
-        const label = target.ref.label;
-        if (label.split(".").at(-1)!.startsWith("__")) {
+      const runs = target instanceof ObjectValue ? target.value?.get("__closure_fn") : target;
+      if (runs instanceof SymbolValue) {
+        const label = runs.ref.label;
+        if (label.split(".").includes(ANONYMOUS_FUNCTION_LABEL)) {
           return null;
         }
-        return this.namesFunction(target) ? label : `-> ${label}`;
+        return this.namesFunction(runs) ? label : `-> ${label}`;
       }
       return target ? stdLibMarkerName(target) : null;
     });

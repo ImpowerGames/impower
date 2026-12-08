@@ -96,24 +96,36 @@ describe("the story VM's debug operations over ProgramStory", () => {
     const { vm } = vmOf(
       script(
         "store where = -> side",
+        "store spot = -> side.spot",
+        "store secret = -> __secret",
+        "store hidden = -> side.__spot",
+        "store helped = helper",
+        "store private = __helper",
+        "store floor = math.floor",
+        "store text = tostring",
+        "store method = (\"\").sub",
+        "store list = {1, 2}",
         "scene start",
         "  Line.",
         "end",
         "",
         "scene side",
-        "  Side.",
+        "  = spot",
+        "  Spot.",
+        "  = __spot",
+        "  Hidden spot.",
+        "end",
+        "",
+        "scene __secret",
+        "  Secret.",
         "end",
         "",
         "function helper()",
         "  return 17",
         "end",
         "",
-        "function named()",
-        "  return helper",
-        "end",
-        "",
-        "function library()",
-        "  return math.floor",
+        "function __helper()",
+        "  return 19",
         "end",
         "",
         "function inline()",
@@ -123,8 +135,31 @@ describe("the story VM's debug operations over ProgramStory", () => {
         "function captured(k)",
         "  return function() return k end",
         "end",
+        "",
+        "function nested()",
+        "  function inner()",
+        "    return 1",
+        "  end",
+        "  return inner",
+        "end",
+        "",
+        "function localFunction()",
+        "  local function lf()",
+        "    return 2",
+        "  end",
+        "  return lf",
+        "end",
+        "",
+        "function field()",
+        "  local t = {}",
+        "  function t.m()",
+        "    return 3",
+        "  end",
+        "  return t.m",
+        "end",
       ),
     );
+    const globals = new Map(vm.variables({ kind: "globals" })!.map((variable) => [variable.name, variable.value]));
     const nameOf = (ref: ValueRef | undefined): string | null => {
       if (ref?.kind !== "function") throw new Error(`not a function: ${JSON.stringify(ref)}`);
       return vm.functionName(ref.function);
@@ -134,13 +169,41 @@ describe("the story VM's debug operations over ProgramStory", () => {
       if (!called.ok) throw new Error(`${name} failed: ${called.failure.kind}`);
       return nameOf(called.values[0]);
     };
-    expect(nameOf(vm.variables({ kind: "globals" })!.find((variable) => variable.name === "where")?.value)).toBe(
-      "-> side",
-    );
-    expect(returned("named")).toBe("helper");
-    expect(returned("library")).toBe("math.floor");
-    expect(returned("inline")).toBeNull();
-    expect(returned("captured", [{ kind: "value", value: 1 }])).toBeNull();
-    expect(vm.functionName(-1)).toBeNull();
+    expect(
+      Object.fromEntries(
+        ["where", "spot", "secret", "hidden", "helped", "private", "floor", "text", "method"].map((name) => [
+          name,
+          nameOf(globals.get(name)),
+        ]),
+      ),
+    ).toEqual({
+      where: "-> side",
+      spot: "-> side.spot",
+      secret: "-> __secret",
+      hidden: "-> side.__spot",
+      helped: "helper",
+      private: "__helper",
+      floor: "math.floor",
+      text: "tostring",
+      method: "string.sub",
+    });
+    expect({
+      inline: returned("inline"),
+      captured: returned("captured", [{ kind: "value", value: 1 }]),
+      nested: returned("nested"),
+      localFunction: returned("localFunction"),
+      field: returned("field"),
+    }).toEqual({
+      inline: null,
+      captured: null,
+      nested: "nested.inner",
+      localFunction: "localFunction.lf",
+      field: null,
+    });
+    const list = globals.get("list");
+    expect(list?.kind === "table" ? vm.functionName(list.table) : "not a table").toBeNull();
+    const helped = globals.get("helped")!;
+    vm.reset(1);
+    expect(helped.kind === "function" ? vm.functionName(helped.function) : "not a function").toBeNull();
   });
 });
