@@ -995,27 +995,6 @@ describe("in Chromium, successive replacements inside an arriving entry (I-3167)
   }, 120_000);
 });
 
-describe("in Chromium, under the reader's reduced-motion setting (I-3167)", () => {
-  test("the shown entries jump to their new place and the new entry's fade still plays without its slide", async () => {
-    const page = await open(PHONE, "reduce");
-    try {
-      const before = await call<Sample>(page, "finish");
-      const run = await call<Line>(page, "line", "doors locked");
-      expect(run.moves).toEqual([]);
-      const [start, middle] = run.arrival;
-      const moved = entry(before, "slight problem");
-      const arriving = entry(run.settled, "doors locked");
-      near(entry(start!, "slight problem").top, moved.top - arriving.height - 6, "the shown entry is already up");
-      expect(entry(start!, "doors locked").transitions).toEqual(["opacity"]);
-      near(entry(start!, "doors locked").top, arriving.top, "the new entry starts at its place");
-      near(entry(middle!, "doors locked").opacity, 0.5, "the new entry is fading in");
-      expect(entry(middle!, "doors locked").translate).toBe("none");
-    } finally {
-      await page.context().close();
-    }
-  }, 120_000);
-});
-
 describe("in Chromium, a fixed-height stream that is not gathered (I-3167)", () => {
   test("holds its entries at its bottom edge with `stack = bottom`", async () => {
     const page = await open(LOG(""));

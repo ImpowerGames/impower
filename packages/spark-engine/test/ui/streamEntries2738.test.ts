@@ -398,8 +398,7 @@ style bubble {
     await settle(h);
     h.reset();
     await show(h, line("maybe", { layout: { phone: [{ control: "clear", name: "phone" }] } }));
-    const fresh = bubbles(h);
-    expect(fresh).toHaveLength(1);
+    expect(bubbles(h)).toEqual([]);
     expect(motions(h)).toEqual(
       expect.arrayContaining([
         { element: first, presence: "hide" },
@@ -411,6 +410,8 @@ style bubble {
     await settle(h);
     expect(destroyed(h, first!)).toHaveLength(1);
     expect(destroyed(h, added[0]!)).toHaveLength(1);
+    const fresh = bubbles(h);
+    expect(fresh).toHaveLength(1);
     expect(motions(h).at(-1)).toEqual({ element: fresh[0], presence: "show" });
     expect(motions(h)).toHaveLength(3);
   });
