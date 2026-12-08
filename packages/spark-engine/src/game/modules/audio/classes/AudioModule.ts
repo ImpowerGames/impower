@@ -343,8 +343,7 @@ export class AudioModule extends Module<
 
   override async onConnected() {
     if (!this.context.system.previewing) {
-      this._audible = new Map();
-      this._loopStartEpochs = new Map();
+      this.forgetHeard();
     }
   }
 
