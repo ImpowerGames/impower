@@ -25,6 +25,8 @@ export class StorySnapshots {
   protected _ageAt = AGE_FLOOR;
   protected _handing: readonly ProgramImage[] = [];
   protected _recorded = new Set<ProgramImage>();
+  protected _bridgedUnowned = new Set<ProgramImage>();
+  protected _forgotten = false;
 
   constructor(protected readonly recorded: () => readonly ProgramImage[]) {}
 
@@ -111,7 +113,14 @@ export class StorySnapshots {
   }
 
   bridgeable(image: ProgramImage): boolean {
-    return this.owns(image) || this.recorded().includes(image);
+    if (this.owns(image)) {
+      return true;
+    }
+    if (!this.recorded().includes(image)) {
+      return false;
+    }
+    this._bridgedUnowned.add(image);
+    return true;
   }
 
   settle(): void {
@@ -128,17 +137,21 @@ export class StorySnapshots {
   noteHistory(): void {
     const recorded = this.recorded();
     const previous = this._recorded;
-    if (recorded.length === previous.size && recorded.every((image) => previous.has(image))) {
+    const historyChanged =
+      recorded.length !== previous.size || !recorded.every((image) => previous.has(image));
+    if (!historyChanged && !this._forgotten) {
       return;
     }
     this._recorded = new Set(recorded);
     const needed = this.needed(recorded);
     this.forgetReleased(needed);
-    for (const image of previous) {
+    for (const image of this._bridgedUnowned) {
       if (!needed.has(image) && !this.owns(image)) {
         image.images.unbridgeTo(image);
+        this._bridgedUnowned.delete(image);
       }
     }
+    this._forgotten = false;
   }
 
   protected owns(image: ProgramImage): boolean {
@@ -176,6 +189,7 @@ export class StorySnapshots {
       this._ids.delete(image);
       image.images.unbridgeTo(image);
     }
+    this._forgotten = true;
   }
 
   protected needed(recorded: readonly ProgramImage[] = this.recorded()): Set<ProgramImage> {

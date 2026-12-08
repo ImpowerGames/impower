@@ -323,6 +323,48 @@ describe("a released beat image the history stops recording", () => {
   );
 });
 
+describe("a beat image nobody owned that a keyframe bridged to", () => {
+  test("loses the bridge into it once the beat that depended on it also leaves the history", async () => {
+    const { vm } = testVm(THREE_BEATS, { rewindBeats: 2 }, fixedHost());
+    expect(vm.run({ steps: 1 }).stop.kind).toBe("stepLimit");
+    const kept = vm.capture("keyframe");
+    const first = vm.history()[0]!.snapshot;
+    const firstImage = new WeakRef(vm.imageOf(first)!);
+    expect(vm.imageOf(kept)!.link?.target.image).toBe(firstImage.deref());
+    expect(vm.restore(first)).toEqual({ ok: true });
+    expect(vm.run().stop.kind).toBe("beat");
+    expect(vm.run().stop.kind).toBe("beat");
+    expect(vm.history().map((record) => record.snapshot)).not.toContain(first);
+    vm.reset(1);
+    await nextJob();
+    expect(vm.imageOf(kept)!.link?.target.image ?? null).toBeNull();
+    expect(vm.restore(kept)).toEqual({ ok: true });
+  });
+
+  test("is let go, with the released keyframe it came from, when it enters and leaves the history within one run", async () => {
+    const { vm } = testVm(THREE_BEATS, { rewindBeats: 1 }, fixedHost());
+    const keyframe = vm.capture("keyframe");
+    const keyframeImage = new WeakRef(vm.imageOf(keyframe)!);
+    for (let i = 0; i < 63; i += 1) {
+      expect(vm.setGlobal("gold", i + 2)).toEqual({ ok: true });
+      vm.releaseSnapshot(vm.capture("delta"));
+    }
+    expect(vm.setGlobal("gold", 99)).toEqual({ ok: true });
+    expect(vm.run().stop.kind).toBe("beat");
+    const ended = vm.story.history.records.at(-1)!.image;
+    expect(ended.keyframe).toBe(ended);
+    expect(ended.link?.target.image ?? null).toBeNull();
+    vm.releaseSnapshot(keyframe);
+    expect(vm.canRestore(keyframe)).toBe(false);
+    await nextJob();
+    expect(keyframeImage.deref()).toBeUndefined();
+  });
+});
+
+const THREE_BEATS = rootOf(
+  script("store gold = 1", "scene start", "  First.", "  & gold = 2", "  Second.", "  & gold = 3", "  Third.", "end"),
+);
+
 const SCRATCH = rootOf(
   script("store gold = 1", "scene start", "  Start.", "end", "", "function scratch()", "  local temp = {marker = 0}", "  temp.marker = 91", "end"),
 );
