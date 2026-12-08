@@ -718,7 +718,12 @@ end
 component feed(who, unused) {
   stream { template.dialogue #speaker={who} { text } }
 }`, `feed("mia", count_arg())`],
-  ])("a stream reads its component's argument before the layout mounts when %s", async (_, components, call) => {
+    ["the argument is a loop variable", `${FEED}
+
+store people = { "mia" }`, `for person in people do
+    feed(person)
+  end`],
+  ])("a stream reads its component's argument on the beat that opens its layout when %s", async (_, components, call) => {
     const h = await begin(`${CHARACTERS}
 ${components}
 
@@ -735,6 +740,42 @@ end
     expect({ dialogue: mountedLayouts(h).includes("dialogue"), entries: phoneEntries(h) }).toEqual({
       dialogue: false,
       entries: [["First line.", false]],
+    });
+  });
+
+  test("a line on the beat that opens its stream's layout shows only in the stream, and the next line too", async () => {
+    const h = await begin(`${CHARACTERS}
+${FEED}
+
+store people = { "mia" }
+
+layout phone {
+  for person in people do
+    feed(person)
+  end
+}
+
+scene start
+  [[open phone]] MIA: First line. >
+  MIA: Second line.
+end
+`);
+    await reach(h, "First line.");
+    for (let i = 0; i < 12; i += 1) {
+      await tick(h, 100);
+    }
+    const first = { dialogue: mountedLayouts(h).includes("dialogue"), entries: phoneEntries(h) };
+    await finishThenPress(h);
+    await reach(h, "Second line.");
+    for (let i = 0; i < 12; i += 1) {
+      await tick(h, 100);
+    }
+    expect({
+      first,
+      next: { dialogue: mountedLayouts(h).includes("dialogue"), entries: phoneEntries(h) },
+    }).toEqual({
+      first: { dialogue: false, entries: [["First line.", false]] },
+      next: { dialogue: false, entries: [["First line.", false], ["Second line.", false]] },
     });
   });
 

@@ -49,7 +49,6 @@ export interface TemplateCaller {
   fills: ReadonlyMap<string, readonly BodyNode[]>;
   slots: TemplateCaller | undefined;
   stack: readonly string[];
-  call?: ElementNode;
 }
 
 export const elementNames = (node: ElementNode): string[] =>
@@ -100,7 +99,7 @@ export function templateKindsOf(
           elementNames(node).forEach((name) => kinds.add(name));
           visit(node.children, stack, slots);
         } else if (!stack.includes(node.tag)) {
-          visit(component.children, [...stack, node.tag], { fills: fillsOf(node), slots, stack, call: node });
+          visit(component.children, [...stack, node.tag], { fills: fillsOf(node), slots, stack });
         }
       } else if (node.kind === "if" || node.kind === "match" || node.kind === "for") {
         controlFlowBodies(node).forEach((body) => visit(body, stack, slots));
@@ -218,6 +217,19 @@ export function layoutStreams(
   layoutName: string,
 ): StreamNode[] {
   return layoutTemplated(sparkle, layoutName, isStream);
+}
+
+export function templatesReadScope(
+  sparkle: SparkProgram["sparkle"] | undefined,
+  layoutName: string,
+): boolean {
+  return [...layoutStreams(sparkle, layoutName), ...layoutCasts(sparkle, layoutName)].some((node) =>
+    node.templates.some((template) =>
+      (["variant", "speaker"] as const).some(
+        (key) => Object.hasOwn(template.props ?? {}, key) && template.props[key]!.kind !== "literal",
+      ),
+    ),
+  );
 }
 
 export function layoutCasts(

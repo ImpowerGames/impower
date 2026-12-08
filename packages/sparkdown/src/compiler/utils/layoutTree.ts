@@ -29,7 +29,6 @@ interface Caller {
   fills: ReadonlyMap<string, BodyNode[]>;
   slots: Caller | undefined;
   stack: readonly string[];
-  call?: ElementNode;
 }
 
 interface Where {
@@ -150,7 +149,7 @@ export function foldLayoutTree(
     }
     return list(component.children, {
       ...where,
-      slots: { fills: fillsOf(node), slots: where.slots, stack: where.stack, call: node },
+      slots: { fills: fillsOf(node), slots: where.slots, stack: where.stack },
       stack: [...where.stack, node.tag],
     });
   };

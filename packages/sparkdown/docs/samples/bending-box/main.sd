@@ -104,7 +104,7 @@ style character_name {
 }
 
 style character_name {
-  #variant=right {
+  @variant(right) {
     left = auto
     right = 9%
   }

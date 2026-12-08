@@ -126,9 +126,9 @@ To keep the box off screen for a stretch, write `[[close textbox]]`. Lines whose
 
 A word in a cue's brackets is the line's variant: `MIA [left]:`, `SAM [send]:` ([Variants](./Variants.md)). `[<]` is short for `[left]` and `[>]` for `[right]`.
 
-- In a layout, `#variant=left` limits an element to lines of that variant, and `#speaker=mia` to Mia's lines ([An element for one variant or one speaker](./Variants.md#an-element-for-one-variant-or-one-speaker)). `#speaker` takes the character's define name, the word after `define`, never a word from a cue's brackets: `#speaker=left` matches no character, so the element it is on takes no lines at all.
-- A labelled line opens the layout that holds an element of its kind limited to its variant ([A layout that opens for a variant](./Variants.md#a-layout-that-opens-for-a-variant)).
-- In a style, `#variant=left { … }` selects the elements that carry that prop, and `@variant(left)` and `@speaker(mia)` hold while the newest line showing has that variant or speaker ([Styling by variant and speaker](./Variants.md#styling-by-variant-and-speaker)).
+- On a `template` in a stream, `#variant=left` limits it to lines of that variant, and `#speaker=mia` to Mia's lines; on a `template` in a cast, `#speaker=mia` makes Mia's entry ([A template for one variant or one speaker](./Variants.md#a-template-for-one-variant-or-one-speaker)). Anywhere else the two props are ignored, with a warning. `#speaker` takes the character's define name, the word after `define`, never a word from a cue's brackets: `#speaker=left` matches no character, so the template it is on takes no lines at all.
+- A labelled line opens the layout that holds a stream template of its kind limited to its variant ([A layout that opens for a variant](./Variants.md#a-layout-that-opens-for-a-variant)).
+- In a style, `#variant=left { … }` selects the stream templates written with that prop and the entries whose line has that variant, and `@variant(left)` and `@speaker(mia)` hold while the newest line showing has that variant or speaker ([Styling by variant and speaker](./Variants.md#styling-by-variant-and-speaker)).
 - A typewriter named after a variant types that variant's lines ([Typing a variant's lines](./Variants.md#typing-a-variants-lines)).
 
 The sample's received messages appear whole, because their variant has its own typewriter:
@@ -161,17 +161,19 @@ stream phone {
 
 ## 22.8 An exchange, step by step
 
-Two speakers trade lines in one box, each on their own side. Start with a layout that holds dialogue limited to `left` and `right`, inside the `textbox` screen so it shares the frame:
+Two speakers trade lines in one box, each on their own side. Start with a layout whose stream holds a dialogue template limited to `left` and one limited to `right`, each with the speaker's name above the line, inside the `textbox` screen so it shares the frame:
 
 ```sparkdown
 layout exchange in textbox {
-  names {
-    character_name #variant=left { text }
-    character_name #variant=right { text }
-  }
   stream.lines {
-    template.dialogue.line #variant=left { text }
-    template.dialogue.line #variant=right { text }
+    template.dialogue.line #variant=left {
+      character_name { text }
+      text
+    }
+    template.dialogue.line #variant=right {
+      character_name { text }
+      text
+    }
   }
 }
 
@@ -180,7 +182,7 @@ stream exchange {
 }
 ```
 
-`exchange` is the built-in layout's name, so this layout takes its place. A `[left]` or `[right]` line opens it, and the first line that belongs elsewhere closes it. The lines are a stream that advances by itself, so the whole exchange is one run: the box is sized for every line before the first one types, and does not grow as lines land. The names have no `#clear`, so each stays from its side's first line to the end of the exchange, and the right name appears with the right side's first line, because until then it has no content.
+`exchange` is the built-in layout's name, so this layout takes its place. A `[left]` or `[right]` line opens it, and the first line that belongs elsewhere closes it. The lines are a stream that advances by itself, so the whole exchange is one run: the box is sized for every line before the first one types, and does not grow as lines land. Each line's entry holds its speaker's name and its words, the name on top, since an element lays out its children in a column unless its style says otherwise.
 
 Then style the lines so each slides in from its own side and the older ones step back:
 
@@ -199,6 +201,7 @@ style line {
   }
   #variant=right {
     align-self = flex-end
+    text-align = right
     @initial { translate = 150px 0 }
   }
   @show {
@@ -208,9 +211,9 @@ style line {
 }
 ```
 
-Each line arrives from 150px off its side over 260ms with a little overshoot, and when the next line lands it dims and shrinks over 400ms. The room for every line is made before the first one shows, so each line appears in its own place and the lines before it stay where they are.
+Each line arrives from 150px off its side over 260ms with a little overshoot, and when the next line lands it dims and shrinks over 400ms. The name is part of the entry, so it arrives, dims and steps back with its line, and `text-align` sets a right line's name and words against the right edge. The room for every line is made before the first one shows, so each line appears in its own place and the lines before it stay where they are.
 
-Last, the frame widens for the exchange and leans toward whoever is speaking, the two names share one row with one at each end, and each name dims when its side is not speaking:
+Last, the frame widens for the exchange and leans toward whoever is speaking:
 
 ```sparkdown
 style frame {
@@ -218,27 +221,9 @@ style frame {
   @variant(left) { translate = -6px 0 }
   @variant(right) { translate = 6px 0 }
 }
-
-style names {
-  display = flex
-  flex-direction = row
-  justify-content = space-between
-}
-
-style character_name {
-  opacity = 0.5
-  transition = opacity 0.2s
-  @initial { opacity = 0 }
-  #variant=left {
-    @variant(left) { opacity = 1 }
-  }
-  #variant=right {
-    @variant(right) { opacity = 1 }
-  }
-}
 ```
 
-An element lays out its children in a column unless its style says otherwise, so without the `names` rule the right name would appear under the left one and push the lines down when it arrives.
+`@variant(left)` holds while the newest line showing is a `[left]` line, anywhere in the game, so the frame leans as each line starts. A box that shows one name at a time, rather than a name in each entry, places that name the same way, with `@variant(left)` and `@variant(right)` blocks in the `character_name` style ([Styling by variant and speaker](./Variants.md#styling-by-variant-and-speaker)).
 
 The story writes the exchange as ordinary dialogue with a variant on each cue:
 

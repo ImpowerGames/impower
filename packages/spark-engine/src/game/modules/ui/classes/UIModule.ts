@@ -79,7 +79,9 @@ import {
   layoutCasts,
   layoutStreamCallers,
   layoutStreams,
+  TEMPLATE_TAG,
   templateSignature,
+  templatesReadScope,
   type TemplateCaller,
   type TemplateLabel,
 } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
@@ -833,8 +835,12 @@ const isEmptyContent = (node: BodyNode): boolean =>
 const isStruct = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const LINE_LABEL_PROPS: ReadonlySet<string> = new Set(["variant", "speaker"]);
+
 const renderedProps = (node: ElementNode) =>
-  Object.entries(node.props).filter(([prop]) => !ENGINE_PROPS.has(prop));
+  Object.entries(node.props).filter(
+    ([prop]) => !ENGINE_PROPS.has(prop) && (node.tag === TEMPLATE_TAG || !LINE_LABEL_PROPS.has(prop)),
+  );
 
 interface ReactiveScope {
   env: ReactiveEnv;
@@ -856,51 +862,6 @@ interface EntryLabels {
 }
 
 type ScopeContext = Pick<ReactiveScope, "slots" | "base" | "labels">;
-
-const STATIC_STRING = /^(["'])([^"'\\\n]*)\1$/;
-const STATIC_TEMPLATE = /^`([^`{\\\n]*)`$/;
-const STATIC_NUMBER = /^-?\d+(?:\.\d+)?$/;
-const STATIC_WORDS: Readonly<Record<string, unknown>> = { true: true, false: false, nil: undefined };
-const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
-const BRACED = /^[{]([^]*)[}]$/;
-
-const scopeName = (binding: Binding): string | undefined => {
-  const written = binding.source.trim();
-  const source = (BRACED.exec(written)?.[1] ?? written).trim();
-  return IDENTIFIER.test(source) && (binding.params ?? []).includes(source) ? source : undefined;
-};
-
-function staticArgument(arg: PropValue | undefined, outer: ReactiveEnv): { value: unknown } | undefined {
-  if (arg?.kind === "literal") {
-    return { value: arg.value };
-  }
-  if (arg?.kind === "content") {
-    return arg.content.every((part) => part.kind === "literal")
-      ? { value: arg.content.map((part) => (part.kind === "literal" ? part.text : "")).join("") }
-      : undefined;
-  }
-  if (arg?.kind !== "binding") {
-    return undefined;
-  }
-  const name = scopeName(arg.binding);
-  if (name !== undefined) {
-    return name in outer ? { value: outer[name] } : undefined;
-  }
-  const source = arg.binding.source.trim();
-  const quoted = STATIC_STRING.exec(source);
-  if (quoted) {
-    return { value: quoted[2] };
-  }
-  const template = STATIC_TEMPLATE.exec(source);
-  if (template) {
-    return { value: template[1] };
-  }
-  if (STATIC_NUMBER.test(source)) {
-    return { value: Number(source) };
-  }
-  return Object.hasOwn(STATIC_WORDS, source) ? { value: STATIC_WORDS[source] } : undefined;
-}
 
 interface StreamEntryView {
   group: ReactiveGroup;
@@ -2078,23 +2039,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return caller;
   }
 
-  protected callerEnv(caller: TemplateCaller | undefined): ReactiveEnv {
-    const env: ReactiveEnv = {};
-    const call = caller?.call;
-    const comp = call ? this._game.program?.sparkle?.components?.[call.tag] : undefined;
-    if (!call || !comp) {
-      return env;
-    }
-    const outer = this.callerEnv(caller.slots);
-    (comp.params ?? []).forEach((name, i) => {
-      const known = staticArgument(call.params?.[i], outer);
-      if (known) {
-        env[name] = known.value;
-      }
-    });
-    return env;
-  }
-
   protected templateLabel(template: ElementNode, key: TemplateLabel, envOf: () => ReactiveEnv): string | undefined {
     const prop = Object.hasOwn(template.props ?? {}, key) ? template.props[key] : undefined;
     if (!prop) {
@@ -2109,31 +2053,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         prop.kind === "binding"
           ? [prop.binding]
           : prop.content.flatMap((part) => (part.kind === "binding" ? [part.binding] : []));
-      if (bindings.every((binding) => (binding.params ?? []).every((name) => name in env))) {
-        value = this.resolveProp(prop, env);
-      } else {
-        const known = (binding: Binding): { value: unknown } | undefined => {
-          const name = scopeName(binding);
-          return name !== undefined && name in env ? { value: env[name] } : undefined;
-        };
-        if (prop.kind === "binding") {
-          const read = known(prop.binding);
-          if (!read) {
-            return undefined;
-          }
-          value = read.value;
-        } else {
-          let text = "";
-          for (const part of prop.content) {
-            const read = part.kind === "binding" ? known(part.binding) : { value: part.text };
-            if (!read) {
-              return undefined;
-            }
-            text += read.value == null ? "" : String(read.value);
-          }
-          value = text;
-        }
+      if (!bindings.every((binding) => (binding.params ?? []).every((name) => name in env))) {
+        return undefined;
       }
+      value = this.resolveProp(prop, env);
     }
     return value == null || value === "" ? undefined : String(value);
   }
@@ -7857,6 +7780,38 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return withTiming(entry);
   }
 
+  protected _premounts = new Map<string, { element: Element; hidden: Element; framed: ScreenFrame | undefined }>();
+
+  premountOpened(events: readonly LayoutInstruction[]): void {
+    const sparkle = this._game.program?.sparkle;
+    if (!this._reactive || !sparkle?.layouts) {
+      return;
+    }
+    for (const event of events) {
+      const layout = event.control === LayoutVerb.open ? sparkle.layouts[event.name] : undefined;
+      if (!layout || this._mountedLayouts.has(event.name) || !templatesReadScope(sparkle, event.name)) {
+        continue;
+      }
+      const framed = layout.screen ? this._mountedScreens.get(layout.screen) : undefined;
+      const vm = this._game.vm;
+      const pending = vm.takeChanges();
+      const element = this.constructLayoutFromAst(layout);
+      vm.takeChanges();
+      vm.restoreChanges(pending);
+      this.hideUnwrittenTargets(element);
+      const frame = layout.screen ? this._mountedScreens.get(layout.screen) : undefined;
+      const hidden = frame && frame !== framed ? frame.element : element;
+      this.updateElement(hidden, { style: { visibility: "hidden" } });
+      this._premounts.set(event.name, { element, hidden, framed });
+    }
+  }
+
+  protected takePremount(name: string): { element: Element; hidden: Element; framed: ScreenFrame | undefined } | undefined {
+    const premount = this._premounts.get(name);
+    this._premounts.delete(name);
+    return premount && this._mountedLayouts.get(name)?.element === premount.element ? premount : undefined;
+  }
+
   async openLayout(
     name: string,
     clauses?: LayoutClauses[],
@@ -7877,7 +7832,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     ) {
       return;
     }
-    if (this._mountedLayouts.has(name)) {
+    const premount = this.takePremount(name);
+    if (!premount && this._mountedLayouts.has(name)) {
       return;
     }
     const layouts = this._game.program?.sparkle?.layouts;
@@ -7921,7 +7877,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (
         pendingOpen.cancelled ||
         this.superseded(epoch) ||
-        this._mountedLayouts.has(name) ||
+        (this._mountedLayouts.has(name) && this._mountedLayouts.get(name)?.element !== premount?.element) ||
         (name === "loading" && !this._loading)
       ) {
         mounted?.();
@@ -7939,17 +7895,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     let element: Element;
-    const framed = layout.screen
-      ? this._mountedScreens.get(layout.screen)
-      : undefined;
+    const framed = premount
+      ? premount.framed
+      : layout.screen
+        ? this._mountedScreens.get(layout.screen)
+        : undefined;
     const edits = this._screenEdits;
     try {
-      const vm = this._game.vm;
-      const pending = vm.takeChanges();
-      element = this.constructLayoutFromAst(layout);
-      vm.takeChanges();
-      vm.restoreChanges(pending);
-      this.hideUnwrittenTargets(element);
+      if (premount) {
+        element = premount.element;
+        this.updateElement(premount.hidden, { style: { visibility: null } });
+      } else {
+        const vm = this._game.vm;
+        const pending = vm.takeChanges();
+        element = this.constructLayoutFromAst(layout);
+        vm.takeChanges();
+        vm.restoreChanges(pending);
+        this.hideUnwrittenTargets(element);
+      }
       this.notifyMounted(name);
       this.reveal();
     } finally {
@@ -10986,7 +10949,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected scopeEnv(at: StreamAt): ReactiveEnv {
         const scope = this._mounted.get(streamKey(at.layout, at.index))?.[0]?.scope;
-        return scope ? scope.env : $.callerEnv(layoutStreamCallers($._game.program?.sparkle, at.layout)[at.index]);
+        return scope ? scope.env : {};
       }
 
       templateFor(node: StreamNode, instructions: Instructions, at: StreamAt): number {
