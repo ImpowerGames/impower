@@ -1,0 +1,131 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { chromium, type Browser, type Page } from "playwright";
+import ts from "typescript";
+import { afterAll, beforeAll, expect, test } from "vitest";
+
+interface Landing {
+  measured: number;
+  inThread: number;
+  moved: { index: number; animated: boolean; start: number; before: number; after: number }[];
+}
+
+const motionScript = () => {
+  const source = readFileSync(resolve("../spark-dom/src/classes/LayoutMotion.ts"), "utf8");
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  return `var exports = {};\n${compiled}\nwindow.LayoutMotion = exports.default;`;
+};
+
+const CSS = `body { margin: 0; }
+#root { position: relative; width: 640px; height: 480px; overflow: hidden; }
+.thread { height: 240px; overflow-y: auto; }
+.stream { display: flex; flex-direction: column; gap: 6px; }
+.bubble { min-height: 50px; transition-property: opacity, layout; transition-duration: 0.38s; transition-timing-function: linear; }
+.text span { display: inline-block; }`;
+
+let browser: Browser;
+let script: string;
+
+beforeAll(async () => {
+  script = motionScript();
+  browser = await chromium.launch();
+}, 30_000);
+
+afterAll(async () => {
+  await browser?.close();
+});
+
+const open = async (): Promise<Page> => {
+  const page = await browser.newPage({ viewport: { width: 640, height: 480 } });
+  await page.setContent(
+    `<!doctype html><html><head><style>${CSS}</style></head><body><div id="root"><div class="thread"><div class="stream"></div></div></div></body></html>`,
+  );
+  await page.addScriptTag({ content: script });
+  await page.evaluate(() => {
+    const w = window as any;
+    w.frames = [];
+    window.requestAnimationFrame = (callback) => w.frames.push(callback);
+    window.cancelAnimationFrame = () => {};
+    w.bubble = (n: number) => {
+      const el = document.createElement("div");
+      el.className = "bubble";
+      const text = document.createElement("div");
+      text.className = "text";
+      for (const ch of `message ${n}`.padEnd(16, ".")) {
+        const span = document.createElement("span");
+        span.textContent = ch;
+        text.append(span);
+      }
+      el.append(text);
+      return el;
+    };
+  });
+  return page;
+};
+
+const land = async (count: number): Promise<Landing> => {
+  const page = await open();
+  try {
+    return await page.evaluate((count) => {
+      const w = window as any;
+      const thread = document.querySelector<HTMLElement>(".thread")!;
+      const stream = document.querySelector<HTMLElement>(".stream")!;
+      for (let n = 1; n < count; n += 1) {
+        stream.append(w.bubble(n));
+      }
+      thread.scrollTop = thread.scrollHeight;
+      const bubbles = Array.from(stream.children) as HTMLElement[];
+      const watched = [bubbles.length - 1, bubbles.length - 4, 0];
+      const before = watched.map((index) => bubbles[index]!.getBoundingClientRect().top);
+      const motion = new w.LayoutMotion();
+      const boxes: Map<HTMLElement, unknown> = motion.measure(document.getElementById("root"), () => true);
+      stream.append(w.bubble(count));
+      thread.scrollTop = thread.scrollHeight;
+      const after = watched.map((index) => bubbles[index]!.getBoundingClientRect().top);
+      motion.play(boxes);
+      for (const animation of document.getAnimations()) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+      for (const callback of w.frames.splice(0)) {
+        callback(performance.now());
+      }
+      const moved = watched.map((index, i) => ({
+        index,
+        animated: bubbles[index]!.getAnimations().length > 0,
+        start: bubbles[index]!.getBoundingClientRect().top,
+        before: before[i]!,
+        after: after[i]!,
+      }));
+      return { measured: boxes.size, inThread: thread.querySelectorAll("*").length, moved };
+    }, count);
+  } finally {
+    await page.close();
+  }
+};
+
+test("one landing measures the same number of elements at 100 and at 300 settled messages", async () => {
+  const hundred = await land(100);
+  const threeHundred = await land(300);
+  expect(threeHundred.inThread, "the longer thread holds more elements").toBeGreaterThan(hundred.inThread * 2);
+  expect(
+    threeHundred.measured,
+    `measured ${threeHundred.measured} elements at 300 against ${hundred.measured} at 100`,
+  ).toBeLessThanOrEqual(hundred.measured + 2);
+  expect(hundred.measured, "a landing measures the entries around the visible thread, not the whole thread").toBeLessThan(
+    hundred.inThread / 2,
+  );
+}, 60_000);
+
+test("visible entries that slide up when a message lands still play their layout motion from where they were", async () => {
+  const { moved } = await land(300);
+  for (const entry of moved.slice(0, 2)) {
+    expect(entry.after, `entry ${entry.index} moves up`).toBeLessThan(entry.before - 1);
+    expect(entry.animated, `entry ${entry.index} animates`).toBe(true);
+    expect(Math.abs(entry.start - entry.before), `entry ${entry.index} starts at ${entry.start} against ${entry.before}`).toBeLessThan(0.6);
+  }
+  const far = moved[2]!;
+  expect(far.animated, "the first entry, thousands of pixels above the visible thread, is not animated").toBe(false);
+}, 60_000);

@@ -285,6 +285,50 @@ const translateFrames = (shift: LayoutPoint): Keyframe[] => {
   return [{ translate }, { translate }];
 };
 
+interface Reach {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+const CLIPPING = /^(?:hidden|clip|auto|scroll|overlay)$/;
+
+const reachAround = (left: number, top: number, width: number, height: number): Reach => ({
+  left: left - width / 2,
+  top: top - height / 2,
+  right: left + width * 1.5,
+  bottom: top + height * 1.5,
+});
+
+const reachOf = (el: Element, view: Window & typeof globalThis): Reach | undefined => {
+  const style = view.getComputedStyle(el);
+  if (!CLIPPING.test(style.overflowX ?? "") && !CLIPPING.test(style.overflowY ?? "")) {
+    return undefined;
+  }
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0
+    ? reachAround(rect.left, rect.top, rect.width, rect.height)
+    : undefined;
+};
+
+const within = (inner: Reach | undefined, outer: Reach | undefined): Reach | undefined =>
+  inner && outer
+    ? {
+        left: Math.max(inner.left, outer.left),
+        top: Math.max(inner.top, outer.top),
+        right: Math.min(inner.right, outer.right),
+        bottom: Math.min(inner.bottom, outer.bottom),
+      }
+    : (inner ?? outer);
+
+const reaches = (rect: DOMRect, reach: Reach) =>
+  (rect.width === 0 && rect.height === 0) ||
+  (rect.right >= reach.left &&
+    rect.left <= reach.right &&
+    rect.bottom >= reach.top &&
+    rect.top <= reach.bottom);
+
 const depthOf = (el: Element) => {
   let depth = 0;
   for (let node = el.parentElement; node; node = node.parentElement) {
@@ -310,6 +354,7 @@ export default class LayoutMotion {
     root: HTMLElement,
     incoming?: () => boolean,
     placeless?: (el: HTMLElement) => boolean,
+    timedOnly?: (el: HTMLElement) => boolean,
   ): Map<HTMLElement, LayoutBox> | undefined {
     const view = root.ownerDocument.defaultView;
     if (!view || (!this.styled(root) && !incoming?.())) {
@@ -318,14 +363,29 @@ export default class LayoutMotion {
     }
     const boxes = new Map<HTMLElement, LayoutBox>();
     const pass = newPass();
-    for (const node of Array.from(root.querySelectorAll("*"))) {
-      if (node instanceof view.HTMLElement) {
-        const box = this.boxOf(node, pass, root);
-        if (box && !placeless?.(node)) {
-          boxes.set(node, box);
+    const passed = (el: Element) =>
+      el instanceof view.HTMLElement &&
+      timedOnly?.(el) === true &&
+      getLayoutTiming(view.getComputedStyle(el)) === undefined;
+    const visit = (parent: Element, reach: Reach | undefined) => {
+      for (const node of Array.from(parent.children)) {
+        if (passed(node)) {
+          visit(node, reach);
+          continue;
         }
+        if (reach && !reaches(node.getBoundingClientRect(), reach)) {
+          continue;
+        }
+        if (node instanceof view.HTMLElement && !placeless?.(node)) {
+          const box = this.boxOf(node, pass, root);
+          if (box) {
+            boxes.set(node, box);
+          }
+        }
+        visit(node, within(reachOf(node, view), reach));
       }
-    }
+    };
+    visit(root, reachOf(root, view));
     return boxes;
   }
 
@@ -476,7 +536,18 @@ export default class LayoutMotion {
       this.settle();
       return false;
     }
+    const shifted: [HTMLElement, Motion][] = [];
+    const write = () => {
+      for (const [, motion] of shifted.splice(0)) {
+        (motion.clock.effect as KeyframeEffect | null)?.setKeyframes(
+          translateFrames(motion.shift),
+        );
+      }
+    };
     for (const [el, motion] of ordered) {
+      if (shifted.some(([above]) => above.contains(el))) {
+        write();
+      }
       const view = el.ownerDocument.defaultView;
       if (!el.isConnected || !view || !this.alignedWithin(el.parentElement, pass, view)) {
         this.stop(el);
@@ -486,11 +557,10 @@ export default class LayoutMotion {
       const shift = settledShift(this.shiftOf(el, motion, progress, pass));
       if (shift.x !== motion.shift.x || shift.y !== motion.shift.y) {
         motion.shift = shift;
-        (motion.clock.effect as KeyframeEffect | null)?.setKeyframes(
-          translateFrames(shift),
-        );
+        shifted.push([el, motion]);
       }
     }
+    write();
     this.release();
     return this._motions.size > 0;
   }

@@ -113,6 +113,8 @@ const SUBPIXEL_SLACK_PX = 0.5;
 
 const READER_SCROLL_SETTLE_MS = 200;
 
+const TYPEWRITTEN = new Set(["text_line", "text_space", "text_word", "text_letter"]);
+
 const SCROLL_KEYS = new Map([
   ["ArrowUp", -1],
   ["ArrowDown", 1],
@@ -1889,6 +1891,7 @@ export default class UIManager extends Manager {
           namesLayoutTransition(JSON.stringify((op as { params?: unknown }).params ?? null)),
         ),
       (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null,
+      (el) => TYPEWRITTEN.has(el.className),
     );
   }
 
