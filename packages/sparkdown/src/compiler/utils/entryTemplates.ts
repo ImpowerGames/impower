@@ -66,7 +66,12 @@ export function entryTemplateWarnings(
       for (const layout of Object.keys(sparkle?.layouts ?? {})) {
         walkLayoutTree(sparkle, layout, ({ node: seen, template }) => {
           if (template?.choice === seen) {
-            found.set(seen, [...(found.get(seen) ?? []), template.slots]);
+            let list = found.get(seen);
+            if (!list) {
+              list = [];
+              found.set(seen, list);
+            }
+            list.push(template.slots);
           }
         });
       }
@@ -78,11 +83,11 @@ export function entryTemplateWarnings(
   const template = (node: ElementNode, owner: string) => {
     if (owner === "stream") {
       const taken = templateKindsOf(node, components);
-      const calls = taken.readsCallerSlot ? callersOf(node) : [];
-      const takes =
-        takesLine(taken.kinds) ||
-        (taken.readsCallerSlot &&
-          (calls.length === 0 || calls.some((caller) => takesLine(templateKinds(node, components, caller)))));
+      const takesThroughCallers = () => {
+        const calls = callersOf(node);
+        return calls.length === 0 || calls.some((caller) => takesLine(templateKinds(node, components, caller)));
+      };
+      const takes = takesLine(taken.kinds) || (taken.readsCallerSlot && takesThroughCallers());
       if (!takes) {
         warnings.push({ at: node, code: "template-kind", message: templateTakesNoLine() });
       }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { findTemplate, layoutStreams } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { Game } from "../../src/game/core/classes/Game";
 import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
@@ -385,5 +386,143 @@ end
       await flushMicrotasks(25);
     }
     expect(portrait()).toEqual(["mia@sad"]);
+  });
+});
+
+describe("a template choice survives the other calls and edits around it (#3206)", () => {
+  test("a stream takes the fill of the call that is showing, not of an inactive call to the same component", async () => {
+    const h = createHarness(
+      `${CHARACTERS}
+store conversationMode = false
+
+component feed {
+  stream {
+    template { slot.message }
+  }
+}
+
+layout journal {
+  if conversationMode then
+    feed { fill.message { dialogue { text } } }
+  else
+    feed { fill.message { action { text } } }
+  end
+}
+
+scene start
+  [[open journal]]
+  MIA: One dialogue.
+  One action.
+end
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.jumpToFlow("start");
+    for (let beat = h.nextBeat(); beat; beat = h.nextBeat()) {
+      new Coordinator(h.game, beat);
+      await flushMicrotasks(25);
+    }
+    expect(
+      (h.game.module.ui.streams.entries("journal") as StreamEntry[]).map((entry) =>
+        (entry.text["action"] ?? []).map((e) => e.text).join("").trim(),
+      ),
+    ).toEqual(["One action."]);
+  });
+
+  const boundCast = (body: string) => `${CHARACTERS}
+store selected = "mia"
+
+layout main {
+  cast {
+    ${body}
+  }
+}
+
+scene start
+  [[mia@happy]]
+  MIA: Before saving.
+  selected = "sam"
+  MIA: Ready to save.
+  [[mia@sad]]
+  MIA: After loading.
+end
+`;
+  const FALLBACK = "template.fallback { backdrop { image } }";
+  const BOUND = "template.special #speaker={selected} { portrait { image } }";
+  const game = (source: string) =>
+    new Game({
+      now: () => 0,
+      setTimeout: (() => 0) as never,
+      resolve: (path: string) => path,
+      fetch: async () => "",
+      log: () => {},
+      program: compile(source),
+    } as never);
+  const advance = (g: Game, line: string) => {
+    for (let i = 0; i < 12 && (g.story.currentText ?? "").trim() !== line; i += 1) {
+      g.clickedToContinue();
+    }
+    expect((g.story.currentText ?? "").trim()).toBe(line);
+  };
+  const miaPortrait = (g: Game) =>
+    (g.module.ui.casts.entries("main") as CastEntry[])
+      .find((entry) => entry.speaker === "mia")
+      ?.image?.["portrait"]?.findLast((event) => event.control === "show" && event.assets?.length)?.assets;
+
+  test.each([
+    ["the same source", `${FALLBACK}\n    ${BOUND}`],
+    ["a blank line above the template", `${FALLBACK}\n\n    ${BOUND}`],
+    ["the templates reordered", `${BOUND}\n    ${FALLBACK}`],
+  ])("a saved cast entry made from a bound #speaker template keeps it after loading into %s", (_, after) => {
+    const saving = game(boundCast(`${FALLBACK}\n    ${BOUND}`));
+    saving.start();
+    advance(saving, "Before saving.");
+    expect(miaPortrait(saving)).toEqual(["mia@happy"]);
+    advance(saving, "Ready to save.");
+    (saving.story as any).variablesState.$("selected", "sam");
+    saving.module.ui.refreshLayouts();
+    const saved = saving.saveHere();
+    expect(saved).not.toBeNull();
+    const loaded = game(boundCast(after));
+    expect(loaded.loadToResume(saved!.data)).toBe(true);
+    loaded.start();
+    advance(loaded, "After loading.");
+    expect(miaPortrait(loaded)).toEqual(["mia@sad"]);
+  });
+
+  test("a saved stream's entries keep the templates they were made from after the templates are reordered", async () => {
+    const ALPHA = "    template.dialogue.alpha #variant=a { text }";
+    const BETA = "    template.dialogue.beta { text }";
+    const source = (templates: string[]) => `${CHARACTERS}
+layout phone {
+  stream {
+${templates.join("\n")}
+  }
+}
+
+scene start
+  [[open phone]]
+  MIA [a]: one
+  MIA: two
+  MIA: three
+  MIA: four
+end
+`;
+    const saving = game(source([ALPHA, BETA]));
+    saving.start();
+    advance(saving, "three");
+    const saved = saving.saveHere();
+    expect(saved).not.toBeNull();
+    const loaded = game(source([BETA, ALPHA]));
+    expect(loaded.loadToResume(saved!.data)).toBe(true);
+    loaded.start();
+    const [stream] = layoutStreams(loaded.program?.sparkle, "phone");
+    const madeFrom = (loaded.module.ui.streams.entries("phone") as StreamEntry[]).map(
+      (entry) => findTemplate(stream!.templates, entry.template, entry.templateKey)?.classes.join("."),
+    );
+    expect(madeFrom).toEqual(["dialogue.alpha", "dialogue.beta", "dialogue.beta"]);
   });
 });

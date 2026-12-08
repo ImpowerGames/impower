@@ -72,6 +72,7 @@ import type {
 } from "@impower/sparkdown/src/compiler/types/SparkleNode";
 import {
   chooseCastTemplate,
+  findTemplate,
   isCast,
   isStream,
   isTemplated,
@@ -79,6 +80,7 @@ import {
   layoutStreamCallers,
   layoutStreams,
   templateSignature,
+  type TemplateCaller,
   type TemplateLabel,
 } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
 import {
@@ -2004,6 +2006,25 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ((!limit.variant || limit.variant === line?.variant) &&
         (!limit.speaker || limit.speaker === line?.speaker))
     );
+  }
+
+  protected _slotCallers = new WeakMap<SlotMap, TemplateCaller>();
+
+  protected slotCaller(slots: SlotMap | undefined): TemplateCaller | undefined {
+    if (!slots) {
+      return undefined;
+    }
+    let caller = this._slotCallers.get(slots);
+    if (!caller) {
+      const outer = slots.values().next().value?.scope.slots;
+      caller = {
+        fills: new Map([...slots].map(([name, slot]) => [name, slot.children])),
+        slots: this.slotCaller(outer),
+        stack: [],
+      };
+      this._slotCallers.set(slots, caller);
+    }
+    return caller;
   }
 
   protected templateLabel(template: ElementNode, key: TemplateLabel, env: ReactiveEnv): string | undefined {
@@ -10748,8 +10769,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       templateFor(node: StreamNode, instructions: Instructions, at: StreamAt): number {
         const sparkle = $._game.program?.sparkle;
-        const env = this._mounted.get(streamKey(at.layout, at.index))?.[0]?.scope.env ?? {};
-        const caller = layoutStreamCallers(sparkle, at.layout)[at.index];
+        const scope = this._mounted.get(streamKey(at.layout, at.index))?.[0]?.scope;
+        const env = scope?.env ?? {};
+        const caller = scope?.slots ? $.slotCaller(scope.slots) : layoutStreamCallers(sparkle, at.layout)[at.index];
         return streamTemplate(node, instructions, {
           labelOf: (child, key) => $.templateLabel(child, key, env),
           ...(sparkle?.components ? { components: sparkle.components } : {}),
@@ -10771,7 +10793,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (template < 0) {
           return undefined;
         }
-        const entry: StreamEntry = { template, text };
+        const entry: StreamEntry = { template, templateKey: templateSignature(node.templates[template]!), text };
         if (instructions.variant) {
           entry.variant = instructions.variant;
         }
@@ -11396,7 +11418,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           base: mount.scope.base,
           labels: { parent: mount.element, entry },
         });
-        const template = mount.node.templates[entry.template];
+        const template =
+          findTemplate(mount.node.templates, entry.template, entry.templateKey) ?? mount.node.templates[entry.template];
         const group = template
           ? $.mountChildren(mount.element, [lineLabelled(template, entry)], scope, null)
           : [];
@@ -11878,11 +11901,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         entry: Pick<CastEntry, "speaker" | "template" | "templateKey">,
         key: string,
       ): ElementNode | undefined {
-        const saved = entry.template !== undefined ? node.templates[entry.template] : undefined;
-        if (saved && templateSignature(saved) === entry.templateKey) {
-          return saved;
-        }
-        return node.templates[this.chosen(node, entry.speaker, key)];
+        const saved = entry.templateKey !== undefined ? findTemplate(node.templates, entry.template, entry.templateKey) : undefined;
+        return saved ?? node.templates[this.chosen(node, entry.speaker, key)];
       }
 
       protected ownerOf(asset: string): string {

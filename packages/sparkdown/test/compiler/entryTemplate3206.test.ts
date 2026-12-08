@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 import type { StreamNode } from "../../src/compiler/types/SparkleNode";
-import { chooseCastTemplate, chooseTemplate, templateKinds } from "../../src/compiler/utils/layoutStreams";
+import { chooseCastTemplate, chooseTemplate, findTemplate, templateKinds, templateSignature } from "../../src/compiler/utils/layoutStreams";
 import { holdsLine } from "../../src/compiler/utils/variantLayouts";
 import { compileSource } from "./compileSnapshot";
 
@@ -377,6 +377,18 @@ ${templates}
     expect(chooseTemplate(node, ["dialogue"], { variant: "left", speaker: "sam" })).toBe(2);
     expect(chooseTemplate(node, ["dialogue"], { speaker: "mia" })).toBe(1);
     expect(chooseTemplate(node, ["dialogue"], { variant: "right", speaker: "sam" })).toBe(0);
+  });
+
+  test("a template's signature ignores where it is written and tells different templates apart", () => {
+    const castOf = (body: string) => layoutAst(`layout main {\n  cast {\n${body}\n  }\n}\n`).main.children[0] as StreamNode;
+    const BOUND = "    template.special #speaker={selected} { portrait { image } }";
+    const FALLBACK = "    template.fallback { backdrop { image } }";
+    const first = castOf(`${FALLBACK}\n${BOUND}`);
+    const moved = castOf(`${BOUND}\n\n\n${FALLBACK}`);
+    expect(templateSignature(moved.templates[0]!)).toBe(templateSignature(first.templates[1]!));
+    expect(templateSignature(moved.templates[1]!)).toBe(templateSignature(first.templates[0]!));
+    expect(templateSignature(first.templates[0]!)).not.toBe(templateSignature(first.templates[1]!));
+    expect(findTemplate(moved.templates, 1, templateSignature(first.templates[1]!))).toBe(moved.templates[0]);
   });
 
   test("a cast takes the character's own template, else the first without #speaker", () => {

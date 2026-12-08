@@ -169,8 +169,39 @@ export function chooseTemplate(
   return chosen;
 }
 
-export const templateSignature = (template: ElementNode): string =>
-  JSON.stringify([template.classes, template.props]);
+const POSITIONAL_KEYS: ReadonlySet<string> = new Set(["exprId", "span"]);
+
+const signatures = new WeakMap<ElementNode, string>();
+
+export function templateSignature(template: ElementNode): string {
+  const cached = signatures.get(template);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const text = JSON.stringify(template, (key, value) => (POSITIONAL_KEYS.has(key) ? undefined : value));
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  }
+  const signature = `${hash.toString(36)}.${text.length.toString(36)}`;
+  signatures.set(template, signature);
+  return signature;
+}
+
+export function findTemplate(
+  templates: readonly ElementNode[],
+  index: number | undefined,
+  signature: string | undefined,
+): ElementNode | undefined {
+  const atIndex = index !== undefined ? templates[index] : undefined;
+  if (signature === undefined) {
+    return atIndex;
+  }
+  if (atIndex && templateSignature(atIndex) === signature) {
+    return atIndex;
+  }
+  return templates.find((template) => templateSignature(template) === signature);
+}
 
 export function chooseCastTemplate(
   node: StreamNode,
