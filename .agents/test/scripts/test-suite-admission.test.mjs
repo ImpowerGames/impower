@@ -366,7 +366,13 @@ const until = async (condition, what, ms = 15000) => {
       assert.match(error.message, new RegExp(`${freeMb} MB is below the ${requiredMb} MB required for admission`));
       return true;
     });
-    holders.push(acquire(`at threshold ${requiredMb}`, { ...live, pool, memory: () => requiredMb }));
+    const holder = acquire(`at threshold ${requiredMb}`, { ...live, pool, memory: () => requiredMb });
+    if (index >= 3) {
+      assert.deepEqual(read(path.join(store, "last-admitted.json")),
+        { pool, token: holder.record.token, at: holder.record.heldSince },
+        "a three-slot checkout can read the committed marker immediately after an upper-slot admission");
+    }
+    holders.push(holder);
   }
   assert.deepEqual(holders.map(holder => path.basename(holder.file)), [
     "reservation.json", "reservation-2.json", "reservation-3.json", "reservation-4.json", "reservation-5.json", "reservation-6.json",
@@ -401,6 +407,36 @@ assert.equal(admissionFloorMb, 3072);
 assert.equal(processApi.admissionReserveMb, 1024);
 assert.equal(admissionSlots, 6);
 assert.equal(poolSlotLimit, 4);
+
+{
+  const root = path.join(scratch, "upper-slot-publication");
+  const options = { ...live, root };
+  const holders = ["writer", "reviewer", "writer"].map((pool, index) => acquire(`holder ${index + 1}`, { ...options, pool }));
+  const marker = path.join(root, "last-admitted.json");
+  const fourth = slotFile(root, 4);
+  const originalRename = fs.renameSync;
+  for (const refusedFile of [fourth, marker]) {
+    const prior = { pool: "writer", token: holders[2].record.token, at: holders[2].record.heldSince };
+    fs.writeFileSync(marker, JSON.stringify(prior));
+    fs.renameSync = (from, to) => {
+      if (to === refusedFile) throw Object.assign(new Error("publication refused"), { code: "EIO" });
+      return originalRename(from, to);
+    };
+    try {
+      await assert.rejects(acquireWaiting("failed upper admission", { ...options, pool: "reviewer", waitMs: 1000,
+        onWait: () => assert.fail("a published slot must never retry admission") }), /publication refused/);
+    } finally {
+      fs.renameSync = originalRename;
+    }
+    assert.equal(fs.existsSync(fourth), false);
+    assert.deepEqual(read(marker), prior, "a failed upper-slot admission leaves the previous pool turn");
+  }
+  const next = acquire("after failed upper admission", { ...options, pool: "reviewer" });
+  assert.equal(next.slot, 4);
+  next.release();
+  holders.forEach(holder => holder.release());
+  console.log("PASS: upper-slot publication failures leave the previous turn and no held slot");
+}
 
 {
   const writers = Array.from({ length: 4 }, (_, index) => acquire(`writer ${index + 1}`, live));

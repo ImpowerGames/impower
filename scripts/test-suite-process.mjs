@@ -14,6 +14,7 @@ export const admissionFloorMb = 3072;
 export const admissionReserveMb = 1024;
 export const admissionSlots = 6;
 export const poolSlotLimit = 4;
+const legacyAdmissionSlots = 3;
 export const pools = Object.freeze(["writer", "reviewer"]);
 export const slotFile = (root, index) => path.join(root, index === 1 ? "reservation.json" : `reservation-${index}.json`);
 export const slotFiles = (root = machineRoot, slots = admissionSlots) => Array.from({ length: slots }, (_, index) => slotFile(root, index + 1));
@@ -751,12 +752,23 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     admissionFile = file;
     const record = { ...(supervised ? { version: 2 } : {}), token: randomUUID(), owner, run, pool, slot: index,
       heldSince: new Date().toISOString(), heldUptime: uptime(), phase: "reserved" };
+    const marker = { pool, token: record.token, at: record.heldSince };
     checkDeadline();
-    atomic(lastAdmittedFile(root), { pool, token: record.token, at: record.heldSince, slot: index, pending: true, previous: last }, publication);
-    checkDeadline();
+    if (index <= legacyAdmissionSlots) {
+      atomic(lastAdmittedFile(root), { ...marker, slot: index, pending: true, previous: last }, publication);
+      checkDeadline();
+    }
     const writtenIdentity = atomic(file, record, { ...publication, admissionDeadline });
     published = true;
     let fileIdentity = publishedIdentity(file, writtenIdentity, record.token, publication.deadline), pendingIdentity;
+    if (index > legacyAdmissionSlots) {
+      try { atomic(lastAdmittedFile(root), marker, publication); }
+      catch (cause) {
+        try { unlinkOwned(file, fileIdentity); }
+        catch (cleanup) { throw new AggregateError([cause, cleanup], `Pool turn and reservation cleanup failed at ${file}: ${cause.message}; ${cleanup.message}`); }
+        throw new Error(`Pool turn could not be recorded at ${file}: ${cause.message}`, { cause });
+      }
+    }
     if (waiting?.published) {
       try { fs.unlinkSync(waitingFile(root, mine.token)); }
       catch (error) { if (error.code !== "ENOENT") console.error(`Waiting row not removed after admission: ${error.message}`); }
