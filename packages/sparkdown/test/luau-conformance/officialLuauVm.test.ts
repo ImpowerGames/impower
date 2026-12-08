@@ -62,6 +62,16 @@ describe("the official Luau VM oracle", () => {
     expect(run.error).toBe("main:1: boom");
   });
 
+  test("keeps nothing of a print that fails while formatting its values", () => {
+    const failing = 'print("ok", setmetatable({}, { __tostring = function() error("boom") end }))';
+    expect(vm(`pcall(function() ${failing} end)\nprint("next")`)).toMatchObject({
+      status: "ok",
+      output: "next\n",
+      prints: ["next"],
+    });
+    expect(vm(failing)).toMatchObject({ status: "runtime-error", output: "", prints: [] });
+  });
+
   test("returns a compile error without running anything", () => {
     const run = vm('print("never")\nlocal = 1');
     expect(run.status).toBe("compile-error");

@@ -51,7 +51,9 @@ static void appendValues(lua_State* L, int first, int last, std::string& to)
 
 static int capturePrint(lua_State* L)
 {
-    appendValues(L, 1, lua_gettop(L), output);
+    std::string line;
+    appendValues(L, 1, lua_gettop(L), line);
+    output.append(line);
     output.append("\n", 1);
     printEnds.push_back(output.size());
     return 0;

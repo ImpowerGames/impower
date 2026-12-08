@@ -37,7 +37,8 @@ describe("tracked scripts format stably", () => {
   for (const path of tracked) {
     test(
       path,
-      () => {
+      async () => {
+        await new Promise((resolve) => setImmediate(resolve));
         const source = readFileSync(join(REPO, path), "utf8").replace(
           /\r\n|\r/g,
           "\n",
