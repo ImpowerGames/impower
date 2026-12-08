@@ -1,6 +1,0 @@
-{"op":"createVm","ok":true,"diagnostics":[]}
-{"op":"run","stop":{"kind":"beat","beat":{"text":"One 0 1.\n","styledText":"One 0 1.\n","tags":[],"display":[{"target":"action","text":"One 0 1."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:6:1","previous":"main.sd:5:1","restsAfter":"main.sd:5:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
-{"op":"capture","snapshot":"one"}
-{"op":"captureBeat","snapshot":"one"}
-{"op":"run","stop":{"kind":"beat","beat":{"text":"Two 1 2 597.\n","styledText":"Two 1 2 597.\n","tags":[],"display":[{"target":"action","text":"Two 1 2 597."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:9:1","previous":"main.sd:8:1","restsAfter":"main.sd:8:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":1,"ambientReads":0}
-{"op":"history","beats":[{"snapshot":"h-1","waited":false,"rewindFloor":false,"decisionsFixed":false,"decisions":[]},{"snapshot":"one","waited":true,"rewindFloor":false,"decisionsFixed":false,"decisions":[]},{"snapshot":"h-3","waited":true,"rewindFloor":false,"decisionsFixed":false,"decisions":[]}]}

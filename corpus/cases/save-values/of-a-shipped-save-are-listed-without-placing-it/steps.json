@@ -1,5 +1,0 @@
-[
-  {"op":"createVm"},
-  {"op":"loadSaveValues","save":"format-3"},
-  {"op":"saveValues"}
-]

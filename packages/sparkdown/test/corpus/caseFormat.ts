@@ -57,7 +57,7 @@ export type PlainLiteral =
   | number
   | string
   | SpecialNumber
-  | { readonly entries: readonly PlainLiteralEntry[] };
+  | { readonly entries: readonly PlainLiteralEntry[]; readonly partial?: true };
 
 export type PlainLiteralEntry =
   | { readonly value: PlainLiteral }

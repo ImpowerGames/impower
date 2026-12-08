@@ -16,6 +16,7 @@ import {
   type CorpusCase,
   type Exemption,
   type Files,
+  type SkippedValueRecord,
   type Step,
   type StepRecord,
 } from "./caseFormat";
@@ -238,12 +239,21 @@ const formsOf = (step: Step): string[] => {
   ];
 };
 
+const skippedOf = (record: StepRecord): readonly SkippedValueRecord[] =>
+  record.op === "applySaveValues" || (record.op === "start" && "skipped" in record) ? record.skipped : [];
+
 const checkForms = (id: string, steps: readonly Step[], expected: readonly StepRecord[]): void => {
   const found = new Map<string, boolean>();
   steps.forEach((step, index) => {
-    for (const form of formsOf(step)) {
+    const forms = formsOf(step);
+    for (const form of forms) {
       if (found.get(form) !== true) {
         throw new Error(`Step ${index + 1} of ${id} names the form ${form}, and no earlier savedKey step found a key under that name.`);
+      }
+    }
+    for (const skipped of skippedOf(expected[index]!)) {
+      if ("form" in skipped && !forms.includes(skipped.form)) {
+        throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} skips a change under the form ${skipped.form}, and step ${index + 1} makes no change under it.`);
       }
     }
     if (step.op === "savedKey") {
@@ -252,6 +262,20 @@ const checkForms = (id: string, steps: readonly Step[], expected: readonly StepR
       }
       found.set(step.as, (expected[index] as { found: boolean }).found);
     }
+  });
+};
+
+const checkSaveValues = (id: string, expected: readonly StepRecord[]): void => {
+  expected.forEach((record, index) => {
+    if (record.op !== "saveValues") {
+      return;
+    }
+    record.values.forEach((value, at) => {
+      const before = record.values[at - 1];
+      if (before && !(before.key < value.key)) {
+        throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} lists the save value ${value.key} after ${before.key}, and a record lists save values once each in the order of their keys.`);
+      }
+    });
   });
 };
 
@@ -417,6 +441,7 @@ export const parseCase = (ref: CaseRef, files: Files): CorpusCase => {
   checkSaves(id, steps, expected, saves);
   checkSnapshots(id, steps, expected);
   checkForms(id, steps, expected);
+  checkSaveValues(id, expected);
   checkStarts(id, steps, expected);
   checkPositions(id, project, expected);
   return {

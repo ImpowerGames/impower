@@ -52,6 +52,8 @@ const LOCALS_ELSEWHERE = lines(
   "end",
 );
 
+const PARTIAL = lines("store t = { a = 1, f = function() return 1 end }", "", "scene start", "  Hello.", "end");
+
 const RANDOM = lines("scene start", "  Drew {math.random(1, 1000)}.", "  Drew {math.random(1, 1000)}.", "end");
 
 const valueOf = (story: CorpusStory, key: string) =>
@@ -66,18 +68,24 @@ const pastOnce = (story: CorpusStory) => {
 };
 
 describe("the values of a save", () => {
-  test("list the seed, every store and store field, every flow's visits and each visited once-only choice and alternator", (context) => {
+  test("list the seed, every store and store field, every flow's visits and each visited once-only choice and alternator, sorted by key", (context) => {
     const story = memoryStory(VALUES, context);
     pastOnce(story);
     expect(story.perform({ op: "saveValues" }).values).toEqual([
+      { key: CYCLE_KEY, value: 2 },
+      { key: CHOICE_KEY, value: 1 },
+      { key: "seed", value: 76 },
       { key: "store:n", value: 1 },
       { key: "store:t", value: { entries: [{ key: "a", value: 1 }] } },
       { key: "store:t.a", value: 1 },
       { key: "visits:start", value: 1 },
-      { key: CYCLE_KEY, value: 2 },
-      { key: CHOICE_KEY, value: 1 },
-      { key: "seed", value: 76 },
     ]);
+  });
+
+  test("list a store whose table holds an entry with no literal form as a partial table", (context) => {
+    const story = memoryStory(PARTIAL, context);
+    expect(runText(story)).toBe("Hello.");
+    expect(valueOf(story, "store:t")).toEqual({ entries: [{ key: "a", value: 1 }], partial: true });
   });
 
   test("take a store: change, which the story then reads", (context) => {
@@ -117,6 +125,17 @@ describe("the values of a save", () => {
     expect(story.perform({ op: "placeSavedKey", form: "once" })).toEqual({ op: "placeSavedKey", key: CHOICE_KEY });
     expect(story.perform({ op: "applySaveValues", changes: [{ form: "once", value: 0 }] })).toEqual({ op: "applySaveValues", skipped: [] });
     expect(choicesOf(run(story).stop)).toEqual(["Once", "Again"]);
+  });
+
+  test("skip a form: change of the wrong kind, naming it by its form", (context) => {
+    const story = memoryStory(VALUES, context);
+    pastOnce(story);
+    story.perform({ op: "savedKey", key: CHOICE_KEY, as: "once" });
+    expect(story.perform({ op: "applySaveValues", changes: [{ form: "once", value: "never" }, { key: "store:n", value: 5 }] })).toEqual({
+      op: "applySaveValues",
+      skipped: [{ form: "once", reason: "wrongType" }],
+    });
+    expect(valueOf(story, CHOICE_KEY)).toBe(1);
   });
 
   test("take a local: change to a frame's local, and list each frame with its scopes", (context) => {

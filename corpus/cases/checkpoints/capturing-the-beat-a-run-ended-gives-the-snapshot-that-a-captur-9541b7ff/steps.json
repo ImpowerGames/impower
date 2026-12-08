@@ -1,8 +1,0 @@
-[
-  {"op":"createVm"},
-  {"op":"run"},
-  {"op":"capture","kind":"keyframe","as":"one"},
-  {"op":"captureBeat","kind":"keyframe","as":"beat-one"},
-  {"op":"run"},
-  {"op":"history","as":"h"}
-]

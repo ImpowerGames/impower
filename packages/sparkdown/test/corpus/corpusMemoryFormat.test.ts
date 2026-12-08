@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import { caseFilesOf, listCases, parseCase, readCase } from "./caseFiles";
 import type { CorpusCase, Files, StepRecord } from "./caseFormat";
 import { checkedRecord, checkedSteps } from "./caseSchema";
+import { CasePlayer } from "./CasePlayer";
+import { CaseProgram } from "./CaseProgram";
 import { CORPUS_ROOT } from "./corpusRoot";
 import { replayCase } from "./replayCase";
 
@@ -172,6 +174,59 @@ describe("reading a case with stored saves, snapshots and forms", () => {
         ),
       ),
     ).toThrow("Step 3 of saves/a-case names the form once, and no earlier savedKey step found a key under that name.");
+  });
+
+  test("refuses a skipped value under a form its step makes no change under", () => {
+    const found = [{ op: "savedKey", key: "place:0:1:inmemory:///main.sd", as: "once" }];
+    const foundRecord = [{ op: "savedKey", found: true }];
+    const apply = (form: string) => ({ op: "applySaveValues", changes: [{ form, value: "x" }] });
+    expect(
+      parseCase(REF, filesOf([{ op: "createVm" }, ...found, apply("once")], [CREATED, ...foundRecord, { op: "applySaveValues", skipped: [{ form: "once", reason: "wrongType" }] }]))
+        .steps,
+    ).toHaveLength(3);
+    expect(() =>
+      parseCase(
+        REF,
+        filesOf(
+          [{ op: "createVm" }, { op: "applySaveValues", changes: [{ key: "seed", value: "x" }] }],
+          [CREATED, { op: "applySaveValues", skipped: [{ form: "ghost", reason: "wrongType" }] }],
+        ),
+      ),
+    ).toThrow("saves/a-case/expected.jsonl line 2 skips a change under the form ghost, and step 2 makes no change under it.");
+  });
+
+  test("refuses save values listed out of the order of their keys, or twice", () => {
+    const values = (keys: string[]) => ({ op: "saveValues", values: keys.map((key) => ({ key, value: 1 })), frames: [] });
+    expect(parseCase(REF, filesOf([{ op: "createVm" }, { op: "saveValues" }], [CREATED, values(["seed", "store:n"])])).steps).toHaveLength(2);
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }, { op: "saveValues" }], [CREATED, values(["store:n", "seed"])]))).toThrow(
+      "saves/a-case/expected.jsonl line 2 lists the save value seed after store:n, and a record lists save values once each in the order of their keys.",
+    );
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }, { op: "saveValues" }], [CREATED, values(["seed", "seed"])]))).toThrow(
+      /lists the save value seed after seed/,
+    );
+  });
+
+  test("refuses, when played, a step that names one key both by two forms", () => {
+    const player = new CasePlayer(
+      new CaseProgram(new Map([["main.sd", "scene start\n  choose\n    * [Once]\n      Took.\n  end\nend\n"]])),
+    );
+    player.play({ op: "createVm" });
+    for (const as of ["first", "second"]) {
+      expect(player.play({ op: "savedKey", key: "place:0:2:inmemory:///main.sd", as })).toEqual({ op: "savedKey", found: true });
+    }
+    expect(() =>
+      player.play({ op: "applySaveValues", changes: [{ form: "first", value: 0 }, { form: "second", value: "x" }] }),
+    ).toThrow("A step names one key as both form first and form second, and a case names each key of a step one way.");
+  });
+
+  test("keeps a literal table's partial mark through the schema", () => {
+    checkedRecord(
+      { op: "saveValues", values: [{ key: "store:t", value: { entries: [{ key: "a", value: 1 }], partial: true } }], frames: [] },
+      "record",
+    );
+    expect(() =>
+      checkedRecord({ op: "saveValues", values: [{ key: "store:t", value: { entries: [], partial: false } }], frames: [] }, "record"),
+    ).toThrow(/is not an expected record/);
   });
 
   test("holds a start's diagnostics and skipped values exactly when the start has a preset", () => {

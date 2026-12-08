@@ -79,13 +79,13 @@ An operation that declines does not fail a case. Its record says that it decline
 
 The VM is constructed with a host that gives the same answers on every machine: `unixTime()`, `clock()` and `localOffset(unixTime)` return 0, and `log` and `progress` do nothing.
 
-A step that produces something only its own VM can read gives it a name in the field `as`, and a later step refers to it by that name. The text of a save is such a thing: the record of the step that wrote it leaves the text out, and the runner keeps the text under the name. No two `toSave` steps of a case take the same name, even when the first declined, and a `loadSave` step names the save of an earlier `toSave` step whose record is a success.
+A step that produces something only its own VM can read gives it a name in the field `as`, and a later step refers to it by that name. The text of a save is such a thing: the record of the step that wrote it leaves the text out, and the runner keeps the text under the name. No two `toSave` steps of a case take the same name, even when the first declined.
 
-A save is named by the `as` of the `toSave` step that wrote it or by the name of a stored save, and a `loadSave` or `loadSaveValues` step names either. No `toSave` step takes the name of a stored save.
+A save is named by the `as` of the `toSave` step that wrote it or by the name of a stored save. A `loadSave` or `loadSaveValues` step names a stored save, or the save of an earlier `toSave` step whose record is a success. No `toSave` step takes the name of a stored save.
 
 A snapshot is named the same way, because its id belongs to one VM. The record of a `capture` or `captureBeat` step holds `snapshot`, the snapshot's name: the name an earlier record gave the snapshot the VM returned, or else the step's `as`. A `history` step names each snapshot its record lists that no earlier record named `<as>-<n>`, where `<n>` is the beat's place in the list counted from 1. A later step names a snapshot by a name an earlier record gave it, so two names never stand for one snapshot. No two `capture`, `captureBeat` and `history` steps of a case take the same `as`, and no name a record gives is a name an earlier record gave another snapshot.
 
-A `form:` key is the VM's saved form of a count, so a case names it too: a `savedKey` step keeps the key the VM returned under its `as`, its record says whether there was one, and a later change or `placeSavedKey` step names the key by that name, which an earlier `savedKey` step whose record is `"found": true` gave. A change names a key either as `key`, the key's text, or as `form`, such a name.
+A `form:` key is the VM's saved form of a count, so a case names it too: a `savedKey` step keeps the key the VM returned under its `as`, its record says whether there was one, and a later change or `placeSavedKey` step names the key by that name, which an earlier `savedKey` step whose record is `"found": true` gave. A change names a key either as `key`, the key's text, or as `form`, such a name. No two `savedKey` steps of a case take the same `as`, even when the first found no key.
 
 ## Steps
 
@@ -116,13 +116,13 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `savedKey` | `key`, a `place:` key, and `as`, the name the `form:` key takes | `savedKey(key)` |
 | `placeSavedKey` | `form`, the name of a `form:` key | `placeSavedKey(form)` with that key |
 
-The `args` of a `start` step are literals, as the surface's `Literal`: nil, a boolean, a number, a string, or a table written `{ "entries": [...] }`, each entry `{ "value": ... }` or `{ "key": ..., "value": ... }` with a key that is not nil. Their numbers are written as [values](#values) write them.
+The `args` of a `start` step are literals, as the surface's `Literal`: nil, a boolean, a number, a string, or a table written `{ "entries": [...] }`, each entry `{ "value": ... }` or `{ "key": ..., "value": ... }` with a key that is not nil, and `"partial": true` beside the entries of a table the VM marked partial, one it left an entry out of because that entry has no literal form. Their numbers are written as [values](#values) write them.
 
 The budgets of a `run` step's options are whole numbers, and the surface says what a negative one means. `steps` and `callbackSteps` count instructions of the packed program, so a case that sets either holds for the program the pack step writes from the current compiler, and a change to how the compiler lays out that program can move where the run stops.
 
 ### Save values
 
-A change is `{ "key": ..., "value": ... }`, or `{ "form": ..., "value": ... }` for a `form:` key a `savedKey` step named, and its value is a literal, as a `start` argument is. The runner passes the VM each change with the key's text.
+A change is `{ "key": ..., "value": ... }`, or `{ "form": ..., "value": ... }` for a `form:` key a `savedKey` step named, and its value is a literal, as a `start` argument is. The runner passes the VM each change with the key's text. The VM names a change it skipped by that text, and the runner writes the skipped value the way the change named its key: with `form` and the name for a change that named a `form:` key, and with `key` otherwise. The VM skips changes in the order they were given, so the runner pairs each skipped value with the first change after the one paired before it whose text is that key. For the pairing to be unambiguous, the changes of one step that resolve to the same text name it the same way: never once by `key` and once by `form`, or by two different form names.
 
 ### An edit
 
@@ -159,7 +159,7 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | `restore` | `ok` | |
 | `releaseSnapshot` | nothing beside `op` | |
 | `history` | `beats`, a list of beat records | |
-| `saveValues` | `values`, a list of save values, and `frames`, a list of saved frames | |
+| `saveValues` | `values`, a list of save values sorted by key, and `frames`, a list of saved frames | |
 | `applySaveValues` | `skipped`, a list of skipped values | |
 | `loadSaveValues` | `ok` | |
 | `savedKey` | `found`, whether the VM returned a key | the key, which the runner keeps under the step's name |
@@ -179,7 +179,7 @@ A save is compared by what it loads and never by its text: a case writes a save,
 | declaration diagnostic | a diagnostic, with `declaration` (a position) and `global` |
 | condition | `site` (a position) and `value` |
 | beat record | `snapshot` (a snapshot's name), `waited`, `rewindFloor`, `decisionsFixed` and `decisions` (a list of positions) |
-| save value | `key` and `value` (a literal) |
+| save value | `key` and `value` (a literal). The surface gives a save's values as a set, so a record lists them once each, sorted by key in UTF-16 code units, and a reader refuses a record listing them otherwise |
 | saved frame | `flow` (a name or `null`), `address` (a position or `null`), `scopes` (a list of scopes, each a list of locals, each `name` and, where it has one, `value`, a literal), `scopeFlows` (a list of names) and `links` (a list of `name`, `frame` and `scope`) |
 | skipped value | `key`, or `form` for a change that named a `form:` key, and `reason` |
 

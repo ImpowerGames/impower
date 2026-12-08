@@ -184,7 +184,9 @@ export class CasePlayer {
     const { values, frames } = this.vm.saveValues();
     return {
       op: "saveValues",
-      values: values.map(({ key, value }) => ({ key, value: toPlainLiteral(value) })),
+      values: values
+        .map(({ key, value }) => ({ key, value: toPlainLiteral(value) }))
+        .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
       frames: frames.map(this.frame),
     };
   }
@@ -226,6 +228,15 @@ export class CasePlayer {
     changes: readonly SaveValue[],
     skipped: readonly SkippedValue[],
   ): SkippedValueRecord[] {
+    const written = new Map<string, string>();
+    steps.forEach((step, index) => {
+      const spelling = "form" in step ? `form ${step.form}` : `key ${step.key}`;
+      const earlier = written.get(changes[index]!.key);
+      if (earlier !== undefined && earlier !== spelling) {
+        throw new Error(`A step names one key as both ${earlier} and ${spelling}, and a case names each key of a step one way.`);
+      }
+      written.set(changes[index]!.key, spelling);
+    });
     let from = 0;
     return skipped.map(({ key, reason }) => {
       const index = changes.findIndex((change, at) => at >= from && change.key === key);
