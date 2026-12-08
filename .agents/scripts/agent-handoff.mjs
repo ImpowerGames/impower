@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { randomUUID, createHash } from "node:crypto";
 import { reserveReviewerSlot, releaseReviewerSlot, processIdentity, reviewerSlotStatus } from "../../scripts/reviewer-slots.mjs";
 import { withJob,retryBusy,git,failureDetails,sameIdentity } from './review-job-store.mjs';
-import { verifyCodexReviewResult,validateCodexReviewer,verifyReviewerExecutable,validateAgyReviewer,verifyAgyReviewResult,agyReportName,agyAppDataDir,geminiLinuxFollowUp,byteOrderMark } from './native-reviewer.mjs';
+import { verifyCodexReviewResult,validateCodexReviewer,verifyReviewerExecutable,validateAgyReviewer,assertAgyReviewerShape,verifyAgyReviewResult,agyReportName,agyAppDataDir,geminiLinuxFollowUp,byteOrderMark } from './native-reviewer.mjs';
 import {nativeReviewerEnvironment,protectPrivatePath,nativeCodexArgs,codexReviewMode,discardReviewerState,agyProfileEnvironment} from './reviewer-security.mjs';
 import { resolveReviewer, applyResolvedReviewer, routeVendor, geminiReviewerModels, canonicalPlanModels, readUsageLimits, routeUnavailable, usageLimitPattern, resolvedRow } from "./reviewer-defaults.mjs";
 import { reviewJobRoot, assertInsideJobRoot, assertWalkedJobState, reviewJobFiles } from "./review-job-root.mjs";
@@ -394,7 +394,7 @@ export function validatePlanShape(config) {
     if (misplaced.length) throw new Error(`Move ${misplaced.join(", ")} from step ${name} to the top level of the plan; only round and reviewers, not completedReviewRound, belong on a review step`);
     const unknown = Object.keys(step).filter((field) => !stepFields.has(field));
     if (unknown.length) throw new Error(`Unknown step field${unknown.length === 1 ? "" : "s"} ${unknown.join(", ")} on step ${name}; use nativeResult: "codex-jsonl" for native Codex handling. The supervised route's transport is not a handoff step field`);
-    if (step.role === "review" && isPrivateReviewStep(step) && (typeof step.permissions?.cwd !== "string" || !path.isAbsolute(step.permissions.cwd))) throw new Error(`${isAgyStep(step) ? "Gemini" : "Codex"} review step ${name} needs an absolute permissions.cwd reviewer directory for its pre-launch snapshot`);
+    if (step.role === "review" && isPrivateReviewStep(step) && !(isAgyStep(step) && typeof config.reviewer === "string") && (typeof step.permissions?.cwd !== "string" || !path.isAbsolute(step.permissions.cwd))) throw new Error(`${isAgyStep(step) ? "Gemini" : "Codex"} review step ${name} needs an absolute permissions.cwd reviewer directory for its pre-launch snapshot`);
     if (isAgyStep(step) && step.role !== "review") throw new Error(`Step ${name} is a Gemini step with role ${step.role}; the launcher runs a Gemini model only as a reviewer`);
     if (step?.reviewers !== undefined && !Array.isArray(step.reviewers) && (!Number.isInteger(step.reviewers) || step.reviewers < 1 || step.reviewers > 3)) throw new Error(`Step ${name} reviewers must be its round's planned reviewer count, an integer from 1 through 3, or its planned reviewer ids`);
     validateReviewerIdentity(name, step);
@@ -671,7 +671,7 @@ async function confirmDrainedOnce(journalFile, { identifyProcess = processIdenti
   if (!ended) throw refuse(`launch ${index}'s exit was never journalled, so its reviewer may still run`);
   const now = new Date().toISOString();
   const blockedReason = rows.find((row, i) => i > rows.indexOf(exited) && row.event === "blocked")?.reason;
-  const complete = async () => !exited ? [{ event: "blocked", reason: `launch ${index} was refused before its reviewer started (${ended.reason ?? "no reason recorded"}); its execution service has drained` }] : settledCompletion(rows, exited, journalFile, { readComment, cwd, blockedReason }).then((completed) => [{ ...completed, recordedAt: new Date().toISOString(), drainConfirmed: true }, { event: "finished" }], (error) => [{ event: "blocked", reason: COMPLETION_PENDING + error.message }]);
+  const complete = async () => !exited ? [{ event: "blocked", reason: `launch ${index} was refused before its reviewer started (${ended.reason ?? "no reason recorded"}); its execution service has drained` }] : settledCompletion(rows, exited, journalFile, { readComment, cwd, blockedReason }).then((completed) => [{ ...completed, recordedAt: new Date().toISOString(), drainConfirmed: true }, { event: "finished" }], (error) => [{ event: "blocked", reason: COMPLETION_PENDING + error.message, ...(error.usageLimit ? { usageLimit: error.usageLimit } : {}) }]);
   const outcome = (ending) => ({ ended: ending.at(-1).event, ...(ending[0].event === "blocked" ? { reason: ending[0].reason } : {}) });
   if (evidence.drainConfirmation) {
     const unfinished = rows.at(-1) === evidence.drainConfirmation || (rows.at(-1)?.event === "blocked" && rows.at(-1).reason?.startsWith(COMPLETION_PENDING));
@@ -838,7 +838,8 @@ async function settledCompletion(rows, exited, journalFile, { readComment, cwd, 
   if (!onlyDrainFailures(blockedReason)) throw new Error(`its launcher was blocked by more than the drain, which confirming the drain does not answer: ${blockedReason ?? "no reason recorded"}`);
   if (exited.code !== 0 || exited.signal) {
     const output = rows.find((row) => row.event === "running" && row.index === exited.index)?.output ?? launching.output;
-    throw new Error(`its reviewer exited with code ${exited.code}${exited.signal ? ` (signal ${exited.signal})` : ""}${typeof output === "string" ? `; ${exitFailure(launching.step, output, launching.diagnostics ?? output).message}` : ""}`);
+    const failure = typeof output === "string" ? exitFailure(launching.step, output, launching.diagnostics ?? output) : null;
+    throw Object.assign(new Error(`its reviewer exited with code ${exited.code}${exited.signal ? ` (signal ${exited.signal})` : ""}${failure ? `; ${failure.message}` : ""}`), failure?.usageLimit ? { usageLimit: failure.usageLimit } : {});
   }
   if (rows.some((row) => row.event === "completed" && row.index === exited.index)) throw new Error(`launch ${exited.index} already has a completed row`);
   const state = rows.find((row) => row.event === "review-state-checked" && row.index === exited.index);
@@ -1137,9 +1138,14 @@ export function providerError(output, diagnostics) {
   return null;
 }
 
+const withUsageLimit = (error, found) => {
+  if (found && usageLimitPattern.test(found)) error.usageLimit = found;
+  return error;
+};
+
 export function exitFailure(name, output, diagnostics) {
   const found = routeFailure(logTail(output) + (diagnostics === output ? "" : "\n" + logTail(diagnostics)));
-  return new Error(`Role ${name} failed${found ? `; route unavailable: ${found}` : ""}; inspect ${output}`);
+  return withUsageLimit(new Error(`Role ${name} failed${found ? `; route unavailable: ${found}` : ""}; inspect ${output}`), found);
 }
 
 const reviewerVendorNames = ["claude", "gemini", "codex"];
@@ -1208,12 +1214,13 @@ export async function probeReviewerRoute(step, args, { cwd, env, timeoutMs = 120
   const agyResult = isAgyStep(step) ? stdout.replace(byteOrderMark, "").split(/\r?\n/).map((line) => { try { return JSON.parse(line); } catch { return null; } }).findLast((row) => row?.event === "result")?.result : undefined;
   const answered = isAgyStep(step) ? agyResult?.status === "SUCCESS" && /\bOK\b/i.test(String(agyResult.response ?? "")) : /\bOK\b/i.test(text);
   if (code === 0 && !timedOut && !error && answered) return;
-  const detail = error ? error.message : timedOut ? `no answer within ${Math.round(timeoutMs / 1000)} seconds` : routeFailure(text) ?? (code === 0 ? `exited 0 without answering OK${text.trim() ? `: ${text.trim().split(/\r?\n/).at(-1).slice(0, 400)}` : " (no output)"}` : text.trim().split(/\r?\n/).at(-1)?.slice(0, 400));
+  const found = error || timedOut ? undefined : routeFailure(text);
+  const detail = error ? error.message : timedOut ? `no answer within ${Math.round(timeoutMs / 1000)} seconds` : found ?? (code === 0 ? `exited 0 without answering OK${text.trim() ? `: ${text.trim().split(/\r?\n/).at(-1).slice(0, 400)}` : " (no output)"}` : text.trim().split(/\r?\n/).at(-1)?.slice(0, 400));
   let version = "";
   if (!codex) {
     try { version = `; installed CLI ${execFileSync(step.executable, ["--version"], { cwd, env: isAgyStep(step) ? agyProfileEnvironment(env) : env, encoding: "utf8", timeout: 15000, windowsHide: true }).trim()}`; } catch {}
   }
-  throw new Error(`Reviewer route ${step.model} unavailable before slot reservation: ${detail || `exit code ${code}`}${version}; ${usageLimitPattern.test(detail ?? "") ? "wait for the limit to reset, or add this plan's journal to usageLimitJournal in a new plan, which takes the next reviewer vendor" : "repair the route or wait for it to recover; this failure does not permit another reviewer vendor"}`);
+  throw withUsageLimit(new Error(`Reviewer route ${step.model} unavailable before slot reservation: ${detail || `exit code ${code}`}${version}; ${found && usageLimitPattern.test(found) ? "wait for the limit to reset, or add this plan's journal to usageLimitJournal in a new plan, which takes the next reviewer vendor" : "repair the route or wait for it to recover; this failure does not permit another reviewer vendor"}`), found);
 }
 
 export function withholdCodexAuthSecrets(config, env = process.env) {
@@ -1239,10 +1246,11 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
   const journal = path.resolve(config.journal);
   const relative = path.relative(cwd, journal);
   if (!relative.startsWith(".." + path.sep) && !path.isAbsolute(relative)) throw new Error("Journal must be outside the worktree");
+  canonicalPlanModels(config, cwd);
+  if (typeof config.reviewer === "string") for (const step of Object.values(config.steps)) if (step.role === "review" && isAgyStep(step)) assertAgyReviewerShape(step, { reviewer: config.reviewer });
   const root = jobRoot ?? reviewJobRoot(cwd);
   assertInsideJobRoot([["plan file", configFile], ["journal", journal], ...Object.entries(config.steps).flatMap(([name, step]) => [[`step ${name} prompt`, step?.prompt], ...(step?.permissions?.cwd !== undefined ? [[`step ${name} reviewer directory`, step.permissions.cwd]] : [])])], root, `in pr-${config.pr}${path.sep}round-<R>`);
   assertWalkedJobState([["plan file", configFile, "file"], ["journal", journal, "file"]], root);
-  canonicalPlanModels(config, cwd);
   const setting = { platform: process.platform, supervised: Boolean(automaticJob), coordinatorPosts: config.reportPosting === "coordinator" };
   const usageLimits = config.reviewer === undefined ? readUsageLimits(config, root) : [];
   const selection = resolveReviewer(config, cwd, { usageLimits, setting });
@@ -1570,7 +1578,11 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
         }
         if (failedExit && !posted.some((comment) => endsWithToken(comment.body, reportToken))) throw new Error(`no posted comment ${done.commentIds.join(", ")} ends with the launch's report token ${reportToken}`);
       } catch (error) {
-        if (failedExit) error.message = `${exitFailure(current, output, diagnostics).message}; its report is not counted: ${error.message}`;
+        if (failedExit) {
+          const failure = exitFailure(current, output, diagnostics);
+          error.message = `${failure.message}; its report is not counted: ${error.message}`;
+          if (failure.usageLimit) error.usageLimit = failure.usageLimit;
+        }
         throw error;
       }
       if (gitStatus(cwd)) throw new Error("Role left uncommitted work");
@@ -1591,7 +1603,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
     if (fd !== undefined) {
       try { runProbeCleanup(); }
       catch(journalError){error.message += `; probe cleanup journal write failed: ${journalError.message}`;}
-      try { append({ event: "blocked", ...failureDetails(error) }); }
+      try { append({ event: "blocked", ...failureDetails(error), ...(typeof error.usageLimit === "string" ? { usageLimit: error.usageLimit } : {}) }); }
       catch(journalError){error.message += `; blocked journal write failed: ${journalError.message}`;}
     }
     throw error;

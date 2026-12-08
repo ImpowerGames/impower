@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { runHandoff as actualRunHandoff, validatePlanShape, checkCrossVendor, providerError, routeFailure } from "../../scripts/agent-handoff.mjs";
 import { verifyReviewerExecutable, validateAgyReviewer, verifyAgyReviewResult, agyReviewerArgs, minimumAgyVersion, agyReportName } from "../../scripts/native-reviewer.mjs";
 import { nativeReviewerEnvironment, discardReviewerState, agyReviewerHookCommand, reviewerHookEntry } from "../../scripts/reviewer-security.mjs";
-import { routeVendor, geminiReviewerModels, usageLimitPattern } from "../../scripts/reviewer-defaults.mjs";
+import { routeVendor, geminiReviewerModels, usageLimitPattern, readUsageLimitEvidence } from "../../scripts/reviewer-defaults.mjs";
 import { testScratch } from "../../scripts/review-job-root.mjs";
 import { removeScratch } from "../../scripts/remove-scratch.mjs";
 import { removeProbeCheckouts as guardedProbeCleanup } from "../../scripts/reviewer-probe-cleanup.mjs";
@@ -158,8 +158,7 @@ try {
     assert.doesNotThrow(() => shape());
     assert.throws(() => shape({ reportPosting: "coordinator" }), /coordinator-posted report has no Gemini route yet \(ImpowerGames\/impower-internal#3217\)/, "coordinator posting is refused, naming its follow-up");
     assert.throws(() => shape({}, { role: "implement" }), /the launcher runs a Gemini model only as a reviewer/, "a Gemini writer step is refused");
-    assert.throws(() => shape({}, { permissions: undefined }), /Gemini review step check needs an absolute permissions\.cwd/);
-    assert.equal(routeVendor("gemini-4-neon"), "gemini");
+    assert.throws(() => shape({}, { permissions: undefined }), /Gemini review step check needs an absolute permissions\.cwd/);    assert.equal(routeVendor("gemini-4-neon"), "gemini");
     assert.equal(checkCrossVendor({ writer: "claude-opus-5-5", reviewer: model }, scratch), undefined, "a Claude writer may take a Gemini reviewer");
     assert.equal(checkCrossVendor({ writer: "gpt-6.2-sol", reviewer: model }, scratch), undefined, "a Codex writer may take a Gemini reviewer");
     assert.throws(() => checkCrossVendor({ writer: "gemini-4-carbon", reviewer: model }, scratch), /shares the writer's vendor/, "a Gemini writer with a Gemini reviewer is refused");
@@ -317,8 +316,19 @@ try {
       hold(quota.directory);
       try { await assert.rejects(runHandoff(quota.file, { slotRoot: path.join(scratch, "retained-quota-slots") }), /RESOURCE_EXHAUSTED: quota reached.*reviewer state not removed: EBUSY/); } finally { fs.rmSync = priorRm; restore(); }
       const blocked = fs.readFileSync(quota.journal, "utf8").trim().split("\n").map((line) => JSON.parse(line)).find((row) => row.event === "blocked");
-      assert.match(blocked?.reason ?? "", usageLimitPattern, "a usage-limit probe failure keeps its reason when the hooks cannot be removed, so the journal still counts as usage-limit evidence");
+      assert.match(blocked?.reason ?? "", usageLimitPattern, "a usage-limit probe failure keeps its reason when the hooks cannot be removed");
+      assert.equal(blocked?.usageLimit, "RESOURCE_EXHAUSTED: quota reached", "the blocked row records the provider's usage limit, so the journal still counts as usage-limit evidence");
+      assert.equal(readUsageLimitEvidence(quota.journal, "claude", scratch).vendor, "gemini");
       fs.rmSync(path.join(quota.directory, ".agents"), { recursive: true, force: true });
+
+      const chatty = planFor("probe-chatty");
+      stub({ probe: "chatty" });
+      try { await assert.rejects(runHandoff(chatty.file, { slotRoot: path.join(scratch, "chatty-slots") }), /exited 0 without answering OK.*this failure does not permit another reviewer vendor/); } finally { restore(); }
+      const chattyBlocked = fs.readFileSync(chatty.journal, "utf8").trim().split("\n").map((line) => JSON.parse(line)).find((row) => row.event === "blocked");
+      assert.match(chattyBlocked?.reason ?? "", /rate limit/, "the probe's answer is quoted in the blocked reason");
+      assert.equal(chattyBlocked?.usageLimit, undefined, "a probe that answers about rate limits records no usage limit");
+      assert.throws(() => readUsageLimitEvidence(chatty.journal, "claude", scratch), /does not end blocked by a usage limit the provider reported/, "a probe that answers about rate limits is not usage-limit evidence");
+      fs.rmSync(path.join(chatty.directory, ".agents"), { recursive: true, force: true });
 
       const refused = planFor("retained-refused");
       const refusedSlots = path.join(scratch, "retained-refused-slots");
@@ -358,6 +368,11 @@ try {
       assert.equal(fs.existsSync(path.join(scratch, "argument-slots")), false, "an argument mismatch reserves no slot");
       assert.equal(fs.existsSync(run.journal), false, "an argument mismatch is refused before the journal opens");
       assert.equal(spawned.length, 0, "an argument mismatch starts no CLI");
+      const relative = planFor("arguments-relative", { plan: { reviewer: "neon" }, step: { args: ["--model", model, "--effort", "high", "--output-format", "json", "--dangerously-skip-permissions"], permissions: permissionsFor("relative-reviewer") } });
+      stub();
+      try { await assert.rejects(runHandoff(relative.file, { slotRoot: path.join(scratch, "argument-relative-slots") }), /supply: "medium" at position 4 in place of "high"; "stream-json" at position 6 in place of "json"; step permissions\.cwd as an absolute private directory$/, "a relative reviewer directory does not hide the argument mismatches of a reviewer named by family"); } finally { restore(); }
+      assert.equal(fs.existsSync(relative.journal), false, "the combined refusal comes before the journal opens");
+      assert.equal(spawned.length, 0, "the combined refusal starts no CLI");
       console.log("PASS: a Gemini step with mismatched arguments is refused before slot reservation, naming each mismatch");
     }
 

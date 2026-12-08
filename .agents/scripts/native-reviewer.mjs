@@ -76,6 +76,13 @@ export function verifyAgyReviewResult(output,{model,effort,appDataDir=agyAppData
 }
 
 export function validateAgyReviewer(review,plan) {
+  assertAgyReviewerShape(review,plan);
+  const root=assertPrivateReviewerDirectory(review.permissions.cwd,plan,'Gemini');
+  if(fs.lstatSync(path.join(root,'.agents'),{throwIfNoEntry:false}))throw new Error(`The Gemini reviewer directory ${root} must not already hold .agents: the launcher writes the reviewer hooks there`);
+  return root;
+}
+
+export function assertAgyReviewerShape(review,plan) {
   const missing=[];
   const need=(ok,label)=>{if(!ok)missing.push(label);};
   const effortValid=agyEfforts.includes(review.effort);
@@ -98,9 +105,6 @@ export function validateAgyReviewer(review,plan) {
   const extra=Object.keys(permission).filter(field=>!agyPermissionFields.includes(field));
   need(!extra.length,`no other step permissions (remove ${extra.join(', ')})`);
   if(missing.length)throw new Error(`Gemini reviewer step must run exactly agy ${expected.join(' ')} with its prompt on standard input; supply: ${missing.join('; ')}`);
-  const root=assertPrivateReviewerDirectory(permission.cwd,plan,'Gemini');
-  if(fs.lstatSync(path.join(root,'.agents'),{throwIfNoEntry:false}))throw new Error(`The Gemini reviewer directory ${root} must not already hold .agents: the launcher writes the reviewer hooks there`);
-  return root;
 }
 
 function assertPrivateReviewerDirectory(directory,plan,label) {

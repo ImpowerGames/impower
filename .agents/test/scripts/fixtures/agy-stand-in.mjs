@@ -25,6 +25,11 @@ if (text.startsWith("Reviewer route probe")) {
     emit(result("ERROR", "", "invalid model selection"));
     process.exit(1);
   }
+  if (process.env.FIXTURE_PROBE === "chatty") {
+    emit(init);
+    emit(result("SUCCESS", "I can explain the rate limit"));
+    process.exit(0);
+  }
   if (process.env.FIXTURE_PROBE === "quota") {
     emit(init);
     emit(result("ERROR", "", "RESOURCE_EXHAUSTED: quota reached"));
