@@ -85,7 +85,7 @@ style frame {
   transition-duration = 0.08s, 0.08s, 0.2s, 0.2s
   transition-easing = ease, ease, cubic-bezier(0.3, 1.6, 0.55, 1), cubic-bezier(0.3, 1.6, 0.55, 1)
   @show { transition-duration = 0.28s, 0.08s, 0.2s, 0.2s }
-  @showing(simultaneous) { width = 92% }
+  @showing(exchange) { width = 92% }
 }
 ```
 
@@ -164,7 +164,7 @@ stream phone {
 Two speakers trade lines in one box, each on their own side. Start with a layout that holds dialogue limited to `left` and `right`, inside the `textbox` screen so it shares the frame:
 
 ```sparkdown
-layout simultaneous in textbox {
+layout exchange in textbox {
   names {
     character_name #variant=left { text }
     character_name #variant=right { text }
@@ -175,12 +175,12 @@ layout simultaneous in textbox {
   }
 }
 
-stream simultaneous {
+stream exchange {
   advance = auto
 }
 ```
 
-`simultaneous` is the built-in exchange's name, so this layout takes its place. A `[left]` or `[right]` line opens it, and the first line that belongs elsewhere closes it. The lines are a stream that advances by itself, so the whole exchange is one run: the box is sized for every line before the first one types, and does not grow as lines land. The names have no `#clear`, so each stays from its side's first line to the end of the exchange, and the right name appears with the right side's first line, because until then it has no content.
+`exchange` is the built-in layout's name, so this layout takes its place. A `[left]` or `[right]` line opens it, and the first line that belongs elsewhere closes it. The lines are a stream that advances by itself, so the whole exchange is one run: the box is sized for every line before the first one types, and does not grow as lines land. The names have no `#clear`, so each stays from its side's first line to the end of the exchange, and the right name appears with the right side's first line, because until then it has no content.
 
 Then style the lines so each slides in from its own side and the older ones step back:
 
@@ -214,7 +214,7 @@ Last, the frame widens for the exchange and leans toward whoever is speaking, th
 
 ```sparkdown
 style frame {
-  @showing(simultaneous) { width = 92% }
+  @showing(exchange) { width = 92% }
   @variant(left) { translate = -6px 0 }
   @variant(right) { translate = 6px 0 }
 }
@@ -389,13 +389,11 @@ In the sample this gives:
 - A speaker slides between spots. In the exchange Sam's newest line is `[right]`, so his entry stands at 74%; at `SAM: Fine.` his newest line has no variant and the same entry slides to 50% over 180ms.
 - A speaker who returns after a line of narration appears in place: the entry stayed, unseen, while its picture was empty. To fade them back in, write the transition on the line that shows the picture again, `[[mia@happy using fade]]`, as the sample does ([Bringing a portrait in and out](./Portraits.md#bringing-a-portrait-in-and-out)).
 
-## 22.11 The editor preview, stepping back, skipping and reduced motion
+## 22.11 The editor preview, stepping back and skipping
 
 - The editor preview on a line, a step back and a loaded save show the settled picture at once, with no motion. On a line inside an exchange or a thread, the stream shows the entries up to that line, in a box already sized for the whole run.
 - Playing forward shows every motion, and one click during a line's motion or typing finishes both.
 - Skipping shows no motion and no pauses.
-- Under the reader's reduced-motion setting, moves and size changes happen at once: lines and portraits are in place from the start and the box takes its new size without springing. Fades and colour changes still play. This covers every transition, `layout` included, and everything an element plays as it arrives or leaves through `@initial`, `@show` and `@hide`. An animation in one of those three blocks that sets any property that moves or resizes ends at once as a whole, so give a fade its own animation to keep it playing.
-- An `animation` that a style sets outside `@initial`, `@show` and `@hide`, such as `@latest { animation = bob }` or `@showing(action) { animation = slide }`, keeps playing under the reduced-motion setting. For motion that should settle at once for those readers, write it as a transition or put the animation in one of those three blocks.
 
 ## 22.12 How the sample differs from the prototype
 

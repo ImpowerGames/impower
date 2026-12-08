@@ -19,7 +19,7 @@ import {continuationHost,continuationClaimIdentity} from '../../scripts/continua
 import {claudeContinuationHost,claudeReceiptMarker,sendClaudeFrame,readClaudeRows,verifyClaudeClaimConfiguration} from '../../scripts/claude-continuation-host.mjs';
 import {recordClaudeHook,appendClaudeReceipt} from '../../scripts/claude-continuation-hook.mjs';
 import {verifyReviewerExecutable} from '../../scripts/native-reviewer.mjs';
-import {protectPrivatePath,reviewerEnvironment,nativeReviewerEnvironment,discardCodexAuthCopy,isSupportedCodexVersion,minimumFullAccessCodexVersion,reviewerHookEntry} from '../../scripts/reviewer-security.mjs';
+import {protectPrivatePath,reviewerEnvironment,nativeReviewerEnvironment,discardReviewerState,isSupportedCodexVersion,minimumFullAccessCodexVersion,reviewerHookEntry} from '../../scripts/reviewer-security.mjs';
 import {claudeClaimArgv,renderClaudeClaimCommand} from '../../scripts/claude-claim-proof.mjs';
 import {testShell} from '../../skills/drive-web-editor/redgreen.mjs';
 import {removeScratch} from '../../scripts/remove-scratch.mjs';
@@ -128,7 +128,7 @@ const plan={worktree:repo,jobDir:path.join(scratch,'job'),head,base:head,pr:548,
     assert.ok(fs.readFileSync(path.join(env.CODEX_HOME,'hooks.json'),'utf8').includes(JSON.stringify(reviewerHookEntry).slice(1,-1)),'the hooks run the launcher checkout\'s shared entry point');
     assert.equal(env.OPENAI_API_KEY,undefined);assert.equal(env.GH_TOKEN,'fixture-full-access-token');assert.equal(env.GIT_CONFIG_KEY_0,'safe.directory');
   } finally {
-    try {discardCodexAuthCopy(fullStep,fullEnvironment);}
+    try {discardReviewerState(fullStep,fullEnvironment);}
     finally {
       if(originalSystemTemp===undefined)delete process.env.IMPOWER_SYSTEM_TMPDIR;
       else process.env.IMPOWER_SYSTEM_TMPDIR=originalSystemTemp;

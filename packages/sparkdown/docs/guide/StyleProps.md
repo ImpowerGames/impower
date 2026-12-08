@@ -213,7 +213,7 @@ A line waits for the motion it causes. The elements that leave because of the li
 
 Text that takes no time to type, such as a line at `<speed=0>` or under a typewriter with `letter_pause = 0`, is there from the moment its element appears; only typed text waits. One click during the wait or the typing finishes the motion and shows the whole line.
 
-Pausing the game holds a motion where it is. The editor preview on a line, a step back and a loaded save show the settled look with no motion, and so does a click that shows a whole line at once. Under the reader's reduced-motion setting, moves and size changes happen at once and fades still play.
+Pausing the game holds a motion where it is. The editor preview on a line, a step back and a loaded save show the settled look with no motion, and so does a click that shows a whole line at once.
 
 ---
 
@@ -629,7 +629,7 @@ A box that fits its text grows to each new line's height, and lines in a column 
 - A size that changes because its padding, border or `box-sizing` changed animates the same way, starting from the box's old size on screen.
 - An element inside a rotated, skewed, mirrored or 3D-transformed element takes its new place and size at once. A `scale` or `transform` on the element itself, mirrored or not, and a positive scale on the elements around it still animate.
 - The motion runs on the game's clock: pausing, stepping and scrubbing hold it.
-- The editor preview on a line, a step back, a loaded save and skipping show the new place and size at once, and so does the reader's reduced-motion setting.
+- The editor preview on a line, a step back, a loaded save and skipping show the new place and size at once.
 
 ---
 

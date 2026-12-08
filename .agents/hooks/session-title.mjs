@@ -162,8 +162,25 @@ function modify(file, sessionId, change) {
 const ackFor = (sessionId, id) => `node "${self.replaceAll("\\", "/")}" confirm ${sessionKey(sessionId)} ${id}`;
 export const ackCommand = (sessionId, worktree) => ackFor(sessionId, worktreeId(worktree));
 
+export function antigravityEvent(payload) {
+  if (!payload || typeof payload !== "object") throw new Error("Expected a tool event object");
+  const tool = payload.toolCall?.name;
+  return {
+    session_id: payload.conversationId,
+    cwd: payload.cwd,
+    tool_name: tool === "run_command" ? "powershell" : String(tool ?? ""),
+    tool_input: { command: payload.toolCall?.args?.CommandLine },
+  };
+}
+
 function instruction(entry, sessionId, harness) {
   const { title } = entry;
+  if (harness === "antigravity") {
+    const what = forSession(entry)
+      ? `This session coordinates a parent issue as "${title}", the title its run record holds.`
+      : `This session creates the worktree for "${title}" at ${entry.worktree}.`;
+    return `${what} This runner has no session rename, so acknowledge the title by running \`${ackFor(sessionId, entry.id)}\` before further shell commands${forSession(entry) ? "" : " in that worktree"}.`;
+  }
   const call = harness === "claude"
     ? `Load the set_session_title tool through tool search (its full name ends in __set_session_title), then call it with session_id "self" and title "${title}".`
     : `Call set_thread_title with title "${title}" when the host offers it.`;
@@ -266,7 +283,12 @@ async function readEvent() {
 }
 
 export async function main(event, harness) {
-  if (!["claude", "codex"].includes(harness)) throw new Error("Supply the hook adapter: claude or codex");
+  if (!["claude", "codex", "antigravity"].includes(harness)) throw new Error("Supply the hook adapter: claude, codex or antigravity");
+  if (harness === "antigravity") {
+    if (event !== "post") throw new Error("The antigravity session-title entry handles the post event; its gate runs inside pre-tool-use.mjs");
+    afterTool(antigravityEvent(await readEvent()), harness);
+    return;
+  }
   const payload = await readEvent();
   if (event === "pre") {
     const reason = gate(payload, harness);

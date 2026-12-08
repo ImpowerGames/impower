@@ -185,6 +185,23 @@ export class CheckpointStore {
     });
   }
 
+  replaceModuleState(index: number, module: string, state: unknown): void {
+    const entry = this._entries[index];
+    if (!entry || entry.folded) {
+      return;
+    }
+    const save = JSON.parse(entry.body);
+    if (!save.modules || !Object.hasOwn(save.modules, module)) {
+      return;
+    }
+    save.modules[module] = state;
+    const body = JSON.stringify(save);
+    const bytes = (body.length - entry.body.length) * 2;
+    entry.body = body;
+    entry.bytes += bytes;
+    this._bytes += bytes;
+  }
+
   charge(index: number, bytes: number): void {
     const entry = this._entries[index];
     if (entry && !entry.folded) {

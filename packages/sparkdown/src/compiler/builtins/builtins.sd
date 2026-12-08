@@ -3774,7 +3774,7 @@ style action {
   }
 }
 
-style simultaneous_names {
+style exchange_names {
   display = flex
   flex_direction = row
   width = 100%
@@ -3782,13 +3782,13 @@ style simultaneous_names {
   margin = 0 auto
 }
 
-style simultaneous_name {
+style exchange_name {
   #variant=right {
     margin_left = auto
   }
 }
 
-style simultaneous_lines {
+style exchange_lines {
   display = flex
   flex_direction = column
   gap = 8px
@@ -3798,7 +3798,7 @@ style simultaneous_lines {
   padding_bottom = 24px
 }
 
-style simultaneous_line {
+style exchange_line {
   max_width = 60%
   opacity = 0.5
   @latest {
@@ -4036,30 +4036,30 @@ layout transitional in textbox {
   }
 }
 
-layout simultaneous in textbox {
-  simultaneous_names {
-    character_name.simultaneous_name #variant=left {
+layout exchange in textbox {
+  exchange_names {
+    character_name.exchange_name #variant=left {
       stroke
       text
     }
-    character_name.simultaneous_name #variant=right {
+    character_name.exchange_name #variant=right {
       stroke
       text
     }
   }
-  stream.simultaneous_lines {
-    dialogue.simultaneous_line #variant=left {
+  stream.exchange_lines {
+    dialogue.exchange_line #variant=left {
       stroke
       text
     }
-    dialogue.simultaneous_line #variant=right {
+    dialogue.exchange_line #variant=right {
       stroke
       text
     }
   }
 }
 
-stream simultaneous {
+stream exchange {
   advance = auto
 }
 
