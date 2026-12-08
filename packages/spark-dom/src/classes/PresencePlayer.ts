@@ -4,16 +4,6 @@ import {
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import type AnimationHold from "./AnimationHold";
 
-const LOOKS =
-  /^(?:opacity|fill-opacity|stroke-opacity|stop-opacity|flood-opacity|(?:[a-z]+-)*color|fill|stroke|filter|backdrop-filter|box-shadow|text-shadow|mix-blend-mode|pointer-events|cursor|z-index|user-select|touch-action|will-change|isolation)$/;
-
-const KEYFRAME_TIMING = new Set(["offset", "computedOffset", "easing", "composite"]);
-
-const movesProperty = (name: string, values: unknown[]) =>
-  name === "visibility"
-    ? values.some((value) => String(value).trim() === "collapse")
-    : !LOOKS.test(name);
-
 type Animated = Element & {
   getAnimations?: (options?: { subtree?: boolean }) => Animation[];
 };
@@ -29,37 +19,8 @@ const styleDriven = (animation: Animation) =>
 const finite = (animation: Animation) =>
   Number.isFinite(Number(animation.effect?.getComputedTiming?.().endTime));
 
-const cssName = (key: string) =>
-  key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-
-export const moves = (animation: Animation): boolean => {
-  const keyframes: Record<string, unknown>[] =
-    (animation.effect as KeyframeEffect | null)?.getKeyframes?.() ?? [];
-  if ("transitionProperty" in animation) {
-    const name = String((animation as CSSTransition).transitionProperty);
-    return movesProperty(name, keyframes.map((keyframe) => keyframe[name]));
-  }
-  const keys = [...new Set(keyframes.flatMap((keyframe) => Object.keys(keyframe)))].filter(
-    (key) => !KEYFRAME_TIMING.has(key),
-  );
-  if (keys.length === 0) {
-    return true;
-  }
-  return keys.some((key) =>
-    movesProperty(key.startsWith("--") ? key : cssName(key), keyframes.map((keyframe) => keyframe[key])),
-  );
-};
-
 const playStates = (animations: Animation[]) =>
   new Map(animations.map((animation) => [animation, animation.playState] as const));
-
-const endMove = (animation: Animation): void => {
-  if (finite(animation)) {
-    animation.finish();
-  } else {
-    animation.cancel();
-  }
-};
 
 const carry = (
   animation: Animation,
@@ -90,10 +51,7 @@ export default class PresencePlayer {
 
   protected _plays = new WeakMap<Element, object>();
 
-  constructor(
-    protected hold: AnimationHold,
-    protected reducedMotion: () => boolean,
-  ) {}
+  constructor(protected hold: AnimationHold) {}
 
   protected animations(element: Element): Animation[] {
     const animated = element as Animated;
@@ -144,13 +102,6 @@ export default class PresencePlayer {
       ...after.filter((animation) => !before.has(animation) || resumed(animation)),
       ...carried,
     ];
-    if (this.reducedMotion()) {
-      for (const animation of started) {
-        if (moves(animation)) {
-          endMove(animation);
-        }
-      }
-    }
     const timed = started.filter(finite);
     const held = started.map((animation) =>
       this.hold.add(animation).catch(() => undefined),

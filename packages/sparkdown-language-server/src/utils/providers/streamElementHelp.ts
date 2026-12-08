@@ -49,11 +49,11 @@ export const STREAM_SETTING_DOCS: Readonly<Record<string, string>> = {
   pause:
     "A time, such as `0.6s` or `600ms`. With `advance = auto`, how long after a line finishes typing the next one starts. The built-in value is `0.4s`.",
   clear:
-    "`never` or `run`. With `never`, the built-in value, entries stay until `[[clear NAME]]` or `[[close NAME]]`. With `run`, the entries of earlier runs leave when a new run starts, and the stream is gathered to its next clear, so each page is sized on its own. The leaving entries play their `@hide`, the carried ones move to their new place, and then the next line starts.",
+    "`never` or `run`. With `never`, the built-in value, entries stay until `[[clear NAME]]` or `[[close NAME]]`. With `run`, the entries of earlier runs leave when a new run starts, and the stream is gathered to its next clear, so each page is sized on its own. The leaving entries play their `@hide`, the carried ones move to their new place, and then the next line starts. The stream's box keeps the leaving page's size until those entries are removed, then changes size once, unless an entry's own `@hide` or `@initial` look changes its size.",
   carry:
     "A count, such as `1`. How many of the newest entries stay through a clear, with `clear = run` and with `[[clear NAME]]`. A kept entry is `@carried`. The built-in value is `0`.",
   stack:
-    "`top` or `bottom`. With `top`, the built-in value, lines fill the stream from its top. With `bottom`, each line arrives at the bottom of the stream and the entries before it move up, by their `layout` transition when they have one. A gathered run keeps the room for its lines that have not started above the shown entries, and a stream taller than its entries holds them at its bottom unless its own style aligns them.",
+    "`top` or `bottom`. With `top`, the built-in value, lines fill the stream from its top. With `bottom`, each line arrives at the bottom of the stream and the entries before it move up, by their `layout` transition when they have one. A gathered run keeps the room for its lines that have not started above the shown entries, and a stream taller than its entries holds them at its bottom unless its own style aligns them. At a clear, the carried entries move once, to the place just above the new run's first line, which then arrives at the bottom without moving them; a line that continues a carried entry with another speaker or variant builds it anew there.",
 };
 
 const STACK_VALUE_DOCS: Readonly<Record<string, string>> = {

@@ -100,7 +100,9 @@ function watchMotion() {
   const play = motion.play.bind(motion);
   motion.play = (boxes: unknown) => {
     play(boxes);
-    const moving = entriesOf().flatMap((entry) => entry.getAnimations().filter(isLayoutMotion));
+    const moving = entriesOf().flatMap((entry) =>
+      entry.getAnimations().filter((animation) => isLayoutMotion(animation) && animation.playState !== "finished"),
+    );
     if (recording && moving.length > 0) {
       recording.moves.push(framesOf(moving, () => motion.update()));
     }
@@ -129,6 +131,35 @@ async function line(text: string) {
   const settled = await finish();
   recording = undefined;
   return { moves: record.moves, arrival, settled };
+}
+
+async function across(text: string) {
+  for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
+    await tick(20);
+  }
+  recording = { moves: [] };
+  const record = recording;
+  const frames: Sample[] = [sample()];
+  coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
+  for (let i = 0; i < 400; i += 1) {
+    await tick(20);
+    frames.push(sample());
+    const entry = entriesOf().find((el) => textOf(el) === text);
+    if (
+      shown() === text &&
+      entry &&
+      getComputedStyle(entry).visibility === "visible" &&
+      Number(getComputedStyle(entry).opacity) === 1 &&
+      entriesOf().every((el) =>
+        el.getAnimations().every((animation) => animation.playState !== "running"),
+      )
+    ) {
+      break;
+    }
+  }
+  recording = undefined;
+  const settled = await finish();
+  return { frames, moves: record.moves, settled };
 }
 
 async function finish() {
@@ -463,6 +494,7 @@ function measureReads(css = "") {
 
 (window as unknown as { stackProbe: unknown }).stackProbe = {
   measureReads,
+  across,
   streamEntry,
   documentReleases,
   pressScrollbar,
